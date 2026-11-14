@@ -151,8 +151,18 @@ def _sid_of(val):
     return None
 
 
+def _strictly_inside(parent, child):
+    p, c = os.path.realpath(parent), os.path.realpath(child)
+    try:
+        return c != p and os.path.commonpath([p, c]) == p
+    except ValueError:
+        return False
+
+
 def _delete_session(folder, sid):
     """Remove session files. Returns list of error strings (empty = ok)."""
+    if not store.is_encoded(sid):
+        return [f"not a session id: {sid!r}, nothing removed"]
     errors = []
     for fname in [f"{sid}.name", f"{sid}.jsonl"]:
         fp = os.path.join(folder, fname)
@@ -163,6 +173,9 @@ def _delete_session(folder, sid):
                 errors.append(f"{fname}: {e}")
     sid_dir = os.path.join(folder, sid)
     if os.path.isdir(sid_dir):
+        if not _strictly_inside(folder, sid_dir):
+            errors.append(f"{sid}/: outside the project folder, not removed")
+            return errors
         try:
             shutil.rmtree(sid_dir)
         except Exception as e:
@@ -368,9 +381,9 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 # part you are reading, and on a wide terminal 30 cut a title
                 # that had room to spare while the preview beside it ran on
                 name_w = max(30, render.content_width() // 3)
-                disp = f"{C_NAME}{render.trunc(name, name_w)}{C_RESET}  {C_DIM}{preview if preview else date}{C_RESET}"
+                disp = f"{C_NAME}{render.trunc(render.clean(name), name_w)}{C_RESET}  {C_DIM}{render.clean(preview) if preview else date}{C_RESET}"
             elif preview:
-                disp = f"{badge}{preview}"
+                disp = f"{badge}{render.clean(preview)}"
             else:
                 disp = f"{badge}{C_DIM}(no preview — {date}){C_RESET}"
             if not show_archived:
@@ -381,8 +394,9 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 if mark:
                     disp += f"  {mark}"
             tg = tags_map.get(sid)
+            tg = tg if isinstance(tg, list) else [tg] if tg else []
             if tg:
-                disp += f"  {C_SRCH}#{' #'.join(tg)}{C_RESET}"
+                disp += f"  {C_SRCH}#{render.clean(' #'.join(map(str, tg)))}{C_RESET}"
             if acct_name:
                 disp += f"  {C_DIM}[{acct_name}]{C_RESET}"
             val = f"resume-named::{sid}::{name}" if name else f"resume:{sid}"
@@ -660,8 +674,10 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                     tags[cur_sid] = newtags
                 else:
                     tags.pop(cur_sid, None)
-                save_tags(proj_folder, tags)
-                flash("Tags saved")
+                if save_tags(proj_folder, tags):
+                    flash("Tags saved")
+                else:
+                    flash("Tags not saved: tags.json is unreadable", ok=False, secs=1.5)
 
         elif ev[0] == 'char' and ev[1] == 'u' and not show_archived:
             from .stats import project_usage_screen

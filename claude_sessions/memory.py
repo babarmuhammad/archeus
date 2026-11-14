@@ -18,7 +18,9 @@ import threading
 import time
 
 from . import config as _c
+from . import jsonstore
 from . import store as _store
+from .render import clean as _clean
 
 # background-refresh coordination: a thread sets _tls.silent so its Claude calls
 # run headless (no progress UI / keyboard) and never touch the live TUI.
@@ -79,11 +81,15 @@ def _migrate(m):
     base = _empty()
     for k, v in base.items():
         m.setdefault(k, v)
-    if m.get('schema_version', 1) < 3:
-        for e in m.get('entities', []):          # temporal fields on existing facts
+    if not isinstance(m['entities'], list):
+        m['entities'] = []
+    m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
+    version = m['schema_version']
+    if not isinstance(version, int) or version < SCHEMA_VERSION:
+        for e in m['entities']:                  # temporal fields on existing facts
             e.setdefault('valid', True)
             e.setdefault('hits', 0)
-    m['schema_version'] = SCHEMA_VERSION
+        m['schema_version'] = SCHEMA_VERSION
     return m
 
 
@@ -94,9 +100,9 @@ def load_memory(project_path, proj_folder=None):
             # A corrupt graph is moved aside rather than treated as an empty
             # one: `save_memory` writes straight back, so silently defaulting
             # here is what would destroy it.
-            from . import jsonstore
             data = jsonstore.load(p, default=None, expect=dict)
-            if os.path.abspath(p) in jsonstore.last_corruption:
+            key = os.path.abspath(p)
+            if key in jsonstore.last_corruption or key in jsonstore.unreadable:
                 continue                    # a corrupt copy never hides a healthy mirror
             return _migrate(data) if data else _empty()
     return _empty()
@@ -136,6 +142,9 @@ def save_memory(project_path, proj_folder, m):
     # Write to BOTH the working-dir and encoded-folder locations so the graph
     # is discoverable for cross-project scanning (conventions) regardless of
     # which one a caller resolves. Success if at least one write lands.
+    if any(os.path.abspath(os.path.join(d, GRAPH_NAME)) in jsonstore.unreadable
+           for d in _mem_dirs(project_path, proj_folder)):
+        return False
     _snapshot_if_shrinking(project_path, proj_folder, m)
     ok = False
     for d in _mem_dirs(project_path, proj_folder):
@@ -990,7 +999,7 @@ def _prioritise(todo, mem, edited=(), sigs=None, root=''):
     for e in mem.get('entities', []):
         key = (e.get('repo'), e.get('module'))
         covered.add(key)
-        rank[key] = max(rank.get(key, 0), e.get('rank', 0) or 0)
+        rank[key] = max(rank.get(key, 0), _number(e.get('rank')))
     edited = {os.path.abspath(p) for p in (edited or ())}
     sigs = sigs or {}
 
@@ -1406,7 +1415,7 @@ def _consolidate(mem):
     """
     from .config import load_settings
     cap = load_settings().get('memory_max_entities', 500) or 500
-    ents = mem.get('entities', [])
+    ents = [e for e in mem.get('entities', []) if isinstance(e, dict)]
     lessons = [e for e in ents if e.get('type') == 'lesson']
     # invalidated facts: kept as temporal history but bounded + never injected
     invalid = [e for e in ents if e.get('type') != 'lesson' and not e.get('valid', True)]
@@ -1708,17 +1717,22 @@ def _clip(s, n):
     """First `n` chars, cut at a word boundary. A rollup summary can run to 240
     characters — 60 of a 250-token budget on one sentence, which is why the
     module links and the reinforced facts never used to fit."""
-    s = ' '.join((s or '').split())
+    s = ' '.join(_clean(s).split())
     if len(s) <= n:
         return s
     cut = s[:n]
     return cut[:cut.rfind(' ')].rstrip(' ,;:—-') + '…' if ' ' in cut else cut + '…'
 
 
+def _number(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+
 def _short_unit(u):
     """'Claude/claude_sessions/web' → 'claude_sessions/web' — the repo prefix is
     the same on every edge, so it is pure repetition inside a token budget."""
-    return str(u or '').split('/', 1)[-1] or str(u or '')
+    u = _clean(u)
+    return u.split('/', 1)[-1] or u
 
 
 def build_digest_micro(mem, max_tokens=250):
@@ -1780,12 +1794,13 @@ def build_digest_micro(mem, max_tokens=250):
             f"{_short_unit(e['source'])} → {_short_unit(e['target'])}" for e in edges))
     top = sorted((e for e in ents
                   if e.get('type') != 'lesson' and e.get('valid', True) and e.get('hits')),
-                 key=lambda e: -(e.get('hits') or 0))[:5]
+                 key=lambda e: -_number(e.get('hits')))[:5]
     if top:
         out.append("- most used: " + ', '.join(
             f"{e.get('name', '')} ({e.get('module', '')})" for e in top))
     out.append('Detail on demand: run `archeus recall "<topic>"` (Bash) for the '
                'task-relevant subgraph of this project\'s memory.')
+    out = [_clean(line) for line in out]
     text = '\n'.join(out)
     # trim from the end (reinforced facts, then links, then lesson detail, then
     # repo lines), never the pointer
@@ -1827,7 +1842,7 @@ def build_digest(mem, per_module=10):
             if len(mods[module]) > per_module:
                 out.append(f"- …(+{len(mods[module]) - per_module} more)")
         out.append('')
-    return '\n'.join(out).strip()
+    return '\n'.join(_clean(line) for line in out).strip()
 
 
 def sync_to_claudemd(project_path, proj_folder, mem):

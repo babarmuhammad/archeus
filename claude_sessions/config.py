@@ -1089,7 +1089,7 @@ def theme_label(name):
 def apply_theme(name):
     """Switch the active palette. Unknown name → 'default'. Safe to call live."""
     g = globals()
-    pal = THEMES.get(name) or THEMES['default']
+    pal = (THEMES.get(name) if isinstance(name, str) else None) or THEMES['default']
     for k, v in pal.items():
         g[k] = v
 
