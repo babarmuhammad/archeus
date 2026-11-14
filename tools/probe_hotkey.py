@@ -80,15 +80,22 @@ def foreground_elevation():
         u = ctypes.WinDLL("user32", use_last_error=True)
         k = ctypes.WinDLL("kernel32", use_last_error=True)
         a = ctypes.WinDLL("advapi32", use_last_error=True)
+        # default int restype truncates 64-bit handles
+        u.GetForegroundWindow.restype = w.HWND
+        u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        k.OpenProcess.restype = w.HANDLE
+        k.CloseHandle.argtypes = [w.HANDLE]
+        a.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+        a.GetTokenInformation.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD)]
         pid = w.DWORD()
         u.GetWindowThreadProcessId(u.GetForegroundWindow(), ctypes.byref(pid))
         proc = k.OpenProcess(0x1000, False, pid.value)
         if not proc:
-            return "unknown"
+            return "unknown (cannot open the foreground process)"
         try:
             tok = w.HANDLE()
             if not a.OpenProcessToken(proc, 0x8, ctypes.byref(tok)):
-                return "unknown"
+                return "unknown (token access denied, usual when the window is elevated and this probe is not)"
             try:
                 elevated, size = w.DWORD(), w.DWORD()
                 if not a.GetTokenInformation(tok, 20, ctypes.byref(elevated), ctypes.sizeof(elevated), ctypes.byref(size)):
