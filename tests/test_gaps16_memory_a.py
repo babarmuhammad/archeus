@@ -10,9 +10,10 @@ Candidate probes, not measured coverage:
  1. memory.py:1423-1458  merge within one repo only, rank summed, modules and
                          source_files unioned (cap 6)
                          -> test_consolidate_merges_within_repo_only
- 2. memory.py:1426-1428  punctuation-only name is dropped from the graph (probe,
-                         current behaviour pinned)
-                         -> test_consolidate_drops_punctuation_only_name
+ 2. memory.py:1426-1428  punctuation-only name is kept under its raw key; C, C++
+                         and C# stay distinct (were all keyed to 'c')
+                         -> test_consolidate_keeps_punctuation_only_name,
+                            test_consolidate_keeps_c_family_names_apart
  3. memory.py:1450-1453  conflict flag at overlap < 0.3, not at exactly 0.3
                          -> test_consolidate_conflict_threshold
  4. memory.py:1454-1457  longer summary wins; a pin on the later entry survives
@@ -76,14 +77,24 @@ def test_consolidate_merges_within_repo_only(monkeypatch):
     assert len(other) == 1 and other[0]['rank'] == 10
 
 
-def test_consolidate_drops_punctuation_only_name(monkeypatch):
-    """Probe: an entity whose normalised name is empty hits `continue` and is
-    not re-added, so it leaves the graph. This pins the current behaviour."""
+def test_consolidate_keeps_punctuation_only_name(monkeypatch):
     _cap(monkeypatch, {'memory_max_entities': 500})
     mem = memory._empty()
-    mem['entities'] = [_ent('!!!'), _ent('Keep')]
+    mem['entities'] = [_ent('!!!'), _ent('Keep'), _ent('!!!', rank=2)]
     got = memory._consolidate(mem)
-    assert [e['name'] for e in _live(got)] == ['Keep']
+    assert sorted(e['name'] for e in _live(got)) == ['!!!', 'Keep']
+    assert next(e for e in _live(got) if e['name'] == '!!!')['rank'] == 2
+
+
+def test_consolidate_keeps_c_family_names_apart(monkeypatch):
+    _cap(monkeypatch, {'memory_max_entities': 500})
+    same = 'programming language used for systems and application code'
+    mem = memory._empty()
+    mem['entities'] = [_ent('C', summary=same), _ent('C++', summary=same),
+                       _ent('C#', summary=same)]
+    got = memory._consolidate(mem)
+    assert sorted(e['name'] for e in _live(got)) == ['C', 'C#', 'C++']
+    assert not got['conflicts']
 
 
 def test_consolidate_conflict_threshold(monkeypatch):
