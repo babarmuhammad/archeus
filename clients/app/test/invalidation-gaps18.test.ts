@@ -1,6 +1,5 @@
 // The path matcher behind staleBy (data/invalidation.ts 12-32) and the relation
-// read rule (data/rules.ts 70-74). The relation knowledge pattern misses the list read
-// '/v1/knowledge': a todo (rules.ts:72), not a fixture mistake.
+// read rule (data/rules.ts 70-74). The relation knowledge pattern must match the list read '/v1/knowledge'.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,22 +53,22 @@ test('a subject without an id substitutes the empty string for {id}', () => {
 });
 
 test('the relation rule reads the graph, the knowledge item and the trace', () => {
-  assert.deepEqual(RULES.relation, ['/v1/world/graph**', '/v1/knowledge/**', '/v1/missions/*/trace']);
+  assert.deepEqual(RULES.relation, ['/v1/world/graph**', '/v1/knowledge**', '/v1/missions/*/trace']);
 });
 
 test('the knowledge item a relation frame names is stale', () => {
   assert.equal(staleBy(frame('relation', 'rel_1'))('/v1/knowledge/kno_1'), true);
 });
 
-test('defect: a relation frame makes the knowledge list stale', { todo: 'defect data/rules.ts:72: relation pattern /v1/knowledge/** misses the list read /v1/knowledge (src/api/generated.ts:1799, read by surfaces/CommandBar.tsx:42)' }, () => {
+test('a relation frame makes the knowledge list stale', () => {
   assert.equal(staleBy(frame('relation', 'rel_1'))('/v1/knowledge?project=p'), true);
 });
 
-test('the slash-form knowledge rule is only the relation entry', () => {
+test('no rule uses the slash-form knowledge pattern that misses the list read', () => {
   const slashKnowledge = Object.entries(RULES)
     .filter(([, patterns]) => patterns.some((p) => p.startsWith('/v1/knowledge/')))
     .map(([kind]) => kind);
-  assert.deepEqual(slashKnowledge, ['relation']);
+  assert.deepEqual(slashKnowledge, []);
 });
 
 test('the other slash-form rules match their own list reads', () => {
