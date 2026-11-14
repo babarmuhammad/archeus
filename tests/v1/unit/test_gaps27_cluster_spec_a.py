@@ -35,11 +35,6 @@ import pytest
 from claude_sessions import cluster_spec as CS
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/cluster_spec.py:293 '
-           'seed - int(seed) truncates toward zero, so a negative seed keeps a '
-           'negative fraction and every seed in (-1, 0) is read as violet')
 def test_a_negative_seed_is_read_by_its_fractional_part_like_its_wrap():
     assert CS.family_for(-0.42) == CS.family_for(0.58)
 
