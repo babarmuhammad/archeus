@@ -160,10 +160,6 @@ def test_a_registry_saved_with_a_bom_and_crlf_still_lists(tmp_path, clock):
     assert [r['id'] for r in got] == ['abc']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/loops.py:183 listing() calls '
-                          'dict(row) with no type check on the rows _load returns '
-                          '(loops.py:182), so one non-object entry takes the whole board down')
 def test_a_non_object_entry_does_not_take_the_whole_board_down(tmp_path, clock, no_pids):
     """loops.py:182-183: `dict(row)` on a non-mapping raises TypeError. Premise:
     the registry is read tolerantly per row (loops.py:206 and _newest_transcript
@@ -182,11 +178,6 @@ def test_the_object_rows_alone_list_so_the_failure_above_is_the_row(tmp_path, cl
     assert [r['id'] for r in got] == ['abc']
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError,
-                   reason='defect: claude_sessions/loops.py:145 _newest_transcript reads '
-                          'row["started"] inside a try that only catches OSError, so a row '
-                          'without started raises KeyError out of listing() (loops.py:194 '
-                          'already tolerates that gap with .get)')
 def test_a_row_without_started_does_not_crash_the_board(tmp_path, clock, monkeypatch):
     """loops.py:127-149 + loops.py:198. A running session row missing `started`
     but with a project folder that holds a transcript must list, not raise."""
@@ -219,10 +210,6 @@ def test_the_same_row_with_started_finds_its_transcript(tmp_path, clock, monkeyp
     assert got[0]['transcript'] == 'sess'
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/loops.py:185 expired is computed as '
-                          'time.time() >= r["expires"] with no type check, so a hand-edited '
-                          'string expires raises TypeError and hides every loop')
 def test_a_non_numeric_expiry_does_not_crash_the_board(tmp_path, clock, no_pids, no_scheduler):
     """loops.py:185 and loops.py:189. Premise: a string where a number belongs is
     data damage the board should show, not a crash."""
@@ -283,10 +270,6 @@ def test_a_clock_stepped_back_keeps_the_expiry_in_the_future(tmp_path, clock, no
     assert got['expires_in'] == 1100
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:194 age = int(time.time() - started) '
-                          'is not clamped, so a clock stepped back shows a negative age '
-                          '(cosmetic; loops.py:201 last_activity has the same gap)')
 def test_a_clock_stepped_back_does_not_show_a_negative_age(tmp_path, clock, monkeypatch):
     """loops.py:194. Premise: an age is a duration and should not go below zero."""
     monkeypatch.setattr(proc, 'pid_alive', lambda pid: False)
@@ -308,9 +291,6 @@ def test_a_far_future_expiry_lists_as_a_whole_number_of_seconds(tmp_path, clock,
     assert isinstance(got['expires_in'], int) and got['expires_in'] > 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:265-267 renew() accepts a negative ttl '
-                          'and writes an expiry in the past (the message reads "Renewed for -1 days")')
 def test_a_negative_renewal_is_refused(tmp_path, clock, no_scheduler):
     """loops.py:259-268. Premise: a renewal extends the loop. A negative ttl
     must not move the expiry behind now, where the next run would unschedule it."""
@@ -348,10 +328,6 @@ def test_a_prompt_with_a_newline_is_kept_as_one_command_line_argument(clock):
     assert text == '/loop 15m check\nCI'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:536 the loop text is written into the '
-                          'ARCHEUS:LOOP header raw (loops.py:527 flattens only the outcome lines), '
-                          'so a newline in a prompt opens a heading in CLAUDE.md')
 def test_a_newline_in_a_prompt_cannot_open_a_heading_in_claude_md(tmp_path):
     """loops.py:527 flattens outcome text with ' '.join(split()). loops.py:536
     puts row['text'] raw inside a code span in the block header. Premise: the
@@ -374,10 +350,6 @@ def test_a_newline_or_tab_in_an_outcome_is_flattened_to_one_line(tmp_path):
     assert len(bullets) == 1 and bullets[0].startswith('- ')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:527 flattens only whitespace, so an '
-                          'escape character from a run outcome is written into CLAUDE.md, which '
-                          'Claude reads on every turn')
 def test_an_escape_character_in_an_outcome_does_not_reach_claude_md(tmp_path):
     """loops.py:527. Premise: outcome text is data in a markdown file. Terminal
     escape sequences have no business there. Only whitespace is flattened today."""
@@ -407,10 +379,6 @@ def test_a_loop_md_without_a_bom_is_the_prompt_verbatim(tmp_path):
     assert loops._default_prompt(row) == 'Check the release PR.'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:479 reads loop.md as plain utf-8, so a '
-                          'byte order mark stays in the prompt; jsonstore.py:40 opens the same class '
-                          'of file as utf-8-sig')
 def test_a_loop_md_saved_with_a_bom_gives_a_clean_prompt(tmp_path):
     """loops.py:476-485. Premise: a loop.md saved by an editor that writes a BOM
     should give the same prompt as one without it. The BOM is not whitespace to
@@ -434,10 +402,6 @@ def test_the_unreadable_fault_is_really_injected(tmp_path, clock, unreadable_reg
     assert unreadable_registry in jsonstore.unreadable
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:86-93 _load turns an unreadable registry '
-                          'into [] and _save rewrites the file; config.py:843 save_settings refuses a '
-                          'path that jsonstore.unreadable holds, loops does not')
 def test_an_unreadable_registry_is_not_overwritten_by_the_next_loop(
         tmp_path, clock, unreadable_registry):
     """loops.py:93 writes {'loops': [row]} over the file that was only locked.
@@ -450,9 +414,6 @@ def test_an_unreadable_registry_is_not_overwritten_by_the_next_loop(
     assert _read_bytes(unreadable_registry) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:396-400 run_once treats an unreadable '
-                          'registry as "no row" and unschedules a live loop whose row is still on disk')
 def test_an_unreadable_registry_does_not_unschedule_a_live_loop(
         tmp_path, clock, unreadable_registry, monkeypatch):
     """loops.py:397-400. A read failure is not evidence that the row is gone.
@@ -467,10 +428,6 @@ def test_an_unreadable_registry_does_not_unschedule_a_live_loop(
     assert unsched == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:93 _save keeps rows[-MAX_KEPT:] by '
-                          'position, so a running loop is dropped once 40 newer rows exist; the '
-                          'docstring at loops.py:58 says finished loops are the ones kept or dropped')
 def test_a_running_loop_is_not_evicted_by_newer_finished_ones(tmp_path, clock, monkeypatch):
     """loops.py:58 and loops.py:93. Premise: a loop whose process is alive keeps
     its registry row (its stop handle); only finished loops age out."""
@@ -526,10 +483,6 @@ def test_stopping_a_scheduled_loop_twice_leaves_the_crontab_as_the_first_stop_le
     assert loops._load(cfg)[0]['stopped'] > 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/loops.py:225-227 stop() stamps stopped even when '
-                          'unschedule() failed, so the board shows the loop off while its scheduler '
-                          'entry still exists')
 def test_a_failed_unschedule_leaves_the_loop_marked_running(tmp_path, clock, monkeypatch):
     """loops.py:223-227. Premise: a stop that reports failure did not stop the
     loop, so the row must not say it did."""
