@@ -127,12 +127,6 @@ def test_generate_none_extra_instructions_adds_no_block(monkeypatch, tmp_path):
     assert 'Compose the text of a system prompt' in prompt
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason='defect: claude_sessions/system_prompt.py:54 reads the existing prompt as utf-8 '
-           'while :18 reads the same file kind as utf-8-sig; the BOM code point reaches the model',
-)
 def test_generate_existing_bom_is_not_sent_to_the_model(monkeypatch, tmp_path):
     def with_bom(sp):
         sp.write_bytes(BOM + b'KEEP ME')
