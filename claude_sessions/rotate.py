@@ -100,8 +100,11 @@ def threshold():
     that is defensive is better than one writer that is, because the settings
     file is hand-editable too.
     """
+    raw = _settings().get('rotate_threshold')
+    if isinstance(raw, bool):
+        return THRESHOLD_DEFAULT
     try:
-        v = float(_settings().get('rotate_threshold') or THRESHOLD_DEFAULT)
+        v = float(raw or THRESHOLD_DEFAULT)
     except (TypeError, ValueError):
         return THRESHOLD_DEFAULT
     if not math.isfinite(v):

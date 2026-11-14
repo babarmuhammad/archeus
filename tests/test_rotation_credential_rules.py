@@ -152,7 +152,7 @@ def test_the_scan_sees_a_planted_refresh_import():
 
 def test_the_scan_sees_a_planted_write_in_usage_creds():
     source = read('usage.py')
-    assert creds_not_read_only(source.replace("open(p, 'r', encoding='utf-8')",
-                                              "open(p, 'w', encoding='utf-8')")) != []
-    written = source.replace("return json.load(f)", "f.write('x'); return json.load(f)")
+    assert creds_not_read_only(source.replace("open(p, 'r', encoding='utf-8-sig')",
+                                              "open(p, 'w', encoding='utf-8-sig')")) != []
+    written = source.replace("oauth = json.load(f)", "f.write('x'); oauth = json.load(f)")
     assert creds_not_read_only(written) != []
