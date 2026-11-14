@@ -21,6 +21,8 @@ from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
+from claude_sessions import lexical
+
 from ...infra.search import bm25
 from ..application.public import public_event
 from ..domain import entities, events, ids, states
@@ -368,9 +370,12 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
     level cut to its budget. Pure: no reads, no writes, no clock."""
     query = gathered['query'] if query is None else query
     cands = [dict(c) for c in gathered['candidates']]
-    lex = bm25.normalised(redact(query), {i: c['text'] for i, c in enumerate(cands)})
+    lex = bm25.normalised(query, {i: c['text'] for i, c in enumerate(cands)})
+    # score on the raw query, but name in the reason only words that survive redaction
+    shown = set(lexical.query_tokens(redact(query or '')))
     for i, c in enumerate(cands):
         score, matched = lex[i]
+        matched = [w for w in matched if w in shown]
         c['signals'] = {k: round(v, 6) for k, v in {
             'lex': score, 'anchor': 0.0, 'link': 0.0,
             'rec': _recency(c['observed_at'], gathered['as_of_at']),
