@@ -191,8 +191,6 @@ def test_a_token_named_in_the_query_is_refused_before_auth(monkeypatch, query):
 
 
 @pytest.mark.parametrize('query', ['?Token=x', '?ACCESS_TOKEN=x'])
-@pytest.mark.xfail(strict=True, reason="archeus/api/server.py:443 the token_in_url test is "
-                   "case-sensitive: a Token= or ACCESS_TOKEN= query name passes the refusal")
 def test_a_case_variant_token_query_name_is_refused_too(monkeypatch, query):
     h, answers, calls = _serve(monkeypatch, _auth_headers(), path='/v1/missions' + query)
     assert (answers[0][0], answers[0][1].get('error')) == (401, 'token_in_url')
@@ -236,9 +234,6 @@ def test_a_bad_first_authorization_header_then_a_good_one_is_refused(monkeypatch
     assert answers[0][1]['error'] == 'unauthenticated' and calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/api/server.py:472-473 headers.get('Authorization') "
-                   "reads only the first of two headers, so a conflicting second one is ignored "
-                   "instead of refused")
 def test_a_good_first_authorization_header_then_a_bad_one_is_refused(monkeypatch):
     h, answers, calls = _serve(monkeypatch, [('Host', HOST), ('Authorization', 'Bearer ' + GOOD),
                                              ('Authorization', 'Bearer dev_BAD')])
@@ -367,8 +362,5 @@ def test_loopback_peer_accepts_loopback_addresses_only(address, wanted):
     assert auth.loopback_peer(address) is wanted
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/api/auth.py:151 loopback_peer tests "
-                   "str.startswith('127.'), so a host name such as 127.example.com counts as "
-                   "loopback; accept() only passes addresses, so the impact is low")
 def test_loopback_peer_refuses_a_host_name_that_only_starts_like_an_address():
     assert auth.loopback_peer(('127.example.com', 1)) is False

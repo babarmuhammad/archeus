@@ -440,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused(403, 'cross_site')
             url = urlsplit(self.path)
             self.query = parse_qs(url.query, keep_blank_values=True)
-            if 'token' in self.query or 'access_token' in self.query:
+            if {'token', 'access_token'} & {k.casefold() for k in self.query}:
                 raise Refused(401, 'token_in_url')
             if length is None:
                 raise Invalid('Content-Length', 'is not a number')
@@ -469,8 +469,9 @@ class Handler(BaseHTTPRequestHandler):
                         raise Refused(403, 'origin_refused', {'origin': self.attested})
             extra = {}
             if route.scope is not None:
+                credentials = self.headers.get_all('Authorization') or []
                 self.principal, self.token_hash = self.api.authenticate(
-                    self.headers.get('Authorization'))
+                    credentials[0] if len(credentials) == 1 else None)
                 if self.principal is None:
                     raise Refused(401, 'unauthenticated')
                 if route.scope not in self.principal['scopes'] and not self._own_revoke(route):

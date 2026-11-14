@@ -13,6 +13,7 @@ rest is `run/local-token`. A launch code lives in this process's memory for
 
 import hashlib
 import hmac
+import ipaddress
 import re
 import secrets
 import threading
@@ -148,7 +149,10 @@ def remote_host(host):
 
 def loopback_peer(address):
     host = address[0] if isinstance(address, tuple) else address
-    return host == '127.0.0.1' or host == '::1' or str(host).startswith('127.')
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class LaunchCodes:
