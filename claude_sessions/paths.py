@@ -20,7 +20,7 @@ def encode_component(name):
 def resolve_dir(raw):
     """Absolute existing directory, or ''. The single validator for any path that
     arrives from a request body before it becomes a subprocess `cwd`."""
-    raw = (raw or '').strip()
+    raw = raw.strip() if isinstance(raw, str) else ''
     if not raw:
         return ''
     cand = os.path.abspath(os.path.expandvars(os.path.expanduser(raw)))

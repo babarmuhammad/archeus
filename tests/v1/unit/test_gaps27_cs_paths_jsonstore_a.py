@@ -134,9 +134,6 @@ def test_resolve_dir_expands_a_variable_and_the_home_directory_inside_tmp(tmp_pa
     assert paths.resolve_dir('~') == os.path.abspath(str(home))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/paths.py:23 (raw.strip on a non-str '
-                          'request value; caller gui_api.py:3210 passes body.get(path))')
 def test_resolve_dir_answers_a_non_string_body_value_with_empty():
     assert paths.resolve_dir(5) == ''
     assert paths.resolve_dir(['x']) == ''
@@ -149,9 +146,6 @@ def test_load_with_expect_none_accepts_any_top_level_type(tmp_path, clock):
     assert jsonstore.load(str(present), {'d': 1}, expect=None) == [1, 2]
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/jsonstore.py:35-36 (default = expect() '
-                          'runs before the expect-is-None guard at :51)')
 def test_load_with_expect_none_and_no_default_returns_none_not_a_crash(tmp_path, clock):
     assert jsonstore.load(str(tmp_path / 'absent.json'), expect=None) is None
 
@@ -164,9 +158,6 @@ def test_non_container_default_comes_back_as_itself(tmp_path, clock):
     assert jsonstore.load(str(tmp_path / 'absent.json'), 'fallback', expect=str) == 'fallback'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: claude_sessions/jsonstore.py:67-69 (_copy is dict(default), '
-                      'a shallow copy, so a nested value of the caller default is shared)')
 def test_nested_mutation_of_a_loaded_default_does_not_reach_the_caller_default(tmp_path, clock):
     default = {'items': {'n': 0}}
     got = jsonstore.load(str(tmp_path / 'absent.json'), default, expect=dict)
@@ -201,10 +192,6 @@ def test_an_absent_or_good_read_after_an_os_error_clears_the_unreadable_mark(tmp
     assert _key(p) not in jsonstore.unreadable
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/jsonstore.py:47-50 (the corrupt branch '
-                          'returns without clearing the unreadable mark set at :44-46; '
-                          'config.save_settings at config.py:843 then refuses to write)')
 def test_a_corrupt_read_clears_an_earlier_unreadable_mark(tmp_path, clock):
     p = tmp_path / 'state.json'
     p.mkdir()

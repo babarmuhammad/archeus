@@ -12,6 +12,7 @@ unparseable is a fault: it is moved aside as `<name>.corrupt-<ts>` and
 reported, never overwritten in place.
 """
 
+import copy
 import json
 import os
 import time
@@ -32,7 +33,7 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     dict was expected is as unusable as a truncated one, and is treated the
     same way.
     """
-    if default is None:
+    if default is None and expect is not None:
         default = expect()
     key = os.path.abspath(path)
     try:
@@ -45,12 +46,12 @@ def load(path, default=None, *, expect=dict, quarantine=True):
         unreadable.add(key)
         return _copy(default)
     except Exception:
-        if quarantine:
-            _quarantine(path)
+        if quarantine and _quarantine(path):
+            unreadable.discard(key)
         return _copy(default)
     if expect is not None and not isinstance(data, expect):
-        if quarantine:
-            _quarantine(path)
+        if quarantine and _quarantine(path):
+            unreadable.discard(key)
         return _copy(default)
     unreadable.discard(key)
     last_corruption.pop(key, None)
@@ -65,11 +66,7 @@ def save(path, data):
 
 
 def _copy(default):
-    if isinstance(default, dict):
-        return dict(default)
-    if isinstance(default, list):
-        return list(default)
-    return default
+    return copy.deepcopy(default)
 
 
 def _quarantine(path):
