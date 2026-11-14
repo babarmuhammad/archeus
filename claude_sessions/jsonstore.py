@@ -21,6 +21,9 @@ __all__ = ['load', 'save']
 #: paths whose most recent read found a corrupt file, and where it was moved
 last_corruption = {}
 
+#: paths whose most recent read failed with an OS error (locked, no access)
+unreadable = set()
+
 
 def load(path, default=None, *, expect=dict, quarantine=True):
     """Parsed JSON from *path*, or a copy of *default* when absent or corrupt.
@@ -31,12 +34,15 @@ def load(path, default=None, *, expect=dict, quarantine=True):
     """
     if default is None:
         default = expect()
+    key = os.path.abspath(path)
     try:
         with open(path, 'r', encoding='utf-8-sig') as f:
             data = json.load(f)
     except FileNotFoundError:
+        unreadable.discard(key)
         return _copy(default)
     except OSError:
+        unreadable.add(key)
         return _copy(default)
     except Exception:
         if quarantine:
@@ -46,7 +52,8 @@ def load(path, default=None, *, expect=dict, quarantine=True):
         if quarantine:
             _quarantine(path)
         return _copy(default)
-    last_corruption.pop(os.path.abspath(path), None)
+    unreadable.discard(key)
+    last_corruption.pop(key, None)
     return data
 
 
