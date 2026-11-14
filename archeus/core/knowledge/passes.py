@@ -126,7 +126,9 @@ def check_knowledge(parsed):
                 if _blank(e['name'])]
     seen = set()
     for e in ents:
-        k = K.key(e['name']) if not _blank(e['name']) else None
+        if _blank(e['name']):
+            continue
+        k = K.key(e['name'])
         if k in seen:
             problems.append('entity %r is listed twice' % e['name'])
         seen.add(k)

@@ -41,7 +41,12 @@ def read_notes(path, held_at=None, *, allow_undated=False):
         if m is None and not allow_undated:
             raise ValueError('no date in the file name or its first lines; give held_at')
         if m is not None:
-            date(*map(int, m.groups()))
+            try:
+                date(*map(int, m.groups()))
+            except ValueError:
+                if not allow_undated:
+                    raise
+                m = None
         held_at = None if m is None else '%s-%s-%s' % m.groups()
     return {'name': name, 'held_at': held_at, 'sha256': artifacts.put(data), 'size': len(data),
             'path': os.path.abspath(path)}
