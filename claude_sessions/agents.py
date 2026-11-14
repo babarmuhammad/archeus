@@ -36,7 +36,7 @@ def project_agents_dir(project_path):
 def parse_agent(path):
     """Return (meta: dict, body: str). Tolerates missing/!malformed frontmatter."""
     try:
-        text = open(path, encoding='utf-8', errors='ignore').read()
+        text = open(path, encoding='utf-8-sig', errors='ignore').read()
     except Exception:
         return {}, ''
     meta, body = {}, text
@@ -75,11 +75,11 @@ def list_agents(scope_dir):
     if not scope_dir or not os.path.isdir(scope_dir):
         return out
     for f in sorted(os.listdir(scope_dir)):
-        if not f.endswith('.md'):
-            continue
         path = os.path.join(scope_dir, f)
+        if not f.endswith('.md') or not os.path.isfile(path):
+            continue
         meta, _ = parse_agent(path)
-        out.append((meta.get('name', f[:-3]), meta.get('description', ''),
+        out.append((meta.get('name') or f[:-3], meta.get('description', ''),
                     meta.get('model', ''), path))
     return out
 
@@ -477,7 +477,10 @@ def find_library_agent(ref):
     if '/' not in ref:
         return None
     cat, name = ref.split('/', 1)
-    p = os.path.join(category_dir(cat), f"{name}.md")
+    lib = os.path.normcase(os.path.realpath(library_dir()))
+    p = os.path.realpath(os.path.join(category_dir(cat), f"{name}.md"))
+    if not os.path.normcase(p).startswith(lib + os.sep):
+        return None
     return p if os.path.isfile(p) else None
 
 
