@@ -201,7 +201,7 @@ def fold(obj, s):
     if not isinstance(p, dict):
         p = {}
     if kind == 'session_meta':
-        if p.get('cwd'):
+        if isinstance(p.get('cwd'), str) and p['cwd']:
             s['cwd'] = real_cwd(p['cwd'])
     elif kind == 'turn_context':
         # the model is named per TURN, not once per session: a session that
@@ -265,7 +265,8 @@ def _spend(p, s):
     in the schema promises that; a delta against the cumulative figure is
     correct however many arrive.
     """
-    cum = _split(((p.get('info') or {}).get('total_token_usage')))
+    info = p.get('info')
+    cum = _split(info.get('total_token_usage') if isinstance(info, dict) else None)
     if not any(cum.values()):
         return
     model = s['models'][-1] if s['models'] else 'codex'
@@ -471,7 +472,8 @@ def rate_limits(home=None):
     # a json.loads for a line that cannot contain a limit
     got = []
     for obj in transcripts.iter_json(newest, prefilter='rate_limit'):
-        rl = (obj.get('payload') or {}).get('rate_limits') if isinstance(obj, dict) else None
+        pl = obj.get('payload') if isinstance(obj, dict) else None
+        rl = pl.get('rate_limits') if isinstance(pl, dict) else None
         if not isinstance(rl, dict):
             continue
         wins = [w for w in (_rl_window(rl.get('primary')),
@@ -589,7 +591,9 @@ def mcp_list(home=None):
         return []
     out = []
     for row in rows if isinstance(rows, list) else []:
-        t = (row or {}).get('transport') or {}
+        if not isinstance(row, dict):
+            continue
+        t = row.get('transport') or {}
         out.append({
             'name': row.get('name') or '',
             'enabled': bool(row.get('enabled')),
