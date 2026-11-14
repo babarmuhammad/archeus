@@ -74,11 +74,6 @@ def write_json(path, obj):
     return path
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='diskgc.py:55-56 days=-5 is truthy, so limit=-5 and the cutoff '
-           'moves to now+5d; a file from yesterday is removed. Reached from '
-           'gui_api.py:2014 int(body["days"]) with no lower bound')
 def test_a_negative_explicit_days_never_deletes_a_file_from_yesterday(
         acct, clock):
     proj = acct / 'projects' / 'D--x'
@@ -87,11 +82,6 @@ def test_a_negative_explicit_days_never_deletes_a_file_from_yesterday(
     assert young.exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='diskgc.py:131-143 _prune_transcripts counts any entry ending in '
-           '.jsonl, directories included, and the docstring at :124-126 says '
-           'the sweep is per FILE; the directory is counted as one file')
 def test_a_directory_named_like_a_transcript_is_neither_counted_nor_removed(
         acct, clock):
     folder = acct / 'projects' / 'D--x' / 'cccc.jsonl'
@@ -102,12 +92,6 @@ def test_a_directory_named_like_a_transcript_is_neither_counted_nor_removed(
     assert r['files'] == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='diskgc.py:98-101 and :109-121: _prune_tree removes every old file '
-           'under file-history/ without consulting `referenced`, although the '
-           'module docstring at :9-10 says a referenced session is never '
-           'touched; the snapshot of a named session is removed')
 def test_a_snapshot_of_a_named_session_survives_an_applied_sweep(
         acct, clock):
     put(acct / 'projects' / 'D--x' / 'aaaa.name', data=b'mine')

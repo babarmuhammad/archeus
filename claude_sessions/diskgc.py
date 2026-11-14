@@ -18,6 +18,7 @@ Three rules, in the order they matter:
 """
 
 import os
+import stat
 import time
 
 from . import config as _c
@@ -48,6 +49,7 @@ def run(days=0, apply=False, cfgdir=None):
 
     Returns {'days', 'applied', 'accounts': [...], 'bytes', 'files', 'kept'}.
     """
+    days = max(0, days)    # a negative age would put the cutoff in the future
     accounts = _c.all_config_dirs() if cfgdir is None else [('', cfgdir)]
     out = []
     total_bytes = total_files = kept = 0
@@ -95,7 +97,7 @@ def _sweep(cfgdir, cutoff, referenced, apply):
     rows = []
     total = files = kept = 0
     for sub in PRUNABLE:
-        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir)
+        size, n = _prune_tree(os.path.join(cfgdir, sub), cutoff, apply, cfgdir, referenced)
         if n:
             rows.append({'name': sub, 'bytes': size, 'files': n})
         total += size
@@ -106,9 +108,11 @@ def _sweep(cfgdir, cutoff, referenced, apply):
     return rows, total + size, files + n, kept + k
 
 
-def _prune_tree(path, cutoff, apply, cfgdir):
+def _prune_tree(path, cutoff, apply, cfgdir, referenced):
     size = files = 0
-    for root, _dirs, names in os.walk(path):
+    for root, dirs, names in os.walk(path):
+        if root == path:   # file-history/<session id>/: a referenced session keeps its snapshots
+            dirs[:] = [d for d in dirs if d not in referenced]
         for n in names:
             p = os.path.join(root, n)
             st = _stat(p)
@@ -137,7 +141,7 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 continue
             p = os.path.join(proj, n)
             st = _stat(p)
-            if st is None or st.st_mtime >= cutoff:
+            if st is None or not stat.S_ISREG(st.st_mode) or st.st_mtime >= cutoff:
                 continue
             size += st.st_size
             files += 1
