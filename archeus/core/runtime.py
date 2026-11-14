@@ -728,15 +728,17 @@ def run(*, port=DEFAULT_PORT, ports=None, open_browser=False, out=None, err=None
           % (port, os.getpid()), file=out, flush=True)
     if core.warning:
         print('warning: %s' % core.warning, file=err)
-    if open_browser:
-        import webbrowser
-        webbrowser.open(core.launch_url(auth.LOCAL_SCOPES))       # D2: the user at this machine
-    for name in ('SIGTERM', 'SIGBREAK'):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), lambda *_: core.request_stop())
+    code = 0
     try:
+        if open_browser:
+            import webbrowser
+            webbrowser.open(core.launch_url(auth.LOCAL_SCOPES))   # D2: the user at this machine
+        for name in ('SIGTERM', 'SIGBREAK'):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), lambda *_: core.request_stop())
         code = core.wait()
     except KeyboardInterrupt:
-        code = 0
-    core.stop()
+        pass
+    finally:
+        core.stop()
     return code
