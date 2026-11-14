@@ -96,10 +96,6 @@ def _to_planning(w, actor):
 # ── P1: close(drain=False) with a cancelled queued future ──
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "writer.py:404 close(drain=False) calls set_exception on a future the caller "
-    "cancelled while it was queued: InvalidStateError escapes close(), and the command "
-    "queued after it still runs although drain=False promised it would not"))
 def test_p1_close_without_drain_survives_a_cancelled_queued_command(tmp_path):
     w = _writer(str(tmp_path / 'p1.db'))
     gate, ran = threading.Event(), []
@@ -124,10 +120,6 @@ def test_p1_close_without_drain_survives_a_cancelled_queued_command(tmp_path):
 
 
 @pytest.mark.filterwarnings('ignore::pytest.PytestUnhandledThreadExceptionWarning')
-@pytest.mark.xfail(strict=True, reason=(
-    "writer.py:454 the thread's finally calls set_exception on each queued future; one "
-    "cancelled while queued raises InvalidStateError there, so the futures behind it are "
-    "never answered and writer.py:455 conn.close() is never reached"))
 def test_p2_a_shutdown_answers_every_queued_future_even_a_cancelled_one(tmp_path):
     w = _writer(str(tmp_path / 'p2.db'))
     gate = threading.Event()
@@ -170,10 +162,6 @@ def test_p3_control_insert_token_by_a_principal_is_stored(tmp_path):
     assert _rows(path, 'SELECT created_by FROM tokens') == [(pid,)]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "writer.py:149-156 insert_token stores created_by = actor.id without _principal(), "
-    "unlike insert/update/transition; an execution id becomes the creating principal, "
-    "against the principal-only rule test_writer.py pins"))
 def test_p3_insert_token_refuses_an_execution_as_its_actor(tmp_path):
     path = str(tmp_path / 'p3.db')
     w = _writer(path)
