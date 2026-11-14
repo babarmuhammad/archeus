@@ -76,7 +76,9 @@ def _token_expired(cfgdir=None):
 def _account_email(cfgdir=None):
     """Best-effort account email/label from the account's stored credentials."""
     oauth = _creds(cfgdir)
-    acc = oauth.get('account') or {}
+    acc = oauth.get('account')
+    if not isinstance(acc, dict):
+        acc = {}
     for k in ('email_address', 'emailAddress', 'email'):
         if oauth.get(k):
             return oauth[k]
@@ -95,13 +97,17 @@ def account_meta(cfgdir=None):
 def _spend_of(data):
     """Pay-as-you-go credit spend, when the account has it enabled."""
     sp = (data or {}).get('spend') or {}
-    if not sp.get('enabled'):
+    if not isinstance(sp, dict) or not sp.get('enabled'):
         return None
     used = sp.get('used') or {}
+    if not isinstance(used, dict):
+        used = {}
     exp = used.get('exponent')
     try:
         amount = (used.get('amount_minor') or 0) / (10 ** (2 if exp is None else exp))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+        amount = 0.0
+    if not math.isfinite(amount):
         amount = 0.0
     return {'used': round(amount, 2), 'pct': sp.get('percent') or 0,
             'currency': used.get('currency') or 'USD'}
@@ -300,8 +306,10 @@ def _limit_label(item):
     weekly_scoped (per-model, with scope.model.display_name, e.g. Fable)."""
     k = str(item.get('kind', '')).lower()
     g = str(item.get('group', '')).lower()
-    scope = item.get('scope') or {}
-    model = (scope.get('model') or {}) if isinstance(scope, dict) else {}
+    scope = item.get('scope')
+    model = scope.get('model') if isinstance(scope, dict) else None
+    if not isinstance(model, dict):
+        model = {}
     if k == 'weekly_scoped' or model.get('display_name'):
         return model.get('display_name') or 'wk-model'
     if k == 'session' or g == 'session' or 'five' in k or '5h' in k:

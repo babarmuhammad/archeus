@@ -36,9 +36,21 @@ def _accounts(s):
     accts = s.get('accounts')
     out = [('default', '', not active or same_account_dir(_default_dir(), active))]  # '' dir = ~/.claude
     for a in accts if isinstance(accts, list) else []:
-        if isinstance(a, dict) and a.get('dir'):
-            out.append((a.get('name', a['dir']), a['dir'], same_account_dir(a['dir'], active)))
+        if not isinstance(a, dict):
+            continue
+        d, name = a.get('dir'), a.get('name', a.get('dir'))
+        if isinstance(d, str) and d and isinstance(name, str) and name:
+            out.append((name, d, same_account_dir(d, active)))
     return out
+
+
+def _claude_row(s, key):
+    """The roster dict a menu key names: the name when unique, else the dir (see _homes_menu)."""
+    accts = [a for a in s.get('accounts', []) if isinstance(a, dict)]
+    named = [a for a in accts if a.get('name') == key]
+    if len(named) == 1:
+        return named[0]
+    return next((a for a in accts if a.get('dir') == key), None)
 
 
 def _resolved(d):
@@ -87,13 +99,15 @@ def _homes_menu(hid):
                 else [(n, d, False) for n, d in harnesses.homes(hid)])
         built_in = '' if claude else harnesses.home_dir(hid)
         items = []
+        names = [n for n, _d, _a in rows]
         for name, d, active in rows:
             dot = f"{_c.C_OK}●{_c.C_RESET}" if active else '○'
             loc = d or '~/.claude'
             tag = f"  {_c.C_OK}(active){_c.C_RESET}" if active else ''
-            items.append((f"{dot} {name}  {_c.C_DIM}{render.trunc(loc, 40)}{_c.C_RESET}{tag}"
+            key = name if names.count(name) == 1 else d
+            items.append((f"{dot} {render.clean(name)}  {_c.C_DIM}{render.trunc(loc, 40)}{_c.C_RESET}{tag}"
                           f"{_rotation_tag(d) if claude else ''}",
-                          f'acct:{name}'))
+                          f'acct:{key}'))
         items += [(f"{'─' * _c.W}", None),
                   (f'＋  Add {"account" if claude else "login"}', '__add__')]
         if claude:
@@ -280,8 +294,9 @@ def _account_actions(s, name, hid=None, built_in=''):
     hid = harnesses.descriptor(hid)['id']
     claude = hid == harnesses.DEFAULT
     if claude:
-        d = '' if name == 'default' else next(
-            (a['dir'] for a in s.get('accounts', []) if a.get('name') == name), '')
+        row = _claude_row(s, name)
+        d = '' if name == 'default' else (row or {}).get('dir', '')
+        name = (row or {}).get('name', name)
         removable = name != 'default'
     else:
         d = next((dd for n, dd in harnesses.homes(hid) if n == name), '')
@@ -306,7 +321,9 @@ def _account_actions(s, name, hid=None, built_in=''):
             flash(f"No login named '{name}'", ok=False, secs=1.8)
             return
         s['claude_config_dir'] = d
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Active account → {name}. Restart archeus to fully apply.", secs=2)
     elif act == 'parallel':
         _open_terminal(d, name, hid)
@@ -322,9 +339,8 @@ def _account_actions(s, name, hid=None, built_in=''):
             flash(f"Name '{new}' already in use", ok=False, secs=1.8)
             return
         if claude:
-            for a in s.get('accounts', []):
-                if a.get('name') == name:
-                    a['name'] = new
+            if row is not None:
+                row['name'] = new
         else:
             homes = dict(s.get('homes') or {})
             for r in (homes.get(hid) or []):
@@ -335,7 +351,7 @@ def _account_actions(s, name, hid=None, built_in=''):
         flash(f"Renamed '{name}' → '{new}' (its directory is unchanged)", secs=1.8)
     elif act == 'remove':
         if claude:
-            s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]
+            s['accounts'] = [a for a in s.get('accounts', []) if a is not row]
             if same_account_dir(d, s.get('claude_config_dir', '')):
                 s['claude_config_dir'] = ''
         else:
@@ -343,7 +359,9 @@ def _account_actions(s, name, hid=None, built_in=''):
             homes[hid] = [r for r in (homes.get(hid) or [])
                           if isinstance(r, dict) and r.get('name') != name]
             s['homes'] = homes
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Removed '{name}' (its directory on disk is untouched)", secs=1.8)
 
 
