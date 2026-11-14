@@ -42,8 +42,6 @@ def test_a_failed_policy_file_close_skips_the_delete_and_still_frees_the_directo
 # the release loop stops at the first failed CloseHandle, so the directories below it leak.
 # Premise: test_gaps_node_win32_mxc.py::test_a_refused_delete_still_gives_back_every_leased_handle
 # pins that every leased handle is given back when one step fails; a failed close is the sibling case.
-@pytest.mark.xfail(strict=True, reason="win32_mxc.py:182-183 remove_policy release loop stops at the "
-                   "first failed CloseHandle, leaving directory handles 11 open")
 def test_one_failed_directory_close_still_gives_back_the_other_directories(monkeypatch):
     api = bare_api(monkeypatch)
     closed = []
