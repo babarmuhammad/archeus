@@ -897,7 +897,7 @@ def _failover_label(s):
     prof = _c.active_provider(s)
     if not prof:
         return 'no provider'
-    models = [m for m in (prof.get('failover_models') or []) if str(m).strip()]
+    models = _c.failover_models_of(prof)
     if not models:
         return 'off'
     return (f"{len(models)} fallback{'s' if len(models) != 1 else ''} on "
@@ -926,7 +926,7 @@ def _failover_menu():
             flash('No provider profile — add one in the desktop app first',
                   ok=False, secs=2.5)
             return
-        models = [m for m in (prof.get('failover_models') or []) if str(m).strip()]
+        models = _c.failover_models_of(prof)
         port = failover.port_of(prof)
         live = failover.is_ready(prof)
         items = [
