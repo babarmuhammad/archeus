@@ -1105,7 +1105,8 @@ def api_tags_set(q, body):
     tags[body['sid']] = body.get('tags', [])
     if not tags[body['sid']]:
         tags.pop(body['sid'], None)
-    save_tags(folder, tags)
+    if not save_tags(folder, tags):
+        return {'ok': False, 'error': 'tags.json is unreadable; tags not saved'}
     return {'ok': True}
 
 
@@ -2804,7 +2805,7 @@ def api_deny_apply(q, body):
     pats = [p for p, _ in scan_heavy(body['path'])]
     merged = merge_deny(body['path'], pats)
     if merged is None:
-        return {'ok': False, 'error': 'settings.json is not a plain JSON object or permissions.deny is not a list; left unchanged'}
+        return {'ok': False, 'error': 'settings.json not written (not a plain JSON object with a deny list, or the write failed); left unchanged'}
     added, existed = merged
     return {'ok': True, 'added': added, 'existed': existed}
 

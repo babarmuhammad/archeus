@@ -41,6 +41,7 @@ import os
 import time
 
 from . import config as _c
+from . import jsonstore
 from . import proc
 
 #: a pathological root (a whole drive) must not hang a statusline
@@ -189,7 +190,7 @@ def head_branch(repo):
         return ''
     try:
         with open(os.path.join(gd, 'HEAD'), encoding='utf-8', errors='ignore') as f:
-            text = f.read(512).strip()
+            text = f.readline(4096).strip()
     except OSError:
         return ''
     return text[16:] if text.startswith('ref: refs/heads/') else ''
@@ -211,11 +212,19 @@ def _usable(part, v):
 
 
 def _load_cache():
+    key = os.path.abspath(_cache_file())
     try:
         with open(_cache_file(), encoding='utf-8') as f:
             c = json.load(f)
+    except FileNotFoundError:
+        jsonstore.unreadable.discard(key)
+        return {}
+    except OSError:
+        jsonstore.unreadable.add(key)
+        return {}
     except Exception:
         return {}
+    jsonstore.unreadable.discard(key)
     if not isinstance(c, dict):
         return {}
     for part in ('repos', 'roots'):
@@ -227,6 +236,8 @@ def _load_cache():
 def _save_cache(c):
     """Temp + os.replace. Claude Code CANCELS an in-flight statusline when a new
     update arrives, so a plain write would leave a torn file behind."""
+    if os.path.abspath(_cache_file()) in jsonstore.unreadable:
+        return
     now = time.time()
     for part in ('repos', 'roots'):
         c[part] = {k: v for k, v in (c.get(part) or {}).items()
@@ -235,8 +246,11 @@ def _save_cache(c):
 
 
 def _index_stamp(repo):
+    gd = _gitdir(repo)
+    if not gd:
+        return 0
     try:
-        return os.stat(os.path.join(_gitdir(repo), 'index')).st_mtime_ns
+        return os.stat(os.path.join(gd, 'index')).st_mtime_ns
     except OSError:
         return 0
 
