@@ -144,10 +144,6 @@ def test_execution_env_stands_down_without_reading_stdin(proj, monkeypatch):
 
 # ── hook stdin: defects ──
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog_hook.py:76 json.load rejects a leading UTF-8 BOM (json.loads raises "
-    "'Unexpected UTF-8 BOM'), so a BOM-prefixed Stop event is dropped silently at "
-    "worklog_hook.py:77-78; utf-8-sig is what jsonstore.py:35 already uses for the same input class"))
 def test_bom_prefixed_stop_event_is_still_captured(proj, monkeypatch):
     payload = '﻿' + json.dumps({'hook_event_name': 'Stop', 'cwd': str(proj),
                                      'transcript_path': 'x.jsonl', 'session_id': 's1'})
@@ -157,25 +153,18 @@ def test_bom_prefixed_stop_event_is_still_captured(proj, monkeypatch):
     assert [c[0] for c in calls] == ['capture']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog_hook.py:76 reads sys.stdin with the locale codepage (cp1252 on Windows when "
-    "piped), so UTF-8 bytes in cwd arrive as mojibake; only stdout is reconfigured at "
-    "worklog_hook.py:26-29, so the project resolves to the wrong folder"))
 def test_non_ascii_cwd_on_cp1252_stdin_arrives_intact(proj, monkeypatch, tmp_path):
     accented = tmp_path / 'projé'
     raw = json.dumps({'hook_event_name': 'SessionStart', 'cwd': str(accented)},
                      ensure_ascii=False).encode('utf-8')
     stream = io.TextIOWrapper(io.BytesIO(raw), encoding='cp1252')
+    monkeypatch.setattr(sys, 'stdin', stream)
     seen = []
     monkeypatch.setattr(wh, '_enabled_for', lambda cwd: seen.append(cwd) or False)
     assert wh.main() == 0
     assert seen == [str(accented)]
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-    "defect: worklog_hook.py:45-46 os.path.isfile(data.get('transcript_path')) raises TypeError "
-    "for a non-str value; main() propagates it, although its docstring promises 'exit 0 on every "
-    "failure' (worklog_hook.py:9); only the __main__ wrapper at worklog_hook.py:92-96 hides it"))
 def test_non_str_transcript_path_still_exits_zero(proj, monkeypatch):
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(
         {'hook_event_name': 'Stop', 'cwd': str(proj), 'transcript_path': ['x.jsonl']})))
@@ -218,9 +207,6 @@ def test_forward_slashes_in_touched_paths_are_module_relative(tmp_path):
     assert worklog._rel(os.path.join(root, 'pkg', 'mod.py'), root) == 'pkg/mod.py'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog.py:116 keeps a newline inside a touched file name, and worklog.py:279-291 "
-    "joins it into the digest line unchanged, so one episode spans two lines of the injected block"))
 def test_newline_in_touched_file_name_stays_on_one_digest_line(proj, monkeypatch, tmp_path):
     tp = _transcript(tmp_path, _user('Tidy the module names in the package'),
                      _edit('dir/a\nb.py'))
@@ -231,9 +217,6 @@ def test_newline_in_touched_file_name_stays_on_one_digest_line(proj, monkeypatch
     assert len(digest.split('\n')) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog.py:185 collapses whitespace but keeps C0 control characters such as ESC, "
-    "and worklog.py:280-291 injects the summary raw into the SessionStart context and the log"))
 def test_control_characters_do_not_reach_the_digest(proj, monkeypatch, tmp_path):
     tp = _transcript(tmp_path, _user('\x1b[31mred\x1b[0m fix the flaky test\x07'), _edit(str(proj / 'a.py')))
     worklog.capture_session(str(proj), 's1', tp)
@@ -241,10 +224,6 @@ def test_control_characters_do_not_reach_the_digest(proj, monkeypatch, tmp_path)
     assert not any(ord(c) < 32 and c not in '\n' or ord(c) == 127 for c in digest)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog.py:185 and :280 write the first user message raw; the same text is redacted "
-    "by events.py:100, brief.py:245 and claude_md.py:153, so an API key typed into a prompt is "
-    "injected into the next session's context unmasked"))
 def test_secret_in_first_message_is_not_injected(proj, monkeypatch, tmp_path):
     assert redact(SECRET) != SECRET
     tp = _transcript(tmp_path, _user(f'Call the API with key {SECRET} and fix the retry loop'),
@@ -253,9 +232,6 @@ def test_secret_in_first_message_is_not_injected(proj, monkeypatch, tmp_path):
     assert SECRET not in worklog.render_digest(str(proj))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog.py:175 and :188 keep every touched path, so one long session stores an "
-    "unbounded episode; the module's own budget is about 300 bytes per episode (worklog.py:19-24)"))
 def test_session_with_thousands_of_edits_stays_a_bounded_episode(proj, monkeypatch, tmp_path):
     edits = [_edit(str(proj / 'pkg' / f'mod{i}.py')) for i in range(2000)]
     tp = _transcript(tmp_path, _user('Rename the module across the whole package'), *edits)
@@ -272,10 +248,6 @@ def test_absent_worklog_is_created_on_first_add(proj, tmp_path):
     assert (tmp_path / 'worklog.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "defect: worklog.py:45-46 save_worklog writes without consulting jsonstore.unreadable, which "
-    "save_settings checks at config.py:851; a worklog.json that could not be read is replaced "
-    "by the new entry alone, so the earlier episodes are lost"))
 def test_unreadable_worklog_is_not_overwritten(proj, monkeypatch, tmp_path):
     store = tmp_path / 'worklog.json'
     original = json.dumps([{'session_id': 'old', 'ended_at': _now(), 'summary': 'keep me',
@@ -296,10 +268,6 @@ def test_unreadable_worklog_is_not_overwritten(proj, monkeypatch, tmp_path):
     assert 'keep me' in store.read_text(encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-    "defect: worklog.py:278-279 render_digest calls files[:5] on a non-list value read from disk "
-    "and the TypeError escapes render_digest, so one malformed entry drops the whole SessionStart "
-    "digest (worklog_hook.py:60 has no guard)"))
 def test_malformed_entry_on_disk_does_not_hide_the_good_ones(proj, tmp_path):
     good = {'session_id': 'a', 'ended_at': _now(), 'summary': 'good episode', 'files': []}
     bad = {'session_id': 'b', 'ended_at': _now(), 'summary': 'bad episode', 'files': 5}
