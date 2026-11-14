@@ -93,20 +93,11 @@ def test_usage_by_day_keeps_the_thirteen_days_before_today(monkeypatch):
     assert days == [_day(0), _day(13)]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "stats.py:531 cutoff is now - days and :538 keeps `day < cutoff` false, so the "
-    "day exactly `days` back survives (15 buckets for days=14); docstring at :528 "
-    "says the last `days` calendar days, and assemble_breakdown's win at :335 gives "
-    "exactly `days`"))
 def test_usage_by_day_window_is_exactly_days_calendar_days(monkeypatch):
     _fake_scan(monkeypatch, [_row(_noon(14), 'edge', USAGE, last_ts=_noon(14))])
     assert stats.usage_by_day([], days=14) == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "stats.py:576-578 read rec.get('stats') and stats.get('last_ts') before the try "
-    "at :579, so one non-dict cache record raises out of today_tokens and blanks the "
-    "main-screen badge for every valid record too"))
 def test_today_tokens_survives_non_dict_cache_records(tmp_path, monkeypatch):
     good = {'stats': {'last_ts': _today_ts(), 'usage_by_model': {'claude-x': {'in': 7, 'out': 3}}}}
     _write_cache(tmp_path, monkeypatch,
@@ -121,10 +112,6 @@ def test_today_tokens_skips_one_record_with_a_null_usage(tmp_path, monkeypatch):
     assert stats.today_tokens() == 10
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "sessions.py _disk_cache_hit accepts an entry on key and field names only, so a "
-    "null usage value is served; stats.py:176-181 _sum_usage then calls .get on None "
-    "and the dashboard or breakdown aggregation raises"))
 def test_a_cache_entry_with_a_null_usage_value_does_not_break_aggregation(tmp_path, monkeypatch):
     transcript = tmp_path / 'sess.jsonl'
     transcript.write_text('{}\n', encoding='utf-8')
@@ -140,10 +127,6 @@ def test_a_cache_entry_with_a_null_usage_value_does_not_break_aggregation(tmp_pa
     assert stats._sum_usage(served) == {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "stats.py:116-117 float() on each catalogue price sits outside the try at :110-113 "
-    "that only guards the catalogue call, so one price in a new schema shape (a dict "
-    "rather than a number) raises out of estimate_cost and no model gets priced"))
 def test_one_bad_catalogue_price_does_not_price_the_others(monkeypatch):
     monkeypatch.setattr(stats, '_harness_rates', _REAL_HARNESS_RATES)
     monkeypatch.setattr(stats, '_HARNESS_RATES', {})

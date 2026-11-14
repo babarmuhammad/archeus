@@ -113,8 +113,11 @@ def _harness_rates():
             c = r.get('cost') or {}
             if not isinstance(c, dict) or 'input' not in c:
                 continue
-            rates = {'in': float(c.get('input') or 0),
-                     'out': float(c.get('output') or 0)}
+            try:
+                rates = {'in': float(c.get('input') or 0),
+                         'out': float(c.get('output') or 0)}
+            except (TypeError, ValueError):
+                continue
             # both the qualified `provider/id` and the bare id: pi records the
             # first and Codex the second, for models that are often the same
             for key in (r['id'], r['id'].split('/', 1)[-1]):
@@ -176,6 +179,8 @@ def estimate_cost(usage_by_model):
 def _sum_usage(stats):
     t = {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0}
     for u in (stats.get('usage_by_model') or {}).values():
+        if not isinstance(u, dict):
+            continue
         for k in t:
             t[k] += u.get(k, 0)
     return t
@@ -528,7 +533,7 @@ def usage_by_day(entries, days=14, silent=False):
     """[(date_str, usage_dict, cost_usd, n_sessions)] newest-first, last `days`
     calendar days. A session is bucketed by its last activity day."""
     from datetime import datetime, timedelta
-    cutoff = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d')
+    cutoff = (datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     buckets = {}
     for item in iter_all_sessions(entries, 'DAILY USAGE', silent=silent):
         if item is None:
@@ -574,9 +579,9 @@ def today_tokens(hid=None):
         from .harnesses import of_path as _of_path
         of_path = _of_path
     for path, rec in _load_disk_cache().items():
-        stats = rec.get('stats') or {}
-        ts = stats.get('last_ts')
         try:
+            stats = rec.get('stats') or {}
+            ts = stats.get('last_ts')
             if not (ts and datetime.fromtimestamp(ts).strftime('%Y-%m-%d') == today):
                 continue
             if of_path and of_path(path)['id'] != hid:
