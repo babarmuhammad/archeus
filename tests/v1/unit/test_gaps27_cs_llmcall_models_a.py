@@ -161,10 +161,6 @@ def test_prompt_nul_crlf_and_size_pass_through_unchanged():
     assert stdin == prompt + '\n\n' + HEADLESS_MARK
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/llmcall.py:56 build_headless_args appends a non-str model "
-    "(list) straight into argv; subprocess cannot take it, so the failure moves "
-    "to Popen and run_headless reports a misleading 'could not start claude'"))
 def test_non_str_model_is_rejected_before_argv():
     argv, _ = llmcall.build_headless_args('claude', 'p', model=['opus'])
     assert all(isinstance(a, str) for a in argv)
@@ -216,10 +212,6 @@ def test_spawn_failure_with_str_argv0_returns_result(monkeypatch):
     assert res.error.startswith('could not start no-such-exe-fx1: ')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/llmcall.py:119 ''.join(cmd[:1]) raises TypeError when argv0 "
-    "is a pathlib.Path (Popen accepts PathLike), so a spawn failure escapes "
-    "run_headless instead of returning Result(None, ..., 'could not start ...')"))
 def test_spawn_failure_with_path_argv0_still_returns_result(monkeypatch):
     from pathlib import Path
 
@@ -232,10 +224,6 @@ def test_spawn_failure_with_path_argv0_still_returns_result(monkeypatch):
     assert res.error.startswith('could not start ')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/llmcall.py:143-149 a non-zero exit puts the raw refusal, "
-    "token and all, into Result.error, which gui_api shows to the user; only the "
-    "event log is redacted (events.record). The redactor is not applied here"))
 def test_failure_error_text_does_not_carry_an_oauth_token(monkeypatch):
     envelope = json.dumps({'result': 'auth failed for ' + FAKE_OAT, 'is_error': True})
     fp = FakeProc(rc=1, stdout=envelope)
@@ -397,10 +385,6 @@ def test_no_catalogue_means_no_retired_pins(monkeypatch, guard):
     assert m.retired_pins() == [] and m.notices() == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:216 retired_pins compares the raw pin to catalogue "
-    "ids, which are alias()ed; a dated snapshot pin of an offered model "
-    "(claude-haiku-4-5-20251001 for claude-haiku-4-5) is reported as retired"))
 def test_dated_snapshot_pin_of_an_offered_model_is_not_retired(monkeypatch, guard):
     _write_cache(guard.cache, {'models': [_row('claude-haiku-4-5')], 'fetched': 0})
     monkeypatch.setattr(m._c, 'load_settings', lambda: {'default_model': 'claude-haiku-4-5-20251001'})
@@ -409,10 +393,6 @@ def test_dated_snapshot_pin_of_an_offered_model_is_not_retired(monkeypatch, guar
 
 # ── models: malformed cache and API bodies that escape fetch ──────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:147 a truncated response body raises "
-    "http.client.IncompleteRead, which fetch's except (URLError, OSError, ValueError) "
-    "does not catch; the error escapes instead of riding beside the cache"))
 def test_truncated_body_is_reported_not_raised(monkeypatch, guard):
     monkeypatch.setattr(m, '_token', lambda: FAKE_TOKEN)
     _answer(monkeypatch, exc=http.client.IncompleteRead(b'{"data"', 100))
@@ -420,10 +400,6 @@ def test_truncated_body_is_reported_not_raised(monkeypatch, guard):
     assert out['error'] != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:150 a JSON body that is not an object (a list) "
-    "reaches doc.get and raises AttributeError; fetch only guards the json.loads "
-    "call, so the error is not reported beside the cache"))
 def test_non_object_body_is_reported_not_raised(monkeypatch, guard):
     monkeypatch.setattr(m, '_token', lambda: FAKE_TOKEN)
     _answer(monkeypatch, body=b'[]')
@@ -431,10 +407,6 @@ def test_non_object_body_is_reported_not_raised(monkeypatch, guard):
     assert out['error'] != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:112 _row calls int() on max_input_tokens and that "
-    "ValueError escapes fetch (the row loop at line 150 is outside its try), so one "
-    "malformed row blanks the Updates screen instead of the picker keeping its cache"))
 def test_non_numeric_context_size_does_not_raise(monkeypatch, guard):
     monkeypatch.setattr(m, '_token', lambda: FAKE_TOKEN)
     body = json.dumps({'data': [{'id': 'claude-haiku-4-5', 'max_input_tokens': 'lots'}]}).encode()
@@ -443,29 +415,17 @@ def test_non_numeric_context_size_does_not_raise(monkeypatch, guard):
     assert isinstance(out, dict)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:163 catalogue() accepts any truthy 'models' value; a "
-    "cache holding a string makes all_models() iterate its characters, and roster() "
-    "then raises TypeError at models.py:177 instead of falling back to the bundled table"))
 def test_cache_with_non_list_models_does_not_break_the_roster(guard):
     _write_cache(guard.cache, {'models': 'claude-haiku-4-5', 'fetched': 0})
     assert m.roster() == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:278 status() calls float() on the cache's 'fetched' "
-    "value; a non-numeric string raises ValueError on a path the docstring calls "
-    "safe from render (fetch at models.py:129 has the same call)"))
 def test_status_with_non_numeric_fetched_does_not_raise(guard):
     _write_cache(guard.cache, {'models': [_row('claude-haiku-4-5')], 'fetched': 'soon'})
     s = m.status()
     assert s['live'] is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:189 _pins calls .strip() on each settings value; a "
-    "hand-edited non-string pin (default_model: 5) raises AttributeError from "
-    "retired_pins and notices, which the Updates screen calls"))
 def test_non_string_pin_in_settings_does_not_raise(monkeypatch, guard):
     _write_cache(guard.cache, {'models': [_row('claude-haiku-4-5')], 'fetched': 0})
     monkeypatch.setattr(m._c, 'load_settings', lambda: {'default_model': 5})
