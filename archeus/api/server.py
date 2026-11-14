@@ -432,7 +432,8 @@ class Handler(BaseHTTPRequestHandler):
                 return                          # a stalled client is dropped, not answered
             if length is None or length > MAX_BODY:
                 self.close_connection = self._unread = True
-            if not self.api.origin.host_ok(self.headers.get('Host')):
+            hosts = self.headers.get_all('Host') or [None]
+            if len(hosts) > 1 or not self.api.origin.host_ok(hosts[0]):
                 raise Refused(403, 'host_not_allowed',
                               {'why': 'open Archeus at %s' % self.api.origin.origin})
             if not self.api.origin.fetch_ok(self.headers):
