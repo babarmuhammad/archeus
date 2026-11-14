@@ -91,8 +91,6 @@ def test_last_written_without_a_rules_folder_names_no_rules(world, tmp_path):
     assert 'rules' not in out
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                          reason='defect: claude_sessions/memhub.py:52-53 lists any archeus-mem-* name, directories included, against the one-file premise at memhub.py:41-43')
 def test_last_written_does_not_date_the_rules_row_off_a_directory(world, tmp_path):
     """memhub.py:41-43 says a row is dated only when the artifact is exactly one file;
     memhub.py:52-53 keeps any archeus-mem-* name, so a directory of that name dates it."""
@@ -104,8 +102,6 @@ def test_last_written_does_not_date_the_rules_row_off_a_directory(world, tmp_pat
     assert 'rules' not in out
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                          reason='defect: claude_sessions/memhub.py:72 `if v` drops a valid epoch-zero mtime')
 def test_last_written_keeps_a_rule_file_whose_mtime_is_exactly_zero(world, tmp_path):
     """memhub.py:72 filters with `if v`, which drops a legitimate epoch-zero mtime (0.0)
     the same way it drops None for a missing artifact."""
@@ -162,8 +158,6 @@ def test_prompt_and_worklog_setters_refuse_a_non_bool_and_save_nothing(setter, v
     assert installed == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                          reason="defect: claude_sessions/memhub.py:280 bool(on) stores 'false' as True; siblings refuse non-bools at memhub.py:231-232 and 245-246")
 def test_auto_memory_flag_refuses_a_string_instead_of_storing_it_as_true(world):
     """memhub.py:280 coerces with bool(on), so the string 'false' is stored as True and
     the background scheduler starts. The sibling setters refuse non-bools
@@ -177,8 +171,6 @@ def test_auto_memory_flag_refuses_a_string_instead_of_storing_it_as_true(world):
     assert world['project_defaults']['enc']['auto_memory'] is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                          reason="defect: claude_sessions/memhub.py:260 bool(on) stores 'false' as True; siblings refuse non-bools at memhub.py:231-232 and 245-246")
 def test_memory_rules_flag_refuses_a_string_instead_of_storing_it_as_true(world):
     """memhub.py:260 coerces with bool(on): the string 'false' turns path-scoped rules
     on, while the sibling flag setters refuse non-bools (memhub.py:231-232, 245-246)."""
@@ -191,8 +183,6 @@ def test_memory_rules_flag_refuses_a_string_instead_of_storing_it_as_true(world)
     assert world['memory_rules'] is False
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                          reason='defect: claude_sessions/memhub.py:236 indexes a null per-project entry; read paths at memhub.py:84 and 295 use `or {}`')
 def test_prompt_hook_setter_replaces_a_null_project_entry(world):
     """memhub.py:84 and 295 read a null per-project entry as absent (`or {}`), but
     memhub.py:236 does setdefault(enc, {}) and then indexes the result, which is None
@@ -204,8 +194,6 @@ def test_prompt_hook_setter_replaces_a_null_project_entry(world):
     assert world['project_defaults']['enc'] == {'memory_hook': False}
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                          reason='defect: claude_sessions/memhub.py:250 chains setdefault on a null project_defaults loaded by config.py:450-455')
 def test_worklog_setter_survives_a_null_project_defaults_in_the_settings_file(monkeypatch, tmp_path):
     """memhub.py:250 calls setdefault('project_defaults', {}) on a loaded settings dict.
     A settings.json holding "project_defaults": null loads through config.load_settings

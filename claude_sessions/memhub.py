@@ -50,7 +50,7 @@ def last_written(project_path, proj_folder):
     rules_dir = os.path.join(project_path or '', '.claude', 'rules')
     try:
         rules = [os.path.join(rules_dir, n) for n in os.listdir(rules_dir)
-                 if n.startswith('archeus-mem-')]
+                 if n.startswith('archeus-mem-') and os.path.isfile(os.path.join(rules_dir, n))]
     except OSError:
         rules = []
     snaps = []
@@ -69,7 +69,7 @@ def last_written(project_path, proj_folder):
         'manifest': _newest(_manifest_paths(project_path, proj_folder)),
         'snapshots': _newest(snaps),
     }
-    return {k: v for k, v in out.items() if v}
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def _state(project_path, proj_folder):
@@ -224,6 +224,14 @@ def hub_screen(project_path, proj_folder, project_name):
 # opened under another login reported the feature on while nothing ran. Every
 # install below therefore fans out across accounts.
 
+def _project_entry(s, enc):
+    pd = s.get('project_defaults') or {}
+    s['project_defaults'] = pd
+    entry = pd.get(enc) or {}
+    pd[enc] = entry
+    return entry
+
+
 def set_prompt_hook(enc, on):
     """Per-project recall hook flag. Returns the resulting state."""
     from .config import load_settings, save_settings
@@ -233,7 +241,7 @@ def set_prompt_hook(enc, on):
     if on:
         hooks_mod.across_accounts(hooks_mod.install_memory_hook)
     s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['memory_hook'] = on
+    _project_entry(s, enc)['memory_hook'] = on
     save_settings(s)
     return on
 
@@ -247,7 +255,7 @@ def set_worklog(enc, on):
     if on:
         hooks_mod.across_accounts(hooks_mod.install_worklog_hook)
     s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['worklog'] = on
+    _project_entry(s, enc)['worklog'] = on
     save_settings(s)
     return on
 
@@ -256,14 +264,16 @@ def set_memory_rules(on, project_path=None, proj_folder=None, mem=None):
     """Global path-scoped-rules flag. Turning it on also syncs the rules, which
     is what makes the setting visible in the very next session."""
     from .config import load_settings, save_settings
+    if not isinstance(on, bool):
+        raise ValueError('memory rules flag is a boolean')
     s = load_settings()
-    s['memory_rules'] = bool(on)
+    s['memory_rules'] = on
     save_settings(s)
     if on and project_path and proj_folder:
         from .memrules import sync_rules
         sync_rules(project_path, proj_folder,
                    mem if mem is not None else memory.load_memory(project_path, proj_folder))
-    return bool(on)
+    return on
 
 
 def _toggle_hook(project_path, st, flash):
@@ -276,10 +286,12 @@ def set_auto_memory(enc, on):
     """Per-project background auto-memory. The SAME flag the GUI checkbox
     writes and the GUI/TUI schedulers and the detached worker all read."""
     from .config import load_settings, save_settings
+    if not isinstance(on, bool):
+        raise ValueError('auto memory flag is a boolean')
     s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = bool(on)
+    _project_entry(s, enc)['auto_memory'] = on
     save_settings(s)
-    return bool(on)
+    return on
 
 
 def _toggle_auto(project_path, st, flash):
