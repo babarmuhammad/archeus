@@ -242,10 +242,6 @@ def test_a_session_sweep_that_raises_is_logged_and_never_stops_core_starting(sea
     assert seams.lock.released == 1 and seams.removed == [1] and _no_rotating_log_handler()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/runtime.py:731-733: the open_browser step (launch_url and the browser "
-    "call) runs before the try at :737, so an exception there leaves run() without "
-    "core.stop(): the lock, the database and the threads stay up"))
 def test_a_browser_step_that_raises_still_stops_the_core(monkeypatch):
     # runtime.py:737-741 is the only place run() stops the Core it started. The step
     # above it is outside that try, so a raise skips the stop the docstring of stop()
