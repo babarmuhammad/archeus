@@ -1,5 +1,5 @@
 // The one sender the app talks to Core with, set once it has a token.
-import type { Send } from '../api/generated';
+import type { Send } from '../api/generated.ts';
 
 let current: Send | null = null;
 

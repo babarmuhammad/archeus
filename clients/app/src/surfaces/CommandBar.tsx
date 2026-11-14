@@ -6,15 +6,15 @@
 // no verb (§5, §19) and decides no permission. While connected, the hits come
 // from Core's search (p21-design-gate D7); offline, from what this client has read.
 import { useEffect, useRef, useState } from 'react';
-import { paths, api, type KnowledgeList, type MissionList, type ProjectList, type SearchResult, type Status } from '../api/generated';
-import { store, useConn, useRead } from '../data/cache';
-import { CoreError } from '../api/transport';
-import { explain, keyAfter, newKey, retryable } from '../data/commands';
-import { canCommand } from '../data/connection';
-import { send } from '../data/core';
-import { DESTINATIONS, href } from '../nav/destinations';
-import { moveActive, onBackdrop, paletteHits, type Hit } from '../state/palette';
-import { useMe } from '../components/ui';
+import { paths, api, type KnowledgeList, type MissionList, type ProjectList, type SearchResult, type Status } from '../api/generated.ts';
+import { store, useConn, useRead } from '../data/cache.ts';
+import { CoreError } from '../api/transport.ts';
+import { explain, keyAfter, newKey, retryable } from '../data/commands.ts';
+import { canCommand } from '../data/connection.ts';
+import { send } from '../data/core.ts';
+import { DESTINATIONS, href } from '../nav/destinations.ts';
+import { moveActive, onBackdrop, paletteHits, type Hit } from '../state/palette.ts';
+import { useMe } from '../components/ui.tsx';
 
 const ACT = { pause: (id: string, v: number, key: string) => api.pauseMission(send(), id, { idempotency_key: key, expected_version: v }), resume: (id: string, v: number, key: string) => api.resumeMission(send(), id, { idempotency_key: key, expected_version: v }) };
 

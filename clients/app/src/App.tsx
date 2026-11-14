@@ -3,34 +3,34 @@
 // cache, one navigation table, one inspector. Every state on screen is a state
 // Core returned; the stream only says what to read again.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { paths, api, type Attention, type DeviceList, type Status } from './api/generated';
-import { authenticate, redeemPairing, sender, takeFragment, CoreError } from './api/transport';
-import { HEARTBEAT, LOST, OPENED, RESYNC, UNAUTHENTICATED, subscribe } from './api/stream';
-import { announce, limiter } from './a11y/announce';
-import { store, useConn, useRead, type Snapshot } from './data/cache';
-import { BANNER, canCommand } from './data/connection';
-import { send } from './data/core';
-import { setSend } from './data/core';
-import { staleBy } from './data/invalidation';
-import { DESTINATIONS, href, objectHref, parse, phoneTabs, type Route } from './nav/destinations';
-import { AttentionView } from './surfaces/Attention';
-import { CommandBar } from './surfaces/CommandBar';
-import { ControlView, applyMotion } from './surfaces/Control';
-import { Inspector } from './surfaces/Inspector';
-import { NowView, OfflineNow } from './surfaces/Now';
-import { PauseAll, WorkView } from './surfaces/Work';
-import { ProjectPage, WorldView } from './surfaces/World';
-import { GraphView } from './graph/GraphView';
-import { reducedMotion } from './graph/loop';
-import { ActionButton, Fresh, useMe } from './components/ui';
-import { NOW_READS, clearSnapshot, keep, loadSnapshot, mayKeep, type Kept } from './data/snapshot';
-import { Arrival, needsYou, tabTitle } from './state/arrival';
-import { Notifier, browserStorage, mayNotify, notifyWanted } from './state/notify';
-import { MARK, Orbit, favicon, presence, runningMissions, type Presence } from './state/orbit';
-import { timeline } from './state/timeline';
-import { TOAST_TTL_MS, Toasts, type Ended } from './state/toast';
-import { INSPECTOR_MAX, INSPECTOR_MIN, clampWidth, keyWidth, loadWidth, saveWidth } from './state/inspector';
-import { DARK } from './state/tokens';
+import { paths, api, type Attention, type DeviceList, type Status } from './api/generated.ts';
+import { authenticate, redeemPairing, sender, takeFragment, CoreError } from './api/transport.ts';
+import { HEARTBEAT, LOST, OPENED, RESYNC, UNAUTHENTICATED, subscribe } from './api/stream.ts';
+import { announce, limiter } from './a11y/announce.ts';
+import { store, useConn, useRead, type Snapshot } from './data/cache.ts';
+import { BANNER, canCommand } from './data/connection.ts';
+import { send } from './data/core.ts';
+import { setSend } from './data/core.ts';
+import { staleBy } from './data/invalidation.ts';
+import { DESTINATIONS, href, objectHref, parse, phoneTabs, type Route } from './nav/destinations.ts';
+import { AttentionView } from './surfaces/Attention.tsx';
+import { CommandBar } from './surfaces/CommandBar.tsx';
+import { ControlView, applyMotion } from './surfaces/Control.tsx';
+import { Inspector } from './surfaces/Inspector.tsx';
+import { NowView, OfflineNow } from './surfaces/Now.tsx';
+import { PauseAll, WorkView } from './surfaces/Work.tsx';
+import { ProjectPage, WorldView } from './surfaces/World.tsx';
+import { GraphView } from './graph/GraphView.tsx';
+import { reducedMotion } from './graph/loop.ts';
+import { ActionButton, Fresh, useMe } from './components/ui.tsx';
+import { NOW_READS, clearSnapshot, keep, loadSnapshot, mayKeep, type Kept } from './data/snapshot.ts';
+import { Arrival, needsYou, tabTitle } from './state/arrival.ts';
+import { Notifier, browserStorage, mayNotify, notifyWanted } from './state/notify.ts';
+import { MARK, Orbit, favicon, presence, runningMissions, type Presence } from './state/orbit.ts';
+import { timeline } from './state/timeline.ts';
+import { TOAST_TTL_MS, Toasts, type Ended } from './state/toast.ts';
+import { INSPECTOR_MAX, INSPECTOR_MIN, clampWidth, keyWidth, loadWidth, saveWidth } from './state/inspector.ts';
+import { DARK } from './state/tokens.ts';
 
 type Boot =
   | { phase: 'starting' }

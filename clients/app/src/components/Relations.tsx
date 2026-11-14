@@ -5,12 +5,12 @@
 // superseded or ended neighbour is shown distinct, never as current; a row
 // whose neighbour the digest names carries the thread's rule (T2, B2).
 import { useState } from 'react';
-import type { WorldGraph } from '../api/generated';
-import { useRead } from '../data/cache';
-import { edgeRows, relationsPath, TIER_STYLE, TIER_WORD, type Edge } from '../graph/relations';
-import { objectHref } from '../nav/destinations';
-import { Changed, Empty, Loadable, RefLabel, thread, useChanged } from './ui';
-import { useWide } from '../graph/wide';
+import type { WorldGraph } from '../api/generated.ts';
+import { useRead } from '../data/cache.ts';
+import { edgeRows, relationsPath, TIER_STYLE, TIER_WORD, type Edge } from '../graph/relations.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { Changed, Empty, Loadable, RefLabel, thread, useChanged } from './ui.tsx';
+import { useWide } from '../graph/wide.ts';
 
 /** P18 (p18-design-gate A4): the same relationships as a graph, one link away.
  * Hidden below 600 px, where this list is the view (A12). */

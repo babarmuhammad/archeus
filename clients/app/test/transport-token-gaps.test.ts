@@ -199,21 +199,20 @@ test('a refused pairing code propagates the 401 and saves nothing', async () => 
 
 // Reach: App.tsx:100 calls redeemPairing from the pairing screen. In disk mode the
 // device is issued before the save; if IndexedDB refuses the write (private
-// windows), the token stays live on Core and no client holds it.
-test(
-  'a pairing whose token cannot be saved surfaces the device id or revokes the new token',
-  { todo: 'transport.ts:149-151: saveToken runs after Core issues the device; its failure rejects with no revoke and no device id, leaving the new token live' },
-  async () => {
-    setMemory(false);
-    failPut = true;
-    let err: unknown;
-    try {
-      await redeemPairing('code', 'phone');
-    } catch (e) {
-      err = e;
-    }
-    const surfaced = err instanceof Error && err.message.includes('dvc_new');
-    const revoked = log.some((l) => l.startsWith('POST /v1/devices/dvc_new/revoke'));
-    assert.ok(surfaced || revoked, `save failure left dvc_new live (error: ${err instanceof Error ? err.message : String(err)})`);
-  },
-);
+// windows), Core revokes the new device through its own token and the save error
+// is rethrown.
+test('a pairing whose token cannot be saved revokes the new device and rethrows the save error', async () => {
+  setMemory(false);
+  failPut = true;
+  await assert.rejects(redeemPairing('code', 'phone'), (e: unknown) => e instanceof Error && e.message === 'idb write failed');
+  assert.deepEqual(log.filter((l) => l.endsWith('/revoke Bearer tok-new')), ['POST /v1/devices/dvc_new/revoke Bearer tok-new']);
+  assert.equal(typeof lastBody?.idempotency_key, 'string');
+});
+
+test('a failing revoke after a failed save still rethrows the original save error', async () => {
+  setMemory(false);
+  failPut = true;
+  answer = (path) => (path.endsWith('/revoke') ? json(500, { error: 'internal', detail: {} }) : pairOk(path));
+  await assert.rejects(redeemPairing('code', 'phone'), (e: unknown) => e instanceof Error && e.message === 'idb write failed');
+  assert.equal(log.filter((l) => l.startsWith('POST /v1/devices/dvc_new/revoke')).length, 1);
+});

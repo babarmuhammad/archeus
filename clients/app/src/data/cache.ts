@@ -3,9 +3,9 @@
 // stale (invalidation.ts) or the connection resyncs. It holds Core's answers
 // and nothing else — no optimistic write, no derived state.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { Send } from '../api/generated';
-import { CoreError } from '../api/transport';
-import { initial, next, type ConnState, type Signal } from './connection';
+import type { Send } from '../api/generated.ts';
+import { CoreError } from '../api/transport.ts';
+import { initial, next, type ConnState, type Signal } from './connection.ts';
 
 export interface Frame {
   id?: number; // Core's event seq (the SSE id): the event's own time
@@ -35,6 +35,7 @@ class Store {
   private send: Send | null = null;
   private stale: ((path: string) => boolean)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private settle: ReturnType<typeof setTimeout> | undefined;
   conn: ConnState = initial();
   private connListeners = new Set<() => void>();
   private frameListeners = new Set<(f: Frame) => void>();
@@ -69,7 +70,10 @@ class Store {
     if (this.conn !== before) {
       this.connListeners.forEach((l) => l());
       if (this.conn.gen !== before.gen) this.invalidateAll();
-      if (this.conn.conn === 'resynced') setTimeout(() => this.signal('settled'), 4000);
+      if (this.conn.conn === 'resynced') {
+        clearTimeout(this.settle); // a second resync restarts the 4 s "Back", never ends it early
+        this.settle = setTimeout(() => this.signal('settled'), 4000);
+      }
     }
   }
 

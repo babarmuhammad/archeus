@@ -2,17 +2,17 @@
 // link `#/o/<kind>/<id>` over whichever destination the user was on. Kinds
 // without a dedicated view show their row's fields as Core returned them.
 import type { ReactNode } from 'react';
-import type { AutomationExplanation, Plan, RouteDecision, Verification } from '../api/generated';
-import { useRead } from '../data/cache';
-import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations';
-import { ApprovalCard } from './Attention';
-import { SessionInspector } from './Control';
-import { ExecutionInspector, MissionInspector } from './Mission';
-import { KnowledgeInspector } from './World';
-import { Relations } from '../components/Relations';
-import { Details, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, useMe } from '../components/ui';
-import { firedText, inline, technical, words } from '../state/present';
-import { paths } from '../api/generated';
+import type { AutomationExplanation, Plan, RouteDecision, Verification } from '../api/generated.ts';
+import { useRead } from '../data/cache.ts';
+import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations.ts';
+import { ApprovalCard } from './Attention.tsx';
+import { SessionInspector } from './Control.tsx';
+import { ExecutionInspector, MissionInspector } from './Mission.tsx';
+import { KnowledgeInspector } from './World.tsx';
+import { Relations } from '../components/Relations.tsx';
+import { Details, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, useMe } from '../components/ui.tsx';
+import { firedText, inline, technical, words } from '../state/present.ts';
+import { paths } from '../api/generated.ts';
 
 const PATH: Record<string, (id: string) => string> = {
   plan: (id) => paths.getPlan(id),

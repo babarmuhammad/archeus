@@ -2,19 +2,19 @@
 // label; every disabled control says why; every command re-reads instead of
 // assuming its result.
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CoreError } from '../api/transport';
-import { canCommand, freshness, type Freshness } from '../data/connection';
-import { action, explain, keyAfter, retryable } from '../data/commands';
-import { store, useConn, useRead, type Snapshot } from '../data/cache';
-import { badge, inline, mentions, resourceLine, type Outcome } from '../state/present';
-import { objectHref } from '../nav/destinations';
-import { paths, api, type AccountList, type Digest, type Sync } from '../api/generated';
-import { send } from '../data/core';
-import { framesSlow, reducedMotion } from '../graph/loop';
-import { RowPulses } from '../state/rowpulse';
-import { Chips, type Chip } from '../state/chips';
-import { announce } from '../a11y/announce';
-import { timeline } from '../state/timeline';
+import { CoreError } from '../api/transport.ts';
+import { canCommand, freshness, type Freshness } from '../data/connection.ts';
+import { action, explain, keyAfter, retryable } from '../data/commands.ts';
+import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
+import { badge, inline, mentions, resourceLine, type Outcome } from '../state/present.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { paths, api, type AccountList, type Digest, type Sync } from '../api/generated.ts';
+import { send } from '../data/core.ts';
+import { framesSlow, reducedMotion } from '../graph/loop.ts';
+import { RowPulses } from '../state/rowpulse.ts';
+import { Chips, type Chip } from '../state/chips.ts';
+import { announce } from '../a11y/announce.ts';
+import { timeline } from '../state/timeline.ts';
 
 /** A state as glyph + label. When the state changes while on screen (never
  * because it first appeared) the glyph plays one 160 ms transform/opacity step

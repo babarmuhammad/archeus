@@ -7,7 +7,7 @@
 // P16 adds the connection's own signals as synthetic frames (§13.1): the
 // stream opened, it was lost, and a heartbeat — so every tab, leader or not,
 // knows whether what it shows is current.
-import { STREAM_PATH } from './generated';
+import { STREAM_PATH } from './generated.ts';
 
 export interface Frame {
   id?: number;

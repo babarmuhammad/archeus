@@ -1,15 +1,15 @@
 // Work (p16-design-gate §4.1, §6.1): every mission, grouped by what it waits
 // on; ideas; missions an automation started say so and link their run.
-import { paths, api, type Attention, type IdeaList, type Mission, type MissionList, type Status } from '../api/generated';
-import { useRead, type Snapshot } from '../data/cache';
-import { send } from '../data/core';
-import { objectHref } from '../nav/destinations';
-import { ago, present, statusLine } from '../state/present';
+import { paths, api, type Attention, type IdeaList, type Mission, type MissionList, type Status } from '../api/generated.ts';
+import { useRead, type Snapshot } from '../data/cache.ts';
+import { send } from '../data/core.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { ago, present, statusLine } from '../state/present.ts';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActionButton, ActivityChips, Changed, Empty, Fresh, Loadable, RefLabel, RowPulse, Section, StateBadge, thread, useChanged } from '../components/ui';
-import { pins } from '../state/pins';
-import { ideaSteps } from '../state/ideas';
-import { MissionActions } from './Mission';
+import { ActionButton, ActivityChips, Changed, Empty, Fresh, Loadable, RefLabel, RowPulse, Section, StateBadge, thread, useChanged } from '../components/ui.tsx';
+import { pins } from '../state/pins.ts';
+import { ideaSteps } from '../state/ideas.ts';
+import { MissionActions } from './Mission.tsx';
 
 const GROUPS: { id: string; title: string; classes: string[] }[] = [
   { id: 'needs', title: 'Needs you', classes: ['needs_you'] },

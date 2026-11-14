@@ -147,6 +147,12 @@ export async function redeemPairing(code: string, name: string, pin?: string): P
       ? 'ios'
       : 'web';
   const out = await api.pairRedeem(sender(), { code, platform, name: name || null, pin: pin || null });
-  await saveToken(out.token);
+  try {
+    await saveToken(out.token);
+  } catch (e) {
+    // Core issued the device but no client can hold its token: revoke it through itself
+    await api.revokeDevice(sender(out.token), out.device_id, { idempotency_key: newKey() }).catch(() => undefined);
+    throw e;
+  }
   return out.token;
 }
