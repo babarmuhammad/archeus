@@ -111,7 +111,7 @@ MUTATIONS = [
      [T + 'test_no_finding_quotes_a_control_or_hidden_character',
       T + 'test_the_install_report_quotes_no_control_character_from_a_path_or_a_file']),
     ('SK52', 'base64 wrapped onto lines is not one run', [(SCAN,
-     r"(?:[A-Za-z0-9+/]{40,}\n)*[A-Za-z0-9+/]+={0,2}", r"[A-Za-z0-9+/]+={0,2}")],
+     r"(?:[A-Za-z0-9+/]{40,}\r?\n)*[A-Za-z0-9+/]+={0,2}", r"[A-Za-z0-9+/]+={0,2}")],
      [T + 'test_base64_wrapped_at_76_columns_is_one_run']),
     ('SK53', 'a decoded MCP command is not linted', [(SCAN,
      "            out += _line_findings(' '.join(toks), at + 1)\n", '')],

@@ -74,7 +74,8 @@ def _path_segments(e):
             segs.add(part.lower())
             stem = os.path.splitext(part)[0].lower()
             segs.add(stem)
-    for part in str(e.get('module', '')).split('/'):
+    module = e.get('module')
+    for part in (module.split('/') if isinstance(module, str) else []):
         if part:
             segs.add(part.lower())
     return segs
@@ -133,7 +134,7 @@ def score_episodes(entries, index, query, top_k=EPISODE_TOP_K):
             s *= 1.15
         if s > 0:
             out.append((s, e))
-    out.sort(key=lambda x: (-x[0], x[1].get('ended_at', '')))
+    out.sort(key=lambda x: (-x[0], x[1].get('ended_at') or ''))
     return out[:top_k]
 
 
@@ -183,12 +184,14 @@ def score_entities(mem, index, query, path_hints=()):
             lex.append((kw, k))
         if seg_hit:
             path.append((seg_hit, k))
-        if e.get('rank', 0):
-            rank.append((e['rank'], k))
+        rk = e.get('rank')
+        if isinstance(rk, (int, float)) and rk:
+            rank.append((rk, k))
         if e.get('type') == 'lesson':
             # confidence finally matters: it was recorded and never once read
             # by the scorer, while every lesson got the same flat bonus
-            lesson.append((float(e.get('confidence') or 0.5), k))
+            conf = e.get('confidence') or 0.5
+            lesson.append((float(conf) if isinstance(conf, (int, float)) else 0.5, k))
 
     fused = [0.0] * len(cand)
     for name, ranked in (('lexical', lex), ('path', path),
@@ -259,15 +262,18 @@ def render_context(scored, mem, budget_tokens, episodes=()):
     included = []
     lessons = []
     for s, e in scored:
+        summary = ' '.join(str(e.get('summary') or '').split())
         if e.get('type') == 'lesson':
-            line = f"! {e.get('name')}: {e.get('summary', '')}".rstrip()
+            line = f"! {e.get('name')}: {summary}".rstrip()
         else:
             files = ', '.join((e.get('source_files') or [])[:2])
-            line = (f"{e.get('module', '')}/{e.get('name')} ({e.get('type', '')}): "
-                    f"{e.get('summary', '')}" + (f" [files: {files}]" if files else ''))
+            line = (f"{e.get('module') or ''}/{e.get('name')} ({e.get('type', '')}): "
+                    f"{summary or '(no summary)'}" + (f" [files: {files}]" if files else ''))
         # +1 for the newline this line will be joined with — the estimate
         # ignored them, so the rendered text ran over the budget it was cut to
         cost = tokens_estimate(line) + 1
+        if e.get('type') == 'lesson' and not lessons:
+            cost += tokens_estimate('LESSONS:') + 1
         if used + cost > budget_tokens:
             # FIT, don't truncate. `break` meant one long summary discarded
             # every smaller, lower-ranked item behind it — the budget bought
@@ -286,6 +292,8 @@ def render_context(scored, mem, budget_tokens, episodes=()):
         if r.get('source') in inc and r.get('target') in inc:
             rl = f"{r['source']} -{r.get('rel', 'relates')}-> {r['target']}"
             cost = tokens_estimate(rl) + 1
+            if not rel_lines:
+                cost += tokens_estimate('Relations:') + 1
             if used + cost > budget_tokens:
                 continue
             used += cost
@@ -308,10 +316,13 @@ def render_context(scored, mem, budget_tokens, episodes=()):
         elif e.get('tool_errors'):
             bad = ' — %d tool error%s' % (e['tool_errors'],
                                           '' if e['tool_errors'] == 1 else 's')
+        summary = ' '.join(str(e.get('summary') or '').split())
         el = ('~ %s%s%s%s' % (when, ': ' if when else '',
-                              e.get('summary') or '(no summary)', bad)
+                              summary or '(no summary)', bad)
               + (' [files: %s]' % files if files else ''))
         cost = tokens_estimate(el) + 1
+        if not ep_lines:
+            cost += tokens_estimate('PAST SESSIONS:') + 1
         if used + cost > budget_tokens:
             continue
         used += cost
@@ -381,7 +392,7 @@ def fold_hits(project_path, proj_folder, mem):
         return False
     counts = {}
     try:
-        with open(p, encoding='utf-8', errors='replace') as f:
+        with open(p, encoding='utf-8-sig', errors='replace') as f:
             for line in f:
                 raw = line.rstrip('\n')
                 if raw.strip():
@@ -411,6 +422,7 @@ def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
     previews (TUI and GUI) are opened repeatedly on the same query.
     """
     mem = memory.load_memory(project_path, proj_folder)
+    mem = dict(mem, entities=[e for e in mem.get('entities') or [] if isinstance(e, dict)])
     if not mem.get('entities') or not (query or '').strip():
         return {'text': '', 'tokens': 0, 'items': [], 'empty': True}
     index = build_index(mem)
