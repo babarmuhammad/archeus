@@ -15,6 +15,11 @@ from .claude_md import scaffold_claude_md, ai_scaffold_claude_md
 from .system_prompt import edit_system_prompt
 
 
+def _tag_list(v):
+    v = v if isinstance(v, list) else [v] if v else []
+    return [str(t) for t in v]
+
+
 #: THE inventory of this screen. Everything a key does is here once, and both
 #: places the user discovers it — the `/` palette and the help screen — are
 #: generated from it.
@@ -393,8 +398,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 mark = _status_mark(status_of[cfg].get(sid))
                 if mark:
                     disp += f"  {mark}"
-            tg = tags_map.get(sid)
-            tg = tg if isinstance(tg, list) else [tg] if tg else []
+            tg = _tag_list(tags_map.get(sid))
             if tg:
                 disp += f"  {C_SRCH}#{render.clean(' #'.join(map(str, tg)))}{C_RESET}"
             if acct_name:
@@ -666,7 +670,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         elif ev[0] == 'char' and ev[1] == 't' and cur_sid and not show_archived:
             tags = load_tags(proj_folder)
-            cur = ', '.join(tags.get(cur_sid, []))
+            cur = ', '.join(_tag_list(tags.get(cur_sid)))
             v = text_input("Tags (comma-separated):", default=cur)
             if v is not None:
                 newtags = [t.strip() for t in v.split(',') if t.strip()]
