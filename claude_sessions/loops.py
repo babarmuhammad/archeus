@@ -159,7 +159,7 @@ def _turns_since(jsonl, since):
         if obj.get('type') != 'assistant':
             continue
         ts = obj.get('timestamp') or ''
-        if not ts:
+        if not isinstance(ts, str) or not ts:
             continue
         try:
             import datetime as _dt

@@ -174,7 +174,7 @@ def _offer_stamp(sid):
 def offered_recently(sid):
     """True while this session's last offer is still inside the cool-down."""
     try:
-        return time.time() - os.path.getmtime(_offer_stamp(sid)) < OFFER_COOLDOWN
+        return 0 <= time.time() - os.path.getmtime(_offer_stamp(sid)) < OFFER_COOLDOWN
     except OSError:
         return False
 
