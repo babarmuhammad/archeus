@@ -44,6 +44,7 @@ from http.server import BaseHTTPRequestHandler
 from . import config as _c
 from . import netsafe
 from . import proxy_base as _proxy
+from .omniroute import _without_userinfo
 
 netsafe.install()
 
@@ -78,7 +79,7 @@ def _marker_path():
 #: Anthropic has taken enforcement action against elsewhere. It costs nothing to
 #: refuse, and refusing here means nobody can later "generalize" this module into
 #: that without deleting a line that says why.
-_FORBIDDEN_HOSTS = ('api.anthropic.com', 'claude.ai', 'www.anthropic.com')
+_FORBIDDEN_HOSTS = ('anthropic.com', 'claude.ai')
 
 _warned = set()
 _print_lock = threading.Lock()
@@ -95,17 +96,21 @@ def base_url(prof):
 def target_error(url):
     """'' when *url* is a usable upstream, else why not. Checked at startup so a
     misconfiguration is a refusal to run, not a session that dies mid-turn."""
-    host = (urllib.parse.urlsplit(url or '').hostname or '').lower()
+    if not isinstance(url, str):
+        return 'no gateway target configured'
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    if host.endswith('.'):
+        host = host[:-1]
     if not host:
         return 'no gateway target configured'
-    if host in _FORBIDDEN_HOSTS or host.endswith('.anthropic.com'):
+    if any(host == d or host.endswith('.' + d) for d in _FORBIDDEN_HOSTS):
         return ('refusing to target %s — the gateway forwards your own provider '
                 'credential and must never impersonate the Anthropic client' % host)
     return ''
 
 
 def ensure_running(prof):
-    if not prof:
+    if not isinstance(prof, dict) or not prof:
         return False, 'no provider profile'
     why = target_error(prof.get('gateway_target_base_url'))
     if why:
@@ -422,7 +427,11 @@ def serve_cli(port, pid=''):
               % (pid or '(active)'))
         return 1
     _SERVING = prof['id']
-    port = int(port or _c.gateway_port_of(prof))
+    try:
+        port = int(port or _c.gateway_port_of(prof))
+    except ValueError:
+        _emit('archeus gateway: port %r is not a number' % (port,))
+        return 1
     why = target_error(prof.get('gateway_target_base_url'))
     if why:
         _emit('archeus gateway: %s' % why)
@@ -435,7 +444,7 @@ def serve_cli(port, pid=''):
     _daemon(prof).write_lock(port)
     _emit('')
     _emit('archeus gateway  :%d  %s -> %s (openai-chat)'
-          % (port, prof.get('name') or '?', prof.get('gateway_target_base_url')))
+          % (port, prof.get('name') or '?', _without_userinfo(prof.get('gateway_target_base_url'))))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -520,7 +529,8 @@ class _Handler(BaseHTTPRequestHandler):
     # ── upstream ──
 
     def _upstream_call(self, body, prof):
-        url = ((prof or {}).get('gateway_target_base_url') or '').rstrip('/') + '/chat/completions'
+        base = urllib.parse.urlsplit((prof or {}).get('gateway_target_base_url') or '')
+        url = base._replace(path=base.path.rstrip('/') + '/chat/completions').geturl()
         payload = json.dumps(to_openai_request(body)).encode('utf-8')
         req = urllib.request.Request(url, data=payload, method='POST')
         req.add_header('Content-Type', 'application/json')
@@ -533,10 +543,11 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             with self._upstream_call(body, prof) as r:
                 data = json.loads(r.read().decode('utf-8', 'replace') or '{}')
+            reply = to_anthropic_response(data, body.get('model') or '')
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': 'gateway upstream: %s' % e}})
-        _proxy.write_json(self, 200, to_anthropic_response(data, body.get('model') or ''))
+        _proxy.write_json(self, 200, reply)
 
     def _stream(self, body, prof):
         try:

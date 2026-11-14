@@ -124,31 +124,18 @@ def test_a_url_without_a_host_is_the_no_target_refusal(url):
     assert gateway.target_error(url) == 'no gateway target configured'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: gateway.py:101 the denylist misses the bare '
-                          'anthropic.com domain (only .anthropic.com suffixes match)')
 def test_bare_anthropic_domain_is_refused():
     assert 'refusing' in gateway.target_error('https://anthropic.com/v1')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: gateway.py:98-101 a trailing-dot FQDN '
-                          '(api.anthropic.com.) resolves to the same host but is '
-                          'not in _FORBIDDEN_HOSTS and does not end with .anthropic.com')
 def test_a_trailing_dot_fqdn_is_refused():
     assert 'refusing' in gateway.target_error('https://api.anthropic.com./v1')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: gateway.py:101 only the exact host claude.ai is '
-                          'denied; a subdomain such as sub.claude.ai is accepted')
 def test_a_claude_ai_subdomain_is_refused():
     assert 'refusing' in gateway.target_error('https://sub.claude.ai/v1')
 
 
-@pytest.mark.xfail(strict=True, raises=(AttributeError, TypeError),
-                   reason='defect: gateway.py:98 a non-string gateway_target_base_url '
-                          'from a hand-edited config raises instead of returning a refusal')
 def test_a_non_string_target_is_a_refusal_not_a_crash():
     assert gateway.target_error(5) != ''
 
@@ -206,10 +193,6 @@ def test_stop_running_returns_the_daemon_stop_result(monkeypatch):
     assert d.stopped == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason='defect: gateway.py:110 a non-dict profile (a bare string or list '
-                      'in a hand-edited config) raises AttributeError at prof.get '
-                      'instead of returning (False, reason)')
 def test_a_non_dict_profile_is_a_refusal_not_a_crash(monkeypatch):
     monkeypatch.setattr(gateway, '_daemon', lambda prof: _Daemon())
     ok, msg = gateway.ensure_running('not-a-profile')
@@ -230,16 +213,10 @@ def test_a_string_port_is_read_as_its_integer():
     assert gateway.base_url({'port': '8100'}) == 'http://127.0.0.1:8101'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: config.py:665 a negative stored port is accepted, '
-                          'giving 127.0.0.1:-4 instead of the default port')
 def test_a_negative_port_falls_back_to_the_default():
     assert gateway.base_url({'port': -5}) == gateway.base_url({})
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: config.py:665 a bool port is read as the integer '
-                          '1 (port 2 after +1), not refused or defaulted')
 def test_a_boolean_port_falls_back_to_the_default():
     assert gateway.base_url({'port': True}) == gateway.base_url({})
 
@@ -322,19 +299,11 @@ def test_an_empty_port_uses_the_profile_port(serve):
     assert serve.bound == [9001]
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason='defect: gateway.py:425 a non-numeric port raises ValueError '
-                          'outside the try block, instead of the refusal-and-return-1 '
-                          'every other serve_cli branch uses')
 def test_a_non_numeric_port_is_a_refusal_not_a_crash(serve):
     assert gateway.serve_cli('abc', 'p1') == 1
     assert serve.bound == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: gateway.py:438 the startup banner prints the full '
-                          'target URL, so a userinfo password in '
-                          'gateway_target_base_url is written to stdout')
 def test_the_banner_does_not_echo_a_userinfo_password(serve):
     serve.profiles['p1']['gateway_target_base_url'] = 'https://svc:SYNTH-PASS-002@models.example.test/v1'
     assert gateway.serve_cli(8101, 'p1') == 0
@@ -380,10 +349,6 @@ def test_a_trailing_slash_on_the_base_is_not_doubled(monkeypatch):
     assert seen[0][0].full_url == 'https://models.example.test/v1/chat/completions'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: gateway.py:523 the path is appended after any query '
-                          'or fragment in the base URL, so an Azure-style '
-                          'https://host/v1?api-version=x base sends to ...?api-version=x/chat/completions')
 def test_a_query_in_the_base_keeps_the_path_before_it(monkeypatch):
     seen = _capture_urlopen(monkeypatch)
     prof = dict(PROF, gateway_target_base_url='https://models.example.test/v1?api-version=2')
@@ -456,10 +421,6 @@ def test_an_upstream_http_error_body_carries_its_reason_not_the_key(monkeypatch)
     assert 'PROFILE-KEY' not in json.dumps(_body(h))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: gateway.py:539 to_anthropic_response runs outside the '
-                          'try at 534-538, so a non-object upstream JSON raises out of '
-                          '_once instead of answering the 502 the rest of the path uses')
 def test_a_non_object_upstream_reply_is_a_502(monkeypatch):
     _capture_urlopen(monkeypatch, reply=b'[1, 2]')
     h = _handler()
