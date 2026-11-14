@@ -129,7 +129,7 @@ _latch = (0.0, {})
 def _latch_read():
     global _latch
     now = time.time()
-    if now - _latch[0] < _LATCH_TTL:
+    if 0 <= now - _latch[0] < _LATCH_TTL:
         return _latch[1]
     try:
         from . import jsonstore
