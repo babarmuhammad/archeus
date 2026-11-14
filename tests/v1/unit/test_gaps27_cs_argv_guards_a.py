@@ -122,9 +122,6 @@ def test_numeric_session_name_renders_as_header_text(world, monkeypatch):
         assert f.readline() == '# Prior session context — 12345\n'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/context_inject.py:188 a settings model starting with '-' is "
-    "appended as the element after --model; launch.py:152 _value() refuses it"))
 def test_inject_model_from_settings_never_starts_with_dash(world):
     world.settings['default_model'] = DASH
     _run_inject(world)
@@ -132,10 +129,6 @@ def test_inject_model_from_settings_never_starts_with_dash(world):
     assert not [v for v in _values_after(args, '--model') if v.startswith('-')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/context_inject.py:190 a settings permission starting with '-' "
-    "is appended after --permission-mode; config.effective_perm passes it through "
-    "and launch.py:186 _value() refuses it"))
 def test_inject_permission_from_settings_never_starts_with_dash(world):
     world.settings['default_permission'] = DASH
     _run_inject(world)
@@ -143,9 +136,6 @@ def test_inject_permission_from_settings_never_starts_with_dash(world):
     assert not [v for v in _values_after(args, '--permission-mode') if v.startswith('-')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:3317 a settings model starting with '-' is appended "
-    "after --model in api_inject_launch; launch.py:152 _value() refuses it"))
 def test_gui_inject_model_from_settings_never_starts_with_dash(world):
     world.settings['default_model'] = DASH
     _gui_inject(world)
@@ -153,10 +143,6 @@ def test_gui_inject_model_from_settings_never_starts_with_dash(world):
     assert not [v for v in _values_after(args, '--model') if v.startswith('-')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:3319 a settings permission starting with '-' is "
-    "appended after --permission-mode in api_inject_launch; launch.py:186 _value() "
-    "refuses it"))
 def test_gui_inject_permission_from_settings_never_starts_with_dash(world):
     world.settings['default_permission'] = DASH
     _gui_inject(world)

@@ -3336,10 +3336,14 @@ def api_inject_launch(q, body):
                    f"background, then continue from where the user picks up.")
         args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)
-    if model:
-        args += ['--model', model]
-    if perm:
-        args += ['--permission-mode', perm]
+    from .launch import _value
+    try:
+        if model:
+            args += ['--model', _value('model', model)]
+        if perm:
+            args += ['--permission-mode', _value('permission mode', perm)]
+    except RuntimeError as e:
+        return {'ok': False, 'error': str(e)}
     sp = os.path.join(target_folder, 'system-prompt.txt')
     if os.path.isfile(sp):
         args += ['--system-prompt-file', sp]
