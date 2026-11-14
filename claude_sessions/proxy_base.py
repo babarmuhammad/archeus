@@ -127,7 +127,8 @@ class Daemon:
                 fresh = data and time.time() - (data.get('started') or 0) < READY_TIMEOUT
                 if fresh or (data and pid_alive(data.get('pid')) is True):
                     return False        # someone else is on it; go wait
-                self.clear_lock()       # stale claim from a dead run — retry once
+                if self.read_lock() == data:     # a claim written since our read is not ours
+                    self.clear_lock()            # stale claim from a dead run — retry once
                 continue
             except Exception:
                 return True             # can't lock at all; better to spawn than not
@@ -184,7 +185,7 @@ class Daemon:
             return _ok()
 
         data = self.read_lock()
-        if data and pid_alive(data.get('pid')) is True and int(data.get('port', 0)) == port:
+        if data and pid_alive(data.get('pid')) is True and str(data.get('port')) == str(port):
             # Alive but not answering the marker yet — give it a moment.
             deadline = time.time() + 5
             while time.time() < deadline:
@@ -303,10 +304,11 @@ def guard(handler, key, marker_path, label):
                 it to the session as ANTHROPIC_AUTH_TOKEN, which Claude Code
                 sends as `Authorization: Bearer`.
     """
-    host = (handler.headers.get('Host') or '').strip().lower()
+    hosts = handler.headers.get_all('Host') or ['']
+    host = hosts[0].strip().lower()
     port = handler.server.server_address[1]
-    if host not in ('127.0.0.1:%d' % port, 'localhost:%d' % port,
-                    '[::1]:%d' % port):
+    if len(hosts) > 1 or host not in ('127.0.0.1:%d' % port, 'localhost:%d' % port,
+                                      '[::1]:%d' % port):
         return deny(handler, label, 'bad host')
     for h in ('Origin', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Referer'):
         if handler.headers.get(h):
@@ -331,10 +333,10 @@ def deny(handler, label, why):
     # surfaces as an RST the client sees instead of the 403, intermittently and
     # depending on timing. Draining costs a read of an already-buffered body and
     # makes the refusal arrive reliably.
-    try:
-        n = int(handler.headers.get('Content-Length') or 0)
-    except ValueError:
-        n = 0
+    cl = handler.headers.get('Content-Length') or ''
+    n = int(cl) if cl.isascii() and cl.isdigit() else 0
+    if 'chunked' in (handler.headers.get('Transfer-Encoding') or '').lower():
+        handler.close_connection = True     # no length to drain: do not reuse the socket
     if 0 < n <= 1 << 20:
         try:
             handler.rfile.read(n)
