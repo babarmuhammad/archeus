@@ -24,6 +24,7 @@ _KINDS = ('preference', 'correction', 'decision')
 #: is why this feature sat empty.
 MIN_PROJECTS = 2
 MIN_PROJECTS_UNREVIEWED = 3
+_LIVE_STATUS = ('approved', 'pinned', 'pending')
 #: token overlap above which two lessons are the same rule. `_candidates` and
 #: `pin_convention` MUST agree — pinning is meant to pin exactly what the
 #: clustering counted, and a second copy of this number is how they stop
@@ -93,9 +94,14 @@ def _actual(enc, folder):
         return ''
 
 
+def _confidence(e):
+    c = e.get('confidence')
+    return c if isinstance(c, (int, float)) else 0
+
+
 def _load_graph(p):
     try:
-        with open(p, encoding='utf-8') as f:
+        with open(p, encoding='utf-8-sig') as f:
             d = json.load(f)
         return d if isinstance(d, dict) and d.get('entities') else None
     except Exception:
@@ -115,9 +121,10 @@ def _candidates():
             if e.get('type') != 'lesson' or e.get('kind') not in _KINDS:
                 continue
             status = e.get('status')
-            if status not in ('approved', 'pinned', 'pending'):
+            if status not in _LIVE_STATUS:
                 continue
-            summ = (e.get('summary') or '').strip()
+            summ = e.get('summary')
+            summ = summ.strip() if isinstance(summ, str) else ''
             if not summ:
                 continue
             tk = _tokens(summ)
@@ -126,11 +133,11 @@ def _candidates():
                 hit[2].add(key)
                 hit[3] = hit[3] or status == 'pinned'
                 hit[4] = hit[4] or status in ('approved', 'pinned')
-                hit[5] = max(hit[5], e.get('confidence') or 0)
+                hit[5] = max(hit[5], _confidence(e))
             else:
                 seen.append([tk, summ, {key}, status == 'pinned',
                              status in ('approved', 'pinned'),
-                             e.get('confidence') or 0])
+                             _confidence(e)])
     out = []
     for _tk, summ, projs, pinned, reviewed, conf in seen:
         n = len(projs)
@@ -191,6 +198,8 @@ def pin_convention(text):
         for e in g.get('entities', []):
             if e.get('type') != 'lesson' or e.get('kind') not in _KINDS:
                 continue
+            if e.get('status') not in _LIVE_STATUS:
+                continue
             tk = _tokens(e.get('summary') or '')
             if _same_rule(tk, want) and e.get('status') != 'pinned':
                 e['status'] = 'pinned'
@@ -208,7 +217,7 @@ def build_block():
         return ''
     lines = ["## Conventions (archeus — learned across your projects)"]
     for c in convs:
-        line = f"- {c['text']}"
+        line = f"- {' '.join(c['text'].split())}"
         if tokens_estimate('\n'.join(lines + [line])) > MAX_TOKENS:
             break
         lines.append(line)
@@ -227,7 +236,8 @@ def sync_to_global(cfgdir=None):
     old = ''
     if os.path.isfile(global_claude_md):
         try:
-            old = open(global_claude_md, encoding='utf-8', errors='ignore').read()
+            with open(global_claude_md, encoding='utf-8', newline='') as f:
+                old = f.read()
         except Exception:
             return False   # its text is unknown: not ours to replace
     start, end = old.find(_CONV_START), old.find(_CONV_END)
