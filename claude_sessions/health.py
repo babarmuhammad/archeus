@@ -264,10 +264,15 @@ def propose_allowlist(project_path, proj_folder):
     sp = os.path.join(project_path, '.claude', 'settings.json')
     cur = {}
     if os.path.isfile(sp):
+        # an unreadable file is not an empty one: approving the diff would
+        # replace the user's settings with only the new rules
         try:
-            cur = json.load(open(sp, encoding='utf-8'))
-        except Exception:
-            cur = {}
+            with open(sp, encoding='utf-8-sig') as f:
+                cur = json.load(f)
+        except (OSError, ValueError):
+            return 0, 'could not read %s' % sp
+        if not isinstance(cur, dict) or not isinstance(cur.get('permissions') or {}, dict):
+            return 0, '%s is not a settings object' % sp
     allow = list((cur.get('permissions') or {}).get('allow') or [])
     new_rules = [f"Bash({w}:*)" for w, _c2 in cands
                  if f"Bash({w}:*)" not in allow]
