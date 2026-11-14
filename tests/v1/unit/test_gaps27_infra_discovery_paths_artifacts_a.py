@@ -5,10 +5,9 @@ Passing probes pin edge behaviour the existing suites leave open: a BOM, a trunc
 record, NaN and float fields in core.json, a whitespace LOCALAPPDATA, and the store's
 handling of a text input, a zero-byte or directory-shaped blob at an address.
 
-Strict xfails are source defects: a port no Core could listen on is accepted
-(discovery.py:127-128), a failed token write leaves a partial token readable
-(discovery.py:223-230), a relative LOCALAPPDATA is bound to the working directory
-(paths.py:71-72), and a linked mission directory is returned as a worktree (paths.py:133).
+The four source defects these probes found are fixed: a port no Core could listen on is
+refused (discovery.py), a failed token write keeps the old token (discovery.py), a relative
+LOCALAPPDATA is refused (paths.py), and a linked mission directory is refused (paths.py).
 
 Everything lives under tmp_path or a monkeypatched environment: no real home, no
 process, no socket. The symlink probe skips where a directory link needs privilege.
@@ -47,9 +46,6 @@ def test_read_core_json_fails_closed_on_unparseable_or_non_integer_fields(archeu
     assert discovery.read_core_json() is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/infra/discovery.py:127-128 read_core_json accepts any int port, so a port "
-    "outside 1-65535 is returned as a record and discover() calls that Core running"))
 @pytest.mark.parametrize('port', [0, -1, 65536, 70000], ids=['zero', 'negative', 'max-plus-one', 'large'])
 def test_read_core_json_refuses_a_port_no_core_could_listen_on(archeus_home, port):
     _write_core_json(json.dumps({'pid': 4242, 'create_time': 1, 'port': port}).encode())
@@ -84,10 +80,6 @@ class _OsWithHalfWrite:
         return _HalfWriteFile(os.fdopen(fd, *args, **kwargs))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/infra/discovery.py:223-230 write_local_token removes the token and then writes it "
-    "in place; a write that fails midway leaves a partial token that read_local_token "
-    "(:211-216) returns as the valid token"))
 def test_a_failed_token_write_never_leaves_a_partial_token_readable(archeus_home, monkeypatch):
     discovery.write_local_token('tok-old-value')
     monkeypatch.setattr(discovery, 'os', _OsWithHalfWrite())
@@ -103,18 +95,11 @@ def test_a_whitespace_localappdata_is_absent_and_takes_the_windows_default(tmp_p
     assert got == os.path.abspath(os.path.join(home, 'AppData', 'Local', 'Archeus'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/infra/paths.py:71-72 a relative LOCALAPPDATA is joined and then bound to the "
-    "working directory by abspath (:79), where a relative ARCHEUS_HOME is refused (:65-69)"))
 def test_a_relative_localappdata_is_refused_like_a_relative_archeus_home():
     with pytest.raises(ValueError):
         paths.archeus_home({'LOCALAPPDATA': 'relative-local', 'USERPROFILE': 'C:\\Users\\x'}, 'win32')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/infra/paths.py:133 _worktree returns the mission-ULID layout without the "
-    "_plain_dir check that guards the earlier layout at :129, so a link planted at "
-    "worktrees/<ULID> is returned as the mission worktree"))
 def test_a_linked_mission_directory_is_not_returned_as_a_worktree(archeus_home, tmp_path):
     prj, msn = ids.new_id('project'), ids.new_id('mission')
     outside = tmp_path / 'outside'
