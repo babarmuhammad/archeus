@@ -254,6 +254,13 @@ def fold(obj, s):
             _spend(p, s)
 
 
+def _tok(v):
+    try:
+        return max(0, int(float(v)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 #: Codex's five token fields, and what they mean next to Claude Code's four.
 #: `input_tokens` is the WHOLE prompt and `cached_input_tokens` the part of it
 #: that was served from cache — the binary names their difference
@@ -262,13 +269,6 @@ def fold(obj, s):
 #: `cache_create` stays 0 rather than being invented out of the difference.
 #: `reasoning_output_tokens` is a subset of `output_tokens`, not a sibling, so
 #: adding it would count the thinking twice.
-def _tok(v):
-    try:
-        return max(0, int(float(v)))
-    except (TypeError, ValueError, OverflowError):
-        return 0
-
-
 def _split(u):
     u = u or {}
     cr = _tok(u.get('cached_input_tokens'))
