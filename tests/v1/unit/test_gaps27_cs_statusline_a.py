@@ -52,18 +52,8 @@ def _settings(cfg, text):
 # ── wrong shapes on stdin ─────────────────────────────────────
 
 @pytest.mark.parametrize('payload', [
-    pytest.param({'workspace': 'not-a-dict', 'context_window': {'used_percentage': 72}},
-                 marks=pytest.mark.xfail(
-                     strict=True, raises=AttributeError,
-                     reason='defect: statusline.py:405-406 calls .get on workspace, so a '
-                            'string workspace raises out of render_rows; the module promises '
-                            'failure degrades to a shorter line (docstring, lines 17-20)')),
-    pytest.param({'model': 'Opus 5', 'context_window': {'used_percentage': 72}},
-                 marks=pytest.mark.xfail(
-                     strict=True, raises=AttributeError,
-                     reason='defect: statusline.py:407-408 calls .get on model, so a '
-                            'string model raises out of render_rows; the module promises '
-                            'failure degrades to a shorter line (docstring, lines 17-20)')),
+    {'workspace': 'not-a-dict', 'context_window': {'used_percentage': 72}},
+    {'model': 'Opus 5', 'context_window': {'used_percentage': 72}},
 ], ids=['workspace-string', 'model-string'])
 def test_a_non_dict_section_does_not_drop_the_rest_of_the_line(payload):
     """statusline.py:405-408 read workspace, cwd and model with bare .get calls,
@@ -97,15 +87,7 @@ def test_non_string_model_and_cwd_render_without_raising():
 
 # ── NaN, inf and negative numbers ─────────────────────────────
 
-@pytest.mark.parametrize('bad', [
-    pytest.param(float('nan'), marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason='defect: statusline.py:370 tests cost <= 0 only, so NaN passes and '
-               'prints "$nan" (json.loads accepts the NaN literal)')),
-    pytest.param(float('inf'), marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason='defect: statusline.py:370 accepts +inf and prints "$inf"')),
-], ids=['nan', 'inf'])
+@pytest.mark.parametrize('bad', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_a_non_finite_cost_is_not_printed(bad):
     assert sl._cost_bit({'cost': {'total_cost_usd': bad}}) == ''
 
@@ -117,29 +99,17 @@ def test_a_negative_context_percentage_is_clamped_to_zero():
     assert '-' not in out, out
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:209 min(100.0, nan) returns 100.0, so a NaN '
-           'context percentage is drawn as a full red meter')
 def test_a_nan_context_percentage_is_not_drawn_as_full():
     out = _plain(sl._context_bit({'context_window': {'used_percentage': float('nan')}}))
     assert '100%' not in out, out
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:205-206 accepts bool as a number in the token '
-           'fallback; True/True gives 100% (line 203 refuses bools for the percentage)')
 def test_boolean_token_counts_are_not_a_context_reading():
     out = _plain(sl._context_bit({'context_window': {
         'total_input_tokens': True, 'context_window_size': True}}))
     assert '100%' not in out, out
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:264 int(nan) raises inside the loop, and the '
-           'try at 255/266 drops the whole list, so a NaN 5h window also loses 7d')
 def test_a_nan_five_hour_window_does_not_hide_the_seven_day_one():
     out = [_plain(s) for s in sl._limit_bits({'rate_limits': {
         'five_hour': {'used_percentage': float('nan')},
@@ -147,10 +117,6 @@ def test_a_nan_five_hour_window_does_not_hide_the_seven_day_one():
     assert any('7d 50%' in s for s in out), out
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:262-264 prints a negative plan-window percentage '
-           'as-is; _context_bit clamps the same kind of value at 209')
 def test_a_negative_limit_percentage_is_not_printed():
     out = [_plain(s) for s in sl._limit_bits({'rate_limits': {
         'five_hour': {'used_percentage': -20}}})]
@@ -159,11 +125,6 @@ def test_a_negative_limit_percentage_is_not_printed():
 
 # ── terminal control characters in echoed fields ──────────────
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:394 neutralises only \\n and \\r; render.clean '
-           '(render.py:41-49) strips escapes and controls and is unused here, though '
-           'health.py:94 uses it for the same job')
 @pytest.mark.parametrize('payload', [
     {'model': {'display_name': 'Opus' + _PWN}},
     {'output_style': {'name': 'learn' + _PWN}},
@@ -176,9 +137,6 @@ def test_terminal_control_in_a_payload_field_never_reaches_the_row(payload):
     assert '\x1b]0;pwned' not in sl.render(payload)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:170 echoes the repo folder name unescaped')
 def test_terminal_control_in_a_repo_folder_name_is_neutralised(monkeypatch, tmp_path):
     monkeypatch.setattr(repos, 'owner_of', lambda p: '/fake/proj' + _PWN)
     monkeypatch.setattr(repos, 'state', lambda root, refresh=False: {
@@ -187,10 +145,6 @@ def test_terminal_control_in_a_repo_folder_name_is_neutralised(monkeypatch, tmp_
     assert '\x1b]0;pwned' not in out, repr(out)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:172 prints the branch name unescaped; trunc keeps '
-           'escape codes, so a control sequence in it passes through')
 def test_terminal_control_in_a_branch_name_is_neutralised(monkeypatch, tmp_path):
     monkeypatch.setattr(repos, 'owner_of', lambda p: '/fake/proj')
     monkeypatch.setattr(repos, 'state', lambda root, refresh=False: {
@@ -239,10 +193,6 @@ def test_a_truncated_coloured_row_keeps_every_escape_whole(monkeypatch):
     pytest.param('a-string', id='string'),
     pytest.param(['list'], id='list'),
 ])
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: statusline.py:559 calls .get on statusLine, so a non-dict value '
-           'raises out of install instead of refusing like a foreign command does')
 def test_install_refuses_a_non_dict_statusline_without_raising(tmp_path, foreign):
     p = _settings(tmp_path / 'acct', json.dumps({'statusLine': foreign}))
     before = p.read_text(encoding='utf-8')
@@ -251,10 +201,6 @@ def test_install_refuses_a_non_dict_statusline_without_raising(tmp_path, foreign
     assert p.read_text(encoding='utf-8') == before
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: statusline.py:483 (reached from remove at 574) calls .get on '
-           'statusLine, so a non-dict value raises out of remove')
 def test_remove_with_a_non_dict_statusline_does_not_raise(tmp_path):
     _settings(tmp_path / 'acct', json.dumps({'statusLine': 'a-string'}))
     ok, _ = sl.remove(str(tmp_path / 'acct'))
@@ -309,10 +255,6 @@ def test_uninstall_leaves_a_foreign_statusline_untouched(tmp_path):
     assert p.read_text(encoding='utf-8') == text
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:560 treats any command containing the substring '
-           '"claude_sessions" as ours, so a user script under such a path is overwritten')
 def test_install_refuses_a_foreign_command_that_only_mentions_claude_sessions(tmp_path):
     cfg = tmp_path / 'acct'
     foreign = '/home/u/work/claude_sessions/my_line.sh'
@@ -322,10 +264,6 @@ def test_install_refuses_a_foreign_command_that_only_mentions_claude_sessions(tm
     assert foreign in p.read_text(encoding='utf-8')
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: statusline.py:483 is a substring match on "claude_sessions", so '
-           'remove deletes a user command that only mentions the package path')
 def test_uninstall_does_not_remove_a_foreign_command_that_mentions_claude_sessions(tmp_path):
     cfg = tmp_path / 'acct'
     foreign = '/home/u/work/claude_sessions/my_line.sh'
