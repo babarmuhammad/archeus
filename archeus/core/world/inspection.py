@@ -52,8 +52,8 @@ def path_key(path):
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
-def _read(path):
-    with open(path, encoding='utf-8', errors='replace') as f:
+def _read(path, encoding='utf-8'):
+    with open(path, encoding=encoding, errors='replace') as f:
         return f.read()
 
 
@@ -73,7 +73,7 @@ def head_revision(path):
     if _SHA.fullmatch(head):
         return head
     ref = head[4:].strip()
-    if head.startswith('ref:') and ref.startswith('refs/') and '\\' not in ref and not (
+    if head.startswith('ref:') and ref.startswith('refs/') and '\\' not in ref and ':' not in ref and not (
             {'', '..'} & set(ref.split('/')[1:])):
         common = gd
         try:
@@ -143,7 +143,7 @@ def norm_package(name):
 
 def _requirement(line, manifest):
     line = line.split('#', 1)[0].strip()
-    if not line or line.startswith('-'):
+    if not line or line.startswith('-') or re.match(r'[A-Za-z][A-Za-z0-9+.-]*://', line):
         return None
     m = _REQ_NAME.match(line)
     if not m:
@@ -156,7 +156,7 @@ def _pyproject(text):
     """`[project] dependencies = [...]` read with a regex, the same on every
     Python this package supports (3.10 has no tomllib, and two parsers would
     make an inspection depend on the interpreter)."""
-    sect = re.search(r'^\[project\]\s*$(.*?)(?=^\[|\Z)', text, re.M | re.S)
+    sect = re.search(r'^\[project\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
     if not sect:
         return []
     # a ']' inside a quoted item ("requests[security]") does not close the list
@@ -176,10 +176,10 @@ def _dependencies(root, notes):
             continue
         try:
             if name == 'pyproject.toml':
-                deps += _pyproject(_read(p))
+                deps += _pyproject(_read(p, 'utf-8-sig'))
             elif re.fullmatch(r'requirements.*\.txt', name):
-                deps += [d for d in (_requirement(ln, name) for ln in _read(p).splitlines())
-                         if d]
+                deps += [d for d in (_requirement(ln, name)
+                                     for ln in _read(p, 'utf-8-sig').splitlines()) if d]
             elif name == 'package.json':
                 data = json.loads(_read(p))
                 for key in ('dependencies', 'devDependencies'):
@@ -187,15 +187,22 @@ def _dependencies(root, notes):
                         deps.append({'name': norm_package(dep), 'spec': str(spec),
                                      'manifest': 'package.json'})
             elif name == 'Cargo.toml':
-                sect = re.search(r'^\[dependencies\]\s*$(.*?)(?=^\[|\Z)', _read(p), re.M | re.S)
+                text = _read(p, 'utf-8-sig')
+                sect = re.search(r'^\[dependencies\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
                 for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
                                             sect.group(1) if sect else '', re.M):
                     v = re.search(r'"([^"]+)"', rest)
                     deps.append({'name': norm_package(dep), 'spec': v.group(1) if v else '',
                                  'manifest': 'Cargo.toml'})
+                for dep, body in re.findall(
+                        r'^\[dependencies\.([A-Za-z0-9_-]+)\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)',
+                        text, re.M | re.S):
+                    v = re.search(r'^\s*version\s*=\s*"([^"]+)"', body, re.M)
+                    deps.append({'name': norm_package(dep), 'spec': v.group(1) if v else '',
+                                 'manifest': 'Cargo.toml'})
             elif name == 'go.mod':
                 for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
-                                           _read(p), re.M):
+                                           _read(p, 'utf-8-sig'), re.M):
                     deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})
         except (OSError, ValueError, AttributeError) as e:
             notes.append('%s could not be read: %s' % (name, e))
@@ -289,12 +296,12 @@ def diff(previous, payload, prev_obs=None, obs=None):
     if previous is None:
         return None
     before, after = set(previous['files']), set(payload['files'])
-    dep = lambda p: {d['name']: d['spec'] for d in p['dependencies']}
+    dep = lambda p: {(d.get('manifest'), d['name']): d['spec'] for d in p['dependencies']}
     db, da = dep(previous), dep(payload)
     out = {'files_added': len(after - before), 'files_removed': len(before - after),
-           'dependencies_added': sorted(set(da) - set(db)),
-           'dependencies_removed': sorted(set(db) - set(da)),
-           'dependencies_changed': sorted(k for k in set(da) & set(db) if da[k] != db[k])}
+           'dependencies_added': sorted({n for _, n in set(da) - set(db)}),
+           'dependencies_removed': sorted({n for _, n in set(db) - set(da)}),
+           'dependencies_changed': sorted({k[1] for k in set(da) & set(db) if da[k] != db[k]})}
     if prev_obs is not None and obs is not None:
         for k in ('test_commands', 'build_commands', 'agent_config', 'frameworks'):
             if list(prev_obs.get(k) or ()) != list(obs.get(k) or ()):

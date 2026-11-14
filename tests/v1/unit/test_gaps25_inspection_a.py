@@ -45,10 +45,6 @@ def _deps(root):
     return inspection._dependencies(str(root), [])
 
 
-@pytest.mark.xfail(strict=True, condition=os.name == 'nt',
-                   reason='inspection.py:85 os.path.join(gd, *ref.split("/")) with a ref segment '
-                          'like "Z:x" is drive-relative on Windows and escapes the gitdir; '
-                          ':76-77 guards "\\\\" and ".." but not a drive letter')
 def test_a_drive_letter_in_a_ref_never_reads_outside_the_gitdir(tmp_path, monkeypatch, no_git):
     gd = tmp_path / 'repo' / '.git'
     gd.mkdir(parents=True)
@@ -71,11 +67,6 @@ def test_a_drive_letter_in_a_ref_never_reads_outside_the_gitdir(tmp_path, monkey
     assert [p for p in reads if not os.path.normcase(p).startswith(prefix)] == []
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:181-182 _read keeps a UTF-8 BOM as U+FEFF, which is not '
-                          'whitespace to _REQ_NAME (:132), so the first requirement line is dropped '
-                          'with no note; pip reads BOM-prefixed requirement files '
-                          '(pip/_internal/req/req_file.py BOMS table)')
 def test_a_utf8_bom_requirements_file_keeps_its_first_dependency(tmp_path):
     _bytes(tmp_path, 'requirements.txt', b'\xef\xbb\xbfflask==2.0\nrequests>=2\n')
     assert _deps(tmp_path) == [
@@ -83,10 +74,6 @@ def test_a_utf8_bom_requirements_file_keeps_its_first_dependency(tmp_path):
         {'name': 'requests', 'spec': '>=2', 'manifest': 'requirements.txt'}]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:292-297 dep() builds a name-keyed dict, so two manifests '
-                          'with the same name collapse to the last one in sorted order; a change '
-                          'to the earlier manifest (pyproject.toml) is not reported')
 def test_a_dependency_moved_in_one_manifest_is_named_next_to_a_twin():
     before = {'files': [], 'dependencies': [
         {'name': 'flask', 'spec': '==2', 'manifest': 'pyproject.toml'},
@@ -97,30 +84,18 @@ def test_a_dependency_moved_in_one_manifest_is_named_next_to_a_twin():
     assert inspection.diff(before, after)['dependencies_changed'] == ['flask']
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:132 and :145-152: _REQ_NAME takes the URL scheme as a '
-                          'package name, so "https://..." becomes a dependency named "https" and '
-                          '"git+https://..." one named "git"')
 def test_a_url_requirement_is_not_a_dependency_named_after_its_scheme(tmp_path):
     _bytes(tmp_path, 'requirements.txt',
            b'https://example.com/pkg-1.0.tar.gz\ngit+https://example.com/y.git#egg=y\nclick>=8\n')
     assert [d['name'] for d in _deps(tmp_path)] == ['click']
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:159 anchors "[project]" with \\s*$, so a comment after '
-                          'the table header ("[project]  # core") hides every dependency; TOML '
-                          'allows a comment after a table header')
 def test_a_project_header_with_a_comment_still_holds_the_dependencies(tmp_path):
     _bytes(tmp_path, 'pyproject.toml',
            b'[project]  # core\nname = "x"\ndependencies = ["flask==2"]\n')
     assert _deps(tmp_path) == [{'name': 'flask', 'spec': '==2', 'manifest': 'pyproject.toml'}]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:190-195 reads only inline "name = value" lines under '
-                          '[dependencies]; the [dependencies.NAME] table form is valid Cargo and '
-                          'is dropped with no note')
 def test_a_cargo_dependency_written_as_its_own_table_is_a_dependency(tmp_path):
     _bytes(tmp_path, 'Cargo.toml', b'[package]\nname = "x"\n\n[dependencies.serde]\nversion = "1.0"\n')
     assert _deps(tmp_path) == [{'name': 'serde', 'spec': '1.0', 'manifest': 'Cargo.toml'}]
