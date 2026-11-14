@@ -24,6 +24,7 @@ call of a burst still gets through, and its error text latches the account so th
 rest of the burst skips with the real reason instead of repeating the failure.
 """
 
+import math
 import os
 import re
 import time
@@ -146,9 +147,12 @@ def _latch_get(key):
     if not isinstance(e, dict):
         return (0.0, False)
     try:
-        return (float(e.get('until') or 0), bool(e.get('window')))
+        until = float(e.get('until') or 0)
     except (TypeError, ValueError):
         return (0.0, False)
+    if not math.isfinite(until):
+        return (0.0, False)
+    return (min(until, time.time() + _OBSERVED_TTL), bool(e.get('window')))
 
 
 #: `_decided`, but across processes and keyed by SESSION rather than account.
@@ -168,7 +172,8 @@ OFFER_COOLDOWN = 600
 def _offer_stamp(sid):
     from . import store
     root = store.temp_root() or _c._TEMP
-    return os.path.join(root, 'archeus-rotate-%s.stamp' % (str(sid or 'nosid'))[:64])
+    token = re.sub(r'[^A-Za-z0-9_-]', '_', str(sid or ''))[:64] or 'nosid'
+    return os.path.join(root, 'archeus-rotate-%s.stamp' % token)
 
 
 def offered_recently(sid):
@@ -434,8 +439,22 @@ def reset():
     _latch = (0.0, {})
     try:
         os.remove(latch_file())
+        return True
+    except FileNotFoundError:
+        return True
     except OSError:
+        try:
+            _c.write_json_atomic(latch_file(), {})
+            return True
+        except Exception:
+            pass
+    try:
+        from . import events
+        events.record('quota', 'could not clear the account limit latch on disk',
+                      level='warn', detail='other processes may still see the limit')
+    except Exception:
         pass
+    return False
 
 
 def preflight(args, env=None):
@@ -466,7 +485,7 @@ def preflight(args, env=None):
     if (env or {}).get('ANTHROPIC_BASE_URL'):
         return env, ''
     try:
-        mode = (_c.load_settings().get('headless_quota') or 'prompt').strip()
+        mode = (_c.load_settings().get('headless_quota') or 'prompt').strip().lower()
     except Exception:
         mode = 'prompt'
     if mode == 'off':
