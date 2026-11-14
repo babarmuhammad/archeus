@@ -29,6 +29,7 @@ limit is recognised by the current product's `quota.is_limit_error`.
 """
 
 import os
+import re
 import uuid
 from dataclasses import replace
 
@@ -109,14 +110,15 @@ def normalise(raw):
             out.append({'type': 'limit', 'window': quota.is_window_limit(text), 'text': text})
         billed = raw.get('modelUsage')
         out.append({'type': 'result', 'summary': text[:2000], 'is_error': bool(raw.get('is_error')),
-                    'subtype': raw.get('subtype'), 'session_id': raw.get('session_id'),
+                    'subtype': raw.get('subtype'),
+                    'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None,
                     'usage': usage,
                     # the models the usage is attributed to (BILLED, ADR-0031 §6)
                     'billed': sorted(k for k in billed if isinstance(k, str))
                     if isinstance(billed, dict) else []})
     elif t == 'system':
         out.append({'type': 'system', 'subtype': raw.get('subtype'),
-                    'session_id': raw.get('session_id')})
+                    'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None})
     return out
 
 
@@ -159,6 +161,13 @@ class ClaudeCodeAdapter:
         path = os.path.join(base.ExecPaths(spec.execution_id).res, 'settings.json')
         hooks = {}
         if spec.hook_settings:
+            # the command runs under bash, cmd or pwsh, and no one escaping is right in all
+            # three: a part that double quotes cannot carry intact is refused, never mangled
+            # into a hook that does not run (a PreToolUse gate that fails open)
+            bad = [a for a in spec.hook_settings
+                   if re.search(r'["`$%\r\n]', a) or a.endswith('\\')]
+            if bad:
+                raise base.SpawnFailed('hook command part cannot be quoted safely: %r' % bad[0])
             cmd = ' '.join('"%s"' % a for a in spec.hook_settings)
             hooks = {'PreToolUse': [{'matcher': '*', 'hooks': [
                 {'type': 'command', 'command': cmd, 'timeout': HOOK_TIMEOUT_S}]}],
@@ -213,6 +222,8 @@ class ClaudeCodeAdapter:
 
     def start(self, spec):
         from claude_sessions.sessions import HEADLESS_MARK
+        if self._find() is None:
+            raise base.SpawnFailed('no claude binary found')
         session = spec.resume_ref or str(uuid.uuid4())
         spec = replace(spec, env=self._env(spec), prompt=spec.prompt + '\n\n' + HEADLESS_MARK)
         handle, child = base.spawn(spec, self.argv(spec, session))
