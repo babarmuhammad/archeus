@@ -30,10 +30,6 @@ def test_fmt_time_non_numeric_ts_is_question_mark():
     assert e._fmt_time(float('nan')) == '?'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'PREMISE events.py:212-213: _fmt_time catches only TypeError and ValueError, '
-    'so time.localtime raises OverflowError for inf, "inf" and 1e20 and it escapes '
-    'logs_screen; the function is meant to fall back to "?" for an unusable ts'))
 def test_fmt_time_huge_or_infinite_ts_is_question_mark():
     for ts in (float('inf'), 'inf', 1e20):
         assert e._fmt_time(ts) == '?', ts
