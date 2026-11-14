@@ -99,10 +99,6 @@ def test_crlf_server_lines_parse_into_clean_rows(monkeypatch):
 
 # ── 2. BOM ───────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/mcp.py:105 strip() does not remove '
-                          'U+FEFF (not whitespace), so a BOM on the first server line '
-                          'stays in the name')
 def test_bom_on_a_server_line_is_not_kept_in_the_name(monkeypatch):
     """mcp.py:105 strips whitespace only; '\\ufeff'.isspace() is False, so a BOM
     written by a tool in front of the first row leaks into the displayed name."""
@@ -119,10 +115,6 @@ def test_a_line_without_a_colon_is_dropped_not_listed(monkeypatch):
     assert _rows(monkeypatch, out) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/mcp.py:103-105 only checks that a '
-                          'colon is present, so a line that starts with ":" yields a '
-                          'row with an empty name')
 def test_a_line_starting_with_a_colon_is_not_an_empty_name_row(monkeypatch):
     """mcp.py:103-105: split(':')[0] of ': ✔ Connected' is '', and the row is kept
     with that empty name, which the menu then draws as a blank entry."""
@@ -181,10 +173,6 @@ def test_detail_pager_shows_mcp_get_output_verbatim(monkeypatch):
 
 # ── 8. control characters in a server name ───────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/mcp.py:105 keeps ESC and other control '
-                          'characters in the name, and the name is drawn in the menu '
-                          'and printed by global_claude_md_menu (mcp.py:226-245)')
 def test_an_escape_sequence_in_a_server_name_is_not_kept(monkeypatch):
     """mcp.py:105: the name is only stripped of whitespace, so an ESC sequence in
     the first field reaches the menu rows and the 'Written to ...' print, where
@@ -195,19 +183,15 @@ def test_an_escape_sequence_in_a_server_name_is_not_kept(monkeypatch):
 
 # ── 9. model reply that contains its own END marker ──────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/mcp.py:173-205 writes tools_doc, which '
-                          'is model output, without checking it for this server\'s END '
-                          'marker; the file is then not well formed and every later '
-                          'update of the block is refused')
 def test_a_doc_with_its_own_end_marker_does_not_stick_the_block(tmp_path, monkeypatch):
-    """mcp.py:173-205: the first write goes in (the marker is just text), but the
-    file now holds three markers, an odd count, so well_formed (mcp.py:195) refuses
-    every later rewrite of svc. The second update must succeed."""
+    """mcp.py:173-205: a body holding its own END marker is refused before the
+    write, so the file never gets an odd marker count and the next update of svc
+    still goes through."""
     path = str(tmp_path / 'CLAUDE.md')
     monkeypatch.setattr(_c, 'global_claude_md_for', lambda cfgdir=None: path)
     doc = '| tool |\n<!-- MCP:svc:END -->\n| after |'
-    assert mcp_mod.update_global_claude_md_mcp('svc', doc) is True
+    assert mcp_mod.update_global_claude_md_mcp('svc', doc) is False
+    assert not os.path.exists(path)
     assert mcp_mod.update_global_claude_md_mcp('svc', 'fresh doc') is True
 
 
