@@ -141,6 +141,7 @@ class ExecutionManager:
                 log.info('execution %s: lost a race: %s', e.id, err)
             except errors.WriterClosed:
                 raise
+        did += self._spend_caps(missions)
         did += self._orphans({e.id for e in live}, disarmed)
         if self.broker is not None:
             # every end path, the e-stop included, without each one remembering: a
@@ -909,6 +910,23 @@ class ExecutionManager:
                 self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
                                    % (worst, pol.entity.allocation_pct))
                 did += 1
+        return did
+
+    def _spend_caps(self, missions):
+        """T-1101: an executing mission whose spend crossed its own cap is paused."""
+        did = 0
+        for m in missions.values():
+            if m.state != 'EXECUTING' or not set(m.resource_preferences or ()) & set(
+                    entities.SPEND_CAP_KEYS):
+                continue
+            with self.db.read() as r:      # the writer only for a mission that crossed
+                if resources.spend_over_cap(resources.mission_spend(r, m.id), m) is None:
+                    continue
+            try:
+                did += bool(self._do(resources.pause_over_cap, missions=self.missions,
+                                     mission_id=m.id)['paused'])
+            except errors.LOST_RACE:
+                pass
         return did
 
     # ── boot: adopt or reconcile (§15.3) ──

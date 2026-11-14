@@ -279,6 +279,50 @@ def ledger_totals(conn, account_id, today, now=None, counts=None):
             'complete': complete}
 
 
+def mission_spend(conn, mission_id):
+    """What a mission's executions consumed (T-1101), from their ledger rows. Tokens for
+    every account; cost only for an API-key account, since a subscription's cost is never
+    invented. A measure is None when nothing reported it, never 0. A sum of what was
+    reported is a lower bound, so a crossing it shows is real."""
+    tokens = cost = None
+    for ex in rows.where(conn, entities.Execution, mission_id=mission_id):
+        for led in rows.where(conn, entities.UsageLedger, execution_id=ex.entity.id):
+            e = led.entity
+            got = [v for v in (e.tokens_in, e.tokens_out) if v is not None]
+            if got:
+                tokens = (tokens or 0) + sum(got)
+            acc = rows.get(conn, entities.Account, e.account_id) if e.account_id else None
+            if acc is not None and acc.entity.auth_kind == 'api_key' and e.cost_usd is not None:
+                cost = (cost or 0) + e.cost_usd
+    return {'tokens': tokens, 'cost': None if cost is None else round(cost, 6)}
+
+
+def spend_over_cap(spend, mission):
+    """Why *mission*'s spend (from `mission_spend`) crossed a cap it set, or None. No cap,
+    and a measure nothing reported, never cross."""
+    rp = mission.resource_preferences or {}
+    for key, measure, unit in (('max_tokens', 'tokens', 'tokens'),
+                               ('max_cost_usd', 'cost', 'USD')):
+        cap, got = rp.get(key), spend[measure]
+        if cap is not None and got is not None and got >= cap:
+            return 'spend cap reached: %s of %s %s' % (got, cap, unit)
+    return None
+
+
+def pause_over_cap(tx, *, actor, missions, mission_id):
+    """T-1101: pause an EXECUTING mission whose spend crossed its cap, through the existing
+    `pause` edge, so its running work halts at a boundary like any pause. A mission that is
+    no longer EXECUTING is left alone: a cap pauses it once, and resume is the owner's."""
+    m = lifecycle.load(tx, entities.Mission, mission_id).entity
+    if m.state != 'EXECUTING':
+        return {'paused': False}
+    why = spend_over_cap(mission_spend(tx.conn, mission_id), m)
+    if why is None:
+        return {'paused': False}
+    missions.pause(tx, actor=actor, mission_id=mission_id, reason=why)
+    return {'paused': True, 'reason': why}
+
+
 # ── the snapshot (resource-router §5: everything a decision is made from) ──
 
 def _models(caps):
