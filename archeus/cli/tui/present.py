@@ -253,7 +253,8 @@ def edge_words(field, holder, rel=None):
     """An edge's words at the row holding its field, or at the row it names; a
     `Relation` row says its own `rel`."""
     if field.startswith('relations.'):
-        return str(rel) if holder else '%s (from)' % rel
+        rel = rel or field[len('relations.'):]
+        return rel if holder else '%s (from)' % rel
     w = EDGE_WORDS.get(field)
     return w[0 if holder else 1] if w else field
 
