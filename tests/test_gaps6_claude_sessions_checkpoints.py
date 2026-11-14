@@ -105,7 +105,7 @@ def test_edit_block_filter_handles_malformed_outer_content(monkeypatch):
 
     monkeypatch.setattr(transcripts, 'iter_json', records)
     assert c._edited_paths('synthetic') == ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']
-    assert seen == [{'prefilter': 'file_path'}]
+    assert seen == [{'prefilter': ('file_path', 'notebook_path')}]
 
 
 def test_repeated_paths_keep_first_touch_order(monkeypatch):
