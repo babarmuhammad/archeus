@@ -65,7 +65,6 @@ def _seams(monkeypatch, texts=(), confirm_answer=False):
     return prompts, flashes, confirms, saved
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: accounts.py:35 default row is active only for an empty setting, not for the default dir spelled out')
 def test_default_row_is_active_when_setting_is_the_default_dir_spelled_out(home):
     rows = accounts._accounts({'claude_config_dir': str(home / '.claude'),
                                'accounts': []})
@@ -75,7 +74,6 @@ def test_default_row_is_active_when_setting_is_the_default_dir_spelled_out(home)
         '(accounts.py:35 only tests for an empty setting)'
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason='defect: accounts.py:43 _resolved receives the int setting via same_account_dir (accounts.py:26-27); config.py:873 guards the same value')
 def test_non_string_config_dir_setting_does_not_crash_the_account_list(home, tmp_path):
     rows = accounts._accounts({'claude_config_dir': 5,
                                'accounts': [{'name': 'w', 'dir': str(tmp_path / 'w')}]})
@@ -83,7 +81,6 @@ def test_non_string_config_dir_setting_does_not_crash_the_account_list(home, tmp
     assert [r[0] for r in rows] == ['default', 'w']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason='defect: accounts.py:36 iterates a non-list accounts value; config.py:931 guards the same value')
 def test_non_list_accounts_setting_does_not_crash_the_account_list(home):
     rows = accounts._accounts({'claude_config_dir': '', 'accounts': 5})
 
