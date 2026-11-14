@@ -118,3 +118,13 @@ def where(conn, cls, **eq):
     if eq:
         sql += ' WHERE ' + ' AND '.join('%s = ?' % c for c in eq)
     return [decode(cls, r) for r in conn.execute(sql + ' ORDER BY rowid', tuple(eq.values()))]
+
+
+def where_not(conn, cls, column, values):
+    """Every row of *cls* whose promoted *column* is not one of *values*, oldest first."""
+    name = table(cls)
+    if column not in columns(conn, name):
+        raise LookupError('%s has no column %s' % (name, column))
+    sql = 'SELECT * FROM %s WHERE %s NOT IN (%s) ORDER BY rowid' % (
+        name, column, ', '.join('?' for _ in values))
+    return [decode(cls, r) for r in conn.execute(sql, tuple(values))]
