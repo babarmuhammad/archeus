@@ -127,19 +127,12 @@ def test_menu_one_row_terminal_still_selects(keys):
     assert ui.menu([('Alpha', 'a'), ('Beta', 'b')], 'PICK') == 'b'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:661 menu hands the label to render.row with no clean(); render.py:262-269 "
-    "row only strips ANSI on the selected path, so a newline in a label splits one item "
-    "into two terminal rows"))
 def test_menu_label_with_newline_draws_one_row(keys):
     keys.feed(('enter',))
     ui.menu([('one\ntwo', 'a')], 'PICK')
     assert not any('\n' in line for line in keys.frames[-1])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:661 menu passes a label with BEL or CR to render.row uncleaned; render.py:262-269 "
-    "keeps them, so the terminal rings or returns the cursor mid-row"))
 def test_menu_label_with_bell_and_carriage_return_is_inert(keys):
     keys.feed(('enter',))
     ui.menu([('a\x07b\rc', 'a')], 'PICK')
@@ -249,9 +242,6 @@ def test_multiselect_empty_items_enter_returns_empty_set(keys):
     assert ui.multiselect([], 'PICK') == set()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:398-399 multiselect builds the row from the raw label and passes it to "
-    "render.row with no clean(); a newline in the label splits the row, as at ui.py:661"))
 def test_multiselect_label_with_newline_draws_one_row(keys):
     keys.feed(('enter',))
     ui.multiselect([('one\ntwo', 'v')], 'PICK')
@@ -290,9 +280,6 @@ def test_pager_replacement_characters_render_as_text(keys):
     assert any('bad � bytes' in line for line in _plain(keys.frames[-1]))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1279 pager writes the raw line through render.fit; a bare carriage return "
-    "is not ANSI, survives the clip, and returns the cursor in the middle of the row"))
 def test_pager_bare_carriage_return_does_not_break_the_row(keys):
     keys.feed(('enter',))
     ui.pager(('A',), ['ok\rXX'])
@@ -315,9 +302,6 @@ def test_flash_long_message_is_clipped_to_the_row(keys, capsys, monkeypatch):
     assert render.disp_width(body) <= render.content_width() - 6
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:131 flash writes the message unchanged; a newline in it (an exception text "
-    "passed at accounts.py:410) puts the feedback on two lines"))
 def test_flash_message_with_newline_stays_on_one_line(keys, capsys):
     ui.flash('Could not open\nterminal', ok=False, secs=0)
     out = render.strip_ansi(capsys.readouterr().out).strip('\n')
