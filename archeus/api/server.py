@@ -309,6 +309,13 @@ class Handler(BaseHTTPRequestHandler):
             remote_host=host in self.api.origin.remote,
             credential_origin=credential_origin, tunnel_route=tunnel_route)
 
+    def _own_revoke(self, route):
+        """A device may revoke itself with its own token whatever its scopes:
+        giving up its own access cannot raise anyone's privilege (owner decision
+        14 Nov 2026). Revoking any other device still needs `admin`."""
+        return ((route.method, route.path) == ('POST', '/v1/devices/{id}/revoke')
+                and self.params.get('id') == self.principal['device_id'])
+
     def origin_holds(self):
         """A stream's re-check (S2): the connection's evidence is still valid and
         approved, and still passes the policy for this request's credential."""
@@ -465,7 +472,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.headers.get('Authorization'))
                 if self.principal is None:
                     raise Refused(401, 'unauthenticated')
-                if route.scope not in self.principal['scopes']:
+                if route.scope not in self.principal['scopes'] and not self._own_revoke(route):
                     raise Refused(403, 'scope_required', {'scope': route.scope})
                 host = self.headers.get('Host')
                 if self.principal['origin'] != 'paired':
