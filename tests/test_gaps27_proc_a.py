@@ -152,9 +152,6 @@ def test_which_never_searches_a_relative_path_entry_or_a_name_with_a_directory(m
     assert proc.which(os.path.join('relbin', 'claude'), path=str(tmp_path / 'relbin')) is None
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proc.py:383-386 os.makedirs("") raises '
-                          'for a bare log file name and the except sends the output to DEVNULL')
 def test_spawn_detached_keeps_the_log_when_it_is_a_bare_file_name(monkeypatch, tmp_path):
     seen = {}
 
