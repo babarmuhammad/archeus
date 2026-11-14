@@ -197,9 +197,6 @@ def test_key_without_at_and_with_two_ats_split_on_the_first_at(home):
     assert rows == {'solo': ('solo', ''), 'a@b@c': ('a', 'b@c')}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/plugins.py:182 and :185 str(None) turns a null '
-                          'version or gitCommitSha into the literal text "None" in the row')
 def test_null_version_and_sha_are_not_rendered_as_None(home):
     """plugins.py:182 and :185 apply str() to e.get(..., '') as well, so a JSON null (present
     key, None value) skips the default and becomes the text 'None', which the UI shows
@@ -210,10 +207,6 @@ def test_null_version_and_sha_are_not_rendered_as_None(home):
     assert 'None' not in (row['version'], row['sha'])
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/plugins.py:202 contents() joins a non-string '
-                          'installPath with os.path.join, so provenance_index at :243-244 raises '
-                          'TypeError, against the read-defensively contract at :31-33')
 def test_numeric_install_path_must_not_crash_provenance(home):
     """plugins.py:198 only tests for a falsy installPath; a number is truthy, so :202 joins it
     and raises. The module docstring at :31-33 says a stale or unfamiliar row must not crash,
@@ -280,10 +273,6 @@ def test_mcp_json_as_a_directory_is_not_an_mcp_server(tmp_path):
     assert plugins.contents(str(install)) == {}
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/plugins.py:155 keeps a non-string installLocation '
-                          'and :475 joins it, so review_plugin raises TypeError instead of asking '
-                          'for consent')
 def test_numeric_install_location_must_not_crash_review(home, gates, tmp_path):
     """plugins.py:155 copies installLocation without a type check; a number reaches :475
     os.path.join. The marketplace is advisory (:31-33), so review should fall back to the
@@ -381,10 +370,6 @@ def test_leading_dash_is_refused_after_strip(cli):
     assert cli.runs == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/plugins.py:401 the owner/repo regex accepts '
-                          "'.' and '..' segments, so a relative path skips the directory check "
-                          'at :403 and reaches the CLI as a marketplace source')
 @pytest.mark.parametrize('source', ['../..', '../evil'])
 def test_relative_path_shaped_source_is_not_an_owner_repo(cli, tmp_path, monkeypatch, source):
     """plugins.py:401 is an OR chain, so a string matching the owner/repo shape never reaches
@@ -415,9 +400,6 @@ def test_plugin_id_refuses_half_empty_forms_and_none_pairs(cli):
     assert cli.runs == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="defect: claude_sessions/plugins.py:436 f-string turns a None name into "
-                          "'None' and the _ID guard at :438 then accepts 'None@m' as a plugin id")
 def test_none_name_with_a_marketplace_is_not_the_plugin_None(cli, home):
     """plugins.py:436 uses f'{name}@{marketplace}' with no None check, so an absent JSON name
     from a request body becomes a real plugin id 'None@m' at :438. The install should be refused."""
