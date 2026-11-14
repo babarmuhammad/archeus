@@ -71,10 +71,12 @@ def narrowing(projects=(), types=()):
 
 
 def frame(event):
+    # a line break in the type would forge a field or a second event; the stream goes on
+    etype = event.type.replace('\r', ' ').replace('\n', ' ')
     data = json.dumps({'subject': {'kind': event.subject.kind, 'id': event.subject.id},
                        'scope': {'workspace': event.workspace, 'project': event.project}},
                       separators=(',', ':'))
-    return ('id: %d\nevent: %s\ndata: %s\n\n' % (event.seq, event.type, data)).encode('utf-8')
+    return ('id: %d\nevent: %s\ndata: %s\n\n' % (event.seq, etype, data)).encode('utf-8')
 
 
 class Streams:
