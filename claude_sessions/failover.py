@@ -116,17 +116,12 @@ def _emit(line):
             pass
 
 
-def _models(prof):
-    m = (prof or {}).get('failover_models') or []
-    return [m] if isinstance(m, str) else m
-
-
 def candidates(primary, prof):
     """Ordered model ids to try: the requested one first, then this profile's
     fallbacks, deduped with order preserved. Strips because the settings file is
     hand-editable and a whitespace-only entry is truthy."""
     out, seen = [], set()
-    for m in [primary] + _models(prof):
+    for m in [primary] + _c.failover_models_of(prof):
         m = str(m or '').strip()
         if m and m not in seen:
             seen.add(m)
@@ -135,7 +130,7 @@ def candidates(primary, prof):
 
 
 def enabled(prof):
-    return bool([m for m in _models(prof) if str(m or '').strip()])
+    return bool(_c.failover_models_of(prof))
 
 
 def port_of(prof):
@@ -207,7 +202,7 @@ def serve_cli(port, pid=''):
             'archeus failover :%d  %s' % (port, prof.get('name') or ''))
     except Exception:
         pass
-    cands = ', '.join([m for m in _models(prof) if str(m).strip()]) or '(none)'
+    cands = ', '.join(_c.failover_models_of(prof)) or '(none)'
     _emit('')
     _emit('archeus failover  :%d  %s -> %s'
           % (port, prof.get('name') or '?', _c.provider_upstream(prof) or '?'))
