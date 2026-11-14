@@ -12,7 +12,7 @@ P05 adapter.py:159, 178          `--settings` names a file inside the execution'
 P06 adapter.py:203-204, 217      `_env` copies spec.env; the caller's spec is not mutated by start
 P07 adapter.py:131-132, 177      STRICT XFAIL: no claude binary must refuse with SpawnFailed
 P08 adapter.py:69, 268           STRICT XFAIL: a truthy non-string session id must not become session_ref
-P09 adapter.py:162               STRICT XFAIL: the hook command must split back into its own argv
+P09 adapter.py:162               a hook part double quotes cannot carry is refused; plain parts round-trip
 P10 adapter.py:67-68, 79-80      a stderr-typed object on stdout never classifies the end of a run
 
 The strict xfails are real source defects, checked as the brief asks: the source
@@ -193,12 +193,15 @@ def test_p08_a_truthy_non_string_session_id_is_never_reported_as_a_session(tmp_p
     assert got.session_ref is None or isinstance(got.session_ref, str)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "adapter.py:162: each hook part is wrapped as '\"%s\"' with no escaping, so a '\"' in "
-    "a part ends the quoting early and the command no longer splits back into its argv; "
-    "the hook then fails to start and tool calls go ungated (the failure mode g12 names)"))
-def test_p09_the_hook_command_splits_back_into_exactly_its_own_argv(tmp_path, launch):
-    args = ('/opt/hooks/python', '/opt/a"b"c/hook.py')
+@pytest.mark.parametrize('bad', ['/opt/a"b"c/hook.py', '/opt/$HOME/hook.py', 'C:\\hooks\\'])
+def test_p09_a_hook_part_double_quotes_cannot_carry_is_refused_not_mangled(tmp_path, launch, bad):
+    spec = _spec(tmp_path, hook_settings=('/opt/hooks/python', bad))
+    with pytest.raises(base.SpawnFailed):
+        cc.ClaudeCodeAdapter(exe='claude')._settings(spec)
+
+
+def test_p09_plain_hook_parts_split_back_into_their_own_argv(tmp_path, launch):
+    args = ('/opt/hooks/python', '/opt/my hooks/hook.py')
     spec = _spec(tmp_path, hook_settings=args)
     path = cc.ClaudeCodeAdapter(exe='claude')._settings(spec)
     with open(path, encoding='utf-8') as f:

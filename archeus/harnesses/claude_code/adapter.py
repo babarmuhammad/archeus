@@ -29,6 +29,7 @@ limit is recognised by the current product's `quota.is_limit_error`.
 """
 
 import os
+import re
 import uuid
 from dataclasses import replace
 
@@ -160,6 +161,13 @@ class ClaudeCodeAdapter:
         path = os.path.join(base.ExecPaths(spec.execution_id).res, 'settings.json')
         hooks = {}
         if spec.hook_settings:
+            # the command runs under bash, cmd or pwsh, and no one escaping is right in all
+            # three: a part that double quotes cannot carry intact is refused, never mangled
+            # into a hook that does not run (a PreToolUse gate that fails open)
+            bad = [a for a in spec.hook_settings
+                   if re.search(r'["`$%\r\n]', a) or a.endswith('\\')]
+            if bad:
+                raise base.SpawnFailed('hook command part cannot be quoted safely: %r' % bad[0])
             cmd = ' '.join('"%s"' % a for a in spec.hook_settings)
             hooks = {'PreToolUse': [{'matcher': '*', 'hooks': [
                 {'type': 'command', 'command': cmd, 'timeout': HOOK_TIMEOUT_S}]}],
