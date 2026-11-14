@@ -129,7 +129,7 @@ class BrokerLaunch:
     token: str = field(repr=False)
 
     def __post_init__(self):
-        if not (isinstance(self.port, int) and 0 < self.port < 65536):
+        if not (type(self.port) is int and 0 < self.port < 65536):
             raise ValueError('a broker bridge port is a TCP port')
         if not (isinstance(self.token, str) and _BROKER_TOKEN.fullmatch(self.token)):
             raise ValueError('not a broker token')

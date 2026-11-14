@@ -109,10 +109,6 @@ def test_P05_drop_mcp_config_takes_a_write_atomic_temp_copy_and_keeps_similar_na
     assert sorted(os.listdir(os.path.dirname(paths.mcp))) == sorted(keep)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: archeus/harnesses/base.py:132 accepts a bool as a '
-                          'broker port (isinstance(True, int)); BrokerLaunch(True, ...) '
-                          'is port 1')
 def test_P06_a_bool_is_not_a_broker_port():
     refused = False
     try:
