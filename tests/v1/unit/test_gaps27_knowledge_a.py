@@ -50,9 +50,6 @@ def test_a_date_in_a_directory_name_is_not_the_meetings_date(store, tmp_path):
     assert ingest.read_notes(p, allow_undated=True)['held_at'] is None
 
 
-@pytest.mark.xfail(strict=True, reason='defect: archeus/core/knowledge/ingest.py:40-44 an '
-                   'impossible date in the text is refused even with allow_undated, '
-                   'where the opt-in promises an undated import')
 def test_allow_undated_imports_a_file_whose_only_date_is_impossible(store, tmp_path):
     p = _write(tmp_path / 'notes.md', b'# Sync\nkickoff 2026-02-30\n')
     assert ingest.read_notes(p, allow_undated=True)['held_at'] is None
@@ -66,9 +63,6 @@ def test_entities_that_differ_only_in_case_and_spacing_are_one_entity():
     assert problem == "entity '  core   loop ' is listed twice"
 
 
-@pytest.mark.xfail(strict=True, reason='defect: archeus/core/knowledge/passes.py:130-132 two '
-                   'blank entity names both key to None, so the second is reported as a '
-                   'duplicate of the first')
 def test_two_blank_entity_names_are_blank_and_not_duplicates():
     ents = {'entities': [
         {'name': ' ', 'kind': 'module', 'summary': 'a'},
