@@ -53,19 +53,12 @@ def test_age_labels_break_at_their_exact_boundaries(acct, monkeypatch):
                    's172799': '47h', 's172800': '2d', 'future': 'now'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'clientstate.py:86 rows() iterates the usage section without a mapping check; '
-    'project_state (clientstate.py:65) guards the same hand-edited shape with isinstance'))
 def test_a_usage_section_of_the_wrong_shape_is_empty_not_a_crash(acct):
     _client_json(acct, {'skillUsage': ['caveman']})
     got = clientstate.usage_rollup(str(acct))
     assert got['skills'] == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'clientstate.py:198 _age does ms / 1000.0 on a non-number lastUsedAt, '
-    'reached from clientstate.py:92; the module docstring promises unrecognised '
-    'shapes are reported, not crashed on'))
 def test_a_usage_timestamp_that_is_not_a_number_is_unreadable_not_a_crash(acct):
     _client_json(acct, {'skillUsage': {'s': {'usageCount': 1,
                                              'lastUsedAt': 'yesterday'}}})
@@ -91,9 +84,6 @@ def test_a_project_key_with_a_trailing_separator_still_matches(acct, tmp_path):
     assert clientstate.project_state(str(project) + os.sep, str(acct)) == {'lastCost': 1.5}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'clientstate.py:138 float(cache["at"]) raises ValueError on a hand-edited '
-    'non-numeric stamp; jsonstore.load only checks the top-level type'))
 def test_a_hand_edited_activity_cache_with_a_non_numeric_stamp_is_not_a_crash(acct):
     (acct / 'archeus-activity.json').write_text(
         json.dumps({'at': 'soon', 'sessions': 3, 'hits': {}}), encoding='utf-8')
@@ -109,9 +99,6 @@ def test_read_small_caps_a_long_highwatermark_at_64_characters(acct):
     assert got['tasks'] == [{'session': 'sid-a', 'highwater': '7' * 64}]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'clientstate.py:286 _listdir keeps *.json files, and teams() at clientstate.py:266 '
-    'turns every name into a team; a team is a directory holding config.json'))
 def test_a_stray_json_file_in_teams_is_not_reported_as_a_team(acct):
     (acct / 'teams').mkdir()
     (acct / 'teams' / 'notes.json').write_text('{}', encoding='utf-8')

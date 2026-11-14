@@ -135,7 +135,7 @@ def set_environment(entries, cfgdir=None):
 def default_mode(cfgdir=None):
     """`permissions.defaultMode` for this account, or ''."""
     perms = hooks._load(cfgdir).get('permissions')
-    v = (perms or {}).get('defaultMode')
+    v = perms.get('defaultMode') if isinstance(perms, dict) else None
     return str(v) if isinstance(v, str) else ''
 
 

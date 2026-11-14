@@ -65,10 +65,6 @@ def test_default_mode_reads_only_a_string_under_permissions(settings):
     assert automode.default_mode('acct') == 'acceptEdits'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'automode.py:138 default_mode calls .get on the permissions value without a '
-    'mapping check; a hand-edited settings.json with a list there raises '
-    'AttributeError instead of the documented empty string'))
 def test_a_permissions_block_of_the_wrong_shape_reads_as_no_default(settings):
     settings.store['acct'] = {'permissions': ['acceptEdits']}
     assert automode.default_mode('acct') == ''

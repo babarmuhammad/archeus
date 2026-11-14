@@ -83,7 +83,8 @@ def usage_rollup(cfgdir=None):
 
     def rows(key, count_key='usageCount'):
         out = []
-        for name, v in (d.get(key) or {}).items():
+        section = d.get(key)
+        for name, v in (section if isinstance(section, dict) else {}).items():
             if isinstance(v, dict):
                 used, last = v.get(count_key, 0), v.get('lastUsedAt', 0)
             else:
@@ -134,8 +135,9 @@ def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
     (the reason `transcripts.iter_json` takes one), and a disk cache with a TTL.
     """
     cache = jsonstore.load(_activity_cache(cfgdir), expect=dict)
-    if (not refresh and cache.get('at')
-            and 0 <= time.time() - float(cache.get('at') or 0) < ACTIVITY_TTL):
+    at = cache.get('at')
+    if (not refresh and isinstance(at, (int, float))
+            and 0 <= time.time() - at < ACTIVITY_TTL):
         return {'sessions': cache.get('sessions', 0), 'hits': cache.get('hits', {})}
 
     from . import store
@@ -193,7 +195,7 @@ def _tokens(att):
 
 def _age(now, ms):
     """Claude Code stores epoch MILLISECONDS. Seconds would read as 1970."""
-    if not ms:
+    if isinstance(ms, bool) or not isinstance(ms, (int, float)) or not ms:
         return ''
     secs = now - (ms / 1000.0)
     if secs < 90:
@@ -264,6 +266,8 @@ def teams(cfgdir=None):
     tasks_root = _path('tasks', cfgdir)
     found = []
     for name in _listdir(root):
+        if not os.path.isdir(os.path.join(root, name)):
+            continue
         cfg = jsonstore.load(os.path.join(root, name, 'config.json'),
                              expect=dict, quarantine=False)
         members = cfg.get('members')
