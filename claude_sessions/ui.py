@@ -1557,13 +1557,13 @@ def launch_options_menu(project_name, defaults=None, is_new=False, agents=None,
             f"{C_DIM}{_c.PERM_PROFILES.get(PERMS[perm_idx], '')}{C_RESET}")
         if is_new:
             frame += [
-                f"  {sel_c(3)}{'▸' if field == 3 else ' '}  Worktree    :  [ {render.trunc(_wt_label(), 18):<18} ]{C_RESET}   {C_DIM}← → cycle, → on 'custom'{C_RESET}",
+                f"  {sel_c(3)}{'▸' if field == 3 else ' '}  Worktree    :  [ {render.fit(_wt_label(), 18)} ]{C_RESET}   {C_DIM}← → cycle, → on 'custom'{C_RESET}",
                 f"  {sel_c(4)}{'▸' if field == 4 else ' '}  Name        :  [ {render.fit(name_val or '(none)', 18)} ]{C_RESET}   {C_DIM}→ edit{C_RESET}",
             ]
         if agent_field >= 0:
             al = agent_opts[agent_idx] or '(none)'
             frame.append(
-                f"  {sel_c(agent_field)}{'▸' if field == agent_field else ' '}  Lead agent  :  [ {render.trunc(al, 18):<18} ]{C_RESET}   {C_DIM}← → primary --agent (~/.claude/agents){C_RESET}")
+                f"  {sel_c(agent_field)}{'▸' if field == agent_field else ' '}  Lead agent  :  [ {render.fit(al, 18)} ]{C_RESET}   {C_DIM}← → primary --agent (~/.claude/agents){C_RESET}")
         if acct_editable:
             al = acct_opts[acct_idx][0]
             frame.append(
