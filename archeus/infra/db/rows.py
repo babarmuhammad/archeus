@@ -90,7 +90,7 @@ def encode(entity, cols):
         raise ValueError('%s fields collide with row metadata: %s'
                          % (type(entity).__name__, sorted(clash)))
     promoted = {c: data.pop(c) for c in cols if c in data}
-    return promoted, json.dumps(data, sort_keys=True)
+    return promoted, json.dumps(data, sort_keys=True, allow_nan=False)
 
 
 def decode(cls, record):

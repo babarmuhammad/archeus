@@ -7,6 +7,7 @@ no path, a fixed order. Every text goes through the redaction and the home-path
 scrub that every other outbound text uses.
 """
 
+import contextlib
 import os
 import sqlite3
 import sys
@@ -48,9 +49,10 @@ def render(project, items, homes):
         out += ['### %s' % _line(_clean(i['title'], homes)), '']
         meta = [(label, i[key]) for label, key in FIELDS if i[key]]
         if i['source_ref']:
-            meta.append(('source', '%s %s' % (i['source_ref']['kind'], i['source_ref']['id'])))
-        if i['anchors']:
-            meta.append(('anchors', ', '.join(_clean(a, homes) for a in i['anchors'])))
+            meta.append(('source', _clean('%s %s' % (i['source_ref']['kind'], i['source_ref']['id']), homes)))
+        anchors = [i['anchors']] if isinstance(i['anchors'], str) else i['anchors']
+        if anchors:
+            meta.append(('anchors', ', '.join(_clean(a, homes) for a in anchors)))
         out += ['- %s: %s' % (label, value) for label, value in meta] + ['']
         if i['text']:
             out += [_clean(i['text'], homes).rstrip(), '']
@@ -60,9 +62,14 @@ def render(project, items, homes):
 def _write(path, text):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     tmp = path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
 
 
 def export(project_id, out):
@@ -80,6 +87,9 @@ def export(project_id, out):
             return 2
         text = render(queries.view(project), queries.list_knowledge(conn, project_id),
                       resources.homes(conn, None, ()))
+    except sqlite3.DatabaseError:
+        print('not a readable Archeus database; nothing was written', file=sys.stderr)
+        return 1
     finally:
         conn.close()
     _write(out, text)

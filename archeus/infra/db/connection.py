@@ -66,19 +66,24 @@ def connect(path, *, readonly=False):
     `query_only` and may be shared across threads by the pool that owns them
     (one thread at a time); the write connection belongs to the writer thread."""
     require_sqlite()
-    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=not readonly,
-                           timeout=BUSY_TIMEOUT_MS / 1000, factory=Connection)
-    conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA busy_timeout = %d' % BUSY_TIMEOUT_MS)
-    conn.execute('PRAGMA foreign_keys = ON')
-    conn.execute('PRAGMA synchronous = FULL')
-    if readonly:
-        conn.execute('PRAGMA query_only = ON')
-    else:
-        mode = conn.execute('PRAGMA journal_mode = WAL').fetchone()[0]
-        if mode.lower() != 'wal':
-            conn.close()
-            raise RuntimeError('SQLite refused WAL mode for %s (got %r)' % (path, mode))
+    target = pathlib.Path(path).absolute().as_uri() + '?mode=ro' if readonly else path
+    conn = sqlite3.connect(target, uri=readonly, isolation_level=None,
+                           check_same_thread=not readonly, timeout=BUSY_TIMEOUT_MS / 1000,
+                           factory=Connection)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout = %d' % BUSY_TIMEOUT_MS)
+        conn.execute('PRAGMA foreign_keys = ON')
+        conn.execute('PRAGMA synchronous = FULL')
+        if readonly:
+            conn.execute('PRAGMA query_only = ON')
+        else:
+            mode = conn.execute('PRAGMA journal_mode = WAL').fetchone()[0]
+            if mode.lower() != 'wal':
+                raise RuntimeError('SQLite refused WAL mode for %s (got %r)' % (path, mode))
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 

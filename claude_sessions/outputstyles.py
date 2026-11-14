@@ -17,6 +17,7 @@ import os
 import re
 
 from . import config as _c
+from .store import _DEVICE_NAMES
 
 #: shipped with Claude Code; present in the picker, not on disk
 BUILTIN = [
@@ -189,7 +190,7 @@ def _settings_path(project_path=None, cfgdir=None):
 def _load(path, strict=False):
     import json
     try:
-        with open(path, encoding='utf-8') as fh:
+        with open(path, encoding='utf-8-sig') as fh:
             data = json.load(fh)
         if not isinstance(data, dict):
             raise ValueError(f'{path} is not a JSON object')
@@ -243,7 +244,8 @@ def _slug(name):
     `?name=../../../../Users/you/Documents/notes` read that file and delete
     removed any .md on the volume. One sanitiser, three callers.
     """
-    return re.sub(r'[^A-Za-z0-9_.-]+', '-', str(name or '')).strip('-.')
+    stem = re.sub(r'[^A-Za-z0-9_.-]+', '-', str(name or '')).strip('-.')
+    return stem + '-style' if stem.upper() in _DEVICE_NAMES else stem
 
 
 def _one_line(value):

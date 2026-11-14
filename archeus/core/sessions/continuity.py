@@ -19,7 +19,7 @@ from ..world.digest import digest
 
 
 def _plan_order(key):
-    return (not key[1:].isdigit(), int(key[1:]) if key[1:].isdigit() else 0, key)
+    return (not key[1:].isdecimal(), int(key[1:]) if key[1:].isdecimal() else 0, key)
 
 
 def mission_state(conn, mission_id):
