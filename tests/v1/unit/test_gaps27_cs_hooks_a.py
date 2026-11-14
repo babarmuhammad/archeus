@@ -244,10 +244,6 @@ def test_an_unreadable_settings_file_is_never_written(acct, monkeypatch, name):
     assert not [n for n in os.listdir(acct) if '.corrupt-' in n]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: hooks.py:463 (memory), :541 (worklog), :635 (status), '
-                          ':707 (limit) return True after an unreadable read, so the '
-                          'caller reports the hook removed while it is still in the file')
 @pytest.mark.parametrize('name', sorted(FAMILIES))
 def test_uninstalling_from_an_unreadable_file_does_not_report_success(acct, monkeypatch, name):
     install, uninstall, _installed, _evs = FAMILIES[name]
@@ -256,9 +252,6 @@ def test_uninstalling_from_an_unreadable_file_does_not_report_success(acct, monk
     assert uninstall(cfgdir=acct) is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: hooks.py:1256-1257 reports "that hook is already installed" '
-                          'when the write was refused because settings.json is unreadable')
 def test_add_hook_on_an_unreadable_file_does_not_say_already_installed(acct, monkeypatch):
     _seed(acct, {'hooks': {}})
     _deny_reads(monkeypatch, acct)
@@ -286,10 +279,6 @@ def test_one_unreadable_account_does_not_stop_the_others(acct, monkeypatch, tmp_
         assert hooks.memory_hook_installed(cfgdir=dirs[name]) is True
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: hooks.py:466 (memory), :531 (worklog) and :697 (limit) call '
-                          'entry.get on a non-dict item, so uninstall dies where install '
-                          'survives (install side is xfail in test_gaps25_hooks_a)')
 @pytest.mark.parametrize('name', ['memory', 'limit', 'worklog'])
 def test_uninstall_survives_a_non_dict_entry_beside_ours(acct, name):
     install, uninstall, installed, evs = FAMILIES[name]
@@ -302,10 +291,6 @@ def test_uninstall_survives_a_non_dict_entry_beside_ours(acct, name):
     assert 'junk' in _json(acct)['hooks'][evs[0]]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: hooks.py:461 (memory), :527 (worklog) and :692 (limit) call '
-                          '.get on the hooks block without checking it is a dict, so a '
-                          'list-shaped block crashes uninstall that install refuses')
 @pytest.mark.parametrize('name', ['memory', 'limit', 'worklog'])
 def test_uninstall_leaves_a_hooks_list_alone(acct, name):
     uninstall = FAMILIES[name][1]
@@ -338,11 +323,6 @@ def test_a_double_quote_in_the_path_does_not_duplicate_the_hook(acct, monkeypatc
     assert len(_json(acct)['hooks']['UserPromptSubmit']) == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: hooks.py:516-517 skips a SessionEnd block that is not a list, '
-                          'then hooks.py:520 returns True with the hook not installed; the '
-                          'docstring at :499-500 promises True only when present, and the '
-                          'status installer returns False for the same shape (:602-603)')
 def test_worklog_install_refuses_when_one_event_block_cannot_take_it(acct):
     _seed(acct, {'hooks': {'SessionEnd': 'junk'}})
     assert hooks.install_worklog_hook(cfgdir=acct) is False
