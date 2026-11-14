@@ -109,13 +109,7 @@ def test_snapshot_uses_first_existing_graph(env):
                              b_text, json.dumps(new, indent=1))]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'memory.py:120-121 compares entity counts, so a save that evicts N and adds N '
-    'takes no snapshot; the _snapshot_if_shrinking docstring (memory.py:105-111) '
-    'says eviction must be snapshotted. Real path: _refresh_locked adds entities '
-    'and _consolidate evicts them (memory.py:1476-1488) before save_memory at '
-    'memory.py:1291'))
-def test_snapshot_net_count_probe(env):
+def test_snapshot_net_count(env):
     old_text = _put(env.a, _graph(['x1', 'x2', 'x3']))
     new = _graph(['y1', 'y2', 'y3'])
     memory._snapshot_if_shrinking(env.proj, env.folder, new)
