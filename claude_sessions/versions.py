@@ -107,7 +107,13 @@ def _read_cache(path):
 
 
 def _ver_key(v):
-    return tuple(int(p) for p in re.findall(r'\d+', v)[:4] or [0])
+    core, *pre = re.split(r'-', v, maxsplit=1)
+    base = tuple(int(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
+    if not pre:
+        return base
+    # a flat tuple cannot sort a pre-release below its release (a longer tuple
+    # is always greater), so its last release part steps down by half instead
+    return base[:-1] + (base[-1] - 0.5,) + tuple(int(p) for p in re.findall(r'\d+', pre[0]))
 
 
 def installed_version():
@@ -178,8 +184,11 @@ def released(refresh=False):
         keep = dict(cached)
         keep.setdefault('versions', [])
         return dict(keep, error=str(e)[:200])
-    tags = doc.get('dist-tags') or {}
-    vs = sorted((doc.get('versions') or {}), key=_ver_key, reverse=True)
+    tags = doc.get('dist-tags')
+    tags = tags if isinstance(tags, dict) else {}
+    versions_doc = doc.get('versions')
+    versions_doc = versions_doc if isinstance(versions_doc, dict) else {}
+    vs = sorted(versions_doc, key=_ver_key, reverse=True)
     out = {'latest': str(tags.get('latest') or ''),
            'stable': str(tags.get('stable') or ''),
            'versions': vs[:60], 'fetched': time.time()}
@@ -243,7 +252,7 @@ def _source_version():
     """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
-        with open(os.path.join(root, 'pyproject.toml'), encoding='utf-8') as f:
+        with open(os.path.join(root, 'pyproject.toml'), encoding='utf-8-sig') as f:
             text = f.read()
     except OSError:
         return ''
@@ -387,7 +396,9 @@ def self_released(refresh=False):
         keep = dict(cached)
         keep.setdefault('latest', '')
         return dict(keep, error=str(e)[:200])
-    out = {'latest': str((doc.get('info') or {}).get('version') or ''),
+    info = doc.get('info')
+    info = info if isinstance(info, dict) else {}
+    out = {'latest': str(info.get('version') or ''),
            'fetched': time.time()}
     jsonstore.save(_self_cache_path(), out)
     return dict(out, error='')
@@ -628,7 +639,9 @@ def _marketplace_entries(cfg_dir=None):
     marketplace's own `.claude-plugin/marketplace.json`."""
     out = {}
     for mkt in plugins.known_marketplaces(cfg_dir):
-        root = mkt.get('path') or ''
+        root = mkt.get('path')
+        if not isinstance(root, str) or not root:
+            continue
         doc = plugins._read_json(
             os.path.join(root, '.claude-plugin', 'marketplace.json'), {})
         for e in (doc.get('plugins') or []) if isinstance(doc, dict) else []:
@@ -695,6 +708,10 @@ def _clone_head(root):
     return ''
 
 
+def _is_sha(s):
+    return bool(re.fullmatch(r'[0-9a-f]{7,40}', s))
+
+
 def _same_version(cur, avail, sha=''):
     """Installed and offered describe the same thing. Two shapes meet here: a
     semver (`4.8.4` vs `v4.8.4`) and a git sha, which the installed side stores
@@ -703,7 +720,7 @@ def _same_version(cur, avail, sha=''):
     if cur == avail or cur.lstrip('v') == avail.lstrip('v'):
         return True
     for a, b in ((cur, avail), (avail, cur), (sha, avail), (avail, sha)):
-        if a and b and len(a) >= 7 and b.startswith(a):
+        if _is_sha(a) and _is_sha(b) and b.startswith(a):
             return True
     return False
 
