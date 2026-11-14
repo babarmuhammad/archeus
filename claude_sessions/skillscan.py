@@ -57,7 +57,7 @@ _PER_RULE = 20
 #: zero-width / bidi-override characters. ONE definition: the rule that FLAGS
 #: them and the sanitiser that strips them from the excerpt must never drift,
 #: or the report re-emits the character it just warned about.
-_HIDDEN_CHARS = ('[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
+_HIDDEN_CHARS = ('[\u00ad\u034f\u115f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff'
                  '\U000e0000-\U000e007f\U000e0100-\U000e01ef]')
 #: what `_inert` shows: those, the controls, the variation selectors `_INVISIBLE`
 #: adds below and the Arabic letter mark, which no rule flags and still reorders text
@@ -79,7 +79,7 @@ _RULES = [
                 r'|AWS_SECRET|ANTHROPIC_API_KEY|OPENAI_API_KEY|GITHUB_TOKEN)'),
      'names a credential store or secret env var'),
     ('high', 'exfiltration shape',
-     re.compile(r'(?i)(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]{0,200}'
+     re.compile(r'(?i)(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b(?:[^\n]|\\\r?\n){0,200}'
                 r'(-d|--data|-F|--upload-file|-T|--post-file|--post-data|-Body|-InFile)\b'),
      'sends data outward in one command'),
     ('high', 'hidden characters',
@@ -95,7 +95,8 @@ _RULES = [
     # in shell, which the paren-only form missed — and shell is exactly where a
     # decode-then-run payload lives
     ('high', 'dynamic evaluation',
-     re.compile(r'(?<![\w.])(eval|exec)\s*[(\'"$`]|\bnew\s+Function\s*\('),
+     re.compile(r'(?<![\w.])(eval|exec)\s*[(\'"$`]|\bnew\s+Function\s*\('
+                r'|\bbase64\s+(?:-d|-D|--decode)\b[^\n|]{0,100}\|\s*(?:sudo\s+)?(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b'),
      'builds and runs code at runtime — the usual home of an obfuscated payload'),
     ('med', 'network access',
      re.compile(r'(?i)\b(curl|wget|fetch\(|requests\.(get|post)|urllib|httpx'
@@ -164,9 +165,9 @@ _LINE_RULES = (
      'a word mixing Latin and Cyrillic letters, which reads as one thing and matches as another'),
 )
 #: an image data URI may continue on following lines of pure base64
-_DATA_URI = re.compile(r'data:image/[\w.+-]+;base64,[A-Za-z0-9+/=]*(?:\n[A-Za-z0-9+/=]+)*')
+_DATA_URI = re.compile(r'data:image/[\w.+-]+;base64,[A-Za-z0-9+/=]*(?:\r?\n[A-Za-z0-9+/=]+)*')
 #: a run of base64, or one wrapped onto following lines of pure base64 (76 columns is usual)
-_B64 = re.compile(r'(?<![A-Za-z0-9+/])(?:[A-Za-z0-9+/]{40,}\n)*[A-Za-z0-9+/]+={0,2}')
+_B64 = re.compile(r'(?<![A-Za-z0-9+/])(?:[A-Za-z0-9+/]{40,}\r?\n)*[A-Za-z0-9+/]+={0,2}')
 _SHELLS = {'sh', 'bash', 'zsh', 'dash', 'cmd', 'powershell', 'pwsh'}
 #: names an MCP server must not take: the model would read its tools as built-ins
 _BUILTIN_TOOLS = {'Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch',
@@ -441,12 +442,21 @@ def lint(text):
         text = ' ' + text[1:]
     lines = text.split('\n')
     out = []
+    run, start = [], 0
     for i, line in enumerate(lines, 1):
         out += _line_findings(line, i)
-    uris = [m.span() for m in _DATA_URI.finditer(text)]
+        body = line.rstrip('\r')
+        if body.endswith('\\'):
+            start = start or i
+            run.append(body[:-1])
+        elif run:
+            run.append(body)
+            out += [f for f in _line_findings(' '.join(run), start) if f.rule == 'fetch-and-execute']
+            run, start = [], 0
+    uris =[m.span() for m in _DATA_URI.finditer(text)]
     starts = [a for a, _ in uris]
     for m in _B64.finditer(text):
-        run = m.group().replace('\n', '')
+        run = m.group().replace('\r', '').replace('\n', '')
         if len(run) < 200 or _in_url(text, m.start()):
             continue
         k = bisect_right(starts, m.start()) - 1
@@ -490,7 +500,7 @@ def lint_drift(first, second):
 
 def _read(path):
     try:
-        with open(path, 'r', encoding='utf-8', errors='replace') as f:
+        with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
             return f.read(_MAX_BYTES)
     except Exception:
         return ''

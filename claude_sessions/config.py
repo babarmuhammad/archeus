@@ -1412,6 +1412,13 @@ def otel_env(s=None):
     return env
 
 
+def failover_models_of(prof):
+    # hand-editable settings: a plain string is one model, not a list of characters
+    m = (prof or {}).get('failover_models') or []
+    m = [m] if isinstance(m, str) else m
+    return [s for s in (str(x or '').strip() for x in m) if s]
+
+
 def provider_upstream(prof):
     """Where this profile's backend actually lives, as far as anything
     downstream of its failover proxy is concerned.
@@ -1461,7 +1468,7 @@ def provider_env(prof, model=None):
     # no spawning, no raising); starting a daemon belongs where prepare_launch's
     # ensure_running already governs launch failure.
     _url = provider_upstream(prof)
-    if [m for m in (prof.get('failover_models') or []) if str(m or '').strip()]:
+    if failover_models_of(prof):
         _url = 'http://127.0.0.1:%d' % int(prof.get('port') or PROFILE_PORT_BASE)
     env = {
         'ANTHROPIC_BASE_URL': _url,

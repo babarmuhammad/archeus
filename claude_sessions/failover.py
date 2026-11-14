@@ -121,7 +121,7 @@ def candidates(primary, prof):
     fallbacks, deduped with order preserved. Strips because the settings file is
     hand-editable and a whitespace-only entry is truthy."""
     out, seen = [], set()
-    for m in [primary] + list((prof or {}).get('failover_models') or []):
+    for m in [primary] + _c.failover_models_of(prof):
         m = str(m or '').strip()
         if m and m not in seen:
             seen.add(m)
@@ -130,8 +130,7 @@ def candidates(primary, prof):
 
 
 def enabled(prof):
-    return bool([m for m in ((prof or {}).get('failover_models') or [])
-                 if str(m or '').strip()])
+    return bool(_c.failover_models_of(prof))
 
 
 def port_of(prof):
@@ -160,7 +159,11 @@ def ensure_running(prof):
     evicts a stale lock and respawns."""
     if not prof:
         return False, 'no provider profile'
-    return _daemon(prof).ensure(port_of(prof),
+    try:
+        port = port_of(prof)
+    except (TypeError, ValueError):
+        return False, 'bad port in provider profile: %r' % (prof.get('port'),)
+    return _daemon(prof).ensure(port,
                                 quiet=bool(prof.get('failover_quiet')),
                                 on_ready=lambda: base_url(prof),
                                 extra_args=[prof['id']])
@@ -199,8 +202,7 @@ def serve_cli(port, pid=''):
             'archeus failover :%d  %s' % (port, prof.get('name') or ''))
     except Exception:
         pass
-    cands = ', '.join([m for m in (prof.get('failover_models') or [])
-                       if str(m).strip()]) or '(none)'
+    cands = ', '.join(_c.failover_models_of(prof)) or '(none)'
     _emit('')
     _emit('archeus failover  :%d  %s -> %s'
           % (port, prof.get('name') or '?', _c.provider_upstream(prof) or '?'))
@@ -250,8 +252,18 @@ class _Handler(BaseHTTPRequestHandler):
         return _c.provider_upstream(prof).rstrip('/')
 
     def _fwd_headers(self, length, prof):
-        h = {k: v for k, v in self.headers.items()
-             if k.lower() not in _HOP_BY_HOP}
+        listed = {t.strip().lower() for v in self.headers.get_all('Connection') or []
+                  for t in v.split(',')}
+        h, names = {}, {}
+        for k, v in self.headers.items():
+            lk = k.lower()
+            if lk in _HOP_BY_HOP or lk in listed:
+                continue
+            if lk not in names:
+                names[lk] = k
+                h[k] = v
+            else:
+                h[names[lk]] += ('; ' if lk == 'cookie' else ', ') + v
         h['Content-Length'] = str(length)
         key = (prof or {}).get('api_key') or ''
         if key:
@@ -459,7 +471,7 @@ def _brief(raw):
         d = json.loads(raw)
         m = (d.get('error') or {}).get('message') or d.get('message') or ''
         if m:
-            return str(m)[:70]
+            return redact(str(m))[:70]
     except Exception:
         pass
-    return raw.decode('utf-8', 'replace').strip()[:70]
+    return redact(raw.decode('utf-8', 'replace').strip())[:70]
