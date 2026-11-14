@@ -49,7 +49,8 @@ def clean(s):
 
 def _char_width(ch):
     """Display columns for one character: combining 0, wide/fullwidth 2, else 1."""
-    if unicodedata.combining(ch) or unicodedata.category(ch) in ('Mn', 'Me'):
+    cat = unicodedata.category(ch)
+    if unicodedata.combining(ch) or cat in ('Mn', 'Me') or (cat == 'Cf' and ch != '\xad'):
         return 0
     return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
 
