@@ -3,7 +3,6 @@
 Probes, highest risk first:
   1. flowgraph.py:216-219 a failed tool_result becomes an `error` event that points back at its call.
   2. flowgraph.py:218 a result stamped before its call must not get a negative duration.
-     Strict xfail: the gap is subtracted as-is, so a backwards clock reports dur < 0.
   3. flowgraph.py:213-219 a tool_result with no open call carries neither ref nor dur.
   4. flowgraph.py:188-190 `summary` and `isCompactSummary` lines become `compact` events.
   5. flowgraph.py:209-225 a user line whose content is a plain string becomes a prompt.
@@ -11,9 +10,8 @@ Probes, highest risk first:
   7. flowgraph.py:373-375 a Codex function_call_output whose output is a dict pairs with its call
      and takes the text from its `content` key.
   8. flowgraph.py:437-443 a pi toolResult pairs with its toolCall by id, ref and dur included.
-  9. flowgraph.py:445-454 a pi assistant message that is only a toolCall must not draw a blank
-     assistant node. Strict xfail: the pi branch yields a row for every message, unlike the Claude
-     parser's rule at :245-249 that drops tool-only containers.
+  9. flowgraph.py:445-454 a pi assistant message that is only a toolCall is drawn only for its tokens,
+     the Claude parser's rule at :245-249.
   10. flowgraph.py:484-502 session_meta: `capped` flips at MAX_EVENTS, and zero timestamps are
       ignored when picking first and last.
 
@@ -169,15 +167,17 @@ def test_a_pi_tool_result_pairs_with_its_call_by_id(tmp_path):
     assert _call_at(evs, res)['target'] == 'a.py'
 
 
-def test_a_pi_tool_only_message_draws_no_blank_assistant_node(tmp_path):
+def test_a_pi_tool_only_message_is_drawn_only_for_the_tokens_it_spent(tmp_path):
+    call = [{'type': 'toolCall', 'id': 't1', 'name': 'bash', 'input': {'command': 'ls'}}]
     p = _write(tmp_path / 'pi.jsonl', [
         {'type': 'message', 'id': 'm1', 'timestamp': _ts(1), 'message': {
-            'role': 'assistant', 'usage': {'input': 2, 'output': 1},
-            'content': [{'type': 'toolCall', 'id': 't1', 'name': 'bash',
-                         'input': {'command': 'ls'}}]}},
+            'role': 'assistant', 'usage': {'input': 2, 'output': 1}, 'content': call}},
+        {'type': 'message', 'id': 'm2', 'timestamp': _ts(2), 'message': {
+            'role': 'assistant', 'content': call}},
     ])
     evs = list(flowgraph.build_events(p, harness='pi'))
-    assert not any(e['type'] == 'assistant' and not e.get('text') for e in evs)
+    assistants = [e for e in evs if e['type'] == 'assistant']
+    assert [(e['tok_in'], e['tok_out']) for e in assistants] == [(2, 1)]
 
 
 def test_session_meta_flags_capped_exactly_at_the_ceiling_and_ignores_zero_times(
