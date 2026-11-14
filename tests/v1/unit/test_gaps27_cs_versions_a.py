@@ -158,10 +158,6 @@ def test_build_metadata_digits_become_key_parts_today():
     assert versions._ver_key('1.0.0+build.5') > versions._ver_key('1.0.0')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: versions.py:110 _ver_key reads the rc digit as a release '
-                          'part, so 2.0.0-rc.1 sorts above 2.0.0 and self_status (versions.py:402) '
-                          'offers the pre-release to a user already on 2.0.0')
 def test_a_prerelease_is_never_newer_than_its_release(env, monkeypatch):
     monkeypatch.setattr(versions, '_SELF_VER', '2.0.0')
     env.serve({'info': {'version': '2.0.0-rc.1'}})
@@ -181,10 +177,6 @@ def test_same_version_strips_v_and_whitespace_and_refuses_mixed_shapes(cur, avai
     assert versions._same_version(cur, avail) is same
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: versions.py:705-706 the sha prefix rule (len >= 7 and '
-                          'startswith) also applies to semver strings, so installed 1.10.10 '
-                          'matches offered 1.10.100 and the plugin is not marked outdated')
 def test_a_semver_is_not_the_same_as_a_longer_semver_it_prefixes(tmp_path, monkeypatch):
     root = tmp_path / 'mkt' / '.claude-plugin'
     root.mkdir(parents=True)
@@ -251,18 +243,12 @@ def test_a_registry_reply_with_a_bom_is_reported_not_parsed(env, monkeypatch):
     assert out['error'] and out.get('latest', '') == ''
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: versions.py:181-184 dist-tags that is not an object '
-                          '(a list or a string) reaches tags.get, which is outside the except')
 def test_non_object_dist_tags_are_reported_not_raised(env):
     env.serve({'dist-tags': ['latest'], 'versions': {'1.0.0': {}}})
     out = versions.released(refresh=True)
     assert out['latest'] == ''
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: versions.py:182 sorted(..., key=_ver_key) on a versions '
-                          'list holding a non-string raises TypeError outside the except')
 def test_a_non_string_entry_in_versions_is_reported_not_raised(env):
     env.serve({'dist-tags': {'latest': '1.0.0'}, 'versions': ['1.0.0', 7]})
     versions.released(refresh=True)
@@ -293,9 +279,6 @@ def test_a_cache_timestamp_in_the_future_counts_as_fresh_today(env):
     assert env.calls == []
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: versions.py:390 PyPI info that is not an object (a list) '
-                          'reaches .get outside the except, so the banner check raises')
 def test_a_pypi_info_that_is_not_an_object_is_reported_not_raised(env):
     env.serve({'info': ['1.0.0']})
     out = versions.self_released(refresh=True)
@@ -354,10 +337,6 @@ def test_manifest_shapes_that_are_not_a_plugin_list_yield_no_offer(tmp_path, mon
     assert row['available'] == '' and row['outdated'] is None
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: versions.py:631-633 with a marketplace whose install location '
-                          'is missing (plugins.py:155 gives path=\'\'), os.path.join(\'\', ...) '
-                          'is a relative path, so the working directory manifest is read')
 def test_a_marketplace_without_an_install_location_is_not_read_from_the_working_directory(
         tmp_path, monkeypatch):
     cwd = tmp_path / 'cwd'
@@ -450,11 +429,6 @@ def test_a_bom_before_a_bom_free_project_table_still_reads(tmp_path, monkeypatch
     assert versions._source_version() == '2.0'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: versions.py:250-252 a UTF-8 BOM (open with utf-8, not '
-                          'utf-8-sig, versions.py:246) before [project] stops the ^ anchor '
-                          'matching it when another table follows, so the version reads as '
-                          '\'\' and the checkout shows no version')
 def test_a_bom_before_a_project_table_followed_by_another_table_still_reads(tmp_path, monkeypatch):
     _fake_checkout(monkeypatch, tmp_path, (
         b'\xef\xbb\xbf[project]\nname = "archeus"\nversion = "2.0"\n\n'
