@@ -40,7 +40,7 @@ def policy_days(cfgdir=None):
     v = hooks._load(cfgdir).get('cleanupPeriodDays')
     try:
         return max(1, int(v))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return DEFAULT_DAYS
 
 
@@ -56,7 +56,7 @@ def run(days=0, apply=False, cfgdir=None):
     for name, d in accounts:
         limit = days or policy_days(d)
         cutoff = time.time() - limit * 86400
-        referenced = _referenced_sessions(d)
+        referenced = _referenced_sessions(d, apply)
         rows, size, n, k = _sweep(d, cutoff, referenced, apply)
         out.append({'account': name, 'dir': d, 'days': limit,
                     'bytes': size, 'files': n, 'kept_referenced': k,
@@ -69,7 +69,7 @@ def run(days=0, apply=False, cfgdir=None):
             'kept': kept}
 
 
-def _referenced_sessions(cfgdir):
+def _referenced_sessions(cfgdir, apply):
     """Session ids archeus's own state points at. These are never candidates.
 
     Deliberately generous: a session named, tagged, or listed as recent stays
@@ -78,7 +78,8 @@ def _referenced_sessions(cfgdir):
     ids = set()
     from . import store
     root = store.projects_root(cfgdir)
-    last = jsonstore.load(os.path.join(root, 'last-session.json'), expect=dict)
+    last = jsonstore.load(os.path.join(root, 'last-session.json'), expect=dict,
+                          quarantine=apply)
     for v in last.values() if isinstance(last, dict) else []:
         sid = v.get('session_id') if isinstance(v, dict) else v
         if isinstance(sid, str) and sid:
@@ -88,7 +89,8 @@ def _referenced_sessions(cfgdir):
             # a .name or a tag entry means the user did something deliberate
             if n.endswith('.name'):
                 ids.add(n[:-len('.name')])
-        tags = jsonstore.load(os.path.join(proj, 'tags.json'), expect=dict)
+        tags = jsonstore.load(os.path.join(proj, 'tags.json'), expect=dict,
+                              quarantine=apply)
         ids.update(k for k, v in tags.items() if v)
     return ids
 
@@ -118,6 +120,10 @@ def _prune_tree(path, cutoff, apply, cfgdir, referenced):
             st = _stat(p)
             if st is None or st.st_mtime >= cutoff:
                 continue
+            if os.path.islink(p):
+                if apply:
+                    _remove(p, cfgdir)
+                continue
             size += st.st_size
             files += 1
             if apply:
@@ -141,7 +147,13 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 continue
             p = os.path.join(proj, n)
             st = _stat(p)
-            if st is None or not stat.S_ISREG(st.st_mode) or st.st_mtime >= cutoff:
+            if st is None or st.st_mtime >= cutoff:
+                continue
+            if os.path.islink(p):
+                if apply:
+                    _remove(p, cfgdir)
+                continue
+            if not stat.S_ISREG(st.st_mode):
                 continue
             size += st.st_size
             files += 1
@@ -177,15 +189,14 @@ def _listdir(p):
 
 
 def _subdirs(p):
-    """Real folders directly under *p*. A link or junction that resolves
-    anywhere else is not one of this account's project folders, so it is
-    skipped rather than walked (os.path.realpath follows junctions on Windows
-    too, and os.path.isjunction is 3.12+ only)."""
-    base = os.path.normcase(os.path.realpath(p))
+    """Real folders directly under *p*. A link or junction resolves elsewhere,
+    so comparing the resolved path catches it on every Python (os.path.isjunction
+    is 3.12+ only)."""
+    base = os.path.realpath(p)
     out = []
     for n in _listdir(p):
         child = os.path.join(p, n)
-        if os.path.isdir(child) and os.path.normcase(
-                os.path.dirname(os.path.realpath(child))) == base:
+        resolved = os.path.normcase(os.path.realpath(child))
+        if os.path.isdir(child) and resolved == os.path.normcase(os.path.join(base, n)):
             out.append(child)
     return out
