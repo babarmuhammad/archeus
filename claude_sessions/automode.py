@@ -58,7 +58,7 @@ def _run(sub, cfgdir=None, extra=()):
     r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=_TIMEOUT)
     if r is None:
         return False, 'auto-mode %s did not complete' % sub
-    out = (getattr(r, 'stdout', '') or '').strip()
+    out = (getattr(r, 'stdout', '') or '').strip().lstrip('﻿')
     if getattr(r, 'returncode', 1) != 0:
         err = (getattr(r, 'stderr', '') or '').strip() or out
         return False, err[:400] or ('auto-mode %s failed' % sub)
@@ -97,7 +97,9 @@ def environment(cfgdir=None):
     """The account's own `autoMode.environment` entries (NOT the effective
     list — use config_json for that)."""
     am = hooks._load(cfgdir).get('autoMode')
-    env = (am or {}).get('environment')
+    if not isinstance(am, dict):
+        return []
+    env = am.get('environment')
     return [str(e) for e in env] if isinstance(env, list) else []
 
 
@@ -108,6 +110,8 @@ def set_environment(entries, cfgdir=None):
     reads them as natural language, so they are stored verbatim apart from
     stripping and de-duplication.
     """
+    if isinstance(entries, str):
+        entries = [entries]
     clean = []
     for e in entries or []:
         e = str(e).strip()

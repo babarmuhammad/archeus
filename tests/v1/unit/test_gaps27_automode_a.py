@@ -62,10 +62,6 @@ def _settings(path):
 
 # ── the CLI runner ───────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/automode.py:66 json.loads of the raw '
-                          'stdout, no BOM strip; a BOM-prefixed JSON falls to the text '
-                          'branch at :70 and is returned as a string')
 def test_a_byte_order_mark_on_cli_json_is_still_parsed(cli):
     cli.reply = SimpleNamespace(returncode=0, stdout='﻿{"rules": []}', stderr='')
     ok, data = automode.config_json('acct')
@@ -91,19 +87,7 @@ def test_no_config_dir_leaves_the_inherited_claude_config_dir_alone(cli, monkeyp
 # ── the settings block: malformed and wrong-typed shapes ─────
 
 @pytest.mark.parametrize('am', [
-    pytest.param('oops', marks=pytest.mark.xfail(
-        strict=True, raises=AttributeError,
-        reason='defect: claude_sessions/automode.py:100 (a truthy non-object '
-               'autoMode is passed to .get; the writer at :118 refuses it)')),
-    pytest.param(['x'], marks=pytest.mark.xfail(
-        strict=True, raises=AttributeError,
-        reason='defect: claude_sessions/automode.py:100 (a truthy non-object '
-               'autoMode is passed to .get; the writer at :118 refuses it)')),
-    pytest.param(5, marks=pytest.mark.xfail(
-        strict=True, raises=AttributeError,
-        reason='defect: claude_sessions/automode.py:100 (a truthy non-object '
-               'autoMode is passed to .get; the writer at :118 refuses it)')),
-    [], 0, False, None,
+    'oops', ['x'], 5, [], 0, False, None,
 ])
 def test_the_reader_returns_no_entries_for_any_non_object_auto_mode(account, am):
     """automode.py:99-100: `(am or {})` only guards falsy values. Falsy non-objects
@@ -132,9 +116,6 @@ def test_a_null_auto_mode_is_treated_as_absent_and_written(account):
     assert _settings(account)['autoMode'] == {'environment': ['$defaults', 'Org: acme']}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/automode.py:112 iterates a str, so '
-                          '"Org: acme" is stored as one entry per character')
 def test_a_bare_string_passed_as_entries_is_not_split_into_characters(account):
     ok, _msg = automode.set_environment('Org: acme')
     assert not ok or _settings(account)['autoMode']['environment'] == \
