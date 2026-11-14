@@ -1209,6 +1209,46 @@ def test_a_mission_that_yielded_no_lessons_still_ends_its_call(db, ends):
     assert len(ends) == 1 and ends[0]['outcome']['confirmed'] == 0
 
 
+def test_a_corroborated_lesson_that_supersedes_a_confirmed_one_replaces_it(db):
+    """knowledge.py:402-407: corroboration confirms through `confirm()`, so the
+    lesson it replaces leaves in the same move. Otherwise the old lesson stays
+    CONFIRMED beside its replacement: two live rows for one claim."""
+    pid = _project(db)
+    m1, m2 = _mission(db, project_id=pid), _mission(db, project_id=pid)
+    old = _item(db, project_id=pid, type_='LESSON', state='CONFIRMED', title='Old lesson')
+    new = _item(db, project_id=pid, type_='LESSON', title='New lesson', origin='inferred',
+                source_kind='execution', supersedes_id=old)
+    _relation(db, new, m1, rel='learned_from', dst_kind='mission')
+    out = _run(db, K.record_lessons, called=called(), mission_id=m2,
+               result={'lessons': [{'title': 'New lesson'}]})
+    assert (out['corroborated'], out['confirmed']) == (1, 1)
+    assert _row(db, entities.KnowledgeItem, new).state == 'CONFIRMED'
+    gone = _row(db, entities.KnowledgeItem, old)
+    assert (gone.state, gone.superseded_by_id) == ('SUPERSEDED', new)
+
+
+def test_a_corroborated_lesson_whose_predecessor_has_ended_waits_and_the_pass_goes_on(db):
+    """knowledge.py:402-407 with `confirm()`'s refusal (knowledge.py:97-98) held
+    per item: the lesson whose predecessor is dead stays a CANDIDATE, and the
+    other lesson of the same pass still confirms. Rolling the whole pass back
+    would lose the second lesson for the first one's sake."""
+    pid = _project(db)
+    m1, m2 = _mission(db, project_id=pid), _mission(db, project_id=pid)
+    dead = _item(db, project_id=pid, type_='LESSON', state='RETRACTED', title='Dead lesson')
+    stale = _item(db, project_id=pid, type_='LESSON', title='Stale successor',
+                  origin='inferred', source_kind='execution', supersedes_id=dead)
+    fresh = _item(db, project_id=pid, type_='LESSON', title='Fresh lesson', origin='inferred',
+                  source_kind='execution')
+    for kid in (stale, fresh):
+        _relation(db, kid, m1, rel='learned_from', dst_kind='mission')
+    out = _run(db, K.record_lessons, called=called(), mission_id=m2,
+               result={'lessons': [{'title': 'Stale successor'}, {'title': 'Fresh lesson'}]})
+    assert (out['corroborated'], out['confirmed']) == (2, 1)
+    assert _row(db, entities.KnowledgeItem, stale).state == 'CANDIDATE'
+    assert _row(db, entities.KnowledgeItem, fresh).state == 'CONFIRMED'
+    assert _row(db, entities.KnowledgeItem, dead).state == 'RETRACTED'
+
+
 # ── 8. replay: the same request twice is the same answer, and changes nothing ──
 
 def test_replaying_the_same_request_is_answered_from_the_row_and_changes_nothing(db):

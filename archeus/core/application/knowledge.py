@@ -401,9 +401,12 @@ def record_lessons(tx, *, actor, called, mission_id, result, reviewed=False):
             entities.Relation, src_kind='knowledge_item', src_id=lid, rel='learned_from')}
         if (len(missions) >= CORROBORATION
                 and tx.get(entities.KnowledgeItem, lid).entity.state == 'CANDIDATE'):
-            lifecycle.fire(tx, entities.KnowledgeItem, lid, 'confirm', actor=actor,
-                           reason='corroborated by %d missions: %s' % (
-                               len(missions), ', '.join(sorted(missions))))
+            try:
+                confirm(tx, actor=actor, knowledge_item_id=lid,
+                        reason='corroborated by %d missions: %s' % (
+                            len(missions), ', '.join(sorted(missions))))
+            except ValueError:    # its predecessor has ended: this lesson waits, the pass goes on
+                continue
             confirmed += 1
     _end(tx, actor, called, items=created, corroborated=corroborated, confirmed=confirmed)
     return {'items': created, 'corroborated': corroborated, 'confirmed': confirmed}
