@@ -67,9 +67,6 @@ def _edges(graph):
     return {(e['source'], e['target']) for e in graph['dep_edges']}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connections.py:187 with _read at connections.py:75: utf-8 keeps U+FEFF, ast.parse raises "
-    "SyntaxError, and the file's import edges are dropped silently"))
 def test_a_python_file_with_a_bom_keeps_its_import_edges(proj):
     with open(os.path.join(proj, 'a.py'), 'wb') as f:
         f.write(b'\xef\xbb\xbfimport b\n')
@@ -145,9 +142,6 @@ def test_a_src_layout_import_resolves_to_its_module(proj):
     assert ('file:src/pkg/n.py', 'file:src/pkg/m.py') in _edges(graph)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connections.py:311-318 and 362-365: the signature covers source files only, so a repo "
-    "discovered later (no file change) is not seen; the cache hit keeps the old repo label 'pkg'"))
 def test_a_repo_added_without_a_file_change_shows_in_the_rebuilt_graph(proj, monkeypatch):
     _put(proj, 'pkg/sub/x.py', 'x = 1\n')
     connections.build_hierarchy(proj, force=True)
