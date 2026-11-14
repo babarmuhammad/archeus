@@ -380,8 +380,8 @@ def replan(task, feedback):
     prompt = task + "\n\nFeedback/constraints based on prior review:\n" + feedback
     plan = _plan(prompt, _c.load_settings().get('plan_model', 'claude-opus-5'),
                  os.getcwd())
-    if plan:
-        save_plan(plan, plan_store_path())
+    if plan and save_plan(plan, plan_store_path()) is False:
+        return ''
     return plan
 
 
