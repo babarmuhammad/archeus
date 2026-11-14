@@ -69,6 +69,9 @@ class _Headers:
     def get(self, name, default=None):
         return self._d.get(name.lower(), default)
 
+    def get_all(self, name, default=None):
+        return [self._d[name.lower()]] if name.lower() in self._d else default
+
 
 class _Handler:
     def __init__(self, headers, path='/v1/messages', port=PORT):
@@ -116,10 +119,6 @@ class _Resp:
 
 # ── header parsing as the stdlib hands it over ───────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proxy_base.py:306 judges only the first '
-                          'Host field; two Host fields (loopback, then attacker) are accepted, '
-                          'where RFC 9112 3.2 requires a 400')
 def test_a_duplicate_host_header_is_refused_not_judged_by_its_first_copy():
     """Source: proxy_base.py:306 reads one Host via headers.get, which returns
     the first occurrence. The stdlib server does not reject a second Host, so a
@@ -147,10 +146,6 @@ def test_a_chunked_denied_request_body_is_drained_before_the_refusal():
     assert h.code == 403
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="defect: claude_sessions/proxy_base.py:335 int() accepts '+5' "
-                          "and '1_0' where a Content-Length is ASCII digits only; deny "
-                          "then drains a length the framing does not carry")
 def test_a_non_digit_content_length_drains_nothing():
     """Source: proxy_base.py:335-338. int() accepts a leading sign, underscores
     and surrounding space, so Content-Length '+5' or '1_0' makes deny call
@@ -280,11 +275,6 @@ def test_claim_spawn_proceeds_without_a_lock_when_the_lock_cannot_be_created(mon
     assert not os.path.exists(d.lock_path())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proxy_base.py:126-130 reads the lock, '
-                          'then clear_lock() removes whatever file is there by then, so a '
-                          'claim written in between is deleted and a second caller spawns '
-                          '(:139 falls through to True)')
 def test_a_claimer_does_not_clear_a_claim_another_caller_wrote_after_its_read(monkeypatch):
     """Source: proxy_base.py:122-139. Caller B reads a stale claim (:126), caller A
     clears it and takes its own O_EXCL claim, then B runs clear_lock (:130) and
@@ -356,9 +346,6 @@ def test_ensure_spawns_with_no_std_handles_unless_quiet(monkeypatch):
             assert not {'stdin', 'stdout', 'stderr'} & set(kw)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-               reason="defect: claude_sessions/proxy_base.py:187 int(data.get('port')) runs "
-                      "outside any guard, and ensure's docstring at :168 says it never raises")
 def test_ensure_does_not_raise_on_a_lock_with_a_non_integer_port(monkeypatch):
     """Source: proxy_base.py:186-187. A lock that names a live pid with a port that
     is not an integer makes int() raise ValueError inside ensure, against the

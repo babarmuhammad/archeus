@@ -65,6 +65,9 @@ class _Headers:
     def get(self, name, default=None):
         return self._d.get(name.lower(), default)
 
+    def get_all(self, name, default=None):
+        return [self._d[name.lower()]] if name.lower() in self._d else default
+
 
 class _RFile:
     def __init__(self, handler):
