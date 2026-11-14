@@ -94,10 +94,6 @@ def test_sync_over_a_blank_global_file_writes_the_block_without_a_leading_gap(
     assert RULE in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "defect: claude_sessions/conventions.py:209-214 build_block keeps only the heading "
-    "when the first rule alone exceeds MAX_TOKENS, and sync_to_global (:237-246) then "
-    "writes that empty block"))
 def test_a_first_rule_over_the_budget_does_not_leave_an_empty_heading(monkeypatch):
     long_rule = 'word ' * 300
     monkeypatch.setattr(conventions, 'collect_conventions', lambda: [

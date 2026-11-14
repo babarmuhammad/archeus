@@ -212,7 +212,7 @@ def build_block():
         if tokens_estimate('\n'.join(lines + [line])) > MAX_TOKENS:
             break
         lines.append(line)
-    return '\n'.join(lines)
+    return '\n'.join(lines) if len(lines) > 1 else ''   # a bare heading is no block
 
 
 def sync_to_global(cfgdir=None):
