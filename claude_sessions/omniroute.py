@@ -34,8 +34,10 @@ fetch — no new dependency.
 """
 
 import json
+import re
 import shutil
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
 
@@ -100,7 +102,7 @@ def prepare_launch(model, prof, ctx_bytes=0):
         # With a gateway in front, `base_url` names an OpenAI-shaped host that
         # cannot answer /v1/models — probing it would fail every time and block
         # a working setup. The gateway's own startup check covers that hop.
-        raise RuntimeError(f'Provider not reachable at {base_url or "(unset)"}')
+        raise RuntimeError(f'Provider not reachable at {_without_userinfo(base_url) or "(unset)"}')
     if prof.get('gateway_kind'):
         from . import gateway
         gok, gmsg = gateway.ensure_running(prof)
@@ -121,6 +123,11 @@ def prepare_launch(model, prof, ctx_bytes=0):
             raise ValueError(f"Model '{model}' is no longer available. "
                              f"Choose from: {available}")
     return env, context_warning(prof, ctx_bytes)
+
+
+def _without_userinfo(url):
+    parts = urllib.parse.urlsplit(url or '')
+    return parts._replace(netloc=parts.netloc.rpartition('@')[2]).geturl()
 
 
 def context_warning(prof, ctx_bytes):
@@ -192,15 +199,17 @@ def health(base_url, api_key=''):
         d = _get(base_url, '/api/monitoring/health', api_key)
     except Exception:
         return {'providers': [], 'lockouts': [], 'summary': {}}
-    ph = (d or {}).get('providerHealth') or {}
-    providers = [{'name': k, 'state': (v or {}).get('state', 'UNKNOWN'),
-                  'failures': (v or {}).get('failures', 0),
-                  'last_failure': (v or {}).get('lastFailure') or ''}
+    ph = (d or {}).get('providerHealth')
+    ph = {k: v if isinstance(v, dict) else {} for k, v in ph.items()} if isinstance(ph, dict) else {}
+    providers = [{'name': k, 'state': v.get('state', 'UNKNOWN'),
+                  'failures': v.get('failures', 0),
+                  'last_failure': v.get('lastFailure') or ''}
                  for k, v in ph.items()]
     providers.sort(key=lambda p: (p['state'] != 'CLOSED', p['name']))
+    lk = (d or {}).get('lockouts')
     lockouts = [{'provider': l.get('provider', ''), 'model': l.get('model', ''),
                  'reason': l.get('reason', ''), 'remaining_ms': l.get('remainingMs') or 0}
-                for l in ((d or {}).get('lockouts') or [])]
+                for l in (lk if isinstance(lk, list) else []) if isinstance(l, dict)]
     return {'providers': providers, 'lockouts': lockouts,
             'summary': (d or {}).get('providerSummary') or {}}
 
@@ -268,7 +277,7 @@ def classify_models(entries, h):
         if owner == 'combo' or mid.startswith('auto/'):
             autos.append(mid)
             continue
-        caps = m.get('capabilities') or {}
+        caps = m.get('capabilities') if isinstance(m.get('capabilities'), dict) else {}
         ctx = m.get('context_length')
         state = (ph.get(owner) or {}).get('state', 'UNKNOWN')
         if state == 'OPEN':
@@ -295,7 +304,7 @@ def classify_failure(detail):
     d = (detail or '').lower()
     if 'timed out' in d or 'timeout' in d:
         return 'timeout'
-    if '410' in d:
+    if re.search(r'\b410\b', d):
         return 'gone'            # provider retired the id -- permanent
     if 'limit' in d or '429' in d or 'quota' in d:
         return 'limited'         # free-tier budget spent -- resets on a timer
@@ -329,7 +338,7 @@ def load_dead():
     now = _t.time()
     return {k: v.get('status') for k, v in _load_cache().items()
             if isinstance(v, dict) and v.get('status') in ('gone', 'auth')
-            and now - (v.get('ts') or 0) < _DEAD_TTL}
+            and isinstance(v.get('ts'), (int, float)) and now - v['ts'] < _DEAD_TTL}
 
 
 def load_alive():
@@ -339,7 +348,7 @@ def load_alive():
     now = _t.time()
     return [k for k, v in _load_cache().items()
             if isinstance(v, dict) and v.get('status') == 'works'
-            and now - (v.get('ts') or 0) < _ALIVE_TTL]
+            and isinstance(v.get('ts'), (int, float)) and now - v['ts'] < _ALIVE_TTL]
 
 
 def order_fairly(ids, alive=None):
@@ -546,12 +555,11 @@ def cli_connections():
     PASS/FAIL/error state via `omniroute providers list --json`, not just a
     count. [] if the CLI is missing/unavailable."""
     data = _cli(['providers', 'list', '--json'])
-    out = []
-    for p in (data or {}).get('providers', []):
-        out.append({'id': p.get('id', ''), 'provider': p.get('provider', ''),
-                    'name': p.get('name', ''), 'status': p.get('testStatus', 'unknown'),
-                    'error': p.get('lastError', '')})
-    return out
+    rows = data.get('providers') if isinstance(data, dict) else None
+    return [{'id': p.get('id', ''), 'provider': p.get('provider', ''),
+             'name': p.get('name', ''), 'status': p.get('testStatus', 'unknown'),
+             'error': p.get('lastError', '')}
+            for p in (rows if isinstance(rows, list) else []) if isinstance(p, dict)]
 
 
 def cli_test_connection(id_or_name):
@@ -562,9 +570,10 @@ def cli_test_connection(id_or_name):
     informational signal; test_live() below is the authoritative check.
     Returns (ok, message)."""
     data = _cli(['providers', 'test', id_or_name, '--json'], timeout=20)
-    if data is None:
+    if not isinstance(data, dict):
         return False, 'omniroute CLI not available'
-    return bool(data.get('valid')), (data.get('error') or 'ok')
+    valid = data.get('valid') is True
+    return valid, (data.get('error') or ('ok' if valid else 'connection check failed'))
 
 
 def test_live(base_url, model=None, api_key='', timeout=30):
