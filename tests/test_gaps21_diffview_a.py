@@ -22,9 +22,6 @@ import pytest
 from claude_sessions import diffview as D
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diffview.py:42-44 and :52-53: a diff line '+++x' or '----' is taken for a "
-    "file header by stat() and colorize(), so the count and the colour are wrong"))
 @pytest.mark.parametrize('old, new, expected', [
     ('a\n', 'a\n++counter\n', (1, 0)),
     ('a\n---\n', 'a\n', (0, 1)),
@@ -75,9 +72,6 @@ def test_wide_and_joined_characters_round_trip_and_count_as_one_line(tmp_path):
     assert D.read_version(root, '', 'system_prompt', ts) == old
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diffview.py:223 (versions) and :300 (last_change): _read_index keeps any list, "
-    "so one non-object row raises AttributeError; only a non-list index is guarded"))
 @pytest.mark.parametrize('call', ['versions', 'last_change'])
 def test_a_non_object_index_row_does_not_raise(tmp_path, call):
     d = tmp_path / '.archeus' / 'snapshots'
@@ -88,8 +82,5 @@ def test_a_non_object_index_row_does_not_raise(tmp_path, call):
     getattr(D, call)(str(tmp_path), '', 'claude_md')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diffview.py:233-234: read_version catches TypeError and ValueError only, so "
-    "int(float('inf')) raises OverflowError instead of returning ''"))
 def test_an_infinite_timestamp_reads_as_gone(tmp_path):
     assert D.read_version(str(tmp_path), '', 'claude_md', 'inf') == ''
