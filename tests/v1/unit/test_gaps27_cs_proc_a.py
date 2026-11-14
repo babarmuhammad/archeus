@@ -201,10 +201,6 @@ def test_surrounding_whitespace_is_trimmed_before_the_match():
     assert not proc.remote_url_ok(b'https://h/r')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proc.py:134 _REMOTE_RE has no end anchor and '
-                          'checks one character after the scheme, so embedded whitespace, '
-                          'newline or NUL passes the validator (proc.py:150-151)')
 @pytest.mark.parametrize('url', [
     'https://h/r\n--upload-pack=x',
     'https://h/r --upload-pack=x',
@@ -217,11 +213,6 @@ def test_embedded_whitespace_or_control_characters_are_refused(url):
     assert not proc.remote_url_ok(url)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proc.py:134 the class after the scheme admits '
-                          '"-" and the scp host class admits a leading "-", so option-shaped hosts '
-                          'pass (proc.py:150-151); git refuses them later, the validator should not '
-                          'rely on that')
 @pytest.mark.parametrize('url', [
     'ssh://-oProxyCommand=x',
     'ssh://h@-x/r',
@@ -723,10 +714,6 @@ def test_restore_locked_keeps_the_file_pip_wrote_and_restores_the_rest(tmp_path)
     assert msgs == ['restored: ' + str(back_path)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/proc.py:478-480 _aside_siblings passes the '
-                          'unescaped path to glob.glob, so a bracket in a folder name matches a '
-                          'sibling folder and free_locked removes that folder\'s .old- files')
 def test_leftover_cleanup_stays_inside_the_locked_files_folder(monkeypatch, tmp_path):
     """Lines 462-466, 478-480: a cleanup of one folder's leftovers must not touch another
     folder's files, whatever brackets its name carries."""
