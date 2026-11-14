@@ -470,6 +470,10 @@ class Broker:
             g, d = self.authorize(_bearer(head), principal, endpoint)
             b = g['binding']
             held.update(g=g, d=d, b=b)
+            size = len(head.method) + len(head.target) + 13 + sum(
+                len(k) + len(v) + 4 for k, v in head.headers) + 2
+            if len(head.headers) > b.limits.max_headers or size > b.limits.max_header_bytes:
+                raise wire.BadRequest('the head is over the grant ceiling')
             row['execution_id'], row['model'] = b.execution_id, b.model
             if head.method == 'HEAD' and head.path == HELLO and not head.query:
                 held['hello'] = True
@@ -557,9 +561,16 @@ class Broker:
         if not wire.clean(reason) or _leaks(reason, key):
             reason = ''                 # a status line with a control character or the key: not relayed
         out = ['HTTP/1.1 %d %s' % (resp.status, reason)]
-        out += ['%s: %s' % (k, v) for k, v in resp.getheaders()
-                if k.lower() not in _DROP_BACK and wire.clean('%s: %s' % (k, v))
-                and not _leaks('%s: %s' % (k, v), key)]
+        flat = ''
+        for k, v in resp.getheaders():
+            line = '%s: %s' % (k, v)
+            if k.lower() in _DROP_BACK or not wire.clean(line) or _leaks(line, key):
+                continue
+            joined = flat + re.sub(r'[\s,;:"\']', '', v)
+            if _leaks(joined, key):
+                continue                # the key split across headers: the later part dropped
+            flat = joined
+            out.append(line)
         if resp.status >= 400:
             # an error body is read under the grant's deadline and liveness, like a stream;
             # it is relayed whole and without the key, or not at all
