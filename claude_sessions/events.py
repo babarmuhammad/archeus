@@ -58,7 +58,7 @@ _recent = {}
 #: for %s' so two project paths differing by a digit collapsed and the
 #: second project's failure was silently dropped, and `diskgc` logs the
 #: rejected path. The measured defect was 'slow: %.2fs' — a decimal.
-_NUMS = re.compile(r'[0-9]+\.[0-9]+')
+_NUMS = re.compile(r'(?<![0-9.])[0-9]+\.[0-9]+(?![0-9]|\.[0-9])')
 
 
 def _dedupe_shape(msg):
@@ -114,8 +114,13 @@ def record(src, msg, *, level='error', detail='', proj=''):
                            'proj': redact(str(proj or ''))[:80]}, ensure_ascii=False)
         p = path()
         os.makedirs(os.path.dirname(p), exist_ok=True)
+        torn = False
+        if os.path.isfile(p) and os.path.getsize(p):
+            with open(p, 'rb') as f:
+                f.seek(-1, os.SEEK_END)
+                torn = f.read(1) != b'\n'
         with open(p, 'a', encoding='utf-8') as f:
-            f.write(line + '\n')
+            f.write(('\n' if torn else '') + line + '\n')
         _recent[key] = now
         if len(_recent) > 500:                     # bounded memo, oldest out
             for k, _ in sorted(_recent.items(), key=lambda kv: kv[1])[:250]:
@@ -186,13 +191,17 @@ def _rotate(p):
         with open(p, 'rb') as f:
             f.seek(-_KEEP_BYTES, os.SEEK_END)
             tail = f.read()
-        # no newline means the cut landed inside one record: none of it is whole
-        tail = tail.split(b'\n', 1)[1] if b'\n' in tail else b''
+            f.seek(-_KEEP_BYTES - 1, os.SEEK_END)
+            before_cut = f.read(1)
+        # a newline before the cut means the cut is on a line start, so the first
+        # segment is a whole record; otherwise it is the end of one and is dropped
+        if before_cut != b'\n':
+            tail = tail.split(b'\n', 1)[1] if b'\n' in tail else b''
         # bytes in, bytes out. Reading binary and writing TEXT lets Windows
         # translate the '\n' this joins with into '\r\n' on top of a '\r' the
         # decoded line already ended with, which leaves a stray carriage return
         # inside every record and an empty final line.
-        lines = [ln for ln in tail.decode('utf-8', 'ignore').splitlines()
+        lines = [ln.rstrip('\r') for ln in tail.decode('utf-8', 'ignore').split('\n')
                  if ln.strip()]
         body = ''.join(ln + '\n' for ln in _thin(lines)).encode('utf-8')
         # written beside the log and swapped in, so an interrupted write leaves

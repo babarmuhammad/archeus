@@ -363,7 +363,8 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
     sig = _signature(root, files, repo_set)
     if not force:
         cached = _load_cache(project_path, proj_folder)
-        if cached and cached.get('meta', {}).get('signature') == sig:
+        meta = cached.get('meta') if cached else None
+        if isinstance(meta, dict) and meta.get('signature') == sig:
             return cached
 
     rsorted = sorted(repo_set, key=len, reverse=True)
@@ -869,6 +870,13 @@ loop();setTimeout(fit,500);
 </script></body></html>"""
 
 
+def _num(v):
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def build_memory_hierarchy(project_path, proj_folder=None):
     """Semantic memory (entities + typed relations) + lessons + per-project
     agents as a graph in the SAME schema as build_hierarchy, so the canvas
@@ -902,17 +910,19 @@ def build_memory_hierarchy(project_path, proj_folder=None):
         if mid not in nodes:
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
         eid = e.get('id')
-        if not eid:
+        if not eid or eid == 'root:':
             continue
         if e.get('name'):
             name2id[e['name']] = eid
         add(eid, label=e.get('name', eid), parent=mid, type=e.get('type', 'concept'),
-            repo=repo, zone=mid, total_files=int(e.get('hits', 0) or 0) + 1,
-            rank=int(e.get('rank', 0) or 0), summary=e.get('summary', ''),
+            repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
+            rank=_num(e.get('rank')), summary=e.get('summary', ''),
             dim=(not e.get('valid', True)))
 
     edges = []
     for r in rels:
+        if not isinstance(r, dict):
+            continue
         a, b = name2id.get(r.get('source')), name2id.get(r.get('target'))
         if a and b and a != b:
             edges.append({'source': a, 'target': b, 'weight': 1, 'rel': r.get('rel', '')})
