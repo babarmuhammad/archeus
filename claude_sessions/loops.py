@@ -49,6 +49,7 @@ import uuid
 from . import config as _c
 from . import jsonstore
 from . import proc
+from . import render
 from . import store
 
 __all__ = ['registry_path', 'record', 'listing', 'stop', 'loop_prompt',
@@ -83,14 +84,38 @@ def registry_path(cfgdir=None):
     return os.path.join(cfgdir or _c.config_dir, 'archeus-loops.json')
 
 
+def _num(v):
+    return v if isinstance(v, (int, float)) else None
+
+
+def _unreadable(cfgdir=None):
+    return os.path.abspath(registry_path(cfgdir)) in jsonstore.unreadable
+
+
 def _load(cfgdir=None):
     d = jsonstore.load(registry_path(cfgdir), expect=dict)
     rows = d.get('loops')
-    return rows if isinstance(rows, list) else []
+    if not isinstance(rows, list):
+        return []
+    return [r for r in rows if isinstance(r, dict)]
+
+
+def _running(row):
+    if row.get('stopped'):
+        return False
+    if row.get('kind') == 'schedule':
+        return True
+    return proc.pid_alive(row.get('pid') or 0) is not False
 
 
 def _save(rows, cfgdir=None):
-    return _c.write_json_atomic(registry_path(cfgdir), {'loops': rows[-MAX_KEPT:]})
+    if _unreadable(cfgdir):
+        return False
+    if len(rows) > MAX_KEPT:
+        finished = [r for r in rows if not _running(r)]
+        gone = {id(r) for r in finished[:len(rows) - MAX_KEPT]}
+        rows = [r for r in rows if id(r) not in gone]
+    return _c.write_json_atomic(registry_path(cfgdir), {'loops': rows})
 
 
 def loop_prompt(interval='', prompt=''):
@@ -131,6 +156,9 @@ def _newest_transcript(row):
     — so the newest transcript in the project folder that has been touched since
     the loop started is the honest answer, and none is reported when nothing
     has been."""
+    started = _num(row.get('started'))
+    if started is None:
+        return None
     try:
         folder = store.project_folder(row.get('cfgdir') or None, row['encoded'])
     except Exception:
@@ -142,7 +170,7 @@ def _newest_transcript(row):
                 continue
             p = os.path.join(folder, fn)
             m = os.path.getmtime(p)
-            if m >= row['started'] - 5 and m > best_m:
+            if m >= started - 5 and m > best_m:
                 best, best_m = p, m
     except OSError:
         return None
@@ -182,26 +210,28 @@ def listing(cfgdir=None, with_activity=True):
     for row in reversed(_load(cfgdir)):
         r = dict(row)
         r.setdefault('kind', 'session')
-        r['expired'] = bool(r.get('expires')) and time.time() >= r['expires']
+        exp = _num(r.get('expires'))
+        started = _num(r.get('started'))
+        r['expired'] = bool(exp) and time.time() >= exp
         if r['kind'] == 'schedule':
             r['running'] = bool(is_scheduled(r['id'])) and not r.get('stopped')
             r['unknown_pid'] = False
-            r['expires_in'] = max(0, int((r.get('expires') or 0) - time.time()))
+            r['expires_in'] = max(0, int((exp or 0) - time.time()))
         else:
             alive = proc.pid_alive(r.get('pid') or 0)
             r['running'] = bool(alive) and not r.get('stopped')
             r['unknown_pid'] = alive is None
-        r['age'] = int(time.time() - (r.get('started') or time.time()))
+        r['age'] = max(0, int(time.time() - (started or time.time())))
         r['iterations'] = 0
         r['last_activity'] = 0
         if with_activity and r['running'] and r['kind'] == 'session':
             found = _newest_transcript(r)
             if found:
                 jsonl, mtime = found
-                r['last_activity'] = int(time.time() - mtime)
+                r['last_activity'] = max(0, int(time.time() - mtime))
                 r['transcript'] = os.path.basename(jsonl)[:-6]
                 try:
-                    r['iterations'] = _turns_since(jsonl, r['started'])
+                    r['iterations'] = _turns_since(jsonl, started)
                 except Exception:
                     pass
         out.append(r)
@@ -222,8 +252,9 @@ def stop(loop_id, cfgdir=None):
             continue
         if row.get('kind') == 'schedule':
             ok, msg = unschedule(loop_id)
-            row['stopped'] = time.time()
-            _save(rows, cfgdir)
+            if ok:
+                row['stopped'] = time.time()
+                _save(rows, cfgdir)
             return ok, msg
         pid = int(row.get('pid') or 0)
         if not pid:
@@ -259,12 +290,14 @@ def forget(loop_id, cfgdir=None):
 def renew(loop_id, cfgdir=None, ttl=DEFAULT_TTL):
     """Push a scheduled loop's expiry out. Explicit, because a loop that renews
     itself is a loop that runs forever by accident."""
+    if not ttl or ttl <= 0:
+        return False, 'Renewal needs a ttl above zero'
     rows = _load(cfgdir)
     for row in rows:
         if row.get('id') == loop_id:
-            row['expires'] = time.time() + (ttl or DEFAULT_TTL)
+            row['expires'] = time.time() + ttl
             _save(rows, cfgdir)
-            return True, 'Renewed for %d days' % ((ttl or DEFAULT_TTL) // 86400)
+            return True, 'Renewed for %d days' % (ttl // 86400)
     return False, 'No such loop'
 
 
@@ -394,6 +427,8 @@ def run_once(loop_id, cfgdir=None):
     unschedules itself, and the per-run budget cap rides on the invocation.
     """
     rows = _load(cfgdir)
+    if _unreadable(cfgdir):
+        return 1
     row = next((r for r in rows if r.get('id') == loop_id), None)
     if row is None:
         unschedule(loop_id)          # a task with no row is a leftover
@@ -401,7 +436,8 @@ def run_once(loop_id, cfgdir=None):
     if row.get('stopped'):
         unschedule(loop_id)
         return 0
-    if row.get('expires') and time.time() >= row['expires']:
+    exp = _num(row.get('expires'))
+    if exp and time.time() >= exp:
         unschedule(loop_id)
         row['stopped'] = time.time()
         row['last_error'] = 'expired'
@@ -476,7 +512,7 @@ def _default_prompt(row):
     for p in (os.path.join(row.get('path') or '', '.claude', 'loop.md'),
               os.path.join(row.get('cfgdir') or _c.config_dir, 'loop.md')):
         try:
-            text = open(p, encoding='utf-8', errors='ignore').read().strip()
+            text = open(p, encoding='utf-8-sig', errors='ignore').read().strip()
         except OSError:
             continue
         if text:
@@ -503,6 +539,10 @@ def _parse_result(out):
     return str(d.get('result') or '').strip(), cost, str(d.get('session_id') or '')
 
 
+def _flat(text):
+    return ' '.join(render.clean(text).split())
+
+
 def write_journal_block(row):
     """Rewrite the ARCHEUS:LOOP block in the project's CLAUDE.md.
 
@@ -524,7 +564,7 @@ def write_journal_block(row):
     for e in entries:
         when = time.strftime('%Y-%m-%d %H:%M', time.localtime(e.get('at') or 0))
         mark = '' if e.get('ok') else 'FAILED — '
-        lines.append('- %s — %s%s' % (when, mark, ' '.join(str(e.get('text') or '').split())[:220]))
+        lines.append('- %s — %s%s' % (when, mark, _flat(e.get('text'))[:220]))
     section = (
         f"{_LOOP_START}\n## Background loop — recent runs (archeus — auto-maintained)\n"
         "%s\n\n"
@@ -533,6 +573,6 @@ def write_journal_block(row):
         % (_c.generated_note("this project's background loop, after every run "
                              "(the last %d are kept)" % JOURNAL_IN_MD,
                              'the Loops page'),
-           row.get('text') or 'loop', '\n'.join(lines), _LOOP_END))
+           _flat(row.get('text') or 'loop'), '\n'.join(lines), _LOOP_END))
     upsert_block(path, _LOOP_START, _LOOP_END, section)
     return True
