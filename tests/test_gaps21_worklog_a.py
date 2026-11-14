@@ -30,7 +30,7 @@ def _write(path, entries):
 
 
 def _stamp(t):
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.localtime(t))
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
 
 
 def test_save_keeps_only_the_newest_cap_rows(wl, tmp_path):

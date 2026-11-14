@@ -74,7 +74,7 @@ def world(monkeypatch, tmp_path):
     w.state = state
     monkeypatch.setattr(hooks, 'account_dirs',
                         lambda: [(s['name'], s['dir']) for s in w.states.values()])
-    monkeypatch.setattr(p, '_state', lambda name, cfgdir: w.states[cfgdir])
+    monkeypatch.setattr(p, '_state', lambda name, cfgdir, quarantine=True: w.states[cfgdir])
     monkeypatch.setattr(hooks, '_load', lambda cfgdir=None: copy.deepcopy(w.settings.get(cfgdir, {})))
     monkeypatch.setattr(hooks, '_save', save)
     monkeypatch.setattr(plugins, 'add_marketplace', add_marketplace)
