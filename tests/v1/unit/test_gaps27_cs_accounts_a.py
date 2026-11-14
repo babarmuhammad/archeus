@@ -93,8 +93,6 @@ def test_roster_entries_of_the_wrong_shape_are_skipped(box, tmp_path):
     assert [r[0] for r in rows] == ['default', 'ok']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:39-40 a truthy non-string dir (5) is taken as a row dir')
 def test_non_string_dir_never_becomes_a_row_dir(box):
     rows = accounts._accounts({'claude_config_dir': '',
                                'accounts': [{'name': 'w', 'dir': 5}]})
@@ -102,9 +100,6 @@ def test_non_string_dir_never_becomes_a_row_dir(box):
     assert all(isinstance(d, str) for _n, d, _a in rows)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:40 a non-string name (5) becomes the row name, and '
-                          'accounts.py:283-284 cannot match it, so the row cannot be selected')
 def test_non_string_name_never_becomes_a_row_name(box, tmp_path):
     rows = accounts._accounts({'claude_config_dir': '',
                                'accounts': [{'name': 5, 'dir': str(tmp_path / 'w')}]})
@@ -112,9 +107,6 @@ def test_non_string_name_never_becomes_a_row_name(box, tmp_path):
     assert all(isinstance(n, str) for n, _d, _a in rows)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:38-40 and 96 two rows named w yield one menu value '
-                          'acct:w, and accounts.py:283-284 always acts on the first')
 def test_duplicate_names_give_distinct_menu_values(box, monkeypatch, tmp_path):
     s = {'claude_config_dir': '',
          'accounts': [{'name': 'w', 'dir': str(tmp_path / 'a')},
@@ -183,9 +175,6 @@ def test_account_name_with_separators_and_colons_round_trips_to_its_dir(box, mon
     assert flashes and 'Active account' in flashes[-1]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:94 the account name goes into the menu label raw, so a '
-                          'newline or an ANSI clear-screen sequence in settings reaches the terminal')
 def test_control_characters_in_account_name_do_not_reach_the_menu_label(box, monkeypatch, tmp_path):
     s = {'claude_config_dir': '',
          'accounts': [{'name': 'w\n\x1b[2Jx', 'dir': str(tmp_path / 'w')}]}
@@ -227,9 +216,6 @@ def test_switch_after_unreadable_settings_does_not_overwrite_them(box, monkeypat
     assert box.settings.is_dir()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:308-310 the switch flashes success although '
-                          'save_settings returned False (config.py:843-844 refused the write)')
 def test_switch_does_not_report_success_when_the_save_was_refused(box, monkeypatch, tmp_path):
     box.settings.mkdir()
     flashes = _flashes(monkeypatch)
@@ -242,9 +228,6 @@ def test_switch_does_not_report_success_when_the_save_was_refused(box, monkeypat
     assert not any('Active account' in m for m in flashes)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:346-347 the remove flashes success although '
-                          'save_settings returned False (config.py:843-844 refused the write)')
 def test_remove_does_not_report_success_when_the_save_was_refused(box, monkeypatch, tmp_path):
     box.settings.mkdir()
     flashes = _flashes(monkeypatch)
