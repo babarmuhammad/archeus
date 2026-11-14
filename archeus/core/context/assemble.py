@@ -368,7 +368,7 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
     level cut to its budget. Pure: no reads, no writes, no clock."""
     query = gathered['query'] if query is None else query
     cands = [dict(c) for c in gathered['candidates']]
-    lex = bm25.normalised(query, {i: c['text'] for i, c in enumerate(cands)})
+    lex = bm25.normalised(redact(query), {i: c['text'] for i, c in enumerate(cands)})
     for i, c in enumerate(cands):
         score, matched = lex[i]
         c['signals'] = {k: round(v, 6) for k, v in {
@@ -483,7 +483,8 @@ def memory_text(conn, package_id, homes):
         k = (rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
              if it['ref']['kind'] == 'knowledge_item' else None)
         if k is not None and k.entity.state == 'CONFIRMED':
-            lines.append('- %s %s: %s' % (k.entity.type, k.entity.title, k.entity.text))
+            text = str(k.entity.text).replace('\r', ' ').replace('\n', ' ')
+            lines.append('- %s %s: %s' % (k.entity.type, k.entity.title, text))
     if not lines:
         return ''
     return scrub_text(redact('\n'.join([MEMORY_HEADER % package_id] + lines)), homes)
