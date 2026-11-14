@@ -101,11 +101,6 @@ def _reads_denied(name):
 
 # ── 1. a fence opened inside the AUTOGEN README excerpt ───────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_md.py:63-64 _markers drops the markers it held inside a fence when '
-    'that fence closes. A README excerpt that opens a fence and stops (claude_md.py:476-484, '
-    'islice 15) hides the AUTOGEN END; a fence the user writes after the block closes it, '
-    'so _swap_block (:521-536) finds no END and appends a second AUTOGEN block'))
 def test_readme_fence_inside_autogen_cannot_hide_its_own_end(tmp_path):
     proj = _proj(tmp_path, readme=README_OPEN_FENCE)
     assert cm.scaffold_claude_md(proj)
@@ -122,11 +117,6 @@ def test_readme_fence_inside_autogen_cannot_hide_its_own_end(tmp_path):
 
 # ── 2. a digest line equal to a MEMORY marker (model output, not quoted) ──────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_md.py:151-155 write_memory_block puts the model digest into the block '
-    'without checking it for marker lines. A digest line equal to a MEMORY START or END '
-    'splits the block, and the rest of the digest stays as prose outside it (contrast '
-    '_build_autogen_block :481, which quotes its marker lines)'))
 @pytest.mark.parametrize('marker', [ME, MS], ids=['end', 'start'])
 def test_digest_line_equal_to_a_memory_marker_cannot_split_the_block(tmp_path, marker):
     proj = _proj(tmp_path)
