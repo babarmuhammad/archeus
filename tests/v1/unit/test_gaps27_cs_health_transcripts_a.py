@@ -154,11 +154,6 @@ def test_settings_with_a_string_permissions_value_still_reports_its_secret_lines
     assert [(f['line'], f['rule']) for f in found] == [(1, 'setting')]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: health.py:59 reads settings with utf-8, not utf-8-sig, so a BOM breaks '
-           'json.loads at health.py:67 and the permissions label is lost; propose_allowlist '
-           'at health.py:270 uses utf-8-sig')
 def test_bom_settings_keep_the_permissions_rule_label(tmp_path, nogit):
     body = {'permissions': {'allow': ['Bash(PGPASSWORD=abcdef123456789012 psql)']}}
     root = _settings(tmp_path, b'\xef\xbb\xbf' + json.dumps(body, indent=2).encode())
@@ -179,10 +174,6 @@ def test_add_dir_and_path_messages_name_the_missing_directory(monkeypatch, tmp_p
         ('warn', '--add-dir path missing: ' + gone, 'x to edit add-dirs')]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: health.py:156 and :159 put the raw path into the card without clean() '
-           'or redact(), so an escape or control character in a configured path reaches the output')
 def test_add_dir_and_path_messages_carry_no_control_characters(monkeypatch, tmp_path):
     bad = os.path.join(str(tmp_path), 'gone\x1b[31m\x07dir')
     monkeypatch.setattr(sessions, 'load_add_dirs', lambda folder: [bad])
@@ -198,10 +189,6 @@ def _fake_mcp(monkeypatch, error):
     monkeypatch.setitem(sys.modules, 'claude_sessions.mcp', fake)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: health.py:186 formats the flag mcp.py:141 sets (a bool True) as the '
-           'error text, so the card reads "MCP check failed: True"')
 def test_mcp_flag_is_not_printed_as_the_error_text(monkeypatch):
     _fake_mcp(monkeypatch, True)
     out = health._check_mcp()
@@ -209,10 +196,6 @@ def test_mcp_flag_is_not_printed_as_the_error_text(monkeypatch):
     assert 'True' not in out[0][1]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: health.py:186 puts the MCP error text into the card without redact() or '
-           'clean(), so a token or an escape in it reaches the output')
 def test_mcp_error_text_is_redacted_and_cleaned(monkeypatch):
     _fake_mcp(monkeypatch, 'auth failed token=abcdef123456789012 \x1b[31m')
     out = health._check_mcp()
@@ -243,19 +226,11 @@ def test_a_secret_shaped_first_word_is_never_an_allowlist_candidate(tmp_path):
     assert health.frequent_bash_commands(folder) == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: health.py:247 calls .get on a non-dict "message" that transcripts.py:55 '
-           'lets through (the prefilter matches the word Bash), so the scan raises')
 def test_a_string_message_field_does_not_break_the_allowlist_scan(tmp_path):
     folder = _folder(tmp_path, [{'message': 'Bash'}] + [_bash('git status')] * 3)
     assert health.frequent_bash_commands(folder) == [('git', 3)]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: health.py:250 str(None) is the word "none", so a null command becomes '
-           'an allowlist candidate Bash(none:*) after three occurrences')
 def test_a_null_command_is_not_an_allowlist_candidate(tmp_path):
     folder = _folder(tmp_path, [_bash(None)] * 3)
     assert health.frequent_bash_commands(folder) == []
