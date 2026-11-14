@@ -21,6 +21,7 @@ refusal audit) is already pinned by test_gaps_core_execution_handoff.py.
 import pytest
 
 from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.core.execution import checkpoint
 from archeus.infra.db import Database, rows
@@ -49,6 +50,10 @@ def test_a_hand_off_with_no_stop_reason_is_a_pressure_one():
 def _seed(tx, *, actor, rows_):
     for r in rows_:
         tx.insert(r, actor=actor)
+    mission = next(r for r in rows_ if isinstance(r, entities.Mission))
+    tx.append(new_event('mission.created', Ref('mission', mission.id), actor,
+                        payload={'title': mission.title}, workspace=ids.GLOBAL_WORKSPACE,
+                        project=mission.project_id))
 
 
 def _derive_for(tx, *, actor, eid):
@@ -56,8 +61,6 @@ def _derive_for(tx, *, actor, eid):
     return checkpoint.derive(tx, actor=actor, execution=e, facts=None, context_package_id=None)
 
 
-@pytest.mark.xfail(strict=True, reason='defect: checkpoint.py:87 sorts completed_steps by '
-                   'the key string, so t10 and t11 list before t2 instead of in plan order')
 def test_the_steps_follow_the_plan_order_past_nine_tasks():
     """One approved plan of 11 PENDING tasks keyed `t1`..`t11` (the keys
     planner.py:268 gives) and one failed execution of the first. The steps must
