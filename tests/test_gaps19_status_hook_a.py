@@ -113,9 +113,6 @@ def test_missing_dir_is_empty_mapping(tmp_path):
     assert sh.read_all(str(tmp_path / 'nope')) == {}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "status_hook.py:79-80 read_all reaps only when now - ts >= TTL; a future ts (clock stepped back) "
-    "gives a negative age and the state is kept and reported as working"))
 def test_future_ts_is_a_ghost(tmp_path):
     p = _write_state(tmp_path, 'abc-123.json',
                      json.dumps({'state': 'working', 'ts': time.time() + 7 * 86400}))
@@ -123,18 +120,12 @@ def test_future_ts_is_a_ghost(tmp_path):
     assert not p.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "status_hook.py:79-80 read_all: a NaN ts makes now - ts >= TTL False, so the state is kept "
-    "and reported as working forever"))
 def test_nan_ts_is_a_ghost(tmp_path):
     p = _write_state(tmp_path, 'abc-123.json', '{"state": "working", "ts": NaN}')
     assert sh.read_all(str(tmp_path)) == {}
     assert not p.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "status_hook.py:79-80 read_all: an Infinity ts gives a -inf age, so the state is kept "
-    "and reported as working forever"))
 def test_infinite_ts_is_a_ghost(tmp_path):
     p = _write_state(tmp_path, 'abc-123.json', '{"state": "working", "ts": Infinity}')
     assert sh.read_all(str(tmp_path)) == {}
