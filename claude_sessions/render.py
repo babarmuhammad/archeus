@@ -272,7 +272,7 @@ def row(label, selected=False):
 def hint_bar(text):
     """Bottom hint/status line."""
     w = content_width()
-    return f'{C_DIM}{fit("  " + strip_ansi(text).strip(), w)}{C_RESET}'
+    return f'{C_DIM}{fit("  " + clean(text).strip(), w)}{C_RESET}'
 
 
 def hint_keys(pairs, prefix='', suffix=''):
@@ -293,6 +293,7 @@ def hint_keys(pairs, prefix='', suffix=''):
     def pack(space):
         parts, used, dropped = [], 0, 0
         for key, label in pairs:
+            key, label = clean(key), clean(label)
             w = disp_width(key) + 1 + disp_width(label) + (3 if parts else 0)
             if used + w > space:
                 dropped += 1
