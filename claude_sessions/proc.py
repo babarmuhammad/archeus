@@ -380,7 +380,7 @@ def spawn_detached(argv, *, cwd=None, env=None, log=None, stdin_path=None, hidde
     sink = subprocess.DEVNULL
     if log:
         try:
-            os.makedirs(os.path.dirname(log), exist_ok=True)
+            os.makedirs(os.path.dirname(log) or '.', exist_ok=True)
             sink = open(log, 'ab')
         except Exception:
             sink = subprocess.DEVNULL
