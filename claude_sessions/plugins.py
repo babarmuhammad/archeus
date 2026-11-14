@@ -179,10 +179,10 @@ def installed(cfg_dir=None):
             out.append({
                 'key': key, 'name': name, 'marketplace': mkt,
                 'scope': e.get('scope', ''),
-                'version': str(e.get('version', ''))[:12],
+                'version': str(e.get('version') or '')[:12],
                 'path': e.get('installPath', ''),
                 'installed_at': e.get('installedAt', ''),
-                'sha': str(e.get('gitCommitSha', ''))[:12],
+                'sha': str(e.get('gitCommitSha') or '')[:12],
             })
     out.sort(key=lambda r: (r['marketplace'].lower(), r['name'].lower()))
     return out
@@ -195,7 +195,7 @@ def contents(install_path):
     directory is the truth, and provenance is only useful if it matches what is
     really on disk.
     """
-    if not install_path:
+    if not isinstance(install_path, str) or not install_path:
         return {}
     out = {}
     for folder, kind in KINDS:
@@ -398,8 +398,12 @@ def add_marketplace(source, cfgdir=None):
         return False, 'No source given'
     if source.startswith('-'):
         return False, 'a source cannot start with -'
-    if not (re.match(r'^[\w.-]+/[\w.-]+$', source)         # owner/repo
-            or proc.remote_url_ok(source)                  # a git remote URL
+    owner_repo = re.match(r'^[\w.-]+/[\w.-]+$', source)
+    # GitHub names cannot be . or .., and the CLI may read the string either way
+    if owner_repo and {'.', '..'} & set(source.split('/')):
+        return False, 'ambiguous source: give a local marketplace as an absolute path'
+    if not (owner_repo                                     # owner/repo
+            or proc.remote_url_ok(source)              # a git remote URL
             or os.path.isdir(source)):                     # a local marketplace
         return False, 'not an owner/repo, a git URL, or a directory that exists'
     return _cli('mkt_add', [source], cfgdir=cfgdir)
@@ -433,7 +437,9 @@ def install_plugin(name, marketplace='', cfgdir=None):
     so it is the same exposure as `install_from_git` with more moving parts —
     which is what `review_plugin` is for on the paths that can draw a screen.
     """
-    spec = f'{name}@{marketplace}' if marketplace else (name or '')
+    if not isinstance(name, str):
+        return False, 'not a plugin name — use name or name@marketplace'
+    spec = f'{name}@{marketplace}' if marketplace else name
     spec = spec.strip()
     if not _ID.match(spec):
         return False, 'not a plugin name — use name or name@marketplace'
@@ -471,7 +477,7 @@ def review_plugin(name, marketplace, cfg_dir=None):
     mkt = next((m for m in known_marketplaces(cfg_dir)
                 if m['name'] == marketplace), None)
     root = ''
-    if mkt and mkt['path']:
+    if mkt and isinstance(mkt['path'], str) and mkt['path']:
         base = os.path.realpath(os.path.join(mkt['path'], 'plugins'))
         cand = os.path.realpath(os.path.join(base, name))
         # commonpath raises across drives; a prefix test cannot
