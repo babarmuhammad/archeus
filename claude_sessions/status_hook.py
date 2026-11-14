@@ -76,7 +76,7 @@ def read_all(cfgdir):
         try:
             with open(os.path.join(d, n), encoding='utf-8') as f:
                 v = json.load(f)
-            if now - float(v['ts']) >= TTL:
+            if not -60 < now - float(v['ts']) < TTL:     # NaN, inf and a stepped-back clock reap too
                 os.remove(os.path.join(d, n))
             elif v['state'] in (WORKING, NEEDS_INPUT, IDLE):
                 out[n[:-5]] = v['state']
