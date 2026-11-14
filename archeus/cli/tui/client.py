@@ -24,6 +24,13 @@ TIMEOUT_S = 10
 STREAM_TIMEOUT_S = 45
 
 
+def _body(r):
+    try:
+        return json.loads(r.read() or b'null')
+    except (ValueError, OSError, http.client.HTTPException) as e:
+        raise CoreError(0, 'network', {'why': type(e).__name__}) from None
+
+
 class CoreError(Exception):
     """Core refused, or could not be reached (status 0, code `network`)."""
 
@@ -174,7 +181,7 @@ class Core:
                 raise CoreError(0, 'network', {'why': 'TimeoutError'})
         with self._open('GET', path, timeout=timeout, deadline=deadline, clock=clock) as r:
             seq = r.headers.get('X-Archeus-Seq')
-            body = json.loads(r.read() or b'null')
+            body = _body(r)
             if deadline is not None and clock() >= deadline:
                 raise TimeoutError('Core request deadline')
             try:
@@ -185,7 +192,7 @@ class Core:
 
     def post(self, path, body):
         with self._open('POST', path, body) as r:
-            return json.loads(r.read() or b'null')
+            return _body(r)
 
     def events(self, last_id=None):
         """The raw event stream: yields frames {id?, event, data?}; a comment line

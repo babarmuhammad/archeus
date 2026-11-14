@@ -113,10 +113,6 @@ def test_a_200_answer_that_is_valid_json_but_not_an_object_is_handed_on_as_sent(
     assert data == [1, 'two', None] and head is None
 
 
-@pytest.mark.xfail(strict=True, raises=json.JSONDecodeError,
-                   reason='defect: archeus/cli/tui/client.py:177 json.loads runs outside '
-                          'the _open except clauses, so a non-JSON 200 body escapes as '
-                          'JSONDecodeError instead of CoreError')
 def test_a_200_answer_that_is_not_json_is_a_refusal_and_not_a_raw_parse_error(wire):
     """client.py:177 — the body is read and parsed after `_open` has returned, so the
     `except` that maps transport failures to CoreError never sees a parse failure. The
@@ -127,10 +123,6 @@ def test_a_200_answer_that_is_not_json_is_a_refusal_and_not_a_raw_parse_error(wi
         _core().get('/v1/missions')
 
 
-@pytest.mark.xfail(strict=True, raises=http.client.IncompleteRead,
-                   reason='defect: archeus/cli/tui/client.py:175-177 r.read() is outside '
-                          'the _open except clauses, so a body cut off mid-read escapes as '
-                          'IncompleteRead instead of CoreError(0, network)')
 def test_a_body_cut_off_mid_read_is_a_network_refusal(wire):
     """client.py:175-177 — a connection that drops after the headers is a transport failure;
     the caller only handles CoreError, so the raw HTTP exception must not reach it."""
@@ -140,10 +132,6 @@ def test_a_body_cut_off_mid_read_is_a_network_refusal(wire):
     assert (e.value.status, e.value.code) == (0, 'network')
 
 
-@pytest.mark.xfail(strict=True, raises=TimeoutError,
-                   reason='defect: archeus/cli/tui/client.py:177 a socket timeout while the '
-                          'body is read (no deadline set) escapes as TimeoutError instead of '
-                          'CoreError(0, network) with why=TimeoutError')
 def test_a_socket_timeout_while_the_body_is_read_is_a_network_refusal(wire):
     """client.py:177 — the open path maps a timeout to CoreError('TimeoutError'); the read path
     should answer the same way, or the TUI's status line dies on a slow Core."""
