@@ -171,9 +171,6 @@ def test_open_editor_hands_the_file_to_the_editor_unshown_in_front(monkeypatch, 
     assert _popen_calls(spawned) == [('popen', ['C:/fake/editor.exe', target])]
 
 
-@pytest.mark.xfail(strict=True, reason="config.py:1038-1042 + gui_api.py:2932: body['file'] is "
-                   "handed to the editor argv unchecked, so a value starting '-' is read as an "
-                   "editor option (e.g. VS Code --extensionDevelopmentPath)")
 def test_open_editor_option_shaped_file_must_not_reach_editor_argv(monkeypatch, spawned):
     monkeypatch.setattr(_c, '_spawn_editor', _REAL_SPAWN_EDITOR)
     monkeypatch.setattr(_c, 'find_editor', lambda: 'C:/fake/code.exe')
@@ -252,9 +249,6 @@ def test_inject_without_claude_exe_reports_and_spawns_nothing(monkeypatch, tmp_p
     assert seen['spawn'] is None
 
 
-@pytest.mark.xfail(strict=True, reason="gui_api.py:3285-3289: resolve_dir() validates the relative "
-                   "path but its resolved result is discarded; encode_component(path) keys "
-                   "launch_defaults (gui_api.py:3338) by the raw relative string")
 def test_inject_relative_path_must_key_defaults_by_the_resolved_folder(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     os.mkdir('proj')
@@ -394,9 +388,6 @@ def test_marketplace_owner_repo_source_is_added_to_every_account(cli):
     assert [c[:2] for c in cli] == [('mkt_add', ['acme/market'])] * 2
 
 
-@pytest.mark.xfail(strict=True, reason="plugins.py:396 `(source or '').strip()` raises AttributeError "
-                   "for a non-string body source; gui_api.py:4236 does not catch it, so the request "
-                   "gets an exception instead of the module's (False, msg) error result")
 def test_marketplace_non_string_source_is_an_error_result_not_an_exception(cli):
     r = gui_api.api_plugin_marketplace_add({}, {'source': 5, 'cfgdir': 'ignored-home'})
     assert r['ok'] is False and cli == []
@@ -444,9 +435,6 @@ def test_worktree_merge_approved_branch_merges_with_no_ff_after_the_gate(merge, 
     assert merge['git'] == [(['merge', '--no-ff', '--no-edit', '--', 'feat'], str(tmp_path))]
 
 
-@pytest.mark.xfail(strict=True, reason="worktrees.py:367 `branch.startswith('-')` raises AttributeError "
-                   "for a non-string body branch, past the `not branch` guard; gui_api.py:4309 does not "
-                   "catch it, so the request raises instead of returning the module's (False, msg)")
 def test_worktree_merge_non_string_branch_is_an_error_result_not_an_exception(merge, tmp_path):
     r = gui_api.api_worktree_merge({}, {'path': str(tmp_path), 'branch': 5})
     assert r['ok'] is False and merge['git'] == []
