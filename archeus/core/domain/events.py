@@ -40,7 +40,8 @@ TYPES = (
     ('execution.state_changed', 'execution', 'user', False, 'an execution moved state'),
     ('execution.started', 'execution', 'user', False, 'its process exists (pid, create_time)'),
     ('execution.progress', 'execution', 'system', False, 'coalesced stream progress, at most 1/s'),
-    ('execution.ended', 'execution', 'user', False, 'the process exited (payload: exit_reason)'),
+    ('execution.ended', 'execution', 'user', False, 'the process exited (payload: exit_reason; '
+     'an imported end adds origin and automation_touched, advisory)'),
     ('execution.prepared', 'execution', 'system', False,
      'a process of the execution is about to start (payload: process_seq, workdir, branch)'),
     ('execution.hook', 'execution', 'system', False,

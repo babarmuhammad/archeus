@@ -39,7 +39,7 @@ from ..application import errors, executions as X, optins, resources
 from ..context import assemble
 from ..domain import entities, states
 from ..redact import redact, redact_json  # p11-design-gate §19; shared since P12, and P20's inventory
-from . import canonical, pressure as P
+from . import canonical, origin, pressure as P
 
 log = logging.getLogger('archeus.execution')
 
@@ -773,7 +773,8 @@ class ExecutionManager:
                              files_changed=imported['files_changed'],
                              files_changed_total=imported.get('files_changed_total'),
                              import_counts={'deleted': imported['deleted'],
-                                            'dropped_dirs': imported['dropped_dirs']})
+                                            'dropped_dirs': imported['dropped_dirs']},
+                             **origin.classify(imported['changed'], imported['seeded']))
         imp = {'import_revision': imported['revision'], 'no_import': imported['why']} \
             if imported else {}
         if handing:

@@ -2401,6 +2401,50 @@ def test_an_imported_end_records_what_the_import_left_out():
         db.close()
 
 
+def test_each_origin_kind_reaches_the_ended_event_and_an_old_end_has_none():
+    from archeus.core.execution import origin
+    changed = ['A new.py', 'M src/a.py', 'D old.py', 'A .git/hooks/pre-commit',
+               'M .mcp.json']
+    db, who, eid, _ = _seeded('RUNNING', isolated=True, seed_revision=SEED)
+    try:
+        _end(db, who, eid, import_revision=IMP,
+             facts=dict(origin.classify(changed, 5)))
+        with db.read() as r:
+            (ev,) = _events(r, eid, 'execution.ended')
+        p = ev['payload']
+        assert p['origin'] == {'repo': 2, 'agent_added': 2, 'agent_modified': 2,
+                               'agent_deleted': 1}
+        assert p['automation_touched'] == ['.git/hooks/pre-commit', '.mcp.json']
+    finally:
+        db.close()
+    db, who, eid, _ = _seeded('RUNNING', isolated=False)
+    try:
+        _end(db, who, eid)
+        with db.read() as r:
+            (ev,) = _events(r, eid, 'execution.ended')
+        assert 'origin' not in ev['payload'] and 'automation_touched' not in ev['payload']
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize('path,want', [
+    ('.git/hooks/pre-commit', True), ('.GIT/config', True), ('.claude\\settings.local.json', True),
+    ('.claude/settings.json', True), ('.claude/rules/x.md', True), ('CLAUDE.md', True),
+    ('.venv/pyvenv.cfg', True), ('.vscode/tasks.json', True), ('.gitignore', False),
+    ('docs/.claude-notes.md', False), ('src/a.py', False), ('.claude/notes.md', False)])
+def test_automation_paths_match_case_and_separator_blind_and_nothing_else(path, want):
+    from archeus.core.execution import origin
+    assert origin.automation(path) is want
+
+
+def test_classify_counts_from_the_full_list_and_caps_the_paths():
+    from archeus.core.execution import origin
+    got = origin.classify(['A x'] * 40 + ['M .envrc'] * 40, 100)
+    assert got['origin'] == {'repo': 60, 'agent_added': 40, 'agent_modified': 40,
+                             'agent_deleted': 0}
+    assert got['automation_touched'] == ['.envrc'] * origin.MAX_PATHS
+
+
 def _handoff(db, who, eid, **kw):
     return db.writer.execute(X.record_handoff, dict(
         {'actor': who, 'execution_id': eid, 'policy': None, 'missions': None, 'router': None,

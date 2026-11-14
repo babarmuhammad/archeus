@@ -489,6 +489,10 @@ def _end_payload(e, facts=None):
         # what the import left out of its commit (T-051 §3): deleted seed paths and
         # dropped empty directories, recorded with the end that imported
         out['import_counts'] = dict(facts['import_counts'])
+    if 'origin' in (facts or {}):
+        # advisory (core/execution/origin.py): where the imported files came from
+        out['origin'] = facts['origin']
+        out['automation_touched'] = facts['automation_touched']
     return out
 
 

@@ -3784,7 +3784,7 @@ class TestEndOrder:
                 raise OSError('the seeded link link was changed')
             assert (pid, x, seed, workdirs) == ('prj', eid, SEED, ['w'])
             return {'revision': IMP, 'tree': 'f' * 40, 'files_changed': ['A x'],
-                    'deleted': 2, 'dropped_dirs': 1}
+                    'deleted': 2, 'dropped_dirs': 1, 'changed': ['A x'], 'seeded': 0}
         m.node.import_workspace = imported
         m._store_inputs = lambda x: ('prj', ['w'])
         m._tail = m._progress = lambda e, p: None

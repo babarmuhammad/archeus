@@ -1684,7 +1684,7 @@ class LocalNode:
                          + ['M ' + p for p in sent if p in was and was[p] != sent[p]]
                          + ['D ' + p for p in was if p not in sent])
         return dict(counts, revision=rev, tree=tree[0], files_changed=changed[:500],
-                    files_changed_total=len(changed))
+                    files_changed_total=len(changed), changed=changed, seeded=len(was))
 
     @staticmethod
     def seed_workspace(project_id, execution_id, seed_revision, branch, *, workdirs):
