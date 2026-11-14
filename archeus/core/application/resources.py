@@ -309,20 +309,6 @@ def spend_over_cap(spend, mission):
     return None
 
 
-def pause_over_cap(tx, *, actor, missions, mission_id):
-    """T-1101: pause an EXECUTING mission whose spend crossed its cap, through the existing
-    `pause` edge, so its running work halts at a boundary like any pause. A mission that is
-    no longer EXECUTING is left alone: a cap pauses it once, and resume is the owner's."""
-    m = lifecycle.load(tx, entities.Mission, mission_id).entity
-    if m.state != 'EXECUTING':
-        return {'paused': False}
-    why = spend_over_cap(mission_spend(tx.conn, mission_id), m)
-    if why is None:
-        return {'paused': False}
-    missions.pause(tx, actor=actor, mission_id=mission_id, reason=why)
-    return {'paused': True, 'reason': why}
-
-
 # ── the snapshot (resource-router §5: everything a decision is made from) ──
 
 def _models(caps):

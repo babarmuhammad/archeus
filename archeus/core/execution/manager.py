@@ -35,7 +35,7 @@ from ...node import broker as broker_mod, staging
 from ...node.isolation import profile_name
 from ...node.local import LocalNode, PathTooLong, seed_ref
 from ...node.pv20_switches import checked
-from ..application import errors, executions as X, optins, resources
+from ..application import errors, executions as X, lifecycle, optins, resources
 from ..context import assemble
 from ..domain import entities, states
 from ..redact import redact, redact_json  # p11-design-gate §19; shared since P12, and P20's inventory
@@ -91,6 +91,20 @@ def line_of(ev):
     else:
         s = t
     return redact(str(s))[:FACT_CAP]
+
+
+def pause_over_cap(tx, *, actor, missions, mission_id):
+    """T-1101: pause an EXECUTING mission whose spend crossed its cap, through the existing
+    `pause` edge, so its running work halts at a boundary like any pause. A mission that is
+    no longer EXECUTING is left alone: a cap pauses it once, and resume is the owner's."""
+    m = lifecycle.load(tx, entities.Mission, mission_id).entity
+    if m.state != 'EXECUTING':
+        return {'paused': False}
+    why = resources.spend_over_cap(resources.mission_spend(tx.conn, mission_id), m)
+    if why is None:
+        return {'paused': False}
+    missions.pause(tx, actor=actor, mission_id=mission_id, reason=why)
+    return {'paused': True, 'reason': why}
 
 
 class ExecutionManager:
@@ -923,7 +937,7 @@ class ExecutionManager:
                 if resources.spend_over_cap(resources.mission_spend(r, m.id), m) is None:
                     continue
             try:
-                did += bool(self._do(resources.pause_over_cap, missions=self.missions,
+                did += bool(self._do(pause_over_cap, missions=self.missions,
                                      mission_id=m.id)['paused'])
             except errors.LOST_RACE:
                 pass
