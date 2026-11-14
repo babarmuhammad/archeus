@@ -258,11 +258,6 @@ def test_install_copies_a_symlinked_file_as_content_and_leaves_no_live_link(tmp_
     assert outside.read_text(encoding='utf-8') == 'original'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: skills.py:557-562 delete_personal takes basename(normpath(path)); '
-                          'for the relative path ".." that is "..", so os.path.join(root, "..") is '
-                          'the parent of the skills root and rmtree removes it (reachable only from a '
-                          'caller that passes an unresolved ".." path; gui_api guards it first)')
 def test_delete_personal_with_a_dotdot_path_never_removes_the_parent_of_a_root(tmp_path, monkeypatch):
     """Containment: delete_personal must only ever remove a child of a skills root. With
     the relative skill dir '..' it removes the account home that holds the root."""
@@ -410,9 +405,6 @@ def test_an_approved_bundle_installs_the_skill_into_the_project_and_the_agent_wi
     assert 'model: sonnet' not in agent
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: skills.py:516 re.sub(r"(?m)^model:\\s*\\S+") lets \\s* cross the newline '
-                          'after an empty "model:", so the next key is eaten and the agent loses its tools line')
 def test_exec_model_rewrite_leaves_the_key_after_an_empty_model_line_alone(git, tmp_path):
     """install_from_git:516 uses r'(?m)^model:\\s*\\S+'. With an empty 'model:' value the \\s*
     crosses the newline and \\S+ eats the next key ('tools:'), so the rewritten agent loses
@@ -435,10 +427,6 @@ def test_clone_directory_is_removed_after_a_successful_install(git, tmp_path):
     assert git.made and not os.path.exists(git.made[0])
 
 
-@pytest.mark.xfail(strict=True, raises=OSError,
-               reason='defect: skills.py:517 open(..., "w") for an agent has no except, so a '
-                      'directory at the agent file path (PermissionError on Windows, IsADirectoryError '
-                      'on POSIX) raises out of install_from_git, though its contract at 443-444 says it never raises')
 def test_an_agent_path_occupied_by_a_directory_reports_instead_of_raising(git, tmp_path):
     """Directory vs file at the target path: the skill installs first, then the agent write
     at 517 raises IsADirectoryError. The caller expects a (ok, message) pair."""
@@ -451,10 +439,6 @@ def test_an_agent_path_occupied_by_a_directory_reports_instead_of_raising(git, t
     assert isinstance(msg, str)
 
 
-@pytest.mark.xfail(strict=True, raises=OSError,
-               reason='defect: skills.py:511 os.makedirs(agents_dest) has no except, so a regular '
-                      'file named agents in the config dir raises FileExistsError out of '
-                      'install_from_git, though its contract at 443-444 says it never raises')
 def test_an_agents_dir_occupied_by_a_regular_file_reports_instead_of_raising(git, tmp_path):
     """Directory vs file at the agents directory: makedirs at 511 raises FileExistsError."""
     git.bundle = _bundle(tmp_path / 'src', agent_text='---\nname: w\n---\n')
