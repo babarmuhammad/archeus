@@ -137,10 +137,11 @@ def extract_lessons(project_path, proj_folder, sid):
     for l in data.get('lessons') or []:
         if not isinstance(l, dict) or not l.get('title'):
             continue
+        raw = l.get('confidence')
         try:
-            conf = float(l.get('confidence', 0.5) or 0.5)
-        except (TypeError, ValueError):  # the prose fallback is not schema-checked
-            continue
+            conf = 0.5 if raw is None else float(raw)  # the prose fallback is not schema-checked
+        except (TypeError, ValueError):
+            conf = 0.5
         out.append({'title': str(l['title'])[:80],
                     'summary': str(l.get('summary', ''))[:300],
                     'kind': l['kind'] if l.get('kind') in kinds else 'decision',
@@ -192,7 +193,7 @@ def merge_lessons(mem, new, sid):
 def apply_decay(mem, settings=None):
     """Evict unpinned lessons unused for > memory_lessons_ttl sessions."""
     from .config import load_settings
-    ttl = (settings or load_settings()).get('memory_lessons_ttl', 30)
+    ttl = (settings if settings is not None else load_settings()).get('memory_lessons_ttl', 30)
     counter = mem.get('session_counter', 0)
     def keep(e):
         if e.get('type') != 'lesson' or e.get('status') == 'pinned':

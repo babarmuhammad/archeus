@@ -78,8 +78,6 @@ def test_blank_tail_makes_no_model_call(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: lessons.py:141 `or 0.5` maps an explicit 0.0 confidence to 0.5')
 def test_zero_confidence_is_kept_as_zero(monkeypatch):
     """Source 141. The model says confidence 0.0; the 0.5 default is for a
     missing or None value only, so the stored value should stay 0.0."""
@@ -198,8 +196,6 @@ def test_scan_without_sids_takes_work_from_pending_sids(monkeypatch):
     assert saved
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: lessons.py:195 `settings or load_settings()` treats an explicit {} as absent and reads global config')
 def test_apply_decay_explicit_empty_settings_uses_default_ttl(monkeypatch):
     """Source 195. An explicit empty mapping means no overrides, so the default
     TTL of 30 applies and the global file is not consulted. A lesson unused for
