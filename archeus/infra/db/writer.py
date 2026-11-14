@@ -117,6 +117,12 @@ def _principal(actor, column):
         raise ValueError('%s must be a principal id, not %r' % (column, actor.id))
 
 
+def _refuse(fut):
+    # a future its caller cancelled while queued is already answered; set_exception would raise
+    if fut.set_running_or_notify_cancel():
+        fut.set_exception(WriterClosed('the writer closed before this ran'))
+
+
 def _commit(conn):
     conn.execute('COMMIT')
 
@@ -149,6 +155,7 @@ class Tx:
     def insert_token(self, *, token_hash, kind, principal_id, scopes, actor, expires_at=None):
         """A credential row (api-and-realtime §5.3). Only the token's sha256
         ever reaches the database; the token itself is never an argument here."""
+        _principal(actor, 'created_by')
         self.conn.execute(
             'INSERT INTO tokens (token_hash, kind, principal_id, scopes, created_at, '
             'created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -401,7 +408,7 @@ class Writer:
                         item = self._q.get_nowait()
                     except queue.Empty:
                         break
-                    item[0].set_exception(WriterClosed('the writer closed before this ran'))
+                    _refuse(item[0])
         deadline = time.monotonic() + timeout
         try:
             self._q.put(_STOP, timeout=timeout)
@@ -451,7 +458,7 @@ class Writer:
                 except queue.Empty:
                     break
                 if item is not _STOP:
-                    item[0].set_exception(WriterClosed('the writer closed before this ran'))
+                    _refuse(item[0])
             conn.close()
 
     def _one(self, conn, command, kwargs, key, name, rhash, cause):
