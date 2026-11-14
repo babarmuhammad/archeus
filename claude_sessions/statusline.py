@@ -33,7 +33,9 @@ Two Windows details that are not cosmetic:
 """
 
 import json
+import math
 import os
+import re
 import sys
 
 from . import render as _r      # NOT `render` — the public function below would shadow it
@@ -53,6 +55,20 @@ def _sep():
 
 #: the effort level normal enough not to mention
 _QUIET_EFFORT = 'high'
+
+
+def _d(v):
+    return v if isinstance(v, dict) else {}
+
+
+def _num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) else None
 
 
 def _age(seconds):
@@ -167,9 +183,9 @@ def _git_bits(cwd):
                 return '', f'{_c.C_DIM}{summary["repos"]} repos{tail}{_c.C_RESET}'
             return '', ''
         st = repos.state(root, refresh=False)
-        parts = [f'{_c.C_DIM}{os.path.basename(root) or root}{_c.C_RESET}']
+        parts = [f'{_c.C_DIM}{_r.clean(os.path.basename(root) or root)}{_c.C_RESET}']
         if st['branch']:
-            parts.append(f'⑂{_r.trunc(st["branch"], 24)}')
+            parts.append(f'⑂{_r.trunc(_r.clean(st["branch"]), 24)}')
         elif st['head']:
             parts.append(f'@{st["head"]}')
         if st['dirty']:
@@ -198,15 +214,14 @@ def _context_bit(data):
     tier is live, which is actionable at any percentage.
     """
     try:
-        cw = data.get('context_window') or {}
-        pct = cw.get('used_percentage')
-        if not isinstance(pct, (int, float)) or isinstance(pct, bool):
-            used, size = cw.get('total_input_tokens'), cw.get('context_window_size')
-            if not (isinstance(used, (int, float)) and isinstance(size, (int, float))
-                    and size):
+        cw = _d(data.get('context_window'))
+        pct = _num(cw.get('used_percentage'))
+        if pct is None:
+            used, size = _num(cw.get('total_input_tokens')), _num(cw.get('context_window_size'))
+            if used is None or not size:
                 return ''
             pct = 100.0 * used / size
-        pct = max(0.0, min(100.0, float(pct)))
+        pct = max(0.0, min(100.0, pct))
         big = bool(data.get('exceeds_200k_tokens'))
         col = _c.C_ERR if (pct >= 85 or big) else (_c.C_WARN if pct >= 70 else _c.C_DIM)
         return (f'{_r.meter(pct, 10, col)}{col}{int(pct)}% ctx'
@@ -253,12 +268,13 @@ def _limit_bits(data):
     """
     out = []
     try:
-        rl = data.get('rate_limits') or {}
+        rl = _d(data.get('rate_limits'))
         for key, label in (('five_hour', '5h'), ('seven_day', '7d')):
-            win = rl.get(key) or {}
-            pct = win.get('used_percentage')
-            if not isinstance(pct, (int, float)) or isinstance(pct, bool):
+            win = _d(rl.get(key))
+            pct = _num(win.get('used_percentage'))
+            if pct is None:
                 continue
+            pct = max(0.0, min(100.0, pct))
             col = _c.C_ERR if pct >= 90 else (_c.C_WARN if pct >= 75 else _c.C_DIM)
             at = _reset_at(win.get('resets_at'))
             out.append(f'{col}{label} {int(pct)}%{_c.C_RESET}'
@@ -349,13 +365,13 @@ def _mode_bit(data):
             parts.append(eff)
         style = (data.get('output_style') or {}).get('name')
         if isinstance(style, str) and style and style != 'default':
-            parts.append(style)
+            parts.append(_r.clean(style))
         agent = (data.get('agent') or {}).get('name')
         if isinstance(agent, str) and agent:
-            parts.append(f'@{agent}')
+            parts.append(f'@{_r.clean(agent)}')
         wt = (data.get('workspace') or {}).get('git_worktree')
         if isinstance(wt, str) and wt:
-            parts.append(f'wt:{wt}')
+            parts.append(f'wt:{_r.clean(wt)}')
         pr = (data.get('pr') or {}).get('number')
         if isinstance(pr, int) and not isinstance(pr, bool):
             parts.append(f'PR #{pr}')
@@ -366,11 +382,12 @@ def _mode_bit(data):
 
 def _cost_bit(data):
     try:
-        cost = (data.get('cost') or {}).get('total_cost_usd')
-        if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost <= 0:
+        cost_d = _d(data.get('cost'))
+        cost = _num(cost_d.get('total_cost_usd'))
+        if cost is None or cost <= 0:
             return ''
-        add = (data.get('cost') or {}).get('total_lines_added')
-        rem = (data.get('cost') or {}).get('total_lines_removed')
+        add = cost_d.get('total_lines_added')
+        rem = cost_d.get('total_lines_removed')
         lines = (f' +{add}/-{rem}'
                  if all(type(x) is int for x in (add, rem)) and (add or rem) else '')
         return f'{_c.C_DIM}${cost:.2f}{lines}{_c.C_RESET}'
@@ -402,10 +419,10 @@ def _fit(bits, cols):
 
 def render_rows(data):
     """The rows, as a list. Pure — the tests call this."""
-    ws = data.get('workspace') or {}
+    ws = _d(data.get('workspace'))
     cwd = data.get('cwd') or ws.get('current_dir') or ''
-    model = ((data.get('model') or {}).get('display_name')
-             or (data.get('model') or {}).get('id') or '')
+    model_d = _d(data.get('model'))
+    model = _r.clean(model_d.get('display_name') or model_d.get('id') or '')
     git, subs = _git_bits(cwd)
     mem_bit = les_bit = ''
     if cwd:
@@ -445,6 +462,8 @@ def plain(line):
 
 #: the form that only worked inside the source checkout — see statusline_cli
 _LEGACY = '-m claude_sessions'
+_OURS = re.compile(r'"[^"]+" (?:-m claude_sessions statusline'
+                   r'|"[^"]*claude_sessions[\\/]statusline_cli\.py")')
 
 
 def _command():
@@ -477,10 +496,14 @@ def _interpreter():
     return w if w != exe and os.path.isfile(w) else exe
 
 
+def _owned(entry):
+    return isinstance(entry, dict) and bool(
+        _OURS.fullmatch(str(entry.get('command', '')).strip()))
+
+
 def is_installed(cfgdir=None):
     from . import hooks
-    sl = (hooks._load(cfgdir).get('statusLine') or {})
-    return 'claude_sessions' in str(sl.get('command', ''))
+    return _owned(hooks._load(cfgdir).get('statusLine'))
 
 
 def blockers(cfgdir=None):
@@ -496,7 +519,7 @@ def blockers(cfgdir=None):
     from . import hooks
     s = hooks._load(cfgdir)
     out = []
-    cmd = str((s.get('statusLine') or {}).get('command', ''))
+    cmd = str(_d(s.get('statusLine')).get('command', ''))
     # The one that actually bit: `-m claude_sessions` resolves the package off
     # the CURRENT DIRECTORY, so it printed a statusline in the archeus
     # checkout and nothing anywhere else. Claude Code swallows the failure, so
@@ -556,8 +579,8 @@ def install(cfgdir=None):
     """
     from . import hooks
     s = hooks._load(cfgdir)
-    cur = (s.get('statusLine') or {}).get('command', '')
-    if cur and 'claude_sessions' not in str(cur):
+    cur = s.get('statusLine')
+    if cur and not _owned(cur):
         return False, f'A different statusline is already set: {str(cur)[:60]}'
     s['statusLine'] = {'type': 'command', 'command': _command()}
     # Claude Code's classic TUI does not draw a statusLine at all, so an
