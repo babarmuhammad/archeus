@@ -14,6 +14,13 @@ from . import store
 from .config import get_claude_exe, load_settings
 
 
+def _value(what, v):
+    # Claude Code reads a value that starts with '-' as another option
+    if v.startswith('-'):
+        raise RuntimeError('%s %r starts with "-"; session not started' % (what, v))
+    return v
+
+
 def build_launch_command(path, encoded_name, choice, opts):
     """Pure launch assembly shared by the TUI and GUI paths. Returns
     (args, env, proj_folder): the claude.exe argv, the child environment,
@@ -142,7 +149,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     # because Claude Code's parser takes the later occurrence.
     launch_model = provider_model or opts['model']
     if launch_model:
-        args += ['--model', launch_model]
+        args += ['--model', _value('model', launch_model)]
     # Which backend a session ran on is RECORDED, not inferred. _used_provider
     # reads it back off the transcript's model ids, which cannot tell an
     # Anthropic model served THROUGH a provider from a direct run — sessions.py
@@ -186,17 +193,17 @@ def build_launch_command(path, encoded_name, choice, opts):
     if settings.get('launch_autocompact'):
         args += ['--autocompact', settings['launch_autocompact']]
     if opts.get('agent'):
-        args += ['--agent', opts['agent']]
+        args += ['--agent', _value('agent', opts['agent'])]
     # Selected library agents are NOT passed inline (--agents JSON overruns the
     # Windows command line). They're copied into <project>/.claude/agents/ by
     # sync_project_agents at selection time, where Claude auto-discovers them.
     if choice == 'new':
         if opts['name']:
-            args += ['-n', opts['name']]
+            args += ['-n', _value('session name', opts['name'])]
         if opts['worktree'] == '*':
             args += ['-w']
         elif opts['worktree']:
-            args += ['-w', opts['worktree']]
+            args += ['-w', _value('worktree name', opts['worktree'])]
     # both resolved above the harness dispatch, so every CLI gets them
     if opts.get('system_prompt_file'):
         args += ['--system-prompt-file', opts['system_prompt_file']]

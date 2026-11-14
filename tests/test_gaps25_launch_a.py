@@ -60,7 +60,6 @@ def build(s, choice, **kw):
     return launch.build_launch_command('p-x', 'p-x', choice, opts(s.acct, **kw))
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:199 worktree value starting with '-' is read as an option by claude")
 def test_worktree_name_starting_with_dash_is_not_taken_as_an_option(seams):
     try:
         args, _env, _ = build(seams, 'new', worktree='--flag')
@@ -69,7 +68,6 @@ def test_worktree_name_starting_with_dash_is_not_taken_as_an_option(seams):
     assert not args[args.index('-w') + 1].startswith('-')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:195-196 session name starting with '-' is read as an option by claude")
 def test_session_name_starting_with_dash_is_not_taken_as_an_option(seams):
     try:
         args, _env, _ = build(seams, 'new', name='--flag')
@@ -78,7 +76,6 @@ def test_session_name_starting_with_dash_is_not_taken_as_an_option(seams):
     assert not args[args.index('-n') + 1].startswith('-')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:189 agent name starting with '-' is read as an option by claude")
 def test_agent_name_starting_with_dash_is_not_taken_as_an_option(seams):
     try:
         args, _env, _ = build(seams, 'new', agent='--flag')
@@ -87,7 +84,6 @@ def test_agent_name_starting_with_dash_is_not_taken_as_an_option(seams):
     assert not args[args.index('--agent') + 1].startswith('-')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:143-145 model id starting with '-' is read as an option by claude")
 def test_model_id_starting_with_dash_is_not_taken_as_an_option(seams):
     try:
         args, _env, _ = build(seams, 'new', model='--flag')
