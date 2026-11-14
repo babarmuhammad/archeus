@@ -114,10 +114,13 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
                 continue
             old_text = open(p, encoding='utf-8', errors='ignore').read()
             try:
-                old_n = len(json.loads(old_text).get('entities') or [])
+                old_keys = {(e.get('repo'), e.get('name'))
+                            for e in json.loads(old_text).get('entities') or []}
             except Exception:
                 return
-            if old_n <= len(new.get('entities') or []):
+            new_keys = {(e.get('repo'), e.get('name'))
+                        for e in new.get('entities') or []}
+            if old_keys <= new_keys:
                 return
             from . import diffview
             diffview.record(project_path, proj_folder, 'memory_graph',
