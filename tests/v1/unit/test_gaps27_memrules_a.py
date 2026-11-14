@@ -167,40 +167,25 @@ def test_module_with_surrounding_slashes_is_trimmed():
     """memrules.py:63 strips slashes from the module before it becomes the glob at :78."""
     assert _glob([{'source_files': ['a/x.py']}, {'source_files': ['b/y.py']}], '/pkg/') == 'pkg/**'
 
-
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/memrules.py:125 null entities raise TypeError outside the try at :131')
 def test_null_entities_list_does_not_raise(tmp_path):
     """memrules.py:125 iterates mem.get('entities') directly; :131 opens the try after that line, so a null value raises instead of returning []."""
     assert memrules.sync_rules(str(tmp_path), None, {'entities': None}) == []
 
-
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/memrules.py:126 e.get on a non-dict row runs before the try at :131, so one junk row aborts the sync')
 def test_non_dict_entity_row_is_skipped_and_others_still_write(tmp_path):
     """memrules.py:126-128 call e.get on every row before the try at :131; a string row raises AttributeError."""
     ents = ['junk', _ent('A'), _ent('B')]
     assert memrules.sync_rules(str(tmp_path), None, _mem(ents)) == [memrules.rule_filename('r', 'pkg')]
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:143 mem.get("relations", []) passes None to render_rule, whose loop at :105 raises inside the try and the handler at :162 returns []; :142 uses "or {}" for the same case')
 def test_null_relations_do_not_abort_the_sync(tmp_path):
     """memrules.py:143 and :105: relations=None makes the comprehension at :105 raise inside the try, so the whole sync is dropped."""
     mem = {'entities': [_ent('A'), _ent('B')], 'relations': None, 'summaries': {}}
     assert memrules.sync_rules(str(tmp_path), None, mem) == [memrules.rule_filename('r', 'pkg')]
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:134-135 the two-entity floor counts rows, so one entity listed twice writes a rule')
 def test_one_entity_listed_twice_is_not_a_unit(tmp_path):
     """memrules.py:128 and :134-135: duplicate rows count toward len(ents) >= 2, yielding a rule for one entity, which :118 says must not exist."""
     twin = _ent('A')
     assert memrules.sync_rules(str(tmp_path), None, _mem([twin, dict(twin)])) == []
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:146-154 an OSError on one unit reaches the outer handler at :162 and every later unit is lost')
 def test_directory_at_one_rule_path_does_not_block_other_units(tmp_path):
     """memrules.py:146-154 and :162-164: open(p, 'w') on a directory raises OSError; the handler sits outside the per-unit loop, so the next unit is never reached. :118 calls the sync best-effort."""
     _rules(tmp_path).mkdir(parents=True)
@@ -208,24 +193,16 @@ def test_directory_at_one_rule_path_does_not_block_other_units(tmp_path):
     ents = [_ent('A', module='aaa'), _ent('B', module='aaa'), _ent('C', module='zzz'), _ent('D', module='zzz')]
     assert memrules.rule_filename('r', 'zzz') in memrules.sync_rules(str(tmp_path), None, _mem(ents))
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:137 a non-string module raises TypeError in rule_filename, and the handler at :162 drops every later unit')
 def test_non_string_module_does_not_block_other_units(tmp_path):
     """memrules.py:24 and :137: re.sub raises TypeError on an int module; :162 swallows it and the good unit after it is lost."""
     ents = [_ent('A', module=7), _ent('B', module=7), _ent('C', module='good'), _ent('D', module='good')]
     assert memrules.rule_filename('r', 'good') in memrules.sync_rules(str(tmp_path), None, _mem(ents))
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:63-64,78 the module is trimmed but not separator-normalised, unlike file paths at :55, so a backslash module reaches the glob')
 def test_backslash_module_gives_a_forward_slash_glob():
     """memrules.py:55 normalises file separators; :63 does not normalise the module, which becomes the glob at :78."""
     assert _glob([{'source_files': ['a/x.py']}, {'source_files': ['b/y.py']}], 'claude_sessions\\ui') == 'claude_sessions/ui/**'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:55,63-78 nothing rejects ".." segments, so the glob can point outside the project')
 @pytest.mark.parametrize(('entities', 'module'), [
     ([{'source_files': ['a/x.py']}, {'source_files': ['b/y.py']}], '../../outside'),
     ([{'source_files': ['../outside/a.py']}, {'source_files': ['../outside/b.py']}], ''),
@@ -242,8 +219,6 @@ def test_sample_outside_the_module_still_scopes_the_module():
     assert _glob([{'source_files': ['other/a.py']}, {'source_files': ['other/b.py']}], 'pkg') == 'pkg/**'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:24,28 rule_filename has no length cap, so a long module name exceeds the 255-byte file name limit')
 def test_rule_filename_fits_a_common_name_limit():
     """memrules.py:24 and :28: _sanitize and rule_filename never cap length."""
     assert len(memrules.rule_filename('repo', 'x' * 300).encode('utf-8')) <= 255
