@@ -398,10 +398,12 @@ def add_marketplace(source, cfgdir=None):
         return False, 'No source given'
     if source.startswith('-'):
         return False, 'a source cannot start with -'
-    if any(part in ('.', '..') for part in re.split(r'[\\/]', source)):
-        return False, 'a source cannot contain . or .. segments'
-    if not (re.match(r'^[\w.-]+/[\w.-]+$', source)         # owner/repo
-            or proc.remote_url_ok(source)                  # a git remote URL
+    owner_repo = re.match(r'^[\w.-]+/[\w.-]+$', source)
+    # GitHub names cannot be . or .., and the CLI may read the string either way
+    if owner_repo and {'.', '..'} & set(source.split('/')):
+        return False, 'ambiguous source: give a local marketplace as an absolute path'
+    if not (owner_repo                                     # owner/repo
+            or proc.remote_url_ok(source)              # a git remote URL
             or os.path.isdir(source)):                     # a local marketplace
         return False, 'not an owner/repo, a git URL, or a directory that exists'
     return _cli('mkt_add', [source], cfgdir=cfgdir)
