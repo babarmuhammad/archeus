@@ -75,8 +75,8 @@ _FENCE = re.compile(r'^\s*(```|~~~)')
 _INLINE = [
     (re.compile(r'!\[[^\]]*\]\([^)]*\)'), ''),           # images
     (re.compile(r'\[([^\]]+)\]\([^)]*\)'), r'\1'),       # links -> their text
-    (re.compile(r'\{[^}\n]*\}'), ''),                    # attr_list
-    (re.compile(r'[*_`]{1,3}'), ''),                     # emphasis, code spans
+    (re.compile(r'\{\s*[:#.][^}\n]*\}'), ''),            # attr_list: {: x}, {#id}, {.class}
+    (re.compile(r'`+|\*{1,3}|(?<!\w)_{1,3}|_{1,3}(?!\w)'), ''),  # code, emphasis; snake_case kept
     (re.compile(r'^\s*[-*+]\s+', re.M), ''),             # list bullets
     (re.compile(r'^\s*!!!.*$', re.M), ''),               # admonition openers
     (re.compile(r'^\s*===.*$', re.M), ''),               # tabbed blocks
