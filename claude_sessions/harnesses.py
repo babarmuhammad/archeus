@@ -458,7 +458,7 @@ def ids():
 def descriptor(hid=None):
     """One descriptor by id. An unknown id is the default rather than an error:
     a harness id reaches this from settings written by another version."""
-    return HARNESSES.get(hid or DEFAULT) or HARNESSES[DEFAULT]
+    return HARNESSES.get((hid if isinstance(hid, str) else None) or DEFAULT) or HARNESSES[DEFAULT]
 
 
 def of(cfgdir=None):
@@ -545,8 +545,9 @@ def homes(hid=None):
     if d['id'] == DEFAULT:
         # via the module, never by value: the test sandbox patches this name
         return _c.all_config_dirs()
+    all_homes = _c.load_settings().get('homes')
     return _c.named_dirs(d['label'], home_dir(d['id']),
-                         (_c.load_settings().get('homes') or {}).get(d['id']))
+                         (all_homes if isinstance(all_homes, dict) else {}).get(d['id']))
 
 
 def _homes():
@@ -568,6 +569,8 @@ def disabled():
     off would hide the app's own engine while it kept running.
     """
     got = _c.load_settings().get('harnesses_disabled') or []
+    if isinstance(got, str):
+        got = [got]
     return {h for h in got if h != DEFAULT}
 
 
@@ -643,8 +646,14 @@ def skill_roots():
     everywhere (the Agent Skills standard), so this is a copy per root rather
     than a translation.
     """
-    return [(name, os.path.join(home, *descriptor(hid)['skills_rel']))
-            for name, home, hid in instances()]
+    out, seen = [], set()
+    for name, home, hid in instances():
+        d = os.path.join(home, *descriptor(hid)['skills_rel'])
+        key = os.path.normcase(os.path.realpath(d))
+        if key not in seen:
+            seen.add(key)
+            out.append((name, d))
+    return out
 
 
 def auth_state(cfgdir=None):
@@ -716,7 +725,8 @@ def default_target():
     it still has, not on whatever happens to sort first if that order ever
     changes.
     """
-    want = (_c.load_settings().get('launch_default') or '').strip()
+    want = _c.load_settings().get('launch_default')
+    want = want.strip() if isinstance(want, str) else ''
     return want if want in [r['key'] for r in launch_targets()] else DEFAULT
 
 
@@ -729,8 +739,8 @@ def exe(hid=None):
     import glob as _glob
     from . import proc as _proc
     d = descriptor(hid)
-    override = (_c.load_settings().get(d.get('exe_setting') or '') or '')
-    if override and os.path.exists(override):
+    override = _c.load_settings().get(d.get('exe_setting') or '')
+    if isinstance(override, str) and override and os.path.exists(override):
         return override
     for name in d['exe_names']:
         found = []
