@@ -31,7 +31,10 @@ def main():
     field, pattern = sys.argv[1], sys.argv[2]
     msg = sys.argv[3] if len(sys.argv) > 3 else 'blocked by archeus'
     try:
-        data = json.load(sys.stdin)
+        # Raw bytes: the text stream decodes in the locale codepage, and a BOM
+        # from the caller breaks json.
+        raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
+        data = json.loads(raw.decode('utf-8-sig'))
     except Exception:
         return 0
     if not isinstance(data, dict):
