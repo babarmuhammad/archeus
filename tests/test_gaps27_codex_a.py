@@ -33,8 +33,6 @@ import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pytest                                            # noqa: E402
-
 from claude_sessions import codex, harnesses, proc, sessions   # noqa: E402
 
 
@@ -95,9 +93,6 @@ def test_a_directory_named_like_a_rollout_is_not_read_as_one(tmp_path):
     assert codex.rate_limits(home) == [('session', 12.0, '')]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: codex.py:474 a non-dict payload whose raw line '
-                          'carries the rate_limit prefilter raises instead of being skipped')
 def test_a_non_dict_payload_that_names_a_rate_limit_is_skipped(tmp_path):
     home = str(tmp_path)
     _rollout(home, 'r.jsonl', [
@@ -122,18 +117,12 @@ def test_a_state_database_that_is_a_directory_is_no_sessions(tmp_path):
     assert codex.projects(home) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: codex.py:75 real_cwd called from codex.py:205 '
-                          'crashes on a non-string session_meta cwd')
 def test_a_non_string_session_meta_cwd_is_skipped_not_a_crash():
     s = _stats()
     codex.fold({'type': 'session_meta', 'payload': {'cwd': 5}}, s)
     assert s['cwd'] == ''
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: codex.py:268 _spend calls .get on a non-dict info, '
-                          'so one bad token_count aborts the fold')
 def test_a_token_count_with_a_non_dict_info_is_skipped_and_the_next_banks():
     s = _stats()
     codex.fold({'type': 'event_msg', 'payload': {'type': 'token_count', 'info': [1]}}, s)
@@ -142,9 +131,6 @@ def test_a_token_count_with_a_non_dict_info_is_skipped_and_the_next_banks():
         'codex': {'in': 6, 'out': 3, 'cache_read': 4, 'cache_create': 0}}
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: codex.py:592 mcp_list calls .get on a non-dict row, '
-                          'so one bad row aborts the whole list')
 def test_a_non_dict_mcp_row_is_skipped_and_the_others_are_kept(monkeypatch):
     rows = [5, {'name': 'good', 'enabled': True,
                 'transport': {'type': 'stdio', 'command': 'x', 'args': [], 'env': {}}}]
