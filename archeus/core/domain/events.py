@@ -198,7 +198,9 @@ class Event:
         for f, cls in (('actor', Ref), ('subject', Ref)):
             if isinstance(getattr(self, f), dict):
                 object.__setattr__(self, f, cls(**getattr(self, f)))
-        object.__setattr__(self, 'cause_chain', tuple(self.cause_chain))
+        # a dict or a string would iterate to its keys or letters and pass as ids
+        listed = isinstance(self.cause_chain, (list, tuple))
+        object.__setattr__(self, 'cause_chain', tuple(self.cause_chain) if listed else ())
         if self.payload is None:
             object.__setattr__(self, 'payload', {})
         row = REGISTRY.get(self.type)
@@ -217,6 +219,8 @@ class Event:
             problems.append('actor id %r is not a principal id' % self.actor.id)
         if self.visibility not in VISIBILITIES:
             problems.append('visibility must be user or system')
+        if not listed:
+            problems.append('cause_chain is a list of event ids')
         if len(self.cause_chain) > MAX_CAUSE_CHAIN:
             problems.append('cause_chain is longer than %d' % MAX_CAUSE_CHAIN)
         if not all(ids.is_ulid(c) for c in self.cause_chain):

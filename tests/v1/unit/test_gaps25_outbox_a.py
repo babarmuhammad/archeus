@@ -132,12 +132,6 @@ def test_p1_a_non_object_payload_is_refused_on_read(db, payload):
 # ── p2 and p3: a stored cause_chain must be a chain ───────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/infra/eventlog/outbox.py:49 json.loads(cause_chain) and '
-    'archeus/core/domain/events.py:201 tuple(self.cause_chain): a stored JSON object '
-    'whose keys are ULIDs is accepted as a chain (tuple(dict) yields the keys, and '
-    'events.py:222 accepts them), so a damaged row is read as valid provenance. '
-    'Fail-closed says refuse it.'))
 def test_p2_a_cause_chain_stored_as_an_object_is_refused(db):
     _put_raw(db, {'cause_chain': json.dumps({ids.new_ulid(): 1})})
     with pytest.raises(ValueError):
