@@ -109,14 +109,15 @@ def normalise(raw):
             out.append({'type': 'limit', 'window': quota.is_window_limit(text), 'text': text})
         billed = raw.get('modelUsage')
         out.append({'type': 'result', 'summary': text[:2000], 'is_error': bool(raw.get('is_error')),
-                    'subtype': raw.get('subtype'), 'session_id': raw.get('session_id'),
+                    'subtype': raw.get('subtype'),
+                    'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None,
                     'usage': usage,
                     # the models the usage is attributed to (BILLED, ADR-0031 §6)
                     'billed': sorted(k for k in billed if isinstance(k, str))
                     if isinstance(billed, dict) else []})
     elif t == 'system':
         out.append({'type': 'system', 'subtype': raw.get('subtype'),
-                    'session_id': raw.get('session_id')})
+                    'session_id': raw.get('session_id') if isinstance(raw.get('session_id'), str) else None})
     return out
 
 
@@ -213,6 +214,8 @@ class ClaudeCodeAdapter:
 
     def start(self, spec):
         from claude_sessions.sessions import HEADLESS_MARK
+        if self._find() is None:
+            raise base.SpawnFailed('no claude binary found')
         session = spec.resume_ref or str(uuid.uuid4())
         spec = replace(spec, env=self._env(spec), prompt=spec.prompt + '\n\n' + HEADLESS_MARK)
         handle, child = base.spawn(spec, self.argv(spec, session))

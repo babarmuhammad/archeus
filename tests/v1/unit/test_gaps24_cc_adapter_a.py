@@ -177,10 +177,6 @@ def test_p06_start_does_not_mutate_the_callers_spec_env(tmp_path, launch):
     assert 'CLAUDE_CONFIG_DIR' not in spec.env
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "adapter.py:131-132 and 177: with no claude binary `_find()` is None and argv[0] "
-    "is None; start() hands that to the process layer (base.py _start catches only "
-    "OSError, so the Popen TypeError escapes) instead of refusing with SpawnFailed"))
 def test_p07_no_claude_binary_refuses_with_spawn_failed_and_starts_nothing(
         tmp_path, launch, monkeypatch):
     monkeypatch.setattr(cc.proc, 'which', lambda name: None)
@@ -189,10 +185,6 @@ def test_p07_no_claude_binary_refuses_with_spawn_failed_and_starts_nothing(
     assert launch.rows == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "adapter.py:69 and 268: `last.get('session_id') or newest` falls through only on a "
-    "falsy id, so a truthy non-string session (a number here) becomes session_ref and "
-    "adapter_state, and resume() then puts it into the --resume argv (adapter.py:185)"))
 def test_p08_a_truthy_non_string_session_id_is_never_reported_as_a_session(tmp_path, launch):
     d = _exec_dir(tmp_path, 'exec-p08',
                   {'type': 'system', 'subtype': 'init', 'session_id': 5},
