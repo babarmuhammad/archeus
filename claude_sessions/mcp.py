@@ -97,12 +97,14 @@ def get_mcp_status(cfgdir=None, refresh=False):
         lines = (r.stdout + r.stderr).splitlines()
         servers = []
         for line in lines:
-            line = line.strip()
+            line = line.strip().lstrip('\ufeff')
             if not line or line.lower().startswith('checking'):
                 continue
             if ':' not in line:
                 continue
-            name = line.split(':')[0].strip().replace('claude.ai ', '')
+            name = render.clean(line.split(':')[0]).strip().replace('claude.ai ', '')
+            if not name:
+                continue
             status = line.rsplit(' - ', 1)[-1]      # never the URL: it may hold 'auth' or '!'
             if '✔' in status or 'Connected' in status:
                 servers.append((name, 'ok'))
@@ -181,6 +183,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     path      = _c.global_claude_md_for(cfgdir)
     start_tag = f'<!-- MCP:{mcp_name}:START -->'
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
+    if start_tag in tools_doc or end_tag in tools_doc:
+        return False   # the body would close or nest its own block
     section   = f"{start_tag}\n## MCP: {mcp_name}\n{tools_doc}\n{end_tag}\n"
 
     existing = ''
