@@ -293,13 +293,14 @@ def _old_config_dirs():
     out, seen = [], set()
     accounts = []
     try:
-        with open(OLD_SETTINGS, encoding='utf-8') as f:
-            accounts = (json.load(f) or {}).get('accounts') or []
+        with open(OLD_SETTINGS, encoding='utf-8-sig') as f:
+            old = json.load(f)
+        accounts = (old.get('accounts') if isinstance(old, dict) else None) or []
     except (OSError, ValueError):
         pass
     cands = [default]
-    for a in accounts:
-        if isinstance(a, dict) and a.get('dir'):
+    for a in accounts if isinstance(accounts, list) else []:
+        if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
             cands.append(os.path.expanduser(os.path.expandvars(a['dir'])))
     for d in cands:
         key = os.path.normcase(os.path.abspath(d))

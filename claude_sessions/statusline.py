@@ -372,7 +372,7 @@ def _cost_bit(data):
         add = (data.get('cost') or {}).get('total_lines_added')
         rem = (data.get('cost') or {}).get('total_lines_removed')
         lines = (f' +{add}/-{rem}'
-                 if isinstance(add, int) and isinstance(rem, int) and (add or rem) else '')
+                 if all(type(x) is int for x in (add, rem)) and (add or rem) else '')
         return f'{_c.C_DIM}${cost:.2f}{lines}{_c.C_RESET}'
     except Exception:
         return ''

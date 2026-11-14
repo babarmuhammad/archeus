@@ -105,10 +105,6 @@ def test_cost_shows_only_a_positive_real_number_and_lines_only_when_nonzero():
     assert '+3/-0' in with_lines
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="statusline.py:374-375 tests line counts with isinstance(x, int), "
-                          "which accepts bool, so {'total_lines_added': True} renders "
-                          "'+True/-2'; every other numeric field in the module excludes bool")
 def test_a_boolean_line_count_is_not_printed_as_a_number():
     bool_lines = sl._cost_bit({'cost': {'total_cost_usd': 1.0,
                                         'total_lines_added': True,

@@ -31,20 +31,12 @@ def _default(home):
     return os.path.normpath(os.path.dirname(_c.settings_file))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="migrate.py:297-298 calls .get on the parsed top level and "
-                          "catches only OSError/ValueError, so a list top level raises; "
-                          "config.load_settings avoids this via jsonstore.load(expect=dict)")
 def test_a_top_level_list_in_the_old_settings_file_is_treated_as_no_accounts(home):
     (home / 'claudectl.json').write_text('[{"dir": "x"}]', encoding='utf-8')
     out = migrate._old_config_dirs()
     assert [os.path.normpath(p) for p in out] == [_default(home)]
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="migrate.py:302-303 passes a non-string account dir straight "
-                          "to os.path.expanduser, which raises TypeError; the except at "
-                          ":298 does not catch it, so one bad entry aborts the account list")
 def test_a_non_string_account_dir_is_skipped_and_the_rest_still_found(home, tmp_path):
     good = str(tmp_path / 'acct-good')
     (home / 'claudectl.json').write_text(json.dumps({'accounts': [
@@ -56,11 +48,6 @@ def test_a_non_string_account_dir_is_skipped_and_the_rest_still_found(home, tmp_
     assert _default(home) in out
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="migrate.py:296 opens the old settings file as utf-8, not "
-                          "utf-8-sig; the BOM makes json.load raise ValueError, which is "
-                          "swallowed at :298, so every other account is silently skipped "
-                          "and run() still closes its gate")
 def test_a_bom_in_the_old_settings_file_does_not_hide_the_other_accounts(home, tmp_path):
     other = str(tmp_path / 'acct-other')
     body = json.dumps({'accounts': [{'name': 'other', 'dir': other}]})
