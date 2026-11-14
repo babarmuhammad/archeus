@@ -85,10 +85,6 @@ def test_apply_theme_unknown_or_wrongly_typed_name_falls_back_to_default(name):
 
 # ── 2. unhashable setting ────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="defect: config.py:1092 THEMES.get(name) raises TypeError for an "
-                          "unhashable setting (a list from a hand-edited settings.json), "
-                          "against the config.py:1090 docstring 'Unknown name -> default'")
 def test_apply_theme_list_setting_falls_back_instead_of_raising():
     config.apply_theme(['dracula'])
     for k, v in _default_snapshot().items():
@@ -153,7 +149,9 @@ def test_16_colour_fallback_emits_classic_codes_only():
 @pytest.mark.xfail(strict=True, raises=AssertionError,
                reason="defect: config.py:1089-1093 apply_theme rebinds 256-colour codes "
                       "after ui.py:24-25 chose the 16-colour fallback for a console without "
-                      "VT; the picker at ui.py:563 has no guard, so a preview undoes it")
+                      "VT; the picker at ui.py:563 has no guard, so a preview undoes it. "
+                      "Not fixed: a guard breaks tests/test_tui_widgets.py apply_theme tests "
+                      "in any run that imports ui (fallback is set on import here)")
 def test_theme_switch_after_16_colour_fallback_keeps_16_colour_codes():
     config.use_16color_fallback()
     config.apply_theme('dracula')
@@ -240,10 +238,6 @@ def test_clean_helper_removes_escape_and_control_characters():
     assert render.clean('\x1b7a\rb') == 'a b'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="defect: render.py:275 hint_bar uses strip_ansi (render.py:21, "
-                          "CSI and OSC only) instead of clean() (render.py:42); a bare ESC 7 "
-                          "and a carriage return reach the terminal")
 def test_hint_bar_drops_bare_escape_and_carriage_return(monkeypatch):
     monkeypatch.setattr(render, 'content_width', lambda: 80)
     out = render.hint_bar('save\x1b7 here\rover')
@@ -253,9 +247,6 @@ def test_hint_bar_drops_bare_escape_and_carriage_return(monkeypatch):
 
 # ── 13. hint_keys sanitising ─────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="defect: render.py:300 hint_keys writes key and label without "
-                          "clean() (render.py:42); a bare ESC c in a label reaches the output")
 def test_hint_keys_does_not_pass_a_reset_sequence_through(monkeypatch):
     monkeypatch.setattr(render, 'content_width', lambda: 80)
     out = render.hint_keys([('\x1bc', 'reset')])
