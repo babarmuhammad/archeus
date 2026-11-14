@@ -20,12 +20,13 @@ _info_cache = {}   # jsonl_path -> ((mtime_ns, size), (preview, count, title))
 
 def _extract_texts(obj):
     """Pull text blocks from a message object's content."""
-    content = obj.get('content') or obj.get('message', {}).get('content', '')
+    msg = obj.get('message')
+    content = obj.get('content') or (msg.get('content', '') if isinstance(msg, dict) else '')
     texts = []
     if isinstance(content, list):
         for block in content:
-            if isinstance(block, dict) and block.get('type') == 'text':
-                texts.append(block.get('text', '').strip())
+            if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
+                texts.append(block['text'].strip())
     elif isinstance(content, str):
         texts.append(content.strip())
     return texts
@@ -160,7 +161,7 @@ def _parse_session(jsonl_path):
     try:
         st = os.stat(jsonl_path)
     except OSError:
-        return dict(_EMPTY_STATS)
+        return {**_EMPTY_STATS, 'usage_by_model': {}, 'models': []}
     key = (st.st_mtime_ns, st.st_size, _STATS_SCHEMA)
     # ponytail: _info_cache is unbounded — every stats dict for every session
     # ever viewed, held for the life of the process. Bound it if a long-running
@@ -233,8 +234,8 @@ def _fold_claude(obj, s):
                 s['preview'] = text[:200].replace('\n', ' ')  # last good one wins
                 break
     elif role == 'assistant':
-        model = msg.get('model', '')
-        if model.startswith('<'):   # '<synthetic>' internal marker
+        model = msg.get('model')
+        if not isinstance(model, str) or model.startswith('<'):   # '<synthetic>' internal marker
             model = ''
         usage = msg.get('usage') or {}
         if model and model not in s['models']:
@@ -458,7 +459,7 @@ def is_internal_session(jsonl_path):
     sessions with entrypoint 'sdk-cli'; interactive ones use 'cli'. These are
     not user conversations — exclude them from the browser and lesson scans."""
     try:
-        with open(jsonl_path, 'r', encoding='utf-8', errors='replace') as f:
+        with open(jsonl_path, 'r', encoding='utf-8-sig', errors='replace') as f:
             for _ in range(5):
                 line = f.readline()
                 if not line:
@@ -491,9 +492,9 @@ def _scan_claude(folder):
     if not folder or not os.path.isdir(folder):
         return sessions
     for f in os.listdir(folder):
-        if not f.endswith('.jsonl'):
-            continue
         fpath = os.path.join(folder, f)
+        if not f.endswith('.jsonl') or not os.path.isfile(fpath):
+            continue
         try:
             mtime = os.path.getmtime(fpath)
         except OSError:
