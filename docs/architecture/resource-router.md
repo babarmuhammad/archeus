@@ -259,7 +259,7 @@ the router never goes *above* what is needed unless nothing smaller is eligible 
 ## 6. Effort and cost economics
 
 - Effort is a per-execution parameter (today's `config.MODEL_EFFORT_FRONTIER` / Power slider).
-  The planner sets it by task kind; the router may lower it when the account is CONSTRAINED (not built: `router.fit(..., lower=True)` exists and is tested, but nothing calls it; see the addendum below).
+  The planner sets it by task kind; the router never lowers it. A CONSTRAINED account lowers the model tier instead (owner 118; see the T-1075 addendum below).
   Rationale from the Claude Platform cost guidance: *a stronger model at low effort can be cheaper
   than a weaker model working hard* — so tier and effort are chosen together, not maximised.
 - **Prompt-cache preservation:** brain calls and task prompts are assembled with a stable prefix
@@ -280,11 +280,15 @@ Built:
 - **Adapter.** Unchanged: the Claude Code adapter already passes `Execution.effort` as `--effort <level>` and declares `low`, `medium`, `high`. Codex and pi take no effort, so a task effort is dropped for them.
 - **Outcome log.** `outcomes.by_model(conn)` groups finished executions (ended OK, or by their own fault) by task kind, model and effort: how many passed or failed their latest verification, and the tokens and cost their ledger rows report, with `complete` false while any figure is a lower bound. Read-only, no new table. It is the data to tune `EFFORT_BY_KIND` and tier choice on, not a tuner.
 
-Not built:
+### Addendum: tier lowering and one retry up (T-1075, built)
 
-- Lowering effort on a CONSTRAINED account: `router.fit(effort, allowed, lower=True)` is the pure one-step function, tested, unwired. Wiring it needs the owner's answer on whether a constrained account may lower the planner's effort or only the tier.
+Owner 118: on a CONSTRAINED account (the health state) the router lowers the model tier one step below the requirement's `min_model_tier` and never the effort. The planner's effort is kept as asked. Owner 123: after a failed verification of a lowered attempt, the task's next route runs one tier up, once. Both are recorded in the RouteDecision.
+
+- **Lowering.** `router._lowered` runs in the `model` step. It skips a `small` floor, a model the user named (`models` for that harness), a `model_required` requirement and an escalated retry. The lowered tier is written on the candidate as `lowered_to`, and the explanation says so. Allocation still applies: a lowered route does not pass the ceiling.
+- **Escalation.** `resources._escalation` reads the task's latest RouteDecision. If its selected candidate has `lowered_to` and a verification of the task failed after that decision, the requirement becomes `min_model_tier` = one tier above `lowered_to` (never above the planner's floor) with `escalated_from` = `lowered_to`. An escalated attempt is not lowered again, so a second failure escalates nothing more.
+- **Not built.** `router.fit(effort, allowed, lower=True)` stays unwired: it lowers effort, which owner 118 rules out. Lowering also reaches an own call's `min_model_tier` (the shared `model` step), but no test covers it. A fallback winner does not escalate.
 - Choosing the tier by rule: `min_model_tier` is still the planner model's guess; a task that names none runs the CLI's default model.
-- Any use of the outcome log by the router, an escalation on a failed verification, and a route for an own call's effort (`call_snapshot` still sets `effort` to `None`).
+- Any use of the outcome log by the router, and a route for an own call's effort (`call_snapshot` still sets `effort` to `None`).
 
 ## 7. Fallback, failure and retry
 

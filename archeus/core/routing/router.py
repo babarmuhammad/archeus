@@ -170,6 +170,18 @@ def _offers(c):
     return (c['_h'].get('models') or ()) if own is None else own
 
 
+def _lowered(c, req, need):
+    """Owner 118: a CONSTRAINED account takes the model tier one below the floor, never
+    less effort. A model the user named or required, and an escalated retry (owner 123),
+    keep the floor."""
+    if not need or _rank(need) == 0 or c['_a'].get('health') != 'CONSTRAINED':
+        return need
+    named = (req.get('models') or {}).get(c['harness'])
+    if req.get('escalated_from') or req.get('model_required') or named:
+        return need
+    return TIERS[_rank(need) - 1]
+
+
 def _model(c, req, snap):
     h = c['_h']
     if c['_a'].get('models') == []:
@@ -179,6 +191,9 @@ def _model(c, req, snap):
         return 'offers no model it can run%s' % (' (%s)' % note if note else '')
     offers = {m['id']: m for m in _offers(c)}
     need, ctx = req.get('min_model_tier'), req.get('min_context_window')
+    low = _lowered(c, req, need)
+    if low != need:
+        c['lowered_to'] = need = low
 
     def fits(m):
         return (_rank(m.get('tier')) >= _rank(need)
@@ -531,6 +546,11 @@ def explain(d, req):
     else:
         head = 'Nothing could run this%s.' % (
             ' until %s' % d['unblock_at'] if d['unblock_at'] else '')
+    if win is not None and win.get('lowered_to'):
+        head += ' Its model tier was lowered to %s: the account is CONSTRAINED.' % win['lowered_to']
+    if req.get('escalated_from'):
+        head += (' This retry goes one tier up, to %s, after a failed %s-tier verification.'
+                 % (req['min_model_tier'], req['escalated_from']))
     return head + ('' if not others else ' Not used: ' + '; '.join(others) + '.')
 
 
