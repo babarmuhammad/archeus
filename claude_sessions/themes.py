@@ -45,7 +45,10 @@ _CUBE = (0, 95, 135, 175, 215, 255)
 
 
 def _rgb(h):
-    n = int(h.lstrip('#'), 16)
+    h = h.lstrip('#')
+    if len(h) == 3:
+        h = ''.join(c * 2 for c in h)
+    n = int(h, 16)
     return (n >> 16) & 255, (n >> 8) & 255, n & 255
 
 
