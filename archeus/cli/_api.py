@@ -16,7 +16,10 @@ def _q(pairs):
 
 def _path(r_path, id_=None):
     head, _, tail = r_path.partition('{id}')
-    return head + quote(id_, safe='') + tail if _ else r_path
+    if not _:
+        return r_path
+    seg = id_.replace('.', '%2E') if id_ and not id_.strip('.') else quote(id_, safe='')
+    return head + seg + tail
 
 
 class endpoints:
