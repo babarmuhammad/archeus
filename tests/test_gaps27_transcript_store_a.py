@@ -19,8 +19,6 @@ config directory is monkeypatched.
 import json
 import os
 
-import pytest
-
 from claude_sessions import store, transcript
 
 
@@ -64,9 +62,6 @@ def test_torn_last_line_is_dropped_and_prefix_kept(tmp_path):
         ('user', 'hello'), ('assistant', 'answer')]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/transcripts.py:37 opens utf-8 not utf-8-sig '
-                          'and :52 json.loads rejects the BOM, so the first record is dropped silently')
 def test_bom_on_first_line_keeps_first_record(tmp_path):
     path = tmp_path / 's.jsonl'
     path.write_bytes(b'\xef\xbb\xbf' + _row('user', 'hello').encode('utf-8') + b'\n'
@@ -88,9 +83,6 @@ def test_non_text_content_shapes_drop_out(tmp_path):
     assert _texts(transcript.iter_transcript(path)) == [('user', 'kept')]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/transcript.py:51 block.get("text", "") returns None '
-                          'for {"text": null} and .strip() raises, so one malformed line aborts the viewer')
 def test_null_text_block_is_dropped_not_raised(tmp_path):
     null_row = json.dumps({'type': 'assistant', 'message': {'role': 'assistant',
                            'content': [{'type': 'text', 'text': None}]}})
@@ -98,9 +90,6 @@ def test_null_text_block_is_dropped_not_raised(tmp_path):
     assert _texts(transcript.iter_transcript(path)) == [('user', 'kept')]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/transcript.py:43 msg.get runs on a string '
-                          '"message" value and raises, so one malformed line aborts the viewer')
 def test_string_message_field_is_dropped_not_raised(tmp_path):
     bad = json.dumps({'type': 'user', 'message': 'hi'})
     path = _write(tmp_path / 's.jsonl', bad + '\n' + _row('user', 'kept') + '\n')
