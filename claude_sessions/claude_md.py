@@ -29,6 +29,9 @@ from .ui import text_input, _cls, wait_event, poll_event
 _MACHINE_BLOCKS = ((_MEMORY_START, _MEMORY_END),
                    (_AGENTS_START, _AGENTS_END),
                    (_LOOP_START, _LOOP_END))
+_BLOCK_MARKERS = {m for pair in _MACHINE_BLOCKS + ((_AUTOGEN_START, _AUTOGEN_END),
+                                                   (_SESSIONS_START, _SESSIONS_END))
+                  for m in pair}
 
 
 #: wall-clock ceiling for the streaming `claude -p` analysis. Generous — the
@@ -183,7 +186,7 @@ def _preserve_block(final, existing, start=_MEMORY_START, end=_MEMORY_END,
         return final
     block = existing[span[0]:_owned_stop(existing, span)]
     final = _drop_blocks(final, start, end, strays=not from_user)
-    return final.rstrip('\n') + '\n\n' + block
+    return final.rstrip('\r\n') + '\n\n' + block
 
 
 _STRAY_STOP = re.compile(r'\n\n|\n(?=<!--)')
@@ -475,7 +478,8 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             if os.path.exists(rp):
                 try:
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
-                        lines = list(islice(f, 15))
+                        lines = ['> ' + ln if ln.strip() in _BLOCK_MARKERS else ln
+                                 for ln in islice(f, 15)]
                     block += "\n**README:**\n" + ''.join(lines) + "\n"
                     break
                 except Exception:
@@ -666,7 +670,7 @@ def assemble_with_manual(manual, existing, project_path, proj_folder=None,
     sessions_content = _build_sessions_block(proj_folder, _parse_existing_sessions(existing))
     new_sessions = (f"{_SESSIONS_START}\n{sessions_content}{_SESSIONS_END}\n"
                     if sessions_content else '')
-    final = replace_machine_blocks((manual or '').rstrip('\n') + '\n',
+    final = replace_machine_blocks((manual or '').rstrip('\r\n') + '\n',
                                    new_autogen, new_sessions)
     final = _preserve_machine_blocks(final, existing, from_user)
     if _AI_MARKER in existing and _AI_MARKER not in final:
@@ -678,6 +682,8 @@ def assemble_with_manual(manual, existing, project_path, proj_folder=None,
                 break
         lines.insert(insert_at, _AI_MARKER)
         final = '\n'.join(lines)
+    if existing.count('\n') and existing.count('\r\n') == existing.count('\n'):
+        final = final.replace('\r\n', '\n').replace('\n', '\r\n')
     return final
 
 
@@ -1011,9 +1017,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
             if existing_for_sessions.strip():
                 is_update = True
                 # Extract content before AUTOGEN block to pass to Claude for updating
-                cut = (existing_for_sessions.index(_AUTOGEN_START)
-                       if _AUTOGEN_START in existing_for_sessions
-                       else len(existing_for_sessions))
+                span = block_span(existing_for_sessions, _AUTOGEN_START, _AUTOGEN_END)
+                cut = span[0] if span else len(existing_for_sessions)
                 existing_ai_sections = (existing_for_sessions[:cut]
                                         .replace(_AI_MARKER + '\n', '')
                                         .replace(_AI_MARKER, '')
