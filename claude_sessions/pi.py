@@ -82,10 +82,14 @@ def header(path):
     return {}
 
 
+def _stripped(v):
+    return v.strip() if isinstance(v, str) else ''
+
+
 def _sid(path, head=None):
     """The session id: the header's, falling back to the uuid half of the file
     name for a file whose first line is unreadable."""
-    sid = ((header(path) if head is None else head).get('id') or '').strip()
+    sid = _stripped((header(path) if head is None else head).get('id'))
     if sid:
         return sid
     base = os.path.basename(path)[:-len('.jsonl')]
@@ -96,7 +100,7 @@ def _sid(path, head=None):
 def _cwd_of(d):
     """The real working directory a session directory stands for, or ''."""
     for _m, p in _files(d):
-        cwd = (header(p).get('cwd') or '').strip()
+        cwd = _stripped(header(p).get('cwd'))
         if cwd:
             return cwd
     return ''
@@ -177,11 +181,18 @@ def _text(content):
     did not have to structure, and a list of typed blocks otherwise."""
     if isinstance(content, str):
         return content.strip()
+    if not isinstance(content, list):
+        return ''
     out = []
-    for b in content or []:
+    for b in content:
         if isinstance(b, dict) and b.get('type') == 'text':
-            out.append(b.get('text') or '')
+            out.append(b['text'] if isinstance(b.get('text'), str) else '')
     return ' '.join(out).strip()
+
+
+def _msg(obj):
+    m = obj.get('message')
+    return m if isinstance(m, dict) else {}
 
 
 def _turn(obj, s):
@@ -194,7 +205,7 @@ def _turn(obj, s):
     """
     if obj.get('type') != 'message':
         return
-    m = obj.get('message') or {}
+    m = _msg(obj)
     if m.get('role') not in ('user', 'assistant'):
         return
     s['count'] += 1
@@ -240,8 +251,8 @@ def fold(obj, s):
         return
 
     _turn(obj, s)
-    m = obj.get('message') or {}
-    model = m.get('model') or ''
+    m = _msg(obj)
+    model = m.get('model') if isinstance(m.get('model'), str) else ''
     if model:
         if model in s['models']:
             s['models'].remove(model)
@@ -354,18 +365,26 @@ def models(home):
     return seen
 
 
+def _declared_file(home):
+    """The parsed `<home>/models.json`, or None. An unnamed home has none, as
+    `_dirs` refuses it, and a BOM from a Windows editor is stripped."""
+    import json
+    if not home:
+        return None
+    try:
+        with open(os.path.join(home, 'models.json'), encoding='utf-8-sig',
+                  errors='ignore') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 def _declared_models(home):
     """Model ids from `<home>/models.json` — how pi is told about Ollama, vLLM
     or any other OpenAI-compatible server. Its shape is documented
     (`providers: {name: {models: [{id}]}}`); anything else is read as none."""
-    import json
-    try:
-        with open(os.path.join(home or '', 'models.json'),
-                  encoding='utf-8', errors='ignore') as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return []
-    return [mid for _, m in _model_entries(data) if (mid := m.get('id'))]
+    return [mid for _, m in _model_entries(_declared_file(home))
+            if (mid := m.get('id'))]
 
 
 def _model_entries(data):
@@ -383,15 +402,8 @@ def _declared_contexts(home):
     """{'provider/id': contextWindow} for every model `<home>/models.json`
     declares with an integer window — the exact figure, where `--list-models`
     prints it rounded ("262.1K")."""
-    import json
-    try:
-        with open(os.path.join(home or '', 'models.json'),
-                  encoding='utf-8', errors='ignore') as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return {}
     return {'%s/%s' % (name, m['id']): m['contextWindow']
-            for name, m in _model_entries(data)
+            for name, m in _model_entries(_declared_file(home))
             if m.get('id') and type(m.get('contextWindow')) is int}
 
 
@@ -615,13 +627,14 @@ def catalogue(home=None):
                 if not isinstance(m, dict):
                     continue
                 prov = m.get('provider') or os.path.splitext(f)[0]
+                tl = m.get('thinkingLevelMap')
                 out.append({
                     'id': '%s/%s' % (prov, mid),
                     'label': m.get('name') or mid,
                     'provider': prov,
                     'cost': m.get('cost') or {},
                     'context': m.get('contextWindow') or 0,
-                    'thinking': sorted((m.get('thinkingLevelMap') or {}).keys()),
+                    'thinking': sorted(tl.keys()) if isinstance(tl, dict) else [],
                 })
     out.sort(key=lambda r: (r['provider'], r['label']))
     _CAT.clear()            # one install, one catalogue; never a growing map
@@ -648,13 +661,13 @@ def auth_state(home=None):
     from . import harnesses as _h
     home = home or _h.home_dir('pi')
     try:
-        with open(os.path.join(home, 'auth.json'), encoding='utf-8') as f:
+        with open(os.path.join(home, 'auth.json'), encoding='utf-8-sig') as f:
             if json.load(f):
                 return 'ok'
     except (OSError, ValueError):
         pass
     try:
-        with open(os.path.join(home, 'models.json'), encoding='utf-8') as f:
+        with open(os.path.join(home, 'models.json'), encoding='utf-8-sig') as f:
             provs = (json.load(f) or {}).get('providers') or {}
     except (OSError, ValueError, AttributeError):
         return 'missing'
@@ -678,5 +691,6 @@ def doctor(home=None):
         return {'version': '', 'latest': '', 'auth': 'missing',
                 'notes': ['pi is not installed.']}
     r = proc.run([exe, '--version'], timeout=20)
-    ver = (r.stdout or '').strip().splitlines()[0].strip() if r and r.stdout else ''
+    out = (r.stdout or '').strip() if r else ''
+    ver = out.splitlines()[0].strip() if out else ''
     return {'version': ver, 'latest': '', 'auth': auth_state(home), 'notes': []}
