@@ -231,7 +231,7 @@ class Tx:
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (event.id, event.type, event.at, event.actor.kind, event.actor.id,
              json.dumps(list(event.cause_chain)), event.subject.kind, event.subject.id,
-             event.workspace, event.project, event.visibility, json.dumps(event.payload)))
+             event.workspace, event.project, event.visibility, json.dumps(event.payload, allow_nan=False)))
         stored = dataclasses.replace(event, seq=cur.lastrowid)
         self.events.append(stored)
         return stored
@@ -473,7 +473,7 @@ class Writer:
             result = command(tx, **kwargs)
             if tx.mutated and not tx.events:
                 raise UnrecordedMutation('%s changed state and recorded no event' % name)
-            response = json.dumps(result, default=_jsonable)
+            response = json.dumps(result, default=_jsonable, allow_nan=False)
             if key is not None:
                 actor = kwargs.get('actor')
                 conn.execute(
