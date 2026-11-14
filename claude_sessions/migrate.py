@@ -353,7 +353,7 @@ def run():
     cfgdirs = _old_config_dirs()
 
     if not _has_old_artifacts(cfgdirs):
-        _mark_done(moved)
+        _mark_done(moved, failed)
         return moved, failed
 
     for cfgdir in cfgdirs:
@@ -369,7 +369,11 @@ def run():
 
     # the config dirs LAST: the settings file is what `pending()` and
     # `_old_config_dirs()` both read, so moving it before the projects would
-    # mean a crash in the middle left nothing pointing at the rest.
+    # mean a crash in the middle left nothing pointing at the rest. A failed
+    # project step keeps them in place too: `_has_old_artifacts` is the retry
+    # gate and only looks at the config dirs, so moving them now strands the rest.
+    if failed:
+        return moved, failed
     for cfgdir in cfgdirs:
         _migrate_config_dir(cfgdir, moved, failed)
 
@@ -381,7 +385,7 @@ def run():
     failed.extend(_rfailed)
 
     if not failed:
-        _mark_done(moved)
+        _mark_done(moved, failed)
     return moved, failed
 
 
@@ -658,7 +662,7 @@ def coinstalled_warning():
             f'Run:  pip uninstall {OLD} && pip install --force-reinstall archeus')
 
 
-def _mark_done(moved):
+def _mark_done(moved, failed):
     """Close the gate. `migrated_from` is the RECORD and is written only when
     something actually moved — it is what tells a support question apart: an
     install that came from claudectl, versus one that never had it."""
@@ -667,7 +671,8 @@ def _mark_done(moved):
     if moved:
         s['migrated_from'] = OLD
         s['migrated_at'] = int(time.time())
-    _c.save_settings(s)
+    if not _c.save_settings(s):
+        failed.append((_c.settings_file, 'could not save the done flag'))
 
 
 def _encoded_folders(cfgdir):
