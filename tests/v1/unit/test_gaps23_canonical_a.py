@@ -28,10 +28,6 @@ def form(tool, tool_input):
     return ([(a.action_class, a.target, a.paths) for a in actions], unclassified)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "canonical.py:354-364 _canonicalise: a Glob reads only its path field (PATH_FIELD), "
-    "so a pattern naming a path outside the workspace canonicalises to the same "
-    "workspace glob as '*' (defect: two inputs with different meanings, one form)"))
 def test_a_glob_pattern_naming_a_path_outside_the_workspace_is_not_the_workspace_glob():
     outside = form('Glob', {'pattern': '/etc/*'})
     assert outside != form('Glob', {'pattern': '*'})
