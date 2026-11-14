@@ -11,15 +11,6 @@ transcript.py: non-dict JSON lines, a BOM, a line over max_bytes, view_transcrip
 over escape sequences and a bad timestamp, and export_transcript on existing
 files, traversal names, a missing folder, a secret and a failed write.
 
-Strict xfails (each a source defect, checked with --runxfail):
-  render.py:21    _ANSI_RE matches 7-bit escapes only, so strip_ansi keeps an 8-bit CSI
-  render.py:59    disp_width counts the 8-bit CSI and its parameters as columns
-  render.py:90    trunc closes an open SGR run but not an OSC 8 hyperlink it cut
-  term.py:81      the Windows decoder turns a console code-page byte above 127 into a C1 char
-  transcript.py:174  view_transcript hands raw message text, escapes included, to the pager
-  transcript.py:219  export_transcript writes message text unredacted
-  transcript.py:232  export_transcript leaves an empty file when the write fails
-
 Every path is under tmp_path. Terminal size, stdin, termios, tty, ctypes, atexit,
 stats and the pager are faked; no process is spawned and no socket is opened.
 """
@@ -180,20 +171,14 @@ def test_row_selected_strips_inner_colour_and_fills_the_width(monkeypatch):
 
 # ── render: strict xfails ────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="render.py:21 _ANSI_RE matches only 7-bit ESC [ sequences, "
-                   "so strip_ansi keeps an 8-bit CSI (clean at render.py:30-35 removes it)")
 def test_strip_ansi_removes_8bit_csi():
     assert r.strip_ansi('\x9b31mred') == 'red'
 
 
-@pytest.mark.xfail(strict=True, reason="render.py:59 disp_width counts the 8-bit CSI \\x9b and its "
-                   "parameters as columns (6 extra) because render.py:21 does not match them")
 def test_disp_width_ignores_8bit_csi():
     assert r.disp_width('\x9b31mred') == 3
 
 
-@pytest.mark.xfail(strict=True, reason="render.py:90-91 trunc appends C_RESET (SGR) after a cut but "
-                   "not the OSC 8 close, so a hyperlink cut mid-label stays open on the line")
 def test_trunc_closes_an_osc8_hyperlink_it_cut():
     out = r.trunc('\x1b]8;;https://example.invalid/\x07linktext\x1b]8;;\x07', 5)
     assert out.count('\x1b]8;') % 2 == 0
@@ -272,8 +257,6 @@ def test_windows_home_key_is_ignored_and_escape_maps(monkeypatch):
     assert term.key_event() == ('esc',)
 
 
-@pytest.mark.xfail(strict=True, reason="term.py:81-83 msvcrt.getch returns the console code-page "
-                   "byte, and chr() maps it as Latin-1, so a non-ASCII key yields a C1 control")
 def test_windows_non_ascii_key_never_becomes_a_c1_control(monkeypatch):
     _Feed(b'\x82').install(monkeypatch, 'windows')
     ev = term.key_event()
@@ -409,9 +392,6 @@ def test_view_transcript_survives_a_non_string_timestamp(tmp_path, monkeypatch):
     assert any('hi' in r.strip_ansi(ln) for ln in captured[0])
 
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:174-176 wraps raw message text without "
-                   "render.clean and ui.py pager writes the lines verbatim, so an OSC or erase "
-                   "sequence in a message reaches the terminal")
 def test_view_transcript_does_not_pass_escape_sequences_to_the_pager(tmp_path, monkeypatch):
     path = tmp_path / 'session.jsonl'
     text = 'before\x1b]52;c;ZXhhbXBsZQ==\x07middle\x1b[2Jafter'
@@ -490,9 +470,6 @@ def test_export_keeps_message_text_and_roles(export_env):
     assert '### User' in body and 'plain words' in body
 
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:219-222 writes message text verbatim, "
-                   "while claude_md.py, brief.py and events.py pass text through "
-                   "archeus.core.redact.redact")
 def test_export_redacts_a_secret_in_message_text(export_env):
     export_env(f'use this key {FAKE_KEY} for the call')
     ok, _ = tx.export_transcript(export_env.proj, 'sid', str(export_env.proj))
@@ -501,9 +478,6 @@ def test_export_redacts_a_secret_in_message_text(export_env):
     assert FAKE_KEY not in body
 
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:232-238 creates the file with 'x' before "
-                   "writing, so a write that raises (a lone surrogate in the text) leaves an "
-                   "empty claude-session file behind")
 def test_failed_export_leaves_no_file_behind(export_env):
     export_env('bad \ud800 text')
     ok, _ = tx.export_transcript(export_env.proj, 'sid', str(export_env.proj))

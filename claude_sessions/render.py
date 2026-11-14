@@ -18,7 +18,7 @@ from .config import C_RESET, C_DIM, C_BOLD
 
 # ── display width (ANSI- and wide-glyph-aware) ───────────────
 
-_ANSI_RE = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
+_ANSI_RE = re.compile(r'(?:\x1b\[|\x9b)[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
 
 def strip_ansi(s):
@@ -72,11 +72,15 @@ def trunc(s, width):
     limit = max(0, width - 1)   # room for ellipsis
     i = 0
     had_ansi = False
+    link = False
     while i < len(s):
         m = _ANSI_RE.match(s, i)
         if m:
-            out.append(m.group(0))
+            seq = m.group(0)
+            out.append(seq)
             had_ansi = True
+            if seq.startswith('\x1b]8;'):
+                link = seq[4:] not in (';\x07', ';\x1b\\')
             i = m.end()
             continue
         ch = s[i]
@@ -87,6 +91,8 @@ def trunc(s, width):
         used += w
         i += 1
     out.append('…')
+    if link:
+        out.append('\x1b]8;;\x1b\\')
     if had_ansi:
         out.append(C_RESET)
     return ''.join(out)
