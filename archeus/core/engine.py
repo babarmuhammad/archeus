@@ -269,8 +269,7 @@ class Engine:
         with self.db.read() as r:
             if X.spawn_wait(r, t.id, now) or resources.route_wait(r, t.id, now):
                 return False
-            live = [x.entity for x in rows.where(r, entities.Execution)
-                    if x.entity.state not in _ENDED]
+            live = [x.entity for x in rows.where_not(r, entities.Execution, 'state', _ENDED)]
             mine = [x for x in live if x.mission_id == m.id]
             if len(mine) >= MISSION_PARALLEL:
                 return False

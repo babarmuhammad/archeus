@@ -123,8 +123,7 @@ class ExecutionManager:
 
     def _read(self):
         with self.db.read() as r:
-            live = [x.entity for x in rows.where(r, entities.Execution)
-                    if x.entity.state not in _ENDED]
+            live = [x.entity for x in rows.where_not(r, entities.Execution, 'state', _ENDED)]
             ms = {m.entity.id: m.entity for m in rows.where(r, entities.Mission)}
         return live, ms
 
