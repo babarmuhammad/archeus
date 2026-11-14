@@ -292,7 +292,7 @@ def run():
         _workspace_status_cli()
         return
     # `archeus recall "<query>"` — scriptable, no TUI
-    if len(sys.argv) >= 3 and sys.argv[1] == 'recall':
+    if sys.argv[1:2] == ['recall']:
         _recall_cli(' '.join(sys.argv[2:]))
         return
     # `archeus statusline` — Claude Code's statusLine command. Reads one JSON
