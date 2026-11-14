@@ -101,12 +101,7 @@ def test_malformed_line_does_not_advance_offset(tmp_path, bad):
     assert channel.offset == 0
 
 
-# probe 7: PREMISE. mxc_heartbeat.py:63 accepts NaN/Infinity that append (line 41) refuses.
-@pytest.mark.xfail(strict=True, reason=(
-    "mxc_heartbeat.py:63 json.loads accepts NaN/Infinity; the writer refuses them at "
-    "mxc_heartbeat.py:41 (allow_nan=False), so the reader contract is broken. Reachable only "
-    "from a foreign or damaged channel file. Consumers: mxc_watchdog_host.py:102-103 "
-    "(NaN dropped, Infinity queued), mxc_watchdog.py:136 rejects it fail-closed."))
+# probe 7: read refuses NaN/Infinity, as append does.
 @pytest.mark.parametrize('value', ['NaN', 'Infinity', '-Infinity'])
 def test_nonfinite_beat_line_is_refused_on_read(tmp_path, value):
     channel = channel_at(tmp_path)

@@ -26,6 +26,10 @@ KINDS = {'beat': {'kind', 'seq', 'sent_at'},
          'stand_down': {'kind', 'execution_id', 'reason'}}
 
 
+def _no_constant(name):
+    raise ValueError('malformed channel message')
+
+
 class Channel:
     def __init__(self, root):
         self.root = os.fspath(root)
@@ -60,7 +64,7 @@ class Channel:
         data = data[:data.rfind(b'\n') + 1]
         messages = []
         for line in data.splitlines():
-            message = json.loads(line)
+            message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
             if (not isinstance(message, dict) or message.get('kind') not in KINDS
                     or set(message) != KINDS[message['kind']]):
                 raise ValueError('malformed channel message')
