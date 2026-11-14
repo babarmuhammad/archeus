@@ -771,6 +771,7 @@ class ExecutionManager:
             if imported.get('revision'):
                 facts = dict(facts, end_state=imported['tree'],
                              files_changed=imported['files_changed'],
+                             files_changed_total=imported.get('files_changed_total'),
                              import_counts={'deleted': imported['deleted'],
                                             'dropped_dirs': imported['dropped_dirs']})
         imp = {'import_revision': imported['revision'], 'no_import': imported['why']} \

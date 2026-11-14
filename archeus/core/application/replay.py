@@ -1,6 +1,7 @@
 """Replay & Recovery read: durable rows, with event-only settlement attribution."""
 
 import json
+import re
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
@@ -135,14 +136,18 @@ def _record(conn, entity, machine, state, floor):
 
 
 def _files(checkpoint, execution):
-    files = list(checkpoint.files_changed)
+    files, left_out = list(checkpoint.files_changed), 0
+    more = files and isinstance(files[-1], str) and re.fullmatch(r'… and (\d+) more', files[-1])
+    if more:   # checkpoint.MORE: a count, never a path
+        files.pop()
+        left_out = int(more.group(1))
     # A successful seeded import is the durable source of A/M/D paths; isolated alone is a decision.
     paths = execution is not None and execution.seed_revision is not None and execution.import_revision is not None
     shape = 'paths' if paths else 'summary' if execution is not None and execution.isolated is False else 'unknown'
     if not files or any(not isinstance(f, str) or f.startswith('(not measured:') for f in files):
         shape = 'unknown'
     return {'id': checkpoint.id, 'execution_id': checkpoint.execution_id,
-            'task_id': checkpoint.task_id, 'files_changed': files,
+            'task_id': checkpoint.task_id, 'files_changed': files, 'left_out': left_out,
             'files_are': shape, 'complete': False, 'item_limit': 30,
             'reason': 'checkpoint_is_a_clipped_summary'}
 

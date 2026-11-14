@@ -12,6 +12,7 @@ hand-off artifact).
 `facts` come from outside the transaction (the node reads the workdir, the
 manager reads the stream) as plain data:
     files_changed  `git diff --stat` lines of the workdir
+    files_changed_total  how many the node counted, when its list was cut (_files_changed)
     decisions      stream lines beginning `DECISION:` (the task contract's convention)
     last_error     the stream's last error line
     context_insufficient  the no-progress guard's reason (ADR-0047 §5), when it fired
@@ -57,6 +58,20 @@ def _clip(items, homes):
     return tuple(cut_safe(redact(str(i)), homes, 300) for i in list(items)[:MAX_ITEMS])
 
 
+MORE = '… and %d more'
+
+
+def _files_changed(facts, homes):
+    """The checkpoint's files: at most MAX_ITEMS. When the node counted more than
+    it kept (`files_changed_total`, its own 500 cap), the last kept slot says how
+    many are left out, so every reader shows the count with no schema change."""
+    total = facts.get('files_changed_total')
+    if total is None or total <= MAX_ITEMS:
+        return _clip(facts.get('files_changed') or (), homes)
+    kept = _clip(facts.get('files_changed') or (), homes)[:MAX_ITEMS - 1]
+    return kept + (MORE % (total - len(kept)),)
+
+
 def derive(tx, *, actor, execution, facts=None, context_package_id=None):
     """Write the checkpoint of *execution* (already in its terminal state) and
     its rendering; returns the Checkpoint."""
@@ -99,7 +114,7 @@ def derive(tx, *, actor, execution, facts=None, context_package_id=None):
         success_criteria=_clip([_text(c) for c in m.success_criteria]
                                + [_text(a) for a in t.acceptance], homes),
         completed_steps=_clip(steps, homes),
-        files_changed=_clip(facts.get('files_changed') or (), homes),
+        files_changed=_files_changed(facts, homes),
         decisions=_clip(decisions, homes), open_problems=_clip(problems, homes),
         verification=_clip(checks, homes),
         next_action='', context_package_id=context_package_id or m.context_package_id,

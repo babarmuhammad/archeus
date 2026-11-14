@@ -406,7 +406,7 @@ def test_a_checkpoint_whose_execution_row_is_gone_is_unknown_and_not_a_crash():
                                      files_changed=('M a.py', 'D b.py'))
     assert replay._files(checkpoint, None) == {
         'id': checkpoint.id, 'execution_id': checkpoint.execution_id,
-        'task_id': checkpoint.task_id, 'files_changed': ['M a.py', 'D b.py'],
+        'task_id': checkpoint.task_id, 'files_changed': ['M a.py', 'D b.py'], 'left_out': 0,
         'files_are': 'unknown', 'complete': False, 'item_limit': 30,
         'reason': 'checkpoint_is_a_clipped_summary'}
 
