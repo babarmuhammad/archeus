@@ -10,6 +10,7 @@ import os
 import sqlite3
 
 from ..infra.db import connection, migrate
+from . import redact
 from .domain import states
 from .execution import manager
 
@@ -17,6 +18,10 @@ from .execution import manager
 DOCTOR_DB, DOCTOR_SCHEMA, DOCTOR_LAG, DOCTOR_STUCK, DOCTOR_HOOK = 1, 2, 4, 8, 16
 LAG_WARN = 1000                 # events a consumer may trail by before it is a finding
 STUCK_S = 6 * 3600              # an unfinished execution untouched this long is stuck
+
+
+def _plain(text):
+    return ''.join(c if c.isprintable() else '?' for c in text)
 
 
 def doctor(now=None):
@@ -29,7 +34,7 @@ def doctor(now=None):
     def finding(bit, msg):
         nonlocal code
         code |= bit
-        print('FINDING ' + msg)
+        print('FINDING ' + _plain(msg))
 
     path = connection.db_path()
     if not os.path.isfile(path):
@@ -39,7 +44,7 @@ def doctor(now=None):
         try:
             check = [r[0] for r in conn.execute('PRAGMA integrity_check')]
             if check == ['ok']:
-                print('database: integrity ok (%s)' % path)
+                print('database: integrity ok (%s)' % _plain(path))
             else:
                 finding(DOCTOR_DB, 'database integrity: %s' % '; '.join(check[:5]))
             have, latest = migrate.version(conn), migrate.migrations()[-1][0]
@@ -62,14 +67,14 @@ def doctor(now=None):
                     ended + (cutoff,)):
                 finding(DOCTOR_STUCK, 'execution %s %s since %s' % (xid, state, at))
         except sqlite3.DatabaseError as e:     # a malformed or torn file: the case doctor is for
-            finding(DOCTOR_DB, 'database %s cannot be read: %s' % (path, e))
+            finding(DOCTOR_DB, 'database %s cannot be read: %s' % (path, redact.redact(str(e))))
         finally:
             conn.close()
     try:
         with open(manager.HOOK, encoding='utf-8') as f:
             compile(f.read(), manager.HOOK, 'exec')
-        print('hook: %s' % manager.HOOK)
-    except (OSError, SyntaxError) as e:
+        print('hook: %s' % _plain(manager.HOOK))
+    except (OSError, ValueError, SyntaxError) as e:
         finding(DOCTOR_HOOK, 'the execution hook %s: %s' % (manager.HOOK, e))
     print('doctor: %s' % ('nothing found' if code == 0 else 'exit %d' % code))
     return code

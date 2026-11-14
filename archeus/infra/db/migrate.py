@@ -42,7 +42,7 @@ def migrations(directory=None):
 def statements(sql):
     """Split a script into complete statements (sqlite3 decides where one ends)."""
     out, buf = [], ''
-    for line in sql.splitlines(keepends=True):
+    for line in re.split(r'(?<=;)', sql):
         buf += line
         if sqlite3.complete_statement(buf):
             out.append(buf.strip())
