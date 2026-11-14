@@ -159,7 +159,6 @@ def test_index_stamp_reads_the_index_inside_a_real_git_dir(tmp_path):
     assert repos._index_stamp(str(repo)) == 1_700_000_000_000_000_000
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/repos.py:239 _index_stamp joins an empty gitdir, so the stat hits "index" in the process cwd instead of returning 0')
 def test_index_stamp_without_a_git_dir_is_zero_xfail(tmp_path, monkeypatch):
     cwd = tmp_path / 'cwd'
     cwd.mkdir()
@@ -185,7 +184,6 @@ def test_head_branch_handles_detached_crlf_and_binary(tmp_path):
     assert repos.head_branch(str(binary)) == ''
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/repos.py:192 head_branch reads only 512 characters of HEAD, so a long branch name comes back truncated')
 def test_head_branch_keeps_a_long_branch_name_whole_xfail(tmp_path):
     name = 'feature/' * 70 + 'x'
     repo = make_repo(tmp_path / 'long', head=f'ref: refs/heads/{name}\n')
@@ -285,7 +283,6 @@ def test_hand_edited_cache_entries_are_treated_as_misses(tmp_path, cfg, git):
     assert (st['dirty'], st['stale']) == (0, True)
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/repos.py:213-218 and 227-234 an unreadable cache reads as empty and _save_cache overwrites it; jsonstore.load records OSError and the savers refuse to write, this module does not')
 def test_unreadable_cache_is_not_overwritten_xfail(tmp_path, cfg, monkeypatch):
     cache = cfg / 'archeus-repostate.json'
     keep = '/keep/me'
@@ -475,7 +472,6 @@ def test_name_file_wins_with_crlf_and_is_ignored_when_not_utf8(cfg):
     assert build_index(cfg, [TITLE], name_bytes=b'\xff\xfe\xfd')[0]['display'] == 'Refactor the parser'
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/search.py:25-28 a non-str title from the disk stats cache (sessions.py:138-143 checks keys only) makes the join raise TypeError and the whole index fails')
 def test_non_string_stats_field_does_not_crash_the_index_xfail(tmp_path, monkeypatch):
     item = (1.0, 'C:/w/app', 'E', 'sess-1', {'title': None, 'preview': 'hello there'}, str(tmp_path))
     monkeypatch.setattr(search, 'iter_all_sessions', lambda entries, title='', silent=True: iter([item]))
