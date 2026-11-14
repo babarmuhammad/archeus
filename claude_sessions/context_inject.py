@@ -60,6 +60,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
     stats = get_session_stats_cached(jsonl)
     name  = load_name(folder, sid)
     title = name or stats.get('title') or sid[:8]
+    title = ' '.join(str(title).split())
 
     out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
     for m in msgs:
@@ -70,7 +71,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
 
     ctx_path = os.path.join(project_path, CTX_FILE)
     os.makedirs(os.path.dirname(ctx_path), exist_ok=True)
-    with open(ctx_path, 'w', encoding='utf-8') as f:
+    with open(ctx_path, 'w', encoding='utf-8', errors='replace') as f:
         f.write('\n'.join(out) + '\n')
     return ctx_path, title
 
