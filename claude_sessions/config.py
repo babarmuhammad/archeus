@@ -910,7 +910,7 @@ def named_dirs(default_name, default_dir, entries):
     """
     candidates = [(default_name, default_dir)]
     for a in entries if isinstance(entries, list) else []:
-        if isinstance(a, dict) and a.get('dir'):
+        if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
             candidates.append((a.get('name', a['dir']),
                                os.path.expanduser(os.path.expandvars(a['dir']))))
     seen, out = set(), []

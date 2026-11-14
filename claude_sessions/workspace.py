@@ -15,6 +15,7 @@ triggered it.
 
 import os
 import json
+import math
 import re
 import time
 import hashlib
@@ -195,21 +196,29 @@ def _migrate(m):
 
 def load_manifest(project_path, proj_folder=None):
     """Load the manifest (first existing candidate). Missing → empty;
-    corrupt → empty with a sentinel flag so status can show 🔴."""
+    corrupt → empty with a sentinel flag so status can show 🔴.
+    An unreadable or unrecognised-version file is flagged too, so update_manifest
+    refuses to write over it."""
     for p in _candidate_paths(project_path, proj_folder):
         if os.path.isfile(p):
             try:
                 with open(p, encoding='utf-8-sig') as f:
                     data = json.load(f)
-                if not isinstance(data, dict) or not isinstance(data.get('operations', {}), dict):
-                    return _corrupt()
-                if data.get('schema_version', 0) > SCHEMA_VERSION:
-                    m = _corrupt()
-                    m['_newer'] = True
-                    return m
-                return _migrate(data)
+            except OSError:
+                m = _corrupt()
+                m['_unreadable'] = True
+                return m
             except Exception:
                 return _corrupt()
+            if not isinstance(data, dict) or not isinstance(data.get('operations', {}), dict):
+                return _corrupt()
+            version = data.get('schema_version', 0)
+            # a version that cannot be compared is refused like a newer one, not read as corrupt
+            if not isinstance(version, (int, float)) or version > SCHEMA_VERSION:
+                m = _corrupt()
+                m['_newer'] = True
+                return m
+            return _migrate(data)
     return _empty_manifest()
 
 
@@ -464,7 +473,8 @@ def update_manifest(project_path, proj_folder, op, **data):
     Best-effort: never raises."""
     try:
         m = load_manifest(project_path, proj_folder)
-        if m.get('_newer'):     # written by a newer archeus: rewriting it would downgrade it
+        # rewriting a file a newer archeus wrote, or one we could not read, would destroy it
+        if m.get('_newer') or m.get('_unreadable'):
             return None
         m.pop('_corrupt', None)
         m['project_path'] = project_path or m.get('project_path', '')
@@ -559,6 +569,10 @@ def compute_status(project_path, proj_folder=None):
     return m, live, checks, score, safe
 
 
+def _is_count(v):
+    return isinstance(v, (int, float)) and math.isfinite(v)
+
+
 def _last_gen(m):
     """The freshness baseline: what the repo looked like when the project's
     context was last regenerated.
@@ -572,7 +586,8 @@ def _last_gen(m):
     if isinstance(base, dict) and 'sessions_at_gen' in base:
         return base
     cand = [m['operations'].get(k) for k in _BASELINE_OPS]
-    cand = [c for c in cand if c and c.get('last_run') and 'sessions_at_gen' in c]
+    cand = [c for c in cand if isinstance(c, dict) and isinstance(c.get('last_run'), str)
+            and c['last_run'] and 'sessions_at_gen' in c]
     if not cand:
         return None
     return max(cand, key=lambda c: c['last_run'])
@@ -651,7 +666,7 @@ def _evaluate(m, live):
 
     # sessions: new since generation
     cur_sessions = live['sessions']['analyzed_count']
-    if gen and gen.get('sessions_at_gen') is not None:
+    if gen and _is_count(gen.get('sessions_at_gen')):
         if cur_sessions > gen['sessions_at_gen']:
             add('sessions', 'stale',
                 f"{cur_sessions - gen['sessions_at_gen']} new since generation")
@@ -793,7 +808,7 @@ def print_workspace_status(project_path, proj_folder=None):
 def workspace_status_screen(project_path, proj_folder=None):
     """TUI screen for the sessions-menu `w` hotkey."""
     from .ui import wait_event
-    name = os.path.basename(project_path) or project_path or 'workspace'
+    name = render.clean(os.path.basename(project_path) or project_path or 'workspace')
     from . import diffview
     from .sessions import format_age
 
