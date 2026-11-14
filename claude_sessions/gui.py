@@ -1034,7 +1034,11 @@ class _Server(ThreadingHTTPServer):
         if not self._slots.acquire(timeout=5):
             self.shutdown_request(request)
             return
-        super().process_request(request, client_address)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()   # no thread started, so its finally never releases
+            raise
 
 
 def make_server(port=0):

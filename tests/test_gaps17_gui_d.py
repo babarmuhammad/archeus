@@ -268,10 +268,6 @@ def test_server_close_logs_when_background_stop_fails(monkeypatch, loops):
     assert srv.socket.fileno() == -1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gui.py:1034 takes the slot before ThreadingMixIn.process_request (socketserver.py "
-    "t.start()); when Thread.start raises, process_request_thread's finally never runs "
-    "and the slot stays held. Low severity; fix not in this card."))
 def test_server_slot_released_when_thread_start_fails(monkeypatch, loops):
     srv = gui.make_server(0)
     a, b = socket.socketpair()
