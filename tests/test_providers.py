@@ -380,6 +380,15 @@ def test_the_gui_renders_the_same_two_cases():
     assert "exact?'':'~'}$${" not in js
 
 
+def test_the_gui_reads_failover_models_only_through_foModels():
+    """A hand-edited string is one model; a raw read of the list throws on .join or
+    counts characters, so every reader goes through the one helper."""
+    js = open(os.path.join(os.path.dirname(__file__), '..', 'claude_sessions',
+                           'web', 'app.js'), encoding='utf-8').read()
+    assert js.count('.failover_models') == 1  # the helper's own read
+    assert 'function foModels(prof){' in js
+
+
 # ── the launcher round-trip ──────────────────────────────────
 
 def _opts(**over):
