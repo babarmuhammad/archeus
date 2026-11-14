@@ -110,9 +110,6 @@ def test_explicit_config_dir_expands_home_and_keeps_spaces_and_dollar(seams, mon
     assert os.path.normpath(env['CLAUDE_CONFIG_DIR']) == os.path.normpath(expected)
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:39 store.project_folder gets the raw cfgdir "
-                   "(not expanded like CLAUDE_CONFIG_DIR), so the project folder is a relative "
-                   "'~' path under the cwd")
 def test_project_folder_follows_expanded_config_dir(seams, monkeypatch):
     monkeypatch.delenv('zz9', raising=False)
     _, env, proj = build(cfgdir='~/acct one/$zz9')
@@ -189,15 +186,11 @@ def test_terminal_choice_returns_no_argv(seams):
     assert proj == store.project_folder(seams.elected, ENC)
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:134-135 --effort value is appended without "
-                   "_value, so an option-shaped effort reaches argv as an option")
 def test_effort_option_shaped_refused(seams):
     with pytest.raises(RuntimeError):
         build(effort='-x')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:185-186 --permission-mode value is appended "
-                   "without _value, so an option-shaped mode reaches argv as an option")
 def test_permission_mode_option_shaped_refused(seams):
     with pytest.raises(RuntimeError):
         build(perm='-x')
@@ -210,16 +203,12 @@ def test_explicit_add_dir_option_shaped_refused(seams):
         build(add_dirs=['--dangerously-skip-permissions'])
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:79 os.path.exists accepts a directory, so "
-                   "--system-prompt-file is given a folder")
 def test_system_prompt_directory_is_not_passed(seams):
     os.makedirs(os.path.join(store.project_folder(seams.elected, ENC), 'system-prompt.txt'))
     args, _, _ = build()
     assert '--system-prompt-file' not in args
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:58 extra PATH entries are joined with a "
-                   "literal ';' instead of os.pathsep, which breaks PATH on POSIX")
 def test_extra_path_joined_with_platform_separator(seams, monkeypatch, tmp_path):
     monkeypatch.setattr(os, 'pathsep', ':')
     monkeypatch.setenv('PATH', 'base')
@@ -228,24 +217,18 @@ def test_extra_path_joined_with_platform_separator(seams, monkeypatch, tmp_path)
     assert env['PATH'] == os.pathsep.join(seams.extra + ['base'])
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:190 a string launch_fallback_models is "
-                   "iterated per character, giving --fallback-model o,p,u,s")
 def test_fallback_setting_string_is_one_model(seams):
     seams.settings['launch_fallback_models'] = 'opus'
     args, _, _ = build()
     assert tail(args, '--fallback-model') == 'opus'
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:194 a non-str launch_autocompact is put into "
-                   "argv unchanged, and argv must be all str")
 def test_autocompact_setting_is_str_in_argv(seams):
     seams.settings['launch_autocompact'] = 200000
     args, _, _ = build()
     assert all(isinstance(a, str) for a in args)
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:106 subagent_model goes into env unconverted, "
-                   "unlike max_thinking at launch.py:104")
 def test_subagent_model_env_value_is_str(seams):
     _, env, _ = build(subagent_model=5)
     assert isinstance(env['CLAUDE_CODE_SUBAGENT_MODEL'], str)
