@@ -173,14 +173,12 @@ def test_context_bytes_counts_claude_md_and_top_level_rules_only(tmp_path):
     assert plan_execute.context_bytes(str(proj), None) == 150
 
 
-@pytest.mark.xfail(strict=True, reason="plan_execute.py:76-79 load_plan: AttributeError escapes on a JSON list, the except clause does not catch it")
 def test_load_plan_list_json_returns_empty_string(tmp_path):
     p = tmp_path / 'last_plan.json'
     p.write_text('[1, 2]', encoding='utf-8')
     assert plan_execute.load_plan(str(p)) == ''
 
 
-@pytest.mark.xfail(strict=True, reason="plan_execute.py:77 load_plan: d.get('plan_text', '') returns None for a null value, docstring promises str")
 def test_load_plan_null_plan_text_returns_empty_string(tmp_path):
     p = tmp_path / 'last_plan.json'
     p.write_text('{"plan_text": null}', encoding='utf-8')
