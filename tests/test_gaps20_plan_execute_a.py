@@ -114,11 +114,6 @@ def test_headless_returns_stdout_with_plan_timeout(seams):
     assert seams['cancellable'][-1]['timeout'] == 123
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason=(
-    "plan_execute.py:295-296 _headless: 'except Exception: return \"\"' swallows "
-    "gui_api.JobCancelled (gui_api.py:40, raised by _run_cancellable at "
-    "gui_api.py:62 and 102 per its docstring at gui_api.py:54-55); ui.py:276-277 "
-    "re-raises it for the same reason, so a cancelled council job keeps running"))
 def test_headless_reraises_job_cancel(seams, monkeypatch):
     def cancelled(args, **kw):
         raise JobCancelled()

@@ -288,10 +288,12 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
         _direct = _c.provider_upstream(prof_)
         if _direct:
             env['ANTHROPIC_BASE_URL'] = _direct
-    from .gui_api import _run_cancellable
+    from .gui_api import _run_cancellable, JobCancelled
     try:
         return _run_cancellable(args, input_text=prompt, cwd=cwd, env=env,
                                 timeout=_plan_timeout())
+    except JobCancelled:
+        raise                # a user cancel ends the job as cancelled, not as a plan without council
     except Exception:
         return ''
 

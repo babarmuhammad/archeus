@@ -29,11 +29,6 @@ def _message_delta(frames):
     raise AssertionError('no message_delta frame')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'PREMISE gateway.py:392: finish() sets stop_reason to tool_use after a named '
-    'tool block, overriding max_tokens that feed() set at gateway.py:360 from '
-    'finish_reason length; the non-stream path (gateway.py:269) keeps max_tokens '
-    'for the same input'))
 def test_length_with_tool_call_keeps_max_tokens():
     tr = gateway.StreamTranslator('m')
     tr.feed({'choices': [{'delta': {'tool_calls': [

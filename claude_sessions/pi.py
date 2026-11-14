@@ -365,13 +365,18 @@ def _declared_models(home):
             data = json.load(f)
     except (OSError, ValueError):
         return []
-    out = []
-    for prov in (data.get('providers') or {}).values():
-        for m in ((prov or {}).get('models') or []):
-            mid = (m or {}).get('id')
-            if mid:
-                out.append(mid)
-    return out
+    return [mid for _, m in _model_entries(data) if (mid := m.get('id'))]
+
+
+def _model_entries(data):
+    """(provider, model dict) for each well-formed entry; a hand-edited file
+    of another shape yields nothing rather than raising."""
+    provs = data.get('providers') if isinstance(data, dict) else None
+    for name, prov in (provs.items() if isinstance(provs, dict) else ()):
+        models = prov.get('models') if isinstance(prov, dict) else None
+        for m in (models if isinstance(models, list) else ()):
+            if isinstance(m, dict):
+                yield name, m
 
 
 def _declared_contexts(home):
@@ -385,13 +390,9 @@ def _declared_contexts(home):
             data = json.load(f)
     except (OSError, ValueError):
         return {}
-    out = {}
-    for name, prov in ((data.get('providers') or {}) if isinstance(data, dict) else {}).items():
-        for m in ((prov or {}).get('models') or []):
-            m = m or {}
-            if m.get('id') and isinstance(m.get('contextWindow'), int):
-                out['%s/%s' % (name, m['id'])] = m['contextWindow']
-    return out
+    return {'%s/%s' % (name, m['id']): m['contextWindow']
+            for name, m in _model_entries(data)
+            if m.get('id') and type(m.get('contextWindow')) is int}
 
 
 # ── what ONE pi home can run, in pi's own words (C-22) ───────────────────────

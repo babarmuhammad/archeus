@@ -23,12 +23,6 @@ def _write(home, data):
     return home
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    "pi.py:369-371 _declared_models: only OSError/ValueError are caught and "
-    "data/providers/models/entries are not type-checked, so a root list, a "
-    "provider given as a string, a providers list or a model given as a string "
-    "raises AttributeError; the docstring at pi.py:359-360 says anything other "
-    "than the documented shape is read as none"))
 @pytest.mark.parametrize('payload, expected', [
     ([], []),
     ({'providers': [{'models': [{'id': 'x'}]}]}, []),
@@ -39,20 +33,12 @@ def test_declared_models_skips_malformed_entries(tmp_path, payload, expected):
     assert pi._declared_models(_write(str(tmp_path), payload)) == expected
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    "pi.py:390 _declared_contexts guards the root with isinstance(data, dict) at "
-    "pi.py:389 but not the provider: (prov or {}).get raises AttributeError for a "
-    "provider given as a string, which drops the well-formed siblings too"))
 def test_declared_contexts_root_guard_but_provider_unguarded(tmp_path):
     home = _write(str(tmp_path), {'providers': {
         'bad': 'str', 'good': {'models': [{'id': 'm1', 'contextWindow': 1000}]}}})
     assert pi._declared_contexts(home) == {'good/m1': 1000}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "pi.py:392 _declared_contexts: isinstance(True, int) is True, so a JSON true "
-    "contextWindow is stored as the window; the docstring at pi.py:378-380 says "
-    "an integer window (low severity)"))
 def test_declared_contexts_rejects_bool_window(tmp_path):
     home = _write(str(tmp_path), {'providers': {'o': {'models': [
         {'id': 'm', 'contextWindow': True}]}}})

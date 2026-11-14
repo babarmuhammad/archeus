@@ -389,7 +389,8 @@ class StreamTranslator:
             out.append(_sse('content_block_stop',
                             {'type': 'content_block_stop', 'index': self.index}))
             self.index += 1
-            self.stop = 'tool_use'
+            if self.stop != 'max_tokens':   # a cut-off reply stays cut off, as the non-stream path reports it
+                self.stop = 'tool_use'
         out.append(_sse('message_delta', {
             'type': 'message_delta',
             'delta': {'stop_reason': self.stop, 'stop_sequence': None},

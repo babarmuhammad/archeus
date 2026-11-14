@@ -210,7 +210,7 @@ def _rotate(p):
 def _fmt_time(ts):
     try:
         return time.strftime('%d %b %H:%M', time.localtime(float(ts)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError, OSError):
         return '?'
 
 
