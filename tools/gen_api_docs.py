@@ -266,7 +266,9 @@ def render_v1_py_client():
            "        return r_path",
            # quote leaves '.' alone, so an id of '.' or '..' would be a dot segment the
            # server resolves away; a dot-only segment is encoded as %2E per dot instead.
-           "    seg = id_.replace('.', '%2E') if id_ and not id_.strip('.') else quote(id_, safe='')",
+           "    seg = quote(id_, safe='')   # a non-text id raises TypeError here",
+           "    if not seg.strip('.'):",
+           "        seg = seg.replace('.', '%2E')",
            "    return head + seg + tail",
            '', '',
            'class endpoints:',

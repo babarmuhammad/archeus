@@ -18,7 +18,9 @@ def _path(r_path, id_=None):
     head, _, tail = r_path.partition('{id}')
     if not _:
         return r_path
-    seg = id_.replace('.', '%2E') if id_ and not id_.strip('.') else quote(id_, safe='')
+    seg = quote(id_, safe='')   # a non-text id raises TypeError here
+    if not seg.strip('.'):
+        seg = seg.replace('.', '%2E')
     return head + seg + tail
 
 
