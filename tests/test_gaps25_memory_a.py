@@ -88,7 +88,6 @@ def env(monkeypatch, tmp_path):
                            proj=str(tmp_path / 'proj'), folder=str(tmp_path / 'folder'))
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_LOAD)
 def test_corrupt_first_mirror_does_not_erase_healthy_second(env):
     _put(env.a, b'not json {')
     _put(env.b, _bytes(_graph(['x'])))
@@ -97,7 +96,6 @@ def test_corrupt_first_mirror_does_not_erase_healthy_second(env):
     assert _names(env.b) == ['x']
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_BOM)
 def test_bom_graph_gets_shrink_snapshot(env):
     _put(env.a, BOM + _bytes(_graph(['x', 'y', 'z'])))
     memory._snapshot_if_shrinking(env.proj, env.folder, _graph(['x', 'y']))

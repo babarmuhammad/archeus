@@ -96,6 +96,8 @@ def load_memory(project_path, proj_folder=None):
             # here is what would destroy it.
             from . import jsonstore
             data = jsonstore.load(p, default=None, expect=dict)
+            if os.path.abspath(p) in jsonstore.last_corruption:
+                continue                    # a corrupt copy never hides a healthy mirror
             return _migrate(data) if data else _empty()
     return _empty()
 
@@ -112,7 +114,7 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
             p = os.path.join(d, GRAPH_NAME)
             if not os.path.isfile(p):
                 continue
-            old_text = open(p, encoding='utf-8', errors='ignore').read()
+            old_text = open(p, encoding='utf-8-sig', errors='ignore').read()
             try:
                 old = json.loads(old_text).get('entities') or []
                 old_keys = {(e.get('repo'), e.get('name')) for e in old}
