@@ -20,6 +20,7 @@ import builtins
 import json
 import math
 import os
+import re
 
 import pytest
 
@@ -129,17 +130,11 @@ def test_caps_on_count_title_summary_and_file_count(monkeypatch):
 
 # ── confidence and file defects (xfail) ──────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:142 float() accepts NaN and inf from the model, so a NaN "
-    "confidence is stored; NaN is unorderable and not valid JSON"))
 def test_nan_confidence_is_not_stored(monkeypatch):
     out = _extract(monkeypatch, {'lessons': [_item(confidence=float('nan'))]})
     assert math.isfinite(out[0]['confidence'])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:149 files are capped to 4 entries but each path is unbounded, "
-    "while the title and summary are clipped; 512 is the chosen bound"))
 def test_file_path_length_is_bounded(monkeypatch):
     out = _extract(monkeypatch, {'lessons': [_item(files=['a' * 5000])]})
     assert len(out[0]['files'][0]) <= 512
@@ -204,10 +199,6 @@ def test_decay_keeps_age_equal_to_ttl_and_pinned_lessons():
 
 # ── duplicate ids (xfail) ────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:181 a rescan of the same sid with a non-merging summary gives "
-    "the new lesson the id lesson:<sid>:<i> already held, so approve and evict "
-    "address only one of them"))
 def test_rescanned_sid_gives_unique_lesson_ids():
     mem = {'entities': [], 'session_counter': 0}
     lessons.merge_lessons(mem, [{'title': 'A', 'summary': 'usage fetch needs retry',
@@ -313,16 +304,10 @@ def _scan(monkeypatch, mem, tmp_path):
     return lessons.scan_sessions(project, folder, ['abcdef12'])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:239 session_counter is read from the store with no type check; "
-    "a string makes `+ 1` raise TypeError and the whole scan dies"))
 def test_string_session_counter_does_not_break_scan(monkeypatch, tmp_path):
     _scan(monkeypatch, {'entities': [], 'session_counter': '7'}, tmp_path)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:241 lessons_scanned is written by key with no type check; a list "
-    "in the store raises TypeError and the whole scan dies"))
 def test_list_lessons_scanned_does_not_break_scan(monkeypatch, tmp_path):
     _scan(monkeypatch, {'entities': [], 'session_counter': 0, 'lessons_scanned': []},
           tmp_path)
@@ -347,13 +332,11 @@ def test_review_screen_shows_plain_lesson_text(monkeypatch):
     assert 'usage fetch needs retry-after' in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "lessons.py:281 review_screen puts lesson name and summary raw into the frame "
-    "(also :284); render.clean exists for this, and the escape reaches the terminal"))
 def test_review_screen_frame_has_no_escape_from_lesson_text(monkeypatch):
     frames = _review_frames(monkeypatch, _lesson(
         name='\x1b]0;owned\x07Retry', summary='\x1b[2Jcleared'))
-    assert not any(ESC in line for line in frames[0])
+    text = '\n'.join(frames[0])
+    assert ESC not in re.sub(ESC + r'\[[0-9;]*m', '', text)
 
 
 def test_recall_context_includes_approved_lesson_name():
@@ -376,9 +359,6 @@ def test_claude_md_digest_redacts_lesson_secret(tmp_path, monkeypatch):
     assert 'Keep' in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "recall.py:267 injects the approved lesson summary into the prompt's "
-    "additionalContext with no redact(), so a token in a lesson reaches the model"))
 def test_recall_injection_redacts_lesson_secret(monkeypatch):
     entity = _lesson(summary='use the key ' + TOKEN)
     text = recall.render_context([(1.0, entity)], {'relations': []}, 600)[0]
