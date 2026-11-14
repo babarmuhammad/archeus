@@ -418,6 +418,8 @@ INTERNAL_SETTINGS = frozenset({
 
 def _norm_model(m):
     """Migrate legacy bare model strings ('sonnet-4-6') to full ids."""
+    if not isinstance(m, str):
+        return ''
     if m and not m.startswith('claude-'):
         return 'claude-' + m
     return m
@@ -645,7 +647,10 @@ def free_profile_port(s=None):
     silently served by whichever won."""
     used = set()
     for p in provider_profiles(s):
-        port = int(p.get('port') or 0)
+        try:
+            port = int(p.get('port') or 0)
+        except (TypeError, ValueError):
+            continue
         used.update((port, port + 1))
     port = PROFILE_PORT_BASE
     while port in used or port + 1 in used:
@@ -834,6 +839,9 @@ def write_json_atomic(path, obj, indent=2, mode=None):
 
 def save_settings(s):
     """Write settings dict. Returns True on success."""
+    from . import jsonstore     # lazy: jsonstore imports this module
+    if os.path.abspath(settings_file) in jsonstore.unreadable:
+        return False
     out = {k: v for k, v in s.items() if k != _UNKNOWN_KEYS}
     out.update(s.get(_UNKNOWN_KEYS) or {})
     # 0600: this file carries provider_api_key and otel_headers (an
@@ -862,7 +870,7 @@ def get_config_dir():
     """
     env = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip()
     override = env or load_settings().get('claude_config_dir', '')
-    if override:
+    if isinstance(override, str) and override:
         return os.path.expanduser(os.path.expandvars(override))
     return os.path.join(_USERPROFILE, '.claude')
 
@@ -893,7 +901,7 @@ def named_dirs(default_name, default_dir, entries):
     `usage._targets` was already a third copy and is now a delegate.
     """
     candidates = [(default_name, default_dir)]
-    for a in entries or []:
+    for a in entries if isinstance(entries, list) else []:
         if isinstance(a, dict) and a.get('dir'):
             candidates.append((a.get('name', a['dir']),
                                os.path.expanduser(os.path.expandvars(a['dir']))))
