@@ -29,6 +29,8 @@ the .glb alone left it out twice, and the renders win on look because that is
 what they are for.
 """
 
+import math
+
 # ── the cluster, in fractions of R ───────────────────────────
 
 #: `IcosahedronGeometry(1, d)` by detail: (vertices, edges). 162/480 is detail
@@ -290,7 +292,7 @@ def family_for(seed):
     a re-render, so this is a lookup on a hash and never `random()` per frame.
     """
     total = sum(w for w, _n, _r in PALETTE_FAMILIES)
-    at = (seed - int(seed)) * total
+    at = (seed - math.floor(seed)) * total
     acc = 0
     for w, name, roles in PALETTE_FAMILIES:
         acc += w
