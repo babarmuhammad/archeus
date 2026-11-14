@@ -159,7 +159,9 @@ def _pyproject(text):
     sect = re.search(r'^\[project\]\s*$(.*?)(?=^\[|\Z)', text, re.M | re.S)
     if not sect:
         return []
-    block = re.search(r'^dependencies\s*=\s*\[(.*?)\]', sect.group(1), re.M | re.S)
+    # a ']' inside a quoted item ("requests[security]") does not close the list
+    block = re.search(r'''^dependencies\s*=\s*\[((?:"[^"]*"|'[^']*'|#[^\n]*|[^\]"'#])*)\]''',
+                      sect.group(1), re.M)
     if not block:
         return []
     items = re.findall(r'#[^\n]*|"([^"]*)"|\'([^\']*)\'', block.group(1))
@@ -205,6 +207,8 @@ def _commands(root, deps):
     try:
         scripts = json.loads(_read(os.path.join(root, 'package.json'))).get('scripts') or {}
     except (OSError, ValueError, AttributeError):
+        scripts = {}
+    if not isinstance(scripts, dict):
         scripts = {}
     if 'test' in scripts:
         tests.append('npm test')
