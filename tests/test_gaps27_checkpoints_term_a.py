@@ -135,10 +135,6 @@ def test_enable_vt_on_windows_sets_the_vt_flag_and_reports_failure(
     assert set_calls == ([('h', 0x7)] if console_ok else [])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/term.py:172 a second enable_vt() '
-                          'saves the cbreak mode over the original, so restore() '
-                          'leaves the tty in cbreak; reached via ui.py:23 then app.py:581')
 def test_restore_after_two_enable_calls_returns_the_original_mode(monkeypatch):
     state = {'mode': 'cooked'}
     restored = []

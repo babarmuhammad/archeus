@@ -167,6 +167,8 @@ def enable_vt():
         return False
     # POSIX: cbreak, not full raw — Ctrl-C must still reach the process, and
     # the alternate-screen restore in render.py runs from atexit.
+    if _saved_tty is not None:
+        return True             # a second save would record cbreak as the mode to restore
     try:
         fd = sys.stdin.fileno()
         _saved_tty = termios.tcgetattr(fd)
