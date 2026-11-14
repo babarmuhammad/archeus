@@ -6859,10 +6859,10 @@ const OR_AUTO='auto/coding';
 let PV=null;
 function pvList(){return ST.providers||[];}
 function pvRow(p){
-  const act=p.id===ST.provider_active, cur=PV&&PV.id===p.id;
+  const act=p.id===ST.provider_active, cur=PV&&PV.id===p.id, nFo=foModels(p).length;
   const tags=[act?'<span class="tag ok">default</span>':'',
     p.id===ST.headless_provider_id?'<span class="tag">archeus’s own calls</span>':'',
-    (p.failover_models||[]).length?`<span class="tag">${(p.failover_models||[]).length} fallback${(p.failover_models||[]).length>1?'s':''}</span>`:''
+    nFo?`<span class="tag">${nFo} fallback${nFo>1?'s':''}</span>`:''
   ].filter(Boolean).join(' ');
   return `<div class="hrow${cur?' on':''}" onclick="pvSel(${hesc(p.id)})">
     <span class="dot" style="background:${act?'var(--ok)':'var(--dim2)'}"></span>
@@ -6958,7 +6958,7 @@ function pvDetail(){
       reaches the session. The ids below only mean anything to this backend, which is why the list lives here
       and not in one global setting.</p>
     <div class="fld"><label>Fallback models <span style="color:var(--dim2)">— one per line, tried in order after the model you selected</span></label>
-      <textarea id="foModels" rows="3" spellcheck="false">${esc((PV.failover_models||[]).join('\n'))}</textarea></div>
+      <textarea id="foModels" rows="3" spellcheck="false">${esc(foModels(PV).join('\n'))}</textarea></div>
     <div class="fld"><label style="display:flex;align-items:center;gap:8px;cursor:pointer">
       <input type="checkbox" id="foQuiet"${PV.failover_quiet?' checked':''}> Hide the proxy console window</label>
       <div style="color:var(--dim);font-size:12px;margin-top:4px">The window logs every turn — which model was
@@ -7278,9 +7278,13 @@ async function orUseWorking(){
 }
 
 /* ── model failover (archeus's own proxy — see failover.py) ── */
+function foModels(prof){
+  const m=(prof||{}).failover_models;
+  return (typeof m==='string'?[m]:Array.isArray(m)?m:[]).map(x=>String(x||'').trim()).filter(Boolean);
+}
 function foDot(){
   const d=$('#foDot');if(!d)return;
-  const n=((PV&&PV.failover_models)||[]).length;
+  const n=foModels(PV).length;
   d.textContent=n?`${n} fallback${n>1?'s':''}`:'off';
   d.style.color=n?'var(--ok)':'var(--dim)';
   d.style.borderColor='currentColor';d.style.background='transparent';
