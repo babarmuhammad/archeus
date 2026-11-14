@@ -83,18 +83,12 @@ def test_max_user_msgs_caps_the_returned_list(tmp_path):
     assert s.get_session_rich_summary(str(p), max_user_msgs=2) == ('', ['message one', 'message two'])
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/sessions.py:282-283 the cap is checked after the append, so max_user_msgs=0 still returns one message')
 def test_zero_cap_returns_no_messages(tmp_path):
     p = tmp_path / 'a.jsonl'
     _write(p, [_user('a question worth keeping')])
     assert s.get_session_rich_summary(str(p), max_user_msgs=0) == ('', [])
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: claude_sessions/sessions.py:276 obj.get("message", {}).get("role") raises when message is a string or null')
 @pytest.mark.parametrize('message', ['just a string', None])
 def test_non_dict_message_does_not_abort_summary(tmp_path, message):
     p = tmp_path / 'a.jsonl'

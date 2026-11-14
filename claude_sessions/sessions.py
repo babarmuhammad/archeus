@@ -271,16 +271,17 @@ def get_session_rich_summary(jsonl_path, max_user_msgs=15):
     user_msgs = []
 
     for obj in _t.iter_json(jsonl_path):
+        if len(user_msgs) >= max_user_msgs:
+            break
         if obj.get('type') == 'ai-title' and not ai_title:
             ai_title = obj.get('title', '') or obj.get('content', '')
-        role = obj.get('role') or obj.get('message', {}).get('role', '')
+        msg = obj.get('message')
+        role = obj.get('role') or (msg.get('role', '') if isinstance(msg, dict) else '')
         if role == 'user':
             for text in _extract_texts(obj):
                 if _good_text(text):
                     user_msgs.append(text[:200])
                     break
-        if len(user_msgs) >= max_user_msgs:
-            break
 
     return ai_title, user_msgs
 
