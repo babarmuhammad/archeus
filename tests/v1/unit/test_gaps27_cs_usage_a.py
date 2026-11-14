@@ -114,10 +114,6 @@ def _poll(d, name='acct'):
     u._poll_account(name, d, os.path.normcase(os.path.abspath(d)))
 
 
-@pytest.mark.xfail(strict=True, raises=ZeroDivisionError,
-                   reason='defect: usage.py:103-104 divides by 10 ** exponent; an exponent of '
-                          '-400 makes the divisor 0.0 and :104 catches only TypeError/ValueError, '
-                          'so the error leaves _poll_account from :181 with no try around it')
 def test_a_spend_exponent_below_minus_308_escapes_the_poll_as_a_zero_division(tmp_path, state, net):
     """usage.py:103 `(used.get('amount_minor') or 0) / (10 ** exp)`. 10 ** -400 underflows
     to 0.0, so the division raises ZeroDivisionError. The except at :104 names TypeError
@@ -131,10 +127,6 @@ def test_a_spend_exponent_below_minus_308_escapes_the_poll_as_a_zero_division(tm
     assert u._acct_state[d]['status'] == 'ok'
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: usage.py:79-84 _account_email calls .get on a non-dict '
-                          '"account" (acc = oauth.get("account") or {}); reached from '
-                          'usage.py:177-178 with no try around it')
 def test_an_account_block_that_is_a_string_escapes_the_poller_at_the_email_lookup(tmp_path, state, net):
     """usage.py:79 `acc = oauth.get('account') or {}` keeps a non-empty string as is. The
     loop at :80-84 checks oauth.get(k) first, which is None here, then acc.get(k) at :83,
@@ -147,9 +139,6 @@ def test_an_account_block_that_is_a_string_escapes_the_poller_at_the_email_looku
     assert u._acct_state[d]['status'] == 'ok'
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: usage.py:97-98 calls .get on a non-dict "spend" (sp = '
-                          '... or {}); reached from usage.py:181 with no try around it')
 def test_a_spend_block_that_is_a_list_escapes_the_poll(tmp_path, state, net):
     """usage.py:97-98 `sp = (data or {}).get('spend') or {}` then `sp.get('enabled')`. A
     non-empty list passes the `or` and has no .get, so AttributeError. Same escape route as
@@ -161,10 +150,6 @@ def test_a_spend_block_that_is_a_list_escapes_the_poll(tmp_path, state, net):
     assert u._acct_state[d]['status'] == 'ok'
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: usage.py:305-306 calls .get on a non-dict scope.model; '
-                          '_extract_windows is the read behind windows_snapshot (:248-266) '
-                          'and has no try around it')
 def test_a_limit_whose_scope_model_is_a_string_breaks_the_window_read(state, tmp_path):
     """usage.py:303-305. Only the scope itself is type-checked (`if isinstance(scope, dict)`
     at :304). `model = scope.get('model') or {}` keeps a string, then `model.get(...)` at
