@@ -37,7 +37,7 @@ KINDS = ('marketplaces', 'plugins', 'hooks', 'statusline', 'agents', 'skills',
          'claude_md')
 
 
-def _hooks_of(cfgdir):
+def _hooks_of(cfgdir, quarantine=True):
     """Comparable keys for every enabled hook in one account.
 
     Keyed by (event, commands), so two entries running the same command on the
@@ -47,20 +47,28 @@ def _hooks_of(cfgdir):
     """
     from . import hooks as h
     out = {}
-    for event, block in _hook_blocks(cfgdir).items():
-        for entry in (block if isinstance(block, list) else []):
-            out[(event, tuple(h._cmd_keys(entry)))] = entry
+    for event, block in _hook_blocks(cfgdir, quarantine).items():
+        if not isinstance(block, list):
+            continue
+        for entry in block:
+            if isinstance(entry, dict):
+                out[(event, tuple(h._cmd_keys(entry)))] = entry
     return out
 
 
-def _hook_blocks(cfgdir):
+def _hook_blocks(cfgdir, quarantine=True):
     from . import hooks as h
-    blocks = h._load(cfgdir).get('hooks')
+    if quarantine:
+        settings = h._load(cfgdir)
+    else:
+        from . import jsonstore
+        settings = jsonstore.load(h.settings_path_for(cfgdir), expect=dict, quarantine=False)
+    blocks = settings.get('hooks')
     return blocks if isinstance(blocks, dict) else {}  # a hand-edited settings.json can hold anything
 
 
-def _n_hooks(cfgdir):
-    return sum(len(b or []) for b in _hook_blocks(cfgdir).values())
+def _n_hooks(cfgdir, quarantine=True):
+    return sum(len(b) for b in _hook_blocks(cfgdir, quarantine).values() if isinstance(b, list))
 
 
 def _plugins_of(cfgdir):
@@ -79,7 +87,7 @@ def _agents_of(cfgdir):
     if not os.path.isdir(d):
         return {}
     return {fn: os.path.join(d, fn) for fn in sorted(os.listdir(d))
-            if fn.endswith('.md')}
+            if fn.endswith('.md') and os.path.isfile(os.path.join(d, fn))}
 
 
 def _skills_of(cfgdir):
@@ -94,20 +102,20 @@ def _skills_of(cfgdir):
     return {os.path.basename(sd): sd for _n, _desc, sd in skills.list_skills(d)}
 
 
-def _state(name, cfgdir):
+def _state(name, cfgdir, quarantine=True):
     from . import statusline
     md = _c.global_claude_md_for(cfgdir)
     return {
         'name': name, 'dir': cfgdir,
         'marketplaces': _marketplaces_of(cfgdir),
         'plugins': _plugins_of(cfgdir),
-        'hooks': _hooks_of(cfgdir),
-        'n_hooks': _n_hooks(cfgdir),
+        'hooks': _hooks_of(cfgdir, quarantine),
+        'n_hooks': _n_hooks(cfgdir, quarantine),
         'agents': _agents_of(cfgdir),
         'skills': _skills_of(cfgdir),
         'statusline': statusline.is_installed(cfgdir),
         'claude_md': os.path.isfile(md) and bool(
-            open(md, encoding='utf-8', errors='ignore').read().strip()),
+            open(md, encoding='utf-8-sig', errors='ignore').read().strip()),
         'claude_md_path': md,
     }
 
@@ -119,7 +127,7 @@ def diff():
     shows before anything is copied.
     """
     from . import hooks
-    accts = [_state(n, d) for n, d in hooks.account_dirs()]
+    accts = [_state(n, d, quarantine=False) for n, d in hooks.account_dirs()]
     union = {
         'marketplaces': {},
         'plugins': set(),
@@ -256,14 +264,18 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
         if 'hooks' in want and m['hooks']:
             s = h._load(cfgdir)
             have = set(_hooks_of(cfgdir))
-            added = 0
-            for (event, keys), entry in u_hooks.items():
-                if (event, keys) in have:
-                    continue
-                s.setdefault('hooks', {}).setdefault(event, []).append(entry)
-                added += 1
-            ok = h._save(s, cfgdir) if added else True
-            step(name, 'hooks', '%d hook(s)' % added, ok)
+            todo = [(event, entry) for (event, keys), entry in u_hooks.items()
+                    if (event, keys) not in have]
+            blocks = s.get('hooks', {})
+            if not isinstance(blocks, dict) or any(
+                    not isinstance(blocks.get(event, []), list) for event, _ in todo):
+                step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
+                continue
+            for event, entry in todo:
+                blocks.setdefault(event, []).append(entry)
+            s['hooks'] = blocks
+            ok = h._save(s, cfgdir) if todo else True
+            step(name, 'hooks', '%d hook(s)' % len(todo), ok)
 
         if 'statusline' in want and m['statusline']:
             ok, msg = statusline.install(cfgdir)
