@@ -182,7 +182,7 @@ def _rotation_menu():
             state = (f"{_c.C_ERR}spent{_c.C_RESET}" if a['spent']
                      else '' if not a['signed_in'] else f"{_c.C_DIM}{a['pct']:.0f}%{_c.C_RESET}")
             live = f"  {_c.C_OK}(live){_c.C_RESET}" if a['live'] else ''
-            items.append((f"{mark} {a['name']}  {state}{live}", 'acct:' + a['resolved']))
+            items.append((f"{mark} {render.clean(a['name'])}  {state}{live}", 'acct:' + a['resolved']))
         items += [(f"{'─' * _c.W}", None), ('Back', 'back')]
         sel = menu(items, 'ACCOUNTS  /  ROTATION')
         if not sel or sel == 'back':

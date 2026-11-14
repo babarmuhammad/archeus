@@ -209,6 +209,9 @@ def note_limit(cfgdir=None, window=True, ttl=None):
     try:
         from . import jsonstore
         d = dict(_latch_read())
+        # a locked latch read as {}: writing now would erase the other accounts' latches
+        if os.path.abspath(latch_file()) in jsonstore.unreadable:
+            return False
         # expired entries are dropped on the way past rather than by a sweep:
         # this file is written only when an account is refused, so a pass here
         # is the only pass it will ever get.
