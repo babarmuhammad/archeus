@@ -1374,7 +1374,7 @@ def _collect_rig(state='RUNNING', isolated=False, failure=None, offset=1, exit_c
     m._release_isolation = lambda x: m.calls.append(('release_isolation', {}))
     m._import = lambda x, rec: m.calls.append(('import', {})) or {
         'revision': 'r-1', 'tree': 't-1', 'files_changed': [], 'deleted': 0,
-        'dropped_dirs': 0, 'why': None}
+        'dropped_dirs': 0, 'why': None, 'changed': [], 'seeded': 0}
     return m, e, p
 
 
