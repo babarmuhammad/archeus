@@ -16,7 +16,7 @@ tests/test_gaps10_store_a.py: the enc and sid refusal lists, the workfile purity
 the workdir error path, the Codex dispatch, the direct '../../secret' sid, the
 projects-root listing and decoder order, temp_root and under_temp basics.
 
-Strict xfails are the three defects found here (see each reason).
+The three defects found here (non-str is_encoded input, device-name sids) are fixed in store.py and pinned below.
 """
 
 import os
@@ -185,35 +185,25 @@ def test_missing_or_empty_session_id_is_refused(tmp_path, sid):
         store._transcript_claude(str(tmp_path), sid)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: store.py:59 is_encoded raises TypeError on a non-iterable non-str instead of answering False')
 def test_is_encoded_answers_false_for_a_non_string_number():
     assert store.is_encoded(5) is False
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: store.py:59 is_encoded raises AttributeError on bytes (iterates ints) instead of answering False')
 def test_is_encoded_answers_false_for_bytes():
     assert store.is_encoded(b'ab') is False
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: store.py:59 is_encoded accepts a list of single ASCII characters as an enc/sid')
 def test_is_encoded_refuses_a_list_of_characters():
     assert store.is_encoded(['a', 'b']) is False
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: store.py:92-94 and 182-187 accept Windows device names as sids, so a sid of NUL or CON opens a device, not a transcript')
-@pytest.mark.parametrize('name', RESERVED_NAMES)
-def test_windows_device_name_is_not_accepted_as_session_id(tmp_path, name):
-    got = store._transcript_claude(str(tmp_path / 'folder'), name)
-    stem = os.path.basename(got).split('.', 1)[0].upper()
-    assert stem not in {n.upper() for n in RESERVED_NAMES}
+@pytest.mark.parametrize('name', RESERVED_NAMES + ['nul', 'lpt1', 'Com9'])
+def test_windows_device_name_is_refused_as_session_id(tmp_path, name):
+    assert store.is_encoded(name) is False
+    with pytest.raises(ValueError):
+        store._transcript_claude(str(tmp_path / 'folder'), name)
+    with pytest.raises(ValueError):
+        store.session_file(str(tmp_path / 'acct'), 'C-work-a', name)
 
 
 def test_under_temp_matches_mixed_case_where_the_filesystem_folds(monkeypatch, tmp_path):
