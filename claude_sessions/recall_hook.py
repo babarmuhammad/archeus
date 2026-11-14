@@ -14,6 +14,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale
 # codepage (cp1252 on Windows) and any non-ASCII character in the payload
 # either mojibakes or raises — silently losing the whole hook output.
@@ -67,14 +69,16 @@ def main():
     if os.environ.get('ARCHEUS_EXECUTION_ID'):
         return 0
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
         return 0
     if data.get('hook_event_name') == 'UserPromptSubmit':
         cwd = data.get('cwd') or os.getcwd()
-        return _prompt_submit(cwd, data.get('prompt', ''))
+        prompt = data.get('prompt', '')
+        if isinstance(cwd, str) and isinstance(prompt, str):
+            return _prompt_submit(cwd, prompt)
     return 0
 
 

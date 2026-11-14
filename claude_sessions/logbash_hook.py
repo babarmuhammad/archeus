@@ -22,6 +22,8 @@ import json
 # import ...` work below. Same pattern as recall_hook.py.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale
 # codepage (cp1252 on Windows) and any non-ASCII character in the payload
 # either mojibakes or raises — silently losing the whole hook output.
@@ -51,7 +53,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     denied = '--denied' in argv
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
