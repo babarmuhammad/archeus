@@ -77,7 +77,7 @@ def _edited_paths(jsonl):
     """
     from . import transcripts
     seen, order = set(), []
-    for o in transcripts.iter_json(jsonl, prefilter='file_path'):
+    for o in transcripts.iter_json(jsonl, prefilter=('file_path', 'notebook_path')):
         msg = o.get('message')
         content = msg.get('content') if isinstance(msg, dict) else None
         if not isinstance(content, list):
