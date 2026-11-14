@@ -30,6 +30,9 @@ __all__ = ['run', 'DEFAULT_DAYS', 'PRUNABLE']
 #: the user has set one, because the point is to follow THEIR policy.
 DEFAULT_DAYS = 30
 
+#: a retention above this is treated like Infinity: DEFAULT_DAYS, not an unbounded int
+MAX_DAYS = 36500
+
 #: what may be pruned, and what may not. `projects/` holds transcripts AND the
 #: sidecars archeus writes, so it is pruned per file, never per directory.
 PRUNABLE = ('file-history', 'paste-cache', 'shell-snapshots', 'session-env')
@@ -39,9 +42,10 @@ def policy_days(cfgdir=None):
     from . import hooks
     v = hooks._load(cfgdir).get('cleanupPeriodDays')
     try:
-        return max(1, int(v))
+        n = int(v)
     except (TypeError, ValueError, OverflowError):
         return DEFAULT_DAYS
+    return DEFAULT_DAYS if n > MAX_DAYS else max(1, n)
 
 
 def run(days=0, apply=False, cfgdir=None):
@@ -51,12 +55,15 @@ def run(days=0, apply=False, cfgdir=None):
     """
     days = max(0, days)    # a negative age would put the cutoff in the future
     accounts = _c.all_config_dirs() if cfgdir is None else [('', cfgdir)]
+    accounts = [(n, d) for n, d in accounts if d and os.path.isabs(d)]
     out = []
     total_bytes = total_files = kept = 0
     for name, d in accounts:
         limit = days or policy_days(d)
         cutoff = time.time() - limit * 86400
         referenced = _referenced_sessions(d, apply)
+        if referenced is None:
+            continue
         rows, size, n, k = _sweep(d, cutoff, referenced, apply)
         out.append({'account': name, 'dir': d, 'days': limit,
                     'bytes': size, 'files': n, 'kept_referenced': k,
@@ -74,12 +81,16 @@ def _referenced_sessions(cfgdir, apply):
 
     Deliberately generous: a session named, tagged, or listed as recent stays
     regardless of age, because those are the ones the user came back for.
+    Returns None when a reference file could not be read: then nothing is known
+    to be unreferenced, so the account is skipped.
     """
     ids = set()
     from . import store
     root = store.projects_root(cfgdir)
-    last = jsonstore.load(os.path.join(root, 'last-session.json'), expect=dict,
-                          quarantine=apply)
+    lastpath = os.path.join(root, 'last-session.json')
+    last = jsonstore.load(lastpath, expect=dict, quarantine=apply)
+    if os.path.abspath(lastpath) in jsonstore.unreadable:
+        return None
     for v in last.values() if isinstance(last, dict) else []:
         sid = v.get('session_id') if isinstance(v, dict) else v
         if isinstance(sid, str) and sid:
@@ -89,8 +100,10 @@ def _referenced_sessions(cfgdir, apply):
             # a .name or a tag entry means the user did something deliberate
             if n.endswith('.name'):
                 ids.add(n[:-len('.name')])
-        tags = jsonstore.load(os.path.join(proj, 'tags.json'), expect=dict,
-                              quarantine=apply)
+        tagpath = os.path.join(proj, 'tags.json')
+        tags = jsonstore.load(tagpath, expect=dict, quarantine=apply)
+        if os.path.abspath(tagpath) in jsonstore.unreadable:
+            return None
         ids.update(k for k, v in tags.items() if v)
     return ids
 
