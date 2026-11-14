@@ -133,10 +133,6 @@ def test_missing_transcript_returns_the_empty_shape(isolated):
     assert s['first_ts'] is None
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: sessions.py:246-249 a string token count (input_tokens "12") '
-                          'raises TypeError in `0 + "12"`, so one bad field aborts the whole '
-                          'transcript parse instead of being ignored')
 def test_string_token_count_does_not_abort_the_parse(isolated):
     p = _write_lines(isolated / 's.jsonl',
                      [_asst(usage={'input_tokens': '12', 'output_tokens': 5})])
@@ -145,9 +141,6 @@ def test_string_token_count_does_not_abort_the_parse(isolated):
     assert _in_out(s) == (0, 5)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: sessions.py:246 a negative input_tokens is summed as is, so '
-                          'it reduces the total (judgment: no real token count is negative)')
 def test_negative_token_count_does_not_reduce_the_total(isolated):
     p = _write_lines(isolated / 's.jsonl',
                      [_asst(usage={'input_tokens': 100, 'output_tokens': 0}),
@@ -156,9 +149,6 @@ def test_negative_token_count_does_not_reduce_the_total(isolated):
     assert _in_out(s) == (100, 0)
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: sessions.py:240-246 a non-dict usage (a truthy string) passes '
-                          '`msg.get("usage") or {}` and then fails on .get, aborting the parse')
 def test_non_dict_usage_does_not_abort_the_parse(isolated):
     p = _write_lines(isolated / 's.jsonl', [_asst(usage='12 tokens')])
     s = _parse(p)
@@ -166,9 +156,6 @@ def test_non_dict_usage_does_not_abort_the_parse(isolated):
     assert s['usage_by_model'] == {}
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: sessions.py:200 a non-string ai-title (title 5) is truthy and '
-                          'then .strip() raises AttributeError, aborting the parse')
 def test_non_string_title_is_ignored_not_fatal(isolated):
     p = _write_lines(isolated / 's.jsonl', [{'type': 'ai-title', 'title': 5}, _asst()])
     s = _parse(p)
@@ -350,17 +337,10 @@ def test_very_large_counts_sum_exactly_as_ints(isolated):
     assert isinstance(cost, float) and cost > 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: stats.py:189-194 fmt_tok formats only non-negative counts, so a '
-                          'negative total prints as "-1500000" rather than "-1.5M"')
 def test_fmt_tok_formats_a_negative_count_like_a_positive_one(isolated):
     assert stats.fmt_tok(-1_500_000) == '-1.5M'
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: stats.py:71-72 _cost_table accepts string rates (in "3") '
-                          'without float(), unlike _harness_rates at stats.py:117-118; '
-                          'estimate_cost then multiplies a string and raises at stats.py:172-175')
 def test_user_cost_table_with_string_rates_still_estimates(isolated, monkeypatch):
     monkeypatch.setattr(stats, 'load_settings',
                         lambda: {'cost_table': {'custom-model': {'in': '3', 'out': '15'}}})
