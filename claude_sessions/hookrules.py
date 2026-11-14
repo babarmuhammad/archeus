@@ -14,6 +14,9 @@ pattern in `memory` took the entire auto-memory cycle down. One owner, and the
 dependency points hook -> library only.
 """
 
+import json
+import sys
+
 MINIMAL_CODE = (
     "Code minimization (archeus): read/understand fully, then write the LEAST "
     "code that works. Before writing, stop at the first hit — 1) needed at all? "
@@ -29,3 +32,9 @@ CONCISE = (
     "at the depth asked. Skip closing summaries when the result is visible from "
     "the change itself. Prefer editing files over printing their content."
 )
+
+
+def read_stdin_json(stream):
+    # raw bytes: the text stream decodes in the locale codepage, and json rejects a BOM
+    raw = stream.buffer.read() if hasattr(stream, 'buffer') else stream.read().encode('utf-8')
+    return json.loads(raw.decode('utf-8-sig'))

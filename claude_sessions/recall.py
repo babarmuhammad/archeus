@@ -264,11 +264,12 @@ def render_context(scored, mem, budget_tokens, episodes=()):
     lessons = []
     for s, e in scored:
         summary = ' '.join(str(e.get('summary') or '').split())
+        name = ' '.join(str(e.get('name')).split())
         if e.get('type') == 'lesson':
-            line = redact(f"! {e.get('name')}: {summary}").rstrip()
+            line = redact(f"! {name}: {summary}").rstrip()
         else:
             files = ', '.join((e.get('source_files') or [])[:2])
-            line = (f"{e.get('module') or ''}/{e.get('name')} ({e.get('type', '')}): "
+            line = (f"{e.get('module') or ''}/{name} ({e.get('type', '')}): "
                     f"{summary or '(no summary)'}" + (f" [files: {files}]" if files else ''))
         # +1 for the newline this line will be joined with — the estimate
         # ignored them, so the rendered text ran over the budget it was cut to
