@@ -364,7 +364,7 @@ def merge_into_main(project_path, branch):
     """
     # a ref beginning `-` is an option, not a branch — and this one arrives from
     # a request body
-    if not branch or branch.startswith('-'):
+    if not isinstance(branch, str) or not branch or branch.startswith('-'):
         return False, 'not a branch name'
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],
                project_path, timeout=60)

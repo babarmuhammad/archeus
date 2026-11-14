@@ -37,6 +37,7 @@ _SEQ = re.compile(r'''
 _BREAK = re.compile('[\r\n  \x0b\x0c\x85]+')
 # the rest of C0 and C1, DEL, and the bidirectional marks and overrides that reorder text
 _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
+_C0_NO_ESC = re.compile('[\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 
 
 def clean(s):
@@ -45,6 +46,12 @@ def clean(s):
     s = _SEQ.sub('', '' if s is None else str(s))
     s = _BREAK.sub(' ', s.replace('\t', '    '))
     return _CTRL.sub('', s)
+
+
+def sgr_safe(s):
+    """*s* as one line that keeps its SGR colours: a break becomes a space, and every
+    control character except ESC goes."""
+    return _C0_NO_ESC.sub('', _BREAK.sub(' ', s))
 
 
 def _char_width(ch):
@@ -262,6 +269,7 @@ def sep_line(label):
 def row(label, selected=False):
     """List row. Selected = full-line background highlight (with > glyph
     kept so the 16-color/reverse-video fallback still reads clearly)."""
+    label = sgr_safe(label)
     w = content_width()
     if selected:
         # strip inner colors so the highlight bar is uniform across the line
