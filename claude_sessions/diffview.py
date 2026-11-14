@@ -62,7 +62,7 @@ def stat(old, new):
 
 def colorize(diff_lines):
     out = []
-    for ln, header in _kinds(diff_lines):
+    for ln, header in _kinds([ln.replace('\t', '    ') for ln in diff_lines]):
         if header:
             out.append(f"{_c.C_DIM}{ln}{_c.C_RESET}")
         elif ln.startswith('@@'):
@@ -237,7 +237,7 @@ def versions(project_path, proj_folder, key):
         files = _version_files(d, key)
         if not files:
             continue
-        stats = {int(e['ts']): e for e in _read_index(d) if e.get('key') == key}
+        stats = {_as_ts(e.get('ts')): e for e in _read_index(d) if e.get('key') == key}
         return [{'ts': ts, 'added': stats.get(ts, {}).get('added', 0),
                  'removed': stats.get(ts, {}).get('removed', 0)}
                 for ts, _p in files]

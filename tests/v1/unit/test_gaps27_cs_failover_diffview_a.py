@@ -99,9 +99,6 @@ def test_failover_models_of_odd_profiles(prof, want):
     assert config.failover_models_of(prof) == want
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "config.py:1427 a hand-edited non-list failover_models (5, true, 1.5) is iterated "
-    "as-is and raises TypeError; config.py:1426 only special-cases str"))
 @pytest.mark.parametrize('value', [5, True, 1.5])
 def test_failover_models_of_non_iterable_value_does_not_raise(value):
     assert config.failover_models_of({'failover_models': value}) == []
@@ -184,10 +181,6 @@ def test_bom_cache_is_valid_to_the_shared_reader(dead_cache):
     assert 'gone-model' in jsonstore.load(str(dead_cache), expect=dict)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "omniroute.py:387 save_dead reads with plain utf-8 json.load, so a BOM cache that "
-    "jsonstore.load accepts (utf-8-sig) fails there, and omniroute.py:389 then rewrites "
-    "the file with only the new verdicts, dropping the saved gone model"))
 def test_save_dead_keeps_the_verdicts_of_a_bom_cache(dead_cache):
     _bom_cache(dead_cache, time.time())
     omniroute.save_dead([{'id': 'new', 'ok': True}])
@@ -217,10 +210,6 @@ def test_unreadable_cache_is_marked_by_the_shared_reader(dead_cache, monkeypatch
         jsonstore.unreadable.discard(key)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "omniroute.py:386-391 save_dead treats an unreadable cache as empty, then writes "
-    "over it at omniroute.py:401; jsonstore.load marks such a file unreadable and "
-    "config.py:851 save_settings refuses to write it"))
 def test_save_dead_does_not_overwrite_an_unreadable_cache(dead_cache, monkeypatch):
     original = json.dumps({'gone-model': {'status': 'gone', 'ts': time.time()}}).encode('utf-8')
     dead_cache.write_bytes(original)
@@ -289,11 +278,6 @@ def test_control_characters_in_diff_lines_are_neutralised(ch):
     assert not any(ch in ln for ln in out)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diffview.py:75 colorize keeps a tab; render.fit counts it as one column "
-    "(render.py:50 _char_width, category Cc) while the terminal advances to the next "
-    "tab stop, so the row overruns its frame. render.clean (render.py:42) expands tabs "
-    "but diffview never calls it"))
 def test_tab_in_diff_line_does_not_reach_the_screen_raw():
     out = diffview.colorize(diffview.unified('x\n', 'x\ty\n'))
     assert not any('\t' in ln for ln in out)
@@ -342,10 +326,6 @@ def test_bad_timestamp_reads_as_empty_and_restore_refuses(snapshots, ts):
         False, 'that version is no longer on disk')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diffview.py:240 versions() calls int(e['ts']) on every index entry of the key, so "
-    "one damaged or non-numeric timestamp raises ValueError into the history view, "
-    "although the module docstring (diffview.py:4-7) says helpers are best-effort"))
 def test_versions_survives_one_bad_index_timestamp(snapshots):
     proj, folder = snapshots
     assert diffview.record(proj, folder, 'claude_md', 'v1\n', 'v2\n')
