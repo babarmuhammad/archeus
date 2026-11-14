@@ -199,10 +199,6 @@ def test_a_missing_or_blank_header_id_falls_back_to_the_file_name(pihome, id_lin
 
 # ── wrong types in records ───────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/pi.py:197 _turn calls m.get on a '
-                          'non-dict message, so one bad record aborts scan; '
-                          'transcripts.py:8-9 says a transcript must never raise')
 def test_a_string_message_does_not_abort_the_scan(pihome):
     """pi.py:195-200 (_turn) through scan at :159-160. A `"message"` that is a
     string is a malformed record. The reader should skip it and count the rest.
@@ -217,9 +213,6 @@ def test_a_string_message_does_not_abort_the_scan(pihome):
     assert got[0][3] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/pi.py:183-184 joins a text block '
-                          'whose text is not a string, so TypeError aborts scan')
 def test_a_numeric_text_block_does_not_abort_the_scan(pihome):
     """pi.py:181-185 (_text). The text field is a number, which the block
     shape does not allow. `b.get('text') or ''` passes it through to join.
@@ -234,9 +227,6 @@ def test_a_numeric_text_block_does_not_abort_the_scan(pihome):
     assert got[0][3] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/pi.py:181 iterates content that is '
-                          'neither a string nor a list, so TypeError aborts scan')
 def test_content_that_is_neither_string_nor_list_does_not_abort_the_scan(pihome):
     """pi.py:178-185 (_text). `content` is documented as a string or a list of
     typed blocks, and a number is neither.
@@ -288,10 +278,6 @@ def test_a_timestamp_of_the_wrong_type_moves_no_bounds(ts):
     assert s['first_ts'] is None and s['last_ts'] is None
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/pi.py:99 calls .strip() on a '
-                          'non-string cwd, so projects() raises and every other '
-                          'project is lost')
 def test_a_non_string_cwd_does_not_hide_the_other_projects(pihome):
     """pi.py:96-102 (_cwd_of) through projects at :113. A header whose cwd is a
     number is a bad record in one directory. The sibling directory must still
@@ -304,9 +290,6 @@ def test_a_non_string_cwd_does_not_hide_the_other_projects(pihome):
     assert paths.encode_component(good) in encs
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/pi.py:88 calls .strip() on a '
-                          'non-string header id, so scan raises')
 def test_a_non_string_header_id_does_not_abort_the_scan(pihome):
     """pi.py:85-93 (_sid), reached from scan at :161. A numeric id is a malformed
     header. The session should still be listed under its file-name fallback,
@@ -318,9 +301,6 @@ def test_a_non_string_header_id_does_not_abort_the_scan(pihome):
     assert len(got) == 1
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/pi.py:263 uses a list model as a dict '
-                          'key when a usage block follows it, so fold raises TypeError')
 def test_a_list_model_with_usage_does_not_raise_in_fold(pihome):
     """pi.py:244-263 (fold). `model` is documented as an id string. A list in
     that field must not crash the fold, since the usage key is the model.
@@ -464,11 +444,6 @@ def test_a_models_json_of_the_wrong_shape_declares_nothing(pihome, text):
     assert pi._declared_contexts(pihome.home) == {}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/pi.py:363-368 opens models.json as '
-                          'utf-8, so a BOM stays in the text, json.load raises, and '
-                          'the error is swallowed at :366; transcripts.py:48 strips '
-                          'the BOM for the same reason')
 def test_a_models_json_saved_with_a_bom_still_declares_its_models(pihome):
     """pi.py:357-368. A Windows editor saves UTF-8 with a BOM. The declared
     models should still be read, not silently dropped.
@@ -478,11 +453,6 @@ def test_a_models_json_saved_with_a_bom_still_declares_its_models(pihome):
     assert pi._declared_models(pihome.home) == ['m1']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/pi.py:363 and :388 open '
-                          "os.path.join('', 'models.json'), so an unnamed home reads "
-                          './models.json from the working directory; _dirs at :42 '
-                          'denies the same input')
 def test_an_unnamed_home_reads_no_models_json_from_the_working_directory(pihome, monkeypatch, tmp_path):
     """pi.py:357-368 (_declared_models) reached from models at :351. `_dirs`
     refuses an unnamed home (:41-42), and the declared-models reader must
@@ -502,10 +472,6 @@ def test_a_models_json_saved_with_crlf_declares_its_models(pihome):
     assert pi._declared_models(pihome.home) == ['m1']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/pi.py:651-653 reads auth.json as utf-8 '
-                          'with no BOM handling, so a BOM file falls through to '
-                          '"missing" at :653 even when it holds a login')
 def test_an_auth_json_saved_with_a_bom_counts_as_logged_in(pihome):
     """pi.py:647-653 (auth_state). A login written by a Windows editor with a
     BOM should answer 'ok'.
@@ -540,10 +506,6 @@ def test_catalogue_skips_unreadable_and_non_dict_provider_entries(pihome):
     assert [r['id'] for r in pi.catalogue()] == ['mix/m-ok']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/pi.py:624 calls .keys() on a '
-                          'thinkingLevelMap that is not an object, which raises out of '
-                          'catalogue and loses the whole list, not just the one model')
 def test_a_model_with_a_non_object_thinking_map_keeps_the_catalogue(pihome):
     """pi.py:617-625 (catalogue). One malformed model in one provider file
     must not empty the catalogue. The model should still be listed with no
@@ -571,10 +533,6 @@ def test_doctor_reads_the_version_and_treats_a_missing_run_as_blank(pihome, monk
     assert pi.doctor(pihome.home)['version'] == ''
 
 
-@pytest.mark.xfail(strict=True, raises=IndexError,
-                   reason='defect: claude_sessions/pi.py:681 takes [0] of the stripped '
-                          'stdout, which is empty when pi --version prints only a '
-                          'newline, so doctor raises IndexError')
 def test_doctor_with_a_blank_version_output_answers_blank(pihome, monkeypatch):
     """pi.py:680-681. `pi --version` that prints only a newline gives no
     version. doctor should answer '' and not raise.
