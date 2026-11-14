@@ -199,9 +199,9 @@ def load_manifest(project_path, proj_folder=None):
     for p in _candidate_paths(project_path, proj_folder):
         if os.path.isfile(p):
             try:
-                with open(p, encoding='utf-8') as f:
+                with open(p, encoding='utf-8-sig') as f:
                     data = json.load(f)
-                if not isinstance(data, dict):
+                if not isinstance(data, dict) or not isinstance(data.get('operations', {}), dict):
                     return _corrupt()
                 if data.get('schema_version', 0) > SCHEMA_VERSION:
                     m = _corrupt()
@@ -220,7 +220,10 @@ def _corrupt():
 
 
 def save_manifest(project_path, m, proj_folder=None):
-    """Write to the first writable candidate location. Returns True on success."""
+    """Write to the first writable candidate location. Returns True on success.
+    A working dir that is gone is never recreated: the folder takes the manifest."""
+    if project_path and not os.path.isdir(project_path):
+        project_path = None
     for p in _candidate_paths(project_path, proj_folder):
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
