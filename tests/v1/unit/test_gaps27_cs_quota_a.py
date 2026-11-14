@@ -7,12 +7,6 @@ returns a dict, quota._ask and quota._report are recorded, events.path and
 store.temp_root point under tmp_path. No real config dir, home, credentials,
 subprocess, socket or HTTP call.
 
-Strict xfails (source defects, each with file:line in its reason):
-  test_separator_in_session_id_keeps_the_stamp_flat        quota.py:169-171
-  test_traversal_in_session_id_cannot_leave_the_temp_root  quota.py:169-171
-  test_capitalised_auto_mode_is_read_as_auto               quota.py:469-471, :512
-  test_infinite_latch_expiry_is_capped_at_observation_ttl  quota.py:143-149
-  test_reset_clears_the_disk_latch_or_says_so              quota.py:421-438
 """
 
 import json
@@ -173,12 +167,6 @@ def test_padded_off_still_disables_the_guard(qenv, monkeypatch):
     assert asked == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:469-471 strips but does not lower '
-           'the mode, so a hand-edited "Auto" fails the == \'auto\' test at :512 '
-           'and reaches the unattended branch, which blocks; the settings UI writes '
-           'lowercase (web/app.js:6190), so this needs a hand edit to show')
 def test_capitalised_auto_mode_is_read_as_auto(qenv, monkeypatch):
     cfg = _cfg(qenv)
     _settings(monkeypatch, headless_quota='Auto')
@@ -213,22 +201,12 @@ def test_a_missing_or_unstattable_stamp_is_not_recent(qenv, monkeypatch):
     assert quota.offered_recently('any') is False
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:169-171 puts the session id into the '
-           'stamp name unchecked; a separator makes the stamp a sub-path, and the '
-           'name is not kept flat in store.temp_root()')
 def test_separator_in_session_id_keeps_the_stamp_flat(qenv):
     stamp = quota._offer_stamp('a/b')
     assert os.path.normcase(os.path.dirname(os.path.abspath(stamp))) == \
         os.path.normcase(os.path.abspath(str(qenv)))
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:169-171 accepts ".." in the session id; '
-           'the stamp path resolves outside store.temp_root() (lexically, see '
-           'os.path.abspath, which is how Windows resolves it too)')
 def test_traversal_in_session_id_cannot_leave_the_temp_root(qenv):
     stamp = quota._offer_stamp('a/../../escape')
     assert os.path.normcase(os.path.dirname(os.path.abspath(stamp))) == \
@@ -256,12 +234,6 @@ def test_a_latch_entry_with_a_non_dict_value_is_ignored(qenv):
     assert quota.reason(cfg) == ''
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:149 takes "until" as written, and '
-           'json reads Infinity as float inf, so one latch entry blocks the '
-           'account for ever, past the _OBSERVED_TTL that quota.py:44 says a '
-           'seen refusal is trusted for')
 def test_infinite_latch_expiry_is_capped_at_observation_ttl(qenv):
     cfg = _cfg(qenv)
     with open(quota.latch_file(), 'w', encoding='utf-8') as f:
@@ -316,11 +288,6 @@ def test_reset_leaves_no_state_behind(qenv):
     assert quota.window_limited(cfg) is False
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:435-438 swallows the os.remove failure '
-           'while the docstring at quota.py:422-423 promises the disk is cleared; '
-           'the latch survives for every other process and reset() reports nothing')
 def test_reset_clears_the_disk_latch_or_says_so(qenv, monkeypatch):
     cfg = _cfg(qenv)
     quota.note_limit(cfg)
