@@ -165,10 +165,6 @@ def test_threshold_clamps_numbers_and_defaults_every_other_type(
     assert rotate.threshold() == expected
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/rotate.py:104 float(True) is 1.0, '
-                          'so a JSON true clamps to 50.0 (switch at half full); '
-                          'other non-number types take the default at :105-106')
 def test_a_boolean_true_threshold_is_not_read_as_one_percent(monkeypatch, tmp_path):
     """rotate.py:104 treats a bool as a number because bool subclasses int. The
     module's own rule at :98-101 says a hand-edited value is read defensively,
