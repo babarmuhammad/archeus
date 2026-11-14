@@ -562,6 +562,26 @@ def project_session_folders(proj_folder):
     return folders
 
 
+def _well_formed(e):
+    return (isinstance(e, dict)
+            and isinstance(e.get('timestamp', 0), (int, float))
+            and all(isinstance(e.get(k) or '', str)
+                    for k in ('project_path', 'encoded_name', 'session_id', 'cfgdir')))
+
+
+def _read_store(path):
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            d = json.load(f)
+    except Exception:
+        return []
+    if isinstance(d, dict):   # old single-entry format
+        d = [d]
+    if not isinstance(d, list):
+        return []
+    return [e for e in d if _well_formed(e)]
+
+
 def load_recent_sessions(n=5):
     """Load up to n recent sessions across EVERY account's last-session store,
     merged by recency and deduped by sid — so switching the active account
@@ -575,30 +595,22 @@ def load_recent_sessions(n=5):
             stores.append(p)
     data = []
     for store in stores:
-        try:
-            with open(store, 'r', encoding='utf-8') as f:
-                d = json.load(f)
-        except Exception:
-            continue
-        data.extend([d] if isinstance(d, dict) else d)   # old single-entry format
-    data.sort(key=lambda e: e.get('timestamp', 0) if isinstance(e, dict) else 0,
-              reverse=True)
+        data.extend(_read_store(store))
+    data.sort(key=lambda e: e.get('timestamp', 0), reverse=True)
     seen = set()
     valid = []
     for entry in data:
-        if not isinstance(entry, dict):
-            continue
         p   = entry.get('project_path', '')
         enc = entry.get('encoded_name', '')
         sid = entry.get('session_id', '')
         cfgdir = entry.get('cfgdir') or config_dir   # old entries predate this field
         if not (p and enc and sid) or sid in seen:
             continue
-        seen.add(sid)
         if not os.path.exists(p):
             continue
         if not os.path.exists(_store.session_file(cfgdir, enc, sid)):
             continue
+        seen.add(sid)
         entry = dict(entry, cfgdir=cfgdir)
         valid.append(entry)
         if len(valid) >= n:
@@ -622,15 +634,7 @@ def save_last_session(project_path, encoded_name, session_id, preview='', cfgdir
             'timestamp':    time.time(),
             'cfgdir':       cfgdir or config_dir,
         }
-        # load existing list
-        try:
-            with open(last_session_file, 'r', encoding='utf-8') as f:
-                existing = json.load(f)
-            if isinstance(existing, dict):
-                existing = [existing]
-        except Exception:
-            existing = []
-        # dedup by session_id, newest first
+        existing = _read_store(last_session_file)
         merged = [new_entry] + [e for e in existing if e.get('session_id') != session_id]
         _c.write_json_atomic(last_session_file, merged[:5], indent=None)
     except Exception:

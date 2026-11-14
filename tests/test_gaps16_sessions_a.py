@@ -17,15 +17,16 @@ Candidate probes, not measured coverage:
  4. sessions.py:594      entry without cfgdir gets config_dir; cfgdir key carried
                          -> test_recent_cfgdir_default
  5. sessions.py:579-582  unreadable or non-JSON store skipped -> test_recent_skips_corrupt_store
- 6. sessions.py:583      shape probe: JSON number store raises TypeError outside the try
-                         -> test_recent_non_list_store_shape (pins current behaviour)
+ 6. sessions.py:583      shape probe: JSON number store treated as absent
+                         -> test_recent_non_list_store_shape, test_recent_mixed_timestamp_entry_skipped,
+                            test_recent_stale_dup_does_not_hide_valid
  7. sessions.py:609-612  load_last_session returns first valid or None
                          -> test_load_last_session_first_or_none
  8. sessions.py:615-635  newest first, dedupe by sid, five at most
                          -> test_save_last_session_newest_first_cap_five
  9. sessions.py:636-637  write failure swallowed -> test_save_last_session_swallows_write_error
-10. sessions.py:629-634  shape probe: non-dict entry drops the whole save
-                         -> test_save_last_session_non_dict_entry_drops_save (pins current behaviour)
+10. sessions.py:629-634  non-dict entry skipped, valid entries kept
+                         -> test_save_last_session_non_dict_entry_skipped
 """
 
 import json
@@ -147,12 +148,29 @@ def test_recent_skips_corrupt_store(env):
 
 
 def test_recent_non_list_store_shape(env):
-    """Probe: a valid-JSON number is not a dict or list, so data.extend raises
-    TypeError outside any try. Only a hand-edited local file produces this.
-    Pins the current behaviour."""
+    """A valid-JSON number is not a dict or list: the store is treated as absent."""
     env.last.write_text('5', encoding='utf-8')
-    with pytest.raises(TypeError):
-        s.load_recent_sessions(5)
+    good = entry(env, 'good', 5, env.acct_a)
+    write(env.store_a, [good])
+    touch(env, good)
+    assert sids(s.load_recent_sessions(5)) == ['good']
+
+
+def test_recent_mixed_timestamp_entry_skipped(env):
+    str_ts = entry(env, 'strts', 0, env.active, timestamp='900')
+    ok = entry(env, 'ok', 100, env.active)
+    write(env.last, [str_ts, ok])
+    for e in (str_ts, ok):
+        touch(env, e)
+    assert sids(s.load_recent_sessions(5)) == ['ok']
+
+
+def test_recent_stale_dup_does_not_hide_valid(env):
+    stale = entry(env, 'same', 900, env.active, project_path=str(env.proj / 'gone'))
+    valid = entry(env, 'same', 100, env.active)
+    write(env.last, [stale, valid])
+    touch(env, valid)
+    assert sids(s.load_recent_sessions(5)) == ['same']
 
 
 def test_load_last_session_first_or_none(env):
@@ -188,11 +206,7 @@ def test_save_last_session_swallows_write_error(env, monkeypatch):
     assert not env.last.exists()
 
 
-def test_save_last_session_non_dict_entry_drops_save(env):
-    """Probe: a non-dict entry in the stored list raises AttributeError inside
-    the merge, which the outer except swallows, so the new entry is dropped too.
-    Pins the current behaviour."""
+def test_save_last_session_non_dict_entry_skipped(env):
     write(env.last, ['junk', entry(env, 'kept', 1, env.active)])
-    before = env.last.read_bytes()
     s.save_last_session(str(env.proj), 'enc-new', 'new')
-    assert env.last.read_bytes() == before
+    assert sids(json.loads(env.last.read_text(encoding='utf-8'))) == ['new', 'kept']
