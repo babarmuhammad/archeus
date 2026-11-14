@@ -73,10 +73,11 @@ def save_plan(plan_text, path):
 def load_plan(path):
     """Read plan text from JSON path, returns plan_text string or ''."""
     try:
-        d = json.loads(open(path, 'r', encoding='utf-8').read())
-        return d.get('plan_text', '')
-    except (FileNotFoundError, json.JSONDecodeError, ValueError):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = json.load(f).get('plan_text')
+    except (OSError, ValueError, AttributeError):
         return ''
+    return text if isinstance(text, str) else ''
 
 
 # The plan is written once by a strong/expensive model but EXECUTED by a
