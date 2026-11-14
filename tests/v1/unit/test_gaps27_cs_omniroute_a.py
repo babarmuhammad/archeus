@@ -90,8 +90,6 @@ def test_refusal_hides_password_behind_an_ipv6_host(monkeypatch):
     assert '[::1]:1' in str(info.value)
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:129-130 _without_userinfo only rewrites a netloc, so a "
-                   "scheme-less base_url keeps its password; prepare_launch:105 prints it in the RuntimeError")
 def test_refusal_hides_password_in_scheme_less_base_url(monkeypatch):
     _launch_seams(monkeypatch)
     with pytest.raises(RuntimeError) as info:
@@ -99,8 +97,6 @@ def test_refusal_hides_password_in_scheme_less_base_url(monkeypatch):
     assert 'hunter2' not in str(info.value)
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:129 urlsplit raises ValueError on a malformed IPv6 host, "
-                   "so the refusal at :105 escapes as ValueError (the model-not-served signal) instead of RuntimeError")
 def test_malformed_ipv6_base_url_is_refused_as_unreachable(monkeypatch):
     _launch_seams(monkeypatch)
     with pytest.raises(RuntimeError):
@@ -140,16 +136,11 @@ def test_context_warning_non_scalar_window_falls_back_to_the_floor(bad):
     assert 'num_ctx' in out
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:589-590 builds the Request outside the try at :594, so a "
-                   "non-string base_url raises AttributeError instead of the (ok, model, message) it documents; "
-                   "probe_models would abort the whole verify run")
 def test_test_live_non_string_base_url_returns_a_failed_verdict():
     ok, used, msg = omniroute.test_live(5, 'm')
     assert ok is False
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:282 uses the row's owned_by as a dict key, so one catalogue "
-                   "row with a list owner raises TypeError and aborts classify_models for every other row")
 def test_classify_models_list_owner_does_not_abort_other_rows():
     entries = [
         {'id': 'bad/x', 'owned_by': ['x'], 'context_length': 8, 'capabilities': {'tool_calling': True}},
@@ -167,9 +158,6 @@ def test_bom_prefixed_cache_file_is_read_for_its_verdicts(tmp_path):
     assert omniroute.load_dead() == {'a/gone': 'gone'}
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:386 save_dead reads with encoding='utf-8', so a BOM-prefixed "
-                   "cache is treated as corrupt and rewritten with only the new rows; load_dead (jsonstore, "
-                   "utf-8-sig) sees the same 'gone' verdict, which save_dead then drops")
 def test_save_dead_keeps_verdicts_in_a_bom_prefixed_cache(tmp_path):
     p = _cache_path(tmp_path)
     p.write_bytes(BOM + json.dumps({'a/gone': {'status': 'gone', 'ts': time.time()}}).encode('utf-8'))
@@ -178,9 +166,6 @@ def test_save_dead_keeps_verdicts_in_a_bom_prefixed_cache(tmp_path):
     assert rows['a/gone']['status'] == 'gone'
 
 
-@pytest.mark.xfail(strict=True, reason="omniroute.py:386-389 save_dead treats an OSError on read (a lock held by "
-                   "another process) as an empty cache and rewrites the file, dropping stored verdicts; jsonstore.load "
-                   "marks such a file unreadable and does not overwrite it")
 def test_save_dead_does_not_rewrite_a_file_it_could_not_read(monkeypatch, tmp_path):
     p = _cache_path(tmp_path)
     p.write_text(json.dumps({'a/gone': {'status': 'gone', 'ts': time.time()}}), encoding='utf-8')
