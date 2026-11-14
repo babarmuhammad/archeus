@@ -219,7 +219,7 @@ def _history(conn, project_id, subject_id, as_of_at, out, homes):
                                                                 P.HISTORY_WINDOW_DAYS)))
 
 
-def _message(conn, mrow, out, missing):
+def _message(conn, mrow, out, missing, workspace_id):
     """A message's own candidates (P7): the message (L0), the earlier turns of
     its conversation with what each produced (L0), the workspace's projects to
     resolve names against (L1), and its open missions and live ideas (L2)."""
@@ -236,7 +236,7 @@ def _message(conn, mrow, out, missing):
                          'MESSAGE', 'message', t.id, r.created_at,
                          '%s: %s%s' % (t.author, t.text, ' [%s]' % made if made else ''),
                          'explicit', 'an earlier turn of this conversation (%s)' % t.author))
-    for r in rows.where(conn, entities.Project):
+    for r in rows.where(conn, entities.Project, workspace_id=workspace_id):
         p = r.entity
         if p.state != 'ACTIVE':
             continue
@@ -246,7 +246,7 @@ def _message(conn, mrow, out, missing):
                          '\n'.join([p.name] + list(p.root_paths) + repos), 'explicit',
                          'a project in this workspace'))
     terminal = states.terminal('mission')
-    for r in rows.where(conn, entities.Mission):
+    for r in rows.where(conn, entities.Mission, workspace_id=workspace_id):
         x = r.entity
         if x.state in terminal:
             continue
@@ -254,7 +254,7 @@ def _message(conn, mrow, out, missing):
                          'MISSION', 'mission', x.id, r.updated_at,
                          '\n'.join([x.title, x.objective, x.state]), 'explicit',
                          'an open mission (%s)' % x.state))
-    for r in rows.where(conn, entities.Idea):
+    for r in rows.where(conn, entities.Idea, workspace_id=workspace_id):
         x = r.entity
         if x.state in ('DISCARDED', 'COMPLETED', 'LEARNED'):
             continue
@@ -296,7 +296,7 @@ def gather(conn, subject_kind, subject_id, homes=None):
             raise NotFound(subject_id)
         workspace_id, project_id = ids.GLOBAL_WORKSPACE, None
         query = mrow.entity.text
-        _message(conn, mrow, cands, missing)
+        _message(conn, mrow, cands, missing, workspace_id)
         _meetings(conn, workspace_id, None, cands)
         _knowledge(conn, workspace_id, None, cands, excluded, message=True)
         return {'workspace_id': workspace_id, 'project_id': None, 'query': query,
