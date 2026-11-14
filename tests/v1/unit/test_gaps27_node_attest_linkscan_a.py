@@ -89,10 +89,6 @@ def test_a_negative_finite_clock_is_a_valid_timestamp_at_accept_and_recheck():
     assert recheck.ok is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/attest.py:149 _finite(accepted_at) calls math.isfinite on an int "
-    "beyond float range: OverflowError escapes attest_owner, though the module "
-    "contract (attest.py:8-9) says a malformed answer is no evidence"))
 def test_huge_integer_clock_at_accept_issues_no_binding():
     result = attest.attest_owner(
         remote_port=PORT, resolve_owner=_owner, read_process=lambda _pid: _exec(),
@@ -102,10 +98,6 @@ def test_huge_integer_clock_at_accept_issues_no_binding():
     assert result.failures == (attest.READER_ERROR,)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/attest.py:187 _finite(now) (and _finite(max_age_s)) calls "
-    "math.isfinite on an int beyond float range: OverflowError escapes binding_valid "
-    "instead of EXPIRED or READER_ERROR"))
 def test_huge_integer_clock_at_recheck_fails_closed():
     result = attest.binding_valid(
         _binding(accepted_at=1.0), read_process=lambda _pid: _exec(), clock=_clock(HUGE))
@@ -113,10 +105,6 @@ def test_huge_integer_clock_at_recheck_fails_closed():
     assert result.binding is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/attest.py:218 _alive_failures -> _finite(info.creation_time) calls "
-    "math.isfinite on an int beyond float range: OverflowError escapes binding_valid "
-    "(called at attest.py:198) instead of CREATION_TIME_UNREADABLE"))
 def test_huge_integer_creation_time_at_recheck_fails_closed():
     result = attest.binding_valid(
         _binding(accepted_at=1.0), read_process=lambda _pid: _exec(creation_time=HUGE),
@@ -126,10 +114,6 @@ def test_huge_integer_creation_time_at_recheck_fails_closed():
     assert attest.CREATION_TIME_UNREADABLE in result.failures or attest.CREATION_TIME_MISMATCH in result.failures
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/attest.py:133 _finite(info.creation_time) calls math.isfinite on an "
-    "int beyond float range: OverflowError escapes attest_owner, not a fail-closed "
-    "result with failures"))
 def test_huge_integer_creation_time_at_accept_is_reported_as_unreadable():
     result = attest.attest_owner(
         remote_port=PORT, resolve_owner=_owner, clock=_clock(),
