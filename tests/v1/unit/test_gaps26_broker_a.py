@@ -119,9 +119,6 @@ def serve(b, data, principal='archeus.x'):
 
 
 # P1: the grant's own header-bytes ceiling must bound the head.
-@pytest.mark.xfail(strict=True, reason=(
-    'defect: broker.py:496-497 calls wire.read_request without b.limits.max_header_bytes, '
-    'so a grant ceiling of 256 bytes is ignored and a 1 KB header is served'))
 def test_p1_the_grants_header_bytes_ceiling_bounds_the_head():
     b, calls = make_broker()
     token, _ = issue(b, limits=B.BrokerLimits(max_requests=3, max_header_bytes=256))
@@ -137,9 +134,6 @@ def test_p1_control_the_same_head_is_served_under_the_default_ceiling():
 
 
 # P2: the grant's own header-count ceiling must bound the head.
-@pytest.mark.xfail(strict=True, reason=(
-    'defect: broker.py:496-497 calls wire.read_request without b.limits.max_headers, so a '
-    'grant ceiling of 2 headers is ignored and a 6-header request is served'))
 def test_p2_the_grants_header_count_ceiling_bounds_the_head():
     b, calls = make_broker()
     token, _ = issue(b, limits=B.BrokerLimits(max_requests=3, max_headers=2))
@@ -155,9 +149,6 @@ def test_p2_control_the_same_request_is_served_under_the_default_count():
 
 
 # P3: a key split across two response headers must not reach the child whole.
-@pytest.mark.xfail(strict=True, reason=(
-    'defect: broker.py:560-562 scrubs each upstream response header alone, so the key split '
-    'between two headers passes both; the request side joins its values (broker.py:540)'))
 def test_p3_a_key_split_across_two_response_headers_is_not_relayed_whole():
     send = lambda up, addrs, m, p, h, body, t: Resp(
         headers=[('x-echo-a', SPLIT[0]), ('x-echo-b', SPLIT[1])])
