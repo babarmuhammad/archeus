@@ -164,9 +164,6 @@ def test_a_none_detail_gets_the_default_line_not_the_word_none(spawned):
 
 # ── defects ──────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: notify.py:44 bool() on the raw settings value, so the '
-                          'string "false" from a hand-edited archeus.json leaves toasts on')
 def test_the_string_false_in_the_settings_file_turns_it_off(spawned, tmp_path):
     """notify.py:44 applies bool() to the raw value. The string "false" is truthy,
     so a hand-edited archeus.json with "notifications": "false" keeps toasts on."""
@@ -175,16 +172,10 @@ def test_the_string_false_in_the_settings_file_turns_it_off(spawned, tmp_path):
     assert notify.enabled() is False
 
 
-@pytest.mark.xfail(strict=True, raises=ET.ParseError,
-                   reason='defect: notify.py:58-61 escape() does not drop XML-invalid control '
-                          'characters, so LoadXml rejects the whole toast (notify.py:66)')
 def test_a_control_character_in_the_title_does_not_drop_the_whole_toast(spawned):
     _texts(_script('Build\x07 done', 'ok'))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: notify.py:90 notify-send gets no "--" before the title and '
-                          'message, so a title such as --urgency=critical is read as an option')
 def test_a_leading_dash_in_the_title_is_not_read_as_a_notify_send_option(monkeypatch):
     import shutil
     monkeypatch.delenv('ARCHEUS_NO_NOTIFY', raising=False)
@@ -200,8 +191,5 @@ class _Unprintable:
         raise RuntimeError('no text for this object')
 
 
-@pytest.mark.xfail(strict=True, raises=RuntimeError,
-                   reason='defect: notify.py:98 command() runs outside the try at notify.py:101, '
-                          'so a title whose str() raises escapes send(), which promises never to raise')
 def test_a_title_that_cannot_be_turned_into_text_does_not_escape_send(spawned):
     assert notify.send(_Unprintable(), 'm') is False
