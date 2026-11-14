@@ -233,9 +233,13 @@ def _source_version():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
         with open(os.path.join(root, 'pyproject.toml'), encoding='utf-8') as f:
-            m = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', f.read(), re.M)
+            text = f.read()
     except OSError:
         return ''
+    if re.search(r'^\[', text, re.M):
+        project = re.search(r'^\[project\][ \t]*$(.*?)(?=^\[|\Z)', text, re.M | re.S)
+        text = project.group(1) if project else ''
+    m = re.search(r'^version\s*=\s*["\']([^"\']+)["\']', text, re.M)
     return m.group(1) if m else ''
 
 

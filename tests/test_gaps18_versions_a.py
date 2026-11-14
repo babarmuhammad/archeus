@@ -60,10 +60,6 @@ def test_source_version_quotes_and_anchor(checkout, text, expected):
     assert versions._source_version() == expected
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'versions.py:236 regex is not table aware: it returns the first unindented '
-    'version line, so a [tool.x] version above [project] wins; _source_version '
-    'promises the archeus version (versions.py:227-229)'))
 def test_source_version_first_match_probe(checkout):
     _pyproject(checkout, '[tool.x]\nversion = "0.0.1"\n\n[project]\nversion = "2.8.1"\n')
     assert versions._source_version() == '2.8.1'

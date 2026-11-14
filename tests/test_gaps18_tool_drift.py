@@ -131,15 +131,6 @@ def test_missing_init_is_error_exit_2(mod, installed, monkeypatch):
     assert mod.main([]) == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "tools/claude_tool_drift.py:78-79 runs subprocess.run([None, '--version']) when "
-        "config.get_claude_exe() is None (harnesses.exe returns None with no binary, "
-        "claude_sessions/harnesses.py:749); the TypeError is not caught, so main exits "
-        "1 with a traceback, not the documented exit 2 (module docstring line 15)"
-    ),
-)
 def test_defect_missing_exe_exit_2(mod, installed, monkeypatch):
     def run_like_popen(args, **kw):
         os.fspath(args[0])
@@ -150,14 +141,6 @@ def test_defect_missing_exe_exit_2(mod, installed, monkeypatch):
     assert mod.main([]) == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "tools/claude_tool_drift.py:78-79 indexes stdout.split()[0] and raises IndexError "
-        "when --version prints nothing; not caught, so main exits 1 with a traceback, "
-        "not the documented exit 2 (docstring line 15); reachable only with an odd binary"
-    ),
-)
 def test_defect_empty_version_output_exit_2(mod, installed, monkeypatch):
     monkeypatch.setattr(mod.subprocess, 'run', lambda args, **kw: SimpleNamespace(stdout=''))
     assert mod.main([]) == 2

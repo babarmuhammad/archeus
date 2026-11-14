@@ -74,9 +74,14 @@ def expected(model, *, slash=False):
 def check(exe=None, home=None):
     """{version, drift: [...], observed: {...}}; drift empty when none."""
     exe = exe or config.get_claude_exe()
+    if not exe:
+        return {'version': '', 'error': 'no Claude Code executable found'}
     home = home or config.resolve_config_dir(None)
-    version = subprocess.run([exe, '--version'], capture_output=True, text=True,
-                             timeout=60).stdout.split()[0]
+    printed = subprocess.run([exe, '--version'], capture_output=True, text=True,
+                             timeout=60).stdout.split()
+    if not printed:
+        return {'version': '', 'error': '%s printed no version' % exe}
+    version = printed[0]
     mapped = [t for ts in tools.TOOLS.values() for t in ts]
     dead = socket.socket()
     dead.bind(('127.0.0.1', 0))                     # bound, never listening: refused
