@@ -2730,7 +2730,7 @@ def api_history_diff(q, body):
     key = q['key']
     if key not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    old = diffview.read_version(q['path'], folder, key, q['ts'])
+    old = diffview.read_version(q['path'], folder, key, q['ts']) or ''
     p = diffview.target_path(q['path'], folder, key)
     cur = ''
     if p and os.path.isfile(p):

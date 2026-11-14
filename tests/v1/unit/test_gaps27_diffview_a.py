@@ -156,8 +156,6 @@ def test_nul_lines_in_diff_are_text_with_no_binary_marker():
     assert not any('Binary' in ln for ln in lines)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diffview.py:85 vs :34-36 (trailing-newline-only change shows +0 -0 and an empty body)')
 def test_show_with_a_trailing_newline_only_change_says_no_changes(fake_ui):
     """diffview.py:85 compares raw text, so 'a' -> 'a\\n' is not '(no changes)'; :34-36 splitlines() gives the
     same lines both sides, so stat is (0, 0) and the body is empty. The user sees '+0 -0' and nothing else.
@@ -232,8 +230,6 @@ def test_versions_hides_a_version_whose_file_is_gone(tmp_path, ticking_clock):
     assert [v['ts'] for v in D.versions(root, '', 'claude_md')] == [vs[1]['ts']]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diffview.py:193-194 (two records in one second share <key>.<int ts>.prev; the first version is overwritten)')
 def test_two_records_in_one_second_keep_both_versions(tmp_path, frozen_clock):
     """diffview.py:189-194: ts is int(time.time()), so the file name is the same for two records in
     the same second and the second write replaces the first version's content. The index keeps two rows
@@ -243,8 +239,9 @@ def test_two_records_in_one_second_keep_both_versions(tmp_path, frozen_clock):
     root = str(tmp_path)
     D.record(root, '', 'claude_md', 'A\n', 'B\n')
     D.record(root, '', 'claude_md', 'B\n', 'C\n')
-    ts = D.versions(root, '', 'claude_md')[0]['ts']
-    assert D.read_version(root, '', 'claude_md', ts) == 'A\n'
+    newest, oldest = [v['ts'] for v in D.versions(root, '', 'claude_md')]
+    assert D.read_version(root, '', 'claude_md', newest) == 'B\n'
+    assert D.read_version(root, '', 'claude_md', oldest) == 'A\n'
 
 
 def test_restore_refuses_an_unknown_key_with_no_target(tmp_path):
@@ -276,8 +273,6 @@ def test_restore_snapshots_the_current_text_first(tmp_path, ticking_clock):
     assert D.read_version(root, '', 'claude_md', newest) == 'live\n'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diffview.py:279 via :253-254 (empty stored version reads as gone)')
 def test_restore_of_an_empty_stored_version(tmp_path, ticking_clock):
     """diffview.py:253-254 returns '' both for a gone version and for an empty stored one, and :279 then
     reports 'no longer on disk'. The version file exists (versions() at :228-241 lists it) and an empty

@@ -82,7 +82,7 @@ def show(old, new, title):
     """Open a colored unified diff in the pager. ESC/ENTER dismiss."""
     from .ui import pager
     label = title
-    if (old or '') == (new or ''):
+    if (old or '').splitlines() == (new or '').splitlines():
         pager(('ARCHEUS', title, 'DIFF'),
               [f"{_c.C_DIM}(no changes){_c.C_RESET}"], hint='ESC back')
         return
@@ -186,11 +186,14 @@ def record(project_path, proj_folder, key, old, new):
     KEEP_VERSIONS are removed here rather than by a separate sweep, because a
     cleanup nobody runs is a disk leak."""
     added, removed = stat(old, new)
-    ts = time.time()
+    now = int(time.time())
     for d in _candidate_dirs(project_path, proj_folder):
         try:
             os.makedirs(d, exist_ok=True)
-            if not (_c.write_atomic(os.path.join(d, f'{key}.{int(ts)}.prev'), old or '')
+            ts = now
+            while os.path.exists(os.path.join(d, f'{key}.{ts}.prev')):
+                ts += 1
+            if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
                     and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
                 continue
             idx = _read_index(d)
@@ -241,17 +244,23 @@ def versions(project_path, proj_folder, key):
     return []
 
 
-def read_version(project_path, proj_folder, key, ts):
-    """The stored text of one version, or '' if it is gone."""
+def _as_ts(ts):
     try:
-        ts = int(float(ts))
+        return int(float(ts))
     except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def read_version(project_path, proj_folder, key, ts):
+    """The stored text of one version; None if it is gone, '' for a bad timestamp."""
+    t = _as_ts(ts)
+    if t is None:
         return ''
     for d in _candidate_dirs(project_path, proj_folder):
         for vts, p in _version_files(d, key):
-            if vts == ts:
+            if vts == t:
                 return _read_text(p)
-    return ''
+    return None
 
 
 def target_path(project_path, proj_folder, key):
@@ -276,7 +285,7 @@ def restore(project_path, proj_folder, key, ts):
     if not p:
         return False, f'nothing to restore for {key}'
     text = read_version(project_path, proj_folder, key, ts)
-    if not text:
+    if text is None or _as_ts(ts) is None:
         return False, 'that version is no longer on disk'
     cur = _read_text(p) if os.path.isfile(p) else ''
     if cur == text:
