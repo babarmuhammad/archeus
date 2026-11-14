@@ -11,6 +11,7 @@ SessionStart-injection pattern. Capture is deliberately heuristic (no Claude
 call) so it never spends tokens on every Stop.
 """
 
+import calendar
 import json
 import os
 import time
@@ -47,8 +48,9 @@ def save_worklog(project_path, entries):
 
 def add_entry(project_path, entry):
     """Append (dedup by session_id) and trim to CAP. Returns the saved list."""
+    sid = entry.get('session_id')
     entries = [e for e in load_worklog(project_path)
-               if e.get('session_id') != entry.get('session_id')]
+               if not sid or e.get('session_id') != sid]
     entries.append(entry)
     entries = _fresh(entries)[-CAP:]
     save_worklog(project_path, entries)
@@ -66,8 +68,8 @@ def _fresh(entries, days=None):
     out = []
     for e in entries:
         try:
-            t = time.mktime(time.strptime(e.get('ended_at', ''),
-                                          '%Y-%m-%dT%H:%M:%SZ'))
+            t = calendar.timegm(time.strptime(e.get('ended_at', ''),
+                                              '%Y-%m-%dT%H:%M:%SZ'))
         except (ValueError, TypeError):
             out.append(e)
             continue
@@ -150,7 +152,7 @@ def summarize_transcript(transcript_path, root=''):
     for obj in _iter_json(transcript_path):
         if not isinstance(obj, dict):
             continue
-        if obj.get('type') == 'ai-title' and obj.get('title'):
+        if obj.get('type') == 'ai-title' and str(obj.get('title') or '').strip():
             title = str(obj['title'])
         msg = obj.get('message') if isinstance(obj.get('message'), dict) else obj
         role = obj.get('role') or (msg.get('role', '') if isinstance(msg, dict) else '')
@@ -166,8 +168,8 @@ def summarize_transcript(transcript_path, root=''):
                 if not isinstance(block, dict):
                     continue
                 if block.get('type') == 'tool_use' and block.get('name') in _EDIT_TOOLS:
-                    fp = (block.get('input') or {}).get('file_path') \
-                        or (block.get('input') or {}).get('notebook_path')
+                    inp = block.get('input') if isinstance(block.get('input'), dict) else {}
+                    fp = inp.get('file_path') or inp.get('notebook_path')
                     if fp:
                         edits += 1
                         files.add(_rel(str(fp), root))
@@ -180,7 +182,7 @@ def summarize_transcript(transcript_path, root=''):
                     if bad:
                         tool_errors += 1
                         last_error = _err_text(block.get('content'))[:120]
-    summary = (title or first_user or '').strip().replace('\n', ' ')
+    summary = ' '.join((title or first_user or '').split())
     if len(summary) > 120:
         summary = summary[:117] + '…'
     return summary, sorted(files), {
@@ -235,7 +237,10 @@ def capture_session(project_path, session_id, transcript_path):
         if st.get('branch'):
             entry['branch'] = st['branch']
         if st.get('api_errors'):
-            entry['api_errors'] = int(st['api_errors'])
+            try:
+                entry['api_errors'] = int(st['api_errors'])
+            except (TypeError, ValueError):
+                pass
         from .stats import _sum_usage
         u = _sum_usage(st)
         tok = (u.get('in') or 0) + (u.get('out') or 0)
@@ -251,7 +256,7 @@ def capture_session(project_path, session_id, transcript_path):
 
 def _ago(iso):
     try:
-        t = time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
+        t = calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
         secs = max(0, time.time() - t)
     except Exception:
         return ''
@@ -267,9 +272,10 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     if not entries:
         return ''
     lines = ["## Recent work (archeus — last sessions)"]
-    for e in reversed(entries[-n:]):
+    for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
         files = e.get('files') or []
+        files = [files] if isinstance(files, str) else files
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
         summ = e.get('summary') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
