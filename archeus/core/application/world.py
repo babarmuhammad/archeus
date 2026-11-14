@@ -71,6 +71,7 @@ def completed_inspection(conn, repository_id, revision):
 # ── projects and repositories ──────────────────────────────────────────────
 
 def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE):
+    root_paths = tuple(root_paths)
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:
@@ -81,7 +82,7 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     if taken:
         raise Conflict('repository already registered', {'repositories': taken})
     p = entities.Project(id=ids.new_id('project'), workspace_id=workspace_id, name=name,
-                         root_paths=tuple(root_paths))
+                         root_paths=root_paths)
     prow = tx.insert(p, actor=actor)
     tx.append(new_event('project.created', Ref('project', p.id), actor,
                         payload={'name': name, 'repositories': len(found)},
