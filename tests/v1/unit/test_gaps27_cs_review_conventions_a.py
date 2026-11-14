@@ -146,35 +146,21 @@ def test_base_ref_reaches_git_as_one_argv_word(git, tmp_path):
 
 # ── review: strict xfails ────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=OverflowError,
-                   reason="review.py:153 _conf catches TypeError and ValueError but not "
-                          "OverflowError, so a JSON Infinity confidence raises from the "
-                          "filter at review.py:197 and the whole review fails")
 def test_infinite_confidence_is_dropped_not_raised(monkeypatch, tmp_path, git):
     r = _review(monkeypatch, tmp_path, git, [_f('inf one', conf=float('inf')), _f('keep', 90)])
     assert [f['summary'] for f in r['findings']] == ['keep']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="review.py:196 iterates the findings value without a list check, "
-                          "so {\"findings\": 7} raises TypeError instead of giving no findings")
 def test_findings_scalar_is_treated_as_no_findings(monkeypatch, tmp_path, git):
     r = _review(monkeypatch, tmp_path, git, {'findings': 7})
     assert r['findings'] == [] and r['raw_count'] == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="review.py:223 calls .strip() on the detail field with no type "
-                          "check, so a non-string detail raises AttributeError in render_lines")
 def test_non_string_detail_does_not_break_the_render(monkeypatch, tmp_path, git):
     result = {'findings': [_f(detail=5)], 'empty': False, 'raw_count': 1, 'min': 80}
     assert 'bug here' in '\n'.join(review.render_lines(result))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="review.py:222 and review.py:225 print model summary and detail "
-                          "raw, so an escape sequence in model text reaches the terminal; "
-                          "render.clean exists and is not used here")
 def test_model_text_escape_sequences_are_inert_in_the_render():
     result = {'findings': [_f(summary='bad\x1b[2Jtext')], 'empty': False,
               'raw_count': 1, 'min': 80}
@@ -210,20 +196,12 @@ def test_undecodable_graph_bytes_read_as_no_graph_and_stay_put(tmp_path):
 
 # ── conventions: scan and promotion ──────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=(TypeError, AttributeError),
-                   reason="conventions.py:120-121 iterates entities with no type check: a "
-                          "graph whose entities is a number (TypeError) or holds a non-dict "
-                          "(AttributeError) aborts _candidates for every project")
 @pytest.mark.parametrize('bad', [5, ['junk']])
 def test_malformed_entities_do_not_abort_other_projects(monkeypatch, bad):
     _graphs(monkeypatch, [('bad', bad), ('p2', [_lesson()]), ('p3', [_lesson()])])
     assert _by_text(conventions._candidates(), RULE)['projects'] == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="conventions.py:203 calls .lower() through _tokens on the raw summary "
-                          "with no str check, unlike _candidates at conventions.py:127, so "
-                          "pin_convention raises on a numeric summary")
 def test_pin_tolerates_a_non_string_summary(monkeypatch):
     _graphs(monkeypatch, [('p1', [{'type': 'lesson', 'kind': 'preference',
                                    'status': 'approved', 'summary': 42},
@@ -233,38 +211,24 @@ def test_pin_tolerates_a_non_string_summary(monkeypatch):
     assert conventions.pin_convention(RULE) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="conventions.py:98-99 _confidence accepts any float, so a NaN "
-                          "confidence in one graph makes the cluster score NaN and the "
-                          "ranking and JSON output unusable")
 def test_nan_confidence_gives_a_finite_score(monkeypatch):
     _graphs(monkeypatch, [('p1', [_lesson(conf=float('nan'))]), ('p2', [_lesson()])])
     row = _by_text(conventions._candidates(), RULE)
     assert math.isfinite(row['score'])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="conventions.py:220 joins the summary text without removing escape "
-                          "characters, so an escape sequence lands in the global CLAUDE.md "
-                          "block that every session reads")
 def test_block_text_has_no_escape_characters(monkeypatch):
     _graphs(monkeypatch, [('p1', [_lesson('always run\x1b[2J the linter before committing anything')]),
                           ('p2', [_lesson()])])
     assert '\x1b' not in conventions.build_block()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="conventions.py:220 keeps the convention end marker inside the block "
-                          "body, so the next sync sees three markers and refuses to rewrite it")
 def test_block_body_never_carries_the_block_end_marker(monkeypatch):
     _graphs(monkeypatch, [('p1', [_lesson(RULE + ' ' + config._CONV_END)]),
                           ('p2', [_lesson()])])
     assert config._CONV_END not in conventions.build_block()
 
 
-@pytest.mark.xfail(strict=True, raises=PermissionError,
-                   reason="conventions.py:69 lists each account's projects root with no "
-                          "try, so one unreadable account aborts the scan of every other one")
 def test_one_unreadable_account_does_not_hide_the_others(tmp_path, monkeypatch):
     cfg_a, cfg_b = tmp_path / 'a', tmp_path / 'b'
     root_a = store.projects_root(str(cfg_a))
