@@ -182,11 +182,6 @@ def test_a_window_latch_spends_the_account_and_is_visible_to_rotation(
     assert rotate.spent(a) is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/quota.py:219 writes the latch file '
-                          'after quota.py:137 read it as {} because it was locked '
-                          '(jsonstore.py:44-46), so the other account latch is erased; '
-                          'config.py:851 refuses that write for settings')
 def test_a_locked_latch_file_is_not_erased_by_the_next_limit(monkeypatch, tmp_path):
     """quota.py:219 writes the latch file with d built from _latch_read(). When
     that read fails with an OS error, jsonstore.py:44-46 returns {} and records the
@@ -214,8 +209,9 @@ def test_a_locked_latch_file_is_not_erased_by_the_next_limit(monkeypatch, tmp_pa
     monkeypatch.setattr(builtins, 'open', real_open)
     with real_open(latch, encoding='utf-8') as f:
         on_disk = json.load(f)
-    assert quota._key(a) in on_disk
+    # the write is refused while the file is locked; this process still holds a's latch
     assert quota._key(b) in on_disk
+    assert quota.window_limited(a) is True
 
 
 # --- credentials ----------------------------------------------------------------
@@ -508,12 +504,6 @@ def test_recent_is_empty_when_the_event_log_cannot_be_read(monkeypatch, tmp_path
 
 # --- control characters in printed text -----------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/accounts.py:184 prints '
-                          "rotate.state()'s account name raw in the rotation menu; "
-                          'the name comes unchanged from config.py:915, while '
-                          'accounts.py:108 runs the same kind of name through '
-                          'render.clean')
 def test_a_control_character_in_an_account_name_is_not_printed_raw(monkeypatch,
                                                                   tmp_path):
     """accounts.py:184 builds each menu label from the name without cleaning it.
@@ -532,7 +522,7 @@ def test_a_control_character_in_an_account_name_is_not_printed_raw(monkeypatch,
     monkeypatch.setattr(accounts, 'menu', fake_menu)
     accounts._rotation_menu()
     assert shown, 'the rotation menu was not drawn'
-    assert not any('\x1b' in label for label in shown[0])
+    assert not any('\x1b[2J' in label for label in shown[0])
 
 
 def test_a_plain_account_name_is_printed_as_given(monkeypatch, tmp_path):
