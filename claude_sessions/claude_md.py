@@ -150,9 +150,10 @@ def write_memory_block(project_path, digest):
     """
     note = _c.generated_note("this project's semantic memory graph",
                              "the project's Memory tab -> Build with Claude")
+    body = '\n'.join(_quote_markers(redact(digest).split('\n')))
     section = (f"{_MEMORY_START}\n## Project memory (archeus — auto-maintained)\n"
                f"{note}\n\n"
-               f"{redact(digest)}\n{_MEMORY_END}\n")
+               f"{body}\n{_MEMORY_END}\n")
     first, ok = None, True
     for name in _harnesses.instructions_files():
         got = upsert_block(project_path, _MEMORY_START, _MEMORY_END, section,
@@ -434,6 +435,22 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
             + '\n'.join(merged[k] for k in ordered) + "\n\n")
 
 
+def _quote_markers(lines):
+    return ['> ' + ln if ln.strip() in _BLOCK_MARKERS else ln for ln in lines]
+
+
+def _open_fence(lines):
+    fence = None
+    for ln in lines:
+        t = ln.strip()
+        if fence is None:
+            m = _FENCE_OPEN.match(ln)
+            fence = m.group(1) if m else None
+        elif t and set(t) == {fence[0]} and len(t) >= len(fence):
+            fence = None
+    return fence
+
+
 def _build_autogen_block(project_path, proj_folder, commits=None):
     """Build repos/commits/READMEs block (always refreshed)."""
     if commits is None:
@@ -478,9 +495,12 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             if os.path.exists(rp):
                 try:
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
-                        lines = ['> ' + ln if ln.strip() in _BLOCK_MARKERS else ln
-                                 for ln in islice(f, 15)]
-                    block += "\n**README:**\n" + ''.join(lines) + "\n"
+                        lines = _quote_markers(islice(f, 15))
+                    excerpt = ''.join(lines)
+                    fence = _open_fence(lines)
+                    if fence:
+                        excerpt += ('' if excerpt.endswith('\n') else '\n') + fence + '\n'
+                    block += "\n**README:**\n" + excerpt + "\n"
                     break
                 except Exception:
                     pass
