@@ -45,7 +45,7 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
                     return
             if prefilter and not any(p in line for p in prefilter):
                 continue
-            line = line.strip()
+            line = line.lstrip('﻿').strip()
             if not line:
                 continue
             try:

@@ -40,6 +40,8 @@ def _message(obj):
     if obj.get('isApiErrorMessage'):
         return None
     msg  = obj.get('message') or {}
+    if not isinstance(msg, dict):
+        return None
     role = obj.get('role') or msg.get('role', '')
     if role not in ('user', 'assistant'):
         return None
@@ -47,8 +49,8 @@ def _message(obj):
     texts = []
     if isinstance(content, list):
         for block in content:
-            if isinstance(block, dict) and block.get('type') == 'text':
-                t = block.get('text', '').strip()
+            if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
+                t = block['text'].strip()
                 if t:
                     texts.append(t)
     elif isinstance(content, str) and content.strip():
