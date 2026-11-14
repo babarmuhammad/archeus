@@ -190,7 +190,7 @@ def _load(path, strict=False):
     import json
     try:
         with open(path, encoding='utf-8') as fh:
-            data = json.load(fh) or {}
+            data = json.load(fh)
         if not isinstance(data, dict):
             raise ValueError(f'{path} is not a JSON object')
         return data
