@@ -133,7 +133,10 @@ def context_warning(prof, ctx_bytes):
     if not ctx_bytes or not prof:
         return ''
     est = 10000 + ctx_bytes // 4
-    window = int(prof.get('context_tokens') or 0)
+    try:
+        window = int(prof.get('context_tokens') or 0)
+    except (TypeError, ValueError):
+        window = 0   # advisory only: a bad setting must not block the launch
     if window:
         if est > window * 0.6:
             return (f"~{est // 1000}k tokens of context against a "
@@ -149,7 +152,10 @@ def _get(base_url, path, api_key, timeout=5):
     if api_key:
         req.add_header('Authorization', f'Bearer {api_key}')
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode('utf-8', 'replace'))
+        d = json.loads(r.read().decode('utf-8', 'replace'))
+    if not isinstance(d, dict):    # every endpoint read here answers an object
+        raise ValueError(f'{path}: not a JSON object')
+    return d
 
 
 def is_reachable(base_url, api_key='', timeout=3):
@@ -166,12 +172,12 @@ def list_models(base_url, api_key=''):
         data = _get(base_url, '/v1/models', api_key)
     except Exception:
         return []
-    out = []
-    for m in (data or {}).get('data', []):
-        mid = m.get('id')
-        if mid:
-            out.append((mid, m.get('name') or mid))
-    return out
+    return [(m['id'], m.get('name') or m['id']) for m in _entries(data)]
+
+
+def _entries(d):
+    data = d.get('data')
+    return [m for m in data if isinstance(m, dict) and m.get('id')] if isinstance(data, list) else []
 
 
 def health(base_url, api_key=''):
@@ -206,7 +212,7 @@ def catalog(base_url, api_key=''):
         d = _get(base_url, '/v1/models', api_key)
     except Exception:
         return []
-    return [m for m in (d or {}).get('data', []) if m.get('id')]
+    return _entries(d)
 
 
 def usable_models(base_url, api_key=''):

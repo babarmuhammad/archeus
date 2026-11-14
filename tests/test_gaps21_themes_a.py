@@ -40,9 +40,6 @@ def _dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'themes.py:47-49 _rgb: a 3-digit hex is read as the integer 0xfff, so '
-    "'#fff' parses to (0, 15, 255) instead of (255, 255, 255), with no error"))
 def test_rgb_three_digit_hex_expands_each_digit():
     assert themes._rgb('#fff') == (255, 255, 255)
 

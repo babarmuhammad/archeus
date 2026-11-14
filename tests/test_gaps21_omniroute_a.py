@@ -61,27 +61,17 @@ def _fake_cli(monkeypatch, stdout):
     monkeypatch.setattr(proc, 'run', lambda *a, **k: done)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'omniroute.py:170 list_models: a 200 body that is a JSON array raises '
-    'AttributeError outside any try; the docstring promises [] on failure'))
 def test_list_models_non_object_body_does_not_raise(monkeypatch):
     _serve(monkeypatch, b'["x"]')
     assert isinstance(omniroute.list_models('http://127.0.0.1:1', ''), list)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'omniroute.py:209 catalog: a non-object entry in data raises AttributeError '
-    'in the filter comprehension instead of degrading like the unreachable path'))
 def test_catalog_non_object_entry_does_not_raise(monkeypatch):
     body = json.dumps({'data': [{'id': 'ok/m', 'owned_by': 'p'}, 'junk']}).encode()
     _serve(monkeypatch, body)
     assert isinstance(omniroute.catalog('http://127.0.0.1:1', ''), list)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'omniroute.py:136 context_warning: int() of a non-numeric context_tokens '
-    'raises ValueError, and prepare_launch (line 123) lets it escape as a model error; '
-    'the docstring says the advisory is returned, not raised'))
 def test_context_warning_non_numeric_window_does_not_raise():
     prof = {'context_tokens': 'abc'}
     assert isinstance(omniroute.context_warning(prof, 100), str)
