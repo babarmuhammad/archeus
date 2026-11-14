@@ -1,0 +1,87 @@
+"""`archeus memory export --project P --out FILE` (T-1072 export half, owner item 124):
+a project's CONFIRMED knowledge as one markdown file, for a person or git to read.
+
+It reads the database at the file (`connection.inspect`, as `archeus doctor` does)
+and writes only FILE. Two exports of the same rows are byte-identical: no clock,
+no path, a fixed order. Every text goes through the redaction and the home-path
+scrub that every other outbound text uses.
+"""
+
+import os
+import sqlite3
+import sys
+
+from ..infra.db import connection, rows
+from . import homes as H
+from . import redact
+from .application import queries, resources
+from .domain import entities
+
+#: sections in this order; a type with no confirmed item has no section
+ORDER = entities.KNOWLEDGE_TYPES
+FIELDS = (('id', 'id'), ('origin', 'origin'), ('observed', 'observed_at'),
+          ('supersedes', 'supersedes_id'))
+
+
+def _clean(text, homes):
+    return H.scrub_text(redact.redact(text), homes) if text else ''
+
+
+def _line(text):
+    return ' '.join(text.split())
+
+
+def render(project, items, homes):
+    """The markdown for a project view and its knowledge views (`queries.view` shape).
+    Only CONFIRMED, unpurged items are written; the rest never leave the database."""
+    live = sorted((i for i in items if i['state'] == 'CONFIRMED' and not i['purged']),
+                  key=lambda i: (ORDER.index(i['type']), i['id']))
+    out = ['# Memory of %s' % _line(_clean(project['name'], homes)), '',
+           'Project `%s`. Confirmed knowledge only: %d items.' % (project['id'], len(live)), '']
+    if not live:
+        out += ['_No confirmed knowledge for this project yet._', '']
+    kind = None
+    for i in live:
+        if i['type'] != kind:
+            kind = i['type']
+            out += ['## %s' % kind, '']
+        out += ['### %s' % _line(_clean(i['title'], homes)), '']
+        meta = [(label, i[key]) for label, key in FIELDS if i[key]]
+        if i['source_ref']:
+            meta.append(('source', '%s %s' % (i['source_ref']['kind'], i['source_ref']['id'])))
+        if i['anchors']:
+            meta.append(('anchors', ', '.join(_clean(a, homes) for a in i['anchors'])))
+        out += ['- %s: %s' % (label, value) for label, value in meta] + ['']
+        if i['text']:
+            out += [_clean(i['text'], homes).rstrip(), '']
+    return '\n'.join(out).rstrip('\n') + '\n'
+
+
+def _write(path, text):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def export(project_id, out):
+    path = connection.db_path()
+    if not os.path.isfile(path):
+        print('no Archeus database here (Core has never run); nothing was written',
+              file=sys.stderr)
+        return 1
+    conn = connection.inspect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        project = rows.get(conn, entities.Project, project_id)
+        if project is None:
+            print('no project %s; nothing was written' % project_id, file=sys.stderr)
+            return 2
+        text = render(queries.view(project), queries.list_knowledge(conn, project_id),
+                      resources.homes(conn, None, ()))
+    finally:
+        conn.close()
+    _write(out, text)
+    print('wrote %s' % out)
+    return 0

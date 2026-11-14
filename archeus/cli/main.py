@@ -26,7 +26,7 @@ from ._api import endpoints
 DEFERRED = {}
 VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pair',
          'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
-         'tui', 'gui', 'executions', 'doctor', 'wait', 'top')
+         'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory')
 
 USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 run Archeus Core in the foreground (Ctrl+C stops it);
@@ -67,6 +67,10 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
                                 (default), mission or learning pass: one table, read once
                                 (a figure nobody reported is `-`; `complete` is `no` while
                                 any row is a partial figure)
+       archeus memory export --project P --out FILE
+                                write the project's confirmed knowledge as one markdown
+                                file (read-only on the database; redacted; byte-identical
+                                on a rerun, T-1072)
        archeus terms            the provider-terms answers (ADR-0021)
        archeus terms <harness> permit|refuse [--rotation permit|refuse]
                                 answer it: may Archeus make automated headless calls on
@@ -172,6 +176,11 @@ def main(argv):
     if (verb == 'terms' and len(args) in (2, 4) and args[1] in _TERMS
             and (len(args) == 2 or (args[2] == '--rotation' and args[3] in _TERMS))):
         return terms(args[0], _TERMS[args[1]], _TERMS[args[3]] if len(args) == 4 else None)
+    if verb == 'memory' and args[:1] == ['export']:
+        opts = _flags(args[1:])
+        if opts is not None and set(opts) == {'project', 'out'}:
+            from ..core.memory_export import export
+            return export(opts['project'], opts['out'])
     if verb == 'route' and len(args) == 2 and args[0] == 'why':
         return route_why(args[1])
     if (verb == 'estop' and not args) or (verb == 'pause' and args == ['all', '--now']):
