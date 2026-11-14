@@ -124,6 +124,10 @@ def _clip(s):
     return s[:TEXT_CAP]
 
 
+def _num(v):
+    return v if isinstance(v, (int, float)) else 0
+
+
 def _blocks(content):
     """Content as a list of blocks. A user message pi (or Claude) did not have to
     structure is a plain string."""
@@ -239,18 +243,18 @@ def _claude(path, offset):
                 said = said or _clip(b.get('thinking') or '')
             elif bt == 'tool_use':
                 calls.append(b)
-        tok_in = ((use.get('input_tokens') or 0)
-                  + (use.get('cache_read_input_tokens') or 0)
-                  + (use.get('cache_creation_input_tokens') or 0))
+        tok_in = (_num(use.get('input_tokens'))
+                  + _num(use.get('cache_read_input_tokens'))
+                  + _num(use.get('cache_creation_input_tokens')))
+        tok_out = _num(use.get('output_tokens'))
         # An assistant line that is ONLY a tool_use is not a turn of its own —
         # drawing it puts a blank grey node in front of every tool call in the
         # session. A real API response always carries usage, so this drops the
         # container and never the answer.
-        if said or tok_in or use.get('output_tokens'):
+        if said or tok_in or tok_out:
             i += 1
             yield _ev(o, t, 'assistant', lane=lane, name=msg.get('model') or '',
-                      text=_clip(said), tok_in=tok_in,
-                      tok_out=use.get('output_tokens') or 0)
+                      text=_clip(said), tok_in=tok_in, tok_out=tok_out)
         for b in calls:
             name = b.get('name') or 'tool'
             i += 1
@@ -324,9 +328,9 @@ def _codex(path, offset):
                 yield _ev(o, t, 'error',
                           text=_clip(pl.get('message') or str(pl.get('error') or '')))
             elif pt == 'token_count':
-                info = pl.get('info') or {}
-                tot = info.get('total_token_usage') or {}
-                cur = {k: tot.get(k) or 0 for k in
+                info = pl.get('info')
+                tot = info.get('total_token_usage') if isinstance(info, dict) else None
+                cur = {k: _num(tot.get(k)) if isinstance(tot, dict) else 0 for k in
                        ('input_tokens', 'cached_input_tokens', 'output_tokens')}
                 if cur != prev and any(cur.values()):
                     i += 1
@@ -446,13 +450,15 @@ def _pi(path, offset):
             i += 1
             yield _ev(o, t, 'error', text=_clip(m.get('errorMessage') or 'error'))
         else:
-            tok_in = (use.get('input') or 0) + (use.get('cacheRead') or 0) + (use.get('cacheWrite') or 0)
-            tok_out = use.get('output') or 0
-            # same rule as _claude: a tool-only message is drawn only for the tokens it spent
-            if role == 'user' or (role == 'assistant' and (said or tok_in or tok_out)):
+            tok_in = _num(use.get('input')) + _num(use.get('cacheRead')) + _num(use.get('cacheWrite'))
+            tok_out = _num(use.get('output'))
+            text = _clip(said)
+            # same rules as _claude: an empty user turn is no prompt, and a tool-only message
+            # is drawn only for the tokens it spent
+            if (role == 'user' and text) or (role == 'assistant' and (said or tok_in or tok_out)):
                 i += 1
                 yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
-                          name=m.get('model') or '', text=_clip(said),
+                          name=m.get('model') or '', text=text,
                           tok_in=tok_in, tok_out=tok_out)
 
 
@@ -474,12 +480,18 @@ def build_events(path, *, harness='claude', limit=None, offset=0):
 def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     """(new events, next offset) — what a follow poll asks for.
 
-    Re-READS the file from the start, because the one reader takes an object
-    offset rather than a byte offset; it never re-emits and never materialises,
-    which is the property that actually matters. Same contract `transcript.page`
-    has carried since it was written.
+    Re-READS the file from the start: a result after the offset pairs with a call
+    before it, and only a full pass holds that call's state. Events at or before
+    the offset are dropped. A batch ends on an object boundary, so the next offset
+    never splits one object's events between two polls.
     """
-    out = list(build_events(path, harness=harness, limit=limit, offset=offset))
+    out = []
+    for e in build_events(path, harness=harness):
+        if e['o'] <= offset:
+            continue
+        if out and len(out) >= limit and e['o'] != out[-1]['o']:
+            break
+        out.append(e)
     return out, (out[-1]['o'] if out else offset)
 
 
