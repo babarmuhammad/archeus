@@ -132,9 +132,6 @@ def test_payload_shape_and_headers(monkeypatch):
     assert req.get_header('User-agent') == ix.UA
 
 
-@pytest.mark.skip(reason='PREMISE: transport errors escape main(). submit() catches only '
-                         'HTTPError (tools/indexnow.py:101); URLError from :74 or urls_for at :83 '
-                         'skips the second host. Reachable only with network failure at submit time.')
 def test_transport_error_does_not_abort_other_host(monkeypatch):
     monkeypatch.setattr(ix, '_get', _fake_get())
     h1, h2 = ix.HOSTS

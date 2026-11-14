@@ -44,15 +44,11 @@ def test_front_matter_only_at_the_top():
     assert mh._strip_front_matter('---\ntitle: x\n---\nbody\n---\nrule') == 'body\n---\nrule'
 
 
-@pytest.mark.xfail(strict=True, reason='tools/mkdocs_hooks.py:79 [*_`]{1,3} deletes every '
-                   'underscore, so identifiers lose them; its own comment says emphasis, code spans')
 def test_underscores_in_identifiers_survive():
     assert mh._plain('Set CLAUDE_CONFIG_DIR and MAX_THINKING_TOKENS.') == \
         'Set CLAUDE_CONFIG_DIR and MAX_THINKING_TOKENS.'
 
 
-@pytest.mark.xfail(strict=True, reason='tools/mkdocs_hooks.py:78 attr_list rule eats braces inside '
-                   'a fence, against the _plain docstring (lines 89-90): fences are unwrapped, not dropped')
 def test_fenced_json_survives():
     assert mh._plain('Run this:\n\n```json\n{"hooks": {"a": 1}}\n```') == \
         'Run this: {"hooks": {"a": 1}}'
