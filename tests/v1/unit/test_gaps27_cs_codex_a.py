@@ -99,7 +99,7 @@ def test_truncated_and_garbage_lines_do_not_stop_the_count(home, tmp_path):
     """codex.py:172-179 counts event_msg turns; transcripts.py:51-54 skips a
     line that does not parse. A cut-off last line or junk between turns must
     neither stop the scan nor be counted."""
-    roll = _write(str(tmp_path / 'r.jsonl'), [
+    roll = _write(os.path.join(home, 'sessions', 'r.jsonl'), [
         _msg('user_message'),
         _msg('agent_message'),
         '{"timestamp": "x", "type": "event_msg", "payload": {"type": "user_mes',
@@ -117,7 +117,7 @@ def test_bom_and_crlf_rollout_counts_every_turn(home, tmp_path):
     """codex.py:172 reads through transcripts.iter_json, which strips a BOM from
     the first line (transcripts.py:48) after the prefilter. A Windows-written
     rollout with BOM and CRLF must count both turns."""
-    roll = _write(str(tmp_path / 'r.jsonl'),
+    roll = _write(os.path.join(home, 'sessions', 'r.jsonl'),
                   [_msg('user_message'), _msg('agent_message')],
                   bom=True, eol='\r\n')
     cwd = str(tmp_path / 'proj')
@@ -258,11 +258,6 @@ def test_fold_non_dict_info_is_a_no_op():
     assert s['usage_by_model'] == {}
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/codex.py:245-246 _split does '
-                          'arithmetic on token fields with no type check, so a '
-                          'numeric string raises TypeError out of fold(); '
-                          'sessions.py:186 has no guard around fold')
 def test_fold_numeric_strings_in_token_count_are_tolerated():
     """A token count written as a string is the wrong type, but fold runs once
     per record with no guard (sessions.py:186-187), so one such record must not
@@ -275,10 +270,6 @@ def test_fold_numeric_strings_in_token_count_are_tolerated():
     assert s['usage_by_model']['m']['in'] == 100
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/codex.py:224 calls .strip() on '
-                          'the user_message text without a str check; an int '
-                          'message raises AttributeError out of fold()')
 def test_fold_non_string_user_message_is_tolerated():
     """A user_message whose message is not a string is malformed. The stats
     fold must skip it and keep counting, the same way a malformed line is
@@ -291,11 +282,6 @@ def test_fold_non_string_user_message_is_tolerated():
 
 # --- index and session id: codex.py:43-157 -------------------------------
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/codex.py:143 does arithmetic on '
-                          'updated_at_ms from the index with no type check; a '
-                          'text value raises TypeError out of scan(), while '
-                          'codex.py:51-53 says an unknown shape reads as empty')
 def test_index_text_timestamp_does_not_raise(home, tmp_path):
     """codex.py:51-53 declares the index is another program's file, and a
     shape this version does not know must read as "no sessions" rather than an
@@ -355,10 +341,6 @@ def test_session_id_is_only_a_query_parameter(home, tmp_path):
     assert seen == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:146 and codex.py:172 '
-                          'open the index rollout_path with no containment under '
-                          'the Codex home; a path outside it is read and counted')
 def test_rollout_outside_home_is_not_opened(home, tmp_path):
     """codex.py:146 hands `rollout_path` from the index straight to _count
     (codex.py:172), which opens it. The index belongs to Codex and the
@@ -372,11 +354,6 @@ def test_rollout_outside_home_is_not_opened(home, tmp_path):
     assert codex.scan(_folder(home, cwd))[0][3] == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:146 and codex.py:172 '
-                          'pass a device-name rollout_path to the opener; '
-                          'on Windows an open of CON or NUL reads a console or '
-                          'the null device rather than a rollout')
 def test_device_name_rollout_path_is_not_opened(home, tmp_path):
     """Device names are the case containment must catch: on Windows a relative
     `CON` or `NUL` is a device, not a file under the home. A spy on
@@ -474,11 +451,6 @@ def test_config_model_wrong_shapes_read_as_no_model(home, text):
     assert codex.models(home) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:706 splits on \'\\n[\', '
-                          'so a file that opens with a section header is not '
-                          'split and a profile model is read as the top-level '
-                          'default')
 def test_config_model_file_opening_with_a_section_is_not_top_level(home):
     """TOML puts every top-level key before the first section, so a file that
     starts with `[profiles.p]` has no top-level model at all. The split at
@@ -489,11 +461,6 @@ def test_config_model_file_opening_with_a_section_is_not_top_level(home):
     assert codex.models(home) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:699-707 reads with '
-                          "encoding='utf-8' and no BOM strip, and the regex at "
-                          'codex.py:707 starts with \\s*, which does not match '
-                          'U+FEFF; a BOM-prefixed config.toml loses its model')
 def test_config_model_with_bom_is_read(home):
     """A Windows editor can write config.toml with a UTF-8 BOM. The TOML spec
     lets a reader skip it, and this file is written by Codex on Windows, so the
@@ -563,11 +530,6 @@ def test_mcp_list_non_json_non_list_or_failed_is_empty(monkeypatch, home, stdout
     assert codex.mcp_list(home) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/codex.py:596 calls .get on the '
-                          'transport without a dict check; a row whose transport '
-                          'is a string raises AttributeError and empties the list '
-                          'of every other server too')
 def test_mcp_list_non_dict_transport_does_not_raise(monkeypatch, home):
     """Rows are checked as dicts (codex.py:594), but the transport inside one
     row is not. A string transport is a shape the CLI should not emit, and the
@@ -580,10 +542,6 @@ def test_mcp_list_non_dict_transport_does_not_raise(monkeypatch, home):
     assert [r['name'] for r in out] == ['bad', 'ok']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:603 calls list() on '
-                          'args, so a string args value splits into characters '
-                          'instead of being kept as one argument')
 def test_mcp_list_string_args_stay_one_argument(monkeypatch, home):
     """A string where a list of arguments belongs must not be split into single
     characters, because that is a different command line from the one codex
@@ -607,11 +565,6 @@ def test_mcp_remove_refuses_option_and_separator_names(monkeypatch, home):
     assert ok is True and calls == [['codex-fake', 'mcp', 'remove', '--', 'x' * 64]]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:612 and codex.py:620 '
-                          'use re.match with $, which also matches before a '
-                          'trailing newline, so "name\\n" passes validation and '
-                          'reaches the CLI')
 def test_mcp_remove_name_with_trailing_newline_is_refused(monkeypatch, home):
     """The validation exists so a wire value cannot reach the CLI as a name it
     was not meant to be. A trailing newline is not a name character, so the
@@ -655,11 +608,6 @@ def test_rate_limits_non_dict_window_is_ignored(home):
     assert codex.rate_limits(home) == [('session', 3.0, '')]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:426 clamps NaN to 0.0 '
-                          '(max(0.0, min(nan, 100.0)) is 0.0), so an unknown '
-                          'percentage renders as an empty bar; codex.py:447-450 '
-                          'says no recorded value must not look like 0% used')
 def test_rate_limits_nan_percent_is_not_zero_percent(home):
     """json.loads accepts a bare NaN. A window whose used_percent is NaN has no
     known value, and the docstring at codex.py:447-450 says that must not be

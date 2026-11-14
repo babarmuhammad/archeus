@@ -21,6 +21,7 @@ has locked is a normal Tuesday, not an error worth showing.
 """
 
 import glob
+import math
 import os
 import sqlite3
 
@@ -61,11 +62,30 @@ def _rows(home, where='', args=()):
         try:
             cur = con.execute(
                 'SELECT %s FROM threads %s' % (', '.join(_COLS), where), args)
-            return [dict(zip(_COLS, r)) for r in cur.fetchall()]
+            rows = []
+            for r in cur.fetchall():
+                d = dict(zip(_COLS, r))
+                for k in ('updated_at_ms', 'created_at_ms'):
+                    if not isinstance(d[k], (int, float)):
+                        d[k] = None
+                rows.append(d)
+            return rows
         finally:
             con.close()
     except Exception:
         return []
+
+
+def _under_home(home, p):
+    """The index is another program's file, so its rollout_path is contained
+    under the home before it is opened; a device name resolves outside it."""
+    if not home or not p:
+        return False
+    try:
+        root = os.path.normcase(os.path.realpath(home))
+        return os.path.commonpath([root, os.path.normcase(os.path.realpath(p))]) == root
+    except ValueError:
+        return False
 
 
 def real_cwd(cwd):
@@ -142,8 +162,9 @@ def scan(folder, archived=False):
             continue
         mtime = (r['updated_at_ms'] or r['created_at_ms'] or 0) / 1000.0
         preview = (r['preview'] or r['first_user_message'] or '').strip()
+        path = r['rollout_path']
         out.append((mtime, r['id'], preview[:200].replace('\n', ' '),
-                    _count(r['rollout_path'])))
+                    _count(path) if _under_home(home, path) else 0))
     out.sort(reverse=True)
     return out
 
@@ -221,7 +242,8 @@ def fold(obj, s):
         if t in ('user_message', 'agent_message'):
             s['count'] += 1
         if t == 'user_message':
-            txt = (p.get('message') or '').strip()
+            msg = p.get('message')
+            txt = msg.strip() if isinstance(msg, str) else ''
             if _is_headless(txt):
                 s['headless'] = True
             elif txt:
@@ -240,11 +262,18 @@ def fold(obj, s):
 #: `cache_create` stays 0 rather than being invented out of the difference.
 #: `reasoning_output_tokens` is a subset of `output_tokens`, not a sibling, so
 #: adding it would count the thinking twice.
+def _tok(v):
+    try:
+        return max(0, int(float(v)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def _split(u):
     u = u or {}
-    cr = u.get('cached_input_tokens') or 0
-    return {'in': max(0, (u.get('input_tokens') or 0) - cr),
-            'out': u.get('output_tokens') or 0,
+    cr = _tok(u.get('cached_input_tokens'))
+    return {'in': max(0, _tok(u.get('input_tokens')) - cr),
+            'out': _tok(u.get('output_tokens')),
             'cache_read': cr, 'cache_create': 0}
 
 
@@ -423,9 +452,12 @@ def _rl_window(d):
     if pct is None:
         return None
     try:
-        pct = max(0.0, min(float(pct), 100.0))
+        pct = float(pct)
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(pct):
+        return None
+    pct = max(0.0, min(pct, 100.0))
     mins = d.get('window_minutes') or d.get('window_duration_mins') or 0
     try:
         mins = int(mins)
@@ -593,14 +625,17 @@ def mcp_list(home=None):
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):
             continue
-        t = row.get('transport') or {}
+        t = row.get('transport')
+        if not isinstance(t, dict):
+            t = {}
+        a = t.get('args') or []
         out.append({
             'name': row.get('name') or '',
             'enabled': bool(row.get('enabled')),
             'why': row.get('disabled_reason') or '',
             'kind': t.get('type') or '',
             'command': t.get('command') or t.get('url') or '',
-            'args': list(t.get('args') or []),
+            'args': [a] if isinstance(a, str) else list(a),
             'env_keys': sorted((t.get('env') or {}).keys()),
         })
     return out
@@ -609,7 +644,7 @@ def mcp_list(home=None):
 #: an MCP server name archeus will pass to `codex mcp remove`. Validated at the
 #: SINK rather than trusted from the wire, the lesson `_managed_path_ok` carries:
 #: the argv-list form stops a shell, and this stops the name being an option.
-_NAME_RE = r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+_NAME_RE = r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z'
 
 
 def mcp_remove(name, home=None):
@@ -697,12 +732,12 @@ def _config_model(home):
     import re
     try:
         with open(os.path.join(home or '', 'config.toml'),
-                  encoding='utf-8', errors='ignore') as f:
+                  encoding='utf-8-sig', errors='ignore') as f:
             head = f.read(65536)
     except OSError:
         return ''
     # top-level only: a `[profiles.x]` section may name its own model, and that
     # one is not what a bare `codex` run uses
-    top = head.split('\n[', 1)[0]
+    top = ('\n' + head).split('\n[', 1)[0]
     m = re.search(r'(?m)^\s*model\s*=\s*["\']([^"\']+)["\']', top)
     return m.group(1) if m else ''
