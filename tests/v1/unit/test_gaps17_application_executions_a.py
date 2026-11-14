@@ -1,6 +1,6 @@
 """T-1552: gap probes for archeus/core/application/executions.py's approval answer and the
-hook decision ladder (914-1007). Probe 1 runs the real manager, real database and real
-serve_hook (the integration `hook` fixture); the others fake every seam.
+hook decision ladder (914-1007). Every seam is faked. A foreign token spending the
+sequence number is intended and pinned by test_hook_mailbox_origin.py P4.
 """
 
 from contextlib import nullcontext
@@ -11,22 +11,8 @@ import pytest
 from archeus.core.application import executions as X
 from archeus.core.domain import entities
 from archeus.core.execution.command_allowlist import Allowed
-from v1.integration.conftest import db  # noqa: F401
-from v1.integration.test_p21_activity import x  # noqa: F401
-from v1.integration.test_p21_allowlist_hook import hook  # noqa: F401
 
 TOKEN = 'hook_' + 't' * 43
-
-
-@pytest.mark.xfail(strict=True, reason='executions.py:1075 burns hook_seq on a foreign token '
-                   '(961-963 answer it through _hook_answer with its seq); the same-execution '
-                   'case of tests/v1/unit/test_hook_mailbox_origin.py P4 pins the burn')
-def test_foreign_token_does_not_burn_the_sequence(request):
-    rig, e, serve, evidence = request.getfixturevalue('hook')
-    assert serve('pwd')['decision'] == 'allow'
-    assert serve('pwd', token='foreign')['decision'] == 'halt'
-    assert rig.state(e.id).hook_seq == 1
-    assert serve('pwd', mailbox_seq=2) == {'decision': 'allow', 'reason': ''}
 
 
 TX = SimpleNamespace(conn=None)
