@@ -454,6 +454,8 @@ def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
     # so every prompt inflated `hits` for entities Claude never saw — and
     # `hits*2` is a term in the eviction score.
     included = getattr(render_context, 'last_included', None) or []
+    if text == _HEADER:
+        text, toks = '', 0
     if log and text and included:
         _log_hits(project_path, proj_folder, included)
     return {'text': text, 'tokens': toks, 'items': list(included),
@@ -508,7 +510,7 @@ def estimate_surfaces(project_path, proj_folder, settings):
             if nm.startswith('archeus-mem-'):
                 p = os.path.join(rules_dir, nm)
                 try:
-                    txt = open(p, encoding='utf-8', errors='ignore').read()
+                    txt = open(p, encoding='utf-8-sig', errors='ignore').read()
                 except OSError:
                     continue
                 unit, glob, scoped = _rule_frontmatter(txt)

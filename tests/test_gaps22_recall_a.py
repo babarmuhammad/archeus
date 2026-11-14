@@ -37,9 +37,6 @@ def _retrieve(monkeypatch, mem, query, budget=600):
     return recall.retrieve('/unused', None, query, budget, log=False)
 
 
-@pytest.mark.xfail(strict=True, reason="recall.py:442-460 reports empty=False when "
-                   "render_context emitted only the header and no fact fit; recall.py:419 "
-                   "is the only path that sets empty for a retrieval")
 def test_a_budget_too_small_for_any_fact_reports_empty(monkeypatch):
     mem = _mem(_ent('Store', 'keeps the transcript rows for the store module'))
     r = _retrieve(monkeypatch, mem, 'store transcript rows', budget=1)
@@ -47,9 +44,6 @@ def test_a_budget_too_small_for_any_fact_reports_empty(monkeypatch):
     assert r['empty'] is True
 
 
-@pytest.mark.xfail(strict=True, reason="recall.py:511 reads rule files without utf-8-sig, so "
-                   "a BOM from a Windows editor hides the frontmatter; plugins.py:137 already "
-                   "reads its JSON with utf-8-sig")
 def test_a_bom_prefixed_rule_file_keeps_its_frontmatter(monkeypatch, tmp_path):
     rules = tmp_path / '.claude' / 'rules'
     rules.mkdir(parents=True)

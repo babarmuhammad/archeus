@@ -44,16 +44,11 @@ def review(monkeypatch, tmp_path):
     return rec
 
 
-@pytest.mark.xfail(strict=True, reason="plugins.py:173 calls .items() on a list-shaped "
-                   "'plugins' value and raises AttributeError; the module says it reads "
-                   "both files defensively")
 def test_list_shaped_plugins_value_is_an_empty_inventory(tmp_path):
     cfg = _acct(tmp_path, {'version': 2, 'plugins': [{'p@m': [{'scope': 'user'}]}]})
     assert plugins.installed(cfg) == []
 
 
-@pytest.mark.xfail(strict=True, reason="plugins.py:176-177 calls e.get on a string entry "
-                   "and raises AttributeError, so one bad entry hides every good row")
 def test_a_string_entry_does_not_hide_the_good_rows(tmp_path):
     cfg = _acct(tmp_path, {'version': 2, 'plugins': {
         'p@m': ['oops', {'scope': 'user', 'installPath': '/a'}]}})
@@ -68,9 +63,6 @@ def test_a_single_dict_entry_is_one_row(tmp_path):
         ('p@m', 'user', '1.0', '/a')]
 
 
-@pytest.mark.xfail(strict=True, reason="plugins.py:199 and 221 join '' onto the working "
-                   "directory, so a row with no installPath reports whatever skills/ or "
-                   ".mcp.json is in the cwd")
 def test_an_empty_install_path_reads_nothing_from_the_working_directory(tmp_path, monkeypatch):
     (tmp_path / 'skills' / 'x').mkdir(parents=True)
     (tmp_path / 'skills' / 'x' / 'SKILL.md').write_text('x', encoding='utf-8')

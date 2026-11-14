@@ -169,12 +169,13 @@ def installed(cfg_dir=None):
     to find out.
     """
     raw = _read_json(os.path.join(plugins_dir(cfg_dir), 'installed_plugins.json'), {})
+    plugs = raw.get('plugins') if isinstance(raw, dict) else None
     out = []
-    for key, entries in ((raw.get('plugins') or {}).items()
-                         if isinstance(raw, dict) else []):
+    for key, entries in (plugs.items() if isinstance(plugs, dict) else []):
         name, _, mkt = str(key).partition('@')
         for e in (entries if isinstance(entries, list) else [entries]):
-            e = e or {}
+            if not isinstance(e, dict):
+                continue
             out.append({
                 'key': key, 'name': name, 'marketplace': mkt,
                 'scope': e.get('scope', ''),
@@ -194,9 +195,11 @@ def contents(install_path):
     directory is the truth, and provenance is only useful if it matches what is
     really on disk.
     """
+    if not install_path:
+        return {}
     out = {}
     for folder, kind in KINDS:
-        d = os.path.join(install_path or '', folder)
+        d = os.path.join(install_path, folder)
         if not os.path.isdir(d):
             continue
         names = []
@@ -218,7 +221,7 @@ def contents(install_path):
             continue
         if names:
             out[kind] = names
-    if os.path.isfile(os.path.join(install_path or '', '.mcp.json')):
+    if os.path.isfile(os.path.join(install_path, '.mcp.json')):
         out['mcp'] = ['(mcp servers)']
     return out
 
