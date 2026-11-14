@@ -150,10 +150,6 @@ def test_the_default_workspace_is_the_one_whose_repositories_conflict(tmp_path, 
 
 # ── create_project: the roots the project keeps (world.py:84) ─────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: archeus/core/application/world.py:84 tuple(root_paths) reads '
-                          'the iterable after world.py:74 list() consumed it, so a one-shot '
-                          'iterable of roots is saved as an empty tuple')
 def test_a_one_shot_iterable_of_roots_is_saved_as_the_requested_roots(tmp_path, monkeypatch):
     monkeypatch.setattr(W.inspection, 'discover', lambda roots: [(r, 'repo') for r in roots])
     tx = FakeTx()
