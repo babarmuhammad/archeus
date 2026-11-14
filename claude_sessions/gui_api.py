@@ -1105,7 +1105,8 @@ def api_tags_set(q, body):
     tags[body['sid']] = body.get('tags', [])
     if not tags[body['sid']]:
         tags.pop(body['sid'], None)
-    save_tags(folder, tags)
+    if not save_tags(folder, tags):
+        return {'ok': False, 'error': 'tags.json is unreadable; tags not saved'}
     return {'ok': True}
 
 
