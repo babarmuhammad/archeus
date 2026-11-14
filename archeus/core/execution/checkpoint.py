@@ -18,6 +18,8 @@ manager reads the stream) as plain data:
     context_insufficient  the no-progress guard's reason (ADR-0047 §5), when it fired
 """
 
+import re
+
 from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
 from ...infra.eventlog import outbox
@@ -84,7 +86,8 @@ def derive(tx, *, actor, execution, facts=None, context_package_id=None):
     steps = []
     if plan is not None:
         for r in sorted(rows.where(tx.conn, entities.Task, plan_id=plan.id),
-                        key=lambda r: r.entity.key):
+                        key=lambda r: [int(s) if s.isdigit() else s
+                                       for s in re.split(r'(\d+)', r.entity.key)]):
             steps.append('%s %s: %s' % (r.entity.key, r.entity.title, r.entity.state))
     problems = ['%s: %s' % (ev.payload.get('decision'), ev.payload.get('reason'))
                 for ev in _hooks(tx.conn, e.id)
