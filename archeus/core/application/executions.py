@@ -430,7 +430,7 @@ def record_progress(tx, *, actor, execution_id, offset, events=0, lines=(), usag
     from ..homes import cut_safe
     from . import resources
     last, size, homes = [], 0, None
-    for line in list(lines)[-EVENT_LINES:]:
+    for line in reversed(list(lines)[-EVENT_LINES:]):        # the newest lines win the cap
         if len(line) > LINE_CAP:
             homes = homes or resources.bound_homes(tx.conn, tx.live)
             line = cut_safe(line, homes, LINE_CAP)
@@ -438,6 +438,7 @@ def record_progress(tx, *, actor, execution_id, offset, events=0, lines=(), usag
             break
         last.append(line)
         size += len(line)
+    last.reverse()
     _event(tx, 'execution.progress', e, actor, {'offset': offset, 'events': events,
                                                 'last': last, 'usage': got.get('usage')})
     return {'execution_id': e.id, 'offset': offset}
@@ -1057,7 +1058,7 @@ def _label(a):
         return a.chip_host
     if a.argv is None:                       # a harness tool (Read, Write, WebSearch ...)
         if a.action_class in ('read', 'write_repo'):
-            return 'a file outside the workspace' if re.match(r'(/|[A-Za-z]:)', a.target or '') \
+            return 'a file outside the workspace' if re.match(r'([/\\]|[A-Za-z]:)', a.target or '') \
                 else 'a file in the workspace'
         if a.action_class == 'web':
             return 'search' if a.target == 'search' else ''

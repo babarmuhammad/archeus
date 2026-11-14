@@ -111,15 +111,11 @@ def test_label_names_the_tool_and_verb_and_never_an_argument(action, label):
     assert X._label(action) == label
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: executions.py:1060 a backslash-rooted UNC path is not matched as absolute, so it is labelled in the workspace')
 def test_label_puts_a_backslash_rooted_path_outside_the_workspace():
     got = X._label(_action(action_class='read', target='\\\\server\\share\\notes.txt'))
     assert got == 'a file outside the workspace'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: executions.py:433-439 the byte cap keeps the oldest of the last 20 lines and drops the newest')
 def test_progress_event_keeps_the_newest_output_when_the_byte_cap_bites(monkeypatch):
     lines = ['line %02d ' % i + 'x' * 140 for i in range(20)]
     events = []
