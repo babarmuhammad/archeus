@@ -251,7 +251,8 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
             for block in content if isinstance(content, list) else ():
                 if (isinstance(block, dict) and block.get('type') == 'tool_use'
                         and block.get('name') == 'Bash'):
-                    cmd = (block.get('input') or {}).get('command')
+                    inp = block.get('input')
+                    cmd = inp.get('command') if isinstance(inp, dict) else None
                     words = cmd.split() if isinstance(cmd, str) else []
                     word = words[0].lower() if words else ''
                     # a token run as a command (`sk-...`) passes the character test

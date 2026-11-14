@@ -72,8 +72,8 @@ def merge_deny(project_path, patterns):
     """Merge deny patterns into <project>/.claude/settings.json →
     permissions.deny (create keys as needed, dedupe, preserve everything
     else). Returns (added, already_present), or None when the existing file
-    is not a JSON object or its permissions.deny is not a list: nothing is
-    written then, so the user's content is never replaced."""
+    is not a JSON object, its permissions.deny is not a list, or the write
+    failed: nothing is written then, so the user's content is never replaced."""
     sp = os.path.join(os.path.abspath(project_path), '.claude', 'settings.json')
     data = {}
     if os.path.exists(sp):
@@ -97,8 +97,8 @@ def merge_deny(project_path, patterns):
         else:
             deny.append(pat)
             added += 1
-    if added:
-        _c.write_json_atomic(sp, data)
+    if added and not _c.write_json_atomic(sp, data):
+        return None
     return added, existed
 
 
@@ -134,7 +134,7 @@ def deny_rules_screen(project_path, project_name):
         return
     merged = merge_deny(project_path, [p for p, _ in found])
     if merged is None:
-        flash("settings.json is not a plain JSON object: left unchanged", ok=False, secs=2.4)
+        flash("settings.json not written (not a plain JSON object, or the write failed): left unchanged", ok=False, secs=2.4)
         return
     added, existed = merged
     flash(f"Deny rules: {added} added, {existed} already present", ok=True, secs=1.8)

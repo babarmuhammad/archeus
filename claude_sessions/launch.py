@@ -36,7 +36,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     # window is a decision, not a preference to be second-guessed.
     from . import rotate
     cfgdir = opts.get('cfgdir') or rotate.elect()
-    proj_folder = store.project_folder(cfgdir, encoded_name) if encoded_name else None
+    proj_folder = store.project_folder(_c.resolve_config_dir(cfgdir), encoded_name) if encoded_name else None
 
     # Pins the home explicitly — overriding any ambient one archeus itself was
     # launched under — and pops the key that would shadow that home's login.
@@ -55,7 +55,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     env.update(otel_env(settings))
     extra = read_extra_paths(proj_folder)
     if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
+        env['PATH'] = os.pathsep.join(extra + [env.get('PATH', '')])
 
     if choice == 'terminal':
         return None, env, proj_folder
@@ -76,7 +76,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     opts.setdefault('add_dirs',
                     [x for x in load_add_dirs(proj_folder) if os.path.isdir(x)])
     _sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
-    if _sp and os.path.exists(_sp):
+    if _sp and os.path.isfile(_sp):
         opts.setdefault('system_prompt_file', _sp)
     d = _harnesses.of(cfgdir)
     if d['id'] != _harnesses.DEFAULT:
@@ -103,7 +103,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     if opts.get('max_thinking'):
         env['MAX_THINKING_TOKENS'] = str(opts['max_thinking'])
     if opts.get('subagent_model'):
-        env['CLAUDE_CODE_SUBAGENT_MODEL'] = opts['subagent_model']
+        env['CLAUDE_CODE_SUBAGENT_MODEL'] = str(opts['subagent_model'])
 
     from .checkpoints import _PLAIN_SID
     rid = None
@@ -132,7 +132,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     # 'new' → no extra args
 
     if opts['effort']:
-        args += ['--effort', opts['effort']]
+        args += ['--effort', _value('effort', opts['effort'])]
     # Routed session: merge this PROFILE's env overrides + use the picked model.
     # The profile is resolved from the id the picker chose, never from whatever
     # is globally active — two sessions may be running on two backends.
@@ -183,15 +183,16 @@ def build_launch_command(path, encoded_name, choice, opts):
     perm = effective_perm(opts['perm'], provider_model or opts['model'],
                           provider_model)
     if perm:
-        args += ['--permission-mode', perm]
+        args += ['--permission-mode', _value('permission mode', perm)]
     # Model fallback chain for an overloaded primary. Unrelated to failover.py,
     # which retries a DIFFERENT free-tier model through archeus's own proxy;
     # this is Claude Code's own retry against the Anthropic API.
-    fbs = [m for m in (settings.get('launch_fallback_models') or []) if m]
+    fb = settings.get('launch_fallback_models') or []
+    fbs = [m for m in ([fb] if isinstance(fb, str) else fb) if m]
     if fbs:
         args += ['--fallback-model', ','.join(fbs)]
     if settings.get('launch_autocompact'):
-        args += ['--autocompact', settings['launch_autocompact']]
+        args += ['--autocompact', str(settings['launch_autocompact'])]
     if opts.get('agent'):
         args += ['--agent', _value('agent', opts['agent'])]
     # Selected library agents are NOT passed inline (--agents JSON overruns the

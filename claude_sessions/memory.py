@@ -1452,7 +1452,7 @@ def _consolidate(mem):
             e['modules'] = [m for m in [f"{e.get('repo')}/{e.get('module')}"] if m]
             merged[key] = e
             continue
-        cur['rank'] = cur.get('rank', 0) + e.get('rank', 0)
+        cur['rank'] = _number(cur.get('rank')) + _number(e.get('rank'))
         cur['source_files'] = sorted(set((cur.get('source_files') or [])
                                          + (e.get('source_files') or [])))[:6]
         u = f"{e.get('repo')}/{e.get('module')}"
@@ -1489,7 +1489,7 @@ def _consolidate(mem):
     room = max(0, cap - len(pinned))
     evicted = []
     if len(reg) > room:
-        reg.sort(key=lambda e: (e.get('rank', 0) + e.get('hits', 0) * 2,
+        reg.sort(key=lambda e: (_number(e.get('rank')) + _number(e.get('hits')) * 2,
                                 len(e.get('summary', ''))), reverse=True)
         evicted = [e.get('name', '') for e in reg[room:]]
         reg = reg[:room]
@@ -1779,8 +1779,8 @@ def build_digest_micro(mem, max_tokens=250):
                    + (f", {sum(1 for e in lessons if e.get('status') == 'pinned')} pinned"
                       if any(e.get('status') == 'pinned' for e in lessons) else ''))
         for e in sorted(lessons, key=lambda e: (e.get('status') != 'pinned',
-                                                -(e.get('confidence') or 0),
-                                                -(e.get('hits') or 0)))[:3]:
+                                                -_number(e.get('confidence')),
+                                                -_number(e.get('hits'))))[:3]:
             s = _clip(e.get('summary'), 95)
             out.append(f"  · {e.get('name', '')}" + (f" — {s}" if s else ''))
     # How the modules actually depend on each other. `module_edges` is derived

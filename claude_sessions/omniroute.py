@@ -126,8 +126,15 @@ def prepare_launch(model, prof, ctx_bytes=0):
 
 
 def _without_userinfo(url):
-    parts = urllib.parse.urlsplit(url or '')
-    return parts._replace(netloc=parts.netloc.rpartition('@')[2]).geturl()
+    url = url or ''
+    if '//' not in url:
+        head, sep, rest = url.partition('/')
+        return head.rpartition('@')[2] + sep + rest
+    try:
+        parts = urllib.parse.urlsplit(url)
+        return parts._replace(netloc=parts.netloc.rpartition('@')[2]).geturl()
+    except ValueError:
+        return '(invalid URL)'
 
 
 def context_warning(prof, ctx_bytes):
@@ -273,7 +280,8 @@ def classify_models(entries, h):
     locked = {lk['model'] for lk in (h or {}).get('lockouts', []) if lk['model']}
     usable, autos, excluded = [], [], {}
     for m in entries or []:
-        mid, owner = m['id'], (m.get('owned_by') or '')
+        mid, owner = m['id'], m.get('owned_by')
+        owner = owner if isinstance(owner, str) else ''
         if owner == 'combo' or mid.startswith('auto/'):
             autos.append(mid)
             continue
@@ -383,8 +391,10 @@ def save_dead(results, clear=False):
     cur = {} if clear else {}
     if not clear and os.path.isfile(p):
         try:
-            with open(p, encoding='utf-8') as f:
+            with open(p, encoding='utf-8-sig') as f:
                 cur = json.load(f)
+        except OSError:
+            return
         except Exception:
             cur = {}
         if not isinstance(cur, dict):
@@ -586,12 +596,12 @@ def test_live(base_url, model=None, api_key='', timeout=30):
     model = model or AUTO_MODEL
     body = json.dumps({'model': model, 'max_tokens': 8,
                        'messages': [{'role': 'user', 'content': 'hi'}]}).encode('utf-8')
-    req = urllib.request.Request(
-        (base_url or '').rstrip('/') + '/v1/messages', data=body, method='POST',
-        headers={'Content-Type': 'application/json'})
-    if api_key:
-        req.add_header('Authorization', f'Bearer {api_key}')
     try:
+        req = urllib.request.Request(
+            (base_url or '').rstrip('/') + '/v1/messages', data=body, method='POST',
+            headers={'Content-Type': 'application/json'})
+        if api_key:
+            req.add_header('Authorization', f'Bearer {api_key}')
         with urllib.request.urlopen(req, timeout=timeout) as r:
             used = r.headers.get('x-omniroute-model', model)
             provider = r.headers.get('x-omniroute-provider', '')
