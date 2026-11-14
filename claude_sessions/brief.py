@@ -13,9 +13,13 @@ the lesson this codebase already learned from the recall hook's counters.
 """
 
 import os
+import re
 import subprocess
 
+from archeus.core.redact import redact
+
 from . import memory
+from .render import clean
 
 #: where a work-scan's findings live in the graph dict
 SCAN_KEY = 'work_scan'
@@ -28,9 +32,10 @@ def work_suggestions(project_path, proj_folder):
     """[(priority_str, text)] ranked next-steps. Pure local."""
     out = []
     mem = memory.load_memory(project_path, proj_folder)
+    ents = [e for e in mem.get('entities', []) if isinstance(e, dict)]
 
     # 1. unresolved error_fix lessons → likely recurring pain
-    fixes = [e for e in mem.get('entities', [])
+    fixes = [e for e in ents
              if e.get('type') == 'lesson' and e.get('kind') == 'error_fix'
              and e.get('status') in ('approved', 'pinned')]
     for l in fixes[:3]:
@@ -47,11 +52,12 @@ def work_suggestions(project_path, proj_folder):
 
     # 3. most-connected modules (graph rank) → the project's backbone
     mods = {}
-    for e in mem.get('entities', []):
+    for e in ents:
         if e.get('type') == 'lesson':
             continue
         u = f"{e.get('repo')}/{e.get('module')}"
-        mods[u] = max(mods.get(u, 0), e.get('rank', 0))
+        r = e.get('rank', 0)
+        mods[u] = max(mods.get(u, 0), r if isinstance(r, (int, float)) else 0)
     top = sorted(mods.items(), key=lambda kv: -kv[1])[:3]
     for u, r in top:
         if r > 0:
@@ -187,14 +193,14 @@ def _untested_items(project_path, cap=3):
     if not os.path.isdir(tests_dir):
         return []
     have = set()
-    for p in glob.glob(os.path.join(tests_dir, 'test_*.py')):
+    for p in glob.glob(os.path.join(glob.escape(tests_dir), 'test_*.py')):
         have.add(os.path.basename(p)[5:-3])
     if not have:
         return []
     missing = []
-    for pkg in sorted(glob.glob(os.path.join(project_path, '*', '__init__.py'))):
+    for pkg in sorted(glob.glob(os.path.join(glob.escape(project_path), '*', '__init__.py'))):
         d = os.path.dirname(pkg)
-        for p in sorted(glob.glob(os.path.join(d, '*.py'))):
+        for p in sorted(glob.glob(os.path.join(glob.escape(d), '*.py'))):
             nm = os.path.basename(p)[:-3]
             if nm.startswith('_'):
                 continue
@@ -215,7 +221,7 @@ def stored_scan(mem):
     rec = (mem or {}).get(SCAN_KEY) or {}
     gone = set(rec.get('dismissed') or [])
     return [i for i in (rec.get('items') or [])
-            if i.get('text') and i['text'] not in gone]
+            if isinstance(i, dict) and i.get('text') and i['text'] not in gone]
 
 
 def scan_age(mem):
@@ -234,9 +240,10 @@ def scan_prompt(project_path, mem):
     from .repos import _git
     ents = [e for e in (mem.get('entities') or []) if e.get('type') != 'lesson']
     ents.sort(key=lambda e: -(e.get('rank', 0)))
-    graph = '\n'.join(f"- {e.get('name')} ({e.get('type')}, {e.get('module')}): "
-                      f"{(e.get('summary') or '')[:150]}" for e in ents[:40])
-    lessons = '\n'.join(f"- {e.get('summary', '')[:180]}"
+    graph = '\n'.join(f"- {str(e.get('name'))[:150]} ({e.get('type')}, "
+                      f"{str(e.get('module'))[:150]}): "
+                      f"{redact(e.get('summary') or '')[:150]}" for e in ents[:40])
+    lessons = '\n'.join(f"- {redact(e.get('summary') or '')[:180]}"
                         for e in (mem.get('entities') or [])
                         if e.get('type') == 'lesson')[:2000]
     stat = (_git(['diff', '--stat', 'HEAD~5', '--'], project_path) or '')[:1500]
@@ -270,7 +277,7 @@ def parse_scan(text):
         if '|' not in line:
             continue
         kind, _, msg = line.partition('|')
-        kind, msg = kind.strip().strip('`').lower(), msg.strip()
+        kind, msg = clean(kind).strip().strip('`').lower(), clean(msg).strip()
         if len(msg) < 12:
             continue
         out.append({'kind': kind if kind in SCAN_KINDS else 'idea',
@@ -330,7 +337,7 @@ def _last_session_stamp(project_path):
         for line in reversed(open(p, encoding='utf-8-sig', errors='ignore').read().splitlines()):
             # "## 2026-07-05 14:30 — <sid>"; a bare "## " is skipped for the older stamp
             words = line[3:].split('—')[0].split() if line.startswith('## ') else ()
-            if words:
+            if words and re.fullmatch(r'\d{4}-\d{2}-\d{2}', words[0]):
                 return words[0]
     except Exception:
         pass
@@ -388,8 +395,11 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
         if hit and hit[0] > time.time():
             return hit[1]
 
+    failed = []
+
     def _done(result):
-        _diff_cache[key] = (time.time() + _DIFF_TTL, result)
+        if not failed:
+            _diff_cache[key] = (time.time() + _DIFF_TTL, result)
         return result
 
     since = _last_session_stamp(project_path)
@@ -401,7 +411,10 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
     from .repos import _git as _repo_git
 
     def _git(cwd, args):
-        return (_repo_git(args, cwd, timeout=8) or '').strip()
+        out = _repo_git(args, cwd, timeout=8)
+        if out is None:
+            failed.append(cwd)
+        return (out or '').strip()
 
     root = os.path.abspath(project_path)
     out = []
@@ -415,7 +428,7 @@ def session_diff_rows(project_path, proj_folder, refresh=False):
         out.append({
             'label': label if (len(repos) > 1 or repo != root) else '',
             'path': repo,
-            'commits': commits.splitlines()[:10] if commits else [],
+            'commits': [c[:110] for c in commits.splitlines()[:10]],
             'dirty': len(dirty.splitlines()) if dirty else 0,
         })
     if not out:
