@@ -102,9 +102,20 @@ def _skills_of(cfgdir):
     return {os.path.basename(sd): sd for _n, _desc, sd in skills.list_skills(d)}
 
 
+def _md_text(path, encoding):
+    """None when the file cannot be read, so one locked CLAUDE.md is not an
+    error for every account."""
+    try:
+        with open(path, encoding=encoding, errors='ignore') as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def _state(name, cfgdir, quarantine=True):
     from . import statusline
     md = _c.global_claude_md_for(cfgdir)
+    text = _md_text(md, 'utf-8-sig')
     return {
         'name': name, 'dir': cfgdir,
         'marketplaces': _marketplaces_of(cfgdir),
@@ -114,8 +125,7 @@ def _state(name, cfgdir, quarantine=True):
         'agents': _agents_of(cfgdir),
         'skills': _skills_of(cfgdir),
         'statusline': statusline.is_installed(cfgdir),
-        'claude_md': os.path.isfile(md) and bool(
-            open(md, encoding='utf-8-sig', errors='ignore').read().strip()),
+        'claude_md': bool(text and text.strip()),
         'claude_md_path': md,
     }
 
@@ -285,17 +295,24 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if fn not in u_agents:
                 step(name, 'agents', '%s (source no longer exists)' % fn, False)
                 continue
-            dest_dir = os.path.join(cfgdir or _c.config_dir, 'agents')
-            os.makedirs(dest_dir, exist_ok=True)
+            dest = os.path.join(cfgdir or _c.config_dir, 'agents', fn)
+            if os.path.lexists(dest):
+                step(name, 'agents', '%s (already exists, left as is)' % fn, False)
+                continue
             try:
-                shutil.copyfile(u_agents[fn], os.path.join(dest_dir, fn))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(u_agents[fn], dest)
                 step(name, 'agents', fn, True)
             except OSError as e:
                 step(name, 'agents', '%s: %s' % (fn, e), False)
 
         for sk in (m['skills'] if 'skills' in want else []):
             from . import skills as skills_mod
-            dest = skills_mod.install_skill(u_skills[sk], skills_mod.personal_dir(cfgdir))
+            root = skills_mod.personal_dir(cfgdir)
+            if os.path.lexists(os.path.join(root, sk)):
+                step(name, 'skills', '%s (already exists, left as is)' % sk, False)
+                continue
+            dest = skills_mod.install_skill(u_skills[sk], root)
             step(name, 'skills', sk if dest else '%s: copy failed' % sk, bool(dest))
 
         if 'claude_md' in want and m['claude_md'] and union_md:
@@ -303,7 +320,10 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if os.path.exists(target):
                 step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
                 continue
-            text = open(union_md, encoding='utf-8', errors='ignore').read()
+            text = _md_text(union_md, 'utf-8')
+            if text is None:
+                step(name, 'claude_md', '%s (could not be read)' % os.path.basename(union_md), False)
+                continue
             ok = _c.write_atomic(target, text)
             step(name, 'claude_md', os.path.basename(union_md), ok)
 

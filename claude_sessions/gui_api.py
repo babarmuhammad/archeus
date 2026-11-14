@@ -1836,7 +1836,15 @@ def api_agent_read(q, body):
 
 def api_agent_create(q, body):
     from .agents import write_agent, user_agents_dir, project_agents_dir, _slug
-    d = project_agents_dir(body['path']) if body.get('scope') == 'project' else user_agents_dir()
+    name = body.get('name')
+    if not isinstance(name, str) or not name.strip():
+        raise BadRequest('name must be a non-empty string')
+    if body.get('scope') == 'project':
+        if not os.path.isabs(body.get('path') or ''):
+            raise BadRequest('scope=project needs an absolute project path')
+        d = project_agents_dir(body['path'])
+    else:
+        d = user_agents_dir()
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, f"{_slug(body['name'])}.md")
     # `category` is archeus's own frontmatter key — Claude Code ignores what
@@ -2590,14 +2598,16 @@ def api_memory_auto_set(q, body):
     s = load_settings()
     enc = body.get('enc', '')
     if enc:
-        s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = \
-            bool(body.get('auto'))
+        if not isinstance(body.get('auto'), bool):
+            raise BadRequest('auto must be true or false')
+        s.setdefault('project_defaults', {}).setdefault(enc, {})['auto_memory'] = body['auto']
     if 'interval' in body:
         try:
             s['auto_memory_interval'] = max(60, int(body['interval']))
         except (TypeError, ValueError):
             pass
-    save_settings(s)
+    if not save_settings(s):
+        return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
 
 
@@ -3039,11 +3049,17 @@ def api_loop_md_set(q, body):
     p = _loop_md_path(body.get('scope', 'project'), body.get('path', ''),
                       body.get('cfgdir'))
     text = body.get('text', '')
+    if not isinstance(text, str):
+        raise BadRequest('text must be a string')
     if not text.strip() and os.path.isfile(p):
-        os.remove(p)
+        try:
+            os.remove(p)
+        except OSError as e:
+            return {'ok': False, 'error': str(e)}
         return {'ok': True, 'file': p, 'removed': True}
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    _c.write_atomic(p, text)
+    if not _c.write_atomic(p, text):
+        return {'ok': False, 'error': 'could not write %s' % p}
     return {'ok': True, 'file': p}
 
 
@@ -3150,7 +3166,10 @@ def api_extra_paths_set(q, body):
     from .sessions import save_extra_paths
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    save_extra_paths(folder, [p.strip() for p in body.get('paths', []) if p.strip()])
+    paths = body.get('paths', [])
+    if not isinstance(paths, list):
+        raise BadRequest('paths must be a list')
+    save_extra_paths(folder, [p.strip() for p in paths if p.strip()])
     return {'ok': True}
 
 
@@ -3163,7 +3182,11 @@ def api_add_dirs_set(q, body):
     from .sessions import save_add_dirs
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    save_add_dirs(folder, [d.strip() for d in body.get('dirs', []) if d.strip()])
+    dirs = body.get('dirs', [])
+    if not isinstance(dirs, list):
+        raise BadRequest('dirs must be a list')
+    if not save_add_dirs(folder, [d.strip() for d in dirs if d.strip()]):
+        return {'ok': False, 'error': 'add-dirs.txt could not be written'}
     return {'ok': True}
 
 

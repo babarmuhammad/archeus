@@ -27,6 +27,7 @@ Four things worth knowing before changing this:
   unchanged. Nothing here can empty the launch picker.
 """
 
+import http.client
 import json
 import os
 import re
@@ -90,6 +91,18 @@ def family(model_id):
     return '-'.join(out)
 
 
+def _num(v, kind=int):
+    """A cache or API number, or 0 when it is not one."""
+    try:
+        return kind(v or 0)
+    except (TypeError, ValueError):
+        return kind()
+
+
+def _pin(v):
+    return v.strip() if isinstance(v, str) else ''
+
+
 def _token():
     """Claude Code's OAuth access token for the active account, or ''."""
     from . import usage
@@ -109,8 +122,8 @@ def _row(m):
         'display': str(m.get('display_name') or ''),
         'created': str(m.get('created_at') or ''),
         'family': family(mid),
-        'context': int(m.get('max_input_tokens') or 0),
-        'max_out': int(m.get('max_tokens') or 0),
+        'context': _num(m.get('max_input_tokens')),
+        'max_out': _num(m.get('max_tokens')),
         'efforts': [k for k in ('low', 'medium', 'high', 'xhigh', 'max')
                     if (eff.get(k) or {}).get('supported')],
     }
@@ -125,8 +138,10 @@ def fetch(refresh=False):
     uses, and for the same reason: a stale answer with a note beats an empty one.
     """
     cached = jsonstore.load(_cache_path(), {})
+    if isinstance(cached, dict) and not isinstance(cached.get('models'), list):
+        cached = {}
     fresh = (isinstance(cached, dict) and cached.get('models')
-             and time.time() - float(cached.get('fetched') or 0) < CATALOG_TTL)
+             and time.time() - _num(cached.get('fetched'), float) < CATALOG_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
     keep = dict(cached) if isinstance(cached, dict) else {}
@@ -145,7 +160,9 @@ def fetch(refresh=False):
         })
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
+        if not isinstance(doc, dict):
+            raise ValueError('the catalogue is not a JSON object')
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         return dict(keep, error=str(e)[:200])
     rows = [_row(m) for m in (doc.get('data') or []) if isinstance(m, dict)]
     rows = [r for r in rows if r['id']]
@@ -160,7 +177,8 @@ def fetch(refresh=False):
 def catalogue():
     """The cached catalogue, or {} — a pure disk read, safe on any path."""
     c = jsonstore.load(_cache_path(), {})
-    return c if isinstance(c, dict) and c.get('models') else {}
+    ok = isinstance(c, dict) and isinstance(c.get('models'), list) and c['models']
+    return c if ok else {}
 
 
 def all_models():
@@ -186,11 +204,11 @@ def _pins():
     pins = []
     for key in ('default_model', 'plan_model', 'exec_model', 'extract_model',
                 'default_subagent_model', 'review_model'):
-        mid = (s.get(key) or '').strip()
+        mid = _pin(s.get(key))
         if mid:
             pins.append((key, mid))
     for enc, d in (s.get('project_defaults') or {}).items():
-        mid = ((d or {}).get('model') or '').strip() if isinstance(d, dict) else ''
+        mid = _pin((d or {}).get('model')) if isinstance(d, dict) else ''
         if mid:
             pins.append(('project %s' % enc, mid))
     return pins
@@ -213,7 +231,7 @@ def retired_pins():
         return []
     seen, out = set(), []
     for _where, mid in _pins():
-        if mid in have or mid in seen:
+        if alias(mid) in have or mid in seen:
             continue
         seen.add(mid)
         out.append(mid)
@@ -275,7 +293,7 @@ def status():
     """
     c = catalogue()
     rows = list(c.get('models') or [])
-    fetched = float(c.get('fetched') or 0)
+    fetched = _num(c.get('fetched'), float)
     return {
         'count': len(rows),
         'families': len({r.get('family') for r in rows if r.get('family')}),

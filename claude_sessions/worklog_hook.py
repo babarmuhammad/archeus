@@ -42,8 +42,8 @@ def _enabled_for(cwd):
 
 
 def _capture(cwd, data):
-    tp = data.get('transcript_path') or ''
-    if not tp or not os.path.isfile(tp):
+    tp = data.get('transcript_path')
+    if not isinstance(tp, str) or not os.path.isfile(tp):
         return 0
     from claude_sessions import worklog
     worklog.capture_session(cwd, data.get('session_id', ''), tp)
@@ -73,7 +73,8 @@ def main():
     if os.environ.get('ARCHEUS_EXECUTION_ID'):
         return 0
     try:
-        data = json.load(sys.stdin)
+        raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
+        data = json.loads(raw.decode('utf-8-sig'))
     except Exception:
         return 0
     if not isinstance(data, dict):
