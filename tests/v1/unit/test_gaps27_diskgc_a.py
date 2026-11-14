@@ -105,10 +105,6 @@ def test_a_file_symlink_pointing_outside_is_refused_on_apply(tmp_path, acct):
     assert r['applied'] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diskgc.py:118-122 and :143-147 - '
-                          '_stat follows the link, so an outside target is counted as '
-                          'reclaimable bytes and files that _remove will refuse to delete')
 def test_an_old_symlink_to_an_outside_file_is_not_reported_as_reclaimable(tmp_path, acct):
     """Leans on diskgc.py:143-147 (size and count taken from the followed stat) and
     :155-162 (the same path is refused at removal). Dry run should report only what a
@@ -167,11 +163,6 @@ def test_a_trailing_separator_on_the_account_still_removes_its_own_files(acct):
     assert not old.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diskgc.py:184-191 and :134 - _subdirs '
-                          'accepts a project alias that resolves inside the same '
-                          'projects/ folder, so _prune_transcripts walks and counts its '
-                          'transcripts a second time')
 def test_a_project_folder_alias_inside_the_account_counts_each_transcript_once(acct):
     """Leans on diskgc.py:184-191 (a child whose realpath has the same parent is
     accepted) and :134-147 (every accepted folder's .jsonl files are counted). The gaps6a
@@ -240,10 +231,6 @@ def test_a_nan_retention_value_falls_back_to_the_default(acct):
     assert diskgc.policy_days(str(acct)) == diskgc.DEFAULT_DAYS
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError,
-                   reason='defect: claude_sessions/diskgc.py:41-44 - int(inf) raises '
-                          'OverflowError, which the except clause (TypeError, ValueError) '
-                          'does not catch, so a settings.json holding Infinity aborts the sweep')
 def test_an_infinite_retention_value_falls_back_to_the_default(acct):
     """Leans on diskgc.py:41-44. json.loads accepts the Infinity token, so the value
     reaches int() unchanged. The gaps6a premise is that unusable values fall back to
@@ -265,11 +252,6 @@ def test_a_referenced_session_snapshot_folder_is_protected_in_every_store(acct):
     assert not stale.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/diskgc.py:91 and :81 - a dry run reads '
-                          'through jsonstore.load, which moves a corrupt tags.json or '
-                          'last-session.json aside (jsonstore.py:75-86), so the preview '
-                          'changes the account')
 def test_a_dry_run_does_not_move_a_corrupt_state_file_aside(acct):
     """Leans on diskgc.py:47-55 (run is a dry run unless apply=True) and :88-92 (the
     tags read). The module docstring promises that a dry run deletes nothing and
