@@ -44,10 +44,6 @@ def _cfg(tmp_path):
     return str(cfg)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:172 _load returns non-object JSON unchecked and current() (:184-187) "
-    "calls .get on it: a hand-edited settings.json holding [1], 42 or \"text\" raises "
-    "AttributeError instead of falling back to 'default'"))
 @pytest.mark.parametrize('body', ['[1]', '42', '"text"'])
 def test_non_object_settings_json_falls_back_to_default(tmp_path, body):
     cfg = _cfg(tmp_path)
@@ -55,10 +51,6 @@ def test_non_object_settings_json_falls_back_to_default(tmp_path, body):
     assert outputstyles.current(None, cfg) == 'default'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:118 opens the style with encoding='utf-8', so a UTF-8 byte-order mark "
-    "(what Windows PowerShell 5.1 -Encoding utf8 writes) stays in the text and the frontmatter "
-    "regex at :103 never matches: the name falls back to the file stem"))
 def test_style_saved_with_a_byte_order_mark_keeps_its_frontmatter(tmp_path):
     path = tmp_path / 'bommed.md'
     path.write_bytes(b'\xef\xbb\xbf---\nname: Bommed\ndescription: Saved on Windows\n---\n\nbody\n')
@@ -67,10 +59,6 @@ def test_style_saved_with_a_byte_order_mark_keeps_its_frontmatter(tmp_path):
     assert parsed['description'] == 'Saved on Windows'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:237-240 read() looks for '<slugified listed name>.md' only, while "
-    "listing() (:141-155) shows the frontmatter name: a style named Reviewer in notes.md is "
-    "listed but read() falls through to the built-in starter body"))
 def test_read_returns_a_custom_style_by_its_listed_name(tmp_path):
     proj = _proj(tmp_path)
     cfg = _cfg(tmp_path)
@@ -80,9 +68,6 @@ def test_read_returns_a_custom_style_by_its_listed_name(tmp_path):
     assert outputstyles.read('Reviewer', proj, cfg) == 'Custom body.'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:302-303 delete() removes '<slugified listed name>.md' only: a style "
-    "listed as Reviewer from notes.md answers 'Reviewer not found' and the file stays"))
 def test_delete_removes_a_custom_style_by_its_listed_name(tmp_path):
     proj = _proj(tmp_path)
     cfg = _cfg(tmp_path)

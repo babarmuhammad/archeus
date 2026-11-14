@@ -215,7 +215,7 @@ def _claude(path, offset):
                     i += 1
                     yield _ev(o, t, 'result' if ok else 'error', lane=lane,
                               ref=i - call[0] if call else None,
-                              dur=round(t - call[1], 3) if call and t else None,
+                              dur=max(0, round(t - call[1], 3)) if call and t else None,
                               text=_clip(_result_text(obj, b)))
                 elif b.get('type') == 'text':
                     said += _said(b.get('text'))
@@ -445,7 +445,7 @@ def _pi(path, offset):
         if m.get('stopReason') == 'error' or m.get('errorMessage'):
             i += 1
             yield _ev(o, t, 'error', text=_clip(m.get('errorMessage') or 'error'))
-        elif role in ('user', 'assistant'):
+        elif role == 'user' or (role == 'assistant' and said):
             i += 1
             yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
                       name=m.get('model') or '', text=_clip(said),

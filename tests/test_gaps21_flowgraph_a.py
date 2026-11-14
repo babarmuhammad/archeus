@@ -72,9 +72,6 @@ def test_a_failed_tool_result_is_an_error_event_pointing_back_at_its_call(tmp_pa
     assert err['text'] == 'exit 2'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "flowgraph.py:218 subtracts the call time from the result time with no floor: a result "
-    "stamped before its call (clock step, reordered lines) reports dur=-3.0"))
 def test_a_result_stamped_before_its_call_never_reports_a_negative_duration(tmp_path):
     p = _write(tmp_path / 's.jsonl', [
         {'type': 'assistant', 'uuid': 'a1', 'timestamp': _ts(5), 'message': {
@@ -172,10 +169,6 @@ def test_a_pi_tool_result_pairs_with_its_call_by_id(tmp_path):
     assert _call_at(evs, res)['target'] == 'a.py'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "flowgraph.py:416-454 _pi yields an assistant row for every message, including one whose "
-    "only content is a toolCall, so a blank node sits in front of each pi tool call; the Claude "
-    "parser drops that container at :245-249 for the same reason"))
 def test_a_pi_tool_only_message_draws_no_blank_assistant_node(tmp_path):
     p = _write(tmp_path / 'pi.jsonl', [
         {'type': 'message', 'id': 'm1', 'timestamp': _ts(1), 'message': {

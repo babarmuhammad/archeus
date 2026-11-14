@@ -115,7 +115,7 @@ def _dirs(project_path=None, cfgdir=None):
 
 def _parse(path):
     try:
-        with open(path, encoding='utf-8', errors='replace') as fh:
+        with open(path, encoding='utf-8-sig', errors='replace') as fh:
             text = fh.read()
     except OSError:
         return None
@@ -135,11 +135,8 @@ def _parse(path):
             'lines': body.count('\n') + 1}
 
 
-def listing(project_path=None, cfgdir=None):
-    """Built-ins plus every custom style, with the active one marked."""
-    active = current(project_path, cfgdir)
-    styles = [{'name': n, 'description': d, 'file': '', 'builtin': True,
-               'scope': 'built-in', 'lines': 0} for n, d in BUILTIN]
+def _custom(project_path=None, cfgdir=None):
+    """[(scope, parsed)] for every custom style file, in listing order."""
     for scope, d in _dirs(project_path, cfgdir):
         try:
             names = sorted(os.listdir(d))
@@ -150,13 +147,37 @@ def listing(project_path=None, cfgdir=None):
                 continue
             s = _parse(os.path.join(d, fn))
             if s:
-                s.pop('body', None)
-                s.update(builtin=False, scope=scope)
-                styles.append(s)
+                yield scope, s
+
+
+def listing(project_path=None, cfgdir=None):
+    """Built-ins plus every custom style, with the active one marked."""
+    active = current(project_path, cfgdir)
+    styles = [{'name': n, 'description': d, 'file': '', 'builtin': True,
+               'scope': 'built-in', 'lines': 0} for n, d in BUILTIN]
+    for scope, s in _custom(project_path, cfgdir):
+        s.pop('body', None)
+        s.update(builtin=False, scope=scope)
+        styles.append(s)
     hits = [s for s in styles if s['name'] == active]
     for s in styles:
         s['active'] = bool(hits) and s is hits[-1]  # project rows come last and win
     return styles
+
+
+def _find(name, project_path=None, cfgdir=None):
+    """File behind a custom style: the one the listing shows under `name`
+    (project wins), else the file named after it."""
+    hits = [s['file'] for _scope, s in _custom(project_path, cfgdir) if s['name'] == name]
+    if hits:
+        return hits[-1]
+    slug = _slug(name)
+    for _scope, d in reversed(_dirs(project_path, cfgdir)):
+        for fn in (f'{slug}.md', f'{slug.lower()}.md'):
+            p = os.path.join(d, fn)
+            if os.path.isfile(p):
+                return p
+    return None
 
 
 def _settings_path(project_path=None, cfgdir=None):
@@ -169,7 +190,10 @@ def _load(path, strict=False):
     import json
     try:
         with open(path, encoding='utf-8') as fh:
-            return json.load(fh) or {}
+            data = json.load(fh) or {}
+        if not isinstance(data, dict):
+            raise ValueError(f'{path} is not a JSON object')
+        return data
     except FileNotFoundError:
         return {}
     except Exception:
@@ -234,14 +258,10 @@ def read(name, project_path=None, cfgdir=None):
     It used to return '' for anything not on disk, and every built-in is not on
     disk, so `view` rendered "(empty)" on the three styles most people have and
     read as a dead button."""
-    slug = _slug(name)
-    for _scope, d in reversed(_dirs(project_path, cfgdir)):
-        for fn in (f'{slug}.md', f'{slug.lower()}.md'):
-            p = os.path.join(d, fn)
-            if os.path.isfile(p):
-                s = _parse(p)
-                if s:
-                    return s['body']
+    p = _find(name, project_path, cfgdir)
+    s = _parse(p) if p else None
+    if s:
+        return s['body']
     for s in STARTERS:
         if s['name'].lower() == (name or '').lower():
             return s['body']
@@ -298,13 +318,11 @@ def delete(name, project_path=None, cfgdir=None):
     """Remove a custom style. Built-ins are not on disk and cannot go."""
     if _builtin(name):
         return False, f'{name} ships with Claude Code — nothing to delete'
-    slug = _slug(name)
-    for _scope, d in reversed(_dirs(project_path, cfgdir)):
-        p = os.path.join(d, f'{slug}.md')
-        if os.path.isfile(p):
-            try:
-                os.remove(p)
-            except OSError as e:
-                return False, str(e)
-            return True, f'Deleted {name}'
-    return False, f'{name} not found'
+    p = _find(name, project_path, cfgdir)
+    if not p:
+        return False, f'{name} not found'
+    try:
+        os.remove(p)
+    except OSError as e:
+        return False, str(e)
+    return True, f'Deleted {name}'
