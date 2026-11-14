@@ -155,11 +155,7 @@ def test_a_hostile_or_dot_led_name_writes_one_plain_file_in_the_agents_dir(
     assert os.listdir(agents_dir) == [base]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:120-122 _slug returns a Windows reserved device '
-                      'name as the stem, so write_agent_raw writes device CON/COM1/... '
-                      '(not a file) on Windows')
-@pytest.mark.parametrize('name', ['CON', 'prn', 'aux', 'NUL', 'Com1', 'lpt9'])
+@pytest.mark.parametrize('name',['CON', 'prn', 'aux', 'NUL', 'Com1', 'lpt9'])
 def test_a_windows_device_name_is_not_used_as_an_agent_file_stem(name):
     """agents.py:120-122 — pure string check, the same on every OS. A stem in
     RESERVED becomes `<stem>.md`, which Windows still resolves to the device."""
@@ -179,10 +175,6 @@ def test_an_unreadable_agent_is_listed_by_its_stem_and_never_raises(monkeypatch,
     assert [(n, d, m) for n, d, m, _p in listed] == [('reviewer', '', '')], listed
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:876-879 apply_descriptions_dir writes back an '
-                      'agent parse_agent could not read (:41 returns ({}, "")), so the '
-                      'name and body are lost')
 def test_an_unreadable_agent_is_not_rewritten_by_a_description_pass(monkeypatch, tmp_path):
     """agents.py:865-879 — parse_agent returns ({}, '') for a file it cannot read
     (:41), then apply_descriptions_dir sets description and writes the file back
@@ -217,10 +209,6 @@ def test_write_agent_raw_does_not_silently_replace_an_existing_user_agent(monkey
 
 
 @pytest.mark.parametrize('routed', [False, True])
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:699 and :706 write through a symlink that '
-                      'sits at a manifest-named path, so the copy overwrites the link '
-                      'target outside the project')
 def test_a_managed_name_that_is_a_symlink_does_not_write_outside(monkeypatch, tmp_path, routed):
     """agents.py:599-709 — the manifest lists reviewer.md, so the name counts as
     archeus's own and the copy overwrites it (:699/:706 open or copyfile the path).
@@ -346,10 +334,6 @@ def test_writing_the_index_with_no_agents_twice_removes_nothing_and_does_not_rai
     assert not (proj / '.claude' / agents.AGENT_INDEX).exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:152-161 builds menu labels from the raw '
-                      'description and name, so OSC/BEL/CSI bytes reach the terminal '
-                      '(render.row keeps them on unselected rows)')
 def test_a_hostile_description_does_not_put_control_bytes_in_a_menu_label(monkeypatch, tmp_path):
     """agents.py:152-161 — view_agent_file runs _inert on file text (:386), but the
     category list does not. An OSC 52 clipboard write in a description reaches the
@@ -368,9 +352,6 @@ def test_a_hostile_description_does_not_put_control_bytes_in_a_menu_label(monkey
     assert not any(c in l for l in labels for c in ('\x1b]', '\x07', '\x9b')), labels
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:411 puts the raw frontmatter name into the '
-                      'detail menu label, so ESC sequences in it reach the terminal')
 def test_a_hostile_name_does_not_put_control_bytes_in_the_detail_menu(monkeypatch, tmp_path):
     """agents.py:408-411 — the detail screen prints `Name :` from the file's own
     frontmatter with no inert step, unlike the pager at :386."""
@@ -389,10 +370,6 @@ def test_a_hostile_name_does_not_put_control_bytes_in_the_detail_menu(monkeypatc
     assert not any(c in l for l in labels for c in ('\x1b]', '\x07', '\x9b')), labels
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: agents.py:388 opens the file as strict UTF-8, while the '
-                      'listing that shows it (:39) ignores undecodable bytes, so a '
-                      'listed agent cannot be viewed')
 def test_a_listed_agent_with_a_non_utf8_byte_can_still_be_viewed(monkeypatch, tmp_path):
     """agents.py:382-388 vs :39 — parse_agent reads with errors='ignore' and lists the
     file; view_agent_file reads strictly and flashes 'Read failed' instead."""

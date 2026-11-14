@@ -14,6 +14,7 @@ from .ui import (menu, text_input, flash, pause, confirm, multiselect,
 from . import config as _c
 from . import render
 from . import skillscan
+from .store import _DEVICE_NAMES
 
 # Tools a subagent can be granted (Claude Code built-ins). '' frontmatter
 # (omit the field) inherits all tools.
@@ -118,7 +119,8 @@ def installed_categories():
 
 
 def _slug(name):
-    return re.sub(r'[^a-z0-9-]+', '-', name.lower()).strip('-') or 'agent'
+    stem = re.sub(r'[^a-z0-9-]+', '-', name.lower()).strip('-') or 'agent'
+    return stem + '-agent' if stem.upper() in _DEVICE_NAMES else stem
 
 
 # ── agents menu ──────────────────────────────────────────────
@@ -154,9 +156,9 @@ def _category_browse(category, project_path):
         agents = list_library_agents(category)
         items = []
         for name, desc, model, path in agents:
-            tail = f"  {_c.C_DIM}{render.trunc(desc, 44)}{_c.C_RESET}" if desc else ''
-            mtag = f"  {_c.C_DIM}[{model}]{_c.C_RESET}" if model else ''
-            items.append((f"{name}{mtag}{tail}", f'agent:{path}'))
+            tail = f"  {_c.C_DIM}{render.trunc(render.clean(desc), 44)}{_c.C_RESET}" if desc else ''
+            mtag = f"  {_c.C_DIM}[{render.clean(model)}]{_c.C_RESET}" if model else ''
+            items.append((f"{render.clean(name)}{mtag}{tail}", f'agent:{path}'))
         if not agents:
             items.append((f"{_c.C_DIM}(empty category){_c.C_RESET}", None))
         sel = menu(items, f"AGENTS  /  {category}")
@@ -385,7 +387,7 @@ def view_agent_file(path):
         flash("Agent file not found", ok=False, secs=1.2)
         return
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8', errors='replace') as f:
             text = f.read()
     except Exception as e:
         flash(f"Read failed: {e}", ok=False, secs=1.4)
@@ -407,6 +409,7 @@ def view_agent_file(path):
 
 def _agent_detail(path):
     meta, body = parse_agent(path)
+    meta = {k: render.clean(v) for k, v in meta.items()}
     items = [
         (f"Name   :  {meta.get('name', '?')}", None),
         (f"Tools  :  {meta.get('tools', '(all)')}", None),
@@ -415,7 +418,7 @@ def _agent_detail(path):
         ('📝  Edit in editor', 'edit'),
         ('🗑  Delete', 'delete'),
     ]
-    sel = menu(items, f"AGENT  /  {meta.get('name', os.path.basename(path))}")
+    sel = menu(items, f"AGENT  /  {meta.get('name', render.clean(os.path.basename(path)))}")
     if sel == 'edit':
         open_in_editor(path)
     elif sel == 'delete':
@@ -589,6 +592,16 @@ def write_agents_json_tempfile(refs):
 _MANIFEST = '.archeus-managed.json'
 
 
+def _own_file(path, root):
+    # the manifest sits in the project, so it can name a link or hard link that points elsewhere
+    real_root = os.path.realpath(root)
+    try:
+        inside = os.path.commonpath([os.path.realpath(path), real_root]) == real_root
+    except ValueError:
+        return False
+    return inside and (not os.path.lexists(path) or os.lstat(path).st_nlink == 1)
+
+
 def _managed_name(fn):
     """A manifest entry is a bare agent file name. The manifest sits in the
     project, so its entries are data a repository can forge."""
@@ -685,6 +698,8 @@ def sync_project_agents(project_path, refs, routed=None):
         new = fn not in managed
         try:
             dest_path = os.path.join(dest, fn)
+            if not _own_file(dest_path, dest):
+                continue
             if routed:
                 content = open(src, encoding='utf-8').read()
                 # Remove model: line from YAML frontmatter between --- fences
@@ -875,6 +890,8 @@ def apply_descriptions_dir(agents_dir, new_by_name):
         if not new or new == desc:
             continue
         meta, body = parse_agent(path)
+        if not (meta or body):
+            continue
         meta['description'] = new
         if write_agent(path, meta, body):
             done.append(name)
