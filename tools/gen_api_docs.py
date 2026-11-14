@@ -262,7 +262,12 @@ def render_v1_py_client():
            '', '',
            'def _path(r_path, id_=None):',
            "    head, _, tail = r_path.partition('{id}')",
-           "    return head + quote(id_, safe='') + tail if _ else r_path",
+           "    if not _:",
+           "        return r_path",
+           # quote leaves '.' alone, so an id of '.' or '..' would be a dot segment the
+           # server resolves away; a dot-only segment is encoded as %2E per dot instead.
+           "    seg = id_.replace('.', '%2E') if id_ and not id_.strip('.') else quote(id_, safe='')",
+           "    return head + seg + tail",
            '', '',
            'class endpoints:',
            '    """One builder per route, named after its handler."""']
