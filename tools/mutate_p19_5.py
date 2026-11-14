@@ -283,8 +283,8 @@ MUTATIONS = [
      '      opaque:')],
      [HALO_E2E]),
     ('N32', 'the halo cleared while the stream is down', [(GV,
-     "import { store, useRead, useReads, type Snapshot } from '../data/cache';",
-     "import { store, useConn, useRead, useReads, type Snapshot } from '../data/cache';"), (GV,
+     "import { store, useRead, useReads, type Snapshot } from '../data/cache.ts';",
+     "import { store, useConn, useRead, useReads, type Snapshot } from '../data/cache.ts';"), (GV,
      "  const halo = useMemo(() => haloed(model, (m, s) => present(m, s).cls === 'active'), [model]);",
      "  const conn = useConn();\n"
      "  const halo = useMemo(() => (conn.conn === 'reconnecting' ? new Set<string>() : haloed(model, (m, s) => present(m, s).cls === 'active')), [model, conn]);")],
@@ -333,8 +333,8 @@ MUTATIONS = [
      "markerTarget(t, f.id), f.id, now,", "markerTarget(t, f.id), (f.id ?? 0) + now + Math.random(), now,")],
      [MARKER_E2E]),
     ('N47', 'a reconnect (a new connection generation) forgets what was presented', [(CACHE,
-     "import { CoreError } from '../api/transport';",
-     "import { CoreError } from '../api/transport';\nimport { timeline } from '../state/timeline';"), (CACHE,
+     "import { CoreError } from '../api/transport.ts';",
+     "import { CoreError } from '../api/transport.ts';\nimport { timeline } from '../state/timeline.ts';"), (CACHE,
      'if (this.conn.gen !== before.gen) this.invalidateAll();',
      'if (this.conn.gen !== before.gen) {\n        this.invalidateAll();\n'
      '        (timeline as unknown as { seen: Map<string, number> }).seen.clear();\n      }')],
