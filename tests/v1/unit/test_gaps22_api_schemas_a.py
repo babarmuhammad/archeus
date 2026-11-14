@@ -114,10 +114,6 @@ def test_an_integer_inside_a_request_array_item_takes_no_float_bool_or_string(es
     schemas.validate(ok, schemas.EDIT_PLAN)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/domain/shapes.py:_text takes any float inside an open object, so NaN and '
-    'Infinity pass the request boundary; RFC 8259 has no such number, and server.py:402 '
-    'json.loads accepts them by default'))
 @pytest.mark.parametrize('value', [float('nan'), float('inf'), float('-inf')],
                          ids=['nan', 'inf', 'neg-inf'])
 def test_a_non_finite_number_is_refused_inside_an_open_object(value):
