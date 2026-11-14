@@ -393,7 +393,7 @@ def add_marketplace(source, cfgdir=None):
     option position. Neither needs a shell to be a problem.
     """
     from . import proc
-    source = (source or '').strip()
+    source = source.strip() if isinstance(source, str) else ''
     if not source:
         return False, 'No source given'
     if source.startswith('-'):

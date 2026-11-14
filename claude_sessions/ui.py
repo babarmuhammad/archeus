@@ -124,6 +124,7 @@ def pause(msg='  Press Enter to continue...'):
 def flash(msg, ok=True, secs=0.8):
     """One-line transient feedback shown after an action (✔/✘ + message)."""
     icon = f"{C_GREEN}✔{C_RESET}" if ok else "✘"
+    msg = render.sgr_safe(msg)
     try:
         if render.screen_active():
             rows = render.frame_height()
@@ -1271,7 +1272,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         if header_lines:
             frame.append(render.hline())
         for idx in range(top, min(top + page, len(lines))):
-            ln = lines[idx].expandtabs(8)
+            ln = render.sgr_safe(lines[idx].expandtabs(8))
             if idx in match_set:
                 frame.append(f"{C_SRCH}▌{C_RESET}" +
                              render.fit(' ' + ln, render.content_width() - 1))

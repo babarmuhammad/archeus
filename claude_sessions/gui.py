@@ -492,8 +492,10 @@ def launch_session(path, encoded, choice, opts, want_pid=False):
     # before spawning, not after.
     def _out(ok, err, pid=0):
         return (ok, err, pid) if want_pid else (ok, err)
-    if not resolve_dir(path):
+    resolved = resolve_dir(path)
+    if not resolved:
         return _out(False, 'not a directory: %s' % (path or '(empty)'))
+    path = resolved
     try:
         args, env, proj_folder = build_launch_command(path, encoded, choice, opts)
     except RuntimeError as e:
