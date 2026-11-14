@@ -36,20 +36,34 @@ def unified(old, new, label='file'):
         fromfile=f'{label} (before)', tofile=f'{label} (after)', lineterm=''))
 
 
+def _kinds(diff_lines):
+    """(line, is_file_header). A '+++ ' or '--- ' line is a header only before the
+    first hunk: inside one, a removed '--x' line is content."""
+    in_hunk = False
+    for ln in diff_lines:
+        if ln.startswith('@@'):
+            in_hunk = True
+        elif ln.startswith('diff '):    # next file of a multi-file diff: its headers follow
+            in_hunk = False
+        yield ln, not in_hunk and ln[:4] in ('--- ', '+++ ')
+
+
 def stat(old, new):
     added = removed = 0
-    for ln in unified(old, new):
-        if ln.startswith('+') and not ln.startswith('+++'):
+    for ln, header in _kinds(unified(old, new)):
+        if header:
+            continue
+        if ln.startswith('+'):
             added += 1
-        elif ln.startswith('-') and not ln.startswith('---'):
+        elif ln.startswith('-'):
             removed += 1
     return added, removed
 
 
 def colorize(diff_lines):
     out = []
-    for ln in diff_lines:
-        if ln.startswith('+++') or ln.startswith('---'):
+    for ln, header in _kinds(diff_lines):
+        if header:
             out.append(f"{_c.C_DIM}{ln}{_c.C_RESET}")
         elif ln.startswith('@@'):
             out.append(f"{_c.C_ACCENT}{ln}{_c.C_RESET}")
@@ -159,7 +173,7 @@ def _read_index(d):
     try:
         with open(os.path.join(d, _INDEX), encoding='utf-8') as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
+        return [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
     except Exception:
         return []
 
@@ -231,7 +245,7 @@ def read_version(project_path, proj_folder, key, ts):
     """The stored text of one version, or '' if it is gone."""
     try:
         ts = int(float(ts))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return ''
     for d in _candidate_dirs(project_path, proj_folder):
         for vts, p in _version_files(d, key):

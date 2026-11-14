@@ -57,7 +57,7 @@ _PER_RULE = 20
 #: zero-width / bidi-override characters. ONE definition: the rule that FLAGS
 #: them and the sanitiser that strips them from the excerpt must never drift,
 #: or the report re-emits the character it just warned about.
-_HIDDEN_CHARS = ('[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
+_HIDDEN_CHARS = ('[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff'
                  '\U000e0000-\U000e007f\U000e0100-\U000e01ef]')
 #: what `_inert` shows: those, the controls, the variation selectors `_INVISIBLE`
 #: adds below and the Arabic letter mark, which no rule flags and still reorders text
@@ -80,7 +80,7 @@ _RULES = [
      'names a credential store or secret env var'),
     ('high', 'exfiltration shape',
      re.compile(r'(?i)(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]{0,200}'
-                r'(-d|--data|-F|--upload-file|-T)\b'),
+                r'(-d|--data|-F|--upload-file|-T|--post-file|--post-data|-Body|-InFile)\b'),
      'sends data outward in one command'),
     ('high', 'hidden characters',
      re.compile(_HIDDEN_CHARS),
@@ -106,7 +106,7 @@ _RULES = [
      'a long base64-looking run — legitimate in a data file, a red flag in an '
      'instruction file'),
     ('med', 'writes outside the project',
-     re.compile(r'(?i)(~[/\\]\.|%USERPROFILE%|\$HOME[/\\]|C:\\\\Users\\\\)'),
+     re.compile(r'(?i)(~[/\\]\.|%USERPROFILE%|\$HOME[/\\]|[A-Z]:\\{1,2}Users\\{1,2})'),
      'refers to a path in the home directory'),
     ('note', 'installs software',
      re.compile(r'(?i)\b(pip\s+install|npm\s+i(nstall)?\b|yarn\s+add|cargo\s+install'
@@ -465,6 +465,8 @@ def lint(text):
 
 
 def _description(text):
+    if text.startswith('﻿'):
+        text = ' ' + text[1:]
     lines = text.split('\n')
     if lines[0].strip() != '---':
         return None
@@ -497,12 +499,17 @@ def _read(path):
 def scan_file(rel, text):
     """[(severity, label, why, line_no, excerpt)] for one file's contents."""
     out = []
+    folded = unicodedata.normalize('NFKC', text)
     for sev, label, pat, why in _RULES:
+        subject = text
         m = pat.search(text)
+        if not m and label == 'exfiltration shape':
+            subject = folded
+            m = pat.search(folded)
         if not m:
             continue
-        line = text.count('\n', 0, m.start()) + 1
-        raw = text[max(0, m.start() - 40):m.start() + 90].replace('\n', ' ')
+        line = subject.count('\n', 0, m.start()) + 1
+        raw = subject[max(0, m.start() - 40):m.start() + 90].replace('\n', ' ')
         # never echo a hidden character back into the report — it would do the
         # same thing to the report that it does to the file
         excerpt = _inert(raw).strip()
