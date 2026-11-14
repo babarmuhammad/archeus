@@ -1422,10 +1422,15 @@ def _consolidate(mem):
     #    repo describing the same thing IS the duplicate this merge exists for.
     merged = {}
     conflicts = []
+    unnamed = []
     for e in reg:
-        name = re.sub(r'\W+', '', (e.get('name') or '').lower())
-        if not name:
+        raw = (e.get('name') or '').strip().lower()
+        if not raw:
+            unnamed.append(e)
             continue
+        # `+` and `#` survive the key: C, C++ and C# are three languages, and
+        # punctuation-only names (`!!!`) fall back to their raw form, not to ''.
+        name = re.sub(r'[^\w+#]+', '', raw) or raw
         key = (e.get('repo') or '', name)
         cur = merged.get(key)
         if cur is None:
@@ -1455,7 +1460,7 @@ def _consolidate(mem):
             cur['summary'] = e['summary']            # keep the richer summary
         if e.get('status') == 'pinned':
             cur['status'] = 'pinned'                 # a pin survives the merge
-    reg = list(merged.values())
+    reg = list(merged.values()) + unnamed
     mem['conflicts'] = sorted(set(conflicts))
 
     # 2. importance cap — score = dependency rank + access reinforcement (hits).
