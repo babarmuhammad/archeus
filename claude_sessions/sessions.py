@@ -1,5 +1,6 @@
 import os
 import json
+import math
 import time
 import re
 
@@ -116,6 +117,13 @@ _STATS_SCHEMA = 2
 _iso_to_epoch = _t.iso_to_epoch
 
 
+def _cached_types_ok(st):
+    count = st['count']
+    num = (isinstance(count, int) and not isinstance(count, bool)) \
+        or (isinstance(count, float) and math.isfinite(count))
+    return isinstance(st['title'], str) and num
+
+
 def _disk_cache_hit(jsonl_path, key):
     """The persistent stats cache, read from the ONE place that owns it.
 
@@ -137,7 +145,8 @@ def _disk_cache_hit(jsonl_path, key):
         entry = stats._load_disk_cache().get(jsonl_path)
         if entry and entry.get('key') == list(key) \
                 and isinstance(entry.get('stats'), dict) \
-                and entry['stats'].keys() == _EMPTY_STATS.keys():
+                and entry['stats'].keys() == _EMPTY_STATS.keys() \
+                and _cached_types_ok(entry['stats']):
             return True, entry['stats']
     except Exception:
         pass
@@ -513,7 +522,8 @@ def _scan_claude(folder):
         return sessions
     for f in os.listdir(folder):
         fpath = os.path.join(folder, f)
-        if not f.endswith('.jsonl') or not os.path.isfile(fpath):
+        if not f.endswith('.jsonl') or not _store.is_encoded(f[:-6]) \
+                or not os.path.isfile(fpath):
             continue
         try:
             mtime = os.path.getmtime(fpath)
@@ -629,7 +639,11 @@ def load_recent_sessions(n=5):
             continue
         if not os.path.exists(p):
             continue
-        if not os.path.exists(_store.session_file(cfgdir, enc, sid)):
+        try:
+            transcript = _store.session_file(cfgdir, enc, sid)
+        except ValueError:
+            continue
+        if not os.path.exists(transcript):
             continue
         seen.add(sid)
         entry = dict(entry, cfgdir=cfgdir)

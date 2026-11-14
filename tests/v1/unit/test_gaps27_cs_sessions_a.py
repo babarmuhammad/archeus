@@ -26,12 +26,12 @@ Probes:
  pass     save_name replaces a name, an empty name removes it
  pass     save_tags, save_session_agents, save_session_provider refuse to overwrite
           an unparseable or wrong-shaped record
- xfail    sessions.py:525      a transcript stem that is not an encoded id ('x.y',
+ pass     sessions.py:525      a transcript stem that is not an encoded id ('x.y',
                                'my session', '') is listed, then every name lookup
                                raises ValueError
- xfail    sessions.py:632      a recent-session entry with a non-encoded session_id or
+ pass     sessions.py:632      a recent-session entry with a non-encoded session_id or
                                encoded_name raises out of load_recent_sessions
- xfail    sessions.py:137-141  a disk-cache entry with title None or a non-int count
+ pass     sessions.py:137-141  a disk-cache entry with title None or a non-int count
                                is served as-is, breaking get_session_title and
                                get_session_info's return types
 """
@@ -159,11 +159,6 @@ def test_session_agents_and_providers_refuse_a_corrupt_record(tmp_path):
     assert (folder / 'session-providers.json').read_bytes() == b'[]'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "sessions.py:525 _scan_claude takes f[:-6] with no is_encoded gate, so a stem "
-    "that is not an encoded id is listed; session_menu.py:352 and gui.py:114 then call "
-    "store.transcript_path(folder, sid), which raises ValueError (store.py:96-98), "
-    "aborting the name scan"))
 @pytest.mark.parametrize('stem', ['x.y', 'my session', ''])
 def test_every_listed_session_id_is_one_the_store_accepts(fake_parse, tmp_path, stem):
     folder = tmp_path / 'proj'
@@ -173,10 +168,6 @@ def test_every_listed_session_id_is_one_the_store_accepts(fake_parse, tmp_path, 
         store.transcript_path(str(folder), sid)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "sessions.py:632 calls store.session_file without a guard, so an entry whose "
-    "session_id or encoded_name is not an encoded id raises ValueError out of "
-    "load_recent_sessions instead of being skipped (store.py:70-74, 182-187)"))
 @pytest.mark.parametrize('bad_sid, bad_enc', [('../x', 'C-work-a'), ('good', 'a/b')])
 def test_recent_store_skips_an_entry_that_is_not_an_encoded_id(monkeypatch, tmp_path, bad_sid, bad_enc):
     acct = tmp_path / 'acct'
@@ -199,10 +190,6 @@ def test_recent_store_skips_an_entry_that_is_not_an_encoded_id(monkeypatch, tmp_
     assert [e['session_id'] for e in s.load_recent_sessions(5)] == ['good']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "sessions.py:137-141 _disk_cache_hit checks only the key list and the key set of "
-    "'stats', so a cached entry whose title or count has the wrong type is served as-is "
-    "and get_session_title / get_session_info return None or a str (sessions.py:266-268, 260-263)"))
 @pytest.mark.parametrize('field, bad', [('title', None), ('count', '5'), ('count', float('nan'))])
 def test_a_disk_cache_entry_with_a_wrong_typed_field_is_not_served(fake_parse, tmp_path, field, bad):
     f = tmp_path / 'proj' / 'abc.jsonl'
