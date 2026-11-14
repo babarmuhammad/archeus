@@ -43,10 +43,6 @@ def _text(path):
         return f.read()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "system_prompt.py:18 reads the base with encoding='utf-8' and .strip() does not "
-    "remove U+FEFF, so the merged file starts with the BOM bytes; test_gaps3 :490 "
-    "requires that no BOM reach a file Claude reads"))
 def test_bom_in_base_is_kept_in_merged_output(tmp_path):
     base = tmp_path / 'base.txt'
     base.write_bytes(BOM + b'Rule one\nRule two\n')
@@ -91,10 +87,6 @@ def test_base_path_that_is_a_directory_is_treated_as_absent(tmp_path):
     assert _text(out) == 'POINTER'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "system_prompt.py:20 calls os.makedirs(os.path.dirname(out_path)) with a bare "
-    "filename, i.e. os.makedirs(''), which raises FileNotFoundError; open() accepts "
-    "the same name"))
 def test_bare_relative_out_path_is_written_in_the_working_directory(tmp_path, monkeypatch):
     base = tmp_path / 'base.txt'
     base.write_text('Rule one\n', encoding='utf-8')
