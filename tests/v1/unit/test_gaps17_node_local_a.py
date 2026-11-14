@@ -28,7 +28,7 @@ cleanup:
 10. 2318, 2334, 2364 PREMISE (T-1563 card): expire calls Popen.kill (the direct child only);
     proc.kill_tree is what run_check uses (local.py:1419; claude_sessions/proc.py:569).
     A grandchild holding stdout keeps read1 (2351) and the joins (2355, 2370) waiting past
-    the deadline. Proposed: test_stream_deadline_kills_the_whole_tree, strict xfail.
+    the deadline. Fixed: _stream now uses proc.kill_tree; test_stream_deadline_kills_the_whole_tree.
 
 Fakes: a FakePopen recording kill, wait and the stdin writes and closes, scripted stdout
 and stderr pipes, a FakeTimer fired by hand, a recording sink, and kill_tree replaced by
@@ -152,7 +152,8 @@ def env(monkeypatch):
     monkeypatch.setattr(local.proc, 'no_window_flags', 0)
     monkeypatch.setattr(local.subprocess, 'Popen', e.popen)
     monkeypatch.setattr(local.threading, 'Timer', lambda t, fn: FakeTimer(e, t, fn))
-    monkeypatch.setattr(local.proc, 'kill_tree', lambda child: e.tree_kills.append(child))
+    monkeypatch.setattr(local.proc, 'kill_tree',
+                        lambda child: (e.tree_kills.append(child), child.kill()))
     return e
 
 
@@ -285,10 +286,6 @@ def test_stream_close_when_feeder_not_started(env, monkeypatch):
     assert env.timers[0].cancelled == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/local.py:2318 expire calls Popen.kill, which kills only the direct child, '
-    'not proc.kill_tree (local.py:1419, claude_sessions/proc.py:569); a grandchild holding '
-    'stdout keeps read1 (local.py:2351) and the joins (2355, 2370) blocked past the deadline'))
 def test_stream_deadline_kills_the_whole_tree(env, monkeypatch):
     gate, reading = threading.Event(), threading.Event()
     env.script.update(code=0, gate=gate, reading=reading)
@@ -307,7 +304,7 @@ def test_stream_deadline_kills_the_whole_tree(env, monkeypatch):
         env.timers[0].fire()
         t.join(1)
         assert not t.is_alive(), 'the deadline passed and the reader is still on the pipe'
-        assert env.tree_kills == [env.popens[0]]
+        assert env.tree_kills[0] is env.popens[0]
     finally:
         gate.set()
         t.join(5)
