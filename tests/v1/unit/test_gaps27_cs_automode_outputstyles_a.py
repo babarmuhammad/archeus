@@ -186,9 +186,6 @@ def test_escape_characters_and_archeus_markers_in_a_body_round_trip_verbatim(dir
 
 # ── outputstyles: settings.json with a byte-order mark ───────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:192 _load opens settings.json as utf-8, not utf-8-sig, so a BOM "
-    "from Notepad is a JSON error: select() refuses the file and changes nothing"))
 def test_select_writes_the_style_into_a_settings_file_with_a_bom(dirs):
     sp = Path(dirs.cfg) / 'settings.json'
     sp.write_bytes(BOM + json.dumps({'model': 'opus'}).encode('utf-8'))
@@ -197,9 +194,6 @@ def test_select_writes_the_style_into_a_settings_file_with_a_bom(dirs):
     assert _settings(sp) == {'model': 'opus', 'outputStyle': 'Learning'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:192 _load reads settings.json as utf-8, so a BOM makes current() "
-    "fall back to 'default' for a file that names another style"))
 def test_current_reads_the_style_from_a_settings_file_with_a_bom(dirs):
     (Path(dirs.cfg) / 'settings.json').write_bytes(
         BOM + json.dumps({'outputStyle': 'Learning'}).encode('utf-8'))
@@ -208,9 +202,6 @@ def test_current_reads_the_style_from_a_settings_file_with_a_bom(dirs):
 
 # ── defects: device names, null entries, failed-write wording ─
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:246 _slug keeps Windows device names (CON, NUL, COM1, LPT1...) as "
-    "the file stem; on Windows CON.md and NUL.md name the device, not a style file"))
 def test_device_names_are_not_used_as_style_file_stems():
     for name in sorted(WINDOWS_DEVICES):
         stem = outputstyles._slug(name).split('.')[0].upper()
