@@ -177,3 +177,9 @@ def test_frequent_bash_commands_skips_non_dict_inputs(monkeypatch, tmp_path):
             f.write(json.dumps(o) + '\n')
 
     assert health.frequent_bash_commands(str(proj), min_count=3) == [('git', 3)]
+
+
+def test_loaded_graph_with_bad_counter_types_is_normalised():
+    from claude_sessions import memory
+    m = memory._migrate({'session_counter': '7', 'lessons_scanned': ['x']})
+    assert m['session_counter'] == 0 and m['lessons_scanned'] == {}

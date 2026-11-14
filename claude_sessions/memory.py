@@ -84,6 +84,10 @@ def _migrate(m):
     if not isinstance(m['entities'], list):
         m['entities'] = []
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
+    if not isinstance(m['session_counter'], int):
+        m['session_counter'] = 0
+    if not isinstance(m['lessons_scanned'], dict):
+        m['lessons_scanned'] = {}
     version = m['schema_version']
     if not isinstance(version, int) or version < SCHEMA_VERSION:
         for e in m['entities']:                  # temporal fields on existing facts

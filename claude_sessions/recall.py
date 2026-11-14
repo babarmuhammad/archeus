@@ -13,6 +13,7 @@ import re
 import json
 
 from . import memory
+from archeus.core.redact import redact
 from .lexical import (BM25_B, BM25_K1, STOPWORDS, query_tokens,  # noqa: F401
                       tokens_estimate)
 from .lexical import bm25 as _bm25
@@ -264,7 +265,7 @@ def render_context(scored, mem, budget_tokens, episodes=()):
     for s, e in scored:
         summary = ' '.join(str(e.get('summary') or '').split())
         if e.get('type') == 'lesson':
-            line = f"! {e.get('name')}: {summary}".rstrip()
+            line = redact(f"! {e.get('name')}: {summary}").rstrip()
         else:
             files = ', '.join((e.get('source_files') or [])[:2])
             line = (f"{e.get('module') or ''}/{e.get('name')} ({e.get('type', '')}): "
