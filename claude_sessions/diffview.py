@@ -43,6 +43,8 @@ def _kinds(diff_lines):
     for ln in diff_lines:
         if ln.startswith('@@'):
             in_hunk = True
+        elif ln.startswith('diff '):    # next file of a multi-file diff: its headers follow
+            in_hunk = False
         yield ln, not in_hunk and ln[:4] in ('--- ', '+++ ')
 
 
