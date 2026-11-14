@@ -76,13 +76,16 @@ def alias(model_id):
 
 
 def family(model_id):
-    """'claude-opus-4-5-20251101' -> 'opus'. The name up to the first numeric
-    part, which is what distinguishes a generation from a line."""
+    """'claude-opus-4-5-20251101' -> 'opus', 'claude-3-haiku-20240307' -> 'haiku'.
+    The name is the run of words between the leading and the trailing numbers,
+    which is what distinguishes a generation from a line."""
     parts = [p for p in alias(model_id).split('-') if p and p != 'claude']
     out = []
     for p in parts:
         if p.isdigit():
-            break
+            if out:
+                break
+            continue
         out.append(p)
     return '-'.join(out)
 
