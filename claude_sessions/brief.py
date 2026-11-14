@@ -266,7 +266,7 @@ def parse_scan(text):
     rather than being dropped: the sentence is the value, the tag is a label."""
     out = []
     for line in (text or '').splitlines():
-        line = line.strip().lstrip('-*0123456789. ').strip()
+        line = line.strip().lstrip('﻿-*0123456789. ').strip()
         if '|' not in line:
             continue
         kind, _, msg = line.partition('|')
@@ -327,10 +327,11 @@ def _last_session_stamp(project_path):
     if not os.path.isfile(p):
         return ''
     try:
-        for line in reversed(open(p, encoding='utf-8', errors='ignore').read().splitlines()):
-            if line.startswith('## '):
-                # "## 2026-07-05 14:30 — <sid>"
-                return line[3:].split('—')[0].strip().split()[0]
+        for line in reversed(open(p, encoding='utf-8-sig', errors='ignore').read().splitlines()):
+            # "## 2026-07-05 14:30 — <sid>"; a bare "## " is skipped for the older stamp
+            words = line[3:].split('—')[0].split() if line.startswith('## ') else ()
+            if words:
+                return words[0]
     except Exception:
         pass
     return ''
