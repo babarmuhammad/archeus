@@ -87,23 +87,11 @@ def test_non_list_accounts_setting_does_not_crash_the_account_list(home):
     assert rows == [('default', '', True)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: accounts.py:256 add accepts the name default and accounts.py:278 maps it to the built-in home; rename at accounts.py:314 refuses it')
-def test_login_named_default_does_not_switch_to_the_built_in_home(monkeypatch, home, tmp_path):
+def test_a_login_named_default_is_refused_on_add(monkeypatch, home, tmp_path):
     login_dir = tmp_path / 'acct-default'
     prompts, flashes, confirms, saved = _seams(monkeypatch, texts=['default', str(login_dir)])
-    s = {'claude_config_dir': '', 'accounts': []}
-
-    accounts._add_account(s)
-    assert saved and saved[-1]['accounts'] == [{'name': 'default', 'dir': str(login_dir)}], \
-        'the add itself should persist the login'
-
-    menu_answers = iter(['switch'])
-    monkeypatch.setattr(accounts, 'menu', lambda items, title, *a, **k: next(menu_answers))
-    accounts._account_actions(saved[-1], 'default')
-
-    assert saved[-1]['claude_config_dir'] == str(login_dir), \
-        'switching to the login named default selected the built-in home '\
-        '(accounts.py:278 maps any row named default to the empty sentinel)'
+    accounts._add_account({'claude_config_dir': '', 'accounts': []})
+    assert saved == []
 
 
 def test_trailing_separator_and_dotdot_spelling_are_the_same_account(tmp_path):
