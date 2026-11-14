@@ -2308,14 +2308,17 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
     call raises; a read that ends because of the kill is a refusal too. On any
     failure the sink is aborted (it closes what it opened), and every stream is
     closed either way; neither can replace the failure that got there first."""
+    # its own group/tree: git's helpers (remote-https, ssh) can hold stdout open
+    # after git itself dies, so a kill must take the whole tree (proc.kill_tree)
     p = subprocess.Popen(argv, cwd=cwd, env=env, creationflags=proc.no_window_flags,
                          stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         start_new_session=os.name != 'nt')
     late, err, fed = threading.Event(), bytearray(), []
 
     def expire():
         late.set()
-        p.kill()
+        proc.kill_tree(p)
 
     def drain():
         for chunk in iter(lambda: p.stderr.read(_CHUNK), b''):
@@ -2331,7 +2334,7 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
                     break
                 except BaseException as e:      # producing the stream failed: that is
                     fed.append(e)               # the failure, and nothing is finished
-                    p.kill()
+                    proc.kill_tree(p)
                     break
                 try:
                     p.stdin.write(chunk)
@@ -2361,7 +2364,7 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
             raise StoreError('git failed: %s' % bytes(err).decode('utf-8', 'replace').strip())
         sink.end()
     except BaseException:
-        p.kill()
+        proc.kill_tree(p)
         _quietly(sink.abort)
         raise
     finally:

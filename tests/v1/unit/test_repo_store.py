@@ -44,6 +44,13 @@ class Spawns:
 
 
 @pytest.fixture(autouse=True)
+def _tree_kill_is_the_fakes_kill(monkeypatch):
+    # _stream kills the whole tree (proc.kill_tree); the fake children here only
+    # model the direct child, and a real taskkill must never see a fake pid
+    monkeypatch.setattr(local.proc, 'kill_tree', lambda p: p.kill())
+
+
+@pytest.fixture(autouse=True)
 def spawns(monkeypatch):
     local._git_exe.cache_clear()
     local._VERSION.clear()

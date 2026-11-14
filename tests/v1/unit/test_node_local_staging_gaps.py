@@ -84,6 +84,13 @@ _EXE = local._git_exe
 
 
 @pytest.fixture(autouse=True)
+def _tree_kill_is_the_fakes_kill(monkeypatch):
+    # _stream kills the whole tree (proc.kill_tree); the fake children here only
+    # model the direct child, and a real taskkill must never see a fake pid
+    monkeypatch.setattr(local.proc, 'kill_tree', lambda p: p.kill())
+
+
+@pytest.fixture(autouse=True)
 def no_stray_git(monkeypatch):
     """This module's own guard: a test that never meant to run Git says so the moment it
     tries, instead of passing or failing on whatever Git the machine happens to have.
