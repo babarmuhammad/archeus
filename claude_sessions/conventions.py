@@ -7,8 +7,10 @@ pytest") is remembered everywhere. Token-frugal (≤ ~200 tok), fully automatic.
 
 import os
 import json
+import math
 
 from . import config as _c
+from . import render
 from .memory import _tokens, tokens_estimate
 
 MAX_CONVENTIONS = 12
@@ -64,9 +66,11 @@ def _iter_project_graphs():
         pass
     for _acct, cfgdir in _c.all_config_dirs():
         root = store.projects_root(cfgdir)
-        if not os.path.isdir(root):
+        try:
+            names = os.listdir(root) if os.path.isdir(root) else []
+        except OSError:
             continue
-        for enc in os.listdir(root):
+        for enc in names:
             folder = os.path.join(root, enc)
             d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))
             if d and enc not in seen:
@@ -96,7 +100,19 @@ def _actual(enc, folder):
 
 def _confidence(e):
     c = e.get('confidence')
-    return c if isinstance(c, (int, float)) else 0
+    return c if isinstance(c, (int, float)) and math.isfinite(c) else 0
+
+
+def _live_lessons(g):
+    """The convention-shaped lessons in one graph that can still be promoted. A
+    graph or entry of the wrong shape is skipped, not allowed to abort the scan."""
+    ents = g.get('entities')
+    if not isinstance(ents, list):
+        return []
+    return [e for e in ents
+            if isinstance(e, dict) and e.get('type') == 'lesson'
+            and e.get('kind') in _KINDS and e.get('status') in _LIVE_STATUS
+            and isinstance(e.get('summary'), str) and e['summary'].strip()]
 
 
 def _load_graph(p):
@@ -117,16 +133,9 @@ def _candidates():
     ever fills."""
     seen = []   # [tokenset, summary, projects:set, pinned, reviewed, conf]
     for key, g, _ppath, _folder in _iter_project_graphs():
-        for e in g.get('entities', []):
-            if e.get('type') != 'lesson' or e.get('kind') not in _KINDS:
-                continue
+        for e in _live_lessons(g):
             status = e.get('status')
-            if status not in _LIVE_STATUS:
-                continue
-            summ = e.get('summary')
-            summ = summ.strip() if isinstance(summ, str) else ''
-            if not summ:
-                continue
+            summ = e['summary'].strip()
             tk = _tokens(summ)
             hit = next((rec for rec in seen if _same_rule(tk, rec[0])), None)
             if hit:
@@ -195,13 +204,8 @@ def pin_convention(text):
     n = 0
     for _key, g, ppath, folder in _iter_project_graphs():
         touched = 0
-        for e in g.get('entities', []):
-            if e.get('type') != 'lesson' or e.get('kind') not in _KINDS:
-                continue
-            if e.get('status') not in _LIVE_STATUS:
-                continue
-            tk = _tokens(e.get('summary') or '')
-            if _same_rule(tk, want) and e.get('status') != 'pinned':
+        for e in _live_lessons(g):
+            if _same_rule(_tokens(e['summary']), want) and e.get('status') != 'pinned':
                 e['status'] = 'pinned'
                 touched += 1
         if touched:
@@ -217,7 +221,7 @@ def build_block():
         return ''
     lines = ["## Conventions (archeus — learned across your projects)"]
     for c in convs:
-        line = f"- {' '.join(c['text'].split())}"
+        line = "- " + ' '.join(render.clean(c['text']).replace('<!--', '<!- -').split())
         if tokens_estimate('\n'.join(lines + [line])) > MAX_TOKENS:
             break
         lines.append(line)
