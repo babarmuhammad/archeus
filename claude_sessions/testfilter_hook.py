@@ -37,7 +37,7 @@ def main():
         command = (data.get('tool_input') or {}).get('command', '')
     except Exception:
         return 0
-    if (not command or MARKER in command
+    if (not isinstance(command, str) or not command or MARKER in command
             or '|' in command or '>' in command       # already plumbed — hands off
             or not _RUNNERS.search(command)):
         return 0                                      # no output → tool runs as-is
