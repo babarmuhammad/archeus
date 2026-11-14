@@ -164,6 +164,20 @@ def test_an_observe_device_cannot_command_and_nothing_is_written(tc):
         assert conn.execute('SELECT COUNT(*) FROM idempotency_keys').fetchone()[0] == 0
 
 
+def test_a_device_without_admin_revokes_itself_but_no_other_device(tc):
+    """Owner decision 14 Nov 2026: giving up your own access needs no admin."""
+    device, token = observe_device(tc)
+    other, _ = observe_device(tc)
+    r = _no_writes(tc, lambda: tc.http('POST', '/v1/devices/%s/revoke' % other, token=token,
+                                       body={'idempotency_key': 'k1'}))
+    assert (r.status, r.json()) == (403, {'error': 'scope_required',
+                                          'detail': {'scope': 'admin'}})
+    r = tc.http('POST', '/v1/devices/%s/revoke' % device, token=token,
+                body={'idempotency_key': 'k2'})
+    assert r.status == 200, r.body
+    assert tc.http('GET', '/v1/missions', token=token).status == 401
+
+
 # ── F5 headers, P3 SPA not built ──
 
 HEADERS = {'Content-Security-Policy': auth.CSP, 'X-Content-Type-Options': 'nosniff',
