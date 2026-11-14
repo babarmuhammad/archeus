@@ -271,7 +271,8 @@ def propose_allowlist(project_path, proj_folder):
                 cur = json.load(f)
         except (OSError, ValueError):
             return 0, 'could not read %s' % sp
-        if not isinstance(cur, dict) or not isinstance(cur.get('permissions') or {}, dict):
+        if not isinstance(cur, dict) or not isinstance(cur.get('permissions') or {}, dict) \
+                or not isinstance((cur.get('permissions') or {}).get('allow') or [], list):
             return 0, '%s is not a settings object' % sp
     allow = list((cur.get('permissions') or {}).get('allow') or [])
     new_rules = [f"Bash({w}:*)" for w, _c2 in cands

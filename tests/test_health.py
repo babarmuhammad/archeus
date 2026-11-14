@@ -74,6 +74,22 @@ def test_propose_allowlist_writes_on_approve(monkeypatch, tmp_path):
     assert 'Bash(git:*)' in sp['permissions']['allow']
 
 
+def test_propose_allowlist_refuses_an_allow_that_is_not_a_list(monkeypatch, tmp_path):
+    sb = Sandbox(monkeypatch, tmp_path)
+    actual, enc, folder, _ = sb.add_project('alpha', n_sessions=0)
+    with open(os.path.join(folder, 'aaa.jsonl'), 'w', encoding='utf-8') as f:
+        for _ in range(3):
+            f.write(json.dumps({'message': {'role': 'assistant', 'content': [
+                {'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'git log'}}]}}) + '\n')
+    sp = os.path.join(actual, '.claude', 'settings.json')
+    os.makedirs(os.path.dirname(sp), exist_ok=True)
+    with open(sp, 'w', encoding='utf-8') as f:
+        json.dump({'permissions': {'allow': 'Bash(x)'}}, f)
+    res, _cap, _ = run_flow(monkeypatch, ENTER, health.propose_allowlist, actual, folder)
+    assert res[0] == 0 and 'not a settings object' in res[1]
+    assert json.load(open(sp, encoding='utf-8')) == {'permissions': {'allow': 'Bash(x)'}}
+
+
 def test_check_project_aggregates(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, enc, folder, _ = sb.add_project('alpha')
