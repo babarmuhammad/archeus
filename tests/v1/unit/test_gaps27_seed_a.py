@@ -117,10 +117,6 @@ def test_a_non_string_name_is_refused_as_not_a_relative_path_by_seed_copy(tmp_pa
 
 
 @pytest.mark.parametrize('bad', [5, None])
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: archeus/node/seed.py:197 _pairs calls rel.split before '
-                          '_rel (seed.py:203) can refuse a non-string name, so import_back '
-                          'raises AttributeError instead of SeedError')
 def test_a_non_string_name_is_refused_as_not_a_relative_path_by_import_back(tmp_path, bad):
     root = source_tree(tmp_path, name='node')
     dest = tmp_path / 'imported'

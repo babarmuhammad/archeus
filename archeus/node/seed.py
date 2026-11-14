@@ -194,6 +194,9 @@ def _pairs(source_root, files):
     if isinstance(files, (str, bytes)) or not hasattr(files, '__iter__'):
         raise SeedError('files must be a list of relative paths')
     root = _root(source_root)
+    files = list(files)
+    for rel in files:
+        _rel(rel)
     return _rows([(rel, os.path.join(root, *rel.split('/'))) for rel in files], root)
 
 
