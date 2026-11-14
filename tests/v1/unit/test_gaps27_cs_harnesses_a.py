@@ -170,11 +170,6 @@ def test_delete_personal_removes_a_skill_once_even_when_two_roots_are_the_same_f
     assert not os.path.isdir(skill)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: harnesses.py:646-647 skill_roots() does not dedupe roots; a directory '
-           'listed under two harnesses gets two rows, so install_personal (skills.py:544-549) '
-           'copies and reports it twice. project_skill_roots (harnesses.py:700-704) dedupes.')
 def test_skill_roots_lists_one_directory_once_when_two_homes_resolve_to_it(
         profile, settings):
     """skill_roots (646-647) returns one row per home. A codex extra home that is
@@ -201,11 +196,6 @@ def test_skill_roots_gives_an_absolute_directory_for_a_relative_extra_home(
     assert os.path.isabs(rows['Work'])
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: config.py:913-915 named_dirs reads a.get("dir") and calls expandvars on '
-           'it without checking the type, so one numeric dir raises from instances() and '
-           'every of()/homes() caller, including Claude Code, instead of being skipped.')
 def test_a_settings_home_with_a_non_string_dir_is_skipped_not_a_crash(profile, settings):
     """named_dirs (config.py:913) keeps only dict entries, which says entries it
     cannot use are meant to be dropped. A numeric dir is one of those."""
@@ -223,11 +213,6 @@ def test_settings_homes_of_the_wrong_inner_shape_are_ignored(profile, settings):
     assert [n for n, _d in h.homes('pi')] == ['pi']
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: harnesses.py:549 calls .get on the top-level settings "homes" value; a '
-           'list there raises AttributeError from homes() and everything built on it '
-           '(instances, skill_roots, of).')
 def test_settings_homes_of_the_wrong_outer_type_is_treated_as_empty(profile, settings):
     """A settings file written by hand can carry `"homes": []`. The per-harness
     lookup should treat that as no extra homes, like `"homes": {}`."""
@@ -244,10 +229,6 @@ def test_disabled_ignores_empty_and_claude_code_is_never_listed(profile, setting
     assert h.disabled() == {'pi'}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: harnesses.py:570-571 disabled() iterates the setting, so a bare string '
-           '"codex" becomes the set of its characters and Codex stays enabled.')
 def test_a_bare_string_in_harnesses_disabled_disables_that_harness(profile, settings):
     """A hand-edited `"harnesses_disabled": "codex"` is an obvious way to say the same
     thing as the list form. It should switch Codex off, and it does not."""
@@ -257,11 +238,6 @@ def test_a_bare_string_in_harnesses_disabled_disables_that_harness(profile, sett
     assert 'codex' not in [hid for _n, _d, hid in h.instances()]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: harnesses.py:719 calls .strip() on launch_default without checking it is '
-           'a string, so a numeric value raises from default_target() instead of falling back '
-           'to Claude Code (harnesses.py:720 is the fallback the docstring promises).')
 def test_default_target_with_a_non_string_launch_default_falls_back_to_claude(
         profile, settings):
     """default_target's docstring (708-718) says a saved key that names nothing usable
@@ -280,11 +256,6 @@ def test_default_target_falls_back_when_the_saved_cli_is_switched_off(profile, s
     assert h.default_target() == 'claude'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: harnesses.py:461 does HARNESSES.get(hid) before any type check, so an '
-           'unhashable id from settings or a request (a list) raises instead of falling back '
-           'to the default, which descriptor (459-460) promises for an unknown id.')
 def test_descriptor_with_an_unhashable_id_is_the_default(profile):
     """A harness id read from JSON can be a list. An unknown id must still be the
     default rather than an exception, as the docstring at 459-460 states."""
@@ -317,12 +288,6 @@ def test_a_missing_cli_has_no_binary_no_login_argv_and_no_row(profile, settings)
     assert 'pi' not in [name for name, _root in h.skill_roots()]
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: harnesses.py:732-733 os.path.exists is called on the raw setting, so a '
-           'list in codex_exe raises from exe() and every caller, instead of being a miss that '
-           'falls through to the install directory (the malformed-config premise in '
-           'tests/test_harnesses.py:801).')
 def test_an_exe_override_of_the_wrong_type_falls_through_to_the_install(profile, settings):
     """A wrong-typed override is a miss, the same as an override that names a file
     which is not there. The install directory answers."""
