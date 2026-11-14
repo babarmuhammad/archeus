@@ -54,12 +54,6 @@ def test_a_handoff_whose_source_transcript_cannot_be_found_hands_over_no_turns(r
     assert rig.fb.launched[-1].session_id == tgt.id
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/sessions/service.py:151 tests provider_session_ref against None only, '
-    'so an empty ref is taken as a known one: the OPEN session is marked LOST by '
-    'service.py:154 and the caller gets "is gone" instead of "not known yet". The sweep '
-    '(service.py:233) and the adapters (harnesses/sessions.py:156, :222) treat an empty '
-    'ref as no ref.'))
 def test_an_open_session_with_an_empty_provider_ref_is_refused_not_lost(rig):
     s = rig.session(provider_session_ref='')
     rig.fa.located = None
