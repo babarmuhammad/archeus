@@ -214,8 +214,9 @@ def _save_cache(c):
     """Temp + os.replace. Claude Code CANCELS an in-flight statusline when a new
     update arrives, so a plain write would leave a torn file behind."""
     now = time.time()
-    c['repos'] = {k: v for k, v in (c.get('repos') or {}).items()
-                  if now - (v.get('at') or 0) < 604800}
+    for part in ('repos', 'roots'):
+        c[part] = {k: v for k, v in (c.get(part) or {}).items()
+                   if now - (v.get('at') or 0) < 604800}
     _c.write_json_atomic(_cache_file(), c, indent=None)
 
 

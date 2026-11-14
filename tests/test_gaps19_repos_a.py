@@ -63,7 +63,7 @@ def _fake_fields(monkeypatch, value=None, calls=None):
 GOOD = {'dirty': 0, 'ahead': 0, 'behind': 0, 'head': 'abc12345'}
 
 
-# ── roots map: premise (strict xfail) ─────────────────────────
+# ── roots map: pruned like repos ─────────────────────────
 
 def test_repos_entries_are_pruned_after_a_week(tmp_path, monkeypatch):
     _isolate(monkeypatch, tmp_path)
@@ -73,9 +73,6 @@ def test_repos_entries_are_pruned_after_a_week(tmp_path, monkeypatch):
     assert '/old' not in _read_cache()['repos']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'repos.py:217-218 _save_cache prunes only the repos map; the roots map written by '
-    'repos.py:312 (summary, called per non-repo cwd by statusline.py:163) is never pruned'))
 def test_roots_entries_are_pruned_after_a_week(tmp_path, monkeypatch):
     _isolate(monkeypatch, tmp_path)
     root = str(tmp_path / 'parent')

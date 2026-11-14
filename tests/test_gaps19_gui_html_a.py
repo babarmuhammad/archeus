@@ -92,10 +92,6 @@ def test_missing_vendor_dir_scans_to_empty(monkeypatch, tmp_path):
     assert gui_html._scan_vendor() == {}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'gui_html.py:48-52 _scan_vendor uses rglob and is_file(), which follow symlinks, so a link '
-    'planted under the vendor tree is allowlisted and vendor_asset serves its target (:71); '
-    'the docstring at :41-44 claims the allowlist is traversal-safe'))
 def test_symlink_out_of_vendor_is_not_served(monkeypatch, tmp_path):
     outside = tmp_path / 'outside.txt'
     outside.write_bytes(b'not vendored')
