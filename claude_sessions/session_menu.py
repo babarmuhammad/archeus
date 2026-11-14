@@ -344,6 +344,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
     def build_rows(active):
         tags_map = load_tags(proj_folder) if not show_archived else {}
         status_of = {}
+        sess_at = {}
         if show_archived:
             rows = [(f"{'─' * W}", None)]
             if not active:
@@ -388,17 +389,18 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
             label = render.cols(
                 [f"{C_DIM}#{i}{C_RESET}", f"{C_DIM}{age}{C_RESET}", disp],
                 [5, 7, None])
+            sess_at[len(rows)] = (mtime, sid, preview, count, s_folder, acct_name)
             rows.append((label, val))
         if not show_archived:
             rows += [(f"{'─' * W}", None), (f"{C_DIM}Terminal only{C_RESET}", 'terminal')]
-        return rows
+        return rows, sess_at
 
     while True:
         if show_archived and arch_sessions is None:
             arch_sessions = _rescan_archived()
 
         active      = active_sessions()
-        rows        = build_rows(active)
+        rows, sess_at = build_rows(active)
         nav_indices = [i for i, (_, v) in enumerate(rows) if v is not None]
         if not nav_indices:
             # archived view can be empty — fall back to a dummy nav target
@@ -505,7 +507,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         cur_val = rows[cur][1]
         cur_sid = _sid_of(cur_val)
-        cur_row = next((s for s in active if s[1] == cur_sid), None) if cur_sid else None
+        cur_row = sess_at.get(cur)
         folder  = cur_row[4] if cur_row else (archived_dir if show_archived else proj_folder)
 
         # ── list focused ──────────────────────────────────────
@@ -602,7 +604,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                         flash("Archive failed: " + "; ".join(errors)[:120], ok=False, secs=2)
                     else:
                         flash("Session archived")
-                        sessions = [s for s in sessions if s[1] != cur_sid]
+                        sessions = [s for s in sessions if s != cur_row]
                         arch_sessions = None
                 elif act == 'delete':
                     if confirm(f"Delete '{label}' permanently?", danger=True):
@@ -612,7 +614,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                         else:
                             flash("Session deleted")
                         if not os.path.exists(store.transcript_path(sess_live_dir, cur_sid)):
-                            sessions = [s for s in sessions if s[1] != cur_sid]
+                            sessions = [s for s in sessions if s != cur_row]
                             names.pop((sess_live_dir, cur_sid), None)
                 # rows shrank by one selectable; loop top also re-clamps
                 nav_pos = max(0, min(nav_pos, len(nav_indices) - 2))

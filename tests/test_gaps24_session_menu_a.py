@@ -197,10 +197,6 @@ def test_shared_sid_control_primary_row_acts_on_primary(monkeypatch, tmp_path):
     assert saved == [(folder, sid, 'X')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "session_menu.py:508-509 finds the selected row's folder by sid alone, so a rename on "
-    "the other account's row of a shared sid writes the primary account's name file "
-    "(session_menu.py:557 gets the primary folder)"))
 def test_shared_sid_rename_on_other_account_row_writes_that_account(monkeypatch, tmp_path):
     sb, actual, folder, other, sid = shared_sid_setup(monkeypatch, tmp_path)
     saved = []
@@ -213,10 +209,6 @@ def test_shared_sid_rename_on_other_account_row_writes_that_account(monkeypatch,
     assert saved == [(other, sid, 'X')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "session_menu.py:508-509 finds the selected row's folder by sid alone, so a delete on "
-    "the other account's row of a shared sid removes the primary account's transcript "
-    "(session_menu.py:609 gets the primary folder)"))
 def test_shared_sid_delete_on_other_account_row_spares_primary(monkeypatch, tmp_path):
     sb, actual, folder, other, sid = shared_sid_setup(monkeypatch, tmp_path)
     monkeypatch.setattr(session_menu, 'menu', lambda items, title: 'delete')
