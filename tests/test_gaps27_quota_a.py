@@ -120,13 +120,6 @@ def test_the_offer_cooldown_is_exactly_ten_minutes(clock, tmp_path, monkeypatch)
     assert not quota.offered_recently('s')
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/quota.py:132 _latch_read tests '
-           '"now - _latch[0] < _LATCH_TTL" with no lower bound, so after the '
-           'clock steps back the cache from before the step is served until '
-           'the clock passes it; offered_recently at quota.py:177 already has '
-           'the 0 <= guard')
 def test_a_latch_survives_the_clock_stepping_back(clock, tmp_path):
     cfg = _cfg(tmp_path)
     clock[0] = 10_000.0
