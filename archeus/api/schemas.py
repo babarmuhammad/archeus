@@ -307,9 +307,10 @@ TYPES = {
         'task_id': {'type': 'string'},
         'files_changed': {'type': 'array', 'items': {'type': 'string'}},
         'files_are': {'type': 'string', 'enum': ['summary', 'paths', 'unknown']},
+        'left_out': {'type': 'integer'},
         'complete': {'type': 'boolean', 'enum': [False]}, 'item_limit': {'type': 'integer'},
         'reason': {'type': 'string'}},
-        'required': ['id', 'execution_id', 'task_id', 'files_changed', 'files_are',
+        'required': ['id', 'execution_id', 'task_id', 'files_changed', 'files_are', 'left_out',
                      'complete', 'item_limit', 'reason']},
     'ReplayVerification': {'type': 'object', 'open': True, 'properties': {
         'id': {'type': 'string'}, 'subject': {'ref': 'ReplayRef'}, 'state': {'type': 'string'},

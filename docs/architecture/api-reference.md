@@ -1559,6 +1559,7 @@ interface ReplayCheckpoint {
   task_id: string;
   files_changed: string[];
   files_are: 'summary' | 'paths' | 'unknown';
+  left_out: number;
   complete: boolean;
   item_limit: number;
   reason: string;

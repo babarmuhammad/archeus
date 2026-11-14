@@ -109,8 +109,8 @@ HEALTH = {'core': {'pid': 4242, 'started_at': '2026-10-30T09:00:00+00:00', 'vers
           'knowledge': dict(WORKER), 'intent': dict(WORKER), 'plan': dict(WORKER),
           'policy': dict(WORKER), 'metrics': dict(WORKER), 'armed': True}
 CHECKPOINT = {'id': 'chk_1', 'execution_id': 'exe_1', 'task_id': 'tsk_1',
-              'files_changed': ['a.py'], 'files_are': 'paths', 'complete': False,
-              'item_limit': 30, 'reason': 'at the task boundary'}
+              'files_changed': ['a.py'], 'files_are': 'paths', 'left_out': 0,
+              'complete': False, 'item_limit': 30, 'reason': 'at the task boundary'}
 HISTORY = {'answer': 'RECORDED', 'reason': 'the event store answers', 'floor': 1, 'head': 9,
            'oldest_retained_at': None, 'event_days': 30, 'open_mission_extension': False,
            'gap': ''}

@@ -95,3 +95,12 @@ def test_thirty_one_files_give_the_marker_for_the_two_left_out(world):
 def test_without_a_total_the_list_is_cut_as_before_and_has_no_marker(world):
     cp = _files_of(world(), {'files_changed': ['A f%03d' % i for i in range(500)]})
     assert cp.files_changed == tuple('A f%03d' % i for i in range(checkpoint.MAX_ITEMS))
+
+
+def test_replay_reports_the_left_out_count_and_never_lists_the_marker_as_a_path():
+    from archeus.core.application import replay
+    cp = entities.Checkpoint(id=ids.new_id('checkpoint'), execution_id=ids.new_id('execution'),
+                             mission_id=ids.new_id('mission'), task_id=ids.new_id('task'),
+                             trigger='task_boundary', files_changed=('M a.py', MARKER % 471))
+    out = replay._files(cp, None)
+    assert (out['files_changed'], out['left_out']) == (['M a.py'], 471)

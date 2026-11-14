@@ -58,6 +58,9 @@ def _clip(items, homes):
     return tuple(cut_safe(redact(str(i)), homes, 300) for i in list(items)[:MAX_ITEMS])
 
 
+MORE = '… and %d more'
+
+
 def _files_changed(facts, homes):
     """The checkpoint's files: at most MAX_ITEMS. When the node counted more than
     it kept (`files_changed_total`, its own 500 cap), the last kept slot says how
@@ -66,7 +69,7 @@ def _files_changed(facts, homes):
     if total is None or total <= MAX_ITEMS:
         return _clip(facts.get('files_changed') or (), homes)
     kept = _clip(facts.get('files_changed') or (), homes)[:MAX_ITEMS - 1]
-    return kept + ('… and %d more' % (total - len(kept)),)
+    return kept + (MORE % (total - len(kept)),)
 
 
 def derive(tx, *, actor, execution, facts=None, context_package_id=None):
