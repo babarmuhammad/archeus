@@ -45,17 +45,11 @@ def test_scan_lines_need_twelve_chars_and_cap_at_ten():
     assert len(out) == 10
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/brief.py:272-276: a UTF-8 BOM on the first model line stays '
-    'in the kind, so a bug line is tagged idea'))
 def test_bom_on_first_scan_line_keeps_its_kind():
     out = brief.parse_scan('﻿bug|a BOM-led scan line keeps its kind')
     assert out == [{'kind': 'bug', 'text': 'a BOM-led scan line keeps its kind'}]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/brief.py:330: the session log is read as plain UTF-8, so a '
-    'BOM before the first header hides the last session stamp'))
 def test_bom_session_log_still_yields_its_stamp(tmp_path):
     proj = tmp_path / 'p'
     log = proj / '.archeus' / 'session-log.md'
@@ -64,9 +58,6 @@ def test_bom_session_log_still_yields_its_stamp(tmp_path):
     assert brief._last_session_stamp(str(proj)) == '2026-07-05'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/brief.py:333: a bare "## " header raises IndexError inside '
-    'the loop and the except returns "", instead of skipping to the older stamp'))
 def test_malformed_newest_header_is_skipped(tmp_path):
     proj = tmp_path / 'p'
     log = proj / '.archeus' / 'session-log.md'
