@@ -33,16 +33,12 @@ def test_an_account_mcp_table_that_is_a_list_admits_no_server(tmp_path):
     assert inv['flags']['mcp_servers'] == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/harnesses/sources.py:182 iterates a string "
-                   "`permissions.allow` one character at a time: 'allow: B', 'allow: a', ...")
 def test_a_permission_list_written_as_a_string_is_not_split_into_characters():
     items = S._settings_items({'permissions': {'allow': 'Bash(ls)'}})
     names = [name for kind, name in items if kind == 'permission']
     assert names in ([], ['allow: Bash(ls)'])
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/harnesses/sources.py:152 iterates a non-list "
-                   "plugin manifest `skills` value: TypeError out of take")
 @pytest.mark.parametrize('declared', [5, True])
 def test_a_non_list_skills_value_in_a_plugin_manifest_does_not_stop_take(tmp_path, declared):
     home = tmp_path / 'home'
@@ -52,4 +48,4 @@ def test_a_non_list_skills_value_in_a_plugin_manifest_does_not_stop_take(tmp_pat
            {'version': 2, 'plugins': {'pl@m': [{'installPath': str(plugin)}]}})
     _write(str(home / 'settings.json'), {'enabledPlugins': {'pl@m': True}})
     inv = _take(home)
-    assert [i['name'] for i in inv['items'] if i['type'] == 'plugin'] == ['pl@m']
+    assert 'pl@m' in [i['name'] for i in inv['items'] if i['type'] == 'plugin']

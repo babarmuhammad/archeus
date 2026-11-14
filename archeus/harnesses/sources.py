@@ -149,7 +149,7 @@ def _plugin_skills(p, declared):
     a skill itself (named by its SKILL.md) or a directory of them. A declared
     path outside the plugin is not read."""
     out = set(_skills(os.path.join(p, 'skills')))
-    for rel in [declared] if isinstance(declared, str) else declared or ():
+    for rel in [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else ():
         d = os.path.normpath(os.path.join(p, rel)) if isinstance(rel, str) else None
         if not d or not _inside(d, p):
             continue
@@ -179,7 +179,8 @@ def _settings_items(d):
             out.append(('plugin', name))
     perms = d.get('permissions')
     for key in ('allow', 'ask', 'deny'):
-        for rule in (perms.get(key) or ()) if isinstance(perms, dict) else ():
+        rules = perms.get(key) if isinstance(perms, dict) else None
+        for rule in rules if isinstance(rules, list) else ():   # a string is not split into letters
             out.append(('permission', '%s: %s' % (key, rule)))
     return out
 
