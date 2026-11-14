@@ -72,7 +72,7 @@ def _match_modmap(modmap, dotted):
 
 def _read(f):
     try:
-        with open(f, encoding='utf-8', errors='ignore') as fh:
+        with open(f, encoding='utf-8-sig', errors='ignore') as fh:
             return fh.read()
     except Exception:
         return ''
@@ -308,14 +308,16 @@ def _all_import_targets(root, files):
 
 # ── hierarchy builder + cache ────────────────────────────────
 
-def _signature(root, files):
+def _signature(root, files, repos=()):
     mt = 0
     for f in files:
         try:
             mt = max(mt, os.stat(f).st_mtime_ns)
         except OSError:
             pass
-    return f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{mt}"
+    sig = f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{mt}"
+    # a repo found or dropped relabels files without touching any of them
+    return sig + '|' + ';'.join(sorted(repos)) if repos else sig
 
 
 def _cache_path(project_path, proj_folder):
@@ -356,14 +358,14 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
     signature. Returns {nodes, dep_edges, meta}. Best-effort."""
     root = os.path.abspath(project_path)
     files, trunc = _walk_source_files(root, max_files)
-    sig = _signature(root, files)
+    repos = _discover_repos(root, proj_folder)
+    repo_set = {os.path.abspath(p) for p in repos}
+    sig = _signature(root, files, repo_set)
     if not force:
         cached = _load_cache(project_path, proj_folder)
         if cached and cached.get('meta', {}).get('signature') == sig:
             return cached
 
-    repos = _discover_repos(root, proj_folder)
-    repo_set = {os.path.abspath(p) for p in repos}
     rsorted = sorted(repo_set, key=len, reverse=True)
 
     nodes = {'root:': {'id': 'root:', 'label': os.path.basename(root) or root,
