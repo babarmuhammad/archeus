@@ -183,11 +183,6 @@ def test_unreadable_settings_reads_as_empty_and_is_left_on_disk(acct, monkeypatc
     assert (acct / 'settings.json').read_text(encoding='utf-8') == seed
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: ccsettings.py:224-225 write() never consults '
-                          'jsonstore.unreadable, so a settings file that could not be read '
-                          'is rewritten from {} and every key but one is erased; config.py:843 '
-                          'save_settings refuses the same case')
 def test_write_after_an_unreadable_read_keeps_the_users_keys(acct, monkeypatch):
     """ccsettings.py:222-225 reads through hooks._load (hooks.py:754), which
     returns {} on a PermissionError (jsonstore.py:39-41). write() then saves
@@ -198,14 +193,10 @@ def test_write_after_an_unreadable_read_keeps_the_users_keys(acct, monkeypatch):
     _deny_reads_of(monkeypatch, _path(acct))
     ok, _msg = ccsettings.write('effortLevel', 'high', str(acct))
     assert ok is False
+    monkeypatch.undo()
     assert _file(acct) == seed
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: ccsettings.py:215 clears only on None or "", so an empty '
-                          'list or object is stored as a literal (_coerce :251-257 and :258-262 '
-                          'return [] / {}); write() docstring says clearing REMOVES the key, '
-                          'never writes a falsy value')
 @pytest.mark.parametrize('key, empty', [('availableModels', []), ('env', {})])
 def test_empty_list_or_object_clears_the_key_instead_of_pinning_it(acct, key, empty):
     """ccsettings.py:215-219. The docstring at write() says clearing removes the

@@ -212,15 +212,16 @@ def write(key, value, cfgdir=None):
     if key not in SCHEMA:
         return False, 'unknown setting %r' % (key,)
     kind, choices = SCHEMA[key][0], SCHEMA[key][1]
-    if value is None or value == '':
-        s = hooks._load(cfgdir)
+    coerced = None
+    if value is not None and value != '':
+        ok, coerced = _coerce(kind, choices, value)
+        if not ok:
+            return False, coerced
+    s = hooks._load(cfgdir)
+    if coerced in (None, [], {}):
         if not _del_path(s, key):
             return True, 'already unset'
         return bool(hooks._save(s, cfgdir)), 'cleared %s' % key
-    ok, coerced = _coerce(kind, choices, value)
-    if not ok:
-        return False, coerced
-    s = hooks._load(cfgdir)
     _set_path(s, key, coerced)
     return bool(hooks._save(s, cfgdir)), 'set %s' % key
 

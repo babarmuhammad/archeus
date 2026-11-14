@@ -755,7 +755,12 @@ def _load(cfgdir=None):
 
 
 def _save(d, cfgdir=None):
-    return _c.write_json_atomic(settings_path_for(cfgdir), d)
+    from . import jsonstore
+    path = settings_path_for(cfgdir)
+    # *d* was built from a read that failed, so it lacks the user's keys
+    if os.path.abspath(path) in jsonstore.unreadable:
+        return False
+    return _c.write_json_atomic(path, d)
 
 
 def _count(block):
