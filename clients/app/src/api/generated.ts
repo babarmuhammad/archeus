@@ -1771,6 +1771,8 @@ function qs(q: Record<string, string | number | undefined>): string {
   return p.length ? '?' + p.join('&') : '';
 }
 
+const seg = (v: string) => /^\.+$/.test(v) ? v.replace(/\./g, '%2E') : encodeURIComponent(v);
+
 /** Every read's path, one builder per GET route (p19-design-gate B11): what a
  * client reads and caches by, so a route rename fails the type check. */
 export const paths = {
@@ -1779,55 +1781,55 @@ export const paths = {
   usageBy: (query: { by?: 'account' | 'mission' | 'pass' } = {}) => '/v1/usage' + qs(query),
   version: () => '/v1/version',
   listMissions: (query: { state?: Mission['state']; project?: string } = {}) => '/v1/missions' + qs(query),
-  getMission: (id: string) => '/v1/missions/' + encodeURIComponent(id),
-  getMissionPlan: (id: string) => '/v1/missions/' + encodeURIComponent(id) + '/plan',
-  getPlan: (id: string) => '/v1/plans/' + encodeURIComponent(id),
+  getMission: (id: string) => '/v1/missions/' + seg(id),
+  getMissionPlan: (id: string) => '/v1/missions/' + seg(id) + '/plan',
+  getPlan: (id: string) => '/v1/plans/' + seg(id),
   events: (query: { after?: number; limit?: number } = {}) => '/v1/events' + qs(query),
   listDevices: () => '/v1/devices',
   sync: () => '/v1/sync',
   status: (query: { project?: string } = {}) => '/v1/status' + qs(query),
   listProjects: () => '/v1/projects',
-  getProject: (id: string) => '/v1/projects/' + encodeURIComponent(id),
+  getProject: (id: string) => '/v1/projects/' + seg(id),
   worldGraph: (query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/world/graph' + qs(query),
-  repositoryGraph: (id: string, query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/repositories/' + encodeURIComponent(id) + '/graph' + qs(query),
-  listInspections: (id: string, query: { limit?: number } = {}) => '/v1/repositories/' + encodeURIComponent(id) + '/inspections' + qs(query),
+  repositoryGraph: (id: string, query: { focus?: string; depth?: number; limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/graph' + qs(query),
+  listInspections: (id: string, query: { limit?: number } = {}) => '/v1/repositories/' + seg(id) + '/inspections' + qs(query),
   digest: () => '/v1/digest',
-  getContextPackage: (id: string) => '/v1/context/' + encodeURIComponent(id),
+  getContextPackage: (id: string) => '/v1/context/' + seg(id),
   listKnowledge: (query: { project?: string; state?: KnowledgeItem['state']; type?: string } = {}) => '/v1/knowledge' + qs(query),
   searchTitles: (query: { q?: string } = {}) => '/v1/search' + qs(query),
-  getKnowledge: (id: string) => '/v1/knowledge/' + encodeURIComponent(id),
+  getKnowledge: (id: string) => '/v1/knowledge/' + seg(id),
   listRouteDecisions: (query: { source?: string; purpose?: string } = {}) => '/v1/route-decisions' + qs(query),
-  getRouteDecision: (id: string) => '/v1/route-decisions/' + encodeURIComponent(id),
+  getRouteDecision: (id: string) => '/v1/route-decisions/' + seg(id),
   listProviderTerms: () => '/v1/provider-terms',
   listHarnesses: () => '/v1/harnesses',
   listAccounts: () => '/v1/accounts',
   listOptIns: () => '/v1/opt-ins',
-  getExecution: (id: string) => '/v1/executions/' + encodeURIComponent(id),
-  listTaskExecutions: (id: string) => '/v1/tasks/' + encodeURIComponent(id) + '/executions',
-  executionStream: (id: string, query: { from?: number } = {}) => '/v1/executions/' + encodeURIComponent(id) + '/stream' + qs(query),
+  getExecution: (id: string) => '/v1/executions/' + seg(id),
+  listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
+  executionStream: (id: string, query: { from?: number } = {}) => '/v1/executions/' + seg(id) + '/stream' + qs(query),
   listSessions: (query: { project?: string; mission?: string; state?: Mission['state'] } = {}) => '/v1/sessions' + qs(query),
-  getSession: (id: string) => '/v1/sessions/' + encodeURIComponent(id),
-  sessionBrief: (id: string) => '/v1/sessions/' + encodeURIComponent(id) + '/brief',
-  listCheckpoints: (id: string) => '/v1/executions/' + encodeURIComponent(id) + '/checkpoints',
-  listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + encodeURIComponent(id) + '/messages' + qs(query),
-  getIntent: (id: string) => '/v1/intents/' + encodeURIComponent(id),
+  getSession: (id: string) => '/v1/sessions/' + seg(id),
+  sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
+  listCheckpoints: (id: string) => '/v1/executions/' + seg(id) + '/checkpoints',
+  listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + seg(id) + '/messages' + qs(query),
+  getIntent: (id: string) => '/v1/intents/' + seg(id),
   listIdeas: (query: { state?: Mission['state'] } = {}) => '/v1/ideas' + qs(query),
   getPolicies: () => '/v1/policies',
   listPolicyDecisions: (query: { mission?: string; stage?: string } = {}) => '/v1/policy-decisions' + qs(query),
-  getPolicyDecision: (id: string) => '/v1/policy-decisions/' + encodeURIComponent(id),
+  getPolicyDecision: (id: string) => '/v1/policy-decisions/' + seg(id),
   listApprovals: (query: { state?: Approval['state']; mission?: string } = {}) => '/v1/approvals' + qs(query),
-  getApproval: (id: string) => '/v1/approvals/' + encodeURIComponent(id),
-  listVerifications: (id: string) => '/v1/missions/' + encodeURIComponent(id) + '/verifications',
-  getVerification: (id: string) => '/v1/verifications/' + encodeURIComponent(id),
-  listReviews: (id: string) => '/v1/missions/' + encodeURIComponent(id) + '/reviews',
+  getApproval: (id: string) => '/v1/approvals/' + seg(id),
+  listVerifications: (id: string) => '/v1/missions/' + seg(id) + '/verifications',
+  getVerification: (id: string) => '/v1/verifications/' + seg(id),
+  listReviews: (id: string) => '/v1/missions/' + seg(id) + '/reviews',
   attentionItems: () => '/v1/attention',
-  missionTimeline: (id: string, query: { before?: number; limit?: number } = {}) => '/v1/missions/' + encodeURIComponent(id) + '/timeline' + qs(query),
-  missionTrace: (id: string) => '/v1/missions/' + encodeURIComponent(id) + '/trace',
-  missionReplay: (id: string) => '/v1/missions/' + encodeURIComponent(id) + '/replay',
+  missionTimeline: (id: string, query: { before?: number; limit?: number } = {}) => '/v1/missions/' + seg(id) + '/timeline' + qs(query),
+  missionTrace: (id: string) => '/v1/missions/' + seg(id) + '/trace',
+  missionReplay: (id: string) => '/v1/missions/' + seg(id) + '/replay',
   listAutomations: () => '/v1/automations',
-  getAutomation: (id: string) => '/v1/automations/' + encodeURIComponent(id),
-  simulateAutomation: (id: string, query: { days?: number } = {}) => '/v1/automations/' + encodeURIComponent(id) + '/simulate' + qs(query),
-  getAutomationRun: (id: string) => '/v1/automation-runs/' + encodeURIComponent(id),
+  getAutomation: (id: string) => '/v1/automations/' + seg(id),
+  simulateAutomation: (id: string, query: { days?: number } = {}) => '/v1/automations/' + seg(id) + '/simulate' + qs(query),
+  getAutomationRun: (id: string) => '/v1/automation-runs/' + seg(id),
 };
 
 /** One function per route of the table; the stream is read at STREAM_PATH. */
@@ -1849,21 +1851,21 @@ export const api = {
   getPlan: (send: Send, id: string) =>
     send<Plan>('GET', paths.getPlan(id)),
   editPlan: (send: Send, id: string, body: EditPlanRequest) =>
-    send<PlanEdited>('POST', '/v1/plans/' + encodeURIComponent(id) + '/edit', body),
+    send<PlanEdited>('POST', '/v1/plans/' + seg(id) + '/edit', body),
   createMission: (send: Send, body: CreateMissionRequest) =>
     send<Created>('POST', '/v1/missions', body),
   pauseMission: (send: Send, id: string, body: PauseMissionRequest) =>
-    send<CommandResult>('POST', '/v1/missions/' + encodeURIComponent(id) + '/pause', body),
+    send<CommandResult>('POST', '/v1/missions/' + seg(id) + '/pause', body),
   resumeMission: (send: Send, id: string, body: ResumeMissionRequest) =>
-    send<CommandResult>('POST', '/v1/missions/' + encodeURIComponent(id) + '/resume', body),
+    send<CommandResult>('POST', '/v1/missions/' + seg(id) + '/resume', body),
   startMission: (send: Send, id: string, body: StartMissionRequest) =>
-    send<CommandResult>('POST', '/v1/missions/' + encodeURIComponent(id) + '/start', body),
+    send<CommandResult>('POST', '/v1/missions/' + seg(id) + '/start', body),
   pauseAll: (send: Send, body: PauseAllRequest) =>
     send<PauseBatchResult>('POST', '/v1/missions/pause-all', body),
   resumeAll: (send: Send, body: ResumeAllRequest) =>
     send<PauseBatchResult>('POST', '/v1/missions/resume-all', body),
   reprioritiseMission: (send: Send, id: string, body: ReprioritiseMissionRequest) =>
-    send<CommandResult>('POST', '/v1/missions/' + encodeURIComponent(id) + '/reprioritize', body),
+    send<CommandResult>('POST', '/v1/missions/' + seg(id) + '/reprioritize', body),
   events: (send: Send, query: { after?: number; limit?: number } = {}) =>
     send<EventPage>('GET', paths.events(query)),
   launchCode: (send: Send, body: LaunchCodeRequest) =>
@@ -1871,7 +1873,7 @@ export const api = {
   launchRedeem: (send: Send, body: LaunchRedeemRequest) =>
     send<Redeemed>('POST', '/v1/devices/launch/redeem', body),
   revokeDevice: (send: Send, id: string, body: RevokeDeviceRequest) =>
-    send<CommandResult>('POST', '/v1/devices/' + encodeURIComponent(id) + '/revoke', body),
+    send<CommandResult>('POST', '/v1/devices/' + seg(id) + '/revoke', body),
   pairStart: (send: Send, body: PairStartRequest) =>
     send<PairingCode>('POST', '/v1/devices/pair/start', body),
   pairRedeem: (send: Send, body: PairRedeemRequest) =>
@@ -1889,7 +1891,7 @@ export const api = {
   createProject: (send: Send, body: CreateProjectRequest) =>
     send<ProjectCreated>('POST', '/v1/projects', body),
   declareConstraint: (send: Send, id: string, body: DeclareConstraintRequest) =>
-    send<ConstraintDeclared>('POST', '/v1/projects/' + encodeURIComponent(id) + '/constraints', body),
+    send<ConstraintDeclared>('POST', '/v1/projects/' + seg(id) + '/constraints', body),
   worldGraph: (send: Send, query: { focus?: string; depth?: number; limit?: number } = {}) =>
     send<WorldGraph>('GET', paths.worldGraph(query)),
   repositoryGraph: (send: Send, id: string, query: { focus?: string; depth?: number; limit?: number } = {}) =>
@@ -1911,13 +1913,13 @@ export const api = {
   getKnowledge: (send: Send, id: string) =>
     send<KnowledgeDetail>('GET', paths.getKnowledge(id)),
   confirmKnowledge: (send: Send, id: string, body: ConfirmKnowledgeRequest) =>
-    send<KnowledgeChanged>('POST', '/v1/knowledge/' + encodeURIComponent(id) + '/confirm', body),
+    send<KnowledgeChanged>('POST', '/v1/knowledge/' + seg(id) + '/confirm', body),
   rejectKnowledge: (send: Send, id: string, body: RejectKnowledgeRequest) =>
-    send<KnowledgeChanged>('POST', '/v1/knowledge/' + encodeURIComponent(id) + '/reject', body),
+    send<KnowledgeChanged>('POST', '/v1/knowledge/' + seg(id) + '/reject', body),
   retractKnowledge: (send: Send, id: string, body: RetractKnowledgeRequest) =>
-    send<KnowledgeChanged>('POST', '/v1/knowledge/' + encodeURIComponent(id) + '/retract', body),
+    send<KnowledgeChanged>('POST', '/v1/knowledge/' + seg(id) + '/retract', body),
   supersedeKnowledge: (send: Send, id: string, body: SupersedeKnowledgeRequest) =>
-    send<KnowledgeChanged>('POST', '/v1/knowledge/' + encodeURIComponent(id) + '/supersede', body),
+    send<KnowledgeChanged>('POST', '/v1/knowledge/' + seg(id) + '/supersede', body),
   forgetKnowledge: (send: Send, body: ForgetKnowledgeRequest) =>
     send<Forgotten>('POST', '/v1/knowledge/forget', body),
   consolidateKnowledge: (send: Send, body: ConsolidateKnowledgeRequest) =>
@@ -1933,7 +1935,7 @@ export const api = {
   listProviderTerms: (send: Send) =>
     send<ProviderTermsList>('GET', paths.listProviderTerms()),
   decideProviderTerms: (send: Send, id: string, body: DecideProviderTermsRequest) =>
-    send<ProviderTermsDecided>('POST', '/v1/provider-terms/' + encodeURIComponent(id), body),
+    send<ProviderTermsDecided>('POST', '/v1/provider-terms/' + seg(id), body),
   listHarnesses: (send: Send) =>
     send<HarnessList>('GET', paths.listHarnesses()),
   listAccounts: (send: Send) =>
@@ -1941,11 +1943,11 @@ export const api = {
   registerAccount: (send: Send, body: RegisterAccountRequest) =>
     send<Account>('POST', '/v1/accounts', body),
   setAccountState: (send: Send, id: string, body: SetAccountStateRequest) =>
-    send<Account>('POST', '/v1/accounts/' + encodeURIComponent(id) + '/state', body),
+    send<Account>('POST', '/v1/accounts/' + seg(id) + '/state', body),
   setResourcePolicy: (send: Send, id: string, body: SetResourcePolicyRequest) =>
-    send<ResourcePolicy>('POST', '/v1/resource-policies/' + encodeURIComponent(id), body),
+    send<ResourcePolicy>('POST', '/v1/resource-policies/' + seg(id), body),
   setMissionResources: (send: Send, id: string, body: SetMissionResourcesRequest) =>
-    send<Mission>('POST', '/v1/missions/' + encodeURIComponent(id) + '/resources', body),
+    send<Mission>('POST', '/v1/missions/' + seg(id) + '/resources', body),
   listOptIns: (send: Send) =>
     send<OptInList>('GET', paths.listOptIns()),
   setOptIn: (send: Send, body: SetOptInRequest) =>
@@ -1957,9 +1959,9 @@ export const api = {
   executionStream: (send: Send, id: string, query: { from?: number } = {}) =>
     send<ExecutionOutput>('GET', paths.executionStream(id, query)),
   stopExecution: (send: Send, id: string, body: StopExecutionRequest) =>
-    send<ExecutionStopped>('POST', '/v1/executions/' + encodeURIComponent(id) + '/stop', body),
+    send<ExecutionStopped>('POST', '/v1/executions/' + seg(id) + '/stop', body),
   stopMission: (send: Send, id: string, body: StopMissionRequest) =>
-    send<MissionStopped>('POST', '/v1/missions/' + encodeURIComponent(id) + '/stop', body),
+    send<MissionStopped>('POST', '/v1/missions/' + seg(id) + '/stop', body),
   estop: (send: Send, body: EstopRequest) =>
     send<Estopped>('POST', '/v1/estop', body),
   rearm: (send: Send, body: RearmRequest) =>
@@ -1973,25 +1975,25 @@ export const api = {
   createSession: (send: Send, body: CreateSessionRequest) =>
     send<SessionOutcome>('POST', '/v1/sessions', body),
   resumeSession: (send: Send, id: string, body: ResumeSessionRequest) =>
-    send<SessionOutcome>('POST', '/v1/sessions/' + encodeURIComponent(id) + '/resume', body),
+    send<SessionOutcome>('POST', '/v1/sessions/' + seg(id) + '/resume', body),
   handoffSession: (send: Send, id: string, body: HandoffSessionRequest) =>
-    send<SessionOutcome>('POST', '/v1/sessions/' + encodeURIComponent(id) + '/handoff', body),
+    send<SessionOutcome>('POST', '/v1/sessions/' + seg(id) + '/handoff', body),
   linkSession: (send: Send, id: string, body: LinkSessionRequest) =>
-    send<Session>('POST', '/v1/sessions/' + encodeURIComponent(id) + '/link', body),
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/link', body),
   closeSession: (send: Send, id: string, body: CloseSessionRequest) =>
-    send<Session>('POST', '/v1/sessions/' + encodeURIComponent(id) + '/close', body),
+    send<Session>('POST', '/v1/sessions/' + seg(id) + '/close', body),
   listCheckpoints: (send: Send, id: string) =>
     send<CheckpointList>('GET', paths.listCheckpoints(id)),
   handoffExecution: (send: Send, id: string, body: HandoffExecutionRequest) =>
-    send<ExecutionStopped>('POST', '/v1/executions/' + encodeURIComponent(id) + '/handoff', body),
+    send<ExecutionStopped>('POST', '/v1/executions/' + seg(id) + '/handoff', body),
   listMessages: (send: Send, id: string, query: { after?: number } = {}) =>
     send<MessageList>('GET', paths.listMessages(id, query)),
   postMessage: (send: Send, id: string, body: PostMessageRequest) =>
-    send<MessagePosted>('POST', '/v1/conversations/' + encodeURIComponent(id) + '/messages', body),
+    send<MessagePosted>('POST', '/v1/conversations/' + seg(id) + '/messages', body),
   getIntent: (send: Send, id: string) =>
     send<Intent>('GET', paths.getIntent(id)),
   clarifyIntent: (send: Send, id: string, body: ClarifyIntentRequest) =>
-    send<Replied>('POST', '/v1/intents/' + encodeURIComponent(id) + '/clarify', body),
+    send<Replied>('POST', '/v1/intents/' + seg(id) + '/clarify', body),
   listIdeas: (send: Send, query: { state?: Mission['state'] } = {}) =>
     send<IdeaList>('GET', paths.listIdeas(query)),
   getPolicies: (send: Send) =>
@@ -1999,7 +2001,7 @@ export const api = {
   createRule: (send: Send, body: CreateRuleRequest) =>
     send<RuleWritten>('POST', '/v1/policies/rules', body),
   retireRule: (send: Send, id: string, body: RetireRuleRequest) =>
-    send<RuleWritten>('POST', '/v1/policies/rules/' + encodeURIComponent(id) + '/retire', body),
+    send<RuleWritten>('POST', '/v1/policies/rules/' + seg(id) + '/retire', body),
   setProfile: (send: Send, body: SetProfileRequest) =>
     send<ProfileSet>('POST', '/v1/policies/profile', body),
   simulatePolicy: (send: Send, body: SimulatePolicyRequest) =>
@@ -2013,19 +2015,19 @@ export const api = {
   getApproval: (send: Send, id: string) =>
     send<Approval>('GET', paths.getApproval(id)),
   decideApproval: (send: Send, id: string, body: DecideApprovalRequest) =>
-    send<Decided>('POST', '/v1/approvals/' + encodeURIComponent(id) + '/decide', body),
+    send<Decided>('POST', '/v1/approvals/' + seg(id) + '/decide', body),
   listVerifications: (send: Send, id: string) =>
     send<VerificationList>('GET', paths.listVerifications(id)),
   getVerification: (send: Send, id: string) =>
     send<Verification>('GET', paths.getVerification(id)),
   decideVerification: (send: Send, id: string, body: DecideVerificationRequest) =>
-    send<VerificationDecided>('POST', '/v1/verifications/' + encodeURIComponent(id) + '/decide', body),
+    send<VerificationDecided>('POST', '/v1/verifications/' + seg(id) + '/decide', body),
   listReviews: (send: Send, id: string) =>
     send<ReviewList>('GET', paths.listReviews(id)),
   reviewMission: (send: Send, id: string, body: ReviewMissionRequest) =>
-    send<ReviewRecorded>('POST', '/v1/missions/' + encodeURIComponent(id) + '/review', body),
+    send<ReviewRecorded>('POST', '/v1/missions/' + seg(id) + '/review', body),
   abandonIntegration: (send: Send, id: string, body: AbandonIntegrationRequest) =>
-    send<IntegrationAbandoned>('POST', '/v1/tasks/' + encodeURIComponent(id) + '/integration/abandon', body),
+    send<IntegrationAbandoned>('POST', '/v1/tasks/' + seg(id) + '/integration/abandon', body),
   attentionItems: (send: Send) =>
     send<Attention>('GET', paths.attentionItems()),
   missionTimeline: (send: Send, id: string, query: { before?: number; limit?: number } = {}) =>
@@ -2045,5 +2047,5 @@ export const api = {
   createAutomation: (send: Send, body: CreateAutomationRequest) =>
     send<AutomationWritten>('POST', '/v1/automations', body),
   setAutomationState: (send: Send, id: string, body: SetAutomationStateRequest) =>
-    send<AutomationWritten>('POST', '/v1/automations/' + encodeURIComponent(id) + '/state', body),
+    send<AutomationWritten>('POST', '/v1/automations/' + seg(id) + '/state', body),
 };

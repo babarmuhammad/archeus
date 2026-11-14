@@ -189,6 +189,10 @@ def render_v1_client():
             "  return p.length ? '?' + p.join('&') : '';",
             '}',
             '',
+            # encodeURIComponent leaves '.' alone, so an id of '.' or '..' would be a
+            # dot segment the browser resolves away; a dot-only segment is encoded instead.
+            "const seg = (v: string) => /^\\.+$/.test(v) ? v.replace(/\\./g, '%2E') : encodeURIComponent(v);",
+            '',
             '/** Every read\'s path, one builder per GET route (p19-design-gate B11): what a',
             ' * client reads and caches by, so a route rename fails the type check. */',
             'export const paths = {']
@@ -201,7 +205,7 @@ def render_v1_client():
             params.append('id: string')
             args.append('id')
             head, tail = r.path.split('{id}')
-            path = '%s + encodeURIComponent(id)%s' % (q % head, (' + ' + q % tail) if tail else '')
+            path = '%s + seg(id)%s' % (q % head, (' + ' + q % tail) if tail else '')
         query = routes.QUERY.get(r.path)
         if query:
             params.append('query: { %s } = {}' % '; '.join(
@@ -228,7 +232,7 @@ def render_v1_client():
         if '{id}' in r.path:
             params.append('id: string')
             head, tail = r.path.split('{id}')
-            path = '%s + encodeURIComponent(id)%s' % (q % head, (' + ' + q % tail) if tail else '')
+            path = '%s + seg(id)%s' % (q % head, (' + ' + q % tail) if tail else '')
         body = ''
         if r.request_schema is not None:
             params.append('body: %s' % _request_name(r))
