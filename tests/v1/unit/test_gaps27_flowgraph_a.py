@@ -107,10 +107,6 @@ def test_two_reads_of_one_transcript_are_equal(tmp_path):
     assert list(flowgraph.build_events(p)) == list(flowgraph.build_events(p))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: flowgraph.py:474-483 tail_events resumes at an object offset, '
-                          'so the open_calls map that flowgraph.py:181 and 213-218 needs is never '
-                          'built and a result read by a follow poll loses its ref and dur')
 def test_a_result_read_by_a_follow_poll_matches_the_full_read(tmp_path):
     # flowgraph.py:474-483 and 213-218 - the poll must emit what a full read emits.
     p = _write(tmp_path / 's.jsonl', [_call('a1', 'tu1', _ts(1)), _result('u1', 'tu1', _ts(4))])
@@ -119,10 +115,6 @@ def test_a_result_read_by_a_follow_poll_matches_the_full_read(tmp_path):
     assert polled == full[-1:]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: flowgraph.py:474-483 returns the last event o as the next offset, '
-                          'but flowgraph.py:251-264 yields several events per object, so a limit '
-                          'that stops mid-object drops that object remaining events')
 def test_a_poll_cut_inside_one_object_does_not_lose_its_other_events(tmp_path):
     # flowgraph.py:474-483 with 251-264 - three tool calls share one object.
     p = _write(tmp_path / 's.jsonl', [
@@ -150,10 +142,6 @@ def test_a_poll_past_the_end_returns_nothing_and_keeps_the_offset(tmp_path):
     assert flowgraph.tail_events(p, 999) == ([], 999)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: flowgraph.py:452-456 yields a prompt for every pi user message, '
-                          'even one with no text, where the Claude path at flowgraph.py:220-225 '
-                          'draws nothing for a turn with no text')
 def test_a_pi_user_message_with_no_text_adds_no_blank_prompt(tmp_path):
     # flowgraph.py:452-456 against 220-225 - a blank turn is not a node.
     p = _write(tmp_path / 'pi.jsonl', [
@@ -163,10 +151,6 @@ def test_a_pi_user_message_with_no_text_adds_no_blank_prompt(tmp_path):
     assert list(flowgraph.build_events(p, harness='pi')) == []
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: flowgraph.py:242-244 adds usage counts without a type check, so '
-                          'one string count raises TypeError out of build_events and the whole '
-                          'session page with it')
 def test_a_string_token_count_does_not_abort_the_stream(tmp_path):
     # flowgraph.py:242-244 - a corrupt count is a wrong type, not a reason to lose the session.
     p = _write(tmp_path / 's.jsonl', [
@@ -178,9 +162,6 @@ def test_a_string_token_count_does_not_abort_the_stream(tmp_path):
     assert [e['text'] for e in evs if e['type'] == 'assistant'] == ['hi']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: flowgraph.py:327-330 calls .get on total_token_usage without a '
-                          'dict check, so a list there raises AttributeError out of build_events')
 def test_a_codex_token_total_that_is_not_a_dict_adds_no_event_and_no_error(tmp_path):
     # flowgraph.py:327-330 - an unusable total is no usage, not a crash.
     p = _write(tmp_path / 'rollout.jsonl', [
