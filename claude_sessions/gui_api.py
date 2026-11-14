@@ -2053,8 +2053,11 @@ def api_memory_toggles(q, body):
         except ValueError as e:
             raise BadRequest(str(e))
     if 'rules' in body:
-        memhub.set_memory_rules(body['rules'], body.get('path'),
-                                _folder(body.get('cfgdir'), enc) if enc else None)
+        try:
+            memhub.set_memory_rules(body['rules'], body.get('path'),
+                                    _folder(body.get('cfgdir'), enc) if enc else None)
+        except ValueError as e:
+            raise BadRequest(str(e))
     if 'budget' in body:
         s = load_settings()
         s['memory_budget'] = max(0, min(20000, int(body['budget'] or 0)))
