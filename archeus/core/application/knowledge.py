@@ -455,7 +455,7 @@ def record_consolidation(tx, *, actor, called, project_id, shown, sources, resul
             continue
         old = tx.get(entities.KnowledgeItem, a['id']).entity
         quote = (a.get('quote') or '').strip()
-        if (a['verdict'] == 'flag' or not quote or old.id in waiting
+        if (a['verdict'] == 'flag' or not quote or old.id in waiting or old.source_ref is None
                 or quote not in sources.get(old.source_ref.id, '')):
             flagged.append(old.id)
             continue

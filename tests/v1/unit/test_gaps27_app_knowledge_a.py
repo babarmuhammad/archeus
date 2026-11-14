@@ -165,11 +165,6 @@ def test_a_consolidation_answer_for_an_item_not_shown_is_dropped_and_a_keep_is_c
     assert [i.id for i in _all(db, entities.KnowledgeItem)] == [shown_id]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: archeus/core/application/knowledge.py:459 '
-                          'old.source_ref.id on a shown item with no source_ref raises '
-                          'AttributeError instead of flagging the supersede (its quote '
-                          'cannot be in any facts); latent, passes.py only shows sourced items')
 def test_a_supersede_of_a_shown_item_with_no_source_is_flagged_not_crashed(db):
     """knowledge.py:459: a supersede for a shown item that has no source has no facts
     to quote from, so it is flagged like any unsupported supersede."""
