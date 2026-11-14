@@ -478,7 +478,7 @@ def preflight(args, env=None):
     key = _key(cfgdir)
     dec = _decided.get(key)
     if dec and dec[1] > time.time():
-        return _apply(dec[0], env, why)
+        return _apply(dec[0], env, why, cfgdir)
     choice = _ask(why, headroom(exclude=cfgdir), mode)
     _decided[key] = (choice, time.time() + _DECIDED_TTL)
     return _apply(choice, env, why, cfgdir)
