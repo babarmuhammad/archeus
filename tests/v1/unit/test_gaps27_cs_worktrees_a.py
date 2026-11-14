@@ -119,9 +119,6 @@ def test_blank_and_whitespace_separators_never_make_an_empty_record(monkeypatch,
     assert [r['branch'] for r in rows] == ['main', 'y']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/worktrees.py:64 str.splitlines() also breaks on U+2028, '
-                          'so a worktree path containing it is cut into two records')
 def test_line_separator_inside_a_worktree_path_stays_in_the_path(monkeypatch, tmp_path):
     """worktrees.py:64 splitlines() — git prints a worktree path raw, so U+2028 reaches the parser unescaped."""
     p = str(tmp_path / 'a b')
@@ -142,18 +139,12 @@ def test_renames_and_copies_with_spaces_yield_both_real_names(monkeypatch):
     assert w._dirty_files('tree') == ['old one.py', 'new one.py', 'p q.py', 'r.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/worktrees.py:102 strip(\'"\') removes the quotes but keeps '
-                          'git\'s C escape, so a name with a double quote comes back as quo\\"te.py')
 def test_escaped_double_quote_in_a_dirty_name_is_unescaped(monkeypatch):
     """worktrees.py:102 — git quotes `"` as `\\"` inside the quoted name even with core.quotepath=off."""
     monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M "quo\\"te.py"\n')
     assert w._dirty_files('tree') == ['quo"te.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/worktrees.py:97 splitlines() splits a status line on U+2028, '
-                          'so a dirty file with that character in its name is cut into two entries')
 def test_line_separator_inside_a_dirty_name_stays_one_entry(monkeypatch):
     """worktrees.py:97 splitlines() — core.quotepath=off leaves non-ASCII raw, U+2028 included."""
     monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M dir/a b.py\n')

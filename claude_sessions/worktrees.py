@@ -30,6 +30,7 @@ you open one.
 """
 
 import os
+import re
 import time
 
 from . import config as _c
@@ -54,6 +55,17 @@ OVERLAP_SHOW = 5
 #: `status` and `diff` would then spell the same file two ways
 _PLAIN = ['-c', 'core.quotepath=off']
 
+#: git C-quotes a name holding `"`, `\` or a control character, even with quotepath off
+_C_ESCAPES = {b'a': b'\a', b'b': b'\b', b't': b'\t', b'n': b'\n', b'v': b'\v',
+              b'f': b'\f', b'r': b'\r', b'"': b'"', b'\\': b'\\'}
+
+
+def _unquote(name):
+    if len(name) < 2 or name[0] != '"' or name[-1] != '"':
+        return name
+    unescape = lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3 else _C_ESCAPES.get(m[1], m[1])
+    return re.sub(rb'\\([0-7]{3}|.)', unescape, name[1:-1].encode()).decode(errors='replace')
+
 
 def list_worktrees(project_path):
     """[{path, branch, head, bare, detached, main}] for a repo, or []."""
@@ -61,7 +73,7 @@ def list_worktrees(project_path):
     if not out:
         return []
     trees, cur = [], {}
-    for line in out.splitlines():
+    for line in out.replace('\r\n', '\n').split('\n'):
         if not line.strip():
             if cur.get('path'):
                 trees.append(cur)
@@ -94,12 +106,12 @@ def _dirty_files(path):
     if out is None:
         return None
     paths = []
-    for l in out.splitlines():
+    for l in out.replace('\r\n', '\n').split('\n'):
         if not l.strip():
             continue
         # only an index rename/copy carries ' -> '; a literal arrow in a name does not
         names = l[3:].split(' -> ') if l[0] in 'RC' else [l[3:]]
-        paths.extend(p.strip('"') for p in names)
+        paths.extend(_unquote(p) for p in names)
     return paths
 
 
