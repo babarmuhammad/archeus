@@ -137,7 +137,7 @@ class Daemon:
             finally:
                 os.close(fd)
             return True
-        return False
+        return True
 
     # ── readiness ──
 
@@ -185,7 +185,7 @@ class Daemon:
             return _ok()
 
         data = self.read_lock()
-        if data and pid_alive(data.get('pid')) is True and data.get('port') == port:
+        if data and pid_alive(data.get('pid')) is True and str(data.get('port')) == str(port):
             # Alive but not answering the marker yet — give it a moment.
             deadline = time.time() + 5
             while time.time() < deadline:
