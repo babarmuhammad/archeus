@@ -252,10 +252,6 @@ def test_health_null_lockouts_and_summary_become_empty(monkeypatch):
     assert h == {'providers': [], 'lockouts': [], 'summary': {}}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: claude_sessions/omniroute.py:199 health() calls .items() on a '
-           'non-dict providerHealth, outside its try block, so a list raises')
 def test_health_provider_health_list_does_not_raise(monkeypatch):
     """Line 199 (`for k, v in ph.items()`). Strict xfail: a malformed providerHealth
     list makes health() raise AttributeError instead of degrading to empty, and
@@ -264,11 +260,6 @@ def test_health_provider_health_list_does_not_raise(monkeypatch):
     assert omniroute.health('http://h:1')['providers'] == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: claude_sessions/omniroute.py:201 health() calls .get on each '
-           'lockout row, and a non-dict row raises; _entries (line 178-180) drops '
-           'non-dict rows and this parser does not')
 def test_health_junk_lockout_row_is_skipped(monkeypatch):
     """Lines 201-203 (lockout comprehension). Strict xfail: one string row in
     `lockouts` should be skipped, the way _entries skips a non-dict catalog row,
@@ -291,11 +282,6 @@ def test_classify_models_treats_absent_owner_as_unknown_provider(monkeypatch):
     assert autos == [] and excluded == {}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: claude_sessions/omniroute.py:280 classify_models calls .get on '
-           'capabilities, and a string there raises; _entries (line 178-180) treats '
-           'malformed rows as absent')
 def test_classify_models_string_capabilities_excluded_not_raised(monkeypatch):
     """Lines 271-281. Strict xfail: a catalog entry whose capabilities is a string
     should land in the 'no tool support' bucket, not stop the whole classification."""
@@ -322,11 +308,6 @@ def test_classify_failure_is_case_blind_and_ordered(monkeypatch):
     assert cf(None) == 'error'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/omniroute.py:298 classify_failure matches the bare '
-           'digits 410 anywhere in the text, so an unrelated 4103 turns a 500 into a '
-           'permanent gone, which record_result then stores for 7 days')
 def test_classify_failure_digits_inside_other_numbers_do_not_decide(monkeypatch):
     """Lines 297-304. Strict xfail: a 500 whose body happens to contain 4103 should
     classify as 'error' (a transient, no verdict), not as 'gone'. Because save_dead
@@ -357,11 +338,6 @@ def test_corrupt_cache_file_reads_as_empty_for_both_readers(monkeypatch, tmp_pat
     assert omniroute.load_alive() == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: claude_sessions/omniroute.py:332 load_dead subtracts a string ts, '
-           'and one such row raises TypeError out of probe_models; load_alive (line 342) '
-           'has the same expression')
 def test_load_dead_one_bad_timestamp_does_not_break_the_others(monkeypatch, tmp_path):
     """Lines 330-332. Strict xfail: a row with a string timestamp should be skipped
     like the existing non-dict rows are, not stop load_dead. probe_models calls it
@@ -546,10 +522,6 @@ def test_cli_missing_providers_key_is_an_empty_list(monkeypatch):
     assert omniroute.cli_connections() == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason='defect: claude_sessions/omniroute.py:550 iterates the providers value, and '
-           'a null there (key present, value null) is None, which the get default does not catch')
 def test_cli_null_providers_is_an_empty_list(monkeypatch):
     """Line 550. Strict xfail: `{"providers": null}` should give [], as an absent key
     does, instead of raising TypeError from iterating None."""
@@ -557,10 +529,6 @@ def test_cli_null_providers_is_an_empty_list(monkeypatch):
     assert omniroute.cli_connections() == []
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AttributeError,
-    reason='defect: claude_sessions/omniroute.py:551 calls .get on each provider row, and a '
-           'non-dict row raises; _entries (line 178-180) skips non-dict rows and this does not')
 def test_cli_non_object_provider_row_is_skipped(monkeypatch):
     """Lines 549-553. Strict xfail: a string row among provider rows should be skipped,
     keeping the object row, the way _entries treats a junk catalog row."""
@@ -568,10 +536,6 @@ def test_cli_non_object_provider_row_is_skipped(monkeypatch):
     assert [p['id'] for p in omniroute.cli_connections()] == ['x']
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/omniroute.py:567 returns (False, "ok") when valid is '
-           'false and no error text is given, so a failed check reads as ok')
 def test_cli_test_connection_failure_without_error_text_is_not_ok(monkeypatch):
     """Line 567 (`data.get('error') or 'ok'`). Strict xfail: a failed test with no
     error field must not report the message 'ok'. The check's own result is (False),
@@ -582,10 +546,6 @@ def test_cli_test_connection_failure_without_error_text_is_not_ok(monkeypatch):
     assert msg != 'ok'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/omniroute.py:567 applies bool() to valid, so the '
-           'string "false" is truthy and a failed connection reads as a success')
 def test_cli_test_connection_string_valid_is_not_success(monkeypatch):
     """Line 567 (`bool(data.get('valid'))`). Strict xfail: the CLI contract is a JSON
     boolean, but a string "false" must still fail closed, since bool() of any non-empty
@@ -609,10 +569,6 @@ def test_unset_base_url_is_named_in_the_refusal(monkeypatch):
         omniroute.prepare_launch('m', _generic(base_url=None))
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/omniroute.py:103 echoes base_url into the RuntimeError, '
-           'and a base_url carrying user:password userinfo puts that password in the message')
 def test_userinfo_password_in_base_url_is_not_echoed(monkeypatch):
     """Line 103. Strict xfail: a refusal message is shown in the GUI and logs, so a
     password embedded in the base_url must be masked or left out. The reachability
