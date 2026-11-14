@@ -178,9 +178,13 @@ def _spellings(home):
     home = home.strip()
     if re.match(r'^[A-Za-z]:(?![\\/])', home):
         return [home]
-    out = [home, os.path.expanduser(home)]
-    if _canon(out[1]) is None:
-        out.append(os.path.abspath(out[1]))
+    out = [home]
+    expanded = os.path.expanduser(home)
+    if expanded != home and not os.path.expanduser('~'):
+        return out
+    out.append(expanded)
+    if _canon(expanded) is None:
+        out.append(os.path.abspath(expanded))
     return list(dict.fromkeys(out))
 
 

@@ -1,6 +1,6 @@
 """T-1913 probes for archeus/core/homes.py, doctor.py and memory_export.py.
 
-Passing probes pin the edge behaviour that is right today. Each strict xfail names a
+Passing probes pin the edge behaviour that is right today. Each fixed defect named a
 source line where the code disagrees with its own docstring or with the brief's
 premise (a check that raises must not crash the report, output carries no raw
 control characters or secrets, an export leaves no partial file and does not write
@@ -73,12 +73,9 @@ def test_a_trailing_separator_on_a_unc_home_is_the_same_home():
     assert scrub_text('\\\\server\\share\\acct\\x', homes) == 'its home\\x'
 
 
-# ---------------------------------------------------------------- homes (xfail)
+# ---------------------------------------------------------------- homes (fixed defects)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/homes.py:181-182 an empty HOME/USERPROFILE makes expanduser turn '~/acct' "
-    "into the root-relative '/acct', so every '/acct' in free text is scrubbed as a home"))
 def test_an_empty_home_env_does_not_turn_a_tilde_home_into_the_root(monkeypatch):
     for name in HOME_ENV:
         monkeypatch.delenv(name, raising=False)
@@ -149,12 +146,9 @@ def test_a_consumer_far_behind_the_head_is_bit_four(archeus_home, tmp_path, monk
     assert doc.doctor() == doc.DOCTOR_LAG
 
 
-# ---------------------------------------------------------------- doctor (xfail)
+# ---------------------------------------------------------------- doctor (fixed defects)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/doctor.py:69-73 only OSError and SyntaxError are caught around the hook "
-    "read; a hook file that is not UTF-8 raises UnicodeDecodeError and aborts the report"))
 def test_a_non_utf8_hook_is_a_finding_not_a_crash(archeus_home, tmp_path, monkeypatch):
     make_db(archeus_home)
     hook = tmp_path / 'hook.py'
@@ -163,9 +157,6 @@ def test_a_non_utf8_hook_is_a_finding_not_a_crash(archeus_home, tmp_path, monkey
     assert doc.doctor() == doc.DOCTOR_HOOK
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/doctor.py:32 and :36 print the db path from the environment verbatim; a "
-    "control character in ARCHEUS_HOME reaches the terminal"))
 def test_a_control_character_in_the_db_path_is_not_printed_raw(
         archeus_home, tmp_path, monkeypatch, capsys):
     odd = tmp_path / 'a\x1b[2Jb'
@@ -175,9 +166,6 @@ def test_a_control_character_in_the_db_path_is_not_printed_raw(
     assert '\x1b' not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/doctor.py:65 prints the sqlite error text verbatim; the module promises "
-    "output of only ids, counts and paths, and a token in that text is not redacted"))
 def test_a_secret_in_a_database_error_is_redacted_in_the_report(
         archeus_home, tmp_path, monkeypatch, capsys):
     make_db(archeus_home)
@@ -226,12 +214,9 @@ def test_a_directory_target_raises_oserror_and_is_left_a_directory(tmp_path):
     assert target.is_dir()
 
 
-# ---------------------------------------------------------------- memory_export (xfail)
+# ---------------------------------------------------------------- memory_export (fixed defects)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/memory_export.py:63-65 a failed os.replace leaves FILE.tmp on disk with "
-    "the full text; nothing removes it"))
 def test_a_failed_write_leaves_no_tmp_file_behind(tmp_path):
     target = tmp_path / 'memory.md'
     target.mkdir()
@@ -247,12 +232,7 @@ def _item_with_source(ref_id):
             'anchors': [], 'purged': False}
 
 
-_SOURCE_REASON = (
-    "archeus/core/memory_export.py:51 the source ref id is written raw; the module says every "
-    "text goes through redaction and the home-path scrub, and this line does neither")
 
-
-@pytest.mark.xfail(strict=True, reason=_SOURCE_REASON)
 def test_a_secret_source_ref_id_is_redacted(tmp_path):
     key = 'sk-' + 'x' * 24
     project = {'id': 'pj_1', 'name': 'Demo'}
@@ -260,7 +240,6 @@ def test_a_secret_source_ref_id_is_redacted(tmp_path):
     assert key not in text
 
 
-@pytest.mark.xfail(strict=True, reason=_SOURCE_REASON)
 def test_a_home_path_source_ref_id_is_scrubbed(tmp_path):
     home = tmp_path / 'home'
     project = {'id': 'pj_1', 'name': 'Demo'}
@@ -269,9 +248,6 @@ def test_a_home_path_source_ref_id_is_scrubbed(tmp_path):
     assert str(home) not in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/memory_export.py:53 anchors is iterated as given; a text anchor is split "
-    "into one character per entry in the output"))
 def test_a_text_anchor_is_written_whole(tmp_path):
     project = {'id': 'pj_1', 'name': 'Demo'}
     item = {'id': 'ki_1', 'type': 'FACT', 'state': 'CONFIRMED', 'title': 'T', 'text': '',
@@ -280,9 +256,6 @@ def test_a_text_anchor_is_written_whole(tmp_path):
     assert 'anchors: archeus/core' in M.render(project, [item], Homes([], [], platform='win32'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/memory_export.py:77 a database file that is not SQLite raises "
-    "sqlite3.DatabaseError out of export(); doctor.py:64 handles the same file as a finding"))
 def test_a_corrupt_database_is_a_nonzero_exit_and_writes_nothing(archeus_home, tmp_path):
     path = connection.db_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
