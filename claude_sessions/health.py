@@ -56,7 +56,7 @@ def settings_hygiene(project_path):
     out, present = [], []
     for rel in files:
         try:
-            with open(os.path.join(project_path, rel), encoding='utf-8', errors='replace') as f:
+            with open(os.path.join(project_path, rel), encoding='utf-8-sig', errors='replace') as f:
                 text = f.read()
         except OSError:
             continue
@@ -153,10 +153,10 @@ def _check_dirs(proj_folder):
     try:
         for d in load_add_dirs(proj_folder) or []:
             if not os.path.isdir(d):
-                out.append(('warn', f'--add-dir path missing: {d}', 'x to edit add-dirs'))
+                out.append(('warn', clean(f'--add-dir path missing: {d}'), 'x to edit add-dirs'))
         for d in load_extra_paths(proj_folder) or []:
             if not os.path.isdir(d):
-                out.append(('warn', f'extra PATH missing: {d}', 'p to edit paths'))
+                out.append(('warn', clean(f'extra PATH missing: {d}'), 'p to edit paths'))
     except Exception:
         pass
     return out
@@ -182,8 +182,10 @@ def _check_burn():
 def _check_mcp():
     try:
         from . import mcp as mcp_mod
-        if getattr(mcp_mod, '_mcp_ready', False) and getattr(mcp_mod, '_mcp_error', ''):
-            return [('warn', f'MCP check failed: {mcp_mod._mcp_error}',
+        err = getattr(mcp_mod, '_mcp_error', '')
+        if getattr(mcp_mod, '_mcp_ready', False) and err:
+            detail = '' if isinstance(err, bool) else ': ' + clean(redact(str(err)))
+            return [('warn', 'MCP check failed' + detail,
                      'servers may fail silently in-session')]
     except Exception:
         pass
@@ -244,10 +246,13 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
     for nm in transcripts.session_files(proj_folder):
         for obj in transcripts.iter_json(os.path.join(proj_folder, nm),
                                          prefilter='"Bash"'):
-            for block in (obj.get('message', {}).get('content') or []):
+            msg = obj.get('message')
+            content = msg.get('content') if isinstance(msg, dict) else None
+            for block in content if isinstance(content, list) else ():
                 if (isinstance(block, dict) and block.get('type') == 'tool_use'
                         and block.get('name') == 'Bash'):
-                    words = str((block.get('input') or {}).get('command', '')).split()
+                    cmd = (block.get('input') or {}).get('command')
+                    words = cmd.split() if isinstance(cmd, str) else []
                     word = words[0].lower() if words else ''
                     # a token run as a command (`sk-...`) passes the character test
                     if word and re.fullmatch(r'[a-z0-9_.-]+', word) and redact(word) == word:
