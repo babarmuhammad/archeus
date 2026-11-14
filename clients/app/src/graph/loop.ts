@@ -158,6 +158,7 @@ export const reducedMotion = () => document.documentElement.dataset.motion === '
  * *wake* runs after every visibility or focus change; the returned function
  * removes the listeners. */
 export function browserHost(wake: () => void): [LoopHost, () => void] {
+  focused = document.hasFocus(); // no listener heard the events since the last host's off()
   const blur = () => {
     focused = false;
     wake();

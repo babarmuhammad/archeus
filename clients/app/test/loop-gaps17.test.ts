@@ -263,7 +263,7 @@ test('a lost canvas parks and cancels its pending frame by id, and regaining it 
   assert.deepEqual(st.frames.map((f) => f.id), [pending + 1]);
 });
 
-test('a focus flag that missed a focus event after off() stays stale for a new host', { todo: 'loop.ts:153 and 172-176: off() leaves the module focus flag stale; a host made later reads false until the next focus event' }, async () => {
+test('a new host reads focus afresh, even after events no listener heard', async () => {
   const { browserHost } = await load();
   const [, off] = browserHost(() => {});
   env.win.fire('blur');
