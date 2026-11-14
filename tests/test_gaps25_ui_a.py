@@ -74,10 +74,6 @@ def _field_cell(frame_lines, label):
     raise AssertionError(f'no {label!r} row with a bracketed cell in the frame')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1561 uses f\"{render.trunc(name_val, 18):<18}\": the :<18 pad counts characters, "
-    "not display columns, so a 12-character CJK name (24 columns) leaves a 27-column cell "
-    "in an 18-column box. The sibling cells use the same pattern."))
 def test_launch_name_cell_pads_to_eighteen_display_columns(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     frames = _capture(monkeypatch)
@@ -87,10 +83,6 @@ def test_launch_name_cell_pads_to_eighteen_display_columns(monkeypatch, tmp_path
     assert render.disp_width(cell) == 18
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1570 uses f\"{render.trunc(al, 18):<18}\" for the Account cell. A CJK account "
-    "label of eight characters is 16 columns, and the :<18 pad adds ten more spaces, so "
-    "the cell is 26 columns wide in an 18-column box."))
 def test_launch_account_cell_pads_to_eighteen_display_columns(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     frames = _capture(monkeypatch)
@@ -123,11 +115,6 @@ def test_automode_reset_does_not_run_when_the_user_declines(monkeypatch, tmp_pat
     assert resets == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1279 fits a transcript line by render.disp_width, which counts a TAB as one "
-    "column (render.py:50-59 _char_width, east_asian_width 'N'). A terminal moves a TAB to "
-    "the next 8-column stop, so a row that claims 99 columns occupies about 102 and "
-    "wraps past the frame edge. render.clean already says tabs become spaces."))
 def test_pager_row_with_tab_stays_inside_the_content_width(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     frames = _capture(monkeypatch)

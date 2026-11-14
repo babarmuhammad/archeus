@@ -1271,7 +1271,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         if header_lines:
             frame.append(render.hline())
         for idx in range(top, min(top + page, len(lines))):
-            ln = lines[idx]
+            ln = lines[idx].expandtabs(8)
             if idx in match_set:
                 frame.append(f"{C_SRCH}▌{C_RESET}" +
                              render.fit(' ' + ln, render.content_width() - 1))
@@ -1558,7 +1558,7 @@ def launch_options_menu(project_name, defaults=None, is_new=False, agents=None,
         if is_new:
             frame += [
                 f"  {sel_c(3)}{'▸' if field == 3 else ' '}  Worktree    :  [ {render.trunc(_wt_label(), 18):<18} ]{C_RESET}   {C_DIM}← → cycle, → on 'custom'{C_RESET}",
-                f"  {sel_c(4)}{'▸' if field == 4 else ' '}  Name        :  [ {render.trunc(name_val or '(none)', 18):<18} ]{C_RESET}   {C_DIM}→ edit{C_RESET}",
+                f"  {sel_c(4)}{'▸' if field == 4 else ' '}  Name        :  [ {render.fit(name_val or '(none)', 18)} ]{C_RESET}   {C_DIM}→ edit{C_RESET}",
             ]
         if agent_field >= 0:
             al = agent_opts[agent_idx] or '(none)'
@@ -1567,10 +1567,10 @@ def launch_options_menu(project_name, defaults=None, is_new=False, agents=None,
         if acct_editable:
             al = acct_opts[acct_idx][0]
             frame.append(
-                f"  {sel_c(acct_field)}{'▸' if field == acct_field else ' '}  Account     :  [ {render.trunc(al, 18):<18} ]{C_RESET}   {C_DIM}← → account for new session{C_RESET}")
+                f"  {sel_c(acct_field)}{'▸' if field == acct_field else ' '}  Account     :  [ {render.fit(al, 18)} ]{C_RESET}   {C_DIM}← → account for new session{C_RESET}")
         elif acct_label:
             frame.append(
-                f"  {C_DIM}   Account     :  [ {render.trunc(acct_label, 18):<18} ]   read-only — switch in ⚙ Accounts{C_RESET}")
+                f"  {C_DIM}   Account     :  [ {render.fit(acct_label, 18)} ]   read-only — switch in ⚙ Accounts{C_RESET}")
         frame.append(
             f"  {sel_c(think_field)}{'▸' if field == think_field else ' '}  Think cap   :  [ {THINKING_LABELS[think_idx]:<18} ]{C_RESET}   {C_DIM}← → MAX_THINKING_TOKENS{C_RESET}")
         frame.append(
