@@ -476,7 +476,7 @@ def test_g15_a_hostile_settings_shape_neither_crashes_nor_predicts_a_load(world)
                ('account', 'plugin', 'pl@m'))      # the junk hooks.json is the plugin's own
     assert [i['name'] for i in items(inv, type='hook', source='user')] == ['X: real.sh']
     assert {i['name'] for i in items(inv, type='permission', source='user')} == {
-        "allow: not", "ask: {'nested': {'deep': 1}}"}
+        "ask: {'nested': {'deep': 1}}"}    # an object is no rule list: nothing is read from it
     assert not items(inv, source='user', type='plugin')            # enabledPlugins was junk
     assert [i['name'] for i in items(inv, type='hook', source='plugin:pl@m')] == ['Y: p.sh']
     assert not [i for i in items(inv, source='project') if i['type'] in (
