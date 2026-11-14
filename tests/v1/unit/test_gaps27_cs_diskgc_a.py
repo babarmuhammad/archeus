@@ -12,7 +12,7 @@ Passing probes pin edge behaviour the existing files leave open:
  4. :140-141 a transcript two folders deep under projects/ is never a candidate
  5. :81      an account argument that is a regular file is a no-op
 
-Strict xfails are real defects in the source:
+Former strict xfails, fixed in T-1875 (kept as regression tests):
  A. :81-82, jsonstore.py:45-47  an unreadable last-session.json protects nothing
  B. :92-94, jsonstore.py:45-47  an unreadable tags.json protects nothing
  C. :53,167  an empty or '.' account root sweeps the working directory
@@ -142,10 +142,6 @@ def test_a_regular_file_passed_as_the_account_is_a_no_op(tmp_path):
     assert (r['files'], r['bytes'], r['kept']) == (0, 0, 0)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diskgc.py:81-82 and jsonstore.py:45-47: an unreadable last-session.json "
-    "(OSError) yields an empty reference set, so the transcript it names is "
-    "deleted on apply; jsonstore.unreadable is never consulted"))
 def test_a_locked_last_session_marker_still_protects_the_session_it_names(
         acct, monkeypatch):
     write_text(acct / 'projects' / 'last-session.json',
@@ -156,10 +152,6 @@ def test_a_locked_last_session_marker_still_protects_the_session_it_names(
     assert keep.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diskgc.py:92-94 and jsonstore.py:45-47: an unreadable tags.json (OSError) "
-    "yields no tags, so a tagged session's transcript is deleted on apply; "
-    "jsonstore.unreadable is never consulted"))
 def test_an_unreadable_tags_file_still_protects_the_session_it_tags(acct, monkeypatch):
     write_text(acct / 'projects' / 'D--x' / 'tags.json', '{"aaaa": true}')
     keep = put(acct / 'projects' / 'D--x' / 'aaaa.jsonl', days=400)
@@ -168,10 +160,6 @@ def test_an_unreadable_tags_file_still_protects_the_session_it_tags(acct, monkey
     assert keep.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diskgc.py:53 and :167: an empty or '.' cfgdir resolves to the process working "
-    "directory (realpath of '' or '.'), so an applied sweep deletes cwd/file-history "
-    "and cwd/projects files; store.projects_root('') also reads the real config dir"))
 @pytest.mark.parametrize('root', ['', '.'])
 def test_an_empty_or_dot_account_root_never_sweeps_the_working_directory(
         tmp_path, monkeypatch, root):
@@ -185,10 +173,6 @@ def test_an_empty_or_dot_account_root_never_sweeps_the_working_directory(
     assert transcript.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "diskgc.py:42: int() accepts any finite JSON number, so cleanupPeriodDays 1e308 "
-    "stays an unbounded int where Infinity falls back to DEFAULT_DAYS; diskgc.py:58 "
-    "then overflows the float clock and the sweep raises"))
 def test_an_absurd_finite_retention_value_falls_back_to_the_default(acct):
     write_text(acct / 'settings.json', '{"cleanupPeriodDays": 1e308}')
     assert diskgc.policy_days(str(acct)) == diskgc.DEFAULT_DAYS
