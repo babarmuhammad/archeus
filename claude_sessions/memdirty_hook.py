@@ -29,6 +29,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale codepage
 # (cp1252 on Windows) and any non-ASCII path either mojibakes or raises.
 #
@@ -75,7 +77,7 @@ def main():
     if os.environ.get('ARCHEUS_EXECUTION_ID'):
         return 0
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
@@ -84,7 +86,7 @@ def main():
         return 0
     cwd = data.get('cwd') or os.getcwd()
     ti = data.get('tool_input') or {}
-    if not isinstance(ti, dict):
+    if not isinstance(ti, dict) or not isinstance(cwd, str):
         return 0
     # Edit/Write use `file_path`; NotebookEdit uses `notebook_path`
     return record(cwd, ti.get('file_path') or ti.get('notebook_path') or '')

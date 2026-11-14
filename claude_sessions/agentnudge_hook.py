@@ -28,6 +28,10 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE — cp1252 on Windows — so a non-ASCII
 # character in an agent's description would mojibake or raise, losing the hook.
 # Guarded: `sys.stdout` is None in a windowed process (pythonw with no
@@ -80,18 +84,22 @@ def suggest(prompt, agents):
         keys = {str(k).lower() for k in (a.get('keywords') or [])}
         hit = want & keys
         if len(hit) >= _MIN_HITS:
-            scored.append((a.get('name', ''), len(hit), sorted(hit)[:4]))
+            scored.append((' '.join(str(a.get('name', '')).split()), len(hit), sorted(hit)[:4]))
     scored.sort(key=lambda t: -t[1])
     return scored[:_MAX_SUGGEST]
 
 
 def main():
     try:
-        payload = json.load(sys.stdin)
+        payload = read_stdin_json(sys.stdin)
     except Exception:
+        return 0
+    if not isinstance(payload, dict):
         return 0
     prompt = payload.get('prompt') or payload.get('user_prompt') or ''
     cwd = payload.get('cwd') or os.getcwd()
+    if not isinstance(prompt, str):
+        return 0
     hits = suggest(prompt, _index(cwd))
     if not hits:
         return 0                      # silence is the default, deliberately

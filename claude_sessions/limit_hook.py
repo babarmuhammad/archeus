@@ -33,6 +33,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claude_sessions.hookrules import read_stdin_json
+
 # Claude Code captures stdout as a PIPE, so CPython picks the locale codepage
 # (cp1252 on Windows) and a non-ASCII byte either mojibakes or raises. Guarded:
 # `sys.stdout` is None under pythonw with no console.
@@ -73,7 +75,7 @@ def handle(data):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
     except Exception:
         return 0
     if not isinstance(data, dict):
