@@ -94,11 +94,6 @@ def test_a_very_long_cell_is_cut_to_its_width_in_both_styles():
     assert view.Style(ascii=True).line('汉' * 30000, 10) == '?' * 9 + '.'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/render.py:50-54 _char_width counts U+200B '
-                          'as one column (only combining marks are 0); wcwidth gives 0, and '
-                          'clean() at render.py:39-47 keeps it, so a zero-width space in a Core '
-                          'title shifts every later cell of its row by one column')
 def test_a_zero_width_space_takes_no_column():
     """render.py:50-54: a zero-width format character must count 0 columns, as a terminal
     draws it. Counting 1 pads the row one column short and the columns after it drift."""
