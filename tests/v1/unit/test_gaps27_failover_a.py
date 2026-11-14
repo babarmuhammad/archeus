@@ -115,10 +115,6 @@ def test_hop_by_hop_names_are_dropped_in_any_letter_case():
     assert out['anthropic-version'] == '2023-06-01'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/failover.py:253-254 _fwd_headers ignores '
-                          'header names listed in the Connection header (RFC 7230 6.1), so a '
-                          'hop-by-hop header named there is forwarded upstream')
 def test_connection_listed_header_is_not_forwarded():
     """failover.py:253-254: only the fixed _HOP_BY_HOP set is filtered, not the
     names a Connection header lists."""
@@ -128,10 +124,6 @@ def test_connection_listed_header_is_not_forwarded():
     assert 'X-Trace-Hop' not in out and 'x-trace-hop' not in {k.lower() for k in out}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/failover.py:253-254 dict comprehension over '
-                          'headers.items() keeps only the last of two same-name headers, so '
-                          'the first anthropic-beta value is silently dropped')
 def test_duplicate_header_values_are_not_silently_dropped():
     """failover.py:253-254: headers.items() yields both occurrences and the dict
     keeps one of them."""
@@ -178,11 +170,6 @@ def test_client_content_length_is_replaced_by_the_real_length():
     assert [k for k in out if k.lower() == 'content-length'] == ['Content-Length']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/failover.py:431-432 and :442 write the upstream '
-                          'error text to failover.log through _brief and _note without redact(), '
-                          'so a key echoed in an upstream 401 is logged in clear (passthrough at '
-                          ':327 does redact)')
 def test_profile_key_echoed_by_upstream_is_not_written_to_failover_log(monkeypatch, tmp_path):
     """failover.py:428-435: a non-final 401 whose body echoes the profile key goes
     into the routing log line. Real _note is used so the log file is written."""
@@ -238,21 +225,12 @@ def test_null_zero_and_blank_entries_are_dropped_from_candidates():
     assert failover.candidates('', {'failover_models': []}) == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason='defect: claude_sessions/failover.py:124 list(...failover_models) splits a '
-                      'plain string into single characters, so a hand-edited "fallback" becomes '
-                      'f, a, l, l, b, a, c, k candidates; enabled() at :133 iterates it the same way')
 def test_failover_models_as_a_string_is_not_split_into_characters():
     """failover.py:124: a string value must not be read as a list of one-character models."""
     out = failover.candidates('main', {'failover_models': 'fallback'})
     assert out == ['main', 'fallback']
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-               reason='defect: claude_sessions/failover.py:137-138 port_of calls int() on the raw '
-                      'profile port, and ensure_running:158-166 calls it outside any try, so a '
-                      'hand-edited non-integer port raises instead of returning (False, message) '
-                      'as its docstring says')
 def test_non_integer_port_in_profile_makes_ensure_running_raise(monkeypatch):
     """failover.py:158-166 promises (ok, message) and never raises; port_of at
     :137-138 is evaluated before ensure is entered."""
