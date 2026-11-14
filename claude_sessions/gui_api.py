@@ -2929,7 +2929,10 @@ def api_memory_map(q, body):
 
 def api_open_editor(q, body):
     from .config import open_in_editor
-    return {'ok': bool(open_in_editor(body['file']))}
+    f = body['file']
+    if not isinstance(f, str):
+        raise BadRequest('invalid file')
+    return {'ok': bool(open_in_editor(os.path.abspath(f)))}
 
 
 def api_cc_settings_get(q, body):
@@ -3281,9 +3284,10 @@ def api_inject_launch(q, body):
     from .sessions import load_add_dirs, read_extra_paths
     from .paths import encode_component, resolve_dir
 
-    path = body['path']
-    if not resolve_dir(path):       # becomes a subprocess cwd below
-        return {'ok': False, 'error': 'not a directory: %s' % (path or '(empty)')}
+    raw = body['path']
+    path = resolve_dir(raw)         # becomes a subprocess cwd below
+    if not path:
+        return {'ok': False, 'error': 'not a directory: %s' % (raw or '(empty)')}
     src_folder = _folder(body.get('cfgdir'), body['enc'])
     target_dir = body.get('target_cfgdir') or _c.config_dir
     encoded = encode_component(path)
