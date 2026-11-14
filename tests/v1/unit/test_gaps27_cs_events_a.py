@@ -110,11 +110,6 @@ def test_c0_controls_in_a_message_survive_rotation(log, ch):
     assert 'a%sb' % ch in [r['msg'] for r in e.read(limit=10000)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: events.py:195 str.splitlines breaks a record at U+2028 '
-                          'and U+0085, which events.py:110 writes raw; the rewrite at '
-                          'events.py:197 joins the halves with a newline, both fail to parse '
-                          'and the event is lost on rotation')
 @pytest.mark.parametrize('ch', [' ', '\x85'])
 def test_line_separators_inside_a_message_survive_rotation(log, ch):
     _fill_to(log, e.MAX_BYTES - 50)
@@ -148,10 +143,6 @@ def test_a_log_exactly_at_the_cap_is_left_alone(log):
     assert log.read_bytes() == body
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: events.py:190 the cut keeps only what follows the first '
-                          'newline even when the cut landed on a line start, so one whole '
-                          'record at the head of the kept tail is dropped')
 def test_a_cut_on_a_line_start_keeps_the_first_whole_record(log):
     head = ('{"ts": 0, "lvl": "info", "src": "old", "msg": "' + 'o' * e.MAX_BYTES
             + '"}\n').encode('utf-8')
@@ -202,10 +193,6 @@ def test_a_lone_surrogate_is_refused_and_the_file_is_untouched(log):
     assert e.record('src', 'after') is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: events.py:117-118 append does not check for a torn tail, '
-                          'so a record written after a partial write is glued onto the '
-                          'fragment and transcripts.py:52 drops both')
 def test_a_record_after_a_torn_tail_is_not_glued_onto_it(log):
     """A write cut short (disk full, killed process) leaves a fragment with no newline.
     events.py:117-118 appends with no check, so the next record joins the fragment on
@@ -251,10 +238,6 @@ def test_repeated_decimals_collapse_to_one_event(log):
     assert len(e.read()) == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: events.py:61 and 81 collapse every dotted number run, '
-                          'so distinct IPv4 addresses or version strings share one dedupe '
-                          'key and the second distinct event is dropped inside the window')
 @pytest.mark.parametrize('first, second', [
     ('connect to 10.0.0.1 refused', 'connect to 192.168.1.1 refused'),
     ('plugin 1.2.3 failed', 'plugin 9.9.3 failed'),
