@@ -103,9 +103,10 @@ def get_mcp_status(cfgdir=None, refresh=False):
             if ':' not in line:
                 continue
             name = line.split(':')[0].strip().replace('claude.ai ', '')
-            if '✔' in line or 'Connected' in line:
+            status = line.rsplit(' - ', 1)[-1]      # never the URL: it may hold 'auth' or '!'
+            if '✔' in status or 'Connected' in status:
                 servers.append((name, 'ok'))
-            elif '!' in line or 'auth' in line.lower():
+            elif '!' in status or 'auth' in status.lower():
                 servers.append((name, 'auth'))
             else:
                 # A failed/timed-out server used to match neither branch and
@@ -318,7 +319,7 @@ def mcp_manager_menu():
             return
         if sel == '__refresh__':
             global mcp_servers, _mcp_ready
-            mcp_servers = get_mcp_status()
+            mcp_servers = get_mcp_status(refresh=True)
             _mcp_ready = True
             flash("Status refreshed")
         elif sel == '__docs__':
@@ -391,7 +392,10 @@ def _mcp_detail(name):
         if key == 'd':
             scope = menu([(s, s) for s in MCP_SCOPES], f"REMOVE {name} — scope")
             if scope and confirm(f"Remove MCP server '{name}' ({scope})?", danger=True):
-                res, _ = _mcp_run(['remove', name, '-s', scope], f"Removing {name}...")
+                res, cancelled = _mcp_run(['remove', name, '-s', scope], f"Removing {name}...")
+                if cancelled:
+                    flash("Removal cancelled", secs=1.2)
+                    continue
                 flash(f"Removed {name}", secs=1.2)
                 return
         elif key == 't':

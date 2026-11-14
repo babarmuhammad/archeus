@@ -82,17 +82,11 @@ def _status_of(monkeypatch, line):
 
 # ── 1-2. a failed server must not read as 'needs auth' ───────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:108 tests 'auth' in the WHOLE line, URL included, so a "
-    "failed server whose URL names auth reads 'auth' (login needed) instead of 'fail'"))
 def test_failed_server_with_auth_in_its_url_reads_fail(monkeypatch):
     line = 'oauth-proxy: https://auth.example.com/mcp (HTTP) - ✘ Failed to connect'
     assert _status_of(monkeypatch, line) == {'oauth-proxy': 'fail'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:108 tests '!' in the WHOLE line, so a bang in a failed "
-    "server's URL reads 'auth' instead of 'fail'"))
 def test_failed_server_with_bang_in_its_url_reads_fail(monkeypatch):
     line = 'hook-host: https://x.example.com/mcp?t=! (HTTP) - ✘ Failed to connect'
     assert _status_of(monkeypatch, line) == {'hook-host': 'fail'}
@@ -171,9 +165,6 @@ def test_crlf_file_keeps_its_bytes_when_a_block_is_appended(monkeypatch, tmp_pat
 
 # ── 8. cancelled removal ─────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:394-395 discards _mcp_run's result and cancelled flag, "
-    "so a removal the user cancelled mid-run is flashed as 'Removed srv'"))
 def test_cancelled_removal_is_not_flashed_as_removed(monkeypatch):
     flashes = []
     runs = []
@@ -198,10 +189,6 @@ def test_cancelled_removal_is_not_flashed_as_removed(monkeypatch):
 
 # ── 9. Re-check status goes through the cache ────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:321 calls get_mcp_status() without refresh=True, so "
-    "'Re-check status' returns the 30s cached list; the comment at mcp.py:21-22 says "
-    "every MCP page action busts the cache"))
 def test_recheck_status_bypasses_the_cache(monkeypatch):
     state, run = _list_output('a: https://a.example.com/mcp (HTTP) - ✔ Connected\n')
     answers = iter(['__refresh__', None])
