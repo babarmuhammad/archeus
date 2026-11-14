@@ -53,10 +53,6 @@ def test_unmerged_deleted_and_plain_entries_each_count_once(git):
                                       'new dir/x.py', 'edited.py']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'worktrees.py:378 runs git with cwd os.path.dirname(path) for a trailing-separator '
-    'path, which is the worktree itself, not its parent (the comment at :365 says '
-    'the removal resolves against a sibling of the caller cwd)'))
 def test_trailing_separator_runs_git_from_the_parent_not_the_tree(git, monkeypatch, tmp_path):
     calls, _ = git
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
@@ -65,10 +61,6 @@ def test_trailing_separator_runs_git_from_the_parent_not_the_tree(git, monkeypat
     assert calls[-1][1] == str(tmp_path)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'worktrees.py:381 uses os.path.basename(path) on the raw argument, so a '
-    'trailing-separator path names the tree as "" and the success message reads '
-    '"Removed " (defect in the same path as worktrees.py:378)'))
 def test_trailing_separator_success_message_names_the_tree(git, monkeypatch, tmp_path):
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
     assert w.remove(str(tmp_path / 'wt') + os.sep) == (True, 'Removed wt')

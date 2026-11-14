@@ -367,6 +367,7 @@ def remove(path, force=False):
     # of the caller's cwd; git's usage line for `worktree remove` shows no `--`
     if not os.path.isabs(path):
         return False, 'worktree path must be absolute — nothing removed'
+    path = os.path.normpath(path)       # a trailing separator made dirname the tree itself
     n_dirty, _ = dirty(path)
     if n_dirty is None:
         return False, 'could not read the worktree state — nothing removed'
