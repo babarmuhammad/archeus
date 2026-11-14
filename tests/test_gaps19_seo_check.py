@@ -1,8 +1,7 @@
 """Per-page checks in tools/check_site_seo.py: _check on hand-written HTML.
 
 Behaviour pins for the h1, canonical, description, social card, JSON-LD and
-image checks. One PREMISE probe (a JSON null name) is a strict xfail: the empty
-check runs on str(value), so null is read as the text 'None' and passes.
+image checks, including a JSON null name, which counts as empty.
 """
 
 import importlib.util
@@ -137,9 +136,6 @@ def test_img_alt_and_dimensions(tmp_path):
     assert _run(tmp_path, _html(body='<h1>A</h1><img src="/a.png">'), images=False) == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "PREMISE: tools/check_site_seo.py:93 tests str(node[key]).strip(); "
-    "str(None) is 'None', so a JSON null name passes the empty check"))
 def test_null_name_is_flagged(tmp_path):
     ld = '[{"@type":"Person","name":null}]'
     assert _run(tmp_path, _html(ld=ld), types=('Person',)) == \

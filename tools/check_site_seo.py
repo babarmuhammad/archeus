@@ -139,7 +139,7 @@ def _check(path, base, types, problems, images=True):
                 continue
             seen.add(node.get('@type'))
             for key in ('name', 'headline', 'description'):
-                if key in node and not str(node[key]).strip():
+                if key in node and (node[key] is None or not str(node[key]).strip()):
                     bad('JSON-LD %s has an empty %s' % (node.get('@type'), key))
     for want in types:
         if want not in seen:
