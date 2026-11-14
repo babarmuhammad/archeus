@@ -106,9 +106,6 @@ def test_unknown_or_non_string_names_are_refused_without_io(acct):
     assert not (acct / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="ccsettings.py:212 `key not in SCHEMA` on a list raises "
-                          "TypeError (unhashable) instead of returning (False, msg)")
 def test_list_name_is_refused_not_a_crash(acct):
     ok, _msg = ccsettings.write(['effortLevel'], 'high', str(acct))
     assert ok is False
@@ -122,11 +119,6 @@ def test_invalid_json_setting_error_does_not_echo_the_value(acct):
     assert not (acct / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="ccsettings.py:221-223 clearing a key when settings.json is unreadable: "
-                      "_load returns {} so _del_path is False and write returns (True, "
-                      "'already unset') while the key is still on disk; the unreadable "
-                      "guard in hooks._save (hooks.py:687) is never reached")
 def test_clearing_a_key_on_an_unreadable_file_is_not_reported_as_done(acct, monkeypatch):
     seed = {'effortLevel': 'high', 'theme': 'dark'}
     (acct / 'settings.json').write_text(json.dumps(seed), encoding='utf-8')
@@ -181,11 +173,6 @@ def test_apply_copies_hooks_and_nothing_else_from_another_account(accounts, tmp_
         'theme': 'light', 'hooks': {'Stop': [_hook('echo ok')]}}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="provision.py:298-299 apply() installs a skill from the diff with "
-                          "skills.install_skill, which rmtree's an existing destination "
-                          "(skills.py:412-413): a skill the user wrote after the diff is replaced, "
-                          "though apply is documented to only ADD")
 def test_apply_does_not_replace_a_skill_that_appeared_after_the_diff(accounts, tmp_path):
     a = _account(accounts, tmp_path, 'a')
     b = _account(accounts, tmp_path, 'b')
@@ -198,10 +185,6 @@ def test_apply_does_not_replace_a_skill_that_appeared_after_the_diff(accounts, t
     assert 'MINE' in (mine / 'SKILL.md').read_text(encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="provision.py:291 apply() copies an agent over the destination with "
-                          "shutil.copyfile and no existence check: an agent the user wrote after "
-                          "the diff is overwritten, though apply is documented to only ADD")
 def test_apply_does_not_overwrite_an_agent_that_appeared_after_the_diff(accounts, tmp_path):
     a = _account(accounts, tmp_path, 'a')
     b = _account(accounts, tmp_path, 'b')
@@ -217,10 +200,6 @@ def test_apply_does_not_overwrite_an_agent_that_appeared_after_the_diff(accounts
     assert (b / 'agents' / 'helper.md').read_text(encoding='utf-8') == 'MINE\n'
 
 
-@pytest.mark.xfail(strict=True, raises=OSError,
-                   reason="provision.py:289 os.makedirs(dest_dir) sits outside the per-item "
-                          "try at :290-294, so an agents path that is a regular file raises "
-                          "out of apply() instead of being one failed step")
 def test_an_agents_path_that_is_a_file_is_a_reported_step_not_a_crash(accounts, tmp_path):
     a = _account(accounts, tmp_path, 'a')
     b = _account(accounts, tmp_path, 'b')
@@ -231,9 +210,6 @@ def test_an_agents_path_that_is_a_file_is_a_reported_step_not_a_crash(accounts, 
     assert any(kind == 'agents' and ok is False for (_n, kind, _d, ok) in done)
 
 
-@pytest.mark.xfail(strict=True, raises=PermissionError,
-                   reason="provision.py:118 _state opens each account's CLAUDE.md with no OSError "
-                          "guard, so one unreadable file aborts diff() for every account")
 def test_an_unreadable_claude_md_is_a_row_not_a_crash(accounts, tmp_path, monkeypatch):
     a = _account(accounts, tmp_path, 'a')
     _account(accounts, tmp_path, 'b')
