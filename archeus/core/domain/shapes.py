@@ -10,6 +10,7 @@ a model's structured output (ADR-0006, ADR-0022) check shapes with.
     'nullable': True                    also accepts null
     'maxLength': n                      on a string
 """
+import math
 
 
 class Invalid(ValueError):
@@ -76,6 +77,8 @@ def _text(value, field):
                 x.encode('utf-8')
             except UnicodeEncodeError:
                 raise Invalid(field, 'is not valid text') from None
+        elif isinstance(x, float) and not math.isfinite(x):
+            raise Invalid(field, 'is not a finite number')
         elif isinstance(x, dict):
             todo.extend(x)
             todo.extend(x.values())
