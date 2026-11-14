@@ -92,10 +92,6 @@ def test_fetch_refuses_a_catalogue_with_no_usable_row(monkeypatch):
     assert out['error'] == 'the catalogue came back empty'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/models.py:81-86 family() stops at the first '
-                          'numeric part, so the 3.x generation number ends the name and '
-                          'claude-3-haiku-20240307 gets family "" instead of "haiku"')
 def test_family_of_a_3x_id_is_its_line_name():
     assert m.family('claude-3-haiku-20240307') == 'haiku'
 
