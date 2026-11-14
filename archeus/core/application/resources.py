@@ -473,6 +473,25 @@ def _affinity(conn, mission):
     return {'harness': rd.harness_id, 'account': rd.account_id or rd.account_ref}
 
 
+def _escalation(conn, task):
+    """Owner 123: a task whose last route lowered its model tier, and whose verification
+    failed after it, runs its next attempt one tier up. That attempt is not lowered again,
+    so a second failure escalates nothing more (the requirement `escalated_from`)."""
+    rec = conn.execute('SELECT * FROM route_decisions WHERE task_id = ? ORDER BY rowid DESC'
+                       ' LIMIT 1', (task.id,)).fetchone()
+    if rec is None:
+        return None
+    last = rows.decode(entities.RouteDecision, rec)
+    low = next((c['lowered_to'] for c in last.entity.candidates
+                if c.get('lowered_to') and c.get('eliminated_at_step') is None), None)
+    failed = [v for v in rows.where(conn, entities.Verification, plan_id=task.plan_id)
+              if v.entity.subject.id == task.id and v.entity.state == 'FAILED'
+              and v.created_at > last.created_at]
+    if low is None or not failed:
+        return None
+    return {'from': low, 'to': R.TIERS[R.TIERS.index(low) + 1]}
+
+
 def _approved_fallbacks(conn, task, plan):
     return sorted({a.entity.items[0]['resource']['account']
                    for a in rows.where(conn, entities.Approval, task_id=task.id)
@@ -542,6 +561,9 @@ def task_snapshot(conn, *, adapters, feed, mission, plan, task, decision, now):
            'policy': {'decision_id': decision.id, 'outcome': decision.outcome,
                       'items': [{'class': i['class'], 'decision': i['decision'],
                                  'boundary': i.get('boundary')} for i in decision.items]}}
+    esc = _escalation(conn, task)
+    if esc is not None:
+        req.update(min_model_tier=esc['to'], escalated_from=esc['from'])
     req['_source'] = dict.fromkeys(set(req) - set(REQ_IDENTITY), 'core')
     req['_source'].update(capabilities='plan_contract', min_model_tier='plan_contract',
                           effort='plan_contract', size='plan_contract', preferred='user_override',
