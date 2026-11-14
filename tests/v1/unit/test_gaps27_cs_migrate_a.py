@@ -19,9 +19,9 @@ and refused sentinel writes. The probes here cover what they leave open:
      367-368, 458-459, 502-506)
   7. a refused sentinel write mid-sweep keeps the gate open and the retry renames each
      file exactly once (migrate.py:460, 469-471, 534-539)
-  8. xfail: a done flag that cannot be saved is not reported (migrate.py:665-670)
-  9. xfail: the sentinel sweep trusts the settings record over the sentinels
-     (migrate.py:438-440)
+  8. a done flag that cannot be saved is reported (migrate.py:665-670)
+  9. xfail, kept by design: the sentinel sweep trusts the settings record over the
+     sentinels (migrate.py:438-440)
 
 Every host seam is faked under tmp_path: the settings file, the old settings file, the
 config dir, the USERPROFILE constant and the path cache. Nothing reads the real home, a
@@ -159,11 +159,6 @@ def test_a_write_that_dies_midway_leaves_each_byte_under_one_name_and_a_retry_fi
     assert sorted(_snapshot(tmp_path).values()) == sorted(before.values())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: migrate.py:355-357 the retry gate _has_old_artifacts '
-                          '(migrate.py:337-341) looks only at the config dirs, which '
-                          'run() moves last even after a failure, so a retry after a '
-                          'partial run marks itself done and strands the project')
 def test_a_retry_after_a_partial_run_still_reaches_the_project_under_the_old_name(
         home, tmp_path, monkeypatch):
     """migrate.py:355-357 + 337-341, 373-374.
@@ -332,10 +327,6 @@ def test_a_sweep_retry_after_a_refused_write_renames_each_file_once(home, tmp_pa
     assert not migrate.sweep_pending()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: migrate.py:665-670 _mark_done discards the '
-                          'save_settings result, so run() reports no failure when '
-                          'the done flag is not persisted')
 def test_a_done_flag_that_cannot_be_saved_is_reported_as_a_failure(home, monkeypatch):
     """migrate.py:665-670. `_mark_done` discards the value `save_settings` returns, so
     a flag that never reached the disk is indistinguishable from success. `run()`
@@ -354,9 +345,10 @@ def test_a_done_flag_that_cannot_be_saved_is_reported_as_a_failure(home, monkeyp
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: migrate.py:438-440 sweep() shuts its gate when '
-                          'migrated_from is missing, though old sentinels still sit '
-                          'in CLAUDE.md')
+                   reason='design: the sweep gate is the migrated_from record, so a '
+                          'CLAUDECTL sentinel with no record is not proof the file is '
+                          'ours; sweeping it would rewrite files the migration never '
+                          'touched')
 def test_old_sentinels_are_renamed_even_when_no_migration_record_exists(home):
     """migrate.py:438-440. The gate reads only `migrated_from`. A settings file that
     lost that record (reset, restored from an older copy, or written by a run that
