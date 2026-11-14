@@ -15,6 +15,7 @@ from . import config as _c
 from . import render
 from .config import C_DIM, C_RESET, C_OK, C_WARN
 from .memory import tokens_estimate
+from .claude_md import block_span
 
 MCP_TOKENS_PER_SERVER = 800     # rough: tool schemas / listing per server
 BIG_ITEM_TOKENS = 1000
@@ -86,12 +87,11 @@ def split_blocks(text):
             ('memory',   (_c._MEMORY_START, _c._MEMORY_END)),
             ('agents',   (_c._AGENTS_START, _c._AGENTS_END)),
             ('loop',     (_c._LOOP_START, _c._LOOP_END))):
-        i = manual.find(start)
-        j = manual.find(end, i + len(start)) if i >= 0 else -1
-        if j >= 0:
-            j += len(end)
-            out[key] = manual[i:j]
-            manual = manual[:i] + manual[j:]
+        span = block_span(manual, start, end)
+        if span:
+            stop = span[1] - 1 if manual[span[1] - 1:span[1]] == '\r' else span[1]
+            out[key] = manual[span[0]:stop]
+            manual = manual[:span[0]] + manual[stop:]
         else:
             out[key] = ''
     out['manual'] = manual

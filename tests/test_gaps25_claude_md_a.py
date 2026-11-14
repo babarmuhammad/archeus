@@ -81,10 +81,6 @@ def _gui_save(d):
     return _raw(d)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ctxaudit.py:89-94 split_blocks pairs the first START with the next END, so a stray "
-    "MEMORY START above a real block hides the prose between them; set_manual_prose "
-    "then deletes it"))
 def test_gui_save_keeps_prose_between_a_stray_start_and_a_real_block(tmp_path):
     text = f"# P\n\nPROSE A\n{S}\nPROSE B\n\nPROSE C\n\n{S}\nDIGEST\n{E}\n"
     d = _proj(tmp_path, text)
@@ -94,10 +90,6 @@ def test_gui_save_keeps_prose_between_a_stray_start_and_a_real_block(tmp_path):
     assert out.count('DIGEST') == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ctxaudit.py:89-94 split_blocks ignores code fences (claude_md.py:44-48 says a "
-    "marker in an example fence is prose), so an unedited GUI save deletes the fenced "
-    "MEMORY example"))
 def test_gui_save_keeps_a_fenced_marker_example(tmp_path):
     text = f"# P\n\n```\n{S}\nexample\n{E}\n```\n\nUSER PROSE\n"
     d = _proj(tmp_path, text)
@@ -107,10 +99,6 @@ def test_gui_save_keeps_a_fenced_marker_example(tmp_path):
     assert 'USER PROSE' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_md.py:751-753 ai_compress takes its manual half from split_blocks, which "
-    "does not know fences, so the model never sees a fenced MEMORY example and "
-    "assemble_with_manual (claude_md.py:781) cannot restore it"))
 def test_ai_compress_keeps_a_fenced_marker_example(tmp_path, monkeypatch):
     monkeypatch.setattr(memory, '_claude_stdin',
                         lambda prompt, *a, **k: prompt.split('FILE:\n', 1)[1])
@@ -122,10 +110,6 @@ def test_ai_compress_keeps_a_fenced_marker_example(tmp_path, monkeypatch):
     assert 'USER PROSE' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_md.py:469-483 writes a README verbatim into the AUTOGEN block; a README "
-    "line equal to AUTOGEN:END cuts the block in block_span (claude_md.py:521-532), "
-    "so the file grows and repeats README text on every refresh"))
 def test_a_readme_marker_line_does_not_make_refresh_grow_the_file(tmp_path, monkeypatch):
     project = os.path.join(str(tmp_path), 'p')
     os.makedirs(project)
@@ -145,9 +129,6 @@ def test_a_readme_marker_line_does_not_make_refresh_grow_the_file(tmp_path, monk
     assert t.count('more text') == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_md.py:186 joins with LF and ctxaudit.py:94 leaves block-removal residue, "
-    "so each unedited GUI save adds LF-only blank lines to a CRLF file"))
 def test_crlf_gui_save_is_a_fixed_point_after_one_save(tmp_path):
     text = (f"# P\r\n\r\nUSER\r\n\r\n{S}\r\nmem\r\n{E}\r\n\r\n"
             f"{AS}\r\nold\r\n{AE}\r\n")
@@ -158,9 +139,9 @@ def test_crlf_gui_save_is_a_fixed_point_after_one_save(tmp_path):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "claude_md.py:1014-1017 cuts the update prompt at the first AUTOGEN START even "
-    "inside a fence, so the prose after it is never shown to the model and is dropped "
-    "from the rewritten file (claude_md.py:1355-1358)"))
+    "claude_md.py ai_scaffold update: the prompt cut is now fence-aware, but the rewritten "
+    "file is the model's whole output (claude_md.py:1355-1358), so prose the model drops "
+    "is still lost; a result-level guarantee needs a design decision"))
 def test_ai_update_keeps_prose_after_a_fenced_autogen_example(tmp_path, monkeypatch):
     model_out = "# P\n\n## Project context\n" + PAD + "\n## Tech stack\nPython.\n"
 
