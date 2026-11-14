@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 from . import memory
+from . import render
 from . import config as _c
 
 SEV_ORDER = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}
@@ -149,7 +150,7 @@ def parse_findings(text):
 def _conf(f):
     try:
         return int(f.get('confidence', 0) or 0)
-    except (TypeError, ValueError):  # the prose fallback is not schema-checked
+    except (TypeError, ValueError, OverflowError):  # the prose fallback is not schema-checked
         return None
 
 
@@ -187,13 +188,8 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
             memory._tls.silent = False
     # _claude_json already returns the parsed object (and falls back to the
     # prose recovery itself); parse_findings only has to normalise the shape
-    if isinstance(out, dict):
-        raw = out.get('findings')
-    elif isinstance(out, list):
-        raw = out
-    else:
-        raw = []
-    raw = [f for f in (raw or []) if isinstance(f, dict)]
+    raw = out.get('findings') if isinstance(out, dict) else out
+    raw = [f for f in (raw if isinstance(raw, list) else []) if isinstance(f, dict)]
     kept = [f for f in raw if _conf(f) is not None and _conf(f) >= min_confidence]
     kept.sort(key=_sev_key)
     return {'findings': kept, 'empty': False, 'raw_count': len(raw),
@@ -219,8 +215,8 @@ def render_lines(result):
         loc = f"{f.get('file', '?')}:{f.get('line', '?')}"
         lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{f.get('category', '')}, "
                      f"{f.get('confidence', '?')}%]{_c.C_RESET}  {loc}")
-        lines.append(f"    {f.get('summary', '')}")
-        detail = (f.get('detail') or '').strip()
+        lines.append(f"    {render.clean(f.get('summary', ''))}")
+        detail = render.clean(f.get('detail')).strip()
         if detail:
             lines.append(f"    {_c.C_DIM}{detail}{_c.C_RESET}")
         lines.append('')

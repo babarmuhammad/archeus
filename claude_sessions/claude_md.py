@@ -740,8 +740,10 @@ def set_manual_prose(project_path, proj_folder=None, text=''):
     md_path = os.path.join(project_path, 'CLAUDE.md')
     try:
         existing = open(md_path, encoding='utf-8', newline='').read()
-    except Exception:
+    except FileNotFoundError:
         existing = ''
+    except (OSError, ValueError) as e:
+        return False, 'could not read CLAUDE.md: %s' % e
     if not existing.strip():
         return False, 'no CLAUDE.md yet — scaffold one first'
     final = assemble_with_manual(text, existing, project_path, proj_folder,

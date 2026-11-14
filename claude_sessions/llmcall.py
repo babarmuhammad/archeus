@@ -53,7 +53,7 @@ def build_headless_args(exe, prompt, model='', budget_args=(), extra_args=(), ha
     else:
         args = [exe, '-p', '--max-turns', MAX_TURNS, '--disallowedTools', DISALLOWED_TOOLS]
         if model:
-            args += ['--model', model]
+            args += ['--model', str(model)]
         args += list(budget_args)
         args += list(extra_args)
     return args, (prompt or '') + '\n\n' + HEADLESS_MARK
@@ -116,7 +116,7 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
                              cwd=cwd, env=env, creationflags=_proc.no_window_flags,
                              start_new_session=not _proc.WINDOWS)
     except Exception as e:
-        return Result(None, '', '', 'could not start %s: %s' % (''.join(cmd[:1]), e), False)
+        return Result(None, '', '', 'could not start %s: %s' % (''.join(str(c) for c in cmd[:1]), e), False)
     if on_spawn is not None:
         on_spawn(p)
     done = threading.Event()
@@ -139,7 +139,8 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
         # stderr is merged into stdout above, so a failed CLI run looks exactly
         # like a successful one to every caller unless the exit code is checked.
         if p.returncode:
-            reason = failure_reason(stdout)
+            from archeus.core.redact import redact
+            reason = redact(failure_reason(stdout))
             error = 'claude exited %s: %s' % (p.returncode, (reason or '(no output)')[:300])
             from . import events, quota
             # the ENVELOPE, not the extracted sentence: a marker could live in a
