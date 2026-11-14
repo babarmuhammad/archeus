@@ -78,7 +78,6 @@ def symlink_or_skip(target, link, is_dir):
         pytest.skip(f'symlinks unavailable here: {e}')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/session_menu.py:164-169 sid joined unchecked; a dot-dot sid reaches rmtree of the parent folder')
 def test_delete_helper_refuses_a_sid_that_names_the_parent_folder(tmp_path, monkeypatch):
     """session_menu.py:154-170 joins the sid straight onto the folder. A transcript file
     named '...jsonl' scans as the sid '..' (sessions.py:487-514 takes f[:-6]), and
@@ -96,7 +95,7 @@ def test_delete_helper_refuses_a_sid_that_names_the_parent_folder(tmp_path, monk
     _delete_session(str(folder), '..')
 
     folder_n = os.path.normpath(str(folder))
-    assert removed
+    assert removed == []
     assert all(os.path.commonpath([p, folder_n]) == folder_n for p in removed), removed
 
 
@@ -149,7 +148,6 @@ def test_move_helper_leaves_a_prefix_sibling_in_place(tmp_path):
     assert sorted(os.listdir(arch)) == ['abc', 'abc.jsonl', 'abc.name']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/session_menu.py:371 title drawn raw, render.clean unused')
 def test_row_shows_a_title_with_an_osc_escape_inert(monkeypatch, tmp_path):
     """session_menu.py:370-371 puts the title into the row as-is. The title comes from the
     transcript's ai-title (sessions.py:203-206, which only strips whitespace), and
@@ -165,7 +163,6 @@ def test_row_shows_a_title_with_an_osc_escape_inert(monkeypatch, tmp_path):
     assert '\x1b]0;' not in cap.text
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/session_menu.py:371 multi-line title splits the row; sessions.py:206 keeps the newline')
 def test_row_keeps_a_title_with_a_line_break_on_one_line(monkeypatch, tmp_path):
     """session_menu.py:371 writes the title raw. sessions.py:206 keeps interior newlines,
     so a two-line ai-title splits the list row and shifts every row below it. render.clean
@@ -179,7 +176,6 @@ def test_row_keeps_a_title_with_a_line_break_on_one_line(monkeypatch, tmp_path):
     assert 'line one\nline two' not in cap.plain
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason='defect: claude_sessions/session_menu.py:385 join of non-string tags raises; sessions.py:364-366 does not check')
 def test_row_build_survives_a_tag_list_of_non_strings(monkeypatch, tmp_path):
     """session_menu.py:383-385 joins the stored tags with ' #'.join. sessions.py:364-366
     accepts any dict, so a tags.json holding numbers makes the join raise TypeError and
@@ -194,7 +190,6 @@ def test_row_build_survives_a_tag_list_of_non_strings(monkeypatch, tmp_path):
     assert '#1' in cap.plain
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/session_menu.py:385 string tag split per character; sessions.py:362-366 no shape check')
 def test_row_shows_a_bare_string_tag_as_one_tag(monkeypatch, tmp_path):
     """session_menu.py:385 iterates whatever the tag value is. A string 'keep' is joined
     character by character to '#k #e #e #p'. sessions.py:362-366 does not check the shape."""
@@ -212,7 +207,6 @@ def test_row_shows_a_bare_string_tag_as_one_tag(monkeypatch, tmp_path):
     '{"other-session": ["keep"]',
     '["not", "a", "dict"]',
 ], ids=['truncated-json', 'wrong-shape'])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/session_menu.py:654-663 with sessions.py:362-368 load_tags returns {} then save_tags overwrites tags.json')
 def test_tag_write_does_not_overwrite_an_unreadable_tags_file(monkeypatch, tmp_path, payload):
     """session_menu.py:654-663 loads the tags, and on the write goes through save_tags
     (sessions.py:371-372). load_tags (sessions.py:362-368) returns {} for both shapes, so

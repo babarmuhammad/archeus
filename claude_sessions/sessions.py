@@ -369,7 +369,18 @@ def load_tags(proj_folder):
 
 
 def save_tags(proj_folder, tags):
-    return _c.write_json_atomic(os.path.join(proj_folder, 'tags.json'), tags)
+    path = os.path.join(proj_folder, 'tags.json')
+    if os.path.exists(path) and not _is_tags_dict(path):
+        return False
+    return _c.write_json_atomic(path, tags)
+
+
+def _is_tags_dict(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return isinstance(json.load(f), dict)
+    except Exception:
+        return False
 
 
 def load_session_agents(proj_folder):
