@@ -79,40 +79,24 @@ def _ours_cmd(cmd_fn):
     return {'type': 'command', 'command': cmd_fn(), 'timeout': 5}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:479-483 memory_hook_installed reads only the `hooks` block; a '
-    'recall hook the user disabled (hooks_disabled) reports as not installed, '
-    'the exact failure HOOK_STATE_KEYS (hooks.py:390-393) says to avoid'))
 def test_memory_hook_installed_sees_a_disabled_copy(home):
     _seed(home, {'hooks_disabled': {'UserPromptSubmit': [
         {'hooks': [_ours_cmd(hooks._memory_hook_command)]}]}})
     assert hooks.memory_hook_installed(cfgdir=str(home)) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:548-555 worklog_hook_installed reads only the `hooks` block; a '
-    'disabled recent-work hook reports as not installed (see HOOK_STATE_KEYS, '
-    'hooks.py:390-393)'))
 def test_worklog_hook_installed_sees_a_disabled_copy(home):
     _seed(home, {'hooks_disabled': {'SessionEnd': [
         {'hooks': [_ours_cmd(hooks._worklog_hook_command)]}]}})
     assert hooks.worklog_hook_installed(cfgdir=str(home)) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:712-716 limit_hook_installed reads only the `hooks` block; a '
-    'disabled rotation hook reports as not installed (see HOOK_STATE_KEYS, '
-    'hooks.py:390-393)'))
 def test_limit_hook_installed_sees_a_disabled_copy(home):
     _seed(home, {'hooks_disabled': {'StopFailure': [
         {'matcher': 'rate_limit', 'hooks': [_ours_cmd(hooks._limit_hook_command)]}]}})
     assert hooks.limit_hook_installed(cfgdir=str(home)) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:441-455 install_memory_hook checks only the `hooks` block and '
-    'appends a second enabled copy beside a disabled one; add_hook (1250-1251) '
-    'and _add_template (1036-1037) refuse that duplicate on purpose'))
 def test_install_memory_hook_does_not_duplicate_a_disabled_copy(home):
     _seed(home, {'hooks_disabled': {'UserPromptSubmit': [
         {'hooks': [_ours_cmd(hooks._memory_hook_command)]}]}})
@@ -120,10 +104,6 @@ def test_install_memory_hook_does_not_duplicate_a_disabled_copy(home):
     assert _copies(_read(home).get('hooks'), 'UserPromptSubmit', 'recall_hook.py') == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:508-523 (worklog) and hooks.py:666-689 (limit) append a second '
-    'enabled copy beside a disabled one; add_hook (1250-1251) refuses that '
-    'duplicate on purpose'))
 @pytest.mark.parametrize('install, event, matcher, script, cmd_fn', [
     (hooks.install_worklog_hook, 'SessionEnd', None, 'worklog_hook.py', hooks._worklog_hook_command),
     (hooks.install_limit_hook, 'StopFailure', 'rate_limit', 'limit_hook.py', hooks._limit_hook_command),
@@ -137,10 +117,6 @@ def test_installers_do_not_duplicate_a_disabled_copy(home, install, event, match
     assert _copies(_read(home).get('hooks'), event, script) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:441-442, 504-509 and 666-667 call setdefault on the `hooks` value '
-    'without a dict check, so a hooks block that is a list crashes with '
-    'AttributeError; install_status_hook refuses the same shape (hooks.py:593-594)'))
 @pytest.mark.parametrize('install', [
     hooks.install_memory_hook, hooks.install_worklog_hook, hooks.install_limit_hook,
 ])
@@ -150,30 +126,18 @@ def test_installers_refuse_a_hooks_block_that_is_not_a_dict(home, install):
     assert _read(home) == {'hooks': []}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:447 install_memory_hook calls entry.get on every item of the event '
-    'list, so one non-dict item from a hand edit raises AttributeError; '
-    'install_status_hook skips such junk (hooks.py:584-585)'))
 def test_install_memory_hook_survives_a_non_dict_item(home):
     _seed(home, {'hooks': {'UserPromptSubmit': ['junk']}})
     assert hooks.install_memory_hook(cfgdir=str(home)) is True
     assert 'junk' in _read(home)['hooks']['UserPromptSubmit']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:514 install_worklog_hook calls entry.get on every item of the event '
-    'list, so one non-dict item raises AttributeError; install_status_hook skips '
-    'such junk (hooks.py:584-585)'))
 def test_install_worklog_hook_survives_a_non_dict_item(home):
     _seed(home, {'hooks': {'SessionStart': ['junk']}})
     assert hooks.install_worklog_hook(cfgdir=str(home)) is True
     assert 'junk' in _read(home)['hooks']['SessionStart']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:678-681 repairs a stale matcher by assigning entry["matcher"] on '
-    'the whole entry, so a foreign hook sharing the entry has its matcher '
-    'rewritten to rate_limit; the repair should touch only our hook'))
 def test_limit_repair_does_not_rewrite_a_foreign_sibling_matcher(home):
     theirs = {'type': 'command', 'command': '"python" "/elsewhere/their_hook.py"'}
     ours = _ours_cmd(hooks._limit_hook_command)
@@ -186,10 +150,6 @@ def test_limit_repair_does_not_rewrite_a_foreign_sibling_matcher(home):
     assert theirs in entry['hooks']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:1072 _purge_legacy calls h.get on every hook item; a non-dict item '
-    'raises AttributeError and the menu action dies, though the hooks menu lists '
-    'the same item without error (_entry_commands, hooks.py:772)'))
 def test_purge_legacy_skips_a_non_dict_hook_item(home):
     healthy = {'type': 'command', 'command': 'git status -sb'}
     doc = {'hooks': {'Stop': [{'hooks': ['junk', healthy]}]}}

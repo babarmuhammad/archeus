@@ -439,18 +439,18 @@ def install_memory_hook(cfgdir=None):
     user-scope settings.json. Returns True when present after the call."""
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
     entries = hooks.setdefault('UserPromptSubmit', [])
     if not isinstance(entries, list):
         return False
     cmd = _memory_hook_command()
-    for entry in entries:
-        for h in (entry.get('hooks') or []):
-            if _is_ours(h, 'recall_hook.py'):
-                if h.get('command') != cmd:      # stale python/repo path → repair
-                    h['command'] = cmd
-                    h['timeout'] = 5
-                    return _save(s, cfgdir)
-                return True
+    for _e, h in _ours_pairs(s, 'UserPromptSubmit', 'recall_hook.py'):
+        if h.get('command') != cmd:      # stale python/repo path → repair
+            h['command'] = cmd
+            h['timeout'] = 5
+            return _save(s, cfgdir)
+        return True
     entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
     return _save(s, cfgdir)
 
@@ -477,10 +477,7 @@ def uninstall_memory_hook(cfgdir=None):
 
 
 def memory_hook_installed(cfgdir=None):
-    entries = (_load(cfgdir).get('hooks') or {}).get('UserPromptSubmit') or []
-    return any(_is_ours(h, 'recall_hook.py')
-               for e in entries if isinstance(e, dict)
-               for h in (e.get('hooks') or []))
+    return any(True for _ in _ours_pairs(_load(cfgdir), 'UserPromptSubmit', 'recall_hook.py'))
 
 
 # ── recent-work (worklog) hook: SessionStart inject + Stop capture ──
@@ -503,22 +500,21 @@ def install_worklog_hook(cfgdir=None):
     Stop in user-scope settings.json. Returns True when present after."""
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
     cmd = _worklog_hook_command()
     changed = False
     for event in _WORKLOG_EVENTS:
-        entries = hooks.setdefault(event, [])
-        if not isinstance(entries, list):
-            continue
-        found = False
-        for entry in entries:
-            for h in (entry.get('hooks') or []):
-                if _is_ours(h, 'worklog_hook.py'):
-                    found = True
-                    if h.get('command') != cmd:
-                        h['command'] = cmd
-                        h['timeout'] = 10
-                        changed = True
-        if not found:
+        ours = [h for _e, h in _ours_pairs(s, event, 'worklog_hook.py')]
+        for h in ours:
+            if h.get('command') != cmd:
+                h['command'] = cmd
+                h['timeout'] = 10
+                changed = True
+        if not ours:
+            entries = hooks.setdefault(event, [])
+            if not isinstance(entries, list):
+                continue
             entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 10}]})
             changed = True
     return _save(s, cfgdir) if changed else True
@@ -546,13 +542,9 @@ def uninstall_worklog_hook(cfgdir=None):
 
 
 def worklog_hook_installed(cfgdir=None):
-    hooks = _load(cfgdir).get('hooks') or {}
-    for event in _WORKLOG_EVENTS:
-        for e in hooks.get(event) or []:
-            if isinstance(e, dict) and any(_is_ours(h, 'worklog_hook.py')
-                                           for h in (e.get('hooks') or [])):
-                return True
-    return False
+    s = _load(cfgdir)
+    return any(True for event in _WORKLOG_EVENTS
+               for _ in _ours_pairs(s, event, 'worklog_hook.py'))
 
 
 # ── session status: working / needs input / idle ─────────────
@@ -574,16 +566,20 @@ def _is_status(h):
     return _is_ours(h, 'status_hook.py')
 
 
-def _status_hooks(s, event):
-    """Our hook dicts for *event*, enabled or disabled, skipping foreign junk."""
+def _ours_pairs(s, event, script):
+    """(entry, hook) for our *script* under *event*, enabled or disabled, skipping foreign junk."""
     for key in HOOK_STATE_KEYS:
         block = s.get(key)
         entries = block.get(event) if isinstance(block, dict) else None
         for e in entries if isinstance(entries, list) else []:
             hs = e.get('hooks') if isinstance(e, dict) else None
             for h in hs if isinstance(hs, list) else []:
-                if isinstance(h, dict) and _is_status(h):
-                    yield h
+                if isinstance(h, dict) and _is_ours(h, script):
+                    yield e, h
+
+
+def _status_hooks(s, event):
+    return (h for _, h in _ours_pairs(s, event, 'status_hook.py'))
 
 
 def install_status_hook(cfgdir=None):
@@ -664,23 +660,25 @@ def _limit_hook_command():
 def install_limit_hook(cfgdir=None):
     """Idempotently install (or repair) the rotation hook. True when present."""
     s = _load(cfgdir)
-    entries = s.setdefault('hooks', {}).setdefault('StopFailure', [])
+    hooks = s.setdefault('hooks', {})
+    if not isinstance(hooks, dict):
+        return False
+    entries = hooks.setdefault('StopFailure', [])
     if not isinstance(entries, list):
         return False
     cmd = _limit_hook_command()
-    for entry in entries:
-        for h in (entry.get('hooks') or []):
-            if _is_ours(h, 'limit_hook.py'):
-                # a stale interpreter or checkout path is a repair, not a second
-                # entry — the same rule `install_memory_hook` follows, and the
-                # matcher is repaired with it so a hand-edit cannot silence the
-                # hook while every surface still reports it installed.
-                if h.get('command') != cmd or entry.get('matcher') != _LIMIT_MATCHER:
-                    h['command'] = cmd
-                    h['timeout'] = 20
-                    entry['matcher'] = _LIMIT_MATCHER
-                    return _save(s, cfgdir)
-                return True
+    for entry, h in _ours_pairs(s, 'StopFailure', 'limit_hook.py'):
+        # a stale interpreter or checkout path is a repair, not a second entry.
+        # The matcher is repaired only when our hook is alone in its entry: a
+        # foreign hook sharing the entry keeps the matcher it was written with.
+        sole = len(entry.get('hooks') or []) == 1
+        if h.get('command') != cmd or (sole and entry.get('matcher') != _LIMIT_MATCHER):
+            h['command'] = cmd
+            h['timeout'] = 20
+            if sole:
+                entry['matcher'] = _LIMIT_MATCHER
+            return _save(s, cfgdir)
+        return True
     entries.append({'matcher': _LIMIT_MATCHER,
                     # 20s, not the 5 the recall hook takes: in `auto` this spawns
                     # a terminal, and a hook killed half way through that is a
@@ -710,10 +708,7 @@ def uninstall_limit_hook(cfgdir=None):
 
 
 def limit_hook_installed(cfgdir=None):
-    entries = (_load(cfgdir).get('hooks') or {}).get('StopFailure') or []
-    return any(_is_ours(h, 'limit_hook.py')
-               for e in entries if isinstance(e, dict)
-               for h in (e.get('hooks') or []))
+    return any(True for _ in _ours_pairs(_load(cfgdir), 'StopFailure', 'limit_hook.py'))
 
 
 def settings_path_for(cfgdir=None):
@@ -1069,7 +1064,8 @@ def _purge_legacy(cfgdir=None):
         for event in list(block):
             kept = []
             for entry in block[event]:
-                hs = [h for h in (entry.get('hooks') or []) if not _is_broken(h.get('command'))]
+                hs = [h for h in (entry.get('hooks') or [])
+                      if not (isinstance(h, dict) and _is_broken(h.get('command')))]
                 if not hs:
                     removed += 1
                     continue
