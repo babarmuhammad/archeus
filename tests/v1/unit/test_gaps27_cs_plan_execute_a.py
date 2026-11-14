@@ -124,9 +124,6 @@ def test_edit_last_step_renumbers_and_keeps_notes():
         '# T\n1. a\n2. b\nnote kept\n3. C'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: plan_execute.py:131 and :179 split on U+2028 '
-                          '(str.splitlines) and rejoin with newline, altering a note line')
 def test_edit_plan_keeps_unicode_line_separator():
     """A non-step line that holds U+2028 must come back unchanged after an edit
     to another step. plan_execute.py:131 splits with str.splitlines, which breaks
@@ -259,9 +256,6 @@ def test_failed_plan_file_write_keeps_existing_plan(monkeypatch, tmp_path):
     assert target.read_text(encoding='utf-8') == 'OLD PLAN'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: plan_execute.py:70 drops write_atomic False result, '
-                          'so save_plan reports nothing on failure (:231, :388-389 go on)')
 def test_save_plan_failure_is_not_reported(monkeypatch, tmp_path):
     """plan_execute.py:68-70 ignores write_atomic's return value (config.py:786,
     returns False on failure). _plan at :231 and replan_from_plan at :388-389 then

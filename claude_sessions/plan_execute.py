@@ -66,8 +66,8 @@ def plan_store_path():
 
 
 def save_plan(plan_text, path):
-    """Write plan text and metadata to path as JSON."""
-    _c.write_atomic(path, json.dumps({'plan_text': plan_text, 'generated_at': None}, indent=2))
+    """Write plan text and metadata to path as JSON. False when the write failed."""
+    return _c.write_atomic(path, json.dumps({'plan_text': plan_text, 'generated_at': None}, indent=2))
 
 
 def load_plan(path):
@@ -105,12 +105,16 @@ WEAK_MODEL_PLAN_INSTRUCTIONS = (
 
 # ── edit plan (pure) ───────────────────────────────────────────
 
+def _plan_lines(plan):
+    # splitlines would also break on U+2028 and friends inside a note line
+    return plan.replace('\r\n', '\n').split('\n')
+
+
 def _step_lines(plan):
     """Find all step lines (matching ``^\\d+\\. ``). Returns (indices, lines)
-    where indices are positions in the original splitlines and lines hold the
-    matched text."""
+    where indices are positions in _plan_lines and lines hold the matched text."""
     indices, lines = [], []
-    for i, ln in enumerate(plan.splitlines()):
+    for i, ln in enumerate(_plan_lines(plan)):
         if re.match(r'^\d+\.\s', ln):
             indices.append(i)
             lines.append(ln)
@@ -128,7 +132,7 @@ def edit_plan(plan, action, index=None, text=''):
 
     Returns the renumbered plan, or raises ValueError on invalid index/empty
     text."""
-    lines = plan.splitlines()
+    lines = _plan_lines(plan)
     si, steps = _step_lines(plan)
     n = len(steps)
     if not si:
@@ -227,8 +231,8 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
         args, prompt, ('ARCHEUS', 'PLAN'),
         f'Planning with {plan_model}...', timeout=_plan_timeout(), cwd=cwd, env=env)
     result = (out or '').strip()
-    if result:
-        save_plan(result, plan_store_path())
+    if result and save_plan(result, plan_store_path()) is False:
+        return ''
     return result
 
 
@@ -385,8 +389,8 @@ def replan_from_plan(plan_text, feedback, plan_model, cwd, effort='', cfgdir='')
     """Regenerate plan keeping original content + feedback."""
     revised = _plan(f"Original plan:\n{plan_text}\n\nFeedback:\n{feedback}",
                     plan_model, cwd, effort, cfgdir)
-    if revised:
-        save_plan(revised, plan_store_path())
+    if revised and save_plan(revised, plan_store_path()) is False:
+        return ''
     return revised
 
 
