@@ -46,6 +46,8 @@ _CUBE = (0, 95, 135, 175, 215, 255)
 
 def _rgb(h):
     h = h.lstrip('#')
+    if len(h) in (4, 8):                # #rgba / #rrggbbaa: the alpha has no terminal meaning
+        h = h[:len(h) * 3 // 4]
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)
     n = int(h, 16)
