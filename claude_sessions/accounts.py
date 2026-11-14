@@ -23,7 +23,7 @@ def same_account_dir(d, active):
 
     An empty side never matches: normpath('') is '.', a real directory.
     """
-    if not (d and active):
+    if not (isinstance(d, str) and isinstance(active, str) and d and active):
         return False
     return (os.path.normcase(os.path.normpath(_resolved(d)))
             == os.path.normcase(os.path.normpath(_resolved(active))))
@@ -31,9 +31,11 @@ def same_account_dir(d, active):
 
 def _accounts(s):
     """[(name, dir, is_active)] — always includes the built-in default account."""
-    active = s.get('claude_config_dir', '') or ''
-    out = [('default', '', not active)]                  # '' dir = ~/.claude
-    for a in s.get('accounts', []):
+    active = s.get('claude_config_dir', '')
+    active = active if isinstance(active, str) else ''
+    accts = s.get('accounts')
+    out = [('default', '', not active or same_account_dir(_default_dir(), active))]  # '' dir = ~/.claude
+    for a in accts if isinstance(accts, list) else []:
         if isinstance(a, dict) and a.get('dir'):
             out.append((a.get('name', a['dir']), a['dir'], same_account_dir(a['dir'], active)))
     return out
@@ -239,6 +241,9 @@ def _add_account(s, hid=None):
     label = harnesses.descriptor(hid)['label']
     name = text_input("Login name (e.g. work, personal):")
     if not name:
+        return
+    if claude and name == 'default':
+        flash(f"Name '{name}' already in use", ok=False, secs=1.8)
         return
     stem = '.claude' if claude else '.' + hid
     d = text_input(f"{harnesses.descriptor(hid)['home_env']} for this login:",
