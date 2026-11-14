@@ -115,11 +115,6 @@ def test_recall_empty_result_prints_placeholder(monkeypatch, tmp_path, startup, 
     assert capsys.readouterr().out == '(no relevant project memory)\n'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: claude_sessions/main.py:295 `len(sys.argv) >= 3` lets a bare '
-           '`recall` fall through to the TUI (render.screen_init at main.py:448); '
-           'main.py:293 says recall is scriptable, no TUI')
 def test_bare_recall_does_not_open_the_tui(monkeypatch, startup):
     _argv(monkeypatch, 'recall')
     try:
