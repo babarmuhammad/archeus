@@ -508,15 +508,18 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
         agent_count = 0
         if agent_files:
             agents_dest = agents_dest_dir
-            os.makedirs(agents_dest, exist_ok=True)
-            for fn in agent_files:
-                with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
-                    text = f.read()
-                if exec_model:
-                    text = re.sub(r'(?m)^model:\s*\S+', f'model: {exec_model}', text)
-                with open(os.path.join(agents_dest, fn), 'w', encoding='utf-8') as f:
-                    f.write(text)
-                agent_count += 1
+            try:
+                os.makedirs(agents_dest, exist_ok=True)
+                for fn in agent_files:
+                    with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
+                        text = f.read()
+                    if exec_model:
+                        text = re.sub(r'(?m)^model:[ \t]*\S+', f'model: {exec_model}', text)
+                    with open(os.path.join(agents_dest, fn), 'w', encoding='utf-8') as f:
+                        f.write(text)
+                    agent_count += 1
+            except OSError as e:
+                return False, f'could not install agents: {e}'
 
         if not installed and not agent_count:
             return False, 'No skills/ or agents/ folder found in that repo'
@@ -555,10 +558,15 @@ def delete_personal(skill_dir, all_accounts=True):
     place turns "installed" into "installed in four places you forgot about".
     """
     base = os.path.basename(os.path.normpath(skill_dir))
+    if base in ('', os.curdir, os.pardir):
+        return []
     gone = []
     for name, root in (_harnesses.skill_roots() if all_accounts
                        else [('', personal_dir())]):
         d = os.path.join(root, base)
+        parent = os.path.dirname(os.path.realpath(d))
+        if os.path.normcase(parent) != os.path.normcase(os.path.realpath(root)):
+            continue
         if os.path.isdir(d) and delete_skill(d):
             gone.append((name, d))
     return gone

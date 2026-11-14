@@ -188,6 +188,10 @@ def _parse_session(jsonl_path):
     return s
 
 
+def _tok(v):
+    return max(0, v) if isinstance(v, (int, float)) else 0
+
+
 def _fold_claude(obj, s):
     """One record of a Claude Code transcript into the shared stats dict.
 
@@ -197,7 +201,9 @@ def _fold_claude(obj, s):
     parser's own body: a Codex rollout answers to none of them.
     """
     if obj.get('type') == 'ai-title' and not s['title']:
-        s['title'] = (obj.get('title', '') or obj.get('content', '')).strip()
+        title = obj.get('title') or obj.get('content') or ''
+        if isinstance(title, str):
+            s['title'] = title.strip()
 
     ts = obj.get('timestamp')
     if isinstance(ts, str):
@@ -237,16 +243,18 @@ def _fold_claude(obj, s):
         model = msg.get('model')
         if not isinstance(model, str) or model.startswith('<'):   # '<synthetic>' internal marker
             model = ''
-        usage = msg.get('usage') or {}
+        usage = msg.get('usage')
+        if not isinstance(usage, dict):
+            usage = {}
         if model and model not in s['models']:
             s['models'].append(model)
         if usage and model:
             u = s['usage_by_model'].setdefault(
                 model, {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0})
-            u['in']           += usage.get('input_tokens', 0) or 0
-            u['out']          += usage.get('output_tokens', 0) or 0
-            u['cache_read']   += usage.get('cache_read_input_tokens', 0) or 0
-            u['cache_create'] += usage.get('cache_creation_input_tokens', 0) or 0
+            u['in']           += _tok(usage.get('input_tokens'))
+            u['out']          += _tok(usage.get('output_tokens'))
+            u['cache_read']   += _tok(usage.get('cache_read_input_tokens'))
+            u['cache_create'] += _tok(usage.get('cache_creation_input_tokens'))
 
 
 def get_session_info(jsonl_path):

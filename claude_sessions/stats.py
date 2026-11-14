@@ -69,7 +69,10 @@ def _cost_table():
     if isinstance(user, dict):
         for k, v in user.items():
             if isinstance(v, dict) and 'in' in v and 'out' in v:
-                table[k] = v
+                try:
+                    table[k] = {**v, 'in': float(v['in']), 'out': float(v['out'])}
+                except (TypeError, ValueError):
+                    continue
     return table
 
 
@@ -187,6 +190,8 @@ def _sum_usage(stats):
 
 
 def fmt_tok(n):
+    if n < 0:
+        return '-' + fmt_tok(-n)
     if n >= 999_950:  # anything that would round to 1000.0k
         return f"{n/1e6:.1f}M"
     if n >= 1_000:

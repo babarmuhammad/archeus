@@ -41,7 +41,10 @@ def enabled():
         return False
     try:
         from .config import load_settings
-        return bool(load_settings().get('notifications', True))
+        value = load_settings().get('notifications', True)
+        if isinstance(value, str):
+            return value.strip().lower() not in ('false', '0', 'no', 'off')
+        return bool(value)
     except Exception:
         return False
 
@@ -56,9 +59,12 @@ def _ps_toast(title, message):
     from xml.sax.saxutils import escape
     # no quote survives, so no line can start the '@ that ends the here-string
     _QUOTE = {"'": '&apos;'}
+    # XML 1.0 forbids these; LoadXml rejects the whole toast on one of them
+    _XML_CTRL = {c: None for c in range(0x20) if c not in (0x09, 0x0A, 0x0D)}
     xml = ('<toast><visual><binding template="ToastText02">'
            '<text id="1">%s</text><text id="2">%s</text>'
-           '</binding></visual></toast>' % (escape(str(title), _QUOTE), escape(str(message), _QUOTE)))
+           '</binding></visual></toast>' % (escape(str(title).translate(_XML_CTRL), _QUOTE),
+                                            escape(str(message).translate(_XML_CTRL), _QUOTE)))
     script = (
         "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications,"
         " ContentType=WindowsRuntime] > $null;"
@@ -87,7 +93,7 @@ def command(title, message):
                 % (esc(message), esc(title))]
     import shutil
     if shutil.which('notify-send'):
-        return ['notify-send', '-a', APP_NAME, str(title), str(message)]
+        return ['notify-send', '-a', APP_NAME, '--', str(title), str(message)]
     return None
 
 
@@ -95,10 +101,10 @@ def send(title, message=''):
     """Raise one notification. True if something was spawned."""
     if not enabled():
         return False
-    argv = command(title, message)
-    if not argv:
-        return False
     try:
+        argv = command(title, message)
+        if not argv:
+            return False
         subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          creationflags=proc.no_window_flags)
         return True
