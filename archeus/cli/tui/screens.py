@@ -1207,11 +1207,11 @@ def plan_tab(app, doc, m, mp):
             t = by_key.get(k)
             if t is None:
                 continue
+            after = [d for d in t.get('depends_on') or () if d in by_key]
             doc.add('    ' + app.st.badge('task', t['state']) + '  ' + T(app, t['key'])
                     + '  ' + T(app, t['title']) + '  ' + T(app, t['kind'], 'text-2')
-                    + (app.st.paint('  after ', 'text-2') + T(app, ', '.join(t['depends_on']),
-                                                               'text-2')
-                       if any(d in by_key for d in t.get('depends_on') or ()) else '')
+                    + (app.st.paint('  after ', 'text-2') + T(app, ', '.join(after), 'text-2')
+                       if after else '')
                     + (app.st.paint('  merge: ', 'text-2')
                        + T(app, t['integration_state'].lower(), 'text-2')
                        if t.get('integration_state') else ''))
