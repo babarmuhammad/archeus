@@ -52,8 +52,9 @@ def _creds(cfgdir=None):
     write-back would log the account out of Claude Code itself."""
     try:
         p = os.path.join(cfgdir or _c.config_dir, '.credentials.json')
-        with open(p, 'r', encoding='utf-8') as f:
-            return json.load(f).get('claudeAiOauth') or {}
+        with open(p, 'r', encoding='utf-8-sig') as f:
+            oauth = json.load(f).get('claudeAiOauth')
+            return oauth if isinstance(oauth, dict) else {}
     except Exception:
         return {}
 
@@ -139,7 +140,8 @@ def fetch_usage(cfgdir=None):
     })
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
-            return 'ok', json.loads(r.read().decode('utf-8', 'replace')), 0
+            data = json.loads(r.read().decode('utf-8', 'replace'))
+            return ('ok', data, 0) if isinstance(data, dict) else ('error', None, 0)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             return 'expired', None, 0

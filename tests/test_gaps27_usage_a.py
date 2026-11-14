@@ -83,8 +83,6 @@ def _poller(monkeypatch, body):
     return log
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: usage.py:179 calls _spend_of (usage.py:96) on a non-object body, outside the try at usage.py:165-169')
 def test_poller_survives_a_200_whose_body_is_not_an_object(tmp_path, monkeypatch):
     """usage.py:179 calls _spend_of (:96) on the body. A JSON list has no .get, so
     the AttributeError leaves _poll_account and kills the background thread. The
@@ -96,8 +94,6 @@ def test_poller_survives_a_200_whose_body_is_not_an_object(tmp_path, monkeypatch
     assert cfg in u._acct_state
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: usage.py:174 calls account_meta (usage.py:90) on a string claudeAiOauth, outside the try at usage.py:165-169')
 def test_poller_survives_a_credentials_block_that_is_a_string(tmp_path, monkeypatch):
     """usage.py:174 calls account_meta (:89-90) on claudeAiOauth, which here is a
     string. account_meta runs outside the try at :165-169, so its AttributeError
@@ -108,8 +104,6 @@ def test_poller_survives_a_credentials_block_that_is_a_string(tmp_path, monkeypa
     assert cfg in u._acct_state
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: usage.py:55 opens credentials with encoding=utf-8, so a BOM makes json.load fail and _creds (usage.py:57-58) returns {}')
 def test_a_credentials_file_saved_with_a_byte_order_mark_still_gives_its_token(tmp_path):
     """usage.py:55 opens with encoding='utf-8', so a BOM stays in the text and
     json.load fails, which _creds turns into {} (no login). PowerShell 5.1
