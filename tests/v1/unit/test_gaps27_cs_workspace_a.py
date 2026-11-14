@@ -157,10 +157,6 @@ def test_newer_float_schema_is_not_rewritten_by_update(tmp_path):
     assert _read(p) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: workspace.py:206 and :467 - a string schema_version raises in the '
-                          'newer check, is read as _corrupt, and update_manifest (which pops _corrupt) '
-                          'overwrites the file, so the _newer guard fails open for non-int versions')
 def test_string_schema_version_is_not_overwritten_by_update(tmp_path):
     p = _put(tmp_path, json.dumps({'schema_version': '2', 'operations': {}, 'note': 'keep'}))
     before = _read(p)
@@ -168,9 +164,6 @@ def test_string_schema_version_is_not_overwritten_by_update(tmp_path):
     assert _read(p) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: workspace.py:655 - NaN sessions_at_gen makes "5 > nan" False, so '
-                          'new sessions read as fresh instead of stale')
 def test_nan_sessions_baseline_does_not_report_fresh(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, '_gather_live',
                         lambda p, f: _live(sessions={'analyzed_count': 5, 'first_ts': 0,
@@ -181,9 +174,6 @@ def test_nan_sessions_baseline_does_not_report_fresh(tmp_path, monkeypatch):
     assert [c['state'] for c in checks if c['name'] == 'sessions'] == ['stale']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: workspace.py:655 - sessions_at_gen stored as "3" makes the int '
-                          'comparison raise, so status crashes instead of reporting the baseline')
 def test_string_sessions_baseline_does_not_crash_status(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, '_gather_live',
                         lambda p, f: _live(sessions={'analyzed_count': 5, 'first_ts': 0,
@@ -192,17 +182,11 @@ def test_string_sessions_baseline_does_not_crash_status(tmp_path, monkeypatch):
     workspace.compute_status(str(tmp_path))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: workspace.py:575 - a string operation record calls .get() in '
-                          '_last_gen, so status crashes instead of skipping the record')
 def test_string_operation_record_does_not_crash_status(tmp_path):
     _put(tmp_path, json.dumps(_stored(operations={'scaffold': 'oops'})))
     workspace.compute_status(str(tmp_path))
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: workspace.py:578 - max() over last_run values of mixed type '
-                          '(str and int) raises TypeError in _last_gen')
 def test_mixed_type_last_run_does_not_crash_status(tmp_path):
     ops = {'scaffold': {'last_run': '2026-11-01T00:00:00+00:00', 'sessions_at_gen': 0},
            'memory': {'last_run': 5, 'sessions_at_gen': 0}}
@@ -219,9 +203,6 @@ def test_update_over_string_operation_record_returns_none_and_keeps_file(tmp_pat
     assert _read(p) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: workspace.py:200-212 turns a denied read into _corrupt, then '
-                          ':466-469 pops the sentinel and :527 saves over the file, losing its history')
 def test_unreadable_manifest_is_not_overwritten_by_update(tmp_path, monkeypatch):
     p = _put(tmp_path, json.dumps(_stored(operations={'scaffold': {'last_run': 'x'}})))
     before = _read(p)
@@ -329,9 +310,6 @@ def test_git_head_passes_each_argv_token_and_cwd_exactly(tmp_path, monkeypatch):
     assert calls == [(['rev-parse', 'HEAD'], path), (['branch', '--show-current'], path)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: workspace.py:796 - the folder basename reaches render.header '
-                          'unsanitised; statusline.py:186 passes the same kind of name through render.clean')
 def test_status_screen_header_does_not_echo_control_characters(tmp_path, monkeypatch):
     """workspace.py:796 takes the folder basename as the header crumb and :812-815 renders it;
     an ESC sequence in the name must not reach the frame as a live escape."""
