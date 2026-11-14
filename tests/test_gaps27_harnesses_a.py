@@ -103,10 +103,5 @@ def test_codex_headless_verbs_are_inference_including_alias_and_review(verb):
     assert h.is_inference(['codex.exe', verb, 'go'])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/harnesses.py:837 is_inference reads the '
-                          'Codex verb only from rest[0], so global flags before the subcommand '
-                          '(codex -m MODEL exec ...) answer False; the Claude flag branch at '
-                          ':835 scans every argument. Latent: no archeus caller builds that argv today.')
 def test_codex_global_flag_before_exec_is_still_inference():
     assert h.is_inference(['codex.exe', '-m', 'gpt-5.5', 'exec', 'go'])

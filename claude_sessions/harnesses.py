@@ -832,6 +832,6 @@ def is_inference(args):
     if d is None:
         return False
     rest = list(args)[1:]
-    if any(a in d.get('inference_flags', ()) for a in rest):
-        return True
-    return bool(rest) and rest[0] in d.get('inference_verbs', ())
+    # a verb may follow global flags (`codex -m X exec`); a false True only runs the guard
+    marks = set(d.get('inference_flags', ())) | set(d.get('inference_verbs', ()))
+    return any(a in marks for a in rest)
