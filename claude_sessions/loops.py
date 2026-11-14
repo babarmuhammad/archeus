@@ -410,6 +410,8 @@ def run_once(loop_id, cfgdir=None):
 
     started = time.time()
     out, err, code = _run_claude(row)
+    rows = _load(cfgdir)    # the run can take an hour: a renew or stop made meanwhile must survive
+    row = next((r for r in rows if r.get('id') == loop_id), row)
     result, cost, sid = _parse_result(out)
     row['runs'] = int(row.get('runs') or 0) + 1
     row['last_run'] = time.time()
@@ -494,9 +496,11 @@ def _parse_result(out):
         return (out or '').strip()[:400], 0.0, ''
     if not isinstance(d, dict):
         return (out or '').strip()[:400], 0.0, ''
-    return (str(d.get('result') or '').strip(),
-            float(d.get('total_cost_usd') or 0.0),
-            str(d.get('session_id') or ''))
+    try:
+        cost = float(d.get('total_cost_usd') or 0.0)
+    except (TypeError, ValueError):
+        cost = 0.0
+    return str(d.get('result') or '').strip(), cost, str(d.get('session_id') or '')
 
 
 def write_journal_block(row):
