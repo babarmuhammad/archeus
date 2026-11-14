@@ -663,8 +663,12 @@ def gateway_port_of(prof):
     rather than stored: two numbers for one allocation is two things to keep in
     step, and nothing may ever choose them independently."""
     raw = prof.get('port')
-    port = None if isinstance(raw, bool) else int(raw or 0)
-    if port is None or not 0 < port <= 65535:
+    try:
+        port = None if isinstance(raw, bool) else int(raw or 0)
+    except (TypeError, ValueError):
+        port = None
+    # the gateway takes port + 1, so the stored port must leave room for it
+    if port is None or not 0 < port < 65535:
         port = PROFILE_PORT_BASE
     return port + 1
 
