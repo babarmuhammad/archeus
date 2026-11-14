@@ -148,7 +148,7 @@ class SessionService:
         if s.mode != 'headless' and s.last_request != request_id:
             got = self._locate(s, home, a)
             if got is None:
-                if s.provider_session_ref is None:
+                if not s.provider_session_ref:   # '' is no ref, as the sweep and adapters read it
                     raise Refused('the provider session of %s is not known yet' % session_id)
                 if s.state == 'OPEN':
                     self._vanish(s, 'the provider session could not be found')
