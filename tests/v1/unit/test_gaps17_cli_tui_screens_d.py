@@ -175,9 +175,6 @@ def test_plan_tab_after_only_for_deps_outside_the_plan_is_hidden(seams):
     assert 'after' not in t2
 
 
-@pytest.mark.xfail(strict=True, reason="screens.py:1212-1214: the 'after' text joins every "
-                   "depends_on, so t0 (not a task of this plan) is shown; only the gate "
-                   "on line 1214 checks plan membership")
 def test_plan_tab_after_lists_only_plan_deps(seams):
     tasks = [_task('t1'), _task('t2', depends_on=['t0', 't1'])]
     doc = FakeDoc(FakeApp())
