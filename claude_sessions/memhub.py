@@ -81,7 +81,10 @@ def _state(project_path, proj_folder):
     ents = [e for e in mem.get('entities', []) if e.get('type') != 'lesson']
     lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     enc = encode_component(os.path.abspath(project_path))
-    proj = (s.get('project_defaults') or {}).get(enc) or {}
+    pd = s.get('project_defaults')
+    proj = pd.get(enc) if isinstance(pd, dict) else None
+    if not isinstance(proj, dict):
+        proj = {}
     hook_on = proj.get('memory_hook', s.get('memory_prompt_hook', False))
     est = recall.estimate_surfaces(project_path, proj_folder, s)
     return {'mem': mem, 'entities': ents, 'lessons': lessons,
@@ -96,7 +99,7 @@ def hub_screen(project_path, proj_folder, project_name):
     while True:
         st = _state(project_path, proj_folder)
         mem, est = st['mem'], st['est']
-        gen = mem.get('generated_at', '')
+        gen = str(mem.get('generated_at') or '')
 
         frame = [render.header('ARCHEUS', project_name, 'MEMORY'), '']
         if st['entities']:
@@ -242,7 +245,8 @@ def set_prompt_hook(enc, on):
         hooks_mod.across_accounts(hooks_mod.install_memory_hook)
     s = load_settings()
     _project_entry(s, enc)['memory_hook'] = on
-    save_settings(s)
+    if save_settings(s) is False:
+        return False
     return on
 
 

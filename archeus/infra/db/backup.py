@@ -47,19 +47,20 @@ def backup(source, dest, *, replace=True):
     tmp = dest + '.tmp'
     if os.path.exists(tmp):
         os.remove(tmp)
-    target = sqlite3.connect(tmp)
     try:
-        source.backup(target)
-    finally:
-        target.close()
-    if replace:
-        os.replace(tmp, dest)
-    else:
-        # ponytail: needs hard links (NTFS/ext4/APFS); where they are missing the
-        # backup fails loudly and a migration waiting on it does not run.
+        target = sqlite3.connect(tmp)
         try:
-            os.link(tmp, dest)
+            source.backup(target)
         finally:
+            target.close()
+        if replace:
+            os.replace(tmp, dest)
+        else:
+            # ponytail: needs hard links (NTFS/ext4/APFS); where they are missing the
+            # backup fails loudly and a migration waiting on it does not run.
+            os.link(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
             os.remove(tmp)
     return dest
 
