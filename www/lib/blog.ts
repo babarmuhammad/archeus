@@ -34,7 +34,7 @@ function parse(file: string): Post {
   // return, so the old pattern stripped nothing from a CRLF checkout and the
   // post shipped with two <h1> elements. Same fix as renderRepoMarkdown in
   // lib/build-data.ts, where it was a live bug on /contributing.
-  const html = md.render(content.replace(/^#[^\n]*\r?\n/, ''));
+  const html = md.render(content.replace(/^# [^\n]*\r?\n/, ''));
   return {
     slug: file.replace(/\.md$/, ''),
     title: String(data.title ?? file),

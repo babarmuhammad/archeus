@@ -13,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 BLOG = ROOT / 'www' / 'lib' / 'blog.ts'
 
-STRIP = r'^#[^\n]*\r?\n'
+STRIP = r'^# [^\n]*\r?\n'
 
 
 @pytest.fixture(scope='module')
@@ -64,16 +64,8 @@ def test_get_post_rebuilds_every_post(src):
 
 
 def test_premise_first_hash_line_stripped_pattern(src):
-    assert "content.replace(/^#[^\\n]*\\r?\\n/, '')" in src
+    assert "content.replace(/^# [^\\n]*\\r?\\n/, '')" in src
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "www/lib/blog.ts:37 strips the first body line whenever it starts with '#', "
-        "so the H2 'The short' that opens all seven posts is dropped from html; the "
-        "comment at 33-36 says the pattern targets an H1"
-    ),
-)
 def test_defect_first_h2_survives_the_strip():
     assert re.match(STRIP, '## The short\r\n\r\nBody text.\r\n') is None
