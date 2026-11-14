@@ -143,11 +143,12 @@ def _attest(
         return AttestResult(False, None, tuple(failures))
 
     try:
-        accepted_at = float(clock())
+        accepted_at = clock()
     except Exception:
         return AttestResult(False, None, (READER_ERROR,))
-    if not _finite(accepted_at):
+    if not _finite(accepted_at):    # checked before any coercion: True or '5' is no clock
         return AttestResult(False, None, (READER_ERROR,))
+    accepted_at = float(accepted_at)
 
     binding = ProcessBinding(
         remote_port=remote_port,
@@ -177,10 +178,14 @@ def binding_valid(
     if not isinstance(binding, ProcessBinding):
         return AttestResult(False, None, (NO_BINDING,))
     try:
-        now = float(clock())
+        now = clock()
     except Exception:
         return AttestResult(False, None, (READER_ERROR,))
-    if not _finite(now) or not (0 <= now - binding.accepted_at <= max_age_s):
+    if not isinstance(now, (int, float)) or isinstance(now, bool):   # True or '5' is no clock
+        return AttestResult(False, None, (READER_ERROR,))
+    # a non-finite clock or max age (NaN, inf) never switches expiry off
+    if (not _finite(now) or not _finite(max_age_s)
+            or not (0 <= now - binding.accepted_at <= max_age_s)):
         return AttestResult(False, None, (EXPIRED,))
 
     try:
@@ -232,7 +237,7 @@ def _user_failures(info: ProcessInfo, launcher: str) -> "list[str]":
 
 
 def _launcher_missing(ancestors: object, launcher: str) -> "str | None":
-    if (not isinstance(launcher, str) or not isinstance(ancestors, tuple)
+    if (not isinstance(launcher, str) or not launcher or not isinstance(ancestors, tuple)
             or not all(isinstance(a, str) for a in ancestors)):
         return MALFORMED
     if launcher.lower() not in tuple(a.lower() for a in ancestors):

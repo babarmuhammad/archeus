@@ -60,7 +60,9 @@ _PARTS = (
 # characters and then a class of second ones, so most positions cost two set tests: as
 # alternatives of their own the rules took the time per MB up by half.
 _SEP = _QUOTE + r'[ \t]*[=:][ \t]*' + _QUOTE
-_VALUE = r'''(?!\[redacted)(?![\-=:<>|&;])[^\s"'\\]+'''
+# a value its separator opened with a quote runs to the closing quote, spaces included
+_VALUE = (r'''(?!\[redacted)(?:(?<=")[^"\\\r\n]+|(?<=')[^'\\\r\n]+'''
+          r'''|(?![\-=:<>|&;])[^\s"'\\]+)''')
 _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
 # (first character, second character, the rest of the name, the value)

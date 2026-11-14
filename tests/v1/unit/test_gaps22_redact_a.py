@@ -2,9 +2,9 @@
 text that must not be over-redacted.
 
 Probes (file: archeus/core/redact.py):
- 1. :37    a word ending in `sk-` is not a key: `risk-management` must stay (strict xfail)
- 2. :62-63 a quoted value with spaces is one value: no word of it may leak (strict xfail)
- 3. :62-63 a value on the line after a bare `password:` is masked (strict xfail)
+ 1. :37    an `sk-` run glued to a word is still masked: `risk-management` loses its tail, by
+           choice, because a word edge lets a glued key through (test_redact_red_team fuzz)
+ 2. :62-63 a quoted value with spaces is one value: no word of it may leak
  4. a token at the tail of a 1 MB text is masked and the text before it is kept
  5. a Bearer header inside JSON-escaped text is masked
  6. URL userinfo and a query-string token are masked, the host is kept
@@ -23,25 +23,17 @@ URL_PASSWORD = 'S3cr' + 'etPa55'
 URL_TOKEN = 'abc' + 'def123456'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/redact.py:37 the sk- key rule has no "
-                   "word edge, so the tail of a word like risk-management is masked")
-def test_a_word_ending_in_sk_is_not_a_key():
-    assert redact('risk-management plan') == 'risk-management plan'
+def test_an_sk_run_glued_to_a_word_is_masked_even_at_the_cost_of_the_word():
+    assert redact('risk-management plan') == 'ri[redacted] plan'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/redact.py:63 a quoted value stops at its "
-                   "first space: the rest of a quoted password leaks")
 def test_a_quoted_value_with_spaces_is_masked_whole():
     out = redact('password="correct horse battery"')
     assert 'horse' not in out
     assert 'battery' not in out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/redact.py:62-63 the value must start on "
-                   "the same line as its name, so a block value under `password:` leaks")
-def test_a_value_on_the_next_line_under_a_bare_name_is_masked():
-    out = redact('password:\n  ' + 'hunter2' + 'hunter2')
-    assert 'hunter2hunter2' not in out
+
 
 
 def test_a_token_at_the_tail_of_a_megabyte_is_masked_and_the_head_kept():

@@ -40,8 +40,6 @@ def _binding(accepted_at=1.0):
     return attest.ProcessBinding(PORT, PID, CREATED, accepted_at, True)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/attest.py:238 an empty launcher "
-                   "matches an empty ancestor entry: malformed evidence is accepted")
 def test_empty_launcher_does_not_prove_an_empty_ancestor():
     result = attest.attest_owner(
         remote_port=PORT, resolve_owner=_owner, clock=_clock(),
@@ -52,8 +50,6 @@ def test_empty_launcher_does_not_prove_an_empty_ancestor():
     assert result.failures
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/attest.py:183 an infinite max_age_s "
-                   "makes every binding unexpiring, the switch the NaN pin forbids")
 def test_non_finite_max_age_still_expires():
     result = attest.binding_valid(
         _binding(accepted_at=1.0), read_process=_exec_process, clock=_clock(1e9),
@@ -62,8 +58,6 @@ def test_non_finite_max_age_still_expires():
     assert result.failures == (attest.EXPIRED,)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/attest.py:146 float() coerces a bool "
-                   "or text clock, so a malformed clock issues a binding")
 @pytest.mark.parametrize('clock_value', [True, '5.0'], ids=['bool', 'text'])
 def test_a_bool_or_text_clock_issues_no_binding_at_accept(clock_value):
     result = attest.attest_owner(
@@ -74,8 +68,6 @@ def test_a_bool_or_text_clock_issues_no_binding_at_accept(clock_value):
     assert result.failures == (attest.READER_ERROR,)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/attest.py:180 float() coerces a bool "
-                   "or text clock at recheck, so a malformed clock keeps a binding alive")
 @pytest.mark.parametrize('clock_value, accepted_at', [(True, 1.0), ('5.0', 4.5)],
                          ids=['bool', 'text'])
 def test_a_bool_or_text_clock_fails_closed_at_recheck(clock_value, accepted_at):

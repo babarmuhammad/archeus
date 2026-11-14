@@ -45,16 +45,12 @@ def test_newlines_cr_and_line_separators_in_the_data_fields_stay_inside_one_data
     }
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/api/sse.py:77 the event type is written raw, "
-                   "so a newline in it opens a second event")
 def test_a_newline_in_the_event_type_cannot_open_a_second_event():
     raw = sse.frame(_event(type_='run.done\n\nid: 9\nevent: run.evil')).decode('utf-8')
     assert raw.count('\n\n') == 1
     assert 'event: run.evil' not in _lines(raw)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/api/sse.py:77 the event type is written raw, "
-                   "so a CR in it ends a line and injects a field")
 def test_a_carriage_return_in_the_event_type_cannot_end_a_line_of_the_frame():
     raw = sse.frame(_event(type_='run.done\r\revent: run.evil')).decode('utf-8')
     assert '\r' not in raw
