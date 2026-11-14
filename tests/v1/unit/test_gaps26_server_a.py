@@ -101,10 +101,6 @@ def test_a_run_on_content_length_is_refused_in_our_shape(core):
     assert _json(payload)['error'] in ('invalid_request', 'payload_too_large')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/api/server.py:435 reads only the first Host value (headers.get) and '
-    'archeus/api/auth.py:112-113 checks that one value; RFC 9112 3.2 requires 400 for two '
-    'Host fields, so a second foreign Host is served (200)'))
 def test_a_second_host_field_refuses_the_request(core):
     lines = ['GET /v1/health HTTP/1.1', PORT_LINE % core.port, 'Host: evil.example',
              'Connection: close', AGENT]
