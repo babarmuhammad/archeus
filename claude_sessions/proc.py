@@ -131,7 +131,7 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
 
 #: schemes a remote may use. Deliberately an allowlist, not a denylist of the
 #: dangerous ones — git keeps adding transports.
-_REMOTE_RE = _re.compile(r'^(?:https?://|ssh://|git://|git@[\w.-]+:)[\w.@:/~%-]')
+_REMOTE_RE = _re.compile(r'^(?:https?://|ssh://|git://|git@(?!-)[\w.-]+:)[\w.@:/~%-]')
 
 
 def remote_url_ok(url):
@@ -148,7 +148,13 @@ def remote_url_ok(url):
     An allowlist of schemes is the whole fix. Callers still add `--`.
     """
     u = str(url or '').strip()
-    return bool(u) and len(u) < 2048 and bool(_REMOTE_RE.match(u))
+    if not u or len(u) >= 2048 or not _REMOTE_RE.match(u):
+        return False
+    if any(c.isspace() or not c.isprintable() for c in u):
+        return False
+    # a host starting '-' reaches ssh as an option (-oProxyCommand=...)
+    host = u.split('://', 1)[1].split('/', 1)[0] if '://' in u else ''
+    return not host.rpartition('@')[2].startswith('-')
 
 
 def pid_alive(pid):
@@ -477,7 +483,7 @@ def free_locked(paths, out=print):
 
 def _aside_siblings(path):
     import glob
-    return [p for p in glob.glob(path + '.old-*') if os.path.isfile(p)]
+    return [p for p in glob.glob(glob.escape(path) + '.old-*') if os.path.isfile(p)]
 
 
 def restore_locked(moved, out=print):
