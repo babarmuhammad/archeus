@@ -95,11 +95,6 @@ def test_projects_of_the_wrong_type_is_no_project(cfg, projects):
     assert clientstate.project_state(str(cfg), cfgdir=str(cfg)) == {}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/clientstate.py:64,74 - an empty '
-                          'project path normalises to the working directory '
-                          '(abspath of ""), so project_state("") returns the record '
-                          'of whichever project is the cwd')
 def test_an_empty_project_path_does_not_alias_the_working_directory(cfg):
     """[:64, :74] '' should name no project; _norm('') resolves to cwd."""
     (cfg / '.claude.json').write_text(
@@ -119,10 +114,6 @@ def test_missing_counts_and_bool_timestamps_read_as_zero_and_blank(cfg):
     assert got['agents'] == [{'name': 'c', 'count': 0, 'last_used': ''}]
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/clientstate.py:89,94 - a '
-                          'non-numeric usageCount reaches the sort key -r["count"] '
-                          'and raises TypeError, taking the whole usage page down')
 @pytest.mark.parametrize('count', ['3', None])
 def test_a_non_numeric_usage_count_does_not_crash_the_rollup(cfg, count):
     """[:89, :94] usageCount is trusted as a number; a string or null breaks sort."""
@@ -153,10 +144,6 @@ def test_a_corrupt_activity_cache_is_moved_aside_and_recomputed(cfg):
     assert json.loads(cache.read_text(encoding='utf-8'))['sessions'] == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/clientstate.py:141 - a fresh cache '
-                          'is returned without checking hits is a dict, so a '
-                          'hand-edited list comes back as the result')
 def test_a_fresh_cache_with_wrong_typed_hits_is_not_returned_as_is(cfg):
     """[:139-141] the cache hit path must honour the documented dict shape."""
     (cfg / 'archeus-activity.json').write_text(json.dumps(
@@ -176,10 +163,6 @@ def test_prompt_history_skips_non_object_lines_and_reads_bom_and_crlf(cfg):
     assert [r['text'] for r in got] == ['kept one']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/clientstate.py:223,228 - a history '
-                          'line whose display is not a string is sliced with [:400] '
-                          'and the whole history read raises TypeError')
 def test_a_non_string_display_does_not_break_the_history(cfg):
     """[:223, :228] display is trusted as text; a number must be skipped, not sliced."""
     _jsonl(cfg / 'history.jsonl', [{'display': 42, 'timestamp': 1},
@@ -287,10 +270,6 @@ def test_bom_team_config_parses_and_teams_and_tasks_are_sorted(cfg):
     assert got['recognised'] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/clientstate.py:297-298 - _read_small '
-                          'opens utf-8 rather than utf-8-sig and strip() does not remove '
-                          'U+FEFF, so a BOM-prefixed highwatermark leaks into the value')
 def test_a_bom_prefixed_highwatermark_reads_as_its_number(cfg):
     """[:297-298] a BOM in a text counter file must not become part of the value."""
     d = cfg / 'tasks' / 'sess'
@@ -320,10 +299,6 @@ def test_measure_of_an_absent_or_empty_tree_is_zero(cfg):
     assert clientstate._measure(str(cfg / 'empty')) == (0, 0, 0)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/clientstate.py:342-344 - oldest '
-                          'starts at 0.0 and "if oldest" treats it as unset, so a file '
-                          'dated at the epoch reports oldest_days 0 instead of its age')
 def test_a_file_dated_at_the_epoch_reports_its_real_age(cfg):
     """[:342-344] mtime 0 is a valid date; its age is tens of thousands of days."""
     d = cfg / 'projects' / 'p'

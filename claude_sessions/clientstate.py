@@ -58,6 +58,8 @@ def project_state(project_path, cfgdir=None):
     Windows ('D:/Claude'), so both sides go through normalisation rather than
     being compared as strings.
     """
+    if not project_path:
+        return {}
     projects = client_json(cfgdir).get('projects') or {}
     if not isinstance(projects, dict):
         return {}
@@ -87,6 +89,8 @@ def usage_rollup(cfgdir=None):
         for name, v in (section if isinstance(section, dict) else {}).items():
             if isinstance(v, dict):
                 used, last = v.get(count_key, 0), v.get('lastUsedAt', 0)
+                if not isinstance(used, (int, float)):
+                    used = 0
             else:
                 used, last = 0, v            # agentLastUsed maps to a bare ms
             out.append({'name': name, 'count': used,
@@ -137,7 +141,8 @@ def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
     cache = jsonstore.load(_activity_cache(cfgdir), expect=dict)
     at = cache.get('at')
     if (not refresh and isinstance(at, (int, float))
-            and 0 <= time.time() - at < ACTIVITY_TTL):
+            and 0 <= time.time() - at < ACTIVITY_TTL
+            and isinstance(cache.get('hits'), dict)):
         return {'sessions': cache.get('sessions', 0), 'hits': cache.get('hits', {})}
 
     from . import store
@@ -221,7 +226,7 @@ def prompt_history(query='', limit=200, cfgdir=None):
     out = []
     for obj in transcripts.iter_json(p):
         text = obj.get('display') or ''
-        if not text:
+        if not isinstance(text, str) or not text:
             continue
         if terms and not all(t in text.lower() for t in terms):
             continue
@@ -294,7 +299,7 @@ def _listdir(p):
 
 def _read_small(p, cap=64):
     try:
-        with open(p, encoding='utf-8', errors='replace') as f:
+        with open(p, encoding='utf-8-sig', errors='replace') as f:
             return f.read(cap).strip()
     except OSError:
         return ''
@@ -341,4 +346,4 @@ def _measure(path):
             files += 1
             if oldest is None or st.st_mtime < oldest:
                 oldest = st.st_mtime
-    return size, files, int((now - oldest) // 86400) if oldest else 0
+    return size, files, int((now - oldest) // 86400) if oldest is not None else 0
