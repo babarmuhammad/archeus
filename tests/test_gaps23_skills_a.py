@@ -56,10 +56,6 @@ def test_skill_md_with_no_closing_fence_has_no_meta_and_keeps_the_whole_text_as_
     assert [n for n, _desc, _d in skills.list_skills(str(tmp_path))] == ['unclosed']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/skills.py:113 tests text.startswith('---') on text read with "
-    "encoding='utf-8' (skills.py:108), which keeps a UTF-8 BOM as U+FEFF; a BOM "
-    "SKILL.md (common from Windows editors) loses its name and description"))
 def test_a_bom_prefixed_skill_md_still_yields_its_frontmatter(tmp_path):
     d = _skill(tmp_path, 'bom-skill',
                b"\xef\xbb\xbf---\nname: bom-skill\ndescription: byte order mark survives parsing\n---\n\nbody\n")
@@ -70,11 +66,6 @@ def test_a_bom_prefixed_skill_md_still_yields_its_frontmatter(tmp_path):
     assert meta.get('description') == 'byte order mark survives parsing'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/skills.py:402 takes basename(normpath(src)); for a relative '.' "
-    "source that is '.', so dest is dest_root itself and the rmtree at :409 deletes the "
-    "whole skills root (siblings included). The self-install guard at :404 compares "
-    "realpath(src) with realpath(dest) and does not catch it"))
 def test_installing_a_relative_dot_source_does_not_wipe_its_sibling_skills(tmp_path, monkeypatch):
     root = tmp_path / 'skills'
     _skill(root, 'keep', b"---\nname: keep\n---\nkeep\n")
