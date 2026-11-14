@@ -12,6 +12,7 @@ decay after `memory_lessons_ttl` sessions unused.
 import os
 import time
 import json
+import math
 
 from . import memory
 from . import config as _c
@@ -140,13 +141,15 @@ def extract_lessons(project_path, proj_folder, sid):
         raw = l.get('confidence')
         try:
             conf = 0.5 if raw is None else float(raw)  # the prose fallback is not schema-checked
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             conf = 0.5
+        if not math.isfinite(conf):
+            conf = 0.0
         out.append({'title': str(l['title'])[:80],
                     'summary': str(l.get('summary', ''))[:300],
                     'kind': l['kind'] if l.get('kind') in kinds else 'decision',
                     'confidence': conf,
-                    'files': [str(f) for f in (l.get('files') or [])][:4]})
+                    'files': [str(f)[:512] for f in (l.get('files') or [])][:4]})
         if len(out) == MAX_LESSONS:
             break
     return out
@@ -167,6 +170,7 @@ def merge_lessons(mem, new, sid):
     from .config import load_settings
     auto = load_settings().get('memory_lessons_autoapprove', 0.8) or 0
     existing = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
+    taken = {e.get('id') for e in mem.get('entities', [])}
     counter = mem.get('session_counter', 0)
     added = 0
     for i, l in enumerate(new):
@@ -178,7 +182,12 @@ def merge_lessons(mem, new, sid):
             dup.setdefault('sids', []).append(sid)
             continue
         status = 'approved' if (auto and l['confidence'] >= auto) else 'pending'
-        ent = {'id': f'lesson:{sid}:{i}', 'name': l['title'], 'type': 'lesson',
+        lid, n = f'lesson:{sid}:{i}', i
+        while lid in taken:
+            n += 1
+            lid = f'lesson:{sid}:{n}'
+        taken.add(lid)
+        ent = {'id': lid, 'name': l['title'], 'type': 'lesson',
                'summary': l['summary'], 'kind': l['kind'],
                'confidence': l['confidence'], 'status': status,
                'sid': sid, 'sids': [sid], 'created_at': memory._iso(),
@@ -231,6 +240,10 @@ def scan_sessions(project_path, proj_folder, sids=None):
     """Extract + merge lessons for the given (or all pending) sids. Saves the
     graph. Returns (n_added, n_scanned)."""
     mem = memory.load_memory(project_path, proj_folder)
+    if not isinstance(mem.get('session_counter'), int):
+        mem['session_counter'] = 0
+    if not isinstance(mem.get('lessons_scanned'), dict):
+        mem['lessons_scanned'] = {}
     todo = sids if sids is not None else pending_sids(proj_folder, mem)
     added = 0
     for i, sid in enumerate(todo):
@@ -278,10 +291,10 @@ def review_screen(project_path, proj_folder, project_name):
             mark = _MARK.get(e.get('status', 'pending'), '[?]')
             col = C_WARN if e.get('status') == 'pending' else C_OK
             cur = '▸' if i == sel else ' '
-            frame.append(f"  {cur} {col}{mark:<9}{C_RESET} {e.get('name', '')}"
+            frame.append(f"  {cur} {col}{mark:<9}{C_RESET} {render.clean(e.get('name', ''))}"
                          f"  {C_DIM}({e.get('kind', '')}, conf {e.get('confidence', 0):.1f}){C_RESET}")
             if i == sel:
-                frame.append(f"      {C_DIM}{e.get('summary', '')}{C_RESET}")
+                frame.append(f"      {C_DIM}{render.clean(e.get('summary', ''))}{C_RESET}")
         frame += ['', render.hline(), '', render.hint_keys(
             [('↑↓', 'select'), ('a', 'approve'), ('P', 'pin'), ('x', 'evict'),
              ('A', 'approve all pending'), ('ESC', 'back')])]
