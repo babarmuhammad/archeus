@@ -109,9 +109,6 @@ def test_ago_reads_a_utc_offset_as_the_same_instant():
     assert P.ago('2026-09-29T11:00:00.000Z', NOW) == '1 h ago'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: archeus/cli/tui/present.py:255-256 str(rel) shows a '
-                          'relations edge with no rel as the word None')
 def test_relations_edge_without_rel_is_not_shown_as_None():
     rows = P.edge_rows([{'from': OF, 'to': TO, 'field': 'relations.supersedes'}], OF)
     assert 'None' not in rows[0]['rel']
