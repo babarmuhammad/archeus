@@ -209,7 +209,7 @@ def write(key, value, cfgdir=None):
     freezes behaviour against a future change in what the default means — the
     lesson `outputStyle: 'default'` already taught this codebase.
     """
-    if key not in SCHEMA:
+    if not isinstance(key, str) or key not in SCHEMA:
         return False, 'unknown setting %r' % (key,)
     kind, choices = SCHEMA[key][0], SCHEMA[key][1]
     coerced = None
@@ -218,6 +218,8 @@ def write(key, value, cfgdir=None):
         if not ok:
             return False, coerced
     s = hooks._load(cfgdir)
+    if hooks._unreadable(cfgdir):
+        return False, 'settings.json could not be read; nothing was written'
     if coerced in (None, [], {}):
         if not _del_path(s, key):
             return True, 'already unset'

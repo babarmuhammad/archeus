@@ -17,6 +17,8 @@ import os
 import time
 
 from . import config as _c
+from .render import clean
+from archeus.core.redact import redact
 
 #: keep the most recent N sessions. 50, not 10: an episode is ~300 bytes, so
 #: the whole ring is ~30 KB, and `recall` retrieves from it by relevance rather
@@ -43,7 +45,11 @@ def load_worklog(project_path):
 
 
 def save_worklog(project_path, entries):
-    return _c.write_json_atomic(worklog_path(project_path), entries[-CAP:])
+    from . import jsonstore
+    path = worklog_path(project_path)
+    if os.path.abspath(path) in jsonstore.unreadable:
+        return False
+    return _c.write_json_atomic(path, entries[-CAP:])
 
 
 def add_entry(project_path, entry):
@@ -172,7 +178,7 @@ def summarize_transcript(transcript_path, root=''):
                     fp = inp.get('file_path') or inp.get('notebook_path')
                     if fp:
                         edits += 1
-                        files.add(_rel(str(fp), root))
+                        files.add(clean(_rel(str(fp), root)))
                 # what FAILED, in the same pass. An episode that does not say
                 # what went wrong cannot stop the next session walking into it,
                 # which is the one thing this log exists to do.
@@ -182,10 +188,10 @@ def summarize_transcript(transcript_path, root=''):
                     if bad:
                         tool_errors += 1
                         last_error = _err_text(block.get('content'))[:120]
-    summary = ' '.join((title or first_user or '').split())
+    summary = redact(' '.join(clean(title or first_user or '').split()))
     if len(summary) > 120:
         summary = summary[:117] + '…'
-    return summary, sorted(files), {
+    return summary, sorted(files)[:20], {
         'tool_errors': tool_errors, 'last_error': last_error,
         # ponytail: a trailing-state heuristic, not a real outcome — it reads
         # the LAST tool result and whether anything was edited. The upgrade path
@@ -275,7 +281,7 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
         files = e.get('files') or []
-        files = [files] if isinstance(files, str) else files
+        files = [files] if isinstance(files, str) else files if isinstance(files, list) else []
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
         summ = e.get('summary') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
