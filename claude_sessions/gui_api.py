@@ -2804,7 +2804,7 @@ def api_deny_apply(q, body):
     pats = [p for p, _ in scan_heavy(body['path'])]
     merged = merge_deny(body['path'], pats)
     if merged is None:
-        return {'ok': False, 'error': 'settings.json is not a plain JSON object or permissions.deny is not a list; left unchanged'}
+        return {'ok': False, 'error': 'settings.json not written (not a plain JSON object with a deny list, or the write failed); left unchanged'}
     added, existed = merged
     return {'ok': True, 'added': added, 'existed': existed}
 

@@ -104,18 +104,11 @@ def test_utf8_stdin_with_non_ascii_path_is_matched(guard):
     assert block(guard, stdin, '/tmp/ā') == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="guard_hook.py:34 json.load rejects a leading UTF-8 BOM, "
-                          "so :35 returns 0 and a blocked command is allowed")
 def test_bom_prefixed_stdin_still_blocks(guard):
     text = '﻿' + json.dumps({'tool_input': {'command': 'rm -rf /'}})
     assert block(guard, io.StringIO(text)) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="guard_hook.py:34 json.load reads stdin in the locale codepage "
-                          "(cp1252 on Windows, surrogateescape) and guard_hook never "
-                          "reconfigures stdin to UTF-8, so a non-ASCII path misses its rule")
 def test_stdin_non_ascii_path_is_matched_under_locale_codepage(guard):
     raw = json.dumps({'tool_input': {'command': 'cat /tmp/ā'}}, ensure_ascii=False)
     stdin = io.TextIOWrapper(io.BytesIO(raw.encode('utf-8')), encoding='cp1252',
@@ -194,10 +187,6 @@ def test_merge_deny_refuses_unusable_settings_and_keeps_bytes(tmp_path, raw, _la
     assert sp.read_bytes() == raw
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="denygen.py:100-102 merge_deny ignores write_json_atomic's False "
-                          "(config.write_atomic returns False on OSError) and returns "
-                          "(added, existed) as if the settings file was written")
 def test_failed_settings_write_is_not_reported_as_added(tmp_path, monkeypatch):
     proj = tmp_path / 'proj'
     sp = proj / '.claude' / 'settings.json'
