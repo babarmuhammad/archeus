@@ -180,7 +180,8 @@ def _spellings(home):
         return [home]
     out = [home]
     expanded = os.path.expanduser(home)
-    if expanded != home and not os.path.expanduser('~'):
+    # an empty HOME expands '~' to '' on Windows but '/' on POSIX: neither is a real home
+    if expanded != home and not os.path.expanduser('~').rstrip('/\\'):
         return out
     out.append(expanded)
     if _canon(expanded) is None:
