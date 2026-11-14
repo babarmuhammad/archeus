@@ -677,7 +677,10 @@ COST_BANDS = ('low', 'medium', 'high')      # bands, never precise (domain-model
 #: are the list entries a user's message added, each with its `message_id` and
 #: `intent_id` (ADR-0042 §3). A user device setting the lists clears them.
 RESOURCE_PREFERENCE_KEYS = ('preferred_accounts', 'preferred_harnesses', 'forbidden_accounts',
-                            'forbidden_harnesses', 'max_cost_band', 'since', 'directives')
+                            'forbidden_harnesses', 'max_cost_band', 'since', 'directives',
+                            'max_tokens', 'max_cost_usd')
+#: T-1101: a mission's spend cap, None (the default) for no cap; a number >= 0
+SPEND_CAP_KEYS = ('max_tokens', 'max_cost_usd')
 DIRECTIVE_KEYS = ('key', 'id', 'message_id', 'intent_id')
 
 #: The kind of object `Mission.origin_ref` names, by the mission's origin. A
@@ -759,6 +762,12 @@ class Mission(Entity):
                 if not (isinstance(rp.get(k, ()), (list, tuple))
                         and all(isinstance(x, str) and x for x in rp.get(k, ()))):
                     raise ValueError('Mission.resource_preferences[%r] is a list of ids' % k)
+            for k in SPEND_CAP_KEYS:
+                v = rp.get(k)
+                if v is not None and not (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                          and math.isfinite(v) and v >= 0):
+                    raise ValueError('Mission.resource_preferences[%r] is a number >= 0 or None: '
+                                     '%r' % (k, v))
             for d in rp.get('directives') or ():
                 if not (isinstance(d, dict) and set(d) == set(DIRECTIVE_KEYS)
                         and d['key'] in RESOURCE_PREFERENCE_KEYS[:4]
