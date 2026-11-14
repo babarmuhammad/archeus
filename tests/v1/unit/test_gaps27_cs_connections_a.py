@@ -77,9 +77,6 @@ def _write_memory(proj, doc):
     _write_raw(_memory_file(proj), json.dumps(doc).encode('utf-8'))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    "defect: connections.py:366 cached.get('meta', {}).get('signature') raises when a dict "
-    "cache holds a non-dict meta (null or a string); build_hierarchy has no guard there"))
 @pytest.mark.parametrize('meta', [None, 'x'])
 def test_a_cache_with_a_non_dict_meta_is_a_miss(proj, meta):
     _write_raw(_cache_file(proj), json.dumps({'meta': meta, 'nodes': []}).encode('utf-8'))
@@ -124,9 +121,6 @@ def test_a_python_file_with_crlf_line_endings_keeps_its_import_edge(proj):
     assert ('file:pkg/a.py', 'file:pkg/b.py') in edges
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError, reason=(
-    "defect: connections.py:910-911 int(e.get('hits')) raises ValueError on a non-numeric "
-    "value; the surrounding `or 0` coercion shows one bad record should not discard the graph"))
 def test_a_memory_entity_with_a_non_numeric_hits_keeps_the_graph(proj):
     _write_memory(proj, {'schema_version': 3, 'entities': [
         {'id': 'entity:R:m:A', 'name': 'A', 'type': 'component', 'repo': 'R', 'module': 'm',
@@ -136,9 +130,6 @@ def test_a_memory_entity_with_a_non_numeric_hits_keeps_the_graph(proj):
     assert any(n['id'] == 'entity:R:m:A' for n in graph['nodes'])
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    "defect: connections.py:916 r.get(...) raises AttributeError when a stored relation is a "
-    "string, so one malformed relation discards the whole memory graph"))
 def test_a_memory_relation_that_is_not_an_object_keeps_the_graph(proj):
     _write_memory(proj, {'schema_version': 3, 'entities': [
         {'id': 'entity:R:m:A', 'name': 'A', 'type': 'component', 'repo': 'R', 'module': 'm',
@@ -148,10 +139,6 @@ def test_a_memory_relation_that_is_not_an_object_keeps_the_graph(proj):
     assert any(n['id'] == 'entity:R:m:A' for n in graph['nodes'])
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError, reason=(
-    "defect: connections.py:909 add(eid, ...) overwrites nodes['root:'] when a stored entity "
-    "carries the reserved id 'root:'; root then parents its own descendant and _leaves "
-    "(connections.py:966) recurses without end"))
 def test_an_entity_with_the_reserved_root_id_does_not_replace_the_root(proj):
     _write_memory(proj, {'schema_version': 3, 'entities': [
         {'id': 'root:', 'name': 'R', 'type': 'component', 'repo': 'R', 'module': 'm',
