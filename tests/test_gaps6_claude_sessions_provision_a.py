@@ -35,7 +35,7 @@ def plan(monkeypatch):
     def run(*rows):
         monkeypatch.setattr(hooks, 'account_dirs', lambda: [(r['name'], r['dir']) for r in rows])
         states = {r['dir']: r for r in rows}
-        monkeypatch.setattr(p, '_state', lambda name, directory: states[directory])
+        monkeypatch.setattr(p, '_state', lambda name, directory, quarantine=True: states[directory])
         return p.diff()
 
     return run
