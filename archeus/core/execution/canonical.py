@@ -359,7 +359,10 @@ def _canonicalise(tool, tool_input, ctx):
         given = [tool_input[k] for k in (PATH_FIELD[tool],) if k in tool_input]
         if given and not _text(given[0]) or not given and tool not in OPTIONAL_PATH:
             return [_unclassified(str(tool))], True
-        rel = workspace_path(given[0] if given else '.', ctx.get('workdir'))
+        base = given[0] if given else '.'
+        if tool == 'Glob':
+            base = _glob_base(base, tool_input.get('pattern'))
+        rel = workspace_path(base, ctx.get('workdir'))
         cls = 'read' if tool in READ_TOOLS else 'write_repo'
         return [Action(action_class=cls, target=rel, paths=(rel,))], False
     if tool == 'WebFetch':
@@ -396,6 +399,23 @@ def openable(path):
             _units(c) > 255 for c in re.split(r'[\\/]' if os.name == 'nt' else '/', s)):
         raise ValueError('a path no OS can open')
     return s
+
+
+def _glob_base(base, pattern):
+    """A Glob pattern that leaves its base (rooted, a drive, `~`, a `..` part) reads
+    where its literal prefix points, so that prefix is the target, not the base."""
+    if not isinstance(pattern, str) or not pattern:
+        return base
+    parts = pattern.replace('\\', '/').split('/')
+    if not (pattern[0] in '/\\~' or '..' in parts or re.match(r'[A-Za-z]:', pattern)):
+        return base
+    prefix = []
+    for part in parts:
+        if _GLOB.search(part):
+            break
+        prefix.append(part)
+    lit = '/'.join(prefix) or '/'
+    return lit if lit.startswith('~') else os.path.join(base, lit)
 
 
 def workspace_path(path, workdir):
