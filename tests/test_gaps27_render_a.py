@@ -55,23 +55,9 @@ def test_trunc_keeps_combining_mark_with_base():
     assert disp_width(out) == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason='defect: claude_sessions/render.py:52 _char_width uses '
-           'unicodedata.combining (canonical class) not general category; '
-           'Thai vowel mark U+0E34 is Mn with class 0 and counts 1 column',
-)
 def test_disp_width_thai_vowel_mark_is_zero_width():
     assert disp_width('กิ') == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason='defect: claude_sessions/render.py:21 _ANSI_RE covers CSI only, so '
-           'disp_width (render.py:59) counts the OSC 8 hyperlink URL that '
-           'clean (render.py:28-36) treats as an escape',
-)
 def test_disp_width_osc_hyperlink_is_zero_width():
     assert disp_width('\x1b]8;;https://example.invalid/\x07link\x1b]8;;\x07') == 4

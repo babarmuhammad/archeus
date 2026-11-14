@@ -18,7 +18,7 @@ from .config import C_RESET, C_DIM, C_BOLD
 
 # ── display width (ANSI- and wide-glyph-aware) ───────────────
 
-_ANSI_RE = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
+_ANSI_RE = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
 
 def strip_ansi(s):
@@ -49,7 +49,7 @@ def clean(s):
 
 def _char_width(ch):
     """Display columns for one character: combining 0, wide/fullwidth 2, else 1."""
-    if unicodedata.combining(ch):
+    if unicodedata.combining(ch) or unicodedata.category(ch) in ('Mn', 'Me'):
         return 0
     return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
 
