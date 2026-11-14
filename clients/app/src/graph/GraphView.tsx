@@ -4,26 +4,26 @@
 // no inferred edge, no second read of its own beyond that one path. Below
 // 600 px it is not drawn at all and the Relations list is the view (A12).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { announce } from '../a11y/announce';
-import { store, useRead, useReads, type Snapshot } from '../data/cache';
-import { objectHref } from '../nav/destinations';
-import { MOTIONS } from '../state/motion';
-import { liveMap, MAP_PATH, mapRead } from '../state/now';
-import { present } from '../state/present';
-import { timeline } from '../state/timeline';
-import { Empty, Fresh, Loadable, StateBadge } from '../components/ui';
-import { Inspector } from '../surfaces/Inspector';
-import { lookOf } from './encoding';
-import { fit, layout, pinchCamera, type Point } from './layout';
-import { browserHost, Loop } from './loop';
-import { allExpanded, around, build, depthAlphas, haloed, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model';
-import { drawSwatch, frame, type Camera, type DrawStats, type Layer } from './render';
-import { applyLegend, legendRows, type LegendRow } from './legend';
-import { doubleTap, selected as selectedEdge, start, step, type Walk } from './keys';
-import { edgeWords } from './relations';
-import { mirrorRows, type Around } from './mirror';
-import { MIN_WIDTH, useWide } from './wide';
-import { paths } from '../api/generated';
+import { announce } from '../a11y/announce.ts';
+import { store, useRead, useReads, type Snapshot } from '../data/cache.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { MOTIONS } from '../state/motion.ts';
+import { liveMap, MAP_PATH, mapRead } from '../state/now.ts';
+import { present } from '../state/present.ts';
+import { timeline } from '../state/timeline.ts';
+import { Empty, Fresh, Loadable, StateBadge } from '../components/ui.tsx';
+import { Inspector } from '../surfaces/Inspector.tsx';
+import { lookOf } from './encoding.ts';
+import { fit, layout, pinchCamera, type Point } from './layout.ts';
+import { browserHost, Loop } from './loop.ts';
+import { allExpanded, around, build, depthAlphas, haloed, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model.ts';
+import { drawSwatch, frame, type Camera, type DrawStats, type Layer } from './render.ts';
+import { applyLegend, legendRows, type LegendRow } from './legend.ts';
+import { doubleTap, selected as selectedEdge, start, step, type Walk } from './keys.ts';
+import { edgeWords } from './relations.ts';
+import { mirrorRows, type Around } from './mirror.ts';
+import { MIN_WIDTH, useWide } from './wide.ts';
+import { paths } from '../api/generated.ts';
 
 /** Where a graph view lives (A4): every step is a URL. */
 export function graphHref(focus: Ref | null, modules?: string): string {

@@ -23,14 +23,14 @@ import {
   type Trace as TraceT,
   type TraceExecution,
   type VerificationList,
-} from '../api/generated';
-import { send } from '../data/core';
-import { useRead } from '../data/cache';
-import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations';
-import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, technical } from '../state/present';
-import { Relations } from '../components/Relations';
-import { Conversation } from './Now';
-import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui';
+} from '../api/generated.ts';
+import { send } from '../data/core.ts';
+import { useRead } from '../data/cache.ts';
+import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations.ts';
+import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, technical } from '../state/present.ts';
+import { Relations } from '../components/Relations.tsx';
+import { Conversation } from './Now.tsx';
+import { AccountName, ActionButton, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs } from '../components/ui.tsx';
 
 export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string; onTab: (t: string) => void }) {
   const m = useRead<Mission>(paths.getMission(id));

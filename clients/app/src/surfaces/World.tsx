@@ -2,18 +2,18 @@
 // architecture state, and what Archeus knows — with provenance, supersession
 // and relations. List-first; the spatial view is P18's.
 import { useState } from 'react';
-import { paths, api, type Forgotten, type InspectionList, type KnowledgeDetail, type KnowledgeItem, type KnowledgeList, type Project, type ProjectList } from '../api/generated';
-import { CoreError } from '../api/transport';
-import { explain, newKey } from '../data/commands';
-import { canCommand } from '../data/connection';
-import { useConn } from '../data/cache';
-import { send } from '../data/core';
-import { useRead } from '../data/cache';
-import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations';
-import { ago } from '../state/present';
-import { GraphLink, Relations } from '../components/Relations';
-import { useWide } from '../graph/wide';
-import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui';
+import { paths, api, type Forgotten, type InspectionList, type KnowledgeDetail, type KnowledgeItem, type KnowledgeList, type Project, type ProjectList } from '../api/generated.ts';
+import { CoreError } from '../api/transport.ts';
+import { explain, newKey } from '../data/commands.ts';
+import { canCommand } from '../data/connection.ts';
+import { useConn } from '../data/cache.ts';
+import { send } from '../data/core.ts';
+import { useRead } from '../data/cache.ts';
+import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations.ts';
+import { ago } from '../state/present.ts';
+import { GraphLink, Relations } from '../components/Relations.tsx';
+import { useWide } from '../graph/wide.ts';
+import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 
 export function WorldView() {
   const p = useRead<ProjectList>(paths.listProjects());

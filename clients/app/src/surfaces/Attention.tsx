@@ -2,14 +2,14 @@
 // GET /v1/attention. Each item is decided through its own P9/P6/P13 command;
 // nothing here judges eligibility — the row says whether it can be decided.
 import { useEffect, useState } from 'react';
-import { paths, api, type Approval, type Attention as AttentionT, type AttentionItem, type Sync } from '../api/generated';
-import { announceApproval } from '../a11y/announce';
-import { decideBody } from '../data/commands';
-import { send } from '../data/core';
-import { useRead, useRefresh } from '../data/cache';
-import { objectHref } from '../nav/destinations';
-import { ago, attentionLabel, resetText, stepUpBlocked } from '../state/present';
-import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui';
+import { paths, api, type Approval, type Attention as AttentionT, type AttentionItem, type Sync } from '../api/generated.ts';
+import { announceApproval } from '../a11y/announce.ts';
+import { decideBody } from '../data/commands.ts';
+import { send } from '../data/core.ts';
+import { useRead, useRefresh } from '../data/cache.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { ago, attentionLabel, resetText, stepUpBlocked } from '../state/present.ts';
+import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
 
 export function AttentionView({ limit, heading = true }: { limit?: number; heading?: boolean }) {
   const snap = useRead<AttentionT>(paths.attentionItems());

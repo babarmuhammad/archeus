@@ -23,21 +23,21 @@ import {
   type SessionList,
   type Simulation,
   type Sync,
-} from '../api/generated';
-import { clearToken } from '../api/transport';
-import { store, useConn, useRead, type Snapshot } from '../data/cache';
-import { canCommand } from '../data/connection';
-import { motionMode, type MotionPref } from '../data/commands';
-import { send } from '../data/core';
-import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations';
-import { scheduleRows } from '../state/now';
-import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify';
-import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present';
-import { BUDGETS, draftBudgets, policyProblem, type PolicyDraft } from '../state/policy';
-import { LINK, MACHINE } from './Attention';
-import { QR } from '../components/QR';
-import { Relations } from '../components/Relations';
-import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui';
+} from '../api/generated.ts';
+import { clearToken } from '../api/transport.ts';
+import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
+import { canCommand } from '../data/connection.ts';
+import { motionMode, type MotionPref } from '../data/commands.ts';
+import { send } from '../data/core.ts';
+import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
+import { scheduleRows } from '../state/now.ts';
+import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
+import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
+import { BUDGETS, draftBudgets, policyProblem, type PolicyDraft } from '../state/policy.ts';
+import { LINK, MACHINE } from './Attention.tsx';
+import { QR } from '../components/QR.tsx';
+import { Relations } from '../components/Relations.tsx';
+import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
 
 export function ControlView({ section }: { section: string }) {
   const cur = CONTROL_SECTIONS.find((s) => s.id === section)?.id ?? 'autonomy';

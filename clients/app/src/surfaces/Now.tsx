@@ -4,24 +4,24 @@
 // the live map and the conversation. Composed from Core's reads (S5).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { paths, api, type Approval, type ApprovalList, type Sync, type AutomationList, type Digest, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated';
-import { announce } from '../a11y/announce';
-import { send } from '../data/core';
-import { store, useRead } from '../data/cache';
-import { LiveMap } from '../graph/GraphView';
-import { reducedMotion } from '../graph/loop';
-import { MAP_MIN_WIDTH, useWide } from '../graph/wide';
-import { objectHref } from '../nav/destinations';
-import { activeMissions, automationLine, mapSeeds, recentDecisions, scheduled, stateSentence, upcoming } from '../state/now';
-import { attemptIds } from '../state/orbit';
-import { ago, attentionLabel, headerLine } from '../state/present';
-import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } from '../state/thread';
-import { timeline } from '../state/timeline';
-import { ActionButton, Changed, Empty, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui';
-import { AttentionView, MACHINE } from './Attention';
-import { MissionRow } from './Work';
-import type { Attention as AttentionT } from '../api/generated';
-import { NOW_READS, asOf, type Kept } from '../data/snapshot';
+import { paths, api, type Approval, type ApprovalList, type Sync, type AutomationList, type Digest, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
+import { announce } from '../a11y/announce.ts';
+import { send } from '../data/core.ts';
+import { store, useRead } from '../data/cache.ts';
+import { LiveMap } from '../graph/GraphView.tsx';
+import { reducedMotion } from '../graph/loop.ts';
+import { MAP_MIN_WIDTH, useWide } from '../graph/wide.ts';
+import { objectHref } from '../nav/destinations.ts';
+import { activeMissions, automationLine, mapSeeds, recentDecisions, scheduled, stateSentence, upcoming } from '../state/now.ts';
+import { attemptIds } from '../state/orbit.ts';
+import { ago, attentionLabel, headerLine } from '../state/present.ts';
+import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } from '../state/thread.ts';
+import { timeline } from '../state/timeline.ts';
+import { ActionButton, Changed, Empty, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui.tsx';
+import { AttentionView, MACHINE } from './Attention.tsx';
+import { MissionRow } from './Work.tsx';
+import type { Attention as AttentionT } from '../api/generated.ts';
+import { NOW_READS, asOf, type Kept } from '../data/snapshot.ts';
 
 // the messages a stream frame said arrived (message id → the frame's seq),
 // waiting for the re-read that brings them; each is handled once
