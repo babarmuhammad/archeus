@@ -17,6 +17,7 @@ import sys
 from .config import W, config_dir
 from .ui import menu, text_input, flash, pause, confirm, _cls
 from . import config as _c
+from . import jsonstore
 from . import render
 
 settings_path = os.path.join(config_dir, 'settings.json')
@@ -457,23 +458,7 @@ def install_memory_hook(cfgdir=None):
 
 def uninstall_memory_hook(cfgdir=None):
     """Remove the recall hook from user-scope settings.json."""
-    s = _load(cfgdir)
-    entries = (s.get('hooks') or {}).get('UserPromptSubmit')
-    if not isinstance(entries, list):
-        return True
-    changed = False
-    for entry in list(entries):
-        hs = entry.get('hooks') or []
-        kept = [h for h in hs if not _is_ours(h, 'recall_hook.py')]
-        if len(kept) != len(hs):
-            changed = True
-            if kept:
-                entry['hooks'] = kept
-            else:
-                entries.remove(entry)
-    if changed and not entries:
-        s['hooks'].pop('UserPromptSubmit', None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'recall_hook.py', ('UserPromptSubmit',))
 
 
 def memory_hook_installed(cfgdir=None):
@@ -514,31 +499,14 @@ def install_worklog_hook(cfgdir=None):
         if not ours:
             entries = hooks.setdefault(event, [])
             if not isinstance(entries, list):
-                continue
+                return False
             entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 10}]})
             changed = True
     return _save(s, cfgdir) if changed else True
 
 
 def uninstall_worklog_hook(cfgdir=None):
-    s = _load(cfgdir)
-    changed = False
-    for event in _WORKLOG_EVENTS:
-        entries = (s.get('hooks') or {}).get(event)
-        if not isinstance(entries, list):
-            continue
-        for entry in list(entries):
-            hs = entry.get('hooks') or []
-            kept = [h for h in hs if not _is_ours(h, 'worklog_hook.py')]
-            if len(kept) != len(hs):
-                changed = True
-                if kept:
-                    entry['hooks'] = kept
-                else:
-                    entries.remove(entry)
-        if not entries:
-            s.get('hooks', {}).pop(event, None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'worklog_hook.py', _WORKLOG_EVENTS)
 
 
 def worklog_hook_installed(cfgdir=None):
@@ -560,10 +528,6 @@ def _status_hook_command():
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'status_hook.py')
     # a moved or deleted checkout makes python exit 2, which blocks the prompt or the stop
     return f'"{sys.executable}" "{script}" || exit 0'
-
-
-def _is_status(h):
-    return _is_ours(h, 'status_hook.py')
 
 
 def _ours_pairs(s, event, script):
@@ -608,31 +572,7 @@ def install_status_hook(cfgdir=None):
 
 def uninstall_status_hook(cfgdir=None):
     """Remove only our entries, enabled or disabled; a foreign hook sharing an entry stays."""
-    s = _load(cfgdir)
-    changed = False
-    for key in HOOK_STATE_KEYS:
-        block = s.get(key)
-        if not isinstance(block, dict):
-            continue
-        for event in _STATUS_EVENTS:
-            entries = block.get(event)
-            if not isinstance(entries, list):
-                continue
-            touched = False
-            for entry in list(entries):
-                hs = entry.get('hooks') if isinstance(entry, dict) else None
-                if not isinstance(hs, list):
-                    continue
-                kept = [h for h in hs if not (isinstance(h, dict) and _is_status(h))]
-                if len(kept) != len(hs):
-                    changed = touched = True
-                    if kept:
-                        entry['hooks'] = kept
-                    else:
-                        entries.remove(entry)
-            if touched and not entries:
-                block.pop(event)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'status_hook.py', _STATUS_EVENTS, HOOK_STATE_KEYS)
 
 
 def status_hook_installed(cfgdir=None):
@@ -688,23 +628,7 @@ def install_limit_hook(cfgdir=None):
 
 
 def uninstall_limit_hook(cfgdir=None):
-    s = _load(cfgdir)
-    entries = (s.get('hooks') or {}).get('StopFailure')
-    if not isinstance(entries, list):
-        return True
-    changed = False
-    for entry in list(entries):
-        hs = entry.get('hooks') or []
-        kept = [h for h in hs if not _is_ours(h, 'limit_hook.py')]
-        if len(kept) != len(hs):
-            changed = True
-            if kept:
-                entry['hooks'] = kept
-            else:
-                entries.remove(entry)
-    if changed and not entries:
-        s['hooks'].pop('StopFailure', None)
-    return _save(s, cfgdir) if changed else True
+    return _remove_ours(cfgdir, 'limit_hook.py', ('StopFailure',))
 
 
 def limit_hook_installed(cfgdir=None):
@@ -754,13 +678,50 @@ def _load(cfgdir=None):
     return jsonstore.load(settings_path_for(cfgdir), expect=dict)
 
 
+def _unreadable(cfgdir=None):
+    return os.path.abspath(settings_path_for(cfgdir)) in jsonstore.unreadable
+
+
 def _save(d, cfgdir=None):
-    from . import jsonstore
-    path = settings_path_for(cfgdir)
     # *d* was built from a read that failed, so it lacks the user's keys
-    if os.path.abspath(path) in jsonstore.unreadable:
+    if _unreadable(cfgdir):
         return False
-    return _c.write_json_atomic(path, d)
+    return _c.write_json_atomic(settings_path_for(cfgdir), d)
+
+
+def _remove_ours(cfgdir, script, events, keys=('hooks',)):
+    """Drop our *script* hooks under *events*. An entry or block of a shape this
+    code does not own is skipped, never written over, so a foreign item beside
+    ours survives and a list-shaped block is left as it is."""
+    s = _load(cfgdir)
+    if _unreadable(cfgdir):
+        return False
+    changed = False
+    for key in keys:
+        block = s.get(key)
+        if not isinstance(block, dict):
+            continue
+        for event in events:
+            entries = block.get(event)
+            if not isinstance(entries, list):
+                continue
+            touched = False
+            for entry in list(entries):
+                hs = entry.get('hooks') if isinstance(entry, dict) else None
+                if not isinstance(hs, list):
+                    continue
+                kept = [h for h in hs if not _is_ours(h, script)]
+                if len(kept) != len(hs):
+                    touched = True
+                    if kept:
+                        entry['hooks'] = kept
+                    else:
+                        entries.remove(entry)
+            if touched:
+                changed = True
+                if not entries:
+                    block.pop(event)
+    return _save(s, cfgdir) if changed else True
 
 
 def _count(block):
@@ -1254,6 +1215,8 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         s.setdefault('hooks', {}).setdefault(event, []).append(dict(entry))
         wrote = _save(s, d) or wrote
     if not wrote:
+        if any(_unreadable(d) for _n, d in targets):
+            return False, 'settings.json could not be read; nothing was written'
         return False, 'that hook is already installed'
     if name or cat:
         set_label(event, want, name=name or None, cat=cat or None)
