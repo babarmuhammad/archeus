@@ -465,7 +465,7 @@ def lint(text):
 
 
 def _description(text):
-    if text.startswith('﻿'):
+    if text.startswith('\ufeff'):
         text = ' ' + text[1:]
     lines = text.split('\n')
     if lines[0].strip() != '---':

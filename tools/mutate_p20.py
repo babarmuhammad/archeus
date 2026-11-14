@@ -384,7 +384,7 @@ MUTATIONS = [
      [SI + 'test_I06_an_execution_records_its_inventory_and_is_given_exactly_its_flags']),
     # the deny form, and every way the hook could let a call through
     ('Q59', 'a deny is JSON at exit 0 again', [(HOOK,
-     "        return '', reason or 'denied by Archeus', DENY_EXIT",
+     "        return '', str(reason) if reason else 'denied by Archeus', DENY_EXIT",
      "        return json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', "
      "'permissionDecision': 'deny', 'permissionDecisionReason': reason}}), '', 0")],
      [SU + 'test_E16_a_deny_is_exit_code_2_with_the_reason_on_stderr',
@@ -453,7 +453,7 @@ MUTATIONS = [
      "        if False:\n            hooks.append(")],
      [SU + 'test_E25_what_a_plugin_brings_and_the_synced_skills_are_recorded']),
     ('Q76', "the skill paths a plugin's manifest declares are not read", [(SRC,
-     "    for rel in [declared] if isinstance(declared, str) else declared or ():",
+     "    for rel in [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else ():",
      "    for rel in ():")],
      [SU + 'test_E25_what_a_plugin_brings_and_the_synced_skills_are_recorded']),
     ('Q77', "the account's synced skills are not recorded", [(SRC,
@@ -1102,8 +1102,8 @@ MUTATIONS = [
      ['tests/v1/unit/test_provider_broker.py::test_the_upstream_key_and_the_broker_token_never_reach_a_log_an_output_or_an_error',
       'tests/v1/unit/test_provider_broker.py::test_an_unexpected_error_is_a_local_500_that_carries_no_text_of_it']),
     ('Q218', 'an upstream response header with a control character is relayed', [(BRK,
-     "if k.lower() not in _DROP_BACK and wire.clean('%s: %s' % (k, v))\n",
-     "if k.lower() not in _DROP_BACK\n")],
+     " or not wire.clean(line) or _leaks(line, key):",
+     " or _leaks(line, key):")],
      ['tests/v1/unit/test_provider_broker.py::test_an_upstream_header_with_a_control_character_is_not_relayed']),
     # round 3 (PV20-09 review of 0edf422): the status line, Content-Length digits, the
     # bridge's last-resort 500, the busy drain, the pool and share, the subscription
@@ -1182,8 +1182,9 @@ MUTATIONS = [
      "        if key.lower().startswith('sk-ant-o'):")],
      ['tests/v1/unit/test_provider_broker.py::test_the_upstream_credential_is_one_api_key_or_nothing_is_sent']),
     ('Q235', 'a response header that echoes the key is relayed', [(BRK,
-     "\n                and not _leaks('%s: %s' % (k, v), key)]",
-     ']')],
+     " or not wire.clean(line) or _leaks(line, key):",
+     " or not wire.clean(line):"),
+     (BRK, "            if _leaks(joined, key):\n", "            if False:\n")],
      ['tests/v1/unit/test_provider_broker.py::test_a_key_echoed_in_an_error_body_or_header_is_never_relayed']),
     ('Q236', 'the key in base64 is relayed in an error body', [(BRK,
      '    return (k, *bases, ',
