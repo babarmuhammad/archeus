@@ -401,6 +401,25 @@ def _stats_cache_is_never_the_real_one(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _event_log_is_never_the_real_one(monkeypatch, tmp_path_factory):
+    """`events.path()` sits beside the real `archeus.json`, and any code path
+    that fails (a quarantined registry, a refused write) records an event, so a
+    test that builds no Sandbox appended to the user's own event log. Only the
+    real location is redirected: a test that repoints `settings_file` keeps the
+    log beside its own sandboxed settings, as production does."""
+    from claude_sessions import config, events
+    real_dir = os.path.normcase(os.path.dirname(os.path.abspath(config.settings_file)))
+    fake = str(tmp_path_factory.mktemp('events') / 'archeus-events.jsonl')
+    orig = events.path
+
+    def guarded():
+        p = orig()
+        return fake if os.path.normcase(os.path.dirname(os.path.abspath(p))) == real_dir else p
+
+    monkeypatch.setattr(events, 'path', guarded)
+
+
+@pytest.fixture(autouse=True)
 def _model_catalogue_is_never_the_real_one(monkeypatch, tmp_path_factory):
     """`models._cache_path()` is `<config_dir>/archeus-models.json` — the
     account's REAL live catalogue, refreshed daily by a background thread.
