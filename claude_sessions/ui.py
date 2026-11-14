@@ -1351,8 +1351,8 @@ def paths_menu(proj_folder, project_name, filename='extra-paths.txt', title='EXT
             return []
 
     def _save(paths):
-        with open(os.path.join(proj_folder, filename), 'w', encoding='utf-8') as f:
-            f.write('\n'.join(paths))
+        os.makedirs(proj_folder, exist_ok=True)   # a folder Claude never ran in has none yet
+        _c.write_atomic(os.path.join(proj_folder, filename), '\n'.join(paths))
 
     while True:
         paths = _load()
