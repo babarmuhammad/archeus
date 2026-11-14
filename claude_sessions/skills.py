@@ -105,7 +105,7 @@ def parse_skill(skill_dir):
     missing/malformed frontmatter."""
     path = skill_md(skill_dir)
     try:
-        with open(path, encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8-sig', errors='ignore') as f:
             text = f.read()
     except Exception:
         return {}, ''
@@ -398,8 +398,12 @@ def install_skill(src_dir, dest_root):
     "everywhere" must not have to know which one that is."""
     if not src_dir or not dest_root or not os.path.isfile(skill_md(src_dir)):
         return ''
-    # normpath: a trailing separator gives basename '' and dest == dest_root, which the rmtree below wipes
-    dest = os.path.join(dest_root, os.path.basename(os.path.normpath(src_dir)))
+    # abspath: a trailing separator or a relative '.' would give dest == dest_root, which the
+    # rmtree below wipes; a drive root has no name at all
+    name = os.path.basename(os.path.abspath(src_dir))
+    if not name:
+        return ''
+    dest = os.path.join(dest_root, name)
     # the rmtree below would delete the source itself (install_personal of a personal skill)
     if os.path.normcase(os.path.realpath(src_dir)) == os.path.normcase(os.path.realpath(dest)):
         return dest
