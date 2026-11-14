@@ -128,11 +128,6 @@ def _core_deny(d, seq, reason):
         json.dump(doc, f)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: archeus/harnesses/hook.py:244 answer() runs outside the '
-                          'try in main, so a deny whose reason is not text raises TypeError '
-                          'at :249 instead of writing the reason to stderr; guarded still '
-                          'exits 2, the reason is lost')
 def test_a_deny_whose_reason_is_not_text_still_leaves_its_reason_on_stderr(
         tmp_path, monkeypatch):
     """hook.py:88-91 and 244-249: Core's deny carries the reason on stderr at exit 2
@@ -145,11 +140,6 @@ def test_a_deny_whose_reason_is_not_text_still_leaves_its_reason_on_stderr(
     assert (code, out, err) == (2, '', '5')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: archeus/harnesses/hook.py:238 json.load(sys.stdin) reads stdin '
-                      'in the locale encoding (cp1252 for a Windows pipe), while :232 '
-                      'reconfigures only stdout and stderr to UTF-8; a UTF-8 path arrives '
-                      'mangled and Core judges a path the tool does not touch')
 def test_stdin_is_read_as_utf8_whatever_the_locale(tmp_path, fast, monkeypatch):
     """hook.py:229-238: the hook is told the tool call as UTF-8 JSON by Claude Code. Fed
     a cp1252 stream, a non-ASCII file name must still reach the request byte for byte.

@@ -88,7 +88,7 @@ def decision(kind, reason=''):
 def answer(kind, reason=''):
     """(stdout, stderr, exit code) for one decision."""
     if kind == 'deny':
-        return '', reason or 'denied by Archeus', DENY_EXIT
+        return '', str(reason) if reason else 'denied by Archeus', DENY_EXIT
     return json.dumps(decision(kind, reason)), '', 0
 
 
@@ -227,7 +227,7 @@ def run(payload, environ):
 
 
 def main():
-    for stream in (sys.stdout, sys.stderr):
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding='utf-8')
         except (AttributeError, ValueError, OSError):
