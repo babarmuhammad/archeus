@@ -67,9 +67,6 @@ def test_the_rationale_of_a_trigger_with_no_where_names_nothing():
         True, {'type': MODEL_ADDED, 'where': {}})
 
 
-@pytest.mark.xfail(strict=True, reason='defect: matcher.py:41 _CONTROL does not cover '
-                   'U+0085, U+2028, U+2029, so a substituted value renders as two lines '
-                   '(premise matcher.py:24, _value at matcher.py:161)')
 @pytest.mark.parametrize('value', ['a\x85b', 'a b', 'a b'],
                          ids=['nel', 'line-sep', 'para-sep'])
 def test_a_substituted_value_is_one_line_under_unicode_line_breaks(value):
