@@ -169,7 +169,6 @@ def test_message_given_as_a_string_yields_no_summary(tmp_path):
     assert worklog.summarize_transcript(tp, '')[0] == ''
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:153 keeps a whitespace-only ai-title truthy, and worklog.py:183 then strips it to an empty summary instead of falling through to the first user text")
 def test_whitespace_only_title_falls_through_to_first_user_text(tmp_path):
     """Leans on worklog.py:153 (a whitespace title is kept as the title) and :183
     (title or first_user picks it, then strip leaves an empty summary)."""
@@ -178,7 +177,6 @@ def test_whitespace_only_title_falls_through_to_first_user_text(tmp_path):
     assert worklog.summarize_transcript(tp, '')[0] == 'Fix the parser bug now'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:183 replaces only newline characters, so a carriage return survives into the digest line")
 def test_carriage_return_in_title_is_collapsed(tmp_path):
     """Leans on worklog.py:183: only \\n is replaced, so a \\r survives into a digest
     line that render_digest builds one line at a time."""
@@ -186,7 +184,6 @@ def test_carriage_return_in_title_is_collapsed(tmp_path):
     assert worklog.summarize_transcript(tp, '')[0] == 'line one line two'
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="defect: worklog.py:168-170 calls .get on tool input with no dict check, so a string input raises out of the summary pass")
 def test_tool_input_given_as_a_string_does_not_crash_capture(tmp_path):
     """Leans on worklog.py:168-170: the input is read with .get() and no dict check,
     so a string input raises AttributeError out of the whole summary pass."""
@@ -232,7 +229,6 @@ def test_digest_none_summary_and_files_render_as_placeholder(wl, tmp_path):
     assert lines == [HEADER, '- (no summary)']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:272-273 trusts the shape of files, so a string is sliced and joined per character")
 def test_digest_string_files_renders_the_string_whole(wl, tmp_path):
     """Leans on worklog.py:272-273: a files value that is a string is sliced and joined
     character by character, so the path never appears intact."""
@@ -240,7 +236,6 @@ def test_digest_string_files_renders_the_string_whole(wl, tmp_path):
     assert 'm/a.py' in worklog.render_digest(str(tmp_path))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:270 entries[-n:] with n=0 returns every entry")
 def test_digest_n_zero_shows_nothing(wl, tmp_path):
     """Leans on worklog.py:270: entries[-n:] with n == 0 is the whole list, not an
     empty one, so a zero count still injects every episode."""
@@ -309,7 +304,6 @@ def test_non_string_ended_at_is_kept_as_undated(wl, tmp_path, clock, stamp):
     assert worklog.apply_ttl(str(tmp_path)) == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:69-70 and :254 parse a UTC (Z) stamp with time.mktime, which reads it as local time; capture_session writes it with gmtime at worklog.py:224")
 def test_utc_stamp_read_as_utc_plus_two_local_reads_as_hours_old(clock_utc_plus_two):
     """Leans on worklog.py:69-70 and :254: a UTC (Z) stamp is parsed with time.mktime,
     which reads it as local time, while capture_session writes it with gmtime
@@ -362,7 +356,6 @@ def test_bom_prefixed_worklog_loads(wl, tmp_path):
     assert [e['session_id'] for e in worklog.load_worklog(str(tmp_path))] == ['a']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:236-243 runs api_errors int() and tokens in one try, so a malformed api_errors drops the tokens that follow")
 def test_partial_stats_failure_keeps_tokens_when_api_errors_is_malformed(wl, tmp_path, monkeypatch):
     """Leans on worklog.py:236-243: api_errors is converted with int() inside the same
     try block as tokens; a bad value aborts the rest of the block, so tokens are lost."""
@@ -374,7 +367,6 @@ def test_partial_stats_failure_keeps_tokens_when_api_errors_is_malformed(wl, tmp
     assert entry.get('tokens') == 7
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defect: worklog.py:50-51 dedupes on session_id, and worklog_hook.py:49 passes an empty id, so anonymous episodes overwrite each other")
 def test_add_entry_with_empty_session_id_overwrites_another_anonymous_episode(wl, tmp_path):
     """Leans on worklog.py:50-51: the dedupe compares session_id values, so two episodes
     with no id ('' from worklog_hook.py:49) are treated as one and the first is lost."""
