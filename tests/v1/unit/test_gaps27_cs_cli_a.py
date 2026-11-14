@@ -172,16 +172,10 @@ def test_v1_verb_table_has_no_duplicates_and_is_lowercase_identifiers():
     assert all(v.isidentifier() and v == v.lower() for v in verbs)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/cli.py:50 status help says 'Exit 0 yes, 1 no'; "
-    "archeus/cli/main.py:871-916 status() also returns 2 (discovery failed) and 3 (engine failed)"))
 def test_help_status_line_lists_every_exit_code():
     line = next(l for l in HELP_LINES if l.startswith('  status '))
     assert re.search(r'\b2\b', line) and re.search(r'\b3\b', line), line
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/cli.py:46-47 core help omits --remote-host H; "
-    "archeus/cli/main.py:224-229 (_core_args) accepts it for core"))
 def test_help_documents_core_remote_host():
     assert '--remote-host' in cli_mod.HELP

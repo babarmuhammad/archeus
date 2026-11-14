@@ -43,11 +43,14 @@ COMMANDS
   --failover-stop            stop the background model-failover proxy.
 
 V1 (preview)
-  core [--open]              run Archeus Core, the V1 control plane, in the
+  core [--open] [--remote-host H]...
+                             run Archeus Core, the V1 control plane, in the
                              foreground on http://127.0.0.1:7337 (--open also
-                             opens its app in the browser). Walking skeleton:
-                             it runs a fake harness and a stub policy only.
-  status                     is Core running? Exit 0 yes, 1 no.
+                             opens its app in the browser). --remote-host H
+                             accepts requests for H, a tunnel's https name.
+                             Walking skeleton: it runs a fake harness and a
+                             stub policy only.
+  status                     is Core running? Exit 0 yes, 1 no, 2 discovery failed, 3 engine failed.
   gui                        the V1 desktop app: Core's app in a window, with a tray
                              (Open, Pause all, Emergency stop, Quit). Starts Core
                              if it is not running. (--gui is the workspace GUI.)
