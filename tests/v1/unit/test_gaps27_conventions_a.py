@@ -16,15 +16,9 @@ edge (tests/test_gaps21_conventions_a.py), block replacement and reversed marker
 (tests/test_gaps6_claude_sessions_conventions.py), pin touch counts and save
 failure (tests/test_conventions.py, tests/test_gaps6_claude_sessions_conventions.py).
 
-Strict xfails (each checked by reading the source path end to end and by checking
-that no test pins the current behaviour on purpose):
-  - graph.json with a UTF-8 BOM is skipped          conventions.py:98
-  - non-string summary aborts the candidate scan    conventions.py:120
-  - string confidence aborts a cluster fold         conventions.py:129
+Strict xfail kept (an owner call, a tokenizer change in another module):
   - identical non-Latin rule never clusters         conventions.py:36 (_same_rule), memory.py:1852 (_tokens)
-  - pin_convention pins a rejected lesson           conventions.py:195
-  - multi-line summary breaks the bullet block      conventions.py:211
-  - undecodable global CLAUDE.md is rewritten       conventions.py:230
+The other six were fixed at conventions.py and their xfail marks removed.
 
 Seams: conventions._iter_project_graphs and _actual are replaced where a probe
 needs a fixed scan; config.all_config_dirs, config.load_settings, gui.list_projects
@@ -79,10 +73,6 @@ def _write_graph(folder, entities):
     return p
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/conventions.py:98 reads graph.json '
-                          'as utf-8, so a BOM makes _load_graph return None; '
-                          'jsonstore.py:39 reads the same file as utf-8-sig')
 def test_graph_with_a_utf8_bom_is_read_like_the_memory_loader(tmp_path):
     """Leans on conventions.py:98 (`open(p, encoding='utf-8')`) against
     jsonstore.py:39 (`encoding='utf-8-sig'`), which load_memory uses for the same
@@ -118,9 +108,6 @@ def test_a_directory_where_the_graph_file_should_be_is_none(tmp_path):
     assert conventions._load_graph(str(d)) is None
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/conventions.py:120 .strip() on a '
-                          'non-string summary aborts the whole candidate scan')
 def test_non_string_summary_does_not_abort_the_scan(monkeypatch):
     """conventions.py:120 calls `.strip()` on whatever the entity holds. A numeric
     summary in one project raises AttributeError and takes every other candidate
@@ -133,9 +120,6 @@ def test_non_string_summary_does_not_abort_the_scan(monkeypatch):
     assert any(r['text'] == RULE and r['projects'] == 2 for r in rows)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/conventions.py:129 max() of a float '
-                          'and a str confidence raises TypeError and aborts the scan')
 def test_string_confidence_in_a_cluster_does_not_abort(monkeypatch):
     """conventions.py:129 folds `max(hit[5], e.get('confidence') or 0)`. A string
     confidence on a second cluster member raises TypeError. The None case is
@@ -189,9 +173,6 @@ def test_empty_token_sets_never_cluster(monkeypatch):
     assert len(conventions._candidates()) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/conventions.py:195 pin_convention '
-                          'pins a rejected lesson that clusters with the text')
 def test_pin_leaves_rejected_lessons_alone(monkeypatch):
     """conventions.py:195 pins any lesson that clusters, with no status filter.
     _candidates (conventions.py:117-119) only counts approved, pinned and pending,
@@ -246,9 +227,6 @@ def test_build_block_stops_at_the_first_rule_over_budget(monkeypatch):
     assert 'tiny one' not in body
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/conventions.py:211 an embedded newline '
-                          'in a summary writes a raw line into the global CLAUDE.md block')
 def test_multi_line_summary_breaks_the_bullet_block(monkeypatch):
     """conventions.py:211 writes `- {text}` with no line handling, and
     conventions.py:120 only strips the ends of the summary. An embedded newline
@@ -260,10 +238,6 @@ def test_multi_line_summary_breaks_the_bullet_block(monkeypatch):
     assert lines and all(line.startswith('- ') for line in lines)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/conventions.py:230 open(errors="ignore") '
-                          'never fails, so an undecodable global CLAUDE.md is rewritten '
-                          'with its bytes dropped')
 def test_sync_over_an_undecodable_global_file_does_not_rewrite_it(
         tmp_path, monkeypatch):
     """conventions.py:230-232 says an unreadable global file is 'not ours to
@@ -309,8 +283,7 @@ def test_sync_appends_below_a_bom_without_losing_it(tmp_path, monkeypatch):
 
 def test_stripping_a_block_keeps_the_prose_above_it(tmp_path, monkeypatch):
     """conventions.py:239-241: with no qualifying rule the block is cut out and the
-    prose above it is kept. The read at conventions.py:230 is in text mode, so CRLF
-    comes back as LF on rewrite; this probe pins the prose, not the line endings."""
+    prose above it is kept. This probe pins the prose, not the line endings."""
     cfg = tmp_path / 'cfg'
     cfg.mkdir()
     marker_start = config._CONV_START
