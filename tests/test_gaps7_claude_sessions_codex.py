@@ -100,7 +100,7 @@ def _launch(choice, **opts):
 def test_null_rollout_row_counts_zero_and_keeps_good_sessions(tmp_path):
     home = _home(tmp_path)
     proj = str(tmp_path / 'proj')
-    good = _rollout(tmp_path / 'good.jsonl', _user('a'), _user('b'))
+    good = _rollout(os.path.join(home, 'good.jsonl'), _user('a'), _user('b'))
     _index(home, [
         {'id': 'good', 'rollout_path': good, 'cwd': proj,
          'first_user_message': 'hello', 'updated_at_ms': 2000},
