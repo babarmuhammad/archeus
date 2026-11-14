@@ -12,7 +12,6 @@ def _write(root, name, text):
         f.write(text)
 
 
-@pytest.mark.xfail(strict=True, reason='inspection.py:162 extras close the dependency list early')
 def test_pyproject_extras_keep_every_dependency(tmp_path):
     _write(tmp_path, 'pyproject.toml',
            '[project]\ndependencies = ["requests[security]>=2.0", "click>=8"]\n')
@@ -21,8 +20,6 @@ def test_pyproject_extras_keep_every_dependency(tmp_path):
         {'name': 'click', 'spec': '>=8', 'manifest': 'pyproject.toml'}]
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='inspection.py:209 substring test on a non-object scripts value')
 def test_commands_ignore_non_object_scripts(tmp_path):
     _write(tmp_path, 'package.json', '{"scripts": "npm test"}')
     assert inspection._commands(str(tmp_path), []) == ([], [])
