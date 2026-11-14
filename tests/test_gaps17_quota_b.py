@@ -2,9 +2,6 @@
 _note_rotation, _ask, _pick_auto. Settings, account env, the prompt surfaces
 and the rotation log are faked; the latch file is under tmp_path and the real
 config dir is never read.
-
-The cached-decision rotation event is a strict xfail (quota.py:481 and 498):
-the cached path records the active account as the source, not the exhausted one.
 """
 
 import time
@@ -68,10 +65,6 @@ def test_fresh_decision_records_the_exhausted_account(monkeypatch, rec, tmp_path
     assert rec['note'] == [(b, c, 'limit full')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "quota.py:481 reuses the cached decision through _apply without cfgdir, "
-    "so quota.py:498 passes frm=None and rotate.py:403 names the ACTIVE account "
-    "as the source instead of the exhausted one"))
 def test_cached_decision_records_the_exhausted_account(monkeypatch, rec, tmp_path):
     b, c = str(tmp_path / 'b'), str(tmp_path / 'c')
     _exhausted(monkeypatch, b)

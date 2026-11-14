@@ -149,7 +149,7 @@ def _todo_items(project_path, cap=4):
     rows = []
     for ln in out.splitlines():
         parts = ln.split(':', 2)
-        if len(parts) < 3 or '/vendor/' in parts[0].replace('\\', '/'):
+        if len(parts) < 3 or '/vendor/' in '/' + parts[0].replace('\\', '/'):
             continue
         note = parts[2].strip().lstrip('#/*- ').strip()
         rows.append(('todo', f"{parts[0]}:{parts[1]} — {note[:110]}"))

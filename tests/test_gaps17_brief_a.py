@@ -2,8 +2,7 @@
 _untested_items, stored_scan, scan_age). Git and workspace checks are faked; the
 only files touched are under tmp_path.
 
-Probe outcomes: the root-level vendor/ TODO filter is a strict xfail (defect at
-brief.py:152). The unknown-tag cap and the substring test-name match were
+Probe outcomes: the unknown-tag cap and the substring test-name match were
 dropped: each rests on a comment or docstring, not on code that contradicts
 the code's own intent.
 """
@@ -84,9 +83,6 @@ def test_todo_items_skips_nested_vendor(monkeypatch):
     assert brief._todo_items('proj') == [('todo', 'src/a.py:5 — TODO real')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "brief.py:152 tests '/vendor/' in the path, which needs a leading slash, "
-    "so a tracked root-level vendor/lib.js is not skipped"))
 def test_todo_items_skips_root_vendor(monkeypatch):
     _git_returns(monkeypatch,
                  'vendor/lib.js:3:// TODO fix\n'
