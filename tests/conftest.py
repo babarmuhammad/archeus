@@ -328,9 +328,11 @@ def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     TEMP tree is allowed, not just this test's tmp_path: a test may legitimately
     use `tempfile.mkdtemp()`, and nothing there belongs to the user.
 
-    Layer 2 — the real files are snapshotted and RESTORED if a write slipped
-    past layer 1 (a plain `open(path,'w')`, a subprocess), so a leak fails the
-    test that caused it instead of surviving the run.
+    Layer 2 — the real files are snapshotted, and a change that slipped past
+    layer 1 (a plain `open(path,'w')`, a subprocess) fails the test that ran
+    while it happened. The file is left as it is: restoring the snapshot would
+    also undo a real edit another program made during the test (owner decision
+    14 Nov 2026), so the failure names the file to check by hand.
     """
     from claude_sessions import config
     real_write = config.write_atomic
@@ -351,13 +353,8 @@ def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     yield
     after = _snapshot(paths)
     damaged = [p for p in paths if after.get(p) != before.get(p)]
-    for p in damaged:
-        if before.get(p) is not None:
-            with open(p, 'wb') as f:
-                f.write(before[p])
-        elif after.get(p) is not None:
-            os.unlink(p)
-    assert not damaged, 'test modified real user files (restored): %s' % damaged
+    assert not damaged, ('a real user file changed during this test (left as it is; '
+                         'check it by hand): %s' % damaged)
 
 
 @pytest.fixture(autouse=True)

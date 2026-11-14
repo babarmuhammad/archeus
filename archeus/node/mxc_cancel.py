@@ -33,6 +33,7 @@ QUARANTINE_UNVERIFIED = 'QUARANTINE_UNVERIFIED'
 STILL_RUNNING = 'STILL_RUNNING'
 
 VERDICTS = (DISPOSED_VERIFIED, QUARANTINE_UNVERIFIED, STILL_RUNNING)
+_WORSE = (DISPOSED_VERIFIED, STILL_RUNNING, QUARANTINE_UNVERIFIED)
 
 #: The one bound this orchestration owns: how long quiescence may take before the
 #: execution is reported still running and the read-back stops being trustworthy.
@@ -129,4 +130,6 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
     facts = {'order': list(order), 'faults': dict(faults), 'quiescent': quiescent,
              'read_back': read_back, 'owned': owned, 'prior': prior, 'wait_s': wait_s}
     recorded = record(execution, verdict, facts)
-    return recorded if recorded in VERDICTS else verdict
+    if recorded not in VERDICTS:
+        return verdict
+    return max(verdict, recorded, key=_WORSE.index)   # a recorder never upgrades the verdict

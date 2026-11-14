@@ -11,7 +11,7 @@ its own snapshot.
     4. effective = strictest(specific) + every other LOCKED applicable rule
     5. decision = strictest(effective)
     6. ALLOW_WITHIN_BOUNDARY: inside every AWB boundary in effective, else
-       the strictest `outside` (ASK | DENY)
+       the strictest `outside` (ASK | DENY) of the rules whose boundary broke
     7. step_up = ASK on deploy / destructive
 
 Whether an approval covers an ASK (the ACTION level) is the application's,
@@ -90,14 +90,18 @@ def _one(action, cls, ctx):
     if decision == R.AWB:
         bounded = [r for r in effective if r['decision'] == R.AWB]
         checks = {'checked': [], 'deferred': [], 'outside': []}
+        violated = []
         for r in bounded:
             c = R.check_boundary(r['boundary'], action, stage)
+            if c['outside']:
+                violated.append(r)
             for k in checks:
                 checks[k] += [x for x in c[k] if x not in checks[k]]
         boundary = bounded[0]['boundary'] if len(bounded) == 1 else [r['boundary']
                                                                     for r in bounded]
-        if checks['outside']:
-            worst = max(bounded, key=lambda r: R.STRICTNESS[r['outside']])
+        if violated:
+            # only a rule whose boundary was broken answers with its `outside`
+            worst = max(violated, key=lambda r: R.STRICTNESS[r['outside']])
             decision, deciding = worst['outside'], worst
     why = '%s %s: %s' % (decision, cls, '; '.join(
         '%s (%s, %s%s)' % (r['id'], r['decision'], r['scope_level'],
