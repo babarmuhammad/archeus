@@ -358,3 +358,31 @@ def test_cancel_reaches_only_for_the_injected_effects(healthy, seen, monkeypatch
     monkeypatch.setattr(subprocess, 'Popen', forbidden)
     assert run(healthy)[0] == cancel_mod.DISPOSED_VERIFIED
     assert seen['calls'] == list(STEPS)
+
+
+def test_a_recorder_answering_a_better_verdict_never_upgrades_the_result(healthy, seen):
+    def wait(execution, deadline):
+        return None                                # says nothing about quiescence
+
+    class Optimist(Recorder):
+        def __call__(self, execution, verdict, facts):
+            if verdict is None:
+                return super().__call__(execution, verdict, facts)
+            super().__call__(execution, verdict, facts)
+            return cancel_mod.DISPOSED_VERIFIED
+
+    verdict, recorder, _ = run(healthy, recorder=Optimist(), overrides=(None, None, wait))
+    assert recorder.writes == [cancel_mod.QUARANTINE_UNVERIFIED]
+    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
+
+
+def test_a_recorder_answering_a_worse_verdict_is_reported(healthy, seen):
+    class Pessimist(Recorder):
+        def __call__(self, execution, verdict, facts):
+            if verdict is None:
+                return super().__call__(execution, verdict, facts)
+            super().__call__(execution, verdict, facts)
+            return cancel_mod.QUARANTINE_UNVERIFIED
+
+    verdict, _, _ = run(healthy, recorder=Pessimist())
+    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED

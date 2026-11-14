@@ -82,10 +82,11 @@ def test_changed_lists_added_deleted_and_modified_entries_sorted_by_text(monkeyp
     assert (got['deleted'], got['revision'], got['tree']) == (1, REV, TREE)
 
 
-def test_files_changed_is_cut_to_the_first_500_entries(monkeypatch):
+def test_files_changed_is_cut_to_the_first_500_entries_and_says_how_many(monkeypatch):
     eid, _ = _import(monkeypatch, [], [('f%03d' % i, b'x') for i in range(501)])
     got = LocalNode.import_workspace('p', eid, SEED, workdirs=())
     assert got['files_changed'] == ['A f%03d' % i for i in range(500)]
+    assert got['files_changed_total'] == 501
 
 
 @pytest.mark.parametrize('commit', [

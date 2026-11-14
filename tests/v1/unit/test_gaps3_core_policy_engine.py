@@ -268,29 +268,37 @@ def test_an_explicit_rule_at_global_sits_above_the_baseline():
 
 
 def test_a_boundary_tie_blames_the_rule_the_answer_came_from():
-    """10 · engine.py:100 — `worst = max(bounded, key=STRICTNESS[r['outside']])`
-    on a TIE: when every AWB rule in force carries the same `outside`, the
-    escalating rule must be the strictest-first `effective` head (the deepest,
-    which is also the rule that decided), stably under any input order — that
-    id is what the denial is recorded against and what the approval UI names.
-    Closest existing: test_gaps_core_policy_engine.py::test_a_violated_boundary_
-    escalates_to_the_strictest_outside_in_effect has unequal outsides, so the
-    max has a strict winner and never exercises the tie; `max` written as
-    `min` (or folding over ctx['rules'] order) attributes the denial to the
-    broader locked rule instead and every existing test still passes."""
+    """10 · engine.py — the escalating rule is chosen among the rules whose
+    boundary BROKE (owner decision 14 Nov 2026: a satisfied rule never answers
+    with its `outside`). On a TIE among broken rules the strictest-first
+    `effective` head wins, stably under any input order — that id is what the
+    denial is recorded against and what the approval UI names."""
     deep = rule('TASK', 'write_repo', R.AWB, id='deep',
                 boundary={'paths': ['src/**']}, outside='DENY')
     loose = rule('PROJECT', 'write_repo', R.AWB, id='loose',
                  boundary={'paths': ['docs/**']}, outside='DENY', locked=True)
     for order in ((deep, loose), (loose, deep)):
-        r = ev(act('write_repo', paths=['src/a.py']), *order)
-        assert r['decision'] == 'DENY' and r['deciding_rule'] == 'deep'
+        r = ev(act('write_repo', paths=['src/a.py']), *order)      # only loose broke
+        assert r['decision'] == 'DENY' and r['deciding_rule'] == 'loose'
         assert r['effective'] == ['deep', 'loose']                 # strictest-first, then depth
         assert r['boundary'] == [{'paths': ['src/**']}, {'paths': ['docs/**']}]
         assert r['checks'] == {'checked': ['paths'], 'deferred': [], 'outside': ['paths']}
         assert r['step_up'] is False                               # DENY never steps up
         assert r['reason'].startswith('DENY write_repo: ')
         assert 'outside its boundary on paths' in r['reason']
+        r = ev(act('write_repo', paths=['lib/a.py']), *order)      # both broke: a tie
+        assert r['decision'] == 'DENY' and r['deciding_rule'] == 'deep'
+
+
+def test_a_satisfied_boundary_never_answers_with_its_outside():
+    """Owner decision 14 Nov 2026: only a rule whose boundary broke decides. A
+    stricter `outside` on a rule the action satisfies cannot turn ASK into DENY."""
+    strict = rule('TASK', 'write_repo', R.AWB, id='strict',
+                  boundary={'paths': ['src/**']}, outside='DENY')
+    broken = rule('PROJECT', 'write_repo', R.AWB, id='broken',
+                  boundary={'paths': ['docs/**']}, outside='ASK', locked=True)
+    r = ev(act('write_repo', paths=['src/a.py']), strict, broken)
+    assert r['decision'] == 'ASK' and r['deciding_rule'] == 'broken'
 
 
 # ── error paths ──────────────────────────────────────────────────────────────
