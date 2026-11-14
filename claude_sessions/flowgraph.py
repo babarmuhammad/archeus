@@ -215,7 +215,7 @@ def _claude(path, offset):
                     i += 1
                     yield _ev(o, t, 'result' if ok else 'error', lane=lane,
                               ref=i - call[0] if call else None,
-                              dur=round(t - call[1], 3) if call and t else None,
+                              dur=max(0, round(t - call[1], 3)) if call and t else None,
                               text=_clip(_result_text(obj, b)))
                 elif b.get('type') == 'text':
                     said += _said(b.get('text'))
@@ -371,7 +371,7 @@ def _codex(path, offset):
                 out = out.get('content') or out.get('output') or ''
             i += 1
             yield _ev(o, t, 'result', ref=i - call[0] if call else None,
-                      dur=round(t - call[1], 3) if call and t else None,
+                      dur=max(0, round(t - call[1], 3)) if call and t else None,
                       text=_clip(out if isinstance(out, str) else ''))
 
 
@@ -439,19 +439,21 @@ def _pi(path, offset):
                 call = open_calls.pop(cid, None)
                 i += 1
                 yield _ev(o, t, 'result', ref=i - call[0] if call else None,
-                          dur=round(t - call[1], 3) if call and t else None,
+                          dur=max(0, round(t - call[1], 3)) if call and t else None,
                           text=_clip(b.get('text') or b.get('output') or ''))
 
         if m.get('stopReason') == 'error' or m.get('errorMessage'):
             i += 1
             yield _ev(o, t, 'error', text=_clip(m.get('errorMessage') or 'error'))
-        elif role in ('user', 'assistant'):
-            i += 1
-            yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
-                      name=m.get('model') or '', text=_clip(said),
-                      tok_in=(use.get('input') or 0) + (use.get('cacheRead') or 0)
-                             + (use.get('cacheWrite') or 0),
-                      tok_out=use.get('output') or 0)
+        else:
+            tok_in = (use.get('input') or 0) + (use.get('cacheRead') or 0) + (use.get('cacheWrite') or 0)
+            tok_out = use.get('output') or 0
+            # same rule as _claude: a tool-only message is drawn only for the tokens it spent
+            if role == 'user' or (role == 'assistant' and (said or tok_in or tok_out)):
+                i += 1
+                yield _ev(o, t, 'prompt' if role == 'user' else 'assistant',
+                          name=m.get('model') or '', text=_clip(said),
+                          tok_in=tok_in, tok_out=tok_out)
 
 
 _PARSERS = {'claude': _claude, 'codex': _codex, 'pi': _pi}
