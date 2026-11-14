@@ -662,7 +662,15 @@ def gateway_port_of(prof):
     """A profile's gateway binds the port after its failover proxy. Derived
     rather than stored: two numbers for one allocation is two things to keep in
     step, and nothing may ever choose them independently."""
-    return int(prof.get('port') or PROFILE_PORT_BASE) + 1
+    raw = prof.get('port')
+    try:
+        port = None if isinstance(raw, bool) else int(raw or 0)
+    except (TypeError, ValueError):
+        port = None
+    # the gateway takes port + 1, so the stored port must leave room for it
+    if port is None or not 0 < port < 65535:
+        port = PROFILE_PORT_BASE
+    return port + 1
 
 
 def effective_perm(perm, model='', routed=''):
