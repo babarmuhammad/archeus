@@ -27,7 +27,7 @@ import re
 
 from . import config as _c
 
-_VER = re.compile(r'^([0-9a-f]{8,64})@v(\d+)$')
+_VER = re.compile(r'^([0-9a-f]{8,64})@v(\d+)\Z')
 _PLAIN_SID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 
 
@@ -78,7 +78,8 @@ def _edited_paths(jsonl):
     from . import transcripts
     seen, order = set(), []
     for o in transcripts.iter_json(jsonl, prefilter='file_path'):
-        content = (o.get('message') or {}).get('content')
+        msg = o.get('message')
+        content = msg.get('content') if isinstance(msg, dict) else None
         if not isinstance(content, list):
             continue
         for c in content:
@@ -86,8 +87,11 @@ def _edited_paths(jsonl):
                 continue
             if c.get('name') not in ('Write', 'Edit', 'NotebookEdit', 'MultiEdit'):
                 continue
-            fp = (c.get('input') or {}).get('file_path')
-            if fp and fp not in seen:
+            inp = c.get('input')
+            if not isinstance(inp, dict):
+                continue
+            fp = inp.get('file_path') or inp.get('notebook_path')
+            if isinstance(fp, str) and fp and fp not in seen:
                 seen.add(fp)
                 order.append(fp)
     return order
@@ -137,7 +141,7 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
     if not os.path.isfile(full):
         return None
     try:
-        with open(full, encoding='utf-8', errors='replace') as fh:
+        with open(full, encoding='utf-8', errors='replace', newline='') as fh:
             return fh.read(limit)
     except OSError:
         return None

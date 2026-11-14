@@ -93,9 +93,6 @@ def test_version_names_accept_key_lengths_eight_to_sixty_four(tmp_path):
     assert set(c._versions(str(folder))) == {'a' * 8, 'b' * 64}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/checkpoints.py:30 _VER ends in $, which '
-                          'matches before a trailing newline; _PLAIN_SID at :31 uses \\Z')
 def test_version_name_with_trailing_newline_is_not_a_version(monkeypatch):
     names = ['aaaaaaaa@v1\n']
     monkeypatch.setattr(c, 'os', SimpleNamespace(
@@ -139,10 +136,6 @@ def test_read_version_keeps_a_byte_order_mark(tmp_path):
     assert c.read_version('s', 'file', 1, str(tmp_path)) == '\ufeffx'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/checkpoints.py:140 open() without '
-                          'newline="" translates CRLF to LF, so a snapshot is not its bytes '
-                          'and a line-ending-only change diffs as empty')
 def test_read_version_keeps_crlf_line_endings(tmp_path):
     folder = _store(tmp_path)
     (folder / f'{c._key("file")}@v1').write_bytes(b'a\r\nb\r\n')
@@ -182,38 +175,23 @@ def test_crlf_bom_and_truncated_transcript_lines_are_skipped_per_line(tmp_path):
     assert c._edited_paths(str(transcript)) == ['/a.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/checkpoints.py:81 calls .get on the message '
-                          'without checking it is a dict; the caller at gui_api.py:4386 then '
-                          'turns the crash into an error string')
 def test_edited_paths_skip_records_whose_message_is_not_an_object(monkeypatch):
     _feed(monkeypatch, [{'message': 'plain text'}, _msg(_edit('Edit', '/ok.py'))])
     assert c._edited_paths('synthetic') == ['/ok.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/checkpoints.py:89 calls .get on tool input '
-                          'without checking it is a dict; the isinstance guard at :85 shows the '
-                          'intent to tolerate malformed blocks')
 def test_edited_paths_skip_tool_input_that_is_not_an_object(monkeypatch):
     _feed(monkeypatch, [_msg({'type': 'tool_use', 'name': 'Edit', 'input': '/x.py'},
                              _edit('Edit', '/ok.py'))])
     assert c._edited_paths('synthetic') == ['/ok.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/checkpoints.py:89 reads file_path for every '
-                          'edit tool; NotebookEdit takes notebook_path (archeus/core/execution/'
-                          'canonical.py:32 PATH_FIELD), so notebook edits are never recorded')
 def test_notebook_edits_are_read_from_notebook_path(monkeypatch):
     _feed(monkeypatch, [_msg({'type': 'tool_use', 'name': 'NotebookEdit',
                               'input': {'notebook_path': '/nb.ipynb', 'new_source': 'x'}})])
     assert c._edited_paths('synthetic') == ['/nb.ipynb']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/checkpoints.py:90 accepts any truthy '
-                          'file_path; _key at :46 then calls .encode on it and history() raises')
 def test_non_string_file_path_is_skipped_not_a_crash(monkeypatch, tmp_path):
     folder = _store(tmp_path)
     (folder / f'{c._key("/ok.py")}@v1').write_bytes(b'x')
