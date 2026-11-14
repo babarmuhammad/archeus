@@ -183,11 +183,16 @@ def run(project_path, proj_folder, project_name):
     except OSError as e:
         flash(f"Cannot read the base system prompt: {e}", ok=False, secs=3)
         return False
+    from .launch import _value
     args = [exe, '--system-prompt-file', merged_path]
-    if model:
-        args += ['--model', model]
-    if perm:
-        args += ['--permission-mode', perm]
+    try:
+        if model:
+            args += ['--model', _value('model', model)]
+        if perm:
+            args += ['--permission-mode', _value('permission mode', perm)]
+    except RuntimeError as e:
+        flash(str(e), ok=False, secs=3)
+        return False
     add_dirs = [os.path.abspath(d) for d in load_add_dirs(target_folder) if os.path.isdir(d)]
     if add_dirs:
         args += ['--add-dir', *add_dirs]
