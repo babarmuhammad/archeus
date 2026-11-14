@@ -10,7 +10,7 @@ from archeus.core.application import commands, resources
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
-from archeus.core.execution.manager import ExecutionManager
+from archeus.core.execution.manager import ExecutionManager, pause_over_cap
 from archeus.infra.db import Database, rows
 
 
@@ -65,7 +65,7 @@ def _state(rig):
 
 
 def _pause(rig):
-    return rig.db.writer.execute(resources.pause_over_cap,
+    return rig.db.writer.execute(pause_over_cap,
                                  dict(missions=rig.missions, mission_id=rig.mid, actor=rig.who))
 
 
