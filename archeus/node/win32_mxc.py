@@ -171,16 +171,25 @@ class Win32Api:
             raise
         finally:
             if not leased:
-                for held in reversed(directories):
-                    self.close_handle(held)
+                self._close_all(reversed(directories))
 
     def remove_policy(self, path, handle):
         try:
             self.close_handle(handle.file)
             self._call('DeleteFileW', path)
         finally:
-            for directory in reversed(handle.directories):
-                self.close_handle(directory)
+            self._close_all(reversed(handle.directories))
+
+    def _close_all(self, handles):
+        # one refused close must not leak the rest; the first error still surfaces
+        error = None
+        for held in handles:
+            try:
+                self.close_handle(held)
+            except Win32Error as e:
+                error = error or e
+        if error:
+            raise error
 
     def pipe(self, *, parent_reads: bool) -> tuple[object, object]:
         read, write = HANDLE(), HANDLE()
