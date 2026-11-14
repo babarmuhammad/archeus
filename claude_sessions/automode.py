@@ -58,7 +58,7 @@ def _run(sub, cfgdir=None, extra=()):
     r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=_TIMEOUT)
     if r is None:
         return False, 'auto-mode %s did not complete' % sub
-    out = (getattr(r, 'stdout', '') or '').strip().lstrip('﻿')
+    out = (getattr(r, 'stdout', '') or '').strip().lstrip('\ufeff')
     if getattr(r, 'returncode', 1) != 0:
         err = (getattr(r, 'stderr', '') or '').strip() or out
         return False, err[:400] or ('auto-mode %s failed' % sub)
