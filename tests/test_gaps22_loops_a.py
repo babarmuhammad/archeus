@@ -91,10 +91,6 @@ def test_a_pid_that_cannot_be_probed_is_shown_as_unknown_not_running(
     assert got['iterations'] == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "loops.py:166 ts.replace on an int timestamp raises AttributeError, which the "
-    "ValueError handler at loops.py:167 does not catch; listing() swallows it at "
-    "loops.py:205 and reports 0 iterations for the whole transcript"))
 def test_one_malformed_timestamp_does_not_cancel_the_count_of_the_others(
         tmp_path, clock, monkeypatch):
     folder = tmp_path / 'projects' / 'enc'

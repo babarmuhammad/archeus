@@ -81,10 +81,6 @@ def test_a_folder_off_the_roster_is_named_by_its_own_name(monkeypatch, tmp_path)
     assert rotate.name_of(str(tmp_path / 'acct-two')) == 'acct-two'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "quota.py:177 a stamp dated after now gives a negative age, which is below "
-    "OFFER_COOLDOWN, so rotate.py:233 reports it as offered recently for the whole "
-    "clock skew plus 600 s"))
 def test_a_cooldown_stamp_from_after_now_does_not_suppress_offers(monkeypatch, tmp_path):
     quota.mark_offered('S9')
     stamp = quota._offer_stamp('S9')
@@ -93,10 +89,6 @@ def test_a_cooldown_stamp_from_after_now_does_not_suppress_offers(monkeypatch, t
     assert rotate.recently_offered('S9') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rotate.py:103 float('nan') parses and rotate.py:106 min(100.0, nan) returns "
-    "100.0, so a NaN threshold becomes one no account reaches; test_rotate.py:89 "
-    "already treats 'nonsense' as the default"))
 def test_a_nan_threshold_is_the_default_like_any_other_non_number(monkeypatch):
     _settings(monkeypatch, rotate_threshold='nan')
     assert rotate.threshold() == rotate.THRESHOLD_DEFAULT

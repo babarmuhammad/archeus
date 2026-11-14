@@ -40,6 +40,7 @@ never "spent": a rotation layer that refuses work because a background thread
 has not run yet is worse than the bug it fixes.
 """
 
+import math
 import os
 import threading
 
@@ -102,6 +103,8 @@ def threshold():
     try:
         v = float(_settings().get('rotate_threshold') or THRESHOLD_DEFAULT)
     except (TypeError, ValueError):
+        return THRESHOLD_DEFAULT
+    if not math.isfinite(v):
         return THRESHOLD_DEFAULT
     return max(_MIN_THRESHOLD, min(100.0, v))
 
