@@ -24,7 +24,11 @@ def prune(tx, *, now=None, keep_days=EVENT_DAYS):
     if keep_days < 0:
         # a negative window would prune the whole log: remove nothing instead
         return {'events': 0, 'through': 0, 'idempotency_keys': 0}
-    cutoff = iso(now - timedelta(days=keep_days))
+    try:
+        cutoff = iso(now - timedelta(days=keep_days))
+    except OverflowError:
+        # a window reaching before year 1 keeps everything
+        return {'events': 0, 'through': 0, 'idempotency_keys': 0}
     first_kept = tx.execute('SELECT MIN(seq) FROM events WHERE at >= ?', (cutoff,)).fetchone()[0]
     through = outbox.head(tx.conn) if first_kept is None else first_kept - 1
     slowest = tx.execute('SELECT MIN(last_seq) FROM consumer_cursors').fetchone()[0]

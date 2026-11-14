@@ -159,8 +159,6 @@ def test_a_nan_window_is_refused_and_removes_nothing(db, new_mission):
     assert _seqs(db) == before
 
 
-@pytest.mark.xfail(strict=True, reason="retention.py:27 timedelta/iso overflow for a window of "
-                   "about 2000 years aborts prune instead of keeping the log")
 def test_a_window_too_large_to_date_keeps_the_log(db, new_mission):
     """retention.py:27 — `now - timedelta(days=keep_days)` overflows for a window of
     about 2000 years and up, and the command aborts. A window that long has nothing
@@ -217,8 +215,6 @@ def test_a_directory_at_the_target_is_refused_and_left_as_it_is(live, tmp_path):
     assert dest.is_dir()
 
 
-@pytest.mark.xfail(strict=True, reason="backup.py:50-56 os.replace onto a directory fails and the "
-                   "finally at :53 only closes the target, so the full scratch copy is left behind")
 def test_a_failed_copy_into_a_directory_leaves_no_scratch_file(live, tmp_path):
     """backup.py:50-56 — the copy lands in `dest + '.tmp'`, and `os.replace` onto the
     directory fails. The `finally` only closes the target: the full scratch snapshot is
@@ -231,8 +227,6 @@ def test_a_failed_copy_into_a_directory_leaves_no_scratch_file(live, tmp_path):
     assert not os.path.exists(str(dest) + '.tmp')
 
 
-@pytest.mark.xfail(strict=True, reason="backup.py:50-53 the failure path has no scratch cleanup, so "
-                   "empty scratch sqlite3.connect created stays on disk after a failed snapshot")
 def test_a_failed_snapshot_leaves_no_scratch_file(live, tmp_path):
     """backup.py:50-53 — `source.backup` raises, the except path has no cleanup, and the
     empty scratch `sqlite3.connect` created stays on disk. The module docstring promises
