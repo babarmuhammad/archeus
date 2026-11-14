@@ -18,14 +18,27 @@ from .memory import tokens_estimate
 
 RULE_PREFIX = 'archeus-mem-'
 RULE_MAX_TOKENS = 400
+RULE_STEM_MAX = 200
 
 
 def _sanitize(s):
-    return re.sub(r'[^A-Za-z0-9_-]+', '_', s or '').strip('_') or 'root'
+    return re.sub(r'[^A-Za-z0-9_-]+', '_', str(s or '')).strip('_') or 'root'
+
+
+def _digest(repo, module):
+    return hashlib.sha256(json.dumps([repo, module]).encode('utf-8')).hexdigest()[:12]
+
+
+def _escapes(p):
+    return ('..' in p.replace('\\', '/').split('/') or p[:1] in ('/', '\\')
+            or bool(re.match(r'[A-Za-z]:', p)))
 
 
 def rule_filename(repo, module):
-    return f"{RULE_PREFIX}{_sanitize(repo)}-{_sanitize(module)}.md"
+    stem = f"{RULE_PREFIX}{_sanitize(repo)}-{_sanitize(module)}"
+    if len(stem) > RULE_STEM_MAX:
+        stem = f"{stem[:RULE_STEM_MAX]}.{_digest(repo, module)}"
+    return stem + '.md'
 
 
 def _unit_glob(entities, module=''):
@@ -44,7 +57,7 @@ def _unit_glob(entities, module=''):
     dirs = set()
     for e in entities:
         for f in e.get('source_files', []) or []:
-            if not str(f).strip():
+            if not str(f).strip() or _escapes(str(f)):
                 continue
             # A file at the repo ROOT has an empty dirname, and dropping it
             # meant the prefix was computed from the unit's *other* files: the
@@ -60,8 +73,8 @@ def _unit_glob(entities, module=''):
             if len(set(seg)) != 1:
                 break
             common.append(seg[0])
-    mod = str(module or '').strip('/')
-    scoped_mod = mod and mod not in ('(root)', '.')
+    mod = str(module or '').replace('\\', '/').strip('/')
+    scoped_mod = mod and mod not in ('(root)', '.') and not _escapes(mod)
     if common:
         prefix = '/'.join(common)
         # The prefix must never be NARROWER than the unit it describes. The
@@ -122,44 +135,50 @@ def sync_rules(project_path, proj_folder, mem):
         return []
     rules_dir = os.path.join(project_path, '.claude', 'rules')
     by_unit = {}
-    for e in mem.get('entities', []):
-        if e.get('type') == 'lesson' or not e.get('valid', True):
+    for e in mem.get('entities') or []:
+        if not isinstance(e, dict) or e.get('type') == 'lesson' or not e.get('valid', True):
             continue
-        by_unit.setdefault((e.get('repo', ''), e.get('module', '')), []).append(e)
+        by_unit.setdefault((e.get('repo', ''), e.get('module', '')), {}).setdefault(e.get('name'), e)
 
+    from . import config as _c
     written = []
+    failed = False
     try:
         os.makedirs(rules_dir, exist_ok=True)
         keep = set()
-        for (repo, module), ents in by_unit.items():
+        for (repo, module), named in by_unit.items():
+            ents = list(named.values())
             if len(ents) < 2:
                 continue
             name = rule_filename(repo, module)
             if name in keep:
-                digest = hashlib.sha256(json.dumps([repo, module]).encode('utf-8')).hexdigest()[:12]
-                name = name[:-3] + '.' + digest + '.md'
+                name = name[:-3] + '.' + _digest(repo, module) + '.md'
             keep.add(name)
-            summary = (mem.get('summaries', {}) or {}).get(f"{repo}/{module}", '')
-            body = render_rule(repo, module, summary, ents, mem.get('relations', []))
-            p = os.path.join(rules_dir, name)
-            old = ''
-            if os.path.isfile(p):
-                try:
-                    old = open(p, encoding='utf-8', errors='ignore').read()
-                except Exception:
-                    old = ''
-            if old != body:
-                with open(p, 'w', encoding='utf-8') as f:
-                    f.write(body)
-            written.append(name)
-        # prune ONLY our own stale files
-        for nm in os.listdir(rules_dir):
-            if nm.startswith(RULE_PREFIX) and nm not in keep:
-                try:
-                    os.remove(os.path.join(rules_dir, nm))
-                except OSError:
-                    pass
+            try:
+                summary = (mem.get('summaries') or {}).get(f"{repo}/{module}", '')
+                body = render_rule(repo, module, summary, ents, mem.get('relations') or [])
+                p = os.path.join(rules_dir, name)
+                old = ''
+                if os.path.isfile(p):
+                    try:
+                        old = open(p, encoding='utf-8', errors='ignore').read()
+                    except Exception:
+                        old = ''
+                if old != body:
+                    with open(p, 'w', encoding='utf-8') as f:
+                        f.write(body)
+                written.append(name)
+            except Exception:
+                failed = True
+                _c.log.exception('memrules: sync failed')
+        # prune ONLY our own stale files, and only when every write landed
+        if not failed:
+            for nm in os.listdir(rules_dir):
+                if nm.startswith(RULE_PREFIX) and nm not in keep:
+                    try:
+                        os.remove(os.path.join(rules_dir, nm))
+                    except OSError:
+                        pass
     except Exception:
-        from . import config as _c
         _c.log.exception('memrules: sync failed')
     return written
