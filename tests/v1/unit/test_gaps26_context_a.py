@@ -3,9 +3,9 @@ the branches the earlier gaps files leave open (test_gaps_core_context_assemble.
 test_gaps21_assemble_a.py, test_gaps16_context_assemble_a.py, test_context_units.py).
 
 Probes, with the source they read:
-  1. assemble.py:239-247  a message package lists a project of another workspace (strict xfail)
-  2. assemble.py:249-256  a message package lists a mission of another workspace (strict xfail)
-  3. assemble.py:257-263  a message package lists an idea of another workspace (strict xfail)
+  1. assemble.py:239-247  a message package lists a project of another workspace (fixed)
+  2. assemble.py:249-256  a message package lists a mission of another workspace (fixed)
+  3. assemble.py:257-263  a message package lists an idea of another workspace (fixed)
   4. assemble.py:70-77,84  a message keeps only its own workspace's DECISIONs and drops a project FACT (pass)
   5. assemble.py:135-137  a message package drops a meeting of another workspace (pass)
   6. assemble.py:475-489  memory_text stays within the package budget (strict xfail)
@@ -77,9 +77,6 @@ def _gather_message(db, msg):
         return A.gather(conn, 'message', msg)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="assemble.py:239 `rows.where(conn, entities.Project)` "
-                   "has no workspace filter: a message lists another workspace's project at L1")
 def test_probe1_a_message_package_lists_no_project_of_another_workspace(db):
     """assemble.py:239-247: `rows.where(conn, entities.Project)` has no workspace filter, so an
     ACTIVE project of another workspace becomes an L1 candidate of a GLOBAL-scoped message.
@@ -94,8 +91,6 @@ def test_probe1_a_message_package_lists_no_project_of_another_workspace(db):
     assert ('project', other) not in _refs(g)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="assemble.py:249 open missions are read with no "
-                   "workspace filter: a message lists another workspace's mission at L2")
 def test_probe2_a_message_package_lists_no_mission_of_another_workspace(db):
     """assemble.py:249-256: open missions are read unfiltered by workspace."""
     mid = ids.new_id('mission')
@@ -108,8 +103,6 @@ def test_probe2_a_message_package_lists_no_mission_of_another_workspace(db):
     assert ('mission', mid) not in _refs(g)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="assemble.py:257 live ideas are read with no workspace "
-                   "filter: a message lists another workspace's idea at L2")
 def test_probe3_a_message_package_lists_no_idea_of_another_workspace(db):
     """assemble.py:257-263: live ideas are read unfiltered by workspace."""
     iid = ids.new_id('idea')
