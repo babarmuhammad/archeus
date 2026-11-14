@@ -55,9 +55,6 @@ def _call(fn, body):
         raise AssertionError(f'{fn.__name__} crashed: {type(e).__name__}: {e}') from e
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "gui_api.py:4334-4336 api_output_style_select: scope=project with no path passes path=None, "
-    "so outputstyles.select (outputstyles.py:214) writes the ACCOUNT settings.json and reports 'all projects'"))
 def test_select_project_scope_without_a_path_must_not_change_account_settings(home):
     cfg, _proj = home
     out = _call(gui_api.api_output_style_select, _body(cfg, scope='project', name='Terse'))
@@ -65,9 +62,6 @@ def test_select_project_scope_without_a_path_must_not_change_account_settings(ho
     assert not (cfg / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "gui_api.py:4341-4348 api_output_style_save: scope=project with no path passes path=None, "
-    "so outputstyles.save writes into the ACCOUNT output-styles dir"))
 def test_save_project_scope_without_a_path_must_not_write_account_styles(home):
     cfg, _proj = home
     out = _call(gui_api.api_output_style_save,
@@ -76,9 +70,6 @@ def test_save_project_scope_without_a_path_must_not_write_account_styles(home):
     assert not (cfg / 'output-styles' / 'Pair.md').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "gui_api.py:4326 api_output_style_install: scope=project with no path passes path=None, "
-    "so install_starter (outputstyles.py:274) copies the starter into the ACCOUNT output-styles dir"))
 def test_install_project_scope_without_a_path_must_not_copy_starter_to_account(home):
     cfg, _proj = home
     out = _call(gui_api.api_output_style_install, _body(cfg, scope='project', name='Terse'))
@@ -86,9 +77,6 @@ def test_install_project_scope_without_a_path_must_not_copy_starter_to_account(h
     assert not (cfg / 'output-styles' / 'Terse.md').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "outputstyles.py:232 select writes whatever name arrives as outputStyle; neither "
-    "gui_api.py:4331-4338 nor select checks it is a string"))
 @pytest.mark.parametrize('name', [123, None])
 def test_select_refuses_a_non_string_name(home, name):
     cfg, _proj = home
@@ -97,9 +85,6 @@ def test_select_refuses_a_non_string_name(home, name):
     assert not (cfg / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "outputstyles.py:193 _load: `json.load(fh) or {}` turns a falsy non-object ([] or null) into {}, "
-    "so select (strict) passes the dict check and overwrites a file its own message says it leaves unchanged"))
 @pytest.mark.parametrize('text', ['[]', 'null'])
 def test_select_leaves_a_falsy_non_object_settings_file_alone(home, text):
     cfg, _proj = home
@@ -110,9 +95,6 @@ def test_select_leaves_a_falsy_non_object_settings_file_alone(home, text):
     assert settings.read_text(encoding='utf-8') == text
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "outputstyles.py:311 save: body.strip() raises AttributeError for a non-string body; call() "
-    "maps only missing request parameters to 400, so the caller gets a 500"))
 @pytest.mark.parametrize('body_text', [None, 123])
 def test_save_refuses_a_non_string_body(home, body_text):
     cfg, _proj = home
@@ -122,9 +104,6 @@ def test_save_refuses_a_non_string_body(home, body_text):
     assert not (cfg / 'output-styles' / 'Pair.md').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "outputstyles.py:298 _builtin and :278 install_starter call .casefold()/.lower() on the raw name; "
-    "a non-string name raises AttributeError out of call() instead of a 400"))
 @pytest.mark.parametrize('fn', [gui_api.api_output_style_delete, gui_api.api_output_style_install],
                          ids=['delete', 'install'])
 def test_delete_and_install_refuse_a_non_string_name(home, fn):

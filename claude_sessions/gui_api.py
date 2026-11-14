@@ -4318,10 +4318,22 @@ def api_output_style_read(q, body):
                            for n, _d in outputstyles.BUILTIN)}
 
 
+def _style_args(b):
+    """Refuse a bad style request before any handler uses it: scope=project with no
+    path would quietly mean the ACCOUNT, and a non-string name or body fails deeper
+    as AttributeError (a 500)."""
+    for k in ('name', 'description', 'body'):
+        if k in b and not isinstance(b[k], str):
+            raise BadRequest('%s must be a string' % k)
+    if b.get('scope') == 'project' and not b.get('path'):
+        raise BadRequest('scope=project needs a path')
+
+
 def api_output_style_install(q, body):
     """Copy an archeus starter into the user or project scope."""
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.install_starter(
         b.get('name', ''), b.get('path') if b.get('scope') == 'project' else None,
         _cfg(b))
@@ -4331,6 +4343,7 @@ def api_output_style_install(q, body):
 def api_output_style_select(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     scope_project = b.get('scope') == 'project'
     ok, msg = outputstyles.select(b.get('name', 'default'),
                                   b.get('path') if scope_project else None,
@@ -4341,6 +4354,7 @@ def api_output_style_select(q, body):
 def api_output_style_save(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.save(b.get('name', ''), b.get('description', ''),
                                 b.get('body', ''),
                                 b.get('path') if b.get('scope') == 'project'
@@ -4351,6 +4365,7 @@ def api_output_style_save(q, body):
 def api_output_style_delete(q, body):
     from . import outputstyles
     b = body or {}
+    _style_args(b)
     ok, msg = outputstyles.delete(b.get('name', ''), b.get('path') or None,
                                   _cfg(b))
     return {'ok': ok, 'message': msg}
