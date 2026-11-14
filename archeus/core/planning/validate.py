@@ -214,7 +214,13 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
         est = t.get('estimate', 1)
         if isinstance(est, bool) or not isinstance(est, int) or not 1 <= est <= 5:
             out.append('task %s has an estimate outside 1-5' % k)
-        checks = [c.get('check') for c in t.get('acceptance', ())]
+        acceptance = t.get('acceptance', ())
+        # the Task row's own rule: a criterion it would refuse is invalid output, retried
+        if not all(isinstance(c, dict) and set(c) == {'text', 'check'}
+                   and isinstance(c['text'], str) and c['text'].strip()
+                   and c['check'] in entities.CRITERION_CHECKS for c in acceptance):
+            out.append('task %s has an acceptance criterion that is not {text, check}' % k)
+        checks = [c.get('check') for c in acceptance if isinstance(c, dict)]
         if t.get('kind') == 'human':
             if any(c != 'human' for c in checks):
                 out.append('task %s is a human task, so its acceptance is human' % k)

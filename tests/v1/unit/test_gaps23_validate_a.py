@@ -3,12 +3,10 @@ open: a lone self-dependency is one problem and not also a cycle, an empty or ro
 overlaps everything, `serialise` of no task and of one task adds no edge, and the digest
 sees who last edited a plan.
 
-One strict xfail: `problems` accepts an acceptance criterion whose `check` is not
-automatic|human and one with keys beyond text and check. `entities.Task` refuses both
-(entities.py:978), and `application/work.py:169` runs `problems` before building the
-rows, so such a plan passes validation and then raises instead of being retried as
-invalid output. The test asserts the entity refusal first, so the xfail is on the
-validator half only.
+`problems` refuses an acceptance criterion `entities.Task` would refuse (a `check` that
+is not automatic|human, keys beyond text and check): `application/work.py:169` runs
+`problems` before building the rows, so such a plan is retried as invalid output rather
+than raising.
 """
 
 from dataclasses import replace
@@ -79,16 +77,8 @@ def test_the_digest_sees_who_last_edited_the_plan():
 
 
 @pytest.mark.parametrize('acceptance', [
-    pytest.param([{'text': 'works', 'check': 'telepathy'}], id='unknown-check',
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason='validate.py:217-222 accepts any check value; '
-                            'entities.py:978 requires automatic|human')),
-    pytest.param([{'text': 'works', 'check': 'automatic', 'origin': 'user'}], id='extra-key',
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason='validate.py:217-222 accepts extra keys; '
-                            'entities.py:976 requires exactly {text, check}')),
+    pytest.param([{'text': 'works', 'check': 'telepathy'}], id='unknown-check'),
+    pytest.param([{'text': 'works', 'check': 'automatic', 'origin': 'user'}], id='extra-key'),
 ])
 def test_an_acceptance_criterion_the_task_entity_refuses_is_refused_here(acceptance):
     """Premise, checked first: the entity raises on this criterion, so a plan of it can
