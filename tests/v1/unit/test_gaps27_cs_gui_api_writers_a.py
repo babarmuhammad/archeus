@@ -77,8 +77,6 @@ def test_tags_set_refuses_to_overwrite_a_non_dict_file(cfg):
     assert (folder / 'tags.json').read_text(encoding='utf-8') == '[1]'
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:1108-1109 ignores save_tags' False "
-                   "(sessions.py:371-376 refuses to overwrite a non-dict tags.json) and still returns ok:true")
 def test_tags_set_reports_failure_when_save_refused(cfg):
     folder = _project_folder(cfg)
     (folder / 'tags.json').write_text('[1]', encoding='utf-8')
@@ -101,15 +99,12 @@ def test_memory_auto_set_ignores_non_numeric_interval(cfg):
     assert _read_settings(cfg)['auto_memory_interval'] == 300
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:2593 bool(body.get('auto')) makes the "
-                   "JSON string 'false' switch auto-memory on")
 def test_memory_auto_set_string_false_does_not_enable(cfg):
-    gui_api.api_memory_auto_set({}, {'enc': ENC, 'auto': 'false'})
-    assert _read_settings(cfg)['project_defaults'][ENC]['auto_memory'] is False
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_memory_auto_set({}, {'enc': ENC, 'auto': 'false'})
+    assert not (cfg / 'archeus.json').exists()
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:2599-2601 ignores save_settings' False "
-                   "(config.py:848-852 refuses when the settings file is unreadable) and returns ok:true")
 def test_memory_auto_set_reports_failure_over_unreadable_settings(cfg):
     (cfg / 'archeus.json').mkdir()
     out = gui_api.api_memory_auto_set({}, {'enc': ENC, 'auto': True})
@@ -135,16 +130,12 @@ def test_loop_md_set_project_scope_with_unresolvable_path_is_bad_request(cfg, mo
         gui_api.api_loop_md_set({}, {'scope': 'project', 'path': 'nowhere', 'text': 'x'})
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3045-3046 discards write_atomic's False "
-                   "(config.py:786, returns False on failure) and reports ok:true")
 def test_loop_md_set_reports_failure_when_write_refused(cfg, monkeypatch):
     monkeypatch.setattr(_c, 'write_atomic', lambda *a, **k: False)
     out = gui_api.api_loop_md_set({}, {'scope': 'user', 'cfgdir': str(cfg), 'text': 'do x'})
     assert out['ok'] is False
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3042 os.remove is unguarded, so an OSError "
-                   "escapes as a 500; api_agent_delete (gui_api.py:1861-1862) returns ok:false for the same case")
 def test_loop_md_set_blank_text_remove_failure_is_ok_false(cfg, monkeypatch):
     p = cfg / 'loop.md'
     p.write_text('old', encoding='utf-8')
@@ -160,9 +151,6 @@ def test_loop_md_set_blank_text_remove_failure_is_ok_false(cfg, monkeypatch):
     assert out['ok'] is False
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3041 text=None reaches .strip() and raises "
-                   "AttributeError; the module returns BadRequest for a wrong-typed body field "
-                   "(api_skill_create, gui_api.py:2138-2139)")
 def test_loop_md_set_null_text_is_bad_request(cfg):
     with pytest.raises(gui_api.BadRequest):
         gui_api.call(gui_api.api_loop_md_set, {}, {'scope': 'user', 'text': None})
@@ -183,8 +171,6 @@ def test_extra_paths_set_missing_key_clears_list(cfg):
     assert (folder / 'extra-paths.txt').read_text(encoding='utf-8') == ''
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3152 iterates a string 'paths' character by "
-                   "character and writes one line per character; a wrong type is not rejected")
 def test_extra_paths_set_string_is_bad_request(cfg):
     _project_folder(cfg)
     with pytest.raises(gui_api.BadRequest):
@@ -198,8 +184,6 @@ def test_add_dirs_set_writes_stripped_entries(cfg):
     assert (folder / 'add-dirs.txt').read_text(encoding='utf-8') == '/x\n/y'
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3165-3166 discards save_add_dirs' False "
-                   "(sessions.py:472-473 returns write_atomic's result) and reports ok:true")
 def test_add_dirs_set_reports_failure_when_write_refused(cfg, monkeypatch):
     _project_folder(cfg)
     monkeypatch.setattr(sessions, 'save_add_dirs', lambda folder, dirs: False)
@@ -207,8 +191,6 @@ def test_add_dirs_set_reports_failure_when_write_refused(cfg, monkeypatch):
     assert out['ok'] is False
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:3165 iterates a string 'dirs' character by "
-                   "character; a wrong type is not rejected")
 def test_add_dirs_set_string_is_bad_request(cfg):
     _project_folder(cfg)
     with pytest.raises(gui_api.BadRequest):
@@ -238,16 +220,11 @@ def test_agent_create_missing_name_is_bad_request(cfg):
         gui_api.call(gui_api.api_agent_create, {}, {'scope': 'user'})
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:1840 _slug(None) raises AttributeError; "
-                   "api_skill_create answers a non-string name with BadRequest (gui_api.py:2138-2139)")
 def test_agent_create_null_name_is_bad_request(cfg):
     with pytest.raises(gui_api.BadRequest):
         gui_api.call(gui_api.api_agent_create, {}, {'name': None, 'scope': 'user'})
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/gui_api.py:1838 project scope with an empty path "
-                   "writes '.claude/agents' relative to the process cwd; api_skill_create refuses it "
-                   "(gui_api.py:2101)")
 def test_agent_create_project_scope_empty_path_does_not_write_to_cwd(cfg, tmp_path, monkeypatch):
     work = tmp_path / 'work'
     work.mkdir()
@@ -388,9 +365,6 @@ def test_claude_md_save_without_file_is_ok_false_and_creates_nothing(cfg, tmp_pa
     assert not (proj / 'CLAUDE.md').exists()
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/claude_md.py:741-743 turns an OSError on an existing "
-                   "CLAUDE.md into 'no CLAUDE.md yet', so api_claude_md_save (gui_api.py:2901) reports a file "
-                   "that is there as missing")
 def test_claude_md_save_unreadable_file_is_not_reported_missing(cfg, tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
