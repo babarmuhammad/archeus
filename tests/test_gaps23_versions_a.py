@@ -91,27 +91,18 @@ def test_both_caches_expire_exactly_at_their_ttl(env):
     assert len(env.calls) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "versions.py:153 float() on a non-numeric cached 'fetched' raises ValueError outside the "
-    "try, so released() crashes instead of refetching; jsonstore.load treats corrupt files as absent"))
 def test_released_refetches_when_the_cached_timestamp_is_garbage(env):
     _write(versions._cache_path(), {'latest': '1', 'versions': ['1'], 'fetched': 'yesterday'})
     env.serve(RELEASES)
     assert versions.released()['latest'] == '9.9.9'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "versions.py:362 float() on a non-numeric cached 'fetched' raises ValueError outside the "
-    "try, so self_released() crashes instead of refetching"))
 def test_self_released_refetches_when_the_cached_timestamp_is_garbage(env):
     _write(versions._self_cache_path(), {'latest': '1.6.0', 'fetched': 'yesterday'})
     env.serve(PYPI)
     assert versions.self_released()['latest'] == '1.7.0'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "versions.py:166 catches URLError, OSError and ValueError only; urllib can raise "
-    "http.client.BadStatusLine (an HTTPException), which escapes released()"))
 def test_a_malformed_http_reply_keeps_the_cache_and_reports_the_error(env):
     _write(versions._cache_path(), {'latest': '1', 'versions': ['1'], 'fetched': NOW - 10 ** 6})
     env.serve(exc=http.client.BadStatusLine('not an http reply'))
@@ -120,9 +111,6 @@ def test_a_malformed_http_reply_keeps_the_cache_and_reports_the_error(env):
     assert out['versions'] == ['1']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "versions.py:375 calls .get on a PyPI reply that is a JSON list; AttributeError is not "
-    "caught by the except at versions.py:371, so self_released() raises"))
 def test_a_pypi_reply_that_is_not_an_object_is_reported_not_raised(env):
     env.serve([1, 2])
     out = versions.self_released(refresh=True)
@@ -144,9 +132,6 @@ class _Dist:
         return os.path.join(self._root, name)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "versions.py:336 calls .get on json.loads(direct_url.json); a JSON list raises AttributeError, "
-    "and only ValueError is caught at versions.py:338"))
 def test_a_direct_url_that_is_json_but_not_an_object_means_not_editable(monkeypatch, tmp_path):
     monkeypatch.delenv('PIPX_HOME', raising=False)
     monkeypatch.setattr(versions, '_dist', lambda: _Dist('[]', str(tmp_path / 'site')))

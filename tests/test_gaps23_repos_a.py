@@ -72,9 +72,6 @@ def test_head_branch_reads_crlf_and_nested_names_and_a_detached_head_is_empty(ho
     assert repos.head_branch(r) == ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "repos.py:268 time.time() - hit['at'] raises TypeError when 'at' is not a number, so "
-    "state(refresh=False), the statusline read that must never fail, crashes"))
 def test_state_survives_a_cache_entry_with_a_garbled_timestamp(home):
     r = _repo(str(home / 'r'))
     _cache({'repos': {_key(r): {'dirty': 3, 'ahead': 0, 'behind': 0, 'head': '',
@@ -84,9 +81,6 @@ def test_state_survives_a_cache_entry_with_a_garbled_timestamp(home):
     assert st['branch'] == 'main'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "repos.py:265 (cache.get('repos') or {}).get raises AttributeError when 'repos' is a "
-    "non-empty list; a torn file is survivable (test_repos.py), a wrong shape should be too"))
 def test_state_survives_a_repos_section_that_is_not_a_mapping(home):
     r = _repo(str(home / 'r'))
     _cache({'repos': ['not', 'a', 'mapping']})
@@ -112,9 +106,6 @@ def test_subproject_discovery_honours_the_same_budget(home, monkeypatch):
     assert [os.path.basename(p) for p in repos.find_subprojects(str(root))] == ['a']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "repos.py:310 takes the roots entry's 'list' without checking it; a non-string entry makes "
-    "state() raise TypeError inside the parent-directory roll-up on the statusline path"))
 def test_summary_survives_a_roots_list_holding_a_non_path(home):
     root = str(home / 'root')
     os.makedirs(root)

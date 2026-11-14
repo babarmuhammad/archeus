@@ -309,13 +309,13 @@ def _all_import_targets(root, files):
 # ── hierarchy builder + cache ────────────────────────────────
 
 def _signature(root, files):
-    mt = 0.0
+    mt = 0
     for f in files:
         try:
-            mt = max(mt, os.path.getmtime(f))
+            mt = max(mt, os.stat(f).st_mtime_ns)
         except OSError:
             pass
-    return f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{int(mt)}"
+    return f"{MODEL_VERSION}|{os.path.abspath(root)}|{len(files)}|{mt}"
 
 
 def _cache_path(project_path, proj_folder):
@@ -331,7 +331,8 @@ def _load_cache(project_path, proj_folder):
         if p and os.path.isfile(p):
             try:
                 with open(p, encoding='utf-8') as f:
-                    return json.load(f)
+                    c = json.load(f)
+                return c if isinstance(c, dict) else None
             except Exception:
                 return None
     return None

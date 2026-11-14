@@ -97,6 +97,15 @@ def _self_cache_path():
     return os.path.join(_c.config_dir, 'archeus-self.json')
 
 
+def _read_cache(path):
+    """The cache document. A 'fetched' that is not a number reads as 0, which is
+    already expired, so a hand-edited timestamp refetches instead of raising."""
+    c = jsonstore.load(path, {})
+    if not isinstance(c.get('fetched'), (int, float)):
+        c['fetched'] = 0
+    return c
+
+
 def _ver_key(v):
     return tuple(int(p) for p in re.findall(r'\d+', v)[:4] or [0])
 
@@ -148,23 +157,25 @@ def released(refresh=False):
     fetch keeps the cached list and reports the error next to it, because a
     stale answer with a note beats an empty screen.
     """
-    cached = jsonstore.load(_cache_path(), {})
-    fresh = (isinstance(cached, dict) and cached.get('versions')
-             and time.time() - float(cached.get('fetched') or 0) < CACHE_TTL)
+    cached = _read_cache(_cache_path())
+    fresh = (cached.get('versions')
+             and time.time() - cached['fetched'] < CACHE_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
     # imported HERE, not at module level: urllib pulls ssl and http.client, and
     # this module is on the path of `archeus --version` and of the version
     # banner — neither of which fetches anything.
-    import urllib.error, urllib.request
+    import http.client, urllib.error, urllib.request
     from . import netsafe
     netsafe.install()
     try:
         req = urllib.request.Request(NPM_URL, headers={'Accept': NPM_ACCEPT})
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        keep = dict(cached) if isinstance(cached, dict) else {}
+        if not isinstance(doc, dict):
+            raise ValueError('registry reply is not a JSON object')
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+        keep = dict(cached)
         keep.setdefault('versions', [])
         return dict(keep, error=str(e)[:200])
     tags = doc.get('dist-tags') or {}
@@ -333,10 +344,12 @@ def self_install_mode():
         raw = ''
     if raw:
         try:
-            if ((json.loads(raw).get('dir_info') or {}).get('editable')):
-                return 'checkout'                      # pip install -e .
+            direct = json.loads(raw)
         except ValueError:
-            pass
+            direct = None
+        info = direct.get('dir_info') if isinstance(direct, dict) else None
+        if isinstance(info, dict) and info.get('editable'):
+            return 'checkout'                          # pip install -e .
     try:
         loc = os.path.normcase(str(d.locate_file('')))
     except Exception:
@@ -357,19 +370,21 @@ def self_released(refresh=False):
     beside it — the same contract as released(), for the same reason: a stale
     answer with a note beats an empty screen.
     """
-    cached = jsonstore.load(_self_cache_path(), {})
-    fresh = (isinstance(cached, dict) and cached.get('latest')
-             and time.time() - float(cached.get('fetched') or 0) < SELF_TTL)
+    cached = _read_cache(_self_cache_path())
+    fresh = (cached.get('latest')
+             and time.time() - cached['fetched'] < SELF_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
-    import urllib.error, urllib.request     # see released(), same reason
+    import http.client, urllib.error, urllib.request     # see released(), same reason
     try:
         req = urllib.request.Request(
             PYPI_URL, headers={'Accept': 'application/json', 'User-Agent': 'archeus'})
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             doc = json.loads(resp.read().decode('utf-8', 'ignore'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        keep = dict(cached) if isinstance(cached, dict) else {}
+        if not isinstance(doc, dict):
+            raise ValueError('PyPI reply is not a JSON object')
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+        keep = dict(cached)
         keep.setdefault('latest', '')
         return dict(keep, error=str(e)[:200])
     out = {'latest': str((doc.get('info') or {}).get('version') or ''),

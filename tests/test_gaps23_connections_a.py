@@ -40,10 +40,6 @@ def _edges(graph):
     return {(e['source'], e['target']) for e in graph['dep_edges']}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connections.py:361 cached.get('meta') raises AttributeError when the cache file parses to "
-    "a JSON list; _load_cache (connections.py:334-336) treats corrupt caches as a miss, and this "
-    "one should be a miss too"))
 def test_a_cache_file_that_is_json_but_not_a_graph_is_a_miss(proj):
     _put(proj, 'a.py', 'x = 1\n')
     path = connections._cache_path(proj, None)
@@ -104,9 +100,6 @@ def test_a_path_on_another_root_is_reported_by_its_base_name(monkeypatch, tmp_pa
     assert connections._rel(str(tmp_path), target) == 'y.py'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connections.py:318 int(max mtime) hides an edit made in the same second as the last build: "
-    "the signature is unchanged, so the cached graph without the new edge is served"))
 def test_an_edit_in_the_same_second_as_the_last_build_is_seen(proj):
     a = _put(proj, 'a.py', 'X = 1\n')
     b = _put(proj, 'b.py', 'Y = 1\n')

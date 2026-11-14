@@ -201,13 +201,27 @@ def _cache_file():
     return os.path.join(_c.config_dir, 'archeus-repostate.json')
 
 
+def _usable(part, v):
+    """A hand-edited or torn entry is a miss: no numeric timestamp, or a roots
+    list that does not hold only paths."""
+    if not isinstance(v, dict) or not isinstance(v.get('at'), (int, float)):
+        return False
+    return part == 'repos' or (isinstance(v.get('list'), list)
+                               and all(isinstance(p, str) for p in v['list']))
+
+
 def _load_cache():
     try:
         with open(_cache_file(), encoding='utf-8') as f:
             c = json.load(f)
-        return c if isinstance(c, dict) else {}
     except Exception:
         return {}
+    if not isinstance(c, dict):
+        return {}
+    for part in ('repos', 'roots'):
+        sec = c.get(part) if isinstance(c.get(part), dict) else {}
+        c[part] = {k: v for k, v in sec.items() if _usable(part, v)}
+    return c
 
 
 def _save_cache(c):
