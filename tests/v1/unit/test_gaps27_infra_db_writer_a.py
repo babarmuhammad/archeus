@@ -8,8 +8,8 @@ foreign keys and WAL as stored in the file, relative and unusable database paths
 read-only file, a migration that fails on its second statement, a corrupt file, a
 JSON body that is not an object, and bm25 on NUL, surrogates and a long document.
 
-The four strict xfails are source defects: connection.py:69, connection.py:74,
-migrate.py:45-49 and rows.py:93.
+The four source defects these probes first pinned (connection.py:69 and :74,
+migrate.py:45-49, rows.py:93) are fixed; their tests now pass without an xfail mark.
 
 Already covered elsewhere, so not repeated here: busy BEGIN and idempotency TTL
 (test_gaps_infra_db_writer.py), shutdown and cancellation (test_gaps24_db_writer_a.py),
@@ -305,10 +305,6 @@ def test_a_corrupt_file_is_reported_and_never_rewritten(tmp_path):
 
 # ── migrate: a split that cannot cut two statements on one line ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    "migrate.py:45-49 statements() cuts a script per line, so 'CREATE TABLE b; CREATE TABLE c;' "
-    "on one line comes back as one chunk that conn.execute refuses; the docstring promises the "
-    "split is decided by sqlite3"))
 def test_two_statements_on_one_line_are_split_and_both_run(tmp_path):
     assert migrate.statements('CREATE TABLE b (y); CREATE TABLE c (z);\n') == [
         'CREATE TABLE b (y);', 'CREATE TABLE c (z);']
@@ -324,19 +320,13 @@ def test_two_statements_on_one_line_are_split_and_both_run(tmp_path):
 
 # ── connection: a reader must not create the file it reads ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connection.py:69 connect(readonly=True) on a missing path makes an empty archeus.db, since "
-    "sqlite3.connect creates the file; inspect() refuses it (connection.py:91, pinned by "
-    "test_inspect_refuses_a_missing_file_and_creates_nothing)"))
 def test_a_reader_does_not_create_a_missing_database(tmp_path):
     path = tmp_path / 'absent.db'
-    connection.connect(str(path), readonly=True).close()
+    with pytest.raises(sqlite3.OperationalError):
+        connection.connect(str(path), readonly=True)
     assert not path.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "connection.py:74 the PRAGMA synchronous read raises on a non-SQLite file before the close "
-    "at :80 that the refusal branch uses, so the open connection and its file handle leak"))
 def test_a_failed_open_closes_the_connection_it_made(tmp_path, monkeypatch):
     path = tmp_path / 'garbage.db'
     path.write_bytes(b'x' * 4096)
@@ -394,10 +384,6 @@ class _Carrier:
         return {'id': 'c1', 'weight': float('nan'), 'ceiling': float('inf')}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rows.py:93 json.dumps(data, sort_keys=True) lets NaN and Infinity through as non-JSON "
-    "tokens into the body column; writer.py:234 and writer.py:476 do the same for event payloads "
-    "and stored responses"))
 def test_a_non_finite_number_is_refused_before_it_reaches_the_json_column():
     with pytest.raises(ValueError):
         rows.encode(_Carrier(), ())
