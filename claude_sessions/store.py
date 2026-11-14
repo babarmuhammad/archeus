@@ -54,9 +54,14 @@ def workfile(project_path, *parts):
     return os.path.join(project_path, WORKDIR, *parts)
 
 
+_DEVICE_NAMES = frozenset({'CON', 'PRN', 'AUX', 'NUL'} | {f'{p}{i}' for p in ('COM', 'LPT') for i in range(1, 10)})
+
+
 def is_encoded(enc):
     """True if *enc* looks like something `paths.encode_component` produced."""
-    return bool(enc) and all(c.isascii() and (c.isalnum() or c == '-') for c in enc)
+    return (isinstance(enc, str) and bool(enc)
+            and all(c.isascii() and (c.isalnum() or c == '-') for c in enc)
+            and enc.upper() not in _DEVICE_NAMES)
 
 
 def projects_root(cfgdir=None):
