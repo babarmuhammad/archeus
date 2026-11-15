@@ -199,8 +199,10 @@ def test_an_mcp_name_with_separators_or_device_names_names_no_file(tmp_path, mon
     target = tmp_path / 'acct' / 'CLAUDE.md'
     target.parent.mkdir()
     monkeypatch.setattr(_c, 'global_claude_md_for', lambda cfgdir=None: str(target))
-    for name in ('..', 'CON', 'a/b', 'a\\b'):
+    for name in ('..', 'CON'):
         assert mcp_mod.update_global_claude_md_mcp(name, 'DOC') is True
+    for name in ('a/b', 'a\\b'):   # marker names are plain names only (mcp.py:189)
+        assert mcp_mod.update_global_claude_md_mcp(name, 'DOC') is False
     assert sorted(os.listdir(target.parent)) == ['CLAUDE.md']
 
 
