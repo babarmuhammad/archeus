@@ -75,4 +75,4 @@ class ConfinedChild:
             return None
         if self._raised is not None:
             raise self._raised
-        return 1 if self.fault else self.code
+        return 1 if self.fault or type(self.code) is not int else self.code

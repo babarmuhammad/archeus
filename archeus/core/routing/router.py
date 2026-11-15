@@ -84,7 +84,8 @@ def ceiling(policy, subject):
 def worst(usage, penalty=True):
     """The fullest window, plus the stale penalty when the reading is old;
     None when no window is known (unknown is never 0)."""
-    windows = (usage or {}).get('windows') or {}
+    # NaN is the one float not equal to itself; the router imports nothing, so no math.isnan
+    windows = {k: v for k, v in ((usage or {}).get('windows') or {}).items() if v == v}
     if not windows:
         return None
     w = max(windows.values())
@@ -439,8 +440,8 @@ def _why(win, rest, req, snap):
         head = "it is %s's own account" % win['harness']
     if rest:
         k, o = order_key(win, req, snap), order_key(rest[0], req, snap)
-        i = next(i for i in range(len(k)) if k[i] != o[i])
-        if _WHY[i]:
+        i = next((i for i in range(len(k)) if k[i] != o[i]), None)
+        if i is not None and _WHY[i]:
             return '%s, and %s' % (head, _WHY[i])
     return head
 

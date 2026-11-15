@@ -18,6 +18,7 @@ import re
 from claude_sessions import connections, repos
 
 from ...infra.paths import is_absolute
+from ..redact import redact
 
 #: Bumped whenever any extractor's output can change, so an inspection stored
 #: by an older extractor is never taken for a current one.
@@ -143,13 +144,14 @@ def norm_package(name):
 
 def _requirement(line, manifest):
     line = line.split('#', 1)[0].strip()
-    if not line or line.startswith('-') or re.match(r'[A-Za-z][A-Za-z0-9+.-]*://', line):
+    if not line or line.startswith('-') or re.match(r'[A-Za-z][A-Za-z0-9+.-]*://|[A-Za-z]:[\\/]|[./\\]', line):
         return None
     m = _REQ_NAME.match(line)
     if not m:
         return None
     spec = m.group(3).split(';', 1)[0].strip()
-    return {'name': norm_package(m.group(1)), 'spec': spec, 'manifest': manifest}
+    # only the spec: the sk- rule has no left word edge, so a name like flask-sqlalchemy would be mangled
+    return {'name': norm_package(m.group(1)), 'spec': redact(spec), 'manifest': manifest}
 
 
 def _pyproject(text):
@@ -296,7 +298,11 @@ def diff(previous, payload, prev_obs=None, obs=None):
     if previous is None:
         return None
     before, after = set(previous['files']), set(payload['files'])
-    dep = lambda p: {(d.get('manifest'), d['name']): d['spec'] for d in p['dependencies']}
+    def dep(p):
+        out = {}
+        for d in p['dependencies']:
+            out.setdefault((d.get('manifest'), d['name']), []).append(d['spec'])
+        return {k: sorted(v) for k, v in out.items()}
     db, da = dep(previous), dep(payload)
     out = {'files_added': len(after - before), 'files_removed': len(before - after),
            'dependencies_added': sorted({n for _, n in set(da) - set(db)}),

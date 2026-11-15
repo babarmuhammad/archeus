@@ -11,9 +11,12 @@ answer decides is then decided again by Core, deterministically, in
 Nothing here writes, spawns or plans: no task, no plan, no route, no policy.
 """
 
+import unicodedata
+
 from ...infra.db import rows
 from ..domain import entities, states
 from ..homes import scrub_text
+from ..redact import redact
 from ..context.assemble import CHALLENGEABLE
 
 KINDS = ('question', 'new_work', 'continue_work', 'feedback', 'preference', 'idea')
@@ -120,7 +123,7 @@ def describe(conn, pkg, homes):
             f.update(state=k.state, ktype=k.type, source_kind=k.source_kind)
             label = '%s %s' % (k.type, 'CONFIRMED' if k.state == 'CONFIRMED'
                                else 'not confirmed (%s)' % k.state.lower())
-            text = scrub_text('%s. %s' % (k.title, k.text) if k.text else k.title, homes)
+            text = scrub_text(redact('%s. %s' % (k.title, k.text) if k.text else k.title), homes)
         elif kind == 'mission':
             m = rows.get(conn, entities.Mission, ref['id']).entity
             f.update(state=m.state)
@@ -140,7 +143,7 @@ def describe(conn, pkg, homes):
                                                      in_reply_to=m.id)]
             f.update(author=m.author, cards=[dict(c) for x in [m] + replies for c in x.cards])
             label = 'earlier %s turn' % m.author
-            text = m.text if m.author == 'user' else scrub_text(m.text, homes)
+            text = m.text if m.author == 'user' else scrub_text(redact(m.text), homes)
         else:
             mt = rows.get(conn, entities.Meeting, ref['id']).entity
             label, text = 'meeting', '%s, %s' % (mt.name, mt.held_at or 'undated')
@@ -152,7 +155,7 @@ def describe(conn, pkg, homes):
 def prompt(utterance, lines, answering=None):
     parts = [PREFIX, 'Context:', *(lines or ['(nothing relevant is recorded)'])]
     if answering:
-        parts += ['', 'This message answers Archeus\'s question: %s' % answering]
+        parts += ['', 'This message answers Archeus\'s question: %s' % ' '.join(answering.split())]
     return '\n'.join(parts + ['', 'The message:', utterance])
 
 
@@ -193,7 +196,8 @@ def check(parsed, facts):
         return f
 
     def blank(v):
-        return not (isinstance(v, str) and v.strip())
+        return not (isinstance(v, str)
+                    and ''.join(c for c in v if unicodedata.category(c) != 'Cf').strip())
 
     kind = p['kind']
     known(p.get('project'), 'project', lambda f: f['kind'] == 'project', 'a project handle')
