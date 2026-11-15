@@ -62,18 +62,12 @@ def test_a_turn_is_stored_as_typed_newlines_and_control_characters_included(db, 
     assert (stored.author, stored.text) == ('user', text)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/conversation.py:82 post_message "
-                   "checks text.strip(), which keeps zero-width characters (U+200B, U+FEFF, "
-                   "U+2060), so a turn that reads as empty is stored")
 def test_a_turn_of_only_zero_width_characters_is_refused(db, user):
     for text in ('​', '﻿⁠', '​​'):
         with pytest.raises(ValueError):
             db.writer.execute(X.post_message, {'actor': user, 'text': text})
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/conversation.py:611-616 "
-                   "date_meeting searches only the first ISO-like token; an invalid one before "
-                   "a valid date declines the reply instead of dating it")
 def test_a_reply_with_one_valid_date_after_an_invalid_one_dates_the_meeting(db, user):
     mid = ids.new_id('meeting')
     db.writer.execute(_meeting, {'actor': user, 'mid': mid})
