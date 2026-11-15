@@ -135,7 +135,8 @@ def extract_lessons(project_path, proj_folder, sid):
         return []
     out = []
     kinds = LESSONS_SCHEMA['properties']['lessons']['items']['properties']['kind']['enum']
-    for l in data.get('lessons') or []:
+    items = data.get('lessons')
+    for l in (items if isinstance(items, list) else []):
         if not isinstance(l, dict) or not l.get('title'):
             continue
         raw = l.get('confidence')
@@ -145,11 +146,12 @@ def extract_lessons(project_path, proj_folder, sid):
             conf = 0.5
         if not math.isfinite(conf):
             conf = 0.0
+        files = l.get('files') if isinstance(l.get('files'), list) else []
         out.append({'title': str(l['title'])[:80],
                     'summary': str(l.get('summary', ''))[:300],
                     'kind': l['kind'] if l.get('kind') in kinds else 'decision',
                     'confidence': conf,
-                    'files': [str(f)[:512] for f in (l.get('files') or [])][:4]})
+                    'files': [str(f)[:512] for f in files][:4]})
         if len(out) == MAX_LESSONS:
             break
     return out
@@ -168,7 +170,10 @@ def merge_lessons(mem, new, sid):
     lessons auto-approve (memory_lessons_autoapprove) to cut manual review.
     Returns #added."""
     from .config import load_settings
-    auto = load_settings().get('memory_lessons_autoapprove', 0.8) or 0
+    try:
+        auto = float(load_settings().get('memory_lessons_autoapprove', 0.8) or 0)
+    except (TypeError, ValueError):
+        auto = 0
     existing = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     taken = {e.get('id') for e in mem.get('entities', [])}
     counter = mem.get('session_counter', 0)

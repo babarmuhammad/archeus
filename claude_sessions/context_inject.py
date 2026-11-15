@@ -7,6 +7,7 @@ length limit — the model reads the full file with its own tools)."""
 import os
 import subprocess
 
+from archeus.core.redact import redact
 from .paths import encode_component
 from . import store
 
@@ -66,7 +67,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
     for m in msgs:
         out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
         out.append('')
-        out.append(m['text'])
+        out.append(redact(m['text']))
         out.append('')
 
     ctx_path = os.path.join(project_path, CTX_FILE)

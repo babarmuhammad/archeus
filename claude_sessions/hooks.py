@@ -728,10 +728,29 @@ def _count(block):
     return sum(len(v) if isinstance(v, list) else 0 for v in (block or {}).values())
 
 
+def _obj(s, key):
+    """settings[key] when it is an object, else {}: a hand-edited list or string."""
+    v = s.get(key)
+    return v if isinstance(v, dict) else {}
+
+
+def _holds(s, event, *keys):
+    """Every block in *keys* is an object whose *event* value is a list or absent."""
+    for k in keys:
+        if k is None:
+            continue
+        block = s.get(k, {})
+        if not isinstance(block, dict) or not isinstance(block.get(event, []), list):
+            return False
+    return True
+
+
 def _entry_commands(entry):
     """All hook command strings inside one settings entry."""
-    return [str(h.get('command', ''))
-            for h in (entry.get('hooks') or []) if isinstance(h, dict)]
+    hs = entry.get('hooks') if isinstance(entry, dict) else None
+    if not isinstance(hs, list):
+        return []
+    return [str(h.get('command', '')) for h in hs if isinstance(h, dict)]
 
 
 # bundled hook scripts → friendly name (matcher/event alone can't tell them apart)
@@ -923,11 +942,13 @@ def hooks_menu(scope=None, cfgdir=None):
     """List configured hooks; insert templates; toggle/remove."""
     while True:
         s = _load(cfgdir)
-        hooks = s.get('hooks', {})
-        disabled = s.get('hooks_disabled', {})
+        hooks = _obj(s, 'hooks')
+        disabled = _obj(s, 'hooks_disabled')
         items = []
         for event, entries in hooks.items():
             for i, e in enumerate(entries if isinstance(entries, list) else []):
+                if not isinstance(e, dict):
+                    continue
                 m = e.get('matcher', '(any)')
                 label = _hook_label(e, event)
                 items.append((f"{_c.C_OK}●{_c.C_RESET} {event}  {_c.C_DIM}{m}{_c.C_RESET}"
@@ -935,6 +956,8 @@ def hooks_menu(scope=None, cfgdir=None):
                               f'on:{event}:{i}'))
         for event, entries in disabled.items():
             for i, e in enumerate(entries if isinstance(entries, list) else []):
+                if not isinstance(e, dict):
+                    continue
                 m = e.get('matcher', '(any)')
                 label = _hook_label(e, event)
                 items.append((f"{_c.C_DIM}○ {event}  {m}  {label} (disabled){_c.C_RESET}",
@@ -992,12 +1015,14 @@ def _add_template(cfgdir=None):
     done = []
     for name, d in targets:
         s = _load(d)
+        if not _holds(s, tpl['event'], *HOOK_STATE_KEYS):
+            continue
         block = s.setdefault('hooks', {}).setdefault(tpl['event'], [])
         want = _cmd_keys(tpl['entry'])
         # the disabled block counts: re-adding a hook the user turned OFF, as a
         # second enabled copy beside it, is the duplicate the GUI guard exists for
         if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS
-               for e in ((s.get(k) or {}).get(tpl['event']) or [])):
+               for e in (_obj(s, k).get(tpl['event']) or [])):
             continue
         block.append(tpl['entry'])
         if _save(s, d):
@@ -1157,20 +1182,22 @@ def _move_across(event, index, src_key, dst_key, cfgdir=None):
     if type(index) is not int:
         return False
     ref = _load(cfgdir)
-    entries = (ref.get(src_key) or {}).get(event) or []
+    entries = _obj(ref, src_key).get(event) or []
     idx = index
     if not isinstance(entries, list) or not 0 <= idx < len(entries):
         return False
     if cfgdir:
-        if _move(ref, event, idx, src_key, dst_key) is None:
+        if not _holds(ref, event, src_key, dst_key) or _move(ref, event, idx, src_key, dst_key) is None:
             return False
         return _save(ref, cfgdir)
     keys = _cmd_keys(entries[idx])
     moved = False
     for _name, d in account_dirs():
         s = _load(d)
-        for i, e in enumerate((s.get(src_key) or {}).get(event) or []):
-            if _cmd_keys(e) == keys:
+        if not _holds(s, event, src_key, dst_key):
+            continue
+        for i, e in enumerate(_obj(s, src_key).get(event) or []):
+            if _cmd_keys(e) == keys and (keys or e == entries[idx]):
                 _move(s, event, i, src_key, dst_key)
                 moved = _save(s, d) or moved
                 break
@@ -1210,19 +1237,24 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
         entry['matcher'] = matcher.strip()
     want = _cmd_keys(entry)
     targets = [(None, cfgdir)] if cfgdir else account_dirs()
-    wrote = False
+    wrote = malformed = False
     for _n, d in targets:
         s = _load(d)
+        if not _holds(s, event, *HOOK_STATE_KEYS):
+            malformed = True
+            continue
         # the disabled block counts too: adding a second enabled copy beside one
         # the user turned off is the duplicate the template guard already refuses
         if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS
-               for e in ((s.get(k) or {}).get(event) or [])):
+               for e in (_obj(s, k).get(event) or [])):
             continue
         s.setdefault('hooks', {}).setdefault(event, []).append(dict(entry))
         wrote = _save(s, d) or wrote
     if not wrote:
         if any(_unreadable(d) for _n, d in targets):
             return False, 'settings.json could not be read; nothing was written'
+        if malformed:
+            return False, 'settings.json has a %s block that is not a list; nothing was written' % event
         return False, 'that hook is already installed'
     if name or cat:
         set_label(event, want, name=name or None, cat=cat or None)

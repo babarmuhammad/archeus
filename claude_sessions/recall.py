@@ -538,7 +538,7 @@ def estimate_surfaces(project_path, proj_folder, settings):
                               'path': p})
     except OSError:
         pass
-    hook_on = bool(settings.get('memory_prompt_hook'))
+    hook_on = settings.get('memory_prompt_hook') is True
     return {'digest_tokens': tokens_estimate(digest) if digest else 0,
             'hook_budget': settings.get('memory_budget', 600) if hook_on else None,
             'rules': rules}

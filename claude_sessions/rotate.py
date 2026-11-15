@@ -161,7 +161,15 @@ def used_pct(cfgdir=None):
     for every haiku call.
     """
     from . import quota
-    return quota.worst_window(cfgdir)[0]
+    v = _figure(quota.worst_window(cfgdir)[0])
+    return 0.0 if v is None else v
+
+
+def _figure(v):
+    """A usage figure as a float, or None when it is text or NaN (unknown)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or math.isnan(v):
+        return None
+    return float(v)
 
 
 def spent(cfgdir=None):
@@ -434,8 +442,10 @@ def state():
         except Exception:
             signed_in = False
         pct, label, reset = quota.worst_window(rd)
+        pct = _figure(pct)
         rows.append({'name': name, 'dir': d, 'resolved': rd,
-                     'pct': round(pct, 1), 'window': label,
+                     'pct': round(pct, 1) if pct is not None and math.isfinite(pct) else 0.0,
+                     'window': label,
                      'resets': usage._fmt_reset(reset) if reset else '',
                      'enabled': is_enabled(rd), 'signed_in': signed_in,
                      'spent': spent(rd), 'live': _norm(rd) == _norm(live),

@@ -234,13 +234,14 @@ def _lines(evs, width):
         col = lv_col.get(lvl, _c.C_ERR)
         head = (f"  {_c.C_DIM}{_fmt_time(e.get('ts'))}{_c.C_RESET}  "
                 f"{col}{lvl.upper():<5}{_c.C_RESET} "
-                f"{_c.C_TITLE}{str(e.get('src') or '?')[:18]:<18}{_c.C_RESET} ")
-        out.append(head + render.trunc(str(e.get('msg') or ''), max(20, width - 42)))
+                f"{_c.C_TITLE}{render.clean(str(e.get('src') or '?'))[:18]:<18}{_c.C_RESET} ")
+        out.append(head + render.trunc(render.clean(str(e.get('msg') or '')), max(20, width - 42)))
         if e.get('proj'):
-            out.append(f"      {_c.C_DIM}{render.trunc(str(e['proj']), width - 10)}{_c.C_RESET}")
+            out.append(f"      {_c.C_DIM}{render.trunc(render.clean(str(e['proj'])), width - 10)}{_c.C_RESET}")
         for d in str(e.get('detail') or '').splitlines():
-            if d.strip():
-                out.append(f"      {_c.C_DIM}{render.trunc(d.strip(), width - 10)}{_c.C_RESET}")
+            d = render.clean(d).strip()
+            if d:
+                out.append(f"      {_c.C_DIM}{render.trunc(d, width - 10)}{_c.C_RESET}")
         out.append('')
     return out
 

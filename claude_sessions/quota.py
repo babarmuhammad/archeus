@@ -43,6 +43,7 @@ ACCOUNT_WINDOWS = ('session', 'weekly')
 _DECIDED_TTL = 900
 #: how long a limit error we actually SAW is trusted, independent of the poller
 _OBSERVED_TTL = 900
+_MAX_LATCH = 30 * 86400
 
 _observed = {}     # normalised cfgdir -> until_ts
 _decided = {}      # normalised cfgdir -> (choice, until_ts)
@@ -150,9 +151,9 @@ def _latch_get(key):
         until = float(e.get('until') or 0)
     except (TypeError, ValueError):
         return (0.0, False)
-    if not math.isfinite(until):
+    if not math.isfinite(until) or until > time.time() + _MAX_LATCH:
         return (0.0, False)
-    return (min(until, time.time() + _OBSERVED_TTL), bool(e.get('window')))
+    return (until, bool(e.get('window')))
 
 
 #: `_decided`, but across processes and keyed by SESSION rather than account.
@@ -217,7 +218,7 @@ def note_limit(cfgdir=None, window=True, ttl=None):
         # is the only pass it will ever get.
         now = time.time()
         d = {k: v for k, v in d.items()
-             if isinstance(v, dict) and (v.get('until') or 0) > now}
+             if isinstance(v, dict) and now < (v.get('until') or 0) <= now + _MAX_LATCH}
         d[key] = {'until': until, 'window': bool(window)}
         _c.write_json_atomic(latch_file(), d)
         _latch = (0.0, {})          # our own next read must see the write

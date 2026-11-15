@@ -212,7 +212,7 @@ def append_session_log(project_path, proj_folder, sid):
         from datetime import datetime
         stamp = datetime.now().strftime('%Y-%m-%d %H:%M')
         lines = [f"## {stamp} — {sid[:8]}",
-                 f"goal: {(preview or '?')[:160]}"]
+                 f"goal: {redact(preview or '?')[:160]}"]
         if files:
             lines.append("touched: " + ', '.join(p for p, _n in files))
         lines.append('')

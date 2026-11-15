@@ -76,12 +76,16 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
     return m, e
 
 
+_BLANK_FILLERS = frozenset('ᅟᅠㅤﾠ⠀')
+
+
 def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
     worker); this only records it (api-and-realtime §2). A mission's id names
     its thread (P19 S1)."""
     if not (isinstance(text, str)
-            and ''.join(c for c in text if unicodedata.category(c) != 'Cf').strip()):
+            and ''.join(c for c in text
+                        if unicodedata.category(c) != 'Cf' and c not in _BLANK_FILLERS).strip()):
         raise ValueError('a message has text')
     if conversation_id is None or conversation_id == 'primary':
         conversation_id = primary(tx, actor)

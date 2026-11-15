@@ -6,6 +6,7 @@ you switch the active one, and — the point — **launch a second account in a 
 terminal with one key** so both run at the same time.
 """
 
+import math
 import os
 import subprocess
 
@@ -44,9 +45,15 @@ def _accounts(s):
     return out
 
 
+def _roster(s):
+    """The dict rows of settings 'accounts'; a hand-edited null, string or stray entry is skipped."""
+    accts = s.get('accounts')
+    return [a for a in accts if isinstance(a, dict)] if isinstance(accts, list) else []
+
+
 def _claude_row(s, key):
     """The roster dict a menu key names: the name when unique, else the dir (see _homes_menu)."""
-    accts = [a for a in s.get('accounts', []) if isinstance(a, dict)]
+    accts = _roster(s)
     named = [a for a in accts if a.get('name') == key]
     if len(named) == 1:
         return named[0]
@@ -140,7 +147,7 @@ def _rotation_tag(d):
     try:
         pct = rotate.used_pct(d)
         out = '' if rotate.is_enabled(d) else f"  {_c.C_DIM}(out of rotation){_c.C_RESET}"
-        if not pct:
+        if not pct or not math.isfinite(pct):
             return out
         col = _c.C_ERR if rotate.spent(d) else _c.C_DIM
         return f"  {col}{pct:.0f}%{_c.C_RESET}{out}"
@@ -180,7 +187,8 @@ def _rotation_menu():
         for a in st['accounts']:
             mark = f"{_c.C_OK}✓{_c.C_RESET}" if a['enabled'] else '·'
             state = (f"{_c.C_ERR}spent{_c.C_RESET}" if a['spent']
-                     else '' if not a['signed_in'] else f"{_c.C_DIM}{a['pct']:.0f}%{_c.C_RESET}")
+                     else '' if not a['signed_in'] or not math.isfinite(a['pct'])
+                     else f"{_c.C_DIM}{a['pct']:.0f}%{_c.C_RESET}")
             live = f"  {_c.C_OK}(live){_c.C_RESET}" if a['live'] else ''
             items.append((f"{mark} {render.clean(a['name'])}  {state}{live}", 'acct:' + a['resolved']))
         items += [(f"{'─' * _c.W}", None), ('Back', 'back')]
@@ -201,10 +209,13 @@ def _rotation_menu():
             v = text_input('Switch away at what percent? (50-100)',
                            default=f"{st['threshold']:.0f}")
             try:
-                s['rotate_threshold'] = float(v)
+                t = float(v)
             except (TypeError, ValueError):
+                t = math.nan
+            if not math.isfinite(t):
                 flash('Not a number', ok=False, secs=1.4)
                 continue
+            s['rotate_threshold'] = t
             if not save_settings(s):
                 flash("Could not save settings", ok=False, secs=2)
         elif sel.startswith('acct:'):
@@ -212,7 +223,8 @@ def _rotation_menu():
             # compared through rotate's own normaliser, not `_resolved`: the
             # list is hand-editable and `~/.claude-work` and `C:\Users\…\
             # .claude-work` must be the same entry or a toggle adds a duplicate
-            off = [x for x in (s.get('rotate_disabled') or [])
+            raw = s.get('rotate_disabled')
+            off = [x for x in (raw if isinstance(raw, list) else [])
                    if isinstance(x, str) and rotate._norm(
                        _c.resolve_config_dir(x)) != rotate._norm(d)]
             if rotate.is_enabled(d):        # it was in — take it out
@@ -275,7 +287,7 @@ def _add_account(s, hid=None):
         flash(f"Could not create dir: {e}", ok=False, secs=2)
         return
     if claude:
-        accts = [a for a in s.get('accounts', []) if a.get('name') != name]
+        accts = [a for a in _roster(s) if a.get('name') != name]
         accts.append({'name': name, 'dir': d})
         s['accounts'] = accts
     else:
@@ -308,9 +320,10 @@ def _account_actions(s, name, hid=None, built_in=''):
     hid = harnesses.descriptor(hid)['id']
     claude = hid == harnesses.DEFAULT
     if claude:
-        row = _claude_row(s, name)
-        d = '' if name == 'default' else (row or {}).get('dir', '')
-        name = (row or {}).get('name', name)
+        # '' is the built-in row's key when an account is also named 'default' (_homes_menu)
+        row = None if name == '' else _claude_row(s, name)
+        d = (row or {}).get('dir', '')
+        name = (row or {}).get('name', name or 'default')
         removable = name != 'default'
     else:
         rows_h = harnesses.homes(hid)
@@ -349,7 +362,7 @@ def _account_actions(s, name, hid=None, built_in=''):
         new = text_input("New login name:", default=name)
         if not new or new == name:
             return
-        taken = ([a.get('name') for a in s.get('accounts', [])] + ['default']
+        taken = ([a.get('name') for a in _roster(s)] + ['default']
                  if claude else [n for n, _dd in harnesses.homes(hid)])
         if new in taken:
             flash(f"Name '{new}' already in use", ok=False, secs=1.8)
@@ -369,7 +382,7 @@ def _account_actions(s, name, hid=None, built_in=''):
         flash(f"Renamed '{name}' → '{new}' (its directory is unchanged)", secs=1.8)
     elif act == 'remove':
         if claude:
-            s['accounts'] = [a for a in s.get('accounts', []) if a is not row]
+            s['accounts'] = [a for a in _roster(s) if a is not row]
             if same_account_dir(d, s.get('claude_config_dir', '')):
                 s['claude_config_dir'] = ''
         else:

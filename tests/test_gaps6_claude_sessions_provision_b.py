@@ -62,6 +62,8 @@ def world(monkeypatch, tmp_path):
         w.copies.append((src, dst))
         if os.path.basename(src) in w.copy_fail:
             raise OSError('synthetic-denied')
+        with open(dst, 'wb') as f:
+            f.write(b'agent')
 
     def write_atomic(path, text, mode=None):
         w.md_writes.append((path, text))
@@ -149,7 +151,8 @@ def test_agent_source_is_the_fresh_reread_not_the_diff(world, tmp_path):
     world.state('acct', acct)
     world.state('src', str(tmp_path / 'src'), agents={'a.md': '/fresh/a.md'})
     done = p.apply(d=diff_of(row('acct', acct, agents=['a.md'])))
-    assert world.copies == [('/fresh/a.md', os.path.join(acct, 'agents', 'a.md'))]
+    assert [src for src, _dst in world.copies] == ['/fresh/a.md']
+    assert os.listdir(os.path.join(acct, 'agents')) == ['a.md']
     assert done == [('acct', 'agents', 'a.md', True)]
 
 
@@ -207,8 +210,8 @@ def test_agent_copy_failure_is_per_item_and_lands_in_the_selected_account(world,
     done = p.apply(d=diff_of(row('acct', acct, agents=['a.md', 'b.md'])))
     assert done == [('acct', 'agents', 'a.md: synthetic-denied', False),
                     ('acct', 'agents', 'b.md', True)]
-    assert world.copies == [('/src/a.md', os.path.join(acct, 'agents', 'a.md')),
-                            ('/src/b.md', os.path.join(acct, 'agents', 'b.md'))]
+    assert [src for src, _dst in world.copies] == ['/src/a.md', '/src/b.md']
+    assert os.listdir(os.path.join(acct, 'agents')) == ['b.md']
 
 
 def test_failed_skill_install_is_recorded_and_never_copied_elsewhere(world, tmp_path):

@@ -187,7 +187,7 @@ def summarize_transcript(transcript_path, root=''):
                     tail_error = bad
                     if bad:
                         tool_errors += 1
-                        last_error = _err_text(block.get('content'))[:120]
+                        last_error = redact(_err_text(block.get('content')))[:120]
     summary = redact(' '.join(clean(title or first_user or '').split()))
     if len(summary) > 120:
         summary = summary[:117] + '…'
@@ -280,8 +280,8 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     lines = ["## Recent work (archeus — last sessions)"]
     for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
-        files = e.get('files') or []
-        files = [files] if isinstance(files, str) else files if isinstance(files, list) else []
+        raw = e.get('files')
+        files = [f for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
         summ = e.get('summary') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
