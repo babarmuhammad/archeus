@@ -21,6 +21,7 @@ MISSION = SimpleNamespace(id='M1', project_id='P1', workspace_id='W1',
                           integration_base='B', integration_head='H')
 OK = SimpleNamespace(state='ok', parsed={'verdict': 'accept', 'risks': ['r']},
                      route_decision_id='RD', attempts=1, account_ref='a', usage=None)
+HOMES = SimpleNamespace(_key_rx=None, patterns=(), keys={})
 
 
 @pytest.fixture
@@ -50,7 +51,7 @@ def review(monkeypatch):
         s.log.append(('guarded', mid)), not s.guarded)[1])
     monkeypatch.setattr(optins, 'effective', lambda conn, account_id, project_id: (
         s.log.append(('opt', account_id, project_id)), [reviewer.RULES_OPT_IN] if s.ruled else [])[1])
-    monkeypatch.setattr(resources, 'bound_homes', lambda conn, live: 'HOMES')
+    monkeypatch.setattr(resources, 'bound_homes', lambda conn, live: HOMES)
     monkeypatch.setattr(reviewer, 'prompt', lambda conn, m, diff, homes, rules_lines=(): (
         s.log.append(('prompt', diff, homes, rules_lines)), 'PROMPT')[1])
     monkeypatch.setattr(reviewer, 'rules', lambda conn, m, md, homes: ('RULES', md))
@@ -72,7 +73,7 @@ def test_review_diff_withheld_when_guarded(review):
     unguarded one reads it between its base and head."""
     review.guarded = True
     review.w._review('M1')
-    assert ('prompt', None, 'HOMES', ('RULES', 'RULES')) in review.log
+    assert ('prompt', None, HOMES, ('RULES', 'RULES')) in review.log
     assert not [e for e in review.log if e[0] == 'numstat']
     review.log.clear()
     review.guarded = False
@@ -97,7 +98,7 @@ def test_review_rules_not_read_without_project_root(review):
     review.responses.append(OK)
     review.w._review('M1')
     assert not [e for e in review.log if e[0] == 'file']
-    assert ('prompt', 'NUM', 'HOMES', ('RULES', None)) in review.log
+    assert ('prompt', 'NUM', HOMES, ('RULES', None)) in review.log
 
 
 def test_review_guarded_prompt_says_withheld(review):

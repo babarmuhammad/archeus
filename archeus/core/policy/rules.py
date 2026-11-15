@@ -118,6 +118,15 @@ def _norm(s):
     return str(s).replace('\\', '/')
 
 
+def _clean(s):
+    """The one spelling of a path that containment and globbing both read: one
+    separator, no leading './', and no trailing dot in a segment (Windows drops it)."""
+    p = _norm(s)
+    while p.startswith('./'):
+        p = p[2:]
+    return re.sub(r'(?<=[^./])\.+(?=/|$)', '', p)      # a '..' segment stays visible
+
+
 def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
@@ -160,9 +169,7 @@ def inside(path, pattern):
     pat = _norm(pattern)
     if pat.startswith(WORKSPACE):
         pat = pat[len(WORKSPACE):].lstrip('/')
-    p = _norm(path)
-    while p.startswith('./'):
-        p = p[2:]
+    p = _clean(path)
     if not pat.endswith('**'):
         return p == pat
     base = pat[:-2].rstrip('/')
@@ -179,7 +186,7 @@ def _values(action, key):
     if key in ('environment', 'environments'):
         return None if action.environment in (None, '') else [action.environment]
     if key in ('path_glob', 'paths'):
-        return list(action.paths) if action.paths else None
+        return [_clean(p) for p in action.paths] if action.paths else None
     if key == 'command_glob':
         return [' '.join(action.argv)] if action.argv else None
     if key in ('branch_glob', 'branches'):
@@ -198,7 +205,7 @@ def matches(r, action):
     for key, want in (r.get('match') or {}).items():
         vals = _values(action, key)
         wants = want if isinstance(want, (list, tuple)) else [want]
-        if not vals or not wants:
+        if not vals or not wants or not all(isinstance(w, str) for w in wants):
             if r['decision'] in RESTRICTIVE:
                 continue
             return False
@@ -206,7 +213,8 @@ def matches(r, action):
             norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
-            ok = any(glob(w, v, loose=loose, fold=loose) for w in wants for v in vals)
+            hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
+            ok = any(hits) if loose else all(hits)
         if not ok:
             return False
     return True
