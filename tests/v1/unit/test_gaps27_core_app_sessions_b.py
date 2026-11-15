@@ -1,9 +1,8 @@
 """T-2193: probes of `archeus/core/application/sessions.py` against what the code
 and docs/architecture/p12-design-gate.md say it must do. Each entry names its lines:
 
-1. 256-291 resume: an account the user has since DISABLED still resumes (xfail,
-   strict: p12-design-gate §3 step 3 says "not disabled"; open_session and handoff
-   refuse it, resume does not).
+1. 256-291 resume: an account the user has since DISABLED is refused, as open_session
+   and handoff refuse it (pin; p12-design-gate §3 step 3 says "not disabled").
 2. 76-77 _vocabulary: a refused model is echoed once, %r-quoted, on one line (pin;
    reached by POST /v1/sessions, /resume and /handoff; server.translate redacts `why`).
 3. 142-146 close and 156-160 vanished: from LOST both are refused and nothing is
@@ -124,9 +123,6 @@ def world():
 
 # ── 1. resume and a disabled account ───────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='sessions.py:256-291 resume never checks the account '
-                   'is not DISABLED (open_session :97 and handoff :311 do; p12-design-gate '
-                   '§3 step 3 requires "not disabled")')
 def test_resume_refuses_an_account_the_user_has_since_disabled(world):
     """A user disables an account. A session that already runs on it must not be
     resumed on it: resume launches a terminal with that account's home, and
