@@ -84,11 +84,6 @@ def test_the_fake_key_used_here_is_masked_by_the_redactor():
     assert redact(text) != text
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/resources.py:99-100 and "
-                   ":113-114 pass the adapter's probe detail as the account transition reason, "
-                   "and infra/db/writer.py append() stores event payloads with no redaction "
-                   "(calls.py:37 redacts its reason); resources.py:783-785 builds the detail "
-                   "from the exception text, so a key in the message is persisted")
 @pytest.mark.parametrize('source', ['probe_detail', 'exception_text'])
 def test_a_secret_in_a_login_probe_is_not_persisted(db, actors, source):
     key = _fake_key()
@@ -105,10 +100,6 @@ def test_a_secret_in_a_login_probe_is_not_persisted(db, actors, source):
     assert key not in persisted
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/resources.py:132-137: a budget "
-                   "that is a list passes the measure loop, then entities.py:1538 calls .items() "
-                   "on it and raises AttributeError instead of the ValueError a clean refusal "
-                   "gives (resources.py:131 and :135 raise ValueError for the other bad inputs)")
 def test_a_budget_that_is_not_a_mapping_is_a_clean_refusal(db, actors):
     acc = account(db, actors)
     with pytest.raises(ValueError):
@@ -167,10 +158,5 @@ def test_a_usage_reading_that_is_not_a_finite_number_is_refused_and_stores_nothi
         assert rows.where(c, entities.UsageSnapshot, account_id=acc) == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/resources.py:145-158 "
-                   "set_mission_resources takes no expected_version, so a stale write silently "
-                   "replaces the mission's resource choices; set_resource_policy "
-                   "(resources.py:118-119) and the mission machine commands (commands.py:360-365) "
-                   "take one; routes.py:611 passes none")
 def test_setting_mission_resources_takes_an_expected_version():
     assert 'expected_version' in inspect.signature(resources.set_mission_resources).parameters
