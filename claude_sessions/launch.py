@@ -15,6 +15,8 @@ from .config import get_claude_exe, load_settings
 
 
 def _value(what, v):
+    if not isinstance(v, str) or '\x00' in v:
+        raise RuntimeError('%s %r is not a plain string; session not started' % (what, v))
     # Claude Code reads a value that starts with '-' as another option
     if v.startswith('-'):
         raise RuntimeError('%s %r starts with "-"; session not started' % (what, v))
@@ -55,7 +57,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     env.update(otel_env(settings))
     extra = read_extra_paths(proj_folder)
     if extra:
-        env['PATH'] = os.pathsep.join(extra + [env.get('PATH', '')])
+        env['PATH'] = os.pathsep.join(extra + ([env['PATH']] if env.get('PATH') else []))
 
     if choice == 'terminal':
         return None, env, proj_folder
@@ -78,6 +80,17 @@ def build_launch_command(path, encoded_name, choice, opts):
     _sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
     if _sp and os.path.isfile(_sp):
         opts.setdefault('system_prompt_file', _sp)
+    from .checkpoints import _PLAIN_SID
+    rid = None
+    if choice.startswith('resume:'):
+        rid = choice[7:]
+    elif choice.startswith('resume-named::'):
+        rid = choice[14:].split('::', 1)[0]
+    elif choice.startswith('fork:'):
+        rid = choice[5:]
+    if rid is not None and not _PLAIN_SID.match(rid):
+        raise RuntimeError(f'not a plain session id: {rid!r}')
+
     d = _harnesses.of(cfgdir)
     if d['id'] != _harnesses.DEFAULT:
         exe = _harnesses.exe(d['id'])
@@ -90,7 +103,7 @@ def build_launch_command(path, encoded_name, choice, opts):
         # are not Codex levels. `provider/id` stays: that is pi's own form.
         from .sessions import _is_anthropic_model
         m = opts.get('model') or ''
-        if '/' not in m and _is_anthropic_model(m):
+        if isinstance(m, str) and '/' not in m and _is_anthropic_model(m):
             opts['model'] = ''
         if opts.get('effort') not in d['efforts']:
             opts['effort'] = ''
@@ -104,17 +117,6 @@ def build_launch_command(path, encoded_name, choice, opts):
         env['MAX_THINKING_TOKENS'] = str(opts['max_thinking'])
     if opts.get('subagent_model'):
         env['CLAUDE_CODE_SUBAGENT_MODEL'] = str(opts['subagent_model'])
-
-    from .checkpoints import _PLAIN_SID
-    rid = None
-    if choice.startswith('resume:'):
-        rid = choice[7:]
-    elif choice.startswith('resume-named::'):
-        rid = choice[14:].split('::', 1)[0]
-    elif choice.startswith('fork:'):
-        rid = choice[5:]
-    if rid is not None and not _PLAIN_SID.match(rid):
-        raise RuntimeError(f'not a plain session id: {rid!r}')
 
     claude = get_claude_exe()
     if not claude:
@@ -148,7 +150,7 @@ def build_launch_command(path, encoded_name, choice, opts):
     # backend cannot resolve. Both used to be emitted and the right one won only
     # because Claude Code's parser takes the later occurrence.
     launch_model = provider_model or opts['model']
-    if launch_model:
+    if launch_model and (not isinstance(launch_model, str) or launch_model.strip()):
         args += ['--model', _value('model', launch_model)]
     # Which backend a session ran on is RECORDED, not inferred. _used_provider
     # reads it back off the transcript's model ids, which cannot tell an
@@ -188,7 +190,9 @@ def build_launch_command(path, encoded_name, choice, opts):
     # which retries a DIFFERENT free-tier model through archeus's own proxy;
     # this is Claude Code's own retry against the Anthropic API.
     fb = settings.get('launch_fallback_models') or []
-    fbs = [m for m in ([fb] if isinstance(fb, str) else fb) if m]
+    if isinstance(fb, str):
+        fb = [fb]
+    fbs = [m for m in fb if isinstance(m, str) and m] if isinstance(fb, list) else []
     if fbs:
         args += ['--fallback-model', ','.join(fbs)]
     if settings.get('launch_autocompact'):

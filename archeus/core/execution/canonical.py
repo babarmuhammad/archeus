@@ -329,7 +329,15 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
                        or _HELD_PROGRAM_CLASSES.get(program))
                 if cls:
                     target = program + ' ' + sub if (program, sub) in _HELD_SUBCOMMAND_CLASSES else program
-                    return ([Action(action_class=cls, target=target, argv=_stored_command(cmd, tool))], False), result
+                    rest = [t.text for t in tokens[2:]]
+                    if program == 'git' and sub in ('clone', 'fetch', 'pull', 'ls-remote', 'push') and (
+                            _fetch_runs(sub, rest)):
+                        return ([_unclassified(program, _stored_command(cmd, tool))], True), result
+                    argv = _stored_command(cmd, tool)
+                    if program == 'git' and sub == 'push' and _push_parts(rest, ctx.get('branch'))[2]:
+                        return ([Action(action_class=cls, target=target, argv=argv),
+                                 Action(action_class='destructive', target=target, argv=argv)], False), result
+                    return ([Action(action_class=cls, target=target, argv=argv)], False), result
         # Digest binds truncated input without retaining its unbounded representation.
         return ([_unclassified('command', _stored_command(cmd, tool))], True), result
     row = next(row for row in command_allowlist.ROWS if row.id == result.row_id)
@@ -352,6 +360,8 @@ def canonicalise(tool, tool_input, ctx):
 
 
 def _canonicalise(tool, tool_input, ctx):
+    if (tool in READ_TOOLS or tool in WRITE_TOOLS) and not isinstance(tool_input, dict):
+        return [_unclassified(str(tool))], True
     tool_input = tool_input if isinstance(tool_input, dict) else {'command': tool_input}
     # an input whose required field is missing, empty or not a string is one it
     # cannot parse: never a write on '.', a fetch with no host or str() of a list
@@ -843,6 +853,19 @@ def _git_split(args):
     return '', []
 
 
+def _push_parts(rest, branch):
+    """(remote, ref, destructive) of a git push's words. Destructive: it deletes a ref (`:main`,
+    --delete, --mirror) or forces one (--force, a -f in a single-dash word, a + before a ref)."""
+    pos = [a for a in rest if not a.startswith('-')]
+    remote = pos[0] if pos else 'origin'
+    ref = pos[1] if len(pos) > 1 else branch
+    deletes = bool(ref) and ref.startswith(':')
+    forced = any(_abbrev(a, ('force', 'delete', 'mirror')) or a.startswith('--force')
+                 or re.fullmatch(r'-[a-zA-Z]*[fd][a-zA-Z]*', a) for a in rest) or any(
+        a.startswith('+') for a in pos)
+    return remote, ref, deletes or forced
+
+
 def _git(args, argv, ctx):
     sub, rest = _git_split(args)
     actions = _git_actions(sub, rest, argv, ctx) if sub else None
@@ -862,20 +885,13 @@ def _git_actions(sub, rest, argv, ctx):
     if sub in ('clone', 'fetch', 'pull', 'ls-remote', 'push') and _fetch_runs(sub, rest):
         return None
     if sub == 'push':
-        pos = [a for a in rest if not a.startswith('-')]
-        remote = pos[0] if pos else 'origin'
-        ref = pos[1] if len(pos) > 1 else branch
-        deletes = bool(ref) and ref.startswith(':')          # `:main` deletes main
+        remote, ref, destructive = _push_parts(rest, branch)
         if ref and ':' in ref:
             ref = ref.split(':')[-1] or ref.split(':')[0]
         host = (ctx.get('remotes') or {}).get(remote) or host_of(remote)
         push = Action(action_class='git_push', target=remote, argv=argv, branch=ref, host=host,
                       chip_host=clear_host(remote))
-        # a force push: --force, a single-dash word holding f (-fu), or a + before a ref (+main)
-        forced = any(_abbrev(a, ('force', 'delete', 'mirror')) or a.startswith('--force')
-                     or re.fullmatch(r'-[a-zA-Z]*[fd][a-zA-Z]*', a) for a in rest) or any(
-            a.startswith('+') for a in pos)
-        if deletes or forced:
+        if destructive:
             return [push, Action(action_class='destructive', target='git push', argv=argv,
                                  branch=ref, host=host)]
         return [push]
