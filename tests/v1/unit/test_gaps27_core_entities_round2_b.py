@@ -8,30 +8,21 @@ control characters, a list-of-strings check that accepts a bare string, and the
 round trips through to_dict / from_dict. In-memory only: no I/O, no clock, no
 process, no network.
 
-Status key: OPEN = strict xfail, the source defect is still there; pass = a
-passing pin of correct behaviour. No source was edited, so nothing is FIXED here.
+T-2168 (P20): every tuple-typed field now refuses a non-list in Entity.__post_init__
+(one check; bare str, int and the like raise ValueError). Probes whose only callers
+already pass the right type (Ref.from_wire, bool(), float(), a process handle, a plan
+row, a schema-checked body) were deleted: ArtifactRecord.produced_by, Feedback.subject,
+Verification.independent, Execution.pressure and pid, Checkpoint.plan_version and
+Message.text, because the house rule is no validation for caller-bug-only inputs.
 
-Defects (strict xfail):
-  OPEN  entities.py:1322        Review: a bare str passes the list-of-strings check
-                                (iterates characters) and is stored as a str
-  OPEN  entities.py:1382        ArtifactRecord: produced_by that is not a Ref raises
-                                AttributeError, not ValueError
-  OPEN  entities.py:990, 995    Task: action_classes / capabilities_required that are
-                                not iterable raise TypeError from set()
-  OPEN  entities.py:679         Intent: target_refs not iterable raises TypeError
-  OPEN  entities.py:900         Plan: assumptions not iterable raises TypeError
-  OPEN  entities.py:812         Mission: success_criteria not iterable raises TypeError
+Status key: OPEN = strict xfail, the source defect is still there, owner decision
+pending; pass = a passing pin of correct behaviour.
+
+Open (strict xfail, owner decision pending):
   OPEN  entities.py:736         Mission.priority: no int check (docs: "integer");
                                 'high' and 1.5 accepted
   OPEN  entities.py:259/287/713 Workspace.name, Project.name, Mission.title: ESC, CR and
                                 LF accepted in single-line text fields
-  OPEN  entities.py:1334        Feedback.subject: no check, a str is accepted for a Ref
-  OPEN  entities.py:1232        Verification.independent: no bool check, 'no' accepted
-  OPEN  entities.py:1068        Execution.pressure: no finite check, NaN and True accepted
-                                (domain-model: a ratio)
-  OPEN  entities.py:1034        Execution.pid: no int check, True accepted
-  OPEN  entities.py:1196        Checkpoint.plan_version: no int check, True accepted
-  OPEN  entities.py:620         Message.text: no str check, 5 accepted
 
 Passing pins (correct edges, no mark):
   pass  entities.py:96-100      Action dict with a missing or extra key -> ValueError
@@ -60,6 +51,7 @@ Passing pins (correct edges, no mark):
   pass  entities.py:397-402     Meeting.held_at: None allowed, blank refused
   pass  entities.py:379         Idea.text: blank refused
   pass  entities.py:130-138,1418-1420  Identity, Person, ContextPackage: id of the right kind
+  pass  entities.py:87-90       tuple fields refuse a bare str or a non-iterable (T-2168)
 
 Owner questions (no test written, see report): an Execution whose ended_at precedes
 started_at is accepted (entities.py:1062-1063, no rule in domain-model.md); a Mission
@@ -93,19 +85,8 @@ def _task(**kw):
     return E.Task(id=_i('task'), plan_id=_i('plan'), mission_id=_i('mission'), **kw)
 
 
-def _execution(**kw):
-    return E.Execution(id=_i('execution'), task_id=_i('task'), mission_id=_i('mission'), **kw)
-
-
 def _review(**kw):
     return E.Review(id=_i('review'), mission_id=_i('mission'), reviewer='r', **kw)
-
-
-def _artifact_record(**kw):
-    kw.setdefault('artifact_id', 'a' * 64)
-    kw.setdefault('produced_by', Ref('execution', _i('execution')))
-    kw.setdefault('kind', 'report')
-    return E.ArtifactRecord(id=_i('artifact_record'), **kw)
 
 
 def _intent(**kw):
@@ -128,61 +109,47 @@ def _wire(obj):
     return type(obj).from_dict(json.loads(json.dumps(obj.to_dict())))
 
 
-# ── defects: strict xfail ───────────────────────────────────────────────────
+# ── list fields: a non-list is a ValueError (T-2168, Entity.__post_init__) ──
 
-@pytest.mark.xfail(strict=True, reason='entities.py:1322 — defect: a bare str passes the '
-                   'list-of-strings check (it iterates characters) and is stored as a str')
 def test_a_review_list_given_as_a_bare_string_is_refused_as_a_value_error():
     with pytest.raises(ValueError):
         _review(risks='abc')
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:1382 — defect: produced_by that is not a '
-                   'Ref raises AttributeError, not a ValueError')
-def test_an_artifact_record_produced_by_a_string_is_refused_as_a_value_error():
-    with pytest.raises(ValueError):
-        _artifact_record(produced_by='execution')
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:990 and 995 — defect: a non-iterable '
-                   'action_classes or capabilities_required raises TypeError from set()')
 @pytest.mark.parametrize('field', ['action_classes', 'capabilities_required'])
 def test_a_task_list_field_that_is_not_a_list_is_refused_as_a_value_error(field):
     with pytest.raises(ValueError):
         _task(**{field: 5})
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:679 — defect: target_refs that is not '
-                   'iterable raises TypeError, not a ValueError')
 def test_an_intent_target_refs_that_is_not_a_list_is_refused_as_a_value_error():
     with pytest.raises(ValueError):
         _intent(target_refs=5)
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:900 — defect: assumptions that is not '
-                   'iterable raises TypeError, not a ValueError')
 def test_a_plan_assumptions_that_is_not_a_list_is_refused_as_a_value_error():
     with pytest.raises(ValueError):
         _plan(assumptions=5)
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:812 — defect: success_criteria that is not '
-                   'iterable raises TypeError, not a ValueError')
 def test_a_mission_success_criteria_that_is_not_a_list_is_refused_as_a_value_error():
     with pytest.raises(ValueError):
         _mission(success_criteria=5)
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:736 — defect: Mission.priority has no int '
-                   'check (docs: "integer"); a str or a float is accepted')
+# ── open: owner decision pending ────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason='entities.py:736 — OPEN, owner decision pending: '
+                   'Mission.priority has no int check (docs say "integer"); a str or a float '
+                   'is accepted')
 @pytest.mark.parametrize('bad', ['high', 1.5], ids=['str', 'float'])
 def test_a_mission_priority_is_an_integer(bad):
     with pytest.raises(ValueError):
         _mission(priority=bad)
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:259, 287, 713 — defect: single-line '
-                   'name and title fields accept ESC, CR and LF')
+@pytest.mark.xfail(strict=True, reason='entities.py:259, 287, 713 — OPEN, owner decision '
+                   'pending: single-line name and title fields accept ESC, CR and LF')
 @pytest.mark.parametrize('build', [
     lambda: E.Workspace(id=_i('workspace'), name='x\x1b[2Jy'),
     lambda: E.Project(id=_i('project'), workspace_id=ids.GLOBAL_WORKSPACE, name='a\rb'),
@@ -191,50 +158,6 @@ def test_a_mission_priority_is_an_integer(bad):
 def test_a_single_line_name_or_title_refuses_control_characters(build):
     with pytest.raises(ValueError):
         build()
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:1334 — defect: Feedback.subject has no '
-                   'check, so a bare str is accepted where a Ref belongs')
-def test_feedback_subject_must_be_a_reference():
-    with pytest.raises(ValueError):
-        E.Feedback(id=_i('feedback'), subject='x', signal='positive')
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:1232 — defect: Verification.independent has '
-                   'no bool check; the string "no" is accepted')
-def test_a_verification_independent_flag_is_a_bool():
-    with pytest.raises(ValueError):
-        _verification(independent='no')
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:1068 — defect: Execution.pressure has no '
-                   'finite check; NaN and True are accepted (a ratio per domain-model)')
-@pytest.mark.parametrize('bad', [float('nan'), True], ids=['nan', 'bool'])
-def test_an_execution_pressure_is_a_finite_number(bad):
-    with pytest.raises(ValueError):
-        _execution(pressure=bad)
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:1034 — defect: Execution.pid has no int '
-                   'check; True is accepted as a process id')
-def test_an_execution_pid_is_a_plain_int():
-    with pytest.raises(ValueError):
-        _execution(pid=True)
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:1196 — defect: Checkpoint.plan_version has '
-                   'no int check; True is accepted')
-def test_a_checkpoint_plan_version_is_an_int():
-    with pytest.raises(ValueError):
-        E.Checkpoint(id=_i('checkpoint'), execution_id=_i('execution'), mission_id=_i('mission'),
-                     trigger='user', plan_version=True)
-
-
-@pytest.mark.xfail(strict=True, reason='entities.py:620 — defect: Message.text has no str check; '
-                   'an int is accepted')
-def test_a_message_text_is_a_string():
-    with pytest.raises(ValueError):
-        E.Message(id=_i('message'), conversation_id=_i('conversation'), author='user', text=5)
 
 
 # ── passing pins: correct edges ─────────────────────────────────────────────

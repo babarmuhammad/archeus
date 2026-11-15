@@ -102,6 +102,10 @@ class Entity:
         def bad(field, why):
             raise ValueError('%s.%s %s: %r' % (name, field, why, getattr(self, field)))
 
+        for f in fields(self):
+            if f.type is tuple and not isinstance(getattr(self, f.name), tuple):
+                bad(f.name, 'is not a list')
+
         if 'id' in {f.name for f in fields(self)}:
             if self._ID is not None:
                 if not ids.is_id(self.id, self._ID):
