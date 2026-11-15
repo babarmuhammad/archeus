@@ -5,7 +5,7 @@ Strict xfails name a source defect at file:line; plain tests pin behaviour that 
 and untested.
 
   mxc_cancel.py:128-129   xfail  a prior QUARANTINE is replaced by STILL_RUNNING on record when the run is still running
-  mxc_pins.py:60-63       xfail  a deeply nested pins file raises RecursionError past the PinError refusal
+  mxc_pins.py:60-63       fixed  a deeply nested pins file is refused with PinError, not RecursionError
   mxc_pins.py:60-62       pin    a BOM-prefixed pins file is refused as unreadable, never read
   mxc_outcome.py:128      pin    a report exactly MAX_AGE old is still inside the window
   mxc_outcome.py:115-120  pin    identity comparison is exact: no trimming, no case folding
@@ -73,8 +73,6 @@ def test_a_prior_quarantine_holds_when_the_run_is_still_running():
 
 # ── mxc_pins: refusals on a damaged file ─────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_pins.py:60-63 json.loads recursion '
-                   'error escapes the PinError refusal (only OSError and ValueError caught)')
 def test_a_deeply_nested_pins_file_is_refused_as_unreadable(tmp_path, monkeypatch):
     damaged = tmp_path / 'mxc_pins.json'
     damaged.write_bytes(b'[' * 100000)
