@@ -43,10 +43,6 @@ def test_a_non_finite_budget_stops_the_account_instead_of_being_skipped(value):
 
 
 @pytest.mark.parametrize('pct', [-40.0, float('-inf')], ids=['negative', 'minus_inf'])
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/routing/router.py:88-91 worst() keeps a negative window as a reading, "
-    "so the account is selected as if it had free capacity; claude_sessions/usage.py:112-114 "
-    "passes a negative provider percent through (only bool and non-finite are refused)"))
 def test_a_negative_window_is_not_a_reading_of_free_capacity(pct):
     d = R.route(task(), snap([harness('h')], [acct('acc_a', 'h', usage=pct)]))
     assert d['result'] != 'selected'
