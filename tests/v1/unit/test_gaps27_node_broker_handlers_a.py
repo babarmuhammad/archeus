@@ -5,15 +5,9 @@ deadline refusals 0, -0.5, '60', True, None, the empty and non-str identity fiel
 header-ceiling and split-key cases are already pinned there and are not repeated). Each
 probe names its source line.
 
-Strict xfails (source defects):
-X1 broker.py:308 and :310  a bool request ceiling is accepted: the check is
-                           isinstance(..., int), which admits bool, so max_requests=True
-                           issues a one-request grant. :313 already refuses bool with
-                           type(v) is int, so the intent is to refuse it.
-X2 broker.py:314           an infinite or bool deadline is accepted at issue. An infinite
-                           deadline never trips the stream and error-body checks at
-                           broker.py:579 and :599 (`> b.limits.deadline_s`), so the grant's
-                           response has no time bound.
+Two source defects found by these probes are fixed in Broker.issue(): a bool request
+ceiling is refused (type(v) is int), and an infinite or bool deadline is refused
+(attest._finite).
 
 Fakes only: an in-memory transport, a scripted upstream send, a resolver lambda and
 io.BytesIO for the pipe. No socket, pipe, process or network is opened, and no path or
@@ -147,9 +141,6 @@ def test_a_nan_deadline_is_refused_at_issue(world):
     assert world.t.created == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'broker.py:308 and broker.py:310: max_requests=True passes isinstance(..., int), so a bool '
-    'ceiling (one request) is issued; broker.py:313 already refuses bool with type(v) is int'))
 @pytest.mark.parametrize('where', ['core', 'binding'])
 def test_a_bool_request_ceiling_is_refused_at_issue(where):
     if where == 'core':
@@ -164,10 +155,6 @@ def test_a_bool_request_ceiling_is_refused_at_issue(where):
     assert w.t.created == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'broker.py:314: isinstance(deadline_s, (int, float)) and > 0 admits an infinite and a bool '
-    'deadline; an infinite deadline never trips the checks at broker.py:579 and :599, so the '
-    'grant response has no time bound'))
 @pytest.mark.parametrize('deadline', [math.inf, True])
 def test_an_infinite_or_bool_deadline_is_refused_at_issue(world, deadline):
     with pytest.raises(B.Refused) as refused:
