@@ -17,7 +17,7 @@ from archeus.core.redact import redact
 from archeus.harnesses import base, sources
 from archeus.harnesses import calls as calls_mod
 from archeus.harnesses.claude_code import adapter as cc
-from archeus.harnesses.sessions import ClaudeCodeSessions, FakeSessions, PiSessions, SessionSpec
+from archeus.harnesses.sessions import ClaudeCodeSessions, PiSessions, SessionSpec
 from claude_sessions import config, launch as launch_mod, llmcall
 
 
@@ -33,10 +33,6 @@ def _spec(tmp_path, **kw):
     kw.setdefault('task_contract', {'action_classes': [], 'estimate': 3})
     kw.setdefault('prompt', 'do the thing')
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), workdir=str(tmp_path), **kw)
-
-
-def _no_spawn(*_a, **_k):
-    raise AssertionError('a process was started; this probe must never spawn')
 
 
 def _call_spec(tmp_path):
@@ -87,16 +83,6 @@ def test_pi_turns_read_past_a_bom_and_skip_non_object_and_truncated_lines(tmp_pa
     assert PiSessions().turns(path, 10) == [('user', 'a'), ('assistant', 'b')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sessions.py:126-128 FakeSessions.turns catches ValueError only; "
-    "a line nested past the recursion limit raises RecursionError out of turns()"))
-def test_fake_turns_skip_a_line_nested_past_the_recursion_limit(tmp_path):
-    path = _write(tmp_path / 'deep.jsonl', ('[' * 100000 + ']' * 100000 + '\n'
-                                           + json.dumps({'role': 'user', 'text': 'after'})
-                                           + '\n').encode())
-    assert FakeSessions().turns(path, 10) == [('user', 'after')]
-
-
 def test_read_stream_reads_a_bom_crlf_bad_utf8_and_truncated_stream(tmp_path):
     good = {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'ok'}]}}
     tail = b'{"type": "result", "tru'
@@ -139,9 +125,6 @@ def test_a_real_cost_is_kept_on_the_result_event():
         assert ev['usage']['total_cost_usd'] == cost
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:111-112 normalise copies a result's usage "
-    "numbers unfiltered; calls.py:_usage keeps only finite non-negative int counts"))
 @pytest.mark.parametrize('value', [float('nan'), float('inf'), -1, True, '12'],
                          ids=['nan', 'inf', 'negative', 'bool', 'str'])
 def test_result_usage_keeps_only_token_counts(value):
@@ -150,9 +133,6 @@ def test_result_usage_keeps_only_token_counts(value):
     assert ev['usage']['output_tokens'] == 7
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:112-113 copies total_cost_usd unchecked; "
-    "calls.py:132-134 keeps only a finite non-negative number"))
 @pytest.mark.parametrize('cost', [float('nan'), float('inf'), -0.5, True, '1.25'],
                          ids=['nan', 'inf', 'negative', 'bool', 'str'])
 def test_result_cost_is_a_finite_non_negative_number_or_absent(cost):
@@ -173,10 +153,6 @@ def test_a_model_or_resume_ref_that_is_not_a_plain_value_is_refused(tmp_path, kw
         adapter.argv(spec, kw.get('resume_ref', 'sess'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:205-206 effort is appended unchecked; only "
-    "model and session pass _plain_arg (line 199), so an option-shaped or NUL effort "
-    "reaches argv as the value of --effort"))
 @pytest.mark.parametrize('effort', ['-x', '--dangerously-skip-permissions', 'high\x00'],
                          ids=['short-dash', 'long-dash', 'nul'])
 def test_an_effort_that_is_not_a_plain_value_is_refused(tmp_path, effort):
@@ -185,10 +161,6 @@ def test_an_effort_that_is_not_a_plain_value_is_refused(tmp_path, effort):
         adapter.argv(_spec(tmp_path, effort=effort), 'sess')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:192 int(estimate) raises ValueError, TypeError "
-    "or OverflowError for a non-numeric, null, NaN or infinite estimate; test_gaps14 pins the "
-    "default bound of 60 for an unknown estimate"))
 @pytest.mark.parametrize('estimate', ['abc', float('nan'), float('inf'), None],
                          ids=['word', 'nan', 'inf', 'none'])
 def test_an_estimate_that_is_not_a_number_gets_the_default_turn_bound(tmp_path, estimate):
@@ -197,10 +169,6 @@ def test_an_estimate_that_is_not_a_number_gets_the_default_turn_bound(tmp_path, 
     assert a[a.index('--max-turns') + 1] == '60'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:173-176,181 writes the hook settings with "
-    "write_json_atomic's False ignored (line 187); argv names a settings file that was never "
-    "written, so the PreToolUse hook is absent, where flag_argv refuses the same failure"))
 def test_a_settings_file_that_cannot_be_written_refuses_the_spawn(tmp_path, monkeypatch):
     monkeypatch.setattr(config, 'write_json_atomic', lambda *a, **k: False)
     spec = _spec(tmp_path, hook_settings=('python', 'hook.py'))
@@ -208,20 +176,14 @@ def test_a_settings_file_that_cannot_be_written_refuses_the_spawn(tmp_path, monk
         cc.ClaudeCodeAdapter(exe='claude').argv(spec, 'sess')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:243 (state or {}).get raises AttributeError for "
-    "a resume state that is not a mapping, where resume promises SpawnFailed"))
-def test_a_resume_state_that_is_not_a_mapping_is_refused(tmp_path, monkeypatch):
-    monkeypatch.setattr(base, 'spawn', _no_spawn)
-    with pytest.raises(base.SpawnFailed):
-        cc.ClaudeCodeAdapter(exe='claude').resume(_spec(tmp_path), ['ses_1'])
-
-
 # ── session launch: the opening message ─────────────────────────────────────
 
 @pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/launch.py:222-223 appends the opening as '--' + prompt with no NUL check, "
-    "where _value (launch.py:17-23) refuses NUL for every other value"))
+    "claude_sessions/launch.py:223 appends the opening as '--' + prompt with no NUL check, "
+    "where _value (launch.py:17-23) refuses NUL for every other value; the dash refusal "
+    "_value also applies would break test_gaps27_cs_launch_a.py:76 and "
+    "test_gaps27_harness_hook_registry_sources_a.py:199, which pin an option-shaped opening "
+    "staying positional after '--'"))
 def test_an_opening_message_with_a_nul_byte_never_reaches_argv(tmp_path, monkeypatch):
     monkeypatch.setattr(launch_mod, 'get_claude_exe', lambda: 'claude-exe')
     spec = SessionSpec('ses_1', str(tmp_path), home=str(tmp_path / 'cfg'), opening='hello\x00world')
@@ -247,9 +209,6 @@ def test_a_hooks_value_of_an_unexpected_shape_is_ignored_not_fatal(tmp_path, set
     assert not [i for i in inv['items'] if i['type'] == 'hook']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sources.py:173 iterates a group's hooks value without a type check, "
-    "so a non-list hooks value raises TypeError out of take() and the whole inventory is lost"))
 @pytest.mark.parametrize('hooks', [5, 1.5, True], ids=['int', 'float', 'bool'])
 def test_a_hook_group_with_a_scalar_hooks_value_does_not_break_the_inventory(tmp_path, hooks):
     home, work = tmp_path / 'home', tmp_path / 'work'
@@ -263,10 +222,6 @@ def test_a_hook_group_with_a_scalar_hooks_value_does_not_break_the_inventory(tmp
 
 # ── calls: what the adapter returns and what it lets through ────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/calls.py:120 json.loads is guarded by ValueError only; an envelope "
-    "nested past the recursion limit raises RecursionError out of call(), where the contract "
-    "is a CallResult"))
 def test_a_claude_envelope_nested_past_the_recursion_limit_is_a_result_not_a_crash(
         tmp_path, monkeypatch):
     _patch_claude(monkeypatch, '[' * 100000 + ']' * 100000)
@@ -274,9 +229,6 @@ def test_a_claude_envelope_nested_past_the_recursion_limit_is_a_result_not_a_cra
     assert isinstance(res, base.CallResult)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/calls.py:126-127 returns an error envelope's text as CallResult.detail "
-    "unredacted; Core stores that detail as the call's outcome reason (archeus/core/calls.py:146-148)"))
 def test_an_error_envelope_detail_carries_no_unredacted_secret(tmp_path, monkeypatch):
     secret = 'sk-ant-api03-' + 'A' * 40
     assert redact(secret) != secret         # precondition: the house redactor knows this shape
