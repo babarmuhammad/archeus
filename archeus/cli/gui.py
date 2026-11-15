@@ -44,6 +44,10 @@ ESTOPPED = 'Emergency stop: every execution was stopped'
 CANNOT_START = '%s cannot start a process; Archeus tries again in 5 minutes'
 
 
+def _object(x):
+    return x if isinstance(x, dict) else {}
+
+
 def notice(event):
     """What the tray says for one event, or None (p21-design-gate D1): an
     approval request and an e-stop, named by their kind, and a harness's start
@@ -51,10 +55,10 @@ def notice(event):
     if event['type'] == 'core.estopped':
         return ESTOPPED
     if event['type'] == 'approval.requested':
-        kind = (event.get('payload') or {}).get('kind')
+        kind = _object(event.get('payload')).get('kind')
         kind = kind if isinstance(kind, str) else None
         return 'A %s waits for your decision' % APPROVAL_WORDS.get(kind, 'request')
-    if event['type'] == 'harness.state_changed' and (event.get('payload') or {}).get(
+    if event['type'] == 'harness.state_changed' and _object(event.get('payload')).get(
             'breaker') == 'open':
         return CANNOT_START % event['subject']['id']
     return None
@@ -133,10 +137,11 @@ def _credential(info):
         return None
     local = client.Core(info['port'], token)
     try:
-        code = local.post(endpoints.launch_code(), {'scopes': SHELL_SCOPES,
-                                                     'supersede': SHELL_NAME}).get('code')
-        out = local.post(endpoints.launch_redeem(),
-                         {'code': code, 'platform': 'desktop', 'name': SHELL_NAME}) if code else {}
+        code = _object(local.post(endpoints.launch_code(), {'scopes': SHELL_SCOPES,
+                                                             'supersede': SHELL_NAME})).get('code')
+        out = _object(local.post(endpoints.launch_redeem(),
+                                 {'code': code, 'platform': 'desktop', 'name': SHELL_NAME})) \
+            if code else {}
     except client.CoreError:
         return None
     token = out.get('token')
@@ -179,6 +184,8 @@ class Shell:
             out = self._own.post(endpoints.pause_all(), {'idempotency_key': os.urandom(16).hex()})
         except client.CoreError as e:
             return NOT_RUNNING if e.status == 0 else sync.explain(e.refusal())
+        if not isinstance(out, dict):
+            return 'Core did not answer'
         n = len(out.get('missions', []))
         return 'Paused %d running mission%s' % (n, '' if n == 1 else 's') if n else \
             'Nothing was running'
@@ -188,7 +195,7 @@ class Shell:
         Read when the tray menu opens and when the window hides: no timer."""
         from .tui import client
         try:
-            return self._own.get(endpoints.attention_items())[0].get('count')
+            return _object(self._own.get(endpoints.attention_items())[0]).get('count')
         except client.CoreError:
             return None
 
@@ -200,9 +207,12 @@ class Shell:
         try:
             if after is None:
                 return self._own.get(endpoints.events(limit=1))[1], []
-            events = self._own.get(endpoints.events(after=after, limit=500))[0]['events']
+            body = self._own.get(endpoints.events(after=after, limit=500))[0]
         except client.CoreError as e:
             return self.notices(None) if e.status == 410 and after is not None else (after, [])
+        if not isinstance(body, dict):
+            return after, []
+        events = body['events']
         said = [s for s in map(notice, events) if s]
         return (events[-1]['seq'] if events else after), said
 
