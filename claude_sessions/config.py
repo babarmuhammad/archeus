@@ -871,6 +871,12 @@ def save_settings(s):
 # and the CLAUDE_CONFIG_DIR env handed to claude.exe at launch, so the
 # whole tool works against one account/config dir at a time.
 
+def _absolute(path):
+    """An absolute spelling is kept as typed; a relative one is resolved against
+    the working directory, so the result never depends on where it is read."""
+    return path if os.path.isabs(path) else os.path.abspath(path)
+
+
 def get_config_dir():
     """Resolve the active config dir. Env > setting > default ~/.claude.
 
@@ -904,12 +910,6 @@ def global_claude_md_for(cfgdir=None):
     writes by monkeypatching it.
     """
     return os.path.join(cfgdir, 'CLAUDE.md') if cfgdir else global_claude_md
-
-
-def _absolute(path):
-    """An absolute spelling is kept as typed; a relative one is resolved against
-    the working directory, so the result never depends on where it is read."""
-    return path if os.path.isabs(path) else os.path.abspath(path)
 
 
 def named_dirs(default_name, default_dir, entries):

@@ -331,3 +331,16 @@ def test_a_percent_name_pair_in_the_install_path_is_not_left_for_cmd_to_expand(a
     assert hooks.install_memory_hook(cfgdir=acct) is True
     cmd = _cmds(acct, 'UserPromptSubmit')[0]
     assert not re.search(r'%[A-Za-z_][A-Za-z0-9_]*%', cmd), cmd
+
+
+def test_config_imports_with_a_claude_config_dir_override(tmp_path):
+    """config.py computes config_dir at import, so every helper get_config_dir
+    calls must already be defined there; a set CLAUDE_CONFIG_DIR exercises that path."""
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    env = dict(os.environ, CLAUDE_CONFIG_DIR=str(tmp_path / "cfg"), PYTHONPATH=root)
+    r = subprocess.run([sys.executable, "-c", "import claude_sessions.config as c; print(c.config_dir)"],
+                       env=env, capture_output=True, text=True, cwd=str(tmp_path),
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == str(tmp_path / "cfg")
