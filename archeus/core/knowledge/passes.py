@@ -282,7 +282,8 @@ class Passes:
             reviews = [r.entity for r in rows.where(conn, entities.Review, mission_id=mission_id)]
             return m, plans, execs, verif, reviews, resources.bound_homes(conn, self.db.writer.live)
         m, plans, execs, verif, reviews, homes = self._read(facts)
-        found = ['Review finding (%s): %s' % (f, scrub_text(redact(x), homes)[:FINDING_CHARS])
+        found = ['Review finding (%s): %s' % (f, ' '.join(
+                     scrub_text(redact(x), homes)[:FINDING_CHARS].splitlines()))
                  for r in reviews for f in FINDING_LISTS for x in getattr(r, f)][:FINDINGS_MAX]
         lines = ['Mission: %s' % m.title, 'Objective: %s' % m.objective,
                  'Ended as: %s' % m.state]
