@@ -11,6 +11,7 @@ history, retraction keeps the row, and purge keeps a tombstone.
 """
 
 import re
+import unicodedata
 from datetime import datetime
 
 from ..domain import entities, ids
@@ -33,7 +34,7 @@ REPLACED = 'replaced before it was confirmed'
 def key(title):
     """The identity two items share when they are the same claim: the title,
     casefolded, whitespace collapsed. Equality, never similarity."""
-    return ' '.join(title.casefold().split())
+    return ' '.join(unicodedata.normalize('NFC', title.casefold()).split())
 
 
 def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None):

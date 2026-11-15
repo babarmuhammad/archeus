@@ -41,6 +41,12 @@ def _order(r):
     return (-_depth(r), -R.STRICTNESS[r['decision']], r['id'])
 
 
+def _outside(r):
+    """A violated boundary's answer: its `outside` if that is ASK or DENY, else ASK.
+    A stored or replayed row can carry ALLOW here; a violation never answers it."""
+    return r['outside'] if r['outside'] in R.RESTRICTIVE else 'ASK'
+
+
 def _on_chain(r, chain):
     level = r['scope_level']
     if level == 'GLOBAL' or r['source'] == 'profile':
@@ -101,8 +107,8 @@ def _one(action, cls, ctx):
                                                                     for r in bounded]
         if violated:
             # only a rule whose boundary was broken answers with its `outside`
-            worst = max(violated, key=lambda r: R.STRICTNESS[r['outside']])
-            decision, deciding = worst['outside'], worst
+            worst = max(violated, key=lambda r: R.STRICTNESS[_outside(r)])
+            decision, deciding = _outside(worst), worst
     why = '%s %s: %s' % (decision, cls, '; '.join(
         '%s (%s, %s%s)' % (r['id'], r['decision'], r['scope_level'],
                            ', locked' if r['locked'] else '') for r in effective))

@@ -192,6 +192,8 @@ def _model(c, req, snap):
         return 'offers no model it can run%s' % (' (%s)' % note if note else '')
     offers = {m['id']: m for m in _offers(c)}
     need, ctx = req.get('min_model_tier'), req.get('min_context_window')
+    if need and need not in TIERS:
+        return 'requirement tier %s is not a known tier' % need
     low = _lowered(c, req, need)
     if low != need:
         c['lowered_to'] = need = low
@@ -244,8 +246,10 @@ def _enforcement(c, req, snap):
         if d == 'ALLOW':
             continue
         bs = i['boundary']
-        if mode == 'sandbox' and d == 'ALLOW_WITHIN_BOUNDARY' and (bs or isinstance(bs, list))                 and all(set(b) <= set(SANDBOX_KEYS) for b in (bs if isinstance(bs, list) else [bs])
-                        if b):
+        parts = bs if isinstance(bs, list) else [bs]
+        # an absent entry holds nothing, but a list of only absent entries is no boundary (as None is not)
+        if mode == 'sandbox' and d == 'ALLOW_WITHIN_BOUNDARY' and (any(parts) or bs == []) \
+                and all(set(b) <= set(SANDBOX_KEYS) for b in parts if b):
             continue
         return 'cannot enforce %s %s (enforcement: %s)' % (d, i['class'], mode)
     return None
@@ -259,10 +263,10 @@ def _terms(c, req, snap):
     if t.get('headless', 'unknown') != 'permitted':
         return ('provider terms %s (ADR-0021): no real call until you permit automated '
                 'headless use' % t.get('headless', 'unknown'))
-    if a.get('registered') and a.get('auth_kind') == 'subscription_oauth' \
+    if _registered(a) and a.get('auth_kind') == 'subscription_oauth' \
             and t.get('rotation', 'unknown') != 'permitted':
         subs = [x for x in snap.get('accounts') or ()
-                if x['harness'] == h['id'] and x.get('registered')
+                if x['harness'] == h['id'] and _registered(x)
                 and x.get('auth_kind') == 'subscription_oauth']
         first = min(subs, key=lambda x: ((x.get('policy') or {}).get('priority', _LAST), x['id']))
         if first['id'] != a['id']:
@@ -328,7 +332,7 @@ def _breaker(c, req, snap):
     """O7 (T-106): a harness whose breaker is open is not a candidate; half-open
     lets this one task try."""
     b = c['_h'].get('breaker')
-    if b and b['state'] == 'open':
+    if b and str(b['state']).casefold() == 'open':
         return 'cannot start: %s' % (b.get('error') or 'no reason recorded')
     return None
 
@@ -337,7 +341,7 @@ def _health(c, req, snap):
     a = c['_a']
     if not a:
         return 'no account to run on'
-    if not a.get('registered'):
+    if not _registered(a):
         return a.get('why_not') or None
     if a['health'] not in ROUTABLE:
         raw = worst(a.get('usage'), penalty=False)
@@ -349,17 +353,25 @@ def _health(c, req, snap):
     return None
 
 
+def _registered(a):
+    """A missing `registered` counts as registered, so the stricter checks apply; no account
+    (a harness's own, an empty candidate) is not."""
+    return bool(a) and a.get('registered', True)
+
+
 def _allocation(c, req, snap):
     a = c['_a']
-    if not a.get('registered'):
+    if not _registered(a):
         return None             # no ResourcePolicy: its harness governs its own account
     p, usage = a['policy'], a.get('usage')
+    if not isinstance(p.get('allocation_pct'), (int, float)):
+        return 'allocation_pct is not a number'
     c['ceiling'] = cap = ceiling(p, req['subject'])
     w = worst(usage)
     budgets = p.get('budgets') or {}
     if w is not None:
         c['usage'] = w
-        bump = PROJECTED.get(req.get('size'), 0)
+        bump = PROJECTED.get(str(req.get('size') or '').upper(), 0)
         c['constrained'] = w >= cap - NEAR
         if w + bump >= cap:
             c['fallbackable'] = True
@@ -396,7 +408,8 @@ def _budgets(budgets, a):
     declared = a.get('usage_measures')      # None: a snapshot recorded before AP-1
     over, unknown = [], []
     for k in sorted(budgets):
-        if led[_LEDGER[k]] >= budgets[k]:
+        v = budgets[k]
+        if v != v or abs(v) == float('inf') or led[_LEDGER[k]] >= v:
             over.append(k)
             continue
         m = BUDGET_MEASURES[k]

@@ -81,6 +81,8 @@ def suggest(prompt, agents):
         return []
     scored = []
     for a in agents:
+        if not isinstance(a, dict):
+            continue
         keys = {str(k).lower() for k in (a.get('keywords') or [])}
         hit = want & keys
         if len(hit) >= _MIN_HITS:
