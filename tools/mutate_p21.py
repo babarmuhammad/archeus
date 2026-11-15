@@ -244,7 +244,7 @@ MUTATIONS = [
      [D + '::test_a_finished_day_gets_its_figures_once']),
     ('Z43', 'doctor opens the database with a connection that can checkpoint it', [(DR,
      "        conn = connection.inspect(path)",
-     "        conn = connection.connect(path, readonly=True)")],
+     "        conn = connection.connect(path)")],
      [D + '::test_doctor_leaves_a_wal_core_crashed_out_of_to_core']),
     ('Z44', 'doctor creates the database it was asked to look at', [(DR,
      "    if not os.path.isfile(path):",

@@ -8,6 +8,7 @@ from datetime import datetime
 
 from .config import C_RESET, C_DIM, C_BOLD, C_ACCENT, C_OK
 from .config import open_in_editor
+from archeus.core.redact import redact
 from .sessions import load_name
 from . import store
 from . import render
@@ -172,7 +173,7 @@ def view_transcript(proj_folder, sid, project_name, project_path):
         else:
             lines.append(f"{C_OK}▸ Claude{C_RESET}{ts}")
         for para in m['text'].split('\n'):
-            wrapped = textwrap.wrap(para, width) or ['']
+            wrapped = textwrap.wrap(render.clean(para), width) or ['']
             lines.extend(wrapped)
         lines.append('')
 
@@ -219,7 +220,7 @@ def export_transcript(proj_folder, sid, project_path):
     for m in msgs:
         out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
         out.append('')
-        out.append(m['text'])
+        out.append(redact(m['text']))
         out.append('')
 
     target_dir = project_path if (project_path and os.path.isdir(project_path)
@@ -229,13 +230,18 @@ def export_transcript(proj_folder, sid, project_path):
     for fpath in [base + '.md', f'{base}-{stamp}.md'] + [f'{base}-{stamp}-{n}.md' for n in range(2, 100)]:
         try:
             # 'x' creates or fails: an existing export is never overwritten
-            with open(fpath, 'x', encoding='utf-8') as f:
-                f.write('\n'.join(out) + '\n')
-            break
+            f = open(fpath, 'x', encoding='utf-8')
         except FileExistsError:
             continue
         except Exception as e:
             return False, f"Export failed: {e}"
+        try:
+            with f:
+                f.write('\n'.join(out) + '\n')
+        except Exception as e:
+            os.remove(fpath)
+            return False, f"Export failed: {e}"
+        break
     else:
         return False, 'Export failed: every file name is taken'
     open_in_editor(fpath)
