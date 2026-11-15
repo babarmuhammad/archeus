@@ -2081,8 +2081,8 @@ def api_memory_toggles(q, body):
     s = load_settings()
     proj = (s.get('project_defaults') or {}).get(enc) or {}
     return {'ok': True,
-            'hook_on': bool(proj.get('memory_hook', s.get('memory_prompt_hook', False))),
-            'rules_on': bool(s.get('memory_rules', True)),
+            'hook_on': proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True,
+            'rules_on': s.get('memory_rules', True) is True,
             'budget': s.get('memory_budget', 600),
             'installed': hooks.across_accounts(hooks.memory_hook_installed)}
 
@@ -2587,7 +2587,7 @@ def api_memory_auto_get(q, body):
     pd = load_settings().get('project_defaults') or {}
     projs = []
     for p in gui.list_projects():
-        auto = bool((pd.get(p['encoded']) or {}).get('auto_memory'))
+        auto = (pd.get(p['encoded']) or {}).get('auto_memory') is True
         running = False
         try:
             running = memory.scan_lock_status(p['path']) is not None
