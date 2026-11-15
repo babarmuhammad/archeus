@@ -5,10 +5,7 @@ values built from them.
 Every home is a tmp_path directory. The codex and pi binaries are faked by
 replacing `harnesses.exe` and `proc.run`; no process is spawned.
 
-Strict xfails name the source line that disagrees with the premise in the
-probe's docstring. Pins that already hold are left unmarked.
 """
-
 import json
 import os
 import sqlite3
@@ -108,7 +105,6 @@ def test_invalid_utf8_inside_a_message_does_not_stop_the_turn_count(home):
 
 # ── codex rollout and index ──────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="codex.py:466 int(mins) catches TypeError and ValueError only, so Infinity raises OverflowError out of rate_limits")
 def test_rate_limits_infinite_window_length_does_not_raise(home):
     """codex.py:465-466: `int(mins)` catches TypeError and ValueError only, so a
     window_minutes of Infinity (which Python's json accepts) raises
@@ -118,7 +114,6 @@ def test_rate_limits_infinite_window_length_does_not_raise(home):
     assert [w[1] for w in out] == [10.0]
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:457-458 float(True) is 1.0, so a boolean used_percent reads as 1% used")
 def test_rate_limits_boolean_percent_is_not_a_reading(home):
     """A JSON true is not a percentage. The window carries no number and must
     be dropped, not drawn as 1% used."""
@@ -126,7 +121,6 @@ def test_rate_limits_boolean_percent_is_not_a_reading(home):
     assert codex.rate_limits(home) == []
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:259-263 _tok turns a bool token count into 1 via int(float(True))")
 def test_boolean_token_count_is_not_a_token(home):
     s = _stats()
     codex.fold({'type': 'event_msg', 'payload': {'type': 'token_count', 'info': {
@@ -134,7 +128,6 @@ def test_boolean_token_count_is_not_a_token(home):
     assert s['usage_by_model'] == {}
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:235-239 admits a non-string model; codex.py:304 setdefault then raises TypeError unhashable dict")
 def test_turn_context_model_that_is_not_text_does_not_crash_the_fold(home):
     s = _stats()
     codex.fold({'type': 'turn_context', 'payload': {'model': {'name': 'x'}}}, s)
@@ -142,26 +135,22 @@ def test_turn_context_model_that_is_not_text_does_not_crash_the_fold(home):
         'total_token_usage': {'input_tokens': 5, 'output_tokens': 1}}}}, s)
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:95 real_cwd calls .strip() on an int cwd from the index, so projects() raises AttributeError")
 def test_index_cwd_that_is_not_text_does_not_hide_the_other_projects(home):
     _db(home, [_row('s1', '', 5), _row('s2', '', 'C:\\work\\proj')])
     got = codex.projects(home)
     assert any(p == 'C:\\work\\proj' for _m, p, _e in got)
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:164 the index preview is stripped with .strip() unchecked, so an int preview raises AttributeError in scan")
 def test_index_preview_that_is_not_text_does_not_raise_in_scan(home):
     _db(home, [_row('s1', '', 'C:\\work\\proj', preview=9, first='hello')])
     codex.scan(_folder(home, 'C:\\work\\proj'))
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:161 the first user message goes to is_headless_text unchecked, so an int raises AttributeError in scan")
 def test_index_first_message_that_is_not_text_does_not_raise_in_scan(home):
     _db(home, [_row('s1', '', 'C:\\work\\proj', preview='x', first=9)])
     codex.scan(_folder(home, 'C:\\work\\proj'))
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:398 (r['model'] or '').strip() on an int model in the index raises AttributeError in models()")
 def test_index_model_that_is_not_text_does_not_raise_in_models(home):
     _db(home, [_row('s1', '', 'C:\\work\\proj', model=7)])
     assert isinstance(codex.models(home), list)
@@ -169,7 +158,6 @@ def test_index_model_that_is_not_text_does_not_raise_in_models(home):
 
 # ── codex argv ───────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="codex.py:327-328 a resume id starting with '-' is passed as a bare argument; the -m path at codex.py:334-335 refuses a dash via launch._value")
 def test_codex_resume_id_starting_with_a_dash_is_not_an_argument(home):
     try:
         args = codex.launch_argv('codex', 'resume:-x', {}, None)
@@ -178,7 +166,6 @@ def test_codex_resume_id_starting_with_a_dash_is_not_an_argument(home):
     assert '-x' not in args
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:354-355 the sandbox value is appended unchecked, so a non-string reaches argv and fails at spawn")
 def test_codex_sandbox_that_is_not_text_is_refused_before_argv(home):
     try:
         args = codex.launch_argv('codex', 'new', {'sandbox': 5}, None)
@@ -189,7 +176,6 @@ def test_codex_sandbox_that_is_not_text_is_refused_before_argv(home):
 
 # ── codex MCP listing ────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="codex.py:641 list(a) on an int args value raises TypeError and drops every server in the listing")
 def test_mcp_list_args_that_are_not_a_list_keep_the_other_servers(monkeypatch, home):
     _fake_codex(monkeypatch, json.dumps([
         {'name': 'bad', 'transport': {'type': 'stdio', 'command': 'c', 'args': 5}},
@@ -198,7 +184,6 @@ def test_mcp_list_args_that_are_not_a_list_keep_the_other_servers(monkeypatch, h
     assert [r['name'] for r in codex.mcp_list(home)] == ['bad', 'ok']
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:642 (t.get('env') or {}).keys() on a list env raises AttributeError and drops every server")
 def test_mcp_list_env_that_is_not_a_mapping_keeps_the_other_servers(monkeypatch, home):
     _fake_codex(monkeypatch, json.dumps([
         {'name': 'bad', 'transport': {'type': 'stdio', 'command': 'c', 'env': ['A']}},
@@ -207,7 +192,6 @@ def test_mcp_list_env_that_is_not_a_mapping_keeps_the_other_servers(monkeypatch,
     assert [r['name'] for r in codex.mcp_list(home)] == ['bad', 'ok']
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:640 the url is passed through with its user:password userinfo, while codex.py:606-609 drops env values for the same reason")
 def test_mcp_list_url_userinfo_is_not_passed_through(monkeypatch, home):
     _fake_codex(monkeypatch, json.dumps([
         {'name': 'x', 'transport': {'type': 'http',
@@ -218,7 +202,6 @@ def test_mcp_list_url_userinfo_is_not_passed_through(monkeypatch, home):
 
 # ── pi session files ─────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="pi.py:244-248 admits a non-string modelId; pi.py:274 uses it as a dict key and raises TypeError")
 def test_pi_model_change_id_that_is_not_text_does_not_crash_the_fold(pihome):
     s = _stats()
     pi.fold({'type': 'model_change', 'modelId': {'a': 1}}, s)
@@ -226,14 +209,12 @@ def test_pi_model_change_id_that_is_not_text_does_not_crash_the_fold(pihome):
         'input': 3, 'output': 1, 'cacheRead': 0, 'cacheWrite': 0}}}, s)
 
 
-@pytest.mark.xfail(strict=True, reason="pi.py:237-238 stores a session cwd of any type unchecked, where codex.py:227 requires a string")
 def test_pi_session_cwd_that_is_not_text_is_not_kept(pihome):
     s = _stats()
     pi.fold({'type': 'session', 'cwd': ['C:\\work\\proj']}, s)
     assert isinstance(s['cwd'], str)
 
 
-@pytest.mark.xfail(strict=True, reason="pi.py:639 sorts on (provider, label) and a non-string provider raises TypeError, so one bad catalogue entry breaks the whole catalogue")
 def test_pi_catalogue_provider_that_is_not_text_keeps_the_other_models(monkeypatch, tmp_path):
     data = tmp_path / 'data'
     data.mkdir()
@@ -245,7 +226,6 @@ def test_pi_catalogue_provider_that_is_not_text_keeps_the_other_models(monkeypat
     assert [r['id'] for r in pi.catalogue()] == ['q/b']
 
 
-@pytest.mark.xfail(strict=True, reason="pi.py:633 takes the catalogue name unchecked, so a dict name reaches the picker as its label")
 def test_pi_catalogue_name_that_is_not_text_is_not_a_label(monkeypatch, tmp_path):
     data = tmp_path / 'data'
     data.mkdir()
@@ -255,7 +235,6 @@ def test_pi_catalogue_name_that_is_not_text_is_not_a_label(monkeypatch, tmp_path
     assert all(isinstance(r['label'], str) for r in pi.catalogue())
 
 
-@pytest.mark.xfail(strict=True, reason="pi.py:670-673 catches OSError, ValueError and AttributeError but not RecursionError, so a deeply nested models.json raises out of auth_state")
 def test_pi_auth_state_with_a_deeply_nested_models_json_is_missing(pihome):
     with open(os.path.join(pihome, 'models.json'), 'w', encoding='utf-8') as f:
         f.write('[' * 100000 + ']' * 100000)
@@ -264,7 +243,6 @@ def test_pi_auth_state_with_a_deeply_nested_models_json_is_missing(pihome):
 
 # ── pi argv ──────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="pi.py:300-301 the model is appended unchecked, so a non-string reaches argv and fails at spawn where codex.py:335 refuses it in _value")
 def test_pi_model_that_is_not_text_is_refused_before_argv(pihome):
     try:
         args = pi.launch_argv('pi', 'new', {'model': 5}, None)
