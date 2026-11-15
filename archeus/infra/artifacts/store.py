@@ -32,7 +32,7 @@ def put(data, home=None):
     """Store *data* (bytes); returns its sha256."""
     sha = hashlib.sha256(data).hexdigest()
     dest = path_for(sha, home)
-    if not os.path.exists(dest):
+    if not os.path.isfile(dest):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = '%s.%d.%d.tmp' % (dest, os.getpid(), threading.get_ident())
         with open(tmp, 'wb') as f:
@@ -44,7 +44,7 @@ def put(data, home=None):
         except OSError:
             # a reader holding dest open can block the rename on Windows; the
             # same bytes are already published, so the put still succeeds
-            if not os.path.exists(dest):
+            if not os.path.isfile(dest):
                 raise
             os.remove(tmp)
     return sha
