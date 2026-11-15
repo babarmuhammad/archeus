@@ -25,6 +25,7 @@ from ...infra.db.writer import WriterClosed
 from ...infra.eventlog import consumers, outbox
 from ..application import automations as A
 from ..domain import events as ev
+from ..redact import redact
 
 log = logging.getLogger('archeus.core')
 
@@ -37,7 +38,7 @@ REASON_MAX = 200
 def _reason(x):
     """A fault's cause as one line of at most REASON_MAX characters: it reaches the
     API, Control and the TUI, so a message that spans lines or echoes a payload is cut."""
-    return ' '.join(('%s: %s' % (type(x).__name__, x)).split())[:REASON_MAX]
+    return ' '.join(redact('%s: %s' % (type(x).__name__, x)).split())[:REASON_MAX]
 
 
 class Automations:
