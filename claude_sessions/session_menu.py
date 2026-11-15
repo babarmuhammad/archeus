@@ -192,6 +192,10 @@ def _move_session(src_folder, dst_folder, sid):
     """Move session files between live and archived folders.
     Moves the .jsonl LAST so a partial failure leaves the session resumable.
     Returns list of error strings."""
+    if not store.is_encoded(sid):
+        return [f"not a session id: {sid!r}, nothing moved"]
+    if os.path.isdir(os.path.join(src_folder, sid)) and not _strictly_inside(src_folder, os.path.join(src_folder, sid)):
+        return [f"{sid}/: outside the project folder, not moved"]
     errors = []
     try:
         os.makedirs(dst_folder, exist_ok=True)

@@ -150,7 +150,11 @@ def write_memory_block(project_path, digest):
     """
     note = _c.generated_note("this project's semantic memory graph",
                              "the project's Memory tab -> Build with Claude")
-    body = '\n'.join(_quote_markers(redact(digest).split('\n')))
+    lines = _quote_markers(redact(digest).split('\n'))
+    fence = _open_fence(lines)
+    if fence:
+        lines.append(fence)
+    body = '\n'.join(lines)
     section = (f"{_MEMORY_START}\n## Project memory (archeus — auto-maintained)\n"
                f"{note}\n\n"
                f"{body}\n{_MEMORY_END}\n")
@@ -489,7 +493,8 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
         block += f"## Repo: {label}" + (f"  ({origin})" if origin else "") + "\n"
         log = (_git(['log', '--oneline', f'-{commits}'], repo) or '').strip()
         if log:
-            block += f"```\n{log}\n```\n"
+            fence = '`' * max(3, max((len(r) for r in re.findall('`+', log)), default=0) + 1)
+            block += f"{fence}\n{log}\n{fence}\n"
         for readme in ['README.md', 'readme.md', 'README.txt']:
             rp = os.path.join(repo, readme)
             if os.path.exists(rp):
@@ -497,7 +502,7 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
                         lines = _quote_markers(islice(f, 15))
                     excerpt = ''.join(lines)
-                    fence = _open_fence(lines)
+                    fence = _open_fence(block.split('\n') + lines)
                     if fence:
                         excerpt += ('' if excerpt.endswith('\n') else '\n') + fence + '\n'
                     block += "\n**README:**\n" + excerpt + "\n"

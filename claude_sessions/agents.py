@@ -699,9 +699,10 @@ def sync_project_agents(project_path, refs, routed=None):
         try:
             dest_path = os.path.join(dest, fn)
             if not _own_file(dest_path, dest):
+                collided.add(fn)
                 continue
             if routed:
-                content = open(src, encoding='utf-8').read()
+                content = open(src, encoding='utf-8', errors='replace').read()
                 # Remove model: line from YAML frontmatter between --- fences
                 if content.startswith('---'):
                     end = content.find('\n---', 3)
