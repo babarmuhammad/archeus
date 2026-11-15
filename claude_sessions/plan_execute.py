@@ -612,7 +612,7 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     # per-step approval: show each step and let user approve/skip
     if per_step and plan:
         accepted = []
-        for step_no, line in enumerate(plan.splitlines(), 1):
+        for step_no, line in enumerate(_plan_lines(plan), 1):
             if not line.strip() or not line.strip()[0].isdigit():
                 continue
             if should_cancel and should_cancel():
