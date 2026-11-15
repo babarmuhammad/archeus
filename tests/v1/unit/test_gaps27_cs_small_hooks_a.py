@@ -66,10 +66,6 @@ def test_status_writes_into_the_config_dir_its_transcript_lives_in(tmp_path, mon
     assert state['state'] == status_hook.WORKING
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "status_hook.py:30 _cfgdir takes the config dir from transcript_path, and a cp1252 stdin "
-    "mojibakes a non-ASCII directory name (json.load on sys.stdin, :90, instead of "
-    "hookrules.read_stdin_json); the state lands in a made-up directory"))
 def test_status_state_dir_survives_a_non_ascii_config_dir_from_a_cp1252_stream(tmp_path,
                                                                              monkeypatch):
     cfg = tmp_path / 'Lavorò' / '.claude'
@@ -117,9 +113,6 @@ def test_nudge_is_quiet_when_the_index_file_is_corrupt(tmp_path, monkeypatch, ca
     assert capsys.readouterr().out == ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "agentnudge_hook.py:84 a.get('keywords') raises on one non-dict index entry, so main() "
-    "dies before printing and every valid agent in the same index is dropped"))
 def test_nudge_keeps_the_good_agents_when_one_index_entry_is_malformed(tmp_path, monkeypatch,
                                                                       capsys):
     index = {'agents': ['junk', {'name': 'sec-reviewer',
@@ -139,9 +132,6 @@ def dirty_log(tmp_path, monkeypatch):
     return log
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "memdirty_hook.py:67 os.path.abspath(path) resolves a relative file_path against the hook "
-    "process cwd, not the payload cwd it was given (low: Edit and Write send absolute paths)"))
 def test_memdirty_resolves_a_relative_path_against_the_payload_cwd(tmp_path, monkeypatch,
                                                                   dirty_log):
     project = tmp_path / 'project'
@@ -156,10 +146,6 @@ def test_memdirty_resolves_a_relative_path_against_the_payload_cwd(tmp_path, mon
         os.path.abspath(str(project / 'src' / 'a.py'))]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "memdirty_hook.py:67 writes the path verbatim, so a newline inside it turns one edit into "
-    "two log lines; drain_dirty reads the second as an edited path of its own (low: it only "
-    "reorders work, the hash gate still decides)"))
 def test_memdirty_does_not_turn_a_newline_in_a_path_into_a_second_entry(tmp_path, monkeypatch,
                                                                        dirty_log):
     victim = os.path.abspath(str(tmp_path / 'victim.py'))
@@ -167,7 +153,7 @@ def test_memdirty_does_not_turn_a_newline_in_a_path_into_a_second_entry(tmp_path
     _utf8(monkeypatch, _json({'hook_event_name': 'PostToolUse', 'cwd': str(tmp_path),
                               'tool_input': {'file_path': edited}}))
     assert memdirty_hook.main() == 0
-    assert victim not in dirty_log.read_text(encoding='utf-8').splitlines()
+    assert not dirty_log.exists() or victim not in dirty_log.read_text(encoding='utf-8').splitlines()
 
 
 # ── worklog_hook ─────────────────────────────────────────────
