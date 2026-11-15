@@ -54,6 +54,8 @@ def set_opt_in(tx, *, actor, owner_id, kind, name, opted_in, expected_version=No
     row = _find(tx, owner, owner_id, kind, name)
     if row is None:
         if not opted_in:
+            entities.OptIn(id=ids.new_id('opt_in'), kind=kind, name=name, opted_in=False,
+                           **{owner + '_id': owner_id})      # validates kind and name
             return {'opt_in': None, 'changed': False}
         o = entities.OptIn(id=ids.new_id('opt_in'), kind=kind, name=name, opted_in=True,
                            digest=digest, **{owner + '_id': owner_id})
