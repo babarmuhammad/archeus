@@ -237,6 +237,8 @@ def check(parsed, facts, *, criteria=()):
             elif x.get('ref') is not None:
                 known(x['ref'], 'task %s inputs[%d].ref' % (t['id'], i), _world,
                       'a world handle')
+            elif x['from_task'] == t['id']:
+                bad.append('task %s takes an input from itself' % t['id'])
             elif x['from_task'] not in labels:
                 bad.append('task %s inputs[%d] comes from %r, which is not in the plan'
                            % (t['id'], i, x['from_task']))
@@ -264,6 +266,9 @@ def resolve(parsed, facts):
     replaced. The answer must have passed `check` and not be blocking."""
     def ref(h):
         return {'kind': facts[h]['kind'], 'id': facts[h]['id']}
+
+    def handle(h):
+        return h if h is None or not _world(facts[h]) else ref(h)
     ordered = validate.order(_as_tasks(parsed['tasks']))
     key = {t['id']: 't%d' % i for i, t in enumerate(ordered, 1)}
     tasks = []
@@ -296,7 +301,7 @@ def resolve(parsed, facts):
         'assumptions': [dict({'text': a['text'], 'origin': 'inferred'}, **(
             {'about': ref(a['about']) if _world(facts[a['about']]) else a['about']}
             if a.get('about') is not None else {})) for a in parsed.get('assumptions') or ()],
-        'questions': [{'question': q['question'], 'about': q.get('about')}
+        'questions': [{'question': q['question'], 'about': handle(q.get('about'))}
                       for q in parsed.get('questions') or () if not q['blocking']],
         'risks': list(parsed.get('risks') or ()), 'rollback': parsed.get('rollback'),
         'refs': [ref(h) for h in parsed.get('refs') or ()]}

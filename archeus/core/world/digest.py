@@ -80,12 +80,14 @@ def digest(conn, *, since=None, project_id=None, mission_id=None):
     head, low = outbox.head(conn), outbox.floor(conn)
     start = max(cursor, low)
     groups, left_drift = {}, set()
-    for r in conn.execute("SELECT * FROM events WHERE seq > ? AND seq <= ? AND visibility = 'user' "
+    for r in conn.execute("SELECT * FROM events WHERE seq >= ? AND seq <= ? AND visibility = 'user' "
                           "ORDER BY seq", (start, head)):
         e = outbox.decode(r)
         if e.type == 'architecture.state_changed' and e.payload.get('to') == 'STALE':
             if e.payload.get('from') == 'DRIFTED':
                 left_drift.add(e.subject.id)       # remembered: a fix is news
+            continue
+        if e.seq <= start:
             continue
         kind, eid = e.subject.kind, e.subject.id
         if kind == 'message':

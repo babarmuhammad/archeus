@@ -102,8 +102,8 @@ def prompt(conn, m, diff, homes, rules_lines=()):
                       for c in v.checks for f in c.get('findings', ())[:20]]
         for e in (r.entity for r in rows.where(conn, entities.Execution, task_id=t.id)):
             if e.summary:
-                lines.append('    CLAIM by the agent (attempt %d): %s' % (
-                    e.attempt, scrub_text(redact(e.summary), homes)[:500]))
+                claim = json.dumps(scrub_text(redact(e.summary), homes)[:500], ensure_ascii=False)
+                lines.append('    CLAIM by the agent (attempt %d): %s' % (e.attempt, claim))
     mission_vs = [v for v in vs if v.subject == Ref('mission', m.id)
                   and v.revision == m.integration_head]
     if mission_vs:

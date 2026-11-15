@@ -159,7 +159,7 @@ def held_edges(conn, kind, e):
         _edge(out, me, 'tasks.plan_id', 'plan', e.plan_id, structural=True)
         if e.depends_on:
             by_key = {r.entity.key: r.entity.id for r in rows.where(conn, E.Task, plan_id=e.plan_id)}
-            for k in e.depends_on:
+            for k in (() if isinstance(e.depends_on, str) else e.depends_on):
                 if isinstance(k, str):
                     _edge(out, me, 'Task.depends_on', 'task', by_key.get(k))
     elif kind == 'execution':
@@ -282,8 +282,10 @@ def node_of(kind, row):
         n['type'] = e.type                 # a DECISION is drawn as a diamond (A3, V7)
     if kind == 'route_decision':
         attrs = {a: getattr(e, a) for a in ROUTE_ATTRS}
-        attrs['fallback_from'] = list(attrs['fallback_from'] or ())
-        attrs['eliminated'] = sum(1 for c in (e.candidates or ())
+        fallback = attrs['fallback_from']
+        attrs['fallback_from'] = list(fallback) if isinstance(fallback, (list, tuple)) else []
+        candidates = e.candidates if isinstance(e.candidates, (list, tuple)) else ()
+        attrs['eliminated'] = sum(1 for c in candidates
                                   if isinstance(c, dict) and c.get('eliminated_at_step'))
         n['attrs'] = attrs
     return n

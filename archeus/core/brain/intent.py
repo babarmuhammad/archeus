@@ -197,7 +197,7 @@ def check(parsed, facts):
 
     def blank(v):
         return not (isinstance(v, str)
-                    and ''.join(c for c in v if unicodedata.category(c) != 'Cf').strip())
+                    and ''.join(c for c in v if unicodedata.category(c) not in ('Cc', 'Cf')).strip())
 
     kind = p['kind']
     known(p.get('project'), 'project', lambda f: f['kind'] == 'project', 'a project handle')

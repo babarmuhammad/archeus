@@ -21,6 +21,7 @@ from ...node.pv20_switches import checked
 from ..domain import actions, entities, ids, instants, states
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..redact import redact
 from ..routing import router as R
 from . import authorization as A
 from . import executions as X
@@ -97,7 +98,8 @@ def register_account(tx, *, actor, harness_id, label, auth_kind, home_ref=None, 
     tx.insert(p, actor=actor)
     if auth is not None:
         lifecycle.fire(tx, entities.Account, a.id, 'auth_ok' if auth['ok'] else 'auth_failed',
-                       actor=actor, reason=auth.get('detail') or 'the adapter probed the login')
+                       actor=actor,
+                       reason=redact(auth.get('detail') or 'the adapter probed the login'))
     return account_view(tx.conn, tx.get(entities.Account, a.id))
 
 
@@ -111,7 +113,7 @@ def set_account_enabled(tx, *, actor, account_id, enabled, auth=None):
     if enabled and auth is not None:
         lifecycle.fire(tx, entities.Account, account_id,
                        'auth_ok' if auth['ok'] else 'auth_failed', actor=actor,
-                       reason=auth.get('detail') or 'the adapter probed the login')
+                       reason=redact(auth.get('detail') or 'the adapter probed the login'))
     return account_view(tx.conn, lifecycle.load(tx, entities.Account, account_id))
 
 
@@ -129,6 +131,8 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
     got = {k: v for k, v in fields.items() if k in POLICY_FIELDS and v is not None}
     if set(fields) - set(POLICY_FIELDS):
         raise ValueError('a resource policy has only %s' % (POLICY_FIELDS,))
+    if not isinstance(got.get('budgets', {}), dict):
+        raise ValueError('budgets maps each measure to a limit, not a list')
     for k in sorted(got.get('budgets') or {}):
         m = R.BUDGET_MEASURES.get(k)
         if m is not None and m not in (usage_measures or ()):
@@ -142,7 +146,7 @@ def set_resource_policy(tx, *, actor, account_id, expected_version=None, usage_m
     return view(out)
 
 
-def set_mission_resources(tx, *, actor, mission_id, preferences):
+def set_mission_resources(tx, *, actor, mission_id, preferences, expected_version=None):
     """The mission's own resource choices (resource-router §10 D): preferred
     and forbidden accounts and harnesses, and the plan gate's auto-approve
     ceiling. Only a user device sets them: `max_cost_band` loosens what may be
@@ -151,7 +155,8 @@ def set_mission_resources(tx, *, actor, mission_id, preferences):
     m = lifecycle.load(tx, entities.Mission, mission_id).entity
     prefs = dict(preferences, since=tx.now)
     entities.Mission(**dict(m.to_dict(), resource_preferences=prefs))       # validate
-    out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor)
+    out = tx.update(entities.Mission, mission_id, {'resource_preferences': prefs}, actor=actor,
+                    expected_version=expected_version)
     tx.append(new_event('mission.updated', Ref('mission', mission_id), actor,
                         payload={'resource_preferences': prefs},
                         workspace=m.workspace_id, project=m.project_id))
@@ -647,7 +652,7 @@ def record_call_route(tx, *, actor, purpose, source, workspace_id, project_id, r
     decision = R.route(requirements, snapshot)
     row = record_route(tx, actor=actor, subject=Ref('archeus_call', purpose),
                        requirements=requirements, snapshot=snapshot, decision=decision,
-                       readings=readings, source=Ref(**source), purpose=purpose,
+                       readings=readings, source=Ref.from_wire(source), purpose=purpose,
                        workspace_id=workspace_id, project_id=project_id,
                        context_package_id=context_package_id)
     return {'route_decision_id': row.entity.id, 'decision': decision, 'snapshot': snapshot}
