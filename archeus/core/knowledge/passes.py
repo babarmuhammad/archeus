@@ -18,6 +18,7 @@ it (plan P6) — the outcome is on the pass's RouteDecision, and nothing else.
 
 import json
 import os
+import unicodedata
 
 from ...infra import paths
 from ...infra.artifacts import store as artifacts
@@ -107,7 +108,9 @@ LESSONS_FINDINGS = (
 
 
 def _blank(v):
-    return not (isinstance(v, str) and v.strip())
+    if not isinstance(v, str):
+        return True
+    return not ''.join(c for c in v if unicodedata.category(c) != 'Cf').strip()
 
 
 def _check_text(items, fields):
