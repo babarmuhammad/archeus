@@ -103,7 +103,13 @@ class Planner:
                        if r.entity.state in PLANNING_STATES
                        and (r.entity.planning_blocked or {}).get('kind') == kind]
         why = 'the provider terms were answered' if kind == 'call' else 'the policy changed'
-        return [self.plan(mid, seq, why) for mid in waiting]
+        out = []
+        for mid in waiting:
+            try:
+                out.append(self.plan(mid, seq, why))
+            except Exception:           # this mission's failure, not the pass's
+                log.exception('planning for mission %s failed', mid)
+        return out
 
     def plan(self, mission_id, round_seq, why):
         """One planning round; returns what it did."""
