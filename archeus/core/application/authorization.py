@@ -1126,8 +1126,8 @@ def simulate(conn, policy, *, now, action, mission_id=None, task_id=None, stage=
         # simulation writes nothing, so it judges against a stand-in for that owner.
         standin = ids.new_id('user')
         extra = [_simulated_rule(conn, i, r, standin) for i, r in enumerate(extra_rules)]
-    except TypeError as e:              # a request's dict missing or naming a field
-        raise ValueError('the action or a rule is not well formed: %s' % e) from None
+    except TypeError:                   # a request's dict missing or naming a field
+        raise ValueError('the action or a rule is not well formed') from None
     task = None
     if task_id is not None:
         got = rows.get(conn, entities.Task, task_id)

@@ -142,7 +142,9 @@ def remote_host(host):
     """A tunnel host as its Host header will carry it: a DNS name with at least
     one dot, optionally `:port`. No wildcard, no IP literal, no scheme."""
     h = (host or '').strip().lower()
-    if not _HOSTNAME.fullmatch(h) or h.split(':')[0].split('.')[-1].isdigit():
+    name, _, port = h.partition(':')
+    if (not _HOSTNAME.fullmatch(h) or name.split('.')[-1].isdigit()
+            or port and not 0 < int(port) <= 65535):
         raise ValueError('a remote host is a DNS name such as pc.tailnet.ts.net: %r' % host)
     return h
 
