@@ -187,7 +187,7 @@ TEMPLATES = {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
         'entry': {'matcher': 'Bash',
-                  'hooks': [{'type': 'command', 'command': _guard('command', 'rm\\s+-rf', 'rm -rf blocked')}]},
+                  'hooks': [{'type': 'command', 'command': _guard('command', '\\brm(?=\\s)(?=[^;&|\\n]*\\s-\\w*r)(?=[^;&|\\n]*\\s-\\w*f)', 'rm -rf blocked')}]},
         'desc': 'Block rm -rf commands',
     },
     'block-git-reset-hard': {
@@ -203,7 +203,7 @@ TEMPLATES = {
         'event': 'PreToolUse',
         'entry': {'matcher': 'Bash',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'push.*--force', 'force push blocked')}]},
+                             'command': _guard('command', 'push.*(--force|\\s-f\\b)', 'force push blocked')}]},
         'desc': 'Block git push --force',
     },
     'block-sudo': {

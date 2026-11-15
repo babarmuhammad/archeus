@@ -15,7 +15,10 @@ def merged_system_prompt(sp_file, pointer, out_path):
     the whole system prompt and the appended pointer never reaches Claude."""
     base = ''
     if sp_file and os.path.isfile(sp_file):
-        base = open(sp_file, encoding='utf-8-sig', errors='ignore').read().strip()
+        with open(sp_file, 'rb') as f:
+            head = f.read(2)
+        enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+        base = open(sp_file, encoding=enc, errors='ignore').read().strip()
     text = (base + '\n\n' if base else '') + pointer
     os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
     with open(out_path, 'w', encoding='utf-8') as f:
