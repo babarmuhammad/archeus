@@ -397,6 +397,8 @@ class Work:
         from . import executions
         if exit_reason not in ('ok', 'error'):
             raise ValueError('exit_reason is ok or error, not %r' % (exit_reason,))
+        if exit_reason == 'error' and not (exit_code is None or type(exit_code) is int):
+            raise ValueError('an error exit code is an integer, not %r' % (exit_code,))
         code = 0 if exit_reason == 'ok' else (exit_code if exit_code not in (0, None) else 1)
         return executions.record_end(tx, actor=actor, execution_id=execution_id,
                                      exit_code=code, summary=summary, usage=usage,

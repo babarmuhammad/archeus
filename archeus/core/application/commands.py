@@ -110,7 +110,8 @@ def pin_matches(record, pin):
     if not (record and isinstance(pin, str) and pin):
         return False
     _algo, n, salt, want = record.split('$')
-    got = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8'), bytes.fromhex(salt), int(n)).hex()
+    got = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8', 'surrogatepass'),
+                              bytes.fromhex(salt), int(n)).hex()
     return hmac.compare_digest(got.encode('ascii'), want.encode('ascii'))
 
 
@@ -530,7 +531,8 @@ class Missions:
         engine's step, never a declaration: `unrecoverable` is judged without
         the actor. `considered` says which exits were tried and why."""
         row = lifecycle.load(tx, entities.Mission, mission_id)
-        if expected_version is not None and expected_version != row.version:
+        if expected_version is not None and (type(expected_version) is not int
+                                             or expected_version != row.version):
             raise lifecycle.VersionConflict(mission_id, expected_version, row.version)
         state, considered, f = row.entity.state, [], None
         for trigger in DECISIONS.get(state, ()):

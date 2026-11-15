@@ -11,6 +11,7 @@ Production dispatch and native MXC execution remain disabled.
 import contextlib
 import json
 import logging
+import math
 import os
 import stat
 import subprocess
@@ -328,19 +329,21 @@ def check_invariant(api, request, identity, job_facts=None):
                       and (_norm(request.grant_for(row).path) != _norm(boxes[row])
                            or request.grant_for(row).access != access)]
         misplaced = 'a mailbox class granted at another path or access: %s'
-    absent = [g.path for g in request.grants if not os.path.isdir(g.path)]
+    absent = [g.path for g in request.grants
+              if not (is_absolute(g.path) and os.path.isdir(g.path))]
     # a descriptor is read only where there is one: a path that is not there already
     # fails this condition by name, and a read that fails raises rather than pass
-    present = [g for g in request.grants if os.path.isdir(g.path)]
+    present = [g for g in request.grants if g.path not in absent]
     unverified = [g.path for g in present if not api.grant_established(g.path, sid, g.access)]
     put('grants', not (missing or misclassed or absent or unverified)
-        and bool(request.workspace) and os.path.isdir(request.workspace)
-        and (verifier or bool(request.broker)),
+        and bool(request.workspace) and is_absolute(request.workspace)
+        and os.path.isdir(request.workspace) and (verifier or bool(request.broker)),
         _reason((not missing, 'missing inventory rows: %s' % (missing,)),
                 (not misclassed, misplaced % (misclassed,)),
                 (not absent, 'granted path that is not present: %s' % (absent,)),
                 (not unverified, 'grant unreadable in the DACL: %s' % (unverified,)),
-                (bool(request.workspace) and os.path.isdir(request.workspace),
+                (bool(request.workspace) and is_absolute(request.workspace)
+                 and os.path.isdir(request.workspace),
                  'no Core-established workspace (§3.2, A1)'),
                 (verifier or bool(request.broker), 'no broker holds provider access (R3-B)')))
 
@@ -415,7 +418,7 @@ def _norm(path):
 def _within(a, b):
     """Is *a* the directory *b*, or inside it?"""
     a, b = _norm(a), _norm(b)
-    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
+    return bool(b) and (a == b or a.startswith(b.rstrip(os.sep) + os.sep))
 
 
 def _separate(paths, apart=()):
@@ -496,7 +499,7 @@ def is_test_harness(adapter):
 
 
 def is_test_harness_id(harness_id):
-    return str(harness_id or '').startswith(('fake', 'test'))
+    return str(harness_id or '').lower().startswith(('fake', 'test'))
 
 
 # ── the process identity, the Job and the grants: Core's side of the boundary ──
@@ -578,13 +581,20 @@ _LEDGER_TYPES = {'op': str, 'execution_id': str, 'profile': str, 'sid': str,
                  'planned': list, 'reason': str, 'at': (int, float)}
 
 
+def _fits(v, t):
+    ts = t if isinstance(t, tuple) else (t,)
+    if isinstance(v, bool):
+        return bool in ts
+    return isinstance(v, ts) and (not isinstance(v, float) or math.isfinite(v))
+
+
 def _shape_problem(d, types):
     if not isinstance(d, dict):
         return 'not_an_object'
     extra = sorted(set(d) - set(types))
     if extra:
         return 'unknown_fields:%s' % ','.join(map(str, extra))
-    bad = sorted(k for k, t in types.items() if k in d and not isinstance(d[k], t))
+    bad = sorted(k for k, t in types.items() if k in d and not _fits(d[k], t))
     return 'malformed:%s' % ','.join(bad) if bad else ''
 
 
