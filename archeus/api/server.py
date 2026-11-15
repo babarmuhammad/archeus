@@ -41,6 +41,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from ..core.application import errors, queries
 from ..core.domain.values import Ref
+from ..core.redact import redact
 from ..infra.eventlog import outbox
 from . import auth, origin, routes, sse
 from .routes import Refused
@@ -126,8 +127,17 @@ class Static:
 
 
 def translate(e):
-    """(status, code, detail, headers) for any exception a request can raise:
-    the §5.5 table. `GuardFailed`/`InvalidTransition` come before `ValueError`,
+    """(status, code, detail, headers) for any exception a request can raise.
+    The `why` text is free text an application may build from a caller's value
+    (a `%r` of a key or a path), so it is redacted here, the one place it leaves."""
+    status, code, detail, headers = _translate(e)
+    if isinstance(detail, dict) and isinstance(detail.get('why'), str):
+        detail = dict(detail, why=redact(detail['why']))
+    return status, code, detail, headers
+
+
+def _translate(e):
+    """The §5.5 table. `GuardFailed`/`InvalidTransition` come before `ValueError`,
     which they (or their bases) are."""
     if isinstance(e, Refused):
         return e.status, e.code, e.detail, e.headers
