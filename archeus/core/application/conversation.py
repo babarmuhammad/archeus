@@ -350,7 +350,7 @@ class Conversations:
         try:
             out = self.missions.reprioritise(tx, actor=actor, mission_id=mission_id,
                                              priority=int(arg))
-        except lifecycle.IllegalTrigger as e:
+        except (lifecycle.IllegalTrigger, ValueError) as e:
             return 'I cannot reprioritise "%s": %s.' % (m.title, e), 'declined'
         if not out['changed']:
             return '"%s" already has priority %d.' % (m.title, m.priority), 'answered'
