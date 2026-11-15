@@ -231,14 +231,14 @@ def test_failover_models_as_a_string_is_not_split_into_characters():
     assert out == ['main', 'fallback']
 
 
-def test_non_integer_port_in_profile_makes_ensure_running_raise(monkeypatch):
-    """failover.py:158-166 promises (ok, message) and never raises; port_of at
-    :137-138 is evaluated before ensure is entered."""
+def test_non_integer_port_in_profile_falls_back_to_the_default_port(monkeypatch):
+    """A hand-edited non-integer port is treated as unset: ensure_running asks the
+    daemon for PROFILE_PORT_BASE, the same port provider_env writes into the URL."""
     calls = []
     monkeypatch.setattr(failover._proxy.Daemon, 'ensure',
                         lambda self, *a, **k: calls.append(a) or (True, 'x'))
-    result = failover.ensure_running({'id': 'p', 'port': 'abc'})
-    assert result[0] is False and calls == []
+    failover.ensure_running({'id': 'p', 'port': 'abc'})
+    assert calls and calls[0][0] == _c.PROFILE_PORT_BASE
 
 
 def test_malformed_providers_setting_reads_as_no_profiles():
