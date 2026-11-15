@@ -1,23 +1,32 @@
-from copy import deepcopy
-
 from ..homes import public_value, scrub_text
+
+_FREEZE = object()
 
 
 def system_value(value, homes, *, authored=(), path_keys=(), _path=()):
     # Paths describe content provenance; actor identity and field names alone do not.
     # An explicit stack, not recursion: nesting depth must not depend on the interpreter limit.
     out = [None]
-    todo = [(value, _path, out, 0)]
+    todo = [(value, _path, out, 0, False)]
     while todo:
-        v, path, box, at = todo.pop()
-        if path in authored:
-            box[at] = deepcopy(v)
-        elif isinstance(v, dict):
-            box[at] = new = dict.fromkeys(v)
-            todo += [(x, (*path, k), new, k) for k, x in v.items()]
+        v, path, box, at, raw = todo.pop()
+        if v is _FREEZE:
+            box[at] = tuple(box[at])
+            continue
+        raw = raw or path in authored
+        if isinstance(v, dict):
+            box[at] = new = {}
+            for k, x in v.items():
+                sk = k if raw else scrub_text(k, homes)
+                new[sk] = None
+                todo.append((x, (*path, k), new, sk, raw))
         elif isinstance(v, (list, tuple)):
             box[at] = new = [None] * len(v)
-            todo += [(x, path, new, i) for i, x in enumerate(v)]
+            if raw and isinstance(v, tuple):
+                todo.append((_FREEZE, None, box, at, raw))
+            todo += [(x, path, new, i, raw) for i, x in enumerate(v)]
+        elif raw:
+            box[at] = v
         else:
             projected = public_value(v, homes, path_keys=path_keys,
                                      _key=path[-1] if path else None)

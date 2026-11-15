@@ -35,6 +35,8 @@ from ..domain import entities
 from ..domain.values import Ref
 from ..engine import SETTLED
 from ..execution.manager import HOOK, mission_branch
+from ..homes import scrub_text
+from ..redact import redact
 from . import evidence, reviewer
 
 log = logging.getLogger('archeus.core')
@@ -570,9 +572,11 @@ class VerifyWorker:
             return True             # the call ended itself; counted by `_review_due`
         with self.db.read() as conn:
             res = reviewer.resource_of(conn, c.route_decision_id)
-        found = {k: list(c.parsed.get(k) or ()) for k in entities.REVIEW_LISTS}
+        found = {k: [scrub_text(redact(x), homes) for x in c.parsed.get(k) or ()]
+                 for k in entities.REVIEW_LISTS}
         self._do(_record_review, missions=self.missions, mission_id=m.id, called=c,
-                 verdict=c.parsed['verdict'], summary=c.parsed.get('summary') or '',
+                 verdict=c.parsed['verdict'],
+                 summary=scrub_text(redact(c.parsed.get('summary') or ''), homes),
                  independent=reviewer.independent(
                      (res['harness_id'], res['account'], res['model']), executed),
                  reviewer_resource=res, found=found)

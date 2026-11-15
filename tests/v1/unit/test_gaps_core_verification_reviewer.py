@@ -419,7 +419,7 @@ def test_each_claim_is_the_agents_own_with_its_attempt_and_its_cap(rig):
     s = r.scene()
     r.execution(s['tid'], s['mid'], attempt=1, summary='')
     r.execution(s['tid'], s['mid'], attempt=2, summary='x' * 600)
-    assert _block(r.prompt(s['mid']), TASK_LINE, 'CLAIM') == [CLAIM % 2 + 'x' * 500]
+    assert _block(r.prompt(s['mid']), TASK_LINE, 'CLAIM') == [CLAIM % 2 + '"' + 'x' * 500 + '"']
 
 
 def test_a_claim_about_a_live_home_reaches_the_reviewer_projected(rig, tmp_path):
@@ -433,7 +433,7 @@ def test_a_claim_about_a_live_home_reaches_the_reviewer_projected(rig, tmp_path)
     text = r.prompt(s['mid'], homes=(home,))
     assert home not in text and 'Claim-Home-Only' not in text
     assert _block(text, TASK_LINE, 'CLAIM') == [
-        CLAIM % 1 + 'I read its home/settings.json twice']
+        CLAIM % 1 + '"I read its home/settings.json twice"']
     with r.db.read() as conn:
         e = rows.where(conn, entities.Execution, task_id=s['tid'])[0].entity
     assert e.summary == 'I read ' + home + '/settings.json twice'
