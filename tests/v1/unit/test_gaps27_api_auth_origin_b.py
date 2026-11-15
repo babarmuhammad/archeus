@@ -2,12 +2,11 @@
 directly with fake headers, no socket. Pins only what test_gaps27_api_auth_origin_a.py
 and the api origin/auth suites do not already hold.
 
-Strict xfails name two defects in the remote (tunnel) host handling:
-auth.py:151-159 keeps an explicit :443 that a browser never sends, and auth.py:154-156
-folds a non-ASCII name to ASCII before its check.
+Two defects in the remote (tunnel) host handling were fixed by the coordinator:
+an explicit :443 is dropped, and a non-ASCII name is refused before lower().
 
-- test_a_tunnel_host_given_with_the_https_default_port_admits_its_browser - auth.py:151-159 xfail
-- test_a_non_ascii_tunnel_host_is_refused_not_folded_to_ascii - auth.py:154-156 xfail
+- test_a_tunnel_host_given_with_the_https_default_port_admits_its_browser - auth.py:151-161 fixed
+- test_a_non_ascii_tunnel_host_is_refused_not_folded_to_ascii - auth.py:154-156 fixed
 - test_a_bearer_token_prefix_is_case_sensitive - auth.py:59-65
 - test_a_bearer_separator_may_be_several_spaces - auth.py:59-65
 - test_a_lookalike_of_the_remote_host_is_not_it - auth.py:113-114
@@ -54,17 +53,10 @@ def _cred(**over):
 
 # ── the tunnel host, as configured (auth.py:151-159) ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'auth.py:151-159 remote_host keeps an explicit :443, but a browser omits the https '
-    'default port from its Host header, so host_ok refuses every browser request '
-    'through that tunnel'))
 def test_a_tunnel_host_given_with_the_https_default_port_admits_its_browser():
     assert auth.Origin(PORT, remote_hosts=(REMOTE + ':443',)).host_ok(REMOTE) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'auth.py:154-156 remote_host lowercases before its ASCII-only fullmatch, so U+212A '
-    'KELVIN SIGN folds to k and a non-ASCII name is accepted as a different ASCII host'))
 def test_a_non_ascii_tunnel_host_is_refused_not_folded_to_ascii():
     assert _refused('pc.Keep.ts.net') is True
 
