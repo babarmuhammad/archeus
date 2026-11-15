@@ -105,9 +105,6 @@ def test_a_cursor_with_no_new_events_keeps_the_cursor():
     assert gui.Shell(INFO, own).notices(4) == (4, [])
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:204 notices(None) on a 410 calls "
-                   "itself with None again, and the head read is the call that gets the 410: "
-                   "it recurses without bound (RecursionError if unbounded)")
 def test_a_refused_head_read_returns_instead_of_recursing():
     own = Own()
 
@@ -126,8 +123,6 @@ def test_a_pause_all_counts_its_missions_in_words():
     assert gui.Shell(INFO, own).pause_all() == 'Paused 2 running missions'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:181 a 200 answer without 'missions' "
-                   "raises KeyError out of the tray instead of an answer in words")
 def test_a_pause_all_answer_without_missions_is_said_in_words():
     own = Own(post=lambda path, body: {})
     assert isinstance(gui.Shell(INFO, own).pause_all(), str)
@@ -138,8 +133,6 @@ def test_attention_reads_the_count():
     assert gui.Shell(INFO, own).attention() == 3
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:190 a 200 answer without 'count' "
-                   "raises KeyError where the docstring says None when Core cannot be read")
 def test_an_attention_answer_without_a_count_is_unreadable():
     own = Own(get=lambda path: ({}, None))
     assert gui.Shell(INFO, own).attention() is None
