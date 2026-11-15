@@ -43,7 +43,7 @@ def _sdir(sid, cfgdir=None):
 
 def _key(path):
     """The on-disk name for a path, under the scheme observed on disk."""
-    return hashlib.sha256(path.encode('utf-8', 'replace')).hexdigest()[:16]
+    return hashlib.sha256(path.encode('utf-8', 'surrogatepass')).hexdigest()[:16]
 
 
 def _versions(sdir):
