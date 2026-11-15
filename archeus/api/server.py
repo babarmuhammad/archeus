@@ -263,6 +263,12 @@ class Api:
                 'scopes': cred['scopes'], 'origin': cred['device_origin']}, h
 
 
+def _no_dupes(pairs):
+    if len({k for k, _ in pairs}) != len(pairs):
+        raise ValueError('a duplicate JSON key')
+    return dict(pairs)
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_S
 
@@ -402,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
         if route.request_schema is None:
             return {}
         try:
-            body = json.loads(raw.decode('utf-8')) if raw else {}
+            body = json.loads(raw.decode('utf-8'), object_pairs_hook=_no_dupes) if raw else {}
         except (UnicodeDecodeError, ValueError, RecursionError):
             raise Invalid(None, 'the body is not JSON') from None
         if not isinstance(body, dict):

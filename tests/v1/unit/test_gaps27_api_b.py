@@ -97,24 +97,17 @@ def _body(raw, schema=schemas.KEYED):
     return server.Handler._body(None, route, raw)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/server.py:405 json.loads keeps the last of two '
-                   'equal keys, so a repeated idempotency_key is accepted silently')
 def test_a_repeated_key_in_a_body_is_refused_not_last_wins():
     with pytest.raises(schemas.Invalid):
         _body(b'{"idempotency_key": "a", "idempotency_key": "b"}')
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/auth.py:145 remote_host checks the DNS shape '
-                   'only, so a port outside 1..65535 (99999, 0) is accepted as a tunnel host')
 @pytest.mark.parametrize('host', ['pc.tailnet.ts.net:99999', 'pc.net:0'])
 def test_a_tunnel_host_port_outside_the_tcp_range_is_refused(host):
     with pytest.raises(ValueError):
         auth.remote_host(host)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/application/authorization.py:1130 wraps the '
-                   'TypeError text, which names Action.__init__ and its keyword argument, into '
-                   'the 400 detail sent to the client')
 def test_a_simulate_refusal_does_not_name_a_python_constructor(core):
     r = core.http('POST', '/v1/policies/simulate', body={'action': {}})
     assert r.status == 400
