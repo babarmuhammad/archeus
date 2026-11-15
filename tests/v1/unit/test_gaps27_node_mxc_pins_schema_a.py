@@ -277,10 +277,6 @@ def test_a_non_finite_or_mistyped_timeout_never_reaches_the_boundary(timeout):
     assert boundary.calls == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_context.py:96 int(limits["timeout_s"] * 1000) multiplies a string '
-    'timeout: "5" * 1000 is a 1000-digit string that int() accepts, so the boundary gets a '
-    'timeout_ms of that size instead of a refusal'))
 def test_a_string_timeout_is_refused_not_multiplied_into_a_huge_deadline():
     ctx, boundary = _context({'timeout_s': '5'})
     with pytest.raises(base.SpawnFailed):
@@ -295,25 +291,15 @@ def test_a_schema_with_a_well_formed_enum_still_applies_it():
     assert validator({'type': 'string', 'enum': ['p', 'q']})('pq') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_schema.py:122 re.search with a `$` anchor matches before a trailing '
-    'newline, so pattern ^[a-z]+$ admits "abc\\n"; ECMA-262 `$` (the JSON Schema dialect) '
-    'does not'))
 def test_pattern_anchor_does_not_admit_a_trailing_newline():
     assert validator({'type': 'string', 'pattern': '^[a-z]+$'})('abc\n') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_schema.py:34 and 91: _audit passes `enum` through without checking its '
-    'shape, and _ok iterates a string enum by character, so enum "ab" admits "a"'))
 def test_a_non_list_enum_is_refused_up_front():
     with pytest.raises(SchemaError):
         validator({'enum': 'ab'})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_schema.py:34 and 103: _audit passes `required` through without checking '
-    'its shape, and _ok iterates a string by character, so required "abc" only requires a, b, c'))
 def test_a_non_list_required_is_refused_up_front():
     with pytest.raises(SchemaError):
         validator({'type': 'object', 'required': 'abc'})
@@ -321,9 +307,6 @@ def test_a_non_list_required_is_refused_up_front():
 
 # ── pins: a name with control characters is not a safe relative path ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_pins.py:36-37 safe_name accepts NUL and control characters in a '
-    'relative name, so "a\\x00b" and "bin/x\\n.exe" pass as safe paths'))
 def test_a_name_with_control_characters_is_not_a_safe_relative_path():
     assert mxc_pins.safe_name('a\x00b') is False
     assert mxc_pins.safe_name('bin/x\n.exe') is False
@@ -331,10 +314,6 @@ def test_a_name_with_control_characters_is_not_a_safe_relative_path():
 
 # ── switches: an absent bundle with a `True` default reads open ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/pv20_switches.py:29-30 enabled returns the default for any name when the '
-    'bundle is None, so a misspelled name reads as the default (True) with no error, while a '
-    'real bundle raises AttributeError for the same name'))
 def test_an_unknown_switch_name_is_refused_even_without_a_bundle():
     with pytest.raises(AttributeError):
         pv20_switches.enabled(None, 'nativ_run', True)
