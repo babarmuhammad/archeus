@@ -19,7 +19,12 @@ _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])
 
 
 def main():
-    lines = sys.stdin.read().splitlines()
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except (AttributeError, ValueError, OSError):
+        pass
+    raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
+    lines = raw.decode('utf-8-sig', errors='replace').splitlines()
     kept, in_fail_section = [], False
     for ln in lines[:-TAIL_KEEP] if len(lines) > TAIL_KEEP else []:
         if _SECTION.search(ln):

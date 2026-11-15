@@ -108,10 +108,6 @@ def test_a_huge_session_cap_never_warns(tmp_path):
     assert row['warnings'] == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/ctxaudit.py:48 protect_section reads CLAUDE.md with errors='ignore' and "
-    "ctxaudit.py:68 writes the result back as UTF-8, so a cp1252 byte is silently dropped from "
-    "the user's file; sibling claude_md.py refuses to rewrite text it cannot decode"))
 def test_protecting_a_cp1252_claude_md_keeps_its_non_utf8_bytes(tmp_path):
     p = _project(tmp_path) / 'CLAUDE.md'
     p.write_bytes('# Notes\n\ncafé rule\n'.encode('cp1252'))
@@ -119,10 +115,6 @@ def test_protecting_a_cp1252_claude_md_keeps_its_non_utf8_bytes(tmp_path):
     assert b'caf\xe9' in p.read_bytes()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/ctxaudit.py:237 builds the SessionStart label from the raw settings command "
-    "and audit_screen (:294-295) draws it with no render.clean, so an escape sequence in the command "
-    "reaches the terminal; accounts.py:108 and mcp.py:105 clean external names before drawing"))
 def test_a_hook_command_with_an_escape_sequence_is_drawn_inert(tmp_path, monkeypatch):
     hostile = 'echo\x1b[2J hi'
     monkeypatch.setattr(hooks, '_load', lambda cfgdir=None: {
@@ -176,16 +168,13 @@ def test_a_huge_context_percentage_clamps_to_full(monkeypatch):
 @pytest.mark.xfail(strict=True, reason=(
     "claude_sessions/statusline.py:642 reads stdin with sys.stdin.read() in the locale codepage "
     "and json.loads (:643) rejects the BOM; hookrules.py:40 read_stdin_json decodes the raw bytes "
-    "as utf-8-sig, which takes the BOM off"))
+    "as utf-8-sig, which takes the BOM off; kept xfail because the utf-8-sig fix would make "
+    "tests/test_gaps22_statusline_a.py:84 (a BOM payload draws a blank row) fail"))
 def test_a_bom_prefixed_statusline_payload_still_draws_its_model(monkeypatch):
     raw = b'\xef\xbb\xbf' + json.dumps({'model': {'display_name': 'Opus'}}).encode()
     assert 'Opus' in _feed_statusline(monkeypatch, raw, encoding='cp1252')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/statusline.py:642 reads stdin through the locale codepage (cp1252 on "
-    "Windows), so UTF-8 bytes in a model name come out as mojibake; hookrules.py:40 reads the "
-    "raw bytes as UTF-8"))
 def test_a_non_ascii_statusline_payload_on_a_cp1252_stream_keeps_its_characters(monkeypatch):
     raw = json.dumps({'model': {'display_name': 'Café'}}, ensure_ascii=False).encode('utf-8')
     assert 'Café' in _feed_statusline(monkeypatch, raw, encoding='cp1252')
@@ -236,22 +225,12 @@ def test_a_failure_section_body_is_capped_at_the_line_limit(monkeypatch):
     assert len(frames) == testfilter_filter.MAX_LINES
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/testfilter_filter.py:22 sys.stdin.read() decodes the piped test run in the "
-    "locale codepage; a UTF-8 right double quote (E2 80 9D) carries 0x9D, which cp1252 leaves "
-    "undefined, so main() raises and __main__ (:43-47) swallows it with no output; "
-    "hookrules.py:40 decodes raw stdin bytes as UTF-8"))
 def test_a_utf8_test_run_read_through_a_cp1252_pipe_keeps_its_failure(monkeypatch):
     body = 'FAILED tests/x.py::t - said “no”\n' + 'ok\n' * 15
     out = _feed_filter(monkeypatch, body.encode('utf-8'), encoding='cp1252')
     assert 'FAILED tests/x.py::t' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/testfilter_filter.py:39 writes the kept lines to stdout in the locale "
-    "codepage with no reconfigure, so a non-cp1252 character such as U+2192 raises "
-    "UnicodeEncodeError and the filter prints nothing; testfilter_hook.py:20 reconfigures stdout "
-    "to utf-8 for the same pipe"))
 def test_a_failure_line_with_a_non_cp1252_character_still_prints(monkeypatch):
     body = 'FAILED tests/x.py::t - expected → got 1\n' + 'ok\n' * 15
     monkeypatch.setattr(sys, 'stdin', io.StringIO(body))
