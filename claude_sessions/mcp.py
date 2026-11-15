@@ -185,6 +185,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
     if start_tag in tools_doc or end_tag in tools_doc:
         return False   # the body would close or nest its own block
+    if '-->' in mcp_name:
+        return False   # the name would close the marker comment early
     section   = f"{start_tag}\n## MCP: {mcp_name}\n{tools_doc}\n{end_tag}\n"
 
     existing = ''
@@ -338,6 +340,9 @@ def _mcp_add_flow():
     name = text_input("MCP server name:")
     if not name:
         return
+    if name.startswith('-'):
+        flash("A server name cannot start with -", ok=False, secs=1.4)
+        return
     transport = menu([(t, t) for t in MCP_TRANSPORTS], "TRANSPORT")
     if transport is None:
         return
@@ -388,6 +393,9 @@ def _mcp_add_with_extras(args, transport, name):
 
 
 def _mcp_detail(name):
+    if name.startswith('-'):
+        flash("A server name cannot start with -", ok=False, secs=1.4)
+        return
     out, _ = _mcp_run(['get', name], f"Loading {name}...")
     lines = (out or 'no details').splitlines() or ['(empty)']
     while True:
@@ -399,6 +407,9 @@ def _mcp_detail(name):
                 res, cancelled = _mcp_run(['remove', name, '-s', scope], f"Removing {name}...")
                 if cancelled:
                     flash("Removal cancelled", secs=1.2)
+                    continue
+                if res is None:
+                    flash(f"Remove failed {name}", ok=False, secs=1.4)
                     continue
                 flash(f"Removed {name}", secs=1.2)
                 return

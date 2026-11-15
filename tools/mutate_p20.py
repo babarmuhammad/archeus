@@ -607,8 +607,8 @@ MUTATIONS = [
      [AU + 'test_D13_a_reenabled_automation_fires_again']),
     # Slice H, D12: what the fuzz harness found
     ('Q109', "a simulated action or rule built from a malformed dict is a 500", [(AUTHZ,
-     "    except TypeError as e:",
-     "    except KeyError as e:")],
+     "    except TypeError:",
+     "    except KeyError:")],
      ['tests/v1/integration/test_policy_http.py::'
       'test_H04b_a_malformed_simulated_action_or_rule_is_a_400_not_a_500',
       FZ + 'test_no_fuzzed_command_body_is_a_500']),

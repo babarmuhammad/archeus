@@ -63,9 +63,7 @@ def write_agent(path, meta, body):
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(out)
-        return True
+        return _c.write_atomic(path, out)
     except Exception:
         return False
 

@@ -40,7 +40,12 @@ class MxcChild:
         launch.process.attach(self._write, self._read)
 
     def _write(self, name, data):
-        self._out.write(data)       # unbuffered: the adapter tails this file while it grows
+        view = memoryview(data)     # unbuffered: the adapter tails this file while it grows
+        while view:
+            n = self._out.write(view)
+            if not n:
+                raise OSError('the stream took no bytes')
+            view = view[n:]
 
     def _read(self, size):
         return self._in.read(size)

@@ -144,9 +144,7 @@ def write_skill(skill_dir, meta, body):
     out = f"---\n{fm}\n---\n\n{body.rstrip()}\n"
     try:
         os.makedirs(skill_dir, exist_ok=True)
-        with open(skill_md(skill_dir), 'w', encoding='utf-8') as f:
-            f.write(out)
-        return True
+        return _c.write_atomic(skill_md(skill_dir), out)
     except Exception:
         return False
 
@@ -814,9 +812,8 @@ def write_skill_raw(dest_root, name, content):
     skill_dir = os.path.join(dest_root, _slug(name))
     try:
         os.makedirs(skill_dir, exist_ok=True)
-        with open(skill_md(skill_dir), 'w', encoding='utf-8') as f:
-            f.write(content if content.endswith('\n') else content + '\n')
-        return skill_dir
+        text = content if content.endswith('\n') else content + '\n'
+        return skill_dir if _c.write_atomic(skill_md(skill_dir), text) else ''
     except Exception:
         return ''
 
