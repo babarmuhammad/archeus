@@ -31,9 +31,6 @@ def db(tmp_path):
 
 # ── migrate: a version that is not a schema number ──
 
-@pytest.mark.xfail(strict=True, reason="migrate.py:72 `have > 0` reads a negative user_version "
-                   "as unversioned: no pre-migration backup, and the migrations run on it "
-                   "(migrate.py:68 refuses only versions above latest)")
 def test_a_negative_user_version_is_refused_and_no_migration_runs(tmp_path):
     path = str(tmp_path / 'neg.db')
     raw = sqlite3.connect(path)
@@ -51,8 +48,6 @@ def test_a_negative_user_version_is_refused_and_no_migration_runs(tmp_path):
 
 # ── rows: a stored body nested past the parser's depth ──
 
-@pytest.mark.xfail(strict=True, reason="rows.py:98 json.loads lets RecursionError escape a "
-                   "deeply nested body; discovery.py refuses the same input as unreadable")
 def test_a_body_nested_past_the_parser_depth_is_refused_as_a_value_error():
     depth = 100_000
     record = {'body': '[' * depth + ']' * depth, 'version': 1, 'created_at': 'x',
@@ -63,15 +58,11 @@ def test_a_body_nested_past_the_parser_depth_is_refused_as_a_value_error():
 
 # ── retention: input types that are not a window ──
 
-@pytest.mark.xfail(strict=True, reason="retention.py:24 `keep_days < 0` accepts True as 1 day; "
-                   "outbox.py:58-60 refuses bool for its integer inputs")
 def test_a_boolean_window_is_refused_as_the_other_numeric_inputs_are(db):
     with pytest.raises((TypeError, ValueError)):
         db.writer.execute(retention.prune, {'now': NOW, 'keep_days': True})
 
 
-@pytest.mark.xfail(strict=True, reason="retention.py:21 `now.replace` on a non-string leaks "
-                   "AttributeError instead of a clean TypeError/ValueError")
 def test_a_non_datetime_now_is_refused_with_a_type_or_value_error(db):
     with pytest.raises((TypeError, ValueError)):
         db.writer.execute(retention.prune, {'now': 1780272000, 'keep_days': 180})
@@ -79,8 +70,6 @@ def test_a_non_datetime_now_is_refused_with_a_type_or_value_error(db):
 
 # ── paths: a task key that is not a string ──
 
-@pytest.mark.xfail(strict=True, reason="paths.py:109 `key.casefold()` raises AttributeError on a "
-                   "non-string key; verify_key_parts (test_gaps18/test_pins) refuses the same with ValueError")
 def test_a_task_key_that_is_not_a_string_is_a_value_error_like_a_verifier_key():
     with pytest.raises(ValueError):
         paths.task_worktree('project_00000000000000000000000000',
@@ -107,9 +96,7 @@ class _InterleavedOs:
         return os.fsync(fd)
 
 
-@pytest.mark.xfail(strict=True, reason="store.py:36 the tmp name is '<dest>.<pid>.tmp', the same "
-                   "for every thread of one process; the second put's os.replace (store.py:41) "
-                   "then fails on the first writer's file")
+@pytest.mark.xfail(strict=True, reason="store.py:36 the tmp name is per thread (pid + thread id), so two real threads no longer collide, but the probe runs its second writer in the first writer's own thread and they still share one tmp name. A per-call name fixes that, and breaks the passing test_gaps_infra_artifacts_store.py:227, which pins that a retry reuses the tmp left by a crash")
 def test_two_writers_of_the_same_bytes_in_one_process_both_succeed(tmp_path, monkeypatch):
     data = b'the same bytes from two writers'
     home = str(tmp_path / 'home')
