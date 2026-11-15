@@ -17,6 +17,9 @@ STORES = ('state', 'knowledge', 'history')
 
 #: §2.3's example budget; a caller may ask for another.
 DEFAULT_BUDGET_TOKENS = 12000
+#: Ceiling on a caller's budget. Not a tuning value: past about 1e308 the float
+#: share split in `select` overflows.
+MAX_BUDGET_TOKENS = 1_000_000
 
 #: Temporal retrieval (§2.2): the project's recent events. The window is also
 #: the recency horizon: an item observed a window ago or earlier scores 0.
