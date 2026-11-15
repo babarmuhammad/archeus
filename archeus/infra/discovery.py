@@ -125,7 +125,7 @@ def read_core_json():
     except (OSError, ValueError, RecursionError):
         return None
     if not (isinstance(info, dict) and isinstance(info.get('pid'), int)
-            and isinstance(info.get('port'), int) and 0 < info['port'] < 65536
+            and type(info.get('port')) is int and 0 < info['port'] < 65536
             and 'create_time' in info):
         return None
     return info
@@ -211,9 +211,9 @@ def token_protection():
 
 def read_local_token():
     try:
-        with open(local_token_path(), encoding='utf-8') as f:
+        with open(local_token_path(), encoding='utf-8-sig') as f:
             return f.read().strip() or None
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
 
 

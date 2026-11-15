@@ -1,7 +1,7 @@
 """T-2187 (P20): probes of archeus/infra/discovery.py and archeus/infra/paths.py.
 
-Confirmed defects are strict xfails; each fails at its assert under --runxfail.
-    test_read_core_json_refuses_a_boolean_port                      discovery.py:127-128 JSON true passes isinstance(int) as port 1
+Confirmed defects, fixed by T-2191; each is now a plain pin.
+    test_read_core_json_refuses_a_boolean_port                     discovery.py:127-128 JSON true passes isinstance(int) as port 1
     test_read_local_token_treats_a_non_utf8_file_as_absent          discovery.py:214-217 only OSError is caught; UnicodeDecodeError escapes
     test_read_local_token_strips_a_byte_order_mark                  discovery.py:215 BOM stays in the token string, so it never matches
     test_a_legacy_component_with_a_trailing_space_is_refused        paths.py:84-88 '.archeus ' passes the legacy guard (NTFS: same dir)
@@ -67,8 +67,6 @@ def test_read_core_json_accepts_the_port_boundaries(archeus_home, port):
     assert info is not None and info['port'] == port
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/infra/discovery.py:127-128 a JSON true port '
-                   'passes isinstance(int) and 0 < port < 65536, so it is read as port 1')
 def test_read_core_json_refuses_a_boolean_port(archeus_home):
     _write_core_json(b'{"pid": 4242, "create_time": 1, "port": true}')
     info = discovery.read_core_json()
@@ -77,16 +75,12 @@ def test_read_core_json_refuses_a_boolean_port(archeus_home):
 
 # ── discovery: the local token reader ──
 
-@pytest.mark.xfail(strict=True, reason='archeus/infra/discovery.py:214-217 read_local_token '
-                   'catches only OSError, so a non-UTF-8 token file raises UnicodeDecodeError')
 def test_read_local_token_treats_a_non_utf8_file_as_absent(archeus_home):
     _write_token(b'\xff\xfe\x00bad')
     outcome = _outcome(discovery.read_local_token)
     assert outcome == ('returned', None)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/infra/discovery.py:215 strip() does not remove '
-                   'a UTF-8 byte order mark (U+FEFF), so the token keeps it and never matches')
 def test_read_local_token_strips_a_byte_order_mark(archeus_home):
     _write_token(b'\xef\xbb\xbftok-abc\n')
     assert discovery.read_local_token() == 'tok-abc'
@@ -138,18 +132,12 @@ def test_archeus_home_strips_whitespace_around_an_explicit_value(tmp_path):
 
 
 @NT_ONLY
-@pytest.mark.xfail(strict=True, reason='archeus/infra/paths.py:84-88 the legacy .archeus guard '
-                   'compares whole components, so ".archeus " (trailing space) passes; NTFS '
-                   'resolves that name to the same directory as .archeus')
 def test_a_legacy_component_with_a_trailing_space_is_refused(tmp_path):
     spelled = os.path.join(str(tmp_path), '.archeus ', 'v1')
     outcome = _outcome(lambda: paths.archeus_home(_env(tmp_path, ARCHEUS_HOME=spelled), 'win32'))
     assert outcome[0] == 'raised' and 'legacy' in outcome[1]
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/infra/paths.py:63-64,79-80 a relative HOME or '
-                   'USERPROFILE is not refused as ARCHEUS_HOME, LOCALAPPDATA and XDG_DATA_HOME '
-                   'are, so the default home is bound to the working directory')
 @pytest.mark.parametrize('plat,key', [('linux', 'HOME'), ('win32', 'USERPROFILE')],
                          ids=['linux-home', 'windows-userprofile'])
 def test_a_relative_home_fallback_is_refused_not_bound_to_the_cwd(plat, key):

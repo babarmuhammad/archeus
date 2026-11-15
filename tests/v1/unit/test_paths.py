@@ -256,8 +256,9 @@ def test_the_home_directory_comes_from_the_environment_it_is_given():
     """T-655#6: expanduser read the live process environment, not the injected one."""
     want = os.path.abspath(os.path.join('/fake', '.local', 'share', 'archeus'))
     assert paths.archeus_home({'HOME': '/fake', 'XDG_DATA_HOME': ''}, 'linux') == want
-    want = os.path.abspath(os.path.join('/fake', 'AppData', 'Local', 'Archeus'))
-    assert paths.archeus_home({'USERPROFILE': '/fake'}, 'win32') == want
+    root = os.path.abspath(os.sep + 'fake')    # absolute on this host; a rootless home is refused
+    want = os.path.abspath(os.path.join(root, 'AppData', 'Local', 'Archeus'))
+    assert paths.archeus_home({'USERPROFILE': root}, 'win32') == want
 
 
 def test_a_link_at_the_earlier_layouts_directory_is_not_a_worktree(archeus_home, monkeypatch):
