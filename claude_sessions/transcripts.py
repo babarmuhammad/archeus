@@ -35,7 +35,7 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
     seen = 0
     try:
         fh = open(path, 'r', encoding='utf-8', errors='replace')
-    except OSError:
+    except (OSError, ValueError):
         return
     with fh:
         for line in fh:
