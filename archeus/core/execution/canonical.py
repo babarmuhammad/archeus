@@ -766,7 +766,7 @@ def command(cmd, ctx):
                for n in _names_of(part.lstrip('-'))):
             return [_unclassified(prog, argv)], True
         dest = next((a for a in args if not a.startswith('-') and ('@' in a or ':' in a)), '')
-        host = dest.split('@')[-1].split(':')[0] or None
+        host = dest.split('@')[-1].split(':')[0].lower() or None
         return [Action(action_class='external_comm', target=prog, argv=tv, host=host)], False
     if prog in READ_COMMANDS:
         return [Action(action_class='read', target=prog, argv=tv,
