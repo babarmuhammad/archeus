@@ -151,7 +151,10 @@ _HOSTNAME = re.compile(r'(?=[a-z0-9.:-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9]
 def remote_host(host):
     """A tunnel host as its Host header will carry it: a DNS name with at least
     one dot, optionally `:port`. No wildcard, no IP literal, no scheme."""
-    h = (host or '').strip().lower()
+    h = (host or '').strip()
+    # lower() folds some non-ASCII letters (KELVIN SIGN) into ASCII, so check first
+    h = h.lower() if h.isascii() else ''
+    h = h.removesuffix(':443')      # a browser never sends the https default port
     name, _, port = h.partition(':')
     if (not _HOSTNAME.fullmatch(h) or name.split('.')[-1].isdigit()
             or port and not 0 < int(port) <= 65535):
