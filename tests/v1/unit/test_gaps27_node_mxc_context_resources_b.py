@@ -67,9 +67,6 @@ def _launch_outcome(ctx):
 
 # ── mxc_context.py: a limit that is finite but overflows its millisecond form ──
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_context.py:111-113 a finite timeout_s '
-                   'whose millisecond value overflows escapes launch(): int(inf) raises '
-                   'OverflowError, which the ValueError handler does not map to SpawnFailed')
 def test_a_finite_timeout_whose_milliseconds_overflow_is_a_spawn_failure():
     authority = _Authority()
     outcome = _launch_outcome(_context({'timeout_s': 1e308}, authority))
@@ -91,10 +88,10 @@ def test_an_output_bound_replaces_the_stream_default_and_invents_no_total():
     assert _context({'output_bytes': 40})._limits() == {'transport': {'output_limit': 40}}
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_context.py:97-99 total_limit is left to '
-                   'mxc_native.py:51, which doubles the stream bound to 2 x STREAM_BYTES; the '
-                   'STREAM_BYTES comment at mxc_context.py:19-20 says it bounds what one '
-                   'execution can write')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: archeus/node/mxc_context.py:97-99 '
+                   'total_limit is left to mxc_native.py:51, which doubles the stream bound to '
+                   '2 x STREAM_BYTES; the STREAM_BYTES comment at mxc_context.py:19-20 says it '
+                   'bounds what one execution can write')
 def test_the_default_limits_bound_the_whole_stream_to_stream_bytes():
     transport = _context({})._limits()['transport']
     effective = mxc_native.Transport(None, None, **transport)
@@ -108,9 +105,6 @@ def test_a_pattern_matches_ascii_digits_and_word_characters():
     assert validator({'type': 'string', 'pattern': '^\\w+$'})('ab_9') is True
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_schema.py:134 re.search on str matches '
-                   'non-ASCII digits and letters for \\d and \\w; ECMA-262, which JSON Schema '
-                   'patterns use, matches only [0-9] and [A-Za-z0-9_]')
 @pytest.mark.parametrize('key, pattern, value', [
     ('d', '^\\d+$', '\u0663'),
     ('w', '^\\w+$', '\u00e9'),
@@ -148,10 +142,6 @@ def test_an_empty_enum_refuses_every_value():
 
 # ── mxc_resources.py: one Windows path spelled two ways is one grant ──
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_resources.py:78-79 the duplicate-grant '
-                   'check compares resource strings case-sensitively, so C:\\Work rw and '
-                   'c:\\work ro both pass; mxc_boundary.py:57 treats the two spellings as one '
-                   'path and local.py:477 builds planned grants from raw policy paths')
 def test_case_variants_of_one_windows_path_are_a_duplicate_grant():
     planned = {'backend': 'mxc', 'tier': 'standard',
                'grants': [{'resource': 'C:\\Work', 'access': 'rw'},

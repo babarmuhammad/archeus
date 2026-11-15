@@ -131,7 +131,7 @@ def _ok(schema, value, root, depth):
     if isinstance(value, str):
         if len(value) < schema.get('minLength', 0) or len(value) > schema.get('maxLength', len(value)):
             return False
-        if 'pattern' in schema and not re.search(_ecma(schema['pattern']), value):
+        if 'pattern' in schema and not re.search(_ecma(schema['pattern']), value, re.ASCII):
             return False
     if type(value) in (int, float):
         if value < schema.get('minimum', value) or value > schema.get('maximum', value):
