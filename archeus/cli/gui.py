@@ -178,7 +178,7 @@ class Shell:
             out = self._own.post(endpoints.pause_all(), {'idempotency_key': os.urandom(16).hex()})
         except client.CoreError as e:
             return NOT_RUNNING if e.status == 0 else sync.explain(e.refusal())
-        n = len(out['missions'])
+        n = len(out.get('missions', []))
         return 'Paused %d running mission%s' % (n, '' if n == 1 else 's') if n else \
             'Nothing was running'
 
@@ -187,7 +187,7 @@ class Shell:
         Read when the tray menu opens and when the window hides: no timer."""
         from .tui import client
         try:
-            return self._own.get(endpoints.attention_items())[0]['count']
+            return self._own.get(endpoints.attention_items())[0].get('count')
         except client.CoreError:
             return None
 
@@ -201,7 +201,7 @@ class Shell:
                 return self._own.get(endpoints.events(limit=1))[1], []
             events = self._own.get(endpoints.events(after=after, limit=500))[0]['events']
         except client.CoreError as e:
-            return self.notices(None) if e.status == 410 else (after, [])
+            return self.notices(None) if e.status == 410 and after is not None else (after, [])
         said = [s for s in map(notice, events) if s]
         return (events[-1]['seq'] if events else after), said
 
