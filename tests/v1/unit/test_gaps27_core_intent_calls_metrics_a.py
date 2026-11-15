@@ -129,15 +129,11 @@ def test_an_answer_with_no_json_fails_after_its_retry_with_the_reason(db):
 # ── calls: defects ───────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:159-160 _add keeps a negative usage "
-                   "figure as a count; a token count below zero is not a count")
 def test_a_negative_usage_figure_is_not_summed_into_the_ledger():
     got = OC._add({}, {'tokens_in': -5}, first=True)
     assert 'tokens_in' not in got or got['tokens_in'] >= 0
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:159-160 _add keeps NaN and infinity as "
-                   "usage figures (isinstance float passes); they are not counts")
 @pytest.mark.parametrize('value', [float('nan'), float('inf')])
 def test_a_non_finite_usage_figure_is_not_kept(value):
     got = OC._add({}, {'tokens_in': value}, first=True)
@@ -153,9 +149,6 @@ def test_the_adapter_is_never_handed_a_non_positive_timeout(db, timeout):
     assert caller.sent and caller.sent[-1][0].limits['timeout_s'] > 0
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:138 an adapter exception's message goes "
-                   "to the route decision's stored reason unredacted (no redact call on "
-                   "the path, unlike every other writer of text that leaves a process)")
 def test_an_adapter_exception_carrying_a_secret_is_stored_redacted(db):
     _ask(_own(db, Raiser('pi')))
     reasons = [d.outcome.get('reason', '') for d in _decisions(db) if d.outcome]
@@ -231,8 +224,6 @@ def test_a_user_turn_whose_payload_is_unreadable_fails_that_event_alone():
     assert got.startswith('error: AttributeError')
 
 
-@pytest.mark.xfail(strict=True, reason="intent.py:89 a handler exception's message is returned "
-                   "unredacted; consumers.deliver stores str(result) as the event's effect")
 def test_an_intent_failure_carrying_a_secret_is_stored_redacted(monkeypatch):
     def leak(self, message_id):
         raise RuntimeError('auth refused for %s' % SECRET)
@@ -304,8 +295,6 @@ def test_a_day_of_hundreds_of_completions_counts_and_medians_whole(db):
     assert got['median_time_to_complete_s'] == 3600.0
 
 
-@pytest.mark.xfail(strict=True, reason="metrics.py:50-51 a mission whose created_at is after "
-                   "its completion yields a negative duration, and the median takes it")
 def test_a_negative_duration_never_reaches_the_median(db):
     put(db, mission('m1', created=DAY + 'T11:00:00.000Z'),
         event('m1', 'COMPLETED', at=DAY + 'T10:00:00.000Z'))
