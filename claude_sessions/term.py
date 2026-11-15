@@ -50,6 +50,16 @@ def getch():
     return os.read(sys.stdin.fileno(), 1)
 
 
+def _console_char(raw):
+    """The character one console byte stands for, in the console's code page, or
+    None when that byte is not a whole character on its own."""
+    try:
+        import ctypes
+        return raw.decode(f'cp{ctypes.windll.kernel32.GetConsoleCP()}')
+    except (AttributeError, LookupError, OSError, UnicodeDecodeError):
+        return None
+
+
 def _getch_timeout(seconds):
     """One byte if it arrives within *seconds*, else b''. POSIX only — this is
     what separates a bare Escape keypress from the start of an arrow key."""
@@ -69,7 +79,8 @@ def key_event():
 
 
 def _decode_windows():
-    key = ord(getch())
+    raw = getch()
+    key = ord(raw)
     if key in (0, 224):
         k2 = ord(getch())
         return {72: ('up',), 80: ('down',), 75: ('left',), 77: ('right',),
@@ -78,11 +89,11 @@ def _decode_windows():
     if key == 27: return ('esc',)
     if key == 8:  return ('back',)
     if key == 9:  return ('tab',)
-    if 32 <= key <= 126 or key > 127:
-        try:
-            return ('char', chr(key))
-        except ValueError:
-            return None
+    if 32 <= key <= 126:
+        return ('char', chr(key))
+    if key > 127:
+        ch = _console_char(raw)
+        return ('char', ch) if ch else None
     return None
 
 

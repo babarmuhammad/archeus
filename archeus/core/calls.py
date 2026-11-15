@@ -19,11 +19,13 @@ Nothing here knows a harness by name. The pre-router election P6 shipped
 replaced it (plan §31.1 P10), and it has no rule naming a harness.
 """
 
+import math
 import os
 from collections import namedtuple
 
 from ..harnesses.fake import is_fake_caller
 from ..infra.paths import stop_sentinel
+from .redact import redact
 from .routing import router as R
 from .routing.usage import NoUsageFeed
 from .application import calls as C
@@ -135,7 +137,8 @@ class OwnCalls:
             try:
                 res = adapter.call(spec)
             except Exception as e:          # an adapter bug is a failed call, never a crash
-                res = base.CallResult(error='failed', detail='%s: %s' % (type(e).__name__, e))
+                res = base.CallResult(error='failed',
+                                      detail=redact('%s: %s' % (type(e).__name__, e)))
             usage = _add(usage, res.usage or {}, first=attempt == 1)
             if res.error is not None:
                 # no binary: nothing ran, so there is nothing to ledger
@@ -157,7 +160,7 @@ def _add(have, got, *, first):
     did not is no longer a total, so it is dropped: unknown, never a part read
     as the whole (ADR-0048 §3)."""
     nums = {k: v for k, v in got.items()
-            if isinstance(v, (int, float)) and not isinstance(v, bool)}
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < math.inf}
     if first:
         return nums
     return {k: have[k] + nums[k] for k in set(have) & set(nums)}
