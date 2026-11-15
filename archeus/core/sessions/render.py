@@ -21,8 +21,8 @@ NOT_INCLUDED = ('the transcript of any session', 'tool calls and their output',
 
 
 def _cap(text, cap, keep='head'):
-    text = redact(text)
     text = _CONTROL.sub('', text)
+    text = redact(text)
     if len(text) <= cap:
         return text
     note = '\n\n[... %d characters omitted ...]\n\n' % (len(text) - cap)

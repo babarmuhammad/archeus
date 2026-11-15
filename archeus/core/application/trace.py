@@ -38,6 +38,10 @@ def lanes(events):
         t = e.get('type')
         if t not in ('assistant', 'tool', 'tool_result'):
             continue
+        # the adapters pass raw block values through (harnesses/claude_code/adapter.py:95-108)
+        if any(not isinstance(e.get(k), (str, type(None)))
+               for k in ('text', 'lane', 'id', 'tool_use_id')):
+            continue
         step = {'i': i, 'type': t}
         if t == 'assistant':
             step['text'] = (e.get('text') or '')[:_TEXT]

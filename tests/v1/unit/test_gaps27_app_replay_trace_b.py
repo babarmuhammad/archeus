@@ -2,11 +2,10 @@
 `live.py` and the checkpoint, pressure and redaction code they read.
 
 Pins (no mark) cover the bounds a reader depends on: the newest executions and
-lessons caps, the lane pairing, the checkpoint file cap, the cursor grammar. Strict
-xfails are the defects: a wrong-type payload that raises AttributeError, a secret
-split by a control sequence whose tail survives redaction, NaN and inf and negative
-and non-finite-window pressure numbers, a lane key or text of the wrong type that
-crashes the trace, and a handoff cycle that never ends the chain walk.
+lessons caps, the lane pairing, the checkpoint file cap, the cursor grammar. The
+defects these probes once pinned as strict xfails (a non-object payload, a secret
+split by a control sequence, non-finite and negative pressure numbers, a wrong-type
+lane key or text, a handoff cycle) are fixed and pass here.
 
 Fake conn and monkeypatched module seams only: no database, no clock, no subprocess,
 nothing platform-specific.
@@ -81,10 +80,6 @@ def test_a_retained_state_change_that_is_not_a_declared_edge_settles_nothing():
     assert rec['settlement_reason'] == 'no_retained_transition'
 
 
-@pytest.mark.xfail(strict=True, reason="replay.py:112-113 a valid JSON payload that is not an "
-                   "object (list, null, string, number) raises AttributeError from payload.get, "
-                   "not the ValueError a corrupt payload raises (pinned by "
-                   "test_gaps_core_application_replay.py)")
 @pytest.mark.parametrize('payload', ['[]', 'null', '"x"', '5'])
 def test_a_non_object_payload_is_refused_as_a_value_error(payload):
     with pytest.raises(ValueError):
@@ -156,22 +151,16 @@ def test_an_event_of_another_type_is_not_a_step():
     assert trace.lanes([{'type': 'system', 'text': 'boot'}]) == []
 
 
-@pytest.mark.xfail(strict=True, reason="trace.py:43 the `text` field is sliced as given: an "
-                   "assistant event whose text is not a string (an int) raises TypeError and "
-                   "fails the whole trace read")
-def test_non_string_assistant_text_is_read_as_text_not_a_crash():
-    out = trace.lanes([{'type': 'assistant', 'text': 5}])
-    assert isinstance(out[0]['steps'][0]['text'], str)
+def test_non_string_assistant_text_is_skipped_not_a_crash():
+    assert trace.lanes([{'type': 'assistant', 'text': 5}]) == []
 
 
-@pytest.mark.xfail(strict=True, reason="trace.py:47-53 `lane` and `id`/`tool_use_id` are used as "
-                   "dict keys as given: an unhashable value (a list) raises TypeError")
 @pytest.mark.parametrize('event', [
     {'type': 'assistant', 'lane': ['a'], 'text': 'x'},
     {'type': 'tool', 'id': ['a'], 'name': 'Read'},
 ])
 def test_an_unhashable_lane_or_call_id_does_not_crash_the_lanes(event):
-    trace.lanes([event])
+    assert trace.lanes([event]) == []
 
 
 # ── trace: bounded reads ─────────────────────────────────────────────────
@@ -248,8 +237,6 @@ def test_a_handoff_of_nothing_has_no_chain_and_no_reason():
     assert live.handoff_of(None, e) == {'from': None, 'count': 0, 'reason': None}
 
 
-@pytest.mark.xfail(strict=True, reason="live.py:47-50 chain() follows handoff_from with no visited "
-                   "set: a cycle in corrupt rows (A continues B, B continues A) never ends the walk")
 def test_a_cycle_in_the_handoff_links_ends_the_chain_walk(monkeypatch):
     a, b = ids.new_id('execution'), ids.new_id('execution')
     store = {a: NS(id=a, handoff_from=b), b: NS(id=b, handoff_from=a)}
@@ -290,17 +277,11 @@ def test_a_checkpoint_item_is_cut_to_300_characters():
 _SPLIT = 'ghp_ABCDEFGH\x1b[0mIJKLMNOPQRSTUVWXYZ0123456789abcdef'
 
 
-@pytest.mark.xfail(strict=True, reason="sessions/render.py:24-25 _cap redacts before it strips "
-                   "control sequences, so an escape inside a token splits it: the redactor sees "
-                   "a whole token head, and the tail after the escape survives in the artifact")
 def test_a_token_split_by_a_control_sequence_leaves_no_tail_in_the_rendering():
     out = render._cap(_SPLIT, render.CHECKPOINT_CAP)
     assert 'IJKLMNOPQRSTUVWXYZ0123456789abcdef' not in out
 
 
-@pytest.mark.xfail(strict=True, reason="checkpoint.py:60 _clip (the stored row) redacts before cutting "
-                   "but never strips control sequences: the same split token keeps its tail in "
-                   "the checkpoint row")
 def test_a_token_split_by_a_control_sequence_leaves_no_tail_in_the_stored_row():
     got = checkpoint._clip([_SPLIT], None)
     assert 'IJKLMNOPQRSTUVWXYZ0123456789abcdef' not in got[0]
@@ -336,26 +317,17 @@ def test_a_zero_window_is_unknown_pressure_not_a_division():
     assert got is None and basis['window'] is None
 
 
-@pytest.mark.xfail(strict=True, reason="pressure.py:27 reported int(sum(got)) raises on NaN and inf "
-                   "(a usage figure json.loads admits) instead of leaving the reading unmeasured; "
-                   "manager.py _pressure would fail the output read")
 @pytest.mark.parametrize('figure', [float('nan'), float('inf')])
 def test_a_non_finite_usage_figure_is_unmeasured_not_a_crash(figure):
     basis, got = pressure.reported({'input_tokens': figure}, 1000, 'offer', 3)
     assert got is None
 
 
-@pytest.mark.xfail(strict=True, reason="pressure.py:reported accepts a negative usage figure as a "
-                   "measured reading (used_tokens -500, pressure -0.5); a token count is never "
-                   "negative")
 def test_a_negative_usage_figure_is_not_a_measured_reading():
     basis, got = pressure.reported({'input_tokens': -500}, 1000, 'offer', 3)
     assert got is None or got >= 0
 
 
-@pytest.mark.xfail(strict=True, reason="pressure.py:32 reported takes the window as given: NaN, inf "
-                   "and negative windows are kept as a measured window (pressure NaN, 0.0 or "
-                   "negative; quality 'reported') instead of unknown")
 @pytest.mark.parametrize('window', [float('nan'), float('inf'), -1000])
 def test_a_window_that_is_not_a_positive_finite_size_is_unknown(window):
     basis, got = pressure.reported({'input_tokens': 500}, window, 'offer', 3)

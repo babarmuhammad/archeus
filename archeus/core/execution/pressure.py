@@ -7,6 +7,8 @@ Execution (`context`); the quality is derived here at read time, never stored.
 Unknown stays None — nothing here turns a missing reading into 0.
 """
 
+import math
+
 #: p12-design-gate D20 (FROZEN): the pressure that hands an execution off, and
 #: the policy stand-in for the PreCompact signal — not a measured ratio
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = 0.75, 0.9
@@ -22,8 +24,10 @@ def reported(usage, window, window_source, at_seq, prev=None):
     carries no input figure. `pressure` is None when the window is unknown."""
     got = [usage.get(k) for k in INPUT_KEYS
            if isinstance(usage.get(k), (int, float)) and not isinstance(usage.get(k), bool)]
-    if not got:
+    if not got or not all(math.isfinite(x) and x >= 0 for x in got):
         return prev, None
+    if not (isinstance(window, (int, float)) and math.isfinite(window) and window > 0):
+        window = None
     used = int(sum(got))
     ctx = dict(_NONE, **(prev or {}))
     ctx.update(used_tokens=used, window=window or None,

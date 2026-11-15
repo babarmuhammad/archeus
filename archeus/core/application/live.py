@@ -44,8 +44,9 @@ def _asked(conn, execution_id):
 
 def chain(conn, e):
     """The executions *e* continues, nearest first (its `handoff_from` ancestry)."""
-    out, cur = [], e.handoff_from
-    while cur is not None:
+    out, cur, seen = [], e.handoff_from, set()
+    while cur is not None and cur not in seen:
+        seen.add(cur)
         prev = rows.get(conn, entities.Execution, cur).entity
         out.append(prev)
         cur = prev.handoff_from

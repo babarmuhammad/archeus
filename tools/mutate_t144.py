@@ -611,8 +611,10 @@ MUTATIONS = [
      "            replan = _replan(conn, m, why, resources.homes(conn, None, ()))")],
      [I5 + 'test_R1_the_replan_prompt_projects_checkpoint_open_problems']),
     ('Z601', 'the checkpoint cap cuts before it knows the homes', [(CK,
-     "    return tuple(cut_safe(redact(str(i)), homes, 300) for i in list(items)[:MAX_ITEMS])",
-     "    return tuple(redact(str(i))[:300] for i in list(items)[:MAX_ITEMS])")],
+     "    return tuple(cut_safe(redact(render._CONTROL.sub('', str(i))), homes, 300)\n"
+     "                 for i in list(items)[:MAX_ITEMS])",
+     "    return tuple(redact(render._CONTROL.sub('', str(i)))[:300]\n"
+     "                 for i in list(items)[:MAX_ITEMS])")],
      [I5 + 'test_R2_a_home_cut_by_the_checkpoint_cap_leaves_no_readable_prefix']),
     ('Z602', 'cut_safe is a plain cut', [(HM,
      "        while any(a < cut < b for a, b in spans):",
