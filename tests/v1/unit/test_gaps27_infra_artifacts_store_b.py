@@ -7,7 +7,7 @@ text, so the path-escape categories (`..`, drive letters, ADS colon, device name
 dot or space) cannot reach the filesystem: `_SHA` fullmatch refuses them first. The probes
 below only pin that fact for valid addresses and cover the publish path's untested branches.
 
-- test_put_over_a_directory_at_the_address_never_claims_it_stored: store.py:35 xfail, put returns a sha get cannot read
+- test_put_over_a_directory_at_the_address_never_claims_it_stored: store.py:35,47 fixed, a directory at the address is an OSError, not a stored blob
 - test_a_rename_lost_to_a_same_bytes_writer_still_succeeds: store.py:42-49 pin, replace-fallback branch when dest appears
 - test_concurrent_writers_of_the_same_bytes_converge: store.py:31-50 pin, eight threads, one blob, no tmp debris
 - test_a_stray_tmp_sibling_never_reads_as_the_blob: store.py:56-59 pin, get ignores a leftover .tmp
@@ -50,9 +50,6 @@ class _RenameLostToAWriter:
         raise OSError('rename blocked: destination in use')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/infra/artifacts/store.py:35 os.path.exists accepts a directory at the address, '
-    'so put returns a sha for a blob that get (store.py:56) cannot read'))
 def test_put_over_a_directory_at_the_address_never_claims_it_stored(tmp_path):
     home = str(tmp_path / 'h-dir')
     os.makedirs(store.path_for(SHA_DATA, home=home))
