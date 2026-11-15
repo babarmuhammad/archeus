@@ -233,10 +233,6 @@ def test_gateway_relays_no_upstream_error_body_only_the_reason(monkeypatch):
     assert b'\x1b' not in out and FAKE_KEY.encode() not in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gateway.py:493-501 reads Content-Length only and never sets close_connection for "
-    "a chunked body, so the unread chunks are parsed as the next request on the "
-    "HTTP/1.1 socket; deny() in proxy_base.py:338-339 closes it in the same case"))
 def test_gateway_transfer_encoding_body_leaves_a_keep_alive_socket_it_cannot_drain():
     chunked = b'7\r\n{"a":1}\r\n0\r\n\r\n'
     h = _req(gateway._Handler, 'POST', '/v1/messages/count_tokens',
@@ -245,10 +241,6 @@ def test_gateway_transfer_encoding_body_leaves_a_keep_alive_socket_it_cannot_dra
     assert h.close_connection is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:381-398 do_POST reads Content-Length only; with Transfer-Encoding: "
-    "chunked and no length the chunked body stays unread and the keep-alive socket "
-    "is reused, unlike deny() in proxy_base.py:338-339 which closes it"))
 def test_failover_transfer_encoding_body_leaves_a_keep_alive_socket_it_cannot_drain():
     chunked = b'7\r\n{"a":1}\r\n0\r\n\r\n'
     h = _req(failover._Handler, 'POST', '/v1/models',
@@ -260,10 +252,6 @@ def test_failover_transfer_encoding_body_leaves_a_keep_alive_socket_it_cannot_dr
     assert h.close_connection is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gateway.py:493 int(self.headers.get('Content-Length')) takes the first of two "
-    "Content-Length headers and ignores the second; RFC 9110 requires a 400 for "
-    "differing duplicates, which failover.py refuses only for non-numeric values"))
 def test_gateway_refuses_duplicate_content_length_headers_with_different_values():
     h = _req(gateway._Handler, 'POST', '/v1/messages/count_tokens',
              GOOD + [('Content-Length', '7'), ('Content-Length', '70')], b'{"a":1}')
@@ -271,10 +259,6 @@ def test_gateway_refuses_duplicate_content_length_headers_with_different_values(
     assert _status(h) == 400
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:381 int(self.headers.get('Content-Length')) takes the first of two "
-    "differing Content-Length headers and forwards a body of that length, leaving the "
-    "rest on the keep-alive socket"))
 def test_failover_refuses_duplicate_content_length_headers_with_different_values():
     h = _req(failover._Handler, 'POST', '/v1/messages',
              GOOD + [('Content-Length', '7'), ('Content-Length', '70')], b'{"m":1}')
@@ -285,10 +269,6 @@ def test_failover_refuses_duplicate_content_length_headers_with_different_values
     assert _status(h) == 400 and passed == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:88-92 _HOP_BY_HOP omits 'proxy-authorization', so a client's "
-    "Proxy-Authorization credential is forwarded to the upstream alongside the "
-    "profile key"))
 def test_failover_does_not_forward_client_proxy_authorization():
     h = _req(failover._Handler, 'POST', '/v1/messages', [
         ('Proxy-Authorization', 'Basic ZmFrZTpwcm94eQ=='), ('anthropic-version', '2023-06-01')])
@@ -296,9 +276,6 @@ def test_failover_does_not_forward_client_proxy_authorization():
     assert 'proxy-authorization' not in {k.lower() for k in out}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:340 writes 'UNREACHABLE %s' % e to the console and failover.log "
-    "without redact(), while the client body at failover.py:343 is redacted"))
 def test_failover_unreachable_log_line_redacts_exception_text(tmp_path, capsys):
     h = _req(failover._Handler, 'POST', '/v1/messages', GOOD, b'{}')
     h._profile = lambda: dict(FO_PROF)
@@ -312,9 +289,6 @@ def test_failover_unreachable_log_line_redacts_exception_text(tmp_path, capsys):
     assert FAKE_KEY not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gateway.py:549 (and :557) build the 502 message from str(e) without redact(), "
-    "unlike failover.py:343 which redacts the same kind of exception text"))
 def test_gateway_upstream_error_message_redacts_exception_text(monkeypatch):
     def refused(req, timeout=None):
         raise OSError('dial failed with key ' + FAKE_KEY)
@@ -325,10 +299,6 @@ def test_gateway_upstream_error_message_redacts_exception_text(monkeypatch):
     assert FAKE_KEY not in h.wfile.getvalue().decode('utf-8', 'replace')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:212 prints provider_upstream(prof) raw, and config.provider_upstream "
-    "returns base_url unstripped, so a userinfo password reaches the console and "
-    "failover.log; gateway.py:447 strips it with _without_userinfo"))
 def test_failover_banner_does_not_print_upstream_userinfo(monkeypatch, tmp_path, capsys):
     prof = {'id': 'p', 'name': 'Prof', 'api_key': FAKE_KEY, 'failover_models': ['b'],
             'base_url': 'http://user:%s@127.0.0.1:9/' % FAKE_KEY}
@@ -350,10 +320,6 @@ def test_failover_banner_does_not_print_upstream_userinfo(monkeypatch, tmp_path,
     assert FAKE_KEY not in _log(tmp_path)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:357-360 _note writes str(model) and the upstream error text from "
-    "_brief (failover.py:447-448, 481) unsanitised, so a CR, LF or ESC in an upstream "
-    "error body splits or forges failover.log lines"))
 def test_failover_log_line_for_an_upstream_error_body_is_not_forgeable(tmp_path):
     body = json.dumps({'error': {'message': 'bad\r\nFORGED\x1b[2J'}}).encode('utf-8')
     h = _failover_handler([_FResp(500, body), _FResp(200)], b'{"model":"a"}')
@@ -363,10 +329,6 @@ def test_failover_log_line_for_an_upstream_error_body_is_not_forgeable(tmp_path)
     assert _log(tmp_path).count('\n') == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:433 and :448 pass the client-supplied model to _note "
-    "(failover.py:357-360) unsanitised, so a CR or LF in the model field forges a "
-    "failover.log line"))
 def test_failover_log_line_for_a_model_name_with_a_line_break_is_not_forgeable(tmp_path):
     body = json.dumps({'model': 'x\r\nFORGED'}).encode('utf-8')
     h = _failover_handler([OSError('refused'), _FResp(200)], body)
@@ -375,10 +337,6 @@ def test_failover_log_line_for_a_model_name_with_a_line_break_is_not_forgeable(t
     assert _log(tmp_path).count('\n') == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "failover.py:458 puts the client-supplied first model into the X-Archeus-Model "
-    "response header with no CR/LF check, so a model name with CRLF injects a "
-    "response header"))
 def test_failover_model_name_cannot_inject_a_response_header(tmp_path):
     body = json.dumps({'model': 'x\r\nX-Injected: yes'}).encode('utf-8')
     h = _failover_handler([_FResp(200)], body)
@@ -386,12 +344,8 @@ def test_failover_model_name_cannot_inject_a_response_header(tmp_path):
     assert not any(line.startswith(b'X-Injected') for line in _head_lines(h))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gateway.py:493-501 hands rfile.read() the Content-Length unchanged, so a huge "
-    "value asks for an unbounded read; failover.py:46 and :389 refuse bodies over "
-    "64 MB with a 413 before reading"))
 def test_gateway_reads_no_more_than_the_failover_body_cap():
     h = _req(gateway._Handler, 'POST', '/v1/messages/count_tokens',
              GOOD + [('Content-Length', str(10 ** 12))], b'{"a":1}')
     h.do_POST()
-    assert h.rfile.reads and max(h.rfile.reads) <= CAP
+    assert _status(h) == 413 and all(n <= CAP for n in h.rfile.reads)
