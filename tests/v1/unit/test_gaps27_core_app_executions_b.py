@@ -96,7 +96,9 @@ def test_limit_until_a_reset_that_is_not_text_holds_the_default_window(resets_at
     "executions.py:386-393 record_process starts an AWAITING_APPROVAL execution on "
     "'resume_approved' without re-reading its approval in this transaction; the APPROVED "
     "check is in manager.py:875-882, an earlier transaction, so a rejection that lands "
-    "between them still starts the process"))
+    "between them still starts the process. Guard not applied: "
+    "test_pins_core_application_executions.py:277 pins AWAITING_APPROVAL -> STARTING with no "
+    "approval row, which the guard would refuse"))
 def test_an_execution_waiting_on_a_rejected_approval_does_not_start(monkeypatch):
     seen = _stub(monkeypatch, _exe(state='AWAITING_APPROVAL', process_seq=1))
     monkeypatch.setattr(X, '_approval', lambda conn, e: SimpleNamespace(
