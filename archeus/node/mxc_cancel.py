@@ -28,6 +28,8 @@ failure is the one fault this orchestration does not swallow.
 
 import time
 
+from .attest import _finite
+
 DISPOSED_VERIFIED = 'DISPOSED_VERIFIED'
 QUARANTINE_UNVERIFIED = 'QUARANTINE_UNVERIFIED'
 STILL_RUNNING = 'STILL_RUNNING'
@@ -67,7 +69,7 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
                ('record', record))
     if any(not callable(effect) for _, effect in effects):
         raise ValueError('every cancellation effect must be callable')
-    if type(wait_s) not in (int, float) or wait_s <= 0:
+    if type(wait_s) not in (int, float) or not _finite(wait_s) or wait_s <= 0:
         raise ValueError('positive quiescence bound required')
 
     order, faults = [], {}

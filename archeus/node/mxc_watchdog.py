@@ -12,7 +12,7 @@ watchdog UNCERTAIN with a recorded verdict and no kill requested at all. Uncerta
 is never retried by the watchdog itself; the report is what the supervisor acts on.
 """
 
-import math
+from .attest import _finite
 
 
 ARMED = 'ARMED'
@@ -36,9 +36,7 @@ class WatchdogUnavailable(ValueError):
 
 
 def _number(value):
-    if type(value) is bool or type(value) not in (int, float):
-        return False
-    return type(value) is int or math.isfinite(value)
+    return type(value) in (int, float) and _finite(value)
 
 
 def _text(value):

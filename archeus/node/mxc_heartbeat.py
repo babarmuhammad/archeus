@@ -10,13 +10,13 @@ Both ends are closed by `HEARTBEAT_ENABLED`; nothing in production sets it.
 """
 
 import json
-import math
 import os
 import threading
 
 from claude_sessions import config
 
 from . import mxc_watchdog
+from .attest import _finite
 from .pv20_switches import checked
 
 HEARTBEAT_ENABLED = False
@@ -30,6 +30,11 @@ def _no_constant(name):
     raise ValueError('malformed channel message')
 
 
+def _well_formed(message):
+    kind = message.get('kind')
+    return isinstance(kind, str) and kind in KINDS and set(message) == KINDS[kind]
+
+
 class Channel:
     def __init__(self, root):
         self.root = os.fspath(root)
@@ -40,7 +45,7 @@ class Channel:
         self._lock = threading.Lock()
 
     def append(self, message):
-        if message.get('kind') not in KINDS or set(message) != KINDS[message['kind']]:
+        if not _well_formed(message):
             raise ValueError('malformed channel message')
         line = json.dumps(message, sort_keys=True, separators=(',', ':'), allow_nan=False)
         with self._lock, open(self.path, 'ab') as stream:
@@ -65,8 +70,7 @@ class Channel:
         messages = []
         for line in data.splitlines():
             message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
-            if (not isinstance(message, dict) or message.get('kind') not in KINDS
-                    or set(message) != KINDS[message['kind']]):
+            if not isinstance(message, dict) or not _well_formed(message):
                 raise ValueError('malformed channel message')
             messages.append(message)
         self.offset += len(data)
@@ -103,7 +107,7 @@ class HeartbeatSender:
 
     def beat(self):
         now = self.clock()
-        if type(now) not in (int, float) or not math.isfinite(now):
+        if type(now) not in (int, float) or not _finite(now):
             raise ValueError('the heartbeat clock is unreadable')
         if self.sent_at is not None:
             now = max(now, self.sent_at)
@@ -119,7 +123,7 @@ class WatchdogProxy:
 
     def __init__(self, channel, clock, *, max_age_s, switches=None):
         _open(switches)
-        if type(max_age_s) not in (int, float) or not math.isfinite(max_age_s) or max_age_s <= 0:
+        if type(max_age_s) not in (int, float) or not _finite(max_age_s) or max_age_s <= 0:
             raise mxc_watchdog.WatchdogUnavailable('the status age bound must be positive')
         self.channel, self.clock, self.max_age_s = channel, clock, max_age_s
         self.registered = set()
@@ -131,7 +135,11 @@ class WatchdogProxy:
                 or not isinstance(status.get('recorded'), list)
                 or not isinstance(status.get('rejected'), dict)):
             raise mxc_watchdog.WatchdogUnavailable('the host status is unreadable')
-        if not 0 <= self.clock() - status['at'] <= self.max_age_s:
+        try:
+            age = self.clock() - status['at']
+        except OverflowError:
+            age = None
+        if age is None or not 0 <= age <= self.max_age_s:
             raise mxc_watchdog.WatchdogUnavailable('the host status is stale')
         return status
 
