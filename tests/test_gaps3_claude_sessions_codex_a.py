@@ -221,7 +221,9 @@ def test_a_resume_or_fork_id_stays_exactly_one_argument():
     assert codex.launch_argv(ex, 'resume:abc def\t--last', {}, '') == \
         [ex, 'resume', 'abc def\t--last']
     assert codex.launch_argv(ex, 'fork:a b::c', {}, '') == [ex, 'fork', 'a b::c']
-    assert codex.launch_argv(ex, 'fork:--yolo', {}, '') == [ex, 'fork', '--yolo']
+    # codex would read a dash-led id as its own option (--yolo drops the sandbox)
+    with pytest.raises(RuntimeError):
+        codex.launch_argv(ex, 'fork:--yolo', {}, '')
     assert codex.launch_argv(ex, 'resume-named::my name::tail', {}, '') == \
         [ex, 'resume', 'my name']
     for choice in ('resume:two words', 'fork:two words'):

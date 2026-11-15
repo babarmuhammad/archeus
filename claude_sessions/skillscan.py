@@ -76,7 +76,8 @@ _RULES = [
     ('high', 'reads credentials',
      re.compile(r'(?i)(\.env\b|\.aws[/\\]credentials|\.ssh[/\\]|id_rsa|id_ed25519'
                 r'|\.npmrc|\.netrc|\.git-credentials|keychain|secrets?\.(json|ya?ml|txt)'
-                r'|AWS_SECRET|ANTHROPIC_API_KEY|OPENAI_API_KEY|GITHUB_TOKEN)'),
+                r'|AWS_SECRET|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|OPENAI_API_KEY|GITHUB_TOKEN'
+                r'|\.credentials\.json)'),
      'names a credential store or secret env var'),
     ('high', 'exfiltration shape',
      re.compile(r'(?i)(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b(?:[^\n]|\\\r?\n){0,200}'
@@ -88,8 +89,9 @@ _RULES = [
      'read the way it renders'),
     # ── code-level ──
     ('high', 'shell out',
-     re.compile(r'(?i)\b(os\.system|subprocess\.(run|Popen|call|check_output)'
-                r'|child_process|execSync|spawnSync|Start-Process|IEX|Invoke-Expression)\b'),
+     re.compile(r'(?i)(?:\b(os\.system|subprocess\.(run|Popen|call|check_output)'
+                r'|child_process|execSync|spawnSync|Start-Process|IEX|Invoke-Expression)\b'
+                r'|\bpowershell(?:\.exe)?\s(?:[^\n]{0,120}?\s)?[-/]e(?:nc(?:odedcommand)?)?\b)'),
      'runs an external command'),
     # both call shapes: eval(...) in Python/JS AND `eval $(...)` / `eval "$x"`
     # in shell, which the paren-only form missed — and shell is exactly where a
@@ -99,15 +101,17 @@ _RULES = [
                 r'|\bbase64\s+(?:-d|-D|--decode)\b[^\n|]{0,100}\|\s*(?:sudo\s+)?(?:\S*/)?(?:sh|bash|zsh|dash|ksh)\b'),
      'builds and runs code at runtime — the usual home of an obfuscated payload'),
     ('med', 'network access',
-     re.compile(r'(?i)\b(curl|wget|fetch\(|requests\.(get|post)|urllib|httpx'
-                r'|axios|nc\s+-|Invoke-WebRequest)\b'),
+     re.compile(r'(?i)(?:\b(curl|wget|fetch\(|requests\.(get|post)|urllib|httpx'
+                r'|axios|nc\s+-|Invoke-WebRequest)\b'
+                r'|\.Download(?:File|String)\s*\(|\bcertutil(?:\.exe)?\s+-urlcache\b)'),
      'reaches the network'),
     ('med', 'encoded blob',
      re.compile(r'(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{160,}={0,2}(?![A-Za-z0-9+/])'),
      'a long base64-looking run — legitimate in a data file, a red flag in an '
      'instruction file'),
     ('med', 'writes outside the project',
-     re.compile(r'(?i)(~[/\\]\.|%USERPROFILE%|\$HOME[/\\]|[A-Z]:\\{1,2}Users\\{1,2})'),
+     re.compile(r'(?i)(~[/\\]\.|%USERPROFILE%|%APPDATA%|\$HOME[/\\]|\$env:(?:USERPROFILE|APPDATA|HOME)\b'
+                r'|[A-Z]:\\{1,2}Users\\{1,2})'),
      'refers to a path in the home directory'),
     ('note', 'installs software',
      re.compile(r'(?i)\b(pip\s+install|npm\s+i(nstall)?\b|yarn\s+add|cargo\s+install'
@@ -511,11 +515,8 @@ def scan_file(rel, text):
     out = []
     folded = unicodedata.normalize('NFKC', text)
     for sev, label, pat, why in _RULES:
-        subject = text
-        m = pat.search(text)
-        if not m and label == 'exfiltration shape':
-            subject = folded
-            m = pat.search(folded)
+        subject = text if label == 'hidden characters' else folded
+        m = pat.search(subject)
         if not m:
             continue
         line = subject.count('\n', 0, m.start()) + 1

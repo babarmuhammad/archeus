@@ -423,7 +423,10 @@ class Core:
             lock = discovery.acquire(self.lock_retry_s)
         except BaseException:
             if self.lock is None:       # a running Core holds core.lock: its live state is not ours to undo
-                self.stop()
+                try:
+                    self.stop()
+                except Exception:
+                    log.exception('cleanup after a refused lock did not finish')
             raise
         self.lock = lock
         try:

@@ -293,7 +293,8 @@ def render_context(scored, mem, budget_tokens, episodes=()):
     rel_lines = []
     for r in mem.get('relations', []):
         if r.get('source') in inc and r.get('target') in inc:
-            rl = f"{r['source']} -{r.get('rel', 'relates')}-> {r['target']}"
+            rel = ' '.join(str(r.get('rel', 'relates')).split())
+            rl = f"{r['source']} -{rel}-> {r['target']}"
             cost = tokens_estimate(rl) + 1
             if not rel_lines:
                 cost += tokens_estimate('Relations:') + 1

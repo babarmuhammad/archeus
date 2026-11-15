@@ -92,7 +92,7 @@ class Entity:
             if isinstance(v, list):
                 self._set(f.name, tuple(v))
             elif isinstance(v, dict) and f.type in (Ref, Action):
-                self._set(f.name, f.type(**v))
+                self._set(f.name, Ref.from_wire(v) if f.type is Ref else f.type(**v))
 
         def bad(field, why):
             raise ValueError('%s.%s %s: %r' % (name, field, why, getattr(self, field)))
@@ -152,6 +152,10 @@ class Entity:
         unknown = set(data) - {f.name for f in fields(cls)}
         if unknown:
             raise ValueError('%s: unknown fields %s' % (cls.__name__, sorted(unknown)))
+        missing = {f.name for f in fields(cls) if f.init and f.default is dataclasses.MISSING
+                   and f.default_factory is dataclasses.MISSING} - set(data)
+        if missing:
+            raise ValueError('%s: missing fields %s' % (cls.__name__, sorted(missing)))
         return cls(**data)
 
 
@@ -501,6 +505,7 @@ def check_glob(pattern):
     if not (isinstance(pattern, str) and pattern.strip()):
         raise ValueError('a path pattern is a non-empty string')
     if (pattern.startswith('/') or '\\' in pattern or re.match(r'[A-Za-z]:', pattern)
+            or re.search(r'[\x00-\x1f\x7f]', pattern)
             or '..' in pattern.split('/')):
         raise ValueError('%r must be relative to the repository, with / separators and '
                          'no ..' % pattern)
@@ -510,7 +515,7 @@ def check_constraint(c):
     """`{kind, spec}`: a known kind and exactly its spec keys, typed."""
     if not isinstance(c, dict) or set(c) != {'kind', 'spec'}:
         raise ValueError('a constraint is {kind, spec}')
-    want = CONSTRAINT_SPECS.get(c['kind'])
+    want = CONSTRAINT_SPECS.get(c['kind']) if isinstance(c['kind'], str) else None
     if want is None:
         raise ValueError('unknown constraint kind %r (known: %s)'
                          % (c['kind'], ', '.join(CONSTRAINT_SPECS)))
@@ -776,6 +781,9 @@ class Mission(Entity):
                                           and math.isfinite(v) and v >= 0):
                     raise ValueError('Mission.resource_preferences[%r] is a number >= 0 or None: '
                                      '%r' % (k, v))
+            if not isinstance(rp.get('directives') or (), (list, tuple)):
+                raise ValueError('directives is a list, and a directive is {%s}: %r'
+                                 % (', '.join(DIRECTIVE_KEYS), rp['directives']))
             for d in rp.get('directives') or ():
                 if not (isinstance(d, dict) and set(d) == set(DIRECTIVE_KEYS)
                         and d['key'] in RESOURCE_PREFERENCE_KEYS[:4]
@@ -1636,7 +1644,8 @@ class UsageSnapshot(Entity):
 
     def _check(self):
         if not (isinstance(self.utilisation_pct, (int, float))
-                and not isinstance(self.utilisation_pct, bool) and self.utilisation_pct >= 0):
+                and not isinstance(self.utilisation_pct, bool)
+                and math.isfinite(self.utilisation_pct) and self.utilisation_pct >= 0):
             raise ValueError('utilisation_pct must be a number >= 0')
 
 
