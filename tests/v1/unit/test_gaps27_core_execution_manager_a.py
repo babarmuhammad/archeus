@@ -97,10 +97,6 @@ def test_a_missing_stream_answers_available_and_empty_at_the_offset(stream):
                    'truncated': False, 'available': True}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/execution/output.py:31-33 start = offset past EOF makes size - start '
-    'negative, so f.read raises ValueError; a client offset beyond the stream (route allows '
-    'up to 18 digits) fails instead of answering empty at that offset, as read_stream does'))
 def test_an_offset_past_the_end_answers_empty_and_keeps_the_offset(stream):
     stream.write_bytes(_line('a') + _line('b'))
     got = output.read(_exec(), SimpleNamespace(inspect=Tail(stream).inspect), 10 ** 15)
@@ -119,10 +115,6 @@ def test_control_characters_pass_through_events_unchanged_today(stream):
 
 # ── origin.py ────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/execution/origin.py:10-12 and :18 the .envrc and .git/hooks entries are '
-    'root-anchored, so a nested .envrc (direnv runs it on cd) or a nested repo hook (run on '
-    'commit) is not counted as automation, though the module says these run on the host'))
 @pytest.mark.parametrize('path', ['packages/app/.envrc', 'vendor/lib/.git/hooks/pre-commit'])
 def test_nested_envrc_and_nested_git_hooks_are_automation(path):
     assert origin.automation(path) is True
@@ -181,19 +173,12 @@ def test_a_window_at_or_over_the_allocation_stops_its_account(monkeypatch, windo
     assert bool(_ceilings(monkeypatch, windows)) is stopped
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/execution/manager.py:922-923 max() over the usage windows keeps a NaN '
-    'reading that sits first, and NaN >= allocation is False, so a 90% window is not seen'))
 def test_a_nan_window_does_not_mask_a_breached_window(monkeypatch):
     assert _ceilings(monkeypatch, {'5h': float('nan'), 'week': 90.0}) == [('acc', 'ceiling')]
 
 
 # ── manager.py: limits given to the constructor ─────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/execution/manager.py:114-122 and :733-735 grace_s and pause_timeout are '
-    'taken as given: NaN or inf never reaches the timeout (waited >= nan is False), and '
-    'True passes as 1; the house check is node/attest.py _finite'))
 @pytest.mark.parametrize('bad', [float('nan'), float('inf'), True])
 def test_a_non_finite_or_bool_timeout_is_refused_at_construction(bad):
     work = SimpleNamespace(policy=None, missions=None, router=None)
@@ -342,10 +327,6 @@ def test_an_inventory_error_refuses_before_any_process_starts(monkeypatch, tmp_p
     assert refuse[0]['stop_reason'] == 'workspace'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/core/execution/manager.py:385-408 only SpawnWriteFailed, SpawnFailed and '
-    'AlreadySpawned are refused; any other error from node.spawn escapes after '
-    'prepare_process, leaving the row STARTING with its process_seq and no refusal'))
 def test_an_unexpected_spawn_error_is_refused_not_left_half_started(monkeypatch, tmp_path):
     m, e, mission, _adapter, log = _spawn_rig(monkeypatch, tmp_path)
     _paths(monkeypatch, tmp_path)
