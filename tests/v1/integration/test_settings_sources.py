@@ -753,15 +753,16 @@ def test_T102_a_prompt_that_can_never_be_written_spends_the_tasks_attempts(x, mo
 
 
 def test_T102_only_an_oserror_before_a_child_is_refused(x, monkeypatch):
-    """Anything else raised there is a bug, not the disk: it is not turned into a
-    charged refusal of the user's task."""
+    """Since T-1991 (a3c36fa2) any error from the spawn is refused, not raised out of
+    the tick, so the row never stays STARTING. It stays uncharged, as a SpawnFailed
+    is: a bug in the prompt write is not charged to the user's task."""
     def bug():
         raise RuntimeError('a bug, not the disk')
     _prompt_write(monkeypatch, bug)
     mid = ready_in(x, x.prj)
-    with pytest.raises(RuntimeError, match='a bug, not the disk'):
-        x.drive(mid, lambda: False, timeout=10)
-    assert not [r for r in x.all(entities.Execution) if r.state == 'ABANDONED']
+    x.drive(mid, lambda: any(r.stop_reason == 'spawn' for r in x.all(entities.Execution)))
+    [r] = x.all(entities.Execution)
+    assert (r.state, r.stop_reason, r.charged) == ('ABANDONED', 'spawn', False)
 
 
 def _spends_its_attempts(x, mid):
