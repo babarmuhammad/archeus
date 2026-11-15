@@ -52,6 +52,7 @@ def notice(event):
         return ESTOPPED
     if event['type'] == 'approval.requested':
         kind = (event.get('payload') or {}).get('kind')
+        kind = kind if isinstance(kind, str) else None
         return 'A %s waits for your decision' % APPROVAL_WORDS.get(kind, 'request')
     if event['type'] == 'harness.state_changed' and (event.get('payload') or {}).get(
             'breaker') == 'open':

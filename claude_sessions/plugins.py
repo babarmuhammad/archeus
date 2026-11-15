@@ -424,6 +424,8 @@ def update_marketplaces(name='', cfgdir=None):
     than in `versions.py` because it is a plugin MUTATION: the version module
     reads and compares, this writes a clone.
     """
+    if not isinstance(name or '', str):
+        return False, 'not a marketplace name'
     name = (name or '').strip()
     if name and not _ID.match(name):
         return False, 'not a marketplace name'
@@ -447,7 +449,7 @@ def install_plugin(name, marketplace='', cfgdir=None):
 
 
 def remove_plugin(key, cfgdir=None):
-    key = (key or '').strip()
+    key = key.strip() if isinstance(key, str) else ''
     if not _ID.match(key):
         return False, 'not a plugin name — use name or name@marketplace'
     return _cli('remove', [key], cfgdir=cfgdir)
@@ -460,7 +462,7 @@ def update_plugin(key, cfgdir=None):
     Claude Code alone has this — see PLUGIN_VERBS — so on any other CLI this
     answers with the verb table's refusal rather than a subprocess.
     """
-    key = (key or '').strip()
+    key = key.strip() if isinstance(key, str) else ''
     if not _ID.match(key):
         return False, 'not a plugin name — use name or name@marketplace'
     return _cli('update', [key], cfgdir=cfgdir, timeout=600)

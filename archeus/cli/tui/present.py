@@ -19,10 +19,12 @@ def offers(machine, state, *trigger):
 
 
 def present(machine, state):
-    """An unknown state is shown as itself, neutral, never guessed into a class."""
-    cls = PRESENTATION.get(machine, {}).get(state)
+    """An unknown state is shown as itself, neutral, never guessed into a class. A state
+    that is not a string (Core of another version) is neutral and has no label."""
+    text = isinstance(state, str)
+    cls = PRESENTATION.get(machine, {}).get(state) if text else None
     if not cls:
-        return {'cls': 'neutral', 'glyph': '?', 'role': 'text-2', 'label': state}
+        return {'cls': 'neutral', 'glyph': '?', 'role': 'text-2', 'label': state if text else None}
     c = CLASSES[cls]
     return {'cls': cls, 'glyph': c['glyph'], 'role': c['role'],
             'label': LABELS.get(machine, {}).get(state, state)}
@@ -82,7 +84,7 @@ def status_line(m):
     running = [t for t in tasks if t['state'] in ('RUNNING', 'ROUTING')]
     if m['state'] == 'EXECUTING' and running:
         done = sum(1 for t in tasks if t['state'] in ('SUCCEEDED', 'SKIPPED'))
-        return '%s · %d of %d tasks done' % (running[0]['title'], done, len(tasks))
+        return '%s · %d of %d tasks done' % (running[0].get('title') or '—', done, len(tasks))
     return ''
 
 
@@ -136,8 +138,8 @@ def explain_state(x):
     if e:
         r = e.get('stop_reason') or e.get('exit_reason')
         if r:
-            out.append({'text': 'The last execution %s: %s.'
-                        % (present('execution', e['state'])['label'].lower(), r),
+            look = present('execution', e['state'])['label'] or 'in an unknown state'
+            out.append({'text': 'The last execution %s: %s.' % (look.lower(), r),
                         'source': 'execution'})
     v = x.get('verification')
     if v and v['state'] != 'PASSED':
@@ -200,6 +202,13 @@ def reset_text(iso, now_ms):
 # Core's graph route assembles every edge (p19-design-gate B1); the TUI only
 # says them in the clients' one vocabulary (relations.ts edgeWords/edgeRows).
 
+def _count(v):
+    """A figure Core sent that can be drawn: a finite number that is not a bool."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return v if isinstance(v, int) or math.isfinite(v) else None
+
+
 def consumption_text(led):
     """Today's consumption of an account (ADR-0048 §3, G12): a figure not fully
     reported is a lower bound, and nothing reported is unknown, never 0. Work
@@ -212,11 +221,14 @@ def consumption_text(led):
         if n:
             return 'at least ' + say(n)
         return what + ' unknown' + (' (%d running)' % busy if busy else '')
+    tokens, tokens_done = led['tokens_today'], led['complete']['tokens']
+    if _count(tokens) is None:
+        tokens, tokens_done = 0, False
     cost, cost_done = led['cost_today'], led['complete']['cost']
-    if isinstance(cost, float) and not math.isfinite(cost):
+    if _count(cost) is None:
         cost, cost_done = 0, False
     return '%s · %s' % (
-        one(led['tokens_today'], led['complete']['tokens'], '{:,} tokens'.format, 'tokens'),
+        one(tokens, tokens_done, '{:,} tokens'.format, 'tokens'),
         one(cost, cost_done, lambda n: '$%.2f' % n, 'cost'))
 
 

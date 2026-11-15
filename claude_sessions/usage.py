@@ -109,7 +109,11 @@ def _spend_of(data):
         amount = 0.0
     if not math.isfinite(amount):
         amount = 0.0
-    return {'used': round(amount, 2), 'pct': sp.get('percent') or 0,
+    pct = sp.get('percent')
+    if (isinstance(pct, bool) or not isinstance(pct, (int, float))
+            or (isinstance(pct, float) and not math.isfinite(pct))):
+        pct = 0
+    return {'used': round(amount, 2), 'pct': pct,
             'currency': used.get('currency') or 'USD'}
 
 

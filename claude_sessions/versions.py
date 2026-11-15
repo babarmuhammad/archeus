@@ -106,14 +106,20 @@ def _read_cache(path):
     return c
 
 
+_PRE_RANK = {'alpha': 0, 'beta': 1, 'rc': 2}
+
+
 def _ver_key(v):
     core, *pre = re.split(r'-', v, maxsplit=1)
     base = tuple(int(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
     if not pre:
         return base
     # a flat tuple cannot sort a pre-release below its release (a longer tuple
-    # is always greater), so its last release part steps down by half instead
-    return base[:-1] + (base[-1] - 0.5,) + tuple(int(p) for p in re.findall(r'\d+', pre[0]))
+    # is always greater), so its last release part steps down by half instead.
+    # The tag name ranks alpha < beta < rc before the numbers that follow it.
+    tag = re.match(r'[a-z]*', pre[0].lower()).group()
+    return (base[:-1] + (base[-1] - 0.5,) + (_PRE_RANK.get(tag, -1),)
+            + tuple(int(p) for p in re.findall(r'\d+', pre[0])))
 
 
 def installed_version():

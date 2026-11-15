@@ -1114,10 +1114,12 @@ def api_tags_set(q, body):
 
 def api_usage_daily(q, body):
     from .stats import usage_by_day, fmt_tok
+    days = int(q.get('days', 14))
+    if days > 3660:
+        raise ValueError('days must be 3660 or fewer')
     rows = []
     for day, usage, cost, n_sessions in usage_by_day(
-            _entries(q.get('hid') or ''),
-            days=int(q.get('days', 14)), silent=True):
+            _entries(q.get('hid') or ''), days=days, silent=True):
         tot = sum(usage.values())
         rows.append({'day': day, 'tokens': tot, 'tok_fmt': fmt_tok(tot),
                      'cost': round(cost, 2), 'sessions': n_sessions,
@@ -1830,7 +1832,10 @@ def api_agents_library(q, body):
 
 def api_agent_read(q, body):
     from .agents import parse_agent
-    meta, body_txt = parse_agent(q['file'])
+    f = q['file']
+    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+        raise BadRequest('not an agent file archeus manages')
+    meta, body_txt = parse_agent(f)
     return {'meta': meta, 'body': body_txt}
 
 
@@ -2198,8 +2203,11 @@ def api_skills_library(q, body):
 def api_mcp_detail(q, body):
     """`claude mcp get <name>` — the detail the TUI shows and the GUI did not."""
     from .mcp import mcp_cli
-    ok, out = mcp_cli(['get', q['name']], q.get('cfgdir'), timeout=30)
-    return {'ok': ok, 'name': q['name'], 'text': out}
+    from archeus.core.redact import redact
+    name = q['name']
+    argv = ['get', '--', name] if name.startswith('-') else ['get', name]
+    ok, out = mcp_cli(argv, q.get('cfgdir'), timeout=30)
+    return {'ok': ok, 'name': name, 'text': redact(out)}
 
 
 def api_mcp_remove(q, body):
@@ -3044,7 +3052,7 @@ def _loop_md_path(scope, path, cfgdir):
 def api_loop_md_get(q, body):
     p = _loop_md_path(q.get('scope', 'project'), q.get('path', ''), q.get('cfgdir'))
     try:
-        text = open(p, encoding='utf-8', errors='ignore').read()
+        text = open(p, encoding='utf-8-sig', errors='ignore').read()
     except OSError:
         text = ''
     return {'text': text, 'file': p, 'exists': os.path.isfile(p)}
@@ -3147,7 +3155,7 @@ def api_system_prompt_get(q, body):
     folder = _folder(q.get('cfgdir'), q['enc'])
     p = os.path.join(folder, 'system-prompt.txt')
     try:
-        text = open(p, encoding='utf-8', errors='ignore').read()
+        text = open(p, encoding='utf-8-sig', errors='ignore').read()
     except Exception:
         text = ''
     return {'text': text, 'file': p}
