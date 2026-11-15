@@ -129,7 +129,7 @@ def test_the_task_limits_are_the_launchs_bounds(tmp_path, sdk, gate):
 def test_a_task_bound_that_is_not_a_positive_int_refuses_the_launch(tmp_path, sdk, gate, bound):
     case = agent_case(tmp_path, sdk, outcomes=[RUNNING])
     limits = {'output_bytes': 40, 'total_bytes': 60, bound: float('nan')}
-    with pytest.raises(base.SpawnFailed, match='positive output bound required'):
+    with pytest.raises(base.SpawnFailed, match=r'launch_failed \(ValueError\)'):
         case.node.spawn(case.agent, dataclasses.replace(case.spec, limits=limits), isolated=True)
     assert case.boundary.launches == [] and case.api.events == []
 
@@ -349,7 +349,7 @@ def test_a_child_whose_thread_cannot_start_is_forgotten_and_its_profile_is_not_b
 
     monkeypatch.setattr(mxc_context.MxcChild, 'start', no_thread)
     eid = long_agent.spec.execution_id
-    with pytest.raises(base.SpawnFailed, match="launch_failed .*can't start new thread"):
+    with pytest.raises(base.SpawnFailed, match=r'launch_failed \(RuntimeError\)'):
         long_agent.node.spawn(long_agent.agent, long_agent.spec, isolated=True)
     assert long_agent.authority.children == {} and eid not in long_agent.authority._live
     assert long_agent.boundary.launches[0].end_state['reason'] == 'launch failed'

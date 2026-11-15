@@ -346,7 +346,7 @@ def test_a_launch_whose_attach_was_refused_is_ended_and_never_registered(case):
     case.boundary.attach_refuses = mxc_native.MxcUnavailable('launcher is not attachable')
     with pytest.raises(base.SpawnFailed) as caught:
         isolated(case)
-    assert str(caught.value) == 'isolation: launch_failed (launcher is not attachable)'
+    assert str(caught.value) == 'isolation: launch_failed (MxcUnavailable)'
     launch = case.boundary.handed[0]
     assert launch.cancels == ['launch failed']
     assert launch.waits == [] and launch.process.attached == []
@@ -424,7 +424,7 @@ def test_a_child_that_could_never_be_started_leaves_no_registration(case, monkey
     monkeypatch.setattr(MxcChild, 'start', no_thread)
     with pytest.raises(base.SpawnFailed) as caught:
         isolated(case)
-    assert str(caught.value) == 'isolation: launch_failed ([Errno 11] can not start new threads)'
+    assert str(caught.value) == 'isolation: launch_failed (BlockingIOError)'
     launch = case.boundary.handed[0]
     assert launch.cancels == ['launch failed'] and launch.waits == []
     assert case.authority.children == {} and case.authority._live == {}
