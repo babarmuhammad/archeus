@@ -243,7 +243,7 @@ MUTATIONS = [
      "                        supersede=supersede,\n", "")],
      [SH + 'test_a_new_shell_launch_revokes_the_previous_shells_credential']),
     ('Q29', 'the shell does not ask for its slot', [(GUI,
-     ",\n                                                     'supersede': SHELL_NAME})", "})")],
+     ",\n                                                             'supersede': SHELL_NAME})", "})")],
      [SH + 'test_a_new_shell_launch_revokes_the_previous_shells_credential']),
     ('Q30', "the launch code drops the minter's slot", [(ROUTES,
      "scopes, (req.body or {}).get('supersede'))", "scopes, None)")],

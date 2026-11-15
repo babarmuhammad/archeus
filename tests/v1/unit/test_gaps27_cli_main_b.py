@@ -105,16 +105,12 @@ def test_automation_show_prints_json_so_an_escape_in_a_name_is_never_raw(
 # --- argv: a flag taken as an id, an empty ref, an empty target --------------------------------
 
 @pytest.mark.parametrize('argv', [['pause', '--now'], ['pause', '--all']])
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:189-190 `pause <id>` takes a flag-like "
-                   "argument as a mission id and sends a pause for it; a flag is usage, nothing sent")
 def test_pause_never_takes_a_flag_as_a_mission_id(argv, monkeypatch, capsys):
     calls = core(monkeypatch, {'id': 'msn_1', 'state': 'PAUSED'})
     assert cli.main(argv) == 2
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:408-412 an empty `route why` ref goes to "
-                   "the list as source='' and the last decision of any subject is explained")
 def test_an_empty_route_ref_is_refused_before_core_is_asked(monkeypatch, capsys):
     calls = core(monkeypatch, {'route_decisions': [{'id': 'rd_9', 'result': 'selected',
                                                     'explanation': 'x'}]})
@@ -122,17 +118,12 @@ def test_an_empty_route_ref_is_refused_before_core_is_asked(monkeypatch, capsys)
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:217-219 `handoff <s> --to ''` sends an "
-                   "empty harness_id to Core; an empty harness is usage, nothing sent")
 def test_a_handoff_with_an_empty_harness_is_refused_before_core_is_asked(monkeypatch, capsys):
     calls = core(monkeypatch, {'id': 'ses_2', 'harness_id': 'pi'})
     assert cli.main(['handoff', 'ses_1', '--to', '']) == 2
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:732 json.load takes no parse_float, so "
-                   "a number that overflows (1e400) becomes inf and is sent to Core; the NaN/Infinity "
-                   "constants are refused, so this one must be too")
 def test_an_automation_file_with_an_overflowing_number_is_refused_before_core_is_asked(
         monkeypatch, tmp_path):
     path = tmp_path / 'auto.json'
@@ -144,8 +135,6 @@ def test_an_automation_file_with_an_overflowing_number_is_refused_before_core_is
 
 # --- server text reaching the terminal without the sanitiser -----------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:762 automation list prints the automation's "
-                   "name raw; a name with an escape reaches the terminal")
 def test_automation_list_shows_a_name_inert(monkeypatch, capsys):
     core(monkeypatch, {'automations': [{'id': 'auto_1', 'state': 'ENABLED',
                                         'trigger': {'type': 'event'},
@@ -155,8 +144,6 @@ def test_automation_list_shows_a_name_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:615-617 verify prints a review's model-written "
-                   "summary and verdict raw; an escape in them reaches the terminal")
 def test_verify_shows_a_review_summary_inert(monkeypatch, capsys):
     reviews = [{'id': 'rev_1', 'state': 'DONE', 'reviewer': 'model', 'independent': True,
                 'summary': 'looks fine%s[2J' % ESC}]
@@ -166,16 +153,12 @@ def test_verify_shows_a_review_summary_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:863-865 resume prints the harness id and "
-                   "model raw from Core's reply")
 def test_resume_shows_the_harness_and_model_inert(monkeypatch, capsys):
     core(monkeypatch, {'harness_id': 'pi%s[2J' % ESC, 'model': 'm%s' % ESC, 'brief': {}})
     assert cli.main(['resume', 'ses_1']) == 0
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:868 resume prints Core's launch error raw "
-                   "to stderr")
 def test_resume_shows_a_terminal_launch_error_inert(monkeypatch, capsys):
     core(monkeypatch, {'harness_id': 'pi', 'model': None, 'brief': {},
                        'launch': {'error': 'no terminal%s[2J' % ESC}})
@@ -183,8 +166,6 @@ def test_resume_shows_a_terminal_launch_error_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:841-844 sessions prints the model name raw "
-                   "(cwd is cleaned, the model is not)")
 def test_sessions_shows_a_model_name_inert(monkeypatch, capsys):
     rows = [{'id': 'ses_1', 'state': 'idle', 'harness_id': 'pi', 'model': 'm%s[2J' % ESC,
              'cwd': 'proj', 'handoff_from_session_id': None}]
@@ -193,8 +174,6 @@ def test_sessions_shows_a_model_name_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:768 automation show prints Core's JSON with "
-                   "no redaction, so a secret in an automation's template reaches the terminal")
 def test_automation_show_redacts_a_secret_in_the_template(monkeypatch, capsys):
     assert redact(SECRET) != SECRET
     core(monkeypatch, {'id': 'auto_1', 'template': {'prompt': 'use %s now' % SECRET}})
@@ -205,16 +184,11 @@ def test_automation_show_redacts_a_secret_in_the_template(monkeypatch, capsys):
 # --- wrong-type replies from Core ---------------------------------------------------------------
 
 @pytest.mark.parametrize('reply', [[], {'state': 'RUNNING'}])
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:496-502 `status <id>` hands any reply to "
-                   "_say_mission, which indexes it; a reply that is not a mission crashes instead of "
-                   "a refusal (wait checks _is_mission, status does not)")
 def test_status_of_a_mission_with_a_reply_that_is_not_a_mission_is_refused(reply, monkeypatch, capsys):
     core(monkeypatch, reply)
     assert cli.main(['status', 'msn_1']) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:901-906 `status` indexes Core's health reply; "
-                   "a reply that is not an object crashes instead of 'did not answer'")
 def test_status_with_a_health_reply_that_is_not_an_object_exits_two(monkeypatch, capsys):
     core(monkeypatch, [])
     assert cli.main(['status']) == 2
@@ -222,36 +196,26 @@ def test_status_with_a_health_reply_that_is_not_an_object_exits_two(monkeypatch,
 
 # --- the tray and the shell (gui.py) ------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:54 an approval's payload that is a list (truthy) "
-                   "fails on .get; the tray must word it as a generic request")
 def test_an_approval_whose_payload_is_not_an_object_is_worded_not_raised():
     said = gui.notice({'type': 'approval.requested', 'payload': ['plan']})
     assert said == 'A request waits for your decision'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:203 notices indexes Core's events reply; a reply "
-                   "that is not an object raises TypeError instead of the unchanged cursor with nothing said")
 def test_a_notices_reply_that_is_not_an_object_leaves_the_cursor_and_says_nothing():
     shell = gui.Shell(INFO, Own(get=lambda path: ([], None)))
     assert shell.notices(5) == (5, [])
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:191 attention reads .get on Core's reply; a "
-                   "reply that is not an object raises AttributeError, where the contract says None")
 def test_attention_on_a_reply_that_is_not_an_object_is_none():
     shell = gui.Shell(INFO, Own(get=lambda path: ([], None)))
     assert shell.attention() is None
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:182 pause_all reads .get on Core's reply; a reply "
-                   "that is not an object raises AttributeError instead of being said in words")
 def test_pause_all_on_a_reply_that_is_not_an_object_is_said_in_words():
     shell = gui.Shell(INFO, Own(post=lambda path, body: []))
     assert isinstance(shell.pause_all(), str)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:142 _credential reads .get on the redeem reply; "
-                   "a reply that is not an object raises AttributeError instead of no credential")
 def test_a_redeem_reply_that_is_not_an_object_gives_no_credential(monkeypatch):
     monkeypatch.setattr(discovery, 'read_local_token', lambda: 'T')
 
