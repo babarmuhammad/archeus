@@ -78,6 +78,12 @@ def run(days=0, apply=False, cfgdir=None):
             'kept': kept}
 
 
+def _faulted(path):
+    # a quarantine clears the unreadable mark but leaves last_corruption set
+    k = os.path.abspath(path)
+    return k in jsonstore.unreadable or k in jsonstore.last_corruption
+
+
 def _referenced_sessions(cfgdir, apply):
     """Session ids archeus's own state points at. These are never candidates.
 
@@ -91,7 +97,7 @@ def _referenced_sessions(cfgdir, apply):
     root = store.projects_root(cfgdir)
     lastpath = os.path.join(root, 'last-session.json')
     last = jsonstore.load(lastpath, expect=dict, quarantine=apply)
-    if os.path.abspath(lastpath) in jsonstore.unreadable:
+    if _faulted(lastpath):
         return None
     for v in last.values() if isinstance(last, dict) else []:
         sid = v.get('session_id') if isinstance(v, dict) else v
@@ -104,7 +110,7 @@ def _referenced_sessions(cfgdir, apply):
                 ids.add(n[:-len('.name')])
         tagpath = os.path.join(proj, 'tags.json')
         tags = jsonstore.load(tagpath, expect=dict, quarantine=apply)
-        if os.path.abspath(tagpath) in jsonstore.unreadable:
+        if _faulted(tagpath):
             return None
         ids.update(k for k, v in tags.items() if v)
     return ids

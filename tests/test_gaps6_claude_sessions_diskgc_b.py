@@ -163,9 +163,10 @@ def test_a_transcript_reached_through_a_folder_that_resolves_outside_is_not_remo
 def test_every_sidecar_in_projects_survives_and_only_jsonl_is_a_candidate(
         acct, clock, removed):
     proj = acct / 'projects' / 'D--x'
-    for n in ('aaaa.name', 'tags.json', 'extra-paths.json',
+    for n in ('aaaa.name', 'extra-paths.json',
               'system-prompt.txt', 'notes.md', 'cccc.jsonl.bak'):
         put(proj / n, days=400)
+    put(proj / 'tags.json', data=b'{}', days=400)
     put(proj / 'bbbb.jsonl', days=400)
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
     assert names(removed) == ['bbbb.jsonl']

@@ -56,10 +56,6 @@ def _aged(path, days):
 # Owner question: tests/test_gaps6_claude_sessions_diskgc_b.py:171 pins the opposite
 # (a corrupt tags.json is treated as empty and the sibling transcript is removed).
 
-@pytest.mark.xfail(strict=True, reason=(
-    'F1 owner question: a corrupt reference file quarantined during the sweep is treated '
-    'as empty, so its sessions lose protection (diskgc.py:91-95, 103-106); pinned the '
-    'other way by tests/test_gaps6_claude_sessions_diskgc_b.py:171'))
 @pytest.mark.parametrize('ref', ['tags.json', 'last-session.json'])
 def test_a_reference_file_quarantined_during_the_sweep_keeps_its_transcripts(
         tmp_path, monkeypatch, no_events, ref):
