@@ -457,6 +457,8 @@ def repository_graph(conn, repository_id, read, focus='', depth=1, limit=LIMIT_D
     focused on the directory (or file) *focus*: the tree *depth* levels below
     it, and the payload's file edges aggregated to the nodes returned. *read*
     is the artifact store's `get`; nothing walks a working tree."""
+    if not (isinstance(focus, str) and type(depth) is int and type(limit) is int):
+        raise ValueError('focus is a path; depth and limit are integers')
     repo = rows.get(conn, E.Repository, repository_id)
     if repo is None:
         raise NotFound(repository_id)

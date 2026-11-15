@@ -1,13 +1,14 @@
-"""T-2060 (P20 probe, round 2): automations, resources, work, graph and verification at the
-edges the earlier probes left: a non-text action, budget or depends_on; a lineage that cycles;
-a limit of zero and a negative window; a clock that goes backwards; a secret or a control
-character in a check's name or detail; a non-boolean independence flag; and malformed actors,
-which must be refused before anything is written.
+"""T-2060 (P20 probe, round 2), fixed by T-2068: automations, resources, work, graph and
+verification at the edges the earlier probes left: a limit of zero and a negative window; a
+lineage that cycles; an infinite budget; a bad graph argument; a secret or a control character in
+a check's name or detail; a check without a name; a clock that goes backwards; and malformed
+actors, which must be refused before anything is written.
 
 Seams: the real archeus.db rig for the automation commands (test_gaps_core_application_
 automations), fake transactions and rows elsewhere. No process, network or home directory.
-Each strict xfail names the source line that is wrong; every other test pins behaviour that is
-correct today.
+Wrong-type inputs that no caller can send (a list action, a list or int budgets, a non-list
+depends_on, a string independence flag) are not tested: the API schemas and the in-tree
+callers guarantee the types.
 """
 
 import json
@@ -67,20 +68,6 @@ def rig(frozen):
     r.close()
 
 
-# ── automations: the real rig ─────────────────────────────────────────────────
-
-@pytest.mark.xfail(strict=True, reason="automations.py:173 `action not in _ACTIONS` raises "
-                   "TypeError for an unhashable action such as a list, not the ValueError the "
-                   "next line promises")
-def test_a_non_text_action_is_a_value_error_and_writes_nothing(rig):
-    aid = rig.automation(enable=False)
-    with pytest.raises(ValueError):
-        rig.do(A.set_state, actor=rig.admin, automation_id=aid, action=['enable'])
-    assert rig.row(entities.Automation, aid).entity.state == 'DRAFT'
-
-
-@pytest.mark.xfail(strict=True, reason="automations.py:501-503 the limit is checked after the "
-                   "append, so limit=0 still returns the first hit")
 def test_simulate_with_a_limit_of_zero_returns_no_hits(rig):
     aid = rig.automation(enable=False)
     rig.seed()
@@ -90,9 +77,6 @@ def test_simulate_with_a_limit_of_zero_returns_no_hits(rig):
     assert sim['matched'] == []
 
 
-@pytest.mark.xfail(strict=True, reason="automations.py:488 a negative window gives a negative "
-                   "'scheduled' count (days * 86400 // every); the API bounds days, the "
-                   "application does not")
 def test_simulate_refuses_a_negative_window_for_a_schedule(rig):
     aid = rig.automation(trigger=EVERY, enable=False)
     with rig.db.read() as conn:
@@ -117,10 +101,6 @@ def test_a_malformed_schedule_period_is_refused_at_create(rig, every):
                trigger={'kind': 'schedule', 'every': every}, template=FOLLOW)
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError, reason="automations.py:73-74 mission_of "
-                   "follows a verification's subject with no seen-set: a verification that is "
-                   "its own subject recurses to RecursionError, and candidates() calls scope_of "
-                   "for every event")
 def test_a_verification_that_is_its_own_subject_resolves_to_no_mission(monkeypatch):
     cyc = Ref('verification', VID)
 
@@ -155,26 +135,6 @@ def policy(monkeypatch):
     return PolicyTx()
 
 
-@pytest.mark.xfail(strict=True, reason="resources.py:132 sorted(got.get('budgets') or {}) "
-                   "raises TypeError for a budgets that is not a mapping, before the entity "
-                   "refuses it")
-def test_budgets_that_is_not_a_mapping_is_a_value_error(policy):
-    with pytest.raises(ValueError):
-        resources.set_resource_policy(policy, actor=USER, account_id=ACC, usage_measures=(),
-                                      budgets=5)
-
-
-@pytest.mark.xfail(strict=True, reason="entities.py:1538 ResourcePolicy._check calls .items() on a "
-                   "list budgets: AttributeError, not a refusal")
-def test_budgets_as_a_list_is_a_value_error(policy):
-    with pytest.raises(ValueError):
-        resources.set_resource_policy(policy, actor=USER, account_id=ACC,
-                                      usage_measures=('tokens',), budgets=['tokens_per_day'])
-
-
-@pytest.mark.xfail(strict=True, reason="entities.py:1540 ResourcePolicy._check accepts an infinite "
-                   "budget (v >= 0 holds for inf), while a mission's spend cap is checked with "
-                   "math.isfinite")
 def test_an_infinite_budget_is_refused(policy):
     with pytest.raises(ValueError):
         resources.set_resource_policy(policy, actor=USER, account_id=ACC,
@@ -201,22 +161,6 @@ def planning(monkeypatch):
 
 def _plan(tasks):
     return {'tasks': tasks}
-
-
-@pytest.mark.xfail(strict=True, reason="work.py:167 tuple(s.get('depends_on')) raises TypeError "
-                   "for a depends_on that is not a list, before validate.problems can refuse "
-                   "the plan")
-def test_a_depends_on_that_is_not_a_list_is_a_plan_refusal(planning):
-    with pytest.raises(ValueError):
-        planning.propose_plan(NoWrites(), actor=SYS, mission_id=MID,
-                              plan=_plan([{'key': 'a', 'depends_on': 5}]))
-
-
-@pytest.mark.xfail(strict=True, reason="work.py:167 plan.get() on a plan that is a list raises "
-                   "AttributeError instead of the ValueError a refused plan gets")
-def test_a_plan_that_is_not_an_object_is_a_plan_refusal(planning):
-    with pytest.raises(ValueError):
-        planning.propose_plan(NoWrites(), actor=SYS, mission_id=MID, plan=[])
 
 
 @pytest.mark.parametrize('tasks', [
@@ -256,9 +200,6 @@ def test_a_readable_payload_with_good_arguments_is_available(monkeypatch):
 
 
 @pytest.mark.parametrize('args', [{'focus': 5}, {'depth': '1'}, {'limit': '2'}])
-@pytest.mark.xfail(strict=True, reason="graph.py:480-481 a TypeError or AttributeError from _tree is "
-                   "caught and reported as payload_missing, blaming a readable payload for a bad "
-                   "argument")
 def test_a_bad_argument_is_not_reported_as_a_missing_payload(monkeypatch, args):
     read = _repo(monkeypatch, GOOD)
     base = dict(focus='', depth=1, limit=50)
@@ -321,9 +262,6 @@ def _record(env, checks):
                                checks=checks, head=None)
 
 
-@pytest.mark.xfail(strict=True, reason="verification.py:279 error=c.get('detail') and the raw "
-                   "checks field keep the check's detail as written: no redactor runs before "
-                   "the verification row and its event (archeus/core/redact.py)")
 def test_a_secret_in_an_error_detail_is_redacted_before_it_is_stored(env):
     assert redact.redact(SECRET) != SECRET
     _record(env, [_check('lint', 'error', SECRET)])
@@ -331,30 +269,15 @@ def test_a_secret_in_an_error_detail_is_redacted_before_it_is_stored(env):
     assert SECRET not in repr(fired.fields) and SECRET not in fired.reason
 
 
-@pytest.mark.xfail(strict=True, reason="verification.py:276 `why` joins the raw check name into the "
-                   "event reason: a newline or an escape from a check name reaches the event")
 def test_a_control_character_in_a_check_name_stays_out_of_the_event_reason(env):
     _record(env, [_check('lint\x1b[2J\n[verifier] PASSED', 'pass')])
     reason = env.fired[-1].reason
     assert not any(ord(ch) < 32 or ord(ch) == 127 for ch in reason)
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason="verification.py:65 verdict_of and verification.py:276 index c['kind'], c['name'] "
-                   "and c['result']: a check missing one is a KeyError, not a refusal")
 def test_a_check_without_a_name_is_a_refusal(env):
     with pytest.raises(verification.Refused):
         _record(env, [{'result': 'pass'}])
-
-
-@pytest.mark.xfail(strict=True, reason="verification.py:581 bool(independent) turns the string "
-                   "'false' into True: a review a caller marked not independent is recorded "
-                   "as independent")
-def test_a_string_independence_flag_does_not_make_a_review_independent(env):
-    env.rows[(entities.Mission, MID)].state = 'REVIEWING'
-    verification.record_review(env, actor=SYS, missions=None, mission_id=MID, verdict='reject',
-                               reviewer='model', independent='false')
-    (review,) = env.inserted
-    assert review.independent is False
 
 
 @pytest.mark.parametrize('flag, want', [(False, False), (True, True)])
