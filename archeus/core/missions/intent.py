@@ -39,6 +39,7 @@ from ..application import calls as C
 from ..application import commands, grammar, resources
 from ..brain import intent as brain
 from ..domain import entities, ids
+from ..redact import redact
 
 log = logging.getLogger('archeus.core')
 
@@ -86,7 +87,7 @@ class Intents:
             return ''
         except Exception as x:          # this event's failure, never the worker's death
             log.exception('intent for event %d failed', e.seq)
-            return 'error: %s: %s' % (type(x).__name__, x)
+            return redact('error: %s: %s' % (type(x).__name__, x))
 
     def _learned(self, seq):
         if self.after is None:
