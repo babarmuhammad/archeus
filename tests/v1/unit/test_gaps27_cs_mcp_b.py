@@ -7,20 +7,20 @@ argv fence and redaction), test_gaps3/7/26 and test_gaps27_cs_connections_memory
 (the '-->' marker refusal).
 
 Probes (file:line at the worktree tip):
- 1. mcp.py:101           XFAIL (strict): a server named 'checking-...' is dropped as the
+ 1. mcp.py:101           FIXED: a server named 'checking-...' is dropped as the
                          'Checking MCP server health' header
- 2. mcp.py:365           XFAIL (strict): the TUI HTTP add passes a target that starts with
+ 2. mcp.py:365           FIXED: the TUI HTTP add passes a target that starts with
                          '-' as a bare argv token (no '--' fence)
- 3. gui_api.py:2214      XFAIL (strict): api_mcp_remove sends a name starting with '-'
+ 3. gui_api.py:2214      FIXED: api_mcp_remove sends a name starting with '-'
                          as a bare argv token
-  4. gui_api.py:2225      XFAIL (strict): api_mcp_add sends a name starting with '-' as a
+  4. gui_api.py:2225      FIXED: api_mcp_add sends a name starting with '-' as a
                          bare argv token; the TUI refuses it, the GUI does not
- 5. gui_api.py:2227      XFAIL (strict): api_mcp_add http url starting with '-' is a flag
- 6. gui_api.py:2217      XFAIL (strict): api_mcp_remove returns the raw CLI error text,
+ 5. gui_api.py:2227      FIXED: api_mcp_add http url starting with '-' is a flag
+ 6. gui_api.py:2217      FIXED: api_mcp_remove returns the raw CLI error text,
                          where a Bearer token is printed
- 7. gui_api.py:2237      XFAIL (strict): api_mcp_add returns the raw CLI error text, where
+ 7. gui_api.py:2237      FIXED: api_mcp_add returns the raw CLI error text, where
                          a Bearer token is printed (api_mcp_detail redacts; add does not)
- 8. gui_api.py:2244      XFAIL (strict): api_mcp_add with headers that are not a list or
+ 8. gui_api.py:2244      FIXED: api_mcp_add with headers that are not a list or
                          text raises TypeError out of the endpoint instead of refusing
  9. gui_api.py:2230      pass: a stdio command starting with '-' is fenced by '--'
 10. mcp.py:96-104       pass: ANSI colour codes around the status symbol still classify
@@ -95,9 +95,6 @@ def _fenced(argv, token):
 
 # ── 1. server names that begin with the header word ─────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:101 line.lower().startswith('checking') drops a server "
-    "named 'checking-...' along with the 'Checking MCP server health' header"))
 def test_a_server_named_checking_is_listed(monkeypatch):
     _fake_cli(monkeypatch, HEADER + 'checking-srv: npx checking-server - ✔ Connected\n')
     names = [n for n, _s in mcp_mod.get_mcp_status(refresh=True)]
@@ -106,9 +103,6 @@ def test_a_server_named_checking_is_listed(monkeypatch):
 
 # ── 2-5. option-shaped names and targets reaching argv ──────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/mcp.py:365 args += [target] sends an HTTP target starting with '-' "
-    "as a bare argv token, while the name is refused at mcp.py:343"))
 def test_tui_http_target_starting_with_a_dash_is_not_a_flag(monkeypatch):
     texts = iter(['srv', '-h', ''])
     menus = iter(['http', 'local'])
@@ -122,27 +116,18 @@ def test_tui_http_target_starting_with_a_dash_is_not_a_flag(monkeypatch):
     assert calls and _fenced(calls[0], '-h'), calls
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2214 api_mcp_remove passes body['name'] as a bare argv "
-    "token; api_mcp_detail fences the same input with '--' at gui_api.py:2208"))
 def test_gui_remove_name_starting_with_a_dash_is_fenced(monkeypatch):
     calls = _fake_cli(monkeypatch)
     gui_api.api_mcp_remove({}, {'name': '-x', 'scope': 'local'})
     assert calls and _fenced(calls[-1], '-x'), calls
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2225 api_mcp_add passes body['name'] as a bare argv token; "
-    "the TUI refuses the same name at mcp.py:343"))
 def test_gui_add_name_starting_with_a_dash_is_fenced(monkeypatch):
     calls = _fake_cli(monkeypatch)
     gui_api.api_mcp_add({}, {'name': '-x', 'transport': 'stdio', 'command': 'npx srv'})
     assert calls and _fenced(calls[-1], '-x'), calls
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2227 api_mcp_add passes the http url as a bare argv token, "
-    "so a url starting with '-' is read as a flag"))
 def test_gui_add_http_url_starting_with_a_dash_is_fenced(monkeypatch):
     calls = _fake_cli(monkeypatch)
     gui_api.api_mcp_add({}, {'name': 'srv', 'transport': 'http', 'url': '-h'})
@@ -157,18 +142,12 @@ def test_gui_stdio_command_starting_with_a_dash_follows_the_fence(monkeypatch):
 
 # ── 6-7. error text reaching the GUI ────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2217 api_mcp_remove returns the raw CLI output as 'error'; "
-    "api_mcp_detail redacts its output at gui_api.py:2210"))
 def test_gui_remove_error_text_is_redacted(monkeypatch):
     _fake_cli(monkeypatch, stderr='error: remove failed, auth %s' % BEARER, returncode=1)
     out = gui_api.api_mcp_remove({}, {'name': 'srv', 'scope': 'local'})
     assert BEARER not in out['error']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2237 api_mcp_add returns the raw CLI output as 'error'; "
-    "api_mcp_detail redacts its output at gui_api.py:2210"))
 def test_gui_add_error_text_is_redacted(monkeypatch):
     _fake_cli(monkeypatch, stderr='error: add failed, header %s' % BEARER, returncode=1)
     out = gui_api.api_mcp_add({}, {'name': 'srv', 'transport': 'stdio', 'command': 'npx x'})
@@ -178,9 +157,6 @@ def test_gui_add_error_text_is_redacted(monkeypatch):
 
 # ── 8. wrong-type input ─────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui_api.py:2244 _lines iterates a non-list header/env value, so an int "
-    "raises TypeError out of api_mcp_add instead of a clean refusal"))
 def test_gui_add_with_a_non_list_header_is_refused_cleanly(monkeypatch):
     _fake_cli(monkeypatch)
     try:

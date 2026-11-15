@@ -98,7 +98,7 @@ def get_mcp_status(cfgdir=None, refresh=False):
         servers = []
         for line in lines:
             line = line.strip().lstrip('\ufeff')
-            if not line or line.lower().startswith('checking'):
+            if not line or line.startswith('Checking MCP server health'):
                 continue
             if ':' not in line:
                 continue
@@ -259,6 +259,12 @@ MCP_SCOPES     = ['local', 'user', 'project']
 MCP_TRANSPORTS = ['stdio', 'http', 'sse']
 
 
+def fence_operands(ops):
+    """Operands starting with '-' follow one '--', so the CLI reads them as values."""
+    i = next((k for k, t in enumerate(ops) if t.startswith('-')), None)
+    return list(ops) if i is None else [*ops[:i], '--', *ops[i:]]
+
+
 def mcp_cli(args, cfgdir=None, timeout=60):
     """`<cli> mcp <args>` against ONE home, no TUI. (ok, output).
 
@@ -362,7 +368,7 @@ def _mcp_add_flow():
         parts = target.split()
         args += ['--', *parts]
     else:
-        args += [target]
+        args += fence_operands([target])
 
     out, cancelled = _mcp_add_with_extras(args, transport, name)
     if cancelled:
