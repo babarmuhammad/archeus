@@ -64,11 +64,12 @@ def _words(text):
 
 def _index(cwd):
     try:
-        with open(os.path.join(cwd, '.claude', INDEX_NAME), encoding='utf-8') as f:
+        with open(os.path.join(cwd, '.claude', INDEX_NAME), encoding='utf-8-sig') as f:
             data = json.load(f)
     except Exception:
         return []
-    return data.get('agents') or [] if isinstance(data, dict) else []
+    agents = data.get('agents') if isinstance(data, dict) else None
+    return agents if isinstance(agents, list) else []
 
 
 def suggest(prompt, agents):

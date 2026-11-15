@@ -913,7 +913,7 @@ def _save_profile(s, prof):
     """Write one profile back into the list, by id."""
     s['providers'] = [prof if p['id'] == prof['id'] else p
                       for p in _c.provider_profiles(s)]
-    save_settings(s)
+    return save_settings(s)
 
 
 def _failover_menu():
@@ -953,12 +953,16 @@ def _failover_menu():
                            default=', '.join(models))
             if v is not None:
                 prof['failover_models'] = [m.strip() for m in v.split(',') if m.strip()]
-                _save_profile(s, prof)
-                flash("Saved")
+                if _save_profile(s, prof):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'quiet':
             prof['failover_quiet'] = not prof.get('failover_quiet')
-            _save_profile(s, prof)
-            flash(f"Log window {'hidden' if prof['failover_quiet'] else 'visible'}")
+            if _save_profile(s, prof):
+                flash(f"Log window {'hidden' if prof['failover_quiet'] else 'visible'}")
+            else:
+                flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'start':
             ok, msg = failover.ensure_running(prof)
             flash(msg if not ok else f"Failover proxy running at {msg}",
@@ -1165,8 +1169,10 @@ def settings_menu():
                     flash(f"Path not found: {v}", ok=False, secs=1.2)
                 else:
                     s['claude_exe'] = v
-                    save_settings(s)
-                    flash("Saved")
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'claude_config_dir':
             v = text_input("CLAUDE_CONFIG_DIR (blank = default ~/.claude):",
                            default=_text(s['claude_config_dir']))
@@ -1178,8 +1184,10 @@ def settings_menu():
                     flash(f"Dir not found: {expanded}", ok=False, secs=1.4)
                 else:
                     s['claude_config_dir'] = v
-                    save_settings(s)
-                    flash("Saved — restart archeus to apply", secs=1.6)
+                    if save_settings(s):
+                        flash("Saved — restart archeus to apply", secs=1.6)
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'automode':
             _automode_menu()
         elif sel == 'headless_budget_usd':
@@ -1194,8 +1202,10 @@ def settings_menu():
                     flash("Not a number", ok=False, secs=1.4)
                 else:
                     s['headless_budget_usd'] = max(0.0, f)
-                    save_settings(s)
-                    flash("Saved")
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'theme':
             _theme_picker(s)
         elif sel == 'failover':
@@ -1207,33 +1217,41 @@ def settings_menu():
                         "UPDATES")
             if pick:
                 s['auto_update'] = pick
-                save_settings(s)
-                flash(f"Updates: {_UPDATE_LABELS.get(pick, pick)}", secs=2)
+                if save_settings(s):
+                    flash(f"Updates: {_UPDATE_LABELS.get(pick, pick)}", secs=2)
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'notifications':
             pick = menu([('On — tell me when a long background job finishes', 'on'),
                          ('Off — no desktop notifications', 'off')],
                         "NOTIFICATIONS")
             if pick:
                 s['notifications'] = (pick == 'on')
-                save_settings(s)
-                flash(f"Notifications: {pick}")
+                if save_settings(s):
+                    flash(f"Notifications: {pick}")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'ui_mode':
             pick = menu([('TUI — this terminal interface', 'tui'),
                          ('GUI — web app in your browser', 'gui')],
                         "DEFAULT INTERFACE")
             if pick:
                 s['ui_mode'] = pick
-                save_settings(s)
-                flash(f"Default interface: {pick.upper()} — applies next start "
-                      f"(--tui/--gui always override)", secs=2.2)
+                if save_settings(s):
+                    flash(f"Default interface: {pick.upper()} — applies next start "
+                          f"(--tui/--gui always override)", secs=2.2)
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel in _default_pickers(MODELS, MODEL_LABELS):
             values, labels = _default_pickers(MODELS, MODEL_LABELS)[sel]
             pick = menu([(l, v if v else '__default__') for l, v in zip(labels, values)],
                         f"{sel.replace('_', ' ').upper()}")
             if pick is not None:
                 s[sel] = '' if pick == '__default__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'headless_harness':
             from . import harnesses as _h
             hs = [h for h in _h.ids() if h == _h.DEFAULT
@@ -1243,22 +1261,28 @@ def settings_menu():
                         "CLI FOR ARCHEUS'S OWN CALLS")
             if pick is not None:
                 s['headless_harness'] = '' if pick == '__auto__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'headless_harness_model':
             v = text_input("Model for that CLI, e.g. provider/model (blank = its default):",
                            default=s.get('headless_harness_model', ''))
             if v is not None:
                 s['headless_harness_model'] = v.strip()
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
         elif sel == 'extract_model':
             pick = menu([(l, v if v else '__default__') for l, v in zip(MODEL_LABELS, MODELS)],
                         "ECONOMY MODEL  (archeus's own generation calls)")
             if pick is not None:
                 s['extract_model'] = '' if pick == '__default__' else pick
-                save_settings(s)
-                flash("Saved")
+                if save_settings(s):
+                    flash("Saved")
+                else:
+                    flash("Could not save settings", ok=False, secs=1.4)
 
 
 def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),

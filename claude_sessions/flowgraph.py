@@ -28,7 +28,9 @@ established here. See docs/credits.md.
 """
 
 import html as _html
+import math
 import os
+import re
 from itertools import islice
 
 from .transcripts import iter_json, iso_to_epoch
@@ -125,15 +127,21 @@ def _clip(s):
 
 
 def _num(v):
+    if isinstance(v, float) and not math.isfinite(v):
+        return 0
     return v if isinstance(v, (int, float)) else 0
 
 
 def _blocks(content):
     """Content as a list of blocks. A user message pi (or Claude) did not have to
-    structure is a plain string."""
+    structure is a plain string. A non-list content, or a block whose text is not a
+    string, is read as empty rather than ending the stream."""
     if isinstance(content, str):
         return [{'type': 'text', 'text': content}]
-    return [b for b in (content or []) if isinstance(b, dict)]
+    if not isinstance(content, list):
+        return []
+    return [b if isinstance(b.get('text', ''), str) else {**b, 'text': ''}
+            for b in content if isinstance(b, dict)]
 
 
 #: Tool inputs, in the order a human reads them: what it acted ON beats how.
@@ -196,12 +204,14 @@ def _claude(path, offset):
 
         lane = 0
         if obj.get('isSidechain'):
-            lane = lane_of.get(obj.get('parentUuid'))
+            parent = obj.get('parentUuid')
+            lane = lane_of.get(parent) if isinstance(parent, str) else None
             if lane is None:
                 lane = len(lane_of) % 8 + 1
             if len(lane_of) > _MAP_CAP:
                 lane_of.clear()
-            lane_of[obj.get('uuid')] = lane
+            if isinstance(obj.get('uuid'), str):
+                lane_of[obj['uuid']] = lane
 
         if obj.get('isApiErrorMessage'):
             i += 1
@@ -214,7 +224,8 @@ def _claude(path, offset):
             said = ''
             for b in _blocks(msg.get('content')):
                 if b.get('type') == 'tool_result':
-                    call = open_calls.pop(b.get('tool_use_id'), None)
+                    tid = b.get('tool_use_id')
+                    call = open_calls.pop(tid, None) if isinstance(tid, str) else None
                     ok = not b.get('is_error')
                     i += 1
                     yield _ev(o, t, 'result' if ok else 'error', lane=lane,
@@ -264,7 +275,7 @@ def _claude(path, offset):
                       name=name, target=_target(b.get('input')))
             if len(open_calls) > _MAP_CAP:
                 open_calls.clear()
-            if b.get('id') and t:
+            if isinstance(b.get('id'), str) and b['id'] and t:
                 open_calls[b['id']] = (i, t)
 
 
@@ -335,8 +346,8 @@ def _codex(path, offset):
                 if cur != prev and any(cur.values()):
                     i += 1
                     yield _ev(o, t, 'assistant', name='usage',
-                              tok_in=cur['input_tokens'] - prev.get('input_tokens', 0),
-                              tok_out=cur['output_tokens'] - prev.get('output_tokens', 0))
+                              tok_in=max(0, cur['input_tokens'] - prev.get('input_tokens', 0)),
+                              tok_out=max(0, cur['output_tokens'] - prev.get('output_tokens', 0)))
                     prev = cur
             continue
 
@@ -363,13 +374,14 @@ def _codex(path, offset):
             i += 1
             yield _ev(o, t, 'tool', name=name, target=_clip(_codex_args(pl)))
             cid = pl.get('call_id') or pl.get('id')
-            if cid and t:
+            if isinstance(cid, str) and cid and t:
                 if len(open_calls) > _MAP_CAP:
                     open_calls.clear()
                 open_calls[cid] = (i, t)
         elif pt in ('function_call_output', 'local_shell_call_output',
                     'custom_tool_call_output'):
-            call = open_calls.pop(pl.get('call_id') or pl.get('id'), None)
+            cid = pl.get('call_id') or pl.get('id')
+            call = open_calls.pop(cid, None) if isinstance(cid, str) else None
             out = pl.get('output')
             if isinstance(out, dict):
                 out = out.get('content') or out.get('output') or ''
@@ -434,13 +446,13 @@ def _pi(path, offset):
                 yield _ev(o, t, 'tool', name=name,
                           target=_target(b.get('input') or b.get('args')))
                 cid = b.get('id') or b.get('toolUseId') or b.get('callId')
-                if cid and t:
+                if isinstance(cid, str) and cid and t:
                     if len(open_calls) > _MAP_CAP:
                         open_calls.clear()
                     open_calls[cid] = (i, t)
             elif bt in ('toolResult', 'tool_result'):
                 cid = b.get('toolUseId') or b.get('tool_use_id') or b.get('callId')
-                call = open_calls.pop(cid, None)
+                call = open_calls.pop(cid, None) if isinstance(cid, str) else None
                 i += 1
                 yield _ev(o, t, 'result', ref=i - call[0] if call else None,
                           dur=max(0, round(t - call[1], 3)) if call and t else None,
@@ -501,7 +513,7 @@ def session_meta(path, events, *, harness='claude', sid='', project=''):
     models = []
     for e in events:
         n = e.get('name')
-        if e['type'] in ('assistant', 'model') and n and n not in models \
+        if e['type'] in ('assistant', 'model') and isinstance(n, str) and n and n not in models \
                 and not n.startswith('<'):
             models.append(n)
     return {
@@ -553,11 +565,13 @@ def render_flow_html(events, meta, *, poll=''):
     from .connections import _script_json
     from .gui_html import _read       # the cached web/ reader; one file loader
     title = meta.get('project') or meta.get('sid') or 'session'
-    return (_TEMPLATE
-            .replace('__CSS__', _read('flow.css'))
-            .replace('__JS__', _read('flow.js'))
-            .replace('__FLOW_JSON__', _script_json(events))
-            .replace('__META_JSON__', _script_json(meta))
-            .replace('__COLORS_JSON__', _script_json(EVENT_COLORS))
-            .replace('__POLL_JSON__', _script_json(poll))
-            .replace('__TITLE__', _html.escape(str(title))))
+    values = {
+        '__CSS__': _read('flow.css'),
+        '__JS__': _read('flow.js'),
+        '__FLOW_JSON__': _script_json(events),
+        '__META_JSON__': _script_json(meta),
+        '__COLORS_JSON__': _script_json(EVENT_COLORS),
+        '__POLL_JSON__': _script_json(poll),
+        '__TITLE__': _html.escape(str(title)),
+    }
+    return re.sub('|'.join(map(re.escape, values)), lambda m: values[m.group(0)], _TEMPLATE)

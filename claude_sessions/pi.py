@@ -234,7 +234,7 @@ def fold(obj, s):
 
     kind = obj.get('type')
     if kind == 'session':
-        if obj.get('cwd'):
+        if isinstance(obj.get('cwd'), str) and obj['cwd']:
             s['cwd'] = obj['cwd']
         return
     if kind == 'model_change':
@@ -242,7 +242,7 @@ def fold(obj, s):
         # LAST, matching `codex.fold`, so a session that went A, B, A does not
         # leave B looking like the one it ended on.
         m = obj.get('modelId')
-        if m:
+        if isinstance(m, str) and m:
             if m in s['models']:
                 s['models'].remove(m)
             s['models'].append(m)
@@ -298,6 +298,8 @@ def launch_argv(exe, choice, opts, cwd):
     elif choice.startswith('fork:'):
         args += ['--fork', choice[5:]]
     if opts.get('model'):
+        if not isinstance(opts['model'], str):
+            raise RuntimeError('model %r is not a plain string; session not started' % (opts['model'],))
         args += ['--model', opts['model']]
     # pi's own scale, not Claude Code's token budget: `--thinking` takes a
     # LEVEL (off/minimal/low/medium/high/xhigh/max) where `MAX_THINKING_TOKENS`
@@ -627,10 +629,13 @@ def catalogue(home=None):
                 if not isinstance(m, dict):
                     continue
                 prov = m.get('provider') or os.path.splitext(f)[0]
+                label = m.get('name') or mid
+                if not isinstance(prov, str) or not isinstance(label, str):
+                    continue
                 tl = m.get('thinkingLevelMap')
                 out.append({
                     'id': '%s/%s' % (prov, mid),
-                    'label': m.get('name') or mid,
+                    'label': label,
                     'provider': prov,
                     'cost': m.get('cost') or {},
                     'context': m.get('contextWindow') or 0,
@@ -664,12 +669,12 @@ def auth_state(home=None):
         with open(os.path.join(home, 'auth.json'), encoding='utf-8-sig') as f:
             if json.load(f):
                 return 'ok'
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         pass
     try:
         with open(os.path.join(home, 'models.json'), encoding='utf-8-sig') as f:
             provs = (json.load(f) or {}).get('providers') or {}
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         return 'missing'
     keyed = any(isinstance(p, dict) and p.get('apiKey') and p.get('models')
                 for p in (provs.values() if isinstance(provs, dict) else ()))

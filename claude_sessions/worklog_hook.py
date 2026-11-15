@@ -38,7 +38,7 @@ def _enabled_for(cwd):
         s = load_settings()
         enc = encode_component(os.path.abspath(cwd))
         proj = (s.get('project_defaults') or {}).get(enc) or {}
-        return bool(proj.get('worklog'))
+        return proj.get('worklog') is True
     except Exception:
         return False
 

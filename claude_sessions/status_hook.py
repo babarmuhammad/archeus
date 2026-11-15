@@ -30,8 +30,8 @@ _SID = re.compile(r'[\w-]+')
 
 
 def _cfgdir(data):
-    tp = data.get('transcript_path') or ''
-    if os.path.isabs(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))) == 'projects':
+    tp = data.get('transcript_path')
+    if isinstance(tp, str) and os.path.isabs(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))) == 'projects':
         return os.path.dirname(os.path.dirname(os.path.dirname(tp)))
     return os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
 
@@ -84,7 +84,7 @@ def read_all(cfgdir):
                 os.remove(os.path.join(d, n))
             elif v['state'] in (WORKING, NEEDS_INPUT, IDLE):
                 out[n[:-5]] = v['state']
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, OverflowError):
             continue
     return out
 

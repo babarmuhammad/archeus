@@ -13,6 +13,13 @@ class Ref:
         if not (isinstance(self.kind, str) and self.kind and isinstance(self.id, str) and self.id):
             raise ValueError('Ref needs a non-empty kind and id: %r' % (self,))
 
+    @classmethod
+    def from_wire(cls, wire):
+        try:
+            return cls(**wire)
+        except TypeError:
+            raise ValueError('a reference is {kind, id}: %r' % (wire,)) from None
+
 
 #: Principal kind -> the scopes it may hold (domain-model §3.3). A brain can
 #: propose and never approve; an execution cannot create missions.

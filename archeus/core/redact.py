@@ -94,7 +94,7 @@ _SCOPED = re.compile(
     r'|redis-cli(?=\s)[^\n;&|]{0,200}?[ \t]-a[ \t]+'
     r'|(?:mysql|mysqldump|mysqladmin|mariadb)(?=\s)[^\n;&|]{0,200}?[ \t]-p' + _QUOTE
     + r'|aws[ \t]+configure[ \t]+set[ \t]+[\w.\-]{0,64}?(?i:secret|token|password)[\w.\-]{0,64}[ \t]+)'
-    r'''(?P<v0>(?![\-\s])[^\s"'\\]+)'''
+    r'''(?P<v0>(?![\-\s])[^\s"'\\]+|'[^'\n]*'|"[^"\n]*")'''
     r'|echo[ \t]+(?:-[A-Za-z]+[ \t]+)?' + _QUOTE + r'''(?P<v1>[^\s"'\\|]+)'''
     r'(?=' + _QUOTE + r'[ \t]*\|[^\n|]{0,200}--password-stdin)')
 _WORD = re.compile(r'[\w.\-]')

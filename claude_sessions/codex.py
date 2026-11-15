@@ -24,6 +24,7 @@ import glob
 import math
 import os
 import sqlite3
+from urllib.parse import urlsplit
 
 from . import paths as _paths
 from . import transcripts as _t
@@ -67,6 +68,9 @@ def _rows(home, where='', args=()):
                 d = dict(zip(_COLS, r))
                 for k in ('updated_at_ms', 'created_at_ms'):
                     if not isinstance(d[k], (int, float)):
+                        d[k] = None
+                for k in ('cwd', 'preview', 'first_user_message', 'model'):
+                    if not isinstance(d[k], str):
                         d[k] = None
                 rows.append(d)
             return rows
@@ -233,7 +237,7 @@ def fold(obj, s):
         # `models[-1]` — a session that went A, B, A would otherwise bill the
         # third stretch to B.
         m = p.get('model')
-        if m:
+        if isinstance(m, str) and m:
             if m in s['models']:
                 s['models'].remove(m)
             s['models'].append(m)
@@ -257,6 +261,8 @@ def fold(obj, s):
 
 
 def _tok(v):
+    if isinstance(v, bool):
+        return 0
     try:
         return max(0, int(float(v)))
     except (TypeError, ValueError, OverflowError):
@@ -321,17 +327,17 @@ def launch_argv(exe, choice, opts, cwd):
     which is also why nothing is recorded here the way the Claude path records
     a provider against an id it chose.
     """
+    from .launch import _value
     args = [exe]
     if choice == 'continue':
         args += ['resume', '--last']
     elif choice.startswith('resume:'):
-        args += ['resume', choice[7:]]
+        args += ['resume', _value('session', choice[7:])]
     elif choice.startswith('resume-named::'):
-        args += ['resume', choice[14:].split('::', 1)[0]]
+        args += ['resume', _value('session', choice[14:].split('::', 1)[0])]
     elif choice.startswith('fork:'):
-        args += ['fork', choice[5:]]
+        args += ['fork', _value('session', choice[5:])]
     if opts.get('model'):
-        from .launch import _value
         args += ['-m', _value('model', opts['model'])]
     # reasoning effort is a CONFIG key here, not a flag: `-c` layers one value
     # over config.toml, which is the documented way to set it per invocation.
@@ -352,6 +358,8 @@ def launch_argv(exe, choice, opts, cwd):
     # not. Claude Code folds both into the permission mode, which is why this
     # has no counterpart there.
     if opts.get('sandbox'):
+        if not isinstance(opts['sandbox'], str):
+            raise RuntimeError('sandbox %r is not a plain string; session not started' % (opts['sandbox'],))
         args += ['-s', opts['sandbox']]
     for extra in (opts.get('add_dirs') or []):
         args += ['--add-dir', extra]
@@ -452,7 +460,7 @@ def _rl_window(d):
     if not isinstance(d, dict):
         return None
     pct = d.get('used_percent')
-    if pct is None:
+    if pct is None or isinstance(pct, bool):
         return None
     try:
         pct = float(pct)
@@ -464,7 +472,7 @@ def _rl_window(d):
     mins = d.get('window_minutes') or d.get('window_duration_mins') or 0
     try:
         mins = int(mins)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         mins = 0
     label = 'weekly' if mins >= 2880 else 'session' if mins else 'limit'
     return (label, pct, d.get('resets_at') or d.get('reset_at') or '')
@@ -595,6 +603,15 @@ def doctor(home=None):
     return {'version': ver, 'latest': latest, 'auth': auth, 'notes': notes}
 
 
+def _no_userinfo(url):
+    """The url with any user:password before its host removed."""
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return ''
+    return p._replace(netloc=p.netloc.rpartition('@')[2]).geturl()
+
+
 def mcp_list(home=None):
     """[{name, enabled, command, args, env_keys, why}] — Codex's MCP servers.
 
@@ -632,14 +649,18 @@ def mcp_list(home=None):
         if not isinstance(t, dict):
             t = {}
         a = t.get('args') or []
+        a = [a] if isinstance(a, str) else a if isinstance(a, list) and all(isinstance(x, str) for x in a) else []
+        env = t.get('env') or {}
+        env = env if isinstance(env, dict) else {}
+        url = t.get('url')
         out.append({
             'name': row.get('name') or '',
             'enabled': bool(row.get('enabled')),
             'why': row.get('disabled_reason') or '',
             'kind': t.get('type') or '',
-            'command': t.get('command') or t.get('url') or '',
-            'args': [a] if isinstance(a, str) else list(a),
-            'env_keys': sorted((t.get('env') or {}).keys()),
+            'command': t.get('command') or (_no_userinfo(url) if isinstance(url, str) else ''),
+            'args': a,
+            'env_keys': sorted(env),
         })
     return out
 

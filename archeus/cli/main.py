@@ -275,10 +275,11 @@ def pair(opts):
         print('Core refused to start a pairing (the scopes must include observe)',
               file=sys.stderr)
         return 2
-    print('pairing code (valid %ds, once): %s' % (out['expires_in'], out['code']))
-    print('scopes: %s' % ', '.join(out['scopes']))
+    from .tui.view import clean
+    print('pairing code (valid %ds, once): %s' % (out['expires_in'], clean(out['code'])))
+    print('scopes: %s' % ', '.join(clean(s) for s in out['scopes']))
     if out['url']:
-        print('open on the new device: %s' % out['url'])
+        print('open on the new device: %s' % clean(out['url']))
     else:
         print('no remote host is set: start Core with `archeus core --remote-host <name>` '
               'to reach it from another device')
@@ -287,6 +288,7 @@ def pair(opts):
 
 def devices(revoke_id=None):
     import os
+    from .tui.view import clean
     info = _running()
     if info is None:
         return 1
@@ -296,17 +298,17 @@ def devices(revoke_id=None):
         if out is None:
             print('Core refused to revoke %s' % revoke_id, file=sys.stderr)
             return 2
-        print('%s: %s' % (revoke_id, out['state']))
+        print('%s: %s' % (revoke_id, clean(out['state'])))
         return 0
     out = _get(info, 'GET', endpoints.list_devices())
     if out is None:
         print('Core did not answer', file=sys.stderr)
         return 2
-    from .tui.view import clean
     for d in out['devices']:
         p = d['presence']
         print('%s  %-7s %-6s %-9s %-10s %s%s' % (
-            d['id'], d['state'], d['origin'], d['platform'], p['state'], clean(d['name']),
+            clean(d['id']), clean(d['state']), clean(d['origin']), clean(d['platform']),
+            clean(p['state']), clean(d['name']),
             '  (%s)' % clean(d['host_label']) if d['host_label'] else ''))
     return 0
 
@@ -336,7 +338,8 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
     except client.CoreError as e:
         if refusal is not None:
             refusal.update(e.refusal())
-        print(sync.explain(e.refusal()), file=sys.stderr)
+        from .tui.view import clean
+        print(clean(sync.explain(e.refusal())), file=sys.stderr)
         return None
 
 
@@ -379,10 +382,13 @@ def terms(harness=None, headless=None, rotation=None):
         if out is None:
             print('Core did not answer', file=sys.stderr)
             return 2
+        from .tui.view import clean
         for t in out['provider_terms']:
-            print('%-14s headless %-9s rotation %s' % (t['id'], t['headless'], t['rotation']))
+            print('%-14s headless %-9s rotation %s' % (clean(t['id']), clean(t['headless']),
+                                                       clean(t['rotation'])))
         return 0
     import os
+    from .tui.view import clean
     body = {'headless': headless, 'idempotency_key': os.urandom(16).hex()}
     if rotation is not None:
         body['rotation'] = rotation
@@ -391,7 +397,8 @@ def terms(harness=None, headless=None, rotation=None):
         print('Core refused the answer for %s' % harness, file=sys.stderr)
         return 2
     t = out['provider_terms']
-    print('%s: headless %s, rotation %s' % (t['id'], t['headless'], t['rotation']))
+    print('%s: headless %s, rotation %s' % (clean(t['id']), clean(t['headless']),
+                                            clean(t['rotation'])))
     return 0
 
 
@@ -414,7 +421,7 @@ def route_why(ref):
         print('no route decision for %s' % ref, file=sys.stderr)
         return 2
     from .tui.view import clean
-    print('%s (%s): %s' % (d['id'], clean(d.get('result') or 'selected'),
+    print('%s (%s): %s' % (clean(d['id']), clean(d.get('result') or 'selected'),
                            clean(d['explanation'])))
     return 0
 
@@ -436,6 +443,7 @@ def estop():
     from ..infra import discovery
     from ..node.local import LocalNode
     from .tui import client, sync
+    from .tui.view import clean
     info = _core_or_say()
     token = discovery.read_local_token() if info is not None else None
     if token is not None:
@@ -445,7 +453,7 @@ def estop():
             stopped = len(out['stopped'])
         except client.CoreError as e:
             if e.code != 'network':
-                print('Core did not accept the e-stop: %s' % sync.explain(e.refusal()),
+                print('Core did not accept the e-stop: %s' % clean(sync.explain(e.refusal())),
                       file=sys.stderr)
                 return 2
         except Exception:       # an answer that is not Core's is no stop: do it here
@@ -476,7 +484,9 @@ def pause(mission_id):
     if out is None:
         print('Core refused to pause %s' % mission_id, file=sys.stderr)
         return 2
-    print('%s: %s (its executions halt at their next tool call)' % (mission_id, out['state']))
+    from .tui.view import clean
+    print('%s: %s (its executions halt at their next tool call)' % (mission_id,
+                                                                  clean(out['state'])))
     return 0
 
 
@@ -607,16 +617,18 @@ def verify(mission_id):
     for v in vs['verifications']:
         s = v['subject']
         what = ('criterion %d' % v['criterion'] if s['kind'] == 'mission'
-                else 'task %s' % s['id'])
+                else 'task %s' % clean(s['id']))
         print('%s  %-14s %-13s %s at %s%s' % (
-            v['id'], v['state'], v['verifier'], what, (v.get('revision') or '-')[:12],
+            clean(v['id']), clean(v['state']), clean(v['verifier']), what,
+            clean(v.get('revision') or '-')[:12],
             '  (waits on you)' if v['state'] == 'AWAITING_HUMAN' else ''))
         for c in v['checks']:
-            print('    %-5s %s%s' % (c['result'], c['name'],
+            print('    %-5s %s%s' % (clean(c['result']), clean(c['name']),
                                      ' — %s' % clean(c['detail']) if c.get('detail') else ''))
     for r in rs['reviews']:
         print('%s  %-17s review by %s%s: %s' % (
-            r['id'], r['state'], r['reviewer'], '' if r['independent'] else ' (not independent)',
+            clean(r['id']), clean(r['state']), clean(r['reviewer']),
+            '' if r['independent'] else ' (not independent)',
             clean(r.get('summary') or r.get('verdict'))))
     if not vs['verifications'] and not rs['reviews']:
         print('nothing verified yet')
@@ -646,7 +658,8 @@ def decide(target, verdict, note=''):
     if out is None:
         print('Core refused: %s is not waiting for that decision' % target, file=sys.stderr)
         return 2
-    print('%s: %s' % (target, out.get('state') or out.get('verdict')))
+    from .tui.view import clean
+    print('%s: %s' % (target, clean(out.get('state') or out.get('verdict'))))
     return 0
 
 
@@ -662,6 +675,7 @@ def _approval_what(a):
 
 
 def approve_list():
+    from .tui.view import clean
     info = _running()
     if info is None:
         return 1
@@ -670,7 +684,8 @@ def approve_list():
         print('Core did not answer', file=sys.stderr)
         return 2
     for a in out['approvals']:
-        print('%s  %-6s  %s  %s' % (a['id'], a['kind'], a['mission_id'], _approval_what(a)))
+        print('%s  %-6s  %s  %s' % (clean(a['id']), clean(a['kind']), clean(a['mission_id']),
+                                    _approval_what(a)))
     if not out['approvals']:
         print('nothing waits on you')
     return 0
@@ -683,9 +698,11 @@ def approve_show(approval_id):
     a = _get(info, 'GET', endpoints.get_approval(approval_id))
     if a is None:
         return 2
-    print('%s: %s (%s): %s' % (a['id'], a['kind'], a['state'], _approval_what(a)))
-    print('mission: %s' % a['mission_id'])
-    print('action hash: %s' % a['action_hash'])
+    from .tui.view import clean
+    print('%s: %s (%s): %s' % (clean(a['id']), clean(a['kind']), clean(a['state']),
+                               _approval_what(a)))
+    print('mission: %s' % clean(a['mission_id']))
+    print('action hash: %s' % clean(a['action_hash']))
     return 0
 
 
@@ -708,7 +725,9 @@ def approve_decide(approval_id, verdict, action_hash, note=''):
             print('%s needs the Archeus app: it asks for its step-up PIN there'
                   % approval_id, file=sys.stderr)
         return 1
-    print('%s: %s' % (approval_id, out.get('state')))
+    from .tui.view import clean
+    state = out.get('state')
+    print('%s: %s' % (approval_id, None if state is None else clean(state)))
     return 0
 
 
@@ -766,10 +785,11 @@ def automation(what, arg):
     if out is None:
         print('Core refused or does not know %s' % (arg or 'that'), file=sys.stderr)
         return 2
+    from .tui.view import clean
     if what == 'list':
-        from .tui.view import clean
         for x in out['automations']:
-            print('%s  %-10s %-28s %s' % (x['id'], x['state'], x['trigger']['type'], clean(x['name'])))
+            print('%s  %-10s %-28s %s' % (clean(x['id']), clean(x['state']),
+                                          clean(x['trigger']['type']), clean(x['name'])))
         for q in out['quarantined']:
             print('quarantined event %d: %s' % (q['seq'], clean(q['error'])))
         if not out['automations']:
@@ -778,7 +798,7 @@ def automation(what, arg):
         from ..core.redact import redact_json
         print(json.dumps(redact_json(out), indent=2))
     else:
-        print('%s: %s' % (out['id'], out['state']))
+        print('%s: %s' % (clean(out['id']), clean(out['state'])))
     return 0
 
 
@@ -799,7 +819,7 @@ def opt_ins(what, owner=None, kind=None, name=None, digest=None):
         from .tui.view import clean
         for x in out['opt_ins']:
             print('%s  %-7s %-26s %-6s %-3s %s  (version %d)' % (
-                x['id'], x['owner'], x['owner_id'], x['kind'],
+                clean(x['id']), clean(x['owner']), clean(x['owner_id']), clean(x['kind']),
                 'in' if x['opted_in'] else 'out', clean(x['name']), x['version']))
         if not out['opt_ins']:
             print('no opt-ins: every execution excludes its settings sources\' hooks, '
@@ -850,8 +870,9 @@ def sessions(opts):
         return 2
     for s in out['sessions']:
         print('%s  %-7s %-20s %-12s %s%s' % (
-            s['id'], s['state'], s['harness_id'], clean(s.get('model') or '-'), clean(s['cwd']),
-            '  (from %s)' % s['handoff_from_session_id']
+            clean(s['id']), clean(s['state']), clean(s['harness_id']),
+            clean(s.get('model') or '-'), clean(s['cwd']),
+            '  (from %s)' % clean(s['handoff_from_session_id'])
             if s.get('handoff_from_session_id') else ''))
     if not out['sessions']:
         print('no sessions')
@@ -896,7 +917,8 @@ def handoff(session_id, opts):
     if out is None:
         print('Core refused to hand %s off' % session_id, file=sys.stderr)
         return 2
-    print('%s -> %s on %s' % (session_id, out['id'], out['harness_id']))
+    from .tui.view import clean
+    print('%s -> %s on %s' % (session_id, clean(out['id']), clean(out['harness_id'])))
     return 0
 
 

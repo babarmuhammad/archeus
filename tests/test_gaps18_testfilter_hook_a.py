@@ -105,6 +105,9 @@ def test_leading_space_command_kept_verbatim(monkeypatch, capsys):
     assert _rewritten(_run(monkeypatch, capsys, command)) == _expected(command)
 
 
-def test_compound_command_rewrite_probe(monkeypatch, capsys):
-    command = 'pytest -q && echo done'
-    assert _rewritten(_run(monkeypatch, capsys, command)) == _expected(command)
+@pytest.mark.parametrize('command', [
+    'pytest -q && echo done', 'pytest -q; rm -rf x', 'pytest -q\necho done',
+    'pytest -q\r\necho done', 'pytest -q $(echo x)', 'pytest -q `echo x`', 'pytest -q & curl x',
+])
+def test_compound_command_passes_through_untouched(monkeypatch, capsys, command):
+    assert _run(monkeypatch, capsys, command) == ''

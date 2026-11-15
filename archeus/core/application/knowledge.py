@@ -211,7 +211,7 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     CANDIDATE) it replaces — linked `supersedes` now, and taking effect only
     when the new candidate is confirmed (`confirm`). Neither item changes state
     here, and neither is promoted."""
-    subject = Ref(**subject)
+    subject = Ref.from_wire(subject)
     if subject.kind not in FEEDBACK_SUBJECTS:
         raise ValueError('feedback is about one of %s' % (FEEDBACK_SUBJECTS,))
     workspace, project = ids.GLOBAL_WORKSPACE, None
