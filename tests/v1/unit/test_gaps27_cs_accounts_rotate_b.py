@@ -6,17 +6,17 @@ switch/remove saves, the latch file, NaN session data, threshold clamping, the o
 stdin cases. Nothing here repeats those.
 
 Branches probed (source lines at worktree HEAD a8fa8836):
- 1. accounts.py:49            `"accounts": null` makes opening a login row raise TypeError (strict xfail)
- 2. accounts.py:352           a non-dict entry in accounts breaks the rename prompt (strict xfail)
- 3. accounts.py:278           a non-dict entry in accounts breaks Add login (strict xfail)
- 4. accounts.py:215-220       toggling rotation splits a string rotate_disabled into characters (strict xfail)
- 5. accounts.py:204           a typed 'nan' or 'inf' threshold is written to the settings file (strict xfail)
- 6. accounts.py:145-146       a NaN usage figure prints as 'nan%' in the login row (strict xfail)
- 7. accounts.py:183           a NaN usage figure prints as 'nan%' in the rotation menu (strict xfail)
- 8. rotate.py:185             a text usage figure raises from spent() and so from every candidate (strict xfail)
- 9. rotate.py:440             state() passes NaN through; strict JSON rejects it (strict xfail)
+ 1. accounts.py:49            `"accounts": null` makes opening a login row raise TypeError
+ 2. accounts.py:352           a non-dict entry in accounts breaks the rename prompt
+ 3. accounts.py:278           a non-dict entry in accounts breaks Add login
+ 4. accounts.py:215-220       toggling rotation splits a string rotate_disabled into characters
+ 5. accounts.py:204           a typed 'nan' or 'inf' threshold is written to the settings file
+ 6. accounts.py:145-146       a NaN usage figure prints as 'nan%' in the login row
+ 7. accounts.py:183           a NaN usage figure prints as 'nan%' in the rotation menu
+ 8. rotate.py:185             a text usage figure raises from spent() and so from every candidate
+ 9. rotate.py:440             state() passes NaN through; strict JSON rejects it
 10. accounts.py:312-317       the built-in default row cannot be switched to when an account is also named
-                              'default' (strict xfail)
+                              'default'
 11. accounts.py:49, 352       a non-dict entry is skipped by the switch path (passes)
 12. accounts.py:204           a typed number is saved as the float (passes)
 13. accounts.py:215-220       toggling keeps unknown settings keys (passes)
@@ -94,9 +94,6 @@ def _strict(raw):
 
 # ── login rows and the accounts list ─────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: accounts.py:49 _claude_row iterates s.get("accounts", []); a file holding '
-                          '"accounts": null (kept by config.py load_settings) raises TypeError on any login row')
 def test_opening_a_login_row_survives_accounts_null(home, monkeypatch, tmp_path):
     _write(home, {'accounts': None})
     _patch_ui(monkeypatch)
@@ -121,9 +118,6 @@ def test_switch_skips_a_string_entry_in_accounts(home, monkeypatch, tmp_path):
     assert flashes and 'Active account' in flashes[-1]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason='defect: accounts.py:352 the rename prompt reads a.get("name") for every entry in '
-                      'accounts, so one string entry raises AttributeError')
 def test_rename_survives_a_string_entry_in_accounts(home, monkeypatch, tmp_path):
     s = {'accounts': ['stray-string', {'name': 'w', 'dir': str(tmp_path / 'acct-w')}]}
     flashes = _patch_ui(monkeypatch, texts=['renamed'])
@@ -134,9 +128,6 @@ def test_rename_survives_a_string_entry_in_accounts(home, monkeypatch, tmp_path)
     assert flashes and 'Renamed' in flashes[-1]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: accounts.py:278 Add login reads a.get("name") for every entry in accounts; '
-                          'one string entry raises AttributeError before anything is saved')
 def test_add_login_survives_a_string_entry_in_accounts(home, monkeypatch, tmp_path):
     s = {'accounts': ['stray-string']}
     _patch_ui(monkeypatch, texts=['new', str(tmp_path / '.claude-new')])
@@ -149,9 +140,6 @@ def test_add_login_survives_a_string_entry_in_accounts(home, monkeypatch, tmp_pa
 
 # ── rotation menu writes ─────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:215-220 the rotation toggle iterates s.get("rotate_disabled") '
-                          'without a list check, so a string value is split into single characters and saved')
 def test_toggling_a_login_keeps_a_string_disable_list_whole(home, monkeypatch, tmp_path):
     d = str(tmp_path / 'acct-w')
     _write(home, {'rotate_disabled': 'work'})
@@ -179,9 +167,6 @@ def test_toggling_a_login_keeps_unknown_settings_keys(home, monkeypatch, tmp_pat
 
 
 @pytest.mark.parametrize('typed', ['nan', 'inf', '-inf'])
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason='defect: accounts.py:204 float() accepts nan and inf and save_settings writes them as '
-                          'bare NaN / Infinity, which is not JSON; the threshold is only defaulted on read')
 def test_a_non_finite_threshold_is_not_written_to_the_settings_file(home, monkeypatch, typed):
     monkeypatch.setattr(rotate, 'state', lambda: _state())
     _patch_ui(monkeypatch, texts=[typed])
@@ -211,9 +196,6 @@ def test_a_zero_usage_figure_draws_no_rotation_tag(home, monkeypatch, tmp_path):
     assert accounts._rotation_tag(str(tmp_path / 'w')) == ''
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:145-146 a NaN usage figure is truthy and formats as "nan%" '
-                          'in the login row; neither the truthiness check nor the format guards it')
 def test_a_nan_usage_figure_never_prints_as_a_percent(home, monkeypatch, tmp_path):
     monkeypatch.setattr(rotate, 'used_pct', lambda d=None: float('nan'))
     monkeypatch.setattr(rotate, 'is_enabled', lambda d=None: True)
@@ -222,9 +204,6 @@ def test_a_nan_usage_figure_never_prints_as_a_percent(home, monkeypatch, tmp_pat
     assert 'nan' not in accounts._rotation_tag(str(tmp_path / 'w')).lower()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:183 the rotation menu formats a.pct with :.0f, so a NaN pct '
-                          'from rotate.state (rotate.py:440) is shown as "nan%"')
 def test_a_nan_pct_in_the_rotation_menu_is_not_shown_as_nan(home, monkeypatch, tmp_path):
     d = str(tmp_path / 'w')
     monkeypatch.setattr(rotate, 'state', lambda: _state([_row('w', d, pct=float('nan'))]))
@@ -239,9 +218,6 @@ def test_a_nan_pct_in_the_rotation_menu_is_not_shown_as_nan(home, monkeypatch, t
 
 # ── rotation choice ──────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: rotate.py:185 spent() compares used_pct() with >= and no type check; a text '
-                          'usage figure raises TypeError, which escapes candidates() and elect() for the roster')
 def test_a_text_usage_figure_does_not_raise_out_of_spent(home, monkeypatch, tmp_path):
     monkeypatch.setattr(quota, 'window_limited', lambda cfgdir=None: False)
     monkeypatch.setattr(quota, 'worst_window', lambda cfgdir=None: ('99', 'session', None))
@@ -256,9 +232,6 @@ def test_an_infinite_usage_figure_counts_as_spent(home, monkeypatch, tmp_path):
     assert rotate.spent(str(tmp_path / 'w')) is True
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-               reason='defect: rotate.py:440 state() rounds a NaN pct and keeps it; gui.py:543 serialises it '
-                      'with json.dumps, which emits a bare NaN that a browser JSON.parse rejects')
 def test_state_stays_strict_json_when_an_account_reads_nan(home, monkeypatch, tmp_path):
     _write(home, {'accounts': [{'name': 'w', 'dir': str(tmp_path / 'acct-w')}]})
     monkeypatch.setattr(quota, 'worst_window', lambda cfgdir=None: (float('nan'), 'session', None))
@@ -274,10 +247,6 @@ def test_state_stays_strict_json_when_an_account_reads_nan(home, monkeypatch, tm
 
 # ── built-in default row ─────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: accounts.py:312-317 with an account also named "default" both rows get the '
-                          'menu key of their dir, so the built-in row sends the key "" and _account_actions '
-                          'reads it as an unknown login, not the default')
 def test_the_default_row_switches_back_when_an_account_is_also_named_default(home, monkeypatch, tmp_path):
     acct_d = tmp_path / 'acct-d'
     config.save_settings({'claude_config_dir': str(acct_d),
