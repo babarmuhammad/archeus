@@ -54,7 +54,7 @@ class _Stream:
         """EOF reaches the client now, and a write blocked on it fails."""
         try:
             self.conn.shutdown(socket.SHUT_RDWR)
-        except (OSError, AttributeError):
+        except Exception:           # best effort: a failed teardown must not keep the slot
             pass
 
 
