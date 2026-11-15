@@ -38,12 +38,13 @@ from archeus.core.redact import redact
 
 from . import config as _c
 from . import proxy_base as _proxy
+from .omniroute import _without_userinfo
+from .render import clean
 
 _CONNECT_TIMEOUT = 10      # upstream is loopback; this is a safety net only
 _FIRST_BYTE_TIMEOUT = 45   # per candidate, waiting for status+headers
 _TOTAL_BUDGET = 90         # wall clock across ALL candidates for one request
 _CHUNK = 65536
-_MAX_BODY = 64 * 1024 * 1024
 _LOG_MAX = 1 << 20
 
 #: lock file, readiness marker, spawn/stop — shared with gateway.py, which is a
@@ -87,7 +88,8 @@ def _marker():
 
 _HOP_BY_HOP = frozenset((
     'host', 'content-length', 'connection', 'proxy-connection', 'keep-alive',
-    'transfer-encoding', 'te', 'upgrade', 'accept-encoding',
+    'proxy-authenticate', 'proxy-authorization', 'te', 'trailer',
+    'transfer-encoding', 'upgrade', 'accept-encoding',
     'x-api-key', 'authorization',
 ))
 
@@ -209,7 +211,7 @@ def serve_cli(port, pid=''):
     cands = ', '.join(_c.failover_models_of(prof)) or '(none)'
     _emit('')
     _emit('archeus failover  :%d  %s -> %s'
-          % (port, prof.get('name') or '?', _c.provider_upstream(prof) or '?'))
+          % (port, prof.get('name') or '?', _without_userinfo(_c.provider_upstream(prof)) or '?'))
     _emit('candidates: %s' % cands)
     _emit('%-8s  %-28s %-22s %7s  %s' % ('time', 'request', 'model', 'took', 'result'))
     try:
@@ -337,7 +339,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             conn, resp = self._open(prof, body)
         except Exception as e:
-            self._note('-', time.monotonic() - t0, 'UNREACHABLE %s' % e)
+            self._note('-', time.monotonic() - t0, 'UNREACHABLE %s' % redact(str(e)))
             self._json(502, {'type': 'error', 'error': {
                 'type': 'api_error',
                 'message': 'archeus failover: upstream unreachable: %s' % redact(str(e))}})
@@ -356,8 +358,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _note(self, model, secs, result):
         _emit('%-8s  %-28s %-22s %6.1fs  %s' % (
             time.strftime('%H:%M:%S'),
-            '%s %s' % (self.command, self.path[:22]),
-            str(model)[:22], secs, result))
+            clean('%s %s' % (self.command, self.path[:22])),
+            clean(model)[:22], secs, clean(result)))
 
     # ── verbs ──
 
@@ -377,21 +379,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._guard():
             return
-        try:
-            n = int(self.headers.get('Content-Length') or 0)
-        except ValueError:
-            n = -1
-        if n < 0:
-            self._json(400, {'type': 'error', 'error': {
-                'type': 'invalid_request_error',
-                'message': 'archeus failover: malformed Content-Length'}})
+        body = _proxy.read_body(self, 'failover')
+        if body is None:
             return
-        if n > _MAX_BODY:
-            self._json(413, {'type': 'error', 'error': {
-                'type': 'request_too_large',
-                'message': 'archeus failover: request body over %d bytes' % _MAX_BODY}})
-            return
-        body = self.rfile.read(n) if n else b''
         if self.path.split('?')[0] in ('/v1/messages', '/v1/messages/count_tokens'):
             self._failover(body)
         else:
@@ -455,8 +445,10 @@ class _Handler(BaseHTTPRequestHandler):
                        '%s  served' % resp.status if resp.status < 400
                        else 'HTTP %s (last candidate)' % resp.status)
             self._learn(model, resp.status < 400, 'HTTP %s' % resp.status)
-            self._relay(resp, conn, {'X-Archeus-Model': model,
-                                     'X-Archeus-Attempts': str(i + 1)})
+            extra = {'X-Archeus-Attempts': str(i + 1)}
+            if model.isascii() and model.isprintable():
+                extra['X-Archeus-Model'] = model
+            self._relay(resp, conn, extra)
             return
 
         self._note('-', time.monotonic() - t0, 'ALL %d CANDIDATES FAILED' % len(tried))

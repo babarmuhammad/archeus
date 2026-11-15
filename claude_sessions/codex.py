@@ -79,7 +79,7 @@ def _rows(home, where='', args=()):
 def _under_home(home, p):
     """The index is another program's file, so its rollout_path is contained
     under the home before it is opened; a device name resolves outside it."""
-    if not home or not p:
+    if not home or not isinstance(p, str) or not p:
         return False
     try:
         root = os.path.normcase(os.path.realpath(home))
@@ -173,8 +173,10 @@ def transcript_path(folder, sid):
     """The rollout file for one session. Named BY THE INDEX — there is no rule
     that derives it from the session id, which is the whole reason this is a
     function rather than a join."""
-    for r in _rows(_home_of(folder), 'WHERE id = ?', (sid,)):
-        return r['rollout_path'] or ''
+    home = _home_of(folder)
+    for r in _rows(home, 'WHERE id = ?', (sid,)):
+        p = r['rollout_path']
+        return p if _under_home(home, p) else ''
     return ''
 
 
@@ -329,7 +331,8 @@ def launch_argv(exe, choice, opts, cwd):
     elif choice.startswith('fork:'):
         args += ['fork', choice[5:]]
     if opts.get('model'):
-        args += ['-m', opts['model']]
+        from .launch import _value
+        args += ['-m', _value('model', opts['model'])]
     # reasoning effort is a CONFIG key here, not a flag: `-c` layers one value
     # over config.toml, which is the documented way to set it per invocation.
     if opts.get('effort'):
@@ -730,8 +733,10 @@ def _config_model(home):
     costs the modal.
     """
     import re
+    if not home:
+        return ''
     try:
-        with open(os.path.join(home or '', 'config.toml'),
+        with open(os.path.join(home, 'config.toml'),
                   encoding='utf-8-sig', errors='ignore') as f:
             head = f.read(65536)
     except OSError:

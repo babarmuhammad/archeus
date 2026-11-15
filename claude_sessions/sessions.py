@@ -341,8 +341,7 @@ def load_extra_paths(proj_folder):
 
 
 def save_extra_paths(proj_folder, paths):
-    with open(os.path.join(proj_folder, 'extra-paths.txt'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(paths))
+    return _c.write_atomic(os.path.join(proj_folder, 'extra-paths.txt'), '\n'.join(paths))
 
 
 def session_changed_files(jsonl_path):
