@@ -37,6 +37,7 @@ _SEQ = re.compile(r'''
 _BREAK = re.compile('[\r\n  \x0b\x0c\x85]+')
 # the rest of C0 and C1, DEL, and the bidirectional marks and overrides that reorder text
 _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
+_JOINERS = frozenset('‌‍')   # ZWNJ and ZWJ: emoji sequences and some scripts need them
 _C0_NO_ESC = re.compile('[\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 
 
@@ -45,7 +46,10 @@ def clean(s):
     no line break (a break becomes a space), tabs as spaces."""
     s = _SEQ.sub('', '' if s is None else str(s))
     s = _BREAK.sub(' ', s.replace('\t', '    '))
-    return _CTRL.sub('', s)
+    s = _CTRL.sub('', s)
+    if not s.isascii():
+        s = ''.join(ch for ch in s if ch in _JOINERS or unicodedata.category(ch) != 'Cf')
+    return s
 
 
 def sgr_safe(s):

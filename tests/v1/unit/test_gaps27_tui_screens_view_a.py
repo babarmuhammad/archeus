@@ -146,26 +146,18 @@ def test_redaction_module_masks_the_token_the_xfail_probes_use():
 
 # ── real defects ─────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/tui/app.py:198-200 a null attention "
-                   "count reaches '%d' and raises TypeError, so the whole frame dies")
 def test_null_attention_count_does_not_kill_the_top_line():
     app, _ = make_app()
     seed(app, endpoints.attention_items(), {'count': None, 'items': []})
     assert isinstance(app.top_line(SIZE[0]), str)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/tui/app.py:375 hits() indexes "
-                   "m['title'] with no default, so one mission row without a title "
-                   "breaks the ':' picker")
 def test_mission_without_a_title_does_not_break_the_picker():
     app, _ = make_app()
     seed(app, endpoints.list_missions(), {'missions': [{'id': 'm1'}]})
     app.hits('')
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/tui/present.py:235 "
-                   "datetime.fromtimestamp takes any Core number: 1e20 overflows, NaN and "
-                   "inf raise, so the Resources screen dies")
 @pytest.mark.parametrize('observed', [1e20, float('nan'), float('inf')],
                          ids=['huge', 'nan', 'inf'])
 def test_usage_observed_at_out_of_range_still_draws_a_usage_line(observed):
@@ -173,8 +165,6 @@ def test_usage_observed_at_out_of_range_still_draws_a_usage_line(observed):
                                    0), str)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/tui/present.py:213-217 a non-finite "
-                   "cost from Core is shown as '$nan' or '$inf' instead of as unknown")
 @pytest.mark.parametrize('cost', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_non_finite_cost_is_not_drawn_as_a_dollar_figure(cost):
     led = {'running': 0, 'tokens_today': 5, 'cost_today': cost,
@@ -185,15 +175,13 @@ def test_non_finite_cost_is_not_drawn_as_a_dollar_figure(cost):
 
 @pytest.mark.xfail(strict=True, reason="archeus/cli/tui/sync.py:132,157 explain() "
                    "passes Core's refusal detail through raw, and archeus.core.redact "
-                   "is never applied on the TUI's error path (app.py:110 say)")
+                   "is never applied on the TUI's error path (app.py:110 say); blocked: "
+                   "tests/v1/tui/test_boundaries.py forbids the TUI importing archeus.core")
 def test_secret_in_a_refusal_detail_is_not_shown_on_the_status_line():
     text = S.explain({'status': 403, 'code': 'refused', 'detail': {'why': 'api_key=' + SECRET}})
     assert SECRET not in text
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/render.py:39 _CTRL strips bidi "
-                   "marks but not the rest of Cf: zero-width space, word joiner, BOM and "
-                   "tag characters survive view.clean, so hidden text reaches the terminal")
 def test_cf_format_characters_are_removed_from_core_text():
     out = view.clean('a​b\U000E0061c⁠d﻿e')
     assert not any(unicodedata.category(ch) == 'Cf' for ch in out)
