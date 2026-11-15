@@ -30,7 +30,7 @@ def _window(path, offset):
         size = os.fstat(f.fileno()).st_size
         start = max(offset, size - MAX_BYTES)
         f.seek(start)
-        tail = f.read(size - start)
+        tail = f.read(max(0, size - start))
     end = len(tail)
     for _ in range(MAX_EVENTS + 2):
         end = tail.rfind(b'\n', 0, end)
