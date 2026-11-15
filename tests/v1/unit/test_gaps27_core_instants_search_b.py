@@ -72,9 +72,6 @@ CAFE_NFD = unicodedata.normalize('NFD', 'café')
 
 # ── instants.py ───────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'instants.py:18 - 7 or 9 fractional digits (RFC 3339 nanoseconds, which Go emits) '
-    'read as no instant on the 3.10 interpreter, so the reset becomes "no wait"'))
 @pytest.mark.parametrize('text', [
     '2026-09-26T10:00:01.1234567Z',
     '2026-09-26T10:00:01.123456789Z',
@@ -85,9 +82,6 @@ def test_nanosecond_fraction_is_read_as_the_instant_it_is(text):
         'at': '2026-09-26T10:00:01.123Z', 'key': '2026-09-26T10:00:01.123Z'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'instants.py:46 - a naive now raises TypeError at the comparison; the module rule '
-    '(T-106 r4) is that a naive value is UTC, so it should be read as UTC'))
 def test_a_naive_now_is_read_as_utc_not_a_comparison_error():
     naive_now = datetime(2026, 9, 26, 10, 0)
     assert instants.ahead('2026-09-26T11:00:00Z', naive_now) == {
@@ -150,17 +144,11 @@ def test_ref_is_frozen():
 
 # ── levels.py ─────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'levels.py:47 - a bool signal is scored as 1.0 (bool is an int) instead of refused; '
-    'latent: assemble.py:379 builds only float signals today'))
 def test_a_bool_signal_is_refused_not_scored_as_one():
     with pytest.raises((TypeError, ValueError)):
         P.relevance({'lex': True})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'levels.py:47 - a NaN or inf signal propagates into the score and poisons the ranking; '
-    'latent: bm25 scores are finite today'))
 @pytest.mark.parametrize('value', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_a_non_finite_signal_is_refused_not_propagated(value):
     with pytest.raises(ValueError):
@@ -186,17 +174,11 @@ def test_tied_documents_come_back_in_input_order_and_the_same_way_twice():
 
 # ── lexical.py ────────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'lexical.py:139 - no Unicode normalisation: NFD "cafe" + U+0301 tokenises to cafe, '
-    'NFC "caf" + U+00E9 to caf, so the same word never matches'))
 def test_an_nfc_query_matches_an_nfd_document():
     res = bm25.normalised(CAFE_NFC, {'a': CAFE_NFD})
     assert res['a'][0] == 1.0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'lexical.py:139 - U+00AD soft hyphen is not a word character, so inter-U+00AD-net '
-    'splits into inter and net and "internet" never matches'))
 def test_a_soft_hyphen_inside_a_word_does_not_split_it():
     assert lexical.tokenize('inter­net') == {'internet'}
 
