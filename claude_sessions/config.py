@@ -647,9 +647,8 @@ def free_profile_port(s=None):
     silently served by whichever won."""
     used = set()
     for p in provider_profiles(s):
-        try:
-            port = int(p.get('port') or 0)
-        except (TypeError, ValueError):
+        port = _stored_port(p.get('port'))
+        if port is None:
             continue
         used.update((port, port + 1))
     port = PROFILE_PORT_BASE
@@ -658,15 +657,21 @@ def free_profile_port(s=None):
     return port
 
 
+def _stored_port(raw):
+    """A hand-edited port as an int, or None. 1e400 parses to inf, which int()
+    refuses with OverflowError, not ValueError."""
+    try:
+        return int(raw or 0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def gateway_port_of(prof):
     """A profile's gateway binds the port after its failover proxy. Derived
     rather than stored: two numbers for one allocation is two things to keep in
     step, and nothing may ever choose them independently."""
     raw = prof.get('port')
-    try:
-        port = None if isinstance(raw, bool) else int(raw or 0)
-    except (TypeError, ValueError):
-        port = None
+    port = None if isinstance(raw, bool) else _stored_port(raw)
     # the gateway takes port + 1, so the stored port must leave room for it
     if port is None or not 0 < port < 65535:
         port = PROFILE_PORT_BASE

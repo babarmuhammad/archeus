@@ -914,6 +914,8 @@ def _managed_path_ok(v):
     before the managed-name check, which would otherwise accept a home named
     like a project directory.
     """
+    if not isinstance(v, str):
+        return False
     p = os.path.normcase(os.path.abspath(v))
     roots = [os.path.normcase(os.path.abspath(d)) for _hid, d in _harnesses._homes()]
     if p in roots:
@@ -1757,7 +1759,9 @@ def api_hooks_purge(q, body):
     for _name, cfgdir in _hook_targets(hooks, body):
         d = hooks._load(cfgdir)
         for key in hooks.HOOK_STATE_KEYS:
-            for event in list((d.get(key) or {})):
+            for event in list(hooks._obj(d, key)):
+                if not hooks._holds(d, event, key):
+                    continue
                 block = d[key][event]
                 keep = [e for e in block
                         if not any(hooks._is_broken(c) for c in hooks._entry_commands(e))]
@@ -1833,7 +1837,7 @@ def api_agents_library(q, body):
 def api_agent_read(q, body):
     from .agents import parse_agent
     f = q['file']
-    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
         raise BadRequest('not an agent file archeus manages')
     meta, body_txt = parse_agent(f)
     return {'meta': meta, 'body': body_txt}
@@ -1869,7 +1873,7 @@ def api_agent_create(q, body):
 
 def api_agent_delete(q, body):
     f = body['file']
-    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
         raise BadRequest('not an agent file archeus manages')
     try:
         os.remove(f)
@@ -2202,46 +2206,51 @@ def api_skills_library(q, body):
 
 def api_mcp_detail(q, body):
     """`claude mcp get <name>` — the detail the TUI shows and the GUI did not."""
-    from .mcp import mcp_cli
+    from .mcp import mcp_cli, fence_operands
     from archeus.core.redact import redact
     name = q['name']
-    argv = ['get', '--', name] if name.startswith('-') else ['get', name]
-    ok, out = mcp_cli(argv, q.get('cfgdir'), timeout=30)
+    ok, out = mcp_cli(['get', *fence_operands([name])], q.get('cfgdir'), timeout=30)
     return {'ok': ok, 'name': name, 'text': redact(out)}
 
 
 def api_mcp_remove(q, body):
-    from .mcp import mcp_cli
-    ok, out = mcp_cli(['remove', body['name'], '-s', body.get('scope', 'local')],
+    from .mcp import mcp_cli, fence_operands
+    from archeus.core.redact import redact
+    ok, out = mcp_cli(['remove', '-s', body.get('scope', 'local'), *fence_operands([body['name']])],
                       body.get('cfgdir'), timeout=30)
-    return {'ok': ok, 'error': '' if ok else out}
+    return {'ok': ok, 'error': '' if ok else redact(out)}
 
 
 def api_mcp_add(q, body):
     """Mirrors mcp._mcp_add_with_extras: -e env vars for stdio, -H headers for
     http/sse. The GUI dropped both, so a server needing a token could be added
     from the TUI and not from here."""
-    from .mcp import mcp_cli
-    args = ['add', body['name']]
+    from .mcp import mcp_cli, fence_operands
+    from archeus.core.redact import redact
+    name = body['name']
+    args = ['add'] + (['-s', body['scope']] if body.get('scope') else [])
     if body.get('transport') in ('sse', 'http'):
-        args += ['--transport', body['transport'], body['url']]
+        args += ['--transport', body['transport']]
         for h in _lines(body.get('headers')):
             args += ['-H', h]
+        args += fence_operands([name, body['url']])
     else:
         for kv in _lines(body.get('env')):
             args += ['-e', kv]
-        args += ['--', *str(body.get('command', '')).split()]
-    if body.get('scope'):
-        args[2:2] = ['-s', body['scope']]
+        args += (['--', name] if name.startswith('-') else [name, '--']) + str(body.get('command', '')).split()
     ok, out = mcp_cli(args, body.get('cfgdir'))
-    return {'ok': ok, 'error': '' if ok else out}
+    return {'ok': ok, 'error': '' if ok else redact(out)}
 
 
 def _lines(v):
     """A textarea or a list of strings -> the non-blank entries."""
     if isinstance(v, str):
         v = v.splitlines()
-    return [x.strip() for x in (v or []) if str(x).strip()]
+    elif v is None:
+        v = []
+    elif not isinstance(v, list):
+        raise BadRequest('headers and env must be a list of lines or text')
+    return [x.strip() for x in v if str(x).strip()]
 
 
 def _hid_of(q, body=None):

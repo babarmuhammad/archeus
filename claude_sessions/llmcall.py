@@ -148,7 +148,7 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
             # field the sentence does not carry
             quota.note_failure(cmd, env, stdout)
             events.record('subprocess', error, detail=detail)
-            return Result(p.returncode, stdout, reason, error, False)
+            return Result(p.returncode, redact(stdout), reason, error, False)
         return Result(0, stdout, '', '', False)
     except subprocess.TimeoutExpired:
         _proc.kill_tree(p)          # kill() leaves a cmd or node wrapper's child spending
@@ -240,4 +240,4 @@ def budget_args():
         cap = float(load_settings().get('headless_budget_usd') or 0)
     except Exception:
         return []
-    return ['--max-budget-usd', f'{cap:g}'] if cap > 0 else []
+    return ['--max-budget-usd', f'{cap:g}'] if math.isfinite(cap) and cap > 0 else []

@@ -23,6 +23,7 @@ from ...infra.artifacts import store
 from ..domain import entities, guards, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..redact import redact
 from . import lifecycle
 from .commands import active_plan
 from .executions import charged_failure
@@ -248,6 +249,10 @@ def record(tx, *, actor, missions, verification_id, checks, criteria=None, head=
         raise Refused('verification %s is %s, not RUNNING' % (v.id, v.state))
     checks = tuple(dict(c) for c in checks)
     for c in checks:
+        if not all(k in c for k in ('name', 'kind', 'result')):
+            raise Refused('a check names its name, kind and result')
+        if isinstance(c.get('detail'), str):
+            c['detail'] = redact(c['detail'])
         sha = c.get('output_sha256')
         if sha is None:
             continue
@@ -273,7 +278,8 @@ def record(tx, *, actor, missions, verification_id, checks, criteria=None, head=
                'ERROR': 'verifier_crashed'}[state]
     read = readings(criteria if criteria is not None else v.criteria, state)
     fields = {'checks': checks, 'criteria': read}
-    why = '; '.join('%s: %s' % (c['name'], c['result']) for c in checks) or 'no checks'
+    why = '; '.join('%s: %s' % (''.join(ch for ch in c['name'] if ch.isprintable()), c['result'])
+                    for c in checks) or 'no checks'
     if state == 'ERROR':
         fields.update(errors=v.errors + 1,
                       error=next((c.get('detail') for c in checks if c['result'] == 'error'),

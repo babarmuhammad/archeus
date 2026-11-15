@@ -57,7 +57,8 @@ def _text(x):
 
 
 def _clip(items, homes):
-    return tuple(cut_safe(redact(str(i)), homes, 300) for i in list(items)[:MAX_ITEMS])
+    return tuple(cut_safe(redact(render._CONTROL.sub('', str(i))), homes, 300)
+                 for i in list(items)[:MAX_ITEMS])
 
 
 MORE = '… and %d more'

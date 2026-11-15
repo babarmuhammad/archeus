@@ -182,11 +182,11 @@ def main(argv):
         if opts is not None and set(opts) == {'project', 'out'}:
             from ..core.memory_export import export
             return export(opts['project'], opts['out'])
-    if verb == 'route' and len(args) == 2 and args[0] == 'why':
+    if verb == 'route' and len(args) == 2 and args[0] == 'why' and args[1]:
         return route_why(args[1])
     if (verb == 'estop' and not args) or (verb == 'pause' and args == ['all', '--now']):
         return estop()
-    if verb == 'pause' and len(args) == 1 and args[0] != 'all':
+    if verb == 'pause' and len(args) == 1 and args[0] != 'all' and not args[0].startswith('-'):
         return pause(args[0])
     if verb == 'verify' and len(args) == 1:
         return verify(args[0])
@@ -214,7 +214,7 @@ def main(argv):
         return sessions(opts)
     if verb == 'resume' and args and opts is not None and set(opts) <= {'model', 'effort'}:
         return resume(args[0], opts)
-    if (verb == 'handoff' and args and opts is not None and 'to' in opts
+    if (verb == 'handoff' and args and opts is not None and opts.get('to')
             and set(opts) <= {'to', 'account', 'model', 'effort'}):
         return handoff(args[0], opts)
     print(USAGE, file=sys.stderr)
@@ -493,6 +493,9 @@ def mission_status(mission_id):
     m = _get(info, 'GET', endpoints.get_mission(mission_id))
     if m is None:
         return 2
+    if not _is_mission(m):
+        print('Core did not answer for %s' % mission_id, file=sys.stderr)
+        return 2
     _say_mission(m)
     return 0
 
@@ -614,7 +617,7 @@ def verify(mission_id):
     for r in rs['reviews']:
         print('%s  %-17s review by %s%s: %s' % (
             r['id'], r['state'], r['reviewer'], '' if r['independent'] else ' (not independent)',
-            r.get('summary') or r.get('verdict') or ''))
+            clean(r.get('summary') or r.get('verdict'))))
     if not vs['verifications'] and not rs['reviews']:
         print('nothing verified yet')
     return 0
@@ -716,6 +719,13 @@ def _refuse_constant(name):
     raise ValueError('%s is not JSON' % name)
 
 
+def _finite_float(text):
+    x = float(text)
+    if not math.isfinite(x):
+        raise ValueError('%s is out of range' % text)
+    return x
+
+
 def automation(what, arg):
     """The automations (P14 §17): read, write, switch, explain."""
     import os
@@ -729,7 +739,7 @@ def automation(what, arg):
     if what == 'create':
         try:
             with open(arg, encoding='utf-8-sig') as f:
-                body = json.load(f, parse_constant=_refuse_constant)
+                body = json.load(f, parse_constant=_refuse_constant, parse_float=_finite_float)
         except (OSError, ValueError, RecursionError) as e:
             print('cannot read %s: %s' % (arg, e), file=sys.stderr)
             return 2
@@ -759,13 +769,14 @@ def automation(what, arg):
     if what == 'list':
         from .tui.view import clean
         for x in out['automations']:
-            print('%s  %-10s %-28s %s' % (x['id'], x['state'], x['trigger']['type'], x['name']))
+            print('%s  %-10s %-28s %s' % (x['id'], x['state'], x['trigger']['type'], clean(x['name'])))
         for q in out['quarantined']:
             print('quarantined event %d: %s' % (q['seq'], clean(q['error'])))
         if not out['automations']:
             print('no automations')
     elif what in ('show', 'why', 'simulate'):
-        print(json.dumps(out, indent=2))
+        from ..core.redact import redact_json
+        print(json.dumps(redact_json(out), indent=2))
     else:
         print('%s: %s' % (out['id'], out['state']))
     return 0
@@ -839,7 +850,7 @@ def sessions(opts):
         return 2
     for s in out['sessions']:
         print('%s  %-7s %-20s %-12s %s%s' % (
-            s['id'], s['state'], s['harness_id'], s.get('model') or '-', clean(s['cwd']),
+            s['id'], s['state'], s['harness_id'], clean(s.get('model') or '-'), clean(s['cwd']),
             '  (from %s)' % s['handoff_from_session_id']
             if s.get('handoff_from_session_id') else ''))
     if not out['sessions']:
@@ -860,12 +871,13 @@ def resume(session_id, opts):
     b = out.get('brief') or {}
     n = (b.get('changes') or {}).get('count')
     n = n if isinstance(n, int) else '?'
+    from .tui.view import clean
     print('%s: resumed on %s%s; %s change(s) since it was last used'
-          % (session_id, out['harness_id'], ' (%s)' % out['model'] if out.get('model')
-             else '', n))
+          % (session_id, clean(out['harness_id']), ' (%s)' % clean(out['model'])
+             if out.get('model') else '', n))
     launch = out.get('launch') or {}
     if launch.get('error'):
-        print('the terminal did not open: %s' % launch['error'], file=sys.stderr)
+        print('the terminal did not open: %s' % clean(launch['error']), file=sys.stderr)
         return 2
     return 0
 
@@ -899,7 +911,7 @@ def status():
               % discovery.core_json_path())
         return 2
     health = _get(info, 'GET', endpoints.health())
-    if health is None:
+    if not isinstance(health, dict):
         print('Core: running (pid %d, port %d), but /v1/health did not answer'
               % (info['pid'], info['port']))
         return 2

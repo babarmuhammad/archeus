@@ -1053,16 +1053,22 @@ def _purge_legacy(cfgdir=None):
     s = _load(cfgdir)
     removed = 0
     for key in HOOK_STATE_KEYS:
-        block = s.get(key, {})
+        block = _obj(s, key)
         for event in list(block):
+            if not _holds(s, event, key):
+                continue
             kept = []
             for entry in block[event]:
-                hs = [h for h in (entry.get('hooks') or [])
+                hs_all = entry.get('hooks') if isinstance(entry, dict) else None
+                if not isinstance(hs_all, list):
+                    kept.append(entry)
+                    continue
+                hs = [h for h in hs_all
                       if not (isinstance(h, dict) and _is_broken(h.get('command')))]
                 if not hs:
                     removed += 1
                     continue
-                if len(hs) != len(entry.get('hooks') or []):
+                if len(hs) != len(hs_all):
                     removed += 1
                     entry['hooks'] = hs
                 kept.append(entry)

@@ -18,7 +18,7 @@ from .config import C_RESET, C_DIM, C_BOLD
 
 # ── display width (ANSI- and wide-glyph-aware) ───────────────
 
-_ANSI_RE = re.compile(r'(?:\x1b\[|\x9b)[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
+_ANSI_RE = re.compile(r'(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
 
 def strip_ansi(s):
@@ -38,7 +38,7 @@ _BREAK = re.compile('[\r\n  \x0b\x0c\x85]+')
 # the rest of C0 and C1, DEL, and the bidirectional marks and overrides that reorder text
 _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _JOINERS = frozenset('‌‍')   # ZWNJ and ZWJ: emoji sequences and some scripts need them
-_C0_NO_ESC = re.compile('[\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
+_C0_NO_ESC = re.compile('[\ud800-\udfff\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _SGR = re.compile(r'\x1b\[[0-9;]*m')
 
 
@@ -47,7 +47,7 @@ def clean(s):
     no line break (a break becomes a space), tabs as spaces."""
     s = _SEQ.sub('', '' if s is None else str(s))
     s = _BREAK.sub(' ', s.replace('\t', '    '))
-    s = _CTRL.sub('', s)
+    s = _CTRL.sub('', s.encode('utf-8', 'ignore').decode('utf-8'))
     if not s.isascii():
         s = ''.join(ch for ch in s if ch in _JOINERS or unicodedata.category(ch) != 'Cf')
     return s
@@ -105,6 +105,10 @@ def trunc(s, width):
             if seq.startswith('\x1b]8;'):
                 link = seq[4:] not in (';\x07', ';\x1b\\')
             i = m.end()
+            continue
+        if s[i] in '\x1b\x90\x98\x9b\x9d\x9e\x9f':
+            m = _SEQ.match(s, i)
+            i = m.end() if m else i + 1
             continue
         ch = s[i]
         w = _char_width(ch)
@@ -270,7 +274,7 @@ WORDMARK = 'ARCHEUS'
 def header(*crumbs):
     """Breadcrumb title bar:  ARCHEUS ▸ project ▸ SESSIONS """
     hb = _c.C_HEADER_BG
-    text = '  ' + ' ▸ '.join(f'{C_BOLD}{c}{C_RESET}{hb}' for c in crumbs) + ' '
+    text = '  ' + ' ▸ '.join(f'{C_BOLD}{clean(c)}{C_RESET}{hb}' for c in crumbs) + ' '
     w = content_width()
     return f'{hb}{fit(text, w)}{C_RESET}'
 

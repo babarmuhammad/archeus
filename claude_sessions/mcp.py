@@ -1,4 +1,5 @@
 import os
+import re
 import threading
 import time
 
@@ -98,7 +99,7 @@ def get_mcp_status(cfgdir=None, refresh=False):
         servers = []
         for line in lines:
             line = line.strip().lstrip('\ufeff')
-            if not line or line.lower().startswith('checking'):
+            if not line or line.startswith('Checking MCP server health'):
                 continue
             if ':' not in line:
                 continue
@@ -185,8 +186,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
     if start_tag in tools_doc or end_tag in tools_doc:
         return False   # the body would close or nest its own block
-    if '-->' in mcp_name:
-        return False   # the name would close the marker comment early
+    if not re.fullmatch(r'[\w.\-]+', mcp_name):
+        return False   # the name is built into the marker comments: plain names only
     section   = f"{start_tag}\n## MCP: {mcp_name}\n{tools_doc}\n{end_tag}\n"
 
     existing = ''
@@ -257,6 +258,12 @@ def global_claude_md_menu():
 
 MCP_SCOPES     = ['local', 'user', 'project']
 MCP_TRANSPORTS = ['stdio', 'http', 'sse']
+
+
+def fence_operands(ops):
+    """Operands starting with '-' follow one '--', so the CLI reads them as values."""
+    i = next((k for k, t in enumerate(ops) if t.startswith('-')), None)
+    return list(ops) if i is None else [*ops[:i], '--', *ops[i:]]
 
 
 def mcp_cli(args, cfgdir=None, timeout=60):
@@ -362,7 +369,7 @@ def _mcp_add_flow():
         parts = target.split()
         args += ['--', *parts]
     else:
-        args += [target]
+        args += fence_operands([target])
 
     out, cancelled = _mcp_add_with_extras(args, transport, name)
     if cancelled:
