@@ -125,7 +125,7 @@ def describe(conn, pkg, mission):
         for i, item in enumerate(getattr(mission, field), 1):
             h = '%s%d' % (letter, i)
             facts[h] = {'kind': field[:-1], 'origin': item['origin'], 'text': item['text']}
-            lines.append('[%s] %s, %s: %s' % (h, field[:-1], item['origin'], item['text']))
+            lines.append('[%s] %s, %s: %s' % (h, field[:-1], item['origin'], ' '.join(item['text'].split())))
     for h, ref in handles(pkg):
         kind, f = ref['kind'], dict(ref)
         if kind == 'knowledge_item':
@@ -168,7 +168,7 @@ def prompt(mission, lines, *, replan=None):
     if replan:
         parts += ['', 'This is a new plan: %s' % replan['why']]
         parts += ['Previous plan v%d:' % replan['plan_version']] + [
-            '- %s %s (%s)%s' % (t['key'], t['title'], t['state'],
+            '- %s %s (%s)%s' % (t['key'], ' '.join(t['title'].split()), t['state'],
                                 ', failed: %s' % t['failure_class'] if t['failure_class']
                                 else '') for t in replan['tasks']]
         parts += ['Failed check: %s' % v for v in replan['failed']]
