@@ -3,7 +3,7 @@ path and the confined verifier child. Fakes and injected clocks only: no process
 nothing sleeps, the channel is files in tmp_path.
 
 Probes, each with the source line it exercises:
-- test_a_refused_launch_does_not_make_a_later_clean_end_unreportable  (xfail) mxc_heartbeat.py:163-166
+- test_a_refused_launch_does_not_make_a_later_clean_end_unreportable  (pin) mxc_heartbeat.py:158-172
 - test_a_stale_host_is_never_stood_down_from  (pin) mxc_heartbeat.py:142-143, 173-179
 - test_a_nonzero_workload_exit_is_returned_as_is  (pin) mxc_verifier.py:70-78
 - test_a_cancel_after_a_clean_exit_keeps_the_exit_and_no_fault  (pin) mxc_verifier.py:60-78
@@ -117,9 +117,6 @@ def files(tmp_path):
 
 # ── the heartbeat proxy ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'archeus/node/mxc_heartbeat.py:163-166 a launch the host refused stays in the proxy '
-    'report for the proxy lifetime, so every later clean end on that Core reads UNCERTAIN'))
 def test_a_refused_launch_does_not_make_a_later_clean_end_unreportable(env):
     env.host.tick()
     env.proxy.record(job('nowhere-p1'))          # no journal: the host refuses it

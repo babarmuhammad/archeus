@@ -126,7 +126,7 @@ class WatchdogProxy:
         if type(max_age_s) not in (int, float) or not _finite(max_age_s) or max_age_s <= 0:
             raise mxc_watchdog.WatchdogUnavailable('the status age bound must be positive')
         self.channel, self.clock, self.max_age_s = channel, clock, max_age_s
-        self.registered = set()
+        self.registered, self.last = set(), None
 
     def _status(self):
         status = self.channel.read_status()
@@ -153,14 +153,21 @@ class WatchdogProxy:
         self.channel.append({'kind': 'register', 'execution_id': job['execution_id'],
                              'pid': job['pid'], 'create_time': job['create_time']})
         self.registered.add(job['execution_id'])
+        self.last = job['execution_id']
         return True
 
-    def report(self):
+    def report(self, execution_id=None):
         try:
             status = self._status()
         except mxc_watchdog.WatchdogUnavailable as err:
             return {'state': mxc_watchdog.UNCERTAIN, 'reason': str(err), 'recorded': []}
+        # A launch's own end passes its id, so a refusal never leaks to a later clean launch.
+        # A bare report judges the latest launch only, and widens to every refusal only then.
         refused = sorted(self.registered & set(status['rejected']))
+        if execution_id is not None:
+            refused = [execution_id] if execution_id in refused else []
+        elif self.last not in refused:
+            refused = []
         if refused:
             return {'state': mxc_watchdog.UNCERTAIN, 'recorded': status['recorded'],
                     'reason': 'the host refused %s: %s' % (refused[0], status['rejected'][refused[0]])}
