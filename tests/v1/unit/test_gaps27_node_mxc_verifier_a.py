@@ -142,24 +142,15 @@ def test_identity_reader_error_propagates_and_yields_no_report(tmp_path):
         mxc.effective_identity(proc)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/mxc.py:64 _within compares the parent "
-                   "unnormalized: a trailing separator on the parent makes a path inside it read "
-                   "as outside (isolation._within at isolation.py accepts the same spelling)")
 def test_within_accepts_a_parent_spelled_with_a_trailing_separator(tmp_path):
     child = os.path.join(str(tmp_path), 'a')
     assert mxc._within(child, str(tmp_path) + os.sep) is True
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/mxc.py:64 _within('', '') is True: two empty "
-                   "operands compare equal under commonpath, so an empty operand reads as "
-                   "contained (test_node_mxc_gaps.py pins only one empty operand)")
 def test_within_refuses_two_empty_operands():
     assert mxc._within('', '') is False
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/mxc.py:225-227 validate_policy never "
-                   "requires the cwd to be canonical (the grant loop at 221-223 does): a lexical "
-                   "'..' spelling of an existing directory passes and the launcher gets it raw")
 def test_validate_refuses_a_noncanonical_cwd(tmp_path):
     policy = _policy(tmp_path)
     (tmp_path / 'ws' / 'sub').mkdir()
@@ -188,9 +179,6 @@ class _Launch:
         return reason
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/node/mxc_verifier.py:34-35 Thread start sits "
-                   "outside the try at 28-33: when it raises, the stdin and out handles opened at "
-                   "27 and 29 are never closed")
 def test_thread_start_failure_closes_both_files(tmp_path, monkeypatch):
     opened = []
     real_open = open
@@ -221,7 +209,8 @@ def test_thread_start_failure_closes_both_files(tmp_path, monkeypatch):
 @pytest.mark.xfail(strict=True, reason="archeus/node/mxc_verifier.py:54 the fault keeps the raw "
                    "str(err) of a launcher error, unlike mxc_context.py:59 and "
                    "mxc_watchdog_host.py:90 which keep only the exception type; a token in the "
-                   "message reaches ConfinedChild.fault, the reason wait() says it failed for")
+                   "message reaches ConfinedChild.fault, the reason wait() says it failed for. "
+                   "Conflicts with test_mxc_verifier_child.py:96,98,140 which pin the raw text")
 def test_launcher_fault_text_does_not_keep_a_secret(tmp_path):
     stdin = tmp_path / 'stdin.bin'
     stdin.write_bytes(b'')
