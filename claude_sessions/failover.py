@@ -189,7 +189,11 @@ def serve_cli(port, pid=''):
               % (pid or '(active)'))
         return 1
     _SERVING = prof['id']
-    port = int(port or port_of(prof))
+    try:
+        port = int(port or port_of(prof))
+    except ValueError:
+        _emit('archeus failover: port %r is not a number' % (port,))
+        return 1
     try:
         srv = make_server(port)
     except Exception as e:
