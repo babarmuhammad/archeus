@@ -647,7 +647,7 @@ def record_call_route(tx, *, actor, purpose, source, workspace_id, project_id, r
     decision = R.route(requirements, snapshot)
     row = record_route(tx, actor=actor, subject=Ref('archeus_call', purpose),
                        requirements=requirements, snapshot=snapshot, decision=decision,
-                       readings=readings, source=Ref(**source), purpose=purpose,
+                       readings=readings, source=Ref.from_wire(source), purpose=purpose,
                        workspace_id=workspace_id, project_id=project_id,
                        context_package_id=context_package_id)
     return {'route_decision_id': row.entity.id, 'decision': decision, 'snapshot': snapshot}

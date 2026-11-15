@@ -91,8 +91,13 @@ class Entity:
             v = getattr(self, f.name)
             if isinstance(v, list):
                 self._set(f.name, tuple(v))
-            elif isinstance(v, dict) and f.type in (Ref, Action):
-                self._set(f.name, Ref.from_wire(v) if f.type is Ref else f.type(**v))
+            elif isinstance(v, dict) and f.type is Ref:
+                self._set(f.name, Ref.from_wire(v))
+            elif isinstance(v, dict) and f.type is Action:
+                try:
+                    self._set(f.name, Action(**v))
+                except TypeError:
+                    raise ValueError('%s.%s is not an Action: %r' % (name, f.name, v)) from None
 
         def bad(field, why):
             raise ValueError('%s.%s %s: %r' % (name, field, why, getattr(self, field)))
