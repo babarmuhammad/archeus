@@ -9,7 +9,9 @@ import re
 
 from ..redact import redact
 
-_CONTROL = re.compile('[\x00-\x08\x0b-\x1f\x7f-\x9f]')
+# a whole CSI or OSC sequence first, so no printable parameters ('[2J') are left behind
+_CONTROL = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?'
+                      '|[\x00-\x08\x0b-\x1f\x7f-\x9f]')
 CHECKPOINT_CAP = 12000
 ARTIFACT_CAP = 24000
 TURNS = 40
