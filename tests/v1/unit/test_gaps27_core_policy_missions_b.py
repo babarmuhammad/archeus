@@ -76,50 +76,31 @@ def test_an_allow_for_an_unknown_action_class_never_decides():
 
 # ── strict xfails ───────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/policy/rules.py:209 `any(glob(...) for w in wants for v in vals)`: an "
-    "ALLOW whose paths match ANY touched path matches the whole action, so an action "
-    "touching docs/a.md and secrets/key is covered by an allow for docs/** alone "
-    "(a permissive rule must need every value; the restrictive side keeps any)"))
 def test_an_allow_scoped_to_docs_does_not_cover_an_action_that_also_touches_secrets():
     allow = rule('USER', 'write_repo', 'ALLOW', match={'paths': ['docs/**']})
     assert R.matches(allow, act('write_repo', paths=['docs/a.md', 'secrets/key'])) is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/policy/rules.py:139 and :146 (glob): a restrictive rule for "
-    "secrets/** does not match './secrets/key', while inside() (rules.py:164-166) strips "
-    "the './' before its containment test, so the same file is inside a boundary but "
-    "not covered by the DENY"))
 def test_a_deny_for_secrets_also_covers_the_dot_slash_spelling():
     deny = rule('USER', 'write_repo', 'DENY', match={'paths': ['secrets/**']})
     assert R.matches(deny, act('write_repo', paths=['./secrets/key'])) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/policy/rules.py:139 (glob, fold on for restrictive rules only): "
-    "Windows strips a trailing dot from a path component, so 'secrets./key' opens "
-    "secrets\\key (checked on this machine), but the DENY for secrets/** does not match it"))
 def test_a_deny_for_secrets_covers_the_trailing_dot_spelling():
     deny = rule('USER', 'write_repo', 'DENY', match={'paths': ['secrets/**']})
     assert R.matches(deny, act('write_repo', paths=['secrets./key'])) is True
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/policy/rules.py:139 (glob) versus rules.py:174 (inside): the same "
-    "pattern base/** holds the directory itself in a boundary (inside: p == base) but not "
-    "in a restrictive match, so a DENY for secrets/** does not cover an action on the "
-    "secrets directory itself"))
+    "archeus/core/policy/rules.py:139 (glob) versus rules.py:174 (inside): base/** holds "
+    "the directory itself in inside() (p == base) but not in a restrictive glob match. "
+    "Conflicting pin: tests/v1/unit/test_gaps_core_policy_rules.py:244 "
+    "('src/**', 'src', False), so this stays open until that pin is decided"))
 def test_a_deny_for_secrets_covers_the_directory_it_guards():
     deny = rule('USER', 'write_repo', 'DENY', match={'paths': ['secrets/**']})
     assert R.matches(deny, act('write_repo', paths=['secrets'])) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/policy/rules.py:201-209: a restrictive rule whose match value is not a "
-    "string (None, an int) matches nothing, so the DENY is silently ignored and the broad "
-    "ALLOW decides; entities.py:1818-1820 checks only the match KEYS and the API takes "
-    "match as a free object (schemas.py:1144 _OBJ)"))
 @pytest.mark.parametrize('bad', [5, None], ids=['int', 'none'])
 def test_a_deny_with_a_malformed_match_value_still_denies(bad):
     allow = rule('USER', 'write_repo', 'ALLOW')

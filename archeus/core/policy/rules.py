@@ -118,6 +118,15 @@ def _norm(s):
     return str(s).replace('\\', '/')
 
 
+def _clean(s):
+    """The one spelling of a path that containment and globbing both read: one
+    separator, no leading './', and no trailing dot in a segment (Windows drops it)."""
+    p = _norm(s)
+    while p.startswith('./'):
+        p = p[2:]
+    return re.sub(r'(?<=[^.])\.+(?=/|$)', '', p)
+
+
 def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
@@ -143,7 +152,7 @@ def glob(pattern, value, loose=False, fold=True):
     """`*` stays within a path segment, `**` crosses them. `loose` (a restrictive
     rule's reading, D3) lets `*` cross segments too; `fold` ignores case, as a
     case-insensitive filesystem does."""
-    return _regex(pattern, loose, fold).match(_norm(value)) is not None
+    return _regex(pattern, loose, fold).match(_clean(value)) is not None
 
 
 def _relative(path):
@@ -160,9 +169,7 @@ def inside(path, pattern):
     pat = _norm(pattern)
     if pat.startswith(WORKSPACE):
         pat = pat[len(WORKSPACE):].lstrip('/')
-    p = _norm(path)
-    while p.startswith('./'):
-        p = p[2:]
+    p = _clean(path)
     if not pat.endswith('**'):
         return p == pat
     base = pat[:-2].rstrip('/')
@@ -198,7 +205,7 @@ def matches(r, action):
     for key, want in (r.get('match') or {}).items():
         vals = _values(action, key)
         wants = want if isinstance(want, (list, tuple)) else [want]
-        if not vals or not wants:
+        if not vals or not wants or not all(isinstance(w, str) for w in wants):
             if r['decision'] in RESTRICTIVE:
                 continue
             return False
@@ -206,7 +213,8 @@ def matches(r, action):
             norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
-            ok = any(glob(w, v, loose=loose, fold=loose) for w in wants for v in vals)
+            hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
+            ok = any(hits) if loose else all(hits)
         if not ok:
             return False
     return True

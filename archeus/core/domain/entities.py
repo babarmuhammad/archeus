@@ -1818,6 +1818,10 @@ class PolicyRule(Entity):
         if self.match is not None and not (isinstance(self.match, dict)
                                            and set(self.match) <= set(MATCH_KEYS)):
             raise ValueError('PolicyRule.match keys are %s: %r' % (MATCH_KEYS, self.match))
+        if self.match is not None and not all(isinstance(w, str) for v in self.match.values()
+                                              for w in (v if isinstance(v, list) else [v])):
+            raise ValueError('PolicyRule.match values are strings or lists of strings: %r'
+                             % (self.match,))
         if self.boundary is not None:
             if self.decision != 'ALLOW_WITHIN_BOUNDARY':
                 raise ValueError('only ALLOW_WITHIN_BOUNDARY has a boundary')
