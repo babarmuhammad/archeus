@@ -40,6 +40,7 @@ budget cap rides on every invocation.
 """
 
 import json
+import math
 import os
 import re
 import sys
@@ -85,7 +86,9 @@ def registry_path(cfgdir=None):
 
 
 def _num(v):
-    return v if isinstance(v, (int, float)) else None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    return v
 
 
 def _unreadable(cfgdir=None):

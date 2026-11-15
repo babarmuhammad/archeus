@@ -193,7 +193,9 @@ def _rotation_menu():
                         'ROTATION  /  MODE')
             if pick:
                 s['rotate_mode'] = pick
-                save_settings(s)
+                if not save_settings(s):
+                    flash("Could not save settings", ok=False, secs=2)
+                    continue
                 rotate.ensure_hook()
         elif sel == '__thr__':
             v = text_input('Switch away at what percent? (50-100)',
@@ -203,7 +205,8 @@ def _rotation_menu():
             except (TypeError, ValueError):
                 flash('Not a number', ok=False, secs=1.4)
                 continue
-            save_settings(s)
+            if not save_settings(s):
+                flash("Could not save settings", ok=False, secs=2)
         elif sel.startswith('acct:'):
             d = sel[5:]
             # compared through rotate's own normaliser, not `_resolved`: the
@@ -215,7 +218,8 @@ def _rotation_menu():
             if rotate.is_enabled(d):        # it was in — take it out
                 off.append(d)
             s['rotate_disabled'] = off
-            save_settings(s)
+            if not save_settings(s):
+                flash("Could not save settings", ok=False, secs=2)
 
 
 def _sync_accounts():
@@ -281,11 +285,20 @@ def _add_account(s, hid=None):
         rows.append({'name': name, 'dir': d})
         homes[hid] = rows
         s['homes'] = homes
-    save_settings(s)
+    if not save_settings(s):
+        flash("Could not save settings", ok=False, secs=2)
+        return
     if confirm(f"Log in to '{name}' now? (opens {label})"):
         _login(d, hid)
     else:
         flash(f"Login '{name}' added — sign in later from its row", secs=1.6)
+
+
+def _is_home_row(r, name, d):
+    """A saved non-Claude login row, matched by name AND directory: two rows may
+    share a name, and the menu keys such a row by its directory."""
+    return (isinstance(r, dict) and r.get('name') == name
+            and os.path.expanduser(os.path.expandvars(r.get('dir') or '')) == d)
 
 
 def _account_actions(s, name, hid=None, built_in=''):
@@ -299,7 +312,9 @@ def _account_actions(s, name, hid=None, built_in=''):
         name = (row or {}).get('name', name)
         removable = name != 'default'
     else:
-        d = next((dd for n, dd in harnesses.homes(hid) if n == name), '')
+        rows_h = harnesses.homes(hid)
+        name, d = next((r for r in rows_h if r[1] == name), None) or next(
+            (r for r in rows_h if r[0] == name), (name, ''))
         removable = d != built_in
     acts = []
     # Only Claude Code has an ACTIVE login, because only Claude Code is a CLI
@@ -344,10 +359,12 @@ def _account_actions(s, name, hid=None, built_in=''):
         else:
             homes = dict(s.get('homes') or {})
             for r in (homes.get(hid) or []):
-                if isinstance(r, dict) and r.get('name') == name:
+                if _is_home_row(r, name, d):
                     r['name'] = new
             s['homes'] = homes
-        save_settings(s)
+        if not save_settings(s):
+            flash("Could not save settings", ok=False, secs=2)
+            return
         flash(f"Renamed '{name}' → '{new}' (its directory is unchanged)", secs=1.8)
     elif act == 'remove':
         if claude:
@@ -357,7 +374,7 @@ def _account_actions(s, name, hid=None, built_in=''):
         else:
             homes = dict(s.get('homes') or {})
             homes[hid] = [r for r in (homes.get(hid) or [])
-                          if isinstance(r, dict) and r.get('name') != name]
+                          if isinstance(r, dict) and not _is_home_row(r, name, d)]
             s['homes'] = homes
         if not save_settings(s):
             flash("Could not save settings", ok=False, secs=2)

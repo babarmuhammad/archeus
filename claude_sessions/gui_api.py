@@ -1840,9 +1840,11 @@ def api_agent_create(q, body):
     if not isinstance(name, str) or not name.strip():
         raise BadRequest('name must be a non-empty string')
     if body.get('scope') == 'project':
-        if not os.path.isabs(body.get('path') or ''):
-            raise BadRequest('scope=project needs an absolute project path')
-        d = project_agents_dir(body['path'])
+        from .paths import resolve_dir
+        rp = resolve_dir(body.get('path'))
+        if not rp:
+            raise BadRequest('scope=project needs an existing project directory')
+        d = project_agents_dir(rp)
     else:
         d = user_agents_dir()
     os.makedirs(d, exist_ok=True)
@@ -3172,7 +3174,10 @@ def api_extra_paths_set(q, body):
     paths = body.get('paths', [])
     if not isinstance(paths, list):
         raise BadRequest('paths must be a list')
-    save_extra_paths(folder, [p.strip() for p in paths if p.strip()])
+    if not all(isinstance(p, str) for p in paths):
+        raise BadRequest('paths must be a list of strings')
+    if not save_extra_paths(folder, [p.strip() for p in paths if p.strip()]):
+        return {'ok': False, 'error': 'extra-paths.txt could not be written'}
     return {'ok': True}
 
 
