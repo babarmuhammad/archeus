@@ -84,8 +84,9 @@ def ceiling(policy, subject):
 def worst(usage, penalty=True):
     """The fullest window, plus the stale penalty when the reading is old;
     None when no window is known (unknown is never 0)."""
-    # NaN is the one float not equal to itself; the router imports nothing, so no math.isnan
-    windows = {k: v for k, v in ((usage or {}).get('windows') or {}).items() if v == v}
+    # NaN fails every comparison, so this drops NaN as well as a negative reading:
+    # neither says how full the window is, and a negative one would read as free capacity
+    windows = {k: v for k, v in ((usage or {}).get('windows') or {}).items() if v >= 0}
     if not windows:
         return None
     w = max(windows.values())

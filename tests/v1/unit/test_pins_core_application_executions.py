@@ -276,7 +276,18 @@ def test_record_process_refuses_a_state_that_cannot_start_a_process():
 
 @pytest.mark.parametrize('state', ['INTENT', 'PAUSED', 'AWAITING_APPROVAL'])
 def test_record_process_takes_its_own_edge_from_each_startable_state(state):
-    db, _tid, eid = _exec_db(state, process_seq=1)
+    db, mid, pid, tid, eids = _world(execs=[dict(state=state, process_seq=1)])
+    eid = eids[0]
+    if state == 'AWAITING_APPROVAL':
+        def approve(tx, **_):
+            tx.insert(entities.Approval(
+                id=ids.new_id('approval'), kind='action', subject=Ref('execution', eid),
+                action_hash='0' * 64, requested_by=SYSTEM.id, mission_id=mid, plan_id=pid,
+                task_id=tid, execution_id=eid, expires_at='2099-01-01T00:00:00Z',
+                state='APPROVED'), actor=USER)
+            tx.append(new_event('mission.updated', Ref('mission', mid), USER, payload={},
+                                workspace=ids.GLOBAL_WORKSPACE))
+        db.writer.execute(approve, {})
     try:
         out = db.writer.execute(X.record_process, {
             'actor': SYSTEM, 'execution_id': eid, 'pid': 4242,
