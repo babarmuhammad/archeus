@@ -53,6 +53,16 @@ def clean(s):
     return s
 
 
+def clean_block(s):
+    """*s* as inert text that keeps its line breaks and tabs: the body of a message,
+    where clean() would join the lines."""
+    s = _SEQ.sub('', '' if s is None else str(s)).replace('\r\n', '\n').replace('\r', '\n')
+    s = _CTRL.sub(lambda m: m.group() if m.group() in '\n\t' else '', s)
+    if not s.isascii():
+        s = ''.join(ch for ch in s if ch in _JOINERS or unicodedata.category(ch) != 'Cf')
+    return s
+
+
 def sgr_safe(s):
     """*s* as one line that keeps its SGR colours: every other escape sequence goes, a
     break becomes a space, and every other control character goes."""
