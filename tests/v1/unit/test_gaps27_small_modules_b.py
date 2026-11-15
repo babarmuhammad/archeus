@@ -3,15 +3,15 @@
 Probes, with file:line in the source. Status is `xfail: defect open` (strict xfail,
 asserted line fails in source) or `pass` (correct edge, pinned).
 
-- archeus/core/knowledge/ingest.py:21,50 — xfail: defect open. `_DATE` uses `\\d`, which
-  matches Unicode digits; a date in fullwidth digits in a file name is returned as
-  held_at with non-ASCII digits instead of ISO YYYY-MM-DD (or as undated).
-- archeus/core/knowledge/ingest.py:35 — xfail: defect open. The first `# ` heading is
-  taken raw; ESC and NUL control characters in it reach the meeting name stored in
-  the row (house rule: control characters must not reach stored rows).
-- claude_sessions/statusline.py:642-643 — xfail: defect open. A UTF-8 BOM on stdin
-  makes json.loads fail, so a valid payload is replaced by {} and dropped. Reached
-  from the entry point claude_sessions/statusline_cli.py:33.
+- archeus/core/knowledge/ingest.py:21,50 — fixed (T-2150): `_DATE` takes ASCII digits
+  only, so a fullwidth-digit date is not read as a date.
+- archeus/core/knowledge/ingest.py:35 — fixed (T-2150): the heading loses control
+  characters through the shared render._CONTROL pattern (house rule: control
+  characters must not reach stored rows).
+- claude_sessions/statusline.py:642-643 — xfail: defect open, kept (T-2150). A UTF-8
+  BOM on stdin makes json.loads fail, so a valid payload is replaced by {} and dropped.
+  tests/test_gaps22_statusline_a.py pins the opposite, so the owner decides.
+  Reached from the entry point claude_sessions/statusline_cli.py:33.
 - archeus/infra/eventlog/retention.py:28,32-35 — pass. A NaN keep_days is refused with
   ValueError before any DELETE; the log is untouched.
 - archeus/infra/eventlog/retention.py:32-35 — pass. An infinite keep_days hits the
@@ -106,9 +106,6 @@ def _count(db):
 
 # ── ingest.py: the date and the name of an untrusted notes file ──
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/knowledge/ingest.py:50 — _DATE (line 21) '
-                   'matches Unicode digits, so a fullwidth-digit date is stored as held_at '
-                   'with non-ASCII digits, not ISO YYYY-MM-DD')
 def test_a_date_in_fullwidth_digits_is_stored_as_ascii_iso_or_not_at_all(store, tmp_path):
     fullwidth = '２０２６-０５-０４'     # 2026-05-04
     p = _write(tmp_path / ('sync-%s.md' % fullwidth), b'notes\n')
@@ -116,9 +113,6 @@ def test_a_date_in_fullwidth_digits_is_stored_as_ascii_iso_or_not_at_all(store, 
     assert held is None or re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', held)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/knowledge/ingest.py:35 — the heading is '
-                   'taken raw, so ESC and NUL control characters reach the meeting name '
-                   'stored in the row')
 def test_control_characters_are_not_kept_in_the_meeting_name(store, tmp_path):
     body = ('# Sync' + ESC + '[2Jx' + NUL + 'y\n').encode('utf-8')
     p = _write(tmp_path / 'sync-2026-05-04.md', body)
@@ -130,7 +124,8 @@ def test_control_characters_are_not_kept_in_the_meeting_name(store, tmp_path):
 
 @pytest.mark.xfail(strict=True, reason='claude_sessions/statusline.py:643 — a UTF-8 BOM on '
                    'stdin makes json.loads fail, so the payload becomes {} and the valid '
-                   'model field is lost')
+                   'model field is lost. Kept: tests/test_gaps22_statusline_a.py:84 pins the '
+                   'opposite (BOM payload degrades to a blank row); owner decides')
 def test_a_bom_prefixed_payload_is_read_not_discarded(monkeypatch):
     seen = []
     monkeypatch.setattr(sl, 'render', lambda data: seen.append(data) or '')

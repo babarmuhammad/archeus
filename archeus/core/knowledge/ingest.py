@@ -15,10 +15,11 @@ from datetime import date
 
 from ...infra.artifacts import store as artifacts
 from ..application import knowledge as K
+from ..sessions.render import _CONTROL
 
 #: the largest notes file imported (the API's own body cap)
 MAX_NOTES_BYTES = 1 << 20
-_DATE = re.compile(r'(\d{4})-(\d{2})-(\d{2})')
+_DATE = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})')
 
 
 def read_notes(path, held_at=None, *, allow_undated=False):
@@ -32,7 +33,8 @@ def read_notes(path, held_at=None, *, allow_undated=False):
         data = f.read()
     text = data.decode('utf-8', 'replace')
     stem = os.path.splitext(os.path.basename(path))[0]
-    heading = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith('# ')), '')
+    heading = next((_CONTROL.sub('', ln[2:]).strip() for ln in text.splitlines()
+                    if ln.startswith('# ')), '')
     name = heading or _DATE.sub('', stem).strip(' -_') or stem
     if held_at == '':
         raise ValueError('held_at is empty; give a date or none')
