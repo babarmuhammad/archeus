@@ -10,8 +10,6 @@ this shipped backend authorizes nothing. A peer in no Core Job, with no launcher
 ancestor, in Core's session, on the direct loopback path, is attested USER by
 exclusion; the Core path registry (`origin.CorePathRegistry`) still has to approve it.
 """
-import math
-
 from ..api import origin
 from ..api.origin import OriginClass, OriginEvidence, PathClass
 from . import attest as _attest
@@ -72,10 +70,10 @@ class WindowsOriginBackend:
     def _reattest(self, key, first, last):
         kwargs = self.readers.attest_kwargs(first.remote_port)
         try:
-            now = float(kwargs['clock']())
+            now = kwargs['clock']()
         except Exception:
             return False
-        if not math.isfinite(now) or (last is not None
+        if not _attest._finite(now) or (last is not None
                                       and now - last < origin.REATTEST_INTERVAL_S):
             return False
         self._rebound[key] = None

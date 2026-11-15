@@ -10,6 +10,7 @@ runs once, on it), and every stop of Core's goes through `MxcLaunch.cancel` with
 import threading
 
 from ..harnesses import base
+from .attest import _finite
 from .isolation import IsolationContext, IsolationUnavailable, base_create_time
 
 #: how long a stop waits for the pump to hand the launch back before it ends it itself
@@ -93,7 +94,10 @@ class MxcIsolationContext(IsolationContext):
             transport['total_limit'] = limits['total_bytes']
         out = {'transport': transport}
         if 'timeout_s' in limits:
-            out['timeout_ms'] = int(limits['timeout_s'] * 1000)
+            timeout = limits['timeout_s']
+            if not _finite(timeout) or timeout <= 0:
+                raise ValueError('timeout_s must be a finite positive number')
+            out['timeout_ms'] = int(timeout * 1000)
         return out
 
     def launch(self, argv, *, cwd, env, paths):

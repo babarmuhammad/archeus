@@ -24,6 +24,7 @@ import threading
 
 from ..api import origin
 from ..api.origin import ConnectionContext, OriginClass
+from . import attest as _attest
 from . import broker as B
 from . import broker_bridge as wire
 
@@ -67,7 +68,7 @@ class _Raw(io.RawIOBase):
 
     def readinto(self, b):
         left = self._end - self._clock()
-        if left <= 0:
+        if not _attest._finite(left) or left <= 0:
             raise B.Refused(408, 'the request took too long to arrive')
         self._conn.settimeout(min(wire.IDLE_S, left))
         try:

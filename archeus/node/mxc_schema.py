@@ -19,6 +19,7 @@ _PLAIN = frozenset(('type', 'enum', 'const', 'required', 'minItems', 'maxItems',
                     'minimum', 'maximum', 'minLength', 'maxLength', 'pattern', '$ref'))
 _TYPES = {'object': dict, 'array': list, 'string': str, 'boolean': bool, 'null': type(None)}
 _DEPTH = 64
+_TOKEN = re.compile(r'\\.|\[(?:\\.|[^\\\]])*\]|\$')
 
 
 class SchemaError(ValueError):
@@ -31,6 +32,8 @@ def _audit(schema):
     if not isinstance(schema, dict):
         raise SchemaError('a schema must be an object or a boolean')
     for key, value in schema.items():
+        if key in ('enum', 'required') and not isinstance(value, list):
+            raise SchemaError('%s must be a list' % key)
         if key in _ANNOTATIONS or key in _PLAIN:
             continue
         if key in _NAMED and isinstance(value, dict):
@@ -72,6 +75,11 @@ def _plain(v):
 
 def _same(a, b):
     return json.dumps(_plain(a), sort_keys=True) == json.dumps(_plain(b), sort_keys=True)
+
+
+def _ecma(pattern):
+    # Python's `$` also matches before a final newline; ECMA-262's (JSON Schema) does not
+    return _TOKEN.sub(lambda m: r'\Z' if m.group() == '$' else m.group(), pattern)
 
 
 def _ok(schema, value, root, depth):
@@ -118,7 +126,7 @@ def _ok(schema, value, root, depth):
     if isinstance(value, str):
         if len(value) < schema.get('minLength', 0) or len(value) > schema.get('maxLength', len(value)):
             return False
-        if 'pattern' in schema and not re.search(schema['pattern'], value):
+        if 'pattern' in schema and not re.search(_ecma(schema['pattern']), value):
             return False
     if type(value) in (int, float):
         if value < schema.get('minimum', value) or value > schema.get('maximum', value):

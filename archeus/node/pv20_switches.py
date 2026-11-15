@@ -27,4 +27,6 @@ def checked(switches):
 
 
 def enabled(switches, name, default=False):
+    if name not in Pv20Switches.__dataclass_fields__:
+        raise AttributeError('no PV-20 switch named %s' % name)
     return default if checked(switches) is None else getattr(switches, name)
