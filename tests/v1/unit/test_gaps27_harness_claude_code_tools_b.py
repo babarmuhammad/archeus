@@ -64,8 +64,6 @@ def _tool_use(name, input_, tid='t1'):
         {'type': 'tool_use', 'name': name, 'id': tid, 'input': input_}]}}
 
 
-@pytest.mark.xfail(strict=True, reason='adapter.py:301 - _ERR.get(subtype) hashes the child-supplied '
-                   'subtype; a list raises TypeError out of collect_result instead of a failure')
 def test_x1_an_error_result_with_an_unhashable_subtype_is_a_failure_not_a_crash(tmp_path):
     h = _handle(tmp_path, [{'type': 'result', 'is_error': True, 'subtype': ['error_max_turns'],
                             'result': 'stopped', 'session_id': 's1'}])
@@ -73,32 +71,24 @@ def test_x1_an_error_result_with_an_unhashable_subtype_is_a_failure_not_a_crash(
     assert res.failure == 'task'
 
 
-@pytest.mark.xfail(strict=True, reason='tools.py:86 - `c in action_classes` on a bare str is a '
-                   'substring test: "execute" grants Bash and PowerShell, "readonly" grants Read')
 def test_x2_a_bare_string_of_classes_grants_no_tool_by_substring():
     assert _granted('execute') == []
     assert _granted('readonly') == []
     assert _flag(T.tool_argv('execute', None), '--tools') == ''
 
 
-@pytest.mark.xfail(strict=True, reason='adapter.py:179 - a bare str hook_settings is iterated per '
-                   'character and written as a broken hook command; no SpawnFailed is raised')
 def test_x3_a_bare_string_hook_command_is_refused_not_split_per_character(tmp_path, monkeypatch):
     _paths(monkeypatch, tmp_path)
     with pytest.raises(base.SpawnFailed):
         cc.ClaudeCodeAdapter(exe='claude')._settings(_spec(tmp_path, hook_settings='hookcmd'))
 
 
-@pytest.mark.xfail(strict=True, reason='adapter.py:180 - re.search runs on a non-str hook part and '
-                   'raises TypeError; the spawn is not refused cleanly with SpawnFailed')
 def test_x4_a_non_text_hook_part_is_refused_with_spawn_failed(tmp_path, monkeypatch):
     _paths(monkeypatch, tmp_path)
     with pytest.raises(base.SpawnFailed):
         cc.ClaudeCodeAdapter(exe='claude')._settings(_spec(tmp_path, hook_settings=(None,)))
 
 
-@pytest.mark.xfail(strict=True, reason='adapter.py:64-67 - _size(True) is int(True) == 1, so a bool '
-                   'estimate gets the 20-turn bucket; a non-number should take the default 60')
 def test_x5_a_bool_estimate_is_not_a_number_and_gets_the_default_turn_bound(tmp_path, monkeypatch):
     _paths(monkeypatch, tmp_path)
     spec = _spec(tmp_path, task_contract={'action_classes': [], 'estimate': True})
