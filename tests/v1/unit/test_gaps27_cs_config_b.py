@@ -45,7 +45,7 @@ import os
 
 import pytest
 
-from claude_sessions import config, paths
+from claude_sessions import config, failover, paths
 
 #: a fake key assembled at runtime so no secret-shaped literal sits on disk
 FAKE = 'sk-' + 'ant-' + 'x' * 20
@@ -303,3 +303,33 @@ def test_effective_perm_drops_auto_only_when_routed_or_unsupported():
     assert config.effective_perm('auto', 'claude-sonnet-4-6', routed='https://p') == ''
     assert config.effective_perm('auto', 'claude-haiku-4-5') == ''
     assert config.effective_perm('plan', 'claude-haiku-4-5', routed='x') == 'plan'
+
+
+# ── T-2143: wrong-typed settings in the otel, launch and failover readers ──
+
+def test_otel_env_survives_a_non_string_protocol(home):
+    out = _outcome(config.otel_env, {'otel_enabled': True, 'otel_endpoint': 'http://x',
+                                     'otel_protocol': 5})
+    assert not isinstance(out, Exception), repr(out)
+    assert out['OTEL_EXPORTER_OTLP_PROTOCOL'] == 'http/protobuf'
+
+
+def test_otel_env_survives_non_string_headers(home):
+    out = _outcome(config.otel_env, {'otel_enabled': True, 'otel_endpoint': 'http://x',
+                                     'otel_headers': 5})
+    assert not isinstance(out, Exception), repr(out)
+    assert 'OTEL_EXPORTER_OTLP_HEADERS' not in out
+
+
+def test_launch_defaults_treats_a_non_dict_project_entry_as_empty(home):
+    _write_settings(home, {'default_permission': 'plan', 'project_defaults': {'enc1': []}})
+    out = _outcome(config.launch_defaults, 'enc1')
+    assert not isinstance(out, Exception), repr(out)
+    assert out == config.launch_defaults('other')
+
+
+def test_failover_base_url_agrees_with_the_env_base_url(home):
+    for port in ('abc', -5, True, 70000, 20131):
+        prof = {'id': 'p', 'model': 'm', 'base_url': 'https://p.invalid/v1', 'api_key': FAKE,
+                'failover_models': ['m2'], 'port': port}
+        assert failover.base_url(prof) == config.provider_env(prof)['ANTHROPIC_BASE_URL'], port

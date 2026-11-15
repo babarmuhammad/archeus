@@ -720,7 +720,9 @@ def launch_defaults(enc=''):
     honouring it there is safe where honouring the model is not.
     """
     s = load_settings()
-    proj = _project_defaults(s).get(enc or '') or {}
+    proj = _project_defaults(s).get(enc or '')
+    if not isinstance(proj, dict):
+        proj = {}
     model = s.get('default_model', '')
     perm = proj.get('permission', s.get('default_permission', ''))
     if not isinstance(perm, str):
@@ -1440,7 +1442,8 @@ def otel_env(s=None):
     endpoint = endpoint.strip() if isinstance(endpoint, str) else ''
     if not s.get('otel_enabled') or not endpoint:
         return {}
-    proto = (s.get('otel_protocol') or 'http/protobuf').strip()
+    proto = s.get('otel_protocol')
+    proto = (proto.strip() if isinstance(proto, str) else '') or 'http/protobuf'
     env = {
         'CLAUDE_CODE_ENABLE_TELEMETRY': '1',
         'OTEL_EXPORTER_OTLP_ENDPOINT': endpoint,
@@ -1448,7 +1451,8 @@ def otel_env(s=None):
         'OTEL_METRICS_EXPORTER': 'otlp',
         'OTEL_LOGS_EXPORTER': 'otlp',
     }
-    headers = (s.get('otel_headers') or '').strip()
+    headers = s.get('otel_headers')
+    headers = headers.strip() if isinstance(headers, str) else ''
     if headers:                      # e.g. "Authorization=Bearer xyz"
         env['OTEL_EXPORTER_OTLP_HEADERS'] = headers
     return env

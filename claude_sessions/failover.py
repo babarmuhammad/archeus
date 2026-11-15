@@ -136,7 +136,7 @@ def enabled(prof):
 
 
 def port_of(prof):
-    return int((prof or {}).get('port') or _c.PROFILE_PORT_BASE)
+    return _c._usable_port((prof or {}).get('port')) or _c.PROFILE_PORT_BASE
 
 
 def base_url(prof):
@@ -161,11 +161,7 @@ def ensure_running(prof):
     evicts a stale lock and respawns."""
     if not prof:
         return False, 'no provider profile'
-    try:
-        port = port_of(prof)
-    except (TypeError, ValueError):
-        return False, 'bad port in provider profile: %r' % (prof.get('port'),)
-    return _daemon(prof).ensure(port,
+    return _daemon(prof).ensure(port_of(prof),
                                 quiet=bool(prof.get('failover_quiet')),
                                 on_ready=lambda: base_url(prof),
                                 extra_args=[prof['id']])
