@@ -21,6 +21,7 @@ from ...node.pv20_switches import checked
 from ..domain import actions, entities, ids, instants, states
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..homes import scrub_text
 from ..redact import redact
 from ..routing import router as R
 from . import authorization as A
@@ -58,6 +59,11 @@ class NotAuthorised(PermissionError):
 def _user(actor, what):
     if actor.kind != 'user_device':
         raise A.NotPermitted('only a user device %s' % what)
+
+
+def _probe_reason(tx, auth):
+    return scrub_text(redact(auth.get('detail') or 'the adapter probed the login'),
+                      bound_homes(tx.conn, tx.live))
 
 
 def _epoch(iso):
@@ -99,7 +105,7 @@ def register_account(tx, *, actor, harness_id, label, auth_kind, home_ref=None, 
     if auth is not None:
         lifecycle.fire(tx, entities.Account, a.id, 'auth_ok' if auth['ok'] else 'auth_failed',
                        actor=actor,
-                       reason=redact(auth.get('detail') or 'the adapter probed the login'))
+                       reason=_probe_reason(tx, auth))
     return account_view(tx.conn, tx.get(entities.Account, a.id))
 
 
@@ -113,7 +119,7 @@ def set_account_enabled(tx, *, actor, account_id, enabled, auth=None):
     if enabled and auth is not None:
         lifecycle.fire(tx, entities.Account, account_id,
                        'auth_ok' if auth['ok'] else 'auth_failed', actor=actor,
-                       reason=redact(auth.get('detail') or 'the adapter probed the login'))
+                       reason=_probe_reason(tx, auth))
     return account_view(tx.conn, lifecycle.load(tx, entities.Account, account_id))
 
 

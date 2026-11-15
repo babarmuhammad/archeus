@@ -250,14 +250,21 @@ def check(parsed, facts, *, criteria=()):
                     if f['kind'] == 'requirement' and f['origin'] == 'explicit']
         asked = {q.get('about') for q in p.get('questions') or () if q['blocking']}
         crit = criteria or tuple(p.get('success_criteria') or ())
-        bad += validate.problems(_as_tasks(p['tasks']), criteria=crit, explicit=explicit,
-                                 asked=asked)
+        bad += validate.problems(_as_tasks(p['tasks'], input_edges=True), criteria=crit,
+                                 explicit=explicit, asked=asked)
     return bad
 
 
-def _as_tasks(tasks):
-    return [dict(t, key=t['id'], depends_on=tuple(t.get('depends_on') or ()),
-                 estimate=t.get('estimate', 1)) for t in tasks]
+def _as_tasks(tasks, input_edges=False):
+    labels = {t['id'] for t in tasks}
+    out = []
+    for t in tasks:
+        deps = tuple(t.get('depends_on') or ())
+        if input_edges:
+            deps += tuple(x['from_task'] for x in t.get('inputs') or ()
+                          if x.get('from_task') in labels and x['from_task'] != t['id'])
+        out.append(dict(t, key=t['id'], depends_on=deps, estimate=t.get('estimate', 1)))
+    return out
 
 
 def resolve(parsed, facts):
