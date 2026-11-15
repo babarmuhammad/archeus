@@ -122,9 +122,10 @@ class SessionService:
         with self.db.read() as r:
             p = rows.get(r, entities.Project, project_id)
         here = path_key(cwd)
-        if p is not None and not any(
-                here == k or here.startswith(k.rstrip(os.sep) + os.sep)
-                for k in map(path_key, p.entity.root_paths)):
+        if p is None:
+            raise ValueError('project %r is unknown' % project_id)
+        if not any(here == k or here.startswith(k.rstrip(os.sep) + os.sep)
+                   for k in map(path_key, p.entity.root_paths)):
             raise ValueError('cwd %r is outside the project' % cwd)
 
     def register(self, actor, key=None, **kw):
