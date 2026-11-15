@@ -129,10 +129,6 @@ def test_a_failed_append_after_an_update_keeps_the_old_fields_and_version(db, ac
 # ── P1: a keyed argument must be JSON, NaN and Infinity are not ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="writer.py:99-102 request_hash uses json.dumps with "
-                   "the default allow_nan=True, so a NaN or Infinity keyed argument is hashed "
-                   "and the command runs, although writer.py:362-363 says keyed arguments are "
-                   "checked as JSON here; api/server.py:413 json.loads accepts them")
 @pytest.mark.parametrize('value', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_a_keyed_argument_that_is_not_json_is_refused_before_the_command_runs(db, value):
     w, _path = db
@@ -150,10 +146,6 @@ def test_a_keyed_argument_that_is_not_json_is_refused_before_the_command_runs(db
 # ── P2: expected_version is an integer, and a bool or 1.0 is not version 1 ──
 
 
-@pytest.mark.xfail(strict=True, reason="writer.py:271-272 transition compares "
-                   "`expected_version != row.version`, so True and 1.0 equal version 1 and the "
-                   "move runs; the API schema and application layer refuse a bool first, so "
-                   "this is latent at the persistence primitive")
 @pytest.mark.parametrize('expected', [True, 1.0], ids=['bool', 'float'])
 def test_a_non_integer_expected_version_refuses_a_transition(db, actor, expected):
     w, path = db
@@ -165,10 +157,6 @@ def test_a_non_integer_expected_version_refuses_a_transition(db, actor, expected
     assert _mission(path, mid).entity.state == before
 
 
-@pytest.mark.xfail(strict=True, reason="writer.py:200-201 update compares "
-                   "`expected_version != row.version`, so True equals version 1 and the edit "
-                   "runs; the API schema and application layer refuse a bool first, so this is "
-                   "latent at the persistence primitive")
 def test_a_bool_expected_version_refuses_an_update(db, actor):
     w, path = db
     mid = _new_mission(w, path, actor)
