@@ -78,7 +78,7 @@ def _quarantine(path):
         n += 1
     try:
         os.replace(path, dest)
-    except OSError:
+    except (OSError, ValueError):
         dest = ''
     last_corruption[os.path.abspath(path)] = dest
     # `last_corruption` is in-memory, so the one thing a user needs to know

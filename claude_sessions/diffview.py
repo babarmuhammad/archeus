@@ -31,6 +31,7 @@ TITLES = {'claude_md': 'CLAUDE.md', 'system_prompt': 'system prompt',
 # ── pure diff helpers ────────────────────────────────────────
 
 def unified(old, new, label='file'):
+    label = render.clean(label)
     return list(difflib.unified_diff(
         (old or '').splitlines(), (new or '').splitlines(),
         fromfile=f'{label} (before)', tofile=f'{label} (after)', lineterm=''))

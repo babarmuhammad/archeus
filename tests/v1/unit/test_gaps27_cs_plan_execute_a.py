@@ -244,14 +244,16 @@ def test_encoded_project_folder_cannot_escape_cfgdir(tmp_path):
 
 
 def test_failed_plan_file_write_keeps_existing_plan(monkeypatch, tmp_path):
-    """plan_execute.py:365-371: an open failure returns '' and the existing
-    .archeus/plan-latest.md is not touched. The fake open raises for write modes
-    only, before any byte is written."""
+    """plan_execute.py:365-375: the plan goes through write_atomic, so a failed
+    os.replace returns '' and the existing .archeus/plan-latest.md is not touched."""
     proj = tmp_path / 'proj'
     target = proj / plan_execute.PLAN_FILE
     target.parent.mkdir(parents=True)
     target.write_text('OLD PLAN', encoding='utf-8')
-    _unreadable_open(monkeypatch, target, only_write=True)
+
+    def denied(*a, **k):
+        raise PermissionError(13, 'fake denied')
+    monkeypatch.setattr(os, 'replace', denied)
     assert plan_execute.write_plan_file(str(proj), 'task', '1. new') == ''
     assert target.read_text(encoding='utf-8') == 'OLD PLAN'
 

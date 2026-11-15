@@ -380,15 +380,23 @@ def load_tags(proj_folder):
 
 def save_tags(proj_folder, tags):
     path = os.path.join(proj_folder, 'tags.json')
-    if os.path.exists(path) and not _is_tags_dict(path):
-        return False
+    if os.path.exists(path):
+        kind = _tags_file_kind(path)
+        if kind is None:
+            return None
+        if not kind:
+            return False
     return _c.write_json_atomic(path, tags)
 
 
-def _is_tags_dict(path):
+def _tags_file_kind(path):
+    """True for a JSON object, False for a file that is not one, None when the
+    file could not be read at all (locked, no access)."""
     try:
         with open(path, encoding='utf-8') as f:
             return isinstance(json.load(f), dict)
+    except OSError:
+        return None
     except Exception:
         return False
 

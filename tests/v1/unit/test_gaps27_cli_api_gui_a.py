@@ -47,7 +47,10 @@ def test_a_hostile_id_stays_inside_its_one_segment(bad):
 
 @pytest.mark.xfail(strict=True, reason="archeus/cli/_api.py:21-24 an empty id is quoted to an "
                    "empty segment: get_mission('') becomes the list route and pause_mission('') "
-                   "gives '//' in the path")
+                   "gives '//' in the path. Kept: refusing it here breaks the passing pins "
+                   "tests/v1/unit/test_gaps_cli_api.py:78-83 (get_mission('') is its own path) and "
+                   "tests/v1/unit/test_gaps10_cli_main_a.py:110 (automation show with no id reaches "
+                   "Core); owner decides which contract wins")
 def test_an_empty_id_never_becomes_an_empty_path_segment():
     for p in (endpoints.get_mission(''), endpoints.pause_mission(''), endpoints.stop_mission('')):
         assert '//' not in p and not p.endswith('/')

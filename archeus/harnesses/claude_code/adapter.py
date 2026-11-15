@@ -36,7 +36,7 @@ from dataclasses import replace
 from claude_sessions import config, proc, quota
 
 from .. import base, sources
-from ..calls import claude_models
+from ..calls import claude_models, is_count, is_cost
 from . import tools
 
 #: turns per task size (p11-design-gate §18): a bounded agent
@@ -59,6 +59,13 @@ def _list(value):
 def _plain_arg(value):
     """A value Claude Code takes as a value: text, no NUL, not shaped like an option."""
     return isinstance(value, str) and '\x00' not in value and not value.startswith('-')
+
+
+def _size(estimate):
+    try:
+        return int(estimate)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _scan(handle):
@@ -108,8 +115,8 @@ def normalise(raw):
                             'tool_use_id': block.get('tool_use_id'), 'lane': lane})
     elif t == 'result':
         text = str(raw.get('result') or '')
-        usage = dict(_dict(raw.get('usage')))
-        if raw.get('total_cost_usd') is not None:
+        usage = {k: v for k, v in _dict(raw.get('usage')).items() if is_count(v)}
+        if is_cost(raw.get('total_cost_usd')):
             usage['total_cost_usd'] = raw['total_cost_usd']
         if raw.get('is_error') and quota.is_limit_error(text):
             out.append({'type': 'limit', 'window': quota.is_window_limit(text), 'text': text})
@@ -184,20 +191,22 @@ class ClaudeCodeAdapter:
             # Claude Code's own pre-flight fetch to the provider is switched off
             doc['skipWebFetchPreflight'] = True
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        config.write_json_atomic(path, doc, indent=None)
+        if not config.write_json_atomic(path, doc, indent=None):
+            raise base.SpawnWriteFailed('could not write %s' % path)
         return path
 
     def argv(self, spec, session):
         a = [self._find(), '-p', '--output-format', 'stream-json', '--verbose',
-             '--max-turns', str(MAX_TURNS.get(int(spec.task_contract.get('estimate', 3)), 60)),
+             '--max-turns', str(MAX_TURNS.get(_size(spec.task_contract.get('estimate', 3)), 60)),
              '--settings', self._settings(spec)]
         a += sources.flag_argv((spec.inventory or {}).get('flags') or sources.DEFAULT_FLAGS,
                                home=self._home(spec),
                                workdir=spec.workdir,
                                exec_dir=base.ExecPaths(spec.execution_id).res)
         a += tools.tool_argv(spec.task_contract.get('action_classes') or (), spec.inventory)
-        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)):
-            raise base.SpawnFailed('a session ref or model is not a plain value: Claude Code '
+        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)) \
+                or (spec.effort and not _plain_arg(spec.effort)):
+            raise base.SpawnFailed('a session ref, model or effort is not a plain value: Claude Code '
                                    'would read it as an option')
         a += ['--resume', session] if spec.resume_ref else ['--session-id', session]
         if spec.model:
