@@ -3,9 +3,8 @@ called in-process through the same seams the existing server and auth suites use
 Handler methods on fake receivers, `auth.Origin` over parsed header blocks, and
 `schemas.validate`. No socket, no process, no real home.
 
-Passing probes pin edge behaviour that is correct. Strict xfails name source defects:
-auth.py:130 and auth.py:133 (fetch metadata reads only the first of repeated headers)
-and server.py:400 (a zero-padded Content-Length is counted as too long).
+Passing probes pin edge behaviour that is correct, including the repeated-header and
+zero-padded Content-Length cases fixed in auth.py and server.py.
 
 Not repeated here: duplicate Host (test_gaps26_server_a), negative Content-Length
 (test_gaps18_api_server_f documents it as an open keep-alive question; test_broker_bridge
@@ -49,16 +48,11 @@ def _length(*lines):
 
 # ── fetch metadata and Origin with odd header values ──
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/auth.py:130 headers.get reads only the first '
-                   'Sec-Fetch-Site; a second cross-site value is ignored (server.py:439 passes '
-                   'the whole header block)')
 def test_a_second_cross_site_fetch_metadata_header_refuses_the_request():
     h = _headers('Host: ' + HOST, 'Sec-Fetch-Site: same-origin', 'Sec-Fetch-Site: cross-site')
     assert _origin().fetch_ok(h) is False
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/auth.py:133 headers.get reads only the first '
-                   'Origin; a second foreign Origin is ignored and the request is accepted')
 def test_a_second_foreign_origin_header_refuses_the_request():
     h = _headers('Host: ' + HOST, 'Origin: http://' + HOST, 'Origin: https://evil.example')
     assert _origin().fetch_ok(h) is False
@@ -97,9 +91,6 @@ def test_an_empty_content_length_is_no_body():
     assert _length('Content-Length:') == 0
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/server.py:400 counts leading zeros as digits '
-                   '(len(text.lstrip("-")) > 18), so a 5-byte length padded to 25 digits is '
-                   'answered 413 as if it were huge')
 def test_a_zero_padded_content_length_is_the_length_it_names():
     assert _length('Content-Length: ' + '0' * 20 + '5') == 5
 
