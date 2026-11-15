@@ -326,7 +326,7 @@ def test_session_id_is_only_a_query_parameter(home, tmp_path):
     """codex.py:151-157: the session id is bound as an SQL parameter, never
     joined into a path. Traversal, separators, device names and an embedded NUL
     match no row and open nothing (iter_json is never called)."""
-    real = str(tmp_path / 'sessions' / 'real.jsonl')
+    real = os.path.join(home, 'sessions', 'real.jsonl')
     _db(home, [_row('real-sid', real, str(tmp_path / 'proj'))])
     folder = _folder(home, str(tmp_path / 'proj'))
     seen = []

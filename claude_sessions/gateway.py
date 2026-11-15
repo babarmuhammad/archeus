@@ -41,6 +41,8 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
+from archeus.core.redact import redact
+
 from . import config as _c
 from . import netsafe
 from . import proxy_base as _proxy
@@ -489,16 +491,9 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._guard():
             return
         path = urllib.parse.urlsplit(self.path).path
-        try:
-            length = int(self.headers.get('Content-Length') or 0)
-            if length < 0:
-                raise ValueError(length)
-        except ValueError:
-            # the body was not read, so its bytes would open the next request
-            self.close_connection = True
-            return _proxy.write_json(self, 400, {'type': 'error', 'error': {
-                'type': 'invalid_request_error', 'message': 'bad Content-Length'}}) and None
-        raw = self.rfile.read(length) if length else b''
+        raw = _proxy.read_body(self, 'gateway')
+        if raw is None:
+            return
         try:
             body = json.loads(raw.decode('utf-8', 'replace') or '{}')
             if not isinstance(body, dict):
@@ -546,7 +541,7 @@ class _Handler(BaseHTTPRequestHandler):
             reply = to_anthropic_response(data, body.get('model') or '')
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
-                'type': 'api_error', 'message': 'gateway upstream: %s' % e}})
+                'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
         _proxy.write_json(self, 200, reply)
 
     def _stream(self, body, prof):
@@ -554,7 +549,7 @@ class _Handler(BaseHTTPRequestHandler):
             resp = self._upstream_call(body, prof)
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
-                'type': 'api_error', 'message': 'gateway upstream: %s' % e}})
+                'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
         self.send_response(200)
         self.send_header('Content-Type', 'text/event-stream')
         self.send_header('Cache-Control', 'no-cache')
@@ -601,7 +596,7 @@ class _Handler(BaseHTTPRequestHandler):
                     write(frames)
             write(tr.finish())
         except Exception as e:
-            _emit('gateway: stream failed: %s' % e)
+            _emit('gateway: stream failed: %s' % redact(str(e)))
         finally:
             done.set()
             try:
