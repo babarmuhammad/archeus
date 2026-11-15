@@ -5,17 +5,24 @@ from ..homes import public_value, scrub_text
 
 def system_value(value, homes, *, authored=(), path_keys=(), _path=()):
     # Paths describe content provenance; actor identity and field names alone do not.
-    if _path in authored:
-        return deepcopy(value)
-    if isinstance(value, dict):
-        return {k: system_value(v, homes, authored=authored, path_keys=path_keys,
-                                _path=(*_path, k)) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [system_value(v, homes, authored=authored, path_keys=path_keys,
-                             _path=_path) for v in value]
-    projected = public_value(value, homes, path_keys=path_keys,
-                             _key=_path[-1] if _path else None)
-    return scrub_text(projected, homes)
+    # An explicit stack, not recursion: nesting depth must not depend on the interpreter limit.
+    out = [None]
+    todo = [(value, _path, out, 0)]
+    while todo:
+        v, path, box, at = todo.pop()
+        if path in authored:
+            box[at] = deepcopy(v)
+        elif isinstance(v, dict):
+            box[at] = new = dict.fromkeys(v)
+            todo += [(x, (*path, k), new, k) for k, x in v.items()]
+        elif isinstance(v, (list, tuple)):
+            box[at] = new = [None] * len(v)
+            todo += [(x, path, new, i) for i, x in enumerate(v)]
+        else:
+            projected = public_value(v, homes, path_keys=path_keys,
+                                     _key=path[-1] if path else None)
+            box[at] = scrub_text(projected, homes)
+    return out[0]
 
 
 #: Authored payload leaves of an event, by type (T-144 O-8/O-10): what the user

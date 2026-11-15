@@ -216,7 +216,7 @@ def search(conn, needle, limit=SEARCH_LIMIT):
 
     def hits(cls, text, keys):
         got = (view(r) for r in rows.where(conn, cls) if n in getattr(r.entity, text).casefold())
-        return [{k: v[k] for k in keys} for v in got][:limit]
+        return [{k: v[k] for k in keys} for v in got][:max(limit, 0)]
     # ponytail: a scan of three tables in Python; an FTS index when titles reach the tens of thousands
     return {'missions': hits(entities.Mission, 'title', ('id', 'title', 'state', 'version')),
             'projects': hits(entities.Project, 'name', ('id', 'name')),
@@ -228,19 +228,22 @@ def get_knowledge(conn, knowledge_item_id):
     row = rows.get(conn, entities.KnowledgeItem, knowledge_item_id)
     if row is None:
         raise NotFound(knowledge_item_id)
+    seen = {knowledge_item_id}                           # a cycle in stored links stops the walk
     chain, cur = [], row.entity
-    while cur.supersedes_id is not None:                 # back to the first
+    while cur.supersedes_id is not None and cur.supersedes_id not in seen:  # back to the first
         prev = rows.get(conn, entities.KnowledgeItem, cur.supersedes_id)
         if prev is None:
             break
+        seen.add(prev.entity.id)
         chain.insert(0, prev.entity.id)
         cur = prev.entity
     cur = row.entity
     after = []
-    while cur.superseded_by_id is not None:
+    while cur.superseded_by_id is not None and cur.superseded_by_id not in seen:
         nxt = rows.get(conn, entities.KnowledgeItem, cur.superseded_by_id)
         if nxt is None:
             break
+        seen.add(nxt.entity.id)
         after.append(nxt.entity.id)
         cur = nxt.entity
     rels = [view(r) for r in rows.where(conn, entities.Relation, src_kind='knowledge_item',
