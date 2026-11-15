@@ -197,8 +197,9 @@ class App:
                          else self.st.paint(label, 'text-2'))
         n = att.get('count', 0)
         a = next(d for d in DESTINATIONS if d['id'] == 'attention')
-        parts.append(self.st.paint('%s %s %d attention' % (a['tui'], self.st.glyph(
-            {'cls': 'needs_you', 'glyph': '◆'}), n), 'state.attention' if n else 'text-2'))
+        parts.append(self.st.paint('%s %s %s attention' % (a['tui'], self.st.glyph(
+            {'cls': 'needs_you', 'glyph': '◆'}), '%d' % n if isinstance(n, int) else 'unknown'),
+            'state.attention' if n else 'text-2'))
         parts.append(self.st.paint(time.strftime('%H:%M', time.localtime(self.clock())),
                                    'text-2'))
         return '  '.join(parts)
@@ -372,7 +373,7 @@ class App:
         missions = ((self.cache.get(endpoints.list_missions()) or {}).get('data') or {}).get('missions', [])
         projects = ((self.cache.get(endpoints.list_projects()) or {}).get('data') or {}).get('projects', [])
         hits = [('Go to ' + d['label'], ('go', {'view': d['id']})) for d in DESTINATIONS]
-        hits += [('Mission: ' + clean(m['title']), ('open', 'mission', m['id'], None))
+        hits += [('Mission: ' + clean(m.get('title')), ('open', 'mission', m['id'], None))
                  for m in missions]
         hits += [('Project: ' + clean(p['name']), ('go', {'view': 'world', 'project': p['id']}))
                  for p in projects]

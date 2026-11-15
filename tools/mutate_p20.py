@@ -963,7 +963,7 @@ MUTATIONS = [
      [XU + 'test_O7_rows_that_cannot_count_take_no_slot_of_the_cap']),
     # PV20-09: the provider broker plumbing (switches off)
     ('Q185', 'a broker grant is issued without a request ceiling', [(BRK,
-     '        if not (isinstance(binding.limits.max_requests, int) and binding.limits.max_requests > 0):',
+     '        if not (type(binding.limits.max_requests) is int and binding.limits.max_requests > 0):',
      '        if False:')],
      ['tests/v1/unit/test_provider_broker.py::test_issue_refuses_and_creates_nothing']),
     ('Q186', "the broker serves a pipe client that is not the grant's execution", [(BRK,
