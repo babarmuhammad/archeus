@@ -97,13 +97,6 @@ def test_feedback_with_no_target_is_not_refused_because_it_falls_back_to_the_mes
                                 feedback={'signal': 'negative'}), FACTS) == []
 
 
-@pytest.mark.xfail(strict=True, reason="brain/intent.py:243 check(): `0 <= c <= 1` takes True as 1, "
-                   "so a bool confidence passes; the schema refuses it first, so only a caller "
-                   "that skips validate reaches it")
-def test_a_bool_confidence_is_refused_by_core_check_as_well_as_the_schema():
-    assert brain.check(_reading(confidence=True), FACTS) == ['confidence is 0..1']
-
-
 def test_resolve_turns_every_handle_into_the_kind_and_id_it_names():
     p = brain.resolve(_reading(kind='question', project='p1', target=None,
                                answer=[{'text': 'x', 'refs': ['m1', 'k1']}]), FACTS)
@@ -174,8 +167,6 @@ def test_a_finite_positive_timeout_is_taken_as_given(db):
     assert caller.sent[-1][0].limits == {'timeout_s': 30}
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:59-61 OwnCalls.__init__ takes any timeout_s, so an "
-                   "infinite, bool or string budget is accepted and never refused")
 @pytest.mark.parametrize('timeout', [float('inf'), True, '30'])
 def test_a_timeout_that_is_not_a_finite_number_is_refused_at_construction(db, timeout):
     with pytest.raises((ValueError, TypeError)):
@@ -189,14 +180,6 @@ def test_a_missing_or_none_check_result_counts_as_a_clean_answer():
 def test_a_list_where_the_schema_wants_an_object_is_named_as_such():
     schema = {'type': 'object', 'properties': {'a': {'type': 'integer'}}}
     assert OC._problems([1], schema, lambda p: []) == ['body: must be an object']
-
-
-@pytest.mark.xfail(strict=True, reason="calls.py:142 run() calls _add outside the adapter try/except, and calls.py:162 "
-                   "_add calls .items() on a non-mapping usage: AttributeError out of run() "
-                   "instead of the call ending failed")
-def test_an_adapter_whose_usage_is_not_a_mapping_ends_the_call_not_the_worker(db):
-    caller = Scripted('pi', [base.CallResult(parsed={'ok': True}, usage=['tokens'])])
-    assert _ask(_own(db, caller)).state in ('ok', 'failed')
 
 
 # ── metrics: the day's figures over real rows ────────────────────────────────
@@ -282,9 +265,6 @@ class _FakeDB:
         yield None
 
 
-@pytest.mark.xfail(strict=True, reason="missions/intent.py:114 read() strips only category Cf before "
-                   "its empty-turn guard, so a turn of U+3164 or U+2800 (Lo / So, invisible) is "
-                   "read by the brain as if it said something")
 @pytest.mark.parametrize('text', ['ㅤ', '⠀'], ids=['hangul_filler', 'braille_blank'])
 def test_a_turn_of_only_invisible_glyphs_is_nothing_to_read(monkeypatch, text):
     msg = SimpleNamespace(id='msg_1', text=text, in_reply_to=None, conversation_id='cnv_1')

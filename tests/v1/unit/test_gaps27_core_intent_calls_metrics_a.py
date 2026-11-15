@@ -140,13 +140,10 @@ def test_a_non_finite_usage_figure_is_not_kept(value):
     assert 'tokens_in' not in got or math.isfinite(got['tokens_in'])
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:57-60 and 132: OwnCalls takes any timeout_s "
-                   "and hands a zero, negative or NaN one to the adapter as the call's limit")
 @pytest.mark.parametrize('timeout', [-1, 0, float('nan')])
-def test_the_adapter_is_never_handed_a_non_positive_timeout(db, timeout):
-    caller = Scripted('pi', [OK])
-    _ask(_own(db, caller, timeout_s=timeout))
-    assert caller.sent and caller.sent[-1][0].limits['timeout_s'] > 0
+def test_a_non_positive_timeout_is_refused_before_the_adapter_sees_it(db, timeout):
+    with pytest.raises(ValueError):
+        _own(db, Scripted('pi', [OK]), timeout_s=timeout)
 
 
 def test_an_adapter_exception_carrying_a_secret_is_stored_redacted(db):
