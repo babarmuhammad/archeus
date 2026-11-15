@@ -9,12 +9,10 @@ Pins (passing) cover behaviour that is right today and untested elsewhere:
   test_a_very_long_text_is_scrubbed_in_full .......................... homes.py:193-200
   test_cut_safe_at_every_cut_never_leaves_a_home_prefix .............. homes.py:203-213
   test_an_msys_like_segment_inside_a_url_is_not_a_home ............... homes.py:56-58,26
-Defects (strict xfail, each fails at its assert):
-  test_a_posix_file_url_with_localhost_host_leaks_the_home ........... homes.py:160
-  test_a_posix_triple_slash_file_url_keeps_the_scheme_and_eats_the_slashes  homes.py:160
-  test_an_outer_home_registered_first_leaves_the_inner_home_name ..... homes.py:117-119,198
+Fixed (now plain tests): POSIX file URLs (homes.py:160), nesting order (homes.py:117-119),
+lone surrogate in a registered home (homes.py:84).
+Defect (strict xfail, owner decision pending):
   test_public_value_nulls_an_eight_dot_three_home_under_a_path_key ... homes.py:120-121,231
-  test_homes_construction_survives_a_lone_surrogate_in_a_registered_home  homes.py:84
 """
 
 import pytest
@@ -89,35 +87,27 @@ def test_an_msys_like_segment_inside_a_url_is_not_a_home():
 # ---------------------------------------------------------------- defects (strict xfail)
 
 
-@pytest.mark.xfail(strict=True, reason='homes.py:160 POSIX spellings have no file: prefix, '
-                   'so file://localhost/home/... leaks the home unchanged')
 def test_a_posix_file_url_with_localhost_host_leaks_the_home():
     assert H.scrub_text('file://localhost/home/probe/.claude/x', _h(P)) == 'its home/x'
 
 
-@pytest.mark.xfail(strict=True, reason='homes.py:160 POSIX spellings have no file: prefix, '
-                   'so file:///home/... becomes file:its home/x (scheme kept, slashes eaten)')
 def test_a_posix_triple_slash_file_url_keeps_the_scheme_and_eats_the_slashes():
     assert H.scrub_text('file:///home/probe/.claude/x', _h(P)) == 'its home/x'
 
 
-@pytest.mark.xfail(strict=True, reason='homes.py:117-119,198 patterns run in registration '
-                   'order, so an outer home listed first leaves the inner home name in place')
 def test_an_outer_home_registered_first_leaves_the_inner_home_name():
     outer = W + '/.claude'
     inner = outer + '/work'
     assert H.scrub_text(inner + '/projects/x', _h(outer, inner)) == 'its home/projects/x'
 
 
-@pytest.mark.xfail(strict=True, reason='homes.py:120-121,231 norms omit 8.3 spellings, so a '
-                   '8.3 home under a path key is returned raw while scrub_text replaces it')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: homes.py:120-121,231 norms omit '
+                   '8.3 spellings, so a 8.3 home under a path key is returned raw while scrub_text replaces it')
 def test_public_value_nulls_an_eight_dot_three_home_under_a_path_key():
     h = _h(W, shorts=_shorts_for_probe)
     assert H.public_value({'home': 'C:/Users/PROBE~1'}, h, path_keys=('home',)) == {'home': None}
 
 
-@pytest.mark.xfail(strict=True, reason='homes.py:84 quote() raises UnicodeEncodeError on a lone '
-                   'surrogate in a registered home, so Homes() crashes')
 def test_homes_construction_survives_a_lone_surrogate_in_a_registered_home():
     err, built = None, None
     try:
