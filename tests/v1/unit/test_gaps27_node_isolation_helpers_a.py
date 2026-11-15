@@ -118,55 +118,31 @@ def test_a_nan_pid_is_malformed():
     assert iso._shape_problem({'pid': float('nan')}, iso._RECORD_TYPES) == 'malformed:pid'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:336-345 check_invariant's grants condition accepts "
-    "relative workspace and grant paths: they resolve against the process cwd "
-    "(_norm at isolation.py:411-412 uses abspath) instead of being refused"))
 def test_relative_grant_paths_do_not_hold_the_grants_condition(tmp_path, monkeypatch):
     _layout(str(tmp_path))
     monkeypatch.chdir(tmp_path)
     assert _grants_hold(_request(lambda n: n)) is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:575 _RECORD_TYPES 'attempts': int accepts a bool, "
-    "since bool is an int subclass"))
 def test_a_boolean_attempts_is_not_a_valid_record_field():
     assert iso._shape_problem({'attempts': True}, iso._RECORD_TYPES) != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:576 _RECORD_TYPES 'gen': int accepts a bool, and True "
-    "compares equal to generation 1"))
 def test_a_boolean_generation_is_not_a_valid_record_field():
     assert iso._shape_problem({'gen': True}, iso._RECORD_TYPES) != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:574 _RECORD_TYPES 'pid': (int, NoneType) accepts a bool, "
-    "so pid true reads as pid 1"))
 def test_a_boolean_pid_is_not_a_valid_record_field():
     assert iso._shape_problem({'pid': True}, iso._RECORD_TYPES) != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:576 _RECORD_TYPES 'at': (int, float) accepts NaN, which "
-    "json.load reads by default and every comparison with it is False"))
 def test_a_nan_timestamp_is_not_a_valid_record_field():
     assert iso._shape_problem({'at': float('nan')}, iso._RECORD_TYPES) != ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/isolation.py:499 is_test_harness_id matches 'fake'/'test' case-"
-    "sensitively, so 'FakeRunner' is not treated as a test harness and a4_eligibility "
-    "does not refuse it as production_dispatch"))
 def test_a_test_harness_id_is_recognised_in_any_case():
     assert iso.is_test_harness_id('FakeRunner') is True
 
 
-@pytest.mark.xfail(strict=True, condition=os.sep == '/', reason=(
-    "archeus/node/isolation.py:415-418 _within treats an empty root as the filesystem "
-    "root on POSIX (b.rstrip(os.sep) + os.sep is '/'), while _norm at 411-412 reads an "
-    "empty path as no path at all"))
 def test_an_empty_root_contains_no_path():
     assert iso._within(os.path.join(os.sep, 'x'), '') is False
