@@ -99,16 +99,10 @@ def test_template_rules_block_their_plain_forms(streams):
     assert _main(streams, _payload(FORCE), _template_pattern('block-force-push')) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "hooks.py:190 block-rm-rf pattern 'rm\\s+-rf' misses the -fr flag order, so "
-    "'rm -fr build/' is allowed"))
 def test_template_rm_rf_rule_blocks_the_flag_order_variant(streams):
     assert _main(streams, _payload(RM_FR), _template_pattern('block-rm-rf')) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "hooks.py:206 block-force-push pattern 'push.*--force' misses the short -f flag, "
-    "so 'git push -f origin main' is allowed"))
 def test_template_force_push_rule_blocks_the_short_flag(streams):
     assert _main(streams, _payload(FORCE_SHORT), _template_pattern('block-force-push')) == 2
 
@@ -144,10 +138,6 @@ def test_secret_in_a_transcript_message_is_redacted_in_the_context_file(cw):
     assert SECRET not in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "context_inject.py:63-66 the session title (a user name or the AI title read from "
-    "disk) is written to the context header unredacted, while message text is redacted "
-    "at :70; the same title also reaches the system-prompt pointer at :176-178"))
 def test_secret_in_a_session_title_is_redacted_in_the_context_header(cw):
     text = _write_ctx(cw, [{'role': 'user', 'text': 'hi'}], name='Deploy with ' + SECRET)
     assert SECRET not in text
@@ -155,10 +145,6 @@ def test_secret_in_a_session_title_is_redacted_in_the_context_header(cw):
 
 # ── system_prompt: a UTF-16 base file ─────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "system_prompt.py:18 reads the base as utf-8-sig with errors='ignore'; a UTF-16 file "
-    "(Notepad's 'Unicode' save) loses its BOM and keeps every NUL, so the merged prompt "
-    "Claude reads is NUL-interleaved text"))
 def test_utf16_base_prompt_is_not_merged_as_nul_interleaved_text(tmp_path):
     base = tmp_path / 'base.txt'
     base.write_bytes(b'\xff\xfe' + 'Rule one\n'.encode('utf-16-le'))
@@ -224,10 +210,6 @@ def test_status_reads_a_boolean_fetched_stamp_as_never_fetched(cat):
     assert (s['live'], s['age']) == (True, 0.0)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "models.py:212 roster() reads r['family'] on every catalogue row, and catalogue() "
-    "at :197 keeps dict rows without it; one malformed row raises KeyError and the "
-    "whole live roster is dropped by config.models (config.py:1270-1272)"))
 def test_one_catalogue_row_without_a_family_keeps_the_good_rows(cat):
     _write_cache(cat, {'models': [{'id': 'claude-haiku-4-5', 'family': 'haiku',
                                    'created': '2025-10-01'},
@@ -236,9 +218,6 @@ def test_one_catalogue_row_without_a_family_keeps_the_good_rows(cat):
     assert [r['id'] for r in m.roster()] == ['claude-haiku-4-5']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "models.py:247 retired_pins() reads r['id'] from every catalogue row, so a row without "
-    "an id raises KeyError; gui.py:330 and versions.py:789 (notices) call it unguarded"))
 def test_one_catalogue_row_without_an_id_does_not_break_retired_pins(monkeypatch, cat):
     _write_cache(cat, {'models': [{'family': 'opus', 'created': '2025-11-01'},
                                   {'id': 'claude-haiku-4-5', 'family': 'haiku',
@@ -248,10 +227,6 @@ def test_one_catalogue_row_without_an_id_does_not_break_retired_pins(monkeypatch
     assert m.retired_pins() == ['claude-gone-1']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "models.py:317 status() puts r.get('family') into a set, so a cache row whose family "
-    "is a list raises TypeError on the cache-only path the Updates screen renders "
-    "(versions.py:788)"))
 def test_status_survives_a_catalogue_row_with_a_list_family(cat):
     _write_cache(cat, {'models': [{'id': 'claude-haiku-4-5', 'family': ['haiku']}],
                        'fetched': time.time()})
