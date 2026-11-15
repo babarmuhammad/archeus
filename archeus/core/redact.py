@@ -77,8 +77,10 @@ _KEYED = (
     ('-', '-', r'(?<!\S--)[A-Za-z0-9\-]*?(?i:pass(?:word|wd)?|token|secret|api-?key)[ \t]+', _VALUE),
     ('[Aa]', '[Uu]', r'(?i:thorization)' + _HEADER, _HEADER_VALUE),
     ('[Cc]', '[Oo]', r'(?i:okie)' + _HEADER, _HEADER_VALUE),
+    # a URL query's `key` only: a bare key is a field name in JSON and task data
+    ('[Kk]', '[Ee]', r'(?i:y)(?<=[?&](?i:key))' + _SEP, _VALUE),
 )
-_PARTS += ('[PpTtSsAaCc_.\\-](?:%s)' % '|'.join(
+_PARTS += ('[PpTtSsAaCcKk_.\\-](?:%s)' % '|'.join(
     '%s(?<=%s.)%s(?P<v%d>%s)' % (second, first, rest, i, value)
     for i, (first, second, rest, value) in enumerate(_KEYED)),)
 SECRET = re.compile('|'.join(_PARTS))

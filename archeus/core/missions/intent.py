@@ -31,6 +31,7 @@ worker first, which gives the same order without a wait.
 
 import logging
 import time
+import unicodedata
 
 from ...infra import paths
 from ...infra.db import rows
@@ -109,7 +110,8 @@ class Intents:
             msg = rows.get(conn, entities.Message, message_id).entity
             if rows.where(conn, entities.Intent, message_id=message_id):
                 return 'already read'
-            if not msg.text:            # an Intent cannot hold an empty utterance: nothing to read
+            # an Intent cannot hold an empty utterance: nothing to read
+            if not ''.join(c for c in msg.text if unicodedata.category(c) != 'Cf').strip():
                 return ''
             ask = _asked(conn, msg.in_reply_to)
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity

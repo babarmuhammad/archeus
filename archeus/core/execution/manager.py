@@ -20,6 +20,7 @@ neither.
 
 import json
 import logging
+import math
 import os
 import secrets
 import sys
@@ -107,6 +108,12 @@ def pause_over_cap(tx, *, actor, missions, mission_id):
     return {'paused': True, 'reason': why}
 
 
+def _seconds(name, value):
+    if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+        raise ValueError('%s must be a finite positive number of seconds, not %r' % (name, value))
+    return value
+
+
 class ExecutionManager:
     switches = None
 
@@ -118,8 +125,9 @@ class ExecutionManager:
         self.node = node or LocalNode()
         self.usage = usage
         self.scenarios = {} if scenarios is None else scenarios
-        self.grace_s = grace_s
-        self.pause_timeout = PAUSE_TIMEOUT_S if pause_timeout is None else pause_timeout
+        self.grace_s = _seconds('grace_s', grace_s)
+        self.pause_timeout = _seconds('pause_timeout',
+                                      PAUSE_TIMEOUT_S if pause_timeout is None else pause_timeout)
         self.start_timeout, self.lost_after = start_timeout, lost_after
         # execution id -> what this manager knows about its current process
         self._procs = {}
@@ -394,7 +402,7 @@ class ExecutionManager:
                      stop_reason='workspace')
             self._release_isolation(e)
             return True
-        except (base.SpawnFailed, base.AlreadySpawned) as err:
+        except Exception as err:
             # nothing started, and nothing started unisolated instead (§3.4, §6.3).
             # Uncharged: a harness that cannot start a process, isolated or not, is
             # infrastructure, not the user's task failing (P11's O7, decided
@@ -919,7 +927,9 @@ class ExecutionManager:
             if not got:
                 continue
             self._do(resources.observe, readings={aid: got})
-            worst = max(got['windows'].values()) if got.get('windows') else None
+            # NaN compares false, so a NaN window would hide a breached one; inf is a breach
+            windows = [v for v in (got.get('windows') or {}).values() if not math.isnan(v)]
+            worst = max(windows) if windows else None
             if worst is not None and worst >= pol.entity.allocation_pct:
                 self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
                                    % (worst, pol.entity.allocation_pct))
