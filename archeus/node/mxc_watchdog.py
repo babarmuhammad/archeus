@@ -146,7 +146,9 @@ class Watchdog:
             return self._fire('core_silent')
         return self.state
 
-    def report(self):
+    def report(self, execution_id=None):
+        # execution_id is for WatchdogProxy, which keeps one set of refusals per Core;
+        # this watchdog holds one watch set, so the id does not narrow anything here.
         return {'state': self.state, 'reason': self.reason, 'deadline_s': self.deadline_s,
                 'armed_at': self.armed_at, 'last_beat': self.last_beat,
                 'recorded': [recorded['execution_id'] for recorded in self.jobs],
