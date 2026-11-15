@@ -5,8 +5,11 @@ capped, with a provenance footer. Nothing ever parses what these produce: a
 rendering is a delivery, never a source of truth and never a grant.
 """
 
+import re
+
 from ..redact import redact
 
+_CONTROL = re.compile('[\x00-\x08\x0b-\x1f\x7f-\x9f]')
 CHECKPOINT_CAP = 12000
 ARTIFACT_CAP = 24000
 TURNS = 40
@@ -17,10 +20,15 @@ NOT_INCLUDED = ('the transcript of any session', 'tool calls and their output',
 
 def _cap(text, cap, keep='head'):
     text = redact(text)
+    text = _CONTROL.sub('', text)
     if len(text) <= cap:
         return text
     note = '\n\n[... %d characters omitted ...]\n\n' % (len(text) - cap)
     return text[:cap] + note if keep == 'head' else note + text[-cap:]
+
+
+def _line(s):
+    return ' '.join(str(s).split())
 
 
 def _lines(items, fmt=str):
@@ -58,12 +66,12 @@ def checkpoint(cp, homes=None):
 def _mission(m):
     if m is None:
         return ['This session continues no mission.']
-    out = ['Mission `%s` — %s: **%s**%s.' % (m['id'], m['title'], m['state'],
+    out = ['Mission `%s` — %s: **%s**%s.' % (m['id'], _line(m['title']), m['state'],
                                               ', plan v%d' % m['plan_version']
                                               if m.get('plan_version') else '')]
     for t in m['tasks']:
         e = t.get('execution')
-        out.append('- %s %s: %s%s' % (t['key'], t['title'], t['state'],
+        out.append('- %s %s: %s%s' % (t['key'], _line(t['title']), t['state'],
                                       ' (execution %s %s)' % (e['id'], e['state']) if e else ''))
     if m['needs_you']:
         out += ['', 'Needs you (information only; approving is a separate step):']
