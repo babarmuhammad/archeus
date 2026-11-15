@@ -51,7 +51,7 @@ def _hooks_of(cfgdir, quarantine=True):
         if not isinstance(block, list):
             continue
         for entry in block:
-            if isinstance(entry, dict):
+            if isinstance(entry, dict) and isinstance(entry.get('hooks'), list):
                 out[(event, tuple(h._cmd_keys(entry)))] = entry
     return out
 
@@ -230,7 +230,7 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
     only the tests use.
     """
     import shutil
-    from . import plugins, statusline, hooks as h
+    from . import agents, plugins, statusline, hooks as h
     d = d or diff()
     union_md = next((os.path.join(r['dir'] or _c.config_dir, 'CLAUDE.md')
                      for r in d['accounts'] if r['have']['claude_md']), '')
@@ -295,15 +295,19 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if fn not in u_agents:
                 step(name, 'agents', '%s (source no longer exists)' % fn, False)
                 continue
-            dest = os.path.join(cfgdir or _c.config_dir, 'agents', fn)
+            dest = os.path.join(agents.user_agents_dir(cfgdir), fn)
             if os.path.lexists(dest):
                 step(name, 'agents', '%s (already exists, left as is)' % fn, False)
                 continue
+            tmp = dest + '.tmp'
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copyfile(u_agents[fn], dest)
+                shutil.copyfile(u_agents[fn], tmp)
+                os.replace(tmp, dest)
                 step(name, 'agents', fn, True)
             except OSError as e:
+                if os.path.lexists(tmp):
+                    os.remove(tmp)
                 step(name, 'agents', '%s: %s' % (fn, e), False)
 
         for sk in (m['skills'] if 'skills' in want else []):
@@ -320,7 +324,11 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if os.path.exists(target):
                 step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
                 continue
-            text = _md_text(union_md, 'utf-8')
+            try:
+                with open(union_md, encoding='utf-8', newline='') as f:
+                    text = f.read()
+            except (OSError, UnicodeDecodeError):
+                text = None
             if text is None:
                 step(name, 'claude_md', '%s (could not be read)' % os.path.basename(union_md), False)
                 continue
