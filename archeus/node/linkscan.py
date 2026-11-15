@@ -30,6 +30,8 @@ def multi_linked_files(root):
 
 def check_grants(roots, error):
     for root in roots:
+        if not isinstance(root, (str, os.PathLike)):
+            raise error('hardlink scan failed; grant refused')
         try:
             linked = multi_linked_files(root)
         except (OSError, ValueError) as err:

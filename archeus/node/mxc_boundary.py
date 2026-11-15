@@ -223,6 +223,8 @@ class MxcBoundary:
     def launch_confined(self, argv, *, cwd, env, profile, job, timeout, stdin_path, out_path):
         """A verifier check: the transport's own streams are drained into *out_path*, up
         to the cap that file is held to, by the child this returns (`mxc_verifier`)."""
+        if isinstance(timeout, bool) or timeout <= 0:
+            raise IsolationUnavailable('mxc_timeout', 'the deadline must be a positive number')
         launch = self._launch(argv, cwd, env, profile, math.ceil(timeout * 1000),
                               transport={'output_limit': iso.CONFINED_OUT_MAX,
                                          'total_limit': iso.CONFINED_OUT_MAX})

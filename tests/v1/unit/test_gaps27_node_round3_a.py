@@ -90,9 +90,6 @@ def test_a_grant_root_holding_a_second_name_names_the_first_linked_file(tmp_path
     assert 'one.txt' in str(caught.value) or 'two.txt' in str(caught.value)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'linkscan.py:34-36 catches only OSError and ValueError, so a grant root that is not a '
-    'path (abspath raises TypeError at linkscan.py:6) escapes as TypeError, not a refusal'))
 @pytest.mark.parametrize('root', [None, 7])
 def test_a_grant_root_that_is_not_a_path_is_a_refusal(root):
     with pytest.raises(Refused):
@@ -152,26 +149,21 @@ def test_a_non_finite_deadline_never_reaches_a_launcher(confined, timeout):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'mxc_boundary.py:226 math.ceil(nan * 1000) raises ValueError, a Python error and not the '
-    'IsolationUnavailable refusal that _launch raises for every other bad launch input'))
+    'mxc_boundary.py:228 math.ceil(nan * 1000) raises ValueError, not the IsolationUnavailable '
+    'refusal; conflicts with test_gaps27_node_round3_a.py:148-151, which pins ValueError or '
+    'OverflowError for a non-finite deadline'))
 def test_a_non_finite_deadline_is_a_clean_refusal(confined):
     with pytest.raises(mxc_boundary.IsolationUnavailable):
         confined(float('nan'))
     assert _Launch.made == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_boundary.py:226 takes a bool deadline as 1 s (math.ceil(True * 1000) == 1000); '
-    'attest._finite and mxc_context._limits refuse bool'))
 def test_a_boolean_deadline_is_refused(confined):
     with pytest.raises(mxc_boundary.IsolationUnavailable):
         confined(True)
     assert _Launch.made == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_boundary.py:226 has no positivity check: a negative deadline becomes timeout_ms=-1000 '
-    'and reaches local.MxcLaunch; mxc_context._limits refuses timeout_s <= 0'))
 def test_a_negative_deadline_is_refused(confined):
     with pytest.raises(mxc_boundary.IsolationUnavailable):
         confined(-1)
@@ -215,9 +207,6 @@ def test_a_whole_write_reaches_the_stream_unchanged(tmp_path):
     assert child._out.kept == b'hello world'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_context.py:43 ignores the count RawIOBase.write returns; a short write drops the '
-    'rest of the output and the launch still reports success'))
 def test_a_short_write_keeps_the_rest_of_the_output(tmp_path):
     child, process = _child(tmp_path)
     child._out = _RawStream(step=2)
