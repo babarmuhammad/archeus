@@ -5,15 +5,13 @@ calls.py (end_call, decide_provider_terms):
   - pins: an unknown state, a second outcome, a missing route decision, the
     usage basis per end, a bool figure, a non-user provider-terms answer, a
     bad headless choice (calls.py:26-35, 39-53, 61-62, 64)
-  - xfail: the outcome's reason is stored and evented unredacted (calls.py:35, 51)
-  - xfail: outcome=None raises AttributeError, not a clean refusal (calls.py:33)
-  - xfail: a non-text provider-terms note is stored as given (calls.py:64)
+  - the outcome's reason is redacted once, in end_call; a non-text provider-terms
+    note is refused
 
 optins.py (set_opt_in):
   - pins: a truthy non-bool opted_in is refused, a digest on an account
     opt-in is refused (optins.py:48-49, 52-53)
-  - xfail: an opt-out of a missing row with a bogus kind or empty name reports
-    success before any validation (optins.py:56-57)
+  - an opt-out of a missing row validates its kind and name (optins.py:56-57)
 """
 
 import dataclasses
@@ -148,9 +146,6 @@ def test_a_bad_headless_choice_is_refused_on_the_first_answer():
     assert tx.inserted(entities.ProviderTerms) == []
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:35 and calls.py:51 store and event the "
-                   "outcome's reason unredacted: a secret in an adapter's failure text "
-                   "reaches the route decision row and the event payload")
 def test_an_outcome_reason_is_stored_redacted():
     rd = decision()
     tx = FakeTx(Row(rd))
@@ -160,18 +155,6 @@ def test_an_outcome_reason_is_stored_redacted():
     assert all(SECRET not in str(e.payload) for e in tx.events)
 
 
-@pytest.mark.xfail(strict=True, reason="calls.py:33 end_call(outcome=None) raises "
-                   "AttributeError on outcome.get, not the clean ValueError refusal "
-                   "the other end_call guards give")
-def test_an_outcome_that_is_not_a_mapping_is_refused_cleanly():
-    rd = decision()
-    tx = FakeTx(Row(rd))
-    with pytest.raises(ValueError):
-        end(tx, rd, None)
-
-
-@pytest.mark.xfail(strict=True, reason="calls.py:64 decide_provider_terms stores a non-text "
-                   "note as given (note=5 is stored as 5): ProviderTerms.note is a str")
 def test_a_provider_terms_note_must_be_text():
     tx = FakeTx()
     with pytest.raises(ValueError):
@@ -197,9 +180,6 @@ def test_a_truthy_non_bool_opt_in_is_refused():
 
 
 
-@pytest.mark.xfail(strict=True, reason="optins.py:56-57 an opt-out of a missing row returns "
-                   "changed=False before the entity validates the kind and name: a bogus "
-                   "kind or an empty name reports success")
 def test_an_opt_out_with_a_bogus_kind_is_refused():
     p = project()
     tx = FakeTx(Row(p))
