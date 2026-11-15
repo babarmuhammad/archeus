@@ -140,10 +140,8 @@ def test_top_shows_escapes_from_a_row_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-# --- argv values and numerics (strict xfails) --------------------------------------------------
+# --- argv values and numerics --------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:176-178 a flag is taken as the harness "
-                   "id: `terms --rotation permit` posts a decision for a harness named '--rotation'")
 def test_terms_never_takes_a_flag_as_the_harness(monkeypatch):
     calls = running(monkeypatch, {'provider_terms': {'id': 'pi', 'headless': 'permitted',
                                                      'rotation': 'refused'}})
@@ -151,8 +149,6 @@ def test_terms_never_takes_a_flag_as_the_harness(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:518-524 --timeout 1e400 is float inf: "
-                   "it passes the seconds>0 check and the wait never times out")
 def test_wait_refuses_an_infinite_timeout(monkeypatch):
     running(monkeypatch, {'id': 'msn_1', 'state': 'RUNNING', 'title': 't'})
     beats = []
@@ -165,8 +161,6 @@ def test_wait_refuses_an_infinite_timeout(monkeypatch):
     assert cli.wait('msn_1', None, '1e400', sleep=sleep) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:715 a UTF-8 byte order mark (what "
-                   "Windows editors write) makes json.load fail: 'open' needs utf-8-sig")
 def test_automation_create_reads_a_file_with_a_byte_order_mark(monkeypatch, tmp_path):
     path = tmp_path / 'auto.json'
     path.write_bytes(b'\xef\xbb\xbf{"name": "nightly", "trigger": {}, "template": {}}')
@@ -175,8 +169,6 @@ def test_automation_create_reads_a_file_with_a_byte_order_mark(monkeypatch, tmp_
     assert calls[0][0] == 'POST' and calls[0][2]['name'] == 'nightly'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:715-722 json.load accepts NaN and "
-                   "Infinity, so the CLI posts a non-JSON body instead of refusing it locally")
 def test_automation_create_refuses_a_non_finite_number(monkeypatch, tmp_path):
     path = tmp_path / 'auto.json'
     path.write_text('{"name": "x", "trigger": {"after": NaN}, "template": {}}', encoding='utf-8')
@@ -185,27 +177,21 @@ def test_automation_create_refuses_a_non_finite_number(monkeypatch, tmp_path):
     assert calls == []
 
 
-# --- empty ids reaching the CLI (strict xfails) ------------------------------------------------
+# --- empty ids reaching the CLI ------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:489,495 `status ''` sends the list "
-                   "route (see _api.py:21-24) and _say_mission reads the list reply's 'id': KeyError")
 def test_status_with_an_empty_mission_id_is_refused_not_crashed(monkeypatch):
     calls = running(monkeypatch, {'missions': []})
     assert cli.main(['status', '']) == 2
     assert all(path != '/v1/missions/' for _, path, _ in calls)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:730-731 `automation show ''` sends the "
-                   "list route and prints the whole list with exit 0")
 def test_automation_show_with_an_empty_id_is_not_success(monkeypatch):
     running(monkeypatch, {'automations': [{'id': 'auto_1', 'state': 'ENABLED'}]})
     assert cli.main(['automation', 'show', '']) != 0
 
 
-# --- wrong-type replies from Core (strict xfails) ----------------------------------------------
+# --- wrong-type replies from Core ----------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:888 a non-text started_at makes "
-                   "time.strptime raise TypeError, which the except (KeyError, ValueError) misses")
 def test_status_reads_a_non_text_start_time_as_unknown(monkeypatch, capsys):
     running(monkeypatch, health(started_at=None))
     monkeypatch.setattr(discovery, 'token_protection', lambda: (True, None))
@@ -213,25 +199,19 @@ def test_status_reads_a_non_text_start_time_as_unknown(monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines()[0].endswith('up ?, version 1)')
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:842-844 a null change count reaches "
-                   "'%d' and raises TypeError after the resume succeeded")
 def test_resume_reads_a_null_change_count(monkeypatch, capsys):
     running(monkeypatch, {'harness_id': 'pi', 'model': None,
                           'brief': {'changes': {'count': None}}})
     assert cli.main(['resume', 'ses_1']) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/gui.py:55 an approval whose payload kind is a "
-                   "list is unhashable: APPROVAL_WORDS.get raises TypeError in the tray poll")
 def test_an_approval_with_an_unhashable_kind_is_worded_not_raised():
     said = gui.notice({'type': 'approval.requested', 'payload': {'kind': ['plan']}})
     assert said == 'A request waits for your decision'
 
 
-# --- server text reaching the terminal (strict xfails) -----------------------------------------
+# --- server text reaching the terminal -----------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:307 a device name is printed raw, "
-                   "without clean(): its escape sequences reach the terminal")
 def test_devices_shows_a_device_name_inert(monkeypatch, capsys):
     running(monkeypatch, {'devices': [device(name='Phone%s[2J%s]0;x%s' % (ESC, ESC, BEL))]})
     assert cli.main(['devices']) == 0
@@ -239,8 +219,6 @@ def test_devices_shows_a_device_name_inert(monkeypatch, capsys):
     assert ESC not in out and BEL not in out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:823 a session's cwd is printed raw, "
-                   "without clean(): its escape sequences reach the terminal")
 def test_sessions_shows_a_working_directory_inert(monkeypatch, capsys):
     rows = [{'id': 'ses_1', 'state': 'idle', 'harness_id': 'pi', 'model': None,
              'cwd': 'proj%s[2J' % ESC, 'handoff_from_session_id': None}]
@@ -249,8 +227,6 @@ def test_sessions_shows_a_working_directory_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:661 an approval's what-target, which an "
-                   "agent writes, is printed raw by approve_list: escape sequences reach the terminal")
 def test_approve_list_shows_an_action_target_inert(monkeypatch, capsys):
     approvals = [{'id': 'apr_1', 'kind': 'action', 'mission_id': 'msn_1',
                   'presented': {'what': [{'class': 'shell', 'target': 'ls%s[2J' % ESC}]}}]
@@ -259,8 +235,6 @@ def test_approve_list_shows_an_action_target_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:605 a check's detail is printed raw by "
-                   "verify, without clean(): escape sequences from a verifier reach the terminal")
 def test_verify_shows_a_check_detail_inert(monkeypatch, capsys):
     verifs = [{'id': 'ver_1', 'state': 'PASSED', 'verifier': 'tests', 'criterion': 0,
                'subject': {'kind': 'task', 'id': 'tsk_1'}, 'revision': 'abc',
@@ -271,8 +245,6 @@ def test_verify_shows_a_check_detail_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:774 an opt-in's name is printed raw by "
-                   "`executions opt-ins`, without clean(): escape sequences reach the terminal")
 def test_opt_ins_list_shows_a_name_inert(monkeypatch, capsys):
     opt = {'id': 'oi_1', 'owner': 'account', 'owner_id': 'acc_1', 'kind': 'mcp',
            'opted_in': True, 'name': 'srv%s[2J' % ESC, 'version': 1}
@@ -281,8 +253,6 @@ def test_opt_ins_list_shows_a_name_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:747 a quarantined event's error is "
-                   "printed raw by `automation list`, without clean()")
 def test_automation_list_shows_a_quarantine_error_inert(monkeypatch, capsys):
     running(monkeypatch, {'automations': [], 'quarantined': [{'seq': 3,
                                                               'error': 'bad%s[2J' % ESC}]})
@@ -290,8 +260,6 @@ def test_automation_list_shows_a_quarantine_error_inert(monkeypatch, capsys):
     assert ESC not in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/cli/main.py:414 a route decision's explanation is "
-                   "printed raw by `route why`, without clean()")
 def test_route_why_shows_an_explanation_inert(monkeypatch, capsys):
     running(monkeypatch, {'route_decisions': [{'id': 'rd_1', 'result': 'selected',
                                                'explanation': 'because%s[2J' % ESC}]})
