@@ -18,7 +18,7 @@ import re
 from claude_sessions import connections, repos
 
 from ...infra.paths import is_absolute
-from ..redact import redact
+from ..redact import SECRET, redact
 
 #: Bumped whenever any extractor's output can change, so an inspection stored
 #: by an older extractor is never taken for a current one.
@@ -153,8 +153,9 @@ def _requirement(line, manifest):
     if not m:
         return None
     spec = m.group(3).split(';', 1)[0].strip()
-    # only the spec: the sk- rule has no left word edge, so a name like flask-sqlalchemy would be mangled
-    return {'name': norm_package(m.group(1)), 'spec': redact(spec), 'manifest': manifest}
+    # redact() has no left word edge on sk-, so it would mangle flask-sqlalchemy: only a key that starts the name counts
+    name = '[redacted]' if SECRET.match(m.group(1)) else m.group(1)
+    return {'name': norm_package(name), 'spec': redact(spec), 'manifest': manifest}
 
 
 def _pyproject(text):
@@ -189,7 +190,7 @@ def _dependencies(root, notes):
                 data = json.loads(_read(p))
                 for key in ('dependencies', 'devDependencies'):
                     for dep, spec in sorted((data.get(key) or {}).items()):
-                        deps.append({'name': norm_package(dep), 'spec': str(spec),
+                        deps.append({'name': norm_package(dep), 'spec': redact(str(spec)),
                                      'manifest': 'package.json'})
             elif name == 'Cargo.toml':
                 text = _read(p, 'utf-8-sig')
@@ -197,14 +198,14 @@ def _dependencies(root, notes):
                 for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
                                             sect.group(1) if sect else '', re.M):
                     v = re.search(r'"([^"]+)"', rest)
-                    deps.append({'name': norm_package(dep), 'spec': v.group(1) if v else '',
-                                 'manifest': 'Cargo.toml'})
+                    deps.append({'name': norm_package(dep),
+                                 'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
                 for dep, body in re.findall(
                         r'^\[dependencies\.([A-Za-z0-9_-]+)\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)',
                         text, re.M | re.S):
                     v = re.search(r'^\s*version\s*=\s*"([^"]+)"', body, re.M)
-                    deps.append({'name': norm_package(dep), 'spec': v.group(1) if v else '',
-                                 'manifest': 'Cargo.toml'})
+                    deps.append({'name': norm_package(dep),
+                                 'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
             elif name == 'go.mod':
                 for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
                                            _read(p, 'utf-8-sig'), re.M):
