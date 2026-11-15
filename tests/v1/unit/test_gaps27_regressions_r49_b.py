@@ -1,7 +1,7 @@
 """Card T-2128 (P20 regression review, round 47): source hunks changed by tonight's fix
 merges (since 2026-11-15), probed in memory with no subprocess, network or real home.
 
-Strict xfails name three regressions, each a valid input that worked before the merge:
+Three regressions, each a valid input that worked before the merge (fixed in T-2142):
 - claude_sessions/render.py:50-52 (6bdc0fff) clean() drops every non-ASCII Cf character,
   which includes the tag characters (U+E0020-U+E007F) of a subdivision emoji flag.
 - claude_sessions/hooks.py:779-781 (f2586390) _PYEXE strips an unquoted interpreter only
@@ -56,26 +56,18 @@ def _rm_guard_pattern():
     raise AssertionError('rm guard template not found')
 
 
-# ---- regressions (strict xfail) -------------------------------------------------
+# ---- regressions (fixed; were strict xfail) -------------------------------------
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/render.py:50-52 (6bdc0fff) — regression: clean() strips the tag '
-    'characters of a subdivision emoji flag'))
 def test_clean_keeps_subdivision_flag_tags():
     assert render.clean('England ' + FLAG_ENGLAND) == 'England ' + FLAG_ENGLAND
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/hooks.py:779-781 (f2586390) — regression: an unquoted interpreter '
-    'path containing a space is not stripped, so the same hook keys differently'))
 def test_cmd_keys_strip_unquoted_interpreter_with_space():
     spaced = _entry('C:\\Program Files\\Python312\\python.exe C:\\hooks\\guard.py')
     bare = _entry('python C:\\hooks\\guard.py')
     assert hooks._cmd_keys(spaced) == hooks._cmd_keys(bare)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'claude_sessions/render.py:66-70 (4b17a81f) — regression: a colon-form SGR is stripped'))
 def test_sgr_safe_keeps_colon_form_colour():
     line = '\x1b[38:5:196mred\x1b[0m'
     assert render.sgr_safe(line) == line
