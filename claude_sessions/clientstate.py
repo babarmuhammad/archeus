@@ -90,7 +90,7 @@ def usage_rollup(cfgdir=None):
         for name, v in (section if isinstance(section, dict) else {}).items():
             if isinstance(v, dict):
                 used, last = v.get(count_key, 0), v.get('lastUsedAt', 0)
-                if not isinstance(used, (int, float)) or not math.isfinite(used):
+                if isinstance(used, bool) or not isinstance(used, (int, float)) or not _finite(used):
                     used = 0
             else:
                 used, last = 0, v            # agentLastUsed maps to a bare ms
@@ -199,9 +199,16 @@ def _tokens(att):
             if t not in _TOKEN_SKIP}
 
 
+def _finite(x):
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
+
+
 def _age(now, ms):
     """Claude Code stores epoch MILLISECONDS. Seconds would read as 1970."""
-    if isinstance(ms, bool) or not isinstance(ms, (int, float)) or not math.isfinite(ms) or not ms:
+    if isinstance(ms, bool) or not isinstance(ms, (int, float)) or not _finite(ms) or not ms:
         return ''
     secs = now - (ms / 1000.0)
     if secs < 90:

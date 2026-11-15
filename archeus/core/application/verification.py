@@ -191,7 +191,7 @@ def start(tx, *, actor, missions, subject, verifier, execution_id=None, criterio
     """A Verification PENDING -> RUNNING (a CodeVerifier about to run its
     checks) or PENDING -> AWAITING_HUMAN (the GenericVerifier), bound to the
     lineage re-derived here."""
-    subject = subject if isinstance(subject, Ref) else Ref(**subject)
+    subject = subject if isinstance(subject, Ref) else Ref.from_wire(subject)
     if subject.kind == 'task':
         t, e = _task_lineage(tx, subject.id, execution_id)
         m, plan_id, who = _mission(tx, t.mission_id), t.plan_id, performed_by(tx.conn, e)
