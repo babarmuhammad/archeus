@@ -16,14 +16,14 @@ Already pinned elsewhere, not repeated here:
 
 Probes
  1. hooks.py:190          block-rm-rf misses long-form and mixed long/short recursive or force flags
-                          (STRICT XFAIL)
+                          (fixed T-2145)
  2. hooks.py:190          block-rm-rf misses PowerShell cmdlet names and upper-case flags, since the
-                          pattern is case-sensitive (STRICT XFAIL)
- 3. hooks.py:201          block-force-push misses combined short flags such as -fu (STRICT XFAIL)
+                          pattern is case-sensitive (fixed T-2145)
+ 3. hooks.py:201          block-force-push misses combined short flags such as -fu (fixed T-2145)
  4. testfilter_filter.py:35-38  a traceback line inside the FAILURES section that mentions a
-                          pass-word (ok, pass) is dropped before the section rule can keep it (STRICT XFAIL)
+                          pass-word (ok, pass) is dropped before the section rule can keep it (STRICT XFAIL, kept: conflicts with test_tui_hooks.py:254)
  5. testfilter_hook.py:54 a trailing shell comment in the command swallows the appended filter
-                          pipe, so the output is not filtered and the hook still claims it did (STRICT XFAIL)
+                          pipe, so the output is not filtered and the hook still claims it did (fixed T-2145)
  6. hooks.py:190          block-rm-rf blocks a line continuation before the flags, tab separators,
                           extra spaces, sh -c wrappers, path-prefixed names and split flags (pass)
  7. hooks.py:190          block-rm-rf does not fire on words that merely contain rm, or on rm without a
@@ -102,9 +102,6 @@ def _lines(*lines):
 
 # ── strict xfails: guard templates ───────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:190 block-rm-rf: the flag lookaheads need \\s-\\w*r and \\s-\\w*f, so long flags '
-    '(--recursive, --force) never match and a mixed long/short form slips through'))
 @pytest.mark.parametrize('command', [
     RM + ' --recursive --force build/',
     RM + ' -r --force build/',
@@ -114,9 +111,6 @@ def test_block_rm_rf_blocks_long_form_recursive_and_force_flags(guard, command):
     assert _block(guard, _template('block-rm-rf'), command) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:190 block-rm-rf: the pattern is case-sensitive and only knows the POSIX name, '
-    'so PowerShell Remove-Item with -Recurse -Force and upper-case flags are allowed'))
 @pytest.mark.parametrize('command', [
     REMOVE_ITEM + ' -Recurse -Force build/',
     RM + ' -R -f build/',
@@ -126,9 +120,6 @@ def test_block_rm_rf_blocks_powershell_and_upper_case_forms(guard, command):
     assert _block(guard, _template('block-rm-rf'), command) == 2
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'hooks.py:201 block-force-push: push.*(--force|\\s-f\\b) needs a word boundary after f, '
-    'so the combined short flag -fu (force plus set-upstream) is allowed'))
 def test_block_force_push_blocks_combined_short_flags(guard):
     assert _block(guard, _template('block-force-push'), 'git push -fu origin main') == 2
 
@@ -137,7 +128,10 @@ def test_block_force_push_blocks_combined_short_flags(guard):
 
 @pytest.mark.xfail(strict=True, reason=(
     'testfilter_filter.py:35-38 the pass pattern is checked before the in-section rule, so a '
-    'traceback body line that mentions ok or pass is dropped from the failure section'))
+    'traceback body line that mentions ok or pass is dropped from the failure section. Not a '
+    'fixture mistake, but a conflicting pin: tests/test_tui_hooks.py:254 '
+    '(test_testfilter_filter_keeps_failures_drops_passes) requires PASSED lines after a FAILURES '
+    'section to be dropped, so the in-section-first fix breaks it'))
 def test_failure_section_body_line_with_a_pass_word_is_kept(monkeypatch, capsys):
     body = ['=================================== FAILURES ===================================',
             '___________________________________ test_resp ___________________________________',
@@ -158,9 +152,6 @@ def test_coloured_pass_lines_before_the_tail_are_dropped(monkeypatch, capsys):
     assert out.count('PASSED') == 9
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'testfilter_hook.py:54 the appended pipe follows the user command directly, so a trailing '
-    'shell comment in the command turns the filter into a comment and nothing is filtered'))
 def test_trailing_comment_does_not_swallow_the_filter_pipe(monkeypatch, capsys):
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(
         {'tool_input': {'command': 'pytest -q  # run unit tests'}})))

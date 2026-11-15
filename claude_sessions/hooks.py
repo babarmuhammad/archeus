@@ -187,7 +187,7 @@ TEMPLATES = {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
         'entry': {'matcher': 'Bash',
-                  'hooks': [{'type': 'command', 'command': _guard('command', '\\brm(?=\\s)(?=[^;&|\\n]*\\s-\\w*r)(?=[^;&|\\n]*\\s-\\w*f)', 'rm -rf blocked')}]},
+                  'hooks': [{'type': 'command', 'command': _guard('command', '\\b(?:rm(?=\\s)(?=[^;&|\\n]*(?:\\s-\\w*[rR]|\\s--recursive))(?=[^;&|\\n]*(?:\\s-\\w*[fF]|\\s--force))|(?i:remove-item(?=\\s)(?=[^;&|\\n]*\\s-recurse\\b)(?=[^;&|\\n]*\\s-force\\b)))', 'rm -rf blocked')}]},
         'desc': 'Block rm -rf commands',
     },
     'block-git-reset-hard': {
@@ -203,7 +203,7 @@ TEMPLATES = {
         'event': 'PreToolUse',
         'entry': {'matcher': 'Bash',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'push.*(--force|\\s-f\\b)', 'force push blocked')}]},
+                             'command': _guard('command', 'push.*(--force|\\s-\\w*f)', 'force push blocked')}]},
         'desc': 'Block git push --force',
     },
     'block-sudo': {
