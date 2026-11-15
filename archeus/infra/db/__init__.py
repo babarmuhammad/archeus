@@ -81,10 +81,12 @@ class Database:
     def close(self, *, drain=True):
         """drain=False is the in-process stand-in for a kill: queued commands are
         failed, not run. (A real kill is tested with a child process.)"""
-        self.writer.close(drain=drain)
+        # readers first: they open the file mode=ro and cannot checkpoint, so the writer
+        # must be the last connection to close for the WAL to fold into the database
         self._closed = True
         while True:
             try:
                 self._idle.get_nowait().close()
             except queue.Empty:
                 break
+        self.writer.close(drain=drain)

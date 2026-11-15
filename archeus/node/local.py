@@ -17,7 +17,6 @@ import contextlib
 import functools
 import hashlib
 import json
-import math
 import os
 import re
 import shutil
@@ -37,6 +36,7 @@ from ..infra.paths import (ExecPaths, VerifyPaths, archeus_home, processes_regis
                            refused_component, repo_store, repos_dir, run_dir, seed_staging,
                            stop_sentinel)
 from . import isolation as isolation_mod
+from .attest import _finite
 from .staging import _entry, _present
 from . import staging
 from . import linkscan
@@ -291,7 +291,7 @@ class MxcLaunch:
                  end_job=None, watchdog=None, seed_stage=None, seed_recheck=None,
                  process_seq=1, writable=(), transport=None, ui=False, proxy_url=None,
                  capabilities=None, switches=None):
-        if (type(quiescence_wait) not in (int, float) or not math.isfinite(quiescence_wait)
+        if (type(quiescence_wait) not in (int, float) or not _finite(quiescence_wait)
                 or quiescence_wait < 0):
             raise staging.StageError('MXC needs a finite, non-negative quiescence bound')
         if workload_reader is not None and not (callable(workload_reader)
@@ -656,7 +656,7 @@ class MxcLaunch:
 
     def _now(self):
         now = self.clock()
-        if type(now) not in (int, float) or not math.isfinite(now):
+        if type(now) not in (int, float) or not _finite(now):
             self._quiet_why = 'the clock gave no usable reading'
             raise OSError(self._quiet_why)
         return now

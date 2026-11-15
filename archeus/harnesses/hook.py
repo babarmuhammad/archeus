@@ -88,7 +88,8 @@ def decision(kind, reason=''):
 def answer(kind, reason=''):
     """(stdout, stderr, exit code) for one decision."""
     if kind == 'deny':
-        return '', str(reason) if reason else 'denied by Archeus', DENY_EXIT
+        text = ''.join(c if c.isprintable() else '?' for c in str(reason or ''))
+        return '', text or 'denied by Archeus', DENY_EXIT
     return json.dumps(decision(kind, reason)), '', 0
 
 

@@ -25,6 +25,7 @@ routes, authorises or executes.
 
 import datetime
 import re
+import unicodedata
 
 from ..domain import entities, ids, states
 from ..domain.events import new_event
@@ -79,7 +80,8 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
     worker); this only records it (api-and-realtime §2). A mission's id names
     its thread (P19 S1)."""
-    if not (isinstance(text, str) and text.strip()):
+    if not (isinstance(text, str)
+            and ''.join(c for c in text if unicodedata.category(c) != 'Cf').strip()):
         raise ValueError('a message has text')
     if conversation_id is None or conversation_id == 'primary':
         conversation_id = primary(tx, actor)
@@ -608,12 +610,14 @@ class Conversations:
         mt = lifecycle.load(tx, entities.Meeting, meeting_id).entity
         it = _intent(tx, actor, msg, kind='control_verb', via='grammar',
                      target_refs=({'kind': 'meeting', 'id': meeting_id},), reason='held_at')
-        d = _DATE.search(msg.text)
-        if d is not None:
+        d = None
+        for m in _DATE.finditer(msg.text):
             try:
-                datetime.date(*map(int, d.groups()))
+                datetime.date(*map(int, m.groups()))
             except ValueError:
-                d = None
+                continue
+            d = m
+            break
         if d is None or mt.held_at is not None:
             it = _set(tx, actor, it, resolution='declined')
             why = ('it already has a date (%s)' % mt.held_at if mt.held_at
