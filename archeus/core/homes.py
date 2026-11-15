@@ -81,7 +81,7 @@ def _win_short(path):
 
 
 def _comp(c, short=None):
-    forms = [c, quote(c), short]
+    forms = [c, quote(c, errors='surrogatepass'), short]
     return '(?:%s)' % '|'.join(re.escape(f) for f in dict.fromkeys(forms) if f)
 
 
@@ -113,7 +113,8 @@ class Homes:
         registered_homes = [h for h in registered_homes if isinstance(h, str) and h.strip()]
         default_homes = [a[2] for a in default_accounts if isinstance(a[2], str) and a[2].strip()]
         homes = registered_homes + default_homes
-        sources = [(h, True) for h in registered_homes] + [(h, False) for h in default_homes]
+        sources = sorted([(h, True) for h in registered_homes] + [(h, False) for h in default_homes],
+                         key=lambda s: -len(s[0].strip()))
         self.patterns = [re.compile(_LEFT + '(?:%s)' % '|'.join(alts) + _RIGHT)
                          for h, probe in sources
                          if (alts := self._alts(h, probe=probe))]
@@ -157,7 +158,7 @@ class Homes:
                 prefixes = [r'[\\/]{2}%s%s%s' % (srv, _SEP, shr), r'file:/{2}%s%s%s' % (srv, _SEP, shr),
                             r'[\\/]{2}[?.][\\/]UNC[\\/]%s%s%s' % (srv, _SEP, shr)]
             else:
-                rest, anchor, head, prefixes = c[1:], '', None, ['']
+                rest, anchor, head, prefixes = c[1:], '', None, ['', r'file:(?://localhost)?']
             comps = [x for x in rest.split('/') if x]
             if not comps:
                 sep = _SEP if m or unc else '/+'

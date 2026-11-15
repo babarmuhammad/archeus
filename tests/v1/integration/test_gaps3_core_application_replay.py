@@ -463,5 +463,5 @@ def test_a_state_changed_payload_that_is_not_an_object_is_never_read_as_absent(d
         stored = conn.execute('SELECT payload FROM events WHERE subject_id = ?',
                               (k['execution'],)).fetchone()[0]
         assert stored == '[]'
-        with pytest.raises((AttributeError, TypeError)):
+        with pytest.raises(ValueError, match='not a JSON object'):
             replay.replay(conn, k['mission'])
