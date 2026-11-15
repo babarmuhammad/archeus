@@ -819,6 +819,11 @@ def write_atomic(path, text, mode=None):
             raise
         with f:
             f.write(text)
+        if mode is None:
+            try:
+                os.chmod(tmp, os.stat(path).st_mode & 0o777)
+            except OSError:
+                pass
         with _REPLACE_LOCK:
             deadline = time.monotonic() + _REPLACE_BUDGET
             wait = 0.01
@@ -832,12 +837,14 @@ def write_atomic(path, text, mode=None):
                     time.sleep(wait)
                     wait = min(wait * 2, 0.1)
         return True
-    except Exception:
+    except BaseException as e:
         if created:
             try:
                 os.unlink(tmp)
             except Exception:
                 pass
+        if not isinstance(e, Exception):
+            raise
         return False
 
 
@@ -879,7 +886,7 @@ def get_config_dir():
     env = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip()
     override = env or load_settings().get('claude_config_dir', '')
     if isinstance(override, str) and override:
-        return os.path.expanduser(os.path.expandvars(override))
+        return _absolute(os.path.expanduser(os.path.expandvars(override)))
     return os.path.join(_USERPROFILE, '.claude')
 
 
@@ -899,6 +906,12 @@ def global_claude_md_for(cfgdir=None):
     return os.path.join(cfgdir, 'CLAUDE.md') if cfgdir else global_claude_md
 
 
+def _absolute(path):
+    """An absolute spelling is kept as typed; a relative one is resolved against
+    the working directory, so the result never depends on where it is read."""
+    return path if os.path.isabs(path) else os.path.abspath(path)
+
+
 def named_dirs(default_name, default_dir, entries):
     """[(name, dir)] — a built-in default first, then the user's, deduped by
     resolved path.
@@ -912,7 +925,7 @@ def named_dirs(default_name, default_dir, entries):
     for a in entries if isinstance(entries, list) else []:
         if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
             candidates.append((a.get('name', a['dir']),
-                               os.path.expanduser(os.path.expandvars(a['dir']))))
+                               _absolute(os.path.expanduser(os.path.expandvars(a['dir'])))))
     seen, out = set(), []
     for name, d in candidates:
         rp = os.path.normcase(os.path.abspath(d))
