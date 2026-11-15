@@ -28,11 +28,11 @@ class ConfinedChild:
         try:
             self._out = open(out_path, 'ab')
             launch.process.attach(sink=self._append, stdin_reader=self._stdin.read)
+            self._thread = threading.Thread(target=self._drain, daemon=True)
+            self._thread.start()
         except BaseException:
             self._close()
             raise
-        self._thread = threading.Thread(target=self._drain, daemon=True)
-        self._thread.start()
 
     def _append(self, name, data):
         self._out.write(data)

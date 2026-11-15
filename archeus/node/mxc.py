@@ -60,8 +60,10 @@ def _path(value):
 
 
 def _within(path, parent):
+    if not path or not parent:
+        return False
     try:
-        return os.path.commonpath([os.path.normcase(path), os.path.normcase(parent)]) == os.path.normcase(parent)
+        return os.path.commonpath([os.path.normcase(path), os.path.normcase(parent)]) == os.path.normcase(os.path.normpath(parent))
     except ValueError:
         return False
 
@@ -222,8 +224,10 @@ def validate_policy(policy):
                 if _path(path) != path:
                     raise ValueError('noncanonical path')
         rw, ro, denied = (fs[k] for k in ('readwritePaths', 'readonlyPaths', 'deniedPaths'))
+        if _path(p['cwd']) != p['cwd']:
+            raise ValueError('noncanonical cwd')
         if (not rw or not os.path.isdir(p['cwd'])
-                or not any(_within(_path(p['cwd']), path) for path in rw + ro)):
+                or not any(_within(p['cwd'], path) for path in rw + ro)):
             raise ValueError('cwd outside grants')
         if any(_within(a, b) or _within(b, a) for a in rw for b in ro + denied):
             raise ValueError('writable grant overlaps protected path')
