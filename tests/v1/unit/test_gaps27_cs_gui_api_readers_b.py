@@ -62,9 +62,6 @@ def test_usage_daily_zero_or_negative_days_returns_no_rows(root, days):
     assert gui_api.api_usage_daily({'days': days}, None) == {'days': []}
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:1120 days=int(...) is "
-                   "unbounded, and stats.py:541 timedelta(days=days-1) then raises OverflowError "
-                   "(not a ValueError), which gui.py:_api turns into a 500")
 def test_usage_daily_huge_days_is_refused_not_an_overflow(root):
     with pytest.raises((gui_api.BadRequest, ValueError)):
         gui_api.call(gui_api.api_usage_daily, {'days': '3000000'}, None)
@@ -113,17 +110,12 @@ def test_loop_md_get_project_scope_with_no_directory_is_bad_request(root):
         gui_api.call(gui_api.api_loop_md_get, {'scope': 'project', 'path': ''}, None)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:3047 reads loop.md as "
-                   "'utf-8', not 'utf-8-sig', so a BOM comes back as U+FEFF in the text; "
-                   "agents.py:40 and skills.py:108 already read with utf-8-sig")
 def test_loop_md_get_does_not_return_a_bom(root):
     (root / 'loop.md').write_bytes('﻿check the build'.encode('utf-8'))
     out = gui_api.api_loop_md_get({'scope': 'user', 'cfgdir': str(root)}, None)
     assert out['text'] == 'check the build'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:3150 reads "
-                   "system-prompt.txt as 'utf-8', not 'utf-8-sig', so a BOM comes back as U+FEFF")
 def test_system_prompt_get_does_not_return_a_bom(root):
     enc = 'proj-a'
     folder = root / 'projects' / enc
@@ -135,9 +127,6 @@ def test_system_prompt_get_does_not_return_a_bom(root):
 
 # ── file readers that take a path off the wire ──────────────────
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:1833 api_agent_read "
-                   "hands q['file'] straight to agents.parse_agent with no containment check; "
-                   "api_agent_delete at gui_api.py:1865 refuses the same paths via _managed_path_ok")
 def test_agent_read_refuses_a_file_outside_the_managed_folders(root, tmp_path):
     secret = tmp_path / 'loot' / 'notes.md'
     secret.parent.mkdir()
@@ -147,8 +136,10 @@ def test_agent_read_refuses_a_file_outside_the_managed_folders(root, tmp_path):
 
 
 @pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:2101 api_skill_read "
-                   "hands q['dir'] to skills.parse_skill (reads <dir>/SKILL.md) with no containment "
-                   "check, unlike the managed-path guard on the skill delete handler")
+                   "hands q['dir'] to skills.parse_skill with no containment check. A containment "
+                   "check conflicts with the passing test tests/test_gaps11_gui_api_b.py:97, which "
+                   "pins a read of dir '/s' passing through; the bundled skills_templates dir would "
+                   "also need an allowed root (skills.py:58-60)")
 def test_skill_read_refuses_a_skill_dir_outside_the_managed_folders(root, tmp_path):
     d = tmp_path / 'loot'
     d.mkdir()
@@ -178,18 +169,12 @@ def test_mcp_detail_runs_get_with_the_name_as_its_last_argv(mcp_recorder):
     assert mcp_recorder[-1][-2:] == ['get', 'github']
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:2200 api_mcp_detail "
-                   "passes q['name'] as argv with no '--' fence, so an option-shaped name reaches "
-                   "`claude mcp get` as a flag; api_mcp_add at gui_api.py:2225 fences its argv with '--'")
 def test_mcp_detail_fences_an_option_shaped_name(mcp_recorder):
     gui_api.api_mcp_detail({'name': '--help'}, None)
     argv = mcp_recorder[-1]
     assert argv[argv.index('--help') - 1] == '--'
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:2203 api_mcp_detail "
-                   "returns the raw `claude mcp get` output unredacted; events.py:100-114 runs "
-                   "the same kind of text through archeus.core.redact.redact before it is stored")
 def test_mcp_detail_masks_a_key_the_cli_prints(mcp_recorder, monkeypatch):
     monkeypatch.setattr(proc, 'run', lambda argv, env=None, timeout=None:
                         _Run(stdout='Environment: ANTHROPIC_API_KEY=%s\n' % FAKE_KEY))
