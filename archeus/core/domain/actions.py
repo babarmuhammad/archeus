@@ -68,8 +68,14 @@ class Action:
             if not (getattr(self, k) is None or isinstance(getattr(self, k), str)):
                 raise ValueError('Action.%s is a string or null' % k)
         for k in ('argv', 'paths'):
-            if getattr(self, k) is not None:
-                object.__setattr__(self, k, tuple(str(a) for a in getattr(self, k)))
+            v = getattr(self, k)
+            if v is None:
+                continue
+            if isinstance(v, (str, bytes)):
+                raise ValueError('Action.%s is a list of strings, not a string' % k)
+            if any(a is None or isinstance(a, bytes) for a in v):
+                raise ValueError('Action.%s members are text, int or bool' % k)
+            object.__setattr__(self, k, tuple(str(a) for a in v))
 
     def canonical_dict(self):
         body = {'class': self.action_class, 'target': self.target}
