@@ -56,6 +56,11 @@ def _list(value):
     return value if isinstance(value, list) else ()
 
 
+def _plain_arg(value):
+    """A value Claude Code takes as a value: text, no NUL, not shaped like an option."""
+    return isinstance(value, str) and '\x00' not in value and not value.startswith('-')
+
+
 def _scan(handle):
     """(last result event, whether a limit event came, newest session id) of the whole
     stream, folded in batches: a long run's stream is never held whole (T-647#2)."""
@@ -165,7 +170,7 @@ class ClaudeCodeAdapter:
             # three: a part that double quotes cannot carry intact is refused, never mangled
             # into a hook that does not run (a PreToolUse gate that fails open)
             bad = [a for a in spec.hook_settings
-                   if re.search(r'["`$%\r\n]', a) or a.endswith('\\')]
+                   if re.search(r'["`$%\r\n\x00]', a) or a.endswith('\\')]
             if bad:
                 raise base.SpawnFailed('hook command part cannot be quoted safely: %r' % bad[0])
             cmd = ' '.join('"%s"' % a for a in spec.hook_settings)
@@ -191,6 +196,9 @@ class ClaudeCodeAdapter:
                                workdir=spec.workdir,
                                exec_dir=base.ExecPaths(spec.execution_id).res)
         a += tools.tool_argv(spec.task_contract.get('action_classes') or (), spec.inventory)
+        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)):
+            raise base.SpawnFailed('a session ref or model is not a plain value: Claude Code '
+                                   'would read it as an option')
         a += ['--resume', session] if spec.resume_ref else ['--session-id', session]
         if spec.model:
             a += ['--model', spec.model]

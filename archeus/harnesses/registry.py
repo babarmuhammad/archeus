@@ -58,7 +58,10 @@ class AdapterRegistry:
         return adapter
 
     def get(self, harness_id):
-        adapter = self._adapters[harness_id]
+        try:
+            adapter = self._adapters[harness_id]
+        except TypeError:
+            raise KeyError(harness_id) from None
         self._admit(adapter)
         return adapter
 
