@@ -117,7 +117,8 @@ def normalise(raw):
                             'tool_use_id': block.get('tool_use_id'), 'lane': lane})
     elif t == 'result':
         text = str(raw.get('result') or '')
-        usage = {k: v for k, v in _dict(raw.get('usage')).items() if is_count(v)}
+        usage = {k: v for k, v in _dict(raw.get('usage')).items()
+                 if is_count(v) or (k == 'service_tier' and isinstance(v, str) and len(v) <= 32)}
         if is_cost(raw.get('total_cost_usd')):
             usage['total_cost_usd'] = raw['total_cost_usd']
         if raw.get('is_error') and quota.is_limit_error(text):
