@@ -45,6 +45,8 @@ from ..redact import redact
 log = logging.getLogger('archeus.core')
 
 CONSUMER = 'intent'
+#: blank-looking letters that str.strip() keeps: Hangul fillers, half-width filler, braille blank
+BLANK_FILLERS = 'ᅟᅠㅤﾠ⠀'
 #: the longest a message waits for the knowledge learned before it
 LEARNED_WAIT_S = 300.0
 
@@ -111,7 +113,8 @@ class Intents:
             if rows.where(conn, entities.Intent, message_id=message_id):
                 return 'already read'
             # an Intent cannot hold an empty utterance: nothing to read
-            if not ''.join(c for c in msg.text if unicodedata.category(c) != 'Cf').strip():
+            if not ''.join(c for c in msg.text
+                           if unicodedata.category(c) != 'Cf' and c not in BLANK_FILLERS).strip():
                 return ''
             ask = _asked(conn, msg.in_reply_to)
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity
