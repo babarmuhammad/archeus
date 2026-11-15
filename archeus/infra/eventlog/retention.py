@@ -18,6 +18,10 @@ EVENT_DAYS = 180
 
 
 def prune(tx, *, now=None, keep_days=EVENT_DAYS):
+    if now is not None and not isinstance(now, str):
+        raise TypeError('now is an ISO-8601 string, got %s' % type(now).__name__)
+    if isinstance(keep_days, bool):
+        raise ValueError('keep_days is a number of days, got %r' % (keep_days,))
     now = datetime.fromisoformat(now.replace('Z', '+00:00')) if now else datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError('now must carry a zone')

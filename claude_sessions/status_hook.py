@@ -1,8 +1,8 @@
 """Claude Code UserPromptSubmit / Notification / Stop / SessionEnd hook: what is this session doing.
 
 Writes `<config dir>/archeus-status/<session id>.json` ({state, ts}) so the
-session list can mark a session working, waiting for you, or idle. Stdlib only
-and no archeus imports: it runs on every turn. Never blocks: exit 0 always.
+session list can mark a session working, waiting for you, or idle. Stdlib only,
+plus hookrules' stdin reader: it runs on every turn. Never blocks: exit 0 always.
 SessionEnd deletes the session's file.
 
 Installed by archeus (hooks.install_status_hook), opt-in from the hooks menu.
@@ -14,6 +14,10 @@ import os
 import re
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from claude_sessions.hookrules import read_stdin_json
 
 DIRNAME = 'archeus-status'
 WORKING, NEEDS_INPUT, IDLE = 'working', 'needs_input', 'idle'
@@ -87,7 +91,7 @@ def read_all(cfgdir):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = read_stdin_json(sys.stdin)
         if isinstance(data, dict):
             handle(data)
     except Exception:
