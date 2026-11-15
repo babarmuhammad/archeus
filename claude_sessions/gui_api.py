@@ -1837,7 +1837,7 @@ def api_agents_library(q, body):
 def api_agent_read(q, body):
     from .agents import parse_agent
     f = q['file']
-    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
         raise BadRequest('not an agent file archeus manages')
     meta, body_txt = parse_agent(f)
     return {'meta': meta, 'body': body_txt}
@@ -1873,7 +1873,7 @@ def api_agent_create(q, body):
 
 def api_agent_delete(q, body):
     f = body['file']
-    if not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
         raise BadRequest('not an agent file archeus manages')
     try:
         os.remove(f)

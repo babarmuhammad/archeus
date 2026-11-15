@@ -56,13 +56,13 @@ def _usage(envelope):
 def _failed(r):
     """A CallResult for a run that did not succeed."""
     if r.timed_out:
-        return base.CallResult(error='timeout', detail=r.error)
+        return base.CallResult(error='timeout', detail=redact(r.error or ''))
     if r.returncode is None:
-        return base.CallResult(error='unavailable', detail=r.error)
+        return base.CallResult(error='unavailable', detail=redact(r.error or ''))
     why = r.reason or r.error or ('' if r.returncode else 'the call produced no output')
     if _MODEL_REFUSED.search(why or '') and _MODEL_WHY.search(why or ''):
-        return base.CallResult(error='model_unavailable', detail=why)
-    return base.CallResult(error='failed', detail=why)
+        return base.CallResult(error='model_unavailable', detail=redact(why))
+    return base.CallResult(error='failed', detail=redact(why))
 
 
 class ClaudeCodeCaller:
