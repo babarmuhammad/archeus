@@ -219,11 +219,6 @@ def test_a_failed_replace_keeps_the_original_bytes_and_leaves_no_temp_file(acct,
 
 # ── strict xfails: source defects ──────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='hooks.py:760 _PYEXE is `^"?[^"]*?python...\\s+`, so any word '
-                          'before python is stripped; `echo python lint.py` and `python lint.py` '
-                          'share the key `lint.py`, and hooks.py:1212-1220 refuses the second as '
-                          'already installed')
 def test_a_hook_that_only_mentions_python_blocks_a_real_one(acct):
     _seed(acct, {'hooks': {'PostToolUse': [
         {'hooks': [{'type': 'command', 'command': 'echo python lint.py'}]}]}})
@@ -232,11 +227,6 @@ def test_a_hook_that_only_mentions_python_blocks_a_real_one(acct):
     assert _cmds(acct, 'PostToolUse') == ['echo python lint.py', 'python lint.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='hooks.py:1164-1171 _move_across fans out by _cmd_keys, and the '
-                          'over-matching _PYEXE at hooks.py:760 makes the user hook '
-                          '`echo python lint.py` equal to archeus `python lint.py`, so removing '
-                          'the archeus one deletes the user one in the other account')
 def test_removing_a_hook_in_every_account_spares_a_users_similar_hook(acct, monkeypatch, tmp_path):
     cfg = str(tmp_path / 'claude-cfg')
     other = tmp_path / 'other'
@@ -251,10 +241,6 @@ def test_removing_a_hook_in_every_account_spares_a_users_similar_hook(acct, monk
     assert _cmds(other, 'PostToolUse') == ['echo python lint.py']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='hooks.py:1157 `idx = int(index)` coerces the request body: None '
-                          'and "x" raise, and True selects index 1 and deletes that hook; the GUI '
-                          'passes body["index"] through untouched (gui_api.py:1746)')
 @pytest.mark.parametrize('index', [None, 'x', True])
 def test_a_non_integer_index_is_refused_and_removes_nothing(acct, index):
     _seed(acct, {'hooks': {'Stop': [
@@ -265,10 +251,6 @@ def test_a_non_integer_index_is_refused_and_removes_nothing(acct, index):
     assert _raw(acct) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='hooks.py:1197 and :1204 call .strip() on the raw event, command '
-                          'and matcher; a number or list from the GUI body raises AttributeError '
-                          'instead of the (ok, error) pair add_hook promises')
 @pytest.mark.parametrize('field, value', [('event', 5), ('event', ['Stop']),
                                           ('command', 42), ('matcher', 5)])
 def test_add_hook_answers_a_wrong_typed_field_with_an_error_pair(acct, field, value):
@@ -281,11 +263,6 @@ def test_add_hook_answers_a_wrong_typed_field_with_an_error_pair(acct, field, va
     assert _raw(acct) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='hooks.py:1221-1222 writes the hook at :1215-1216, then calls '
-                          'set_label, whose hooks.py:861 `name.strip()` raises for a non-string '
-                          'name from api_hooks_create (gui_api.py:1721); the hook is saved and the '
-                          'request fails')
 def test_add_hook_refuses_a_non_string_name_before_it_writes(acct):
     _seed(acct, {'hooks': {}})
     before = _raw(acct)
@@ -294,10 +271,6 @@ def test_add_hook_refuses_a_non_string_name_before_it_writes(acct):
     assert _raw(acct) == before
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='config.py:835-841 write_atomic removes its temp file only on '
-                          '`except Exception`; a KeyboardInterrupt or SystemExit during the replace '
-                          'leaves a *.tmp beside settings.json')
 def test_an_interrupted_save_leaves_no_temp_file(acct, monkeypatch):
     _seed(acct, {'hooks': {}})
     real = os.replace
@@ -315,11 +288,6 @@ def test_an_interrupted_save_leaves_no_temp_file(acct, monkeypatch):
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='POSIX file modes; Windows ignores chmod')
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='config.py:844-845 write_json_atomic passes no mode, so config.py:812 '
-                          'creates the temp file 0666 and os.replace installs it: a settings.json '
-                          'the user made 0600 (it can hold env secrets) becomes 0644 on the first '
-                          'hook install')
 def test_rewriting_settings_keeps_its_owner_only_mode(acct):
     old = os.umask(0o022)
     try:
@@ -334,7 +302,8 @@ def test_rewriting_settings_keeps_its_owner_only_mode(acct):
 @pytest.mark.xfail(strict=True, raises=AssertionError,
                    reason='config.py:914 named_dirs keeps a relative account dir as typed, '
                           'so hooks.py:1247 writes its settings.json under the process working '
-                          'directory (config.py:902-921)')
+                          'directory (config.py:902-921). abspath alone still resolves against the '
+                          'working directory: owner decision whether to refuse or re-base relative entries')
 def test_a_relative_account_dir_is_not_written_under_the_working_directory(acct, monkeypatch, tmp_path):
     work = tmp_path / 'work'
     work.mkdir()
@@ -345,11 +314,6 @@ def test_a_relative_account_dir_is_not_written_under_the_working_directory(acct,
     assert not (work / 'rel_acct' / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='config.py:879-882 get_config_dir returns a relative '
-                          'CLAUDE_CONFIG_DIR unchanged, so settings_path (hooks.py:23) and every '
-                          'cfgdir=None write resolve against whatever the working directory is '
-                          '(conditional: depends on how archeus is launched)')
 def test_a_relative_claude_config_dir_resolves_to_an_absolute_path(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     monkeypatch.chdir(tmp_path)
