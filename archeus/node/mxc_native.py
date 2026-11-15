@@ -59,9 +59,12 @@ class Transport:
     def stage_policy(self, raw):
         path, handle = self.api.protected_policy(
             json.dumps(raw, ensure_ascii=False, allow_nan=False).encode('utf-8'))
-        if not ntpath.isabs(path) or not ntpath.splitdrive(path)[0]:
+        if not isinstance(path, str) or not ntpath.isabs(path) or not ntpath.splitdrive(path)[0]:
             self.api.remove_policy(path, handle)
             raise MxcUnavailable('absolute protected policy path required')
+        if path in self._policies:
+            # not remove_policy: that deletes the file at this path, which is the live lease's
+            raise MxcUnavailable('protected policy path already leased')
         self._policies[path] = handle
         return path
 
@@ -297,8 +300,11 @@ class Process:
                         else:
                             pending, offset = chunk or b'', 0
                     if offset < len(pending):
-                        offset += self._use(self.api.write, self._pipes[0],
-                                            pending[offset:offset + 65536])
+                        piece = pending[offset:offset + 65536]
+                        sent = self._use(self.api.write, self._pipes[0], piece)
+                        if not 0 <= sent <= len(piece):
+                            raise MxcUnavailable('launcher stdin write count out of range')
+                        offset += sent
                 self.launcher_exit = self._use(self.api.poll, self.process_handle)
                 if self.launcher_exit is not None and len(eof) == 2:
                     self.close()

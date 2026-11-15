@@ -212,9 +212,12 @@ def consumption_text(led):
         if n:
             return 'at least ' + say(n)
         return what + ' unknown' + (' (%d running)' % busy if busy else '')
+    cost, cost_done = led['cost_today'], led['complete']['cost']
+    if isinstance(cost, float) and not math.isfinite(cost):
+        cost, cost_done = 0, False
     return '%s · %s' % (
         one(led['tokens_today'], led['complete']['tokens'], '{:,} tokens'.format, 'tokens'),
-        one(led['cost_today'], led['complete']['cost'], lambda n: '$%.2f' % n, 'cost'))
+        one(cost, cost_done, lambda n: '$%.2f' % n, 'cost'))
 
 
 def usage_text(u, now_ms):
@@ -232,9 +235,13 @@ def usage_text(u, now_ms):
     observed = u.get('observed_at')
     seen = ''
     if isinstance(observed, (int, float)) and not isinstance(observed, bool):
-        iso = datetime.datetime.fromtimestamp(observed, datetime.timezone.utc).isoformat(
-            timespec='milliseconds').replace('+00:00', 'Z')
-        seen = ', observed %s' % ago(iso, now_ms)
+        try:
+            iso = datetime.datetime.fromtimestamp(observed, datetime.timezone.utc).isoformat(
+                timespec='milliseconds').replace('+00:00', 'Z')
+        except (OverflowError, ValueError, OSError):
+            iso = None
+        if iso:
+            seen = ', observed %s' % ago(iso, now_ms)
     return '%s%s%s' % (' · '.join(w) or 'no window reported', seen,
                        ' from %s' % u['source'] if u.get('source') else '')
 
