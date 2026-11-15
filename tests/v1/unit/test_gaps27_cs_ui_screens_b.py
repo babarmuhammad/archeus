@@ -371,9 +371,6 @@ def test_failover_menu_without_a_provider_flashes_and_writes_nothing(monkeypatch
     assert flashes and flashes[0][1] is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:944 a provider profile name with a newline or escape is put in the menu title, "
-    "and render.header (render.py:270) does not clean its crumbs: the title breaks the frame"))
 def test_failover_title_with_a_hostile_profile_name_stays_inert(monkeypatch, home, keys, flashes):
     from claude_sessions import failover
     prof = {'id': 'p1', 'name': 'evil\n\x1b[2Jpwn', 'port': 20130,
@@ -395,9 +392,6 @@ def test_paths_menu_wide_project_name_fits_the_frame(monkeypatch, tmp_path, keys
     assert render.disp_width(header) <= render.content_width()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1372 a project name with a newline or escape is drawn into the path-list header "
-    "unchanged (render.header, render.py:270, does not clean): the header breaks the frame"))
 def test_paths_menu_project_name_with_control_characters_stays_one_row(monkeypatch, tmp_path, keys):
     keys.feed(('esc',))
     ui.paths_menu(str(tmp_path / 'p'), 'proj\n\x1b[2J\rgone')
