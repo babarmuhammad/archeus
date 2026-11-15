@@ -94,9 +94,6 @@ def _no_json(usage):
     return base.CallResult(text='not json at all', parsed=None, usage=usage)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/calls.py:148 a retry whose second '
-                   'attempt is unavailable ends with usage=None, so the first attempt, which '
-                   'ran and reported tokens, leaves no usage row at all')
 def test_an_unavailable_retry_keeps_the_ledger_row_of_the_attempt_that_ran(db):
     system, user = _actors(db)
     _permit(db, user, 'pi')

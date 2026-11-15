@@ -144,8 +144,9 @@ class OwnCalls:
                                       detail=redact('%s: %s' % (type(e).__name__, e)))
             usage = _add(usage, res.usage or {}, first=attempt == 1)
             if res.error is not None:
-                # no binary: nothing ran, so there is nothing to ledger
-                self._end(rd, res.error, usage=None if res.error == 'unavailable' else usage,
+                # a first attempt that is unavailable ran nothing: nothing to ledger
+                self._end(rd, res.error,
+                          usage=None if res.error == 'unavailable' and attempt == 1 else usage,
                           reason=res.detail,
                           attempts=attempt, account_ref=account.account_id)
                 return Called(rd, res.error, None, usage, res.detail, attempt, account.account_id)
