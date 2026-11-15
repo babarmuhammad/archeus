@@ -62,6 +62,8 @@ def _plain_arg(value):
 
 
 def _size(estimate):
+    if isinstance(estimate, bool):
+        return None
     try:
         return int(estimate)
     except (TypeError, ValueError, OverflowError):
@@ -172,6 +174,9 @@ class ClaudeCodeAdapter:
         # never writable by it (PV-20 §7.5, A2)
         path = os.path.join(base.ExecPaths(spec.execution_id).res, 'settings.json')
         hooks = {}
+        if spec.hook_settings and (isinstance(spec.hook_settings, str) or not all(
+                isinstance(a, str) for a in spec.hook_settings)):
+            raise base.SpawnFailed('hook command must be a list of text parts')
         if spec.hook_settings:
             # the command runs under bash, cmd or pwsh, and no one escaping is right in all
             # three: a part that double quotes cannot carry intact is refused, never mangled
@@ -298,7 +303,8 @@ class ClaudeCodeAdapter:
         if limit:
             failure = 'limit'
         elif last.get('is_error'):
-            failure = _ERR.get(last.get('subtype'), 'task')
+            subtype = last.get('subtype')
+            failure = _ERR.get(subtype if isinstance(subtype, str) else None, 'task')
         halted = os.path.exists(base.halted_path(handle.exec_dir))
         reason = 'killed' if handle.execution_id in self._stopped else (
             'ok' if st.exit_code == 0 and not last.get('is_error') else 'error')
