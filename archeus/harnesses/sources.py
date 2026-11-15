@@ -170,7 +170,8 @@ def _settings_items(d):
     for event, groups in sorted((d.get('hooks') or {}).items()) if isinstance(
             d.get('hooks'), dict) else ():
         for g in groups if isinstance(groups, list) else ():
-            for h in (g.get('hooks') or ()) if isinstance(g, dict) else ():
+            hs = g.get('hooks') if isinstance(g, dict) else None
+            for h in hs if isinstance(hs, list) else ():
                 if isinstance(h, dict) and h.get('command'):
                     out.append(('hook', '%s: %s' % (event, h['command'])))
     plugins = d.get('enabledPlugins')

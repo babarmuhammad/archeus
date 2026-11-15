@@ -18,6 +18,7 @@ import re
 
 from claude_sessions import config, llmcall
 
+from ..core.redact import redact
 from . import base
 
 
@@ -32,6 +33,14 @@ _MODEL_REFUSED = re.compile(r'model', re.I)
 _MODEL_WHY = re.compile(r'not found|does not exist|invalid|ambiguous|unknown|not available', re.I)
 
 
+def is_count(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def is_cost(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+
+
 def _usage(envelope):
     """The figures the envelope reports; an absent one is absent, never 0
     (ADR-0048 D-25.3)."""
@@ -41,9 +50,7 @@ def _usage(envelope):
     names = {'input_tokens': 'tokens_in', 'output_tokens': 'tokens_out',
              'cache_read_input_tokens': 'cache_read',
              'cache_creation_input_tokens': 'cache_write'}
-    return {ours: u[theirs] for theirs, ours in names.items()
-            if isinstance(u.get(theirs), int) and not isinstance(u.get(theirs), bool)
-            and u[theirs] >= 0}
+    return {ours: u[theirs] for theirs, ours in names.items() if is_count(u.get(theirs))}
 
 
 def _failed(r):
@@ -118,19 +125,18 @@ class ClaudeCodeCaller:
             return _failed(r)
         try:
             envelope = json.loads(r.stdout)
-        except ValueError:
+        except (ValueError, RecursionError):
             # stderr is merged into stdout (llmcall.run_headless): a warning line ahead of the
             # envelope must not cost its usage and cost
             envelope = llmcall.parse_json(r.stdout) if spec.schema is not None else None
         if isinstance(envelope, dict) and envelope.get('is_error') is True:
-            return base.CallResult(error='failed', detail=str(envelope.get('result') or
-                                                              'the call reported an error')[:500])
+            return base.CallResult(error='failed', detail=redact(str(envelope.get('result') or
+                                                                     'the call reported an error')[:500]))
         raw = json.dumps(envelope) if isinstance(envelope, dict) else r.stdout
         parsed = llmcall.unwrap_structured(raw)[0] if spec.schema is not None else None
         usage = _usage(envelope)
         cost = envelope.get('total_cost_usd') if isinstance(envelope, dict) else None
-        if isinstance(cost, (int, float)) and not isinstance(cost, bool) \
-                and math.isfinite(cost) and cost >= 0:
+        if is_cost(cost):
             usage['cost_usd'] = float(cost)
         return base.CallResult(text=r.stdout, parsed=parsed, usage=usage)
 
