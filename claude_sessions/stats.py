@@ -355,7 +355,7 @@ def assemble_breakdown(entries, days=14, silent=True, recent=6):
 
     days = min(days, MAX_DAYS)
     now = datetime.now()
-    win =[(now - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days - 1, -1, -1)]
+    win = [(now - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days - 1, -1, -1)]
     # BOTH maps from ONE call, above the loop. `instances()` returns
     # (label, home, hid) and for Claude Code the label IS the account name, so
     # this replaces the `all_config_dirs()` map rather than sitting beside it —
@@ -552,7 +552,7 @@ def usage_by_day(entries, days=14, silent=False):
     calendar days. A session is bucketed by its last activity day."""
     from datetime import datetime, timedelta
     days = min(days, MAX_DAYS)
-    cutoff =(datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
+    cutoff = (datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     buckets = {}
     for item in iter_all_sessions(entries, 'DAILY USAGE', silent=silent):
         if item is None:
