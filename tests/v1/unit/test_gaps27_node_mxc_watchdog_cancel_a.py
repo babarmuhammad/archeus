@@ -129,9 +129,6 @@ def test_an_execution_the_ledger_never_saw_runs_the_full_order_under_its_own_id(
                               'read_back_resources', 'record']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_cancel.py:70 a NaN quiescence bound passes `wait_s <= 0`, which is "
-    "False for NaN, so the orchestration runs with a NaN deadline instead of refusing it"))
 def test_a_nan_quiescence_bound_is_refused_before_any_effect():
     seen = []
     with pytest.raises(ValueError):
@@ -140,10 +137,6 @@ def test_a_nan_quiescence_bound_is_refused_before_any_effect():
     assert seen == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_cancel.py:90 an integer bound beyond float range passes the check at "
-    "mxc_cancel.py:70 and overflows at `clock() + wait_s`, after revoke_admission and "
-    "end_job have already run"))
 def test_an_integer_bound_beyond_float_range_is_refused_before_any_effect():
     seen = []
     with pytest.raises(ValueError):
@@ -152,9 +145,6 @@ def test_an_integer_bound_beyond_float_range_is_refused_before_any_effect():
     assert seen == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_heartbeat.py:106 math.isfinite on an int clock beyond float range "
-    "raises OverflowError, not the documented ValueError for an unreadable clock"))
 def test_a_clock_reading_beyond_float_range_is_refused_as_unreadable(tmp_path):
     channel = hb.Channel(tmp_path / 'chan')
     sender = hb.HeartbeatSender(channel, lambda: HUGE)
@@ -163,28 +153,17 @@ def test_a_clock_reading_beyond_float_range_is_refused_as_unreadable(tmp_path):
     assert channel.read() == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_heartbeat.py:122 math.isfinite on an int age bound beyond float range "
-    "raises OverflowError from the constructor, not WatchdogUnavailable"))
 def test_an_age_bound_beyond_float_range_is_refused_as_unavailable(tmp_path):
     with pytest.raises(wd.WatchdogUnavailable):
         hb.WatchdogProxy(hb.Channel(tmp_path / 'chan'), Clock(100.0), max_age_s=HUGE)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_heartbeat.py:134 a status timestamp beyond float range overflows "
-    "`clock() - status['at']` and the OverflowError escapes report(), which only catches "
-    "WatchdogUnavailable; it should answer UNCERTAIN"))
 def test_a_host_status_timestamp_beyond_float_range_reads_as_uncertain(tmp_path):
     channel = status_channel(tmp_path, armed_status(at=HUGE))
     proxy = hb.WatchdogProxy(channel, Clock(100.0), max_age_s=10.0)
     assert proxy.report()['state'] == wd.UNCERTAIN
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_watchdog.py:147 `now - self._quiet_since()` overflows for an integer "
-    "clock beyond float range after a float arm, so tick() raises instead of returning a "
-    "verdict"))
 def test_a_clock_reading_beyond_float_range_gives_a_verdict_and_does_not_raise():
     clock = Clock(100.0)
     dog, _ = make_watchdog(clock)
@@ -192,9 +171,6 @@ def test_a_clock_reading_beyond_float_range_gives_a_verdict_and_does_not_raise()
     assert dog.tick() in (wd.UNCERTAIN, wd.FIRED)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_heartbeat.py:43 `message.get('kind') not in KINDS` raises TypeError "
-    "for an unhashable kind, not the documented ValueError for a malformed message"))
 def test_an_unhashable_kind_is_refused_as_malformed_on_append(tmp_path):
     channel = hb.Channel(tmp_path / 'chan')
     with pytest.raises(ValueError):
