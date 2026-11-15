@@ -119,10 +119,6 @@ def test_a_priority_too_big_for_a_machine_int_is_stored_exactly(db):
     assert got == 10 ** 400 and isinstance(got, int) and got > 10 ** 3
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception,
-                   reason="commands.py:533 `expected_version != row.version`: True == 1, so a bool "
-                          "expected_version passes the stale-version check; advance then answers as "
-                          "if the caller had sent version 1")
 def test_advance_refuses_a_bool_expected_version(db):
     mid = _mission_in(db)
     with pytest.raises((lifecycle.VersionConflict, ValueError)):
@@ -153,10 +149,6 @@ def test_a_pin_proof_is_matched_exactly_and_a_trailing_newline_is_another_pin():
     assert commands.pin_matches(record, '') is False
 
 
-@pytest.mark.xfail(strict=True, raises=UnicodeEncodeError,
-               reason="commands.py:113 `pin.encode('utf-8')`: a lone surrogate, which JSON "
-                      "decodes into a str, raises UnicodeEncodeError where a non-matching proof "
-                      "must answer False (the HTTP thread then fails instead of refusing)")
 def test_a_pin_proof_with_a_lone_surrogate_does_not_match_and_does_not_raise():
     assert commands.pin_matches(commands.hash_pin('1234'), '\ud800') is False
 
@@ -213,11 +205,6 @@ def test_an_ok_end_is_a_clean_exit_whatever_exit_code_it_was_given(r):
     assert (e.state, e.exit_code) == ('ENDED_OK', 0)
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception,
-                   reason="work.py:400 `code = ... exit_code if exit_code not in (0, None) else 1`: "
-                          "an error end keeps any value it is given, so a str is stored as the "
-                          "exit code; Execution.exit_code is `int` (entities.py:1012) and nothing "
-                          "checks it")
 def test_an_error_end_refuses_an_exit_code_that_is_a_str(r):
     _mid, eid = _running(r)
     with pytest.raises(ValueError):
@@ -271,10 +258,6 @@ def test_a_task_estimate_outside_one_to_five_is_refused_whatever_its_type(r, bad
     assert r.all(entities.Plan) == [] and r.all(entities.Task) == []
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-               reason="validate.py:192 `known = set(keys)`: a list label (planner output) is "
-                      "unhashable and raises TypeError out of work.py:169 instead of the 'not "
-                      "valid' refusal")
 def test_a_plan_whose_label_is_a_list_is_refused_as_not_valid(r):
     mid = r.mission()
     with pytest.raises(ValueError, match='not valid'):
