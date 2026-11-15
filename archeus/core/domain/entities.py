@@ -192,6 +192,9 @@ class Principal(Entity):
     scopes: tuple = ()
 
     def _check(self):
+        if not (isinstance(self.scopes, (list, tuple))
+                and all(isinstance(s, str) for s in self.scopes)):
+            raise ValueError('Principal.scopes is a list of scope names: %r' % (self.scopes,))
         extra = set(self.scopes) - set(PRINCIPAL_SCOPES[self.kind])
         if extra:
             raise ValueError('a %s principal cannot hold %s' % (self.kind, sorted(extra)))
@@ -234,7 +237,8 @@ class Device(Entity):
     supersede: str = None
 
     def _check(self):
-        if self.pin_hash is not None and not PIN_HASH.fullmatch(self.pin_hash):
+        if self.pin_hash is not None and not (isinstance(self.pin_hash, str)
+                                              and PIN_HASH.fullmatch(self.pin_hash)):
             raise ValueError('Device.pin_hash is not a pbkdf2_sha256 record')
 
 
@@ -469,6 +473,8 @@ class KnowledgeItem(Entity):
         if c is not None and not (isinstance(c, (int, float)) and not isinstance(c, bool)
                                   and 0 <= c <= 1):
             raise ValueError('KnowledgeItem.confidence is a number in 0..1')
+        if not isinstance(self.text, str):
+            raise ValueError('KnowledgeItem.text is a string: %r' % (self.text,))
         if len(self.text.encode('utf-8')) > BODY_MAX_BYTES:
             raise ValueError('knowledge text is over %d bytes; longer material is an '
                              'artifact' % BODY_MAX_BYTES)
@@ -609,6 +615,8 @@ class Message(Entity):
     principal_id: str = None
 
     def _check(self):
+        if not isinstance(self.cards, (list, tuple)):
+            raise ValueError('Message.cards is a list of {type, ref, ...}: %r' % (self.cards,))
         for c in self.cards:
             if not (isinstance(c, dict) and c.get('type') in CARD_TYPES):
                 raise ValueError('a card is {type, ref, ...} with a type in %s: %r'
@@ -782,8 +790,9 @@ class Mission(Entity):
         if b is not None and not (isinstance(b, dict) and b.get('kind') in PLANNING_BLOCKS):
             raise ValueError('Mission.planning_blocked is {kind: %s, ...}: %r'
                              % ('|'.join(PLANNING_BLOCKS), b))
-        if self.held_from is not None and self.held_from not in states.states('mission'):
-            raise ValueError('Mission.held_from is not a mission state: %r' % self.held_from)
+        if self.held_from is not None and (not isinstance(self.held_from, str)
+                                           or self.held_from not in states.states('mission')):
+            raise ValueError('Mission.held_from is not a mission state: %r' % (self.held_from,))
         v = self.decided_plan_version
         if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 1):
             raise ValueError('Mission.decided_plan_version is a plan_version >= 1: %r' % (v,))
@@ -794,6 +803,9 @@ class Mission(Entity):
                     and set(c) <= {'text', 'check', 'origin'}):
                 raise ValueError('a success criterion is {text, check: automatic|human, '
                                  'origin?}: %r' % (c,))
+        if not (isinstance(self.requirements, (list, tuple))
+                and isinstance(self.constraints, (list, tuple))):
+            raise ValueError('Mission.requirements and constraints are lists of {text, origin}')
         for c in self.requirements + self.constraints:
             if not (isinstance(c, dict) and isinstance(c.get('text'), str) and c['text'].strip()
                     and c.get('origin') in ORIGINS
@@ -1235,7 +1247,7 @@ class Verification(Entity):
     state: str = None
 
     def _check(self):
-        if self.subject.kind not in ('task', 'mission'):
+        if not isinstance(self.subject, Ref) or self.subject.kind not in ('task', 'mission'):
             raise ValueError('a verification is of a task or a mission')
         if (self.criterion is not None) != (self.subject.kind == 'mission'):
             raise ValueError('a mission verification names its criterion; a task one does not')

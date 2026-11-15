@@ -390,6 +390,9 @@ class Handler(BaseHTTPRequestHandler):
         if (len(values) > 1 or self.headers.get('Transfer-Encoding') is not None
                 or not re.fullmatch(r'-?[0-9]+', text)):
             return None
+        # int() raises past CPython's digit limit; no real length has 19 digits
+        if len(text.lstrip('-')) > 18:
+            return 0 if text[0] == '-' else MAX_BODY + 1
         return int(text)
 
     def _refuse(self, status, code, detail=None, headers=None):
