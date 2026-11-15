@@ -78,35 +78,21 @@ def test_a_boundary_pattern_that_names_dot_dot_admits_no_escape():
     assert R.inside('src/x/../../secret', '**') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:125 `**` becomes `.*` with the slash kept, so src/**/.env needs two "
-    "slashes and misses src/.env: a deny on the zero-segment spelling does not bind"))
 def test_a_double_star_followed_by_a_slash_matches_zero_segments():
     assert R.glob('src/**/.env', 'src/.env')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:128 `*` is [^/]* and rules.py:178 joins argv into one string, so a path "
-    "argument ('/tmp/x') stops a deny on 'rm *' from binding: the answer is ASK, not DENY"))
 def test_a_command_deny_still_binds_when_an_argument_is_a_path():
     deny = glob_rule(id='r:rm', action_class='exec', decision='DENY',
                      match={'command_glob': 'rm *'})
     assert decide([deny], act('exec', argv=('rm', '-f', '/tmp/x'))) == 'DENY'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:197 `v in wants` compares environment exactly, so PROD misses the "
-    "destructive prod floor (FLOOR in rules.py, matched through rules.py:173): a user "
-    "ALLOW for destructive then answers ALLOW"))
 def test_an_environment_in_another_case_still_meets_the_prod_floor():
     allow = glob_rule(id='u:allow-destructive', action_class='destructive', decision='ALLOW')
     assert decide([allow], act('destructive', environment='PROD')) == 'DENY'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "engine.py:104-105 takes a violated rule's `outside` verbatim and rules.py:63 does "
-    "not check it, so outside=ALLOW answers ALLOW; the API enum (schemas.py:1145) holds "
-    "ASK|DENY, a stored or direct row does not"))
 def test_a_violated_boundary_never_answers_allow_whatever_outside_says():
     rule = glob_rule(id='w:src', action_class='write_repo',
                      decision='ALLOW_WITHIN_BOUNDARY', boundary={'paths': ['src/**']},
@@ -114,10 +100,6 @@ def test_a_violated_boundary_never_answers_allow_whatever_outside_says():
     assert decide([rule], act('write_repo', paths=('secret/x',))) in ('ASK', 'DENY')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:215 defers a missing boundary attribute on every stage but the exact "
-    "string 'action', and engine.py:67 passes an unknown stage through; a stage typo "
-    "such as ACTION or '' answers ALLOW_WITHIN_BOUNDARY for a write that names no path"))
 def test_an_unknown_stage_fails_closed_for_a_boundary_the_action_does_not_meet():
     rule = glob_rule(id='w:src', action_class='write_repo',
                      decision='ALLOW_WITHIN_BOUNDARY', boundary={'paths': ['src/**']})
@@ -125,36 +107,21 @@ def test_an_unknown_stage_fails_closed_for_a_boundary_the_action_does_not_meet()
         assert decide([rule], act('write_repo'), stage=stage) == 'ASK', stage
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:219-220 tests `v in allowed`, so a boundary written as the bare string "
-    "'prod' admits 'od' by substring; boundary is an opaque object at the API "
-    "(schemas.py) and reaches the engine unchecked"))
 def test_an_environments_boundary_written_as_a_string_admits_only_its_own_name():
     rule = glob_rule(id='b:env', action_class='exec',
                      decision='ALLOW_WITHIN_BOUNDARY', boundary={'environments': 'prod'})
     assert decide([rule], act('exec', environment='od')) == 'ASK'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:197 any() over an empty pattern list is False, so a DENY whose path_glob "
-    "is [] binds no action at all; a restrictive rule should not go silent on an "
-    "empty list"))
 def test_a_deny_with_an_empty_pattern_list_still_binds():
     deny = R.rule(id='d:empty', scope_level='GLOBAL', action_class='exec',
                   decision='DENY', match={'path_glob': []})
     assert R.matches(deny, act('exec', paths=('src/a',))) is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:146 rejects only a whole '..' segment and never looks at NUL, so "
-    "src/..<NUL>/x reads as inside src/**; a reader that truncates at NUL sees src/.., "
-    "outside the boundary"))
 def test_a_nul_inside_a_dot_dot_segment_is_not_inside():
     assert R.inside('src/..\x00/x', 'src/**') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rules.py:121-130 _regex matches case-sensitively, so a deny on .git/** misses "
-    ".GIT/config on a case-insensitive filesystem (NTFS, default APFS)"))
 def test_a_path_glob_meets_a_case_variant_of_its_directory():
     assert R.glob('.git/**', '.GIT/config')
