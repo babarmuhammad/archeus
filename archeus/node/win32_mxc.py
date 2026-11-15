@@ -142,7 +142,7 @@ class Win32Api:
             for directory in reversed(parts):
                 held = self.functions['CreateFileW'](
                     directory, 0x80, 1, None, 3, 0x02200000, None)
-                if held == INVALID_HANDLE:
+                if not held or held == INVALID_HANDLE:
                     raise self._error('CreateFileW')
                 directories.append(held)
                 tag = AttributeTag()
@@ -151,7 +151,7 @@ class Win32Api:
                     raise ValueError('policy directory must not contain reparse points')
             handle = self.functions['CreateFileW'](path, 0x40000000, 1, None, 1, 0x00200080,
                                                    None)
-            if handle == INVALID_HANDLE:
+            if not handle or handle == INVALID_HANDLE:
                 handle = None
                 raise self._error('CreateFileW')
             offset = 0
@@ -159,7 +159,7 @@ class Win32Api:
                 chunk = data[offset:offset + 65536]
                 written = DWORD()
                 self._call('WriteFile', handle, chunk, len(chunk), c.byref(written), None)
-                if not written.value:
+                if not 0 < written.value <= len(chunk):
                     raise Win32Error('WriteFile', 29)
                 offset += written.value
             leased = True
