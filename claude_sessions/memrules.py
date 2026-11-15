@@ -19,6 +19,11 @@ from .memory import tokens_estimate
 RULE_PREFIX = 'archeus-mem-'
 RULE_MAX_TOKENS = 400
 RULE_STEM_MAX = 200
+RULE_SUMMARY_MAX = 200
+
+
+def _one_line(s):
+    return ' '.join(str(s or '').split())
 
 
 def _sanitize(s):
@@ -103,16 +108,17 @@ def render_rule(repo, module, summary, entities, relations):
     # tokens on this repo, while archeus's own audit reported them as lazy.
     # Verified empirically: all 11 files appeared in a fresh session's context
     # with no matching file opened. Documented list form, one pattern per item.
+    heading = _one_line(summary)[:RULE_SUMMARY_MAX]
     lines = [
         '---',
         'description: ' + json.dumps(f'archeus memory: {repo}/{module}'),
         'paths:',
         '  - ' + json.dumps(glob),
         '---',
-        f"# {repo}/{module}" + (f" — {summary}" if summary else ''),
+        f"# {_one_line(repo)}/{_one_line(module)}" + (f" — {heading}" if heading else ''),
     ]
     for e in entities:
-        s = (e.get('summary') or '').strip()
+        s = _one_line(e.get('summary'))
         lines.append(f"- {e.get('name')} ({e.get('type', '')})" + (f" — {s}" if s else ''))
     names = {e.get('name') for e in entities}
     rels = [f"{r['source']} {r.get('rel', 'relates')} {r['target']}"
@@ -136,7 +142,8 @@ def sync_rules(project_path, proj_folder, mem):
     rules_dir = os.path.join(project_path, '.claude', 'rules')
     by_unit = {}
     for e in mem.get('entities') or []:
-        if not isinstance(e, dict) or e.get('type') == 'lesson' or not e.get('valid', True):
+        if not isinstance(e, dict) or e.get('type') == 'lesson' or not e.get('valid', True) \
+                or not isinstance(e.get('name'), str):
             continue
         by_unit.setdefault((e.get('repo', ''), e.get('module', '')), {}).setdefault(e.get('name'), e)
 
@@ -146,13 +153,15 @@ def sync_rules(project_path, proj_folder, mem):
     try:
         os.makedirs(rules_dir, exist_ok=True)
         keep = set()
+        taken = set()
         for (repo, module), named in by_unit.items():
             ents = list(named.values())
             if len(ents) < 2:
                 continue
             name = rule_filename(repo, module)
-            if name in keep:
+            if name.casefold() in taken:
                 name = name[:-3] + '.' + _digest(repo, module) + '.md'
+            taken.add(name.casefold())
             keep.add(name)
             try:
                 summary = (mem.get('summaries') or {}).get(f"{repo}/{module}", '')
