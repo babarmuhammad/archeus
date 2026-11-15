@@ -21,6 +21,7 @@ local process can too.
 
 import hmac
 import json
+import math
 import os
 import time
 import urllib.request
@@ -58,9 +59,10 @@ def make_server(port, handler, label):
 
 def _started_at(data):
     try:
-        return float((data or {}).get('started') or 0)
-    except (TypeError, ValueError):
+        t = float((data or {}).get('started') or 0)
+    except (TypeError, ValueError, OverflowError):
         return 0.0
+    return t if math.isfinite(t) else 0.0
 
 
 class Daemon:
@@ -318,7 +320,7 @@ def guard(handler, key, marker_path, label):
                                       '[::1]:%d' % port):
         return deny(handler, label, 'bad host')
     for h in ('Origin', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Referer'):
-        if handler.headers.get(h):
+        if any(handler.headers.get_all(h) or []):
             return deny(handler, label, 'browser-originated request')
     key = (key or '').strip()
     if key and handler.path != marker_path:
@@ -340,7 +342,10 @@ def deny(handler, label, why):
     # surfaces as an RST the client sees instead of the 403, intermittently and
     # depending on timing. Draining costs a read of an already-buffered body and
     # makes the refusal arrive reliably.
-    cl = handler.headers.get('Content-Length') or ''
+    lengths = {v.strip() for v in handler.headers.get_all('Content-Length') or []}
+    if len(lengths) > 1:
+        handler.close_connection = True     # conflicting framing: no length to drain, as read_body
+    cl = lengths.pop() if len(lengths) == 1 else ''
     n = int(cl) if cl.isascii() and cl.isdigit() else 0
     if 'chunked' in (handler.headers.get('Transfer-Encoding') or '').lower():
         handler.close_connection = True     # no length to drain: do not reuse the socket
