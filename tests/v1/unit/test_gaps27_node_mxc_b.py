@@ -2,12 +2,11 @@
 
 Probes (file:line of the code under test):
 
-  mxc_schema.py:66-77    open defect (xfail)  deep untrusted value under enum/const raises
-                                              RecursionError instead of refusing
-  mxc_context.py:108-119 open defect (xfail)  establish runs before timeout_s is validated;
-                                              a refused timeout leaves an established
-                                              launch with no release
-  mxc_context.py:137     open defect (xfail)  raw boundary exception text reaches
+  mxc_schema.py:66-77    fixed                deep untrusted value under enum/const is
+                                              refused, not a RecursionError (depth bounded)
+  mxc_context.py:108-119 fixed                timeout_s is validated before establish; a
+                                              refused timeout leaves no launch behind
+  mxc_context.py:141     fixed                only the boundary exception's type name reaches
                                               SpawnFailed, then the registry line
                                               (isolation.py:864, local.py:946)
   mxc_outcome.py:131-134 pass                 only the two status words bind an outcome;
@@ -88,11 +87,6 @@ def test_a_refused_timeout_leaves_no_established_launch_behind(timeout):
     assert set(established) <= set(released)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_context.py:137 the boundary exception text is put raw into SpawnFailed, which '
-    'isolation.py:864 and local.py:946 write to the registry unredacted; kept open because '
-    'the type-name fix breaks the passing pin test_pv20_mxc_lifecycle.py:352 '
-    "(match \"launch_failed .*can't start new thread\")"))
 def test_boundary_exception_text_with_a_home_path_stays_out_of_the_spawn_failure():
     boundary = _Boundary(error=RuntimeError('cannot open ' + HOME + '/state.json'))
     ctx, _, _ = _context({}, boundary=boundary)

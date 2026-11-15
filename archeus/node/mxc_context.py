@@ -138,4 +138,4 @@ class MxcIsolationContext(IsolationContext):
                 authority.children.pop((rec.execution_id, request.process_seq), None)
             if isinstance(err, IsolationUnavailable):
                 raise _refused(err)
-            raise base.SpawnFailed('isolation: launch_failed (%s)' % err)
+            raise base.SpawnFailed('isolation: launch_failed (%s)' % type(err).__name__)
