@@ -5,13 +5,9 @@ echo (1096-1108), `run_check`'s finite-timeout and argv contract (1390-1431), `_
 (2543-2550). Every OS seam is faked in-process: `subprocess.Popen` records its arguments and never
 starts anything; no pipe, socket or container is opened; paths live under tmp_path.
 
-Strict xfails name the source line and the premise they break:
-- run_check (local.py:1417) hands any timeout to Popen.wait: NaN, inf and True are not refused,
-  although attest._finite refuses them (the house rule, used at local.py:294 and 659).
-- _stream (local.py:2313-2347) starts the child before it checks the timeout that arms its kill
-  timer, so a non-finite timeout starts a child with no deadline. No current caller passes one.
-- run_check (local.py:1412) catches OSError only: an argv holding a NUL byte makes Popen raise
-  ValueError, which escapes instead of coming back as the `error` the docstring promises.
+run_check refuses a timeout that attest._finite refuses before any child starts; an argv
+holding a NUL byte comes back as the `error` result; _stream refuses a non-finite timeout
+before it starts git.
 """
 
 import json
@@ -125,10 +121,6 @@ def test_run_check_keeps_output_bytes_exactly_as_written(spawn, tmp_path):
     assert r['output'] == raw and r['output_bytes'] == len(raw)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/local.py:1417 run_check passes an unchecked timeout to child.wait: NaN, inf "
-    "and True reach Popen and the wait (CPython turns NaN/inf into ValueError/OverflowError "
-    "there, after the child is started); attest._finite refuses them, as local.py:294 and 659 do"))
 @pytest.mark.parametrize('timeout', [float('nan'), float('inf'), True], ids=['nan', 'inf', 'true'])
 def test_run_check_refuses_a_non_finite_or_bool_timeout_before_spawning(spawn, tmp_path, timeout):
     try:
@@ -139,10 +131,6 @@ def test_run_check_refuses_a_non_finite_or_bool_timeout_before_spawning(spawn, t
     assert spawn.calls == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/local.py:1412 run_check catches OSError only: an argv with a NUL byte makes "
-    "Popen raise ValueError (CPython), which escapes instead of the `error` the docstring at "
-    "1391-1394 promises for a command that could not run; argv_of keeps NUL in arguments"))
 def test_run_check_reports_a_nul_in_argv_as_a_run_error(spawn, monkeypatch, tmp_path):
     def refuse(argv, **kw):
         raise ValueError('embedded null byte')
@@ -169,10 +157,6 @@ class _Stop(Exception):
     pass
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/local.py:2313 and 2347 _stream starts the child before threading.Timer takes "
-    "its timeout; a NaN or inf timeout starts git with no deadline (Timer's thread dies on the "
-    "bad wait), and nothing refuses it first. No current caller passes one (latent)"))
 @pytest.mark.parametrize('timeout', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_store_stream_refuses_a_non_finite_timeout_before_starting_git(monkeypatch, tmp_path,
                                                                        timeout):
