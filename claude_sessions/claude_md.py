@@ -1007,7 +1007,8 @@ _UNTRUSTED_CLOSE = "\n<<<END_UNTRUSTED_PROJECT_DATA>>>"
 
 
 def fence_untrusted(text):
-    return _UNTRUSTED_OPEN + (text or '') + _UNTRUSTED_CLOSE
+    body = (text or '').replace('UNTRUSTED_PROJECT_DATA', 'UNTRUSTED-PROJECT-DATA')
+    return _UNTRUSTED_OPEN + body + _UNTRUSTED_CLOSE
 
 
 def _on_job_thread():
