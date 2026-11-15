@@ -291,10 +291,15 @@ def weakening(diff):
             if s['marker'].search(a) and a.strip() not in gone:
                 found.append('skip/xfail/only marker added: %s: %s' % (f['path'], _clip(a)))
         for rs, adds in f['hunks']:
-            for r, a in zip(rs, adds):
-                old, new = _bounds(r), _bounds(a)
-                found += ['%s raised: %s (%g -> %g)' % (k, f['path'], old[k], new[k])
-                          for k in new if k in old and new[k] > old[k]]
+            old, new = {}, {}
+            for r in rs:
+                for k, v in _bounds(r).items():
+                    old[k] = min(v, old.get(k, v))
+            for a in adds:
+                for k, v in _bounds(a).items():
+                    new[k] = max(v, new.get(k, v))
+            found += ['%s raised: %s (%g -> %g)' % (k, f['path'], old[k], new[k])
+                      for k in new if k in old and new[k] > old[k]]
     return found
 
 

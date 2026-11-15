@@ -32,8 +32,8 @@ def test_the_review_prompt_projects_the_agent_claim_and_caps_it_after(core, monk
     text = seen[0]['prompt']
     (line,) = [x for x in text.split('\n') if 'CLAIM by the agent' in x]
     assert home not in text and 'Review-Live' not in text
-    assert line.split(': ', 1)[1].startswith('x' * 440 + ' read its home/settings.json')
-    assert len(line.split(': ', 1)[1]) == 500, 'the cap applies to the projected text'
+    assert line.split(': ', 1)[1].startswith('"' + 'x' * 440 + ' read its home/settings.json')
+    assert len(line.split(': ', 1)[1]) == 502, 'the cap applies to the projected text, then quotes'
     with db.read() as conn:
         assert any(r.entity.summary == claim for r in rows.where(conn, entities.Execution)), \
             'the stored summary stays raw'
@@ -52,7 +52,7 @@ def test_the_review_prompt_cap_never_leaves_a_prefix_of_a_home(core, tmp_path):
         m = rows.get(conn, entities.Mission, mid).entity
         text = reviewer.prompt(conn, m, None, resources.bound_homes(conn, db.writer.live))
     (line,) = [x for x in text.splitlines() if 'CLAIM by the agent' in x]
-    assert 'Review-Cut' not in text and line.endswith(' its home')
+    assert 'Review-Cut' not in text and line.endswith(' its home"')
 
 
 def _describe(db, tmp_path, items, live):
