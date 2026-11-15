@@ -143,14 +143,15 @@ def norm_package(name):
 
 
 def _requirement(line, manifest):
-    line = redact(line.split('#', 1)[0].strip())
+    line = line.split('#', 1)[0].strip()
     if not line or line.startswith('-') or re.match(r'[A-Za-z][A-Za-z0-9+.-]*://|[A-Za-z]:[\\/]|[./\\]', line):
         return None
     m = _REQ_NAME.match(line)
     if not m:
         return None
     spec = m.group(3).split(';', 1)[0].strip()
-    return {'name': norm_package(m.group(1)), 'spec': spec, 'manifest': manifest}
+    # only the spec: the sk- rule has no left word edge, so a name like flask-sqlalchemy would be mangled
+    return {'name': norm_package(m.group(1)), 'spec': redact(spec), 'manifest': manifest}
 
 
 def _pyproject(text):
