@@ -2,12 +2,11 @@
 on 1 MB inputs, and the HTTP server's request framing and answers, called directly with
 fake files and handlers. No socket, no process, no real home.
 
-Passing probes pin edge behaviour that is correct. Strict xfails name three source
-defects: redact.py:37 (a key split by a newline keeps its tail), redact.py:69-80 (a bare
-`key=` query value is not masked) and server.py:393 (a Content-Length of more than 4300
-digits raises ValueError on Python 3.11+ and 3.10.7+, so the request gets a 400 instead
-of a 413). This interpreter (3.10.6) has no digit limit, so the third is run against a
-shim of CPython's limit.
+Passing probes pin edge behaviour that is correct. One strict xfail names a source
+defect: redact.py:37 (a key split by a newline keeps its tail). The bare `key=` query
+value and a Content-Length of more than 4300 digits (server.py:393, a ValueError where
+a 413 is meant) are fixed. This interpreter (3.10.6) has no digit limit, so the
+Content-Length probe is run against a shim of CPython's limit.
 """
 
 import builtins
@@ -116,10 +115,13 @@ def test_a_key_split_by_a_newline_loses_its_tail():
     assert 'Q' * 16 not in out
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/redact.py:69-80 the keyed names have no bare '
-                   '`key`, so an `&key=<value>` query value is not masked')
 def test_a_bare_key_query_parameter_is_masked():
     assert MARK not in redact('https://host.example/a?x=1&key=' + SECRET)
+
+
+def test_a_task_key_outside_a_query_string_is_left_alone():
+    assert redact_json({'key': 'T-12', 'title': 'Do it'}) == {'key': 'T-12', 'title': 'Do it'}
+    assert redact('{"key": "T-12"}') == '{"key": "T-12"}'
 
 
 class _RFile:
@@ -204,10 +206,6 @@ def test_a_content_length_of_4000_digits_is_413_and_its_body_is_not_read(monkeyp
     assert calls == [] and h._unread
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/api/server.py:393 int() of a Content-Length over '
-                   '4300 digits raises ValueError on Python 3.11+ and 3.10.7+; _serve (server.py:'
-                   '423) answers it 400 with the ValueError text, before the Host check and with '
-                   'the body unread, where a 413 payload_too_large is meant (server.py:447-448)')
 def test_a_content_length_of_5000_digits_is_413(monkeypatch, cpython_digit_limit):
     h, calls = _serve(monkeypatch, _auth([('Content-Length', '9' * 5000)]))
     assert (h.answers[0][0], h.answers[0][1]['error']) == (413, 'payload_too_large')
