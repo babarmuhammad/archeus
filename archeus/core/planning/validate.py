@@ -186,10 +186,11 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
     keys = [t.get('key') for t in tasks]
     if any(not (isinstance(k, str) and k.strip()) for k in keys):
         out.append('every task has a label')
-    dup = sorted({k for k in keys if keys.count(k) > 1})
+    names = [k for k in keys if isinstance(k, str)]
+    dup = sorted({k for k in names if names.count(k) > 1})
     if dup:
         out.append('task labels repeat: %s' % ', '.join(map(str, dup)))
-    known = set(keys)
+    known = names
     for t in tasks:
         k = t.get('key')
         for d in t.get('depends_on', ()):
@@ -226,7 +227,7 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
                 out.append('task %s is a human task, so its acceptance is human' % k)
         elif not checks:
             out.append('task %s has no acceptance criterion' % k)
-    if not dup and not any('depends on' in p for p in out):
+    if not dup and len(names) == len(keys) and not any('depends on' in p for p in out):
         cycle = find_cycle(tasks)
         if cycle:
             out.append('the dependencies form a cycle: %s' % ' -> '.join(cycle))
