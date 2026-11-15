@@ -263,18 +263,12 @@ def test_testfilter_round_trips_a_non_ascii_command(monkeypatch, capsys):
     assert 'tests/café/' in cmd
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "testfilter_hook.py:36 json.load(sys.stdin) rejects a UTF-8 BOM, so the filter is "
-    "silently skipped and the full test output enters context"))
 def test_testfilter_rewrites_a_bom_prefixed_command(monkeypatch, capsys):
     _utf8(monkeypatch, BOM + _bash('python -m pytest tests/a'))
     assert testfilter_hook.main() == 0
     assert 'updatedInput' in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "testfilter_hook.py:36 reads stdin in the locale codepage (cp1252 on Windows): the "
-    "rewritten command runs a mangled path"))
 def test_testfilter_keeps_a_non_ascii_path_intact_from_a_cp1252_stream(monkeypatch, capsys):
     _cp1252(monkeypatch, _bash('python -m pytest tests/café/'))
     assert testfilter_hook.main() == 0

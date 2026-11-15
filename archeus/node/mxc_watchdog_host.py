@@ -82,12 +82,15 @@ class WatchdogHost:
                 'rejected': dict(self.rejected), 'sentinel': self.sentinel,
                 'core_stop': self.core_stop}
 
-    def _advance(self):
+    def _read_channel(self):
         try:
             for message in self.channel.read():
                 getattr(self, '_' + message['kind'])(message)
         except Exception as err:
             self.fault = 'channel read failed: %s' % type(err).__name__
+
+    def _advance(self):
+        self._read_channel()
         if self.dog is not None and self.dog.state is mxc_watchdog.ARMED:
             self.dog.tick()
             return
@@ -97,6 +100,10 @@ class WatchdogHost:
             self.fault = 'core read failed: %s' % type(err).__name__
             return
         self.core_gone = alive is False
+        if self.core_gone:
+            self._read_channel()
+            if self.dog is not None and self.dog.state is mxc_watchdog.ARMED:
+                self.core_gone = False
 
     def _beat(self, message):
         if self.dog is not None and message['sent_at'] >= self.dog.armed_at:

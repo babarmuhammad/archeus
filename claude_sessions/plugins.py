@@ -410,7 +410,7 @@ def add_marketplace(source, cfgdir=None):
 
 
 def remove_marketplace(name, cfgdir=None):
-    name = (name or '').strip()
+    name = name.strip() if isinstance(name, str) else ''
     if not _ID.match(name):
         return False, 'not a marketplace name'
     return _cli('mkt_remove', [name], cfgdir=cfgdir)

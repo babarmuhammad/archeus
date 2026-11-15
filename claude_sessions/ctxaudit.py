@@ -45,7 +45,7 @@ def protect_section(md_path, needle):
     Section, not line: a heading and the prose under it are one idea, and a
     fence around half of it protects half of it."""
     try:
-        text = open(md_path, encoding='utf-8', errors='ignore').read()
+        text = open(md_path, encoding='utf-8').read()
     except Exception:
         return False
     if not needle or needle not in text or _c._KEEP_START in text[
@@ -234,7 +234,7 @@ def audit_items(project_path, proj_folder, settings=None):
                     add('hook concise-output (SessionStart)',
                         tokens_estimate(CONCISE))
                 elif cmd:
-                    add(f'hook SessionStart: {cmd[:40]}', None,
+                    add(f'hook SessionStart: {render.clean(cmd)[:40]}', None,
                         warnings=['injection size unknown'])
     except Exception:
         pass
