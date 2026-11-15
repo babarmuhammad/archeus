@@ -106,8 +106,8 @@ MUTATIONS = [
      [I + '::test_the_class_is_set_by_a_user_device_and_a_budget_only_on_a_reported_measure']),
     # ── concurrency over live work (AP-CC) ──
     ('A16', 'the concurrency budget bypassed', [(RT,
-     "        if led[_LEDGER[k]] >= budgets[k]:",
-     "        if k != 'concurrency' and led[_LEDGER[k]] >= budgets[k]:")],
+     "        if v != v or abs(v) == float('inf') or led[_LEDGER[k]] >= v:",
+     "        if k != 'concurrency' and (v != v or abs(v) == float('inf') or led[_LEDGER[k]] >= v):")],
      [U + '::test_a_full_concurrency_budget_refuses_tasks_and_own_calls_alike',
       I + '::test_a_live_task_holds_the_last_slot_against_an_own_call']),
     ('A17', 'own calls in flight not counted', [(RS,

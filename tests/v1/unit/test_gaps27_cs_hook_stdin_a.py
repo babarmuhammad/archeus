@@ -542,9 +542,6 @@ def test_status_read_all_skips_corrupt_files_and_keeps_them(tmp_path):
     assert {p.name for p in d.iterdir()} == {'good.json', 'bom.json', 'junk.json'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "status_hook.py:90 json.load(sys.stdin) rejects a UTF-8 BOM, so the session never shows "
-    "as working"))
 def test_status_writes_state_for_a_bom_prefixed_prompt(tmp_path, monkeypatch):
     _utf8(monkeypatch, BOM + _json({'hook_event_name': 'UserPromptSubmit',
                                     'session_id': 'abc-1'}))
