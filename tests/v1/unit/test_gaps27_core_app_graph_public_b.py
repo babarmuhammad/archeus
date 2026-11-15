@@ -138,19 +138,11 @@ def test_a_deep_non_authored_payload_projects_without_the_interpreter_limit(home
     assert unnest(got['payload']['p'], 5000) == 'its home'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/public.py:16 dict.fromkeys(v) copies a dict's keys raw, so a "
-    "registered home written as a key reaches the public view unscrubbed (the key is never "
-    "passed to scrub_text; homes.py:221 public_value does the same)"))
 def test_a_registered_home_written_as_a_key_is_scrubbed_like_a_value(homes):
     got = public.public_event(envelope('x.unknown', {HOME + '/notes': 'v'}), homes)['payload']
     assert all(HOME not in k and KEY not in k for k in got)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/public.py:14 deepcopy(v) recurses per level, so an authored "
-    "value nested 600 levels deep raises RecursionError (the probe depth; a shallower stored "
-    "value can hit it too), against the depth-safe promise at public.py:8"))
 def test_a_deep_authored_value_is_copied_without_the_interpreter_limit(homes):
     got = public.public_event(envelope('mission.created', {'title': nest(600, 'x')}), homes)
     assert unnest(got['payload']['title'], 600) == 'x'
@@ -158,10 +150,6 @@ def test_a_deep_authored_value_is_copied_without_the_interpreter_limit(homes):
 
 # --- graph.py: a persisted body whose list fields hold the wrong type ------------
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/graph.py:162 `for k in e.depends_on` iterates a string "
-    "character by character, so the task 't1' holds an edge to the task keyed 't' that it "
-    "never named (a dependency field of the wrong type is read as keys)"))
 def test_a_task_whose_dependencies_are_a_string_names_no_other_task(db, actor):
     prj = a_project()
     mid = a_mission(prj.id)
@@ -173,20 +161,12 @@ def test_a_task_whose_dependencies_are_a_string_names_no_other_task(db, actor):
     assert deps == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/graph.py:285 `list(attrs['fallback_from'] or ())` raises "
-    "TypeError on a persisted non-iterable value, so the route decision's node cannot be "
-    "drawn and the graph view fails"))
 def test_a_route_decision_whose_fallback_is_not_a_list_still_has_a_node():
     row = SimpleNamespace(entity=a_route_decision(fallback_from=5))
     n = G.node_of('route_decision', row)
     assert n['kind'] == 'route_decision' and n['attrs']['fallback_from'] == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/graph.py:286-287 `for c in (e.candidates or ())` raises "
-    "TypeError on a persisted non-iterable value, so the route decision's node cannot be "
-    "drawn and the graph view fails"))
 def test_a_route_decision_whose_candidates_are_not_a_list_still_has_a_node():
     row = SimpleNamespace(entity=a_route_decision(candidates=True))
     n = G.node_of('route_decision', row)
