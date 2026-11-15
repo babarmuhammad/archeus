@@ -870,10 +870,14 @@ loop();setTimeout(fit,500);
 </script></body></html>"""
 
 
+def _nonempty_str(v):
+    return isinstance(v, str) and bool(v)
+
+
 def _num(v):
     try:
         return int(v or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
@@ -904,17 +908,19 @@ def build_memory_hierarchy(project_path, proj_folder=None):
     for e in ents:
         repo = e.get('repo') or 'mem'
         module = e.get('module') or repo
+        eid, name = e.get('id'), e.get('name')
+        if not (_nonempty_str(repo) and _nonempty_str(module)
+                and _nonempty_str(eid) and _nonempty_str(name)):
+            continue
+        if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:')):
+            continue
         rid, mid = 'mrepo:' + repo, 'mmod:' + repo + '/' + module
         if rid not in nodes:
             add(rid, label=repo, parent='root:', type='repo', repo=repo)
         if mid not in nodes:
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
-        eid = e.get('id')
-        if not eid or eid == 'root:':
-            continue
-        if e.get('name'):
-            name2id[e['name']] = eid
-        add(eid, label=e.get('name', eid), parent=mid, type=e.get('type', 'concept'),
+        name2id[name] = eid
+        add(eid, label=name, parent=mid, type=e.get('type', 'concept'),
             repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
             rank=_num(e.get('rank')), summary=e.get('summary', ''),
             dim=(not e.get('valid', True)))
@@ -923,7 +929,10 @@ def build_memory_hierarchy(project_path, proj_folder=None):
     for r in rels:
         if not isinstance(r, dict):
             continue
-        a, b = name2id.get(r.get('source')), name2id.get(r.get('target'))
+        src, tgt = r.get('source'), r.get('target')
+        if not (_nonempty_str(src) and _nonempty_str(tgt)):
+            continue
+        a, b = name2id.get(src), name2id.get(tgt)
         if a and b and a != b:
             edges.append({'source': a, 'target': b, 'weight': 1, 'rel': r.get('rel', '')})
 
@@ -971,9 +980,11 @@ def build_memory_hierarchy(project_path, proj_folder=None):
     for nid, n in nodes.items():
         if n.get('parent'):
             kids.setdefault(n['parent'], []).append(nid)
-    def _leaves(nid):
+    def _leaves(nid, seen=frozenset()):
         ch = kids.get(nid)
-        return sum(_leaves(c) for c in ch) if ch else 1
+        if not ch or nid in seen:
+            return 1
+        return sum(_leaves(c, seen | {nid}) for c in ch)
     for nid, n in nodes.items():
         if n['type'] in ('root', 'repo', 'module_group', 'lessons_group', 'agents_group'):
             n['total_files'] = _leaves(nid)
@@ -1079,9 +1090,9 @@ def write_graph_html(graph, project_path, proj_folder=None, memory=None, default
         try:
             d = _store.workdir(base)
             p = os.path.join(d, 'connections-graph.html')
-            with open(p, 'w', encoding='utf-8') as f:
-                f.write(render_html(graph, memory=memory, default_view=default_view))
-            return p
+            html = render_html(graph, memory=memory, default_view=default_view)
+            if _c.write_atomic(p, html):
+                return p
         except Exception:
             continue
     return None

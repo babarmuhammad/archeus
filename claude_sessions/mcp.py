@@ -185,6 +185,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
     if start_tag in tools_doc or end_tag in tools_doc:
         return False   # the body would close or nest its own block
+    if '-->' in mcp_name:
+        return False   # the name would close the marker comment early
     section   = f"{start_tag}\n## MCP: {mcp_name}\n{tools_doc}\n{end_tag}\n"
 
     existing = ''

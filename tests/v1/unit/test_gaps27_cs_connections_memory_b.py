@@ -63,9 +63,6 @@ def _nodes_by_id(graph):
 
 # ── connections.write_graph_html ──────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/connections.py:1082-1083 open(p, "w") truncates '
-                          'the existing graph page before render_html runs, so a failed render empties it')
 def test_a_failed_render_keeps_the_previous_graph_html(proj, monkeypatch):
     """connections.py:1082-1083: open(p, 'w') truncates the file before render_html runs
     inside the write call, so a render or write failure leaves an empty graph page
@@ -99,47 +96,30 @@ def test_a_memory_entity_with_nan_hits_and_rank_is_counted_as_zero(proj):
     assert node['total_files'] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError,
-                   reason='defect: claude_sessions/connections.py:873-877 _num catches only '
-                          'TypeError and ValueError; int(inf) raises OverflowError and aborts '
-                          'build_memory_hierarchy for the whole memory graph')
 def test_an_infinite_rank_does_not_discard_the_memory_graph(proj):
     _write_memory(proj, [_entity(rank=float('inf')), _entity(id='entity:R:m:B', name='B')])
     graph = connections.build_memory_hierarchy(proj)
     assert 'entity:R:m:B' in _nodes_by_id(graph)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/connections.py:916 name2id[e["name"]] is a dict '
-                          'key write, so a list name raises TypeError and the whole memory graph is lost')
 def test_an_entity_with_a_list_name_does_not_discard_the_memory_graph(proj):
     _write_memory(proj, [_entity(name=['A']), _entity(id='entity:R:m:B', name='B')])
     graph = connections.build_memory_hierarchy(proj)
     assert 'entity:R:m:B' in _nodes_by_id(graph)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/connections.py:907 "mrepo:" + repo raises '
-                          'TypeError on a non-string repo and the whole memory graph is lost')
 def test_an_entity_with_a_numeric_repo_does_not_discard_the_memory_graph(proj):
     _write_memory(proj, [_entity(repo=7), _entity(id='entity:R:m:B', name='B', repo='R')])
     graph = connections.build_memory_hierarchy(proj)
     assert 'entity:R:m:B' in _nodes_by_id(graph)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/connections.py:926 name2id.get(r.get("source")) '
-                          'raises TypeError on an unhashable source, discarding the whole memory graph')
 def test_a_relation_with_a_list_source_keeps_the_graph(proj):
     _write_memory(proj, [_entity()], [{'source': ['A'], 'target': 'A', 'rel': 'uses'}])
     graph = connections.build_memory_hierarchy(proj)
     assert 'entity:R:m:A' in _nodes_by_id(graph)
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason='defect: claude_sessions/connections.py:917 and 974-976 an entity id '
-                          'equal to a namespace id (mrepo:R) replaces the repo node, the parent links '
-                          'form a cycle and _leaves recurses without bound')
 def test_an_entity_id_that_collides_with_a_repo_node_id_does_not_loop(proj):
     _write_memory(proj, [_entity(id='mrepo:R', name='A', repo='R', module='m')])
     connections.build_memory_hierarchy(proj)
@@ -182,19 +162,24 @@ def test_the_hook_injects_context_with_a_numeric_budget(recall_world, monkeypatc
 
 
 @pytest.mark.parametrize('budget', ['600', None])
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/recall_hook.py:56 passes a non-numeric '
-                          'memory_budget to recall.py:438 (seed_cost < budget * 0.5), which raises '
-                          'TypeError out of main(); only the __main__ wrapper turns it into exit 0')
 def test_the_hook_main_does_not_raise_on_a_non_numeric_budget(recall_world, monkeypatch, budget):
     _settings(monkeypatch, budget)
     _hook_stdin(monkeypatch, recall_world, 'alpha billing')
     assert recall_hook.main() == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/recall.py:428 (query or "").strip() raises '
-                          'AttributeError for a non-string query instead of returning the empty result')
 def test_retrieve_with_a_non_string_query_returns_empty(recall_world):
     r = recall.retrieve(recall_world, None, 12345, 600, log=False)
     assert r['empty'] is True
+
+
+# ── mcp.update_global_claude_md_mcp: marker names ─────────────────────────────
+
+def test_an_mcp_name_that_closes_the_marker_comment_is_refused(tmp_path, monkeypatch):
+    """mcp.py:184-188: a server name holding '-->' ends the `<!-- MCP:x -->` marker early,
+    so `evil:START -->` shows as plain text in CLAUDE.md. The writer refuses the name."""
+    from claude_sessions import mcp as mcp_mod
+    md = tmp_path / 'CLAUDE.md'
+    monkeypatch.setattr(config, 'global_claude_md_for', lambda cfgdir=None: str(md))
+    assert mcp_mod.update_global_claude_md_mcp('x-->evil', 'DOC') is False
+    assert not md.exists() or '<!-- MCP:x-->' not in md.read_text(encoding='utf-8')
