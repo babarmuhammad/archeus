@@ -9,11 +9,6 @@ flag-like words and non-ASCII query, review and sync-accounts exit codes,
 Not reachable without PyQt6: gui_qt.run_desktop and gui_qt.run_v1 import PyQt6
 at call time and start a QApplication, so they are skipped.
 
-Strict xfail (source defect):
-  claude_sessions/failover.py:192  int(port) has no ValueError guard, so a
-    non-numeric --failover-serve port raises out of main.run instead of
-    refusing like gateway.py:431-434 does.
-
 Every seam that binds a port, starts a TUI or GUI, writes a settings file or
 launches claude is replaced. Settings, choice file and projects folder live under
 tmp_path; HOME and the config-dir variables point there too.
@@ -217,10 +212,6 @@ def test_gateway_refusal_for_an_anthropic_target_never_prints_the_credentials(
     assert daemon == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/failover.py:192 int(port) has no ValueError guard; a non-numeric "
-    "--failover-serve port raises out of main.run, where gateway.py:431-434 refuses "
-    "with exit 1"))
 def test_failover_serve_refuses_a_non_numeric_port_with_exit_one(
         monkeypatch, startup, daemon, capsys):
     _profile(monkeypatch, {'id': 'p1', 'name': 'Prof'})
