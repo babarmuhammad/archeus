@@ -173,16 +173,12 @@ def test_a_lesson_summary_secret_is_redacted_before_injection():
     assert '! Rotate keys:' in text
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/recall.py:271-273 an entity summary "
-                   "is injected without redact(); only lesson lines (recall.py:269) are")
 def test_an_entity_summary_secret_is_redacted_before_injection():
     e = _ent('Cache', f'warms the cache using key {SECRET}')
     text, _t = recall.render_context([(1.0, e)], {'relations': []}, 600)
     assert SECRET not in text
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/recall.py:295 a relation's rel is "
-                   "injected raw, so a newline in it opens a forged line in the prompt")
 def test_a_newline_in_a_relation_label_cannot_open_a_forged_section():
     a, b = _ent('Cache', 'warms it'), _ent('Store', 'keeps rows')
     mem = {'relations': [{'source': 'Cache', 'target': 'Store',
@@ -312,18 +308,12 @@ def test_status_read_all_drops_past_ttl_and_unknown_states(tmp_path):
     assert status_hook.read_all(str(tmp_path / 'claude')) == {'ok': 'idle'}
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/status_hook.py:33-34 a non-string "
-                   "transcript_path raises in os.path.isabs, main() swallows it at :97-98, "
-                   "so the state is dropped instead of falling back to the config dir")
 def test_status_non_string_transcript_path_falls_back_to_the_config_dir(tmp_path, monkeypatch):
     assert _status(monkeypatch, {'hook_event_name': 'UserPromptSubmit', 'session_id': 's1',
                                  'transcript_path': 5}) == 0
     assert (tmp_path / 'claude' / status_hook.DIRNAME / 's1.json').exists()
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/status_hook.py:83 float() of an "
-                   "oversized integer timestamp raises OverflowError, which the except at :87 "
-                   "does not catch; session_menu.py:401 calls read_all unguarded")
 def test_read_all_skips_a_state_whose_timestamp_is_an_oversized_integer(tmp_path):
     d = tmp_path / 'claude' / status_hook.DIRNAME
     d.mkdir(parents=True)
@@ -374,8 +364,6 @@ def test_worklog_is_quiet_without_a_boolean_true_project_toggle(worklog_project,
                           settings_for(worklog_project)) == ''
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/worklog_hook.py:41 bool(proj.get"
-                   "('worklog')) reads the string \"false\" as on; memory_hook is strict")
 def test_worklog_string_false_project_toggle_stays_off(worklog_project, monkeypatch, capsys):
     settings = {'project_defaults': {_enc(worklog_project): {'worklog': 'false'}}}
     assert _session_start(monkeypatch, capsys, worklog_project, settings) == ''
@@ -438,17 +426,11 @@ def test_nudge_is_quiet_without_an_index_file(tmp_path, monkeypatch, capsys):
     assert _nudge(monkeypatch, capsys, str(tmp_path), 'security audit review') == ''
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/agentnudge_hook.py:83 a non-list "
-                   "'agents' value makes suggest() iterate an int and raise from main(), "
-                   "not from the __main__ wrapper; _index (:71) does not check the shape")
 def test_nudge_main_returns_zero_when_index_agents_is_not_a_list(tmp_path, monkeypatch, capsys):
     assert _nudge(monkeypatch, capsys, _nudge_project(tmp_path, {'agents': 5}),
                   'security audit review please') == ''
 
 
-@pytest.mark.xfail(strict=True, reason="claude_sessions/agentnudge_hook.py:67 the index is "
-                   "read as utf-8 without the BOM tolerance the stdin reader has, so a "
-                   "BOM-prefixed index silently disables the nudge")
 def test_nudge_reads_an_index_saved_with_a_utf8_bom(tmp_path, monkeypatch, capsys):
     index = {'agents': [{'name': 'sec-reviewer', 'keywords': ['security', 'audit', 'review']}]}
     cwd = _nudge_project(tmp_path, BOM + json.dumps(index).encode('utf-8'))
