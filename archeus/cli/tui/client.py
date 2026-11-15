@@ -8,6 +8,7 @@ the port the discovery file names, and the token goes nowhere else.
 import http.client
 import io
 import json
+import re
 import socket
 import threading
 import time
@@ -22,12 +23,14 @@ OPENED = ' opened'
 TIMEOUT_S = 10
 #: longer than Core's heartbeat (15 s), so a quiet stream is not a lost one
 STREAM_TIMEOUT_S = 45
+#: ASCII digits only: int() would also take '-1', '1_000' and non-ASCII digits
+_DECIMAL = re.compile('[0-9]+')
 
 
 def _body(r):
     try:
         return json.loads(r.read() or b'null')
-    except (ValueError, OSError, http.client.HTTPException) as e:
+    except (ValueError, RecursionError, OSError, http.client.HTTPException) as e:
         raise CoreError(0, 'network', {'why': type(e).__name__}) from None
 
 
@@ -123,13 +126,15 @@ _DEADLINE_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), 
 def _error(e, deadline=None, clock=None):
     try:
         body = json.loads(e.read() or b'{}')
-    except ValueError:
+    except (ValueError, RecursionError):
         body = {}
     if not isinstance(body, dict):
         body = {}
     if deadline is not None and (clock or time.monotonic)() >= deadline:
         raise TimeoutError('Core request deadline')
-    return CoreError(e.code, body.get('error') or 'http_%d' % e.code, body.get('detail'))
+    error, detail = body.get('error'), body.get('detail')
+    return CoreError(e.code, error if isinstance(error, str) and error else 'http_%d' % e.code,
+                     detail if isinstance(detail, dict) else {})
 
 
 class Core:
@@ -169,7 +174,7 @@ class Core:
             return opener.open(req, timeout=timeout)
         except urllib.error.HTTPError as e:
             raise _error(e, deadline, clock) from None
-        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:
             raise CoreError(0, 'network', {'why': type(e).__name__}) from None
 
     def get(self, path, timeout=TIMEOUT_S, *, deadline=None, clock=None):
@@ -185,6 +190,8 @@ class Core:
             if deadline is not None and clock() >= deadline:
                 raise TimeoutError('Core request deadline')
             try:
+                if seq and not _DECIMAL.fullmatch(seq):
+                    raise ValueError(seq)
                 seq = int(seq) if seq else None
             except ValueError:
                 raise CoreError(0, 'network', {'why': 'ValueError'}) from None
@@ -203,8 +210,10 @@ class Core:
         with self._open('GET', STREAM_PATH, headers=headers, timeout=STREAM_TIMEOUT_S) as r:
             yield {'event': OPENED}            # the stream answered 200, before any frame
             frame, seen, comment, data = {'event': 'message'}, False, False, []
-            for raw in r:
+            for n, raw in enumerate(r):
                 line = raw.decode('utf-8', 'replace').rstrip('\r\n')
+                if n == 0:
+                    line = line.removeprefix(chr(0xfeff))
                 if line:
                     if line.startswith(':'):
                         comment = True
@@ -272,7 +281,7 @@ class Stream(threading.Thread):
                 if e.status == 410:
                     last = None
                     self.out.put(('signal', 'resync'))
-            except (OSError, socket.timeout, ValueError, http.client.HTTPException):
+            except (OSError, socket.timeout, ValueError, RecursionError, http.client.HTTPException):
                 pass
             if self._halt.is_set():
                 return
