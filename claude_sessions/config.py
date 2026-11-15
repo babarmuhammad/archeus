@@ -666,14 +666,20 @@ def _stored_port(raw):
         return None
 
 
+def _usable_port(raw):
+    """A stored port that can bind, or None. bool is an int in Python, so True
+    is refused explicitly."""
+    port = None if isinstance(raw, bool) else _stored_port(raw)
+    return port if port is not None and 0 < port < 65535 else None
+
+
 def gateway_port_of(prof):
     """A profile's gateway binds the port after its failover proxy. Derived
     rather than stored: two numbers for one allocation is two things to keep in
     step, and nothing may ever choose them independently."""
-    raw = prof.get('port')
-    port = None if isinstance(raw, bool) else _stored_port(raw)
     # the gateway takes port + 1, so the stored port must leave room for it
-    if port is None or not 0 < port < 65535:
+    port = _usable_port(prof.get('port'))
+    if port is None:
         port = PROFILE_PORT_BASE
     return port + 1
 
@@ -714,9 +720,17 @@ def launch_defaults(enc=''):
     honouring it there is safe where honouring the model is not.
     """
     s = load_settings()
-    proj = (s.get('project_defaults') or {}).get(enc or '') or {}
+    proj = _project_defaults(s).get(enc or '') or {}
     model = s.get('default_model', '')
-    return model, effective_perm(proj.get('permission', s.get('default_permission', '')), model)
+    perm = proj.get('permission', s.get('default_permission', ''))
+    if not isinstance(perm, str):
+        perm = _DEFAULT_SETTINGS['default_permission']
+    return model, effective_perm(perm, model)
+
+
+def _project_defaults(s):
+    pd = s.get('project_defaults')
+    return pd if isinstance(pd, dict) else {}
 
 
 def hidden_projects(s=None):
@@ -725,7 +739,7 @@ def hidden_projects(s=None):
     A view flag on the project defaults already keyed by encoded name — nothing
     on disk moves, so a hidden project's sessions stay exactly where Claude Code
     put them and un-hiding is free."""
-    pd = (s or load_settings()).get('project_defaults') or {}
+    pd = _project_defaults(load_settings() if s is None else s)
     return {enc for enc, d in pd.items() if isinstance(d, dict) and d.get('hidden')}
 
 
@@ -1022,7 +1036,7 @@ def find_editor():
     """Best available text editor. Settings override first, then a per-platform
     table."""
     override = load_settings().get('editor', '')
-    if override and os.path.exists(override):
+    if isinstance(override, str) and override and os.path.exists(override):
         return override
     for exe in _editor_candidates():
         if exe and os.path.exists(exe):
@@ -1422,7 +1436,8 @@ def otel_env(s=None):
     Pure mapping, no I/O — same contract as provider_env, so tests can call it.
     """
     s = load_settings() if s is None else s
-    endpoint = (s.get('otel_endpoint') or '').strip()
+    endpoint = s.get('otel_endpoint')
+    endpoint = endpoint.strip() if isinstance(endpoint, str) else ''
     if not s.get('otel_enabled') or not endpoint:
         return {}
     proto = (s.get('otel_protocol') or 'http/protobuf').strip()
@@ -1499,7 +1514,8 @@ def provider_env(prof, model=None):
     # ensure_running already governs launch failure.
     _url = provider_upstream(prof)
     if failover_models_of(prof):
-        _url = 'http://127.0.0.1:%d' % int(prof.get('port') or PROFILE_PORT_BASE)
+        _port = _usable_port(prof.get('port'))
+        _url = 'http://127.0.0.1:%d' % (_port or PROFILE_PORT_BASE)
     env = {
         'ANTHROPIC_BASE_URL': _url,
         'ANTHROPIC_AUTH_TOKEN': prof.get('api_key') or '',

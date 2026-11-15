@@ -4,10 +4,10 @@ Every root sits under tmp_path; HOME, USERPROFILE and CLAUDE_CONFIG_DIR are
 monkeypatched there, and config.settings_file / config.config_dir are pointed
 at the temp home. No subprocess, no network, no real account directory.
 
-Strict xfails are real defects. Each failing call is caught by _outcome() and
-asserted on its own line, so --runxfail shows the defect at the assert.
+Each call is caught by _outcome() and asserted on its own line, so a regression
+shows the defect at the assert.
 
-Strict xfails (defect, FIXED = no):
+Defects fixed in config.py (were strict xfails):
   X1 config.py:1425  otel_env calls .strip() on a non-string otel_endpoint -> AttributeError
   X2 config.py:1502  provider_env int(port) on a hand-edited 'abc' port -> ValueError
   X3 config.py:1502  provider_env writes a negative failover port into ANTHROPIC_BASE_URL
@@ -80,16 +80,12 @@ def _write_settings(home, obj):
 
 # ── defects (strict xfail) ───────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:1425 otel_env calls .strip() on a '
-                   'hand-edited non-string otel_endpoint, so AttributeError reaches the caller')
 def test_otel_env_survives_a_non_string_endpoint(home):
     out = _outcome(config.otel_env, {'otel_enabled': True, 'otel_endpoint': 5})
     assert not isinstance(out, Exception), repr(out)
     assert out == {}
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:1502 provider_env int()s a '
-                   'hand-edited port with no guard; provider_env claims to be pure and not raising')
 def test_provider_env_survives_a_non_numeric_failover_port(home):
     prof = {'model': 'm', 'base_url': 'https://p.invalid/v1', 'api_key': FAKE,
             'failover_models': ['m2'], 'port': 'abc'}
@@ -97,8 +93,6 @@ def test_provider_env_survives_a_non_numeric_failover_port(home):
     assert not isinstance(out, Exception), repr(out)
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:1502 provider_env takes a negative '
-                   'stored port as-is; gateway_port_of at config.py:674 rejects the same range')
 def test_provider_env_failover_url_has_a_valid_port(home):
     prof = {'model': 'm', 'base_url': 'https://p.invalid/v1', 'api_key': FAKE,
             'failover_models': ['m2'], 'port': -5}
@@ -108,31 +102,23 @@ def test_provider_env_failover_url_has_a_valid_port(home):
     assert 1 <= port <= 65535, out['ANTHROPIC_BASE_URL']
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:728 hidden_projects(s) uses '
-                   '`s or load_settings()`, so an explicit empty dict reads the global file')
 def test_hidden_projects_empty_dict_does_not_read_the_disk(home):
     _write_settings(home, {'project_defaults': {'enc1': {'hidden': True}}})
     assert config.hidden_projects({}) == set()
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:728 hidden_projects() calls .items() on '
-                   'a hand-edited non-dict project_defaults list')
 def test_hidden_projects_survives_a_non_dict_project_defaults(home):
     _write_settings(home, {'project_defaults': [1]})
     out = _outcome(config.hidden_projects)
     assert not isinstance(out, Exception), repr(out)
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:717 launch_defaults calls .get() on a '
-                   'hand-edited non-dict project_defaults list')
 def test_launch_defaults_survives_a_non_dict_project_defaults(home):
     _write_settings(home, {'project_defaults': [1]})
     out = _outcome(config.launch_defaults, 'enc1')
     assert not isinstance(out, Exception), repr(out)
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:696-699 effective_perm passes a '
-                   'non-string default_permission through, and launch_defaults returns it to argv')
 def test_launch_defaults_permission_is_a_string(home):
     _write_settings(home, {'default_permission': 5})
     out = _outcome(config.launch_defaults, '')
@@ -140,8 +126,6 @@ def test_launch_defaults_permission_is_a_string(home):
     assert isinstance(out[1], str), repr(out[1])
 
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/config.py:1024 find_editor passes a non-string '
-                   'editor setting to os.path.exists, which raises TypeError')
 def test_find_editor_survives_a_non_string_override(home):
     _write_settings(home, {'editor': ['x']})
     out = _outcome(config.find_editor)
