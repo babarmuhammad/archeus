@@ -202,6 +202,16 @@ def _cache_file():
     return os.path.join(_c.config_dir, 'archeus-repostate.json')
 
 
+def _recent(at, max_age):
+    """A cache stamp no newer than now and younger than max_age. A future, infinite
+    or non-numeric stamp is stale, never fresh."""
+    try:
+        age = time.time() - at
+    except (TypeError, OverflowError):
+        return False
+    return 0 <= age < max_age
+
+
 def _usable(part, v):
     """A hand-edited or torn entry is a miss: no numeric timestamp, or a roots
     list that does not hold only paths."""
@@ -293,7 +303,7 @@ def state(repo, max_age=STATE_TTL, refresh=True):
     hit = (cache.get('repos') or {}).get(key)
     stamp = _index_stamp(repo)
     fresh = (isinstance(hit, dict) and hit.get('idx') == stamp
-             and time.time() - (hit.get('at') or 0) < max_age)
+             and _recent(hit.get('at'), max_age))
     if not fresh and refresh:
         f = _fields(repo)
         if f is not None:
@@ -334,7 +344,7 @@ def summary(root, max_age=LIST_TTL, refresh=False):
     key = os.path.normcase(os.path.abspath(root))
     cache = _load_cache()
     hit = (cache.get('roots') or {}).get(key)
-    if isinstance(hit, dict) and time.time() - (hit.get('at') or 0) < max_age:
+    if isinstance(hit, dict) and _recent(hit.get('at'), max_age):
         paths = hit.get('list') or []
     else:
         paths = find_git_repos(root)
