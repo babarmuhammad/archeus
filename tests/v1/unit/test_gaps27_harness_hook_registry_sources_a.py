@@ -131,9 +131,6 @@ def test_a_halt_reason_reaches_stdout_as_escaped_json(hook_home, monkeypatch, ca
     assert json.loads(out)['stopReason'] == reason
 
 
-@pytest.mark.xfail(strict=True, reason="hook.py:91 and 249: a deny's reason goes to stderr "
-                   "raw, so ESC and other control bytes from Core's reason reach the user's "
-                   "terminal; the halt path escapes the same text through json.dumps")
 def test_a_deny_reason_reaches_stderr_without_terminal_control_bytes(hook_home, monkeypatch,
                                                                      capsys):
     _core_answer(hook_home, monkeypatch, {'decision': 'deny', 'reason': 'denied\x1b[2J'})
@@ -162,9 +159,6 @@ def test_fake_turns_of_an_empty_session_and_a_folder_named_like_one(archeus_home
     assert fake.locate('x', '', '') is None
 
 
-@pytest.mark.xfail(strict=True, reason="sessions.py:81 FakeSessions.path joins the ref with no "
-                   "check, so '../../secret' locates a .jsonl outside its own folder; the fake "
-                   "is the judge's session double and a real ref must not escape it")
 def test_fake_locate_never_reads_outside_its_own_folder(archeus_home):
     os.makedirs(os.path.join(str(archeus_home), 'fake_sessions', 'f-trav'))
     with open(os.path.join(str(archeus_home), 'secret.jsonl'), 'w', encoding='utf-8') as f:
@@ -172,15 +166,10 @@ def test_fake_locate_never_reads_outside_its_own_folder(archeus_home):
     assert FakeSessions('f-trav').locate('../../secret', '', '') is None
 
 
-@pytest.mark.xfail(strict=True, reason="sessions.py:156 os.path.basename raises TypeError for a "
-                   "ref that is not text; locate's answer for a ref it cannot take is None")
 def test_claude_code_locate_answers_none_for_a_ref_that_is_not_text(tmp_path):
     assert ClaudeCodeSessions().locate(5, str(tmp_path / 'cfg'), str(tmp_path / 'work')) is None
 
 
-@pytest.mark.xfail(strict=True, reason="sessions.py:162-163 ClaudeCodeSessions.locate follows a "
-                   "projects/<enc> link to a folder outside the harness home (store.project_folder "
-                   "checks only the name); a link outside the home is not that home's session")
 def test_claude_code_locate_does_not_follow_a_project_link_out_of_the_home(tmp_path):
     home, cwd, outside = tmp_path / 'cfg', tmp_path / 'work', tmp_path / 'outside'
     for d in (home / 'projects', cwd, outside):
@@ -291,9 +280,6 @@ def test_take_records_only_the_account_home_it_is_given(tmp_path):
     assert hooks(b) == ['PreToolUse: b-only.sh']
 
 
-@pytest.mark.xfail(strict=True, reason="sources.py:204 plugin_dir iterates a plugin entry with no "
-                   "list check, so an entry that is an integer raises TypeError out of plugin_dir "
-                   "and take; the list-entry cases are covered, this shape is not")
 def test_plugin_dir_answers_none_for_a_plugin_entry_that_is_not_a_list(tmp_path):
     home = tmp_path / 'acct'
     (home / 'plugins').mkdir(parents=True)
@@ -302,9 +288,6 @@ def test_plugin_dir_answers_none_for_a_plugin_entry_that_is_not_a_list(tmp_path)
     assert sources.plugin_dir(str(home), 'pl@m') is None
 
 
-@pytest.mark.xfail(strict=True, reason="sources.py:418 mcp_config calls .get on mcpServers with no "
-                   "object check (_mcp_names makes one), so a non-object mcpServers in "
-                   ".claude.json raises AttributeError when the --mcp-config file is built")
 def test_mcp_config_answers_empty_when_mcp_servers_is_not_an_object(tmp_path):
     home, work = tmp_path / 'acct', tmp_path / 'work'
     home.mkdir()
@@ -314,10 +297,6 @@ def test_mcp_config_answers_empty_when_mcp_servers_is_not_an_object(tmp_path):
                               [{'owner': 'account', 'name': 'gh'}]) == {'mcpServers': {}}
 
 
-@pytest.mark.xfail(strict=True, reason="sources.py:378 os.listdir of skills/synced is not guarded "
-                   "(every other skills read is), so a synced folder that cannot be listed raises "
-                   "OSError out of take; the existing synced cases are a file or non-directory "
-                   "entries, not an unlistable folder")
 def test_take_survives_a_skills_synced_folder_it_cannot_list(tmp_path, monkeypatch):
     home, work = tmp_path / 'acct', tmp_path / 'work'
     synced = home / 'skills' / 'synced'
