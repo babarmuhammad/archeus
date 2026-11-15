@@ -391,18 +391,15 @@ def test_spy_sees_the_in_home_rollout_path(home, tmp_path):
 
 # --- launch argv: codex.py:281-330 --------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/codex.py:297 and codex.py:299 '
-                          'put the session id into argv unvalidated, so an '
-                          'option-shaped id reaches codex as an option; '
-                          'codex.py:612-620 validates the same kind of value at '
-                          'the sink for mcp remove')
 def test_launch_argv_option_shaped_session_id_is_not_an_option():
     """A session id that starts with a dash is an option to the codex binary.
     codex.py:612-620 refuses option-shaped names at the sink ("the argv-list
     form stops a shell, and this stops the name being an option"), and the
     resume id deserves the same. The probe expects '--help' not to appear."""
-    args = codex.launch_argv('codex', 'resume:--help', {}, None)
+    try:
+        args = codex.launch_argv('codex', 'resume:--help', {}, None)
+    except RuntimeError:
+        return
     assert '--help' not in args
 
 

@@ -7,6 +7,7 @@ the old split between ⇧M (memory-map) and n→m (semantic build) that users
 conflated.
 """
 
+import math
 import os
 
 from . import memory
@@ -102,10 +103,18 @@ def hub_screen(project_path, proj_folder, project_name):
         gen = str(mem.get('generated_at') or '')
 
         frame = [render.header('ARCHEUS', render.clean(project_name), 'MEMORY'), '']
+        relations = mem.get('relations')
+        if not isinstance(relations, list):
+            relations = []
+        module_edges = mem.get('module_edges')
+        if not isinstance(module_edges, list):
+            module_edges = []
+        auto_at = mem.get('auto_updated')
+        auto_at = auto_at[:16] if isinstance(auto_at, str) else 'unknown'
         if st['entities']:
             frame.append(f"  {C_OK}● {len(st['entities'])} entities{C_RESET}"
-                         f"  {C_DIM}· {len(mem.get('relations', []))} relations"
-                         f" · {len(mem.get('module_edges', []))} module links"
+                         f"  {C_DIM}· {len(relations)} relations"
+                         f" · {len(module_edges)} module links"
                          f" · built {gen[:10] or '?'}{C_RESET}")
         else:
             frame.append(f"  {C_WARN}● no memory yet{C_RESET}  "
@@ -123,7 +132,7 @@ def hub_screen(project_path, proj_folder, project_name):
                          f"  {C_DIM}(the next cycle takes them, or press b now){C_RESET}")
         if mem.get('last_cost_usd'):
             cost = mem['last_cost_usd']
-            cost_txt = f"${cost:.3f}" if isinstance(cost, (int, float)) else 'cost unknown'
+            cost_txt = f"${cost:.3f}" if isinstance(cost, (int, float)) and math.isfinite(cost) else 'cost unknown'
             frame.append(f"  {C_DIM}● last cycle: {mem.get('last_extracted', 0)} module(s), "
                          f"{cost_txt}{C_RESET}")
         frame += ['', render.hline(), '',
@@ -140,7 +149,7 @@ def hub_screen(project_path, proj_folder, project_name):
                   # so there was no way to see or set it from here at all
                   f"  {C_DIM}Keep updated in the background:{C_RESET} "
                   + (f"{C_OK}on{C_RESET}" if st['auto_on'] else f"{C_DIM}off{C_RESET}")
-                  + (f"  {C_DIM}(last run {mem.get('auto_updated', '')[:16]}){C_RESET}"
+                  + (f"  {C_DIM}(last run {auto_at}){C_RESET}"
                      if st['auto_on'] and mem.get('auto_updated') else ''),
                   '', render.hline(), '',
                   render.hint_keys([('b', 'build/refresh'), ('a', 'ask project'),
@@ -230,9 +239,13 @@ def hub_screen(project_path, proj_folder, project_name):
 # install below therefore fans out across accounts.
 
 def _project_entry(s, enc):
-    pd = s.get('project_defaults') or {}
+    pd = s.get('project_defaults')
+    if not isinstance(pd, dict):
+        pd = {}
     s['project_defaults'] = pd
-    entry = pd.get(enc) or {}
+    entry = pd.get(enc)
+    if not isinstance(entry, dict):
+        entry = {}
     pd[enc] = entry
     return entry
 

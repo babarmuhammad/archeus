@@ -354,13 +354,14 @@ def test_claude_resume_with_a_plain_id_still_builds_argv(monkeypatch, tmp_path):
     assert '--fork-session' in args
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='defect: claude_sessions/codex.py:324-326 id unchecked; launch.py:95-99 returns before the plain-id check at launch.py:126-131')
 def test_codex_resume_with_a_dash_id_is_not_passed_as_an_option(monkeypatch, tmp_path):
     """codex.py:324-326 appends the id after 'resume' with no check. launch.py:95-99
     returns the codex argv before the plain-id check at launch.py:126-131 ever runs, so
     an id of '--all' reaches the codex command line as a flag."""
     no_process(monkeypatch)
 
-    argv = codex.launch_argv('C:/fake/codex.exe', 'resume:--all', {}, str(tmp_path))
-
+    try:
+        argv = codex.launch_argv('C:/fake/codex.exe', 'resume:--all', {}, str(tmp_path))
+    except RuntimeError:
+        return
     assert not argv[2].startswith('-'), argv
