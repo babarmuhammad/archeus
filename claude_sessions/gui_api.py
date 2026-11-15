@@ -1759,7 +1759,9 @@ def api_hooks_purge(q, body):
     for _name, cfgdir in _hook_targets(hooks, body):
         d = hooks._load(cfgdir)
         for key in hooks.HOOK_STATE_KEYS:
-            for event in list((d.get(key) or {})):
+            for event in list(hooks._obj(d, key)):
+                if not hooks._holds(d, event, key):
+                    continue
                 block = d[key][event]
                 keep = [e for e in block
                         if not any(hooks._is_broken(c) for c in hooks._entry_commands(e))]

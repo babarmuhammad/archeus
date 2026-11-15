@@ -513,8 +513,8 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                         text = f.read()
                     if exec_model:
                         text = re.sub(r'(?m)^model:[ \t]*\S+', lambda _m: f'model: {exec_model}', text)
-                    with open(os.path.join(agents_dest, fn), 'w', encoding='utf-8') as f:
-                        f.write(text)
+                    if not _c.write_atomic(os.path.join(agents_dest, fn), text):
+                        return False, f'could not install agents: {fn}'
                     agent_count += 1
             except OSError as e:
                 return False, f'could not install agents: {e}'
