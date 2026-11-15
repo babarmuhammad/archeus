@@ -10,10 +10,10 @@ denial (test_gaps_core_application_public). What is probed here:
   raw (public.py:16), and an authored value is deep-copied recursively
   (public.py:14), so a persisted body nested past the interpreter's limit
   breaks a read that the module promises is depth-safe (public.py:8).
-- graph.py: a non-iterable or string `depends_on` in a persisted task body
-  crashes the neighbourhood (graph.py:160-164) or matches characters of a
-  string as task keys, and a non-iterable `fallback_from` or `candidates` on a
-  route decision crashes its node (graph.py:285-286).
+- graph.py: a non-iterable `fallback_from` or `candidates` on a route decision
+  crashes its node (graph.py:285-286). Set past the entity check (T-2168 refuses
+  a non-list tuple field at construction), so it reads as a stored body would.
+  A string `depends_on` can no longer be built or loaded, so its test is gone.
 
 Platform-neutral: homes are spelled in one fixed flavour with
 path_flavour='windows', every assertion is on in-memory values, nothing reads
@@ -148,27 +148,25 @@ def test_a_deep_authored_value_is_copied_without_the_interpreter_limit(homes):
     assert unnest(got['payload']['title'], 600) == 'x'
 
 
-# --- graph.py: a persisted body whose list fields hold the wrong type ------------
+# --- graph.py: a stored body whose list fields hold the wrong type ---------------
+# A row with a non-list tuple field cannot be built through the entity (T-2168), so
+# these set it past __post_init__, as a stored body that predates the check would read.
 
-def test_a_task_whose_dependencies_are_a_string_names_no_other_task(db, actor):
-    prj = a_project()
-    mid = a_mission(prj.id)
-    plan = a_plan(mid.id)
-    t1 = a_task(plan.id, mid.id, 't1', depends_on='t')
-    t = a_task(plan.id, mid.id, 't')
-    put(db, actor, prj, mid, plan, t1, t)
-    deps = [e for e in held(db, 'task', t1) if e['field'] == 'Task.depends_on']
-    assert deps == []
+def a_route_decision_as_stored(**wrong):
+    e = a_route_decision()
+    for k, v in wrong.items():
+        object.__setattr__(e, k, v)
+    return e
 
 
 def test_a_route_decision_whose_fallback_is_not_a_list_still_has_a_node():
-    row = SimpleNamespace(entity=a_route_decision(fallback_from=5))
+    row = SimpleNamespace(entity=a_route_decision_as_stored(fallback_from=5))
     n = G.node_of('route_decision', row)
     assert n['kind'] == 'route_decision' and n['attrs']['fallback_from'] == []
 
 
 def test_a_route_decision_whose_candidates_are_not_a_list_still_has_a_node():
-    row = SimpleNamespace(entity=a_route_decision(candidates=True))
+    row = SimpleNamespace(entity=a_route_decision_as_stored(candidates=True))
     n = G.node_of('route_decision', row)
     assert n['kind'] == 'route_decision' and n['attrs']['eliminated'] == 0
 

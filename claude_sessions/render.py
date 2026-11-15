@@ -40,6 +40,13 @@ _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _JOINERS = frozenset('‌‍')   # ZWNJ and ZWJ: emoji sequences and some scripts need them
 _C0_NO_ESC = re.compile('[\ud800-\udfff\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _SGR = re.compile(r'\x1b\[[0-9;:]*m')
+# Tag characters are invisible, so outside a subdivision flag (black flag, tags,
+# cancel tag) they could carry hidden text; only a whole flag keeps them.
+_FLAG = re.compile('(\U0001f3f4[\U000e0020-\U000e007e]+\U000e007f)')
+
+
+def _drop_cf(s):
+    return ''.join(ch for ch in s if ch in _JOINERS or unicodedata.category(ch) != 'Cf')
 
 
 def clean(s):
@@ -49,8 +56,7 @@ def clean(s):
     s = _BREAK.sub(' ', s.replace('\t', '    '))
     s = _CTRL.sub('', s.encode('utf-8', 'ignore').decode('utf-8'))
     if not s.isascii():
-        s = ''.join(ch for ch in s if ch in _JOINERS or '\U000e0020' <= ch <= '\U000e007f'
-                    or unicodedata.category(ch) != 'Cf')
+        s = ''.join(p if i % 2 else _drop_cf(p) for i, p in enumerate(_FLAG.split(s)))
     return s
 
 

@@ -719,7 +719,7 @@ class MxcLaunch:
         it holds: a watchdog shared with other jobs stays armed for them."""
         if self.watchdog is None:
             return
-        report = self.watchdog.report()
+        report = self.watchdog.report(self.journal)
         if report['state'] != mxc_watchdog.ARMED:
             raise staging.StageError('the watchdog is %s: %s' % (report['state'],
                                                                 report['reason']))

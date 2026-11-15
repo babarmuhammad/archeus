@@ -290,7 +290,7 @@ def test_g8_a_row_missing_a_required_field_never_decodes_to_defaults(raw):
     fail, not be filled in."""
     rec = _mission_row(raw, body='{}', id=SEED_ID, workspace_id='ws_global',
                        state='CREATED')
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match='missing fields'):
         rows.decode(entities.Mission, rec)
 
 

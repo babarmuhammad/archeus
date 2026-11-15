@@ -3,12 +3,9 @@ reprioritise reply (313-380). Runs on a real archeus.db under the test's own
 ARCHEUS_HOME, through the writer, so the store and the entity rules are the real ones.
 
 PREMISE (conversation.py:345-346): `int(arg)` sits in a try that catches only
-lifecycle.IllegalTrigger. Traced: grammar.py:36 admits any digit run, and the mission
-priority is stored in the JSON body of the missions row (no INTEGER column; the only
-priority column is resource_policies in 0009_resources.sql), so a 25-digit value is
-stored, not clipped. The raise path needs a digit run longer than CPython's int-string
-limit (4300 digits), which exists only on Python >= 3.10.7 and 3.11+; this suite's
-interpreter is 3.10.6, so that branch is not reproduced here. See the report.
+lifecycle.IllegalTrigger. grammar.py:36 admits any digit run. A priority past signed
+64-bit is refused by commands.reprioritise (T-2172), and conversation.py catches the
+ValueError, so an oversized digit run is declined, not stored or raised.
 
 Already pinned by test_gaps_core_application_conversation.py (not repeated here): the
 decline sentences for gated, invalid and harness_down.
@@ -123,9 +120,8 @@ def test_reprioritise_four_outcomes(db, actor):
                                'mission_updated')
 
 
-def test_reprioritise_huge_digit_run_outcome(db, actor):
-    """Observed outcome, not a fix: a 25-digit priority is accepted and stored, because
-    the mission priority lives in the JSON body and never in a fixed-width column."""
+def test_reprioritise_huge_digit_run_is_declined(db, actor):
+    """A 25-digit priority is past signed 64-bit: declined, and the row is untouched."""
     mid = _mission(db, actor, 'Gamma')
     big = '9' * 25
 
@@ -133,9 +129,9 @@ def test_reprioritise_huge_digit_run_outcome(db, actor):
         return convs()._reprioritise(tx, a, mid, big, _msg(tx, a, 'reprioritise'))
 
     text, resolution = _run(db, actor, body)
-    assert resolution == 'mission_updated'
-    assert text == 'Priority of "Gamma": 0 -> %s (dispatch order only).' % big
-    assert _run(db, actor, lambda tx, a: tx.get(entities.Mission, mid).entity.priority) == int(big)
+    assert resolution == 'declined'
+    assert text.startswith('I cannot reprioritise "Gamma": ')
+    assert _run(db, actor, lambda tx, a: tx.get(entities.Mission, mid).entity.priority) == 0
 
 
 @pytest.mark.parametrize('state, text', [

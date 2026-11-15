@@ -18,7 +18,12 @@ def tokens_estimate(text):
 
 
 _WORD = re.compile(r'[a-z0-9]+')
-_CAMEL = re.compile(r'(?<=[a-z0-9])(?=[A-Z])')
+_CAMEL = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+
+
+def _lower(s):
+    # Capital dotted I lowers to i + U+0307; the mark would split the word.
+    return ''.join(c for c in s.lower() if unicodedata.category(c) != 'Mn')
 
 
 def tokenize(s):
@@ -26,10 +31,11 @@ def tokenize(s):
     {userprompthook, user, prompt, hook}."""
     if not s:
         return set()
-    s = ''.join(c for c in unicodedata.normalize('NFC', s) if unicodedata.category(c) != 'Cf')
-    out = set(_WORD.findall(s.lower()))
+    s = unicodedata.normalize('NFC', s).replace('​', ' ')
+    s = ''.join(c for c in s if unicodedata.category(c) != 'Cf')
+    out = set(_WORD.findall(_lower(s)))
     for part in _CAMEL.sub(' ', s).replace('_', ' ').split():
-        out.update(_WORD.findall(part.lower()))
+        out.update(_WORD.findall(_lower(part)))
     return out
 
 
@@ -81,7 +87,7 @@ def bm25(qtok, etok, idf, floor, elen, avg_len):
     nothing — it ranks below a rare term without vanishing."""
     total = 0.0
     denom_len = BM25_K1 * (1 - BM25_B + BM25_B * (elen / (avg_len or 1.0)))
-    for t in qtok & etok:
+    for t in sorted(qtok & etok):
         w = max(idf.get(t, 0.0), floor)
         total += w * (BM25_K1 + 1) / (1.0 + denom_len)
     return total

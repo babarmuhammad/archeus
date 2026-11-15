@@ -109,14 +109,14 @@ def test_create_mission_refuses_an_origin_outside_the_known_set(db):
 
 # ── commands: numbers the store cannot hold ─────────────────────────────────
 
-def test_a_priority_too_big_for_a_machine_int_is_stored_exactly(db):
-    """commands.py:459 passes any int through, and the row keeps it exactly: no float
-    coercion, no truncation, so 10**400 reads back as itself and orders above 10**3."""
+def test_a_priority_too_big_for_a_machine_int_is_refused_and_writes_nothing(db):
+    """commands.py reprioritise: a priority outside signed 64-bit is refused, and the
+    row keeps its priority (10**400 is not stored)."""
     mid = _mission_in(db)
-    db.writer.execute(MISSIONS.reprioritise,
-                      dict(actor=ACTOR, mission_id=mid, priority=10 ** 400))
-    got = _row(db, entities.Mission, mid).entity.priority
-    assert got == 10 ** 400 and isinstance(got, int) and got > 10 ** 3
+    with pytest.raises(ValueError, match='from -2\\*\\*63 to 2\\*\\*63-1'):
+        db.writer.execute(MISSIONS.reprioritise,
+                          dict(actor=ACTOR, mission_id=mid, priority=10 ** 400))
+    assert _row(db, entities.Mission, mid).entity.priority == 0
 
 
 def test_advance_refuses_a_bool_expected_version(db):

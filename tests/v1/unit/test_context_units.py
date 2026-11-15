@@ -228,7 +228,7 @@ def test_c17_recall_uses_the_lexical_seam_rather_than_a_copy():
     assert recall.tokens_estimate is lexical.tokens_estimate
     src = open(os.path.join(ROOT, 'claude_sessions', 'lexical.py'), encoding='utf-8').read()
     assert [ln for ln in src.splitlines() if ln.startswith(('import ', 'from '))] == [
-        'import math', 'import re']
+        'import math', 'import re', 'import unicodedata']
     for path in ('claude_sessions/recall.py', 'archeus/infra/search/bm25.py'):
         body = open(os.path.join(ROOT, path), encoding='utf-8').read()
         assert 'def _bm25' not in body and 'def bm25' not in body, path

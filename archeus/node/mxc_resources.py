@@ -6,6 +6,7 @@ effective one. Separation is execution id plus PID plus creation time; a workloa
 identity is only ever an observation.
 """
 
+import os
 from dataclasses import dataclass
 
 PLANNED_FIELDS = ('backend', 'grants', 'tier')
@@ -75,7 +76,8 @@ def _grants(facts, label):
         # An unknown access class must not default to the closest known one.
         if access not in GRANT_ACCESS:
             raise ResourceRecordError('unknown grant access %s' % access)
-        if any(resource == seen for seen, _ in out):
+        if any(os.path.normcase(os.path.normpath(resource)) == os.path.normcase(os.path.normpath(seen))
+               for seen, _ in out):
             raise ResourceRecordError('duplicate grant %s' % resource)
         out.append((resource, access))
     return tuple(sorted(out))

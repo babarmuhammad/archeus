@@ -109,7 +109,7 @@ class MxcIsolationContext(IsolationContext):
         authority, request = self.authority, self.request
         try:
             limits = self._limits()
-        except ValueError as err:
+        except (ValueError, OverflowError) as err:
             raise base.SpawnFailed('isolation: launch_failed (%s)' % err)
         try:
             rec = authority.establish(request, paths)
