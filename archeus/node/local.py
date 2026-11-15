@@ -1393,6 +1393,8 @@ class LocalNode:
         *keep* bytes), output_bytes, truncated}. `error` is set when it could not
         run or did not finish (a verifier fault, never the work's)."""
         import subprocess
+        if not _finite(timeout) or timeout <= 0:
+            raise ValueError('a check needs a finite, positive timeout, not %r' % (timeout,))
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         # the project's own commands, not Core's: nothing of a pytest that may be
         # running Core (a test) leaks into them, and no ARCHEUS_* name - HOME
@@ -1409,7 +1411,7 @@ class LocalNode:
                                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                          creationflags=proc.no_window_flags,
                                          start_new_session=os.name != 'nt')
-            except OSError as e:
+            except (OSError, ValueError) as e:
                 return {'exit_code': None, 'duration_ms': 0, 'error': 'could not run: %s' % e,
                         'output': b'', 'output_bytes': 0, 'truncated': False}
             error = None
@@ -2308,6 +2310,8 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
     call raises; a read that ends because of the kill is a refusal too. On any
     failure the sink is aborted (it closes what it opened), and every stream is
     closed either way; neither can replace the failure that got there first."""
+    if not _finite(timeout):
+        raise StoreError('a git call needs a finite timeout, not %r' % (timeout,))
     # its own group/tree: git's helpers (remote-https, ssh) can hold stdout open
     # after git itself dies, so a kill must take the whole tree (proc.kill_tree)
     p = subprocess.Popen(argv, cwd=cwd, env=env, creationflags=proc.no_window_flags,
