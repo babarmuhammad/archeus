@@ -298,7 +298,8 @@ def _is_home_row(r, name, d):
     """A saved non-Claude login row, matched by name AND directory: two rows may
     share a name, and the menu keys such a row by its directory."""
     return (isinstance(r, dict) and r.get('name') == name
-            and os.path.expanduser(os.path.expandvars(r.get('dir') or '')) == d)
+            and os.path.abspath(os.path.expanduser(os.path.expandvars(r.get('dir') or '')))
+            == os.path.abspath(d))
 
 
 def _account_actions(s, name, hid=None, built_in=''):

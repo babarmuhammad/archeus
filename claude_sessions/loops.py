@@ -86,7 +86,8 @@ def registry_path(cfgdir=None):
 
 
 def _num(v):
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (
+            isinstance(v, float) and not math.isfinite(v)):
         return None
     return v
 
