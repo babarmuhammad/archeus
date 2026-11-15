@@ -348,6 +348,32 @@ def deny(handler, label, why):
     return False
 
 
+MAX_BODY = 64 * 1024 * 1024
+
+
+def read_body(handler, label):
+    """The request body, or None once a 400 or 413 has been written. Both proxies
+    read through here: a body that cannot be framed (chunked, or Content-Length
+    malformed or differing between duplicates) and one over MAX_BODY are refused,
+    and the socket is closed, since bytes left unread would open the next request."""
+    lengths = {v.strip() for k, v in handler.headers.items() if k.lower() == 'content-length'}
+    te = ' '.join(v for k, v in handler.headers.items() if k.lower() == 'transfer-encoding')
+    if 'chunked' in te.lower() or len(lengths) > 1 or not all(v.isascii() and v.isdigit() for v in lengths):
+        handler.close_connection = True
+        write_json(handler, 400, {'type': 'error', 'error': {
+            'type': 'invalid_request_error',
+            'message': 'archeus %s: refused (unframed or conflicting request body)' % label}})
+        return None
+    n = int(lengths.pop()) if lengths else 0
+    if n > MAX_BODY:
+        handler.close_connection = True
+        write_json(handler, 413, {'type': 'error', 'error': {
+            'type': 'request_too_large',
+            'message': 'archeus %s: request body over %d bytes' % (label, MAX_BODY)}})
+        return None
+    return handler.rfile.read(n) if n else b''
+
+
 def write_json(handler, code, obj):
     body = json.dumps(obj).encode('utf-8')
     handler.send_response(code)
