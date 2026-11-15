@@ -138,20 +138,7 @@ def test_a_bad_first_copy_of_a_guarded_header_is_refused(monkeypatch, tmp_path, 
         srv.shutdown()
 
 
-@pytest.mark.parametrize('name', [
-    pytest.param('Host', marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:572 _host_ok reads headers.get('Host'), the first copy only: a good "
-        "Host sent first and a rebound Host second is served"))),
-    pytest.param('Origin', marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:589 _fetch_metadata_ok reads headers.get('Origin'), the first copy only: "
-        "a same-origin Origin first and a cross-site Origin second is served"))),
-    pytest.param('Sec-Fetch-Site', marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:586 _fetch_metadata_ok reads headers.get('Sec-Fetch-Site'), the first copy "
-        "only: same-origin first and cross-site second is served"))),
-    pytest.param('X-Archeus', marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:609 _guard checks the first X-Archeus copy only: the right token followed "
-        "by a wrong copy is served"))),
-])
+@pytest.mark.parametrize('name', ['Host', 'Origin', 'Sec-Fetch-Site', 'X-Archeus'])
 def test_a_conflicting_second_copy_of_a_guarded_header_is_refused(monkeypatch, tmp_path, name):
     """Two different values for one single-valued header is a malformed request.
     Judging only the first copy lets the second one ride along unchecked."""
@@ -288,15 +275,9 @@ def test_a_provider_context_tokens_that_is_not_a_number_is_400(monkeypatch, tmp_
 
 
 @pytest.mark.parametrize('field, value', [
-    pytest.param('context_tokens', [1], marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:224 _clean_profile int(body.get('context_tokens') or 0) raises TypeError "
-        "on a list; _api maps only BadRequest and ValueError to 400, so it is a 500"))),
-    pytest.param('failover_models', 5, marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:229 _clean_profile iterates body['failover_models'] when it is not a str; "
-        "an int raises TypeError, a 500 instead of a 400"))),
-    pytest.param('failover_models', True, marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:229 _clean_profile iterates a bool failover_models: TypeError, a 500 "
-        "instead of a 400"))),
+    ('context_tokens', [1]),
+    ('failover_models', 5),
+    ('failover_models', True),
 ])
 def test_a_provider_field_of_the_wrong_type_is_400_not_500(monkeypatch, tmp_path, field, value):
     Sandbox(monkeypatch, tmp_path)
@@ -311,17 +292,7 @@ def test_a_provider_field_of_the_wrong_type_is_400_not_500(monkeypatch, tmp_path
         srv.shutdown()
 
 
-@pytest.mark.parametrize('opts', [
-    pytest.param([1], marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:883 _api_launch calls .items() on body['opts']; a list raises "
-        "AttributeError, which _api turns into a 500 instead of a 400"))),
-    pytest.param('x', marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:883 _api_launch calls .items() on body['opts']; a string raises "
-        "AttributeError, a 500 instead of a 400"))),
-    pytest.param(5, marks=pytest.mark.xfail(strict=True, reason=(
-        "gui.py:883 _api_launch calls .items() on body['opts']; an int raises "
-        "AttributeError, a 500 instead of a 400"))),
-])
+@pytest.mark.parametrize('opts', [[1], 'x', 5])
 def test_a_launch_with_opts_that_is_not_an_object_is_400(monkeypatch, tmp_path, opts):
     Sandbox(monkeypatch, tmp_path)
     srv, port = _serve()
@@ -334,9 +305,6 @@ def test_a_launch_with_opts_that_is_not_an_object_is_400(monkeypatch, tmp_path, 
         srv.shutdown()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gui.py:813-831 int() accepts '-1' and rfile.read(-1) reads to EOF: a negative length "
-    "is an unbounded read, not a 400 (archeus/api/server.py treats it as no body)"))
 def test_a_negative_content_length_is_refused(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     srv, port = _serve()
@@ -363,10 +331,6 @@ def test_graph_refuses_a_traversal_enc_as_400(monkeypatch, tmp_path, enc):
         srv.shutdown()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gui.py:751 store.project_folder raises ValueError for enc 'C:' and the blanket "
-    "except at gui.py:759 turns it into a 500 that echoes the message; _serve_flow "
-    "maps the same ValueError to 400 (gui.py:803)"))
 def test_graph_maps_a_non_encoded_enc_to_400_not_500(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     srv, port = _serve()
@@ -396,8 +360,14 @@ def test_flow_refuses_a_device_name_enc_and_a_foreign_cfgdir(monkeypatch, tmp_pa
 
 # ── connection handling ──────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gui.py:538 _Handler sets no timeout (BaseHTTPRequestHandler.timeout is None): a POST "
-    "that stops mid-body holds one of the MAX_CONNECTIONS slots (gui.py:996) forever"))
 def test_a_stalled_request_has_a_socket_timeout(monkeypatch, tmp_path):
     assert gui._Handler.timeout is not None
+
+
+def test_managed_path_refuses_a_non_string_path(monkeypatch, tmp_path):
+    """A JSON null or number reaches _managed_path_ok as-is; it is a refusal, not a
+    TypeError from os.path.abspath."""
+    from claude_sessions import gui_api
+    Sandbox(monkeypatch, tmp_path)
+    for v in (None, 5, ['x'], {'a': 1}):
+        assert gui_api._managed_path_ok(v) is False

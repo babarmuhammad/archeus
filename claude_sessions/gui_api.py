@@ -914,6 +914,8 @@ def _managed_path_ok(v):
     before the managed-name check, which would otherwise accept a home named
     like a project directory.
     """
+    if not isinstance(v, str):
+        return False
     p = os.path.normcase(os.path.abspath(v))
     roots = [os.path.normcase(os.path.abspath(d)) for _hid, d in _harnesses._homes()]
     if p in roots:
