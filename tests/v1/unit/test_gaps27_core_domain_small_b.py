@@ -4,7 +4,7 @@ probes leave open.
 
 test_gaps_core_domain_{states,ids,words,actions,instants}.py and
 test_gaps_core_application_lifecycle.py already pin most of this scope, so this
-file adds only two strict xfails and the few passing pins no probe sends: the
+file adds the few pins no probe sends: the
 END pseudo-state that IllegalTrigger hands to the HTTP 422, the field name
 shapes gives an array element, and padded or control-suffixed text in the id
 and instant parsers.
@@ -16,19 +16,11 @@ from archeus.core.application import lifecycle
 from archeus.core.domain import ids, instants, shapes
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/application/lifecycle.py:38-39 IllegalTrigger takes the END "
-    "pseudo-state '[*]' as its `to` for a trigger that only ends the machine; "
-    "archeus/api/server.py:142 returns it as detail.to of the 422 invalid_transition"))
 def test_the_422_for_an_ending_trigger_does_not_report_the_pseudo_state():
     e = lifecycle.IllegalTrigger('device', 'PAIRING', 'code_expired')
     assert e.to is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/domain/shapes.py:58 an array element's error path is built as "
-    "'%s[%d]' with field None at the top level, so the refusal reads "
-    "'None[0]: must be an integer'"))
 def test_a_top_level_array_refusal_names_no_none():
     with pytest.raises(shapes.Invalid) as e:
         shapes.validate(['x'], {'type': 'array', 'items': {'type': 'integer'}})

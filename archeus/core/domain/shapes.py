@@ -55,7 +55,7 @@ def validate(value, schema, field=None, types=None):
         if 'maxItems' in schema and len(value) > schema['maxItems']:
             raise Invalid(field, 'has more than %d items' % schema['maxItems'])
         for i, item in enumerate(value):
-            validate(item, schema['items'], '%s[%d]' % (field, i), types)
+            validate(item, schema['items'], '%s[%d]' % (field or '', i), types)
     if t == 'object' and 'properties' in schema:
         props = schema['properties']
         for name in schema.get('required', ()):
