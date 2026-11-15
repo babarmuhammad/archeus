@@ -89,7 +89,7 @@ def main(argv=None):
 #: actually was.
 _MAX_BYTES = 64 * 1024
 _KEEP_BYTES = _MAX_BYTES // 2
-_CTRL = {c: None for c in range(32) if c != 9}
+_CTRL = {c: ' ' if c in (10, 13) else None for c in (*range(32), 127) if c != 9}
 
 
 def _rotate(path):
