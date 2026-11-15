@@ -1,3 +1,4 @@
+import math
 import os
 import sys
 import time
@@ -586,8 +587,10 @@ def _theme_picker(s):
             _apply(idx)
         elif ev[0] == 'enter':
             s['theme'] = names[idx]
-            save_settings(s)
-            flash(f"Theme '{names[idx]}' saved", ok=True, secs=1.0)
+            if save_settings(s):
+                flash(f"Theme '{names[idx]}' saved", ok=True, secs=1.0)
+            else:
+                flash("Could not save theme", ok=False, secs=1.4)
         elif ev[0] == 'esc':
             # persist whatever is highlighted, then restore & leave
             s['theme'] = names[idx]
@@ -964,8 +967,28 @@ def _failover_menu():
             flash(msg, ok=ok, secs=2)
 
 
+def _text(v):
+    """A stored setting as text; '' when a hand-edited file holds another type."""
+    return v if isinstance(v, str) else ''
+
+
+def _usd_cap(v):
+    """A stored budget as a finite non-negative float, or None when unusable."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) and f >= 0 else None
+
+
+def _fully_qualified(path):
+    """Absolute with a drive (or a UNC share). ntpath calls '\\x' absolute on Python < 3.13,
+    and 'D:x' is drive-relative: neither names one directory."""
+    return os.path.isabs(path) and (os.name != 'nt' or bool(os.path.splitdrive(path)[0]))
+
+
 def _budget_label(s):
-    cap = s.get('headless_budget_usd') or 0
+    cap = _usd_cap(s.get('headless_budget_usd'))
     return f"${cap:g} per call" if cap else 'off'
 
 
@@ -977,7 +1000,7 @@ _UPDATE_LABELS = {
 
 
 def _update_label(s):
-    v = s.get('auto_update') or 'notify'
+    v = _text(s.get('auto_update')) or 'notify'
     return _UPDATE_LABELS.get(v, v)
 
 
@@ -1007,7 +1030,7 @@ def _automode_menu():
         for name, d in accts:
             mode = automode.default_mode(d) or '(inherit built-in)'
             n_env = len([e for e in automode.environment(d) if e != '$defaults'])
-            items.append((f"{name:<12}  {mode:<20}{C_DIM}{n_env} trusted entry(ies){C_RESET}",
+            items.append((f"{_text(name) or '(invalid)':<12}  {mode:<20}{C_DIM}{n_env} trusted entry(ies){C_RESET}",
                           ('acct', name, d)))
         items += [(f"{'─' * W}", None),
                   ("Show the rules the classifier actually uses", ('rules', 'config', '')),
@@ -1079,12 +1102,12 @@ def settings_menu():
                                          s.get('default_subagent_model', ''),
                                          s.get('extract_model', ''))
         wv = render.content_width() - 22
-        editor_now = render.trunc(s['editor'] or (find_editor() or 'NOT FOUND'), wv)
-        claude_now = render.trunc(s['claude_exe'] or (get_claude_exe() or 'NOT FOUND'), wv)
-        cfg_now = render.trunc(s['claude_config_dir'] or 'default (~/.claude)', wv)
+        editor_now = render.trunc(_text(s['editor']) or (find_editor() or 'NOT FOUND'), wv)
+        claude_now = render.trunc(_text(s['claude_exe']) or (get_claude_exe() or 'NOT FOUND'), wv)
+        cfg_now = render.trunc(_text(s['claude_config_dir']) or 'default (~/.claude)', wv)
         eff = s['default_effort'] or 'default'
         mod = s['default_model'] or 'default'
-        _pv = s['default_permission'] or ''
+        _pv = _text(s['default_permission'])
         perm = next((l for v, l in zip(PERMS, PERM_LABELS) if v == _pv), _pv or 'account default')
         think = s.get('default_max_thinking') or 'default'
         submod = next((l for v, l in zip(MODELS, MODEL_LABELS)
@@ -1112,7 +1135,7 @@ def settings_menu():
             (f"Auto mode   :  {_automode_label()}   {C_DIM}(classifier config, per account){C_RESET}", 'automode'),
             (f"Budget cap  :  {_budget_label(s)}   {C_DIM}(--max-budget-usd on archeus's own calls){C_RESET}", 'headless_budget_usd'),
             (f"Theme       :  {theme}", 'theme'),
-            (f"Interface   :  {s.get('ui_mode', 'tui').upper()}   {C_DIM}(TUI here / GUI in browser — or run --gui){C_RESET}", 'ui_mode'),
+            (f"Interface   :  {(_text(s.get('ui_mode')) or 'tui').upper()}   {C_DIM}(TUI here / GUI in browser — or run --gui){C_RESET}", 'ui_mode'),
             (f"Failover    :  {_failover_label(s)}   {C_DIM}(retry a dead model instead of hanging){C_RESET}", 'failover'),
             (f"Updates     :  {_update_label(s)}   {C_DIM}(new archeus releases + the model list){C_RESET}", 'auto_update'),
             (f"Notifications: {'on' if s.get('notifications', True) else 'off'}   {C_DIM}(desktop toast when a long background job ends){C_RESET}", 'notifications'),
@@ -1124,16 +1147,18 @@ def settings_menu():
             return
 
         if sel == 'editor':
-            v = text_input("Editor path (blank = auto-detect):", default=s['editor'])
+            v = text_input("Editor path (blank = auto-detect):", default=_text(s['editor']))
             if v is not None:
                 if v and not os.path.exists(v):
                     flash(f"Path not found: {v}", ok=False, secs=1.2)
                 else:
                     s['editor'] = v
-                    save_settings(s)
-                    flash("Saved")
+                    if save_settings(s):
+                        flash("Saved")
+                    else:
+                        flash("Could not save editor", ok=False, secs=1.4)
         elif sel == 'claude_exe':
-            v = text_input("claude.exe path (blank = auto-detect):", default=s['claude_exe'])
+            v = text_input("claude.exe path (blank = auto-detect):", default=_text(s['claude_exe']))
             if v is not None:
                 if v and not os.path.exists(v):
                     flash(f"Path not found: {v}", ok=False, secs=1.2)
@@ -1143,10 +1168,12 @@ def settings_menu():
                     flash("Saved")
         elif sel == 'claude_config_dir':
             v = text_input("CLAUDE_CONFIG_DIR (blank = default ~/.claude):",
-                           default=s['claude_config_dir'])
+                           default=_text(s['claude_config_dir']))
             if v is not None:
                 expanded = os.path.expanduser(os.path.expandvars(v)) if v else ''
-                if v and not os.path.isdir(expanded):
+                if v and not _fully_qualified(expanded):
+                    flash("Needs an absolute path", ok=False, secs=1.4)
+                elif v and not os.path.isdir(expanded):
                     flash(f"Dir not found: {expanded}", ok=False, secs=1.4)
                 else:
                     s['claude_config_dir'] = v
@@ -1159,11 +1186,15 @@ def settings_menu():
                            default=str(s.get('headless_budget_usd') or 0))
             if v is not None:
                 try:
-                    s['headless_budget_usd'] = max(0.0, float(v or 0))
+                    f = float(v or 0)
+                except ValueError:
+                    f = None
+                if f is None or math.isinf(f):
+                    flash("Not a number", ok=False, secs=1.4)
+                else:
+                    s['headless_budget_usd'] = max(0.0, f)
                     save_settings(s)
                     flash("Saved")
-                except ValueError:
-                    flash("Not a number", ok=False, secs=1.4)
         elif sel == 'theme':
             _theme_picker(s)
         elif sel == 'failover':

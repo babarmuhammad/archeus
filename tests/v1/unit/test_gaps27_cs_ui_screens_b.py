@@ -22,7 +22,6 @@ process or touches the network.
 """
 
 import json
-import math
 import os
 import re
 import shutil
@@ -177,10 +176,6 @@ def test_config_dir_tilde_is_checked_expanded_and_resolves_on_read(monkeypatch, 
     assert os.path.normcase(_c.get_config_dir()) == os.path.normcase(str(home / 'acct'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1148-1152 a relative CLAUDE_CONFIG_DIR passes os.path.isdir against the "
-    "working directory and is stored as typed; config.get_config_dir then resolves it "
-    "against whatever directory archeus is started from"))
 def test_config_dir_relative_path_is_refused_or_stored_absolute(monkeypatch, home, flashes):
     (home / 'acct').mkdir()
     monkeypatch.chdir(home)
@@ -192,9 +187,6 @@ def test_config_dir_relative_path_is_refused_or_stored_absolute(monkeypatch, hom
     assert stored == '' or os.path.isabs(stored)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1148-1152 a drive-relative CLAUDE_CONFIG_DIR ('D:acct') is accepted when the "
-    "drive's working directory has it, and is stored without an absolute path"))
 def test_config_dir_drive_relative_path_is_refused(monkeypatch, home, flashes):
     real_isdir = os.path.isdir
     monkeypatch.setattr(os.path, 'isdir', lambda p: True if p == 'D:acct' else real_isdir(p))
@@ -206,25 +198,18 @@ def test_config_dir_drive_relative_path_is_refused(monkeypatch, home, flashes):
     assert stored == '' or os.path.isabs(stored)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1084 a non-string claude_config_dir in archeus.json crashes the settings screen: "
-    "render.trunc calls str methods on an int"))
 def test_settings_survives_a_non_string_config_dir(monkeypatch, home, flashes):
     _seed(home, {'claude_config_dir': 5})
     _script_menu(monkeypatch, 'back')
     ui.settings_menu()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1082 a non-string editor path in archeus.json crashes the settings screen"))
 def test_settings_survives_a_non_string_editor(monkeypatch, home, flashes):
     _seed(home, {'editor': 5})
     _script_menu(monkeypatch, 'back')
     ui.settings_menu()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1083 a non-string claude_exe in archeus.json crashes the settings screen"))
 def test_settings_survives_a_non_string_claude_exe(monkeypatch, home, flashes):
     _seed(home, {'claude_exe': ['C:/x/claude.exe']})
     _script_menu(monkeypatch, 'back')
@@ -257,28 +242,19 @@ def test_budget_label_of_a_plain_cap(home):
     assert ui._budget_label({'headless_budget_usd': 0}) == 'off'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:969 a non-numeric headless_budget_usd in archeus.json raises ValueError in "
-    "the budget label, so the whole settings screen cannot open"))
 def test_budget_label_of_a_text_value_does_not_raise(home):
     assert isinstance(ui._budget_label({'headless_budget_usd': 'abc'}), str)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1162 'inf' is typed into the budget prompt and stored as float('inf'): "
-    "json writes it as Infinity, which is not JSON, and llmcall passes "
-    "--max-budget-usd inf"))
 def test_budget_typed_inf_is_refused(monkeypatch, home, flashes):
     cfg = _seed(home, {})
     _script_menu(monkeypatch, 'headless_budget_usd', 'back')
     _script_text(monkeypatch, 'inf')
     ui.settings_menu()
-    assert math.isfinite(json.loads(cfg.read_text(encoding='utf-8'))['headless_budget_usd'])
+    assert 'headless_budget_usd' not in json.loads(cfg.read_text(encoding='utf-8'))
+    assert flashes and flashes[0] == ('Not a number', False)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:968-969 a stored NaN or negative cap is labelled '$nan per call' / '$-5 per call' "
-    "although llmcall.py:243 applies no cap for it (NaN > 0 is False, -5 is not > 0)"))
 @pytest.mark.parametrize('stored', [float('nan'), -5])
 def test_budget_label_of_an_unusable_stored_cap_says_off(home, stored):
     assert ui._budget_label({'headless_budget_usd': stored}) == 'off'
@@ -286,26 +262,18 @@ def test_budget_label_of_an_unusable_stored_cap_says_off(home, stored):
 
 # ── settings: enumerations and lists ─────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:981 a list-valued auto_update raises TypeError in _UPDATE_LABELS.get, "
-    "so the settings screen cannot open"))
 def test_settings_survives_a_list_auto_update(monkeypatch, home, flashes):
     _seed(home, {'auto_update': ['notify']})
     _script_menu(monkeypatch, 'back')
     ui.settings_menu()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1106 a list-valued default_permission raises TypeError in PERM_PROFILES.get, "
-    "so the settings screen cannot open"))
 def test_settings_survives_a_list_default_permission(monkeypatch, home, flashes):
     _seed(home, {'default_permission': ['auto']})
     _script_menu(monkeypatch, 'back')
     ui.settings_menu()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1115 a non-string ui_mode in archeus.json raises AttributeError on .upper()"))
 def test_settings_survives_a_non_string_ui_mode(monkeypatch, home, flashes):
     _seed(home, {'ui_mode': 7})
     _script_menu(monkeypatch, 'back')
@@ -318,9 +286,6 @@ def test_settings_accounts_as_a_string_does_not_crash(monkeypatch, home, flashes
     ui.settings_menu()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1010 a non-string account name in settings 'accounts' raises TypeError in the "
-    "'{name:<12}' format, so the auto-mode screen cannot open"))
 def test_automode_survives_a_non_string_account_name(monkeypatch, home, flashes):
     acct = home / 'acct'
     acct.mkdir()
@@ -347,9 +312,6 @@ def test_theme_save_keeps_the_old_file_when_the_replace_fails(monkeypatch, home,
     assert cfg.read_text(encoding='utf-8') == before
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:589-590 _theme_picker ignores save_settings' False return and flashes "
-    "'Theme ... saved' as a success"))
 def test_theme_save_that_is_refused_is_not_reported_as_saved(monkeypatch, home, keys, flashes):
     _seed(home, {'theme': 'default'})
     monkeypatch.setattr(_c, 'write_atomic', lambda *a, **k: False)
@@ -358,8 +320,6 @@ def test_theme_save_that_is_refused_is_not_reported_as_saved(monkeypatch, home, 
     assert not any(ok and 'saved' in msg.lower() for msg, ok in flashes)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1133-1134 the editor path ignores save_settings' False return and flashes 'Saved'"))
 def test_editor_save_that_is_refused_is_not_reported_as_saved(monkeypatch, home, flashes):
     _seed(home, {})
     monkeypatch.setattr(_c, 'write_atomic', lambda *a, **k: False)

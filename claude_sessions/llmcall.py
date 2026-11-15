@@ -240,4 +240,4 @@ def budget_args():
         cap = float(load_settings().get('headless_budget_usd') or 0)
     except Exception:
         return []
-    return ['--max-budget-usd', f'{cap:g}'] if cap > 0 else []
+    return ['--max-budget-usd', f'{cap:g}'] if math.isfinite(cap) and cap > 0 else []
