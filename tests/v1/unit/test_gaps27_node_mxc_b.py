@@ -45,9 +45,6 @@ def _nested_list(depth):
 
 # ── mxc_schema.py:66-77 — deep values under enum/const ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_schema.py:66-77 _plain/_same recurse without a depth bound, so a deep untrusted '
-    'value under enum or const raises RecursionError instead of refusing'))
 @pytest.mark.parametrize('schema', [{'enum': ['a']}, {'const': 1}])
 def test_deep_untrusted_value_is_refused_not_a_recursion_error(schema):
     assert mxc_schema.validator(schema)(_nested_list(5000)) is False
@@ -83,9 +80,6 @@ class _Boundary:
         raise AssertionError('no probe here reaches a successful launch')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_context.py:111 establish runs before mxc_context.py:103-105 validates timeout_s; '
-    'a refused timeout leaves the establishment with no release'))
 @pytest.mark.parametrize('timeout', [0, -1.0, float('nan')])
 def test_a_refused_timeout_leaves_no_established_launch_behind(timeout):
     ctx, established, released = _context({'timeout_s': timeout})
@@ -96,7 +90,9 @@ def test_a_refused_timeout_leaves_no_established_launch_behind(timeout):
 
 @pytest.mark.xfail(strict=True, reason=(
     'mxc_context.py:137 the boundary exception text is put raw into SpawnFailed, which '
-    'isolation.py:864 and local.py:946 write to the registry unredacted'))
+    'isolation.py:864 and local.py:946 write to the registry unredacted; kept open because '
+    'the type-name fix breaks the passing pin test_pv20_mxc_lifecycle.py:352 '
+    "(match \"launch_failed .*can't start new thread\")"))
 def test_boundary_exception_text_with_a_home_path_stays_out_of_the_spawn_failure():
     boundary = _Boundary(error=RuntimeError('cannot open ' + HOME + '/state.json'))
     ctx, _, _ = _context({}, boundary=boundary)
