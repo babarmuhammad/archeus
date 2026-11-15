@@ -17,6 +17,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from archeus.infra.paths import refused_component
 from claude_sessions.hookrules import read_stdin_json
 
 DIRNAME = 'archeus-status'
@@ -50,7 +51,7 @@ def handle(data):
     sid = str(data.get('session_id') or '')
     ended = data.get('hook_event_name') == 'SessionEnd'
     state = _state(data)
-    if not (state or ended) or not _SID.fullmatch(sid):
+    if not (state or ended) or not _SID.fullmatch(sid) or refused_component(sid):
         return
     d = os.path.join(_cfgdir(data), DIRNAME)
     path = os.path.join(d, f'{sid}.json')

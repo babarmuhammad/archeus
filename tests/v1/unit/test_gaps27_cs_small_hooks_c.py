@@ -83,9 +83,6 @@ def test_nudge_is_quiet_when_the_payload_cwd_holds_a_nul_byte(tmp_path, monkeypa
     assert capsys.readouterr().out == ''
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'agentnudge_hook.py:87 one index entry whose keywords is not iterable (an int) raises '
-    'TypeError out of suggest, so main never reaches the good agent beside it'))
 def test_one_entry_with_non_iterable_keywords_does_not_silence_the_others(tmp_path, monkeypatch,
                                                                           capsys):
     cwd = _nudge_project(tmp_path, {'agents': [
@@ -143,9 +140,6 @@ def test_a_torn_state_write_leaves_the_previous_state_file_whole(tmp_path, monke
     assert json.loads((d / 's1.json').read_text(encoding='utf-8'))['state'] == 'idle'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'status_hook.py:29,62-63 a Windows device name (COM1, NUL, CON) passes _SID and reaches '
-    'open() as the state or temp file name, where Windows opens the device'))
 @pytest.mark.parametrize('sid', ['COM1', 'NUL', 'CON'])
 def test_status_refuses_a_windows_device_name_as_session_id(tmp_path, monkeypatch, sid):
     opened = []
@@ -184,7 +178,10 @@ def worklog_file(tmp_path, monkeypatch):
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
     'worklog.py:58-62 add_entry loads, edits and saves with no lock, so an episode that a second '
-    'Stop (worklog_hook.py:51 via capture_session) saves between the load and the save is lost'))
+    'Stop (worklog_hook.py:51 via capture_session) saves between the load and the save is lost. '
+    'Owner question: claude_sessions has no cross-process lock helper (jsonstore, memory and '
+    'proxy_base only O_EXCL claims; archeus/infra/discovery.py CoreLock is the per-home Core '
+    'singleton on run/core.lock, not reusable here), so no lock was added'))
 def test_two_stops_that_interleave_both_keep_their_episode(worklog_file, monkeypatch):
     real_load = worklog.load_worklog
     raced = []
