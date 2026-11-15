@@ -224,7 +224,8 @@ class LegacyOwnCallPreference:
     def get(self):
         from claude_sessions.config import load_settings
         s = load_settings()
-        raw = (s.get('headless_harness') or '').strip()
+        raw = s.get('headless_harness')
+        raw = raw.strip() if isinstance(raw, str) else ''
         return OwnCallPreference(
             harness=LEGACY_HARNESS_IDS.get(raw, raw) or None,
             model=(s.get('headless_harness_model') or '').strip() or None,
