@@ -126,10 +126,6 @@ def test_advance_refuses_a_bool_expected_version(db):
                           dict(actor=ACTOR, mission_id=mid, expected_version=True))
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception,
-                   reason="lifecycle.py:104 `expected_version != row.version`, reached from "
-                          "commands.py:418-422 Missions.pause: True == 1, so a bool version passes "
-                          "the check and the mission is paused")
 def test_pause_refuses_a_bool_expected_version(db):
     mid = _mission_in(db, state='EXECUTING')
     with pytest.raises((lifecycle.VersionConflict, ValueError)):
