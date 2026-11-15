@@ -59,7 +59,10 @@ def add_entry(project_path, entry):
                if not sid or e.get('session_id') != sid]
     entries.append(entry)
     entries = _fresh(entries)[-CAP:]
-    save_worklog(project_path, entries)
+    if not save_worklog(project_path, entries):
+        from . import events
+        events.record('worklog', 'episode not saved: worklog.json is unreadable',
+                      detail=worklog_path(project_path))
     return entries
 
 
