@@ -39,6 +39,7 @@ _BREAK = re.compile('[\r\n  \x0b\x0c\x85]+')
 _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _JOINERS = frozenset('‌‍')   # ZWNJ and ZWJ: emoji sequences and some scripts need them
 _C0_NO_ESC = re.compile('[\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
+_SGR = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def clean(s):
@@ -53,8 +54,9 @@ def clean(s):
 
 
 def sgr_safe(s):
-    """*s* as one line that keeps its SGR colours: a break becomes a space, and every
-    control character except ESC goes."""
+    """*s* as one line that keeps its SGR colours: every other escape sequence goes, a
+    break becomes a space, and every other control character goes."""
+    s = _SEQ.sub(lambda m: m.group(0) if _SGR.fullmatch(m.group(0)) else '', s)
     return _C0_NO_ESC.sub('', _BREAK.sub(' ', s))
 
 
