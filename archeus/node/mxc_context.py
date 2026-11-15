@@ -108,6 +108,10 @@ class MxcIsolationContext(IsolationContext):
     def launch(self, argv, *, cwd, env, paths):
         authority, request = self.authority, self.request
         try:
+            limits = self._limits()
+        except ValueError as err:
+            raise base.SpawnFailed('isolation: launch_failed (%s)' % err)
+        try:
             rec = authority.establish(request, paths)
         except IsolationUnavailable as err:
             raise _refused(err)
@@ -116,7 +120,7 @@ class MxcIsolationContext(IsolationContext):
             launch = authority.boundary.launch(
                 list(argv), cwd=cwd, env=env, profile=rec.profile,
                 job=authority.held_job(rec.execution_id), stdin=None, stdout=None,
-                **self._limits())
+                **limits)
             rec.pid, rec.create_time = launch.pid, base_create_time(launch.pid)
             authority._save(rec)
             child = MxcChild(launch, paths)
@@ -134,4 +138,4 @@ class MxcIsolationContext(IsolationContext):
                 authority.children.pop((rec.execution_id, request.process_seq), None)
             if isinstance(err, IsolationUnavailable):
                 raise _refused(err)
-            raise base.SpawnFailed('isolation: launch_failed (%s)' % err)
+            raise base.SpawnFailed('isolation: launch_failed (%s)' % type(err).__name__)

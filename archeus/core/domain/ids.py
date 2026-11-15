@@ -59,6 +59,8 @@ _last = [0, 0]          # [ms, rand] of the previous new_ulid()
 
 def encode(ms, rand):
     """The 26-character ULID for a millisecond timestamp and 80 random bits."""
+    if isinstance(ms, bool):
+        raise TypeError('ULID millisecond is an int, not a bool')
     if not (0 <= ms <= _MAX_MS and 0 <= rand <= _MAX_RAND):
         raise ValueError('ULID component out of range')
     n = (ms << 80) | rand
@@ -132,7 +134,9 @@ def kind_of(value):
     """The kind an id belongs to, or None."""
     if value == GLOBAL_WORKSPACE:
         return 'workspace'
-    head, _, tail = str(value).partition('_')
+    if not isinstance(value, str):
+        return None
+    head, _, tail = value.partition('_')
     for kind, prefix in PREFIXES.items():
         if prefix == head and is_ulid(tail):
             return kind

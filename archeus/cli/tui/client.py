@@ -213,20 +213,23 @@ class Core:
                     v = v[1:] if v.startswith(' ') else v
                     seen = True
                     if k == 'id':
-                        frame['id'] = int(v)
+                        if v.isdecimal():
+                            frame['id'] = int(v)
                     elif k == 'event':
                         frame['event'] = v
                     elif k == 'data':
                         data.append(v)
                     continue
-                if data:
+                if any(data):
                     frame['data'] = json.loads('\n'.join(data))
+                elif data:
+                    seen = False
                 if seen:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
                 frame, seen, comment, data = {'event': 'message'}, False, False, []
-            if data:    # a frame cut off before its blank line still fails as malformed, never handed on
+            if any(data):    # a frame cut off before its blank line still fails as malformed, never handed on
                 json.loads('\n'.join(data))
 
 

@@ -63,18 +63,23 @@ def _ref(ref, root):
     return root.get(parts[1], {}).get(parts[2], False)
 
 
-def _plain(v):
+def _plain(v, depth=0):
+    if depth > _DEPTH:
+        raise ValueError('nested deeper than the checker reads')
     if isinstance(v, float) and v.is_integer():
         return int(v)
     if isinstance(v, list):
-        return [_plain(x) for x in v]
+        return [_plain(x, depth + 1) for x in v]
     if isinstance(v, dict):
-        return {k: _plain(x) for k, x in v.items()}
+        return {k: _plain(x, depth + 1) for k, x in v.items()}
     return v
 
 
 def _same(a, b):
-    return json.dumps(_plain(a), sort_keys=True) == json.dumps(_plain(b), sort_keys=True)
+    try:
+        return json.dumps(_plain(a), sort_keys=True) == json.dumps(_plain(b), sort_keys=True)
+    except ValueError:
+        return False
 
 
 def _ecma(pattern):
