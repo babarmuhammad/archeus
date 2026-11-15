@@ -20,6 +20,7 @@ migration  `migration-archeus-vA-to-vB-YYYYMMDD-HHMMSS[-N].db`, taken before a
            removes it.
 """
 
+import contextlib
 import os
 import re
 import sqlite3
@@ -60,7 +61,7 @@ def backup(source, dest, *, replace=True):
             # backup fails loudly and a migration waiting on it does not run.
             os.link(tmp, dest)
     finally:
-        if os.path.exists(tmp):
+        with contextlib.suppress(OSError):
             os.remove(tmp)
     return dest
 
