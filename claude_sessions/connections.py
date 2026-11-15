@@ -1192,7 +1192,7 @@ def connections_screen(project_path, proj_folder, project_name):
                 s = load_settings()
                 enc = encode_component(os.path.abspath(project_path))
                 proj = (s.get('project_defaults') or {}).get(enc) or {}
-                cur = proj.get('memory_hook', s.get('memory_prompt_hook', False))
+                cur = proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True
                 new_state = memhub.set_prompt_hook(enc, not cur)
                 flash(f"Per-prompt memory hook {'ENABLED' if new_state else 'disabled'} "
                       f"for this project", ok=new_state, secs=1.8)

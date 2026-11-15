@@ -271,7 +271,7 @@ _CLAIM_UNITS = frozenset(
     'percent pixels seconds times tokens weeks years'.split())
 #: A number, then the words it counts. The lookbehind keeps `1.9.0` and `0.5s`
 #: from being read as claims about whatever follows them.
-_CLAIM_RE = re.compile(r'(?<![\w.])(\d[\d,]*)\s+([a-z][a-z \-]{0,40})')
+_CLAIM_RE = re.compile(r'(?<![\w.,])(\d[\d,]*)\s+([a-z][a-z \-]{0,40})')
 #: A sentence carrying one of these is describing what the project USED to be.
 #: This repository's own CLAUDE.md says "an earlier design was 26 generative
 #: canvas renderers … that was deleted", and comparing that against a graph

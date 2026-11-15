@@ -220,6 +220,8 @@ def select(name, project_path=None, cfgdir=None):
     that is really "no override".
     """
     import json
+    if not isinstance(name, str):
+        return False, 'output style name must be text'
     path = _settings_path(project_path, cfgdir)
     try:
         data = _load(path, strict=True)

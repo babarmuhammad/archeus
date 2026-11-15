@@ -100,7 +100,10 @@ def target_error(url):
     misconfiguration is a refusal to run, not a session that dies mid-turn."""
     if not isinstance(url, str):
         return 'no gateway target configured'
-    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    try:
+        host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    except ValueError:
+        return 'gateway target is not a valid URL'
     if host.endswith('.'):
         host = host[:-1]
     if not host:

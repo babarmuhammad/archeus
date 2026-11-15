@@ -35,10 +35,10 @@ def _enabled_for(cwd, settings):
         enc = encode_component(os.path.abspath(cwd))
         proj = (settings.get('project_defaults') or {}).get(enc) or {}
         if 'memory_hook' in proj:
-            return bool(proj['memory_hook'])
+            return proj['memory_hook'] is True
     except Exception:
         pass
-    return bool(settings.get('memory_prompt_hook', False))
+    return settings.get('memory_prompt_hook', False) is True
 
 
 def _prompt_submit(cwd, prompt):

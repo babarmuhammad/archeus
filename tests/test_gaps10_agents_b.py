@@ -71,14 +71,14 @@ def test_a_failed_write_drops_that_name_and_the_rest_still_apply(tmp_path, monke
     d = tmp_path / 'agents'
     _agent(str(d / 'a.md'), 'a', 'Old a description.')
     _agent(str(d / 'b.md'), 'b', 'Old b description.')
-    real = agents.write_agent
+    real = _c.write_atomic
 
-    def flaky(path, meta, body):
+    def flaky(path, text):
         if os.path.basename(path) == 'a.md':
             return False
-        return real(path, meta, body)
+        return real(path, text)
 
-    monkeypatch.setattr(agents, 'write_agent', flaky)
+    monkeypatch.setattr(_c, 'write_atomic', flaky)
     done = agents.apply_descriptions_dir(str(d), {'a': 'New a description.',
                                                   'b': 'New b description.'})
     assert done == ['b']

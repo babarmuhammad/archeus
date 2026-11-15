@@ -131,7 +131,7 @@ def sync_rules(project_path, proj_folder, mem):
     """Write one rule per unit with >=2 entities; prune stale archeus-mem-*
     files. Returns list of written filenames. Best-effort."""
     from .config import load_settings
-    if not load_settings().get('memory_rules', True):
+    if load_settings().get('memory_rules', True) is not True:
         return []
     rules_dir = os.path.join(project_path, '.claude', 'rules')
     by_unit = {}

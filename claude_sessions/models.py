@@ -161,7 +161,7 @@ def fetch(refresh=False):
         return dict(cached, error='')
     keep = dict(cached) if isinstance(cached, dict) else {}
     keep.setdefault('models', [])
-    if (_c.load_settings().get('auto_update') or 'notify') == 'off':
+    if str(_c.load_settings().get('auto_update') or 'notify').strip().lower() == 'off':
         return dict(keep, error='')
     token = _token()
     if not token:
