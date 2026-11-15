@@ -110,6 +110,8 @@ def _record(conn, entity, machine, state, floor):
                          'AND type = ? ORDER BY seq DESC LIMIT 1',
                          (ids.kind_of(entity.id), entity.id, machine + '.state_changed')).fetchone()
     payload = json.loads(event['payload']) if event else {}
+    if not isinstance(payload, dict):
+        raise ValueError('event payload is not a JSON object')
     edge = (payload.get('from'), payload.get('to'), payload.get('trigger'))
     matches = event is not None and payload.get('to') == state and any(
         edge == (frm, to, trigger) for frm, to, trigger, _ in states.edges(machine))
