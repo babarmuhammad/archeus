@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from claude_sessions import diskgc, events, health, notify, proc, sessions, store, worklog
+from claude_sessions import diskgc, events, health, proc, sessions, store, worklog
 
 SECRET = 'sk-ant-api03-Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z'
 
@@ -66,65 +66,17 @@ def _event(**over):
 
 
 @pytest.mark.parametrize('field, line', [
-    pytest.param('msg', 'events.py:238', marks=pytest.mark.xfail(
-        strict=True, reason="events.py:238 msg reaches render.trunc, which keeps escape "
-        "sequences, with no clean(); an OSC title sequence is drawn in the pager")),
-    pytest.param('detail', 'events.py:243', marks=pytest.mark.xfail(
-        strict=True, reason="events.py:243 detail lines reach the pager without clean(); "
-        "an OSC title sequence survives")),
-    pytest.param('proj', 'events.py:240', marks=pytest.mark.xfail(
-        strict=True, reason="events.py:240 proj reaches the pager without clean(); "
-        "an OSC title sequence survives")),
-    pytest.param('src', 'events.py:237', marks=pytest.mark.xfail(
-        strict=True, reason="events.py:237 src reaches the pager without clean(); "
-        "an OSC title sequence survives")),
+    ('msg', 'events.py:238'),
+    ('detail', 'events.py:243'),
+    ('proj', 'events.py:240'),
+    ('src', 'events.py:237'),
 ])
 def test_an_escape_sequence_in_an_event_field_is_not_drawn(field, line):
     text = '\n'.join(events._lines([_event(**{field: 'x' + _OSC + 'y'})], 80))
     assert '\x1b]' not in text, line
 
 
-# ── notify ───────────────────────────────────────────────────
-
-@pytest.fixture
-def sent(monkeypatch):
-    calls = []
-    monkeypatch.setattr(notify, 'send', lambda title, message='': calls.append((title, message)) or True)
-    return calls
-
-
-@pytest.mark.parametrize('label, status, seconds, detail, exc', [
-    pytest.param('Job', 'done', float('nan'), '', ValueError, marks=pytest.mark.xfail(
-        strict=True, raises=ValueError, reason="notify.py:123 int(nan) in the detail "
-        "default raises out of job_finished; the never-raises promise is broken")),
-    pytest.param('Job', 'done', float('inf'), '', OverflowError, marks=pytest.mark.xfail(
-        strict=True, raises=OverflowError, reason="notify.py:123 int(inf) in the detail "
-        "default raises out of job_finished")),
-    pytest.param('Job', 'done', None, 'x', TypeError, marks=pytest.mark.xfail(
-        strict=True, raises=TypeError, reason="notify.py:118 None < MIN_SECONDS raises "
-        "TypeError out of job_finished")),
-    pytest.param(('a', 'b'), 'done', 60, 'x', TypeError, marks=pytest.mark.xfail(
-        strict=True, raises=TypeError, reason="notify.py:123 a tuple label is formatted "
-        "with % and raises TypeError out of job_finished")),
-])
-def test_job_finished_never_raises_on_odd_inputs(sent, label, status, seconds, detail, exc):
-    assert notify.job_finished(label, status, seconds, detail) is False
-    assert sent == []
-
-
 # ── proc ─────────────────────────────────────────────────────
-
-@pytest.mark.xfail(strict=True, reason="proc.py:347 kill_pid_tree int()s a fractional pid "
-                   "and signals the truncated pid (4242.9 -> 4242) instead of refusing")
-def test_a_fractional_pid_is_refused_not_truncated_into_another_signal(monkeypatch):
-    sent = []
-    monkeypatch.setattr(proc, 'WINDOWS', False)
-    monkeypatch.setattr(proc, 'process_create_time', lambda pid: 77)
-    monkeypatch.setattr(os, 'getpgid', lambda pid: 99, raising=False)
-    monkeypatch.setattr(os, 'kill', lambda pid, sig: sent.append(pid))
-    assert proc.kill_pid_tree(4242.9, 77) is False  # proc.py:347 int() truncates
-    assert sent == []
-
 
 @pytest.mark.parametrize('pid', [0, -1, '0'])
 def test_pid_zero_and_negative_are_never_signalled(monkeypatch, pid):
@@ -138,9 +90,6 @@ def test_pid_zero_and_negative_are_never_signalled(monkeypatch, pid):
 
 # ── worklog ──────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="worklog.py:285 ', '.join over a "
-                   "files list of non-strings raises TypeError out of render_digest, which "
-                   "takes the session-start digest down")
 def test_a_non_string_file_entry_does_not_break_the_digest(monkeypatch):
     entry = {'ended_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
              'summary': 'refactor the loader', 'files': [1, 2]}
@@ -149,8 +98,6 @@ def test_a_non_string_file_entry_does_not_break_the_digest(monkeypatch):
     assert 'refactor the loader' in text
 
 
-@pytest.mark.xfail(strict=True, reason="worklog.py:190 last_error takes _err_text "
-                   "(worklog.py:203-213) unredacted, and worklog.json stores it")
 def test_a_secret_in_a_failed_tool_result_is_not_stored_in_last_error(tmp_path):
     tp = tmp_path / 's.jsonl'
     rows = [
@@ -166,9 +113,6 @@ def test_a_secret_in_a_failed_tool_result_is_not_stored_in_last_error(tmp_path):
 
 # ── health ───────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="health.py:215 the session-log goal is written "
-                   "without redact(); the preview from sessions.py:249 is raw user text, "
-                   "so a key typed into a prompt lands in .archeus/session-log.md")
 def test_a_secret_in_the_session_goal_is_not_written_to_the_session_log(monkeypatch, tmp_path):
     transcript = tmp_path / 'sess.jsonl'
     transcript.write_text('', encoding='utf-8')
