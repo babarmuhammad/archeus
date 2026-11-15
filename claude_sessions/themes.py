@@ -50,6 +50,8 @@ def _rgb(h):
         h = h[:len(h) * 3 // 4]
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)
+    if any(c not in '0123456789abcdefABCDEF' for c in h):
+        raise ValueError(f'not a hex colour: {h!r}')
     n = int(h, 16)
     return (n >> 16) & 255, (n >> 8) & 255, n & 255
 
