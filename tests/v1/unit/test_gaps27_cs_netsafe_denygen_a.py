@@ -75,9 +75,6 @@ def test_merge_deny_into_a_path_that_is_a_file_returns_none_and_keeps_the_file(t
     assert f.read_text(encoding='utf-8') == 'keep me'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/denygen.py:77 merge_deny('') resolves '' to the process cwd and "
-    "writes .claude/settings.json there; scan_heavy (:34-35) refuses an empty path"))
 def test_merge_deny_refuses_an_empty_project_path_rather_than_writing_to_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert denygen.merge_deny('', ['Read(node_modules/**)']) is None
@@ -123,9 +120,6 @@ def test_tokens_estimate_of_none_and_empty_is_one():
     assert lexical.tokens_estimate('') == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/lexical.py:65 idf() clamps n with max(1, n) but lets an infinite n "
-    "through, so the weight is inf and bm25 scores become inf"))
 def test_an_infinite_document_count_does_not_produce_an_infinite_idf():
     assert math.isfinite(lexical.idf({'x': 1}, math.inf)['x'])
 
@@ -173,23 +167,14 @@ def test_num_reads_a_plain_int_float_or_numeric_string_and_turns_nan_into_zero()
     assert models._num('lots') == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:97 _num(inf) calls int(inf), which raises OverflowError; "
-    "the except at :98 only catches TypeError and ValueError"))
 def test_num_turns_infinity_into_zero_instead_of_raising():
     assert models._num(float('inf')) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:97 _num(True) returns 1: a JSON boolean is accepted as a "
-    "token count"))
 def test_num_refuses_a_boolean_as_a_count():
     assert models._num(True) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:144 a cached 'fetched' in the future gives a negative age, "
-    "so the catalogue reads as fresh until the clock catches up and is never refetched"))
 def test_a_cache_stamped_in_the_future_is_not_treated_as_fresh(cache, monkeypatch):
     _seed(cache, [_row('claude-haiku-4-5')], time.time() + 10 ** 9)
     calls = []
@@ -198,34 +183,22 @@ def test_a_cache_stamped_in_the_future_is_not_treated_as_fresh(cache, monkeypatc
     assert calls, 'a future-stamped cache was taken as fresh and no refresh was tried'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:296-301 status() takes an infinite 'fetched' as-is, so "
-    "'age' is -inf"))
 def test_status_age_is_finite_for_an_infinite_fetched_stamp(cache):
     _seed(cache, [_row('claude-haiku-4-5')], float('inf'))
     assert math.isfinite(models.status()['age'])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:177-181 catalogue() checks only that models is a non-empty "
-    "list, so a non-dict entry reaches roster() at :195 and raises TypeError"))
 def test_a_non_object_model_entry_in_the_cache_is_skipped_by_the_roster(cache):
     _seed(cache, ['junk'], 0)
     assert models.roster() == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:210 _pins iterates project_defaults with .items() and "
-    "raises AttributeError when settings hold a list there"))
 def test_a_non_mapping_project_defaults_in_settings_does_not_break_retired_pins(cache, monkeypatch):
     _seed(cache, [_row('claude-haiku-4-5')], 0)
     monkeypatch.setattr(config, 'load_settings', lambda: {'project_defaults': ['x']})
     assert models.retired_pins() == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/models.py:117 _row calls .get on capabilities, so a list there raises "
-    "AttributeError from fetch(), which only wraps the request in its try"))
 def test_a_malformed_capabilities_field_in_the_api_answer_does_not_abort_the_fetch(cache, monkeypatch):
     body = json.dumps({'data': [{'id': 'claude-haiku-4-5', 'capabilities': ['effort']}]}).encode()
 
@@ -269,9 +242,6 @@ def _seed_repo_state(cache_dir, repo, at):
         json.dumps({'repos': {_key(repo): entry}, 'roots': {}}), encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/repos.py:296 state() trusts a cached 'at' in the future: "
-    "time.time() - at is negative, so the entry is fresh and git is never re-run"))
 def test_a_repo_state_stamped_in_the_future_is_refreshed(tmp_path, cache_dir, monkeypatch):
     repo = _repo(tmp_path)
     _seed_repo_state(cache_dir, repo, time.time() + 10 ** 9)
@@ -281,9 +251,6 @@ def test_a_repo_state_stamped_in_the_future_is_refreshed(tmp_path, cache_dir, mo
     assert calls, 'a future-stamped repo state was taken as fresh'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/repos.py:296 state() accepts a cached 'at' of Infinity (json "
-    "Infinity is a float): the entry never goes stale and git is never re-run"))
 def test_a_repo_state_stamped_with_infinity_is_refreshed(tmp_path, cache_dir, monkeypatch):
     repo = _repo(tmp_path)
     _seed_repo_state(cache_dir, repo, float('inf'))
@@ -293,9 +260,6 @@ def test_a_repo_state_stamped_with_infinity_is_refreshed(tmp_path, cache_dir, mo
     assert calls, 'an infinitely stamped repo state was taken as fresh'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/repos.py:337 summary() trusts a roots entry stamped in the future and "
-    "never walks the tree again"))
 def test_a_repo_list_stamped_in_the_future_is_walked_again(tmp_path, cache_dir, monkeypatch):
     root = tmp_path / 'root'
     root.mkdir()
