@@ -909,8 +909,7 @@ def build_memory_hierarchy(project_path, proj_folder=None):
         repo = e.get('repo') or 'mem'
         module = e.get('module') or repo
         eid, name = e.get('id'), e.get('name')
-        if not (_nonempty_str(repo) and _nonempty_str(module)
-                and _nonempty_str(eid) and _nonempty_str(name)):
+        if not (_nonempty_str(repo) and _nonempty_str(module) and _nonempty_str(eid)):
             continue
         if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:')):
             continue
@@ -919,8 +918,9 @@ def build_memory_hierarchy(project_path, proj_folder=None):
             add(rid, label=repo, parent='root:', type='repo', repo=repo)
         if mid not in nodes:
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
-        name2id[name] = eid
-        add(eid, label=name, parent=mid, type=e.get('type', 'concept'),
+        if _nonempty_str(name):
+            name2id[name] = eid
+        add(eid, label=name if _nonempty_str(name) else eid, parent=mid, type=e.get('type', 'concept'),
             repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
             rank=_num(e.get('rank')), summary=e.get('summary', ''),
             dim=(not e.get('valid', True)))
