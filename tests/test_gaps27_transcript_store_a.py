@@ -4,7 +4,7 @@ Probes, each with the source line it exercises:
 1  transcript.py:19-33  a directory passed as the transcript path yields no messages, and page() is empty
 2  transcripts.py:41-48 a CRLF transcript yields every record
 3  transcripts.py:52-54 a torn last line is dropped and the records before it are kept
-4  transcripts.py:37,52 STRICT XFAIL a UTF-8 BOM on the first line silently drops that record
+4  transcripts.py:37,52 a UTF-8 BOM on the first line keeps that record
 5  transcript.py:46-55  content that is neither a string nor a list of text blocks drops out
 6  transcript.py:51     STRICT XFAIL a text block whose text is null raises AttributeError
 7  transcript.py:43     STRICT XFAIL a message that is a string raises AttributeError

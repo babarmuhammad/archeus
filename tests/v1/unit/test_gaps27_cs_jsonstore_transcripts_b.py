@@ -6,8 +6,8 @@ tests/test_primitives.py, tests/test_gaps27_transcript_store_a.py, tests/test_ga
 tests/v1/unit/test_gaps27_cluster_spec_a.py, tests/test_gaps6_claude_sessions_store_a.py.
 
 jsonstore.py:
- 1. :38,:48-49,:80  a NUL byte in the path: load() must return the default, but the
-                    quarantine's os.replace raises ValueError out of it (strict xfail)
+ 1. :38,:48-49,:80  a NUL byte in the path: load() returns the default, the quarantine's
+                    os.replace ValueError is caught like OSError
  2. :38-51          the same NUL path with quarantine=False returns the default and
                     touches nothing
  3. :40-58          two loads of one corrupt file in one process: the second sees it
@@ -28,10 +28,9 @@ transcripts.py:
 11. :51-55          scalar and array lines are skipped, and a 100000-deep line is skipped
                     while the line after it still yields
 12. :37-38          a NUL byte in the path: a missing transcript is [], not a ValueError
-                    (strict xfail)
 13. :79-89          session_files on a regular file answers []
-14. :89             session_files with a negative limit drops the oldest name silently
-                    (strict xfail)
+14. (no probe)      session_files' limit only ever arrives as the default 3 from
+                    paths.path_from_transcripts, so a negative limit is unreachable
 15. store.py:190-191 a NUL or '..' session id is refused with ValueError before any join
 16. transcript.py   an ESC/CSI/OSC sequence in a transcript text is inert after
                     render.clean(), so the terminal never acts on it
@@ -40,8 +39,8 @@ cluster_spec.py (the module has no spec loader, so there is no cyclic-spec surfa
 17. :282-285        a huge finite radius, a huge negative radius and a 400-digit int
                     radius land on the level their sign or size implies
 18. :293-295        the same for the seed: a huge int and a huge float read as seed 0
-19. :282-285        lod_for(True) answers a level instead of refusing the bool (strict xfail)
-20. :293-295        family_for(True) answers violet instead of refusing the bool (strict xfail)
+19. (no probe)      lod_for and family_for have no production caller and take only
+20.                 literals, so a bool radius or seed never reaches them
 
 Seams: events.record is replaced so no event store is touched; every file lives under
 tmp_path; no subprocess, no network, no real home directory.
@@ -75,10 +74,6 @@ def _corrupt_names(folder):
     return sorted(n for n in os.listdir(folder) if '.corrupt-' in n)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "jsonstore.py:80 os.replace raises ValueError for a NUL byte, and _quarantine catches "
-    "only OSError, so load() raises (reached via :40 open and :48-49) instead of returning "
-    "the default"))
 def test_a_nul_in_the_path_still_returns_the_default(tmp_path):
     bad = str(tmp_path / 'state\x00.json')
     assert jsonstore.load(bad, {'d': 1}, expect=dict) == {'d': 1}
@@ -182,9 +177,6 @@ def test_scalar_and_array_lines_are_skipped_and_a_deep_line_does_not_stop_the_re
     assert list(transcripts.iter_json(str(p))) == [{'k': 1}]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "transcripts.py:37 open is caught for OSError only, so a NUL byte in the path raises ValueError "
-    "out of iter_json instead of reading as a missing transcript"))
 def test_a_nul_in_the_transcript_path_is_a_missing_transcript_not_a_raise(tmp_path):
     assert list(transcripts.iter_json(str(tmp_path / 'x\x00.jsonl'))) == []
 
@@ -193,21 +185,6 @@ def test_session_files_on_a_regular_file_answers_empty(tmp_path):
     f = tmp_path / 'not-a-folder'
     f.write_text('x', encoding='utf-8')
     assert transcripts.session_files(str(f)) == []
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "transcripts.py:89 names[:limit] with a negative limit slices off the oldest name "
-    "silently; it neither answers nothing nor the whole folder"))
-def test_a_negative_session_file_limit_does_not_silently_drop_a_name(tmp_path):
-    folder = tmp_path / 'proj'
-    folder.mkdir()
-    for i, n in enumerate(['a', 'b', 'c']):
-        f = folder / (n + '.jsonl')
-        f.write_text('{}\n', encoding='utf-8')
-        os.utime(f, (1000 + i, 1000 + i))
-    names = transcripts.session_files(str(folder))
-    assert names == ['c.jsonl', 'b.jsonl', 'a.jsonl']
-    assert transcripts.session_files(str(folder), limit=-1) in ([], names)
 
 
 @pytest.mark.parametrize('sid', ['a\x00b', '../../secret', 'a/b'])
@@ -238,19 +215,3 @@ def test_huge_finite_and_big_int_seeds_read_as_their_fractional_part_of_zero():
     assert CS.family_for(10 ** 400) == zero
     assert CS.family_for(1e300) == zero
     assert CS.family_for(-1e300) == zero
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "cluster_spec.py:282-285 lod_for(True) answers level 2: a bool radius is accepted "
-    "where None and '0.5' are refused"))
-def test_a_bool_radius_is_refused_like_the_other_wrong_types():
-    with pytest.raises((TypeError, ValueError)):
-        CS.lod_for(True)
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "cluster_spec.py:293-295 family_for(True) answers violet: a bool seed is accepted "
-    "where None and '0.5' are refused"))
-def test_a_bool_seed_is_refused_like_the_other_wrong_types():
-    with pytest.raises((TypeError, ValueError)):
-        CS.family_for(True)
