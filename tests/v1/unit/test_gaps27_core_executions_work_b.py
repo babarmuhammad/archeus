@@ -3,9 +3,9 @@ by a real caller, see the last paragraph). A real database under the test's ARCH
 the same rig as test_gaps19_application_executions_a.py. Nothing is faked; each probe is
 reached through a command the manager or a transport calls.
 
-- test_adopting_a_finished_execution_is_refused_and_writes_no_adoption: executions.py:1221-1228 (xfail: adopted writes execution.adopted for an ENDED_KILLED execution)
-- test_a_paused_at_boundary_end_keeps_the_usage_it_reported: executions.py:568-572 (xfail: halted_at_boundary drops the usage the manager reports, manager.py:805-812)
-- test_an_end_that_halts_for_approval_keeps_the_usage_it_reported: executions.py:559-567 (xfail: the approval-wait branch drops the usage the manager reports)
+- test_adopting_a_finished_execution_is_refused_and_writes_no_adoption: executions.py:1221-1228
+- test_a_paused_at_boundary_end_keeps_the_usage_it_reported: executions.py:568-572
+- test_an_end_that_halts_for_approval_keeps_the_usage_it_reported: executions.py:559-567
 - test_stop_refuses_a_finished_abandoned_or_lost_execution_and_moves_nothing: executions.py:719-733 (pin)
 - test_pause_work_asks_only_the_running_executions_to_halt: executions.py:802-810 (pin)
 
@@ -61,10 +61,6 @@ def _usage_of(db, eid):
     return _get(db, eid).usage or {}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'executions.py:1221-1228 adopted() on a finished execution writes execution.adopted '
-    'for a pid that is no longer running and returns ENDED_KILLED instead of refusing '
-    '(only LOST takes an edge; every other command refuses an absent edge)'))
 def test_adopting_a_finished_execution_is_refused_and_writes_no_adoption():
     db, who, mid, (eid,) = _seed(['ENDED_KILLED'])
     try:
@@ -77,9 +73,6 @@ def test_adopting_a_finished_execution_is_refused_and_writes_no_adoption():
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'executions.py:568-572 PAUSING -> PAUSED (halted_at_boundary) drops the usage the process '
-    'reported at its end (manager.py:805-812 passes it); record_end neither stores nor ledgers it'))
 def test_a_paused_at_boundary_end_keeps_the_usage_it_reported():
     db, who, mid, (eid,) = _seed(['PAUSING'])
     try:
@@ -93,9 +86,6 @@ def test_a_paused_at_boundary_end_keeps_the_usage_it_reported():
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'executions.py:559-567 AWAITING_APPROVAL end (the hook halted it for an approval) drops the '
-    'usage the process reported at its end (manager.py:805-812 passes it); only adapter_state and pid are written'))
 def test_an_end_that_halts_for_approval_keeps_the_usage_it_reported():
     db, who, mid, (eid,) = _seed(['AWAITING_APPROVAL'])
     try:
