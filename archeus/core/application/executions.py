@@ -29,7 +29,7 @@ import re
 import time
 
 from ...infra.db import rows
-from ..domain import entities, ids, instants
+from ..domain import entities, ids, instants, states
 from ..domain.events import caused_by, new_event
 from ..domain.values import Ref
 from ..execution.command_allowlist import Allowed
@@ -556,19 +556,23 @@ def record_end(tx, *, actor, execution_id, exit_code, killed=False, halted=False
     fields = {'adapter_state': dict(adapter_state) if adapter_state else e.adapter_state,
               'failure': failure, 'summary': summary or e.summary}
     end = {'end_state_digest': (facts or {}).get('end_state')}
+    got = _usage(usage)
+    reported = {'usage': got} if got else {}
     if e.state == 'AWAITING_APPROVAL':
         # the hook halted it for an approval: the execution waits, the process is gone
-        tx.update(entities.Execution, e.id, {'adapter_state': fields['adapter_state'],
-                                             'pid': None, 'create_time': None,
-                                             'hook_token_hash': None,
-                                             'broker_token_hash': None}, actor=actor)
+        tx.update(entities.Execution, e.id, dict(reported, adapter_state=fields['adapter_state'],
+                                                 pid=None, create_time=None,
+                                                 hook_token_hash=None,
+                                                 broker_token_hash=None), actor=actor)
+        _ledger(tx, actor, e, usage, usage_total)
         _event(tx, 'execution.halted', e, actor, {'exit_code': exit_code,
                                                   'process_seq': e.process_seq})
         return {'execution_id': e.id, 'state': e.state, 'waiting': True}
     if e.state == 'PAUSING' and (core_halt or (clean if isolated else halted)):
         e = _fire(tx, e.id, 'halted_at_boundary', actor, 'halted at a tool boundary',
                   dict(fields, pid=None, create_time=None, hook_token_hash=None,
-                       broker_token_hash=None))
+                       broker_token_hash=None, **reported))
+        _ledger(tx, actor, e, usage, usage_total)
         return {'execution_id': e.id, 'state': e.state}
     if e.state == 'STOPPING':
         e = _fire(tx, e.id, 'process_gone', actor, 'the process is gone',
@@ -1223,6 +1227,9 @@ def adopted(tx, *, actor, execution_id, pid, offset):
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     if e.state == 'LOST':
         e = _fire(tx, e.id, 'adopted', actor, 'the process is alive (pid %d)' % pid)
+    elif e.state in states.terminal('execution'):
+        raise lifecycle.IllegalTrigger('execution', e.state, 'adopted',
+                                       'the execution has already ended')
     _event(tx, 'execution.adopted', e, actor, {'pid': pid, 'process_seq': e.process_seq,
                                                'offset': offset})
     return {'execution_id': e.id, 'state': e.state}
