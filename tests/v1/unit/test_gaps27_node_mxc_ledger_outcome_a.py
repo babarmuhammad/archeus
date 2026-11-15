@@ -169,9 +169,6 @@ def test_a_failed_anchor_write_leaves_no_temp_file_behind(tmp_path, monkeypatch)
     assert not [name for name in os.listdir(journal.root) if name.endswith('.tmp')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_ledger.py:114 the envelope length is compared with != only, so a float "
-    "5.0 equal to the payload length 5 is accepted as a frame"))
 def test_a_float_envelope_length_is_damage_not_a_frame(tmp_path):
     journal = ledger.Ledger(tmp_path / 'j')
     journal.append(EID, 'intent', requested_policy_digest='a' * 64, planned=[], applied=[],
@@ -224,18 +221,12 @@ def test_denial_reasons_are_fixed_text_that_never_echoes_the_report(launcher, re
     assert 'TOKEN' not in result.reason
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_outcome.py:64 `record['status'] not in _STATUS` raises TypeError for an "
-    "unhashable status, and bind_outcome lets it escape instead of answering UNVERIFIED"))
 @pytest.mark.parametrize('status', [['succeeded'], {'status': 'succeeded'}], ids=['list', 'dict'])
 def test_an_unhashable_status_is_unverified_not_an_exception(status):
     result = outcome.bind_outcome(0, once(reported(status=status)), issued())
     assert result.state == outcome.OUTCOME_UNVERIFIED
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_outcome.py:124 `expected['now'] - record['timestamp']` raises OverflowError "
-    "when a float meets a 10**400 int; the report is outside the window, so it is FORGED"))
 @pytest.mark.parametrize('now, stamp', [(1000.0, 10 ** 400), (10 ** 400, 1000.0)],
                          ids=['float-clock', 'float-stamp'])
 def test_a_huge_int_against_a_float_is_forged_not_an_exception(now, stamp):
@@ -279,18 +270,12 @@ def test_an_unexpected_error_from_the_launch_is_raised_and_never_a_verdict(files
         mxc_verifier.ConfinedChild(Launch(RuntimeError('boom')), 7, *files).wait(5)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_verifier.py:78 wait returns the launch's exit verbatim; False and 0.0 "
-    "equal 0, so evidence.py:98 reads them as a clean pass"))
 @pytest.mark.parametrize('odd', [False, 0.0], ids=['false', 'float-zero'])
 def test_an_odd_exit_shape_fails_closed_as_a_fault(files, odd):
     result = mxc_verifier.ConfinedChild(Launch(odd), 7, *files).wait(5)
     assert type(result) is int and result == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/node/mxc_verifier.py:78 wait returns None after the drain has ended, though its "
-    "contract says None only while the child runs; isolation.py:1568 then polls to the deadline"))
 def test_a_drain_that_ended_without_an_exit_fails_closed_as_a_fault(files):
     result = mxc_verifier.ConfinedChild(Launch(None), 7, *files).wait(5)
     assert result == 1

@@ -61,7 +61,7 @@ def _shape(record):
         return False
     if not _digest(record['payload_digest']) or not _number(record['timestamp']):
         return False
-    if record['status'] not in _STATUS:
+    if type(record['status']) is not str or record['status'] not in _STATUS:
         return False
     exit_code = record['workload_exit']
     if not _int(exit_code) or exit_code < 0:
@@ -121,8 +121,11 @@ def bind_outcome(launcher_exit, read_workload_outcome, expected=None):
     if record['payload_digest'] != expected['digest']:
         return BoundOutcome(OUTCOME_FORGED, launcher_exit, None,
                             'outcome describes different content')
-    age = expected['now'] - record['timestamp']
-    if not (0 <= age <= expected['max_age']):
+    try:
+        age = expected['now'] - record['timestamp']
+    except OverflowError:       # a float beside an int too large for it: no window holds it
+        age = None
+    if age is None or not (0 <= age <= expected['max_age']):
         return BoundOutcome(OUTCOME_FORGED, launcher_exit, None,
                             'outcome timestamp is outside the accepted window')
     if record['status'] == 'succeeded':

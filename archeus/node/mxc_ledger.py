@@ -111,6 +111,7 @@ def read_records(data, execution_id, anchor=None):
             record = envelope['record']
             payload = _json(record)
             if (not line.endswith(b'\n') or set(envelope) != {'length', 'sha256', 'record'}
+                    or type(envelope['length']) is not int
                     or envelope['length'] != len(payload)
                     or envelope['sha256'] != hashlib.sha256(payload).hexdigest()
                     or record['execution_id'] != execution_id
