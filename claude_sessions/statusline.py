@@ -157,7 +157,7 @@ def _account_bit():
         cur = os.path.normcase(os.path.abspath(_c.config_dir))
         for name, d in accts:
             if os.path.normcase(os.path.abspath(d)) == cur:
-                return f'{_c.C_DIM}{name}{_c.C_RESET}'
+                return f'{_c.C_DIM}{_r.clean(name)}{_c.C_RESET}'
     except Exception:
         pass
     return ''
@@ -338,7 +338,7 @@ def _rotate_bit(data):
         to = rotate.next_account()
         if not to:
             return f'{_c.C_ERR}{int(pct)}% — no account with headroom{_c.C_RESET}'
-        name = rotate.name_of(to)
+        name = _r.clean(rotate.name_of(to))
         # ACTING is `auto` only, and it is safe to be here: `offer` writes its
         # stamp before it spawns, so the worst a cancelled statusline can do is
         # lose one hand-off and retry ten minutes later.

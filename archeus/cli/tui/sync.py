@@ -162,11 +162,15 @@ def explain(r):
 
 # ── invalidation: which reads a stream frame makes stale ────────────────────
 
+def _obj(v):
+    return v if isinstance(v, dict) else {}
+
+
 def _compile(pattern, sid):
     rest, tail = pattern, r'(\?.*)?'
     if rest.endswith('**'):
         rest, tail = rest[:-2], '.*'
-    body = re.escape(sid).join('[^/?]+'.join(re.escape(p) for p in part.split('*'))
+    body = re.escape(str(sid)).join('[^/?]+'.join(re.escape(p) for p in part.split('*'))
                                for part in rest.split('{id}'))
     return re.compile('^' + body + tail + r'\Z')
 
@@ -175,7 +179,7 @@ def stale_by(frame):
     """A predicate over read paths for one frame. Frames carry identities only:
     a frame never changes what is on screen, it says which reads to repeat, and
     a subject kind with no rule makes nothing stale."""
-    subject = (frame.get('data') or {}).get('subject') or {}
+    subject = _obj(_obj(frame.get('data')).get('subject'))
     kind = subject.get('kind')
     rx = [_compile(p, subject.get('id') or '') for p in RULES.get(kind, [])] if kind else []
     return lambda path: any(r.match(path) for r in rx)

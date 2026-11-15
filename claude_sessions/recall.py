@@ -423,9 +423,11 @@ def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
     preview that logged would let looking at the memory reshape it — and both
     previews (TUI and GUI) are opened repeatedly on the same query.
     """
+    if not isinstance(budget_tokens, int) or isinstance(budget_tokens, bool):
+        budget_tokens = 600
     mem = memory.load_memory(project_path, proj_folder)
     mem = dict(mem, entities=[e for e in mem.get('entities') or [] if isinstance(e, dict)])
-    if not mem.get('entities') or not (query or '').strip():
+    if not mem.get('entities') or not isinstance(query, str) or not query.strip():
         return {'text': '', 'tokens': 0, 'items': [], 'empty': True}
     index = build_index(mem)
     seeds = score_entities(mem, index, query)[:24]

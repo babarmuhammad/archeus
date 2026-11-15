@@ -10,6 +10,7 @@ with the usage row, when the call ends. A call has no Session and no Execution
 from ..domain import entities, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..redact import redact
 from . import lifecycle
 from .queries import view
 
@@ -32,6 +33,8 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None):
         raise ValueError('route decision %s already has its outcome' % route_decision_id)
     if outcome.get('state') not in OUTCOMES:
         raise ValueError('an own call ends as one of %s' % (OUTCOMES,))
+    if 'reason' in outcome:
+        outcome = dict(outcome, reason=redact(outcome['reason']))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
     ran = usage is not None or outcome['state'] not in NOT_RUN
@@ -60,6 +63,8 @@ def decide_provider_terms(tx, *, actor, harness_id, headless, rotation=None, not
     it (the route's `admin` scope; Core's own principal never does)."""
     if actor.kind != 'user_device':
         raise ValueError('only the user answers the provider-terms question')
+    if note is not None and not isinstance(note, str):
+        raise ValueError('ProviderTerms.note is text')
     row = tx.get(entities.ProviderTerms, harness_id)
     fields = {'headless': headless, 'note': note or ''}
     if rotation is not None:

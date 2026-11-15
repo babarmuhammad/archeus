@@ -54,8 +54,11 @@ def path_key(path):
 
 
 def _read(path, encoding='utf-8'):
-    with open(path, encoding=encoding, errors='replace') as f:
-        return f.read()
+    try:
+        with open(path, encoding=encoding, errors='replace') as f:
+            return f.read()
+    except ValueError as e:
+        raise OSError(str(e)) from e
 
 
 def head_revision(path):
@@ -206,7 +209,7 @@ def _dependencies(root, notes):
                 for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
                                            _read(p, 'utf-8-sig'), re.M):
                     deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})
-        except (OSError, ValueError, AttributeError) as e:
+        except (OSError, ValueError, AttributeError, RecursionError) as e:
             notes.append('%s could not be read: %s' % (name, e))
     return deps
 
@@ -215,7 +218,7 @@ def _commands(root, deps):
     tests, builds = [], []
     try:
         scripts = json.loads(_read(os.path.join(root, 'package.json'))).get('scripts') or {}
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         scripts = {}
     if not isinstance(scripts, dict):
         scripts = {}
