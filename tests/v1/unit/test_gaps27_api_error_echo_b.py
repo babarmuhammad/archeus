@@ -184,6 +184,17 @@ def test_p9_a_policy_stage_that_is_not_a_stage_is_not_echoed():
         assert value not in body
 
 
+@pytest.mark.parametrize('route, field', [
+    (routes.list_missions, 'state'),
+    (routes.list_knowledge, 'type'),
+    (routes.list_policy_decisions, 'stage'),
+])
+def test_translate_redacts_a_secret_the_refusal_echoes(route, field):
+    status, body = answer(route, req(query={field: SECRET}))
+    assert status == 400
+    assert SECRET not in body
+
+
 # ── P10: the usage route checks `by` before the application does (pass pin) ──
 
 def test_p10_a_usage_by_value_is_refused_by_the_route_without_echo():
