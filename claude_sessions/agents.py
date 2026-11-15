@@ -888,7 +888,7 @@ def apply_descriptions_dir(agents_dir, new_by_name):
         if not new or new == desc:
             continue
         try:
-            text = open(path, encoding='utf-8-sig', errors='ignore').read()
+            text = open(path, encoding='utf-8-sig', newline='').read()
         except Exception:
             continue
         if not text:
