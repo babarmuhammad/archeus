@@ -6,29 +6,9 @@ test_gaps_infra_search_bm25 (lexical); test_gaps8_memhub, test_gaps21_memhub_a,
 test_gaps27_memhub_a, test_gaps11/15 gui (memhub); test_gaps6, test_gaps12, test_gaps21,
 test_gaps27_memrules_a, test_memrules.py (memrules).
 
-Strict xfails name the defect as file:line at this worktree. Seams: config.load_settings,
-config.save_settings, memhub._state, render.render_frame and ui.wait_event are replaced;
-every write lands under tmp_path.
-
-Strict xfails:
-  1. flowgraph.py:136 (via :215)   a non-iterable message content (a number) raises TypeError and ends the stream
-  2. flowgraph.py:241              a non-string assistant text block raises TypeError and ends the stream
-  3. flowgraph.py:505 (via :504)   a non-string model name raises AttributeError in session_meta
-  4. flowgraph.py:268 (via :217)   an unhashable tool_use id raises TypeError and ends the stream
-  5. flowgraph.py:199              an unhashable parentUuid on a sidechain line raises TypeError
-  6. flowgraph.py:338-339          a codex token total that falls reports a negative token delta
-  7. flowgraph.py:128 (via :246)   a NaN or Infinity token count reaches the event unchanged
-  8. flowgraph.py:559-563          a placeholder name inside transcript text is rewritten by the page template
-  9. memrules.py:153-156           two units whose names differ only in case share one rule file on Windows
- 10. memrules.py:112               a newline in the summary opens a markdown heading in the rule
- 11. memrules.py:116               a newline in an entity summary opens a markdown heading in the rule
- 12. memrules.py:112 (budget 123)  a long summary is never trimmed, so the rule exceeds RULE_MAX_TOKENS
- 13. memrules.py:138-141           an unhashable entity name raises TypeError outside the try, so sync_rules aborts
- 14. memhub.py:107                 a null relations value raises TypeError in the hub screen
- 15. memhub.py:143-144             a non-string auto_updated raises TypeError when background updates are on
- 16. memhub.py:124-126             a non-finite last_cycle cost shows as $inf or $nan
- 17. memhub.py:300 (via :235-236)  a non-dict project entry raises TypeError in set_auto_memory
- 18. memhub.py:233-235             a non-dict project_defaults raises AttributeError in set_prompt_hook
+Seams: config.load_settings, config.save_settings, memhub._state, render.render_frame
+and ui.wait_event are replaced; every write lands under tmp_path. The hostile-input
+probes below were strict xfails until the round-27 fixes in flowgraph, memrules and memhub.
 
 Passing pins: flowgraph partial trailing line during a live write; lexical tokens are
 lowercase ASCII words for hostile text; empty and absent text yields no tokens; a very long
@@ -81,15 +61,11 @@ def test_a_partial_trailing_line_is_held_back_until_it_is_complete(tmp_path):
     assert _prompts(second) == ['two'] and off2 > off
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/flowgraph.py:136 _blocks iterates a non-iterable content value (a number) and raises TypeError, ending the stream at :215')
 def test_a_number_as_message_content_is_skipped_and_the_stream_continues(tmp_path):
     p = _write(tmp_path / 's.jsonl', [_user(1, 7), _user(2, [{'type': 'text', 'text': 'after'}])])
     assert _prompts(list(flowgraph.build_events(p))) == ['after']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/flowgraph.py:241 assistant text is concatenated without a type check, so a numeric text block raises TypeError and ends the stream')
 def test_a_numeric_assistant_text_block_is_skipped_and_the_stream_continues(tmp_path):
     p = _write(tmp_path / 's.jsonl', [
         _assistant(1, [{'type': 'text', 'text': 5}]),
@@ -98,16 +74,12 @@ def test_a_numeric_assistant_text_block_is_skipped_and_the_stream_continues(tmp_
     assert _prompts(list(flowgraph.build_events(p))) == ['after']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/flowgraph.py:505 session_meta calls n.startswith on a model name that is not a string, raising AttributeError')
 def test_a_non_string_model_name_is_ignored_by_session_meta(tmp_path):
     p = _write(tmp_path / 's.jsonl', [_assistant(1, [{'type': 'text', 'text': 'hi'}], model=7)])
     evs = list(flowgraph.build_events(p))
     assert flowgraph.session_meta(p, evs)['models'] == []
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/flowgraph.py:268 an unhashable tool_use id is used as a dict key, raising TypeError and ending the stream (open_calls at :217 has the same shape)')
 def test_an_unhashable_tool_use_id_does_not_end_the_stream(tmp_path):
     tool = {'type': 'tool_use', 'id': ['z'], 'name': 'Bash', 'input': {'command': 'ls'}}
     p = _write(tmp_path / 's.jsonl', [_assistant(1, [tool]), _user(2, 'after')])
@@ -116,8 +88,6 @@ def test_an_unhashable_tool_use_id_does_not_end_the_stream(tmp_path):
     assert _prompts(evs) == ['after']
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/flowgraph.py:199 a sidechain line whose parentUuid is unhashable is looked up in a dict, raising TypeError')
 def test_an_unhashable_parent_uuid_on_a_sidechain_line_still_yields_its_turn(tmp_path):
     line = _assistant(1, 'hi')
     line['isSidechain'] = True
@@ -127,8 +97,6 @@ def test_an_unhashable_parent_uuid_on_a_sidechain_line_still_yields_its_turn(tmp
     assert [(e['type'], e.get('text')) for e in evs] == [('assistant', 'hi')]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/flowgraph.py:338-339 a codex token total that falls reports a negative token delta, because the subtraction at :338-339 is not clamped')
 def test_a_codex_token_total_that_falls_never_reports_a_negative_delta(tmp_path):
     def count(sec, i, o):
         return {'timestamp': _ts(sec), 'type': 'event_msg', 'payload': {
@@ -139,8 +107,6 @@ def test_a_codex_token_total_that_falls_never_reports_a_negative_delta(tmp_path)
     assert all(e.get('tok_in', 0) >= 0 and e.get('tok_out', 0) >= 0 for e in evs)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/flowgraph.py:128 _num passes NaN and Infinity through, so they reach the event at :246-249 and the page')
 def test_non_finite_token_counts_are_never_reported(tmp_path):
     p = tmp_path / 's.jsonl'
     p.write_text('{"type":"assistant","timestamp":"%s","message":{"role":"assistant",'
@@ -150,8 +116,6 @@ def test_non_finite_token_counts_are_never_reported(tmp_path):
     assert evs and all(math.isfinite(e.get(k, 0)) for e in evs for k in ('tok_in', 'tok_out'))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/flowgraph.py:559-563 the chained str.replace calls rewrite placeholder text already inside the inserted events blob, so a prompt is altered and can break the script')
 def test_a_placeholder_name_in_transcript_text_reaches_the_page_verbatim(tmp_path):
     text = 'please read __COLORS_JSON__ carefully'
     p = _write(tmp_path / 's.jsonl', [_user(1, [{'type': 'text', 'text': text}])])
@@ -197,8 +161,6 @@ def _ent(name, module='m', **kw):
     return e
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:153-156 the collision check is case-sensitive, so UI and ui both write one file on Windows, which folds case')
 def test_units_differing_only_in_case_get_distinct_rule_files(tmp_path, rules_on):
     mem = {'entities': [_ent('a', 'UI'), _ent('b', 'UI'), _ent('c', 'ui'), _ent('d', 'ui')],
            'relations': [], 'summaries': {}}
@@ -206,32 +168,24 @@ def test_units_differing_only_in_case_get_distinct_rule_files(tmp_path, rules_on
     assert len({n.casefold() for n in written}) == len(written)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:112 a newline in the unit summary is written raw into the heading, so the text after it opens a markdown heading in the prompt')
 def test_a_newline_in_the_unit_summary_cannot_open_a_heading():
     body = memrules.render_rule('repo', 'mod', 'fine\n## injected heading',
                                 [_ent('a', 'mod'), _ent('b', 'mod')], [])
     assert [ln for ln in body.splitlines() if ln.startswith('## ')] == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:116 an entity summary is written raw into its bullet, so a newline opens a markdown heading in the prompt')
 def test_a_newline_in_an_entity_summary_cannot_open_a_heading():
     body = memrules.render_rule('repo', 'mod', '',
                                 [_ent('a', 'mod', summary='one\n## injected'), _ent('b', 'mod')], [])
     assert [ln for ln in body.splitlines() if ln.startswith('## ')] == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memrules.py:112 the heading summary is never trimmed, and the budget loop at :123-124 cannot remove it, so the rule exceeds RULE_MAX_TOKENS')
 def test_a_long_unit_summary_keeps_the_rule_within_its_token_budget():
     body = memrules.render_rule('repo', 'mod', 'x' * 50_000,
                                 [_ent('a', 'mod'), _ent('b', 'mod')], [])
     assert memrules.tokens_estimate(body) <= memrules.RULE_MAX_TOKENS
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/memrules.py:138-141 the grouping runs outside the try and hashes an unhashable name, so one bad entity aborts sync_rules instead of being skipped')
 def test_an_unhashable_entity_name_is_skipped_and_its_unit_still_writes(tmp_path, rules_on):
     mem = {'entities': [_ent(['x'], 'm'), _ent('a', 'm'), _ent('b', 'm')],
            'relations': [], 'summaries': {}}
@@ -257,23 +211,17 @@ def _line(frame, needle):
     return next(ln for ln in frame if needle in ln)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/memhub.py:107 len() of a null relations value raises TypeError in the hub screen; memory._migrate (memory.py:81-98) does not coerce it')
 def test_a_null_relations_value_still_renders_the_hub(monkeypatch):
     frame = _hub_frames(monkeypatch, {'entities': [{'name': 'a'}], 'relations': None, 'module_edges': []})
     assert _line(frame, 'entities')
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/memhub.py:143-144 a non-string auto_updated is sliced with [:16], raising TypeError when background updates are on')
 def test_a_non_string_auto_updated_still_renders_the_hub(monkeypatch):
     frame = _hub_frames(monkeypatch, {'entities': [{'name': 'a'}], 'relations': [],
                                       'module_edges': [], 'auto_updated': 12345}, auto_on=True)
     assert _line(frame, 'Keep updated')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='defect: claude_sessions/memhub.py:124-126 a non-finite last-cycle cost is formatted as a number and shows $inf or $nan instead of cost unknown')
 @pytest.mark.parametrize('cost', [float('inf'), float('nan')])
 def test_a_non_finite_last_cycle_cost_is_shown_as_unknown(monkeypatch, cost):
     frame = _hub_frames(monkeypatch, {'entities': [{'name': 'a'}], 'relations': [],
@@ -282,8 +230,6 @@ def test_a_non_finite_last_cycle_cost_is_shown_as_unknown(monkeypatch, cost):
     assert 'inf' not in line and 'nan' not in line
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason='defect: claude_sessions/memhub.py:300 via _project_entry :235-236 returns a non-dict project entry, and the item assignment raises TypeError')
 def test_a_non_dict_project_entry_is_replaced_not_crashed_on(monkeypatch):
     saved = {}
     monkeypatch.setattr(config, 'load_settings', lambda *a, **k: {'project_defaults': {'enc1': 'garbage'}})
@@ -292,8 +238,6 @@ def test_a_non_dict_project_entry_is_replaced_not_crashed_on(monkeypatch):
     assert saved['s']['project_defaults']['enc1']['auto_memory'] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/memhub.py:233-235 a non-dict project_defaults is kept, and pd.get raises AttributeError in set_prompt_hook')
 def test_a_non_dict_project_defaults_is_replaced_not_crashed_on(monkeypatch):
     monkeypatch.setattr(config, 'load_settings', lambda *a, **k: {'project_defaults': 'nope'})
     monkeypatch.setattr(config, 'save_settings', lambda s, *a, **k: True)
