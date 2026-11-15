@@ -12,10 +12,19 @@ through timestamp() (OSError on Windows outside 1970-2038, T-106 r2).
 from datetime import datetime, timezone
 
 
+def _micro(iso):
+    """RFC 3339 nanoseconds cut to the six digits 3.10 reads (T-2141)."""
+    head, dot, frac = iso.partition('.')
+    n = 0
+    while n < len(frac) and '0' <= frac[n] <= '9':
+        n += 1
+    return head + dot + frac[:6] + frac[n:] if n > 6 else iso
+
+
 def instant(iso):
     """The aware instant of a reset or breaker time, or None when it is not a time."""
     try:
-        at = datetime.fromisoformat(iso.replace('Z', '+00:00'))
+        at = datetime.fromisoformat(_micro(iso.replace('Z', '+00:00')))
     except (AttributeError, TypeError, ValueError):
         return None
     return at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
@@ -42,5 +51,7 @@ def ahead(iso, now):
     at = instant(iso)
     if at is None or now is None:
         return None
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
     at = _ms(at)
     return None if at <= now else _written(at)

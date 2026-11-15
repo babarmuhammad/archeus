@@ -377,6 +377,8 @@ def spawn_detached(argv, *, cwd=None, env=None, log=None, stdin_path=None, hidde
     *stdin_path* is a file the child reads as its stdin (a headless `claude -p`
     takes its prompt there). Default: no stdin, as before.
     """
+    if WINDOWS and _cmd_unsafe(argv):
+        return None, _CMD_REFUSED
     source = subprocess.DEVNULL
     if stdin_path:
         try:
@@ -668,18 +670,23 @@ def spawn_terminal(argv=None, *, cwd=None, env=None, title='', keep_open=False):
 #: cmd.exe does not honour list2cmdline's backslash-quote, so any of these in a
 #: word that reaches cmd's parser can end the quoting and start a second command.
 _CMD_META = _re.compile(r'[&|<>^%!"\x00-\x1f]')
+_CMD_REFUSED = 'refused: an argument contains a cmd.exe metacharacter'
+
+
+def _cmd_unsafe(argv, keep_open=False):
+    # cmd is used only for keep_open, and for a .cmd/.bat shim CreateProcess hands to
+    # cmd itself; there every word must be free of cmd metacharacters.
+    shim = bool(argv) and argv[0].lower().endswith(('.cmd', '.bat'))
+    return bool(argv) and (keep_open or shim) and any(_CMD_META.search(a) for a in argv)
 
 
 def _spawn_windows(argv, cwd, env, title, keep_open):
     # Text we did not write (a session title inside --append-system-prompt, a
     # prompt, a branch) must never reach cmd.exe's parser: the program is
-    # started directly. cmd is used only for a bare shell or keep_open, and for a
-    # .cmd/.bat shim CreateProcess hands to cmd itself; there every word must be
-    # free of cmd metacharacters or the spawn is refused.
+    # started directly.
     title = _CMD_META.sub(' ', title)
-    shim = bool(argv) and argv[0].lower().endswith(('.cmd', '.bat'))
-    if argv and (keep_open or shim) and any(_CMD_META.search(a) for a in argv):
-        return None, 'refused: an argument contains a cmd.exe metacharacter'
+    if _cmd_unsafe(argv, keep_open):
+        return None, _CMD_REFUSED
     if argv is None:
         cmd = ['cmd', '/k'] + (['title', title] if title else [])
     elif keep_open:
@@ -699,7 +706,7 @@ def _spawn_posix(argv, cwd, env, title, keep_open):
     inner = list(argv) if argv else [os.environ.get('SHELL') or '/bin/sh']
     if keep_open and argv:
         sh = os.environ.get('SHELL') or '/bin/sh'
-        inner = [sh, '-c', _quote(inner) + '; exec ' + sh]
+        inner = [sh, '-c', _quote(inner) + '; exec ' + _quote([sh])]
 
     if sys.platform == 'darwin':
         script = 'cd %s && %s' % (_quote([cwd or os.getcwd()]), _quote(inner))

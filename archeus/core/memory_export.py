@@ -17,6 +17,7 @@ from . import homes as H
 from . import redact
 from .application import queries, resources
 from .domain import entities
+from .sessions.render import _CONTROL
 
 #: sections in this order; a type with no confirmed item has no section
 ORDER = entities.KNOWLEDGE_TYPES
@@ -25,11 +26,11 @@ FIELDS = (('id', 'id'), ('origin', 'origin'), ('observed', 'observed_at'),
 
 
 def _clean(text, homes):
-    return H.scrub_text(redact.redact(text), homes) if text else ''
+    return H.scrub_text(redact.redact(_CONTROL.sub('', text)), homes) if text else ''
 
 
 def _line(text):
-    return ' '.join(text.split())
+    return ' '.join(_CONTROL.sub('', text).split())
 
 
 def render(project, items, homes):
@@ -47,7 +48,7 @@ def render(project, items, homes):
             kind = i['type']
             out += ['## %s' % kind, '']
         out += ['### %s' % _line(_clean(i['title'], homes)), '']
-        meta = [(label, i[key]) for label, key in FIELDS if i[key]]
+        meta = [(label, _line(_clean(str(i[key]), homes))) for label, key in FIELDS if i[key]]
         if i['source_ref']:
             meta.append(('source', _clean('%s %s' % (i['source_ref']['kind'], i['source_ref']['id']), homes)))
         anchors = [i['anchors']] if isinstance(i['anchors'], str) else i['anchors']

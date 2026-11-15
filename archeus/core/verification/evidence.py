@@ -15,6 +15,7 @@ from ...infra.db import rows
 from ...infra.paths import ExecPaths, run_dir
 from ..application.verification import CONFINED_VERIFIER
 from ..domain import entities
+from ..redact import redact
 
 #: how long one command may run (p13-design-gate §18); a test sets it lower
 CHECK_TIMEOUT_S = 600
@@ -52,13 +53,20 @@ def project_root(conn, project_id):
     return roots[0] if roots else None
 
 
+def _split(command):
+    if '\\' not in command:
+        return shlex.split(command, posix=True)
+    return [t[1:-1] if len(t) > 1 and t[0] == t[-1] and t[0] in '"\'' else t
+            for t in shlex.split(command, posix=False)]
+
+
 def argv_of(command, workspace=None):
     """A command line as argv, a bare program resolved on PATH (so `npm` finds
     `npm.cmd` on Windows) outside the current directory and *workspace*; None
     when it cannot be parsed or the program is not found there. A program named
     with a directory is the project's own script and is kept as written."""
     try:
-        argv = shlex.split(command, posix=True)
+        argv = _split(command)
     except ValueError:
         return None
     if not argv:
@@ -95,7 +103,7 @@ def check_of(kind, command, argv, r):
         check['confinement'] = r['confinement']
     if r['error']:
         check.update(result='error', detail=r['error'])
-    elif r['exit_code'] == 0:
+    elif type(r['exit_code']) is int and r['exit_code'] == 0:
         check.update(result='pass', detail='exit 0')
     else:
         check.update(result='fail', detail='exit %s' % r['exit_code'])
@@ -367,7 +375,7 @@ def reported_model(execution_id):
             m = msg.get('model') if isinstance(msg, dict) else None
         if isinstance(m, str) and m:
             found = m
-    return found
+    return None if found is None else redact(found)
 
 
 def provenance(e):

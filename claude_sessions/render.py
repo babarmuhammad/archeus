@@ -39,7 +39,7 @@ _BREAK = re.compile('[\r\n  \x0b\x0c\x85]+')
 _CTRL = re.compile('[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
 _JOINERS = frozenset('‌‍')   # ZWNJ and ZWJ: emoji sequences and some scripts need them
 _C0_NO_ESC = re.compile('[\ud800-\udfff\x00-\x1a\x1c-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩￹-￻]')
-_SGR = re.compile(r'\x1b\[[0-9;]*m')
+_SGR = re.compile(r'\x1b\[[0-9;:]*m')
 
 
 def clean(s):
@@ -49,7 +49,8 @@ def clean(s):
     s = _BREAK.sub(' ', s.replace('\t', '    '))
     s = _CTRL.sub('', s.encode('utf-8', 'ignore').decode('utf-8'))
     if not s.isascii():
-        s = ''.join(ch for ch in s if ch in _JOINERS or unicodedata.category(ch) != 'Cf')
+        s = ''.join(ch for ch in s if ch in _JOINERS or '\U000e0020' <= ch <= '\U000e007f'
+                    or unicodedata.category(ch) != 'Cf')
     return s
 
 

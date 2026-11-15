@@ -3,6 +3,8 @@ its weights (context-and-knowledge §2.1–§2.2; p5-design-gate §5). Every tun
 number the engine uses is in this module and nowhere else.
 """
 
+import math
+
 #: Levels, in the order they are filled (context-and-knowledge §2.1).
 LEVELS = ('L0', 'L1', 'L2', 'L3', 'L4')
 LEVEL_NAMES = {'L0': 'immediate', 'L1': 'project', 'L2': 'related', 'L3': 'historical',
@@ -45,4 +47,7 @@ AUTHORITY = {'explicit': 1.0, 'confirmed': 0.9, 'extracted': 0.8, 'inferred': 0.
 
 def relevance(signals):
     """score = Σ w·signal, penalties subtracted (§2.2)."""
+    for k, v in signals.items():
+        if isinstance(v, bool) or not math.isfinite(v):
+            raise ValueError(f'signal {k!r} is not a finite number: {v!r}')
     return sum(WEIGHTS[k] * v * (-1 if k in PENALTIES else 1) for k, v in signals.items())
