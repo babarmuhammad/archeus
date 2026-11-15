@@ -25,7 +25,7 @@ def read_notes(path, held_at=None, *, allow_undated=False):
     """{name, held_at, sha256, size, path}; raises ValueError for what cannot
     be a meeting's notes. `held_at` is None only with `allow_undated`."""
     if not (isinstance(path, str) and os.path.isfile(path)):
-        raise ValueError('not a file: %r' % (path,))
+        raise ValueError('not a file')
     if os.path.getsize(path) > MAX_NOTES_BYTES:
         raise ValueError('notes over %d bytes' % MAX_NOTES_BYTES)
     with open(path, 'rb') as f:

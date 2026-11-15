@@ -4,11 +4,11 @@ Probes, each with its file:line and status (FIXED / pass / xfail = open defect):
 
   routes.py:433   preview_context compares a string limit_tokens with `< 1` (TypeError).
                   Reachable only in-process: server._body runs CONTEXT_PREVIEW first
-                  (schemas.py:1075) and refuses it with a 400. xfail.
+                  (schemas.py:1075) and refuses it with a 400. FIXED (T-2154): a string is a 400.
   routes.py:510   import_meeting: a path that is not a file is refused by read_notes
                   with a ValueError whose text repeats the request path (ingest.py:28);
                   translate() returns that text in the 400 body. A secret-shaped path
-                  reaches the response. xfail.
+                  reaches the response. FIXED (T-2154): the 400 names no path.
   pass            routes.py:503-507 record_feedback with promote.text = null (schemas.py:1106-1109
                   allows it; knowledge.py:229-237 then passes None on). The writer either
                   refuses with ValueError (400) or stores a str; never a 500 in the probe.
@@ -91,8 +91,6 @@ def _writer_run(db):
 
 # ── POST /v1/context/preview (routes.py:430-438, schemas.py:1075) ──
 
-@pytest.mark.xfail(strict=True, reason='routes.py:433 limit_tokens compared before its type '
-                   'is checked: a string raises TypeError (HTTP refuses first via schemas.py:1082)')
 def test_preview_context_answers_a_string_limit_with_a_4xx_not_a_type_error():
     with pytest.raises(routes.Invalid):
         routes.preview_context(req(body={'subject': SUBJECT, 'limit_tokens': '10'}))
@@ -148,9 +146,6 @@ def test_a_message_with_both_a_decision_and_a_confirmation_is_a_400_before_any_r
 
 # ── POST /v1/knowledge/*, /v1/meetings/import, /v1/feedback ──
 
-@pytest.mark.xfail(strict=True, reason='ingest.py:28 repeats the request path in its ValueError; '
-                   'routes.py:510-516 and server.translate pass it into the 400 body, so a '
-                   'secret-shaped value in a path is echoed')
 def test_a_refused_meeting_path_does_not_echo_its_text_into_the_error_body(tmp_path):
     path = str(tmp_path / (SECRETISH + '.md'))          # a missing file: read_notes refuses it
     with pytest.raises(ValueError) as e:
