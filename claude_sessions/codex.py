@@ -331,7 +331,8 @@ def launch_argv(exe, choice, opts, cwd):
     elif choice.startswith('fork:'):
         args += ['fork', choice[5:]]
     if opts.get('model'):
-        args += ['-m', opts['model']]
+        from .launch import _value
+        args += ['-m', _value('model', opts['model'])]
     # reasoning effort is a CONFIG key here, not a flag: `-c` layers one value
     # over config.toml, which is the documented way to set it per invocation.
     if opts.get('effort'):
