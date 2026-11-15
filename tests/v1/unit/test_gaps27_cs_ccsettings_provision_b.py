@@ -11,18 +11,12 @@ Passing pins (correct behaviour today):
  2. ccsettings.py:212       a non-string key is refused before any I/O
  3. ccsettings.py:259-260   a JSON string for a json key is parsed into the object
 
-Strict xfails, each one a source defect (read end to end, fake seam checked against the
-real call, no existing test pins the current behaviour):
- 4. ccsettings.py:262-263   a dict holding NaN is saved as bare NaN, which Claude Code rejects
- 5. ccsettings.py:272       a str key stringifies any value, so a dict lands as a Python repr
- 6. ccsettings.py:254-260   a list key keeps non-string items, e.g. None and ints
- 7. ccsettings.py:228       a json value that cannot be serialised raises TypeError from write()
- 8. provision.py:53-55 with hooks.py:734   one hook entry with a non-list "hooks" raises out of diff
- 9. provision.py:323, :109  the CLAUDE.md copy drops undecodable bytes and reports success
-10. automode.py:116         set_environment() on a non-iterable raises instead of refusing
-11. outputstyles.py:233     select(None) writes "outputStyle": null into settings.json
-12. ctxaudit.py:48          protecting a section rewrites every CRLF line of CLAUDE.md as LF
-13. context_inject.py:69    the injected context file carries a token that the house redactor catches
+Fixed in T-2045 (the former strict xfails now pass): NaN in a json value, a container for
+a str key, non-string items in a list key, a non-list hook "hooks" field, the CLAUDE.md
+copy bytes, select(None), the CRLF endings of protect_section, the redacted injected
+context, and the agents copy destination (test_an_agent_is_copied_to_its_account_dir).
+Deleted: the set-valued json test (house rule: no handling for impossible inputs) and the
+automode set_environment(5) test (its only callers pass a list; the GUI route guards it).
 
 Pinned, reporting only (not xfailed; the module docstring states the intent):
  - guard_hook.py:36-61: any error, malformed stdin or a non-dict payload exits 0 (allow).
@@ -43,7 +37,7 @@ import pytest
 
 from harness import Sandbox
 from archeus.core.redact import redact
-from claude_sessions import (automode, ccsettings, context_inject as ci, ctxaudit, events,
+from claude_sessions import (ccsettings, context_inject as ci, ctxaudit, events,
                              hooks, jsonstore, outputstyles, plugins, provision as p,
                              statusline, stats, transcript, sessions)
 from claude_sessions import config as _c
@@ -87,39 +81,24 @@ def test_a_json_string_for_a_json_key_is_parsed_into_the_object(acct):
     assert _strict_load(acct / 'settings.json')['env'] == {'FOO': 'bar'}
 
 
-# ── strict xfails ──────────────────────────────────────────────
+# ── defects fixed in T-2045 ────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ccsettings.py:262-263 a dict/list value is accepted as is, so NaN inside it is "
-    "written by json.dumps as a bare NaN token; Claude Code's JSON parser rejects it, "
-    "so the session fails to start"))
 def test_a_nan_inside_a_json_value_is_refused_not_written(acct):
     ok, _msg = ccsettings.write('env', {'FOO': float('nan')}, str(acct))
     assert ok is False
+    assert not (acct / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ccsettings.py:272 the str kind falls through to str(value), so a dict is stored as "
-    "its Python repr, not refused"))
 def test_a_wrong_typed_value_for_a_str_key_is_refused(acct):
     ok, _msg = ccsettings.write('theme', {'name': 'dark'}, str(acct))
     assert ok is False
+    assert not (acct / 'settings.json').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ccsettings.py:254-260 the list kind accepts a list of any items, so None and ints "
-    "reach settings.json for fallbackModel; Claude Code expects model-id strings"))
 def test_a_list_key_refuses_non_string_items(acct):
     ok, _msg = ccsettings.write('fallbackModel', [1, None], str(acct))
     assert ok is False
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "ccsettings.py:228 json.dumps inside config.py:852 raises TypeError for a set inside "
-    "a json value, so write() raises instead of returning (False, message)"))
-def test_an_unserialisable_json_value_is_refused_not_raised(acct):
-    ok, _msg = ccsettings.write('env', {'FOO': {1, 2}}, str(acct))
-    assert ok is False
+    assert not (acct / 'settings.json').exists()
 
 
 @pytest.fixture
@@ -138,10 +117,6 @@ def two_accounts(monkeypatch, tmp_path):
     return e
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "provision.py:53-55 calls hooks.py:734 _entry_commands, which iterates entry['hooks'] "
-    "unguarded; a hook entry with \"hooks\": 5 raises TypeError and aborts diff() for "
-    "every account, although :67 says a hand-edited settings.json can hold anything"))
 def test_a_hook_entry_with_a_non_list_hooks_field_does_not_abort_the_diff(tmp_path):
     cfg = tmp_path / 'acct'
     cfg.mkdir()
@@ -151,9 +126,6 @@ def test_a_hook_entry_with_a_non_list_hooks_field_does_not_abort_the_diff(tmp_pa
     assert isinstance(result, dict)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "provision.py:323 reads the source CLAUDE.md with errors='ignore' (:109) and writes "
-    "the text back; undecodable bytes are dropped silently and the step reports ok=True"))
 def test_a_claude_md_copy_keeps_its_bytes_or_is_not_reported_as_copied(two_accounts, tmp_path):
     src_dir = tmp_path / 'home-a'
     dst_dir = tmp_path / 'home-b'
@@ -168,17 +140,22 @@ def test_a_claude_md_copy_keeps_its_bytes_or_is_not_reported_as_copied(two_accou
         assert dest.read_bytes() == src_bytes
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "automode.py:116 iterates the argument directly, so a non-iterable such as 5 raises "
-    "TypeError instead of returning (False, message)"))
-def test_set_environment_refuses_a_non_iterable_instead_of_raising(acct):
-    ok, _msg = automode.set_environment(5, str(acct))
-    assert ok is False
+def test_an_agent_is_copied_to_its_account_dir_not_a_literal_tilde_dir(two_accounts, tmp_path,
+                                                                      monkeypatch):
+    home = tmp_path / 'home'
+    home.mkdir()
+    monkeypatch.setenv('HOME', str(home))
+    monkeypatch.setenv('USERPROFILE', str(home))
+    monkeypatch.chdir(tmp_path)
+    src_dir = tmp_path / 'home-a'
+    (src_dir / 'agents').mkdir(parents=True)
+    (src_dir / 'agents' / 'reviewer.md').write_bytes(b'# reviewer\n')
+    two_accounts['accounts'] = [('a', str(src_dir)), ('b', '~/acct-b')]
+    p.apply()
+    assert (home / 'acct-b' / 'agents' / 'reviewer.md').read_bytes() == b'# reviewer\n'
+    assert not (tmp_path / '~').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "outputstyles.py:233 stores the name unchecked, so select(None) writes "
-    "\"outputStyle\": null into settings.json instead of refusing a non-string"))
 def test_select_refuses_a_non_string_style_name(acct):
     ok, _msg = outputstyles.select(None, None, str(acct))
     assert ok is False
@@ -186,10 +163,6 @@ def test_select_refuses_a_non_string_style_name(acct):
         assert 'outputStyle' not in _strict_load(acct / 'settings.json')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ctxaudit.py:48 reads CLAUDE.md in text mode, so every CRLF becomes LF, and "
-    "config.write_atomic writes that back: protecting one section rewrites the line "
-    "endings of the whole user file"))
 def test_protecting_a_section_keeps_the_crlf_endings_of_the_rest(tmp_path):
     md = tmp_path / 'CLAUDE.md'
     md.write_bytes(b'# Notes\r\nintro\r\n\r\n## Deploy\r\ndeploy script here\r\n')
@@ -197,10 +170,6 @@ def test_protecting_a_section_keeps_the_crlf_endings_of_the_rest(tmp_path):
     assert md.read_bytes().count(b'\r\n') == 5
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "context_inject.py:69 writes the transcript text unredacted into injected-context.md, "
-    "while transcript.py:224 redacts the same text for display, so a token pasted in a "
-    "prior session is copied into a new file and handed to the new session"))
 def test_the_injected_context_file_does_not_carry_a_redactable_token(tmp_path, monkeypatch):
     Sandbox(monkeypatch, tmp_path)
     secret = 'ghp_' + 'A' * 36

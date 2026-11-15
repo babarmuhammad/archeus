@@ -253,20 +253,28 @@ def _coerce(kind, choices, value):
         return False, 'expected one of: %s' % ', '.join(choices)
     if kind == 'list':
         if isinstance(value, list):
+            if not all(isinstance(v, str) for v in value):
+                return False, 'expected a list of text items'
             items = value
         else:
             items = [v.strip() for v in str(value).replace(',', '\n').split('\n')]
         items = [v for v in items if v]
         return True, items
     if kind == 'json':
-        if isinstance(value, (dict, list)):
-            return True, value
         import json
-        try:
-            parsed = json.loads(value)
-        except Exception as e:
-            return False, 'not valid JSON: %s' % e
+        parsed = value
+        if not isinstance(value, (dict, list)):
+            try:
+                parsed = json.loads(value)
+            except Exception as e:
+                return False, 'not valid JSON: %s' % e
         if not isinstance(parsed, (dict, list)):
             return False, 'expected a JSON object or array'
+        try:
+            json.dumps(parsed, allow_nan=False)
+        except ValueError:
+            return False, 'NaN and infinity are not valid JSON'
         return True, parsed
+    if isinstance(value, (dict, list)):
+        return False, 'expected text, not a %s' % type(value).__name__
     return True, str(value)
