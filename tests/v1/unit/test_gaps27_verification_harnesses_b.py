@@ -97,7 +97,7 @@ def test_a_hook_part_with_a_double_quote_is_refused_before_any_file_is_written(t
 
 def test_the_claim_line_carries_the_agent_text_when_it_holds_no_secret(monkeypatch):
     text = _review_prompt(monkeypatch, 'deploy used plain text')
-    assert 'CLAIM by the agent (attempt 1): deploy used plain text' in text
+    assert 'CLAIM by the agent (attempt 1): "deploy used plain text"' in text
 
 
 # ── defects ───────────────────────────────────────────────────────────────
