@@ -175,10 +175,6 @@ def test_read_tool_carrying_a_command_field_is_held(tmp_path):
     assert unclassified is True and actions[0].action_class == 'exec'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "canonical.py:328-332 the hook's held-label path returns git_push alone for a forced or "
-    "deleting push; _git_actions (canonical.py:878-880) adds a destructive action for the same "
-    "command, so the hook judges a force push as a plain push"))
 def test_forced_or_deleting_push_is_also_destructive_through_the_hook(tmp_path):
     for command in ('git push --force origin main', 'git push -f origin main',
                     'git push --delete origin main', 'git push origin :main',
@@ -188,20 +184,12 @@ def test_forced_or_deleting_push_is_also_destructive_through_the_hook(tmp_path):
             command, [(a.action_class, a.target) for a in actions])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "canonical.py:355 wraps a non-dict Glob input as {'command': input}, so the path field is "
-    "missing and canonical.py:362 treats the call as a read of the workspace ('.'); the pattern "
-    "that names the real target is dropped and the call is not held"))
 def test_glob_with_a_string_input_is_not_a_read_of_the_workspace(tmp_path):
     (actions, unclassified), _ = C.canonicalise_hook(
         'Glob', '/etc/*', _ctx(tmp_path), TRUSTED)
     assert unclassified is True, [(a.action_class, a.target) for a in actions]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "canonical.py:328-332 the held-label path (git fetch/clone/pull/ls-remote/push) never calls "
-    "_fetch_runs (canonical.py:803-819, checked only in _git_actions at :862-863), so "
-    "--upload-pack and --receive-pack, which run a program, are labelled web or git_push"))
 def test_upload_pack_and_receive_pack_are_held_through_the_hook(tmp_path):
     for command in ('git fetch --upload-pack=x origin', 'git clone --upload-pack=x https://h.example/r',
                     'git push --receive-pack=x origin main'):
@@ -209,10 +197,6 @@ def test_upload_pack_and_receive_pack_are_held_through_the_hook(tmp_path):
         assert unclassified is True, (command, [(a.action_class, a.target) for a in actions])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "canonical.py:328-332 the held-label path never calls _fetch_runs (canonical.py:803-819), so "
-    "a -c config key naming a command (core.sshCommand) and an ext:: remote, both of which run a "
-    "program, are labelled web and not held"))
 def test_config_key_that_names_a_command_and_ext_remote_are_held_through_the_hook(tmp_path):
     for command in ('git fetch -c core.sshCommand=x origin', 'git ls-remote ext::sh -c x'):
         (actions, unclassified), _ = _hook(command, tmp_path)
