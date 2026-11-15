@@ -6,9 +6,9 @@ length counted in characters, the reconnect cursor grammar and its refusals, ide
 framed with control and bidi characters, a frame that never carries a payload, and a
 writer that dies with a non-OSError mid-stream still releasing its slot.
 
-Strict xfails name a source defect: a declared `number` takes NaN and inf, an integer
-field takes a value no SQLite INTEGER can hold, and a stream's teardown swallows only
-socket errors, so any other failure leaks the stream's pool slot.
+Three former strict xfails are fixed: a declared `number` refuses NaN and inf, an integer
+field refuses a value no SQLite INTEGER can hold, and a stream's teardown no longer
+lets a non-socket error skip the release of its pool slot.
 
 Everything is in-process: schemas.validate on literal bodies, routes.events_stream and
 sse.frame on fake requests, Streams.serve on a fake db and writer. No socket, thread,
@@ -66,10 +66,6 @@ def test_an_idempotency_key_is_counted_in_characters_not_bytes():
     assert e.value.why == 'is longer than 128 characters'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/domain/shapes.py:37-38 a declared 'number' field takes NaN and inf: only "
-    "open or untyped objects get the finite check (_text, shapes.py:80), so a declared "
-    "number is never refused for non-finite"))
 @pytest.mark.parametrize('value', [float('nan'), float('inf'), float('-inf')],
                          ids=['nan', 'inf', 'neg-inf'])
 def test_a_declared_number_field_refuses_a_non_finite_value(value):
@@ -77,10 +73,6 @@ def test_a_declared_number_field_refuses_a_non_finite_value(value):
         schemas.validate({'x': value}, NUMBER_BODY)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/api/schemas.py:1265 REPRIORITIZE priority is an unbounded integer "
-    "(shapes.py:37): 2**63 and 10**400 pass, reprioritise stores the value, and SQLite raises "
-    "OverflowError above 64 bits, so the client gets a 500 instead of a refusal"))
 @pytest.mark.parametrize('priority', [2 ** 63, 10 ** 400], ids=['2**63', '10**400'])
 def test_a_priority_beyond_the_sqlite_integer_range_is_refused_at_the_boundary(priority):
     with pytest.raises(Invalid):
@@ -223,10 +215,6 @@ def test_a_writer_that_dies_with_a_non_socket_error_mid_stream_still_frees_the_s
     assert streams.count() == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/api/sse.py:53-58 hangup catches only OSError and AttributeError; any other "
-    "teardown error from shutdown escapes serve's finally before _unregister and done.set "
-    "(sse.py:178-182), so the stream keeps its pool slot"))
 def test_a_teardown_error_other_than_a_socket_error_still_frees_the_stream_slot(
         streams, monkeypatch):
     monkeypatch.setattr(sse.Streams, '_still_valid', lambda self, h: False)
