@@ -6,10 +6,6 @@ Pinned elsewhere and not repeated: valid() accepting the attested binding before
 re-attestation (test_gaps18_node_origin_windows_e.py, test_pins_node_origin_windows.py);
 listener accept, slot and cancel behaviour (test_gaps2/15/21/5 broker listener tests).
 
-Strict xfails:
-  - broker_listener.py: a non-finite clock disables the read deadline
-  - mxc_watchdog_host.py: a registration written just before Core dies is not drained
-  - origin_windows.py: a string clock answer is coerced by float() instead of refused
 """
 
 import pytest
@@ -170,11 +166,6 @@ class _Drip:
     (lambda: float('nan'), 100.0),
     (lambda: 0.0, float('inf')),
 ])
-@pytest.mark.xfail(strict=True, reason=(
-    "broker_listener.py:69-70 a non-finite clock makes `left` NaN or inf, so `left <= 0` never "
-    "refuses and the 408 deadline never fires for a peer that keeps dripping bytes; "
-    "broker.py:260 has the same comparison; attest._finite and the watchdog refuse "
-    "non-finite clocks"))
 def test_raw_refuses_a_non_finite_clock_instead_of_reading_forever(clock, end):
     raw = bl._Raw(FakeSock(), _Drip(), clock=clock, end=end)
     with pytest.raises(B.Refused) as err:
@@ -229,11 +220,6 @@ def test_a_registration_read_before_core_death_is_watched(owned):
     assert host.dog.state is mxc_watchdog.FIRED
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "mxc_watchdog_host.py:87 and :95-99 the channel is read before Core is checked, and "
-    "mxc_watchdog_host.py:67-68 done() ends run() once Core is gone with nothing watched, "
-    "so a registration Core wrote just before dying is never drained and its workload is "
-    "left unwatched"))
 def test_a_registration_written_as_core_dies_is_drained_before_the_host_gives_up(owned):
     channel = HostChannel()
 
@@ -321,9 +307,6 @@ def test_a_reattestation_clock_beyond_float_range_is_refused_not_raised(scripted
     assert attestor.calls == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "origin_windows.py:75 float() coerces a string clock answer to a number and so lets a "
-    "re-attestation proceed; attest._finite refuses every non-int, non-float clock"))
 def test_a_string_clock_answer_is_refused_not_coerced(scripted):
     attestor, recheck = scripted
     backend, ctx, ev = _connected(scripted, Readers(now='12'))

@@ -63,6 +63,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from ..core.domain import ids
+from . import attest as _attest
 from . import broker_bridge as wire
 
 BROKER_DISPATCH_ENABLED = False
@@ -257,7 +258,8 @@ class _Deadline:
         self._f, self._clock, self._end = f, clock, end
 
     def _read(self, data):
-        if self._clock() > self._end:
+        now = self._clock()
+        if not _attest._finite(now) or not _attest._finite(self._end) or now > self._end:
             raise Refused(408, 'the request took too long to arrive')
         return data
 
