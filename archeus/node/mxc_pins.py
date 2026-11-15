@@ -59,7 +59,7 @@ def load():
     try:
         with open(PINS_FILE, 'rb') as f:
             pins = json.loads(f.read().decode('utf-8'))
-    except (OSError, ValueError) as err:
+    except (OSError, ValueError, RecursionError) as err:
         raise PinError('the reviewed pins cannot be read') from err
     if digest(pins) != PINS_DIGEST:
         raise PinError('the pins file is not the reviewed one: bump PINS_DIGEST with it')
