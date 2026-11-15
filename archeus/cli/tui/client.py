@@ -126,7 +126,7 @@ _DEADLINE_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), 
 def _error(e, deadline=None, clock=None):
     try:
         body = json.loads(e.read() or b'{}')
-    except (ValueError, RecursionError):
+    except (ValueError, RecursionError, OSError, http.client.HTTPException):
         body = {}
     if not isinstance(body, dict):
         body = {}

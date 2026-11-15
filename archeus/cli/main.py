@@ -338,8 +338,9 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
     except client.CoreError as e:
         if refusal is not None:
             refusal.update(e.refusal())
+        from ..core.redact import redact
         from .tui.view import clean
-        print(clean(sync.explain(e.refusal())), file=sys.stderr)
+        print(clean(redact(sync.explain(e.refusal()))), file=sys.stderr)
         return None
 
 
@@ -453,7 +454,8 @@ def estop():
             stopped = len(out['stopped'])
         except client.CoreError as e:
             if e.code != 'network':
-                print('Core did not accept the e-stop: %s' % clean(sync.explain(e.refusal())),
+                from ..core.redact import redact
+                print('Core did not accept the e-stop: %s' % clean(redact(sync.explain(e.refusal()))),
                       file=sys.stderr)
                 return 2
         except Exception:       # an answer that is not Core's is no stop: do it here

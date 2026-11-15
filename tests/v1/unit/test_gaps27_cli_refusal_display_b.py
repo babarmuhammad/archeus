@@ -1,12 +1,12 @@
 """How the CLI shows a Core refusal or a network failure, through the real Core transport
 (archeus/cli/tui/client.py) with a fake HTTP opener: no Core, no socket, no token file.
 
-Xfail (confirmed defects):
-  test_a_secret_in_a_refusal_reason_is_not_printed_raw - archeus/cli/main.py:342, archeus/cli/tui/sync.py:129-132 (Core redacts only detail.why, archeus/api/server.py:135)
+Xfail (confirmed defect, owner decision pending):
   test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent - archeus/cli/tui/sync.py:159, archeus/cli/tui/client.py:30-34 (a cut 200 body becomes network)
-  test_an_error_body_cut_short_is_a_refusal_not_a_crash - archeus/cli/tui/client.py:126-135, archeus/cli/main.py:338 (only ValueError/RecursionError caught)
 
 Pins (passing):
+  test_a_secret_in_a_refusal_reason_is_not_printed_raw - archeus/cli/main.py:342 and :456 (redact on explain)
+  test_an_error_body_cut_short_is_a_refusal_not_a_crash - archeus/cli/tui/client.py:126-135
   test_a_refusal_with_a_wrong_type_detail_or_code_is_normalised - archeus/cli/tui/client.py:126-135, archeus/cli/main.py:316-343
   test_approve_with_a_non_object_detail_exits_one_without_the_app_line - archeus/cli/main.py:721-727
   test_an_empty_or_non_json_error_body_is_a_refusal_with_its_status_and_code - archeus/cli/tui/client.py:126-135, archeus/cli/main.py:342
@@ -96,27 +96,19 @@ def core(monkeypatch):
 
 # --- confirmed defects -------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason='archeus/cli/main.py:342 prints sync.explain (sync.py:129-132) '
-                   'raw: a guard_failed reason with a key-shaped secret reaches the terminal; '
-                   'Core redacts only detail.why (archeus/api/server.py:135)')
 def test_a_secret_in_a_refusal_reason_is_not_printed_raw(core, capsys):
     core(http_error(422, refusal_body('guard_failed', {'reason': 'key ' + KEY})))
     assert cli.main(['pause', 'msn_1']) == 2
     assert KEY not in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/cli/tui/sync.py:159 says "Nothing was sent" for every '
-                   'network CoreError, but client.py:30-34 makes a 200 whose body is cut a network error '
-                   'too: Core received the pause and the CLI claims it did not')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: wording for an unknown outcome')
 def test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent(core, capsys):
     core(CutResp())
     assert cli.main(['pause', 'msn_1']) == 2
     assert 'Nothing was sent' not in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/cli/tui/client.py:128 reads the error body catching only '
-                   'ValueError and RecursionError: an IncompleteRead or socket error escapes _get '
-                   '(main.py:338 catches CoreError only) as a traceback instead of exit 2')
 def test_an_error_body_cut_short_is_a_refusal_not_a_crash(core):
     core(Truncated('http://127.0.0.1:9001/v1/x', 500, 'x', {}, None))
     try:

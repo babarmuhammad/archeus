@@ -194,7 +194,7 @@ MUTATIONS = [
      "    print('%s: %s (%s)' % (clean(m['id']), 'COMPLETED', clean(m['title'])))")],
      [G3, CLI_STATUS]),
     ('P20', "the CLI drops Core's refusal", [(MAIN,
-     "        print(clean(sync.explain(e.refusal())), file=sys.stderr)\n", "")],
+     "        print(clean(redact(sync.explain(e.refusal()))), file=sys.stderr)\n", "")],
      [CLI_STATUS]),
     # ── B3: a mission's own conversation and the mission Now tab ──
     ('P21', 'a mission gets a new thread for every turn', [(CONV,
