@@ -50,29 +50,28 @@ def find_cycle(tasks):
     """The keys of one dependency cycle, first repeated (['t2', 't4', 't2']),
     or None. Unknown dependencies are ignored here (`problems` reports them)."""
     deps = {t['key']: [d for d in t.get('depends_on', ()) if d != t['key']] for t in tasks}
-    colour, stack = {}, []
-
-    def visit(k):
-        colour[k] = 1
-        stack.append(k)
-        for d in deps.get(k, ()):
-            if d not in deps:
-                continue
-            if colour.get(d) == 1:
-                return stack[stack.index(d):] + [d]
-            if colour.get(d) is None:
-                found = visit(d)
-                if found:
-                    return found
-        colour[k] = 2
-        stack.pop()
-        return None
-
+    colour = {}
+    # explicit stack of (node walk, dep iterator): a long chain must not hit the recursion limit
     for t in tasks:
-        if colour.get(t['key']) is None:
-            found = visit(t['key'])
-            if found:
-                return found
+        root = t['key']
+        if colour.get(root) is not None:
+            continue
+        colour[root] = 1
+        stack, iters = [root], [iter(deps.get(root, ()))]
+        while stack:
+            for d in iters[-1]:
+                if d not in deps:
+                    continue
+                if colour.get(d) == 1:
+                    return stack[stack.index(d):] + [d]
+                if colour.get(d) is None:
+                    colour[d] = 1
+                    stack.append(d)
+                    iters.append(iter(deps.get(d, ())))
+                    break
+            else:
+                colour[stack.pop()] = 2
+                iters.pop()
     return None
 
 
@@ -183,6 +182,8 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
         return ['a plan has at least one task']
     if len(tasks) > MAX_TASKS:
         out.append('a plan has at most %d tasks' % MAX_TASKS)
+    if not all(isinstance(t, dict) for t in tasks):
+        return out + ['every task is an object']
     keys = [t.get('key') for t in tasks]
     if any(not (isinstance(k, str) and k.strip()) for k in keys):
         out.append('every task has a label')
@@ -215,7 +216,7 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
         est = t.get('estimate', 1)
         if isinstance(est, bool) or not isinstance(est, int) or not 1 <= est <= 5:
             out.append('task %s has an estimate outside 1-5' % k)
-        acceptance = t.get('acceptance', ())
+        acceptance = t.get('acceptance') or ()
         # the Task row's own rule: a criterion it would refuse is invalid output, retried
         if not all(isinstance(c, dict) and set(c) == {'text', 'check'}
                    and isinstance(c['text'], str) and c['text'].strip()

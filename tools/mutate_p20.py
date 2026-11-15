@@ -748,7 +748,7 @@ MUTATIONS = [
      [XU + 'test_the_breaker_and_the_uncharged_ends_are_the_gates',
       SB + 'test_T106_a_permanent_start_failure_is_retried_after_its_wait_not_on_every_pass']),
     ('Q138', 'the router ignores an open breaker', [(ROUTER,
-     "    if b and b['state'] == 'open':",
+     "    if b and str(b['state']).casefold() == 'open':",
      "    if False:")],
      ['tests/v1/unit/test_routing_units.py::'
       'test_O7_an_open_start_breaker_takes_the_harness_out_and_half_open_lets_it_try',

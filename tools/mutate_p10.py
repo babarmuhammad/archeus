@@ -114,7 +114,7 @@ MUTATIONS = [
      "    if False:",
      [U + '::test_stale_usage_carries_the_penalty']),
     ('R16', 'the projected bump dropped (a ceiling exceeded at start)', RT,
-     "        bump = PROJECTED.get(req.get('size'), 0)",
+     "        bump = PROJECTED.get(str(req.get('size') or '').upper(), 0)",
      "        bump = 0",
      [U + '::test_a_task_starts_only_under_the_ceiling_minus_the_projected_bump']),
     # ── ordering, continuity, determinism ──

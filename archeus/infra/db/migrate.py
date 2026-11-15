@@ -65,7 +65,7 @@ def migrate(conn, *, directory=None, before=None):
     steps = migrations(directory)
     latest = steps[-1][0] if steps else 0
     have = version(conn)
-    if have > latest:
+    if have < 0 or have > latest:
         raise SchemaTooNew('the database is at schema %d; this Archeus knows up to %d'
                            % (have, latest))
     pending = [s for s in steps if s[0] > have]

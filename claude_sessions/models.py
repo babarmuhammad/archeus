@@ -29,6 +29,7 @@ Four things worth knowing before changing this:
 
 import http.client
 import json
+import math
 import os
 import re
 import time
@@ -92,11 +93,23 @@ def family(model_id):
 
 
 def _num(v, kind=int):
-    """A cache or API number, or 0 when it is not one."""
-    try:
-        return kind(v or 0)
-    except (TypeError, ValueError):
+    """A cache or API number, or 0 when it is not one. A JSON boolean and an
+    infinity are not counts, so both read as 0."""
+    if isinstance(v, bool):
         return kind()
+    try:
+        out = kind(v or 0)
+    except (TypeError, ValueError, OverflowError):
+        return kind()
+    if isinstance(out, float) and not math.isfinite(out):
+        return kind()
+    return out
+
+
+def _fresh(stamp):
+    """True when a cached 'fetched' is within the TTL: not in the future, not absent."""
+    age = time.time() - _num(stamp, float)
+    return 0 <= age < CATALOG_TTL
 
 
 def _pin(v):
@@ -114,7 +127,9 @@ def _token():
 def _row(m):
     """One API model object reduced to what archeus renders."""
     mid = alias(m.get('id'))
-    eff = ((m.get('capabilities') or {}).get('effort') or {})
+    caps = m.get('capabilities')
+    eff = caps.get('effort') if isinstance(caps, dict) else None
+    eff = eff if isinstance(eff, dict) else {}
     return {
         'id': mid,
         'snapshot': str(m.get('id') or ''),
@@ -125,7 +140,7 @@ def _row(m):
         'context': _num(m.get('max_input_tokens')),
         'max_out': _num(m.get('max_tokens')),
         'efforts': [k for k in ('low', 'medium', 'high', 'xhigh', 'max')
-                    if (eff.get(k) or {}).get('supported')],
+                    if isinstance(eff.get(k), dict) and eff[k].get('supported')],
     }
 
 
@@ -141,7 +156,7 @@ def fetch(refresh=False):
     if isinstance(cached, dict) and not isinstance(cached.get('models'), list):
         cached = {}
     fresh = (isinstance(cached, dict) and cached.get('models')
-             and time.time() - _num(cached.get('fetched'), float) < CATALOG_TTL)
+             and _fresh(cached.get('fetched')))
     if fresh and not refresh:
         return dict(cached, error='')
     keep = dict(cached) if isinstance(cached, dict) else {}
@@ -177,8 +192,10 @@ def fetch(refresh=False):
 def catalogue():
     """The cached catalogue, or {} — a pure disk read, safe on any path."""
     c = jsonstore.load(_cache_path(), {})
-    ok = isinstance(c, dict) and isinstance(c.get('models'), list) and c['models']
-    return c if ok else {}
+    if not isinstance(c, dict) or not isinstance(c.get('models'), list):
+        return {}
+    rows = [r for r in c['models'] if isinstance(r, dict)]
+    return dict(c, models=rows) if rows else {}
 
 
 def all_models():
@@ -207,7 +224,8 @@ def _pins():
         mid = _pin(s.get(key))
         if mid:
             pins.append((key, mid))
-    for enc, d in (s.get('project_defaults') or {}).items():
+    defaults = s.get('project_defaults')
+    for enc, d in (defaults.items() if isinstance(defaults, dict) else ()):
         mid = _pin((d or {}).get('model')) if isinstance(d, dict) else ''
         if mid:
             pins.append(('project %s' % enc, mid))

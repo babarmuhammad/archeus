@@ -73,16 +73,17 @@ def page(jsonl_path, offset=0, limit=400):
     consumed, so the caller never has to guess how many the filtering dropped.
     """
     lines = 0
-    out = []
+    out, more = [], False
     for obj in _t.iter_json(jsonl_path, offset=offset):
-        lines += 1
         m = _message(obj)
+        if m and len(out) == limit:
+            more = True     # this line is the next page's first message: not consumed
+            break
+        lines += 1
         if m:
             out.append(m)
-            if len(out) >= limit:
-                break
     return {'messages': out, 'offset': offset,
-            'next_offset': offset + lines, 'more': len(out) >= limit}
+            'next_offset': offset + lines, 'more': more}
 
 
 # ── metadata ─────────────────────────────────────────────────
@@ -116,10 +117,10 @@ def metadata_lines(stats, name, sid, plain=False):
     cost, exact = estimate_cost(stats.get('usage_by_model'))
     dur = _fmt_duration(stats.get('first_ts'), stats.get('last_ts'))
     lines = [
-        f"{d}Name     :{r} {b}{name or stats.get('title') or '(unnamed)'}{r}",
+        f"{d}Name     :{r} {b}{render.clean(name or stats.get('title') or '(unnamed)')}{r}",
         f"{d}Session  :{r} {sid}",
         f"{d}Model(s) :{r} {', '.join(stats.get('models') or []) or '?'}",
-        f"{d}Branch   :{r} {stats.get('branch') or '?'}    {d}CWD:{r} {stats.get('cwd') or '?'}",
+        f"{d}Branch   :{r} {stats.get('branch') or '?'}    {d}CWD:{r} {render.clean(stats.get('cwd') or '?')}",
         f"{d}Activity :{r} {_fmt_ts(stats.get('first_ts'))} → {_fmt_ts(stats.get('last_ts'))}"
         + (f"  ({dur})" if dur else ''),
         f"{d}Messages :{r} {stats.get('count', 0)}"
@@ -220,7 +221,7 @@ def export_transcript(proj_folder, sid, project_path):
     for m in msgs:
         out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
         out.append('')
-        out.append(redact(m['text']))
+        out.append(render.clean_block(redact(m['text'])))
         out.append('')
 
     target_dir = project_path if (project_path and os.path.isdir(project_path)

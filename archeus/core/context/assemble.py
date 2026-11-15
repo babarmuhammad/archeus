@@ -499,10 +499,12 @@ def assemble(conn, subject_kind, subject_id, *, query=None, levels=P.LEVELS,
              limit_tokens=P.DEFAULT_BUDGET_TOKENS, homes=None):
     """A context package, without an id: read, scored and budgeted, never
     written. `preview` returns it; a mission's `context_ready` records it."""
-    if not set(levels) <= set(P.LEVELS):
+    if levels is None or not set(levels) <= set(P.LEVELS):
         raise ValueError('levels are %s' % ', '.join(P.LEVELS))
     if isinstance(limit_tokens, bool) or not isinstance(limit_tokens, int) or limit_tokens < 1:
         raise ValueError('limit_tokens is an integer >= 1')
+    if limit_tokens > P.MAX_BUDGET_TOKENS:
+        raise ValueError('limit_tokens is at most %d' % P.MAX_BUDGET_TOKENS)
     g = gather(conn, subject_kind, subject_id, homes)
     body = select(g, query=query, levels=levels, limit_tokens=limit_tokens)
     return dict(body, workspace_id=g['workspace_id'], project_id=g['project_id'],

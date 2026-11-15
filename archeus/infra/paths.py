@@ -106,6 +106,8 @@ def refused_component(name):
 def task_worktree(project_id, mission_id, key):
     """`<ARCHEUS_HOME>/worktrees/<mission ULID>/<task key>` (target-architecture
     §5.1, amendment 2026-10-14), or the earlier layout's directory when it exists."""
+    if not isinstance(key, str):
+        raise ValueError('not a task key: %.80r' % (key,))
     if key.casefold() == '_mission':
         raise ValueError('a task key may not name the mission worktree')
     return _worktree(project_id, mission_id, key)
