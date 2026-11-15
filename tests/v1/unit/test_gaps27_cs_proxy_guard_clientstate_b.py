@@ -87,10 +87,6 @@ def test_guard_admits_repeated_empty_browser_headers_as_absent():
     assert proxy_base.guard(h, KEY, MARKER, LABEL) is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_sessions/proxy_base.py:320-322 reads one copy of each browser header '
-    'through headers.get(), the first occurrence; an empty first Origin/Referer/Sec-Fetch '
-    'copy hides a second, non-empty one from the browser check'))
 def test_guard_refuses_a_browser_header_repeated_after_an_empty_copy():
     for name in ('Origin', 'Referer', 'Sec-Fetch-Site', 'Sec-Fetch-Mode'):
         raw = GOOD + ('Authorization: Bearer k\r\n%s: \r\n%s: %s\r\n\r\n'
@@ -101,11 +97,6 @@ def test_guard_refuses_a_browser_header_repeated_after_an_empty_copy():
 
 # ── deny(): framing of the drain ──
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_sessions/proxy_base.py:343-351 deny() frames the drain on the first '
-    'Content-Length only and never sets close_connection for a conflicting pair; read_body '
-    '(:368-369) refuses that framing and closes, so the 403 leaves body bytes on a '
-    'keep-alive socket'))
 def test_deny_closes_the_connection_when_content_length_conflicts():
     raw = GOOD + b'Content-Length: 0\r\nContent-Length: 500\r\n\r\n'
     h = _Handler(_parse(raw))
@@ -115,10 +106,6 @@ def test_deny_closes_the_connection_when_content_length_conflicts():
 
 # ── claim and stop: a lock's start time ──
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_sessions/proxy_base.py:59-63 _started_at() accepts a non-finite JSON '
-    'number; claim_spawn (:134) then reads a dead claim started=1e400 as fresh and refuses '
-    'to spawn, with no upper bound on the start time'))
 def test_claim_spawn_takes_over_a_dead_claim_whose_start_is_infinite(monkeypatch):
     monkeypatch.setattr(proxy_base, 'pid_alive', lambda pid: False)
     d = _daemon()
@@ -139,10 +126,6 @@ def test_claim_spawn_replaces_a_dead_claim_whose_start_is_nan(monkeypatch):
     assert data is not None and data['pid'] == os.getpid() and data.get('claim') is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_sessions/proxy_base.py:256 stop() tests _started_at() (:59-63) against '
-    'READY_TIMEOUT; a claim started=1e400 reads as fresh, so stop() keeps answering '
-    '"still starting" and never clears the dead claim'))
 def test_stop_clears_a_dead_claim_whose_start_is_infinite():
     d = _daemon()
     _write_lock(d, '{"pid": %d, "port": %d, "started": 1e400, "claim": true}'
@@ -159,10 +142,6 @@ def _client(tmp_path, text):
     return str(tmp_path)
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    'defect: claude_sessions/clientstate.py:93 math.isfinite(used) raises OverflowError for '
-    'an int beyond float range, so one oversized usageCount in ~/.claude.json takes down '
-    'usage_rollup for the whole Usage view'))
 def test_usage_rollup_survives_an_oversized_usage_count(tmp_path):
     cfg = _client(tmp_path, '{"skillUsage": {"s": {"usageCount": %s, "lastUsedAt": 0}}}'
                   % HUGE)
@@ -170,9 +149,6 @@ def test_usage_rollup_survives_an_oversized_usage_count(tmp_path):
     assert [r['name'] for r in rows] == ['s']
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    'defect: claude_sessions/clientstate.py:204 _age() calls math.isfinite(ms) before the '
-    'bool/number check, so an oversized lastUsedAt raises OverflowError out of usage_rollup'))
 def test_usage_rollup_survives_an_oversized_last_used(tmp_path):
     cfg = _client(tmp_path, '{"skillUsage": {"s": {"usageCount": 1, "lastUsedAt": %s}}}'
                   % HUGE)
@@ -180,9 +156,6 @@ def test_usage_rollup_survives_an_oversized_last_used(tmp_path):
     assert [r['name'] for r in rows] == ['s']
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    'defect: claude_sessions/clientstate.py:258 passes updatedAt to _age() (:204), which '
-    'calls math.isfinite on an oversized int and raises OverflowError out of daemon_roster'))
 def test_daemon_roster_survives_an_oversized_updated_at(tmp_path):
     (tmp_path / 'daemon').mkdir()
     (tmp_path / 'daemon' / 'roster.json').write_text(
@@ -191,10 +164,6 @@ def test_daemon_roster_survives_an_oversized_updated_at(tmp_path):
     assert got['recognised'] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'defect: claude_sessions/clientstate.py:93 isinstance(used, (int, float)) accepts bool, '
-    'so usageCount true is reported as count True; _age (:204) already rejects bool for '
-    'the same reason'))
 def test_usage_rollup_treats_a_boolean_count_as_absent(tmp_path):
     cfg = _client(tmp_path, '{"skillUsage": {"s": {"usageCount": true, "lastUsedAt": 0}}}')
     rows = CS.usage_rollup(cfg)['skills']
