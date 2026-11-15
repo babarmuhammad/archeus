@@ -102,9 +102,6 @@ def test_the_claim_line_carries_the_agent_text_when_it_holds_no_secret(monkeypat
 
 # ── defects ───────────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:167-168 a hook part with a NUL byte is not "
-    "refused: the command is cut at NUL, so the PreToolUse gate may not run (fails open)"))
 def test_a_hook_part_with_a_nul_byte_is_refused_not_written(tmp_path, monkeypatch):
     _paths(monkeypatch, tmp_path)
     with pytest.raises(base.SpawnFailed):
@@ -112,9 +109,6 @@ def test_a_hook_part_with_a_nul_byte_is_refused_not_written(tmp_path, monkeypatc
             _spec(tmp_path, hook_settings=('/opt/hooks/python', 'hook\x00.py')))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:195-196 a model shaped like an option is "
-    "passed as the value of --model with no check (the sessions path refuses it)"))
 def test_a_model_shaped_like_an_option_never_becomes_a_model_argument(tmp_path, monkeypatch):
     _paths(monkeypatch, tmp_path)
     spec = _spec(tmp_path, model='--dangerously-skip-permissions')
@@ -125,9 +119,6 @@ def test_a_model_shaped_like_an_option_never_becomes_a_model_argument(tmp_path, 
     assert '--dangerously-skip-permissions' not in args
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/claude_code/adapter.py:194 a resume ref shaped like an option is "
-    "passed as the value of --resume with no check (ClaudeCodeSessions refuses it)"))
 @pytest.mark.parametrize('ref', ['-x', '--dangerously-skip-permissions'], ids=['short', 'long'])
 def test_a_resume_ref_shaped_like_an_option_never_becomes_a_resume_argument(
         tmp_path, monkeypatch, ref):
@@ -140,9 +131,6 @@ def test_a_resume_ref_shaped_like_an_option_never_becomes_a_resume_argument(
     assert ref not in args
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/registry.py:61 an unhashable id raises TypeError from the dict "
-    "lookup instead of the KeyError an unknown id gets"))
 @pytest.mark.parametrize('bad', [['fake'], {'id': 'fake'}], ids=['list', 'dict'])
 def test_an_unhashable_harness_id_is_refused_as_an_unknown_one(bad):
     reg = AdapterRegistry(SimpleNamespace(is_stub=True))
@@ -173,17 +161,11 @@ def _review_prompt(monkeypatch, summary=None, finding=None):
     return reviewer.prompt(None, m, None, homes)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/verification/reviewer.py:105-106 the agent's CLAIM text goes into the review "
-    "prompt through scrub_text only, never redact(): a key-shaped secret reaches the reviewer"))
 def test_a_secret_in_the_agent_claim_never_reaches_the_review_prompt(monkeypatch):
     text = _review_prompt(monkeypatch, summary='deploy used %s' % SECRET)
     assert SECRET not in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/verification/reviewer.py:101-102 an advisory finding quotes the agent's own "
-    "added line through scrub_text only, never redact(): a key-shaped secret reaches the reviewer"))
 def test_a_secret_in_a_quoted_finding_never_reaches_the_review_prompt(monkeypatch):
     finding = 'skip/xfail/only marker added: tests/test_a.py: @pytest.mark.skip("%s")' % SECRET
     text = _review_prompt(monkeypatch, finding=finding)

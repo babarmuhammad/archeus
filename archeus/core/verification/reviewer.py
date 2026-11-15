@@ -98,12 +98,12 @@ def prompt(conn, m, diff, homes, rules_lines=()):
                     '%s %s' % (c['name'], c['result']) for c in v.checks) or 'no checks'))
             # a finding quotes the agent's own lines: quoted so none reads as Core's
             lines += ['    advisory, read from the diff, QUOTING the change: %s'
-                      % json.dumps(scrub_text(f, homes), ensure_ascii=False)
+                      % json.dumps(scrub_text(redact(f), homes), ensure_ascii=False)
                       for c in v.checks for f in c.get('findings', ())[:20]]
         for e in (r.entity for r in rows.where(conn, entities.Execution, task_id=t.id)):
             if e.summary:
                 lines.append('    CLAIM by the agent (attempt %d): %s' % (
-                    e.attempt, scrub_text(e.summary, homes)[:500]))
+                    e.attempt, scrub_text(redact(e.summary), homes)[:500]))
     mission_vs = [v for v in vs if v.subject == Ref('mission', m.id)
                   and v.revision == m.integration_head]
     if mission_vs:
