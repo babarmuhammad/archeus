@@ -81,7 +81,10 @@ def _viewer(monkeypatch, jsonl, stats, keys):
 
 @pytest.mark.xfail(strict=True, reason="claude_md.py:64 closing-fence branch of _markers "
                    "discards held markers, so a forgotten user fence opener paired with "
-                   "the AUTOGEN block's own ``` loses its START and every refresh appends a copy")
+                   "the AUTOGEN block's own ``` loses its START and every refresh appends a copy. "
+                   "Promoting the held START at the close fixes it but makes a lone START in a "
+                   "closed example fence plus a stray END in prose span the user's prose "
+                   "(block_span returns (8, 45) over USER PROSE): owner decision needed")
 def test_unclosed_user_fence_above_a_block_does_not_duplicate_it(tmp_path):
     """claude_md.py:64 (the closing-fence branch of _markers) throws away the
     markers it held. A forgotten fence opener in the user's prose is closed by the
@@ -152,7 +155,12 @@ class _TornWriter:
 
 @pytest.mark.xfail(strict=True, reason="system_prompt.py:21-22 merged prompt written with a "
                    "plain open(,'w') instead of write_atomic; a failed write truncates the "
-                   "file --system-prompt-file reads at launch")
+                   "file --system-prompt-file reads at launch. Not fixed: write_atomic returns "
+                   "False instead of raising and writes via os.open, so it conflicts with "
+                   "test_gaps7_claude_sessions_system_prompt.py:143 and "
+                   "test_gaps3_claude_sessions_system_prompt.py:555 (both pin a raised OSError "
+                   "through the fake builtins open); this probe's torn open() fake also cannot "
+                   "see write_atomic's os.open. Owner decision needed")
 def test_a_torn_merged_prompt_write_leaves_the_previous_file_intact(tmp_path, monkeypatch):
     """system_prompt.py:21-22 writes the merged prompt with a plain open(,'w'),
     not write_atomic. A failure partway through truncates the file that
@@ -208,8 +216,6 @@ def test_max_bytes_stops_the_read_before_a_huge_line(tmp_path):
     assert len(second) == 2_000_000
 
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:84-85 page() sets more = len(out) >= limit, "
-                   "so a last message on the limit reports a next page that is empty")
 def test_page_says_more_only_when_a_message_follows(tmp_path):
     """transcript.py:84-85 sets more = len(out) >= limit. A file whose last
     message lands exactly on the limit reports a next page that is empty."""
@@ -236,8 +242,6 @@ def test_viewer_survives_a_wrong_type_timestamp_and_block_list(tmp_path, monkeyp
 
 # ── transcript: escape bytes reaching output ──────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:223 export writes redact(m['text']) with "
-                   "no control-character cleaning, so an OSC 52 in a message reaches the .md")
 def test_export_never_writes_escape_bytes_from_message_text(tmp_path, monkeypatch):
     """transcript.py:223 writes redact(m['text']) raw. The metadata and title are
     cleaned (test_gaps9_transcript_a pins that the export file has no escape
@@ -253,8 +257,6 @@ def test_export_never_writes_escape_bytes_from_message_text(tmp_path, monkeypatc
     assert '\x1b' not in content
 
 
-@pytest.mark.xfail(strict=True, reason="transcript.py:119 and :122 put the session name and cwd "
-                   "into the 'i' header unchanged (no render.clean), so ESC bytes reach the pager")
 def test_info_header_carries_no_escape_bytes_from_cwd_or_name(tmp_path, monkeypatch):
     """transcript.py:119 and :122 put the session name and the cwd from the
     transcript into the 'i' header lines unchanged. The viewer's message lines go
