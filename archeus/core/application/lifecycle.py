@@ -101,7 +101,8 @@ def fire(tx, cls, entity_id, trigger, *, actor, reason, facts=None,
         raise ValueError('a transition needs a reason (the audit trail)')
     field, machine = cls.machine_field(machine)
     row = load(tx, cls, entity_id)
-    if expected_version is not None and expected_version != row.version:
+    if expected_version is not None and (type(expected_version) is not int
+                                         or expected_version != row.version):
         raise VersionConflict(entity_id, expected_version, row.version)
     to, result = check(machine, row, trigger, facts)
     proof = states.TransitionProof(

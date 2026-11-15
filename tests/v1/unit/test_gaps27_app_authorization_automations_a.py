@@ -25,6 +25,7 @@ from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.db import rows
 from archeus.infra.db.writer import NotFound, VersionConflict
+from archeus.node import local, staging
 
 NOW = '2026-11-14T12:00:00.000Z'
 PAST = '2026-11-14T11:00:00.000Z'
@@ -171,8 +172,6 @@ def test_a_transition_without_a_reason_is_refused_because_the_audit_trail_needs_
     assert tx.transitions == []
 
 
-@pytest.mark.xfail(strict=True, reason="lifecycle.py:104 `expected_version != row.version` reads "
-                   "True as 1, so a bool passes the optimistic-concurrency check")
 def test_a_bool_expected_version_is_refused_not_read_as_version_one():
     row = _run_row('CLAIMED', version=1)
     tx = FakeTx([row])
@@ -535,3 +534,18 @@ def test_a_non_user_device_cannot_change_a_resource_policy_or_mission_resources(
     with pytest.raises(AZ.NotPermitted):
         resources.set_mission_resources(SimpleNamespace(), actor=Ref('automation', 'a'),
                                         mission_id='m1', preferences={})
+
+
+# ── node/local.py: an int too big for a float is no clock and no bound ─────────────────
+
+def test_an_int_past_float_range_is_refused_as_a_quiescence_bound():
+    with pytest.raises(staging.StageError):
+        local.MxcLaunch(sdk_root=None, outcome=None, workspace=None, cwd=None,
+                        command_line=None, timeout_ms=1, quiescence_wait=10 ** 400)
+
+
+def test_an_int_past_float_range_is_no_clock_reading():
+    launch = local.MxcLaunch.__new__(local.MxcLaunch)
+    launch.clock = lambda: 10 ** 400
+    with pytest.raises(OSError, match='no usable reading'):
+        launch._now()

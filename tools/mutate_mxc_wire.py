@@ -213,7 +213,7 @@ MUTATIONS = [
      [U + 'test_a_failing_intent_write_leaves_no_journal_and_frees_the_id',
       U + 'test_a_start_that_cannot_read_the_ledger_frees_the_id']),
     ('W37', 'a clock reading that is not finite is believed', [(LOCAL,
-     "        if type(now) not in (int, float) or not math.isfinite(now):", "        if False:")],
+     "        if type(now) not in (int, float) or not _finite(now):", "        if False:")],
      [V + 'test_a_clock_with_no_usable_reading_never_proves_quiescence']),
     ('W38', 'a cancelled launch is still resumed', [(LOCAL,
      "        if self._ended:\n            raise staging.StageError('MXC launch was ended before "
