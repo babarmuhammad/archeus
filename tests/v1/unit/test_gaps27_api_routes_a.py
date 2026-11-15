@@ -3,9 +3,7 @@
 Passing probes pin edge behaviour the route table already gets right: path matching,
 cursor and limit bounds, repeated query values, the launch and pairing refusals that
 run before a code is spent, the keyless digest ack, and the answer for an unexpected
-exception. One strict xfail: the repository focus check (routes.py:407) refuses `..`,
-`.` and backslash but accepts an absolute focus, which its own refusal says is not
-allowed.
+exception.
 
 Grepped before writing: test_gaps3_api_routes_a..e, test_gaps19_api_routes_a,
 test_gaps25_routes_a, test_api_structure (the scope table), test_api_errors (the
@@ -259,11 +257,6 @@ def test_repository_focus_accepts_a_dotted_name_and_the_length_boundary(monkeypa
     assert seen == ['src/a..b', 'x' * 1024]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/api/routes.py:407 the repository focus check refuses '..', '.' and a backslash "
-    "but not a leading '/', so an absolute focus reaches graph.repository_graph; the refusal "
-    "text says the focus must be 'a path inside the repository'. The read matches tree nodes "
-    "(graph.py:455-480) and opens no file, so the severity is low"))
 def test_repository_focus_refuses_an_absolute_path(monkeypatch):
     got = []
     monkeypatch.setattr(routes.graph, 'repository_graph', lambda *a: got.append(a) or {})
