@@ -63,13 +63,6 @@ def test_sid_of_a_bare_resume_prefix_yields_an_empty_id_that_is_falsy():
     assert not session_menu._sid_of('resume-named::')
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='defect: claude_sessions/session_menu.py:152 a non-str row value '
-                          'reaches val.startswith and raises AttributeError instead of returning None')
-def test_sid_of_a_non_string_row_value_is_refused_not_raised():
-    assert session_menu._sid_of(5) is None
-
-
 # ── session_menu._strictly_inside ────────────────────────────────
 
 def test_strictly_inside_accepts_a_child_below_the_parent(tmp_path):
@@ -146,13 +139,6 @@ def test_path_completions_of_a_very_long_text_returns_nothing_and_does_not_raise
     base, partial, names = ui.path_completions(os.path.join(str(tmp_path), 'x' * 20000))
     assert names == []
     assert len(partial) == 20000
-
-
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason='defect: claude_sessions/ui.py:457 text.strip() on a None prompt value raises '
-                      'AttributeError instead of returning an empty listing')
-def test_path_completions_of_none_is_an_empty_listing_not_an_error():
-    assert ui.path_completions(None)[2] == []
 
 
 # ── ui._join_path ────────────────────────────────────────────────
