@@ -15,6 +15,7 @@ Standard library only at import: a deferred verb must cost nothing.
 
 import calendar
 import json
+import math
 import sys
 import time
 
@@ -173,7 +174,7 @@ def main(argv):
             return top(by.get('by', 'account'))
     if verb == 'terms' and not args:
         return terms()
-    if (verb == 'terms' and len(args) in (2, 4) and args[1] in _TERMS
+    if (verb == 'terms' and len(args) in (2, 4) and not args[0].startswith('-') and args[1] in _TERMS
             and (len(args) == 2 or (args[2] == '--rotation' and args[3] in _TERMS))):
         return terms(args[0], _TERMS[args[1]], _TERMS[args[3]] if len(args) == 4 else None)
     if verb == 'memory' and args[:1] == ['export']:
@@ -301,11 +302,12 @@ def devices(revoke_id=None):
     if out is None:
         print('Core did not answer', file=sys.stderr)
         return 2
+    from .tui.view import clean
     for d in out['devices']:
         p = d['presence']
         print('%s  %-7s %-6s %-9s %-10s %s%s' % (
-            d['id'], d['state'], d['origin'], d['platform'], p['state'], d['name'],
-            '  (%s)' % d['host_label'] if d['host_label'] else ''))
+            d['id'], d['state'], d['origin'], d['platform'], p['state'], clean(d['name']),
+            '  (%s)' % clean(d['host_label']) if d['host_label'] else ''))
     return 0
 
 
@@ -411,7 +413,9 @@ def route_why(ref):
     if d is None:
         print('no route decision for %s' % ref, file=sys.stderr)
         return 2
-    print('%s (%s): %s' % (d['id'], d.get('result') or 'selected', d['explanation']))
+    from .tui.view import clean
+    print('%s (%s): %s' % (d['id'], clean(d.get('result') or 'selected'),
+                           clean(d['explanation'])))
     return 0
 
 
@@ -479,6 +483,9 @@ def pause(mission_id):
 def mission_status(mission_id):
     """A mission's state as Core reports it: the CLI is one more client of the
     one model (G3; p19-design-gate B11)."""
+    if not mission_id:
+        print(USAGE, file=sys.stderr)
+        return 2
     info = _core_or_say()
     if info is None:
         print('Core is not running: start it with `archeus core`', file=sys.stderr)
@@ -518,7 +525,7 @@ def wait(mission_id, until=None, timeout='60', *, sleep=time.sleep, clock=time.m
         seconds = float(timeout)
     except ValueError:
         seconds = 0
-    if not seconds > 0 or not all(x in known for x in want):
+    if not 0 < seconds < math.inf or not all(x in known for x in want):
         print('--until names mission states (%s) and --timeout is seconds > 0' % ', '.join(known),
               file=sys.stderr)
         return 2
@@ -593,6 +600,7 @@ def verify(mission_id):
     if vs is None or rs is None:
         print('Core does not know mission %s' % mission_id, file=sys.stderr)
         return 2
+    from .tui.view import clean
     for v in vs['verifications']:
         s = v['subject']
         what = ('criterion %d' % v['criterion'] if s['kind'] == 'mission'
@@ -602,7 +610,7 @@ def verify(mission_id):
             '  (waits on you)' if v['state'] == 'AWAITING_HUMAN' else ''))
         for c in v['checks']:
             print('    %-5s %s%s' % (c['result'], c['name'],
-                                     ' — %s' % c['detail'] if c.get('detail') else ''))
+                                     ' — %s' % clean(c['detail']) if c.get('detail') else ''))
     for r in rs['reviews']:
         print('%s  %-17s review by %s%s: %s' % (
             r['id'], r['state'], r['reviewer'], '' if r['independent'] else ' (not independent)',
@@ -643,10 +651,11 @@ _APPROVE_DECISION = {'allow': 'approve', 'deny': 'reject'}
 
 
 def _approval_what(a):
+    from .tui.view import clean
     p = a.get('presented') or {}
     what = ', '.join(' '.join(x for x in (w.get('class'), w.get('target')) if x)
                      for w in p.get('what') or [])
-    return what or p.get('why') or ''
+    return clean(what or p.get('why') or '')
 
 
 def approve_list():
@@ -703,17 +712,24 @@ def approve_decide(approval_id, verdict, action_hash, note=''):
 _AUTOMATION_ACTIONS = ('enable', 'disable', 'archive')
 
 
+def _refuse_constant(name):
+    raise ValueError('%s is not JSON' % name)
+
+
 def automation(what, arg):
     """The automations (P14 §17): read, write, switch, explain."""
     import os
     if what not in ('list', 'show', 'simulate', 'create', 'why') + _AUTOMATION_ACTIONS:
         print(USAGE, file=sys.stderr)
         return 2
+    if what in ('show', 'simulate', 'why') + _AUTOMATION_ACTIONS and arg == '':
+        print(USAGE, file=sys.stderr)
+        return 2
     body = None
     if what == 'create':
         try:
-            with open(arg, encoding='utf-8') as f:
-                body = json.load(f)
+            with open(arg, encoding='utf-8-sig') as f:
+                body = json.load(f, parse_constant=_refuse_constant)
         except (OSError, ValueError, RecursionError) as e:
             print('cannot read %s: %s' % (arg, e), file=sys.stderr)
             return 2
@@ -741,10 +757,11 @@ def automation(what, arg):
         print('Core refused or does not know %s' % (arg or 'that'), file=sys.stderr)
         return 2
     if what == 'list':
+        from .tui.view import clean
         for x in out['automations']:
             print('%s  %-10s %-28s %s' % (x['id'], x['state'], x['trigger']['type'], x['name']))
         for q in out['quarantined']:
-            print('quarantined event %d: %s' % (q['seq'], q['error']))
+            print('quarantined event %d: %s' % (q['seq'], clean(q['error'])))
         if not out['automations']:
             print('no automations')
     elif what in ('show', 'why', 'simulate'):
@@ -768,10 +785,11 @@ def opt_ins(what, owner=None, kind=None, name=None, digest=None):
         out = _get(info, 'GET', endpoints.list_opt_ins())
         if out is None:
             return 2
+        from .tui.view import clean
         for x in out['opt_ins']:
             print('%s  %-7s %-26s %-6s %-3s %s  (version %d)' % (
                 x['id'], x['owner'], x['owner_id'], x['kind'],
-                'in' if x['opted_in'] else 'out', x['name'], x['version']))
+                'in' if x['opted_in'] else 'out', clean(x['name']), x['version']))
         if not out['opt_ins']:
             print('no opt-ins: every execution excludes its settings sources\' hooks, '
                   'plugins, skills and MCP servers')
@@ -811,6 +829,7 @@ def _running():
 
 
 def sessions(opts):
+    from .tui.view import clean
     info = _running()
     if info is None:
         return 1
@@ -820,7 +839,7 @@ def sessions(opts):
         return 2
     for s in out['sessions']:
         print('%s  %-7s %-20s %-12s %s%s' % (
-            s['id'], s['state'], s['harness_id'], s.get('model') or '-', s['cwd'],
+            s['id'], s['state'], s['harness_id'], s.get('model') or '-', clean(s['cwd']),
             '  (from %s)' % s['handoff_from_session_id']
             if s.get('handoff_from_session_id') else ''))
     if not out['sessions']:
@@ -839,8 +858,9 @@ def resume(session_id, opts):
         print('Core refused to resume %s' % session_id, file=sys.stderr)
         return 2
     b = out.get('brief') or {}
-    n = (b.get('changes') or {}).get('count', 0)
-    print('%s: resumed on %s%s; %d change(s) since it was last used'
+    n = (b.get('changes') or {}).get('count')
+    n = n if isinstance(n, int) else '?'
+    print('%s: resumed on %s%s; %s change(s) since it was last used'
           % (session_id, out['harness_id'], ' (%s)' % out['model'] if out.get('model')
              else '', n))
     launch = out.get('launch') or {}
@@ -887,7 +907,7 @@ def status():
     try:
         up = time.time() - calendar.timegm(time.strptime(c['started_at'], '%Y-%m-%dT%H:%M:%SZ'))
         uptime = '%ds' % max(0, up)
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         uptime = '?'
     from .tui.view import clean
     print('Core: running (pid %d, port %d, up %s, version %s)'
