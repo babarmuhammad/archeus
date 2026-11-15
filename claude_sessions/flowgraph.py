@@ -374,13 +374,14 @@ def _codex(path, offset):
             i += 1
             yield _ev(o, t, 'tool', name=name, target=_clip(_codex_args(pl)))
             cid = pl.get('call_id') or pl.get('id')
-            if cid and t:
+            if isinstance(cid, str) and cid and t:
                 if len(open_calls) > _MAP_CAP:
                     open_calls.clear()
                 open_calls[cid] = (i, t)
         elif pt in ('function_call_output', 'local_shell_call_output',
                     'custom_tool_call_output'):
-            call = open_calls.pop(pl.get('call_id') or pl.get('id'), None)
+            cid = pl.get('call_id') or pl.get('id')
+            call = open_calls.pop(cid, None) if isinstance(cid, str) else None
             out = pl.get('output')
             if isinstance(out, dict):
                 out = out.get('content') or out.get('output') or ''
@@ -445,13 +446,13 @@ def _pi(path, offset):
                 yield _ev(o, t, 'tool', name=name,
                           target=_target(b.get('input') or b.get('args')))
                 cid = b.get('id') or b.get('toolUseId') or b.get('callId')
-                if cid and t:
+                if isinstance(cid, str) and cid and t:
                     if len(open_calls) > _MAP_CAP:
                         open_calls.clear()
                     open_calls[cid] = (i, t)
             elif bt in ('toolResult', 'tool_result'):
                 cid = b.get('toolUseId') or b.get('tool_use_id') or b.get('callId')
-                call = open_calls.pop(cid, None)
+                call = open_calls.pop(cid, None) if isinstance(cid, str) else None
                 i += 1
                 yield _ev(o, t, 'result', ref=i - call[0] if call else None,
                           dur=max(0, round(t - call[1], 3)) if call and t else None,

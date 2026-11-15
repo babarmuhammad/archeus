@@ -106,12 +106,15 @@ def hub_screen(project_path, proj_folder, project_name):
         relations = mem.get('relations')
         if not isinstance(relations, list):
             relations = []
+        module_edges = mem.get('module_edges')
+        if not isinstance(module_edges, list):
+            module_edges = []
         auto_at = mem.get('auto_updated')
         auto_at = auto_at[:16] if isinstance(auto_at, str) else 'unknown'
         if st['entities']:
             frame.append(f"  {C_OK}● {len(st['entities'])} entities{C_RESET}"
                          f"  {C_DIM}· {len(relations)} relations"
-                         f" · {len(mem.get('module_edges', []))} module links"
+                         f" · {len(module_edges)} module links"
                          f" · built {gen[:10] or '?'}{C_RESET}")
         else:
             frame.append(f"  {C_WARN}● no memory yet{C_RESET}  "
