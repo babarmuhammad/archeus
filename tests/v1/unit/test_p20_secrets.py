@@ -96,6 +96,8 @@ SITES = {
     ('archeus/infra/discovery.py', 'public_account_secret', 'secrets.token_bytes'):
         (1, AT_REST, 'run/public-account-secret, 32 raw bytes: the HMAC key of the public account ids; '
                      'never in a row, ledger, snapshot, event, log or response'),
+    ('archeus/infra/discovery.py', 'write_local_token', 'secrets.token_hex'):
+        (1, NOT_SECRET, "the name of the token file's temporary sibling before os.replace"),
     ('archeus/api/server.py', 'translate', 'secrets.token_hex'):
         (1, NOT_SECRET, 'the reference of a 500 answer, logged and returned'),
     ('archeus/api/server.py', 'Api.__init__', 'secrets.token_hex'):

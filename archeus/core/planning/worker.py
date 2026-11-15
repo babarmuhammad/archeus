@@ -35,6 +35,7 @@ from ..application.planning import PLANNING_STATES
 from ..application.public import public_context, system_value
 from ..application.work import PolicyDenied
 from ..domain import entities
+from ..redact import redact
 from . import planner
 
 log = logging.getLogger('archeus.core')
@@ -91,7 +92,7 @@ class Planner:
             return ''
         except Exception as x:          # this event's failure, never the worker's death
             log.exception('planning for event %d failed', e.seq)
-            return 'error: %s: %s' % (type(x).__name__, x)
+            return redact('error: %s: %s' % (type(x).__name__, x))
 
     def _retry_gated(self, seq, kind='call'):
         """Plan again every mission waiting in a planning state on *kind*: a
@@ -165,7 +166,7 @@ class Planner:
 
     def _end(self, c, state, *, reason, called):
         self._do(C.end_call, route_decision_id=c.route_decision_id,
-                 outcome={'state': state, 'reason': reason, 'attempts': c.attempts,
+                 outcome={'state': state, 'reason': redact(reason), 'attempts': c.attempts,
                           'account_ref': c.account_ref}, usage=called['usage'] or None)
 
     def _package(self, mission_id):
