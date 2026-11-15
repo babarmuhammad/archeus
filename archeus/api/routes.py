@@ -404,7 +404,8 @@ def repository_graph(req):
     """The stored import graph of a repository, focused on a path (A5)."""
     depth, limit = _graph_bounds(req, 1)
     focus = _one(req.query, 'focus') or ''
-    if len(focus) > 1024 or '\\' in focus or any(p in ('..', '.') for p in focus.split('/')):
+    if (len(focus) > 1024 or '\\' in focus or focus.startswith('/') or ':' in focus
+            or any(p in ('..', '.') for p in focus.split('/'))):
         raise Invalid('focus', 'is a path inside the repository')
     with req.api.db.read() as conn:
         return 200, graph.repository_graph(conn, req.params['id'], artifacts.get, focus, depth,
