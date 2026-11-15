@@ -778,6 +778,7 @@ _SCRIPT_LABELS = {
 #: interpreter happens to launch it.
 _PYEXE = re.compile(
     r'^(?:"(?:[^"]*[\\/])?pythonw?3?(?:\.exe)?"'
+    r'|[a-z]:[\\/][^"]*?[\\/]pythonw?3?\.exe'
     r'|(?:[^\s"]*[\\/])?pythonw?3?(?:\.exe)?)\s+', re.I)
 
 
