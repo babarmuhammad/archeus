@@ -185,7 +185,7 @@ def problems(tasks, *, criteria=(), explicit=(), asked=()):
     if not all(isinstance(t, dict) for t in tasks):
         return out + ['every task is an object']
     keys = [t.get('key') for t in tasks]
-    if any(not (isinstance(k, str) and k.strip()) for k in keys):
+    if any(not (isinstance(k, str) and k.strip() and k.isprintable()) for k in keys):
         out.append('every task has a label')
     names = [k for k in keys if isinstance(k, str)]
     dup = sorted({k for k in names if names.count(k) > 1})
