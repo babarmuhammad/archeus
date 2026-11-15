@@ -215,7 +215,7 @@ def test_remote_hosts_are_normalised_and_a_malformed_one_fails_before_the_lock(m
     monkeypatch.setattr(runtime.discovery, 'acquire',
                         lambda retry_s=2.0: pytest.fail('took the lock for a bad config'))
     core = runtime.Core(remote_hosts=(' Pc.Tailnet.TS.net:443 ',))
-    assert core.remote_hosts == ('pc.tailnet.ts.net:443',)
+    assert core.remote_hosts == ('pc.tailnet.ts.net',)    # a browser never sends :443
     with pytest.raises(ValueError, match='DNS name'):
         runtime.Core(remote_hosts=('10.0.0.1',))
 
