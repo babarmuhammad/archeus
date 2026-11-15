@@ -33,7 +33,7 @@ def digest(pins):
 
 
 def safe_name(rel):
-    return (isinstance(rel, str) and '\\' not in rel and ':' not in rel
+    return (isinstance(rel, str) and rel.isprintable() and '\\' not in rel and ':' not in rel
             and not any(part in ('', '.', '..') for part in rel.split('/')))
 
 
