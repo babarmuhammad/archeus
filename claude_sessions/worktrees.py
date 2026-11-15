@@ -110,7 +110,8 @@ def _dirty_files(path):
         if not l.strip():
             continue
         # only an index rename/copy carries ' -> '; a literal arrow in a name does not
-        names = l[3:].split(' -> ') if l[0] in 'RC' else [l[3:]]
+        # ponytail: non-z status, so a new name holding ' -> ' still splits; -z if that matters
+        names = l[3:].rsplit(' -> ', 1) if l[0] in 'RC' else [l[3:]]
         paths.extend(_unquote(p) for p in names)
     return paths
 
@@ -130,7 +131,7 @@ def _changed_files(path, main_head, dirty_files):
                path) if main_head else ''
     if out is None or dirty_files is None:
         return None
-    return {f for f in out.splitlines() if f.strip()} | set(dirty_files)
+    return {_unquote(f) for f in out.splitlines() if f.strip()} | set(dirty_files)
 
 
 def _overlaps(changed):

@@ -214,7 +214,7 @@ def load_manifest(project_path, proj_folder=None):
                 return _corrupt()
             version = data.get('schema_version', 0)
             # a version that cannot be compared is refused like a newer one, not read as corrupt
-            if not isinstance(version, (int, float)) or version > SCHEMA_VERSION:
+            if not isinstance(version, (int, float)) or not math.isfinite(version) or version > SCHEMA_VERSION:
                 m = _corrupt()
                 m['_newer'] = True
                 return m
@@ -841,7 +841,8 @@ def workspace_status_screen(project_path, proj_folder=None):
                 if hint:
                     frame.append(f"      {_c.C_DIM}{hint}{_c.C_RESET}")
         frame += ['', render.hline()]
-        last = max((o.get('last_run', '') for o in m['operations'].values()), default='')
+        last = max((o.get('last_run', '') for o in m['operations'].values() if isinstance(o, dict)),
+                   default='')
         if last:
             frame.append(f"  {_c.C_DIM}last operation: {last}{_c.C_RESET}")
 
