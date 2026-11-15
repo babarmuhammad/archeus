@@ -271,6 +271,7 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
     if s.state == 'LOST':
         raise lifecycle.IllegalTrigger('session', s.state, 'resume',
                                        'its provider session is gone')
+    _account_of(tx, s.account_id, s.harness_id)
     if s.state == 'CLOSED':
         s = _fire(tx, s, 'reopen', actor, 'resumed by the user', {'closed_reason': None})
     model = _vocabulary(model, models, 'model', s.harness_id) or s.model
