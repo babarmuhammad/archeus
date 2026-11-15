@@ -156,10 +156,6 @@ def test_a_successful_remove_flashes_removed_and_leaves_the_detail(monkeypatch, 
 
 # ── strict xfails: source defects ────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="agents.py:66 write_agent opens the agent file 'w' before "
-                      "encoding its text, so a body that cannot be encoded leaves "
-                      "the existing file empty and returns False")
 def test_a_failed_agent_write_keeps_the_agent_it_was_replacing(tmp_path):
     p = tmp_path / 'reviewer.md'
     p.write_text('---\nname: reviewer\n---\n\nold body\n', encoding='utf-8')
@@ -169,9 +165,6 @@ def test_a_failed_agent_write_keeps_the_agent_it_was_replacing(tmp_path):
     assert p.read_text(encoding='utf-8') == '---\nname: reviewer\n---\n\nold body\n'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="skills.py:147 write_skill opens SKILL.md 'w' before encoding "
-                      "its text, so a failed write empties the skill it replaces")
 def test_a_failed_skill_write_keeps_the_skill_it_was_replacing(tmp_path):
     d = tmp_path / 'reviewer'
     d.mkdir()
@@ -182,9 +175,6 @@ def test_a_failed_skill_write_keeps_the_skill_it_was_replacing(tmp_path):
     assert (d / 'SKILL.md').read_text(encoding='utf-8') == '---\nname: reviewer\n---\n\nold body\n'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="skills.py:817 write_skill_raw opens SKILL.md 'w' before encoding "
-                      "its content, so a failed write empties the skill it replaces")
 def test_a_failed_raw_skill_write_keeps_the_skill_it_was_replacing(tmp_path):
     d = tmp_path / 'reviewer'
     d.mkdir()
@@ -195,9 +185,6 @@ def test_a_failed_raw_skill_write_keeps_the_skill_it_was_replacing(tmp_path):
     assert (d / 'SKILL.md').read_text(encoding='utf-8') == 'old skill\n'
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="mcp.py:399-403 _mcp_detail ignores the remove result and flashes "
-                      "'Removed' even when claude mcp remove failed (None)")
 def test_a_failed_remove_is_not_reported_as_removed(monkeypatch, flashes):
     keys = iter(['d'])
     monkeypatch.setattr(mcp_mod, '_mcp_run', lambda args, label, **kw: (None, False))
@@ -210,10 +197,6 @@ def test_a_failed_remove_is_not_reported_as_removed(monkeypatch, flashes):
     assert not any(msg.startswith('Removed') for msg, _ok in flashes), flashes
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-               reason="mcp.py:354 and :386 put a user-typed server name before the "
-                      "options in `claude mcp add`, so a name such as '-h' is read as "
-                      "a flag; a clean refusal is expected")
 def test_a_server_name_starting_with_a_dash_is_not_sent_as_a_flag(monkeypatch):
     texts = iter(['-h', 'npx srv', ''])
     menus = iter(['stdio', 'local'])
@@ -228,9 +211,6 @@ def test_a_server_name_starting_with_a_dash_is_not_sent_as_a_flag(monkeypatch):
     assert not calls or '-h' not in calls[0], calls
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason="plugins.py:427 update_marketplaces calls .strip() on a non-string "
-                      "name; a refusal tuple is expected")
 def test_update_marketplaces_refuses_a_non_string_name(monkeypatch):
     monkeypatch.setattr(plugins, '_cli', lambda *a, **k: (True, ''))
 
@@ -239,9 +219,6 @@ def test_update_marketplaces_refuses_a_non_string_name(monkeypatch):
     assert ok is False and msg
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason="plugins.py:450 remove_plugin calls .strip() on a non-string key; "
-                      "a refusal tuple is expected")
 def test_remove_plugin_refuses_a_non_string_key(monkeypatch):
     monkeypatch.setattr(plugins, '_cli', lambda *a, **k: (True, ''))
 
@@ -250,9 +227,6 @@ def test_remove_plugin_refuses_a_non_string_key(monkeypatch):
     assert ok is False and msg
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-               reason="plugins.py:463 update_plugin calls .strip() on a non-string key; "
-                      "a refusal tuple is expected")
 def test_update_plugin_refuses_a_non_string_key(monkeypatch):
     monkeypatch.setattr(plugins, '_cli', lambda *a, **k: (True, ''))
 
