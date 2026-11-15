@@ -180,20 +180,12 @@ def test_a_policy_handle_that_is_invalid_is_refused_and_leaves_no_lease(tmp_path
     assert w.INVALID_HANDLE not in kernel.closed
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/win32_mxc.py:154 a NULL CreateFileW answer is not "
-                          "INVALID_HANDLE_VALUE, so it passes the check and becomes the "
-                          "policy lease; remove_policy later cannot close it")
 def test_a_null_policy_handle_is_refused_not_leased(tmp_path):
     kernel = PolicyKernel(file_result=None)
     api = make_win32(kernel.functions, tmp_path)
     assert _refused(lambda: api.protected_policy(b'{}')) is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/win32_mxc.py:164 a WriteFile count above the chunk is "
-                          "accepted and the offset jumps past the payload, so a short policy "
-                          "file is leased as complete")
 def test_a_write_that_claims_more_bytes_than_it_was_given_is_refused(tmp_path):
     kernel = PolicyKernel(write_count=lambda size: size + 10)
     api = make_win32(kernel.functions, tmp_path)
@@ -245,10 +237,6 @@ def test_creation_time_keeps_every_bit_of_the_stamp(tmp_path, high, low, expecte
     assert api.creation_time('proc') == expected
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/mxc_native.py:65 a policy path the api repeats "
-                          "overwrites the live lease in _policies, so the first handle is "
-                          "never released and its policy file stays held")
 def test_a_mxc_policy_path_the_api_repeats_does_not_orphan_the_first_lease():
     api = MxcApi()
     transport = mn.Transport(api, None)
@@ -258,10 +246,6 @@ def test_a_mxc_policy_path_the_api_repeats_does_not_orphan_the_first_lease():
     assert refused or first in [handle for _, handle in api.removed]
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="archeus/node/mxc_native.py:62 a non-string policy path raises "
-                          "TypeError from ntpath.isabs before the lease is released at line 63, "
-                          "so the handle leaks and the refusal is not MxcUnavailable")
 def test_a_non_string_policy_path_is_refused_and_its_lease_released():
     api = MxcApi(path=None)
     transport = mn.Transport(api, None)
@@ -270,10 +254,6 @@ def test_a_non_string_policy_path_is_refused_and_its_lease_released():
     assert api.removed == [(None, api.handles[0])]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/mxc_native.py:300-301 a stdin write that reports more "
-                          "bytes than it was given advances the offset past the payload and the "
-                          "rest of the input is dropped silently instead of refused")
 def test_a_stdin_write_that_claims_more_than_it_was_given_is_refused():
     api = PipeApi()
     transport = mn.Transport(api, None, clock=lambda: 0.0, pause=lambda seconds: None)
