@@ -192,31 +192,16 @@ def test_a_curl_url_host_is_lowercased_before_the_rules_read_it():
 
 # ── strict xfails: real source defects ──────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/execution/canonical.py:769 the ssh/scp/rsync/sftp destination host keeps "
-    "its case (curl's host, canonical.py:762, is lowercased by host_of), so a host_glob "
-    "deny for evil.example misses ssh deploy@Evil.Example and falls to the ASK profile; "
-    "DNS hostnames are case-insensitive"))
 def test_a_host_deny_rule_meets_an_ssh_destination_in_any_case():
     acts, _ = canonicalise('Bash', {'command': 'ssh deploy@Evil.Example true'}, {})
     assert decide([deny_host('evil.example')], acts[0])['decision'] == 'DENY'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/routing/router.py:86-93 worst() returns NaN as the fullest window and "
-    "router.py:359-362 _allocation never refuses NaN (every comparison is False), so a NaN "
-    "reading selects the account, where the module says unknown is never 0 and an empty "
-    "window dict is never selected; latent, since usage.py:337 and entities.py:1626 keep "
-    "NaN out of stored snapshots"))
 def test_a_nan_usage_reading_is_no_reading_and_never_selects_the_account():
     d = R.route(REQ, snap([harness()], [acct('a', 'h', usage=window(float('nan')))]))
     assert d['selected'] is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/routing/router.py:442 _why calls next() with no default; two candidates "
-    "with equal order_key (a duplicated account row, both resource 'a') make it raise "
-    "StopIteration instead of deciding; latent, since account ids are unique in the store"))
 def test_duplicate_account_rows_decide_instead_of_raising():
     d = R.route(REQ, snap([harness()], [acct('a', 'h'), acct('a', 'h')]))
     assert d['selected'] == 'a'
