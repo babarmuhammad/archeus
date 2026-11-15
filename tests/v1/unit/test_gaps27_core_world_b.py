@@ -67,19 +67,12 @@ def test_a_requirement_secret_in_its_spec_is_masked_and_the_name_stays(tmp_path)
 
 # ── strict xfails: real source defects ──────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="inspection.py:192-193 package.json dependency specs are "
-                   "stored as read (str(spec)), never redacted, so a key in a version reaches the "
-                   "observation, the payload artifact and drift reasons; requirements specs pass "
-                   "through redact() at inspection.py:157")
 def test_a_secret_written_as_a_package_json_version_is_not_stored(tmp_path):
     root = _proj(tmp_path, {'package.json': json.dumps({'dependencies': {'left-pad': SECRET}})})
     obs, payload = inspection.inspect(root)
     assert SECRET not in _stored(obs, payload)
 
 
-@pytest.mark.xfail(strict=True, reason="inspection.py:200-201 Cargo.toml dependency versions are "
-                   "stored unredacted (only the requirements/pyproject spec at inspection.py:157 "
-                   "is passed through redact())")
 def test_a_secret_written_as_a_cargo_version_is_not_stored(tmp_path):
     root = _proj(tmp_path, {'Cargo.toml': '[package]\nname = "x"\n\n[dependencies]\n'
                                           'serde = "%s"\n' % SECRET})
@@ -87,9 +80,6 @@ def test_a_secret_written_as_a_cargo_version_is_not_stored(tmp_path):
     assert SECRET not in _stored(obs, payload)
 
 
-@pytest.mark.xfail(strict=True, reason="inspection.py:157 the requirement NAME is normalised "
-                   "and stored unredacted (redact() covers only the spec), so a bare key line in "
-                   "a requirements file becomes a dependency name in the observation")
 def test_a_bare_secret_line_in_requirements_is_not_stored_as_a_name(tmp_path):
     root = _proj(tmp_path, {'requirements.txt': SECRET + '==1.0\nflask==2.0\n'})
     obs, payload = inspection.inspect(root)
@@ -139,10 +129,6 @@ def _seed(db, who, events):
     db.writer.execute(cmd, {'actor': who})
 
 
-@pytest.mark.xfail(strict=True, reason="digest.py:86-88 left_drift is remembered only inside one "
-                   "read: a DRIFTED->STALE move the owner's cursor already passed leaves the "
-                   "later STALE->CONSISTENT fix as `progressed` (digest.py:65-67), though the "
-                   "module doc promises the eventual fix still surfaces as drift_cleared")
 def test_a_fix_after_the_cursor_passed_its_drift_is_still_drift_cleared(rdb, who):
     rid = ids.new_id('repository')
     _seed(rdb, who, events=[_arch(who, rid, 'DRIFTED', 'STALE'),
