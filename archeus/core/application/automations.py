@@ -59,21 +59,24 @@ def _event(conn, seq):
 
 # ── lineage (§9, §10) ────────────────────────────────────────────────────────
 
-def mission_of(conn, subject):
+def mission_of(conn, subject, seen=frozenset()):
     """The Mission an event's subject belongs to, or None."""
     kind, sid = subject.kind, subject.id
     if kind == 'mission':
         row = rows.get(conn, entities.Mission, sid)
         return row and row.entity
+    if (kind, sid) in seen:
+        return None
+    seen = seen | {(kind, sid)}
     cls = KINDS.get(kind)
     row = cls and rows.get(conn, cls, sid)
     if row is None:
         return None
     ent = row.entity
     if kind == 'verification':
-        return mission_of(conn, ent.subject)
+        return mission_of(conn, ent.subject, seen)
     mid = getattr(ent, 'mission_id', None)
-    return mission_of(conn, Ref('mission', mid)) if mid else None
+    return mission_of(conn, Ref('mission', mid), seen) if mid else None
 
 
 def scope_of(conn, e):
@@ -482,6 +485,8 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
     have fired on, and why (ADR-0020); for a schedule, how many times it would
     have come due had it run for the whole window. Writes nothing; depth, rate
     and state are not simulated — they depend on what the runs would have done."""
+    if not 1 <= days <= 180:
+        raise ValueError('days is 1..180')
     a = get_automation(conn, automation_id, runs=0)
     if a['trigger'].get('kind') == 'schedule':
         return {'automation_id': automation_id, 'days': days, 'examined': 0, 'matched': [],
@@ -491,6 +496,8 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
     hits, examined = [], 0
     for r in conn.execute('SELECT * FROM events WHERE at >= ? AND type = ? ORDER BY seq',
                           (since, a['trigger']['type'])):
+        if len(hits) >= limit:
+            break
         e = outbox.decode(r)
         examined += 1
         hit, why = matcher.matches(a['trigger'], e.type, e.payload)
@@ -499,7 +506,5 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
                                                                'id': e.subject.id},
                          'rationale': _rationale(why, get),
                          'denied': e.actor.kind == 'execution'})
-            if len(hits) >= limit:
-                break
     return {'automation_id': automation_id, 'days': days, 'examined': examined,
             'matched': hits}

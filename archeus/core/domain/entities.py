@@ -1537,7 +1537,7 @@ class ResourcePolicy(Entity):
             raise ValueError('reserves exceed the allocation: nothing would ever route here')
         for k, v in (self.budgets or {}).items():
             if k not in BUDGET_KEYS or isinstance(v, bool) or not (
-                    isinstance(v, (int, float)) and v >= 0):
+                    isinstance(v, (int, float)) and math.isfinite(v) and v >= 0):
                 raise ValueError('a budget is one of %s, a number >= 0: %r' % (BUDGET_KEYS,
                                                                             {k: v}))
         for p in self.project_allow + self.project_deny:
