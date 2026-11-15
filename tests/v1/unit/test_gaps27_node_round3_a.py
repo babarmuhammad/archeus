@@ -143,15 +143,11 @@ def confined(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('timeout', [float('nan'), float('inf')])
 def test_a_non_finite_deadline_never_reaches_a_launcher(confined, timeout):
-    with pytest.raises((ValueError, OverflowError)):
+    with pytest.raises((ValueError, OverflowError, mxc_boundary.IsolationUnavailable)):
         confined(timeout)
     assert _Launch.made == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'mxc_boundary.py:228 math.ceil(nan * 1000) raises ValueError, not the IsolationUnavailable '
-    'refusal; conflicts with test_gaps27_node_round3_a.py:148-151, which pins ValueError or '
-    'OverflowError for a non-finite deadline'))
 def test_a_non_finite_deadline_is_a_clean_refusal(confined):
     with pytest.raises(mxc_boundary.IsolationUnavailable):
         confined(float('nan'))

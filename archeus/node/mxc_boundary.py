@@ -36,7 +36,7 @@ import os
 import subprocess
 import time
 
-from . import broker_listener, isolation as iso
+from . import attest, broker_listener, isolation as iso
 from . import local, mxc, mxc_ledger, mxc_verifier, staging
 from .isolation import IsolationUnavailable
 from .mxc_context import MxcIsolationContext
@@ -223,7 +223,7 @@ class MxcBoundary:
     def launch_confined(self, argv, *, cwd, env, profile, job, timeout, stdin_path, out_path):
         """A verifier check: the transport's own streams are drained into *out_path*, up
         to the cap that file is held to, by the child this returns (`mxc_verifier`)."""
-        if isinstance(timeout, bool) or timeout <= 0:
+        if not attest._finite(timeout) or timeout <= 0:
             raise IsolationUnavailable('mxc_timeout', 'the deadline must be a positive number')
         launch = self._launch(argv, cwd, env, profile, math.ceil(timeout * 1000),
                               transport={'output_limit': iso.CONFINED_OUT_MAX,
