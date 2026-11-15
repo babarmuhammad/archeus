@@ -218,7 +218,7 @@ def public_value(x, homes, *, text_keys=(), path_keys=(), _key=None, _text=False
     depth; a registered home's path under a `path_keys` key becomes None; strings
     under `text_keys` go through `scrub_text`. Every other string is untouched."""
     if isinstance(x, dict):
-        return {k: public_value(v, homes, text_keys=text_keys, path_keys=path_keys,
+        return {scrub_text(k, homes): public_value(v, homes, text_keys=text_keys, path_keys=path_keys,
                                 _key=k, _text=_text or k in text_keys) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [public_value(v, homes, text_keys=text_keys, path_keys=path_keys, _key=_key,

@@ -388,6 +388,14 @@ def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
     if trigger is None:
         raise lifecycle.IllegalTrigger('execution', e.state, 'record_process',
                                        'a process can only start from INTENT or a halt')
+    if trigger == 'resume_approved':
+        # the manager read the approval in an earlier transaction; it may be decided since
+        a = _approval(tx.conn, e)
+        if a is None or a.state not in ('APPROVED', 'CONSUMED') or (
+                a.expires_at is not None
+                and instants.instant(a.expires_at) <= instants.instant(tx.now)):
+            raise lifecycle.IllegalTrigger('execution', e.state, 'record_process',
+                                           'its approval is no longer granted')
     e = _fire(tx, e.id, trigger, actor, 'process %d started (pid %d)' % (process_seq, pid),
               {'pid': pid, 'create_time': create_time,
                'started_at': e.started_at or _now_iso()})
