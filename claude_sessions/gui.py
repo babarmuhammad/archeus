@@ -216,12 +216,18 @@ def _clean_profile(body, prev=None):
     raw = body.get('failover_models')
     if isinstance(raw, str):
         raw = raw.replace(',', '\n').split('\n')
+    if raw is not None and not isinstance(raw, list):
+        raise BadRequest('failover_models must be a list or a string')
+    try:
+        context_tokens = max(0, min(10_000_000, int(body.get('context_tokens') or 0)))
+    except (TypeError, ValueError):
+        raise BadRequest('context_tokens must be a number')
     prof = _c.new_profile(
         id=str(prev.get('id') or body.get('id') or ''),
         name=name, kind=kind,
         base_url=_url(body.get('base_url'), 'Base URL'),
         model=str(body.get('model') or '').strip()[:120],
-        context_tokens=max(0, min(10_000_000, int(body.get('context_tokens') or 0))),
+        context_tokens=context_tokens,
         tool_search=bool(body.get('tool_search')),
         gateway_kind=gw_kind,
         gateway_target_base_url=_url(body.get('gateway_target_base_url'),
@@ -534,10 +540,22 @@ def rename_session(encoded, cfgdir, sid, name):
 #: browser history. Tests read this rather than hardcoding a value.
 TOKEN = secrets.token_urlsafe(24)
 
+#: a socket read or write that stalls this long drops the connection, so a client
+#: that stops mid-request cannot hold one of the MAX_CONNECTIONS slots forever
+REQUEST_TIMEOUT_S = 30.0
+
 
 class _Handler(BaseHTTPRequestHandler):
+    timeout = REQUEST_TIMEOUT_S
+
     def log_message(self, *a):   # silence per-request stderr noise
         pass
+
+    def _single(self, name):
+        """The one value of a guarded header, '' when absent, None when it is sent
+        more than once: a repeated copy is refused whichever one a reader would pick."""
+        vals = self.headers.get_all(name) or ['']
+        return vals[0] if len(vals) == 1 else None
 
     def _send(self, code, body, ctype='application/json', cache=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode('utf-8')
@@ -569,7 +587,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _host_ok(self):
         """A DNS-rebound request reaches us with the attacker's hostname in Host
         — this is the check that stops it. Runs even on the unguarded routes."""
-        host = (self.headers.get('Host') or '').strip().lower()
+        host = (self._single('Host') or '').strip().lower()
         port = self.server.server_address[1]
         return host in ('127.0.0.1:%d' % port, 'localhost:%d' % port,
                         '[::1]:%d' % port)
@@ -583,10 +601,12 @@ class _Handler(BaseHTTPRequestHandler):
         them) and fatal here, because the SPA's own fetch() sends both. So this
         is an allowlist rather than a rejection: same-origin only."""
         port = self.server.server_address[1]
-        sfs = self.headers.get('Sec-Fetch-Site')
-        if sfs and sfs not in ('same-origin', 'none'):
+        sfs = self._single('Sec-Fetch-Site')
+        if sfs is None or (sfs and sfs not in ('same-origin', 'none')):
             return False
-        org = self.headers.get('Origin')
+        org = self._single('Origin')
+        if org is None:
+            return False
         return not org or org.lower() in (
             'http://127.0.0.1:%d' % port, 'http://localhost:%d' % port)
 
@@ -606,7 +626,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._fetch_metadata_ok():
             self._send(403, {'error': 'cross-site request'})
             return False
-        if not self._token_ok(self.headers.get('X-Archeus')):
+        if not self._token_ok(self._single('X-Archeus')):
             self._send(403, {'error': 'missing or bad X-Archeus header'})
             return False
         return True
@@ -756,6 +776,8 @@ class _Handler(BaseHTTPRequestHandler):
                 mem = None
             self._send(200, connections.render_html(g, memory=mem).encode('utf-8'),
                        ctype='text/html')
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
         except Exception as e:
             self._send(500, {'error': str(e)})
 
@@ -809,9 +831,12 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._guard():
             return
+        lengths = self.headers.get_all('Content-Length') or ['0']
         try:
-            n = int(self.headers.get('Content-Length', 0))
-        except Exception:
+            n = int(lengths[0]) if len(lengths) == 1 else -1
+        except ValueError:
+            n = -1
+        if n < 0:
             self._send(400, {'error': 'bad content-length'})
             return
         if n > MAX_BODY:
@@ -880,8 +905,11 @@ def _api_launch(q, body):
             'worktree': '', 'agent': '', 'agents_json': '', 'cfgdir': '',
             'max_thinking': '', 'subagent_model': '',
             'provider': '', 'provider_model': ''}
-    opts.update({k: str(v) for k, v in (body.get('opts') or {}).items()
-                 if k in opts})
+    raw_opts = body.get('opts') or {}
+    if not isinstance(raw_opts, dict):
+        from .gui_api import BadRequest
+        raise BadRequest('opts must be an object')
+    opts.update({k: str(v) for k, v in raw_opts.items() if k in opts})
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),
                              body.get('choice', 'new'), opts)
     if not ok:
