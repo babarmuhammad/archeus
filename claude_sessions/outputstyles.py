@@ -245,7 +245,9 @@ def _slug(name):
     removed any .md on the volume. One sanitiser, three callers.
     """
     stem = re.sub(r'[^A-Za-z0-9_.-]+', '-', str(name or '')).strip('-.')
-    return stem + '-style' if stem.upper() in _DEVICE_NAMES else stem
+    head, dot, rest = stem.partition('.')
+    # Windows reads the first dot-component as the device, and '.md' is appended later
+    return (head + '-style' if head.upper() in _DEVICE_NAMES else head) + dot + rest
 
 
 def _one_line(value):

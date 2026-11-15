@@ -260,7 +260,8 @@ def set_worklog(enc, on):
         hooks_mod.across_accounts(hooks_mod.install_worklog_hook)
     s = load_settings()
     _project_entry(s, enc)['worklog'] = on
-    save_settings(s)
+    if save_settings(s) is False:
+        return False
     return on
 
 
@@ -272,7 +273,8 @@ def set_memory_rules(on, project_path=None, proj_folder=None, mem=None):
         raise ValueError('memory rules flag is a boolean')
     s = load_settings()
     s['memory_rules'] = on
-    save_settings(s)
+    if save_settings(s) is False:
+        return False
     if on and project_path and proj_folder:
         from .memrules import sync_rules
         sync_rules(project_path, proj_folder,
@@ -294,7 +296,8 @@ def set_auto_memory(enc, on):
         raise ValueError('auto memory flag is a boolean')
     s = load_settings()
     _project_entry(s, enc)['auto_memory'] = on
-    save_settings(s)
+    if save_settings(s) is False:
+        return False
     return on
 
 
