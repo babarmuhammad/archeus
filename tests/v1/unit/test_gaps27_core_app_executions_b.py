@@ -5,8 +5,8 @@ Probes, by source line:
 - executions.py:270-273  prepare_process: a finished execution is never prepared again
 - executions.py:527-578  record_end: a second report of an end is an invalid transition
 - executions.py:1108-1113 limit_until: a reset that is not text holds the default window
-- executions.py:386-393  defect: an AWAITING_APPROVAL execution starts without re-checking its
-  approval in the same transaction (manager.py:875-882 reads it in an earlier one)
+- executions.py:386-393  record_process: an AWAITING_APPROVAL execution starts only on a granted,
+  unexpired approval read in the same transaction (manager.py:875-882 reads it earlier)
 
 Commands run with lifecycle.load and the event and fire writers swapped out, so only each
 command's own guard is under test. No process, harness or Core is started.
@@ -38,6 +38,9 @@ def _exe(**kw):
 
 
 class _Tx:
+    conn = None
+    now = '2027-01-15T08:00:00Z'
+
     def __init__(self):
         self.writes = []
 
@@ -92,20 +95,16 @@ def test_limit_until_a_reset_that_is_not_text_holds_the_default_window(resets_at
     assert X.limit_until(resets_at, NOW) == X._iso(NOW + X.LIMIT_DEFAULT_S)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "executions.py:386-393 record_process starts an AWAITING_APPROVAL execution on "
-    "'resume_approved' without re-reading its approval in this transaction; the APPROVED "
-    "check is in manager.py:875-882, an earlier transaction, so a rejection that lands "
-    "between them still starts the process. Guard not applied: "
-    "test_pins_core_application_executions.py:277 pins AWAITING_APPROVAL -> STARTING with no "
-    "approval row, which the guard would refuse"))
-def test_an_execution_waiting_on_a_rejected_approval_does_not_start(monkeypatch):
+@pytest.mark.parametrize('approval', [
+    SimpleNamespace(id='a-1', state='REJECTED', expires_at='2099-01-01T00:00:00Z'),
+    SimpleNamespace(id='a-1', state='APPROVED', expires_at='2027-01-01T00:00:00Z'),
+    None,
+], ids=['rejected', 'expired', 'missing'])
+def test_an_execution_waiting_on_an_approval_not_granted_does_not_start(monkeypatch, approval):
     seen = _stub(monkeypatch, _exe(state='AWAITING_APPROVAL', process_seq=1))
-    monkeypatch.setattr(X, '_approval', lambda conn, e: SimpleNamespace(
-        id='a-1', state='REJECTED'))
-    try:
-        X.record_process(_Tx(), actor=None, execution_id='ex-1', pid=42, create_time=1.0,
+    monkeypatch.setattr(X, '_approval', lambda conn, e: approval)
+    tx = _Tx()
+    with pytest.raises(lifecycle.IllegalTrigger):
+        X.record_process(tx, actor=None, execution_id='ex-1', pid=42, create_time=1.0,
                          process_seq=1)
-    except (lifecycle.IllegalTrigger, ValueError):
-        pass
-    assert seen == []
+    assert tx.writes == [] and seen == []
