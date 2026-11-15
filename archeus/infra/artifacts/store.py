@@ -11,6 +11,7 @@ one, in the same command as the event that produced it.
 import hashlib
 import os
 import re
+import threading
 
 from .. import paths
 
@@ -33,12 +34,19 @@ def put(data, home=None):
     dest = path_for(sha, home)
     if not os.path.exists(dest):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        tmp = '%s.%d.tmp' % (dest, os.getpid())
+        tmp = '%s.%d.%d.tmp' % (dest, os.getpid(), threading.get_ident())
         with open(tmp, 'wb') as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, dest)
+        try:
+            os.replace(tmp, dest)
+        except OSError:
+            # a reader holding dest open can block the rename on Windows; the
+            # same bytes are already published, so the put still succeeds
+            if not os.path.exists(dest):
+                raise
+            os.remove(tmp)
     return sha
 
 

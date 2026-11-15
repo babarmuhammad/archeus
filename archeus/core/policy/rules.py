@@ -118,14 +118,17 @@ def _norm(s):
     return str(s).replace('\\', '/')
 
 
-def _regex(pattern):
+def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
-        if p.startswith('**', i):
+        if p.startswith('**/', i):
+            out.append('(?:.*/)?')      # zero or more segments: src/**/.env matches src/.env
+            i += 3
+        elif p.startswith('**', i):
             out.append('.*')
             i += 2
         elif p[i] == '*':
-            out.append('[^/]*')
+            out.append(r'[\s\S]*' if loose else '[^/]*')    # loose: a newline in argv too
             i += 1
         elif p[i] == '?':
             out.append('[^/]')
@@ -133,17 +136,20 @@ def _regex(pattern):
         else:
             out.append(re.escape(p[i]))
             i += 1
-    return re.compile(''.join(out) + r'\Z')
+    return re.compile(''.join(out) + r'\Z', re.IGNORECASE if fold else 0)
 
 
-def glob(pattern, value):
-    """`*` stays within a path segment, `**` crosses them."""
-    return _regex(pattern).match(_norm(value)) is not None
+def glob(pattern, value, loose=False, fold=True):
+    """`*` stays within a path segment, `**` crosses them. `loose` (a restrictive
+    rule's reading, D3) lets `*` cross segments too; `fold` ignores case, as a
+    case-insensitive filesystem does."""
+    return _regex(pattern, loose, fold).match(_norm(value)) is not None
 
 
 def _relative(path):
     p = _norm(path)
-    return not (p.startswith('/') or re.match(r'[A-Za-z]:', p) or '..' in p.split('/'))
+    return not ('\x00' in p or p.startswith('/') or re.match(r'[A-Za-z]:', p)
+                or '..' in p.split('/'))
 
 
 def inside(path, pattern):
@@ -185,18 +191,22 @@ def _values(action, key):
 
 def matches(r, action):
     """Does rule *r* apply to *action*? A key the action says nothing about
-    matches a restrictive rule and never a permissive one (D3)."""
+    matches a restrictive rule and never a permissive one (D3). A restrictive rule
+    reads its patterns loosely (`*` crosses segments, case folds); a permissive one
+    reads them exactly, so an allow never widens with the filesystem."""
+    loose = r['decision'] in RESTRICTIVE
     for key, want in (r.get('match') or {}).items():
         vals = _values(action, key)
-        if not vals:
+        wants = want if isinstance(want, (list, tuple)) else [want]
+        if not vals or not wants:
             if r['decision'] in RESTRICTIVE:
                 continue
             return False
-        wants = want if isinstance(want, (list, tuple)) else [want]
         if key == 'environment':
-            ok = any(v in wants for v in vals)
+            norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
+            ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
-            ok = any(glob(w, v) for w in wants for v in vals)
+            ok = any(glob(w, v, loose=loose, fold=loose) for w in wants for v in vals)
         if not ok:
             return False
     return True
@@ -206,14 +216,17 @@ def check_boundary(boundary, action, stage):
     """{checked, deferred, outside}: which predicates hold, which a
     plan-level item cannot know yet (enforced at the action stage), and which
     do not hold. The plan and dispatch stages judge the same plan-level items,
-    so both defer; only the action stage demands every predicate."""
+    so both defer; `start` (the mission's own start, no paths) defers likewise.
+    Any other stage, a typo included, demands every predicate (fail closed)."""
     out = {'checked': [], 'deferred': [], 'outside': []}
     for key in sorted(boundary):
         allowed = boundary[key]
         vals = _values(action, key)
         if not vals:
-            out['deferred' if stage != 'action' else 'outside'].append(key)
+            out['deferred' if stage in ('plan', 'dispatch', 'start') else 'outside'].append(key)
             continue
+        if isinstance(allowed, str) and key != 'max_cost_band':
+            allowed = [allowed]         # a bare string is one pattern, never its characters
         if key == 'paths':
             ok = all(any(inside(v, a) for a in allowed) for v in vals)
         elif key == 'environments':
@@ -221,6 +234,6 @@ def check_boundary(boundary, action, stage):
         elif key == 'max_cost_band':
             ok = all(COST_BANDS.index(v) <= COST_BANDS.index(allowed) for v in vals)
         else:
-            ok = all(any(glob(a, v) for a in allowed) for v in vals)
+            ok = all(any(glob(a, v, fold=False) for a in allowed) for v in vals)
         out['checked' if ok else 'outside'].append(key)
     return out

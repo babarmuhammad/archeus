@@ -55,16 +55,18 @@ def dirty_log_path(cwd):
 
 
 def record(cwd, path):
-    """Append one edited path. Best-effort, append-only."""
+    """Append one edited path, relative to the payload cwd. Best-effort, append-only."""
     if not path:
         return 0
     p = dirty_log_path(cwd)
     try:
+        if any(c in path for c in '\r\n\x00'):    # a line break would fake a second entry
+            return 0
         os.makedirs(os.path.dirname(p), exist_ok=True)
         if os.path.isfile(p) and os.path.getsize(p) > MAX_LINES * 260:
             return 0                       # the sweep will catch up instead
         with open(p, 'a', encoding='utf-8') as f:
-            f.write(os.path.abspath(path) + '\n')
+            f.write(os.path.abspath(os.path.join(cwd, path)) + '\n')
     except Exception:
         pass
     return 0
