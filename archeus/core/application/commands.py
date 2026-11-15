@@ -459,6 +459,8 @@ class Missions:
         no routing input, no account, no state."""
         if not isinstance(priority, int) or isinstance(priority, bool):
             raise ValueError('a priority is an integer, higher first: %r' % (priority,))
+        if not -2 ** 63 <= priority < 2 ** 63:
+            raise ValueError('a priority is an integer from -2**63 to 2**63-1: %r' % (priority,))
         row = lifecycle.load(tx, entities.Mission, mission_id)
         m = row.entity
         if m.state in states.terminal('mission'):

@@ -39,7 +39,7 @@ Parsed = namedtuple('Parsed', 'verb arg')
 #: `target` is a {kind, id} ref (or None for a bare `status`, `approve` or `reject`)
 Control = namedtuple('Control', 'verb target arg')
 
-_WORDS = re.compile(r'([A-Za-z]+)(?:\s+(.*))?\s*$', re.S)
+_WORDS = re.compile(r'([A-Za-z]+)(?:\s+(.*))?[.!]*\s*$', re.S)
 #: `don't use` / `do not use` (P19 B10): the one verb that is not one word
 _DONT = re.compile(r"(?:don['\u2019]?t|do not)\s+use\s+(.+)$", re.I | re.S)
 #: `<resource> for <mission>`
@@ -65,6 +65,12 @@ def parse(text):
         arg = re.sub(r'^that\b', '', arg, flags=re.I).strip()
         return Parsed(verb, arg) if arg else None
     return Parsed(verb, arg)
+
+
+def _raw_arg(text):
+    """The argument as typed, sentence punctuation and all: a title may end in '!'."""
+    m = _WORDS.match(' '.join((text or '').split()))
+    return (m.group(2) or '').strip() if m else ''
 
 
 def _one(matches):
@@ -144,7 +150,7 @@ def resolve(conn, text, mission=None, harnesses=()):
         return Control('reprioritise', {'kind': 'mission', 'id': m.id},
                        got.group(2) if got else '')
     if p.verb in MISSION_VERBS + ('stop',):
-        m = _mission(conn, p.arg) if p.arg else None
+        m = (_mission(conn, _raw_arg(text)) or _mission(conn, p.arg)) if p.arg else None
         if m is None and not p.arg:
             m = _thread_mission(conn, mission)
         if m is None:
