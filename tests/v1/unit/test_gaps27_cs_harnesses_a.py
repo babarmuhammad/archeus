@@ -181,11 +181,6 @@ def test_skill_roots_lists_one_directory_once_when_two_homes_resolve_to_it(
     assert len(dirs) == len(set(dirs))
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: config.py:914-915 named_dirs keeps a relative settings dir as typed '
-           '(no abspath), so harnesses.py:646-647 and skills.py:547 install into a folder '
-           'relative to the process working directory.')
 def test_skill_roots_gives_an_absolute_directory_for_a_relative_extra_home(
         profile, settings):
     """A settings home typed without a drive or leading separator must not become a
