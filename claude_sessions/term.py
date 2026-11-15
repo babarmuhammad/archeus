@@ -50,13 +50,24 @@ def getch():
     return os.read(sys.stdin.fileno(), 1)
 
 
+_DBCS = (932, 936, 949, 950)
+_lead = []   # a double-byte lead byte waiting for its trail byte
+
+
+def _console_cp():
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.GetConsoleCP()
+    except (AttributeError, OSError):
+        return 0
+
+
 def _console_char(raw):
     """The character one console byte stands for, in the console's code page, or
     None when that byte is not a whole character on its own."""
     try:
-        import ctypes
-        return raw.decode(f'cp{ctypes.windll.kernel32.GetConsoleCP()}')
-    except (AttributeError, LookupError, OSError, UnicodeDecodeError):
+        return raw.decode(f'cp{_console_cp()}')
+    except (LookupError, UnicodeDecodeError):
         return None
 
 
@@ -80,6 +91,9 @@ def key_event():
 
 def _decode_windows():
     raw = getch()
+    if _lead:
+        ch = _console_char(_lead.pop() + raw)
+        return ('char', ch) if ch else None
     key = ord(raw)
     if key in (0, 224):
         k2 = ord(getch())
@@ -93,6 +107,9 @@ def _decode_windows():
         return ('char', chr(key))
     if key > 127:
         ch = _console_char(raw)
+        if ch is None and _console_cp() in _DBCS:
+            _lead.append(raw)
+            return None
         return ('char', ch) if ch else None
     return None
 

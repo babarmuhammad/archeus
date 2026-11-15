@@ -357,7 +357,7 @@ def confirm(question, danger=False, yes_label='Yes', no_label='No'):
             for i, o in enumerate(opts))
         frame = [
             render.header(WORDMARK, 'CONFIRM'), '',
-            f"  {qcol}{render.trunc(question, render.content_width() - 4)}{C_RESET}",
+            f"  {qcol}{render.trunc(render.clean(question), render.content_width() - 4)}{C_RESET}",
             '', '  ' + row, '',
             render.hint_keys([('←→', 'choose'), ('ENTER', 'confirm'), ('ESC', 'cancel')]),
         ]
@@ -493,10 +493,11 @@ def path_input(prompt, default=''):
         frame = [
             render.header(WORDMARK, 'OPEN PROJECT'), '',
             f"  {C_TITLE}{prompt}{C_RESET}", '',
-            f"  {C_SEL}>{C_RESET} {render.trunc(text, cw - 6)}{C_SRCH}▌{C_RESET}", '',
+            f"  {C_SEL}>{C_RESET} {render.trunc(render.clean(text), cw - 6)}{C_SRCH}▌{C_RESET}", '',
         ]
         for i, n in enumerate(sugg):
-            disp = n if n.endswith(('\\', '/')) else n + '\\'
+            shown = render.clean(n)
+            disp = shown if shown.endswith(('\\', '/')) else shown + '\\'
             if i == sel:
                 frame.append(f"  {_c.C_ACCENT}▸ {render.trunc(disp, cw - 6)}{C_RESET}")
             else:
