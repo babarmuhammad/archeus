@@ -41,6 +41,8 @@ PRUNABLE = ('file-history', 'paste-cache', 'shell-snapshots', 'session-env')
 def policy_days(cfgdir=None):
     from . import hooks
     v = hooks._load(cfgdir).get('cleanupPeriodDays')
+    if isinstance(v, bool):
+        return DEFAULT_DAYS
     try:
         n = int(v)
     except (TypeError, ValueError, OverflowError):
