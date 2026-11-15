@@ -91,6 +91,21 @@ def test_a_deny_for_secrets_covers_the_trailing_dot_spelling():
     assert R.matches(deny, act('write_repo', paths=['secrets./key'])) is True
 
 
+def test_path_cleaning_never_reaches_a_command_allow():
+    """T-2118 cleans paths only: a './git' binary is not the 'git' an ALLOW named."""
+    allow = rule('USER', 'exec', 'ALLOW', match={'command_glob': 'git *'})
+    assert R.matches(allow, act('exec', argv=('./git', 'status'))) is False
+    assert R.matches(allow, act('exec', argv=('git', 'status'))) is True
+
+
+def test_path_cleaning_keeps_a_parent_segment_out_of_a_boundary():
+    """The trailing-dot strip must not eat a '..' segment and turn a climb into an
+    inside path."""
+    assert R.inside(R._clean('docs/../../etc/x'), 'docs/**') is False
+    allow = rule('USER', 'write_repo', 'ALLOW', match={'paths': ['docs/*']})
+    assert R.matches(allow, act('write_repo', paths=['docs/../key'])) is False
+
+
 @pytest.mark.xfail(strict=True, reason=(
     "archeus/core/policy/rules.py:139 (glob) versus rules.py:174 (inside): base/** holds "
     "the directory itself in inside() (p == base) but not in a restrictive glob match. "

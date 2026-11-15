@@ -124,7 +124,7 @@ def _clean(s):
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
-    return re.sub(r'(?<=[^.])\.+(?=/|$)', '', p)
+    return re.sub(r'(?<=[^./])\.+(?=/|$)', '', p)      # a '..' segment stays visible
 
 
 def _regex(pattern, loose, fold):
@@ -152,7 +152,7 @@ def glob(pattern, value, loose=False, fold=True):
     """`*` stays within a path segment, `**` crosses them. `loose` (a restrictive
     rule's reading, D3) lets `*` cross segments too; `fold` ignores case, as a
     case-insensitive filesystem does."""
-    return _regex(pattern, loose, fold).match(_clean(value)) is not None
+    return _regex(pattern, loose, fold).match(_norm(value)) is not None
 
 
 def _relative(path):
@@ -186,7 +186,7 @@ def _values(action, key):
     if key in ('environment', 'environments'):
         return None if action.environment in (None, '') else [action.environment]
     if key in ('path_glob', 'paths'):
-        return list(action.paths) if action.paths else None
+        return [_clean(p) for p in action.paths] if action.paths else None
     if key == 'command_glob':
         return [' '.join(action.argv)] if action.argv else None
     if key in ('branch_glob', 'branches'):
