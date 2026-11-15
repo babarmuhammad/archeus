@@ -47,8 +47,8 @@ def compute(conn, day):
     created = dict(conn.execute(
         'SELECT id, created_at FROM missions WHERE id IN (%s)' % ','.join('?' * len(ended)),
         list(ended)).fetchall()) if ended else {}
-    durations = [(_ts(ended[m][1]) - _ts(created[m])).total_seconds()
-                 for m in done if m in created]
+    spans = [(_ts(ended[m][1]) - _ts(created[m])).total_seconds() for m in done if m in created]
+    durations = [s for s in spans if s >= 0]
 
     approvals = conn.execute(
         'SELECT COUNT(*) FROM approvals WHERE mission_id IN (%s)' % ','.join('?' * len(ended)),

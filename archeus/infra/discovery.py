@@ -125,7 +125,8 @@ def read_core_json():
     except (OSError, ValueError, RecursionError):
         return None
     if not (isinstance(info, dict) and isinstance(info.get('pid'), int)
-            and isinstance(info.get('port'), int) and 'create_time' in info):
+            and isinstance(info.get('port'), int) and 0 < info['port'] < 65536
+            and 'create_time' in info):
         return None
     return info
 
@@ -217,17 +218,20 @@ def read_local_token():
 
 
 def write_local_token(token):
-    """Replace the token file, created 0600 with O_EXCL so it is never briefly
-    readable by anyone else."""
+    """Replace the token file atomically: a temp file in the same folder, created 0600
+    with O_EXCL so it is never readable by anyone else, then os.replace. A failed write
+    leaves the old token in place, never a partial one."""
     ensure_run_dir()
     path = local_token_path()
+    tmp = '%s.%s.tmp' % (path, secrets.token_hex(8))
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, 'w', encoding='utf-8') as f:
-        f.write(token)
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(token)
+        os.replace(tmp, path)
+    except BaseException:
+        os.remove(tmp)
+        raise
 
 
 def public_account_secret():
