@@ -2930,7 +2930,7 @@ def api_memory_map(q, body):
 def api_open_editor(q, body):
     from .config import open_in_editor
     f = body['file']
-    if not isinstance(f, str):
+    if not isinstance(f, str) or not f.strip():
         raise BadRequest('invalid file')
     return {'ok': bool(open_in_editor(os.path.abspath(f)))}
 
