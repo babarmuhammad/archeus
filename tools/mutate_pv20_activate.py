@@ -68,7 +68,7 @@ MUTATIONS = [
      "            and all(type(n) is int and n > 0 for n in core_identity)\n",
      "")], [REFUSAL]),
     ('PA07', 'a non-finite time bound is accepted', [(PV,
-     "type(n) in (int, float) and 0 < n < float('inf')", "type(n) in (int, float)")],
+     "type(n) in (int, float) and attest._finite(n) and 0 < n", "type(n) in (int, float) and 0 < n")],
      [REFUSAL]),
     ('PA08', 'the second activation of a ledger dir is not refused', [(PV,
      "        if claims & _claimed:", "        if False:")], [TWICE]),
@@ -249,8 +249,8 @@ STOP_STUCK = T + 'test_stop_finishes_the_core_when_a_part_will_not_close'
 
 MUTATIONS += [
     ('PR01', 'a lock failure in start leaves the activation open', [(RT,
-     "        try:\n            self.lock = discovery.acquire(self.lock_retry_s)\n            self._start()",
-     "        self.lock = discovery.acquire(self.lock_retry_s)\n        try:\n            self._start()")],
+     "            if self.lock is None:       # a running Core holds core.lock: its live state is not ours to undo\n                self.stop()\n            raise\n        self.lock = lock",
+     "            raise\n        self.lock = lock")],
      [T + 'test_a_lock_failure_in_start_tears_the_activation_down']),
     ('PR02', 'a part that will not close stops stop() short', [(RT,
      "            try:\n                self.pv20.close()\n            except Exception as error:\n"

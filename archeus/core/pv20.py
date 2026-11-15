@@ -9,7 +9,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 
 from ..api import origin
-from ..node import broker_listener, isolation, local, mxc_boundary, mxc_heartbeat
+from ..node import attest, broker_listener, isolation, local, mxc_boundary, mxc_heartbeat
 from ..node import mxc_ledger, mxc_watchdog_host, origin_native, staging
 from ..node.origin_windows import WindowsOriginBackend
 from ..node.pv20_switches import Pv20Switches
@@ -116,7 +116,7 @@ def activate_pv20(*, ledger_dir, sdk_root, authorize, plan, bindings=None,
     if not (type(core_port) is int and 0 < core_port < 65536
             and isinstance(core_identity, (tuple, list)) and len(core_identity) == 2
             and all(type(n) is int and n > 0 for n in core_identity)
-            and all(type(n) in (int, float) and 0 < n < float('inf')
+            and all(type(n) in (int, float) and attest._finite(n) and 0 < n
                     for n in (deadline_s, poll_s, max_age_s))):
         raise ActivationRefused('invalid_parameters')
     try:

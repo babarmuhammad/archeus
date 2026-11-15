@@ -234,10 +234,6 @@ class _FakeServer:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/runtime.py:423-427 a second Core.start() on a running instance cannot "
-    "take core.lock, and its except BaseException calls self.stop(), which closes the live "
-    "database, shuts the HTTP server and releases a lock this call never acquired"))
 def test_a_second_start_on_a_running_core_leaves_the_live_core_running(monkeypatch):
     def held(retry_s=2.0):
         raise discovery.LockHeld('core.lock held by this Core')
@@ -253,10 +249,6 @@ def test_a_second_start_on_a_running_core_leaves_the_live_core_running(monkeypat
     assert core.db is db and core.server is server and core.lock is lock
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/pv20.py:119-120 the numeric guard passes an int past float range "
-    "(10**400 satisfies `0 < n < inf` exactly), so the guard admits a deadline that "
-    "WatchdogHost then rejects later as build_failed rather than invalid_parameters"))
 def test_a_deadline_past_float_range_is_refused_by_the_guard(activate):
     with pytest.raises(pv20.ActivationRefused) as caught:
         activate(deadline_s=10 ** 400)

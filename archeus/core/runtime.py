@@ -420,7 +420,13 @@ class Core:
         if self.pv20 is not None and self.pv20.closed:
             raise RefuseStart('PV-20 activation is closed')
         try:
-            self.lock = discovery.acquire(self.lock_retry_s)
+            lock = discovery.acquire(self.lock_retry_s)
+        except BaseException:
+            if self.lock is None:       # a running Core holds core.lock: its live state is not ours to undo
+                self.stop()
+            raise
+        self.lock = lock
+        try:
             self._start()
         except BaseException:
             self.stop()
