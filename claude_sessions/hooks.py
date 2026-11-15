@@ -757,7 +757,9 @@ _SCRIPT_LABELS = {
 #: never went "installed" because the running process had generated the other
 #: spelling. What identifies a hook is the script and its arguments, not which
 #: interpreter happens to launch it.
-_PYEXE = re.compile(r'^"?[^"]*?python(w)?(\.exe)?"?\s+', re.I)
+_PYEXE = re.compile(
+    r'^(?:"(?:[^"]*[\\/])?pythonw?3?(?:\.exe)?"'
+    r'|(?:[^\s"]*[\\/])?pythonw?3?(?:\.exe)?)\s+', re.I)
 
 
 def _cmd_keys(entry):
@@ -1152,9 +1154,11 @@ def _move_across(event, index, src_key, dst_key, cfgdir=None):
     explicit `cfgdir` still means that account alone, which is what the GUI's
     account picker sends.
     """
+    if type(index) is not int:
+        return False
     ref = _load(cfgdir)
     entries = (ref.get(src_key) or {}).get(event) or []
-    idx = int(index)
+    idx = index
     if not isinstance(entries, list) or not 0 <= idx < len(entries):
         return False
     if cfgdir:
@@ -1194,6 +1198,8 @@ def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
     `skills.py` already demonstrates and that `tests/test_job_thread_reach.py`
     exists to enforce.
     """
+    if not all(v is None or isinstance(v, str) for v in (event, command, matcher, name, cat)):
+        return False, 'event, command, matcher, name and category must be text'
     event, command = (event or '').strip(), (command or '').strip()
     if event not in EVENTS:
         return False, 'unknown event: %s' % (event or '(blank)')
