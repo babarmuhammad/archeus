@@ -331,7 +331,8 @@ MUTATIONS = [
      "            on = n in {m for _o, m in opted_mcp}\n")],
      [SU + 'test_E06_strict_mcp_passes_only_the_opted_in_server_of_its_own_owner']),
     ('Q51', 'every MCP server definition reaches --mcp-config', [(SRC,
-     "        got = ((d or {}).get('mcpServers') or {}).get(s['name'])\n"
+     "        servers_obj = (d or {}).get('mcpServers')\n"
+     "        got = servers_obj.get(s['name']) if isinstance(servers_obj, dict) else None\n"
      "        if isinstance(got, dict) and s['name'] not in out:\n"
      "            out[s['name']] = got\n",
      "        for k, got in ((d or {}).get('mcpServers') or {}).items():\n"
@@ -384,7 +385,7 @@ MUTATIONS = [
      [SI + 'test_I06_an_execution_records_its_inventory_and_is_given_exactly_its_flags']),
     # the deny form, and every way the hook could let a call through
     ('Q59', 'a deny is JSON at exit 0 again', [(HOOK,
-     "        return '', str(reason) if reason else 'denied by Archeus', DENY_EXIT",
+     "        return '', text or 'denied by Archeus', DENY_EXIT",
      "        return json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', "
      "'permissionDecision': 'deny', 'permissionDecisionReason': reason}}), '', 0")],
      [SU + 'test_E16_a_deny_is_exit_code_2_with_the_reason_on_stderr',

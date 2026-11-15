@@ -28,6 +28,11 @@ from typing import Optional
 from . import base
 
 
+def _plain_ref(ref):
+    """A session ref that names one file in its folder: text, no separator, no '..'."""
+    return isinstance(ref, str) and bool(ref) and os.path.basename(ref) == ref and '..' not in ref
+
+
 @dataclass(frozen=True)
 class SessionSpec:
     """What to launch: a new session (`resume_ref` None) or a resume, on one home."""
@@ -95,7 +100,7 @@ class FakeSessions:
         return _caps([base.ModelInfo(m) for m in self._models], self._efforts)
 
     def locate(self, ref, home, cwd):
-        p = self.path(ref) if ref else ''
+        p = self.path(ref) if _plain_ref(ref) else ''
         return Located(p) if p and os.path.isfile(p) else None
 
     def launch_argv(self, spec):
@@ -153,13 +158,16 @@ class ClaudeCodeSessions:
 
     def locate(self, ref, home, cwd):
         from claude_sessions import paths, store
-        if not ref or os.path.basename(ref) != ref:
+        if not _plain_ref(ref):
             return None
+        cfg = self._home(home)
         try:
-            folder = store.project_folder(self._home(home), paths.encode_component(cwd))
+            folder = store.project_folder(cfg, paths.encode_component(cwd))
         except ValueError:
             return None
         p = os.path.join(folder, '%s.jsonl' % ref)
+        if not base._inside(p, [store.projects_root(cfg)]):
+            return None
         return Located(p) if os.path.isfile(p) else None
 
     def launch_argv(self, spec):

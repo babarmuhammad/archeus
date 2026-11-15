@@ -201,7 +201,8 @@ def plugin_dir(home, name):
     d, _err = _json(os.path.join(root, 'installed_plugins.json'))
     if not d or d.get('version') != 2 or not isinstance(d.get('plugins'), dict):
         return None
-    for entry in d['plugins'].get(name) or ():
+    entries = d['plugins'].get(name)
+    for entry in entries if isinstance(entries, list) else ():
         p = entry.get('installPath') if isinstance(entry, dict) else None
         if isinstance(p, str) and os.path.isdir(p) and _inside(p, root):
             return os.path.realpath(p)
@@ -375,7 +376,11 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
         add(src, 'skill', s, status(src))
     # the account's synced skills (skills/synced/<id>/<name>) come with `user`
     synced = os.path.join(home, 'skills', 'synced') if home else ''
-    for d in sorted(os.listdir(synced)) if synced and os.path.isdir(synced) else ():
+    try:
+        synced_dirs = sorted(os.listdir(synced)) if synced and os.path.isdir(synced) else ()
+    except OSError:
+        synced_dirs = ()
+    for d in synced_dirs:
         for s in _skills(os.path.join(synced, d)):
             add('user', 'skill', s, status('user'), via='synced')
     # CLAUDE.md follows its setting source (PV-19): none loads with none opted in
@@ -415,7 +420,8 @@ def mcp_config(home, workdir, servers):
             d = _pinned_json(path, s.get('digest')) if path else None
         else:
             d = _json(path)[0] if path else None
-        got = ((d or {}).get('mcpServers') or {}).get(s['name'])
+        servers_obj = (d or {}).get('mcpServers')
+        got = servers_obj.get(s['name']) if isinstance(servers_obj, dict) else None
         if isinstance(got, dict) and s['name'] not in out:
             out[s['name']] = got
     return {'mcpServers': out}
