@@ -3,7 +3,8 @@
 A machine-only update must leave every byte outside the owned block spans
 untouched: CRLF, mixed newlines, trailing blanks and a missing final newline
 all survive. The owned span is the block's marker lines plus the newline that
-closed its END line, and the generated body is LF. Files are written and read
+closed its END line, and the generated body takes the file's line ending (T-2169:
+a CRLF file gets a CRLF block, never mixed). Files are written and read
 back in binary, so no text-mode translation can hide a lost byte.
 """
 import os
@@ -17,8 +18,8 @@ S, E = _cfg._MEMORY_START, _cfg._MEMORY_END
 AS, AE = _cfg._AUTOGEN_START, _cfg._AUTOGEN_END
 
 
-def _block(closing=b'\n', body='new body'):
-    return f"{S}\n{body}\n{E}".encode() + closing
+def _block(closing=b'\n', body='new body', eol=b'\n'):
+    return f"{S}\n{body}\n{E}".replace('\n', eol.decode()).encode() + closing
 
 
 def _write(path, data):
@@ -44,34 +45,35 @@ def test_crlf_prefix_and_suffix_survive_a_refresh(tmp_path):
     old = (b"# P\r\n\r\nUSER\r\n\r\n" + S.encode() + b"\r\nold\r\n" + E.encode()
            + b"\r\n\r\nTAIL\r\n")
     out = _refresh(tmp_path, old)
-    assert out == b"# P\r\n\r\nUSER\r\n\r\n" + _block(b"\r\n") + b"\r\nTAIL\r\n"
+    assert out == b"# P\r\n\r\nUSER\r\n\r\n" + _block(b"\r\n", eol=b"\r\n") + b"\r\nTAIL\r\n"
 
 
 def test_mixed_newlines_survive_a_refresh(tmp_path):
     old = (b"# P\nLF line\r\nCRLF line\n\r\n" + S.encode() + b"\nold\n" + E.encode()
            + b"\n\ntail\r\n\n")
     out = _refresh(tmp_path, old)
-    assert out == b"# P\nLF line\r\nCRLF line\n\r\n" + _block() + b"\ntail\r\n\n"
+    assert out == b"# P\nLF line\r\nCRLF line\n\r\n" + _block(eol=b"\r\n") + b"\ntail\r\n\n"
 
 
 def test_prose_without_final_newline_after_block_survives(tmp_path):
     old = b"# P\r\nUSER\r\n" + S.encode() + b"\nold\n" + E.encode() + b"\nno final newline"
     out = _refresh(tmp_path, old)
-    assert out == b"# P\r\nUSER\r\n" + _block() + b"no final newline"
+    assert out == b"# P\r\nUSER\r\n" + _block(eol=b"\r\n") + b"no final newline"
 
 
 def test_block_at_eof_without_terminator_keeps_prefix(tmp_path):
     old = b"# P\r\nUSER\r\n" + S.encode() + b"\nold\n" + E.encode()
     out = _refresh(tmp_path, old)
-    assert out == b"# P\r\nUSER\r\n" + _block(closing=b"")
+    assert out == b"# P\r\nUSER\r\n" + _block(closing=b"", eol=b"\r\n")
 
 
 def test_append_keeps_original_bytes_including_trailing_blanks(tmp_path):
     old = b"# P\r\nUSER\r\n\n\n"
     out = _refresh(tmp_path, old)
     assert out.startswith(old)
-    assert out[len(old):].endswith(_block())
-    assert out[len(old):-len(_block())].strip(b"\r\n") == b""
+    block = _block(closing=b"\r\n", eol=b"\r\n")
+    assert out[len(old):].endswith(block)
+    assert out[len(old):-len(block)].strip(b"\r\n") == b""
 
 
 def test_delete_leaves_exactly_the_bytes_outside_the_block(tmp_path):
@@ -159,11 +161,11 @@ def test_scaffold_keeps_crlf_prose_before_appended_autogen(tmp_path):
     assert _read(md).startswith(original)
 
 
-@pytest.mark.parametrize('original', [b" \r\n\t\r\n", b" \t"])
-def test_whitespace_only_file_keeps_its_bytes_on_append(tmp_path, original):
+@pytest.mark.parametrize('original,eol', [(b" \r\n\t\r\n", b"\r\n"), (b" \t", b"\n")])
+def test_whitespace_only_file_keeps_its_bytes_on_append(tmp_path, original, eol):
     out = _refresh(tmp_path, original)
-    sep = b'\n' if original.endswith(b'\n') else b'\n\n'
-    assert out == original + sep + _block()
+    sep = eol if original.endswith(b'\n') else eol * 2
+    assert out == original + sep + _block(closing=eol, eol=eol)
 
 
 def test_whitespace_only_block_append_in_swap_keeps_its_bytes():

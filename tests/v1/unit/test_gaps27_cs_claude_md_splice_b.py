@@ -8,13 +8,15 @@ backups, and the atomic write that dies midway. This file probes what they leave
 
 Status key: DEFECT = strict xfail (the assert is the defect); pass = correct edge, pinned.
 
-Defects (strict xfail):
+Fixed in T-2169 (plain pass, decorator removed):
   D1  claude_md.py:492-493  origin URL written raw; userinfo password reaches CLAUDE.md
   D2  claude_md.py:503-504  README excerpt written raw; sk-ant- key reaches CLAUDE.md
   D3  claude_md.py:419-420  session preview written raw; key-shaped text reaches CLAUDE.md
   D4  claude_md.py:419-420  .name with a line break forges a SESSIONS:END line
   D5  claude_md.py:494-497  commit subject ESC/BEL written raw into the file
   D6  claude_md.py:114-121  CRLF file gets LF lines from a generated section (mixed endings)
+
+Still strict xfail, owner decision pending:
   D7  claude_md.py:117,121  section written unchecked: an embedded END line grows the file
   D8  claude_md.py:131      symlinked CLAUDE.md replaced by a regular file (link lost)
   D9  claude_md.py:61,65    marker in a 4-space indented code example is taken as a block
@@ -102,8 +104,6 @@ def _session_folder(tmp_path, monkeypatch, name_bytes=None, preview='hi'):
 
 # ── D1: origin URL credentials ────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:492-493 origin URL written raw; '
-                   'a userinfo password reaches CLAUDE.md (house redactor not applied)')
 def test_origin_url_password_is_not_written_to_claude_md(tmp_path, monkeypatch):
     origin = 'https://ci-bot:' + SECRET_PW + '@git.example.invalid/acme/app.git'
     monkeypatch.setattr(cm, '_git',
@@ -115,8 +115,6 @@ def test_origin_url_password_is_not_written_to_claude_md(tmp_path, monkeypatch):
 
 # ── D2: README excerpt secret ─────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:503-504 README excerpt written raw; '
-                   'an sk-ant- key in the README reaches CLAUDE.md')
 def test_readme_excerpt_key_is_masked_before_it_is_written(tmp_path):
     _put(os.path.join(str(tmp_path), 'README.md'),
          '# alpha\n\nset ANTHROPIC for the demo: ' + FAKE_KEY + '\n')
@@ -127,8 +125,6 @@ def test_readme_excerpt_key_is_masked_before_it_is_written(tmp_path):
 
 # ── D3: session preview secret ────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:420 session preview written raw into '
-                   'Session topics; a key-shaped prompt reaches CLAUDE.md')
 def test_session_preview_key_is_masked_before_it_is_written(tmp_path, monkeypatch):
     folder = _session_folder(tmp_path, monkeypatch,
                              preview='deploy with key ' + FAKE_KEY)
@@ -139,8 +135,6 @@ def test_session_preview_key_is_masked_before_it_is_written(tmp_path, monkeypatc
 
 # ── D4: session name with a line break forges a block end ─────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:419-420 session key from the .name file '
-                   'is not single-line; a line break forges a SESSIONS:END line')
 def test_session_name_with_a_line_break_cannot_forge_a_sessions_end(tmp_path, monkeypatch):
     folder = _session_folder(tmp_path, monkeypatch,
                              name_bytes=('alpha\n' + SE + '\nbeta').encode('utf-8'))
@@ -151,8 +145,6 @@ def test_session_name_with_a_line_break_cannot_forge_a_sessions_end(tmp_path, mo
 
 # ── D5: control characters in a commit subject ────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:494-497 commit log written raw; '
-                   'ESC and BEL from a commit subject reach the file')
 def test_control_characters_in_a_commit_subject_are_not_written(tmp_path, monkeypatch):
     esc, bel = chr(0x1b), chr(0x07)
     log = 'abc1234 fix ' + esc + '[31mred' + bel + '\n'
@@ -165,8 +157,6 @@ def test_control_characters_in_a_commit_subject_are_not_written(tmp_path, monkey
 
 # ── D6: CRLF file gets a mixed-ending block ───────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:114-121 upsert_block splices an LF '
-                   'section into a CRLF file; the file ends up with mixed line endings')
 def test_a_crlf_file_gets_a_crlf_block_not_a_mixed_one(tmp_path):
     proj = _proj(tmp_path)
     with open(_md(proj), 'wb') as f:
@@ -178,8 +168,8 @@ def test_a_crlf_file_gets_a_crlf_block_not_a_mixed_one(tmp_path):
 
 # ── D7: an embedded END line grows the file on every refresh ──────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:117,121 upsert_block writes the section '
-                   'unchecked; an END line inside it makes each refresh append text')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: claude_md.py:117,121 upsert_block '
+                   'writes the section unchecked; an END line inside it makes each refresh append text')
 def test_a_section_carrying_an_end_line_is_a_fixed_point(tmp_path):
     proj = _proj(tmp_path)
     section = f"{MS}\nline one\n{ME}\nline two\n{ME}\n"
@@ -191,8 +181,8 @@ def test_a_section_carrying_an_end_line_is_a_fixed_point(tmp_path):
 
 # ── D8: a symlinked CLAUDE.md loses its link ──────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:131 write_atomic os.replace over a '
-                   'symlinked CLAUDE.md replaces the link with a regular file')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: claude_md.py:131 write_atomic '
+                   'os.replace over a symlinked CLAUDE.md replaces the link with a regular file')
 def test_a_symlinked_claude_md_keeps_its_link(tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
@@ -208,8 +198,8 @@ def test_a_symlinked_claude_md_keeps_its_link(tmp_path):
 
 # ── D9: a marker in an indented code example is taken as a block ──────────────
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:61,65 _markers strips indentation, so a '
-                   '4-space indented example of a marker pair is replaced as a real block')
+@pytest.mark.xfail(strict=True, reason='owner decision pending: claude_md.py:61,65 _markers strips '
+                   'indentation, so a 4-space indented example of a marker pair is replaced as a real block')
 def test_a_marker_pair_in_an_indented_example_is_prose(tmp_path):
     example = '    ' + MS + '\n    ## example\n    ' + ME + '\n'
     proj = _proj(tmp_path)
