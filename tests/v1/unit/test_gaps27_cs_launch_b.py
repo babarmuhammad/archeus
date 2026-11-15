@@ -132,18 +132,12 @@ def test_codex_child_gets_its_home_and_drops_the_openai_key(seams, monkeypatch, 
     assert os.path.normpath(env['CODEX_HOME']) == os.path.normpath(home)
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:97-98 returns from the alternate-harness branch before the "
-                   "plain-id check at launch.py:116-117, so codex.py:326 passes a dash-led resume id "
-                   "as `resume -x`; the refusal exists only on the Claude path")
 def test_alternate_harness_refuses_a_dash_led_resume_id(seams, monkeypatch):
     use_harness(monkeypatch, 'codex')
     with pytest.raises(RuntimeError, match='not a plain session id'):
         build('resume:-x')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:58 env['PATH'] joins extra + [env.get('PATH', '')]; "
-                   "with no PATH set the value ends in an empty entry, which POSIX reads as the "
-                   "current directory")
 def test_absent_path_leaves_no_empty_entry_after_extras(seams, monkeypatch, tmp_path):
     monkeypatch.delenv('PATH', raising=False)
     seams.extra = [str(tmp_path / 'bin a')]
@@ -159,23 +153,16 @@ def test_relative_config_dir_is_made_absolute(seams, monkeypatch, tmp_path):
     assert os.path.isabs(env['CLAUDE_CONFIG_DIR'])
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:19-20 _value refuses only a leading '-'; a NUL "
-                   "in the model reaches argv and the spawn fails later")
 def test_nul_in_model_refused_before_argv(seams):
     with pytest.raises(RuntimeError):
         build(model='opus\x00x')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:150-152 only '' and None mean no model; a "
-                   "whitespace-only model reaches --model as a blank value")
 def test_whitespace_only_model_omits_the_flag(seams):
     args, _, _ = build(model='   ')
     assert '--model' not in args
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:190-195 iterates launch_fallback_models without a "
-                   "type check: an int raises TypeError and a non-str list entry breaks the join, "
-                   "where the None and 0 settings are already ignored")
 @pytest.mark.parametrize('setting, expected', [(5, None), (['m1', 5], 'm1')])
 def test_non_string_fallback_setting_is_ignored_not_fatal(seams, setting, expected):
     seams.settings['launch_fallback_models'] = setting
@@ -186,16 +173,12 @@ def test_non_string_fallback_setting_is_ignored_not_fatal(seams, setting, expect
         assert tail(args, '--fallback-model') == expected
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:19-20 _value calls str.startswith on any value, so a "
-                   "non-string option raises AttributeError where every other refusal is RuntimeError")
 @pytest.mark.parametrize('field', ['model', 'effort', 'perm', 'agent'])
 def test_non_string_option_refused_as_runtime_error(seams, field):
     with pytest.raises(RuntimeError):
         build(**{field: 5})
 
 
-@pytest.mark.xfail(strict=True, reason="codex.py:331-332 appends opts['model'] after -m with no "
-                   "leading-'-' guard; launch.py:97 dispatches to it without launch.py:152's _value")
 def test_codex_model_option_shaped_refused(seams, monkeypatch):
     use_harness(monkeypatch, 'codex')
     with pytest.raises(RuntimeError):
