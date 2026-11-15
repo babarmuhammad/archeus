@@ -293,8 +293,8 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
                 'warnings': warnings}
     try:
         os.makedirs(d, exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(md if md.endswith('\n') else md + '\n')
+        if not _c.write_atomic(path, md if md.endswith('\n') else md + '\n'):
+            raise OSError('write failed')
         return {'ok': True, 'path': path, 'name': name, 'error': '',
                 'warnings': warnings}
     except Exception as e:
@@ -878,22 +878,37 @@ def sharpen_prompt(rows):
 def apply_descriptions_dir(agents_dir, new_by_name):
     """Write rewritten descriptions into one directory of agent files.
 
-    Frontmatter only: `write_agent` re-emits the file from (meta, body), so the
-    body is carried through byte-for-byte and a bad rewrite can only ever have
-    damaged one field. Knows nothing about projects, so it serves a project's
-    `.claude/agents`, an account's user-level agents and the library alike."""
+    Only the description line changes in the raw text: the parser cannot read every
+    frontmatter shape (a block-list `tools:` is lost on a re-emit), so the rest of the
+    file is carried through as written. Knows nothing about projects, so it serves a
+    project's `.claude/agents`, an account's user-level agents and the library alike."""
     done = []
     for name, desc, _model, path in list_agents(agents_dir):
         new = (new_by_name.get(name) or '').strip()
         if not new or new == desc:
             continue
-        meta, body = parse_agent(path)
-        if not (meta or body):
+        try:
+            text = open(path, encoding='utf-8-sig', errors='ignore').read()
+        except Exception:
             continue
-        meta['description'] = new
-        if write_agent(path, meta, body):
+        if not text:
+            continue
+        if _c.write_atomic(path, _with_description(text, new)):
             done.append(name)
     return done
+
+
+def _with_description(text, new):
+    line = 'description: ' + ' '.join(new.splitlines())
+    end = text.find('\n---', 3) if text.startswith('---') else -1
+    if end == -1:
+        return f"---\n{line}\n---\n\n{text.rstrip()}\n"
+    fm, rest = text[3:end], text[end:]
+    if re.search(r'(?m)^description:', fm):
+        fm = re.sub(r'(?m)^description:[^\r\n]*', lambda _m: line, fm, count=1)
+    else:
+        fm = '\n' + line + fm
+    return '---' + fm + rest
 
 
 def apply_descriptions(project_path, new_by_name):

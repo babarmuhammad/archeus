@@ -503,7 +503,7 @@ def _read(path):
         with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
             return f.read(_MAX_BYTES)
     except Exception:
-        return ''
+        return None
 
 
 def scan_file(rel, text):
@@ -546,8 +546,12 @@ def scan_bundle(root, plan):
         n_files += 1
         if os.path.splitext(src)[1].lower() not in _TEXTY:
             continue
-        n_scanned += 1
         text = _read(full)
+        if text is None:
+            findings.append(('med', src, 'unreadable', 'could not be read, so it was not inspected',
+                             1, ''))
+            continue
+        n_scanned += 1
         old = scan_file(src, text)
         for sev, label, why, line, excerpt in old:
             findings.append((sev, src, label, why, line, excerpt))
