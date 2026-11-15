@@ -220,5 +220,8 @@ def build_launch_command(path, encoded_name, choice, opts):
     # starting a `/loop` from archeus: a loop is session-scoped, so there is
     # nothing to start except a session that begins by typing it.
     if opts.get('prompt'):
-        args += ['--', str(opts['prompt'])]
+        prompt = str(opts['prompt'])
+        if '\x00' in prompt:
+            raise RuntimeError('the opening message contains a NUL byte; session not started')
+        args += ['--', prompt]
     return args, env, proj_folder
