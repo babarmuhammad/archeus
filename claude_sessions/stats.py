@@ -2,6 +2,7 @@
 
 import os
 import json
+import math
 import time
 
 # waiver: the stats cache is per account by design (its numbers are that
@@ -23,6 +24,9 @@ _cache_dirty = False
 
 # Sessions larger than this are still parsed, but flagged so the UI can warn.
 BIG_FILE_BYTES = 50 * 1024 * 1024
+
+# A day window longer than this is clamped: timedelta(days=) overflows near 10**9.
+MAX_DAYS = 3660
 
 
 # ── persistent stats cache ───────────────────────────────────
@@ -70,9 +74,12 @@ def _cost_table():
         for k, v in user.items():
             if isinstance(v, dict) and 'in' in v and 'out' in v:
                 try:
-                    table[k] = {**v, 'in': float(v['in']), 'out': float(v['out'])}
+                    rate = {**v, 'in': float(v['in']), 'out': float(v['out'])}
                 except (TypeError, ValueError):
                     continue
+                # a NaN or inf price would make every estimate for the model NaN or inf
+                if math.isfinite(rate['in']) and math.isfinite(rate['out']):
+                    table[k] = rate
     return table
 
 
@@ -172,10 +179,15 @@ def estimate_cost(usage_by_model):
         rates, known = _rates_for(model, table)
         if not known:
             exact = False
-        total += (u.get('in', 0) * rates['in']
-                  + u.get('out', 0) * rates['out']
-                  + u.get('cache_read', 0) * rates['in'] * CACHE_READ_MULT
-                  + u.get('cache_create', 0) * rates['in'] * CACHE_WRITE_MULT) / 1e6
+        try:
+            total += (u.get('in', 0) * rates['in']
+                      + u.get('out', 0) * rates['out']
+                      + u.get('cache_read', 0) * rates['in'] * CACHE_READ_MULT
+                      + u.get('cache_create', 0) * rates['in'] * CACHE_WRITE_MULT) / 1e6
+        except OverflowError:
+            # a count too big for a float is left out and the total marked inexact,
+            # rather than inventing a price for it
+            exact = False
     return total, exact
 
 
@@ -341,8 +353,9 @@ def assemble_breakdown(entries, days=14, silent=True, recent=6):
     from datetime import datetime, timedelta
     from . import harnesses as _h
 
+    days = min(days, MAX_DAYS)
     now = datetime.now()
-    win = [(now - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days - 1, -1, -1)]
+    win =[(now - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days - 1, -1, -1)]
     # BOTH maps from ONE call, above the loop. `instances()` returns
     # (label, home, hid) and for Claude Code the label IS the account name, so
     # this replaces the `all_config_dirs()` map rather than sitting beside it —
@@ -538,7 +551,8 @@ def usage_by_day(entries, days=14, silent=False):
     """[(date_str, usage_dict, cost_usd, n_sessions)] newest-first, last `days`
     calendar days. A session is bucketed by its last activity day."""
     from datetime import datetime, timedelta
-    cutoff = (datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
+    days = min(days, MAX_DAYS)
+    cutoff =(datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     buckets = {}
     for item in iter_all_sessions(entries, 'DAILY USAGE', silent=silent):
         if item is None:

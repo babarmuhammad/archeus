@@ -8,7 +8,7 @@ thresholds, NaN and bool window percentages, spend exponent and list escapes, th
 pre-release release-part rule, and the control characters of the statusline's
 model, branch and style fields. Nothing here repeats those.
 
-Strict xfails (each read end to end in source, and each fails on the asserted line):
+Formerly strict xfails, fixed in source and now plain passing tests:
 - sessions.py:201       _tok passes float('inf') through, so one JSON Infinity token count
                         makes the session total infinite.
 - stats.py:73           _cost_table takes NaN and inf rates from the settings file.
@@ -108,17 +108,12 @@ def test_account_bit_names_a_plain_account(monkeypatch, tmp_path):
     assert 'home' in sl._account_bit()
 
 
-# ── strict xfails: source defects ───────────────────────────────────────────
+# ── former strict xfails, now fixed ───────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="sessions.py:201 _tok passes float('inf') "
-                   "through (isinstance float), so one Infinity token count makes "
-                   "the session total infinite")
 def test_infinite_token_count_is_not_a_finite_count():
     assert math.isfinite(sessions._tok(float('inf')))
 
 
-@pytest.mark.xfail(strict=True, reason="stats.py:73 _cost_table accepts NaN and inf "
-                   "rates from the settings file, so every estimate is NaN or inf")
 @pytest.mark.parametrize('rate', [float('nan'), float('inf')], ids=['nan', 'inf'])
 def test_non_finite_user_rate_is_refused(monkeypatch, rate):
     monkeypatch.setattr(stats, 'load_settings',
@@ -127,28 +122,19 @@ def test_non_finite_user_rate_is_refused(monkeypatch, rate):
     assert math.isfinite(cost)
 
 
-@pytest.mark.xfail(strict=True, reason="stats.py:175 estimate_cost multiplies a 400-digit "
-                   "int by a float and raises OverflowError")
 def test_huge_int_token_count_prices_without_raising():
     cost, _exact = stats.estimate_cost({'claude-opus-5': {'in': 10 ** 400}})
     assert math.isfinite(cost) or cost == math.inf
 
 
-@pytest.mark.xfail(strict=True, reason="stats.py:345 and stats.py:541 build "
-                   "timedelta(days=...) from the day count, so a huge window raises "
-                   "OverflowError instead of refusing")
 def test_huge_day_window_is_refused_or_clamped_not_raised():
     stats.usage_by_day([], days=10 ** 9, silent=True)
 
 
-@pytest.mark.xfail(strict=True, reason="stats.py:345 assemble_breakdown builds "
-                   "timedelta(days=...) from the day count and overflows on 10**9")
 def test_huge_breakdown_window_is_refused_or_clamped_not_raised():
     stats.assemble_breakdown([], days=10 ** 9, silent=True)
 
 
-@pytest.mark.xfail(strict=True, reason="usage.py:112 returns the spend percent unchecked "
-                   "(`or 0` keeps NaN and non-numbers), so the poll stores a non-number")
 @pytest.mark.parametrize('pct', [float('nan'), 'abc'], ids=['nan', 'string'])
 def test_spend_percent_is_a_finite_number(pct):
     got = usage._spend_of({'spend': {'enabled': True, 'percent': pct,
@@ -156,9 +142,6 @@ def test_spend_percent_is_a_finite_number(pct):
     assert isinstance(got['pct'], (int, float)) and math.isfinite(got['pct'])
 
 
-@pytest.mark.xfail(strict=True, reason="versions.py:116 keeps only the digits of a "
-                   "pre-release tag, so alpha, beta and rc of one release sort equal "
-                   "or in the wrong order")
 @pytest.mark.parametrize('lower,higher', [
     ('2.0.0-alpha.2', '2.0.0-beta.1'),
     ('2.0.0-beta.1', '2.0.0-rc.1'),
@@ -167,15 +150,11 @@ def test_prerelease_names_order_alpha_beta_rc(lower, higher):
     assert versions._ver_key(lower) < versions._ver_key(higher)
 
 
-@pytest.mark.xfail(strict=True, reason="statusline.py:160 prints the account name with no "
-                   "render.clean, so a hand-edited name carries an OSC into the statusline")
 def test_account_name_in_statusline_is_inert_text(monkeypatch, tmp_path):
     _accounts(monkeypatch, tmp_path, ['work' + _PWN, 'home'])
     assert '\x1b]0;pwned' not in sl._account_bit()
 
 
-@pytest.mark.xfail(strict=True, reason="statusline.py:350 prints the successor account "
-                   "name with no render.clean, so a hand-edited name carries an OSC")
 def test_successor_name_in_continue_row_is_inert_text(monkeypatch, tmp_path):
     dirs = _accounts(monkeypatch, tmp_path, ['home', 'work' + _PWN])
     monkeypatch.setattr(rotate, 'enabled', lambda: True)

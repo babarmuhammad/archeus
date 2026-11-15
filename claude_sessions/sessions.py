@@ -198,6 +198,8 @@ def _parse_session(jsonl_path):
 
 
 def _tok(v):
+    if isinstance(v, float) and not math.isfinite(v):
+        return 0
     return max(0, v) if isinstance(v, (int, float)) else 0
 
 
