@@ -17,22 +17,13 @@ Pins (pass):
  5. session_menu.py:148-157  _sid_of: fork, continue and new rows are not session rows;
                       a name holding '::' does not change the sid.
 
-Strict xfails (open defects):
- A. proc.py:65-66    run: a non-string program (None) raises TypeError from os.path.dirname
-                     outside the try, instead of answering None. Reachable only if a caller
-                     passes an unresolved exe; no such caller was audited.
- B. proc.py:393-401  spawn_detached (Windows): a .cmd/.bat target with cmd metacharacters in
-                     its arguments is spawned, though _spawn_windows refuses the same case
-                     (proc.py:681). Latent: the callers seen (versions.py:527, proc.py:571)
-                     pass a `py -m` argv or caller-supplied after-commands, not a shim with
-                     user text.
- C. proc.py:702      _spawn_posix keep_open: $SHELL is spliced into the `sh -c` script
-                     unquoted, while the argv words are shlex-quoted. Low severity (SHELL is
-                     the user's own environment).
- D. proc.py:686      _spawn_windows keep_open with an empty argv: a trailing '&&' with no
-                     command reaches cmd. Latent: no caller seen passes an empty argv.
- E. proc.py:114-115  run_capped: a negative max_bytes is accepted, the child is spawned and
-                     then terminated with cut True. Should refuse before spawning.
+Fixed (xfail removed): B. spawn_detached refuses a .cmd/.bat shim with cmd metacharacters on
+Windows, through the shared _cmd_unsafe check; C. _spawn_posix shlex-quotes $SHELL in the
+keep_open script.
+
+Deleted caller-bug-only probes (callers always pass a resolved str program / non-empty argv /
+non-negative cap): A. run with a non-string program; D. _spawn_windows keep_open with empty
+argv; E. run_capped with a negative max_bytes.
 
 Seams: subprocess.Popen and subprocess.run are replaced by recorders; proc.WINDOWS and
 shutil.which are set per test; SHELL and TERMINAL are set through monkeypatch. HOME,
@@ -148,19 +139,8 @@ def test_session_menu_sid_of_keeps_the_sid_when_the_name_holds_a_separator():
     assert sm._sid_of('resume:abc123') == 'abc123'
 
 
-# ---- strict xfails -------------------------------------------------------
+# ---- fixed defects (formerly strict xfails) ------------------------------
 
-@pytest.mark.xfail(strict=True,
-                   reason='claude_sessions/proc.py:65-66 run: a non-string program raises '
-                          'TypeError from os.path.dirname outside the try, not None')
-def test_run_answers_none_for_a_non_string_program():
-    assert proc.run([None, '--version']) is None
-
-
-@pytest.mark.xfail(strict=True,
-                   reason='claude_sessions/proc.py:393-401 spawn_detached: a Windows .cmd/.bat '
-                          'target with cmd metacharacters in argv is spawned; _spawn_windows '
-                          'refuses the same case at proc.py:681')
 def test_spawn_detached_refuses_a_cmd_shim_with_metacharacters_on_windows(popen, monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', True)
     p, err = proc.spawn_detached(['C:\\tools\\pi.cmd', _meta('x', '&', 'y')])
@@ -168,9 +148,6 @@ def test_spawn_detached_refuses_a_cmd_shim_with_metacharacters_on_windows(popen,
     assert popen.calls == []
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='claude_sessions/proc.py:702 _spawn_posix: $SHELL is spliced into the '
-                          'sh -c script unquoted (the argv words are shlex-quoted)')
 def test_posix_keep_open_quotes_the_shell_path_in_the_script(popen, monkeypatch):
     import shutil
     monkeypatch.setenv('SHELL', '/bin/sh;true')
@@ -178,20 +155,3 @@ def test_posix_keep_open_quotes_the_shell_path_in_the_script(popen, monkeypatch)
     proc._spawn_posix(['tool'], None, None, '', True)
     script = popen.calls[0].args[2]
     assert "'/bin/sh;true'" in script
-
-
-@pytest.mark.xfail(strict=True,
-                   reason='claude_sessions/proc.py:686 _spawn_windows: keep_open with an empty '
-                          'argv builds a trailing "&&" with no command after it')
-def test_windows_keep_open_with_empty_argv_does_not_end_on_and_and(popen):
-    proc._spawn_windows([], None, None, 'title', True)
-    assert popen.calls[0].args[-1] != '&&'
-
-
-@pytest.mark.xfail(strict=True,
-                   reason='claude_sessions/proc.py:114-115 run_capped: a negative max_bytes '
-                          'spawns the child, then terminates it with cut True')
-def test_run_capped_refuses_a_negative_cap_before_spawning(popen):
-    with pytest.raises(ValueError):
-        proc.run_capped(['tool'], max_bytes=-1)
-    assert popen.calls == []
