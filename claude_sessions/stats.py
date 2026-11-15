@@ -75,7 +75,7 @@ def _cost_table():
             if isinstance(v, dict) and 'in' in v and 'out' in v:
                 try:
                     rate = {**v, 'in': float(v['in']), 'out': float(v['out'])}
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
                 # a NaN or inf price would make every estimate for the model NaN or inf
                 if math.isfinite(rate['in']) and math.isfinite(rate['out']):

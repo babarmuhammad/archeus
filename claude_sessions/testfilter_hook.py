@@ -51,7 +51,10 @@ def main():
     py = sys.executable.replace('\\', '/')
     fp = filt.replace('\\', '/')
     # runs inside Claude Code's Bash tool (Git Bash on Windows too)
-    new_cmd = f'set -o pipefail; {command} 2>&1 | "{py}" "{fp}"  # {MARKER}'
+    body, hash_, comment = command.partition(' #')
+    if hash_ and (body.count('"') % 2 or body.count("'") % 2):
+        return 0                                      # ' #' sits inside a quote, not a comment
+    new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{hash_}{comment}  # {MARKER}'
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "allow",

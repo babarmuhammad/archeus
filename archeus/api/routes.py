@@ -430,7 +430,7 @@ def get_context_package(req):
 def preview_context(req):
     b = req.body
     kw = {k: b[k] for k in ('query', 'levels', 'limit_tokens') if b.get(k) is not None}
-    if 'limit_tokens' in kw and kw['limit_tokens'] < 1:
+    if 'limit_tokens' in kw and (type(kw['limit_tokens']) is not int or kw['limit_tokens'] < 1):
         raise Invalid('limit_tokens', 'is an integer >= 1')
     with req.api.db.read() as conn:
         h, subject = _read_homes(req, conn), b['subject']

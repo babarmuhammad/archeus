@@ -83,7 +83,8 @@ def offered():
 def allowed(action_classes, *, skill=False):
     """The `--tools` names: mapped by a class the task holds, and offered."""
     have = offered()
-    names = [t for c, tools in TOOLS.items() if c in action_classes for t in tools if t in have]
+    held = () if isinstance(action_classes, str) else action_classes
+    names = [t for c, tools in TOOLS.items() if c in held for t in tools if t in have]
     return names + [SKILL] if skill else names
 
 

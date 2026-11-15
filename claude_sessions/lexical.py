@@ -10,6 +10,7 @@ so its behaviour is unchanged.
 
 import math
 import re
+import unicodedata
 
 
 def tokens_estimate(text):
@@ -25,6 +26,7 @@ def tokenize(s):
     {userprompthook, user, prompt, hook}."""
     if not s:
         return set()
+    s = ''.join(c for c in unicodedata.normalize('NFC', s) if unicodedata.category(c) != 'Cf')
     out = set(_WORD.findall(s.lower()))
     for part in _CAMEL.sub(' ', s).replace('_', ' ').split():
         out.update(_WORD.findall(part.lower()))

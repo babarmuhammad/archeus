@@ -159,15 +159,19 @@ def _module(f):
     return os.path.dirname(f).replace('\\', '/') or '.'
 
 
+def _one_line(s):
+    return ' '.join(str(s).splitlines())
+
+
 def _facts(i, repo):
     """What a pass is told about a repository from one inspection, as lines: the
     knowledge pass's facts, and the source a consolidation checks an item against."""
     payload = json.loads(artifacts.get(i.payload_sha256)) if i.payload_sha256 else {}
-    dirs = sorted({_module(f) for f in payload.get('files', ())})[:PROMPT_MODULES]
+    dirs = sorted({_one_line(_module(f)) for f in payload.get('files', ())})[:PROMPT_MODULES]
     links = sorted({'%s -> %s' % (_module(a), _module(b))
                     for a, b in payload.get('edges', ())
                     if _module(a) != _module(b)})[:PROMPT_MODULES]
-    deps = sorted({d['name'] for d in payload.get('dependencies', ())})[:PROMPT_MODULES]
+    deps = sorted({_one_line(d['name']) for d in payload.get('dependencies', ())})[:PROMPT_MODULES]
     return ['Repository: %s at %s' % (repo.path, i.revision),
             'Languages: %s' % ', '.join(lang for lang, _n in i.languages),
             'Frameworks: %s' % ', '.join(i.frameworks),
@@ -282,8 +286,8 @@ class Passes:
             reviews = [r.entity for r in rows.where(conn, entities.Review, mission_id=mission_id)]
             return m, plans, execs, verif, reviews, resources.bound_homes(conn, self.db.writer.live)
         m, plans, execs, verif, reviews, homes = self._read(facts)
-        found = ['Review finding (%s): %s' % (f, ' '.join(
-                     scrub_text(redact(x), homes)[:FINDING_CHARS].splitlines()))
+        found = ['Review finding (%s): %s' % (
+                     f, _one_line(scrub_text(redact(x), homes)[:FINDING_CHARS]))
                  for r in reviews for f in FINDING_LISTS for x in getattr(r, f)][:FINDINGS_MAX]
         lines = ['Mission: %s' % m.title, 'Objective: %s' % m.objective,
                  'Ended as: %s' % m.state]

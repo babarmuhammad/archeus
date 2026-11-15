@@ -364,7 +364,8 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
     if not force:
         cached = _load_cache(project_path, proj_folder)
         meta = cached.get('meta') if cached else None
-        if isinstance(meta, dict) and meta.get('signature') == sig:
+        if (isinstance(meta, dict) and meta.get('signature') == sig
+                and isinstance(cached.get('nodes'), list) and isinstance(meta.get('counts'), dict)):
             return cached
 
     rsorted = sorted(repo_set, key=len, reverse=True)
@@ -1013,6 +1014,7 @@ def _script_json(obj):
     """
     return (json.dumps(obj, ensure_ascii=False)
             .replace('</', '<\\/')
+            .replace('<!--', '\\u003c!--')
             .replace('\u2028', '\\u2028')
             .replace('\u2029', '\\u2029'))
 
@@ -1140,7 +1142,7 @@ def connections_screen(project_path, proj_folder, project_name):
         if tops:
             frame += ['', f"  {_c.C_BOLD}Top projects (by size){R}"]
             for nd in tops:
-                frame.append(f"    {render.trunc(nd['label'], 32):<32} {D}{nd.get('total_files', 0)} files · {nd.get('rank', 0)} deps{R}")
+                frame.append(f"    {render.trunc(render.clean(nd['label']), 32):<32} {D}{nd.get('total_files', 0)} files · {nd.get('rank', 0)} deps{R}")
         frame += ['', render.hline(), '', render.hint_keys(
             [('o', 'open graph'), ('r', 'rebuild'), ('m', 'build memory (Claude)'),
              ('a', 'ask'), ('p', 'preview injection'), ('h', 'prompt-hook on/off'),
@@ -1207,4 +1209,4 @@ def connections_screen(project_path, proj_folder, project_name):
                 except Exception as e:
                     ans = f"(failed: {e})"
                 pager(('ARCHEUS', project_name, 'ASK'),
-                      (ans or '(no answer)').splitlines(), hint='ESC back')
+                      render.clean_block(ans or '(no answer)').splitlines(), hint='ESC back')

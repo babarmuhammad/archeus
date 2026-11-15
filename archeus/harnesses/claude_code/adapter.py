@@ -62,6 +62,8 @@ def _plain_arg(value):
 
 
 def _size(estimate):
+    if isinstance(estimate, bool):
+        return None
     try:
         return int(estimate)
     except (TypeError, ValueError, OverflowError):
@@ -115,7 +117,8 @@ def normalise(raw):
                             'tool_use_id': block.get('tool_use_id'), 'lane': lane})
     elif t == 'result':
         text = str(raw.get('result') or '')
-        usage = {k: v for k, v in _dict(raw.get('usage')).items() if is_count(v)}
+        usage = {k: v for k, v in _dict(raw.get('usage')).items()
+                 if is_count(v) or (k == 'service_tier' and isinstance(v, str) and len(v) <= 32)}
         if is_cost(raw.get('total_cost_usd')):
             usage['total_cost_usd'] = raw['total_cost_usd']
         if raw.get('is_error') and quota.is_limit_error(text):
@@ -172,6 +175,9 @@ class ClaudeCodeAdapter:
         # never writable by it (PV-20 §7.5, A2)
         path = os.path.join(base.ExecPaths(spec.execution_id).res, 'settings.json')
         hooks = {}
+        if spec.hook_settings and (isinstance(spec.hook_settings, str) or not all(
+                isinstance(a, str) for a in spec.hook_settings)):
+            raise base.SpawnFailed('hook command must be a list of text parts')
         if spec.hook_settings:
             # the command runs under bash, cmd or pwsh, and no one escaping is right in all
             # three: a part that double quotes cannot carry intact is refused, never mangled
@@ -298,7 +304,8 @@ class ClaudeCodeAdapter:
         if limit:
             failure = 'limit'
         elif last.get('is_error'):
-            failure = _ERR.get(last.get('subtype'), 'task')
+            subtype = last.get('subtype')
+            failure = _ERR.get(subtype if isinstance(subtype, str) else None, 'task')
         halted = os.path.exists(base.halted_path(handle.exec_dir))
         reason = 'killed' if handle.execution_id in self._stopped else (
             'ok' if st.exit_code == 0 and not last.get('is_error') else 'error')
