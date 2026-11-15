@@ -56,7 +56,7 @@ def global_search(entries):
 
         title = 'SEARCH ALL SESSIONS' + (' (partial index)' if partial else '')
         frame = [render.header('ARCHEUS', title), '',
-                 f"  {C_SRCH}[ {query}▌ ]{C_RESET}  {C_DIM}{len(matches)} match(es){C_RESET}", '']
+                 f"  {C_SRCH}[ {render.clean(query)}▌ ]{C_RESET}  {C_DIM}{len(matches)} match(es){C_RESET}", '']
         for i, r in enumerate(shown):
             label = render.cols(
                 [r['project'],

@@ -85,7 +85,7 @@ def list_projects():
                     'last_active': format_age(g['mtime']).strip(),
                     'accounts': [names.get(d, os.path.basename(d)) for d in dirs],
                     'primary_cfgdir': dirs[0],
-                    'auto_memory': bool((pd.get(enc) or {}).get('auto_memory')),
+                    'auto_memory': (pd.get(enc) or {}).get('auto_memory') is True,
                     # archived out of the lists, not off the disk — the sidebar
                     # filters on this and the TUI reads the same flag
                     'hidden': enc in hidden,

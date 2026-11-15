@@ -61,17 +61,12 @@ def test_owner_of_a_nul_path_with_no_repo_above_is_empty(tmp_path):
     assert repos.owner_of(str(tmp_path / 'nogit' / 'x\x00y')) == ''
 
 
-@pytest.mark.xfail(strict=True, reason="repos.py:69 _gitdir opens a path that holds a NUL and "
-                   "catches only OSError, so ValueError escapes head_branch")
 def test_head_branch_of_a_nul_path_is_empty_not_an_error(tmp_path):
     repo = make_repo(tmp_path / 'r')
 
     assert repos.head_branch(str(repo) + '\x00') == ''
 
 
-@pytest.mark.xfail(strict=True, reason="repos.py:254 subtracts the cached stamp from "
-                   "time.time() with no guard, so a 400-digit int 'at' raises OverflowError "
-                   "in every save")
 def test_a_hand_edited_huge_stamp_does_not_break_saving(tmp_path, cfg):
     repo = make_repo(tmp_path / 'repo')
     (cfg / 'archeus-repostate.json').write_text(json.dumps({'repos': {
@@ -121,9 +116,6 @@ def test_a_live_scan_lock_reports_its_progress(proj):
     assert memory.scan_lock_status(proj) == 'half done'
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:210 subtracts the lock's 'updated' from "
-                   "time.time() outside any guard; a string, null or huge int raises out of "
-                   "acquire_scan_lock and scan_lock_status")
 @pytest.mark.parametrize('updated', ['soon', None, 10 ** 400])
 def test_a_scan_lock_with_a_malformed_stamp_is_refused_or_reclaimed_not_raised(proj, updated):
     _write_lock(proj, {'pid': 1, 'updated': updated, 'progress': ''})
@@ -132,9 +124,6 @@ def test_a_scan_lock_with_a_malformed_stamp_is_refused_or_reclaimed_not_raised(p
     memory.scan_lock_status(proj)
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:907 adds the call's cost unchecked, so a NaN "
-                   "or inf total_cost_usd from the envelope (llmcall.py:222) poisons the "
-                   "lifetime total for good")
 @pytest.mark.parametrize('cost', [float('nan'), float('inf')])
 def test_a_non_finite_call_cost_does_not_poison_the_lifetime_total(monkeypatch, cost):
     monkeypatch.setattr(memory, 'last_call_cost', cost)
@@ -145,8 +134,6 @@ def test_a_non_finite_call_cost_does_not_poison_the_lifetime_total(monkeypatch, 
     assert math.isfinite(mem['cost_usd_total'])
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:907 does (mem.get('cost_usd_total') or 0) + c, "
-                   "so a string total in a hand-edited graph raises TypeError")
 def test_a_string_lifetime_total_does_not_break_charge(monkeypatch):
     monkeypatch.setattr(memory, 'last_call_cost', 0.5)
 
@@ -162,20 +149,14 @@ def _graph(**over):
     return g
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:1766 calls .strip() on a module "
-                   "summary from the graph without a type check, so an int raises AttributeError")
 def test_a_non_string_summary_does_not_break_the_digest():
     assert isinstance(memory.build_digest_micro(_graph(summaries={'r/m': 5})), str)
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:1798 indexes e['source'] for any edge with a "
-                   "weight, so an edge without one raises KeyError")
 def test_an_edge_without_a_source_does_not_break_the_digest():
     assert isinstance(memory.build_digest_micro(_graph(module_edges=[{'weight': 3}])), str)
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:1756 uses the entity's repo as a dict key, so "
-                   "a list raises TypeError: unhashable")
 def test_a_list_as_an_entity_repo_does_not_break_the_digest():
     graph = _graph()
     graph['entities'][0]['repo'] = ['r']
@@ -201,17 +182,12 @@ def test_auto_enabled_reads_real_booleans(settings, tmp_path):
     assert memory.auto_enabled(str(tmp_path), 'enc') is False
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:810 applies bool() to the stored flag, so a "
-                   "hand-written \"false\" schedules background spend; set_auto_memory refuses "
-                   "non-bools (memhub.py:298) but this reader does not")
 def test_a_string_auto_memory_false_does_not_schedule_spend(settings, tmp_path):
     settings['project_defaults'] = {'enc': {'auto_memory': 'false'}}
 
     assert memory.auto_enabled(str(tmp_path), 'enc') is False
 
 
-@pytest.mark.xfail(strict=True, reason="memory.py:810 takes any truthy project entry, so a "
-                   "string entry raises AttributeError at proj.get")
 def test_a_non_dict_project_entry_is_read_as_no_opinion(settings, tmp_path):
     settings['project_defaults'] = {'enc': 'yes'}
 
@@ -238,15 +214,10 @@ def hub(monkeypatch):
     return run
 
 
-@pytest.mark.xfail(strict=True, reason="memhub.py:125-126 formats last_cost_usd with :.3f, so a "
-                   "string from a hand-edited graph raises ValueError while the hub draws")
 def test_a_string_last_cost_does_not_break_the_hub_screen(hub):
     hub(mem={'last_cost_usd': 'abc'})
 
 
-@pytest.mark.xfail(strict=True, reason="memhub.py:104 writes project_name into the header "
-                   "without render.clean, so an OSC title sequence in a folder name reaches "
-                   "the terminal")
 def test_a_control_sequence_in_the_project_name_is_not_drawn_raw(hub):
     frames = hub('Ev\x1b]0;pwned\x07il')
 
@@ -255,9 +226,6 @@ def test_a_control_sequence_in_the_project_name_is_not_drawn_raw(hub):
 
 # ── search ───────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="search.py:59 echoes the typed query into the frame "
-                   "without render.clean, so a C1 control character (U+009B) reaches the "
-                   "terminal")
 def test_a_c1_control_typed_into_the_query_is_not_echoed_raw(monkeypatch):
     keys = [('char', '\x9b'), ('esc',), ('esc',)]
     frames = []
@@ -303,9 +271,6 @@ def test_compute_status_tolerates_a_wrong_type_sub_block(tmp_path, live, key, va
     assert isinstance(result[4], bool)
 
 
-@pytest.mark.xfail(strict=True, reason="workspace.py:274 _CLAIM_RE restarts at every digit that "
-                   "follows a comma and scans to the end of the run, so _claims is quadratic: "
-                   "20000 pairs take about 5 s, 100000 about 2 min")
 def test_claim_parsing_stays_fast_on_a_long_run_of_numbers():
     started = time.perf_counter()
 
