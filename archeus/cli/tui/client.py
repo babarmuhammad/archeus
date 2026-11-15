@@ -202,27 +202,32 @@ class Core:
             headers['Last-Event-ID'] = str(last_id)
         with self._open('GET', STREAM_PATH, headers=headers, timeout=STREAM_TIMEOUT_S) as r:
             yield {'event': OPENED}            # the stream answered 200, before any frame
-            frame, seen, comment = {'event': 'message'}, False, False
+            frame, seen, comment, data = {'event': 'message'}, False, False, []
             for raw in r:
                 line = raw.decode('utf-8', 'replace').rstrip('\r\n')
                 if line:
                     if line.startswith(':'):
                         comment = True
                         continue
-                    k, _, v = line.partition(': ')
+                    k, _, v = line.partition(':')
+                    v = v[1:] if v.startswith(' ') else v
                     seen = True
                     if k == 'id':
                         frame['id'] = int(v)
                     elif k == 'event':
                         frame['event'] = v
                     elif k == 'data':
-                        frame['data'] = json.loads(v)
+                        data.append(v)
                     continue
+                if data:
+                    frame['data'] = json.loads('\n'.join(data))
                 if seen:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
-                frame, seen, comment = {'event': 'message'}, False, False
+                frame, seen, comment, data = {'event': 'message'}, False, False, []
+            if data:    # a frame cut off before its blank line still fails as malformed, never handed on
+                json.loads('\n'.join(data))
 
 
 class Stream(threading.Thread):
