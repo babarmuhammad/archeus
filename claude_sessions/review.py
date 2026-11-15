@@ -167,7 +167,10 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
     from .config import load_settings
     s = load_settings()
     if min_confidence is None:
-        min_confidence = int(s.get('review_min_confidence', 80) or 0)
+        try:
+            min_confidence = int(s.get('review_min_confidence', 80) or 0)
+        except Exception:
+            min_confidence = 80
     model = model or s.get('review_model') or s.get('exec_model') or ''
 
     diff = get_diff(project_path, staged=staged, base=base)
@@ -186,6 +189,9 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
     finally:
         if silent:
             memory._tls.silent = False
+    if out is None:
+        return {'findings': [], 'empty': False, 'failed': True, 'raw_count': 0,
+                'min': min_confidence}
     # _claude_json already returns the parsed object (and falls back to the
     # prose recovery itself); parse_findings only has to normalise the shape
     raw = out.get('findings') if isinstance(out, dict) else out
@@ -202,6 +208,8 @@ def render_lines(result):
     """Colored text lines summarizing a review result (for pager / CLI)."""
     if result.get('empty'):
         return [f"{_c.C_DIM}No changes to review (empty diff).{_c.C_RESET}"]
+    if result.get('failed'):
+        return [f"{_c.C_ERR}The review got no answer from the model.{_c.C_RESET}"]
     findings = result['findings']
     if not findings:
         n = result.get('raw_count', 0)
@@ -248,6 +256,9 @@ def review_cli(argv):
     for a in it:
         if a == '--branch':
             base = next(it, None)
+            if base is None:
+                print("  --branch needs a BASE ref")
+                return 1
         elif a == '--min-confidence':
             try:
                 min_conf = int(next(it, '80'))

@@ -20,6 +20,7 @@ the terminal UI inside whatever process imported it. Everything imported here
 is the standard library at module level and UI-free package modules lazily.
 """
 import json
+import math
 import subprocess
 import threading
 from collections import namedtuple
@@ -219,9 +220,11 @@ def unwrap_structured(raw):
         env = None
     if isinstance(env, dict):
         c = env.get('total_cost_usd')
-        cost = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) else None
+        cost = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) else None
         if isinstance(env.get('structured_output'), (dict, list)):
             return env['structured_output'], cost
+        if env.get('is_error') is True:
+            return None, cost
         if isinstance(env.get('result'), str):
             return parse_json(env['result']), cost
     return parse_json(raw), cost
