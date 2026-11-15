@@ -99,19 +99,12 @@ def test_invalid_utf8_failure_line_is_kept(monkeypatch, capsys):
     assert 'FAILED tests/x.py::bad' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "testfilter_filter.py:38 `kept = kept[-MAX_LINES:]` keeps the LAST 400 failure lines, so the "
-    "first failures of a long run are dropped, and :43 counts them as 'passing/noise' suppressed"))
 def test_a_flood_of_failures_keeps_its_first_failure(monkeypatch, capsys):
     lines = ['FAILED tests/x.py::t%d - boom' % i for i in range(500)] + ['1 failed']
     out = _filter(monkeypatch, capsys, ('\n'.join(lines) + '\n').encode('utf-8'))
     assert 'FAILED tests/x.py::t0 - boom' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "testfilter_filter.py:27 decodes utf-8-sig with errors='replace', so a UTF-16 stream keeps "
-    "its NUL bytes between letters; the _FAIL pattern at :13-15 never matches 'FAILED' and the "
-    "failure line is dropped as noise"))
 def test_a_utf16_failure_stream_keeps_its_failure_line(monkeypatch, capsys):
     body = (['collected 25 items', 'FAILED tests/x.py::t_bad - boom']
             + ['tests/x.py::t%d PASSED' % i for i in range(22)] + ['1 failed, 22 passed'])
@@ -122,10 +115,6 @@ def test_a_utf16_failure_stream_keeps_its_failure_line(monkeypatch, capsys):
     assert 'FAILED tests/x.py::t_bad' in out.replace('\x00', '')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "testfilter_filter.py:18 `_PASS` matches the word 'ok' in a TAP 'not ok N' line, and it is "
-    "tested before the failure patterns, so a failing TAP test (npm test running node --test) "
-    "is dropped as a pass line"))
 def test_a_tap_not_ok_line_is_kept(monkeypatch, capsys):
     body = (['TAP version 13', '1..30']
             + ['ok %d - case %d' % (i, i) for i in range(1, 7)]
@@ -151,10 +140,6 @@ def test_a_nul_in_the_cwd_writes_nothing_and_exits_zero(tmp_path, monkeypatch, c
     assert capsys.readouterr().out == ''
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/redact.py:97 the scoped sshpass rule takes a value that starts with a quote "
-    "as a bare word: `(?P<v0>(?![\\-\\s])[^\\s\"'\\\\]+)` cannot start on the ', so a quoted "
-    "password with a space is logged in clear by logbash_hook.py:80"))
 def test_a_quoted_sshpass_password_is_redacted_before_it_is_logged(bash_log, monkeypatch):
     _utf8(monkeypatch, _bash("sshpass -p 'correct horse battery' ssh app@example.com"))
     assert logbash_hook.main() == 0
@@ -163,9 +148,6 @@ def test_a_quoted_sshpass_password_is_redacted_before_it_is_logged(bash_log, mon
     assert '[redacted]' in text
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "logbash_hook.py:80 writes redact(cmd) raw: an escape character in the command reaches "
-    "bash-log.txt, where a terminal that prints the log runs it"))
 def test_an_escape_character_in_a_command_is_not_logged_raw(bash_log, monkeypatch):
     _utf8(monkeypatch, _bash('echo hi\x1b[2J'))
     assert logbash_hook.main() == 0
@@ -174,9 +156,6 @@ def test_an_escape_character_in_a_command_is_not_logged_raw(bash_log, monkeypatc
 
 # ── logbash_hook: rotation ───────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "logbash_hook.py:106-107 truncates the log with open(path, 'wb') before the tail is written; "
-    "when that write fails (disk full) the log is left empty, and the except at :108 hides it"))
 def test_a_failed_rotation_write_keeps_the_existing_log(tmp_path, monkeypatch):
     path = tmp_path / 'bash-log.txt'
     original = b''.join(b'pytest -q case %06d\n' % i for i in range(5000))
@@ -249,10 +228,6 @@ def test_the_entry_passes_its_argv_to_the_statusline_main(monkeypatch):
     assert seen == [['--x', 'y']]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/statusline_cli.py:32 `sys.exit(main(...))` has no guard, unlike the other "
-    "hook entries: an exception from statusline.main exits 1 with a traceback, which Claude Code "
-    "shows as an empty statusline (premise: statusline.main can raise; it is documented not to)"))
 def test_the_entry_exits_zero_when_the_statusline_itself_raises(monkeypatch):
     def boom(argv):
         raise RuntimeError('unexpected payload shape')

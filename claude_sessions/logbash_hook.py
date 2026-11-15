@@ -77,7 +77,7 @@ def main(argv=None):
         d = store.workdir(cwd)
         p = os.path.join(d, 'bash-log.txt')
         with open(p, 'a', encoding='utf-8') as f:
-            f.write(redact(cmd) + '\n')
+            f.write(redact(cmd.translate(_CTRL)) + '\n')
         _rotate(p)
     except Exception:
         pass
@@ -89,6 +89,7 @@ def main(argv=None):
 #: actually was.
 _MAX_BYTES = 64 * 1024
 _KEEP_BYTES = _MAX_BYTES // 2
+_CTRL = {c: None for c in range(32) if c != 9}
 
 
 def _rotate(path):
@@ -103,8 +104,10 @@ def _rotate(path):
             tail = f.read()
         # the seek lands mid-line; drop that partial first line
         tail = tail.split(b'\n', 1)[1] if b'\n' in tail else tail
-        with open(path, 'wb') as f:
+        tmp = path + '.tmp'
+        with open(tmp, 'wb') as f:
             f.write(tail)
+        os.replace(tmp, path)
     except Exception:
         pass
 
