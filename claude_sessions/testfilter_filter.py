@@ -12,7 +12,7 @@ MAX_LINES = 400         # hard cap on kept body lines
 
 _FAIL = re.compile(
     r'(FAILED|ERROR(S)?\b|error(\[|:)|--- FAIL|^FAIL\b|AssertionError|Traceback'
-    r'|panic:|Exception\b|failed\b)', re.I)
+    r'|panic:|Exception\b|failed\b|^\s*not ok\b)', re.I)
 _SECTION = re.compile(r'=+ (FAILURES|ERRORS) =+')
 # a passing/progress line: says PASSED/ok/skipped or is just a dots-progress bar
 _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])?\s*$)', re.I)
@@ -24,7 +24,8 @@ def main():
     except (AttributeError, ValueError, OSError):
         pass
     raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
-    lines = raw.decode('utf-8-sig', errors='replace').splitlines()
+    enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+    lines = raw.decode(enc, errors='replace').splitlines()
     kept, in_fail_section = [], False
     for ln in lines[:-TAIL_KEEP] if len(lines) > TAIL_KEEP else []:
         if _SECTION.search(ln):
@@ -35,12 +36,12 @@ def main():
             continue                                 # drop pass/progress noise anywhere
         elif in_fail_section:
             kept.append(ln)                          # traceback body inside the section
-    kept = kept[-MAX_LINES:]
+    kept = kept[:MAX_LINES]
     tail = lines[-TAIL_KEEP:] if len(lines) > TAIL_KEEP else lines
     suppressed = len(lines) - len(kept) - len(tail)
     out = kept + tail
     if suppressed > 0:
-        out.append(f'[archeus testfilter: {suppressed} passing/noise lines suppressed]')
+        out.append(f'[archeus testfilter: {suppressed} lines suppressed]')
     sys.stdout.write('\n'.join(out) + '\n')
     return 0
 
