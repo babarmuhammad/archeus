@@ -132,10 +132,6 @@ def test_claude_locate_refuses_refs_that_are_not_plain_names(claude_cfg):
         assert a.locate(ref, str(cfg), str(cwd)) is None, ref
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sessions.py:169 ClaudeCodeSessions.locate: a ref with an embedded NUL "
-    "reaches base._inside (base.py:481), whose os.path.realpath raises ValueError instead of "
-    "answering None as every other refused ref does"))
 def test_claude_locate_answers_none_for_a_ref_with_a_nul_byte(claude_cfg):
     cfg, cwd, folder = claude_cfg
     (folder / 'ok.jsonl').write_bytes(_claude_line('user', 'x'))
@@ -228,11 +224,6 @@ def test_pi_find_compares_an_infinite_or_negative_since_as_a_number(pi_home, sin
     assert PiSessions().find(home, cwd, since) == expected
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sessions.py:248-249 PiSessions.turns: a message line whose "
-    "'message' is a string or array calls .get on it and raises AttributeError, "
-    "so one such line aborts the whole read; ClaudeCodeSessions._message "
-    "(claude_sessions/transcript.py) skips non-dict messages"))
 def test_pi_turns_skip_a_message_line_whose_message_is_not_an_object(tmp_path):
     p = tmp_path / 's.jsonl'
     p.write_bytes(_pi_message('user', 'before')
@@ -241,10 +232,6 @@ def test_pi_turns_skip_a_message_line_whose_message_is_not_an_object(tmp_path):
     assert PiSessions().turns(str(p), 10) == [('user', 'before'), ('assistant', 'after')]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sessions.py:259 PiSessions.find returns the header id unchecked; "
-    "_plain_ref (sessions.py:33) refuses separator and '..' refs for the other adapters, "
-    "so a pi session named '../x' is handed on as a provider ref"))
 def test_pi_find_never_names_a_session_whose_id_is_not_a_plain_name(pi_home):
     home, cwd, folder = pi_home
     (folder / 'session-x.jsonl').write_bytes(_pi_header('../escape'))
@@ -284,10 +271,6 @@ def test_fake_locate_refuses_a_ref_with_a_nul_byte_or_a_separator(archeus_home):
     assert fake.locate('sub/ok', None, None) is None
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/harnesses/sessions.py:125 FakeSessions.turns: json.loads rejects the "
-    "leading UTF-8 byte-order mark (ValueError, then skipped), so a BOM-prefixed "
-    "first turn is silently dropped; the real readers strip the BOM first"))
 def test_fake_turns_keep_the_first_turn_of_a_bom_prefixed_file(archeus_home):
     fake = FakeSessions()
     path = fake.path('bom')
@@ -320,9 +303,6 @@ def test_a_legacy_read_with_no_keys_is_no_choice(settings):
     assert (got.harness, got.model, got.claude_model) == (None, None, None)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/ports.py:227 LegacyOwnCallPreference.get: a non-text headless_harness "
-    "value in settings raises AttributeError from .strip() instead of reading as no choice"))
 def test_a_non_text_headless_harness_setting_is_no_choice(settings):
     settings.update(headless_harness=5)
     assert ports.LegacyOwnCallPreference().get().harness is None

@@ -29,8 +29,9 @@ from . import base
 
 
 def _plain_ref(ref):
-    """A session ref that names one file in its folder: text, no separator, no '..'."""
-    return isinstance(ref, str) and bool(ref) and os.path.basename(ref) == ref and '..' not in ref
+    """A session ref that names one file in its folder: text, no separator, no '..', no NUL."""
+    return (isinstance(ref, str) and bool(ref) and '\x00' not in ref
+            and os.path.basename(ref) == ref and '..' not in ref)
 
 
 @dataclass(frozen=True)
@@ -119,7 +120,7 @@ class FakeSessions:
 
     def turns(self, transcript_path, limit):
         out = []
-        with open(transcript_path, encoding='utf-8', errors='replace') as f:
+        with open(transcript_path, encoding='utf-8-sig', errors='replace') as f:
             for line in f:
                 try:
                     obj = json.loads(line)
@@ -245,7 +246,9 @@ class PiSessions:
         from claude_sessions import pi, transcripts
         out = []
         for obj in transcripts.iter_json(transcript_path, prefilter='"message"'):
-            m = (obj.get('message') or {}) if obj.get('type') == 'message' else {}
+            m = obj.get('message') if obj.get('type') == 'message' else None
+            if not isinstance(m, dict):
+                continue
             if m.get('role') in ('user', 'assistant'):
                 text = pi._text(m.get('content'))
                 if text:
@@ -256,7 +259,8 @@ class PiSessions:
         from claude_sessions import pi
         new = [p for mtime, p in pi._files(pi._dir_for(self._folder(home, cwd)))
                if mtime >= since]
-        return pi._sid(new[0]) if len(new) == 1 else None
+        sid = pi._sid(new[0]) if len(new) == 1 else None
+        return sid if _plain_ref(sid) else None
 
 
 def real_session_adapters():
