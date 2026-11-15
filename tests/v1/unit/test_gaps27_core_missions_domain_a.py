@@ -257,10 +257,6 @@ def test_a_failing_handler_reports_a_redacted_error_line(monkeypatch, branch):
     assert secret not in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "intent.py:112 `if not msg.text` passes a turn of only whitespace or zero-width characters: "
-    "Message has no _TEXT check (entities.py:594-610), so it stores them and the brain is asked "
-    "about them. The comment there says an empty utterance is nothing to read."))
 @pytest.mark.parametrize('text', ['\u200b\u2060', ' \t\n', '   '],
                          ids=['zero_width', 'whitespace', 'spaces'])
 def test_a_turn_of_only_invisible_characters_is_nothing_to_read(monkeypatch, text):
@@ -286,28 +282,18 @@ def test_a_turn_of_only_invisible_characters_is_nothing_to_read(monkeypatch, tex
 
 # ── entities: wrong types must be the ValueError the module promises ────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:786 Mission._check formats '%r' % self.held_from; a list is coerced to a "
-    "tuple first (entities.py __post_init__), so '%r' % () raises TypeError (not enough "
-    "arguments) and a two-item tuple raises TypeError too, not the ValueError the message names"))
 @pytest.mark.parametrize('bad', [[], ['EXECUTING', 'PAUSED']], ids=['empty', 'two'])
 def test_a_mission_held_from_that_is_a_list_is_refused_as_a_value_error(bad):
     with pytest.raises(ValueError, match='held_from'):
         _mission(held_from=bad)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:1238 Verification._check reads self.subject.kind with no isinstance check: "
-    "a non-Ref subject raises AttributeError, not the ValueError the other refusals raise"))
 @pytest.mark.parametrize('bad', [True, 'task'], ids=['bool', 'str'])
 def test_a_verification_subject_that_is_not_a_reference_is_a_value_error(bad):
     with pytest.raises(ValueError):
         E.Verification(id=ids.new_id('verification'), subject=bad, verifier='code')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:612 Message._check iterates self.cards without a type check: a non-iterable "
-    "cards value raises TypeError, not the ValueError the card check raises"))
 @pytest.mark.parametrize('bad', [123, True], ids=['int', 'bool'])
 def test_message_cards_that_are_not_a_list_are_a_value_error(bad):
     with pytest.raises(ValueError):
@@ -315,9 +301,6 @@ def test_message_cards_that_are_not_a_list_are_a_value_error(bad):
                   author='archeus', text='hi', cards=bad)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:472 KnowledgeItem._check calls self.text.encode('utf-8') before any type "
-    "check: a non-string text raises AttributeError, not a ValueError"))
 @pytest.mark.parametrize('bad', [123, True], ids=['int', 'bool'])
 def test_a_knowledge_text_that_is_not_a_string_is_a_value_error(bad):
     with pytest.raises(ValueError):
@@ -325,9 +308,6 @@ def test_a_knowledge_text_that_is_not_a_string_is_a_value_error(bad):
                         title='retry once', text=bad)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:237 Device._check runs PIN_HASH.fullmatch on the raw value: a non-string "
-    "pin_hash raises TypeError, not the ValueError 'is not a pbkdf2_sha256 record'"))
 @pytest.mark.parametrize('bad', [123, b'pbkdf2'], ids=['int', 'bytes'])
 def test_a_device_pin_hash_that_is_not_a_string_is_a_value_error(bad):
     with pytest.raises(ValueError):
@@ -335,9 +315,6 @@ def test_a_device_pin_hash_that_is_not_a_string_is_a_value_error(bad):
                  platform='ios', pin_hash=bad)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "entities.py:195 Principal._check calls set(self.scopes) with no type check: a scalar "
-    "scopes value raises TypeError, not the ValueError a bad scope raises"))
 def test_principal_scopes_that_are_not_a_collection_are_a_value_error():
     with pytest.raises(ValueError):
         E.Principal(id=ids.new_id('principal'), kind='user_device', scopes=123)
