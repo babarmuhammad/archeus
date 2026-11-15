@@ -93,8 +93,6 @@ def test_hex_alpha_short_form_reads_as_its_rgb_part():
     assert themes.hex_to_x256('#7df8') == themes.hex_to_x256('#7df')
 
 
-@pytest.mark.xfail(strict=True, reason="themes.py:52-54 _rgb: int(h, 16) accepts a '0x' prefix, "
-                   "so '#0x1fff' is read as a colour instead of refused (latent: palettes are authored)")
 def test_hex_to_x256_refuses_a_0x_prefixed_value():
     with pytest.raises(ValueError):
         themes.hex_to_x256('#0x1fff')
@@ -113,9 +111,6 @@ def test_every_palette_names_a_skin_that_exists():
 
 # ── connections.py ───────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="connections.py:1143 connections_screen prints a repo label "
-                   "through render.trunc, which keeps escape codes; a directory name with ESC "
-                   "reaches the terminal frame (POSIX only)")
 def test_connections_screen_top_repo_label_has_no_raw_escape(monkeypatch):
     label = 'evil\x1b[2Jx'
     graph = _minimal_graph()
@@ -131,8 +126,6 @@ def test_connections_screen_top_repo_label_has_no_raw_escape(monkeypatch):
     assert '\x1b[2J' not in ''.join(frames)
 
 
-@pytest.mark.xfail(strict=True, reason="connections.py:1209-1210 the ask pager gets the model answer "
-                   "as raw lines; ESC in the answer reaches the terminal")
 def test_ask_answer_control_sequence_is_not_shown_raw(monkeypatch):
     events = iter([('char', 'a'), ('esc',)])
     shown = []
@@ -148,18 +141,12 @@ def test_ask_answer_control_sequence_is_not_shown_raw(monkeypatch):
     assert all('\x1b' not in line for line in shown)
 
 
-@pytest.mark.xfail(strict=True, reason="connections.py:1014-1017 _script_json does not escape '<!--'; "
-                   "'<!--<script>' in a label puts the comment opener into the inline script "
-                   "(low: no breakout, but the page's closing tags are swallowed)")
 def test_render_html_does_not_put_a_comment_opener_into_the_script():
     baseline = connections.render_html(_minimal_graph('plain')).count('<!--')
     html = connections.render_html(_minimal_graph('<!--<script>'))
     assert html.count('<!--') == baseline
 
 
-@pytest.mark.xfail(strict=True, reason="connections.py:365-369 build_hierarchy returns a cached graph "
-                   "whose meta signature matches without checking nodes or counts; the screen then "
-                   "indexes graph['meta']['counts'] and fails")
 def test_cache_with_matching_signature_but_no_counts_is_not_served(proj):
     built = connections.build_hierarchy(proj)
     sig = built['meta']['signature']
@@ -173,7 +160,8 @@ def test_cache_with_matching_signature_but_no_counts_is_not_served(proj):
 
 @pytest.mark.xfail(strict=True, reason="connections.py:1109 open_graph non-startfile branch builds "
                    "'file://' + raw path; a '#' in the directory starts a URL fragment and the "
-                   "browser opens the wrong file (POSIX/macOS only)")
+                   "browser opens the wrong file (POSIX/macOS only). Kept: the passing test "
+                   "tests/v1/unit/test_gaps27_cs_connections_a.py:183 pins the exact raw-path URL")
 def test_open_graph_posix_url_keeps_the_whole_path(tmp_path, monkeypatch):
     monkeypatch.delattr(os, 'startfile', raising=False)
     d = tmp_path / 'p#1'
