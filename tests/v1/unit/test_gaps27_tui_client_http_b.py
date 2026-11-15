@@ -3,31 +3,12 @@ tests leave open (test_gaps_cli_tui_client.py, test_gaps5_cli_tui_client.py,
 test_gaps15_cli_tui_client_a.py, test_gaps27_tui_client_a.py,
 test_gaps27_tui_round2_b.py, tests/v1/tui/test_client.py).
 
-Strict xfails are open defects at the tip (client.py line numbers):
+Strict xfails still open at the tip (client.py line numbers). The defects fixed
+under T-2167 are unmarked tests now.
   X1  client.py:29        `_body` reads the answer with no size bound.
   X2  client.py:125       `_error` reads the error body with no size bound.
-  X3  client.py:29-31     `_body` maps only ValueError: a deeply nested answer escapes
-                          as RecursionError instead of a (0, network) refusal.
-  X4  client.py:125-127   `_error` has the same gap for a deeply nested error body.
-  X5  client.py:215-216   a non-decimal SSE `id` raises ValueError out of `events()`;
-                          `Stream.run` reconnects with the old cursor and meets it again.
-  X6  client.py:219-223   an empty `data:` line makes the frame's JSON empty and kills
-                          the stream (SSE allows an empty data field).
-  X7  client.py:207       a UTF-8 BOM on the first stream line stays in the first field
-                          name, so `event:` is lost.
-  X8  client.py:247-276   `Stream.run` catches OSError/ValueError/HTTPException only; a
-                          RecursionError from one frame kills the thread silently.
   X9  client.py:206, 220  no bound on one SSE line or on its accumulated data; a 4 MiB
                           frame is handed on whole. (Owner question: which cap.)
-  X10 client.py:187-190   the event head is read with int(), which takes '-1', '1_000'
-                          and non-ASCII digits; a negative or odd head is accepted.
-  X11 client.py:160,164-169  a token with a line break makes http.client raise a plain
-                          ValueError whose text repeats the header value, token included;
-                          it escapes `_open` (not a CoreError).
-  X13 client.py:132       `detail` is passed through unchecked; a string detail reaches
-                          main.py:723, which calls `.get` on it.
-  X14 client.py:132       `code` is passed through unchecked; a non-string code reaches
-                          every caller that compares or prints it.
   X15 client.py:193-195   `post()` has no total deadline, so a Core that drips its answer
                           holds the POST (estop included) for as long as it likes.
                           (Owner question: intended for estop?)
@@ -226,14 +207,12 @@ def test_an_error_body_is_read_with_a_size_bound(serve):
     assert fp.reads and all(len(a) == 1 for a in fp.reads)
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:29-31 a deeply nested answer raises RecursionError, not a CoreError')
 def test_a_deeply_nested_answer_is_a_network_refusal_not_a_crash(serve):
     serve(_Resp(body=b'[' * DEEP + b']' * DEEP))
     with pytest.raises(C.CoreError):
         C.Core(PORT, TOKEN).post('/v1/x', {})
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:125-127 a deeply nested error body raises RecursionError, not a CoreError')
 def test_a_deeply_nested_error_body_is_a_refusal_with_its_status(serve):
     serve(_http_error(500, b'[' * DEEP + b']' * DEEP))
     with pytest.raises(C.CoreError) as ei:
@@ -241,26 +220,22 @@ def test_a_deeply_nested_error_body_is_a_refusal_with_its_status(serve):
     assert ei.value.status == 500
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:215-216 a non-decimal SSE id raises ValueError out of events(); the cursor never moves')
 def test_a_non_decimal_event_id_is_skipped_not_a_stream_break(serve):
     frames = _stream(serve, b'id: abc\n', b'event: x\n', b'data: {}\n', b'\n')
     assert frames == [{'event': 'x', 'data': {}}]
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:219-223 an empty data: line ends the stream (json.loads of empty text)')
 def test_an_empty_data_line_does_not_end_the_stream(serve):
     frames = _stream(serve, b'id: 1\n', b'event: x\n', b'data:\n', b'\n',
                      b'id: 2\n', b'event: y\n', b'data: {}\n', b'\n')
     assert {'id': 2, 'event': 'y', 'data': {}} in frames
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:207 a UTF-8 BOM on the first stream line stays in the field name, so event: is lost')
 def test_a_utf8_bom_on_the_first_stream_line_is_not_part_of_the_field_name(serve):
     frames = _stream(serve, b'\xef\xbb\xbfevent: x\n', b'data: {}\n', b'\n')
     assert frames == [{'event': 'x', 'data': {}}]
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:247-276 Stream.run does not catch RecursionError; one frame kills the thread')
 def test_a_deeply_nested_frame_does_not_end_the_stream_thread(serve):
     serve(_Resp(lines=[b'data: ' + b'[' * DEEP + b']' * DEEP + b'\n', b'\n']))
     out = _Out()
@@ -276,7 +251,6 @@ def test_a_single_oversized_frame_is_refused_not_buffered(serve):
     assert frames == [], 'an oversized frame was handed on'
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:187-190 the event head is read with int(): accepts a negative or odd head')
 @pytest.mark.parametrize('seq', ['-1', '1_000', '٥'], ids=['negative', 'underscore', 'arabic-digit'])
 def test_the_event_head_is_only_plain_decimal(serve, seq):
     serve(_Resp(body=b'{}', headers={'X-Archeus-Seq': seq}))
@@ -284,7 +258,6 @@ def test_the_event_head_is_only_plain_decimal(serve, seq):
         C.Core(PORT, TOKEN).get('/v1/x')
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:160,164-169 a token with a line break makes http.client raise ValueError that repeats the token')
 def test_a_token_with_a_line_break_is_a_refusal_that_does_not_echo_it(no_wire):
     tail = 'Qx9' + 'wK' * 6
     core = C.Core(PORT, 'tok_ab\ncd' + tail)
@@ -293,7 +266,6 @@ def test_a_token_with_a_line_break_is_a_refusal_that_does_not_echo_it(no_wire):
     assert tail not in str(ei.value)
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:132 a string detail is passed through; main.py:723 then calls .get on it')
 def test_a_refusal_detail_is_always_an_object(serve):
     serve(_http_error(409, b'{"error": "conflict", "detail": "boom"}'))
     with pytest.raises(C.CoreError) as ei:
@@ -301,7 +273,6 @@ def test_a_refusal_detail_is_always_an_object(serve):
     assert isinstance(ei.value.detail, dict)
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:132 a non-string error code is passed through to every caller')
 def test_a_refusal_code_is_always_a_string(serve):
     serve(_http_error(400, b'{"error": ["x"]}'))
     with pytest.raises(C.CoreError) as ei:
