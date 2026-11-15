@@ -68,8 +68,10 @@ def archeus_home(environ=None, platform=None):
         if not is_absolute(path):       # abspath below would bind it to the working directory
             raise ValueError('ARCHEUS_HOME must be an absolute path: %.80r' % (explicit,))
     elif plat.startswith('win'):
-        base = env.get('LOCALAPPDATA', '').strip() or os.path.join(home, 'AppData', 'Local')
-        path = os.path.join(base, 'Archeus')
+        local = env.get('LOCALAPPDATA', '').strip()
+        if local and not is_absolute(local):    # as ARCHEUS_HOME: abspath would bind it to the cwd
+            raise ValueError('LOCALAPPDATA must be an absolute path: %.80r' % (local,))
+        path = os.path.join(local or os.path.join(home, 'AppData', 'Local'), 'Archeus')
     elif plat == 'darwin':
         path = os.path.join(home, 'Library', 'Application Support', 'Archeus')
     else:
@@ -130,7 +132,10 @@ def _worktree(project_id, mission_id, leaf):
         return legacy
     except OSError:
         pass
-    return os.path.join(root, mission_id.split('_', 1)[-1], leaf)
+    ulid = os.path.join(root, mission_id.split('_', 1)[-1])
+    if os.path.lexists(ulid):
+        _plain_dir(ulid)                # a link planted there would be returned as the worktree
+    return os.path.join(ulid, leaf)
 
 
 def run_dir():
