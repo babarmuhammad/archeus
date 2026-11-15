@@ -131,18 +131,12 @@ def test_task_keys_with_non_ascii_decimal_digits_sort_by_value_then_by_text():
 
 # ── strict xfails: real source defects ─────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/queries.py:219 hits() "
-                   "slices [:limit], so a negative limit drops only the last hit and "
-                   "answers the rest instead of nothing")
 def test_a_negative_search_limit_answers_nothing(monkeypatch):
     Rows(Mission=_missions('alpha 1', 'alpha 2', 'alpha 3'), Project=[],
          KnowledgeItem=[]).install(monkeypatch)
     assert queries.search(None, 'alpha', limit=-1)['missions'] == []
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/queries.py:232-237 walks "
-                   "supersedes_id with no visited set, so a cycle in stored links never "
-                   "ends the chain walk")
 def test_a_cyclic_supersession_chain_ends_the_walk(monkeypatch):
     Rows(KnowledgeItem=[row(K1, type='FACT', title='a', supersedes_id=K2,
                             superseded_by_id=None),
@@ -159,9 +153,6 @@ def test_a_cyclic_supersession_chain_ends_the_walk(monkeypatch):
     assert sorted(out['chain']) == sorted([K1, K2])
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/queries.py:240-245 walks "
-                   "superseded_by_id with no visited set, so a cycle in stored links never "
-                   "ends the forward walk")
 def test_a_cyclic_superseded_by_chain_ends_the_walk(monkeypatch):
     Rows(KnowledgeItem=[row(K1, type='FACT', title='a', supersedes_id=None,
                             superseded_by_id=K2),
@@ -185,9 +176,6 @@ def _nested(depth):
     return text
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/application/public.py:11-14 recurses once "
-                   "per nesting level (two frames each), so a payload the JSON decoder "
-                   "accepts raises RecursionError and fails the whole events read")
 def test_a_deep_payload_the_decoder_accepts_is_projected_not_refused(homes):
     text = _nested(480)
     deep = json.loads(text)
