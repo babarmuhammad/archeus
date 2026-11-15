@@ -56,6 +56,13 @@ def make_server(port, handler, label):
     return srv
 
 
+def _started_at(data):
+    try:
+        return float((data or {}).get('started') or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 class Daemon:
     """One named background proxy: its lock file, port, readiness marker and
     spawn/stop lifecycle.
@@ -124,7 +131,7 @@ class Daemon:
                 fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             except FileExistsError:
                 data = self.read_lock()
-                fresh = data and time.time() - (data.get('started') or 0) < READY_TIMEOUT
+                fresh = data and time.time() - _started_at(data) < READY_TIMEOUT
                 if fresh or (data and pid_alive(data.get('pid')) is True):
                     return False        # someone else is on it; go wait
                 if self.read_lock() == data:     # a claim written since our read is not ours
@@ -246,7 +253,7 @@ class Daemon:
             self.clear_lock()
             return True, 'no %s recorded' % self.label
         if data.get('claim'):       # the pid is the caller spawning the daemon, never the daemon
-            if time.time() - (data.get('started') or 0) < READY_TIMEOUT:
+            if time.time() - _started_at(data) < READY_TIMEOUT:
                 return False, '%s is still starting' % self.label
             self.clear_lock()
             return True, 'no %s recorded' % self.label
@@ -371,7 +378,14 @@ def read_body(handler, label):
             'type': 'request_too_large',
             'message': 'archeus %s: request body over %d bytes' % (label, MAX_BODY)}})
         return None
-    return handler.rfile.read(n) if n else b''
+    body = handler.rfile.read(n) if n else b''
+    if len(body) != n:
+        handler.close_connection = True
+        write_json(handler, 400, {'type': 'error', 'error': {
+            'type': 'invalid_request_error',
+            'message': 'archeus %s: refused (request body shorter than its Content-Length)' % label}})
+        return None
+    return body
 
 
 def write_json(handler, code, obj):

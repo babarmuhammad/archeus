@@ -249,7 +249,7 @@ STOP_STUCK = T + 'test_stop_finishes_the_core_when_a_part_will_not_close'
 
 MUTATIONS += [
     ('PR01', 'a lock failure in start leaves the activation open', [(RT,
-     "            if self.lock is None:       # a running Core holds core.lock: its live state is not ours to undo\n                self.stop()\n            raise\n        self.lock = lock",
+     "            if self.lock is None:       # a running Core holds core.lock: its live state is not ours to undo\n                try:\n                    self.stop()\n                except Exception:\n                    log.exception('cleanup after a refused lock did not finish')\n            raise\n        self.lock = lock",
      "            raise\n        self.lock = lock")],
      [T + 'test_a_lock_failure_in_start_tears_the_activation_down']),
     ('PR02', 'a part that will not close stops stop() short', [(RT,

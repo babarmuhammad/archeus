@@ -43,6 +43,7 @@ def main():
         return 0
     if (not isinstance(command, str) or not command or MARKER in command
             or '|' in command or '>' in command       # already plumbed — hands off
+            or any(c in command for c in ';&\n\r`') or '$(' in command   # chained — hands off
             or not _RUNNERS.search(command)):
         return 0                                      # no output → tool runs as-is
     filt = os.path.join(os.path.dirname(os.path.abspath(__file__)),

@@ -222,7 +222,7 @@ def test_a_failure_section_body_is_capped_at_the_line_limit(monkeypatch):
              + ['tail %d' % i for i in range(10)])
     out = _feed_filter(monkeypatch, ('\n'.join(lines) + '\n').encode('utf-8'))
     frames = [ln for ln in out.splitlines() if ln.startswith('frame ')]
-    assert len(frames) == testfilter_filter.MAX_LINES
+    assert frames == ['frame %d' % i for i in range(testfilter_filter.MAX_LINES - 2)]
 
 
 def test_a_utf8_test_run_read_through_a_cp1252_pipe_keeps_its_failure(monkeypatch):

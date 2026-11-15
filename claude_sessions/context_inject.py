@@ -61,7 +61,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
     stats = get_session_stats_cached(jsonl)
     name  = load_name(folder, sid)
     title = name or stats.get('title') or sid[:8]
-    title = ' '.join(str(title).split())
+    title = redact(' '.join(str(title).split()))
 
     out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
     for m in msgs:

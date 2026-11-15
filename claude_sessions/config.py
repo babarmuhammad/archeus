@@ -929,8 +929,9 @@ def named_dirs(default_name, default_dir, entries):
     candidates = [(default_name, default_dir)]
     for a in entries if isinstance(entries, list) else []:
         if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
-            candidates.append((a.get('name', a['dir']),
-                               _absolute(os.path.expanduser(os.path.expandvars(a['dir'])))))
+            name = a.get('name', a['dir'])
+            if isinstance(name, str) and name:
+                candidates.append((name, _absolute(os.path.expanduser(os.path.expandvars(a['dir'])))))
     seen, out = set(), []
     for name, d in candidates:
         rp = os.path.normcase(os.path.abspath(d))

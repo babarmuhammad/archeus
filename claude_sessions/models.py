@@ -194,7 +194,7 @@ def catalogue():
     c = jsonstore.load(_cache_path(), {})
     if not isinstance(c, dict) or not isinstance(c.get('models'), list):
         return {}
-    rows = [r for r in c['models'] if isinstance(r, dict)]
+    rows = [r for r in c['models'] if isinstance(r, dict) and 'id' in r]
     return dict(c, models=rows) if rows else {}
 
 
@@ -209,7 +209,8 @@ def roster():
     to its bundled table rather than show an empty picker."""
     best = {}
     for r in all_models():                       # already newest-first
-        best.setdefault(r['family'], r)
+        if isinstance(r.get('family'), str):
+            best.setdefault(r['family'], r)
     order = {f: i for i, f in enumerate(FAMILY_ORDER)}
     return sorted(best.values(),
                   key=lambda r: (order.get(r['family'], len(order)), r['family']))
@@ -314,7 +315,7 @@ def status():
     fetched = _num(c.get('fetched'), float)
     return {
         'count': len(rows),
-        'families': len({r.get('family') for r in rows if r.get('family')}),
+        'families': len({r['family'] for r in rows if isinstance(r.get('family'), str) and r['family']}),
         'fetched': fetched,
         'age': (time.time() - fetched) if fetched else 0.0,
         'live': bool(rows),
