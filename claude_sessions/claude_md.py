@@ -8,6 +8,8 @@ import subprocess
 import shutil
 from itertools import islice
 
+from urllib.parse import urlsplit, urlunsplit
+
 from archeus.core.redact import redact
 
 from .config import (W, _AUTOGEN_START, _AUTOGEN_END, _SESSIONS_START, _SESSIONS_END,
@@ -18,6 +20,7 @@ from . import config as _cfg
 from . import config as _c
 from . import harnesses as _harnesses
 from .repos import _git      # pins encoding='utf-8' — see repos._git docstring
+from .render import clean
 from .sessions import get_session_info, get_session_rich_summary, read_extra_paths, format_age
 from .ui import text_input, _cls, wait_event, poll_event
 
@@ -106,6 +109,8 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
             old = open(md_path, encoding='utf-8', newline='').read()
         except Exception:
             return False, '', ''   # its text is unknown: not ours to replace
+    eol = '\r\n' if '\r\n' in old else '\n'
+    section = section.replace('\r\n', '\n').replace('\n', eol)
     span = block_span(old, start, end)
     if span:
         # The bytes around the block are spliced untouched, and the newline that
@@ -118,7 +123,7 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     elif not section:
         return True, old, old               # nothing to remove
     elif old:
-        new = old +('\n' if old.endswith('\n') else '\n\n') + section
+        new = old + (eol if old.endswith('\n') else eol * 2) + section
     else:
         name = os.path.basename(project_path) or project_path
         new = f"# {name}\n\n{section}"
@@ -416,8 +421,8 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
         preview, count = st['preview'], st['count']
         if not preview or st.get('headless'):
             continue
-        key = sess_name if sess_name else sid[:8]
-        line = f"- **{key}** ({count} msgs): {preview[:120]}"
+        key = clean(sess_name) or sid[:8]
+        line = f"- **{key}** ({count} msgs): {clean(redact(preview))[:120]}"
         if key not in merged:
             new_keys.append(key)
         merged[key] = line  # always update count/preview for existing keys
@@ -489,9 +494,10 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             label = os.path.join(os.path.basename(label_override), rel) if rel != '.' else os.path.basename(label_override)
         else:
             label = '.' if rel == '.' else rel
-        origin = (_git(['remote', 'get-url', 'origin'], repo) or '').strip()
+        origin = _no_userinfo((_git(['remote', 'get-url', 'origin'], repo) or '').strip())
         block += f"## Repo: {label}" + (f"  ({origin})" if origin else "") + "\n"
-        log = (_git(['log', '--oneline', f'-{commits}'], repo) or '').strip()
+        log = '\n'.join(clean(ln) for ln in
+                        (_git(['log', '--oneline', f'-{commits}'], repo) or '').splitlines()).strip()
         if log:
             fence = '`' * max(3, max((len(r) for r in re.findall('`+', log)), default=0) + 1)
             block += f"{fence}\n{log}\n{fence}\n"
@@ -500,7 +506,7 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             if os.path.exists(rp):
                 try:
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
-                        lines = _quote_markers(islice(f, 15))
+                        lines = _quote_markers(redact(''.join(islice(f, 15))).splitlines(True))
                     excerpt = ''.join(lines)
                     fence = _open_fence(block.split('\n') + lines)
                     if fence:
@@ -527,6 +533,18 @@ def replace_machine_blocks(existing, new_autogen, new_sessions):
     sentinels ('' skips sessions). Returns the new full text."""
     text = _swap_block(existing, _AUTOGEN_START, _AUTOGEN_END, new_autogen)
     return _swap_block(text, _SESSIONS_START, _SESSIONS_END, new_sessions or '')
+
+
+def _no_userinfo(url):
+    """The origin URL without a `user:password@` part: a credential in a remote
+    is not for a file that Claude Code reads on every turn."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ''
+    if '@' not in parts.netloc:
+        return url
+    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition('@')[2]))
 
 
 def _owned_stop(text, span):
