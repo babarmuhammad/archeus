@@ -24,7 +24,8 @@ def reported(usage, window, window_source, at_seq, prev=None):
     carries no input figure. `pressure` is None when the window is unknown."""
     got = [usage.get(k) for k in INPUT_KEYS
            if isinstance(usage.get(k), (int, float)) and not isinstance(usage.get(k), bool)]
-    if not got or not all(math.isfinite(x) and x >= 0 for x in got):
+    # NaN fails every comparison, so this also refuses NaN and inf
+    if not got or not all(0 <= x < 1e15 for x in got):
         return prev, None
     if not (isinstance(window, (int, float)) and math.isfinite(window) and window > 0):
         window = None
