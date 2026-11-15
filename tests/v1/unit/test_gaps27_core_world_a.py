@@ -190,27 +190,16 @@ def test_a_z_suffixed_stamp_and_an_offset_stamp_are_the_same_instant():
 
 # ── strict xfails: real source defects ──────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/world/inspection.py:151 `_requirement` keeps the whole tail of a requirements "
-    "line as the spec, unredacted, so an sk-ant key in a manifest is stored in the inspection row "
-    "and its payload artifact; core/redact.py exists for this and other digested text uses it"))
 def test_a_secret_in_a_manifest_is_not_stored_in_the_digest(tmp_path):
     root = _proj(tmp_path, {'requirements.txt': 'ANTHROPIC_API_KEY=%s\nflask==2.0\n' % SECRET})
     obs, payload = inspection.inspect(root)
     assert SECRET not in json.dumps([obs, payload], sort_keys=True)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/world/worker.py:37 `BACKOFF_S * 2 ** (attempts - 1)` raises OverflowError from "
-    "attempts 1025 on instead of returning the documented cap (latent: _due stops at MAX_ATTEMPTS)"))
 def test_backoff_caps_even_for_a_count_too_large_for_a_float():
     assert worker.backoff(2000) == worker.BACKOFF_MAX_S
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/world/inspection.py:299 `dep` keys dependencies by (manifest, name) in a dict, "
-    "so two lines for one package (an environment-marker split) collapse to the last one and a "
-    "change to the first is not named"))
 def test_a_change_to_one_of_two_marker_split_lines_is_named():
     before = {'files': [], 'dependencies': [
         {'name': 'pywin32', 'spec': '>=305', 'manifest': 'requirements.txt'},
@@ -221,9 +210,5 @@ def test_a_change_to_one_of_two_marker_split_lines_is_named():
     assert inspection.diff(before, after)['dependencies_changed'] == ['pywin32']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/world/inspection.py:132 and :144-151: a Windows drive path such as "
-    "C:\\wheels\\pkg.whl matches _REQ_NAME as the package 'c' with spec ':\\wheels\\...', while "
-    "URL lines are skipped by the same function"))
 def test_a_local_drive_path_line_is_not_a_dependency():
     assert inspection._requirement('C:\\wheels\\pkg-1.0-py3-none-any.whl', 'requirements.txt') is None

@@ -34,7 +34,8 @@ BACKOFF_MAX_S = 3600.0
 
 def backoff(attempts):
     """Seconds to wait after the *attempts*-th counted failure."""
-    return 0.0 if attempts == 0 else min(BACKOFF_S * 2 ** (attempts - 1), BACKOFF_MAX_S)
+    # the exponent is capped: a float overflows past 2**1023, and the cap is reached long before
+    return 0.0 if attempts == 0 else min(BACKOFF_S * 2 ** min(attempts - 1, 32), BACKOFF_MAX_S)
 
 
 def _epoch(stamp):
