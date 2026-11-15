@@ -14,6 +14,7 @@ Inspired by cognee (Apache-2.0); implemented from scratch.
 import os
 import re
 import json
+import math
 import threading
 import time
 
@@ -207,7 +208,10 @@ def _read_scan_lock(project_path):
     stale = True
     if isinstance(data, dict):
         alive = _pid_alive(data.get('pid'))
-        fresh = time.time() - data.get('updated', 0) < SCAN_LOCK_STALE_SEC
+        try:
+            fresh = abs(time.time() - data.get('updated', 0)) < SCAN_LOCK_STALE_SEC
+        except (TypeError, OverflowError):
+            fresh = False
         stale = (alive is False) or not fresh
     if stale:
         try:
@@ -792,7 +796,8 @@ def _project_opts(project_path, encoded=None):
             encoded = encode_component(os.path.abspath(project_path or ''))
         except Exception:
             encoded = ''
-    return st, (st.get('project_defaults') or {}).get(encoded) or {}
+    proj = (st.get('project_defaults') or {}).get(encoded)
+    return st, proj if isinstance(proj, dict) else {}
 
 
 def auto_enabled(project_path, encoded=None):
@@ -807,7 +812,7 @@ def auto_enabled(project_path, encoded=None):
     Explicit opt-in, deliberately: a machine-wide default here would mean an
     hourly Claude spend on every project archeus can see."""
     _st, proj = _project_opts(project_path, encoded)
-    return bool(proj.get('auto_memory'))
+    return proj.get('auto_memory') is True
 
 
 def refresh_on_open(project_path, encoded=None):
@@ -902,9 +907,12 @@ def charge(mem):
     a query is not memory being built.
     """
     c = last_call_cost
-    if not c:
+    if not c or not math.isfinite(c):
         return 0.0
-    mem['cost_usd_total'] = round((mem.get('cost_usd_total') or 0) + c, 4)
+    prev = mem.get('cost_usd_total')
+    if not isinstance(prev, (int, float)) or not math.isfinite(prev):
+        prev = 0
+    mem['cost_usd_total'] = round(prev + c, 4)
     mem['cost_history'] = ((mem.get('cost_history') or []) + [round(c, 4)])[-COST_HISTORY:]
     return c
 
@@ -1732,6 +1740,10 @@ def _number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
 
 
+def _text(v):
+    return v.strip() if isinstance(v, str) else ''
+
+
 def _short_unit(u):
     """'Claude/claude_sessions/web' → 'claude_sessions/web' — the repo prefix is
     the same on every edge, so it is pure repetition inside a token budget."""
@@ -1753,17 +1765,20 @@ def build_digest_micro(mem, max_tokens=250):
     for e in ents:
         if e.get('type') == 'lesson' or not e.get('valid', True):
             continue
-        by_repo.setdefault(e.get('repo', '?'), {}).setdefault(e.get('module', '(root)'), []).append(e)
+        repo, mod = e.get('repo', '?'), e.get('module', '(root)')
+        if not (isinstance(repo, str) and isinstance(mod, str)):
+            continue
+        by_repo.setdefault(repo, {}).setdefault(mod, []).append(e)
     repos = sorted(by_repo, key=lambda r: sum(len(v) for v in by_repo[r].values()), reverse=True)
 
     out = []
     for repo in repos:
         mods = by_repo[repo]
         # repo one-liner = rollup summary (summary-of-modules), else largest module
-        summ = (rollups.get(repo, '') or '').strip()
+        summ = _text(rollups.get(repo))
         if not summ:
             biggest = max(mods, key=lambda m: len(mods[m]))
-            summ = (summaries.get(f"{repo}/{biggest}", '') or '').strip()
+            summ = _text(summaries.get(f"{repo}/{biggest}"))
         out.append(f"- **{repo}**" + (f" — {_clip(summ, 150)}" if summ else ''))
         names = sorted(mods, key=lambda m: len(mods[m]), reverse=True)
         shown = names[:6]
@@ -1791,8 +1806,10 @@ def build_digest_micro(mem, max_tokens=250):
     # from real imports by the architecture graph and was going into the graph
     # file and no further — yet "which module leans on which" is exactly the
     # orientation a session lacks on its first turn, and it is one line.
-    edges = sorted((e for e in (mem.get('module_edges') or []) if e.get('weight')),
-                   key=lambda e: -(e.get('weight') or 0))[:3]
+    edges = sorted((e for e in (mem.get('module_edges') or [])
+                    if isinstance(e, dict) and _number(e.get('weight'))
+                    and isinstance(e.get('source'), str) and isinstance(e.get('target'), str)),
+                   key=lambda e: -e['weight'])[:3]
     if edges:
         out.append("- depends: " + ', '.join(
             f"{_short_unit(e['source'])} → {_short_unit(e['target'])}" for e in edges))

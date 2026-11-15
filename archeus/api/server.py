@@ -397,9 +397,11 @@ class Handler(BaseHTTPRequestHandler):
                 or not re.fullmatch(r'-?[0-9]+', text)):
             return None
         # int() raises past CPython's digit limit; no real length has 19 digits
-        if len(text.lstrip('-')) > 18:
+        digits = text.lstrip('-').lstrip('0')
+        if len(digits) > 18:
             return 0 if text[0] == '-' else MAX_BODY + 1
-        return int(text)
+        value = int(digits or '0')
+        return -value if text[0] == '-' else value
 
     def _refuse(self, status, code, detail=None, headers=None):
         self._respond(status, {'error': code, 'detail': detail or {}}, headers)

@@ -68,7 +68,7 @@ def _gitdir(path):
     try:
         with open(g, encoding='utf-8', errors='ignore') as f:
             text = f.read(4096).strip()
-    except OSError:
+    except (OSError, ValueError):
         return ''
     if not text.startswith('gitdir:'):
         return ''
@@ -243,6 +243,13 @@ def _load_cache():
     return c
 
 
+def _fresh_stamp(at, now, window):
+    try:
+        return now - (at or 0) < window
+    except (TypeError, OverflowError):
+        return False
+
+
 def _save_cache(c):
     """Temp + os.replace. Claude Code CANCELS an in-flight statusline when a new
     update arrives, so a plain write would leave a torn file behind."""
@@ -251,7 +258,7 @@ def _save_cache(c):
     now = time.time()
     for part in ('repos', 'roots'):
         c[part] = {k: v for k, v in (c.get(part) or {}).items()
-                   if now - (v.get('at') or 0) < 604800}
+                   if _fresh_stamp(v.get('at'), now, 604800)}
     _c.write_json_atomic(_cache_file(), c, indent=None)
 
 

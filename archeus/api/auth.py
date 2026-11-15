@@ -127,11 +127,21 @@ class Origin:
         """Fetch metadata: a browser request is same-origin (or typed into the
         address bar), and its Origin is the one its own Host names — a tunnel
         host only over https; a request with neither header is not a browser's."""
-        site = headers.get('Sec-Fetch-Site')
-        if site is not None and site not in ('same-origin', 'none'):
+        site = _values(headers, 'Sec-Fetch-Site')
+        if len(site) > 1 or site and site[0] not in ('same-origin', 'none'):
             return False
-        origin = headers.get('Origin')
-        return origin is None or origin == self.origin_for(headers.get('Host'))
+        origin = _values(headers, 'Origin')
+        if len(origin) > 1:
+            return False
+        return not origin or origin[0] == self.origin_for(headers.get('Host'))
+
+
+def _values(headers, name):
+    """Every value of a header: a message keeps repeats, a plain dict holds one."""
+    if hasattr(headers, 'get_all'):
+        return headers.get_all(name) or []
+    value = headers.get(name)
+    return [] if value is None else [value]
 
 
 _HOSTNAME = re.compile(r'(?=[a-z0-9.:-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'

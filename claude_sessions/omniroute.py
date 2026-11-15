@@ -191,7 +191,7 @@ def list_models(base_url, api_key=''):
 
 def _entries(d):
     data = d.get('data')
-    return [m for m in data if isinstance(m, dict) and m.get('id')] if isinstance(data, list) else []
+    return [m for m in data if isinstance(m, dict) and isinstance(m.get('id'), str) and m['id']] if isinstance(data, list) else []
 
 
 def health(base_url, api_key=''):
@@ -393,7 +393,10 @@ def save_dead(results, clear=False):
         try:
             with open(p, encoding='utf-8-sig') as f:
                 cur = json.load(f)
-        except OSError:
+        except OSError as e:
+            from . import events
+            events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
+                          level='warn', detail=str(e))
             return
         except Exception:
             cur = {}
@@ -407,9 +410,9 @@ def save_dead(results, clear=False):
         elif r.get('status') == 'timeout':
             cur.pop(r['id'], None)         # never a verdict; don't let it stick
     try:
+        from .config import write_json_atomic
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'w', encoding='utf-8') as f:
-            json.dump(cur, f, indent=1)
+        write_json_atomic(p, cur, indent=1)
     except Exception:
         pass
 

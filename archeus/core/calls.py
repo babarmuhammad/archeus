@@ -58,6 +58,9 @@ class OwnCalls:
 
     def __init__(self, db, *, actor, callers, preference, timeout_s=DEFAULT_TIMEOUT_S,
                  usage=None):
+        if isinstance(timeout_s, bool) or not (isinstance(timeout_s, (int, float))
+                                               and 0 < timeout_s < math.inf):
+            raise ValueError('timeout_s must be a finite positive number')
         self.db, self.actor, self.callers = db, actor, list(callers)
         self.preference, self.timeout_s = preference, timeout_s
         self.usage = usage or NoUsageFeed()

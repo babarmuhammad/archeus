@@ -571,6 +571,8 @@ def disabled():
     got = _c.load_settings().get('harnesses_disabled') or []
     if isinstance(got, str):
         got = [got]
+    elif not isinstance(got, (list, tuple, set)):
+        got = []
     return {h for h in got if h != DEFAULT}
 
 

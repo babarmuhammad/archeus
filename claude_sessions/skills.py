@@ -512,7 +512,7 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                     with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
                         text = f.read()
                     if exec_model:
-                        text = re.sub(r'(?m)^model:[ \t]*\S+', f'model: {exec_model}', text)
+                        text = re.sub(r'(?m)^model:[ \t]*\S+', lambda _m: f'model: {exec_model}', text)
                     with open(os.path.join(agents_dest, fn), 'w', encoding='utf-8') as f:
                         f.write(text)
                     agent_count += 1
@@ -555,6 +555,8 @@ def delete_personal(skill_dir, all_accounts=True):
     The other half of the fan-out: installing everywhere and deleting in one
     place turns "installed" into "installed in four places you forgot about".
     """
+    if not skill_dir:
+        return []
     base = os.path.basename(os.path.normpath(skill_dir))
     if base in ('', os.curdir, os.pardir):
         return []
@@ -573,6 +575,8 @@ def delete_personal(skill_dir, all_accounts=True):
 def personal_accounts(skill_dir):
     """Which accounts and CLIs already have a personal skill by this name —
     what the confirmation dialog needs in order to say what it is about to do."""
+    if not skill_dir:
+        return []
     base = os.path.basename(os.path.normpath(skill_dir))
     return [name for name, root in _harnesses.skill_roots()
             if os.path.isfile(skill_md(os.path.join(root, base)))]

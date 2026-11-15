@@ -33,9 +33,10 @@ def _plan_timeout():
     """Effective plan-generation timeout in seconds: settings
     'plan_timeout_sec' wins, then the env/constant default (900)."""
     try:
-        return int(_c.load_settings().get('plan_timeout_sec') or _PLAN_TIMEOUT)
+        t = int(_c.load_settings().get('plan_timeout_sec') or _PLAN_TIMEOUT)
     except Exception:
         return _PLAN_TIMEOUT
+    return t if t > 0 else _PLAN_TIMEOUT
 
 
 def check_endpoint(base, label='OmniRoute/failover endpoint'):
@@ -367,9 +368,8 @@ def write_plan_file(project_path, task, plan):
     there's exactly one plan-file format."""
     plan_path = os.path.join(project_path, PLAN_FILE)
     try:
-        os.makedirs(os.path.dirname(plan_path), exist_ok=True)
-        with open(plan_path, 'w', encoding='utf-8') as f:
-            f.write(f"# Plan: {task}\n\n{plan}\n")
+        if not _c.write_atomic(plan_path, f"# Plan: {task}\n\n{plan}\n"):
+            return ''
         return plan_path
     except Exception:
         return ''
@@ -612,7 +612,7 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     # per-step approval: show each step and let user approve/skip
     if per_step and plan:
         accepted = []
-        for step_no, line in enumerate(plan.splitlines(), 1):
+        for step_no, line in enumerate(_plan_lines(plan), 1):
             if not line.strip() or not line.strip()[0].isdigit():
                 continue
             if should_cancel and should_cancel():

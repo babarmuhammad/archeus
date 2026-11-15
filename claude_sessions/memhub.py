@@ -89,7 +89,7 @@ def _state(project_path, proj_folder):
     est = recall.estimate_surfaces(project_path, proj_folder, s)
     return {'mem': mem, 'entities': ents, 'lessons': lessons,
             'pending': [l for l in lessons if l.get('status') == 'pending'],
-            'hook_on': bool(hook_on), 'rules_on': bool(s.get('memory_rules', True)),
+            'hook_on': hook_on is True, 'rules_on': s.get('memory_rules', True) is True,
             'auto_on': memory.auto_enabled(project_path, enc),
             'est': est, 'settings': s, 'enc': enc}
 
@@ -101,7 +101,7 @@ def hub_screen(project_path, proj_folder, project_name):
         mem, est = st['mem'], st['est']
         gen = str(mem.get('generated_at') or '')
 
-        frame = [render.header('ARCHEUS', project_name, 'MEMORY'), '']
+        frame = [render.header('ARCHEUS', render.clean(project_name), 'MEMORY'), '']
         if st['entities']:
             frame.append(f"  {C_OK}● {len(st['entities'])} entities{C_RESET}"
                          f"  {C_DIM}· {len(mem.get('relations', []))} relations"
@@ -122,8 +122,10 @@ def hub_screen(project_path, proj_folder, project_name):
             frame.append(f"  {C_WARN}● {mem['pending_units']} module(s) still queued{C_RESET}"
                          f"  {C_DIM}(the next cycle takes them, or press b now){C_RESET}")
         if mem.get('last_cost_usd'):
+            cost = mem['last_cost_usd']
+            cost_txt = f"${cost:.3f}" if isinstance(cost, (int, float)) else 'cost unknown'
             frame.append(f"  {C_DIM}● last cycle: {mem.get('last_extracted', 0)} module(s), "
-                         f"${mem['last_cost_usd']:.3f}{C_RESET}")
+                         f"{cost_txt}{C_RESET}")
         frame += ['', render.hline(), '',
                   f"  {C_DIM}What Claude sees:{C_RESET}",
                   f"    always      CLAUDE.md index          ~{est['digest_tokens']} tok",

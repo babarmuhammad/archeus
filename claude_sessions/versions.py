@@ -715,7 +715,7 @@ def _clone_head(root):
 
 
 def _is_sha(s):
-    return bool(re.fullmatch(r'[0-9a-f]{7,40}', s))
+    return bool(re.fullmatch(r'[0-9a-fA-F]{7,40}', s))
 
 
 def _same_version(cur, avail, sha=''):
@@ -726,7 +726,7 @@ def _same_version(cur, avail, sha=''):
     if cur == avail or cur.lstrip('v') == avail.lstrip('v'):
         return True
     for a, b in ((cur, avail), (avail, cur), (sha, avail), (avail, sha)):
-        if _is_sha(a) and _is_sha(b) and b.startswith(a):
+        if _is_sha(a) and _is_sha(b) and b.lower().startswith(a.lower()):
             return True
     return False
 
