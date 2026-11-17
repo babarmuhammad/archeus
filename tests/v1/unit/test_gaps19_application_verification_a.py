@@ -87,11 +87,12 @@ def test_a_hold_on_an_executing_mission_blocks_it_and_records_a_same_state_event
     tx, ms = Tx(), Missions()
     m = SimpleNamespace(id='mi_1', state='EXECUTING', workspace_id=ids.GLOBAL_WORKSPACE,
                         project_id=None)
-    row = SimpleNamespace(entity=SimpleNamespace(id='vf_1', state='AWAITING_HUMAN'))
+    vid = ids.new_id('verification')
+    row = SimpleNamespace(entity=SimpleNamespace(id=vid, state='AWAITING_HUMAN'))
     actor = Ref('system', ids.new_id('principal'))
     out = V._hold(tx, actor, ms, m, row, 'verification could not run: boom')
-    assert out == {'verification_id': 'vf_1', 'held': True}
-    assert tx.updates == [('Verification', 'vf_1', {'holds_mission': True})]
+    assert out == {'verification_id': vid, 'held': True}
+    assert tx.updates == [('Verification', vid, {'holds_mission': True})]
     (ev,) = tx.events
     assert ev.type == 'verification.state_changed'
     assert ev.payload['from'] == ev.payload['to'] == 'AWAITING_HUMAN'
@@ -103,6 +104,6 @@ def test_a_hold_on_a_verifying_mission_records_the_event_and_fires_nothing():
     tx, ms = Tx(), Missions()
     m = SimpleNamespace(id='mi_2', state='VERIFYING', workspace_id=ids.GLOBAL_WORKSPACE,
                         project_id=None)
-    row = SimpleNamespace(entity=SimpleNamespace(id='vf_2', state='AWAITING_HUMAN'))
+    row = SimpleNamespace(entity=SimpleNamespace(id=ids.new_id('verification'), state='AWAITING_HUMAN'))
     V._hold(tx, Ref('system', ids.new_id('principal')), ms, m, row, 'withheld')
     assert len(tx.events) == 1 and ms.calls == []
