@@ -640,7 +640,7 @@ def test_a_spawn_claim_is_never_a_daemon_to_kill(monkeypatch):
     ok, msg = d.stop()
     assert killed == [] and not ok and 'starting' in msg
     assert d.read_lock()['claim'] is True                     # the claimer still holds it
-    claim = dict(d.read_lock(), started=0)
+    claim = dict(d.read_lock(), started=0, pid=999999)
     with open(d.lock_path(), 'w', encoding='utf-8') as f:
         json.dump(claim, f)
     assert d.stop() == (True, 'no %s recorded' % d.label) and killed == []

@@ -228,6 +228,7 @@ def make_server(port=0):
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    timeout = 30            # a client that stalls mid-request must not hold its thread
 
     def log_message(self, *a):
         pass

@@ -624,11 +624,14 @@ class _Handler(BaseHTTPRequestHandler):
         sees the refusal (the same reason proxy_base.deny drains)."""
         if self.command == 'POST':
             lengths = self.headers.get_all('Content-Length') or []
-            if len(lengths) == 1 and lengths[0].strip().isdigit():
-                n = int(lengths[0].strip())
+            digits = lengths[0].strip() if len(lengths) == 1 else ''
+            if digits.isdigit() and len(digits) <= 12:    # no int() on an unbounded digit run
+                n = int(digits)
                 self._drain(min(n, MAX_DRAIN))
                 if n > MAX_DRAIN:
                     self.close_connection = True
+            elif digits:
+                self.close_connection = True
         self._send(code, body)
 
     def _guard(self):
