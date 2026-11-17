@@ -117,8 +117,14 @@ def _check_text(items, fields):
     problems = []
     for i, it in enumerate(items):
         for f in fields:
-            if f in it and it[f] is not None and len(str(it[f]).encode('utf-8')) > \
-                    entities.BODY_MAX_BYTES:
+            if f not in it or it[f] is None:
+                continue
+            try:
+                size = len(str(it[f]).encode('utf-8'))
+            except UnicodeEncodeError:
+                problems.append('item %d: %s is not valid text' % (i, f))
+                continue
+            if size > entities.BODY_MAX_BYTES:
                 problems.append('item %d: %s is over %d bytes' % (i, f, entities.BODY_MAX_BYTES))
     return problems
 

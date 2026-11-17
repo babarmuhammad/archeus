@@ -8,9 +8,6 @@ from archeus.core.domain import entities
 from archeus.core.knowledge import passes
 
 
-@pytest.mark.xfail(strict=True, reason='passes.py:116-124 _check_text: str(text).encode(utf-8) '
-                                       'raises UnicodeEncodeError on a lone surrogate from parsed '
-                                       'model output, instead of reporting it as a problem')
 def test_a_lone_surrogate_in_a_rationale_is_reported_not_a_crash():
     problems = passes.check_decisions({'decisions': [
         {'statement': 'use it', 'rationale': '\ud800'}]})
