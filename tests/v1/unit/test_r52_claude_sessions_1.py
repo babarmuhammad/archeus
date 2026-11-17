@@ -2,7 +2,6 @@
 config-dir and account selection in claude_sessions/config.py and accounts.py.
 
 Strict xfails name the source line they fail on:
-  proxy_base.py:328  the bearer scheme is matched case-sensitively, so "bearer" is refused
   config.py:914-915 a whitespace-only claude_config_dir setting is used as the dir
   accounts.py:43    a roster entry whose dir is whitespace is listed as an account
 
@@ -87,7 +86,6 @@ def test_a_keyless_post_to_the_readiness_path_is_refused_not_forwarded_with_the_
     assert req.code == 403
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:328 removeprefix("Bearer ") is case-sensitive; RFC 9110 makes the scheme case-insensitive')
 def test_a_bearer_scheme_in_lowercase_is_accepted_as_rfc_9110_requires():
     ok, _req = _guard([('Host', GOOD_HOST), ('Authorization', 'bearer k')])
     assert ok is True

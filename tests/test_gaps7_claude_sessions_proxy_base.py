@@ -163,12 +163,18 @@ def test_a_whitespace_only_x_api_key_is_present_and_does_not_fall_back_to_a_good
     assert ok is True
 
 
-@pytest.mark.parametrize('auth', ['bearer k', 'BEARER k', 'Bearerk', 'Basic k', 'Bearer'])
-def test_only_the_exact_bearer_prefix_is_stripped(compares, auth):
+@pytest.mark.parametrize('auth', ['Bearerk', 'Basic k', 'Bearer'])
+def test_only_the_bearer_prefix_is_stripped(compares, auth):
     ok, h = _run(dict(OK, Authorization=auth), key='k')
     assert ok is False, auth
     _assert_denied(h, 'bad credentials')
     assert len(compares) == 1
+
+
+@pytest.mark.parametrize('auth', ['bearer k', 'BEARER k'])
+def test_the_bearer_scheme_is_matched_case_insensitively(auth):
+    ok, _h = _run(dict(OK, Authorization=auth), key='k')
+    assert ok is True, auth
 
 
 def test_padding_is_trimmed_and_internal_whitespace_stays_significant(compares):

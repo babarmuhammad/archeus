@@ -324,9 +324,10 @@ def guard(handler, key, marker_path, label):
             return deny(handler, label, 'browser-originated request')
     key = (key or '').strip()
     if key and not (handler.path == marker_path and handler.command == 'GET'):
-        got = (handler.headers.get('x-api-key')
-               or (handler.headers.get('Authorization') or '').removeprefix('Bearer ')
-               or '').strip()
+        authz = handler.headers.get('Authorization') or ''
+        if authz[:7].lower() == 'bearer ':
+            authz = authz[7:]
+        got = (handler.headers.get('x-api-key') or authz or '').strip()
         # bytes, not str: compare_digest raises TypeError on non-ASCII str. Both
         # sides are encoded the same injective way, so distinct credentials stay
         # distinct; 'surrogatepass' keeps a stray surrogate from raising.
