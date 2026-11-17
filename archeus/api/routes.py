@@ -319,7 +319,10 @@ def sync(req):
     talking to, and the event cursor range to resume or restart from."""
     with req.api.db.read() as conn:
         head, floor = outbox.head(conn), outbox.floor(conn)
-        (me,) = [d for d in queries.devices(conn) if d['id'] == req.principal['device_id']]
+        mine = [d for d in queries.devices(conn) if d['id'] == req.principal['device_id']]
+        if not mine:
+            raise Refused(404, 'not_found')
+        me = mine[0]
     return 200, {'client': dict(me, presence=presence.of(req.api, me)),
                  'core': {'instance': req.api.instance, 'started_at': req.api.started_at,
                           'version': req.api.version},
