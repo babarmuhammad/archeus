@@ -5,10 +5,12 @@ passing fails the run, so a fixed defect must drop its marker in the same commit
 """
 
 import hashlib
+import sqlite3
 from types import SimpleNamespace
 
 import pytest
 
+from archeus.core.application import attention as A
 from archeus.core.application import commands as C
 from archeus.core.application import queries as Q
 from archeus.core.application import resources as RS
@@ -72,3 +74,35 @@ def test_escalation_is_none_when_there_is_no_tier_to_climb(monkeypatch):
         last = SimpleNamespace(entity=SimpleNamespace(candidates=cands), created_at=0)
         monkeypatch.setattr(rows, 'decode', lambda *a, last=last, **k: last)
         assert RS._escalation(conn, task) is None
+
+
+class _Capped:
+    """A connection that refuses any statement with more than 999 bound values,
+    the limit of the SQLite build this codebase is held to."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, args=()):
+        if len(args) > 999:
+            raise sqlite3.OperationalError('too many SQL variables')
+        return self._conn.execute(sql, args)
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F9 unchunked fetch: attention.timeline (attention.py:153-154) binds every kept seq "
+    "in one IN (...) statement, so a 1000-event trace exceeds the 999-variable cap"))
+def test_timeline_fetches_a_full_trace_under_the_variable_cap(monkeypatch):
+    db = sqlite3.connect(':memory:')
+    db.row_factory = sqlite3.Row
+    db.execute('CREATE TABLE events (seq INTEGER PRIMARY KEY, subject_kind TEXT, subject_id TEXT)')
+    db.executemany('INSERT INTO events VALUES (?, ?, ?)',
+                   [(i, 'mission', 'm1') for i in range(1, 1001)])
+    monkeypatch.setattr(rows, 'get', lambda *a, **k: object())
+    monkeypatch.setattr(rows, 'where', lambda *a, **k: [])
+    monkeypatch.setattr(A, '_homes', lambda conn, homes: {})
+    monkeypatch.setattr(A.outbox, 'decode', lambda r: SimpleNamespace(to_envelope=lambda: {'seq': r['seq']}))
+    monkeypatch.setattr(A, 'public_event', lambda env, shown: env)
+    got = A.timeline(_Capped(db), 'm1', limit=1000)
+    assert len(got['events']) == 1000
+    assert [e['seq'] for e in got['events']][:2] == [1000, 999]
