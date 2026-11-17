@@ -138,9 +138,10 @@ def test_without_the_local_token_not_one_request_is_built(method, monkeypatch, c
             return {'never': 'built'}
     monkeypatch.setattr(discovery, 'read_local_token', lambda: None)
     monkeypatch.setattr(client, 'Core', FakeCore)
-    assert main._get({'port': 9}, method, '/v1/health') is None
+    with pytest.raises(main._NoToken):
+        main._get({'port': 9}, method, '/v1/health')
     assert built == []
-    assert capsys.readouterr().err == ''                # silence is fine; a request is not
+    assert 'no local token' in capsys.readouterr().err  # said on stderr; a request is not sent
 
 
 # ── 5-6: decisions and pairings that Core must never be asked for ──

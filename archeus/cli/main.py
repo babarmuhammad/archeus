@@ -137,7 +137,27 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
 _TERMS = {'permit': 'permitted', 'refuse': 'refused'}
 
 
+class _NoToken(Exception):
+    """No local token could be read: _get said so and sent nothing; main exits 2."""
+
+
+#: verbs that do not read a Core answer, so a bug in them is not a malformed answer
+_NOT_CORE_ANSWER = ('core', 'tui', 'gui', 'doctor', 'estop')
+
+
 def main(argv):
+    try:
+        return _main(argv)
+    except _NoToken:
+        return 2
+    except (AttributeError, IndexError, KeyError, TypeError):
+        if (argv[:1] or [''])[0] in _NOT_CORE_ANSWER or argv[1:] == ['all', '--now']:
+            raise
+        print('Core did not answer', file=sys.stderr)
+        return 2
+
+
+def _main(argv):
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, 'reconfigure'):
             s.reconfigure(encoding='utf-8', errors='replace')
@@ -327,7 +347,9 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
         deadline = clock() + within
     token = discovery.read_local_token()
     if token is None:
-        return None
+        print('Core did not answer: no local token could be read, so nothing was sent to it',
+              file=sys.stderr)
+        raise _NoToken()
     core = client.Core(info['port'], token)
     try:
         if method == 'GET' and within is None:
@@ -349,8 +371,11 @@ def _launch_code(info, slot=None):
     body = {'scopes': ['observe', 'control', 'approve', 'admin']}
     if slot:
         body['supersede'] = slot
-    out = _get(info, 'POST', endpoints.launch_code(), body)
-    if out is None:
+    try:
+        out = _get(info, 'POST', endpoints.launch_code(), body)
+    except _NoToken:
+        return None
+    if not isinstance(out, dict) or not isinstance(out.get('code'), str):
         print('could not get a launch code from Core on port %d' % info['port'], file=sys.stderr)
         return None
     return out['code']
@@ -417,6 +442,9 @@ def route_why(ref):
         d = _get(info, 'GET', endpoints.get_route_decision(ref))
     else:
         got = _get(info, 'GET', endpoints.list_route_decisions(source=ref))
+        if got is not None and not (isinstance(got, dict) and isinstance(got.get('route_decisions'), list)):
+            print('Core did not answer', file=sys.stderr)
+            return 2
         d = got['route_decisions'][-1] if got and got['route_decisions'] else None
     if d is None:
         print('no route decision for %s' % ref, file=sys.stderr)
@@ -488,6 +516,9 @@ def pause(mission_id):
                {'idempotency_key': os.urandom(16).hex()})
     if out is None:
         print('Core refused to pause %s' % mission_id, file=sys.stderr)
+        return 2
+    if not isinstance(out, dict) or not isinstance(out.get('state'), str):
+        print('Core did not answer for %s' % mission_id, file=sys.stderr)
         return 2
     from .tui.view import clean
     print('%s: %s (its executions halt at their next tool call)' % (mission_id,
@@ -664,7 +695,11 @@ def decide(target, verdict, note=''):
         print('Core refused: %s is not waiting for that decision' % target, file=sys.stderr)
         return 2
     from .tui.view import clean
-    print('%s: %s' % (target, clean(out.get('state') or out.get('verdict'))))
+    said = out.get('state') or out.get('verdict')
+    if not said:
+        print('Core did not answer', file=sys.stderr)
+        return 2
+    print('%s: %s' % (target, clean(said)))
     return 0
 
 
@@ -800,6 +835,9 @@ def automation(what, arg):
         if not out['automations']:
             print('no automations')
     elif what in ('show', 'why', 'simulate'):
+        if not isinstance(out, dict):
+            print('Core did not answer', file=sys.stderr)
+            return 2
         from ..core.redact import redact_json
         print(json.dumps(redact_json(out), indent=2))
     else:
@@ -938,7 +976,8 @@ def status():
               % discovery.core_json_path())
         return 2
     health = _get(info, 'GET', endpoints.health())
-    if not isinstance(health, dict):
+    if not isinstance(health, dict) or not isinstance(health.get('core'), dict) \
+            or not isinstance(health.get('engine'), dict):
         print('Core: running (pid %d, port %d), but /v1/health did not answer'
               % (info['pid'], info['port']))
         return 2
