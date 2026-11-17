@@ -2,8 +2,6 @@
 config-dir and account selection in claude_sessions/config.py and accounts.py.
 
 Strict xfails name the source line they fail on:
-  proxy_base.py:136  claim_spawn trusts a finite "started" far in the future, so a
-                     dead claim is never stale after a clock step back
   proxy_base.py:326  guard exempts the readiness path from the key check for every
                      method, so a keyless POST there reaches passthrough with the key
   proxy_base.py:328  the bearer scheme is matched case-sensitively, so "bearer" is refused
@@ -77,7 +75,6 @@ def _lock_path(name):
     return os.path.join(os.path.dirname(_c.settings_file), '%s.lock' % name)
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:136 a claim with a finite future "started" never goes stale')
 def test_a_claim_started_far_in_the_future_is_taken_over_once_its_pid_is_dead(monkeypatch):
     d = proxy_base.Daemon('failover-r52', '--failover-serve')
     with open(_lock_path(d.name), 'w', encoding='utf-8') as f:

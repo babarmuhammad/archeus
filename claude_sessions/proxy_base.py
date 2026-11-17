@@ -62,7 +62,7 @@ def _started_at(data):
         t = float((data or {}).get('started') or 0)
     except (TypeError, ValueError, OverflowError):
         return 0.0
-    return t if math.isfinite(t) else 0.0
+    return t if math.isfinite(t) and t <= time.time() else 0.0
 
 
 class Daemon:
