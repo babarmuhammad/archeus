@@ -2688,3 +2688,9 @@ def test_T106r5_a_naive_limit_reset_releases_the_account_at_one_instant_in_every
         '2026-09-26T10:02:00.000Z', False, True)
     assert got['past_stored'] == '2026-09-26T11:00:00Z'   # a past reset holds the default window
     assert (got['legacy_before'], got['legacy_after']) == (False, True)   # local, as before r5
+
+
+def test_an_approval_whose_expiry_does_not_parse_is_refused_not_a_type_error():
+    now = '2026-09-26T10:00:00Z'
+    assert X._granted(SimpleNamespace(state='APPROVED', expires_at='not-a-time'), now) is False
+    assert X._granted(SimpleNamespace(state='APPROVED', expires_at=None), now) is True

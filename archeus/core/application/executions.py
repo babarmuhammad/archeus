@@ -953,8 +953,12 @@ def _approval(conn, e):
 
 def _granted(a, at):
     """Whether the approval *a* still grants its action at the ISO instant *at*."""
-    return (a is not None and a.state in ('APPROVED', 'CONSUMED')
-            and (a.expires_at is None or instants.instant(a.expires_at) > instants.instant(at)))
+    if a is None or a.state not in ('APPROVED', 'CONSUMED'):
+        return False
+    if a.expires_at is None:
+        return True
+    expiry = instants.instant(a.expires_at)
+    return expiry is not None and expiry > instants.instant(at)
 
 
 def waiting_approval(conn, e):
