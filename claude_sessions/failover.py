@@ -286,7 +286,11 @@ class _Handler(BaseHTTPRequestHandler):
                      headers=self._fwd_headers(len(body or b''), prof))
         if conn.sock is not None:
             conn.sock.settimeout(timeout)
-        return conn, conn.getresponse()
+        try:
+            return conn, conn.getresponse()
+        except BaseException:
+            conn.close()
+            raise
 
     def _json(self, code, payload):
         data = json.dumps(payload).encode('utf-8')

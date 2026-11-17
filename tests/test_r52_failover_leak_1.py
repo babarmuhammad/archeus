@@ -34,8 +34,6 @@ def _handler():
     return h
 
 
-@pytest.mark.xfail(strict=True, reason='failover.py:284-289 _Handler._open: the connection is '
-                                       'opened and nothing closes it when getresponse() raises')
 def test_a_failed_upstream_reply_closes_the_connection_it_opened(monkeypatch):
     _Conn.closed = []
     monkeypatch.setattr(http.client, 'HTTPConnection', _Conn)
