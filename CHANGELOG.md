@@ -55,12 +55,37 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   text, and each word is NFKC-normalised and casefolded, at index and query time alike. A word is a
   run of Unicode letters and digits, so an underscore is not part of a word and accents are kept.
 - **An execution cannot end before it starts.** An `ended_at` earlier than `started_at` is refused.
+- **Knowledge consolidation refuses a `max_items` of 0 or `false`.** It answers `400` instead of
+  falling back to 20. Leave the field out for the default of 20.
+- **Git and kubectl commands are classed by what they change.** `git remote add`, `rename`,
+  `set-url`, `set-head` and `set-branches` are repository writes; `git remote remove`, `rm` and
+  `prune` are destructive. `git branch` with a name, or with a force, move, copy or upstream flag,
+  is a write. kubectl's leading `-n`, `--namespace` and `--context` options are skipped when the
+  subcommand is classed. A glob with `..` after a wildcard is judged by the path it climbs to.
+- **A policy rule path with a Windows parent step is not inside the workspace.** A segment that
+  Windows reads as `..` because of trailing spaces, such as `.. `, no longer counts as inside, so a
+  rule on that path does not match. A run of dots such as `...` is an ordinary name.
+- **Intents refuse a blank title or objective.** A title or objective made only of blank-looking
+  characters, such as Hangul or braille fillers, is refused as invalid.
+- **A whitespace-only device name is refused when pairing.** `pair/redeem` answers `400
+  invalid_request` for it; the default name is used only when no name is sent.
 
 ### Fixed
 
 - **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in the
-  `why` text of an API error is replaced before the response leaves Core. Other error fields,
-  including a guard's or policy decision's `reason`, are not scrubbed.
+  `why` or `id` text of an API error is replaced before the response leaves Core. Other error
+  fields, including a guard's or policy decision's `reason`, are not scrubbed.
+- **The global CLAUDE.md keeps its line endings.** The MCP section is written with the file's own
+  line endings, so a CRLF file stays CRLF. A START marker with no END after it is stray text and
+  no longer makes the rest of the file a block.
+- **A manifest with a boolean `schema_version` is refused as newer.** It is not read as a valid
+  manifest.
+- **`Engine.run` raises when its timeout passes.** It raises `RuntimeError` while the mission still
+  has an execution running or handing off, instead of spinning. `HANDING_OFF` counts as busy.
+- **Staging refuses an empty folder.** Verifying a stage fails when it holds an empty folder that is
+  not in the manifest.
+- **Timestamps with 1 to 9 fraction digits are read on Python 3.10.** A timestamp with no offset
+  is read as UTC.
 - **Event log readers deliver the readable events before a bad row.** A row that cannot be decoded
   stops the reader at that row and is reported. The cursor never skips it.
 - **A public view with two keys that map to one name is refused.** It used to return a wrong value
