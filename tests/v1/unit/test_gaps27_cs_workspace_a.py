@@ -139,13 +139,12 @@ def test_operations_as_list_is_corrupt_and_status_is_unsafe(tmp_path):
     assert [c['state'] for c in checks if c['name'] == 'manifest'] == ['invalid']
 
 
-def test_schema_version_bool_true_is_read_as_v1_and_migrated(tmp_path):
-    """workspace.py:206 compares True > 1, which is False, so the file is not _newer;
-    :192 then stamps the current schema version."""
+def test_schema_version_bool_true_is_refused_not_migrated_as_current(tmp_path):
+    """A JSON boolean is not a schema version. bool is an int in Python, so `true`
+    used to compare as 1 and get stamped with the current version."""
     _put(tmp_path, json.dumps({'schema_version': True}))
     got = workspace.load_manifest(str(tmp_path))
-    assert not got.get('_corrupt') and not got.get('_newer')
-    assert got['schema_version'] == workspace.SCHEMA_VERSION
+    assert got.get('_corrupt') or got.get('_newer')
 
 
 def test_newer_float_schema_is_not_rewritten_by_update(tmp_path):
