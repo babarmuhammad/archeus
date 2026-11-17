@@ -12,8 +12,8 @@ duplicate-document tie.
 
 Pure functions over strings and numbers only — no database, no model, no
 process, no network, no file, no clock, no OS call to fake, and nothing here
-that differs between Linux and Windows (the tokeniser is ASCII-only on
-purpose, and no assertion reads a path, an environment value or an OS error).
+that differs between Linux and Windows (no assertion reads a path, an
+environment value or an OS error).
 Style and fixtures follow test_context_units.py, the existing test of this
 module.
 """
@@ -74,14 +74,13 @@ def test_single_character_query_words_are_dropped_but_the_real_one_ranks():
     assert scores(res)['a'] == 1.0 and scores(res)['b'] == 0.0
 
 
-def test_a_query_in_text_the_tokeniser_cannot_read_retrieves_nothing():
-    """`_WORD = re.compile(r'[a-z0-9]+')` (lexical.py:19) keeps the tokeniser
-    ASCII: a CJK query and CJK-only documents are untokenisable and must be
-    fail-closed (zero, no matched words, no exception, no partial-fuzzy match).
-    Widen `_WORD` to \\w with UNICODE and this stops returning all-zero."""
+def test_a_cjk_query_matches_the_documents_that_hold_its_words():
+    """Words are runs of Unicode letters (owner answer r51, T-2185), so a CJK query
+    is tokenised like any other: the document with both words scores top, the one
+    with a single word scores lower, and nothing is fail-closed by script."""
     res = bm25.normalised('日本語 テスト', {'a': '日本語 テスト', 'b': 'テスト only'})
-    assert scores(res) == {'a': 0.0, 'b': 0.0}
-    assert matched(res) == {'a': [], 'b': []}
+    assert scores(res)['a'] == 1.0 and 0.0 < scores(res)['b'] < 1.0
+    assert matched(res) == {'a': ['テスト', '日本語'], 'b': ['テスト']}
 
 
 def test_a_document_with_no_tokenisable_text_stays_zero_and_keeps_its_key():

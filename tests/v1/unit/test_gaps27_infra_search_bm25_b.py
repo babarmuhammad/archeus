@@ -5,10 +5,8 @@ or any input only an internal caller could send. Pins already in
 test_gaps_infra_search_bm25.py, test_gaps27_core_instants_search_b.py,
 test_gaps27_infra_db_writer_a.py and test_gaps13_lexical_a.py are not repeated.
 
-Confirmed defect still open (strict xfail, owner decision pending; fails at its assert under --runxfail):
-- test_a_non_ascii_letter_is_not_a_word_break: claude_sessions/lexical.py:20 _WORD is ASCII-only, so "Zurich" with u-umlaut splits to "z"+"rich" and matches "rich"
-
-Fixed by T-2185 (plain tests now): dotted capital I, capital-run camel split, zero-width space.
+Fixed by T-2185 (plain tests now): non-ASCII letters are word characters (owner answer r51),
+dotted capital I, capital-run camel split, zero-width space.
 
 Untested but correct, kept as plain pins:
 - test_repeating_a_query_word_changes_no_score: archeus/infra/search/bm25.py:17 query_tokens is a set
@@ -25,21 +23,12 @@ import pytest
 
 from archeus.infra.search import bm25
 
-XFAIL_ZURICH = ('owner decision pending: claude_sessions/lexical.py:20 _WORD is ASCII-only, '
-                'so the u-umlaut in "Zurich" splits the word into "z" and "rich"; the ASCII-only '
-                'design is pinned by the CJK fail-closed test')
 
-
-# -- confirmed defect, owner decision pending --------------------------------
-
-@pytest.mark.xfail(strict=True, reason=XFAIL_ZURICH)
 def test_a_non_ascii_letter_is_not_a_word_break():
     """A user query "Zurich" with u-umlaut must retrieve documents that contain
-    that word, and must not retrieve "rich" in unrelated text. Today the
-    non-ASCII letter acts as a separator, so the fragment "rich" matches a
-    document that never mentions the city. Fix by dropping or folding
-    non-ASCII letters rather than splitting on them; either way the document
-    below has no word in common with the query and must score zero."""
+    that word, and must not retrieve "rich" in unrelated text. The non-ASCII
+    letter is a word character, so the document below has no word in common
+    with the query and must score zero."""
     docs = {'a': 'rich people in Paris', 'b': 'Z\u00fcrich office'}
     res = bm25.normalised('Z\u00fcrich', docs)
     assert res['a'] == (0.0, [])

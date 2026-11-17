@@ -47,10 +47,19 @@ def deliver(db, name, handler, *, limit=100):
     events the cursor moved past."""
     with db.read() as conn:
         start = cursor(conn, name)
-        batch = outbox.events_after(conn, start, limit=limit)
+        rows = outbox.rows_after(conn, start, limit=limit)
         done = {r[0] for r in conn.execute(
             'SELECT event_seq FROM consumer_effects WHERE consumer = ? AND event_seq > ?',
             (name, start))}
+    # the readable rows before one this reader cannot decode are delivered first; that
+    # row then raises, and the cursor stays in front of it
+    batch, poison = [], None
+    for r in rows:
+        try:
+            batch.append(outbox.decode(r))
+        except ValueError as err:
+            poison = err
+            break
     for n, event in enumerate(batch):
         if event.seq not in done:
             cause = ev.CAUSE.set(ev.caused_by(event))      # what the handler writes, it caused
@@ -63,4 +72,6 @@ def deliver(db, name, handler, *, limit=100):
             db.writer.execute(_record_effect, {'name': name, 'seq': event.seq,
                                                'result': str(result or '')})
         db.writer.execute(_advance, {'name': name, 'seq': event.seq})
+    if poison is not None:
+        raise poison
     return len(batch)

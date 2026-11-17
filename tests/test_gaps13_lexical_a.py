@@ -52,11 +52,14 @@ def test_tokenize_camel_and_snake_documented_example():
     assert lexical.tokenize('user_prompt_hook') == {'user', 'prompt', 'hook'}
 
 
-def test_tokenize_non_ascii_is_split_not_dropped_consistently():
-    """Boundary: [a-z0-9] drops the accented letter, so 'café' becomes 'caf'. The
-    query and the document pass through the same function, so they still match."""
-    assert lexical.tokenize('café') == {'caf'}
-    assert lexical.query_tokens('Café') == lexical.query_tokens('café') == {'caf'}
+def test_tokenize_keeps_accented_letters_in_their_word():
+    """Words are Unicode letters after NFKC and casefold (owner answer r51): 'café' stays
+    one word, a decomposed 'cafe' + combining accent composes to the same word, and the
+    accent is never stripped, so 'cafe' is a different word."""
+    assert lexical.tokenize('café') == {'café'}
+    assert lexical.tokenize('café') == {'café'}
+    assert lexical.query_tokens('Café') == lexical.query_tokens('café') == {'café'}
+    assert 'cafe' not in lexical.tokenize('café')
 
 
 def test_query_tokens_drops_stopwords_and_singles():

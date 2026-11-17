@@ -3,7 +3,9 @@
 `prune` is a writer command. It removes a PREFIX of the log — every event
 before the first one still inside the window — so `outbox.floor()` stays exact
 and a cursor below it gets `410 cursor_expired` instead of a silent gap. It
-never removes an event a registered consumer has not passed yet.
+never removes an event a registered consumer has not passed yet, unless that
+consumer has not advanced its cursor for RETIRED_DAYS: a retired consumer stops
+holding the log.
 
 Deferred with the missions lifecycle it depends on: keeping the events of an
 open mission past the window (until it closes + 30 days).
@@ -15,6 +17,7 @@ from ..db.writer import IDEMPOTENCY_TTL, iso
 from . import outbox
 
 EVENT_DAYS = 180
+RETIRED_DAYS = 30
 
 
 def prune(tx, *, now=None, keep_days=EVENT_DAYS):
@@ -35,7 +38,9 @@ def prune(tx, *, now=None, keep_days=EVENT_DAYS):
         return {'events': 0, 'through': 0, 'idempotency_keys': 0}
     first_kept = tx.execute('SELECT MIN(seq) FROM events WHERE at >= ?', (cutoff,)).fetchone()[0]
     through = outbox.head(tx.conn) if first_kept is None else first_kept - 1
-    slowest = tx.execute('SELECT MIN(last_seq) FROM consumer_cursors').fetchone()[0]
+    retired = iso(now - timedelta(days=RETIRED_DAYS))
+    slowest = tx.execute('SELECT MIN(last_seq) FROM consumer_cursors WHERE updated_at >= ?',
+                         (retired,)).fetchone()[0]
     if slowest is not None:
         through = min(through, slowest)
     if tx.execute('SELECT 1 FROM consumer_effects WHERE consumer NOT IN '

@@ -140,13 +140,12 @@ class Knowledge:
             for d in self._decisions(purpose):
                 if d.source is not None:
                     latest[(purpose, d.source.kind, d.source.id)] = d     # rows are oldest first
-        done, failed = [], []
+        done = []
         for (purpose, kind, sid), d in sorted(latest.items()):
             if d.outcome and d.outcome.get('state') == 'gated' and kind in runs:
                 try:
                     done.append('%s:%s' % (sid, runs[kind](sid)))
-                except Exception as x:
-                    failed.append(x)
-        if failed:
-            raise failed[0]
+                except Exception:
+                    # a failed rerun keeps its previous summary (no entry here) and is logged
+                    log.exception('gated rerun of %s %s failed', kind, sid)
         return 'rerun ' + ','.join(done)

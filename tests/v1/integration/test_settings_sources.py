@@ -752,17 +752,22 @@ def test_T102_a_prompt_that_can_never_be_written_spends_the_tasks_attempts(x, mo
         ('ABANDONED', 'workspace', True)] * 2
 
 
-def test_T102_only_an_oserror_before_a_child_is_refused(x, monkeypatch):
+def test_T102_only_an_oserror_before_a_child_is_refused(x, monkeypatch, caplog):
     """Since T-1991 (a3c36fa2) any error from the spawn is refused, not raised out of
     the tick, so the row never stays STARTING. It stays uncharged, as a SpawnFailed
-    is: a bug in the prompt write is not charged to the user's task."""
+    is: a bug in the prompt write is not charged to the user's task. The traceback is
+    logged at ERROR so the unexpected failure is visible."""
     def bug():
         raise RuntimeError('a bug, not the disk')
     _prompt_write(monkeypatch, bug)
     mid = ready_in(x, x.prj)
-    x.drive(mid, lambda: any(r.stop_reason == 'spawn' for r in x.all(entities.Execution)))
+    with caplog.at_level('ERROR', logger='archeus.execution'):
+        x.drive(mid, lambda: any(r.stop_reason == 'spawn' for r in x.all(entities.Execution)))
     [r] = x.all(entities.Execution)
     assert (r.state, r.stop_reason, r.charged) == ('ABANDONED', 'spawn', False)
+    errors = [rec for rec in caplog.records if rec.levelname == 'ERROR']
+    assert any('spawn failed unexpectedly' in rec.getMessage() and rec.exc_info
+               for rec in errors)
 
 
 def _spends_its_attempts(x, mid):

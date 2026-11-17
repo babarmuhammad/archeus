@@ -68,9 +68,9 @@ class OwnCalls:
     def _do(self, command, **kw):
         return self.db.writer.execute(command, dict(kw, actor=self.actor))
 
-    def _end(self, rd_id, state, *, usage=None, **detail):
+    def _end(self, rd_id, state, *, usage=None, spawned=True, **detail):
         self._do(C.end_call, route_decision_id=rd_id, outcome=dict(detail, state=state),
-                 usage=usage)
+                 usage=usage, spawned=spawned)
 
     def run(self, *, purpose, source, workspace_id, project_id, prompt, schema, check,
             workdir, context_package_id=None, forbidden=None, no_tools=False):
@@ -130,7 +130,7 @@ class OwnCalls:
                 workdir = workdir(rd)
             except OSError as e:
                 why = 'no working directory for the call: %s' % e
-                self._end(rd, 'failed', reason=why)
+                self._end(rd, 'failed', spawned=False, reason=why)
                 return Called(rd, 'failed', None, None, why, 0, None)
         spec = base.CallSpec(route_decision_id=rd, purpose=purpose, prompt=prompt,
                              workdir=workdir, account=account, schema=schema, model=model,
@@ -165,8 +165,10 @@ def _add(have, got, *, first):
     as the whole (ADR-0048 §3)."""
     nums = {k: v for k, v in got.items()
             if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < math.inf}
-    if first:
+    if first or not have:
         return nums
+    if not nums:
+        return have                 # an attempt with no figures erases nothing
     return {k: have[k] + nums[k] for k in set(have) & set(nums)}
 
 

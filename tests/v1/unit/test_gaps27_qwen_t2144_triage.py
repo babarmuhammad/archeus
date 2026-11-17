@@ -217,9 +217,6 @@ class _Passes:
         return self._note('lessons', sid)
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/knowledge/worker.py:151 F9 raises the first '
-                   'failure, so the summary of the reruns that ran is discarded and the rest are '
-                   'never logged')
 def test_f9_a_failed_gated_rerun_keeps_the_summary_of_the_others():
     gated = {'state': 'gated', 'reason': 'provider terms refused'}
 

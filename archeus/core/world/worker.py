@@ -22,6 +22,7 @@ from datetime import datetime
 
 from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
+from ...infra.eventlog import retention
 from ..application import errors, world
 from ..domain import entities
 from . import drift, inspection
@@ -30,6 +31,7 @@ log = logging.getLogger('archeus.core')
 
 BACKOFF_S = 60.0
 BACKOFF_MAX_S = 3600.0
+RETAIN_EVERY_S = 86400.0
 
 
 def backoff(attempts):
@@ -47,6 +49,7 @@ class World:
         self.db, self.actor, self.clock = db, actor, clock
         self.on_wake = None          # set by the thread that runs the passes
         self.stopping = lambda: False
+        self.pruned_at = None
 
     # ── planning ──
 
@@ -110,10 +113,19 @@ class World:
     def _run(self, command, **kw):
         return self.db.writer.execute(command, dict(kw, actor=self.actor))
 
+    def retain(self):
+        """The event log is pruned when Core starts, then once a day (T-2179)."""
+        now = self.clock()
+        if self.pruned_at is None or now - self.pruned_at >= RETAIN_EVERY_S:
+            self.pruned_at = now
+            self.db.writer.execute(retention.prune, {})
+
     def sweep(self):
+        self.retain()
         return self._run(world.sweep_inspections)['failed']
 
     def pass_once(self):
+        self.retain()
         with self.db.read() as conn:
             work = self.plan(conn)
         for action, r, detail in work:

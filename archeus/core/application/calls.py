@@ -22,10 +22,12 @@ NOT_RUN = ('gated', 'unavailable')
 ANSWERED = ('ok', 'invalid')
 
 
-def end_call(tx, *, actor, route_decision_id, outcome, usage=None):
+def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True):
     """Write the outcome (once) and, when the call may have run, its usage
     row — one even when nothing was reported (`basis: none`), so no
-    consumption hides behind a missing row (ADR-0048 D-25.3)."""
+    consumption hides behind a missing row. A call that failed before its
+    adapter spawned is a failure but not a call: no row (`spawned=False`).
+    (ADR-0048 D-25.3)"""
     row = tx.get(entities.RouteDecision, route_decision_id)
     if row is None:
         raise lifecycle.NotFound(route_decision_id)
@@ -37,7 +39,7 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None):
         outcome = dict(outcome, reason=redact(outcome['reason']))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
-    ran = usage is not None or outcome['state'] not in NOT_RUN
+    ran = spawned and (usage is not None or outcome['state'] not in NOT_RUN)
     if ran and row.entity.subject.kind == 'archeus_call':
         u = {k: usage[k] for k in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write',
                                    'cost_usd') if (usage or {}).get(k) is not None}

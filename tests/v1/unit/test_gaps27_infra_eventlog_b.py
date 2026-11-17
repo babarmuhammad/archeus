@@ -16,8 +16,8 @@ the clamp, the window edges and the never-ran consumer (xfail). Not repeated her
       exactly where its own deliver put them ........................................ pass
   t6  consumers.py:126  a non-Hold handler crash in one consumer does not stop another
       consumer on the same log from delivering all of it ............................ pass
-  x1  consumers.py:118-120 + outbox.py:67-68  xfail(strict): the readable events before a
-      poison row in the same page never reach the handler; the page is read all-or-nothing
+  x1  consumers.py:118-120 + outbox.py:67-68  the readable events before a poison row in the
+      same page reach the handler first, then the raise at the row (owner answer r51; was xfail)
 
 Rows are real `events` rows (raw SQL through the writer, as in test_gaps25_outbox_a.py) or
 real commands (commands.create_mission). Every instant is a literal. Nothing sleeps, spawns or
@@ -191,12 +191,8 @@ def test_a_handler_crash_in_one_consumer_leaves_another_consumer_delivering(db, 
     assert _cursor(db, 'broken') == 0 and _effects(db, 'broken') == []
 
 
-# ── x1: readable events before a poison row are starved ───────────────────────────
+# ── x1: readable events before a poison row reach the handler first ───────────────
 
-@pytest.mark.xfail(strict=True, reason="consumers.py:118-120 + outbox.py:67-68 the page is "
-                   "read all-or-nothing: one unregistered row at seq N makes deliver raise "
-                   "before the handler sees the readable events before N, though they are "
-                   "in order and deliverable")
 def test_readable_events_before_a_poison_row_reach_the_handler_first(db, new_mission):
     # A newer version wrote the poison row while this Core was down; on restart the
     # readable prefix of the same page is never handed out. Expected: the prefix is

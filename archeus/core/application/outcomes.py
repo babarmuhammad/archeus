@@ -71,7 +71,10 @@ def by_model(conn):
             'verification_attempts': None, 'changes_requested': None, 'reworked': 0,
             'complete': True})
         g['executions'] += 1
-        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(verdict.get(e.id), 'unverified')] += 1
+        mark = verdict.get(e.id)
+        if e.state == 'ENDED_ERROR' and mark == 'PASSED':
+            mark = None             # a run that ended in error is not a pass
+        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(mark, 'unverified')] += 1
         g['reworked'] += runs[e.task_id] > 1
         if e.id in checked:
             g['verification_attempts'] = (g['verification_attempts'] or 0) + retries.get(e.id, 0)
@@ -214,7 +217,10 @@ def by_context(conn):
             'executions': 0, 'passed': 0, 'failed': 0, 'unverified': 0, 'tokens': None,
             'cost_usd': None})
         g['executions'] += 1
-        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(verdict.get(e.id), 'unverified')] += 1
+        mark = verdict.get(e.id)
+        if e.state == 'ENDED_ERROR' and mark == 'PASSED':
+            mark = None
+        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(mark, 'unverified')] += 1
         spent = ledger.get(e.id, ())
         g['complete'] &= bool(spent) and all(u.basis == 'reported_total' for u in spent)
         for u in spent:
