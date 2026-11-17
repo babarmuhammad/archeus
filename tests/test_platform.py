@@ -310,7 +310,7 @@ def test_windows_keep_open_and_shim_pass_clean_arguments_through_cmd_safely(monk
 
 
 def test_which_ignores_the_current_directory_and_returns_an_absolute_path(monkeypatch, tmp_path):
-    """Python < 3.12 on Windows searches the cwd before PATH: a core started in an
+    r"""Python < 3.12 on Windows searches the cwd before PATH: a core started in an
     untrusted checkout resolved `claude` to its `.\claude.exe` (audit H-09)."""
     from claude_sessions import proc
     name = 'claude.exe' if os.name == 'nt' else 'claude'
