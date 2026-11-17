@@ -61,7 +61,7 @@ def _item(kind, ref_kind, row, state, reason_code, reason=None, mission_id=None,
 def attention(conn, now=None, *, homes=None):
     homes = _homes(conn, homes)
     items = []
-    for r in rows.where(conn, entities.Approval, **{'state': 'PENDING'}):
+    for r in rows.listed(conn, entities.Approval, **{'state': 'PENDING'}):
         a = approval_view(conn, r, now, homes=homes)
         items.append(_item('approval', 'approval', r, 'PENDING', r.entity.kind,
                            a['eligible_why'], r.entity.mission_id,
@@ -69,7 +69,7 @@ def attention(conn, now=None, *, homes=None):
                            eligible=a['eligible'], expires_at=r.entity.expires_at,
                            step_up=bool(r.entity.step_up)))
     for state in ('AWAITING_HUMAN', 'ERROR'):
-        for r in rows.where(conn, entities.Verification, **{'state': state}):
+        for r in rows.listed(conn, entities.Verification, **{'state': state}):
             v = r.entity
             if state == 'ERROR' and not v.holds_mission:
                 continue                # an ERROR retried by Core waits on nobody
@@ -78,7 +78,7 @@ def attention(conn, now=None, *, homes=None):
                                'acceptance' if state == 'AWAITING_HUMAN' else 'verifier_error',
                                system_value(v.error, homes) if state == 'ERROR' else None,
                                mid, _project(conn, mid)))
-    for r in rows.where(conn, entities.Mission):
+    for r in rows.listed(conn, entities.Mission):
         pb, m = r.entity.planning_blocked, r.entity
         # a planning round that asked a question or was denied waits for the user,
         # in BLOCKED or in place in PLANNING/REPLANNING (P8 D6, P9)
@@ -94,18 +94,18 @@ def attention(conn, now=None, *, homes=None):
                                    system_value(said, homes) if said else None, m.id,
                                    m.project_id,
                                    unblock_at=route.get('unblock_at')))
-    for r in rows.where(conn, entities.KnowledgeItem, **{'state': 'CANDIDATE'}):
+    for r in rows.listed(conn, entities.KnowledgeItem, **{'state': 'CANDIDATE'}):
         items.append(_item('knowledge', 'knowledge_item', r, 'CANDIDATE', r.entity.type,
                            r.entity.title, project_id=r.entity.project_id))
-    for r in rows.where(conn, entities.Repository,
+    for r in rows.listed(conn, entities.Repository,
                         **{'architecture_state': 'DRIFTED'}):
         items.append(_item('drift', 'repository', r, 'DRIFTED', 'drifted', r.entity.path,
                            project_id=r.entity.project_id))
-    for r in rows.where(conn, entities.Automation, **{'state': 'SUSPENDED'}):
+    for r in rows.listed(conn, entities.Automation, **{'state': 'SUSPENDED'}):
         items.append(_item('automation', 'automation', r, 'SUSPENDED', 'suspended',
                            r.entity.name, project_id=r.entity.project_id))
     for health, code in ACCOUNT:
-        for r in rows.where(conn, entities.Account, health=health):
+        for r in rows.listed(conn, entities.Account, health=health):
             items.append(_item('account', 'account', r, health, code, r.entity.label,
                                **({'until': r.entity.limited_until} if health == 'LIMITED'
                                   else {})))

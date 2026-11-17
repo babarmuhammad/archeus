@@ -230,6 +230,21 @@ def test_r51_a_session_listing_skips_the_unreadable_row_and_logs_its_id(db, capl
     assert bad.id in caplog.text
 
 
+def test_r51_an_attention_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the attention list: a candidate knowledge item waiting for a person."""
+    from archeus.core.application import attention
+
+    def candidate():
+        return entities.KnowledgeItem(id=ids.new_id('knowledge_item'), workspace_id='ws_global',
+                                      type='FACT', title='a candidate', state='CANDIDATE')
+    good, bad = candidate(), candidate()
+    _store(db, (good, {}), (bad, {'body': '{}'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = attention.attention(conn)
+    assert [i['ref']['id'] for i in got['items']] == [good.id]
+    assert bad.id in caplog.text
+
+
 def test_r51_a_policy_listing_refuses_an_unreadable_rule_rather_than_skip_it(db):
     """The policy listing also feeds authorization.user_rules, the rules the engine judges by. A
     rule the engine cannot read is refused (fail closed), not silently dropped, so this pins that
