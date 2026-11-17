@@ -130,7 +130,7 @@ def list_missions(conn, state=None, project_id=None, *, homes=None):
         if rows.get(conn, entities.Project, project_id) is None:
             raise NotFound(project_id)
         eq['project_id'] = project_id
-    return [_public_mission(conn, view(r), homes) for r in rows.where(conn, entities.Mission, **eq)]
+    return [_public_mission(conn, view(r), homes) for r in rows.listed(conn, entities.Mission, **eq)]
 
 
 def system_principal(conn):
@@ -201,7 +201,7 @@ def list_knowledge(conn, project_id=None, state=None, type=None):
         raise ValueError('%r is not a knowledge type' % (type,))
     eq = {k: v for k, v in (('project_id', project_id), ('state', state), ('type', type))
           if v is not None}
-    return [view(r) for r in rows.where(conn, entities.KnowledgeItem, **eq)]
+    return [view(r) for r in rows.listed(conn, entities.KnowledgeItem, **eq)]
 
 
 #: how many hits of each kind one search answers
@@ -406,7 +406,7 @@ def list_ideas(conn, state=None):
     if state is not None and state not in states.states('idea'):
         raise ValueError('%r is not an idea state' % (state,))
     eq = {} if state is None else {'state': state}
-    return [view(r) for r in rows.where(conn, entities.Idea, **eq)]
+    return [view(r) for r in rows.listed(conn, entities.Idea, **eq)]
 
 
 # ── plans (P8) ──────────────────────────────────────────────────────────────
@@ -498,7 +498,7 @@ def list_approvals(conn, state=None, mission_id=None, now=None, *, homes=None):
     eq = {k: v for k, v in (('state', state), ('mission_id', mission_id)) if v is not None}
     homes = _homes(conn, homes)
     return [approval_view(conn, r, now, homes=homes)
-            for r in rows.where(conn, entities.Approval, **eq)]
+            for r in rows.listed(conn, entities.Approval, **eq)]
 
 
 def _public_policy_decision(body, homes):
@@ -518,7 +518,7 @@ def list_policy_decisions(conn, mission_id=None, stage=None, *, homes=None):
     eq = {k: v for k, v in (('mission_id', mission_id), ('stage', stage)) if v is not None}
     homes = _homes(conn, homes)
     return [_public_policy_decision(view(r), homes)
-            for r in rows.where(conn, entities.PolicyDecision, **eq)]
+            for r in rows.listed(conn, entities.PolicyDecision, **eq)]
 
 
 def policies(conn):

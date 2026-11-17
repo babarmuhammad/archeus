@@ -25,7 +25,7 @@ the machine has no such move from here, the second that it has one and the
 facts do not allow it yet.
 """
 
-from ...infra.db.writer import InvalidTransition, NotFound, VersionConflict
+from ...infra.db.writer import InvalidTransition, NotFound, VersionConflict, check_expected
 from ..domain import guards, states
 
 
@@ -103,9 +103,7 @@ def fire(tx, cls, entity_id, trigger, *, actor, reason, facts=None,
         raise ValueError('a transition needs a reason (the audit trail)')
     field, machine = cls.machine_field(machine)
     row = load(tx, cls, entity_id)
-    if expected_version is not None and (type(expected_version) is not int
-                                         or expected_version != row.version):
-        raise VersionConflict(entity_id, expected_version, row.version)
+    check_expected(entity_id, expected_version, row.version)
     to, result = check(machine, row, trigger, facts)
     proof = states.TransitionProof(
         entity_id=entity_id, version=row.version, frm=getattr(row.entity, field), to=to,

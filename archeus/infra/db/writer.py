@@ -103,9 +103,15 @@ def request_hash(name, kwargs):
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()
 
 
-def _check_expected(entity_id, expected, row):
-    if expected is not None and (type(expected) is not int or expected != row.version):
-        raise VersionConflict(entity_id, expected, row.version)
+def check_expected(entity_id, expected, version):
+    """An expected_version is absent or an int. A non-int is a bad request (400);
+    an int that is not the row's version is a conflict (409)."""
+    if expected is None:
+        return
+    if type(expected) is not int:
+        raise ValueError('expected_version is an integer: %r' % (expected,))
+    if expected != version:
+        raise VersionConflict(entity_id, expected, version)
 
 
 def _refuse_frozen(cls, fields):
@@ -203,7 +209,7 @@ class Tx:
         row = self.get(cls, entity_id)
         if row is None:
             raise NotFound(entity_id)
-        _check_expected(entity_id, expected_version, row)
+        check_expected(entity_id, expected_version, row.version)
         forbidden = {'id'} | cls.state_fields()
         if set(fields) & forbidden:
             raise ValueError('update may not set the id or the state; an edge does')
@@ -273,7 +279,7 @@ class Tx:
         row = self.get(cls, entity_id)
         if row is None:
             raise NotFound(entity_id)
-        _check_expected(entity_id, expected_version, row)
+        check_expected(entity_id, expected_version, row.version)
         frm = getattr(row.entity, field)
         edges = [(t, g) for f, dest, t, g in states.edges(machine)
                  if f == frm and dest == to and t is not None]

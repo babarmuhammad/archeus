@@ -21,8 +21,8 @@ pending; pass = a passing pin of correct behaviour.
 Open (strict xfail, owner decision pending):
   OPEN  entities.py:736         Mission.priority: no int check (docs: "integer");
                                 'high' and 1.5 accepted
-  OPEN  entities.py:259/287/713 Workspace.name, Project.name, Mission.title: ESC, CR and
-                                LF accepted in single-line text fields
+  fixed entities.py:259/287/713  Workspace.name, Project.name, Mission.title refuse ESC,
+                                CR and LF (owner round 51, decision 1; the mark is gone)
 
 Passing pins (correct edges, no mark):
   pass  entities.py:96-100      Action dict with a missing or extra key -> ValueError
@@ -148,8 +148,6 @@ def test_a_mission_priority_is_an_integer(bad):
         _mission(priority=bad)
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:259, 287, 713 — OPEN, owner decision '
-                   'pending: single-line name and title fields accept ESC, CR and LF')
 @pytest.mark.parametrize('build', [
     lambda: E.Workspace(id=_i('workspace'), name='x\x1b[2Jy'),
     lambda: E.Project(id=_i('project'), workspace_id=ids.GLOBAL_WORKSPACE, name='a\rb'),

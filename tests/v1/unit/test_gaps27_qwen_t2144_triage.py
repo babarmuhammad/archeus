@@ -237,23 +237,22 @@ def test_f9_a_failed_gated_rerun_keeps_the_summary_of_the_others():
     assert 'i1:ok' in out[1] and 'x1:ok' in out[1], out[1]
 
 
-# ── F11: an equal integral float version is not a conflict ──────────────────────
+# ── F11: expected_version is an int only; a float is a bad request, even 3.0 ────
 
-@pytest.mark.xfail(strict=True, reason='archeus/infra/db/writer.py:107 F11 refuses expected 3.0 '
-                   'against version 3; the old != comparison accepted it')
-def test_f11_an_integral_float_expected_version_equal_to_the_row_is_accepted():
-    out = _run(lambda: writer._check_expected('mis_1', 3.0, SimpleNamespace(version=3)))
-    assert out == ('ok', None), out
+def test_f11_an_integral_float_expected_version_is_refused_and_an_int_is_taken():
+    with pytest.raises(ValueError):
+        writer.check_expected('mis_1', 3.0, 3)
+    writer.check_expected('mis_1', 3, 3)
+    with pytest.raises(writer.VersionConflict):
+        writer.check_expected('mis_1', 2, 3)
 
 
-# ── F12: two keys that scrub to the same text keep both values ──────────────────
+# ── F12: two keys that scrub to the same text are refused, not merged ───────────
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/application/public.py:21 F12 keys collapse '
-                   'after scrubbing, and one value is silently dropped')
-def test_f12_two_keys_that_scrub_to_the_same_text_keep_both_values():
+def test_f12_two_keys_that_scrub_to_the_same_text_are_refused():
     hm = H.Homes(['/home/dev/a', '/home/dev/b'], shorts=lambda p: None)
-    out = public.system_value({'/home/dev/a': 1, '/home/dev/b': 2}, hm)
-    assert len(out) == 2, out
+    with pytest.raises(ValueError):
+        public.system_value({'/home/dev/a': 1, '/home/dev/b': 2}, hm)
 
 
 # ── F13: an adapter's login detail is home-scrubbed before it reaches the event ──

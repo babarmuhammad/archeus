@@ -82,6 +82,7 @@ def db(monkeypatch):
 
     monkeypatch.setattr(rows, 'get', fake_get)
     monkeypatch.setattr(rows, 'where', fake_where)
+    monkeypatch.setattr(rows, 'listed', fake_where)
     return state
 
 

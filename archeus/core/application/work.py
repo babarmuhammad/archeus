@@ -250,8 +250,7 @@ class Work:
         lists of the one it replaces; its coverage is its own tasks'."""
         who = authorization._principal(tx, actor, 'approve')
         row = lifecycle.load(tx, entities.Plan, plan_id)
-        if expected_version is not None and expected_version != row.version:
-            raise lifecycle.VersionConflict(plan_id, expected_version, row.version)
+        lifecycle.check_expected(plan_id, expected_version, row.version)
         prev = row.entity
         m = lifecycle.load(tx, entities.Mission, prev.mission_id)
         _require('mission', m, ('APPROVAL_REQUIRED',), 'edit_plan')

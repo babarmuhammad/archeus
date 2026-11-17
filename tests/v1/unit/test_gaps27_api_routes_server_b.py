@@ -105,9 +105,13 @@ def test_a_non_integer_priority_is_refused_as_invalid_request(priority):
         _body(raw)
 
 
-def test_an_integer_at_the_64_bit_edge_is_taken():
-    raw = b'{"idempotency_key": "k", "priority": 9223372036854775807}'
-    assert _body(raw)['priority'] == 2 ** 63 - 1
+def test_a_priority_at_the_json_safe_edge_is_taken_and_one_past_it_refused():
+    raw = b'{"idempotency_key": "k", "priority": 9007199254740991}'
+    assert _body(raw)['priority'] == 2 ** 53 - 1
+    with pytest.raises(schemas.Invalid):
+        _body(b'{"idempotency_key": "k", "priority": 9007199254740992}')
+    with pytest.raises(schemas.Invalid):
+        _body(b'{"idempotency_key": "k", "priority": -9007199254740992}')
 
 
 def test_a_five_thousand_digit_integer_literal_is_invalid_not_a_crash():
