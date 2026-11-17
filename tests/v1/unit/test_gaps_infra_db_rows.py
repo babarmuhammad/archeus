@@ -321,6 +321,16 @@ def test_g9_a_row_that_lost_its_metadata_or_body_column_is_refused(raw, missing)
         rows.decode(entities.Mission, rec)
 
 
+def test_fyq5_a_listing_skips_a_row_that_lost_its_body_column(raw, caplog):
+    """Qwen F4: a row without `body` raises IndexError from decode, not ValueError, and
+    one such row used to take the whole listing down. The listing logs it and skips it."""
+    _seed(raw, 'missions', dict(id=SEED_ID, workspace_id='ws_global', state='CREATED',
+                                **META_ROW))
+    with caplog.at_level('WARNING', logger='archeus.core'):
+        assert rows.listed(raw, entities.Mission) == []
+    assert SEED_ID in caplog.text
+
+
 def test_g10_a_null_promoted_column_does_not_erase_the_value_the_body_carries(raw):
     """rows.py:99: the promotion of a field is decided by the table, but the rows
     written before the column existed still hold the value in `body`. Reading the
