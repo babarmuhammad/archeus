@@ -171,11 +171,11 @@ def _facts(i, repo, homes):
     """What a pass is told about a repository from one inspection, as lines: the
     knowledge pass's facts, and the source a consolidation checks an item against."""
     payload = json.loads(artifacts.get(i.payload_sha256)) if i.payload_sha256 else {}
-    dirs = sorted({_one_line(_module(f)) for f in payload.get('files', ())})[:PROMPT_MODULES]
-    links = sorted({'%s -> %s' % (_module(a), _module(b))
+    dirs = sorted({_line(_module(f), homes) for f in payload.get('files', ())})[:PROMPT_MODULES]
+    links = sorted({'%s -> %s' % (_line(_module(a), homes), _line(_module(b), homes))
                     for a, b in payload.get('edges', ())
                     if _module(a) != _module(b)})[:PROMPT_MODULES]
-    deps = sorted({_one_line(d['name']) for d in payload.get('dependencies', ())})[:PROMPT_MODULES]
+    deps = sorted({_line(d['name'], homes) for d in payload.get('dependencies', ())})[:PROMPT_MODULES]
     return ['Repository: %s at %s' % (_line(repo.path, homes), i.revision),
             'Languages: %s' % ', '.join(lang for lang, _n in i.languages),
             'Frameworks: %s' % ', '.join(i.frameworks),
@@ -264,13 +264,14 @@ class Passes:
             pkg_id = self._do(commands.record_context_package, subject_kind='project',
                               subject_id=m.project_id, query=m.name)['id']
         notes = artifacts.get(m.notes_artifact_id).decode('utf-8', 'replace')
+        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
         c = self.calls.run(purpose='knowledge_extraction',
                            source={'kind': 'meeting', 'id': m.id},
                            workspace_id=m.workspace_id, project_id=m.project_id,
                            prompt=DECISIONS_PREFIX + 'Meeting: %s, %s\n\n%s' % (
-                               _one_line(m.name),
-                               'held %s' % _one_line(m.held_at) if m.held_at else 'undated',
-                               notes),
+                               _line(m.name, homes),
+                               'held %s' % _line(m.held_at, homes) if m.held_at else 'undated',
+                               scrub_text(redact(notes), homes)),
                            schema=DECISIONS_SCHEMA, check=check_decisions,
                            workdir=paths.fresh_call_dir,
                            context_package_id=pkg_id, no_tools=True)
@@ -341,7 +342,8 @@ class Passes:
         lines = []
         for iid, text in sources.items():
             lines += ['Facts from inspection %s:' % iid, text, 'Items read from it:']
-            lines += ['- %s %s: %s' % (k.id, k.title, k.text) for k in items
+            lines += ['- %s %s: %s' % (k.id, _line(k.title, homes), _line(k.text, homes))
+                      for k in items
                       if k.source_ref.id == iid]
         c = self.calls.run(purpose='knowledge_extraction',
                            source={'kind': 'project', 'id': project_id},
