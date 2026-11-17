@@ -3,8 +3,7 @@
 may say as a title or an objective): the schedule period grammar and its bounds, the
 due grid when the clock is exactly on it, the numeric order of task keys across
 Unicode digits and non-numeric keys, and blank wording in a model's title. The brain
-probe is a strict xfail until its blank test accepts the same filler characters the
-user-turn checks already refuse (fixed in the next commit).
+probe refuses the same filler-only titles the user-turn checks refuse (37e62b8a).
 """
 
 import pytest
