@@ -82,13 +82,10 @@ def test_a_one_megabyte_field_is_cut_to_the_width_and_cannot_widen_a_line():
     assert width_of(out) == 30 and len(out) <= 30
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/tui/view.py:87-93 Style.line "
-                   "truncates by display cells only; zero-width marks take no cells, so a "
-                   "megabyte of them comes out as one megabyte-long line")
 def test_a_megabyte_of_zero_width_marks_does_not_grow_one_line_without_bound():
     big = chr(0x301) * 1_000_000
     out = plain_style().line(clean(big), 30)
-    assert len(out) <= 30 * 8, len(out)
+    assert len(out) <= 30 * 8 + 30, len(out)       # the cut, then the pad to the width
 
 
 def test_a_megabyte_of_wide_text_is_cut_to_the_width_in_cells():
