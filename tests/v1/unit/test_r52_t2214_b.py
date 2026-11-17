@@ -17,10 +17,6 @@ def _event(seq, **extra):
     return SimpleNamespace(seq=seq, type='meeting.imported', payload={}, subject=None, **extra)
 
 
-@pytest.mark.xfail(strict=True, reason='F2 knowledge/worker.py:67-74 Knowledge._handle returns '
-                                       "'error: %s: %s' with the raw exception text; the sibling "
-                                       'workers (missions/intent.py:93, automation/worker.py:38) '
-                                       'redact it')
 def test_f2_a_failing_pass_records_its_error_with_secrets_redacted(monkeypatch):
     worker = K.Knowledge(db=None, actor=None, passes=None)
 

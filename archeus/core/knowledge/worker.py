@@ -22,6 +22,7 @@ from ...infra.db import rows
 from ...infra.eventlog import consumers, outbox
 from ..application import calls as C
 from ..domain import entities
+from ..redact import redact
 
 log = logging.getLogger('archeus.core')
 
@@ -71,7 +72,7 @@ class Knowledge:
             return self._dispatch(e)
         except Exception as x:
             log.exception('knowledge pass for event %d failed', e.seq)
-            return 'error: %s: %s' % (type(x).__name__, x)
+            return redact('error: %s: %s' % (type(x).__name__, x))
 
     def _dispatch(self, e):
         to = (e.payload or {}).get('to')
