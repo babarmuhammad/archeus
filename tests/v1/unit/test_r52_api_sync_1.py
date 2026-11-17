@@ -28,9 +28,6 @@ def no_outbox(monkeypatch):
     monkeypatch.setattr(routes.outbox, 'floor', lambda conn: 0)
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/api/routes.py:322 sync() unpacks the "
-                   "device listing with (me,) = [...], so a missing own-device row raises "
-                   "ValueError (a 500) instead of the 404 not_found the other routes give")
 def test_sync_refuses_with_not_found_when_the_own_device_row_is_not_listed(monkeypatch, no_outbox):
     monkeypatch.setattr(routes.queries, 'devices', lambda conn: [])
     with pytest.raises(routes.Refused) as err:
