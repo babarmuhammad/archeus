@@ -133,14 +133,14 @@ class Engine:
             if out['changed']:
                 steps += 1
                 continue
-            if self.manager.tick():
-                continue
-            if not self._busy(mission_id):
+            ticked = self.manager.tick()
+            if not ticked and not self._busy(mission_id):
                 return out
             if time.monotonic() > deadline:
                 raise RuntimeError('mission %s: its executions ran past %.0fs'
                                    % (mission_id, timeout))
-            time.sleep(self.poll)
+            if not ticked:
+                time.sleep(self.poll)
         raise RuntimeError('mission %s did not settle in %d steps' % (mission_id, max_steps))
 
     def _busy(self, mission_id):
