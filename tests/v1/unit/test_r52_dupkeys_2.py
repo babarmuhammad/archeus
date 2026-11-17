@@ -71,8 +71,6 @@ def test_a_ledger_line_whose_record_repeats_a_key_is_invalid():
     assert mxc_ledger.read_records(line, EID)[1] is True
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_ledger.py:196 the anchor is "
-                   "read with json.loads, which keeps the last of two equal keys")
 def test_a_ledger_anchor_with_a_repeated_key_is_refused(tmp_path):
     ledger = mxc_ledger.Ledger(tmp_path)
     with open(ledger._anchor_path(EID), 'wb') as f:

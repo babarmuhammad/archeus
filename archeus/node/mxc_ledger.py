@@ -194,7 +194,7 @@ class Ledger:
         if not os.path.exists(self._anchor_path(execution_id)):
             return None
         with open(self._anchor_path(execution_id), 'rb') as stream:
-            value = json.loads(stream.read())
+            value = json.loads(stream.read(), object_pairs_hook=jsonstrict.no_repeated_keys)
         count, digest = value['records'], value['sha256']
         if (type(count) is not int or count < 1 or not isinstance(digest, str)
                 or not re.fullmatch('[0-9a-f]{64}', digest)):
