@@ -28,14 +28,10 @@ def _limited_int(x, *args):
 
 
 def _sse():
-    return (b'id: ' + b'9' * 5000 + b'\nevent: message\ndata: poison\n\n'
-            b'id: 2\nevent: message\ndata: good\n\n')
+    return (b'id: ' + b'9' * 5000 + b'\nevent: message\ndata: "poison"\n\n'
+            b'id: 2\nevent: message\ndata: "good"\n\n')
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='archeus/cli/tui/client.py:263 int(v) on an unbounded SSE id: the poisoned frame '
-                          'raises ValueError inside events(), run() (:329) reconnects and replays it, '
-                          'so the good frame behind it is never delivered')
 def test_a_five_thousand_digit_sse_id_does_not_stop_the_good_frame_behind_it(monkeypatch):
     monkeypatch.setattr(C, 'int', _limited_int, raising=False)
 
