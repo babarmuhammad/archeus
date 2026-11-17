@@ -30,7 +30,7 @@ mobile (ADR-0010). Push beyond ntfy is **DEFERRED**.
    state-machines §0), `423 policy_denied` (`{task, action_class, decision, reason}`; the
    PolicyDecision id is added as a new field once P9 persists decisions, and is absent — not
    null — until then), `429`, `503 core_starting`. Never a bare 500 for a client mistake
-   (lesson from today's endpoint floor). The `why` text of an error has any home-directory
+   (lesson from today's endpoint floor). The `why` and `id` text of an error has any home-directory
    shape (`C:/Users/<name>`, `/home/<name>`) replaced before it leaves Core, registered home or not.
    P3.5b adds `401 token_in_url`, `401
    invalid_launch_code`, `403 host_not_allowed`, `403 cross_site`, `405 method_not_allowed`,
