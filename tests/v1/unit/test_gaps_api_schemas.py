@@ -569,7 +569,7 @@ def test_the_whole_declared_table_is_something_the_validator_can_check():
     an unsatisfiable `required` (56-58), an empty enum or one whose members are not of
     its own declared type (40), and a key the validator reads as something else (54)."""
     allowed = {'type', 'enum', 'nullable', 'items', 'properties', 'required', 'open',
-               'maxLength', 'maxItems', 'ref', 'description'}
+               'maxLength', 'maxItems', 'minimum', 'maximum', 'ref', 'description'}
     py = {'string': str, 'integer': int, 'number': (int, float), 'boolean': bool,
           'array': list, 'object': dict}
     walked = []
@@ -593,6 +593,9 @@ def test_the_whole_declared_table_is_something_the_validator_can_check():
             assert set(node.get('required', ())) <= set(node['properties']), where
             for k, sub in node['properties'].items():
                 walk(sub, '%s.%s' % (where, k))
+        for bound in ('minimum', 'maximum'):          # shapes.py:48: inclusive, integers only
+            if bound in node:
+                assert t == 'integer' and type(node[bound]) is int, (where, bound)
         if 'enum' in node:
             assert node['enum'], where
             for m in node['enum']:

@@ -77,9 +77,6 @@ def set_opt(tx, owner_id, *, opted_in=True, digest=None, expected_version=None,
                              expected_version=expected_version)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "PREMISE, owner not ruled: optins.py:66 wipes the pinned digest on a digest-less "
-    "re-approval (optins.py:61-68); docstring 43-44 says only a new digest changes the row"))
 def test_digestless_reapproval_keeps_the_pinned_digest():
     """optins.py:66: a digest-less re-approval of a pinned row must keep the digest."""
     p = project()
