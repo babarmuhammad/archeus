@@ -181,11 +181,13 @@ class Shell:
 
     def pause_all(self):
         """POST /v1/missions/pause-all with the shell's credential, in words."""
+        from ..core.redact import redact
         from .tui import client, sync
+        from .tui.view import clean
         try:
             out = self._own.post(endpoints.pause_all(), {'idempotency_key': os.urandom(16).hex()})
         except client.CoreError as e:
-            return NOT_RUNNING if e.status == 0 else sync.explain(e.refusal())
+            return NOT_RUNNING if e.status == 0 else clean(redact(sync.explain(e.refusal())))
         if not isinstance(out, dict):
             return 'Core did not answer'
         missions = out.get('missions')

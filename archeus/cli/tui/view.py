@@ -87,6 +87,9 @@ class Style:
     def line(self, text, width):
         """The last step of every line: exactly *width* columns, and ASCII for an
         ASCII terminal (the truncation mark too, at the same width)."""
+        # zero-width marks take no columns, so the cut has to be by code point too: one
+        # cell never needs more than this many, and the text past it is not shown anyway
+        text = text[:max(0, width) * 8]
         if self.ascii:
             text = text.translate(_ASCII).encode('ascii', 'replace').decode('ascii')
         out = render.fit(text, width)
