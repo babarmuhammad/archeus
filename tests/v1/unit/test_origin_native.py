@@ -95,8 +95,12 @@ def test_importing_the_module_loads_no_dll_and_calls_nothing_native(monkeypatch)
     import ctypes
     monkeypatch.setattr(ctypes, 'WinDLL', forbidden, raising=False)
     monkeypatch.setattr(ctypes, 'windll', forbidden, raising=False)
-    importlib.reload(origin_native)
-    assert callable(origin_native.Win32OriginApi)
+    saved = dict(vars(origin_native))
+    try:
+        importlib.reload(origin_native)
+        assert callable(origin_native.Win32OriginApi)
+    finally:
+        vars(origin_native).update(saved)   # reload makes new classes; other tests hold the old TcpRow
 
 
 def test_the_real_api_refuses_to_build_off_windows(monkeypatch):
