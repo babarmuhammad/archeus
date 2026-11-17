@@ -297,7 +297,37 @@ def test_a_refusal_code_is_always_a_string(serve):
     assert isinstance(ei.value.code, str)
 
 
-def test_a_post_has_a_total_deadline(serve):
+def test_a_post_has_a_total_deadline(serve, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(C.time, 'monotonic', lambda: clock[0])
     o = serve(_Resp(body=b'{}'))
     C.Core(PORT, TOKEN).post('/v1/x', {})
-    assert o.reqs[0].deadline is not None
+    assert C.TIMEOUT_S == 10
+    assert o.reqs[0].deadline == 100.0 + 10
+
+    class _Drip(io.RawIOBase):
+        """A body that arrives one byte per 4 s of the fake clock, and never ends."""
+        def readable(self):
+            return True
+
+        def readinto(self, buf):
+            clock[0] += 4.0
+            buf[0:1] = b'x'
+            return 1
+
+    class _Sock:
+        def settimeout(self, _t):
+            pass
+
+    class _Stalled(_Resp):
+        def read(self, n):
+            reader = C._DeadlineReader(_Drip(), _Sock(), 100.0 + C.TIMEOUT_S, clock=lambda: clock[0])
+            return io.BufferedReader(reader).read(n)
+
+    clock[0] = 100.0
+    serve(_Stalled())
+    with pytest.raises(C.CoreError) as ei:
+        C.Core(PORT, TOKEN).post('/v1/x', {})
+    assert (ei.value.status, ei.value.code) == (0, 'network')
+    assert ei.value.detail == {'why': 'TimeoutError', 'answered': True}
+    assert 100.0 + C.TIMEOUT_S <= clock[0] < 100.0 + C.TIMEOUT_S + 4.0    # stopped at the deadline, not after
