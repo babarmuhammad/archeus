@@ -20,7 +20,7 @@ import os
 import stat
 import sys
 
-from ..infra import paths
+from ..infra import jsonstrict, paths
 from . import linkscan, mxc_pins, mxc_schema, seed
 
 #: copied when present; `python.exe`, the versioned DLL and `Lib` are required
@@ -341,7 +341,7 @@ def verify_mxc(root, *, pins=None):
                         ('package.json', MXC_EXE), 'MXC')
     with open(os.path.join(root, 'package.json'), 'rb') as f:
         try:
-            package = json.load(f)
+            package = json.load(f, object_pairs_hook=jsonstrict.no_repeated_keys)
         except ValueError as err:
             raise StageError('invalid MXC package metadata') from err
     if not isinstance(package, dict) or package.get('name') != MXC_PACKAGE             or package.get('version') != MXC_VERSION:
