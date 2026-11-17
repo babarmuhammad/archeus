@@ -80,8 +80,11 @@ class FakeRows:
         return [r for r in self.tables.get(cls, ())
                 if all(getattr(r.entity, k, object()) == v for k, v in eq.items())]
 
+    def listed(self, conn, cls, **eq):
+        return self.where(conn, cls, **eq)
+
     def install(self, monkeypatch):
-        for name in ('get', 'where'):
+        for name in ('get', 'where', 'listed'):
             monkeypatch.setattr(queries.rows, name, getattr(self, name))
         return self
 
