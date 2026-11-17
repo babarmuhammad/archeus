@@ -150,6 +150,21 @@ def test_by_model_ignores_a_pass_on_a_run_that_ended_in_error(monkeypatch):
     assert (g['executions'], g['passed'], g['unverified']) == (1, 0, 1)
 
 
+def test_by_context_is_unchanged_and_still_counts_a_pass_on_a_run_that_ended_in_error(monkeypatch):
+    # the owner's rule names by_model only; by_context keeps counting the verification as passed
+    tables = {
+        'Task': [SimpleNamespace(id='t1', kind='k')],
+        'Verification': [SimpleNamespace(id='v1', execution_id='e1', state='PASSED')],
+        'Execution': [SimpleNamespace(id='e1', task_id='t1', mission_id='m1', model='mod',
+                                      effort='low', state='ENDED_ERROR', charged=True)],
+    }
+    monkeypatch.setattr(outcomes.rows, 'where', lambda conn, cls, **eq: [
+        SimpleNamespace(entity=e) for e in tables.get(cls.__name__, ())])
+    conn = SimpleNamespace(execute=lambda *a, **k: [])
+    (g,) = outcomes.by_context(conn)
+    assert (g['executions'], g['passed'], g['unverified']) == (1, 1, 0)
+
+
 def test_a_model_refusal_is_a_partial_total_and_a_refusal_without_figures_still_has_a_row(db):
     """harnesses/calls.py:64 maps a refused model to `model_unavailable`, a state that did run.
     With figures the row is partial; with none it is basis none. Both keep a row."""
