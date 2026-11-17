@@ -404,6 +404,50 @@ def test_a_valid_edit_is_proposed_as_the_next_version_by_the_person(r):
     assert {t.key for t in r.all(entities.Task, plan_id=new.id)} == {'t1', 't2'}
 
 
+def test_an_edit_whose_only_cycle_runs_through_inputs_is_refused(r):
+    """work.py edit_plan: `validate.problems` and `validate.order` read depends_on
+    only. Without the inputs[].from_task edges in the graph, a cycle made of two
+    input edges is accepted and the mission is sent back for a plan that cannot run."""
+    mid = r.mission()
+    r.propose(mid, task('t1', 'deploy'))
+    before = r.plans(mid)[-1]
+    loop = [task('a', 'deploy', inputs=({'from_task': 'b', 'what': 'x'},)),
+            task('b', 'deploy', inputs=({'from_task': 'a', 'what': 'y'},))]
+    with pytest.raises(lifecycle.GuardFailed):
+        r.edit(mid, *loop)
+    assert r.m(mid).state == 'APPROVAL_REQUIRED'
+    assert [p.id for p in r.plans(mid)] == [before.id]
+
+
+def test_an_edit_task_that_takes_an_input_from_itself_is_refused(r):
+    """Same refusal the planner gives (planner.py `takes an input from itself`):
+    a task cannot be its own producer."""
+    mid = r.mission()
+    r.propose(mid, task('t1', 'deploy'))
+    before = r.plans(mid)[-1]
+    with pytest.raises(lifecycle.GuardFailed, match='takes an input from itself'):
+        r.edit(mid, task('t1', 'deploy', inputs=({'from_task': 't1', 'what': 'x'},)))
+    assert r.m(mid).state == 'APPROVAL_REQUIRED'
+    assert [p.id for p in r.plans(mid)] == [before.id]
+
+
+def test_an_edit_orders_the_producer_before_its_consumer(r):
+    """A consumer listed before its producer is reordered: the producer is keyed
+    t1, the consumer t2 and depends on t1, so the input edge is stored, not only
+    checked."""
+    mid = r.mission()
+    r.propose(mid, task('t1', 'deploy'))
+    out = r.edit(mid, task('consumer', 'deploy', inputs=({'from_task': 'producer',
+                                                          'what': 'x'},)),
+                 task('producer', 'deploy'))
+    new = r.plans(mid)[-1]
+    assert out['plan_version'] == 2
+    by_title = {t.title: t for t in r.all(entities.Task, plan_id=new.id)}
+    assert by_title['Task producer'].key == 't1'
+    assert by_title['Task consumer'].key == 't2'
+    assert by_title['Task consumer'].depends_on == ('t1',)
+
+
 # ── dispatch and the two reports of an execution ─────────────────────────
 
 def test_the_same_dispatch_replayed_starts_one_execution(r):
