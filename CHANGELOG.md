@@ -18,8 +18,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
   version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
   unreachable.
-- **Stored rows with a bad field are skipped in five listings.** The mission, knowledge-item, idea,
-  approval and policy-decision listings leave out a row of their own table that will not decode,
+- **Stored rows with a bad field are skipped in nine listings.** The mission, knowledge-item, idea,
+  approval, policy-decision, policy-rule, relation, route-decision and message listings leave out a row of their own table that will not decode,
   or whose body is null or not an object, and log its id. Every other listing, and any related row
   a listing reads, still fails on a bad row. Reading that one row directly still fails.
 - **Plan task inputs order the plan.** An input from another task counts as a dependency for the
@@ -80,10 +80,51 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   no longer makes the rest of the file a block.
 - **A manifest with a boolean `schema_version` is refused as newer.** It is not read as a valid
   manifest.
-- **`Engine.run` raises when its timeout passes.** It raises `RuntimeError` while the mission still
-  has an execution running or handing off, instead of spinning. `HANDING_OFF` counts as busy.
+- **`Engine.run` raises when its timeout passes.** The timeout is checked on every pass, so it raises
+  `RuntimeError` when the time runs out before the mission settles, including while passes keep
+  changing it. `HANDING_OFF` counts as busy.
 - **Staging refuses an empty folder.** Verifying a stage fails when it holds an empty folder that is
   not in the manifest.
+- **JSON files with a repeated key are refused.** A repeated key used to be read last-wins. Now it is
+  refused in the MCP config files, the hook answer file (read as no answer), the MXC pins file, the
+  store pin record, the staged package metadata and manifest, the ledger records and anchors, the
+  isolation records and ledger, the quarantine ledger and the inventory artifact.
+- **The GUI server refuses a request with `Transfer-Encoding` with `400`.** It also reads a refused
+  POST body with a single numeric `Content-Length` before it replies, so the client sees the refusal
+  rather than a reset connection.
+- **The local proxy keeps a claim whose process is alive when it stops.** A claim is kept while its
+  pid is alive, even past the ready timeout. A lock start time in the future counts as stale.
+- **The local proxy takes the `Bearer` scheme in any letter case.** It requires its key on every
+  request except the readiness probe, and the readiness probe is accepted only on `GET`.
+- **`archeus` says `Core did not answer` only for a verb that asked Core.** A malformed Core reply
+  exits `2` with that message. Verbs that do not ask Core, such as `core`, `tui`, `gui`, `doctor` and
+  `estop`, keep their traceback. A missing local token exits `2` with its own message.
+- **Pairing trims surrounding spaces from a device name.** A whitespace-only name is still refused
+  with `400 invalid_request`.
+- **Automation names refuse a line break or control character.** `simulate` takes `days` only as an
+  integer from 1 to 180.
+- **Theme colours are 3 or 6 hex digits.** Any other length is refused.
+- **Sources skip MCP definitions that are not objects.** A non-object definition is no server, so it
+  is not recorded.
+- **Pause-all counts a non-list `missions` value as no missions.** A notices reply without an
+  `events` list counts as no events.
+- **Global-config settings treat a blank `claude_config_dir` as unset.** The setting is stripped of
+  spaces first.
+- **Roster accounts whose directory is blank are skipped.** A whitespace-only directory is no account.
+- **Route effort is clamped only to levels the router knows.**
+- **Meeting dates are the first valid date.** A date such as `2026-02-30` is no date, so the next one
+  in the name or the opening lines is used.
+- **Cargo inline version keys are read wherever they sit.** A `version` key after other keys in an
+  inline table is found.
+- **Path globs match in NFC.** Composed and decomposed spellings of a name overlap on every platform.
+- **Task keys are ordered by their digits.** Non-ASCII decimal digits count by their value, and a
+  very long number no longer fails the sort.
+- **Separation checks report one process recorded against two executions.**
+- **A heartbeat sequence repeated inside a batch is refused.** Each beat is checked against the last
+  accepted one.
+- **GUI notices skip an event with no type or subject id, and a credential that is not text is
+  ignored.**
+
 - **Timestamps with 1 to 9 fraction digits are read on Python 3.10.** A timestamp with no offset
   is read as UTC.
 - **Event log readers deliver the readable events before a bad row.** A row that cannot be decoded
