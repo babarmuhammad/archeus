@@ -15,35 +15,50 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Mission priority has a fixed range.** It runs from -(2**53-1) to 2**53-1, the widest
   integer JSON carries exactly. The API schema declares the same range.
 - **`expected_version` must be an integer.** A float such as `3.0` is refused with `400
-  invalid_request`. `409 version_conflict` now means only a real version mismatch.
-- **Stored rows with a bad field are skipped in listings.** A listing leaves out a row it cannot
-  read and logs its id. Reading that one row directly still fails.
+  invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
+  version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
+  unreachable.
+- **Stored rows with a bad field are skipped in five listings.** The mission, knowledge-item, idea,
+  approval and policy-decision listings leave out a row of their own table that will not decode,
+  and log its id. Every other listing, and any related row a listing reads, still fails on a bad
+  row. Reading that one row directly still fails.
+- **Plan task inputs order the plan.** An input from another task counts as a dependency for the
+  order and the cycle check, and a task that takes an input from itself is refused. Duplicate
+  dependency edges are merged, so a plan's task numbering can change.
+- **Automation triggers and templates replace invisible characters with a space.** Zero-width,
+  bidirectional-control and word-joiner characters, and control characters, are not stored as
+  they were typed.
+- **A malformed Core discovery record is ignored.** A record whose `pid` is not an integer, whose
+  `port` is not an integer in range, or that has no `create_time`, is discarded, so the CLI reports
+  Core as not running.
 - **Event log retention runs at start and daily.** It runs once when Core starts and then once a
   day. A consumer whose cursor has not moved for 30 days no longer holds the log back.
 - **Unexpected spawn errors are logged at ERROR.** The traceback goes to the log and an event
   records the failure. The execution is refused without being charged, as before.
-- **Search tokens follow Unicode.** Text is normalised with NFKC and casefolded before it is split
-  into words, at index and query time alike. A word is a run of Unicode letters and digits, so an
-  underscore is not part of a word and accents are kept.
+- **Search tokens follow Unicode.** Text is NFKC-normalised and split into words on the case-kept
+  text, and each word is NFKC-normalised and casefolded, at index and query time alike. A word is a
+  run of Unicode letters and digits, so an underscore is not part of a word and accents are kept.
 - **An execution cannot end before it starts.** An `ended_at` earlier than `started_at` is refused.
 
 ### Fixed
 
-- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in an
-  error's message is replaced before the response leaves Core.
+- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in the
+  `why` text of an API error is replaced before the response leaves Core. Other error fields,
+  including a guard's or policy decision's `reason`, are not scrubbed.
 - **Event log readers deliver the readable events before a bad row.** A row that cannot be decoded
   stops the reader at that row and is reported. The cursor never skips it.
 - **A public view with two keys that map to one name is refused.** It used to return a wrong value
   silently.
-- **A call that failed before its process started is not counted as a call.** It records no usage.
-  A later attempt with no figures no longer erases the figures of an earlier attempt.
+- **A call that failed before its process started is not counted as a call.** It writes no usage
+  row unless usage is reported. A later attempt with no figures no longer erases the figures of an
+  earlier attempt.
 - **A passed verification on a run that ended in error is not counted as passed** in the outcome
   statistics. It is counted as unverified.
 - **A failed knowledge rerun keeps the previous summary.** The failure is logged.
 - **A quarantine held by a cancel stays in place.** Only a fresh verification lifts it.
-- **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead
-  or recycled parent no longer counts as outside Core. A user whose terminal or launcher has closed
-  may be refused as a result.
+- **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead,
+  unreadable or recycled parent, or by the ancestor depth cap, no longer counts as outside Core. A
+  user whose terminal or launcher has closed may be refused as a result.
 - **Local home paths in short 8.3 form are expanded** before home matching on Windows. UNC homes
   are not probed.
 
