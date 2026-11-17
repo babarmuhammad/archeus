@@ -15,35 +15,172 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Mission priority has a fixed range.** It runs from -(2**53-1) to 2**53-1, the widest
   integer JSON carries exactly. The API schema declares the same range.
 - **`expected_version` must be an integer.** A float such as `3.0` is refused with `400
-  invalid_request`. `409 version_conflict` now means only a real version mismatch.
-- **Stored rows with a bad field are skipped in listings.** A listing leaves out a row it cannot
-  read and logs its id. Reading that one row directly still fails.
+  invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
+  version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
+  unreachable.
+- **Stored rows with a bad field are skipped in the listings.** The mission, knowledge-item, idea,
+  approval, policy-decision, policy-rule, relation, route-decision, message, device, provider-terms,
+  automation, session and opt-in listings leave out a row of their own table that will not
+  decode, or whose body is null or not an object, and log its id. Listings not named here still fail
+  on a bad row. Reading that one row directly still fails.
+- **Plan task inputs order the plan.** An input from another task counts as a dependency for the
+  order and the cycle check, and a task that takes an input from itself is refused. Duplicate
+  dependency edges are merged, so a plan's task numbering can change.
+- **Automation triggers and templates replace invisible characters with a space.** Control
+  characters, zero-width and word-joiner characters, bidirectional marks and isolates, the byte-order
+  mark and the Arabic letter mark are not stored as they were typed.
+- **A malformed Core discovery record is ignored.** A record whose `pid` is not an integer (a
+  boolean is refused too), whose `port` is not an integer in range, or that has no `create_time`, is
+  discarded, so the CLI reports Core as not running.
+- **Knowledge passes scrub home paths and secrets from what they send to a model.** The prompts for
+  lessons, decisions, consolidation and repository facts redact secrets and replace home-directory
+  shapes before the text is sent.
+- **The local proxy refuses a request without its key.** When a key is configured, a request
+  without it is refused; the readiness probe is the one exception.
+- **The local proxy closes the connection after a refusal it cannot drain.** That covers conflicting
+  or chunked framing, and a declared body that is unparseable or over 1 MiB.
+- **An approval whose expiry cannot be read does not grant its execution.**
+- **The legacy `.archeus` home check strips trailing spaces and dots on Windows only.**
+- **The TUI client caps answers and stream lines.** An answer or error body over 16 MiB is refused
+  as a network error. An event-stream line over 1 MiB is read to its end and skipped. A POST has a
+  10 second deadline.
+- **A cut answer to a change says so.** The message reads "The answer was cut off; Core may have
+  applied the change. Run `archeus status` to check." instead of "Nothing was sent."
+- **`archeus estop` exits 0 when the local kill works.** If Core does not confirm the stop, the
+  command says "Core did not confirm the stop". It exits 2 only when the STOP file cannot be written.
 - **Event log retention runs at start and daily.** It runs once when Core starts and then once a
   day. A consumer whose cursor has not moved for 30 days no longer holds the log back.
 - **Unexpected spawn errors are logged at ERROR.** The traceback goes to the log and an event
   records the failure. The execution is refused without being charged, as before.
-- **Search tokens follow Unicode.** Text is normalised with NFKC and casefolded before it is split
-  into words, at index and query time alike. A word is a run of Unicode letters and digits, so an
-  underscore is not part of a word and accents are kept.
+- **Search tokens follow Unicode.** Text is NFKC-normalised and split into words on the case-kept
+  text, and each word is NFKC-normalised and casefolded, at index and query time alike. A word is a
+  run of Unicode letters and digits, so an underscore is not part of a word and accents are kept.
 - **An execution cannot end before it starts.** An `ended_at` earlier than `started_at` is refused.
+- **Knowledge consolidation refuses a `max_items` of 0 or `false`.** It answers `400` instead of
+  falling back to 20. Leave the field out for the default of 20.
+- **Git and kubectl commands are classed by what they change.** `git remote add`, `rename`,
+  `set-url`, `set-head` and `set-branches` are repository writes; `git remote remove`, `rm` and
+  `prune` are destructive. `git branch` with a name, or with a force, move, copy or upstream flag,
+  is a write. kubectl's leading `-n`, `--namespace` and `--context` options are skipped when the
+  subcommand is classed. A glob with `..` after a wildcard is judged by the path it climbs to.
+- **A policy rule path with a Windows parent step is not inside the workspace.** A segment that
+  Windows reads as `..` because of trailing spaces, such as `.. `, no longer counts as inside, so a
+  rule on that path does not match. A run of dots such as `...` is an ordinary name.
+- **Intents refuse a blank title or objective.** A title or objective made only of blank-looking
+  characters, such as Hangul or braille fillers, is refused as invalid.
+- **A whitespace-only device name is refused when pairing.** `pair/redeem` answers `400
+  invalid_request` for it; the default name is used only when no name is sent.
 
 ### Fixed
 
-- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in an
-  error's message is replaced before the response leaves Core.
+- **The attention timeline reads its events in chunks of 500.** Before, one query named every event,
+  so a timeline longer than SQLite's bound-value limit failed the read.
+- **A routing escalation from an unknown tier, or from the top tier, is not offered.** Before, either
+  could still be offered one.
+- **A verification whose output is not a SHA-256 is reported as unavailable.** Before, the evidence
+  lookup raised for it.
+- **A pause batch that names a mission that no longer exists is applied to the rest.** Before, the
+  missing row failed the whole batch.
+- **A stored PIN record that is not a hash this Archeus wrote is a wrong PIN.** Before, a malformed
+  record raised instead of answering no.
+- **A harness whose probe fails is listed as not installed.** The other harnesses still answer. Before,
+  one failing probe failed the whole harness list.
+- **A `Content-Length` longer than 12 digits is refused with `413` `request_too_large`.** It gets the same
+  answer as a body over 64 MiB, instead of an error raised while the length is read.
+- **An automation template whose `success_criteria` is a falsy value that is not a list is refused.**
+  Such values as an empty string, `0`, `false` or an empty object used to be read as no criteria. A
+  missing `success_criteria` still means none.
+- **A model's knowledge text that is not valid Unicode is reported as an invalid item.** A lone surrogate
+  in a text field is reported as `not valid text` for that item, instead of raising while the answer is
+  checked.
+- **A usage window whose percentage is not a number is ignored.** It is left out of the usage figures and
+  does not affect routing.
+- **The local model proxies refuse a request target that is not in origin form.** The failover and
+  gateway proxies answer `403` with a `permission_error` whose message ends `refused (bad request
+  target)` for a target that is an absolute URL or an authority. Before, such a target was forwarded,
+  and an absolute one went to the host it named rather than to the configured one.
+- **The failover proxy disconnects a client that declares a body and never sends it, after 30
+  seconds.** Before, the wait for the client had no bound, so a stalled client held its thread.
+- **The GUI server reads at most 8 MiB of a refused POST body before it replies.** When the declared
+  body is larger than that, the connection is closed after the refusal. Refusals are `bad host`,
+  `cross-site request` and a missing or bad `X-Archeus` header.
+- **The command bar's knowledge search skips a stored knowledge row that will not decode.** It logs
+  the row's id and goes on. Before, one such row failed the whole search.
+- **The tray shows Core's pause-all refusal redacted and without control characters.** The text is
+  passed through the redaction and the TUI's text cleaner before the tray window shows it.
+- **The docs metrics generator counts zero docs pages when `docs/` is missing, and reads a source or
+  `pyproject.toml` that starts with a byte-order mark.** This is maintainer tooling (`tools/gen_metrics.py`),
+  not part of the product.
+- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in the
+  `why` or `id` text of an API error is replaced before the response leaves Core. Other error
+  fields, including a guard's or policy decision's `reason`, are not scrubbed.
+- **The global CLAUDE.md keeps its line endings.** The MCP section is written with the file's own
+  line endings, so a CRLF file stays CRLF. A START marker with no END after it is stray text and
+  no longer makes the rest of the file a block.
+- **A manifest with a boolean `schema_version` is refused as newer.** It is not read as a valid
+  manifest.
+- **`Engine.run` raises when its timeout passes.** The timeout is checked on every pass, so it raises
+  `RuntimeError` when the time runs out before the mission settles, including while passes keep
+  changing it. `HANDING_OFF` counts as busy.
+- **Staging refuses an empty folder.** Verifying a stage fails when it holds an empty folder that is
+  not in the manifest.
+- **JSON files with a repeated key are refused.** A repeated key used to be read last-wins. Now it is
+  refused in the MCP config files, the hook answer file (read as no answer), the MXC pins file, the
+  store pin record, the staged package metadata and manifest, the ledger records and anchors, the
+  isolation records and ledger, the quarantine ledger and the inventory artifact.
+- **The GUI server refuses a request with `Transfer-Encoding` with `400`.** It also reads a refused
+  POST body with a single numeric `Content-Length` before it replies, so the client sees the refusal
+  rather than a reset connection.
+- **The local proxy keeps a claim whose process is alive when it stops.** A claim is kept while its
+  pid is alive, even past the ready timeout. A lock start time in the future counts as stale.
+- **The local proxy takes the `Bearer` scheme in any letter case.** It requires its key on every
+  request except the readiness probe, and the readiness probe is accepted only on `GET`.
+- **`archeus` says `Core did not answer` only for a verb that asked Core.** A malformed Core reply
+  exits `2` with that message. Verbs that do not ask Core, such as `core`, `tui`, `gui`, `doctor` and
+  `estop`, keep their traceback. A missing local token exits `2` with its own message.
+- **Pairing trims surrounding spaces from a device name.** A whitespace-only name is still refused
+  with `400 invalid_request`.
+- **Automation names refuse a line break or control character.** `simulate` takes `days` only as an
+  integer from 1 to 180.
+- **Theme colours are 3 or 6 hex digits.** Any other length is refused.
+- **Sources skip MCP definitions that are not objects.** A non-object definition is no server, so it
+  is not recorded.
+- **Pause-all counts a non-list `missions` value as no missions.** A notices reply without an
+  `events` list counts as no events.
+- **Global-config settings treat a blank `claude_config_dir` as unset.** The setting is stripped of
+  spaces first.
+- **Roster accounts whose directory is blank are skipped.** A whitespace-only directory is no account.
+- **Route effort is clamped only to levels the router knows.**
+- **Meeting dates are the first valid date.** A date such as `2026-02-30` is no date, so the next one
+  in the name or the opening lines is used.
+- **Cargo inline version keys are read wherever they sit.** A `version` key after other keys in an
+  inline table is found.
+- **Path globs match in NFC.** Composed and decomposed spellings of a name overlap on every platform.
+- **Task keys are ordered by their digits.** Non-ASCII decimal digits count by their value, and a
+  very long number no longer fails the sort.
+- **Separation checks report one process recorded against two executions.**
+- **A heartbeat sequence repeated inside a batch is refused.** Each beat is checked against the last
+  accepted one.
+- **GUI notices skip an event with no type or subject id, and a credential that is not text is
+  ignored.**
+
+- **Timestamps with 1 to 9 fraction digits are read on Python 3.10.** A timestamp with no offset
+  is read as UTC.
 - **Event log readers deliver the readable events before a bad row.** A row that cannot be decoded
   stops the reader at that row and is reported. The cursor never skips it.
 - **A public view with two keys that map to one name is refused.** It used to return a wrong value
   silently.
-- **A call that failed before its process started is not counted as a call.** It records no usage.
-  A later attempt with no figures no longer erases the figures of an earlier attempt.
-- **A passed verification on a run that ended in error is not counted as passed** in the outcome
-  statistics. It is counted as unverified.
+- **A call that failed before its process started is not counted as a call.** It writes no usage
+  row unless the adapter reported figures. A later attempt with no figures no longer erases the figures of an
+  earlier attempt.
+- **A passed verification on a run that ended in error is not counted as passed** in the by-model
+  outcome statistics. It is counted as unverified. The by-context figures are unchanged.
 - **A failed knowledge rerun keeps the previous summary.** The failure is logged.
-- **A quarantine held by a cancel stays in place.** Only a fresh verification lifts it.
-- **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead
-  or recycled parent no longer counts as outside Core. A user whose terminal or launcher has closed
-  may be refused as a result.
+- **A quarantine held by a cancel stays in place.** It is lifted only when the cancelled run itself
+  verifies the disposal.
+- **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead,
+  unreadable or recycled parent, by an empty parent name, or by the ancestor depth cap, no longer
+  counts as outside Core. A user whose terminal or launcher has closed may be refused as a result.
 - **Local home paths in short 8.3 form are expanded** before home matching on Windows. UNC homes
   are not probed.
 
