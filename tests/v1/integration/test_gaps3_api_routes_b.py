@@ -471,11 +471,10 @@ def test_a_verb_the_table_does_not_offer_never_reaches_a_graph_or_knowledge_hand
 
 
 def test_a_consolidation_ask_without_a_size_gets_the_capped_default():
-    """routes.py:494-499 (`b.get('max_items') or 20`). Nothing probes this
-    route: test_knowledge_http imports/forgets, and the T-1093 command tests
-    call knowledge.request_consolidation directly. Read `b.get('max_items',
-    20)`, a client's explicit 0 asks for a zero-item pass instead of the
-    contract's default."""
+    """routes.py:494-499 (`max_items` is 20 only when the key is missing or null).
+    Nothing probes this route: test_knowledge_http imports/forgets, and the T-1093
+    command tests call knowledge.request_consolidation directly. An explicit 0 is
+    forwarded for the domain to refuse; a missing or null max_items gets 20."""
     req = _Req(body={'project_id': 'prj_1'})
     status, _out = routes.consolidate_knowledge(req)
     (run,) = req.runs
@@ -483,7 +482,7 @@ def test_a_consolidation_ask_without_a_size_gets_the_capped_default():
     assert run.kwargs == {'project_id': 'prj_1', 'max_items': 20}
     assert run.keyed is True
 
-    for asked, want in ((None, 20), (0, 20), (5, 5)):
+    for asked, want in ((None, 20), (0, 0), (5, 5)):
         req = _Req(body={'project_id': 'prj_1', 'max_items': asked})
         routes.consolidate_knowledge(req)
         (run,) = req.runs
