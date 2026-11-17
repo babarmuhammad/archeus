@@ -16,10 +16,6 @@ _DEVICES = ['base/CON', 'base/con.txt', 'base/NUL.log', 'base/AUX ', 'base/COM1'
             'base/lpt9.dat', 'base/PRN.', 'base/sub/NUL']
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='archeus/core/policy/rules.py:172 inside() treats a device name '
-                          '(CON, NUL, COM1, ...) inside base/** as an ordinary file; _clean (:121) '
-                          'drops the trailing dot but keeps the device stem')
 @pytest.mark.parametrize('path', _DEVICES)
 def test_a_device_name_is_not_a_plain_file_inside_a_base(path):
     assert R.inside(path, 'base/**') is False

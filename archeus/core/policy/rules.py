@@ -155,6 +155,15 @@ def glob(pattern, value, loose=False, fold=True):
     return _regex(pattern, loose, fold).match(_norm(value)) is not None
 
 
+_DEVICE_STEM = re.compile(r'(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])', re.IGNORECASE)
+
+
+def _device_segment(segment):
+    """A segment whose stem (before the first dot, trailing spaces dropped) is a
+    Windows device name."""
+    return _DEVICE_STEM.fullmatch(segment.split('.')[0].rstrip(' ')) is not None
+
+
 def _parent_step(segment):
     """A segment Windows reads as `..`: it drops trailing spaces and dots, so `.. `,
     `..  ` and `.. .` all resolve to `..`. A run of dots with no `..` core (`...`,
@@ -172,6 +181,8 @@ def _relative(path):
 def inside(path, pattern):
     """Conservative containment of a path (or glob) in `base/**`, or in the
     workspace: provable or not inside, never guessed (§6.2)."""
+    if any(_device_segment(s) for s in _norm(path).split('/')):
+        return False            # Windows reads CON, NUL, COM1 ... as the device, whatever the extension
     if not _relative(path):
         return False
     pat = _norm(pattern)
