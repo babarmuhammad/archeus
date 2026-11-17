@@ -47,6 +47,16 @@ V1_OWNED = ('archeus.db', 'archeus.db-wal', 'archeus.db-shm', 'artifacts', 'back
 QT_OWNED = ('cache', 'QtWebEngine')
 
 
+def _fallback_home(env, plat):
+    """HOME (USERPROFILE on Windows), used only when no explicit location is set."""
+    win = plat.startswith('win')
+    name = 'USERPROFILE' if win else 'HOME'
+    home = env.get(name) or os.path.expanduser('~')
+    if not (is_absolute(home) if win else os.path.isabs(home)):   # as ARCHEUS_HOME: abspath would bind it to the cwd
+        raise ValueError('%s must be an absolute path: %.80r' % (name, home))
+    return home
+
+
 def archeus_home(environ=None, platform=None):
     """The V1 data directory, as an absolute path.
 
@@ -60,8 +70,6 @@ def archeus_home(environ=None, platform=None):
     """
     env = os.environ if environ is None else environ
     plat = sys.platform if platform is None else platform
-    home = (env.get('USERPROFILE') if plat.startswith('win') else env.get('HOME')) \
-        or os.path.expanduser('~')
     explicit = env.get('ARCHEUS_HOME', '').strip()
     if explicit:
         path = os.path.expanduser(explicit)
@@ -71,18 +79,21 @@ def archeus_home(environ=None, platform=None):
         local = env.get('LOCALAPPDATA', '').strip()
         if local and not is_absolute(local):    # as ARCHEUS_HOME: abspath would bind it to the cwd
             raise ValueError('LOCALAPPDATA must be an absolute path: %.80r' % (local,))
-        path = os.path.join(local or os.path.join(home, 'AppData', 'Local'), 'Archeus')
+        path = os.path.join(local or os.path.join(_fallback_home(env, plat), 'AppData', 'Local'),
+                            'Archeus')
     elif plat == 'darwin':
-        path = os.path.join(home, 'Library', 'Application Support', 'Archeus')
+        path = os.path.join(_fallback_home(env, plat), 'Library', 'Application Support', 'Archeus')
     else:
         xdg = env.get('XDG_DATA_HOME', '').strip()
-        base = xdg if xdg and os.path.isabs(xdg) else os.path.join(home, '.local', 'share')
+        base = xdg if xdg and os.path.isabs(xdg) \
+            else os.path.join(_fallback_home(env, plat), '.local', 'share')
         path = os.path.join(base, 'archeus')
     path = os.path.abspath(path)
     # not just ~/.archeus itself: legacy cleanup (gui_api._managed_path_ok) may
-    # delete below ANY directory named .archeus, so no V1 home may sit in one
+    # delete below ANY directory named .archeus, so no V1 home may sit in one.
+    # Windows drops trailing spaces and dots from a name, so '.archeus ' is the same dir.
     parts = os.path.normcase(path).replace('\\', '/').split('/')
-    if LEGACY_DIRNAME in parts:
+    if any(part.rstrip(' .') == LEGACY_DIRNAME for part in parts):
         raise ValueError('ARCHEUS_HOME may not be (or be inside) a legacy .archeus '
                          'directory, which holds legacy project data: %s' % path)
     return path
