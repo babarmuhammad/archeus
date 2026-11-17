@@ -235,6 +235,7 @@ def test_an_uppercase_or_short_hash_is_refused_by_check_files():
             mxc_pins.check_files({'x.dll': bad}, ())
 
 
+# a backslash separates parts on Windows but not on POSIX: one pinned name would hit different files
 @pytest.mark.parametrize('rel', ['../x', 'a\\b', 'C:x', 'a\nb', '', 'a//b', 'a/./b'],
                          ids=['dotdot', 'backslash', 'drive', 'newline', 'empty', 'double-slash',
                               'dot'])
