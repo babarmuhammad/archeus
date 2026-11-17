@@ -60,9 +60,6 @@ def test_a_pin_record_with_a_repeated_key_is_not_the_one_core_sealed(tmp_path, m
         local.LocalNode.store_open('proj', workdirs=[])
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_ledger.py:110 read_records parses "
-                   "the line with json.loads, which keeps the last of two equal keys; the "
-                   "envelope hash covers the parsed record, so a repeated key is accepted")
 def test_a_ledger_line_whose_record_repeats_a_key_is_invalid():
     rec = {'execution_id': EID, 'op': 'intent', 'seq': 0, 'version': 1,
            'prev': mxc_ledger.GENESIS, 'requested_policy_digest': SHA, 'planned': [],

@@ -5,6 +5,7 @@ import re
 
 from claude_sessions import config
 
+from ..infra import jsonstrict
 from ..infra.paths import VERIFY_KEY, verify_key_parts
 
 
@@ -107,7 +108,7 @@ def read_records(data, execution_id, anchor=None):
     records, hashes, invalid = [], [], False
     for line in data.splitlines(keepends=True):
         try:
-            envelope = json.loads(line)
+            envelope = json.loads(line, object_pairs_hook=jsonstrict.no_repeated_keys)
             record = envelope['record']
             payload = _json(record)
             if (not line.endswith(b'\n') or set(envelope) != {'length', 'sha256', 'record'}
