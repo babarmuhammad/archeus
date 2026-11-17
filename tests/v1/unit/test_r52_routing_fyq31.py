@@ -12,17 +12,11 @@ from archeus.core.routing import router as R
 from archeus.core.routing import usage as U
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='archeus/core/routing/router.py:90 worst() counts a JSON bool as a '
-                          'window reading (True is 1), so a bool reads as 1% used')
 @pytest.mark.parametrize('value', [True, False])
 def test_a_boolean_window_reading_is_unknown(value):
     assert R.worst({'windows': {'5h': value}}) is None
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='archeus/core/routing/usage.py:66 the legacy feed admits a bool percentage '
-                          '(isinstance(True, int)) into the usage snapshot')
 @pytest.mark.parametrize('value', [True, float('nan')])
 def test_the_legacy_feed_refuses_a_boolean_or_nan_percentage(monkeypatch, value):
     from claude_sessions import usage as cs_usage
