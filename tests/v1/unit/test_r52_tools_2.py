@@ -43,9 +43,6 @@ def test_a_folder_without_an_index_page_is_not_a_route(audit):
     assert mod._paths() == []
 
 
-@pytest.mark.xfail(strict=True, reason='audit_site.py:186-196 _paths: a folder whose name holds '
-                                       '# is listed as /c#/, which the browser reads as a '
-                                       'fragment of /c/, not the page /c%23/')
 def test_a_folder_name_with_a_hash_is_routed_percent_encoded(audit):
     mod, site = audit
     _page(site, 'c#')
@@ -53,9 +50,6 @@ def test_a_folder_name_with_a_hash_is_routed_percent_encoded(audit):
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='a ? cannot be in a Windows folder name')
-@pytest.mark.xfail(strict=True, reason='audit_site.py:186-196 _paths: a folder whose name holds '
-                                       '? is listed unencoded, so the browser reads the rest of '
-                                       'the name as a query, not the page')
 def test_a_folder_name_with_a_question_mark_is_routed_percent_encoded(audit):
     mod, site = audit
     _page(site, 'q?x')
