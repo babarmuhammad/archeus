@@ -89,7 +89,7 @@ def _ancestry(api, process, core_pid):
             return tuple(names), True, True
         names.append(parent.name.lower().removesuffix('.exe'))
         child, parent_pid = parent, parent.parent_pid
-    return tuple(names), False, not parent_pid
+    return tuple(names), False, bool(names) and not parent_pid
 
 
 DWORD = c.c_uint32
