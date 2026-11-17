@@ -108,9 +108,21 @@ def _json(path):
     return _parse(data)
 
 
+class _Repeated(ValueError):
+    pass
+
+
+def _no_repeats(pairs):
+    if len({k for k, _ in pairs}) != len(pairs):
+        raise _Repeated()
+    return dict(pairs)
+
+
 def _parse(data):
     try:
-        got = json.loads(data.decode('utf-8-sig'), object_pairs_hook=base._unique)
+        got = json.loads(data.decode('utf-8-sig'), object_pairs_hook=_no_repeats)
+    except _Repeated:
+        return None, 'a repeated key: the file is refused whole'
     except (ValueError, RecursionError):
         return None, 'not JSON'
     return (got, None) if isinstance(got, dict) else (None, 'not a JSON object')
