@@ -184,5 +184,6 @@ def stale_by(frame):
     a subject kind with no rule makes nothing stale."""
     subject = _obj(_obj(frame.get('data')).get('subject'))
     kind = subject.get('kind')
-    rx = [_compile(p, subject.get('id') or '') for p in RULES.get(kind, [])] if kind else []
+    rx = [_compile(p, subject.get('id') or '') for p in RULES.get(kind, [])] \
+        if isinstance(kind, str) and kind else []
     return lambda path: any(r.match(path) for r in rx)

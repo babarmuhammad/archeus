@@ -122,9 +122,6 @@ def test_attention_on_an_unreachable_core_is_no_count():
 
 # ── the stream's frames: which reads a frame makes stale ────────────────────
 
-@pytest.mark.xfail(strict=True, reason='sync.py:186-187: a frame whose subject kind is not text '
-                                       'is looked up in RULES as a dict key and raises TypeError '
-                                       'instead of making nothing stale')
 def test_a_frame_whose_subject_kind_is_not_text_makes_nothing_stale():
     stale = sync.stale_by({'data': {'subject': {'kind': ['mission'], 'id': 'msn_1'}}})
     assert stale('/v1/missions/msn_1') is False
