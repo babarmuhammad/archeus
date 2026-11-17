@@ -48,7 +48,9 @@ flowchart LR
 **Candidate retrieval (no model calls):**
 - Lexical: BM25 over `title + body + anchors` of knowledge items and entity summaries. V1 reuses
   the scorer in `claude_sessions/lexical.py` (`bm25`, camelCase/snake_case tokenisation; `recall.py` imports it, and its path
-  hints) behind `infra/search/bm25.py`. FTS5 is DEFERRED (it is an index optimisation, not a
+  hints) behind `infra/search/bm25.py`. A token is a run of Unicode letters and digits after NFKC
+  and casefold, at index and query time alike; an underscore is not a token character, and
+  diacritics are kept, not stripped. FTS5 is DEFERRED (it is an index optimisation, not a
   capability change).
 - Structural: items anchored to the files/modules the task touches (glob match on `anchors`,
   the same idea as today's `.claude/rules` globs), and the task's project/mission links.
