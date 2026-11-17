@@ -712,6 +712,30 @@ def _token_like(label):
     return label.isdigit() and len(label) > 6
 
 
+#: kubectl's global options that take their value as the next word (the others, and every
+#: `--flag=value` form, are one word); a flag not listed here is read as a word of its own
+_KUBECTL_VALUE = ('-n', '--namespace', '--context', '--kubeconfig', '-s', '--server', '--cluster',
+                  '--user', '--token', '--request-timeout')
+
+
+def _subcommand(prog, args):
+    """The subcommand a program's words name: the first word, or for kubectl the first word past
+    its leading global options. Ceiling: a value-taking global option outside _KUBECTL_VALUE
+    makes its value the subcommand, which is then judged as an unknown one (no class)."""
+    if prog != 'kubectl':
+        return args[0].lower() if args else ''
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in _KUBECTL_VALUE:
+            i += 2
+        elif a.startswith('-'):
+            i += 1
+        else:
+            return a.lower()
+    return ''
+
+
 def command(cmd, ctx):
     """A shell command -> (actions, unclassified)."""
     if not cmd.strip():
@@ -761,7 +785,7 @@ def command(cmd, ctx):
     if (name in _PAGERS and any(a.startswith('+') or '!' in a for a in args)) or (
             name == 'man' and any(a.startswith('-P') for a in args)):
         return [_unclassified(prog, argv)], True
-    sub = args[0].lower() if args else ''
+    sub = _subcommand(prog, args)
     if (prog, sub) in DESTROY or (prog == 'rm' and _recursive(args)):
         return [Action(action_class='destructive', target=prog, argv=tv, environment=env,
                        paths=_paths(args, ctx) if prog == 'rm' else None)], False

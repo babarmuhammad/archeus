@@ -53,10 +53,20 @@ def test_grep_path_is_the_judged_base_and_its_glob_filter_does_not_move_it():
     assert [a.paths for a in actions] == [('src',)]
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:759-760 sub is args[0], so a global option '
-                   'before the subcommand hides `delete`: kubectl runs as exec, not destructive')
-def test_kubectl_global_option_before_delete_is_destructive():
-    actions, _ = canon('Bash', {'command': 'kubectl --namespace prod delete pod web'})
+@pytest.mark.parametrize('flagged,bare', [
+    ('kubectl --namespace prod delete pod web', 'kubectl delete pod web'),
+    ('kubectl -n prod delete pod web', 'kubectl delete pod web'),
+    ('kubectl --namespace=prod delete pod web', 'kubectl delete pod web'),
+    ('kubectl --context x -n prod apply -f a.yaml', 'kubectl apply -f a.yaml'),
+    ('kubectl -n prod get pods', 'kubectl get pods')])
+def test_kubectl_leading_global_options_do_not_change_the_class(flagged, bare):
+    got, _ = canon('Bash', {'command': flagged})
+    want, _ = canon('Bash', {'command': bare})
+    assert [a.action_class for a in got] == [a.action_class for a in want]
+
+
+def test_kubectl_delete_behind_a_global_option_is_destructive():
+    actions, _ = canon('Bash', {'command': 'kubectl -n prod delete pod web'})
     assert [a.action_class for a in actions] == ['destructive']
 
 
