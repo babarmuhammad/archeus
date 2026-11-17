@@ -54,3 +54,13 @@ def test_a_call_that_never_spawned_with_no_figures_counts_as_no_call():
     calls.end_call(tx, actor='actor-1', route_decision_id=RD,
                    outcome={'state': 'failed'}, usage=None, spawned=False)
     assert tx.inserted == []
+
+
+def test_a_call_that_never_spawned_with_an_empty_usage_block_is_still_no_call():
+    tx = _Tx()
+    calls.end_call(tx, actor='actor-1', route_decision_id=RD,
+                   outcome={'state': 'gated'}, usage={}, spawned=False)
+    calls.end_call(tx, actor='actor-1', route_decision_id=RD,
+                   outcome={'state': 'unavailable'},
+                   usage={'tokens_in': None, 'tokens_out': None}, spawned=False)
+    assert tx.inserted == []
