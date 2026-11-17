@@ -1965,6 +1965,7 @@ class Automation(Entity):
     _ID = 'automation'
     _STATE = ('state', 'automation')
     _TEXT = ('name',)
+    _ONE_LINE = ('name',)
     _MIN1 = ('max_depth', 'rate_limit')
     _NONNEG = ('armed_seq',)
     _REFS = {'principal_id': 'principal'}
