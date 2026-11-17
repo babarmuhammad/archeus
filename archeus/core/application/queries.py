@@ -215,7 +215,7 @@ def search(conn, needle, limit=SEARCH_LIMIT):
     n = needle.casefold()
 
     def hits(cls, text, keys):
-        got = (view(r) for r in rows.where(conn, cls) if n in getattr(r.entity, text).casefold())
+        got = (view(r) for r in rows.listed(conn, cls) if n in getattr(r.entity, text).casefold())
         return [{k: v[k] for k in keys} for v in got][:max(limit, 0)]
     # ponytail: a scan of three tables in Python; an FTS index when titles reach the tens of thousands
     return {'missions': hits(entities.Mission, 'title', ('id', 'title', 'state', 'version')),
