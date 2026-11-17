@@ -377,6 +377,7 @@ def spawn_detached(argv, *, cwd=None, env=None, log=None, stdin_path=None, hidde
     *stdin_path* is a file the child reads as its stdin (a headless `claude -p`
     takes its prompt there). Default: no stdin, as before.
     """
+    # A plain exe gets its argv without cmd.exe parsing, so metacharacters do nothing there.
     if WINDOWS and _cmd_unsafe(argv):
         return None, _CMD_REFUSED
     source = subprocess.DEVNULL
