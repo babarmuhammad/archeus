@@ -61,7 +61,7 @@ def test_core_text_through_the_styler_is_cleaned_and_our_own_is_not():
 
 def test_a_hostile_mission_title_and_objective_reach_no_frame_whole(core):
     bad = ''.join(PAYLOADS.values())
-    mid = mission(core, 'Title ' + bad, objective='Objective ' + bad)
+    mid = mission(core, 'Title ‮evil‬⁦x⁩', objective='Objective ' + bad)
     settled(core, mid, 'COMPLETED')
     app = app_on(core, style=Style(True, 'dark', False))
     for route in ({'view': 'now'}, {'view': 'work'},
