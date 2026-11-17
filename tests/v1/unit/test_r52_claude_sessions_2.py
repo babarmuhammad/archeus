@@ -2,8 +2,6 @@
 global CLAUDE.md MCP section writer) and system_prompt.py (the merged system prompt).
 
 Strict xfails name the source line they fail on:
-  claude_md.py:202  _STRAY_STOP matches only LF blank lines, so a stray START in a
-                    CRLF file runs to end of file and takes the prose after it
   mcp.py:209        the MCP block is spliced in with LF line ends into a CRLF file
   system_prompt.py  a non-UTF-8 prompt file is read with errors='ignore', which
                     drops its accented bytes silently
@@ -28,7 +26,6 @@ def _section(body):
     return f"{MS}\n## Project memory\n{body}\n{ME}\n"
 
 
-@pytest.mark.xfail(strict=True, reason='claude_md.py:202 _STRAY_STOP matches only LF blank lines, so a CRLF stray runs to EOF')
 def test_a_stray_start_stops_at_a_crlf_blank_line_and_keeps_the_prose_after_it():
     text = 'keep\r\n' + MS + '\r\necho\r\n\r\nuser prose\r\n'
     assert cm._drop_blocks(text, MS, ME) == 'keep\r\nuser prose\r\n'
