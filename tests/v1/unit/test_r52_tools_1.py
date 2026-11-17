@@ -80,9 +80,6 @@ def _check_html(tmp_path, ld, types=('Person',)):
     return problems
 
 
-@pytest.mark.xfail(strict=True, reason='tools/check_site_seo.py:137, a JSON-LD block that is '
-                   'a bare number is valid JSON but makes `for node in nodes` raise TypeError, '
-                   'so the checker crashes instead of reporting the block')
 def test_a_jsonld_block_that_is_a_number_is_reported_not_a_crash(tmp_path):
     problems = _check_html(tmp_path, '5')
     assert any('JSON-LD is missing Person' in p for p in problems)
