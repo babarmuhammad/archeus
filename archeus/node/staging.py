@@ -197,7 +197,8 @@ def _tree(top):
     with open(os.path.join(top, MANIFEST), 'rb') as f:
         raw = f.read()
     try:
-        listed = {rel: [size, sha] for rel, size, sha in json.loads(raw)['files']}
+        listed = {rel: [size, sha] for rel, size, sha in json.loads(
+            raw, object_pairs_hook=jsonstrict.no_repeated_keys)['files']}
     except (ValueError, KeyError, TypeError) as err:
         raise StageError('an unreadable manifest in %s: %s' % (top, err)) from err
     if listed != found:

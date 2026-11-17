@@ -31,8 +31,6 @@ def test_a_pinned_package_with_a_repeated_key_is_refused(tmp_path):
         staging.verify_mxc(str(root), pins=pins)
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/staging.py:198 the staged manifest "
-                   "is read with json.loads, so a repeated top-level 'files' keeps its last value")
 def test_a_stage_manifest_with_a_repeated_files_key_is_refused(tmp_path):
     top = tmp_path / 'stage'
     top.mkdir()
