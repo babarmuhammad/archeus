@@ -17,21 +17,23 @@ def tokens_estimate(text):
     return max(1, len(text or '') // 4)
 
 
-_WORD = re.compile(r'[a-z0-9]+')
+_WORD = re.compile(r'[^\W_]+')
 _CAMEL = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 
 
 def _lower(s):
-    # Capital dotted I lowers to i + U+0307; the mark would split the word.
-    return ''.join(c for c in s.lower() if unicodedata.category(c) != 'Mn')
+    # Capital dotted I casefolds to i + U+0307, which would split the word: map it to I
+    # first. No other folding: diacritics stay in their words.
+    return unicodedata.normalize('NFKC', s).replace('İ', 'I').casefold()
 
 
 def tokenize(s):
     """Word set incl. camelCase/snake_case splits: 'UserPromptHook' →
-    {userprompthook, user, prompt, hook}."""
+    {userprompthook, user, prompt, hook}. Words are runs of Unicode letters and
+    digits, after NFKC and casefold, at index and query time alike."""
     if not s:
         return set()
-    s = unicodedata.normalize('NFC', s).replace('​', ' ')
+    s = unicodedata.normalize('NFKC', s).replace('​', ' ')
     s = ''.join(c for c in s if unicodedata.category(c) != 'Cf')
     out = set(_WORD.findall(_lower(s)))
     for part in _CAMEL.sub(' ', s).replace('_', ' ').split():
