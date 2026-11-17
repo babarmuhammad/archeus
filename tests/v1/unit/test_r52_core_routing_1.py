@@ -8,15 +8,10 @@ from archeus.core.routing import router as R
 from archeus.core.routing import usage
 
 
-@pytest.mark.xfail(strict=True, reason='router.py:89 worst: a window whose reading is None makes '
-                                       '`v >= 0` raise TypeError inside the routing transaction, '
-                                       'instead of reading as unknown')
 def test_a_window_with_no_reading_is_unknown_and_does_not_raise():
     assert R.worst({'windows': {'5h': None}}) is None
 
 
-@pytest.mark.xfail(strict=True, reason='router.py:89 worst: a window whose reading is text makes '
-                                       '`v >= 0` raise TypeError, instead of reading as unknown')
 def test_a_window_whose_reading_is_text_is_unknown_and_does_not_raise():
     assert R.worst({'windows': {'5h': 'high'}}) is None
 
