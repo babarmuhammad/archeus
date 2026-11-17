@@ -137,7 +137,7 @@ def listed(conn, cls, **eq):
     for r in _select(conn, cls, eq):
         try:
             out.append(decode(cls, r))
-        except (ValueError, IndexError, KeyError) as err:
+        except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:
             log.warning('skipped an unreadable %s row %s: %s', table(cls), r['id'], err)
     return out
 
