@@ -2,8 +2,6 @@
 marketplace and installed-plugin JSON readers) and render.py (sanitising and width
 helpers for transcript and frame text).
 
-Strict xfail names the source line it fails on:
-
 Every other probe is a branch no existing test names. No process is started and
 every file lives under tmp_path.
 """
@@ -33,7 +31,7 @@ def _put_manifest(root, text):
 def test_a_boolean_schema_version_is_refused_not_migrated_as_current(tmp_path, flag):
     _put_manifest(tmp_path, '{"schema_version": %s, "safe_to_launch": true}' % flag)
     got = workspace.load_manifest(str(tmp_path))
-    assert got.get('_corrupt') or got.get('_newer')
+    assert got['_corrupt'] is True
 
 
 def test_a_manifest_that_vanishes_after_the_listing_is_flagged_unreadable(tmp_path, monkeypatch):
