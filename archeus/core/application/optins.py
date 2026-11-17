@@ -52,6 +52,8 @@ def set_opt_in(tx, *, actor, owner_id, kind, name, opted_in, expected_version=No
     if digest is not None and not pinned:
         raise ValueError('only a project MCP opt-in pins a digest')
     row = _find(tx, owner, owner_id, kind, name)
+    if row is not None and row.entity.opted_in and opted_in and pinned and digest is None:
+        digest = row.entity.digest      # a re-save that names no digest keeps the approved one
     if row is None:
         if not opted_in:
             entities.OptIn(id=ids.new_id('opt_in'), kind=kind, name=name, opted_in=False,

@@ -25,12 +25,6 @@ def user(db):
     return principal(db, 'user_device')
 
 
-@pytest.mark.xfail(strict=True, reason="optins.py:63-67 set_opt_in: a re-save of an opted-in "
-                                       "pinned project MCP opt-in without a digest writes "
-                                       "digest None (fields built from the default), which "
-                                       "erases the pin that pins() reads; effective() still "
-                                       "counts the server. Security gate: changing it refuses "
-                                       "or keeps the pin, both change what is allowed.")
 def test_a_pinned_project_mcp_opt_in_resaved_without_its_digest_keeps_the_pin(db, user):
     pid = project(db, user)
     opt(db, user, pid, 'mcp', 'gh', True, digest=DIGEST)
@@ -40,3 +34,11 @@ def test_a_pinned_project_mcp_opt_in_resaved_without_its_digest_keeps_the_pin(db
         return                      # refusing the request is also a correct answer
     (row,) = opt_rows(db, kind='mcp', name='gh')
     assert row.entity.digest == DIGEST
+
+
+def test_a_re_save_naming_a_new_digest_replaces_the_pin(db, user):
+    pid = project(db, user)
+    opt(db, user, pid, 'mcp', 'gh', True, digest=DIGEST)
+    opt(db, user, pid, 'mcp', 'gh', True, digest='b' * 64)
+    (row,) = opt_rows(db, kind='mcp', name='gh')
+    assert row.entity.digest == 'b' * 64
