@@ -133,9 +133,6 @@ def test_an_isolation_record_that_is_valid_is_read_with_its_pid(tmp_path, monkey
     assert auth.record(execution_id).pid == 4242
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/isolation.py:762 record() reads the "
-                   "isolation record with json.load, which keeps the last of two equal keys; the "
-                   "pid it returns is then the one _process_state checks against the OS")
 def test_an_isolation_record_that_repeats_its_pid_is_not_trusted(tmp_path, monkeypatch):
     auth = _isolation_authority(tmp_path, monkeypatch)
     execution_id = ids.new_id('execution')
