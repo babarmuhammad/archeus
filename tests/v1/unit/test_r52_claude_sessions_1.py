@@ -2,7 +2,6 @@
 config-dir and account selection in claude_sessions/config.py and accounts.py.
 
 Strict xfails name the source line they fail on:
-  config.py:914-915 a whitespace-only claude_config_dir setting is used as the dir
   accounts.py:43    a roster entry whose dir is whitespace is listed as an account
 
 Everything else is a pinned branch that no existing test names. No socket is opened,
@@ -91,7 +90,6 @@ def test_a_bearer_scheme_in_lowercase_is_accepted_as_rfc_9110_requires():
     assert ok is True
 
 
-@pytest.mark.xfail(strict=True, reason='config.py:914-915 the setting is not stripped, so a blank value is used as the config dir (the env value is stripped at :913)')
 def test_a_whitespace_only_config_dir_setting_falls_back_to_the_default(monkeypatch):
     monkeypatch.setattr(_c, 'load_settings', lambda: {'claude_config_dir': '   '})
     assert _c.get_config_dir() == os.path.join(_c._USERPROFILE, '.claude')
