@@ -289,10 +289,11 @@ class Passes:
         found = ['Review finding (%s): %s' % (
                      f, _one_line(scrub_text(redact(x), homes)[:FINDING_CHARS]))
                  for r in reviews for f in FINDING_LISTS for x in getattr(r, f)][:FINDINGS_MAX]
-        lines = ['Mission: %s' % m.title, 'Objective: %s' % m.objective,
+        lines = ['Mission: %s' % _one_line(m.title), 'Objective: %s' % _one_line(m.objective),
                  'Ended as: %s' % m.state]
-        lines += ['Plan v%d: %s' % (p.plan_version, p.summary) for p in plans]
-        lines += ['Attempt %d: %s' % (e.attempt, e.exit_reason or e.state) for e in execs]
+        lines += ['Plan v%d: %s' % (p.plan_version, _one_line(p.summary)) for p in plans]
+        lines += ['Attempt %d: %s' % (e.attempt, _one_line(e.exit_reason or e.state))
+                  for e in execs]
         lines += ['Verification: %s' % v.state for v in verif]
         lines += ['Review: %s' % r.state for r in reviews] + found
         c = self.calls.run(purpose='lesson', source={'kind': 'mission', 'id': m.id},

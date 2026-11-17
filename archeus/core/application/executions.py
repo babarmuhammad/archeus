@@ -390,10 +390,7 @@ def record_process(tx, *, actor, execution_id, pid, create_time, process_seq):
                                        'a process can only start from INTENT or a halt')
     if trigger == 'resume_approved':
         # the manager read the approval in an earlier transaction; it may be decided since
-        a = _approval(tx.conn, e)
-        if a is None or a.state not in ('APPROVED', 'CONSUMED') or (
-                a.expires_at is not None
-                and instants.instant(a.expires_at) <= instants.instant(tx.now)):
+        if not _granted(_approval(tx.conn, e), tx.now):
             raise lifecycle.IllegalTrigger('execution', e.state, 'record_process',
                                            'its approval is no longer granted')
     e = _fire(tx, e.id, trigger, actor, 'process %d started (pid %d)' % (process_seq, pid),
@@ -954,6 +951,12 @@ def _approval(conn, e):
     return got[-1] if got else None
 
 
+def _granted(a, at):
+    """Whether the approval *a* still grants its action at the ISO instant *at*."""
+    return (a is not None and a.state in ('APPROVED', 'CONSUMED')
+            and (a.expires_at is None or instants.instant(a.expires_at) > instants.instant(at)))
+
+
 def waiting_approval(conn, e):
     """The action approval an AWAITING_APPROVAL execution waits on, or None."""
     return _approval(conn, e)
@@ -1197,6 +1200,9 @@ def resume_checked(tx, *, actor, policy, missions, router, execution_id, now):
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     m = lifecycle.load(tx, entities.Mission, e.mission_id).entity
     why = binding(tx.conn, e)
+    if why is None and e.state == 'AWAITING_APPROVAL' and not _granted(_approval(tx.conn, e),
+                                                                       _now_iso()):
+        why = 'its approval is no longer granted'
     if why is None:
         plan = lifecycle.load(tx, entities.Plan, e.plan_id).entity
         t = lifecycle.load(tx, entities.Task, e.task_id).entity
