@@ -147,7 +147,7 @@ class Engine:
         """Does the mission have a process running, or an execution about to?"""
         with self.db.read() as r:
             return any(x.entity.state in ('INTENT', 'STARTING', 'RUNNING', 'PAUSING',
-                                          'STOPPING')
+                                          'STOPPING', 'HANDING_OFF')
                        for x in rows.where(r, entities.Execution, mission_id=mission_id))
 
     def step(self, mission_id):
