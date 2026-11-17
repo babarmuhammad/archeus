@@ -60,9 +60,13 @@ class Rows:
         return [r for r in self.tables.get(cls, ())
                 if all(getattr(r.entity, k, object()) == v for k, v in eq.items())]
 
+    def listed(self, conn, cls, **eq):
+        return self.where(conn, cls, **eq)
+
     def install(self, monkeypatch):
         monkeypatch.setattr(queries.rows, 'get', self.get)
         monkeypatch.setattr(queries.rows, 'where', self.where)
+        monkeypatch.setattr(queries.rows, 'listed', self.listed)
         return self
 
 
