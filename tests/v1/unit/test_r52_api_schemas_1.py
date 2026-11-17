@@ -115,8 +115,6 @@ def test_a_typeless_object_schema_still_refuses_a_lone_surrogate_inside_it():
     shapes.validate(None, {'type': 'object', 'nullable': True})
 
 
-@pytest.mark.xfail(strict=True, reason="routes.py consolidate_knowledge: "
-                                       "b.get('max_items') or 20 turns an explicit 0 into 20")
 def test_a_consolidation_of_zero_items_is_forwarded_for_the_domain_to_refuse():
     seen = {}
 
@@ -126,3 +124,16 @@ def test_a_consolidation_of_zero_items_is_forwarded_for_the_domain_to_refuse():
     req = SimpleNamespace(body={'project_id': 'prj_1', 'max_items': 0}, run=run)
     routes.consolidate_knowledge(req)
     assert seen['max_items'] == 0
+
+
+@pytest.mark.parametrize('body,want', [({'project_id': 'prj_1'}, 20),
+                                       ({'project_id': 'prj_1', 'max_items': None}, 20),
+                                       ({'project_id': 'prj_1', 'max_items': 7}, 7)])
+def test_a_missing_or_null_consolidation_size_takes_the_default_of_twenty(body, want):
+    seen = {}
+
+    def run(fn, kw, **_):
+        seen.update(kw)
+        return {'seq': 1}
+    routes.consolidate_knowledge(SimpleNamespace(body=body, run=run))
+    assert seen['max_items'] == want

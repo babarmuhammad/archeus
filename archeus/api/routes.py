@@ -497,7 +497,8 @@ def consolidate_knowledge(req):
     the knowledge worker answers it, capped per day, with CANDIDATEs only."""
     b = req.body
     return 200, req.run(knowledge.request_consolidation, {
-        'project_id': b['project_id'], 'max_items': b.get('max_items') or 20})
+        'project_id': b['project_id'],
+        'max_items': 20 if b.get('max_items') is None else b['max_items']})
 
 
 def record_feedback(req):
