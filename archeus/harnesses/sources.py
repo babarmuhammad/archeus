@@ -110,7 +110,7 @@ def _json(path):
 
 def _parse(data):
     try:
-        got = json.loads(data.decode('utf-8-sig'))
+        got = json.loads(data.decode('utf-8-sig'), object_pairs_hook=base._unique)
     except (ValueError, RecursionError):
         return None, 'not JSON'
     return (got, None) if isinstance(got, dict) else (None, 'not a JSON object')
