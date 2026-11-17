@@ -341,9 +341,18 @@ def _mcp(command, args):
 
 def test_a_line_of_repeated_curl_is_linted_in_linear_time():
     import time
-    t = time.monotonic()
-    skillscan.lint(('curl ' * 80000)[:skillscan._MAX_BYTES])
-    assert time.monotonic() - t < 5
+
+    def best(text):
+        skillscan.lint(text)
+        runs = []
+        for _ in range(3):
+            t = time.perf_counter()
+            skillscan.lint(text)
+            runs.append(time.perf_counter() - t)
+        return min(runs)
+    text = ('curl ' * 80000)[:skillscan._MAX_BYTES]
+    small, big = best(text[:skillscan._MAX_BYTES // 4]), best(text)
+    assert big < 8 * max(small, 0.005), '%.3fs for a quarter, %.3fs for the cap' % (small, big)
 
 
 def test_a_generated_agent_is_linted_only_up_to_the_byte_cap(tmp_path, monkeypatch):
