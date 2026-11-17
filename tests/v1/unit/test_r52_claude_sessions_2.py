@@ -2,7 +2,6 @@
 global CLAUDE.md MCP section writer) and system_prompt.py (the merged system prompt).
 
 Strict xfails name the source line they fail on:
-  mcp.py:209        the MCP block is spliced in with LF line ends into a CRLF file
   system_prompt.py  a non-UTF-8 prompt file is read with errors='ignore', which
                     drops its accented bytes silently
 
@@ -50,7 +49,6 @@ def test_an_unclosed_start_stays_as_prose_and_a_fresh_block_follows_it(tmp_path)
     assert 'fresh' in new[new.index(MS, new.index('prose')):]
 
 
-@pytest.mark.xfail(strict=True, reason='mcp.py:209 the replaced block is built with LF line ends and spliced into a CRLF file')
 def test_the_mcp_block_in_a_crlf_global_file_uses_crlf_throughout(tmp_path):
     home = tmp_path / 'home'
     home.mkdir()
