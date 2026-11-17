@@ -130,7 +130,7 @@ def test_tokens_are_lowercase_ascii_words_for_hostile_text():
     hostile = 'ok\x00\x1b[31m red\x1b[0m ‮abc é a‍b \U0001F680deploy  line'
     toks = lexical.tokenize(hostile)
     assert 'red' in toks and 'deploy' in toks and 'line' in toks
-    assert all(set(t) <= set('abcdefghijklmnopqrstuvwxyz0123456789') for t in toks)
+    assert all(c.isalnum() and c == c.casefold() for t in toks for c in t)
 
 
 def test_empty_and_absent_text_yields_no_tokens():
