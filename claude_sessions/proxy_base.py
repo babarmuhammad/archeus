@@ -323,7 +323,7 @@ def guard(handler, key, marker_path, label):
         if any(handler.headers.get_all(h) or []):
             return deny(handler, label, 'browser-originated request')
     key = (key or '').strip()
-    if key and handler.path != marker_path:
+    if key and not (handler.path == marker_path and handler.command == 'GET'):
         got = (handler.headers.get('x-api-key')
                or (handler.headers.get('Authorization') or '').removeprefix('Bearer ')
                or '').strip()

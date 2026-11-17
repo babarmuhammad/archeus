@@ -83,6 +83,7 @@ class FakeHandler:
     def __init__(self, headers=None, path='/v1/messages'):
         self.headers = _Headers(headers or {})
         self.path = path
+        self.command = 'GET'
         self.server = types.SimpleNamespace(server_address=('127.0.0.1', PORT))
         self.code = None
         self.out = b''

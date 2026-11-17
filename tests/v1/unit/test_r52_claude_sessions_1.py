@@ -2,8 +2,6 @@
 config-dir and account selection in claude_sessions/config.py and accounts.py.
 
 Strict xfails name the source line they fail on:
-  proxy_base.py:326  guard exempts the readiness path from the key check for every
-                     method, so a keyless POST there reaches passthrough with the key
   proxy_base.py:328  the bearer scheme is matched case-sensitively, so "bearer" is refused
   config.py:914-915 a whitespace-only claude_config_dir setting is used as the dir
   accounts.py:43    a roster entry whose dir is whitespace is listed as an account
@@ -83,7 +81,6 @@ def test_a_claim_started_far_in_the_future_is_taken_over_once_its_pid_is_dead(mo
     assert d.claim_spawn(PORT) is True
 
 
-@pytest.mark.xfail(strict=True, reason='proxy_base.py:326 the key check is skipped for the readiness path on every method, so a keyless POST is forwarded with the profile key (failover.py:270-273)')
 def test_a_keyless_post_to_the_readiness_path_is_refused_not_forwarded_with_the_key():
     ok, req = _guard([('Host', GOOD_HOST)], key='k', path=MARKER, command='POST')
     assert ok is False
