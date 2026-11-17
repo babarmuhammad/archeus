@@ -261,8 +261,9 @@ def _as_tasks(tasks, input_edges=False):
     for t in tasks:
         deps = tuple(t.get('depends_on') or ())
         if input_edges:
-            deps += tuple(x['from_task'] for x in t.get('inputs') or ()
-                          if x.get('from_task') in labels and x['from_task'] != t['id'])
+            deps = tuple(dict.fromkeys(deps + tuple(
+                x['from_task'] for x in t.get('inputs') or ()
+                if x.get('from_task') in labels and x['from_task'] != t['id'])))
         out.append(dict(t, key=t['id'], depends_on=deps, estimate=t.get('estimate', 1)))
     return out
 
@@ -276,7 +277,7 @@ def resolve(parsed, facts):
 
     def handle(h):
         return h if h is None or not _world(facts[h]) else ref(h)
-    ordered = validate.order(_as_tasks(parsed['tasks']))
+    ordered = validate.order(_as_tasks(parsed['tasks'], input_edges=True))
     key = {t['id']: 't%d' % i for i, t in enumerate(ordered, 1)}
     tasks = []
     for t in ordered:

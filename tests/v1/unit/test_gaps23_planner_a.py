@@ -95,3 +95,18 @@ def test_a_success_criterion_with_no_origin_is_rendered_as_explicit():
                          success_criteria=({'text': 'it works', 'check': 'automatic'},))
     text = planner.prompt(m, [])
     assert 'Success criterion (automatic, explicit): it works' in text
+
+
+def test_an_input_edge_orders_the_producer_first_and_is_emitted_as_a_dependency():
+    """planner.resolve ordered and emitted only the model's own depends_on, so a
+    consumer listed before its producer kept its place and was stored with no edge."""
+    parsed = {'summary': 's', 'tasks': [
+        pt('t2', serves=['r1'], inputs=[{'from_task': 't1', 'what': 'the build'}]),
+        pt('t1', serves=['r1'])]}
+    assert planner.check(parsed, FACTS) == []
+    spec, _, _ = planner.resolve(parsed, FACTS)
+    by_title = {t['title']: t for t in spec['tasks']}
+    assert by_title['T t1']['key'] == 't1'
+    assert by_title['T t2']['key'] == 't2'
+    assert by_title['T t2']['depends_on'] == ['t1']
+    assert by_title['T t2']['inputs'] == [{'what': 'the build', 'from_task': 't1'}]
