@@ -42,8 +42,6 @@ def test_a_stage_manifest_with_a_repeated_files_key_is_refused(tmp_path):
         staging._tree(str(top))
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/local.py:1545 the pin record is "
-                   "compared with json.load, which keeps the last of two equal keys")
 def test_a_pin_record_with_a_repeated_key_is_not_the_one_core_sealed(tmp_path, monkeypatch):
     store = tmp_path / 'store'
     store.mkdir()
