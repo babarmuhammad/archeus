@@ -161,6 +161,14 @@ def test_a_legacy_component_with_a_trailing_space_is_refused(tmp_path):
     assert outcome[0] == 'raised' and 'legacy' in outcome[1]
 
 
+def test_a_trailing_space_is_no_alias_for_the_legacy_directory_on_posix(tmp_path):
+    """The trailing-space rule is Windows naming. On POSIX '.archeus ' is a directory
+    of its own, so a home inside it is valid, not a legacy one."""
+    spelled = os.path.join(str(tmp_path), '.archeus ', 'v1')
+    got = paths.archeus_home(_env(tmp_path, ARCHEUS_HOME=spelled), 'linux')
+    assert got == os.path.abspath(spelled)
+
+
 @pytest.mark.parametrize('plat,key', [('linux', 'HOME'), ('win32', 'USERPROFILE')],
                          ids=['linux-home', 'windows-userprofile'])
 def test_a_relative_home_fallback_is_refused_not_bound_to_the_cwd(plat, key):
