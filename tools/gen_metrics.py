@@ -143,7 +143,7 @@ def repo_facts():
 def _read(rel):
     # join returns an absolute second argument unchanged, so a caller may pass
     # either a repo-relative name or a full path out of os.walk.
-    with open(os.path.join(ROOT, rel), encoding='utf-8', errors='ignore') as f:
+    with open(os.path.join(ROOT, rel), encoding='utf-8-sig', errors='ignore') as f:
         return f.read()
 
 

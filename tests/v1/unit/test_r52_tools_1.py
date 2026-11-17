@@ -182,9 +182,6 @@ def _put(root, rel, data):
     path.write_bytes(data)
 
 
-@pytest.mark.xfail(strict=True, reason='tools/gen_metrics.py:109, a byte-order mark before the '
-                   'version line hides it from the ^version regex, so repo_facts raises '
-                   'AttributeError on a pyproject.toml that a Windows editor saved with a BOM')
 def test_a_pyproject_saved_with_a_byte_order_mark_still_gives_its_version(repo):
     _put(repo, 'pyproject.toml', b'\xef\xbb\xbfversion = "9.9.9"\n')
     assert metrics.repo_facts()['version'] == '9.9.9'
