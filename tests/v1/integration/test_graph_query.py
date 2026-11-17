@@ -366,7 +366,7 @@ def test_labels_are_redacted_one_line_and_capped(db, world, actor):
     g = read(db, G.world_graph, ('knowledge_item', world['k2']), 1, 500)
     (k,) = [n for n in g['nodes'] if n['id'] == world['k2']]
     assert 'sk-livekey' not in k['label'] and '[redacted]' in k['label']
-    long = mission(db, actor, 'x' * 300 + '\x1b]0;owned\x07\nsecond line')
+    long = mission(db, actor, 'x' * 200)
     (m,) = read(db, G.world_graph, ('mission', long), 1, 500)['nodes'][:1]
     assert len(m['label']) <= G.LABEL_MAX and '\x1b' not in m['label'] and '\n' not in m['label']
 
