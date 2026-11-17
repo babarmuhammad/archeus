@@ -56,9 +56,6 @@ def test_a_task_key_numbered_with_another_scripts_digits_still_orders_by_value()
 @pytest.mark.parametrize('v', ['ㅤ', '⠀', 'ﾠ', 'ᅟᅠ', 'ㅤ ㅤ'],
                          ids=['hangul-filler', 'braille-blank', 'halfwidth-filler',
                               'choseong-jungseong', 'two-fillers'])
-@pytest.mark.xfail(strict=True, reason="brain/intent.py:198-200 blank() strips only Cc and Cf, "
-                                       "so the filler characters conversation.py and missions/"
-                                       "intent.py refuse in a user turn pass as a title")
 def test_a_title_or_objective_of_blank_fillers_is_refused_like_a_blank_one(v):
     got = brain.check(_ok(title=v, objective=v), FACTS)
     assert sorted(got) == ['new_work has a title', 'new_work states its objective'], (v, got)
