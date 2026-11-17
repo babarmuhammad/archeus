@@ -189,7 +189,9 @@ def _paths():
     for dirpath, _dirs, files in os.walk(SITE):
         if 'index.html' in files:
             rel = os.path.relpath(dirpath, SITE).replace(os.sep, '/')
-            out.append('/' if rel == '.' else '/%s/' % rel)
+            import urllib.parse
+            out.append('/' if rel == '.' else '/%s/' % '/'.join(
+                urllib.parse.quote(part) for part in rel.split('/')))
     return sorted(out)
 
 
