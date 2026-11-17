@@ -158,8 +158,6 @@ def test_r51_a_message_listing_skips_the_unreadable_row_and_logs_its_id(db, capl
     assert bad.id in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason='queries.py:218 search() scans every row of each table with '
-                   'rows.where, so one unreadable knowledge item turns the command bar answer into a 500')
 def test_r51_a_search_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
     """Decision 13 on the command bar's search: the listing answers with its valid hits."""
     good = _item('alpha plan')
