@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from archeus.core.world.worker import World
 from archeus.infra.db import Database
 from archeus.infra.eventlog import consumers, outbox, retention
 from archeus.infra.eventlog.outbox import CursorExpired
@@ -105,7 +106,7 @@ def test_retention_removes_a_prefix_and_never_passes_a_consumer(db, new_mission)
     for _ in range(5):
         new_mission()
     consumers.deliver(db, 'slow', lambda e: 'ok', limit=2)      # cursor at 2
-    got = db.writer.execute(retention.prune, {'now': _later(365)})
+    got = db.writer.execute(retention.prune, {'now': _later(1), 'keep_days': 0})
     assert got['through'] == 2
     assert [e.seq for e in _after(db, 2)] == [3, 4, 5]
     assert consumers.deliver(db, 'slow', lambda e: 'ok') == 3
@@ -117,6 +118,39 @@ def test_retention_keeps_what_is_inside_the_window_and_expires_old_keys(db, new_
     assert got == {'events': 0, 'through': 0, 'idempotency_keys': 0}
     got = db.writer.execute(retention.prune, {'now': _later(2), 'keep_days': 180})
     assert got['events'] == 0 and got['idempotency_keys'] == 1
+
+
+def _age_cursor(tx, *, name, at):
+    tx.execute('UPDATE consumer_cursors SET updated_at = ? WHERE name = ?', (at, name))
+
+
+def test_a_consumer_idle_for_thirty_days_stops_holding_retention(db, new_mission):
+    for _ in range(3):
+        new_mission()
+    consumers.deliver(db, 'retired', lambda e: 'ok', limit=1)
+    consumers.deliver(db, 'live', lambda e: 'ok')
+    stale = datetime.now(timezone.utc) - timedelta(days=31)
+    db.writer.execute(_age_cursor, {'name': 'retired',
+                                    'at': stale.isoformat(timespec='milliseconds')
+                                    .replace('+00:00', 'Z')})
+    got = db.writer.execute(retention.prune, {'keep_days': 0})
+    assert got['through'] == _head(db)
+
+
+def test_core_prunes_at_start_and_then_once_a_day(db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(retention, 'prune', lambda tx, **kw: calls.append(kw) or {})
+    clock = [1000.0]
+    world = World(db, actor=None, clock=lambda: clock[0])
+    world.retain()
+    world.retain()
+    assert len(calls) == 1
+    clock[0] += 86399
+    world.retain()
+    assert len(calls) == 1
+    clock[0] += 1
+    world.retain()
+    assert len(calls) == 2
 
 
 # ── consumers ──
