@@ -115,11 +115,14 @@ def test_an_action_class_outside_the_table_is_refused_before_any_rule_is_read():
         engine.evaluate_item(Action(action_class='no_such_class', target='t'), _ctx())
 
 
-@pytest.mark.xfail(strict=True, reason="rules.py:158-161 _relative reads '.. ' (trailing space) "
-                                       "as a plain segment; Win32 resolves it as '..' and leaves "
-                                       "the base")
-def test_a_traversal_segment_with_a_trailing_space_is_not_inside_the_workspace():
-    assert R.inside('a/.. /secret', 'a/**') is False
+@pytest.mark.parametrize('segment', ['..', '.. ', '..  ', '.. .'])
+def test_a_parent_step_in_any_windows_spelling_is_not_inside_the_base(segment):
+    assert R.inside('a/%s/secret' % segment, 'a/**') is False
+    assert R.inside('a/%s' % segment, '@workspace/**') is False
+
+
+def test_a_single_dot_segment_stays_inside_its_base():
+    assert R.inside('a/./secret', 'a/**') is True
 
 
 @pytest.mark.parametrize('checks,want', [
