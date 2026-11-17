@@ -319,6 +319,10 @@ def guard(handler, key, marker_path, label):
     if len(hosts) > 1 or host not in ('127.0.0.1:%d' % port, 'localhost:%d' % port,
                                       '[::1]:%d' % port):
         return deny(handler, label, 'bad host')
+    if not handler.path.startswith('/'):
+        # an absolute or authority-form target is forwarded as the path, and a proxy
+        # upstream would route it to the host it names, not to the configured one
+        return deny(handler, label, 'bad request target')
     for h in ('Origin', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Referer'):
         if any(handler.headers.get_all(h) or []):
             return deny(handler, label, 'browser-originated request')
