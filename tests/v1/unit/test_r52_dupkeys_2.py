@@ -6,10 +6,14 @@ an approver or a hash judged; each refusal here must be a StoreError, a PinError
 ValueError. Strict xfail until the site's commit flips it."""
 
 import hashlib
+import json
+import os
+from types import SimpleNamespace
 
 import pytest
 
 from archeus.core.domain import ids
+from archeus.node import isolation as iso
 from archeus.node import local, mxc_ledger, staging
 
 EID = ids.new_id('execution')
@@ -94,3 +98,77 @@ def test_an_unrepeated_manifest_and_package_still_pass(tmp_path):
     raw = b'{"files": [["a.txt", 3, "' + _sha(b'abc').encode() + b'"]]}'
     (top / staging.MANIFEST).write_bytes(raw)
     assert staging._tree(str(top)) == _sha(raw)
+
+
+class _IsolationBoundary:
+    def available(self):
+        return True
+
+    def derive_sid(self, execution_id):
+        return 'S-1-15-2-' + str(len(execution_id))
+
+
+def _isolation_record(execution_id, **over):
+    d = {'execution_id': execution_id, 'profile': iso.profile_name(execution_id),
+         'sid': _IsolationBoundary().derive_sid(execution_id), 'state': 'established',
+         'reason': '', 'failure': '', 'conditions': {'identity': [True, '']}, 'planned': [],
+         'applied': [], 'pid': 4242, 'create_time': 1.5, 'capabilities': [], 'owned': True,
+         'preexisting': False, 'attempts': 0, 'at': 11.0, 'updated': 22.0, 'gen': 1}
+    d.update(over)
+    return d
+
+
+def _isolation_authority(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path))
+    os.makedirs(iso.isolation_dir(), exist_ok=True)
+    return iso.Isolation(SimpleNamespace(_registry=lambda line: None),
+                         boundary=_IsolationBoundary())
+
+
+def test_an_isolation_record_that_is_valid_is_read_with_its_pid(tmp_path, monkeypatch):
+    auth = _isolation_authority(tmp_path, monkeypatch)
+    execution_id = ids.new_id('execution')
+    with open(iso.isolation_state(execution_id), 'w', encoding='utf-8') as f:
+        json.dump(_isolation_record(execution_id), f)
+    assert auth.record(execution_id).pid == 4242
+
+
+@pytest.mark.xfail(strict=True, reason="defect: archeus/node/isolation.py:762 record() reads the "
+                   "isolation record with json.load, which keeps the last of two equal keys; the "
+                   "pid it returns is then the one _process_state checks against the OS")
+def test_an_isolation_record_that_repeats_its_pid_is_not_trusted(tmp_path, monkeypatch):
+    auth = _isolation_authority(tmp_path, monkeypatch)
+    execution_id = ids.new_id('execution')
+    body = json.dumps(_isolation_record(execution_id), sort_keys=True)
+    with open(iso.isolation_state(execution_id), 'w', encoding='utf-8') as f:
+        f.write(body.replace('{', '{"pid": 9, ', 1))
+    assert auth.record(execution_id).state == 'invalid'
+
+
+def test_a_quarantine_line_with_a_repeated_op_is_skipped_and_one_with_one_op_is_read(
+        tmp_path, monkeypatch):
+    auth = _isolation_authority(tmp_path, monkeypatch)
+    execution_id = ids.new_id('execution')
+    line = {'op': 'quarantine', 'execution_id': execution_id,
+            'profile': iso.profile_name(execution_id),
+            'sid': _IsolationBoundary().derive_sid(execution_id), 'planned': [],
+            'reason': 'why', 'at': 1.0}
+    with open(iso.quarantine_log(), 'w', encoding='utf-8') as f:
+        f.write(json.dumps(line, sort_keys=True) + '\n')
+    assert auth._ledger()[execution_id][1]['op'] == 'quarantine'
+
+
+@pytest.mark.xfail(strict=True, reason="defect: archeus/node/isolation.py:1366 _ledger() reads "
+                   "each quarantine line with json.loads, which keeps the last of two equal "
+                   "keys; the op it returns decides the reclaim (released or quarantine)")
+def test_a_quarantine_line_that_repeats_its_op_is_skipped(tmp_path, monkeypatch):
+    auth = _isolation_authority(tmp_path, monkeypatch)
+    execution_id = ids.new_id('execution')
+    base = {'op': 'quarantine', 'execution_id': execution_id,
+            'profile': iso.profile_name(execution_id),
+            'sid': _IsolationBoundary().derive_sid(execution_id), 'planned': [],
+            'reason': 'why', 'at': 1.0}
+    text = json.dumps(base, sort_keys=True).replace('{', '{"op": "released", ', 1)
+    with open(iso.quarantine_log(), 'w', encoding='utf-8') as f:
+        f.write(text + '\n')
+    assert auth._ledger() == {}
