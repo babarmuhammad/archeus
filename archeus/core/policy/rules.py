@@ -155,10 +155,18 @@ def glob(pattern, value, loose=False, fold=True):
     return _regex(pattern, loose, fold).match(_norm(value)) is not None
 
 
+def _parent_step(segment):
+    """A segment Windows reads as `..`: it drops trailing spaces and dots, so `.. `,
+    `..  ` and `.. .` all resolve to `..`. A run of dots with no `..` core (`...`,
+    `....`) is a name, as the containment pins hold it."""
+    return (re.fullmatch(r'\.\.[ .]*', segment) is not None
+            and (segment == '..' or ' ' in segment))
+
+
 def _relative(path):
     p = _norm(path)
     return not ('\x00' in p or p.startswith('/') or re.match(r'[A-Za-z]:', p)
-                or '..' in p.split('/'))
+                or any(_parent_step(s) for s in p.split('/')))
 
 
 def inside(path, pattern):
