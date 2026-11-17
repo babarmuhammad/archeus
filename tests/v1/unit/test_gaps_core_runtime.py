@@ -344,9 +344,10 @@ def test_an_engine_step_failure_fails_core(db, monkeypatch):
     # NOT a lost race marks the loop failed and calls on_fail — Core exits 3. Without
     # on_fail a dead engine thread leaves a healthy-looking HTTP server over a world
     # that never advances.
-    put(db, mission('m1'))
+    mid = ids.new_id('mission')
+    put(db, mission(mid))
     eng = FakeEngine()
-    eng.outs['m1'] = [RuntimeError('a real bug')]
+    eng.outs[mid] = [RuntimeError('a real bug')]
     loop, fails, _ = engine_loop(db, eng, monkeypatch)
     loop._run()
     assert loop.state == 'failed' and fails == [1]
