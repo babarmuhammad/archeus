@@ -397,7 +397,7 @@ def quarantined(conn):
 
 def list_automations(conn, schedule_faults=None):
     return {'automations': [_view(conn, r, schedule_faults)
-                            for r in rows.where(conn, entities.Automation)],
+                            for r in rows.listed(conn, entities.Automation)],
             'quarantined': quarantined(conn)}
 
 

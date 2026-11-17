@@ -382,7 +382,7 @@ def listing(conn, *, project_id=None, mission_id=None, state=None):
     from ...infra.db import rows
     eq = {k: v for k, v in (('project_id', project_id), ('mission_id', mission_id),
                             ('state', state)) if v is not None}
-    got = [r.entity for r in rows.where(conn, entities.Session, **eq)]
+    got = [r.entity for r in rows.listed(conn, entities.Session, **eq)]
     got.sort(key=lambda s: (s.last_active_at or '', s.id), reverse=True)
     return [view_of(s) for s in got]
 
