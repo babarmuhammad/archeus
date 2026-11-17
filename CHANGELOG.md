@@ -5,6 +5,48 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Names and titles are one line.** Workspace and project names, and mission titles, are refused
+  when they contain a control character or a line break. A mission title is at most
+  200 characters and a mission objective at most 10,000. Longer values are refused.
+- **Mission priority has a fixed range.** It runs from -(2**53-1) to 2**53-1, the widest
+  integer JSON carries exactly. The API schema declares the same range.
+- **`expected_version` must be an integer.** A float such as `3.0` is refused with `400
+  invalid_request`. `409 version_conflict` now means only a real version mismatch.
+- **Stored rows with a bad field are skipped in listings.** A listing leaves out a row it cannot
+  read and logs its id. Reading that one row directly still fails.
+- **Event log retention runs at start and daily.** It runs once when Core starts and then once a
+  day. A consumer whose cursor has not moved for 30 days no longer holds the log back.
+- **Unexpected spawn errors are logged at ERROR.** The traceback goes to the log and an event
+  records the failure. The execution is refused without being charged, as before.
+- **Search tokens follow Unicode.** Text is normalised with NFKC and casefolded before it is split
+  into words, at index and query time alike. A word is a run of Unicode letters and digits, so an
+  underscore is not part of a word and accents are kept.
+- **An execution cannot end before it starts.** An `ended_at` earlier than `started_at` is refused.
+
+### Fixed
+
+- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in an
+  error's message is replaced before the response leaves Core.
+- **Event log readers deliver the readable events before a bad row.** A row that cannot be decoded
+  stops the reader at that row and is reported. The cursor never skips it.
+- **A public view with two keys that map to one name is refused.** It used to return a wrong value
+  silently.
+- **A call that failed before its process started is not counted as a call.** It records no usage.
+  A later attempt with no figures no longer erases the figures of an earlier attempt.
+- **A passed verification on a run that ended in error is not counted as passed** in the outcome
+  statistics. It is counted as unverified.
+- **A failed knowledge rerun keeps the previous summary.** The failure is logged.
+- **A quarantine held by a cancel stays in place.** Only a fresh verification lifts it.
+- **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead
+  or recycled parent no longer counts as outside Core. A user whose terminal or launcher has closed
+  may be refused as a result.
+- **Local home paths in short 8.3 form are expanded** before home matching on Windows. UNC homes
+  are not probed.
+
 ## [2.8.1] - 2026-10-16
 
 ### Fixed
