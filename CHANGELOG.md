@@ -18,10 +18,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
   version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
   unreachable.
-- **Stored rows with a bad field are skipped in nine listings.** The mission, knowledge-item, idea,
-  approval, policy-decision, policy-rule, relation, route-decision and message listings leave out a row of their own table that will not decode,
-  or whose body is null or not an object, and log its id. Every other listing, and any related row
-  a listing reads, still fails on a bad row. Reading that one row directly still fails.
+- **Stored rows with a bad field are skipped in the listings.** The mission, knowledge-item, idea,
+  approval, policy-decision, policy-rule, relation, route-decision, message, device, provider-terms,
+  automation, session, attention and opt-in listings leave out a row of their own table that will not
+  decode, or whose body is null or not an object, and log its id. Listings not named here still fail
+  on a bad row. Reading that one row directly still fails.
 - **Plan task inputs order the plan.** An input from another task counts as a dependency for the
   order and the cycle check, and a task that takes an input from itself is refused. Duplicate
   dependency edges are merged, so a plan's task numbering can change.
@@ -72,6 +73,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A pause batch that names a mission that no longer exists is applied to the rest.** Before, the
+  missing row failed the whole batch.
+- **A stored PIN record that is not a hash this Archeus wrote is a wrong PIN.** Before, a malformed
+  record raised instead of answering no.
+- **A harness whose probe fails is listed as not installed.** The other harnesses still answer. Before,
+  one failing probe failed the whole harness list.
+- **A `Content-Length` longer than 12 digits is refused with `413` `request_too_large`.** It gets the same
+  answer as a body over 64 MiB, instead of an error raised while the length is read.
+- **An automation template whose `success_criteria` is a falsy value that is not a list is refused.**
+  Such values as an empty string, `0`, `false` or an empty object used to be read as no criteria. A
+  missing `success_criteria` still means none.
+- **A model's knowledge text that is not valid Unicode is reported as an invalid item.** A lone surrogate
+  in a text field is reported as `not valid text` for that item, instead of raising while the answer is
+  checked.
+- **A usage window whose percentage is not a number is ignored.** It is left out of the usage figures and
+  does not affect routing.
 - **The local model proxies refuse a request target that is not in origin form.** The failover and
   gateway proxies answer `403` with a `permission_error` whose message ends `refused (bad request
   target)` for a target that is an absolute URL or an authority. Before, such a target was forwarded,
