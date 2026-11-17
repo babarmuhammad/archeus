@@ -12,6 +12,7 @@ import pytest
 
 from archeus.core.application import attention as A
 from archeus.core.application import commands as C
+from archeus.core.application import outcomes as O
 from archeus.core.application import queries as Q
 from archeus.core.application import resources as RS
 from archeus.infra.db import rows
@@ -103,3 +104,30 @@ def test_timeline_fetches_a_full_trace_under_the_variable_cap(monkeypatch):
     got = A.timeline(_Capped(db), 'm1', limit=1000)
     assert len(got['events']) == 1000
     assert [e['seq'] for e in got['events']][:2] == [1000, 999]
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F7 missing row: outcomes.by_model (outcomes.py:91-93) calls rows.get(...).entity on a "
+    "usage row's route decision with no None check, so one dangling route_decision_id "
+    "raises AttributeError"))
+def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypatch):
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE events (seq INTEGER PRIMARY KEY, type TEXT, subject_id TEXT, '
+               'payload TEXT)')
+    task = SimpleNamespace(entity=SimpleNamespace(id='t1', kind='code'))
+    execution = SimpleNamespace(entity=SimpleNamespace(
+        id='e1', task_id='t1', mission_id='m1', model='m', effort=None, state='ENDED_OK',
+        charged=True, plan_id=None))
+    usage = SimpleNamespace(entity=SimpleNamespace(
+        execution_id='e1', route_decision_id='rd_gone', tokens_in=1, tokens_out=2,
+        cost_usd=None, cache_read=None, cache_write=None, basis='reported_total'))
+
+    def where(conn, cls, **kw):
+        return {'Task': [task], 'Execution': [execution],
+                'UsageLedger': [usage]}.get(cls.__name__, [])
+
+    monkeypatch.setattr(rows, 'where', where)
+    monkeypatch.setattr(rows, 'get', lambda *a, **k: None)
+    groups = O.by_model(db)
+    assert [g['executions'] for g in groups] == [1]
+    assert groups[0]['tokens'] == 3
