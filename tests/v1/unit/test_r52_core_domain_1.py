@@ -151,9 +151,6 @@ def test_nanoseconds_are_cut_to_microseconds_and_the_rest_of_the_time_is_kept():
     assert (at.microsecond, at.hour, at.utcoffset()) == (123456, 10, timedelta(0))
 
 
-@pytest.mark.xfail(PRE_311, strict=True, reason='archeus/core/domain/instants.py:_micro, a '
-                   'fraction of one or two digits is left as it is and Python 3.10 '
-                   'fromisoformat refuses it, so a valid RFC 3339 reset time is not a time')
 def test_a_one_digit_fraction_is_a_time():
     at = instant('2026-05-01T10:00:00.5Z')
     assert at is not None and at.microsecond == 500000

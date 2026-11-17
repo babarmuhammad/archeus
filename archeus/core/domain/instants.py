@@ -13,12 +13,15 @@ from datetime import datetime, timezone
 
 
 def _micro(iso):
-    """RFC 3339 nanoseconds cut to the six digits 3.10 reads (T-2141)."""
+    """RFC 3339 fractions as the six digits 3.10 reads: cut past six (T-2141), padded
+    with zeros below it (`.5` is 500000 microseconds, not a refused time)."""
     head, dot, frac = iso.partition('.')
     n = 0
     while n < len(frac) and '0' <= frac[n] <= '9':
         n += 1
-    return head + dot + frac[:6] + frac[n:] if n > 6 else iso
+    if not n:
+        return iso
+    return head + dot + (frac[:n] + '000000')[:6] + frac[n:]
 
 
 def instant(iso):
