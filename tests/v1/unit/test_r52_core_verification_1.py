@@ -25,7 +25,10 @@ def test_a_diff_header_names_its_file_unquoted_or_not_at_all(header, want):
 
 
 def test_a_quoted_name_with_a_bad_escape_keeps_its_text_rather_than_raising():
-    got = evidence._path('--- "a/tests/bad\\q.py"')
+    # codecs.escape_decode warns on an unknown escape and keeps the text: the warning is the
+    # documented behaviour here, so it is named rather than left to leak out as a test warning
+    with pytest.warns((DeprecationWarning, SyntaxWarning)):
+        got = evidence._path('--- "a/tests/bad\\q.py"')
     assert got is not None and got.startswith('tests/bad')
 
 
