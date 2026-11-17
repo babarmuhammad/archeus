@@ -90,8 +90,8 @@ CN = 'archeus/core/execution/canonical.py'
 MUTATIONS = [
     # ── unknown is never 0 (CX-8) ──
     ('Z01', 'an unknown window read as pressure 0', [(PR,
-     "    return ctx, (used / float(window) if window else None)",
-     "    return ctx, (used / float(window) if window else 0.0)")],
+     "    return ctx, (ratio if ratio is not None and math.isfinite(ratio) else None)",
+     "    return ctx, (ratio if ratio is not None and math.isfinite(ratio) else 0.0)")],
      [U + '::test_no_window_or_no_report_is_unavailable_never_zero']),
     ('Z02', 'remaining computed from unknown figures as 0', [(PR,
      "    if q not in ('signalled', 'unavailable'):\n        left = ctx['window'] - ctx['used_tokens']",
