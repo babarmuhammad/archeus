@@ -448,6 +448,20 @@ def test_an_edit_orders_the_producer_before_its_consumer(r):
     assert by_title['Task consumer'].depends_on == ('t1',)
 
 
+def test_an_edit_that_states_an_edge_and_takes_the_same_input_stores_it_once(r):
+    """Qwen F5 (sub-point): the planner path keeps an edge once (`dict.fromkeys` in
+    planner._as_tasks); the edit path appended the input edge after a stated one, so the
+    consumer stored depends_on ('t1', 't1') and the digest differed for the same plan."""
+    mid = r.mission()
+    r.propose(mid, task('t1', 'deploy'))
+    r.edit(mid, task('consumer', 'deploy', depends_on=['producer'],
+                     inputs=({'from_task': 'producer', 'what': 'x'},)),
+           task('producer', 'deploy'))
+    new = r.plans(mid)[-1]
+    by_title = {t.title: t for t in r.all(entities.Task, plan_id=new.id)}
+    assert by_title['Task consumer'].depends_on == ('t1',)
+
+
 # ── dispatch and the two reports of an execution ─────────────────────────
 
 def test_the_same_dispatch_replayed_starts_one_execution(r):
