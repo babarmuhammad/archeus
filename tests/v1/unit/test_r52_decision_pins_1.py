@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from archeus.core.application import automations as queries_automations
 from archeus.core.application import queries
 from archeus.core.domain import entities, ids
 from archeus.core.domain.values import Ref
@@ -198,6 +199,19 @@ def test_r51_a_provider_terms_listing_skips_the_unreadable_row_and_logs_its_id(d
         got = queries.provider_terms(conn, ('claude_code', 'codex'))
     assert [t['id'] for t in got] == ['claude_code', 'codex']
     assert got[1]['headless'] == 'unknown'
+    assert bad.id in caplog.text
+
+
+def test_r51_a_automation_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the automations listing."""
+    def automation():
+        return entities.Automation(id=ids.new_id('automation'), workspace_id='ws_global',
+                                   name='nightly')
+    good, bad = automation(), automation()
+    _store(db, (good, {}), (bad, {'body': '{}'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = queries_automations.list_automations(conn)
+    assert [a['id'] for a in got['automations']] == [good.id]
     assert bad.id in caplog.text
 
 
