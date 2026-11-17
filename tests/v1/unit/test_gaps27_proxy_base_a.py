@@ -76,6 +76,7 @@ class _Headers:
 class _Handler:
     def __init__(self, headers, path='/v1/messages', port=PORT):
         self.headers = headers
+        self.close_connection = False           # the stdlib's keep-alive default
         self.path = path
         self.server = types.SimpleNamespace(server_address=('127.0.0.1', port))
         self.reads = []
@@ -144,6 +145,17 @@ def test_a_chunked_denied_request_body_is_drained_before_the_refusal():
     assert proxy_base.deny(h, LABEL, 'bad host') is False
     assert h.reads, 'chunked body left unread before the 403'
     assert h.code == 403
+
+
+def test_a_denied_request_whose_socket_is_closing_is_not_drained():
+    """deny() sets close_connection when the framing is untrusted (chunked here), so
+    the socket dies after the 403 and nothing is reused. A drain of the declared length
+    then reads chunk framing, or the next pipelined request, on a socket about to close;
+    worse, a body that never comes pins the thread."""
+    h = _Handler(_Headers({'Content-Length': '1048576', 'Transfer-Encoding': 'chunked'}))
+    assert proxy_base.deny(h, LABEL, 'bad host') is False
+    assert h.close_connection is True and h.code == 403
+    assert h.reads == []
 
 
 def test_a_non_digit_content_length_drains_nothing():
