@@ -72,6 +72,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The local model proxies refuse a request target that is not in origin form.** The failover and
+  gateway proxies answer `403` with a `permission_error` whose message ends `refused (bad request
+  target)` for a target that is an absolute URL or an authority. Before, such a target was forwarded,
+  and an absolute one went to the host it named rather than to the configured one.
+- **The failover proxy disconnects a client that declares a body and never sends it, after 30
+  seconds.** Before, the wait for the client had no bound, so a stalled client held its thread.
+- **The GUI server reads at most 8 MiB of a refused POST body before it replies.** When the declared
+  body is larger than that, the connection is closed after the refusal. Refusals are `bad host`,
+  `cross-site request` and a missing or bad `X-Archeus` header.
+- **The command bar's knowledge search skips a stored knowledge row that will not decode.** It logs
+  the row's id and goes on. Before, one such row failed the whole search.
+- **The tray shows Core's pause-all refusal redacted and without control characters.** The text is
+  passed through the redaction and the TUI's text cleaner before the tray window shows it.
+- **The docs metrics generator counts zero docs pages when `docs/` is missing, and reads a source or
+  `pyproject.toml` that starts with a byte-order mark.** This is maintainer tooling (`tools/gen_metrics.py`),
+  not part of the product.
 - **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in the
   `why` or `id` text of an API error is replaced before the response leaves Core. Other error
   fields, including a guard's or policy decision's `reason`, are not scrubbed.
