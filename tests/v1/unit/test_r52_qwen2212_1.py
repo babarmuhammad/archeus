@@ -42,3 +42,17 @@ def test_a_re_save_naming_a_new_digest_replaces_the_pin(db, user):
     opt(db, user, pid, 'mcp', 'gh', True, digest='b' * 64)
     (row,) = opt_rows(db, kind='mcp', name='gh')
     assert row.entity.digest == 'b' * 64
+
+
+def test_a_pin_with_a_lone_surrogate_is_refused_by_both_halves_of_the_pin():
+    """hash_pin refuses it (strict utf-8); the verifier must agree: a record built from its
+    surrogatepass bytes never verifies, so no PIN the set side refuses can be matched."""
+    import hashlib
+    from archeus.core.application import commands
+    lone = '\ud800' * 6
+    with pytest.raises(ValueError):
+        commands.hash_pin(lone)
+    salt = bytes(16)
+    record = 'pbkdf2_sha256$%d$%s$%s' % (commands.PIN_ITERATIONS, salt.hex(), hashlib.pbkdf2_hmac(
+        'sha256', lone.encode('utf-8', 'surrogatepass'), salt, commands.PIN_ITERATIONS).hex())
+    assert commands.pin_matches(record, lone) is False

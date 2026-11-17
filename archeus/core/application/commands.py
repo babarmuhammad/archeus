@@ -109,9 +109,12 @@ def pin_matches(record, pin):
     """True when *pin* is the PIN *record* was made from (compared as bytes)."""
     if not (record and isinstance(pin, str) and pin):
         return False
+    try:
+        pin_bytes = pin.encode('utf-8')     # the codec hash_pin uses: a PIN it refuses never matches
+    except UnicodeEncodeError:
+        return False
     _algo, n, salt, want = record.split('$')
-    got = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8', 'surrogatepass'),
-                              bytes.fromhex(salt), int(n)).hex()
+    got = hashlib.pbkdf2_hmac('sha256', pin_bytes, bytes.fromhex(salt), int(n)).hex()
     return hmac.compare_digest(got.encode('ascii'), want.encode('ascii'))
 
 
