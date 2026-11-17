@@ -62,11 +62,11 @@ def native_readers(api, *, core_port, jobs, clock=time.monotonic, launcher=DEFAU
             return ProcessInfo(alive=False, creation_time=None, ancestors=(),
                                in_core_job=False)
         core_pid = api.core_pid()
-        ancestors, under_core = _ancestry(api, process, core_pid)
+        ancestors, under_core, complete = _ancestry(api, process, core_pid)
         return ProcessInfo(alive=process.alive, creation_time=process.creation_time,
                            ancestors=ancestors,
                            in_core_job=process.in_jobs,
-                           outside_core=pid != core_pid and not under_core,
+                           outside_core=pid != core_pid and complete and not under_core,
                            same_session=process.session_id == api.core_session())
 
     return AttestationReaders(resolve_owner=resolve_owner, read_process=read_process,
@@ -75,19 +75,21 @@ def native_readers(api, *, core_port, jobs, clock=time.monotonic, launcher=DEFAU
 
 
 def _ancestry(api, process, core_pid):
-    """Ancestor names, and whether Core itself is among them (a process Core spawned)."""
+    """Ancestor names; whether Core itself is among them (a process Core spawned); and
+    whether the walk reached the top. A walk cut short (dead or recycled parent, depth
+    cap) proves nothing about Core, so it is never read as outside Core."""
     names = []
     child, parent_pid = process, process.parent_pid
     while parent_pid and len(names) < MAX_ANCESTORS:
         parent = api.process(parent_pid, ())
         if (parent is None or not parent.alive or parent.creation_time is None
                 or child.creation_time is None or parent.creation_time >= child.creation_time):
-            break
+            return tuple(names), False, False
         if parent_pid == core_pid:
-            return tuple(names), True
+            return tuple(names), True, True
         names.append(parent.name.lower().removesuffix('.exe'))
         child, parent_pid = parent, parent.parent_pid
-    return tuple(names), False
+    return tuple(names), False, not parent_pid
 
 
 DWORD = c.c_uint32

@@ -29,6 +29,7 @@ _FILE = re.compile(r'file:(?://([^/]*))?(/.*)?$', re.I)
 _LONG = re.compile(r'[\\/]{2}[?.][\\/](UNC[\\/])?', re.I)
 _MSYS = re.compile(r'/(?:cygdrive/|mnt/)?([A-Za-z])(?:/|$)')
 _DRIVE = re.compile(r'([A-Za-z]):[\\/]')
+_SHAPE = re.compile(r'(?i)(?<![\w.~])(?:[a-z]:[\\/]+users[\\/]+|/home/)[^\\/\s\'"<>,;()\[\]{}]+')
 
 
 def _windows_style(p):
@@ -68,12 +69,20 @@ def norm_path(s, *, platform=None, path_flavour=None):
     return p.lower() if p and _windows_style(p) else p
 
 
+def _win_long(path):
+    return _win_name(path, 'GetLongPathNameW')
+
+
 def _win_short(path):
+    return _win_name(path, 'GetShortPathNameW')
+
+
+def _win_name(path, api):
     if sys.platform != 'win32':
         return None
     import ctypes
     from ctypes import wintypes
-    f = ctypes.WinDLL('kernel32').GetShortPathNameW
+    f = getattr(ctypes.WinDLL('kernel32'), api)
     f.argtypes, f.restype = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD], wintypes.DWORD
     buf = ctypes.create_unicode_buffer(32768)
     n = f(path.replace('/', '\\'), buf, 32768)
@@ -102,14 +111,16 @@ def account_key_map(default_accounts):
 class Homes:
     """`registered_homes`: home_ref strings as stored. `default_accounts`:
     current and historical (harness_id, key, home_ref), never probed.
-    `shorts(path)` probes registered homes only; tests inject it.
+    `shorts(path)` probes registered homes only; tests inject it. `longs(path)`
+    expands a local 8.3 spelling in a whole path value; UNC paths are never probed.
     MSYS aliases require Windows-compatible platform or path_flavour metadata."""
 
     def __init__(self, registered_homes=(), default_accounts=(), shorts=None, *,
-                 platform=None, path_flavour=None):
+                 platform=None, path_flavour=None, longs=None):
         self.platform, self.path_flavour = platform, path_flavour
         default_accounts = tuple(default_accounts)
         self._shorts = _win_short if shorts is None else shorts
+        self._longs = _win_long if longs is None else longs
         registered_homes = [h for h in registered_homes if isinstance(h, str) and h.strip()]
         default_homes = [a[2] for a in default_accounts if isinstance(a[2], str) and a[2].strip()]
         homes = registered_homes + default_homes
@@ -127,7 +138,14 @@ class Homes:
         ) if self.keys else None
 
     def norm_path(self, s):
-        return norm_path(s, platform=self.platform, path_flavour=self.path_flavour)
+        p = norm_path(s, platform=self.platform, path_flavour=self.path_flavour)
+        if p and '~' in p and re.match(r'[a-z]:/', p):
+            try:
+                long_ = self._longs(p)
+            except Exception:
+                long_ = None
+            p = norm_path(long_, platform=self.platform, path_flavour=self.path_flavour) or p
+        return p
 
     def _short(self, prefix):
         try:
@@ -199,6 +217,12 @@ def scrub_text(text, homes):
     for p in homes.patterns:
         text = p.sub(REPLACEMENT, text)
     return text
+
+
+def scrub_shape(text):
+    """Replaces any `C:/Users/<name>` or `/home/<name>` shape, registered or not:
+    for free text that echoes a caller's value, where no registry is in reach."""
+    return _SHAPE.sub(REPLACEMENT, text) if isinstance(text, str) else text
 
 
 def cut_safe(text, homes, n):

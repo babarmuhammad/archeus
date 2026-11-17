@@ -11,8 +11,10 @@ Pins (passing) cover behaviour that is right today and untested elsewhere:
   test_an_msys_like_segment_inside_a_url_is_not_a_home ............... homes.py:56-58,26
 Fixed (now plain tests): POSIX file URLs (homes.py:160), nesting order (homes.py:117-119),
 lone surrogate in a registered home (homes.py:84).
-Defect (strict xfail, owner decision pending):
-  test_public_value_nulls_an_eight_dot_three_home_under_a_path_key ... homes.py:120-121,231
+Fixed (T-2184): an 8.3 home under a path key is expanded with GetLongPathNameW before the
+comparison (homes.py norm_path); UNC paths are never probed:
+  test_public_value_nulls_an_eight_dot_three_home_under_a_path_key ... homes.py norm_path
+  test_a_unc_8_dot_3_path_under_a_path_key_is_never_expanded ......... homes.py norm_path
 """
 
 import pytest
@@ -101,11 +103,21 @@ def test_an_outer_home_registered_first_leaves_the_inner_home_name():
     assert H.scrub_text(inner + '/projects/x', _h(outer, inner)) == 'its home/projects/x'
 
 
-@pytest.mark.xfail(strict=True, reason='owner decision pending: homes.py:120-121,231 norms omit '
-                   '8.3 spellings, so a 8.3 home under a path key is returned raw while scrub_text replaces it')
+def _longs_for_probe(p):
+    return {'c:/users/probe~1': 'C:/Users/probe'}.get(p.lower())
+
+
 def test_public_value_nulls_an_eight_dot_three_home_under_a_path_key():
-    h = _h(W, shorts=_shorts_for_probe)
+    h = _h(W, shorts=_shorts_for_probe, longs=_longs_for_probe)
     assert H.public_value({'home': 'C:/Users/PROBE~1'}, h, path_keys=('home',)) == {'home': None}
+
+
+def test_a_unc_8_dot_3_path_under_a_path_key_is_never_expanded():
+    seen = []
+    h = _h(W, longs=lambda p: seen.append(p))
+    assert H.public_value({'home': '//srv/share/PROBE~1'}, h, path_keys=('home',)) == {
+        'home': '//srv/share/PROBE~1'}
+    assert seen == []
 
 
 def test_homes_construction_survives_a_lone_surrogate_in_a_registered_home():

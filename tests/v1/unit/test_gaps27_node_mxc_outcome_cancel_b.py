@@ -4,7 +4,7 @@
 Strict xfails name a source defect at file:line; plain tests pin behaviour that is correct
 and untested.
 
-  mxc_cancel.py:128-129   xfail  a prior QUARANTINE is replaced by STILL_RUNNING on record when the run is still running
+  mxc_cancel.py:128-129   fixed  a prior QUARANTINE is held when the run is still running (T-2170)
   mxc_pins.py:60-63       fixed  a deeply nested pins file is refused with PinError, not RecursionError
   mxc_pins.py:60-62       pin    a BOM-prefixed pins file is refused as unreadable, never read
   mxc_outcome.py:128      pin    a report exactly MAX_AGE old is still inside the window
@@ -50,9 +50,6 @@ def _reported(**change):
 
 # ── mxc_cancel: a prior quarantine on record ─────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/mxc_cancel.py:128-129 a prior '
-                   'QUARANTINE is overwritten by STILL_RUNNING on record; only a fresh '
-                   'verification may lift a quarantine')
 def test_a_prior_quarantine_holds_when_the_run_is_still_running():
     store = {'verdict': cancel.QUARANTINE_UNVERIFIED}
     written = []

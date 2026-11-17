@@ -41,6 +41,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from ..core.application import errors, queries
 from ..core.domain.values import Ref
+from ..core.homes import scrub_shape
 from ..core.redact import redact
 from ..infra.eventlog import outbox
 from . import auth, origin, routes, sse
@@ -132,7 +133,7 @@ def translate(e):
     (a `%r` of a key or a path), so it is redacted here, the one place it leaves."""
     status, code, detail, headers = _translate(e)
     if isinstance(detail, dict) and isinstance(detail.get('why'), str):
-        detail = dict(detail, why=redact(detail['why']))
+        detail = dict(detail, why=scrub_shape(redact(detail['why'])))
     return status, code, detail, headers
 
 

@@ -277,11 +277,6 @@ def test_a_huge_output_bound_is_kept_exact_and_the_total_is_twice_it():
     assert (transport.output_limit, transport.total_limit) == (2 ** 80, 2 ** 81)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/origin_native.py:83-84 a dead intermediate parent ends "
-                          "the walk with no Core found, so outside_core reads True for a process "
-                          "Core spawned; attest.py:31-32 requires False when a Core process is "
-                          "among the ancestors")
 def test_a_core_descendant_behind_a_dead_parent_is_not_outside_core():
     table = {
         4124: proc(200, 500, 'child.exe'),
@@ -291,10 +286,6 @@ def test_a_core_descendant_behind_a_dead_parent_is_not_outside_core():
     assert readers(table).read_process(4124).outside_core is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="archeus/node/origin_native.py:81 a chain deeper than MAX_ANCESTORS "
-                          "stops before Core, so outside_core reads True for a Core descendant; "
-                          "attest.py:31-32 requires False when a Core process is an ancestor")
 def test_a_core_descendant_deeper_than_the_ancestor_cap_is_not_outside_core():
     assert readers(chain_table(40)).read_process(4124).outside_core is False
 
