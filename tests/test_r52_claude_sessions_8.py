@@ -36,7 +36,6 @@ def digit_limit(monkeypatch):
 
 
 # versions.py:114 and :122 (_ver_key orders registry version strings)
-@pytest.mark.xfail(strict=True, raises=ValueError, reason='versions.py:114,122 _ver_key calls int() on a digit run with no length cap')
 def test_a_version_with_a_five_thousand_digit_run_is_ordered_not_raised(digit_limit):
     digit_limit(versions)
     versions._ver_key('1.' + '9' * 5000)

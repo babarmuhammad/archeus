@@ -109,9 +109,15 @@ def _read_cache(path):
 _PRE_RANK = {'alpha': 0, 'beta': 1, 'rc': 2}
 
 
+def _part(p):
+    # no int() on an unbounded digit run: a registry string can carry one, and
+    # newer interpreters refuse a conversion of more than 4300 digits
+    return int(p) if len(p) <= 18 else 10 ** 18
+
+
 def _ver_key(v):
     core, *pre = re.split(r'-', v, maxsplit=1)
-    base = tuple(int(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
+    base = tuple(_part(p) for p in re.findall(r'\d+', core)[:4]) or (0,)
     if not pre:
         return base
     # a flat tuple cannot sort a pre-release below its release (a longer tuple
@@ -119,7 +125,7 @@ def _ver_key(v):
     # The tag name ranks alpha < beta < rc before the numbers that follow it.
     tag = re.match(r'[a-z]*', pre[0].lower()).group()
     return (base[:-1] + (base[-1] - 0.5,) + (_PRE_RANK.get(tag, -1),)
-            + tuple(int(p) for p in re.findall(r'\d+', pre[0])))
+            + tuple(_part(p) for p in re.findall(r'\d+', pre[0])))
 
 
 def installed_version():
