@@ -20,7 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unreachable.
 - **Stored rows with a bad field are skipped in the listings.** The mission, knowledge-item, idea,
   approval, policy-decision, policy-rule, relation, route-decision, message, device, provider-terms,
-  automation, session, attention and opt-in listings leave out a row of their own table that will not
+  automation, session and opt-in listings leave out a row of their own table that will not
   decode, or whose body is null or not an object, and log its id. Listings not named here still fail
   on a bad row. Reading that one row directly still fails.
 - **Plan task inputs order the plan.** An input from another task counts as a dependency for the
@@ -73,6 +73,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The attention timeline reads its events in chunks of 500.** Before, one query named every event,
+  so a timeline longer than SQLite's bound-value limit failed the read.
+- **A routing escalation from an unknown tier, or from the top tier, is not offered.** Before, either
+  could still be offered one.
+- **A verification whose output is not a SHA-256 is reported as unavailable.** Before, the evidence
+  lookup raised for it.
 - **A pause batch that names a mission that no longer exists is applied to the rest.** Before, the
   missing row failed the whole batch.
 - **A stored PIN record that is not a hash this Archeus wrote is a wrong PIN.** Before, a malformed
