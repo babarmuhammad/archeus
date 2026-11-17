@@ -387,7 +387,10 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(obj, Raw):
             body, ctype, cache = obj.body, obj.content_type, obj.cache
         else:
-            body = json.dumps(obj, separators=(',', ':')).encode('utf-8')
+            try:
+                body = json.dumps(obj, separators=(',', ':'), allow_nan=False).encode('utf-8')
+            except ValueError:          # a NaN or Infinity is not JSON: refuse, never write it
+                status, body = 500, b'{"error":"the reply held a non-finite number"}'
             ctype, cache = 'application/json', 'no-store'
         try:
             self.send_response(status)
