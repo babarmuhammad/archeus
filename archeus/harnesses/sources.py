@@ -189,7 +189,9 @@ def _settings_items(d):
 def _mcp_names(path):
     d, err = _json(path)
     servers = (d or {}).get('mcpServers')
-    return (sorted(servers) if isinstance(servers, dict) else []), err
+    # a definition that is not an object never reaches the config, so it is no server to record
+    return (sorted(n for n, v in servers.items() if isinstance(v, dict))
+            if isinstance(servers, dict) else []), err
 
 
 def plugin_dir(home, name):
