@@ -1318,8 +1318,14 @@ def inventory(sha):
         return None
     import json
     from ...infra.artifacts import store
+
+    def no_dupes(pairs):
+        # a repeated key is last-wins in json.loads: the shown record would not be the first value stored
+        if len({k for k, _ in pairs}) != len(pairs):
+            raise ValueError('a duplicate JSON key')
+        return dict(pairs)
     try:
-        got = json.loads(store.get(sha).decode('utf-8'))
+        got = json.loads(store.get(sha).decode('utf-8'), object_pairs_hook=no_dupes)
     except (OSError, ValueError) as e:
         return {'unavailable': 'the inventory %s cannot be read: %s' % (sha, type(e).__name__)}
     return got if isinstance(got, dict) else {'unavailable': 'the inventory is not an object'}

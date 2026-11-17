@@ -11,9 +11,6 @@ from archeus.core.application import executions as X
 from archeus.infra.artifacts import store
 
 
-@pytest.mark.xfail(strict=True, reason='executions.py:1322 inventory() parses the stored object with '
-                   'json.loads, so a repeated key is last-wins and the shown record can hide the '
-                   'first value of the bytes that were stored')
 def test_inventory_refuses_a_repeated_key(monkeypatch):
     monkeypatch.setattr(store, 'get', lambda sha: b'{"hooks": ["safe"], "hooks": ["evil"]}')
     got = X.inventory('a' * 64)
