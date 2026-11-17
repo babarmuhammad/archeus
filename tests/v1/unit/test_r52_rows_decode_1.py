@@ -43,8 +43,44 @@ def _kind_of(field):
     return field[:-3]
 
 
+H = 'a' * 64
+_TASK, _MISSION = ids.new_id('task'), ids.new_id('mission')
+#: hand-written valid bodies for the classes whose constructors check more than shape
+HAND = {
+    'Approval': lambda: dict(id=ids.new_id('approval'), kind='route', subject=Ref('task', _TASK),
+                             mission_id=_MISSION, plan_id=ids.new_id('plan'), plan_version=1,
+                             plan_digest=H, task_id=_TASK, requested_by=ids.new_id('principal'),
+                             state='PENDING', action_hash=H, expires_at='2099-01-01T00:00:00.000Z'),
+    'ArtifactRecord': lambda: dict(id=ids.new_id('artifact_record'), artifact_id=H, kind='patch',
+                                   produced_by=Ref('execution', ids.new_id('execution'))),
+    'Artifact': lambda: dict(id=H, media_type='application/json', size=20),
+    'ContextPackage': lambda: dict(id=ids.new_id('context_package'),
+                                   workspace_id=ids.GLOBAL_WORKSPACE, subject_kind='mission',
+                                   subject_id=_MISSION, as_of_seq=0, items=(),
+                                   missing_information=()),
+    'OptIn': lambda: dict(id=ids.new_id('opt_in'), account_id=ids.new_id('account'),
+                          kind='source', name='user', opted_in=True),
+    'PauseBatch': lambda: dict(id=ids.new_id('pause_batch'), mission_ids=(_MISSION,)),
+    'PolicyRule': lambda: dict(id=ids.new_id('policy_rule'), scope_level='USER',
+                               scope_ref=ids.new_id('principal'), action_class='mission.start',
+                               decision='DENY'),
+    'Session': lambda: dict(id=ids.new_id('session'), harness_id='fake',
+                            workspace_id=ids.GLOBAL_WORKSPACE, cwd='repo/work', mode='manual',
+                            state='OPEN'),
+    'UsageLedger': lambda: dict(id=ids.new_id('usage_ledger'),
+                                route_decision_id=ids.new_id('route_decision'), cost_usd=0.0),
+}
+
+
 def _baseline(cls):
     """A body the constructor accepts, or None when this class has no simple baseline."""
+    if cls.__name__ in HAND:
+        data = HAND[cls.__name__]()
+        try:
+            cls(**data)
+        except Exception:
+            return None
+        return data
     data = {}
     for f in dataclasses.fields(cls):
         if f.default is not dataclasses.MISSING:
