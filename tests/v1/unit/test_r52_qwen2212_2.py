@@ -89,9 +89,6 @@ class _Capped:
         return self._conn.execute(sql, args)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F9 unchunked fetch: attention.timeline (attention.py:153-154) binds every kept seq "
-    "in one IN (...) statement, so a 1000-event trace exceeds the 999-variable cap"))
 def test_timeline_fetches_a_full_trace_under_the_variable_cap(monkeypatch):
     db = sqlite3.connect(':memory:')
     db.row_factory = sqlite3.Row

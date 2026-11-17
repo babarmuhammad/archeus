@@ -150,8 +150,12 @@ def timeline(conn, mission_id, before=None, limit=50, *, homes=None):
     seqs = sorted(set(seqs), reverse=True)[:limit]
     if not seqs:
         return {'mission_id': mission_id, 'events': [], 'next_before': None}
-    got = conn.execute('SELECT * FROM events WHERE seq IN (%s) ORDER BY seq DESC'
-                       % ','.join('?' * len(seqs)), seqs)
+    got = []
+    for i in range(0, len(seqs), 500):      # chunked like the scan: SQLite caps bound values
+        part = seqs[i:i + 500]
+        got += conn.execute('SELECT * FROM events WHERE seq IN (%s)' % ','.join('?' * len(part)),
+                            part)
+    got.sort(key=lambda r: -r['seq'])
     shown = _homes(conn, homes)
     events = [public_event(outbox.decode(r).to_envelope(), shown) for r in got]
     return {'mission_id': mission_id, 'events': events,
