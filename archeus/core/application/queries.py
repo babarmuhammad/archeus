@@ -163,7 +163,7 @@ def devices(conn):
     is transport observation, added by the API from its own memory (§5)."""
     from .authorization import is_paired
     out = []
-    for r in sorted(rows.where(conn, entities.Device), key=lambda r: (r.created_at, r.entity.id)):
+    for r in sorted(rows.listed(conn, entities.Device), key=lambda r: (r.created_at, r.entity.id)):
         d = r.entity
         t = conn.execute("SELECT scopes, expires_at FROM tokens WHERE principal_id = ? AND "
                          "kind = 'device' AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1",
@@ -309,7 +309,7 @@ def get_account(conn, account_id):
 def provider_terms(conn, harness_ids=()):
     """Every ADR-0021 answer given, plus `unknown` for each named harness that
     has none (no row IS the unknown answer)."""
-    have = {r.entity.id: view(r) for r in rows.where(conn, entities.ProviderTerms)}
+    have = {r.entity.id: view(r) for r in rows.listed(conn, entities.ProviderTerms)}
     for h in harness_ids:
         have.setdefault(h, {'id': h, 'headless': 'unknown', 'rotation': 'unknown', 'note': '',
                             'version': 0, 'created_at': None, 'updated_at': None})

@@ -86,7 +86,10 @@ def _store(db, *specs):
         for entity, over in specs:
             table = rows.table(type(entity))
             promoted, body = rows.encode(entity, rows.columns(conn, table))
-            put.append((table, dict(META, body=body, **dict(promoted, **over))))
+            row = dict(META, **promoted)
+            row['body'] = over.pop('body', body)
+            row.update(over)
+            put.append((table, row))
     db.writer.execute(_put, {'rows': put})
 
 
@@ -166,6 +169,35 @@ def test_r51_a_search_listing_skips_the_unreadable_row_and_logs_its_id(db, caplo
     with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
         got = queries.search(conn, 'alpha')
     assert [k['id'] for k in got['knowledge']] == [good.id]
+    assert bad.id in caplog.text
+
+
+def test_r51_a_device_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the paired devices listing."""
+    def device():
+        return entities.Device(id=ids.new_id('device'), principal_id=ids.new_id('principal'),
+                               name='laptop', platform='desktop')
+    good = device()
+    bad = entities.Device(id=ids.new_id('device'), principal_id=good.principal_id,
+                          name='phone', platform='desktop')
+    principal = entities.Principal(id=good.principal_id, kind='user_device')
+    _store(db, (principal, {}), (good, {}),
+           (bad, {'body': '{"name": "phone", "platform": "not-a-platform"}'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = queries.devices(conn)
+    assert [d['id'] for d in got] == [good.id]
+    assert bad.id in caplog.text
+
+
+def test_r51_a_provider_terms_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the provider terms listing; a harness with no row still reads unknown."""
+    good = entities.ProviderTerms(id='claude_code')
+    bad = entities.ProviderTerms(id='codex')
+    _store(db, (good, {}), (bad, {'body': '{"headless": "not-a-state"}'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = queries.provider_terms(conn, ('claude_code', 'codex'))
+    assert [t['id'] for t in got] == ['claude_code', 'codex']
+    assert got[1]['headless'] == 'unknown'
     assert bad.id in caplog.text
 
 
