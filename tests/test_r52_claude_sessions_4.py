@@ -1,11 +1,7 @@
 """R52 probes for claude_sessions/gui.py (the local HTTP handler's POST body framing)
 and paths.py (session folder encoding and directory resolution for request paths).
 
-Strict xfail names the source line it fails on:
-  gui.py do_POST  a request framed with Transfer-Encoding: chunked and no
-                  Content-Length is read as an empty body and routed, instead of
-                  being refused like a body that cannot be framed
-
+A chunked POST is refused with 400 (fixed on this branch; see do_POST).
 Every other probe is a branch no existing test names. The handler is driven as a
 recording fake: no socket is opened and no route runs.
 """
@@ -54,7 +50,6 @@ def _post(headers, body):
     return h.sent
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='gui.py do_POST:834 treats a chunked body with no Content-Length as an empty object and routes it, instead of refusing the framing')
 def test_a_chunked_post_with_no_content_length_is_refused_not_routed_as_empty():
     sent = _post([('Transfer-Encoding', 'chunked')], b'5\r\n{"a":\r\n0\r\n\r\n')
     assert sent[:1] == [400]

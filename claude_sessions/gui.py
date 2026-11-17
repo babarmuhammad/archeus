@@ -831,6 +831,10 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._guard():
             return
+        if self.headers.get_all('Transfer-Encoding'):
+            self.close_connection = True
+            self._send(400, {'error': 'chunked or transfer-encoded body is not accepted'})
+            return
         lengths = self.headers.get_all('Content-Length') or ['0']
         try:
             n = int(lengths[0]) if len(lengths) == 1 else -1
