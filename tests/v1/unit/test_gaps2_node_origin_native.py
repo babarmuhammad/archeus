@@ -310,7 +310,7 @@ def test_a_parent_created_in_the_same_tick_as_the_child_ends_the_chain():
     info = _readers(api).read_process(4124)
     assert info.ancestors == ()                                # >= includes equality
     assert info.alive is True and info.in_core_job is False
-    assert info.outside_core is True and info.same_session is True
+    assert info.outside_core is False and info.same_session is True    # a cut walk is never outside Core (T-2174)
 
 
 # ── 10. the process handle is closed in the finally even when the Job probe fails ──

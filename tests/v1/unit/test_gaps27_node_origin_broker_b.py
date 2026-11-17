@@ -3,14 +3,13 @@ fail-open origin checks, hangs on a closed peer and framing a real client can tr
 Fakes only: a recording pipe, a scripted client socket, and a fake process table. The
 bridge binds its own 127.0.0.1 port 0 listener the way the existing bridge tests do.
 
-Passing probes pin correct edges no existing test names. Strict xfails name three
-defects: origin_native.py:69 with :83-84 (a dead parent cuts the ancestry, and
-outside_core still reads True, against attest.py:31-33), broker_bridge.py:295 with :171
+Passing probes pin correct edges no existing test names. Strict xfails name two
+defects: broker_bridge.py:295 with :171
 (an Expect: 100-continue client is never told to continue), and broker_bridge.py:316-326
 (a relay keeps its slot after the client has gone, until the upstream speaks).
 
 Tests:
-  test_a_dead_launcher_that_cuts_the_chain_is_not_read_as_outside_core   origin_native.py:69,83-84 (xfail)
+  test_a_dead_launcher_that_cuts_the_chain_is_not_read_as_outside_core   origin_native.py:69,83-84 (fixed, T-2174)
   test_an_expect_100_continue_head_is_answered_before_the_body_is_waited_for  broker_bridge.py:295,171 (xfail)
   test_a_client_gone_while_the_upstream_is_silent_gives_its_slot_back    broker_bridge.py:316-326 (xfail)
   test_a_header_name_with_rfc_token_punctuation_is_accepted             broker_bridge.py:35,143
@@ -57,9 +56,6 @@ def _proc(parent, created, name, alive=True, in_jobs=False):
 
 # ── origin_native: a dead launcher cuts the ancestry, and the peer reads outside Core ──
 
-@pytest.mark.xfail(strict=True, reason='origin_native.py:69 with :83-84 a dead parent ends the walk '
-                   'before Core, and outside_core reads True with no proof that no Core process '
-                   'is an ancestor (attest.py:31-33 says True only when none is)')
 def test_a_dead_launcher_that_cuts_the_chain_is_not_read_as_outside_core():
     table = {
         CORE: _proc(1, 5, 'python.exe', in_jobs=True),
