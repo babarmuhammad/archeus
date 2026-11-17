@@ -141,10 +141,19 @@ class _NoToken(Exception):
     """No local token could be read: _get said so and sent nothing; main exits 2."""
 
 
+#: verbs that do not read a Core answer, so a bug in them is not a malformed answer
+_NOT_CORE_ANSWER = ('core', 'tui', 'gui', 'doctor', 'estop')
+
+
 def main(argv):
     try:
         return _main(argv)
     except _NoToken:
+        return 2
+    except (AttributeError, IndexError, KeyError, TypeError):
+        if (argv[:1] or [''])[0] in _NOT_CORE_ANSWER or argv[1:] == ['all', '--now']:
+            raise
+        print('Core did not answer', file=sys.stderr)
         return 2
 
 
@@ -366,7 +375,7 @@ def _launch_code(info, slot=None):
         out = _get(info, 'POST', endpoints.launch_code(), body)
     except _NoToken:
         return None
-    if out is None:
+    if not isinstance(out, dict) or not isinstance(out.get('code'), str):
         print('could not get a launch code from Core on port %d' % info['port'], file=sys.stderr)
         return None
     return out['code']
@@ -433,6 +442,9 @@ def route_why(ref):
         d = _get(info, 'GET', endpoints.get_route_decision(ref))
     else:
         got = _get(info, 'GET', endpoints.list_route_decisions(source=ref))
+        if got is not None and not (isinstance(got, dict) and isinstance(got.get('route_decisions'), list)):
+            print('Core did not answer', file=sys.stderr)
+            return 2
         d = got['route_decisions'][-1] if got and got['route_decisions'] else None
     if d is None:
         print('no route decision for %s' % ref, file=sys.stderr)
@@ -683,7 +695,11 @@ def decide(target, verdict, note=''):
         print('Core refused: %s is not waiting for that decision' % target, file=sys.stderr)
         return 2
     from .tui.view import clean
-    print('%s: %s' % (target, clean(out.get('state') or out.get('verdict'))))
+    said = out.get('state') or out.get('verdict')
+    if not said:
+        print('Core did not answer', file=sys.stderr)
+        return 2
+    print('%s: %s' % (target, clean(said)))
     return 0
 
 
@@ -819,6 +835,9 @@ def automation(what, arg):
         if not out['automations']:
             print('no automations')
     elif what in ('show', 'why', 'simulate'):
+        if not isinstance(out, dict):
+            print('Core did not answer', file=sys.stderr)
+            return 2
         from ..core.redact import redact_json
         print(json.dumps(redact_json(out), indent=2))
     else:
