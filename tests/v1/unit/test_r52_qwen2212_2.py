@@ -106,10 +106,6 @@ def test_timeline_fetches_a_full_trace_under_the_variable_cap(monkeypatch):
     assert [e['seq'] for e in got['events']][:2] == [1000, 999]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7 missing row: outcomes.by_model (outcomes.py:91-93) calls rows.get(...).entity on a "
-    "usage row's route decision with no None check, so one dangling route_decision_id "
-    "raises AttributeError"))
 def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypatch):
     db = sqlite3.connect(':memory:')
     db.execute('CREATE TABLE events (seq INTEGER PRIMARY KEY, type TEXT, subject_id TEXT, '
