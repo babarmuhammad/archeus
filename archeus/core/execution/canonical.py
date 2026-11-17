@@ -915,6 +915,13 @@ def _git_actions(sub, rest, argv, ctx):
         cls = 'web' if sub != 'pull' else 'write_repo'
         return [Action(action_class=cls, target=remote, argv=argv, host=host, branch=branch,
                        chip_host=clear_host(remote))]
+    if sub == 'remote':
+        verb = next((a for a in rest if not a.startswith('-')), '')
+        if verb in ('remove', 'rm', 'prune'):
+            return [Action(action_class='destructive', target='git remote', argv=argv, branch=branch)]
+        if verb in ('add', 'rename', 'set-url', 'set-head', 'set-branches'):
+            return [Action(action_class='write_repo', target='git remote', argv=argv,
+                           branch=branch, paths=('.',))]
     if sub in GIT_READ:
         return [Action(action_class='read', target='git ' + sub, argv=argv, branch=branch)]
     if sub in GIT_WRITE:

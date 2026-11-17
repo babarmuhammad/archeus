@@ -60,11 +60,14 @@ def test_kubectl_global_option_before_delete_is_destructive():
     assert [a.action_class for a in actions] == ['destructive']
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:55 GIT_READ lists remote, and canonical.py:913-914 '
-                   'classes every remote subcommand as read: `git remote remove` changes config')
-def test_git_remote_remove_is_not_a_read():
-    actions, _ = canon('Bash', {'command': 'git remote remove origin'})
-    assert [a.action_class for a in actions] != ['read']
+@pytest.mark.parametrize('cmd,cls', [
+    ('git remote remove origin', 'destructive'), ('git remote rm origin', 'destructive'),
+    ('git remote prune origin', 'destructive'), ('git remote rename origin up', 'write_repo'),
+    ('git remote set-url origin x', 'write_repo'), ('git remote add up x', 'write_repo'),
+    ('git remote -v', 'read')])
+def test_git_remote_verbs_that_change_config_are_not_reads(cmd, cls):
+    actions, _ = canon('Bash', {'command': cmd})
+    assert [a.action_class for a in actions] == [cls]
 
 
 @pytest.mark.xfail(strict=True, reason='canonical.py:55 GIT_READ lists branch, and canonical.py:913-914 '
