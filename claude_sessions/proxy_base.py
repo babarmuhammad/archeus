@@ -383,7 +383,8 @@ def read_body(handler, label):
             'type': 'invalid_request_error',
             'message': 'archeus %s: refused (unframed or conflicting request body)' % label}})
         return None
-    n = int(lengths.pop()) if lengths else 0
+    raw = lengths.pop() if lengths else '0'
+    n = int(raw) if len(raw) <= 12 else MAX_BODY + 1    # no int() on an unbounded digit run
     if n > MAX_BODY:
         handler.close_connection = True
         write_json(handler, 413, {'type': 'error', 'error': {

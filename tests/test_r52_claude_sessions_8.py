@@ -59,7 +59,6 @@ class _Headers:
 
 
 # proxy_base.py:386 (read_body parses Content-Length with int() after an isdigit check only)
-@pytest.mark.xfail(strict=True, raises=ValueError, reason='proxy_base.py:386 read_body calls int() on an all-digit Content-Length of any length')
 def test_a_body_with_a_five_thousand_digit_content_length_is_refused_not_raised(digit_limit):
     digit_limit(proxy_base)
 
