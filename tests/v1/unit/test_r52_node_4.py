@@ -349,9 +349,6 @@ def test_a_record_without_observation_has_unverified_separation():
     assert problems == ['execution exe_1: observation missing, separation unverified']
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_resources.py:209-227 "
-                   "separation_problems checks each execution id alone, so two executions "
-                   "recorded against one process (same pid and creation time) raise no problem")
 def test_two_executions_recorded_against_one_process_are_reported():
     a = _build()
     b = _build(execution_id='exe_2')
