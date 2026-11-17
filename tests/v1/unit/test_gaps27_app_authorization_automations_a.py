@@ -175,7 +175,7 @@ def test_a_transition_without_a_reason_is_refused_because_the_audit_trail_needs_
 def test_a_bool_expected_version_is_refused_not_read_as_version_one():
     row = _run_row('CLAIMED', version=1)
     tx = FakeTx([row])
-    with pytest.raises(VersionConflict):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         lifecycle.fire(tx, entities.AutomationRun, row.entity.id, 'conditions_met',
                        actor=Ref('user_device', DEV), reason='r', expected_version=True)
     assert tx.transitions == []

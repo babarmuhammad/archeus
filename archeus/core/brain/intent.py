@@ -19,7 +19,10 @@ from ..homes import scrub_text
 from ..redact import redact
 from ..context.assemble import CHALLENGEABLE
 
-KINDS = ('question', 'new_work', 'continue_work', 'feedback', 'preference', 'idea')
+#: blank-looking letters that str.strip() keeps (the user-turn checks refuse them too)
+_BLANK_FILLERS = frozenset('ᅟᅠㅤﾠ⠀')
+
+KINDS =('question', 'new_work', 'continue_work', 'feedback', 'preference', 'idea')
 MENTION_KINDS = ('project', 'repository', 'mission', 'idea', 'person', 'organization',
                  'system')
 #: handle letter per referenced kind (the message being read gets none)
@@ -197,7 +200,8 @@ def check(parsed, facts):
 
     def blank(v):
         return not (isinstance(v, str)
-                    and ''.join(c for c in v if unicodedata.category(c) not in ('Cc', 'Cf')).strip())
+                    and ''.join(c for c in v if unicodedata.category(c) not in ('Cc', 'Cf')
+                                and c not in _BLANK_FILLERS).strip())
 
     kind = p['kind']
     known(p.get('project'), 'project', lambda f: f['kind'] == 'project', 'a project handle')
