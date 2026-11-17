@@ -23,7 +23,8 @@ mobile (ADR-0010). Push beyond ntfy is **DEFERRED**.
    same wheel always matches.
 5. **Errors are typed:** `400 invalid_request` (names the field; also any `expected_version` that
    is not an integer, `3.0` included), `401`, `403 scope_required`, `404`, `409 version_conflict`
-   (returns current version; only for an integer that is not the row's version), `410 cursor_expired`, `422
+   (returns current version; for a caller's integer `expected_version` that is not the row's version;
+   a `409` with `current: null` is a lost row race, which one writer makes unreachable), `410 cursor_expired`, `422
    invalid_transition` (names machine/from/to and the trigger), `422 guard_failed` (the edge
    exists but its guard refused: names machine/from/to/trigger, the guard and its reason —
    state-machines §0), `423 policy_denied` (`{task, action_class, decision, reason}`; the
@@ -182,7 +183,8 @@ reply is a message row; the stream says `message.created`). Execution output str
 
 Events kept 180 days (configurable); events referenced by an open mission are kept until the
 mission closes + 30 days. Retention runs once when Core starts and then once a day. A consumer
-whose cursor has not moved for 30 days no longer holds the log back.
+whose cursor has not moved for 30 days no longer holds the log back. A prune that raises is not
+retried until the next day.
 
 The cursor contract (`seq` in `Last-Event-ID` or `?after=`), implemented by
 `archeus/infra/eventlog/outbox.py` in P2 and mapped to HTTP in P3.5:
