@@ -110,10 +110,10 @@ def test_create_mission_refuses_an_origin_outside_the_known_set(db):
 # ── commands: numbers the store cannot hold ─────────────────────────────────
 
 def test_a_priority_too_big_for_a_machine_int_is_refused_and_writes_nothing(db):
-    """commands.py reprioritise: a priority outside signed 64-bit is refused, and the
-    row keeps its priority (10**400 is not stored)."""
+    """commands.py reprioritise: a priority outside the JSON-safe range (owner decision r51:
+    +-(2**53-1)) is refused, and the row keeps its priority (10**400 is not stored)."""
     mid = _mission_in(db)
-    with pytest.raises(ValueError, match='from -2\\*\\*63 to 2\\*\\*63-1'):
+    with pytest.raises(ValueError, match='from -\\(2\\*\\*53-1\\) to 2\\*\\*53-1'):
         db.writer.execute(MISSIONS.reprioritise,
                           dict(actor=ACTOR, mission_id=mid, priority=10 ** 400))
     assert _row(db, entities.Mission, mid).entity.priority == 0
@@ -121,14 +121,14 @@ def test_a_priority_too_big_for_a_machine_int_is_refused_and_writes_nothing(db):
 
 def test_advance_refuses_a_bool_expected_version(db):
     mid = _mission_in(db)
-    with pytest.raises((lifecycle.VersionConflict, ValueError)):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         db.writer.execute(MISSIONS.advance,
                           dict(actor=ACTOR, mission_id=mid, expected_version=True))
 
 
 def test_pause_refuses_a_bool_expected_version(db):
     mid = _mission_in(db, state='EXECUTING')
-    with pytest.raises((lifecycle.VersionConflict, ValueError)):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         db.writer.execute(MISSIONS.pause,
                           dict(actor=ACTOR, mission_id=mid, expected_version=True))
     assert _row(db, entities.Mission, mid).entity.state == 'EXECUTING'

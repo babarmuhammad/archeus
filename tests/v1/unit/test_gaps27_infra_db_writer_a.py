@@ -348,11 +348,11 @@ def test_a_failed_open_closes_the_connection_it_made(tmp_path, monkeypatch):
 # ── rows: a JSON body round-trips whole and a bad one fails loudly ──
 
 def test_a_body_with_nul_surrogate_and_two_megabytes_round_trips(tmp_path):
-    title = 'a\x00b\ud800' + 'z' * BIG
-    e = _mission(title=title)
+    outcome = 'a\x00b\ud800' + 'z' * BIG
+    e = _mission(desired_outcome=outcome)
     _, body = rows.encode(e, ())
     got = rows.decode(entities.Mission, _record(tmp_path / 'big.db', body, e.id))
-    assert got.entity.title == title
+    assert got.entity.desired_outcome == outcome
     assert got.entity.id == e.id
 
 

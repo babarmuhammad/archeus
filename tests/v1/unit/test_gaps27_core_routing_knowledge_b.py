@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from archeus.core.homes import Homes
 from archeus.core.knowledge import ingest, passes
 from archeus.core.routing import router as R
 
@@ -115,7 +116,7 @@ def test_a_pass_facts_drop_same_module_links_and_dedupe_packages(monkeypatch):
     monkeypatch.setattr(passes.artifacts, 'get', lambda sha: json.dumps(payload))
     i = SimpleNamespace(payload_sha256='p', revision='r1', languages=[('python', 3)],
                         frameworks=['flask'])
-    lines = passes._facts(i, SimpleNamespace(path='/repo'))
+    lines = passes._facts(i, SimpleNamespace(path='/repo'), Homes())
     assert 'Module directories: src/api, src/core' in lines
     assert 'Imports between module directories: src/core -> src/api' in lines
     assert 'Package dependencies: aiohttp, zlib' in lines

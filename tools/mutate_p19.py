@@ -469,8 +469,7 @@ MUTATIONS = [
      "")],
      [PE + 'test_an_edit_is_the_persons_next_version_and_asks_again']),
     ('P84', "a stale `expected_version` is not refused", [(WORK,
-     "        if expected_version is not None and expected_version != row.version:\n"
-     "            raise lifecycle.VersionConflict(plan_id, expected_version, row.version)\n"
+     "        lifecycle.check_expected(plan_id, expected_version, row.version)\n"
      "        prev = row.entity",
      "        prev = row.entity")],
      [PE + 'test_a_replay_is_one_edit_and_a_stale_or_replaced_version_is_refused']),

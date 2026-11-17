@@ -129,11 +129,12 @@ class Watchdog:
             heartbeats = list(self.channel())
         except Exception:
             return self._set(UNCERTAIN, 'heartbeat channel read failed')
-        problem = None
+        problem, seen = None, self.last_seq
         for beat in heartbeats:
-            problem = _heartbeat_problem(beat, self.last_seq, self.armed_at, now)
+            problem = _heartbeat_problem(beat, seen, self.armed_at, now)
             if problem is not None:
                 break
+            seen = beat['seq']
         if problem is not None:
             return self._set(UNCERTAIN, problem)
         for beat in heartbeats:

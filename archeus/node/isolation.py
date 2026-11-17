@@ -24,7 +24,7 @@ from claude_sessions import config
 
 from ..core.domain import ids
 from ..harnesses import base
-from ..infra import discovery
+from ..infra import discovery, jsonstrict
 from ..infra.paths import (MAX_ATTEMPT, VERIFY_KEY, ExecPaths, is_absolute, isolation_dir,
                            isolation_state, verify_consumed,
                            quarantine_log, run_dir, verify_key_parts)
@@ -759,7 +759,7 @@ class Isolation:
         path = isolation_state(execution_id)          # a malformed id is a caller's bug
         try:
             with open(path, encoding='utf-8') as f:
-                d = json.load(f)
+                d = json.load(f, object_pairs_hook=jsonstrict.no_repeated_keys)
         except FileNotFoundError:
             return None
         except (OSError, ValueError, RecursionError):  # RecursionError: nested too deep
@@ -1363,7 +1363,7 @@ class Isolation:
         out = {}
         for n, line in enumerate(raw, 1):
             try:
-                e = json.loads(line)
+                e = json.loads(line, object_pairs_hook=jsonstrict.no_repeated_keys)
             except (ValueError, RecursionError):        # RecursionError: nested too deep
                 e = None
             problem = _ledger_problem(e, self.boundary)

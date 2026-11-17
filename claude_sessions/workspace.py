@@ -214,7 +214,8 @@ def load_manifest(project_path, proj_folder=None):
                 return _corrupt()
             version = data.get('schema_version', 0)
             # a version that cannot be compared is refused like a newer one, not read as corrupt
-            if not isinstance(version, (int, float)) or (isinstance(version, float) and not math.isfinite(version)) \
+            if isinstance(version, bool) or not isinstance(version, (int, float)) \
+                    or (isinstance(version, float) and not math.isfinite(version)) \
                     or version > SCHEMA_VERSION:
                 m = _corrupt()
                 m['_newer'] = True

@@ -420,8 +420,13 @@ def _glob_base(base, pattern):
     if not (pattern[0] in '/\\~' or '..' in parts or re.match(r'[A-Za-z]:', pattern)):
         return base
     prefix = []
-    for part in parts:
+    for i, part in enumerate(parts):
         if _GLOB.search(part):
+            if '..' in parts[i + 1:]:
+                # a wildcard may match no directory, and then a `..` after it climbs one level more:
+                # with every wildcard dropped, the path is the outermost one the glob can reach
+                lit = posixpath.normpath('/'.join(p for p in parts if not _GLOB.search(p)))
+                return lit if lit.startswith('~') else os.path.join(base, lit)
             break
         prefix.append(part)
     lit = '/'.join(prefix) or '/'
@@ -707,6 +712,30 @@ def _token_like(label):
     return label.isdigit() and len(label) > 6
 
 
+#: kubectl's global options that take their value as the next word (the others, and every
+#: `--flag=value` form, are one word); a flag not listed here is read as a word of its own
+_KUBECTL_VALUE = ('-n', '--namespace', '--context', '--kubeconfig', '-s', '--server', '--cluster',
+                  '--user', '--token', '--request-timeout')
+
+
+def _subcommand(prog, args):
+    """The subcommand a program's words name: the first word, or for kubectl the first word past
+    its leading global options. Ceiling: a value-taking global option outside _KUBECTL_VALUE
+    makes its value the subcommand, which is then judged as an unknown one (no class)."""
+    if prog != 'kubectl':
+        return args[0].lower() if args else ''
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in _KUBECTL_VALUE:
+            i += 2
+        elif a.startswith('-'):
+            i += 1
+        else:
+            return a.lower()
+    return ''
+
+
 def command(cmd, ctx):
     """A shell command -> (actions, unclassified)."""
     if not cmd.strip():
@@ -756,7 +785,7 @@ def command(cmd, ctx):
     if (name in _PAGERS and any(a.startswith('+') or '!' in a for a in args)) or (
             name == 'man' and any(a.startswith('-P') for a in args)):
         return [_unclassified(prog, argv)], True
-    sub = args[0].lower() if args else ''
+    sub = _subcommand(prog, args)
     if (prog, sub) in DESTROY or (prog == 'rm' and _recursive(args)):
         return [Action(action_class='destructive', target=prog, argv=tv, environment=env,
                        paths=_paths(args, ctx) if prog == 'rm' else None)], False
@@ -900,9 +929,13 @@ def _git_actions(sub, rest, argv, ctx):
                        branch=branch)]
     if (sub == 'reset' and '--hard' in rest) or (sub == 'clean' and any(
             a.startswith('-') and 'f' in a for a in rest)) or (
-            sub == 'branch' and any(a in ('-D', '--delete', '-d') for a in rest)):
+            sub == 'branch' and any(a == '--delete' or re.fullmatch(r'-[a-zA-Z]*[dD][a-zA-Z]*', a)
+                                    for a in rest)):
         return [Action(action_class='destructive', target='git ' + sub, argv=argv,
                        branch=branch)]
+    if sub == 'branch' and _branch_writes(rest):
+        return [Action(action_class='write_repo', target='git branch', argv=argv, branch=branch,
+                       paths=('.',))]
     if sub in ('clone', 'fetch', 'pull', 'ls-remote'):
         pos = [a for a in rest if not a.startswith('-')]
         remote = pos[0] if pos else 'origin'
@@ -910,12 +943,32 @@ def _git_actions(sub, rest, argv, ctx):
         cls = 'web' if sub != 'pull' else 'write_repo'
         return [Action(action_class=cls, target=remote, argv=argv, host=host, branch=branch,
                        chip_host=clear_host(remote))]
+    if sub == 'remote':
+        verb = next((a for a in rest if not a.startswith('-')), '')
+        if verb in ('remove', 'rm', 'prune'):
+            return [Action(action_class='destructive', target='git remote', argv=argv, branch=branch)]
+        if verb in ('add', 'rename', 'set-url', 'set-head', 'set-branches'):
+            return [Action(action_class='write_repo', target='git remote', argv=argv,
+                           branch=branch, paths=('.',))]
     if sub in GIT_READ:
         return [Action(action_class='read', target='git ' + sub, argv=argv, branch=branch)]
     if sub in GIT_WRITE:
         return [Action(action_class='write_repo', target='git ' + sub, argv=argv,
                        branch=branch, paths=('.',))]
     return None
+
+
+_BRANCH_WRITE = ('--force', '--move', '--copy', '--set-upstream-to', '--unset-upstream',
+                 '--edit-description', '--create-reflog')
+
+
+def _branch_writes(rest):
+    """Whether a git branch call writes a ref: a force, move, copy or upstream flag, or a name
+    that is not the --list pattern (a name creates the branch). A bare listing reads."""
+    if any(a in _BRANCH_WRITE or re.fullmatch(r'-[a-zA-Z]*[fmMcCu][a-zA-Z]*', a) for a in rest):
+        return True
+    return any(not a.startswith('-') for a in rest) and not any(
+        a in ('-l', '--list') for a in rest)
 
 
 def _recursive(args):

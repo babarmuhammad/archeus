@@ -330,56 +330,81 @@ def test_a_cyclic_structure_returns():
 
 def test_shared_substructure_is_walked_once():
     """Generic callers only: a DAG that shares sub-lists is walked once per container."""
-    o = ['sk-AAAAAAAAAAA']
-    for _ in range(18):
-        o = [o, o]
-    t = time.perf_counter()
-    redact_json(o)
-    assert time.perf_counter() - t < 2, 'depth 18 sharing takes 2^18 visits; depth 22 would take ~16x'
+    def dag(depth):
+        o = ['sk-AAAAAAAAAAA']
+        for _ in range(depth):
+            o = [o, o]
+        return o
+    redact_json(dag(12))
+    small = _best(lambda: redact_json(dag(12)))
+    big = _best(lambda: redact_json(dag(18)))
+    assert big < 8 * max(small, 0.005), (small, big)
 
 
-# ── time: over 2 s for 1 MB is a finding ──
+# ── time: a growth ratio, never a wall clock limit (a loaded machine slows both sides) ──
 
-def _timed(fn, limit=2.0):
-    t = time.perf_counter()
+def _best(fn, reps=3):
+    """The fastest of *reps* runs, after one warm-up call."""
     fn()
-    dt = time.perf_counter() - t
-    assert dt < limit, '%.2fs' % dt
+    times = []
+    for _ in range(reps):
+        t = time.perf_counter()
+        fn()
+        times.append(time.perf_counter() - t)
+    return min(times)
 
 
 SHAPES = {
-    'plain': 'a ' * (MB // 2), 'dashes': '-' * MB, 'begin-no-key': '-----BEGIN ' * (MB // 11),
-    'begin-A': ('-----BEGIN ' + 'A' * 32 + 'x') * (MB // 44), 'begin-spaces': '-----BEGIN ' + ' ' * MB,
-    'end-flood': '-----BEGIN PRIVATE KEY-----' + '-----END ' * (MB // 9),
-    'sk-short': 'sk-abc ' * (MB // 7), 'eyJ': 'eyJ' * (MB // 3), 'eyJ-esc': (BS + 'neyJabcd') * (MB // 9),
-    'bearer-ws': 'bearer' + ' ' * MB, 'bearer-rep-ws': ('bearer' + ' ' * 100) * (MB // 106),
-    'url-colon': '://' + 'a:' * (MB // 2), 'url-rep': ('://a:' + 'b' * 50) * (MB // 54),
-    '-u-rep': ' -u a' * (MB // 5), '-u-ws': ' -u' + ' ' * MB, '-u-eq': ' -u' + '=' * MB,
-    'aws-bs': 'aws_secret_access_key' + BS * MB, 'aws-rep': ('aws_secret_access_key' + BS) * (MB // 22),
-    'aws-ws': 'aws_secret_access_key=' + ' ' * MB, 'basic-ws': ('authorization:' + ' ' * 100) * (MB // 114),
-    'esc-n': (BS + 'n') * (MB // 2), 'nl': '\n' * MB, 'unicode': 'é' * MB,
-    'pem-1mb': pem(body=('A' * 64 + '\n') * (MB // 65)),
+    'plain': lambda m: 'a ' * (m // 2), 'dashes': lambda m: '-' * m,
+    'begin-no-key': lambda m: '-----BEGIN ' * (m // 11),
+    'begin-A': lambda m: ('-----BEGIN ' + 'A' * 32 + 'x') * (m // 44),
+    'begin-spaces': lambda m: '-----BEGIN ' + ' ' * m,
+    'end-flood': lambda m: '-----BEGIN PRIVATE KEY-----' + '-----END ' * (m // 9),
+    'sk-short': lambda m: 'sk-abc ' * (m // 7), 'eyJ': lambda m: 'eyJ' * (m // 3),
+    'eyJ-esc': lambda m: (BS + 'neyJabcd') * (m // 9),
+    'bearer-ws': lambda m: 'bearer' + ' ' * m,
+    'bearer-rep-ws': lambda m: ('bearer' + ' ' * 100) * (m // 106),
+    'url-colon': lambda m: '://' + 'a:' * (m // 2),
+    'url-rep': lambda m: ('://a:' + 'b' * 50) * (m // 54),
+    '-u-rep': lambda m: ' -u a' * (m // 5), '-u-ws': lambda m: ' -u' + ' ' * m,
+    '-u-eq': lambda m: ' -u' + '=' * m,
+    'aws-bs': lambda m: 'aws_secret_access_key' + BS * m,
+    'aws-rep': lambda m: ('aws_secret_access_key' + BS) * (m // 22),
+    'aws-ws': lambda m: 'aws_secret_access_key=' + ' ' * m,
+    'basic-ws': lambda m: ('authorization:' + ' ' * 100) * (m // 114),
+    'esc-n': lambda m: (BS + 'n') * (m // 2), 'nl': lambda m: '\n' * m,
+    'unicode': lambda m: 'é' * m,
+    'pem-1mb': lambda m: pem(body=('A' * 64 + '\n') * (m // 65)),
 }
 
 
 @pytest.mark.parametrize('name', sorted(SHAPES))
 def test_redact_is_linear_on_1mb(name):
-    _timed(lambda: redact(SHAPES[name]))
+    _growth(SHAPES[name], redact, MB // 4)
 
 
 def test_pem_state_helpers_on_1mb():
-    big = '-----BEGIN PRIVATE KEY-----\n' + ('A' * 64 + '\n') * (MB // 65)
-    _timed(lambda: scrub(big))
-    _timed(lambda: scrub(big, 'stderr', 'stderr'))
-    _timed(lambda: scrub(big, 'json', 'stderr'))
-    _timed(lambda: last_mark('-----END ' * (MB // 9)))
+    def pem_text(m):
+        return '-----BEGIN PRIVATE KEY-----\n' + ('A' * 64 + '\n') * (m // 65)
+    _growth(pem_text, scrub, MB // 4)
+    _growth(pem_text, lambda s: scrub(s, 'stderr', 'stderr'), MB // 4)
+    _growth(pem_text, lambda s: scrub(s, 'json', 'stderr'), MB // 4)
+    _growth(lambda m: '-----END ' * (m // 9), last_mark, MB // 4)
+
+
+def _growth(make, fn, n):
+    """fn on a 4n input over fn on an n input, each best of three after a warm-up. Linear
+    cost gives about 4, quadratic about 16; a loaded machine slows both runs alike."""
+    small_data, big_data = make(n), make(4 * n)
+    small, big = _best(lambda: fn(small_data)), _best(lambda: fn(big_data))
+    assert big < 8 * max(small, 0.005), '%.3fs for n, %.3fs for 4n' % (small, big)
 
 
 def test_redact_json_one_mb_pairs_and_many_keys():
-    _timed(lambda: redact_json({'x' * MB: 'y' * MB}))
-    _timed(lambda: redact_json({'sk-AAAAAAAA%d' % i: 'sk-BBBBBBBBB' for i in range(100000)}))
-    _timed(lambda: redact_json({'k%d sk-AAAAAAAA' % i: 'v' for i in range(100000)}))
-    _timed(lambda: redact_json({str(i) + 'k' * 1000: 'y' * 1000 for i in range(1500)}))
+    _growth(lambda n: {'x' * n: 'y' * n}, redact_json, MB // 4)
+    _growth(lambda n: {'sk-AAAAAAAA%d' % i: 'sk-BBBBBBBBB' for i in range(n)}, redact_json, 25000)
+    _growth(lambda n: {'k%d sk-AAAAAAAA' % i: 'v' for i in range(n)}, redact_json, 25000)
+    _growth(lambda n: {str(i) + 'k' * 1000: 'y' * 1000 for i in range(n)}, redact_json, 375)
 
 
 def test_redact_json_deep_nesting_is_iterative():

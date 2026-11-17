@@ -114,9 +114,8 @@ MUTATIONS = [
      "                if e.status == 410:\n                    last = None")],
      [CLT + '::test_an_expired_cursor_is_a_resync']),
     ('M19', 'a frame of an unknown kind makes everything stale', [(SYNC,
-     "    rx = [_compile(p, subject.get('id') or '') for p in RULES.get(kind, [])] if kind else []",
-     "    rx = [_compile(p, subject.get('id') or '') for p in RULES.get(kind, ['/v1/**'])] "
-     "if kind else []")],
+     "RULES.get(kind, [])] \\",
+     "RULES.get(kind, ['/v1/**'])] \\")],
      [ACC + '::test_T15_a_frame_invalidates_by_identity_and_an_unknown_kind_nothing']),
     ('M20', 'lines no longer fitted to the terminal', [(VIEW,
      "        out = render.fit(text, width)",

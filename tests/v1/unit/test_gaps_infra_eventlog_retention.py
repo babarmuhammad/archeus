@@ -27,7 +27,9 @@ from archeus.infra.db import Database
 from archeus.infra.eventlog import consumers, outbox, retention
 from archeus.infra.eventlog.outbox import CursorExpired
 
-NOW = datetime(2035, 6, 1, 12, 0, 0, tzinfo=timezone.utc)      # far from any machine's clock
+# the cursors are stamped with the wall clock, and the retired-consumer rule reads those
+# stamps against `now`: a fixed far-off `now` would retire every consumer in the test
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 ACTOR = Ref('user_device', ids.new_id('principal'))
 DAY = timedelta(days=1)
 MS = timedelta(milliseconds=1)
@@ -396,7 +398,8 @@ def test_a_now_that_carries_an_offset_is_the_same_instant_as_the_same_utc_moment
     inside it (or keeping ones that are outside)."""
     cutoff = NOW - timedelta(days=180)
     gone, kept = _events(db, _z(cutoff - MS), _z(cutoff))
-    got = _prune(db, now='2035-06-01T14:00:00+02:00', keep_days=180)     # == _z(NOW)
+    plus_two = NOW.astimezone(timezone(timedelta(hours=2))).isoformat()
+    got = _prune(db, now=plus_two, keep_days=180)                        # == _z(NOW)
     assert (gone, kept) == (1, 2)
     assert (got['events'], got['through']) == (1, 1) and _seqs(db) == [2]
 
@@ -410,7 +413,7 @@ def test_a_now_without_a_zone_is_refused_rather_than_read_as_local_time(db):
     outbox.events_after:56) and must be refused, here on every platform."""
     _events(db, _z(NOW - timedelta(days=1)))
     with pytest.raises(ValueError):
-        _prune(db, now='2035-06-01T12:00:00')
+        _prune(db, now=NOW.replace(tzinfo=None).isoformat())
 
 
 def test_a_negative_window_never_removes_events(db):

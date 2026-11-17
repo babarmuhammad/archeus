@@ -264,7 +264,7 @@ def _state_spellings(name, src):
     outcome, not a state. Only the read's own dict is exempt: a second dict on the line is not."""
     out = []
     for line in src.splitlines():
-        if 'state=' in line.replace('state=None', ''):
+        if re.search(r'(?<!\w)state=(?!None)', line):      # `adapter_state=` is another field
             out.append(line)
         elif "**{'state'" in line and not (
                 name == 'planning.py' and "**{'state': outcome}" in line) and (

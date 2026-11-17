@@ -52,15 +52,17 @@ def notice(event):
     """What the tray says for one event, or None (p21-design-gate D1): an
     approval request and an e-stop, named by their kind, and a harness's start
     breaker opening (O7, T-106), named by the harness; never their content."""
-    if event['type'] == 'core.estopped':
+    kind_of = event.get('type')
+    if kind_of == 'core.estopped':
         return ESTOPPED
-    if event['type'] == 'approval.requested':
+    if kind_of == 'approval.requested':
         kind = _object(event.get('payload')).get('kind')
         kind = kind if isinstance(kind, str) else None
         return 'A %s waits for your decision' % APPROVAL_WORDS.get(kind, 'request')
-    if event['type'] == 'harness.state_changed' and _object(event.get('payload')).get(
+    if kind_of == 'harness.state_changed' and _object(event.get('payload')).get(
             'breaker') == 'open':
-        return CANNOT_START % event['subject']['id']
+        harness = _object(event.get('subject')).get('id')
+        return None if harness is None else CANNOT_START % harness
     return None
 
 
@@ -145,7 +147,7 @@ def _credential(info):
     except client.CoreError:
         return None
     token = out.get('token')
-    return client.Core(info['port'], token) if token else None
+    return client.Core(info['port'], token) if isinstance(token, str) and token else None
 
 
 def estop():
@@ -186,7 +188,8 @@ class Shell:
             return NOT_RUNNING if e.status == 0 else sync.explain(e.refusal())
         if not isinstance(out, dict):
             return 'Core did not answer'
-        n = len(out.get('missions', []))
+        missions = out.get('missions')
+        n = len(missions) if isinstance(missions, list) else 0
         return 'Paused %d running mission%s' % (n, '' if n == 1 else 's') if n else \
             'Nothing was running'
 
@@ -210,7 +213,7 @@ class Shell:
             body = self._own.get(endpoints.events(after=after, limit=500))[0]
         except client.CoreError as e:
             return self.notices(None) if e.status == 410 and after is not None else (after, [])
-        if not isinstance(body, dict):
+        if not isinstance(body, dict) or not isinstance(body.get('events'), list):
             return after, []
         events = body['events']
         said = [s for s in map(notice, events) if s]

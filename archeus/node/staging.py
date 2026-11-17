@@ -20,7 +20,7 @@ import os
 import stat
 import sys
 
-from ..infra import paths
+from ..infra import jsonstrict, paths
 from . import linkscan, mxc_pins, mxc_schema, seed
 
 #: copied when present; `python.exe`, the versioned DLL and `Lib` are required
@@ -183,6 +183,8 @@ def _tree(top):
             p = os.path.join(d, name)
             st = _entry(p)
             if stat.S_ISDIR(st.st_mode):
+                if not os.listdir(p):
+                    raise StageError('an empty folder is not in the manifest: %s' % p)
                 walk(p, rel + name + '/')
             elif st.st_nlink != 1:
                 raise StageError('a second name for %s' % p)
@@ -195,7 +197,8 @@ def _tree(top):
     with open(os.path.join(top, MANIFEST), 'rb') as f:
         raw = f.read()
     try:
-        listed = {rel: [size, sha] for rel, size, sha in json.loads(raw)['files']}
+        listed = {rel: [size, sha] for rel, size, sha in json.loads(
+            raw, object_pairs_hook=jsonstrict.no_repeated_keys)['files']}
     except (ValueError, KeyError, TypeError) as err:
         raise StageError('an unreadable manifest in %s: %s' % (top, err)) from err
     if listed != found:
@@ -339,7 +342,7 @@ def verify_mxc(root, *, pins=None):
                         ('package.json', MXC_EXE), 'MXC')
     with open(os.path.join(root, 'package.json'), 'rb') as f:
         try:
-            package = json.load(f)
+            package = json.load(f, object_pairs_hook=jsonstrict.no_repeated_keys)
         except ValueError as err:
             raise StageError('invalid MXC package metadata') from err
     if not isinstance(package, dict) or package.get('name') != MXC_PACKAGE             or package.get('version') != MXC_VERSION:

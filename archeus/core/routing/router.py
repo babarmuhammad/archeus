@@ -220,7 +220,7 @@ def _model(c, req, snap):
         c['effort'] = effort
         # the chosen model may accept fewer levels than its harness does
         stated = set((offers.get(c['model']) or {}).get('efforts') or ())
-        allowed = stated & set(h['efforts'])
+        allowed = stated & set(h['efforts']) & set(EFFORTS)
         if stated and not allowed:
             # it states levels, and none is one its harness takes: there is nothing to clamp to
             c['effort'] = None
