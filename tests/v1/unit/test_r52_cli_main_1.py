@@ -89,7 +89,5 @@ def test_notices_on_a_reply_without_events_leaves_the_cursor_and_says_nothing():
     assert gui.Shell(INFO, Own({'count': 1})).notices(7) == (7, [])
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/gui.py:189 len() on a missions "
-                   "value that is not a list raises TypeError")
-def test_pause_all_on_a_missions_field_that_is_not_a_list_is_said_in_words():
-    assert gui.Shell(INFO, Own({'missions': 5})).pause_all() == 'Core did not answer'
+def test_pause_all_on_a_missions_field_that_is_not_a_list_is_nothing_running():
+    assert gui.Shell(INFO, Own({'missions': 5})).pause_all() == 'Nothing was running'

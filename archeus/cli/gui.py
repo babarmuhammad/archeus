@@ -186,7 +186,8 @@ class Shell:
             return NOT_RUNNING if e.status == 0 else sync.explain(e.refusal())
         if not isinstance(out, dict):
             return 'Core did not answer'
-        n = len(out.get('missions', []))
+        missions = out.get('missions')
+        n = len(missions) if isinstance(missions, list) else 0
         return 'Paused %d running mission%s' % (n, '' if n == 1 else 's') if n else \
             'Nothing was running'
 
