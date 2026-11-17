@@ -104,3 +104,41 @@ def test_a_field_of_many_lines_is_bounded_by_its_length():
 def test_a_line_separator_is_a_line_break_to_a_terminal_so_clean_turns_it_into_a_space():
     assert chr(0x2028) not in clean('a' + chr(0x2028) + 'b')
     assert chr(0x2029) not in clean('a' + chr(0x2029) + 'b')
+
+
+def _inert_through_the_styler(text, width=60):
+    out = plain_style().t(text, 'text-2')
+    assert raw_chars(out) == [], out
+    assert '\n' not in out
+
+
+@pytest.mark.parametrize('name', sorted(HOSTILE))
+def test_a_status_line_of_hostile_core_text_is_inert_on_screen(name):
+    from archeus.cli.tui import present as P
+    m = {'state': 'EXECUTING', 'tasks': [{'state': 'RUNNING', 'title': HOSTILE[name]},
+                                         {'state': 'SUCCEEDED'}]}
+    _inert_through_the_styler(P.status_line(m))
+
+
+@pytest.mark.parametrize('name', sorted(HOSTILE))
+def test_a_waiting_question_from_core_is_inert_on_screen(name):
+    from archeus.cli.tui import present as P
+    m = {'state': 'BLOCKED', 'planning_blocked': {'kind': 'question',
+                                                  'questions': [HOSTILE[name]]}}
+    _inert_through_the_styler(P.status_line(m))
+
+
+@pytest.mark.parametrize('name', sorted(HOSTILE))
+def test_resource_fields_from_core_are_inert_on_screen(name):
+    from archeus.cli.tui import present as P
+    for field in P.resource_line({'harness_id': HOSTILE[name], 'model': HOSTILE[name],
+                                  'account_id': HOSTILE[name], 'effort': HOSTILE[name]}):
+        _inert_through_the_styler(field['value'])
+
+
+@pytest.mark.parametrize('name', sorted(HOSTILE))
+def test_a_state_string_from_core_is_inert_in_its_badge(name):
+    from archeus.cli.tui import present as P
+    b = P.badge('mission', HOSTILE[name])
+    out = plain_style().badge('mission', HOSTILE[name])
+    assert raw_chars(out) == [] and b['label'] is not None
