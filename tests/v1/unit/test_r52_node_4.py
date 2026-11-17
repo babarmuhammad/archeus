@@ -215,9 +215,6 @@ def test_a_heartbeat_sequence_seen_again_on_a_later_tick_is_a_replay():
     assert rig.dog.reason == 'replayed heartbeat sequence'
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_watchdog.py:132-140 tick() "
-                   "checks each heartbeat against last_seq, which is only moved after the whole "
-                   "batch, so a sequence repeated inside one batch is accepted")
 def test_a_heartbeat_sequence_repeated_inside_one_batch_is_refused():
     rig = Rig()
     rig.dog.record(JOB)
@@ -352,9 +349,6 @@ def test_a_record_without_observation_has_unverified_separation():
     assert problems == ['execution exe_1: observation missing, separation unverified']
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_resources.py:209-227 "
-                   "separation_problems checks each execution id alone, so two executions "
-                   "recorded against one process (same pid and creation time) raise no problem")
 def test_two_executions_recorded_against_one_process_are_reported():
     a = _build()
     b = _build(execution_id='exe_2')

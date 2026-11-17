@@ -210,13 +210,14 @@ def separation_problems(records):
     if isinstance(records, (dict, str, bytes)) or not isinstance(records, (list, tuple)):
         raise ResourceRecordError('a list of resource records is required')
     problems = []
-    stamps = {}
+    stamps, owners = {}, {}
     for record in records:
         record = _record(record)
         if record.observed is None:
             problems.append('execution %s: observation missing, separation unverified'
                             % record.execution_id)
         stamps.setdefault(record.execution_id, set()).add((record.pid, record.create_time))
+        owners.setdefault((record.pid, record.create_time), set()).add(record.execution_id)
     for execution_id in sorted(stamps):
         if len(stamps[execution_id]) > 1:
             pids = {pid for pid, _ in stamps[execution_id]}
@@ -224,4 +225,8 @@ def separation_problems(records):
                             % (execution_id,
                                'execution id reused by another process' if len(pids) > 1
                                else 'creation time mismatch'))
+    for (pid, create_time) in sorted(owners):
+        if len(owners[(pid, create_time)]) > 1:
+            problems.append('process %d (created %d) recorded against executions %s'
+                            % (pid, create_time, ', '.join(sorted(owners[(pid, create_time)]))))
     return problems

@@ -215,9 +215,6 @@ def test_a_pins_version_that_is_a_bool_is_an_unknown_shape(monkeypatch, tmp_path
         mxc_pins.load()
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_pins.py:61 json.loads keeps "
-                   "the last of two equal keys, so a file whose first value is wrong is "
-                   "accepted when the parsed content still matches the reviewed digest")
 def test_a_pins_file_with_a_duplicate_key_is_refused(monkeypatch, tmp_path):
     text = ('{"pins_version": 2, "pins_version": 1, "mxc_sdk": {"version": "UNSET", '
             '"files": {"package.json": "UNSET"}}, "policy_schema": {"path": "UNSET"}, '

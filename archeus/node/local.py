@@ -32,6 +32,7 @@ from claude_sessions import config, proc
 
 from ..core.domain import ids
 from ..harnesses import base, hook
+from ..infra import jsonstrict
 from ..infra.paths import (ExecPaths, VerifyPaths, archeus_home, processes_registry,
                            refused_component, repo_store, repos_dir, run_dir, seed_staging,
                            stop_sentinel)
@@ -1542,7 +1543,11 @@ class LocalNode:
                 raise StoreError('could not record the pin of %s' % store)
         _plain(record, False)
         with open(record, encoding='utf-8') as f:
-            if json.load(f) != _pin_record(store, version):
+            try:
+                sealed = json.load(f, object_pairs_hook=jsonstrict.no_repeated_keys)
+            except ValueError:
+                sealed = None
+            if sealed != _pin_record(store, version):
                 raise StoreError('the store or its Git is not the one Core sealed: %s' % store)
         with open(os.path.join(store, 'HEAD'), 'rb') as f:
             head = f.read().decode('utf-8', 'replace')

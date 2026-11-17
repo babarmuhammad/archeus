@@ -143,15 +143,20 @@ class _NoToken(Exception):
 
 #: verbs that do not read a Core answer, so a bug in them is not a malformed answer
 _NOT_CORE_ANSWER = ('core', 'tui', 'gui', 'doctor', 'estop')
+#: the paths `_get` has sent in the current call: a shape error is a malformed answer only
+#: once Core was asked, otherwise it is a bug in this code and keeps its traceback
+_asked = []
 
 
 def main(argv):
+    del _asked[:]
     try:
         return _main(argv)
     except _NoToken:
         return 2
     except (AttributeError, IndexError, KeyError, TypeError):
-        if (argv[:1] or [''])[0] in _NOT_CORE_ANSWER or argv[1:] == ['all', '--now']:
+        if (not _asked or (argv[:1] or [''])[0] in _NOT_CORE_ANSWER
+                or argv[1:] == ['all', '--now']):
             raise
         print('Core did not answer', file=sys.stderr)
         return 2
@@ -350,6 +355,7 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
         print('Core did not answer: no local token could be read, so nothing was sent to it',
               file=sys.stderr)
         raise _NoToken()
+    _asked.append(path)
     core = client.Core(info['port'], token)
     try:
         if method == 'GET' and within is None:

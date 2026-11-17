@@ -44,7 +44,10 @@ def core(monkeypatch):
     monkeypatch.setattr(cli, '_core_or_say', lambda: dict(INFO))
 
     def answer(body):
-        monkeypatch.setattr(cli, '_get', lambda *a, **k: body)
+        def stub(*a, **k):
+            cli._asked.append(a[2])     # what the real _get records before it asks Core
+            return body
+        monkeypatch.setattr(cli, '_get', stub)
     return answer
 
 
@@ -87,3 +90,14 @@ def test_wait_on_a_reply_that_is_not_a_mission_is_not_a_crash(core, capsys):
     core([])
     assert cli.main(['wait', 'msn_1', '--timeout', '0.01']) == 1
     assert 'did not answer' in capsys.readouterr().err
+
+
+def test_a_local_verb_with_a_bug_propagates_its_error_and_is_not_called_a_core_answer(
+        monkeypatch):
+    from archeus.core import memory_export
+
+    def broken(project, out):
+        raise KeyError('local bug')
+    monkeypatch.setattr(memory_export, 'export', broken)
+    with pytest.raises(KeyError):
+        cli.main(['memory', 'export', '--project', 'p', '--out', 'o.md'])
