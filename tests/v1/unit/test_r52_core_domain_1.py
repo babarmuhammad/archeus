@@ -8,7 +8,6 @@ Pure functions only: no database, no process, no network, no sleep.
 """
 
 import dataclasses
-import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -17,8 +16,6 @@ from archeus.core.domain import entities, ids, states
 from archeus.core.domain.values import Ref
 from archeus.core.domain.entities import _instant
 from archeus.core.domain.instants import ahead, instant
-
-PRE_311 = sys.version_info < (3, 11)
 
 
 # ── states ──────────────────────────────────────────────────────────────────
@@ -219,8 +216,5 @@ def test_an_entity_timestamp_reads_an_offset_and_a_zulu_time_the_same_instant():
     assert _instant('2026-05-01T10:00:00+02:00') == _instant('2026-05-01T08:00:00Z')
 
 
-@pytest.mark.xfail(PRE_311, strict=True, reason='archeus/core/domain/entities.py:_instant takes no '
-                   'RFC 3339 nanoseconds (instants.instant does, T-2141), so an entity stamp such '
-                   'as 10:00:00.123456789Z is refused on Python 3.10')
 def test_an_entity_timestamp_with_nanoseconds_is_read():
     assert _instant('2026-05-01T10:00:00.123456789Z').microsecond == 123456

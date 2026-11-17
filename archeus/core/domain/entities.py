@@ -17,12 +17,13 @@ import dataclasses
 import math
 import re
 from dataclasses import dataclass, fields
-from datetime import datetime, timezone
+from datetime import timezone
 from typing import ClassVar
 
 from . import ids, states
 from .actions import (ACTION_CLASSES, APPROVAL_KINDS, BOUNDARY_KEYS, DECISIONS, MATCH_KEYS,
                       RULE_CLASSES, Action)
+from .instants import instant
 from .values import ORIGINS, PRINCIPAL_SCOPES, SOURCE_KINDS, Ref
 
 _HEX64 = re.compile(r'[0-9a-f]{64}')
@@ -33,8 +34,12 @@ def _hex64(v):
 
 
 def _instant(text):
-    """An ISO-8601 stamp as an aware datetime (`Z` or an offset; a naive stamp reads as local)."""
-    return datetime.fromisoformat(text.replace('Z', '+00:00')).astimezone(timezone.utc)
+    """An RFC 3339 stamp as a UTC datetime, read by instants.instant (nanoseconds and
+    one-to-six digit fractions included; a naive stamp is UTC)."""
+    at = instant(text)
+    if at is None:
+        raise ValueError('not a time: %r' % (text,))
+    return at.astimezone(timezone.utc)
 
 
 #: a commit id, SHA-1 or SHA-256, lowercase (PV-20 K2, T-049 §9)
