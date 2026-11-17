@@ -66,9 +66,11 @@ def resumable(conn):
     if not batches:
         return None, []
     b = batches[-1].entity
-    held = [mid for mid in b.mission_ids
-            if (m := rows.get(conn, entities.Mission, mid).entity).state == 'PAUSED'
-            and m.pause_batch_id == b.id]
+    held = []
+    for mid in b.mission_ids:
+        m = rows.get(conn, entities.Mission, mid)
+        if m is not None and m.entity.state == 'PAUSED' and m.entity.pause_batch_id == b.id:
+            held.append(mid)
     return b.id, held
 
 
@@ -107,12 +109,16 @@ def hash_pin(pin):
 
 def pin_matches(record, pin):
     """True when *pin* is the PIN *record* was made from (compared as bytes)."""
-    if not (record and isinstance(pin, str) and pin):
+    if not (isinstance(record, str) and record.startswith('pbkdf2_sha256$')
+            and isinstance(pin, str) and pin):
         return False
-    _algo, n, salt, want = record.split('$')
-    got = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8', 'surrogatepass'),
-                              bytes.fromhex(salt), int(n)).hex()
-    return hmac.compare_digest(got.encode('ascii'), want.encode('ascii'))
+    try:
+        _algo, n, salt, want = record.split('$')
+        got = hashlib.pbkdf2_hmac('sha256', pin.encode('utf-8', 'surrogatepass'),
+                                  bytes.fromhex(salt), int(n)).hex()
+        return hmac.compare_digest(got.encode('ascii'), want.encode('ascii'))
+    except ValueError:         # not a record hash_pin wrote: a mismatch, never a crash
+        return False
 
 
 def register_device(tx, *, actor, name, platform, token_hash, scopes, expires_at=None,

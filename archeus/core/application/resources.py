@@ -334,10 +334,14 @@ def _models(caps):
 
 
 def harness_view(adapter, exempt):
-    info = adapter.discover()
-    caps = adapter.capabilities(None) if info.installed else None
+    try:
+        info = adapter.discover()
+        caps = adapter.capabilities(None) if info.installed else None
+    except Exception:          # a failing probe marks the harness unusable, the read still answers
+        info, caps = None, None
     # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it)
-    return {'id': adapter.id, 'installed': bool(info.installed), 'installed_version': info.version,
+    return {'id': adapter.id, 'installed': bool(info and info.installed),
+            'installed_version': info.version if info else None,
             'capabilities': sorted(caps.capabilities) if caps else [],
             'enforcement': caps.enforcement if caps else None,
             'structured_output': caps.structured_output if caps else None,
