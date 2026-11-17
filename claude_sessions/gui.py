@@ -558,7 +558,13 @@ class _Handler(BaseHTTPRequestHandler):
         return vals[0] if len(vals) == 1 else None
 
     def _send(self, code, body, ctype='application/json', cache=None):
-        data = body if isinstance(body, bytes) else json.dumps(body).encode('utf-8')
+        if isinstance(body, bytes):
+            data = body
+        else:
+            try:
+                data = json.dumps(body, allow_nan=False).encode('utf-8')
+            except ValueError:          # a NaN or Infinity is not JSON: refuse, never write it
+                code, data = 500, b'{"error":"the reply held a non-finite number"}'
         self.send_response(code)
         self.send_header('Content-Type', f'{ctype}; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
