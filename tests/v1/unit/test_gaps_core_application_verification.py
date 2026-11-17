@@ -157,10 +157,11 @@ def _verification(db, actor, w, **over):
 def _criterion_row(db, actor, w, state, *, holds=False):
     """A mission success criterion's verification row, as one started earlier
     would already stand: AWAITING_HUMAN waits on a person, PASSED does not."""
+    vid = ids.new_id('verification')
     return _insert(db, actor, entities.Verification(
-        id=ids.new_id('verification'), subject=Ref('mission', w['mid']),
+        id=vid, subject=Ref('mission', w['mid']),
         verifier='generic_human', plan_id=w['pid'], criterion=0, revision=HEAD,
-        state=state, holds_mission=holds), subject=Ref('verification', w['mid']),
+        state=state, holds_mission=holds), subject=Ref('verification', vid),
         type_='verification.created')
 
 
@@ -530,7 +531,7 @@ def test_intact_evidence_is_recorded_from_the_store_and_described_once(db):
     sha1 = store.put(b'first\nsecond\n')
     sha2 = store.put(b'other\n')
     _insert(db, actor, entities.Artifact(id=sha1, media_type='text/plain', size=0),
-            subject=Ref('artifact_record', sha1), type_='artifact.recorded')
+            subject=Ref('artifact_record', ids.new_id('artifact_record')), type_='artifact.recorded')
     vid = _running(db, actor, w)
     out = _do(db, V.record, actor=actor, missions=Missions(), verification_id=vid,
               checks=[_passing(), {'name': 'diff', 'kind': 'git', 'result': 'pass',

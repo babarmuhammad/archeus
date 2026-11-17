@@ -230,13 +230,17 @@ def test_a_template_that_is_not_a_mission_request_is_refused(template, why):
             M.validate_template(template)
 
 
-@pytest.mark.parametrize('falsy', [None, [], '', 0, False],
-                         ids=['none', 'list', 'string', 'zero', 'false'])
-def test_a_falsy_success_criteria_is_stored_as_no_criteria(falsy):
-    # matcher.py:125 `crit = template.get('success_criteria') or []` then
-    # matcher.py:126 — a falsy value of any type is normalized to no criteria.
+@pytest.mark.parametrize('falsy', [None, []], ids=['none', 'list'])
+def test_a_missing_or_empty_success_criteria_is_stored_as_no_criteria(falsy):
     assert M.validate_template({'title': 't', 'objective': 'o',
                                'success_criteria': falsy})['success_criteria'] == []
+
+
+@pytest.mark.parametrize('falsy', ['', 0, False], ids=['string', 'zero', 'false'])
+def test_a_falsy_non_list_success_criteria_is_refused(falsy):
+    # a410212a: `crit is None` replaces `or []`, so a falsy non-list is refused, not normalized
+    with pytest.raises(M.Invalid):
+        M.validate_template({'title': 't', 'objective': 'o', 'success_criteria': falsy})
 
 
 def test_the_criteria_a_template_carries_are_copies_of_the_ones_it_was_given():

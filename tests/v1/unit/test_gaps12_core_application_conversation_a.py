@@ -33,6 +33,7 @@ from archeus.core.domain.values import Ref
 ACTOR = Ref('user_device', ids.new_id('principal'))
 MSG = types.SimpleNamespace(id='message_1')
 INTENT = types.SimpleNamespace(id='intent_1')
+MISSION = ids.new_id('mission')
 
 
 class RecTx:
@@ -153,7 +154,7 @@ def test_continue_with_nothing_new_and_no_callback_answers_and_names_the_mission
 
 def _continue_mission(rec, requirements=(), constraints=()):
     rec.loads[entities.Mission] = types.SimpleNamespace(
-        id='mission_1', title='M', workspace_id=ids.GLOBAL_WORKSPACE, project_id=None,
+        id=MISSION, title='M', workspace_id=ids.GLOBAL_WORKSPACE, project_id=None,
         requirements=requirements, constraints=constraints)
     return RecTx()
 
@@ -162,7 +163,7 @@ def test_continue_puts_extra_constraints_after_the_message_constraints(rec):
     tx = _continue_mission(rec)
     extra = [{'text': 'from-extra', 'origin': 'explicit', 'source_ref': 'x'}]
     conv.Conversations._continue(None, tx, ACTOR, MSG, INTENT,
-                                 {'target': {'id': 'mission_1'}, 'requirements': [],
+                                 {'target': {'id': MISSION}, 'requirements': [],
                                   'constraints': [{'text': 'from-msg', 'origin': 'explicit'}]},
                                  extra)
     _, _, fields = tx.updates[0]
@@ -176,7 +177,7 @@ def test_continue_puts_extra_constraints_after_the_message_constraints(rec):
 def test_continue_event_lists_only_the_groups_it_added(rec, req, con, want_fields):
     tx = _continue_mission(rec)
     conv.Conversations._continue(None, tx, ACTOR, MSG, INTENT,
-                                 {'target': {'id': 'mission_1'}, 'requirements': req,
+                                 {'target': {'id': MISSION}, 'requirements': req,
                                   'constraints': con}, ())
     [event] = tx.appends
     assert event.payload['fields'] == want_fields
@@ -188,7 +189,7 @@ def test_continue_extends_the_stored_tuples_and_keeps_earlier_entries(rec):
     old_c = ({'text': 'old-c', 'origin': 'explicit'},)
     tx = _continue_mission(rec, requirements=old_r, constraints=old_c)
     conv.Conversations._continue(None, tx, ACTOR, MSG, INTENT,
-                                 {'target': {'id': 'mission_1'}, 'requirements': [
+                                 {'target': {'id': MISSION}, 'requirements': [
                                      {'text': 'new-r', 'origin': 'explicit'}],
                                   'constraints': []}, ())
     _, _, fields = tx.updates[0]
