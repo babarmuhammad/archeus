@@ -184,7 +184,9 @@ def test_an_opt_out_of_what_was_never_opted_in_writes_nothing_even_hostile(db, u
                ('mcp', 'has space'), ('source', 'local'),        # the account holds 'user' only
                ('plugin', 'a' * 129)]                             # the grammar ends at 128
     for kind, name in hostile:
-        assert opt(db, user, acc, kind, name, False) == {'opt_in': None, 'changed': False}
+        # T-2037 (9762c0c8): kind and name are validated before the opt-out returns
+        with pytest.raises(ValueError):
+            opt(db, user, acc, kind, name, False)
         with pytest.raises(ValueError):
             opt(db, user, acc, kind, name, True)
     assert opt_rows(db) == [] and recorded_events(db) == []
