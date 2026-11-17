@@ -20,6 +20,8 @@ OUTCOMES = ('ok', 'gated', 'unavailable', 'model_unavailable', 'timeout', 'faile
 NOT_RUN = ('gated', 'unavailable')
 #: the ends after which the adapter answered every attempt: its figures are its own total
 ANSWERED = ('ok', 'invalid')
+#: the usage figures an adapter may report
+FIGURES = ('tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'cost_usd')
 
 
 def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True):
@@ -39,10 +41,10 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True)
         outcome = dict(outcome, reason=redact(outcome['reason']))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
-    ran = spawned and (usage is not None or outcome['state'] not in NOT_RUN)
+    ran = any((usage or {}).get(k) is not None for k in FIGURES) or (
+        spawned and (usage is not None or outcome['state'] not in NOT_RUN))
     if ran and row.entity.subject.kind == 'archeus_call':
-        u = {k: usage[k] for k in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write',
-                                   'cost_usd') if (usage or {}).get(k) is not None}
+        u = {k: usage[k] for k in FIGURES if (usage or {}).get(k) is not None}
         basis = ('none' if not u else
                  'reported_total' if outcome['state'] in ANSWERED else 'partial')
         tx.insert(entities.UsageLedger(id=ids.new_id('usage_ledger'),

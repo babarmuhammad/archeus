@@ -118,7 +118,10 @@ class World:
         now = self.clock()
         if self.pruned_at is None or now - self.pruned_at >= RETAIN_EVERY_S:
             self.pruned_at = now
-            self.db.writer.execute(retention.prune, {})
+            try:
+                self.db.writer.execute(retention.prune, {})
+            except Exception as err:            # housekeeping never ends the pass loop
+                log.warning('the event-log prune did not complete: %s', err)
 
     def sweep(self):
         self.retain()

@@ -262,11 +262,18 @@ class Work:
         specs = [dict(t, depends_on=[d for d in t.get('depends_on') or ()
                                      if (t.get('key'), d) not in added]) for t in tasks]
         explicit = planner.explicit_handles(prev.inputs)
-        found = validate.problems(specs, criteria=m.entity.success_criteria, explicit=explicit)
         labels = {t.get('key') for t in specs}
+        # an input is a dependency too: the order and the cycle check read both
+        specs = [dict(t, depends_on=list(dict.fromkeys(list(t['depends_on']) + [
+                      x for x in (i.get('from_task') for i in t.get('inputs') or ())
+                      if x in labels and x != t.get('key')]))) for t in specs]
+        found = validate.problems(specs, criteria=m.entity.success_criteria, explicit=explicit)
         found += ['task %s takes an input from %s, which is not in the plan' % (t['key'], x)
                   for t in specs for x in (i.get('from_task') for i in t.get('inputs') or ())
                   if x is not None and x not in labels]
+        found += ['task %s takes an input from itself' % t.get('key') for t in specs
+                  for x in (i.get('from_task') for i in t.get('inputs') or ())
+                  if x is not None and x == t.get('key')]
         if found:                   # what the version's `ready` guard would refuse
             raise lifecycle.GuardFailed('plan', 'DRAFT', 'PROPOSED', 'ready', guards.GuardResult(
                 'ready', False, 'the plan is not valid: %s' % '; '.join(found)))

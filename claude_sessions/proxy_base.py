@@ -349,7 +349,9 @@ def deny(handler, label, why):
     n = int(cl) if cl.isascii() and cl.isdigit() else 0
     if 'chunked' in ' '.join(handler.headers.get_all('Transfer-Encoding') or []).lower():
         handler.close_connection = True     # no length to drain: do not reuse the socket
-    if 0 < n <= 1 << 20:
+    if cl not in ('', '0') and not 0 < n <= 1 << 20:
+        handler.close_connection = True     # a declared body this will not drain stays unread
+    if 0 < n <= 1 << 20 and not handler.close_connection:
         try:
             handler.rfile.read(n)
         except Exception:

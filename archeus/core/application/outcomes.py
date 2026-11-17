@@ -217,10 +217,7 @@ def by_context(conn):
             'executions': 0, 'passed': 0, 'failed': 0, 'unverified': 0, 'tokens': None,
             'cost_usd': None})
         g['executions'] += 1
-        mark = verdict.get(e.id)
-        if e.state == 'ENDED_ERROR' and mark == 'PASSED':
-            mark = None
-        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(mark, 'unverified')] += 1
+        g[{'PASSED': 'passed', 'FAILED': 'failed'}.get(verdict.get(e.id), 'unverified')] += 1
         spent = ledger.get(e.id, ())
         g['complete'] &= bool(spent) and all(u.basis == 'reported_total' for u in spent)
         for u in spent:

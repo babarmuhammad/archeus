@@ -83,13 +83,14 @@ def _ancestry(api, process, core_pid):
     while parent_pid and len(names) < MAX_ANCESTORS:
         parent = api.process(parent_pid, ())
         if (parent is None or not parent.alive or parent.creation_time is None
-                or child.creation_time is None or parent.creation_time >= child.creation_time):
+                or not parent.name or child.creation_time is None
+                or parent.creation_time >= child.creation_time):
             return tuple(names), False, False
         if parent_pid == core_pid:
             return tuple(names), True, True
         names.append(parent.name.lower().removesuffix('.exe'))
         child, parent_pid = parent, parent.parent_pid
-    return tuple(names), False, not parent_pid
+    return tuple(names), False, bool(names) and not parent_pid
 
 
 DWORD = c.c_uint32

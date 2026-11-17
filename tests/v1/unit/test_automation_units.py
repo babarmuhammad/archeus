@@ -129,6 +129,13 @@ def test_a_rendered_value_is_one_short_line_of_data():
     assert M.render(t, 'e', 1, ('k', 'i'), {})['title'] == 'Doc '
 
 
+@pytest.mark.parametrize('ch', ['؜', '᠎', '⁪', '⁯', '￹', '￻'])
+def test_an_invisible_format_character_in_a_value_is_one_space(ch):
+    t = M.validate_template({'title': '{payload.x}', 'objective': 'o'})
+    out = M.render(t, 'repository.model_added', 1, ('k', 'i'), {'x': 'a' + ch + 'b'})
+    assert out['title'] == 'a b'
+
+
 # ── the loop guard (§10) ──
 
 def test_three_escalations_or_three_rate_limits_suspend_and_fewer_do_not():
