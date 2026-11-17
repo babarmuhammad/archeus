@@ -110,7 +110,7 @@ def _json(path):
 
 def _parse(data):
     try:
-        got = json.loads(data.decode('utf-8-sig'))
+        got = json.loads(data.decode('utf-8-sig'), object_pairs_hook=base._unique)
     except (ValueError, RecursionError):
         return None, 'not JSON'
     return (got, None) if isinstance(got, dict) else (None, 'not a JSON object')
@@ -189,7 +189,9 @@ def _settings_items(d):
 def _mcp_names(path):
     d, err = _json(path)
     servers = (d or {}).get('mcpServers')
-    return (sorted(servers) if isinstance(servers, dict) else []), err
+    # a definition that is not an object never reaches the config, so it is no server to record
+    return (sorted(n for n, v in servers.items() if isinstance(v, dict))
+            if isinstance(servers, dict) else []), err
 
 
 def plugin_dir(home, name):
