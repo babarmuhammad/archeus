@@ -87,7 +87,7 @@ def worst(usage, penalty=True):
     # NaN fails every comparison, so this drops NaN as well as a negative reading:
     # neither says how full the window is, and a negative one would read as free capacity
     windows = {k: v for k, v in ((usage or {}).get('windows') or {}).items()
-               if isinstance(v, (int, float)) and v >= 0}
+               if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0}
     if not windows:
         return None
     w = max(windows.values())

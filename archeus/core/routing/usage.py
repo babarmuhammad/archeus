@@ -63,7 +63,8 @@ class LegacyUsageFeed:
         windows, observed_at, status = usage.windows_snapshot(
             os.path.expanduser(account['home_ref']), poll=True)
         got = {LEGACY_WINDOWS[label]: (pct, reset) for label, pct, reset in windows
-               if label in LEGACY_WINDOWS and isinstance(pct, (int, float))}
+               if label in LEGACY_WINDOWS and isinstance(pct, (int, float))
+               and not isinstance(pct, bool) and pct == pct}      # NaN is the one value not equal to itself
         if status != 'ok' or not got or observed_at is None:
             return None
         return {'windows': {w: v[0] for w, v in got.items()},

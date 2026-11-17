@@ -97,6 +97,7 @@ def create_mission(tx, *, actor, title, objective, project_id=None,
 
 #: pbkdf2 work for a step-up PIN at rest (p15-design-gate D19).
 PIN_ITERATIONS = 200_000
+PIN_MAX_ITERATIONS = 9_999_999     # the largest count entities.Device.pin_hash accepts (seven digits)
 
 
 def hash_pin(pin):
@@ -118,6 +119,10 @@ def pin_matches(record, pin):
         return False
     try:
         _algo, n, salt, want = record.split('$')
+        # the entity's bound, checked before the KDF runs; a count past 18 digits is refused
+        # before int() sees it
+        if not (n.isdigit() and len(n) <= 18 and 0 < int(n) <= PIN_MAX_ITERATIONS):
+            return False
         got = hashlib.pbkdf2_hmac('sha256', pin_bytes, bytes.fromhex(salt), int(n)).hex()
         return hmac.compare_digest(got.encode('ascii'), want.encode('ascii'))
     except ValueError:         # not a record hash_pin wrote: a mismatch, never a crash

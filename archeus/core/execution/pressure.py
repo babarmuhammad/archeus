@@ -34,7 +34,8 @@ def reported(usage, window, window_source, at_seq, prev=None):
     ctx.update(used_tokens=used, window=window or None,
                window_source=window_source if window else 'none',
                usage_source='harness_reported', at_seq=at_seq)
-    return ctx, (used / float(window) if window else None)
+    ratio = used / float(window) if window else None
+    return ctx, (ratio if ratio is not None and math.isfinite(ratio) else None)   # a tiny window overflows to inf
 
 
 def signalled(prev, at_seq):
