@@ -402,7 +402,10 @@ def read_body(handler, label):
 
 
 def write_json(handler, code, obj):
-    body = json.dumps(obj).encode('utf-8')
+    try:
+        body = json.dumps(obj, allow_nan=False).encode('utf-8')
+    except ValueError:              # a NaN or Infinity is not JSON: refuse, never write it
+        code, body = 502, b'{"type":"error","error":{"type":"api_error","message":"archeus: the reply held a non-finite number"}}'
     handler.send_response(code)
     handler.send_header('Content-Type', 'application/json')
     handler.send_header('Content-Length', str(len(body)))
