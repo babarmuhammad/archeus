@@ -142,7 +142,9 @@ def _check(path, base, types, problems, images=True):
         for node in nodes:
             if not isinstance(node, dict):
                 continue
-            seen.add(node.get('@type'))
+            node_type = node.get('@type')
+            seen.update(t for t in (node_type if isinstance(node_type, list) else [node_type])
+                        if isinstance(t, str))
             for key in ('name', 'headline', 'description'):
                 if key in node and (node[key] is None or not str(node[key]).strip()):
                     bad('JSON-LD %s has an empty %s' % (node.get('@type'), key))

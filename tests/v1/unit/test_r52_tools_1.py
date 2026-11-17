@@ -85,8 +85,6 @@ def test_a_jsonld_block_that_is_a_number_is_reported_not_a_crash(tmp_path):
     assert any('JSON-LD is missing Person' in p for p in problems)
 
 
-@pytest.mark.xfail(strict=True, reason='tools/check_site_seo.py:140, an @type that is a list '
-                   '(valid JSON-LD) is added to a set and raises TypeError: unhashable list')
 def test_a_jsonld_node_with_a_list_of_types_counts_each_type(tmp_path):
     ld = '{"@type":["Person","WebSite"],"name":"Ada"}'
     problems = _check_html(tmp_path, ld, types=('Person', 'WebSite'))
