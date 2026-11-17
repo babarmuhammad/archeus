@@ -183,6 +183,8 @@ def _tree(top):
             p = os.path.join(d, name)
             st = _entry(p)
             if stat.S_ISDIR(st.st_mode):
+                if not os.listdir(p):
+                    raise StageError('an empty folder is not in the manifest: %s' % p)
                 walk(p, rel + name + '/')
             elif st.st_nlink != 1:
                 raise StageError('a second name for %s' % p)

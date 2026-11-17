@@ -715,9 +715,6 @@ def test_a_file_with_a_second_name_is_refused_as_an_alias(tmp_path, monkeypatch)
         staging._tree(str(top))
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/staging.py:175-203 _tree walks only "
-                   "files, so an empty folder added to a verified stage is not extra (the docstring "
-                   "says nothing extra)")
 def test_an_empty_folder_added_to_a_stage_is_extra_and_is_refused(home, runtime_source):
     source, hook = runtime_source
     final = staging.stage(source, hook)
