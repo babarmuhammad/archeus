@@ -155,9 +155,6 @@ def test_a_quarantine_line_with_a_repeated_op_is_skipped_and_one_with_one_op_is_
     assert auth._ledger()[execution_id][1]['op'] == 'quarantine'
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/isolation.py:1366 _ledger() reads "
-                   "each quarantine line with json.loads, which keeps the last of two equal "
-                   "keys; the op it returns decides the reclaim (released or quarantine)")
 def test_a_quarantine_line_that_repeats_its_op_is_skipped(tmp_path, monkeypatch):
     auth = _isolation_authority(tmp_path, monkeypatch)
     execution_id = ids.new_id('execution')

@@ -1363,7 +1363,7 @@ class Isolation:
         out = {}
         for n, line in enumerate(raw, 1):
             try:
-                e = json.loads(line)
+                e = json.loads(line, object_pairs_hook=jsonstrict.no_repeated_keys)
             except (ValueError, RecursionError):        # RecursionError: nested too deep
                 e = None
             problem = _ledger_problem(e, self.boundary)
