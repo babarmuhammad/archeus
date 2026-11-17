@@ -1,10 +1,9 @@
 """R52 probes for claude_sessions/failover.py, claude_sessions/proxy_base.py and the
 config-dir and account selection in claude_sessions/config.py and accounts.py.
 
-Strict xfails name the source line they fail on:
-  accounts.py:43    a roster entry whose dir is whitespace is listed as an account
-
-Everything else is a pinned branch that no existing test names. No socket is opened,
+The five defects these probes found in proxy_base.py, config.py and accounts.py are
+fixed on this branch, and each probe now asserts the fixed behaviour. The rest are
+pinned branches that no existing test names. No socket is opened,
 no process is started, and every lock file lives under tmp_path.
 """
 
@@ -95,7 +94,6 @@ def test_a_whitespace_only_config_dir_setting_falls_back_to_the_default(monkeypa
     assert _c.get_config_dir() == os.path.join(_c._USERPROFILE, '.claude')
 
 
-@pytest.mark.xfail(strict=True, reason='accounts.py:43 a whitespace-only roster dir is truthy, so it is listed as an account')
 def test_a_roster_account_with_a_blank_dir_is_not_listed(monkeypatch):
     s = {'accounts': [{'name': 'blank', 'dir': '   '}]}
     assert [name for name, _d, _a in accounts._accounts(s)] == ['default']

@@ -40,7 +40,7 @@ def _accounts(s):
         if not isinstance(a, dict):
             continue
         d, name = a.get('dir'), a.get('name', a.get('dir'))
-        if isinstance(d, str) and d and isinstance(name, str) and name:
+        if isinstance(d, str) and d.strip() and isinstance(name, str) and name:
             out.append((name, d, same_account_dir(d, active)))
     return out
 
