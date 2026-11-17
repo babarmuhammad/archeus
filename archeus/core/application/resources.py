@@ -527,12 +527,12 @@ def _escalation(conn, task):
     if rec is None:
         return None
     last = rows.decode(entities.RouteDecision, rec)
-    low = next((c['lowered_to'] for c in last.entity.candidates
+    low = next((c['lowered_to'] for c in last.entity.candidates or ()
                 if c.get('lowered_to') and c.get('eliminated_at_step') is None), None)
     failed = [v for v in rows.where(conn, entities.Verification, plan_id=task.plan_id)
               if v.entity.subject.id == task.id and v.entity.state == 'FAILED'
               and v.created_at > last.created_at]
-    if low is None or not failed:
+    if low not in R.TIERS or R.TIERS.index(low) + 1 >= len(R.TIERS) or not failed:
         return None
     return {'from': low, 'to': R.TIERS[R.TIERS.index(low) + 1]}
 

@@ -62,10 +62,6 @@ def test_harness_view_survives_a_failing_probe():
     assert out['installed'] is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F10 tier index: _escalation (resources.py:521-533) indexes R.TIERS with lowered_to "
-    "unchecked: IndexError at the top tier, ValueError for an unknown tier, TypeError "
-    "for None candidates"))
 def test_escalation_is_none_when_there_is_no_tier_to_climb(monkeypatch):
     task = SimpleNamespace(id='task1', plan_id='plan1')
     conn = SimpleNamespace(execute=lambda *a, **k: SimpleNamespace(fetchone=lambda: object()))
@@ -74,5 +70,5 @@ def test_escalation_is_none_when_there_is_no_tier_to_climb(monkeypatch):
     monkeypatch.setattr(rows, 'where', lambda *a, **k: failed)
     for cands in ([{'lowered_to': 'large'}], [{'lowered_to': 'xl'}], None):
         last = SimpleNamespace(entity=SimpleNamespace(candidates=cands), created_at=0)
-        monkeypatch.setattr(rows, 'decode', lambda *a, **k: last)
+        monkeypatch.setattr(rows, 'decode', lambda *a, last=last, **k: last)
         assert RS._escalation(conn, task) is None
