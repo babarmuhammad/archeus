@@ -108,9 +108,6 @@ def test_a_requirement_line_yields_its_name_and_specifier_or_nothing(line, want)
     assert (None if got is None else (got['name'], got['spec'])) == want
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/world/inspection.py:_dependencies, the '
-                   'Cargo.toml inline table takes the first quoted string, which is the feature '
-                   'name here, not the version')
 def test_a_cargo_inline_table_reads_its_version_wherever_it_sits(tmp_path):
     (tmp_path / 'Cargo.toml').write_text(
         '[dependencies]\ntokio = { features = ["full"], version = "1.35" }\n', encoding='utf-8')
