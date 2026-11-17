@@ -168,11 +168,10 @@ def test_a_prior_quarantine_is_not_lifted_by_a_clean_run(effects, seen):
 
 
 def test_a_prior_quarantine_is_not_lifted_by_a_still_running_answer(effects, seen):
-    # the card called this "stays QUARANTINE"; the source gives STILL_RUNNING here, because
-    # line 125 only downgrades DISPOSED. The assertion keeps what the source does: never disposed.
     ledger = Ledger(known=cancel.QUARANTINE_UNVERIFIED)
     verdict, _ = run(effects, ledger, wait_quiescent=lambda e, d: False)
-    assert verdict == cancel.STILL_RUNNING
+    assert verdict == cancel.QUARANTINE_UNVERIFIED
+    assert ledger.calls[-1][1] == cancel.QUARANTINE_UNVERIFIED
     assert verdict != cancel.DISPOSED_VERIFIED
 
 
