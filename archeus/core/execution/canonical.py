@@ -905,9 +905,13 @@ def _git_actions(sub, rest, argv, ctx):
                        branch=branch)]
     if (sub == 'reset' and '--hard' in rest) or (sub == 'clean' and any(
             a.startswith('-') and 'f' in a for a in rest)) or (
-            sub == 'branch' and any(a in ('-D', '--delete', '-d') for a in rest)):
+            sub == 'branch' and any(a == '--delete' or re.fullmatch(r'-[a-zA-Z]*[dD][a-zA-Z]*', a)
+                                    for a in rest)):
         return [Action(action_class='destructive', target='git ' + sub, argv=argv,
                        branch=branch)]
+    if sub == 'branch' and _branch_writes(rest):
+        return [Action(action_class='write_repo', target='git branch', argv=argv, branch=branch,
+                       paths=('.',))]
     if sub in ('clone', 'fetch', 'pull', 'ls-remote'):
         pos = [a for a in rest if not a.startswith('-')]
         remote = pos[0] if pos else 'origin'
@@ -928,6 +932,19 @@ def _git_actions(sub, rest, argv, ctx):
         return [Action(action_class='write_repo', target='git ' + sub, argv=argv,
                        branch=branch, paths=('.',))]
     return None
+
+
+_BRANCH_WRITE = ('--force', '--move', '--copy', '--set-upstream-to', '--unset-upstream',
+                 '--edit-description', '--create-reflog')
+
+
+def _branch_writes(rest):
+    """Whether a git branch call writes a ref: a force, move, copy or upstream flag, or a name
+    that is not the --list pattern (a name creates the branch). A bare listing reads."""
+    if any(a in _BRANCH_WRITE or re.fullmatch(r'-[a-zA-Z]*[fmMcCu][a-zA-Z]*', a) for a in rest):
+        return True
+    return any(not a.startswith('-') for a in rest) and not any(
+        a in ('-l', '--list') for a in rest)
 
 
 def _recursive(args):

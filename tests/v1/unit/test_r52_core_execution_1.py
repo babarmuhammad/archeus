@@ -70,11 +70,15 @@ def test_git_remote_verbs_that_change_config_are_not_reads(cmd, cls):
     assert [a.action_class for a in actions] == [cls]
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:55 GIT_READ lists branch, and canonical.py:913-914 '
-                   'classes it read: `git branch -f` moves a ref')
-def test_git_branch_force_move_is_not_a_read():
-    actions, _ = canon('Bash', {'command': 'git branch -f main HEAD'})
-    assert [a.action_class for a in actions] != ['read']
+@pytest.mark.parametrize('cmd,cls', [
+    ('git branch -f main HEAD', 'write_repo'), ('git branch -m old new', 'write_repo'),
+    ('git branch -M main', 'write_repo'), ('git branch -c a b', 'write_repo'),
+    ('git branch -u origin/main', 'write_repo'), ('git branch feature', 'write_repo'),
+    ('git branch -fD main', 'destructive'), ('git branch -d old', 'destructive'),
+    ('git branch', 'read'), ('git branch -a', 'read'), ('git branch --list "x*"', 'read')])
+def test_git_branch_forms_that_move_copy_or_create_a_ref_are_not_reads(cmd, cls):
+    actions, _ = canon('Bash', {'command': cmd})
+    assert [a.action_class for a in actions] == [cls]
 
 
 @pytest.mark.xfail(strict=True, reason='canonical.py:778-779 the ssh host is read only from a word with '
