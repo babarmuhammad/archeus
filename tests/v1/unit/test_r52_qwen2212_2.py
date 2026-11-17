@@ -131,9 +131,6 @@ def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypat
     assert groups[0]['tokens'] == 3
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F3 missing row: queries.get_plan (queries.py:437) calls .entity on rows.get(Mission) "
-    "with no None check, so a plan whose mission row is gone raises AttributeError"))
 def test_get_plan_reports_a_plan_whose_mission_is_missing(monkeypatch):
     plan = SimpleNamespace(entity=SimpleNamespace(
         id='p1', mission_id='gone', context_package_id='cp1', state='PROPOSED',
