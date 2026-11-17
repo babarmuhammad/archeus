@@ -215,9 +215,6 @@ def test_a_heartbeat_sequence_seen_again_on_a_later_tick_is_a_replay():
     assert rig.dog.reason == 'replayed heartbeat sequence'
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/node/mxc_watchdog.py:132-140 tick() "
-                   "checks each heartbeat against last_seq, which is only moved after the whole "
-                   "batch, so a sequence repeated inside one batch is accepted")
 def test_a_heartbeat_sequence_repeated_inside_one_batch_is_refused():
     rig = Rig()
     rig.dog.record(JOB)
