@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from archeus.core.application import attention as A
+from archeus.core.application import authorization as Z
 from archeus.core.application import commands as C
 from archeus.core.application import outcomes as O
 from archeus.core.application import queries as Q
@@ -127,3 +128,15 @@ def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypat
     groups = O.by_model(db)
     assert [g['executions'] for g in groups] == [1]
     assert groups[0]['tokens'] == 3
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F3 missing row: authorization.ineligible (authorization.py:628) calls .entity on "
+    "rows.get() with no None check, so an approval whose mission row is gone raises "
+    "AttributeError"))
+def test_ineligible_names_an_approval_whose_mission_is_missing(monkeypatch):
+    approval = SimpleNamespace(id='ap1', expires_at='2099-01-01T00:00:00.000Z', kind='plan',
+                               mission_id='gone', plan_id='p1')
+    monkeypatch.setattr(rows, 'get', lambda *a, **k: None)
+    why = Z.ineligible(object(), approval, now='2026-01-01T00:00:00.000Z')
+    assert why is not None and why[0] == 'not_awaiting'
