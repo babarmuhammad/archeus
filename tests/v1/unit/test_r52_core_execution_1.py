@@ -91,7 +91,7 @@ def test_git_branch_forms_that_move_copy_or_create_a_ref_are_not_reads(cmd, cls)
     assert [a.action_class for a in actions] == [cls]
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:778-779 the ssh host is read only from a word with '
+@pytest.mark.xfail(strict=True, reason='canonical.py:807-808 the ssh host is read only from a word with '
                    '@ or :, so a bare host gives host None')
 def test_ssh_with_a_bare_host_names_that_host():
     actions, _ = canon('Bash', {'command': 'ssh build.example.invalid'})
