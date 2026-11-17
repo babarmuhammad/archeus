@@ -161,3 +161,63 @@ def test_regeneration_writes_lf_and_the_target_is_then_current(one_output, capsy
     assert gen.main([]) == 0
     assert one_output.read_bytes() == b'line one\nline two\n'
     assert gen.main(['--check']) == 0
+
+
+# ── tools/gen_metrics.py: source files and roots outside the usual shape ────
+
+metrics = _load('gen_metrics')
+
+
+@pytest.fixture
+def repo(monkeypatch, tmp_path):
+    monkeypatch.setattr(metrics, 'ROOT', str(tmp_path))
+    monkeypatch.setattr(metrics, '_git', lambda *a: '')
+    monkeypatch.setattr(metrics, '_collected_tests', lambda: 0)
+    return tmp_path
+
+
+def _put(root, rel, data):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+@pytest.mark.xfail(strict=True, reason='tools/gen_metrics.py:109, a byte-order mark before the '
+                   'version line hides it from the ^version regex, so repo_facts raises '
+                   'AttributeError on a pyproject.toml that a Windows editor saved with a BOM')
+def test_a_pyproject_saved_with_a_byte_order_mark_still_gives_its_version(repo):
+    _put(repo, 'pyproject.toml', b'\xef\xbb\xbfversion = "9.9.9"\n')
+    assert metrics.repo_facts()['version'] == '9.9.9'
+
+
+@pytest.mark.xfail(strict=True, reason='tools/gen_metrics.py:124-126, a repository without a '
+                   'docs/ folder makes os.listdir raise FileNotFoundError; it should count zero '
+                   'pages')
+def test_a_missing_docs_folder_counts_zero_pages(repo):
+    _put(repo, 'pyproject.toml', b'version = "1.0"\n')
+    assert metrics.repo_facts()['docs_pages'] == 0
+
+
+def test_missing_source_roots_are_skipped_not_fatal(repo):
+    _put(repo, 'pyproject.toml', b'version = "1.0"\n')
+    _put(repo, 'docs/index.md', b'# x\n')
+    facts = metrics.repo_facts()
+    assert (facts['py_files'], facts['loc'], facts['docs_pages']) == (0, 0, 1)
+
+
+def test_crlf_and_latin1_sources_are_counted_by_line_not_by_decoding(repo):
+    _put(repo, 'pyproject.toml', b'version = "1.0"\n')
+    _put(repo, 'tests/test_crlf.py', b'def test_a():\r\n    pass\r\n\r\ndef test_b():\r\n    pass\r\n')
+    _put(repo, 'tools/latin.py', b'# caf\xe9\nx = 1\n')
+    _put(repo, 'docs/index.md', b'# x\n')
+    facts = metrics.repo_facts()
+    assert facts['py_files'] == 2
+    assert facts['loc'] == 5 + 2
+    assert facts['tests'] == 2
+
+
+def test_a_large_source_file_is_counted_in_full(repo):
+    _put(repo, 'pyproject.toml', b'version = "1.0"\n')
+    _put(repo, 'docs/index.md', b'# x\n')
+    _put(repo, 'tools/big.py', b'x = 1\n' * 200_000)
+    assert metrics.repo_facts()['loc'] == 200_000
