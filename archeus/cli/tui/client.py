@@ -31,14 +31,18 @@ _ANSWER_MAX = 16 << 20
 _LINE_MAX = 1 << 20
 
 
-def _body(r):
+def _body(r, mutating=False):
     try:
         raw = r.read(_ANSWER_MAX + 1)
         if len(raw) > _ANSWER_MAX:
             raise ValueError('answer over the size cap')
         return json.loads(raw or b'null')
     except (ValueError, RecursionError, OSError, http.client.HTTPException) as e:
-        raise CoreError(0, 'network', {'why': type(e).__name__}) from None
+        detail = {'why': type(e).__name__}
+        # a cut answer to a change: Core answered 200, so it may have applied it
+        if mutating and isinstance(e, (OSError, http.client.HTTPException)):
+            detail['answered'] = True
+        raise CoreError(0, 'network', detail) from None
 
 
 def _lines(r):
@@ -223,7 +227,7 @@ class Core:
     def post(self, path, body):
         try:
             with self._open('POST', path, body, deadline=time.monotonic() + TIMEOUT_S) as r:
-                return _body(r)
+                return _body(r, mutating=True)
         except TimeoutError:
             raise CoreError(0, 'network', {'why': 'TimeoutError'}) from None
 

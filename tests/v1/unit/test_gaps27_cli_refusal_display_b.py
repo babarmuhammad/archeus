@@ -1,10 +1,8 @@
 """How the CLI shows a Core refusal or a network failure, through the real Core transport
 (archeus/cli/tui/client.py) with a fake HTTP opener: no Core, no socket, no token file.
 
-Xfail (confirmed defect, owner decision pending):
-  test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent - archeus/cli/tui/sync.py:159, archeus/cli/tui/client.py:30-34 (a cut 200 body becomes network)
-
 Pins (passing):
+  test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent - archeus/cli/tui/sync.py:159, archeus/cli/tui/client.py:_body (a cut 200 answer to a change, owner decision r51)
   test_a_secret_in_a_refusal_reason_is_not_printed_raw - archeus/cli/main.py:342 and :456 (redact on explain)
   test_an_error_body_cut_short_is_a_refusal_not_a_crash - archeus/cli/tui/client.py:126-135
   test_a_refusal_with_a_wrong_type_detail_or_code_is_normalised - archeus/cli/tui/client.py:126-135, archeus/cli/main.py:316-343
@@ -103,11 +101,12 @@ def test_a_secret_in_a_refusal_reason_is_not_printed_raw(core, capsys):
     assert KEY not in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason='owner decision pending: wording for an unknown outcome')
 def test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent(core, capsys):
     core(CutResp())
     assert cli.main(['pause', 'msn_1']) == 2
-    assert 'Nothing was sent' not in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert 'Nothing was sent' not in err
+    assert 'Core may have applied the change' in err and 'archeus status' in err
 
 
 def test_an_error_body_cut_short_is_a_refusal_not_a_crash(core):
