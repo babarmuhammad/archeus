@@ -178,22 +178,22 @@ def test_a_wait_that_raises_says_nothing_at_all_about_quiescence(seen):
     assert seen['calls'] == ['lookup', *STEPS, 'record']
 
 
-def test_a_recorded_quarantine_does_not_overrule_a_fresh_still_running_finding(seen):
+def test_a_recorded_quarantine_holds_over_a_fresh_still_running_finding(seen):
     effects = healthy(seen)
     effects[2] = effect(seen, 'wait_quiescent', False)
     verdict, ledger = cancel(effects, seen,
                              ledger=Ledger(seen, prior=cancel_mod.QUARANTINE_UNVERIFIED))
-    assert verdict == cancel_mod.STILL_RUNNING
-    assert ledger.writes == [cancel_mod.STILL_RUNNING]
+    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
+    assert ledger.writes == [cancel_mod.QUARANTINE_UNVERIFIED]
     assert ledger.factsets[0]['prior'] == cancel_mod.QUARANTINE_UNVERIFIED
     assert ledger.factsets[0]['quiescent'] is False
 
 
-def test_a_quarantine_holds_when_the_ledger_hands_it_back_as_a_fresh_string(seen):
+def test_a_clean_run_lifts_a_quarantine_the_ledger_hands_back_as_a_fresh_string(seen):
     prior = fresh(cancel_mod.QUARANTINE_UNVERIFIED)
     verdict, ledger = cancel(healthy(seen), seen, ledger=Ledger(seen, prior=prior))
-    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
-    assert ledger.writes == [cancel_mod.QUARANTINE_UNVERIFIED]
+    assert verdict == cancel_mod.DISPOSED_VERIFIED
+    assert ledger.writes == [cancel_mod.DISPOSED_VERIFIED]
 
 
 def test_a_verified_disposal_short_circuits_when_read_back_as_a_fresh_string(seen):

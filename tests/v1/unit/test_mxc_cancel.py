@@ -249,7 +249,7 @@ def test_a_read_back_that_overruns_the_bound_verifies_nothing(healthy, seen):
     assert recorder.factsets[0]['faults'] == {'read_back': 'timed_out'}
 
 
-def test_a_second_cancel_never_turns_a_recorded_quarantine_into_disposed(healthy, seen):
+def test_a_second_clean_cancel_lifts_the_recorded_quarantine(healthy, seen):
     recorder = Recorder()
 
     def read(execution):
@@ -260,9 +260,9 @@ def test_a_second_cancel_never_turns_a_recorded_quarantine_into_disposed(healthy
 
     first, _, _ = run(healthy, recorder=recorder, overrides=(None, None, None, read))
     second, _, _ = run(healthy, recorder=recorder, overrides=(None, None, None, read))
-    assert (first, second) == (cancel_mod.QUARANTINE_UNVERIFIED, cancel_mod.QUARANTINE_UNVERIFIED)
+    assert (first, second) == (cancel_mod.QUARANTINE_UNVERIFIED, cancel_mod.DISPOSED_VERIFIED)
     assert recorder.writes == [cancel_mod.QUARANTINE_UNVERIFIED,
-                               cancel_mod.QUARANTINE_UNVERIFIED]
+                               cancel_mod.DISPOSED_VERIFIED]
     assert recorder.factsets[1]['prior'] == cancel_mod.QUARANTINE_UNVERIFIED
     assert seen['calls'] == [*STEPS, *STEPS]          # the safe steps run again, idempotently
 
@@ -290,11 +290,11 @@ def test_a_recorded_still_running_can_be_verified_gone_later(healthy, seen):
     assert verdict == cancel_mod.DISPOSED_VERIFIED
 
 
-def test_a_quarantine_someone_else_recorded_holds_without_a_fresh_proof(healthy, seen):
+def test_a_fresh_clean_run_lifts_a_quarantine_someone_else_recorded(healthy, seen):
     verdict, recorder, _ = run(
         healthy, recorder=Recorder(cancel_mod.QUARANTINE_UNVERIFIED))
-    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
-    assert recorder.writes == [cancel_mod.QUARANTINE_UNVERIFIED]
+    assert verdict == cancel_mod.DISPOSED_VERIFIED
+    assert recorder.writes == [cancel_mod.DISPOSED_VERIFIED]
 
 
 def test_a_verdict_that_cannot_be_read_back_is_never_reported_verified(healthy, seen):

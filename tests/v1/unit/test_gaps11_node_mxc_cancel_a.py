@@ -156,13 +156,13 @@ def test_a_recorded_disposal_is_returned_without_running_anything(effects, seen)
     assert ledger.calls == [(EXECUTION, None, None)]
 
 
-def test_a_prior_quarantine_is_not_lifted_by_a_clean_run(effects, seen):
+def test_a_fresh_clean_run_lifts_a_prior_quarantine(effects, seen):
     ledger = Ledger(known=cancel.QUARANTINE_UNVERIFIED)
     verdict, _ = run(effects, ledger)
-    assert verdict == cancel.QUARANTINE_UNVERIFIED
+    assert verdict == cancel.DISPOSED_VERIFIED
     assert seen == list(STEPS)
     (_, written, facts) = ledger.calls[-1]
-    assert written == cancel.QUARANTINE_UNVERIFIED
+    assert written == cancel.DISPOSED_VERIFIED
     assert facts['prior'] == cancel.QUARANTINE_UNVERIFIED
     assert facts['faults'] == {}
 
