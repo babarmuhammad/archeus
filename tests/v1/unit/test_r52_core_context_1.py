@@ -40,9 +40,6 @@ def _file(tmp_path, name, data):
     return os.fspath(p)
 
 
-@pytest.mark.xfail(strict=True, reason='ingest.py:42-47 the first date match is checked alone: a file '
-                   'name with an impossible date refuses the file even when its first lines hold a valid '
-                   'date')
 def test_an_impossible_name_date_does_not_hide_a_valid_date_in_the_body(tmp_path, artifacts):
     p = _file(tmp_path, 'sync-2026-13-45.md', b'# Sync\nkickoff on 2026-05-04\n')
     assert ingest.read_notes(p)['held_at'] == '2026-05-04'
