@@ -439,7 +439,8 @@ def estop():
     """The emergency stop (execution-architecture §10). Core running: Core's
     own e-stop (path 1). Core down or not answering: the STOP sentinel and the
     registry kill, here, without starting Core (path 2, P20 slice A). A Core
-    that answers and refuses is not bypassed."""
+    that answers and refuses, or answers with no stop, still gets the local
+    kill, and the command says Core did not confirm the stop (owner r51)."""
     import os
     from ..infra import discovery
     from ..node.local import LocalNode
@@ -447,7 +448,8 @@ def estop():
     from .tui.view import clean
     info = _core_or_say()
     token = discovery.read_local_token() if info is not None else None
-    if token is not None:
+    core_asked = token is not None
+    if core_asked:
         try:
             out = client.Core(info['port'], token).post(
                 endpoints.estop(), {'idempotency_key': os.urandom(16).hex()})
@@ -457,7 +459,6 @@ def estop():
                 from ..core.redact import redact
                 print('Core did not accept the e-stop: %s' % clean(redact(sync.explain(e.refusal()))),
                       file=sys.stderr)
-                return 2
         except Exception:       # an answer that is not Core's is no stop: do it here
             pass
         else:
@@ -472,6 +473,8 @@ def estop():
         return 2
     print('emergency stop without Core: %d process(es) killed; Core starts disarmed and runs '
           'nothing until re-armed' % len(killed))
+    if core_asked:
+        print('Core did not confirm the stop')
     return 0
 
 

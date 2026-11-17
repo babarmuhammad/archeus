@@ -117,13 +117,26 @@ def test_A03_a_core_that_does_not_answer_is_stopped_without_it(archeus_home, chi
         raise tui_client.CoreError(0, 'network', {'why': 'ConnectionRefusedError'})
     monkeypatch.setattr(tui_client.Core, 'post', no_answer)
     assert cli.main(['estop']) == 0
-    assert 'without Core: 1 process(es) killed' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'without Core: 1 process(es) killed' in out
+    assert ('Core did not confirm the stop' in out) == (state == 'running')    # unreadable: never tried
     assert os.path.exists(paths.stop_sentinel())
     assert _gone(p)
 
 
-def test_A04_a_core_that_answers_and_refuses_is_not_bypassed(archeus_home, children,
-                                                              monkeypatch, capsys):
+def test_A03_a_core_that_confirms_the_stop_is_not_reported_as_unconfirmed(archeus_home, monkeypatch,
+                                                                          capsys):
+    monkeypatch.setattr(discovery, 'discover', lambda: ('running', {'port': 1}))
+    monkeypatch.setattr(discovery, 'read_local_token', lambda: 'tok')
+    monkeypatch.setattr(tui_client.Core, 'post', lambda self, path, body: {'stopped': []})
+    assert cli.main(['estop']) == 0
+    out = capsys.readouterr().out
+    assert 'emergency stop: 0 execution(s) stopped' in out
+    assert 'did not confirm' not in out
+
+
+def test_A04_a_core_that_answers_and_refuses_is_still_stopped_locally(archeus_home, children,
+                                                                      monkeypatch, capsys):
     p = children()
     _register(_spawn_line('exe_1', p))
     monkeypatch.setattr(discovery, 'discover', lambda: ('running', {'port': 1}))
@@ -132,11 +145,12 @@ def test_A04_a_core_that_answers_and_refuses_is_not_bypassed(archeus_home, child
     def refuse(self, path, body):
         raise tui_client.CoreError(403, 'insufficient_scope', {})
     monkeypatch.setattr(tui_client.Core, 'post', refuse)
-    assert cli.main(['estop']) == 2
-    assert 'Core did not accept the e-stop' in capsys.readouterr().err
-    assert not os.path.exists(paths.stop_sentinel())
-    time.sleep(0.5)
-    assert p.poll() is None
+    assert cli.main(['estop']) == 0
+    captured = capsys.readouterr()
+    assert 'Core did not accept the e-stop' in captured.err
+    assert 'Core did not confirm the stop' in captured.out
+    assert os.path.exists(paths.stop_sentinel())
+    assert _gone(p)
 
 
 def test_A05_a_sentinel_that_cannot_be_written_is_a_failure_not_a_stop(archeus_home, monkeypatch,

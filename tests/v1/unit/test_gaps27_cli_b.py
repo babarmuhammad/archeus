@@ -95,13 +95,16 @@ def test_a_refusal_never_echoes_the_local_token(monkeypatch, capsys):
     assert 'control' in err and secret not in err
 
 
-def test_an_e_stop_refused_by_a_running_core_is_not_bypassed(monkeypatch, capsys):
+def test_an_e_stop_refused_by_a_running_core_still_gets_the_local_kill(monkeypatch, capsys):
     monkeypatch.setattr(discovery, 'read_local_token', lambda: 'T')
     up(monkeypatch)
     monkeypatch.setattr(client.Core, 'post', refuse)
+    killed = []
     monkeypatch.setattr(LocalNode, 'estop_without_core',
-                        lambda *a, **k: pytest.fail('the local kill ran past a refusal'))
-    assert cli.main(['estop']) == 2
+                        staticmethod(lambda *a, **k: (killed.append(1) or ([], None))))
+    assert cli.main(['estop']) == 0
+    assert killed == [1]
+    assert 'Core did not confirm the stop' in capsys.readouterr().out
 
 
 def test_a_wait_with_a_nan_timeout_is_usage_and_never_polls(monkeypatch):

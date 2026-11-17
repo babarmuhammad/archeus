@@ -7,7 +7,7 @@ happy shape each. The four regressions of test_fix_cli_main.py are the only
 unit tests this module had. The ten branches this card names as highest-risk,
 fail-closed first, are each quoted in the docstring of the test that owns it:
 
- 1. main.py:368-372  estop: a Core that answers and refuses is not bypassed.
+ 1. main.py:368-372  estop: a Core that answers and refuses still gets the local stop.
  2. main.py:369-387  estop: a Core that cannot be reached (code `network`)
                      still runs the local stop.
  3. main.py:381-384  estop: a STOP file that cannot be written is exit 2, never
@@ -46,27 +46,31 @@ ESTOP_RAN = 'sentinel-estop-ran'
 # ── 1-3: the emergency stop's three failure modes ──
 
 
-def test_a_refusing_core_is_not_bypassed_by_the_local_emergency_stop(monkeypatch, capsys):
-    """Catchest main.py:368-372 (`except client.CoreError ... if e.code !=
-    'network': return 2`): a Core that answers and refuses must not be walked
-    around by killing processes here — invert the code test and either the
-    refusal is bypassed or an unreachable Core is obeyed."""
+def test_a_refusing_core_still_gets_the_local_emergency_stop_and_is_said_unconfirmed(monkeypatch,
+                                                                                    capsys):
+    """Owner r51 (reverses the earlier 'not bypassed'): a Core that answers and
+    refuses still gets the local kill, exit 0, and the command says Core did not
+    confirm the stop. Catchest main.py: drop the local kill after a refusal and
+    the stop stops being a stop."""
     from archeus.cli.tui import client
     from archeus.infra import discovery
     from archeus.node.local import LocalNode
 
     def refuse(self, path, body):
         raise client.CoreError(403, 'not_permitted', {'why': 'disarmed'})
+    killed = []
     monkeypatch.setattr(discovery, 'discover', lambda: ('running', {'pid': 7, 'port': 9}))
     monkeypatch.setattr(discovery, 'read_local_token', lambda: 'tok')
     monkeypatch.setattr(client.Core, 'post', refuse)
     monkeypatch.setattr(LocalNode, 'estop_without_core',
-                        staticmethod(lambda: pytest.fail('a refusing Core was bypassed')))
-    assert main.estop() == 2
+                        staticmethod(lambda: (killed.append(1) or (['p1'], None))))
+    assert main.estop() == 0
     cap = capsys.readouterr()
+    assert killed == [1]
     assert 'Core did not accept the e-stop' in cap.err
     assert 'Not permitted: disarmed' in cap.err        # Core's own detail, in its words
-    assert 'emergency stop' not in cap.out
+    assert '1 process(es) killed' in cap.out
+    assert cap.out.index('without Core') < cap.out.index('Core did not confirm the stop')
 
 
 def test_an_unreachable_core_still_runs_the_local_kill_of_recorded_processes(monkeypatch,
