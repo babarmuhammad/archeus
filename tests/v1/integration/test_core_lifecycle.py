@@ -292,7 +292,9 @@ def test_core_waits_out_a_probe_that_holds_the_lock_for_an_instant(archeus_home)
     t0 = time.monotonic()
     core = TempCore(archeus_home).start()
     try:
-        assert 0.4 < time.monotonic() - t0 < 2.0
+        # the lower bound proves it waited for the release; the upper one is a hang guard, since
+        # the elapsed time includes Core's own boot, which a loaded machine stretches past 2 s
+        assert 0.4 < time.monotonic() - t0 < 10.0
         assert core.http('GET', '/v1/version').status == 200
     finally:
         core.stop()
