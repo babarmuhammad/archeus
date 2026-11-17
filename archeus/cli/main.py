@@ -938,7 +938,8 @@ def status():
               % discovery.core_json_path())
         return 2
     health = _get(info, 'GET', endpoints.health())
-    if not isinstance(health, dict):
+    if not isinstance(health, dict) or not isinstance(health.get('core'), dict) \
+            or not isinstance(health.get('engine'), dict):
         print('Core: running (pid %d, port %d), but /v1/health did not answer'
               % (info['pid'], info['port']))
         return 2

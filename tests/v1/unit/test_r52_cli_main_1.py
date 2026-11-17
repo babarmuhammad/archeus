@@ -45,8 +45,6 @@ def test_status_with_a_health_answer_whose_started_at_is_garbage_says_up_unknown
     assert 'up ?' in capsys.readouterr().out
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/main.py:945 health['engine'] "
-                   "raises KeyError on a health answer without engine")
 def test_status_with_a_health_answer_missing_engine_is_exit_2_not_a_crash(running):
     h = _health()
     del h['engine']
