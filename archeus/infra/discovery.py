@@ -124,9 +124,9 @@ def read_core_json():
             info = json.load(f)
     except (OSError, ValueError, RecursionError):
         return None
-    if not (isinstance(info, dict) and isinstance(info.get('pid'), int)
+    if not (isinstance(info, dict) and type(info.get('pid')) is int
             and type(info.get('port')) is int and 0 < info['port'] < 65536
-            and 'create_time' in info):
+            and 'create_time' in info and type(info['create_time']) is not bool):
         return None
     return info
 
