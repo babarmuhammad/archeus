@@ -50,15 +50,10 @@ def test_a_breaker_open_names_its_harness_by_id_whatever_type_the_id_has():
     assert gui.notice(_breaker('open', 7)) == gui.CANNOT_START % 7
 
 
-@pytest.mark.xfail(strict=True, reason='gui.py:55 and gui.py:63: notice indexes event[\'type\'] and '
-                                       'subject[\'id\'] directly, so one malformed event from Core '
-                                       'raises KeyError and the whole notices read is lost')
 def test_an_event_with_no_type_is_said_as_nothing_not_a_crash():
     assert gui.notice({'payload': {'kind': 'plan'}}) is None
 
 
-@pytest.mark.xfail(strict=True, reason='gui.py:63: an open breaker with no subject raises KeyError '
-                                       'in notice, not nothing')
 def test_a_breaker_open_with_no_subject_is_said_as_nothing_not_a_crash():
     assert gui.notice({'type': 'harness.state_changed', 'payload': {'breaker': 'open'}}) is None
 
