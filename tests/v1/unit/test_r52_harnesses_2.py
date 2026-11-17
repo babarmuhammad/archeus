@@ -152,7 +152,7 @@ def test_a_result_line_with_an_invalid_utf8_byte_still_reports_its_run(tmp_path)
                                        'owner\'s call')
 def test_a_zero_exit_with_no_result_event_is_not_reported_ok(tmp_path):
     h = _stream(tmp_path, _line({'type': 'system', 'subtype': 'init', 'session_id': 's1'}))
-    (tmp_path / 'ended').write_text('{"exit_code": 0}')
+    (tmp_path / 'ended').write_text('{"exit_code": 0}', encoding='utf-8')
     assert ClaudeCodeAdapter().collect_result(h).exit_reason != 'ok'
 
 
