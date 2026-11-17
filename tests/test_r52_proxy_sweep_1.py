@@ -183,10 +183,6 @@ def test_hostile_request_is_answered_without_hang_leak_or_stray_upstream(label, 
     assert _healthy(proxy.port) == 200, f'{label}: proxy stopped answering a healthy request'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='failover.py _Handler sets no socket timeout, so a request whose body stalls '
-           'holds its thread until the client gives up')
 def test_the_proxy_handler_bounds_how_long_a_stalled_request_can_wait():
     assert failover._Handler.timeout is not None and 0 < failover._Handler.timeout <= 60
 
