@@ -70,8 +70,6 @@ def test_a_simulation_window_outside_one_to_180_is_refused_before_any_read(days)
 
 @pytest.mark.parametrize('days', [True, 1.5, 2.0],
                          ids=['bool', 'fraction', 'whole-float'])
-@pytest.mark.xfail(strict=True, reason="automations.py simulate: `1 <= days <= 180` accepts a "
-                                       "bool or a float; only an int is a window of days")
 def test_a_simulation_window_is_an_integer_of_days(days, monkeypatch):
     monkeypatch.setattr(A, 'get_automation', lambda conn, aid, runs=0: {
         'trigger': TRIGGER, 'workspace_id': 'wsp_1', 'project_id': None})
