@@ -53,8 +53,9 @@ def decode(r):
                  payload=payload)
 
 
-def events_after(conn, cursor, *, limit=DEFAULT_LIMIT):
-    """Committed events with seq > *cursor*, oldest first, at most *limit*."""
+def rows_after(conn, cursor, *, limit=DEFAULT_LIMIT):
+    """The raw rows of events_after, not yet decoded: a reader that must not lose the
+    readable rows before one it cannot decode decodes them one by one."""
     if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
         raise ValueError('a cursor is an integer >= 0, got %r' % (cursor,))
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
@@ -64,5 +65,10 @@ def events_after(conn, cursor, *, limit=DEFAULT_LIMIT):
         raise CursorExpired(cursor, 'pruned', low, high)
     if cursor > high:
         raise CursorExpired(cursor, 'ahead', low, high)
-    return [decode(r) for r in conn.execute(
-        'SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?', (cursor, limit))]
+    return list(conn.execute('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?',
+                             (cursor, limit)))
+
+
+def events_after(conn, cursor, *, limit=DEFAULT_LIMIT):
+    """Committed events with seq > *cursor*, oldest first, at most *limit*."""
+    return [decode(r) for r in rows_after(conn, cursor, limit=limit)]
