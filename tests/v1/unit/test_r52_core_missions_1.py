@@ -71,3 +71,17 @@ def _ok(**kw):
          'confidence': None}
     d.update(kw)
     return d
+
+
+def test_a_task_key_of_thousands_of_digits_is_ordered_without_converting_it(monkeypatch):
+    def refuse(*_a, **_k):
+        raise AssertionError('int() on a task key')
+    monkeypatch.setattr(continuity, 'int', refuse, raising=False)
+    long = 't' + '9' * 5000
+    assert sorted([long, 't' + '9' * 4999, 't10'], key=continuity._plan_order) == \
+        ['t10', 't' + '9' * 4999, long]
+
+
+def test_a_task_key_numbered_with_leading_zeros_orders_by_value_then_text():
+    assert sorted(['t7', 't007', 't10', 't0'], key=continuity._plan_order) == \
+        ['t0', 't007', 't7', 't10']
