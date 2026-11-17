@@ -14,6 +14,7 @@ import logging
 import pytest
 
 from archeus.core.domain import ids, states
+from archeus.core.domain.values import Ref
 from archeus.infra.db import connection, migrate, rows
 
 CAUGHT = (ValueError, IndexError, KeyError, TypeError, AttributeError)
@@ -26,7 +27,12 @@ WRONG = {
     int: ['7', True, 1.5, 2 ** 80, None],
     bool: ['yes', 1, None],
 }
-FILL = {str: 'x', int: 1, bool: False, tuple: (), dict: {}}
+FILL = {str: 'x', int: 1, bool: False, tuple: (), dict: {}, float: 0.0}
+
+
+def _dump(value):
+    return json.dumps(value, default=lambda o: dataclasses.asdict(o)
+                      if dataclasses.is_dataclass(o) else str(o))
 
 
 def _kind_of(field):
@@ -57,6 +63,8 @@ def _baseline(cls):
             kind = cls._REFS[f.name]
             kind = kind[0] if isinstance(kind, tuple) else kind
             data[f.name] = ids.new_id(kind)
+        elif f.type is Ref:
+            data[f.name] = Ref('task', ids.new_id('task'))
         elif f.type in FILL:
             data[f.name] = FILL[f.type]
         else:
@@ -74,7 +82,7 @@ NO_BASELINE = sorted(c.__name__ for c, b in BASELINES.items() if b is None)
 
 
 def _record(data):
-    record = {'body': json.dumps(data)}
+    record = {'body': _dump(data)}
     record.update(META_VALUES)
     record['id'] = data.get('id', 'x')
     return record
@@ -104,7 +112,7 @@ def _failures(cls):
             out.append('%s raised %s: %s' % (where, type(err).__name__, err))
             continue
         try:
-            cls(**json.loads(json.dumps(data)))
+            cls(**json.loads(_dump(data)))
         except Exception:
             refused = True
         else:
@@ -122,7 +130,7 @@ def _failures(cls):
 def test_a_class_with_a_buildable_baseline_decodes_its_own_good_row():
     assert BASELINED, 'no entity class had a buildable baseline'
     for cls in BASELINED:
-        assert isinstance(rows.decode(cls, _record(json.loads(json.dumps(BASELINES[cls])))).entity,
+        assert isinstance(rows.decode(cls, _record(json.loads(_dump(BASELINES[cls])))).entity,
                           cls)
 
 
@@ -149,7 +157,7 @@ def _seed_scalar_in_list(conn, cls, field, row_id):
     body = dict(BASELINES[cls])
     body['id'] = row_id
     body[field] = 5
-    values = {'id': row_id, 'body': json.dumps(body), **META_VALUES}
+    values = {'id': row_id, 'body': _dump(body), **META_VALUES}
     for r in conn.execute('PRAGMA table_info(%s)' % table):
         name, notnull = r[1], r[3]
         if name not in values and notnull and not r[5]:
