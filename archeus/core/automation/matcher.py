@@ -126,7 +126,8 @@ def validate_template(template):
             if not _ALLOWED.fullmatch(name):
                 raise Invalid('{%s} is not a placeholder (event.type, event.seq, subject.kind, '
                               'subject.id, payload.<key>)' % name)
-    crit = template.get('success_criteria') or []
+    crit = template.get('success_criteria')
+    crit = [] if crit is None else crit
     if not (isinstance(crit, list) and all(
             isinstance(c, dict) and isinstance(c.get('text'), str) and c['text'].strip()
             and c.get('check') in ('automatic', 'human')

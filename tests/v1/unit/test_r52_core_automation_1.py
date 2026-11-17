@@ -8,9 +8,6 @@ from archeus.core.automation import matcher as M
 TEMPLATE = {'title': 'Sync {payload.name}', 'objective': 'Look at {event.type}'}
 
 
-@pytest.mark.xfail(strict=True, reason='matcher.py:129 validate_template: `template.get(...) or []` '
-                                       'reads an empty text or zero as no criteria, where a '
-                                       'non-list is refused (line 130-135)')
 @pytest.mark.parametrize('criteria', ['', 0, False], ids=['empty-text', 'zero', 'false'])
 def test_a_falsy_success_criteria_that_is_not_a_list_is_refused(criteria):
     with pytest.raises(M.Invalid):
