@@ -22,6 +22,14 @@ MAX_NOTES_BYTES = 1 << 20
 _DATE = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})')
 
 
+def _real(m):
+    try:
+        date(*map(int, m.groups()))
+    except ValueError:
+        return False
+    return True
+
+
 def read_notes(path, held_at=None, *, allow_undated=False):
     """{name, held_at, sha256, size, path}; raises ValueError for what cannot
     be a meeting's notes. `held_at` is None only with `allow_undated`."""
@@ -39,16 +47,10 @@ def read_notes(path, held_at=None, *, allow_undated=False):
     if held_at == '':
         raise ValueError('held_at is empty; give a date or none')
     if held_at is None:
-        m = _DATE.search(stem) or _DATE.search('\n'.join(text.splitlines()[:5]))
+        m = next((x for x in [*_DATE.finditer(stem), *_DATE.finditer('\n'.join(text.splitlines()[:5]))]
+                  if _real(x)), None)
         if m is None and not allow_undated:
             raise ValueError('no date in the file name or its first lines; give held_at')
-        if m is not None:
-            try:
-                date(*map(int, m.groups()))
-            except ValueError:
-                if not allow_undated:
-                    raise
-                m = None
         held_at = None if m is None else '%s-%s-%s' % m.groups()
     return {'name': name, 'held_at': held_at, 'sha256': artifacts.put(data), 'size': len(data),
             'path': os.path.abspath(path)}

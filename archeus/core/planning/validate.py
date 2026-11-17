@@ -22,6 +22,7 @@ import fnmatch
 import hashlib
 import json
 import posixpath
+import unicodedata
 from dataclasses import replace
 
 from ..domain import entities
@@ -94,7 +95,9 @@ def order(tasks):
 
 def _plain(glob):
     # case is folded on every platform: NTFS names one file for both spellings and
-    # a false yes only costs parallelism
+    # a false yes only costs parallelism. The form is NFC on every platform too: macOS
+    # names one file for the composed and the decomposed spelling of a name
+    glob = unicodedata.normalize('NFC', glob)
     parts = [p for p in glob.replace('\\', '/').split('/') if p not in ('', '.')]
     out = posixpath.normpath('/'.join(parts)).casefold()
     return '' if out == '.' else out
