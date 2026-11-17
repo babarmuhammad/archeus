@@ -793,7 +793,7 @@ def test_a_route_decision_shows_selection_facts_and_counts_elimination_only(db, 
     plan = a_plan(mid.id)
     t1 = a_task(plan.id, mid.id)
     rd = a_route_decision(task_id=t1.id, mission_id=mid.id, harness_id='fake', model='m-large',
-                          effort='high', result='selected', fallback_from=None,
+                          effort='high', result='selected',
                           explanation='SECRET-ROUTING', requirements={'tier': 'large'},
                           input_snapshot={'body': 'SECRET-BODY'}, outcome={'r': 'SECRET-OUTCOME'},
                           candidates=({'eliminated_at_step': 'health'},
