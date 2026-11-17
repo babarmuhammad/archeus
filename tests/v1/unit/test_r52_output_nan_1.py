@@ -37,9 +37,6 @@ class _Fake:
         pass
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason='archeus/api/server.py:390 _respond writes json.dumps with the default allow_nan=True, '
-                          'so a NaN or Infinity in a reply is emitted as a bare token')
 @pytest.mark.parametrize('value', [float('nan'), float('inf'), float('-inf')])
 def test_a_reply_with_a_non_finite_number_is_strict_json_or_a_server_error(value):
     fake = _Fake()
