@@ -27,6 +27,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from archeus.core.domain import entities
+from archeus.core.homes import Homes
 from archeus.core.knowledge import passes
 from archeus.core.sessions import continuity
 
@@ -35,7 +36,7 @@ def _facts(monkeypatch, payload):
     monkeypatch.setattr(passes.artifacts, 'get', lambda sha: json.dumps(payload).encode())
     inspection = NS(payload_sha256='p', revision='r1', languages=(('python', 2),),
                     frameworks=('flask',))
-    return passes._facts(inspection, NS(path='/repo'))
+    return passes._facts(inspection, NS(path='/repo'), Homes())
 
 
 def test_the_facts_do_not_depend_on_the_order_the_repository_listed_them(monkeypatch):

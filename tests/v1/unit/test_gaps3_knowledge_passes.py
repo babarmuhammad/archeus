@@ -145,12 +145,12 @@ def item(db, who, pid, iid, *, title, text='the text', state='CONFIRMED', origin
     return _insert(db, who, k, 'knowledge_item.created')
 
 
-def mission(db, who, *, reviews=()):
+def mission(db, who, *, reviews=(), objective='dark first'):
     """One ended mission with its own context package and one review per entry of
     `reviews` (a dict of finding lists, or {} for a plain verdict)."""
     pid = project(db, who)
     mid = _insert(db, who, entities.Mission(id=ids.new_id('mission'), workspace_id=WS,
-                                            title='Ship it', objective='dark first',
+                                            title='Ship it', objective=objective,
                                             project_id=pid), 'mission.created')
     ctx = _insert(db, who, entities.ContextPackage(id=ids.new_id('context_package'),
                                                    workspace_id=WS, subject_kind='mission',
@@ -590,6 +590,24 @@ def test_a_lesson_finding_is_redacted_and_scrubbed_before_it_is_cut(db, actor, m
     assert 'sk-' not in prompt and 'q' * 6 not in prompt
     assert 'q' * 30 not in prompt
     assert r.recorded[0]['reviewed'] is True
+
+
+def test_a_lesson_objective_is_scrubbed_and_redacted_like_a_finding(db, actor, monkeypatch,
+                                                                    tmp_path):
+    """The mission's own text lines (objective, plan summary, exit reason) went through
+    `_one_line` only, so an account home or a token the user typed reached the model
+    verbatim while the same words in a review finding did not."""
+    home = str(tmp_path / 'FYQ4-Objective-Home')
+    (tmp_path / 'FYQ4-Objective-Home').mkdir()
+    db.writer.live = (None, [_HomeCaller(home)])
+    secret = 'sk-' + 'ant-' + 'q' * 20
+    s = mission(db, actor, objective='reproduce the crash in %s/app (token %s)' % (home, secret))
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed=LESSONS)])
+    assert r.passes.lessons(s['mission_id']) == 'ok'
+    prompt = r.prompt()
+    assert home not in prompt and 'q' * 20 not in prompt
+    assert [ln for ln in _lines(prompt) if ln.startswith('Objective: ')][0].startswith(
+        'Objective: reproduce the crash in its home/app (token ')
 
 
 # ── 8: the two caps keep category, order and the tail ───────────────────────

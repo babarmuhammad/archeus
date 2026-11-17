@@ -163,7 +163,11 @@ def _one_line(s):
     return ' '.join(str(s).splitlines())
 
 
-def _facts(i, repo):
+def _line(s, homes):
+    return _one_line(scrub_text(redact(str(s)), homes))
+
+
+def _facts(i, repo, homes):
     """What a pass is told about a repository from one inspection, as lines: the
     knowledge pass's facts, and the source a consolidation checks an item against."""
     payload = json.loads(artifacts.get(i.payload_sha256)) if i.payload_sha256 else {}
@@ -172,7 +176,7 @@ def _facts(i, repo):
                     for a, b in payload.get('edges', ())
                     if _module(a) != _module(b)})[:PROMPT_MODULES]
     deps = sorted({_one_line(d['name']) for d in payload.get('dependencies', ())})[:PROMPT_MODULES]
-    return ['Repository: %s at %s' % (repo.path, i.revision),
+    return ['Repository: %s at %s' % (_line(repo.path, homes), i.revision),
             'Languages: %s' % ', '.join(lang for lang, _n in i.languages),
             'Frameworks: %s' % ', '.join(i.frameworks),
             'Module directories: %s' % ', '.join(dirs),
@@ -180,11 +184,11 @@ def _facts(i, repo):
             'Package dependencies: %s' % (', '.join(deps) or 'none')]
 
 
-def _context_lines(pkg):
+def _context_lines(pkg, homes):
     lines = ['Context selected for this call (context package %s):' % pkg['id']]
     for i in pkg['items'][:PROMPT_MODULES]:
         lines.append('- %s %s %s %s: %s' % (i['level'], i['store'], i['type'], i['ref']['id'],
-                                            i['reason']))
+                                            _line(i['reason'], homes)))
     return '\n'.join(lines)
 
 
@@ -228,10 +232,11 @@ class Passes:
         project = self._read(lambda c: rows.get(c, entities.Project, repo.project_id)).entity
         pkg = self._do(commands.record_context_package, subject_kind='project',
                        subject_id=project.id, query='architecture modules components')
-        facts = _facts(i, repo)
+        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
+        facts = _facts(i, repo, homes)
         known = [it['ref']['id'] for it in pkg['items'] if it['ref']['kind'] == 'knowledge_item']
         suffix = '\n'.join(facts + ['Existing knowledge: %s' % (', '.join(known) or 'none'),
-                                    _context_lines(pkg)])
+                                    _context_lines(pkg, homes)])
         # K-O2 (T-053 P6): never the user's repository. A call run there loads
         # whatever project settings and hooks an execution's merged work put in
         # it, as the user; the facts above are what the pass gets instead, in a
@@ -263,7 +268,8 @@ class Passes:
                            source={'kind': 'meeting', 'id': m.id},
                            workspace_id=m.workspace_id, project_id=m.project_id,
                            prompt=DECISIONS_PREFIX + 'Meeting: %s, %s\n\n%s' % (
-                               m.name, 'held %s' % m.held_at if m.held_at else 'undated',
+                               _one_line(m.name),
+                               'held %s' % _one_line(m.held_at) if m.held_at else 'undated',
                                notes),
                            schema=DECISIONS_SCHEMA, check=check_decisions,
                            workdir=paths.fresh_call_dir,
@@ -289,10 +295,10 @@ class Passes:
         found = ['Review finding (%s): %s' % (
                      f, _one_line(scrub_text(redact(x), homes)[:FINDING_CHARS]))
                  for r in reviews for f in FINDING_LISTS for x in getattr(r, f)][:FINDINGS_MAX]
-        lines = ['Mission: %s' % _one_line(m.title), 'Objective: %s' % _one_line(m.objective),
+        lines = ['Mission: %s' % _line(m.title, homes), 'Objective: %s' % _line(m.objective, homes),
                  'Ended as: %s' % m.state]
-        lines += ['Plan v%d: %s' % (p.plan_version, _one_line(p.summary)) for p in plans]
-        lines += ['Attempt %d: %s' % (e.attempt, _one_line(e.exit_reason or e.state))
+        lines += ['Plan v%d: %s' % (p.plan_version, _line(p.summary, homes)) for p in plans]
+        lines += ['Attempt %d: %s' % (e.attempt, _line(e.exit_reason or e.state, homes))
                   for e in execs]
         lines += ['Verification: %s' % v.state for v in verif]
         lines += ['Review: %s' % r.state for r in reviews] + found
@@ -326,11 +332,12 @@ class Passes:
                 if i is not None and k.source_ref.id not in seen:
                     seen[k.source_ref.id] = (i.entity, rows.get(
                         conn, entities.Repository, i.entity.repository_id).entity)
-            return p, [k for k in items if k.source_ref.id in seen], seen
-        p, items, seen = self._read(gather)
+            homes = resources.bound_homes(conn, self.db.writer.live)
+            return p, [k for k in items if k.source_ref.id in seen], seen, homes
+        p, items, seen, homes = self._read(gather)
         if not items:
             return 'nothing to consolidate'
-        sources = {iid: '\n'.join(_facts(i, repo)) for iid, (i, repo) in seen.items()}
+        sources = {iid: '\n'.join(_facts(i, repo, homes)) for iid, (i, repo) in seen.items()}
         lines = []
         for iid, text in sources.items():
             lines += ['Facts from inspection %s:' % iid, text, 'Items read from it:']
