@@ -11,6 +11,15 @@ import math
 import pytest
 
 from archeus.core.execution import pressure as P
+from archeus.harnesses import hook
+
+
+@pytest.mark.parametrize('raw, want', [
+    ('nan', 60.0), ('-1', 60.0), ('abc', 60.0), ('-inf', 60.0),
+    ('inf', hook.MAX_WAIT_S), ('1e308', hook.MAX_WAIT_S), ('5', 5.0),
+])
+def test_a_hook_wait_from_the_environment_is_clamped_or_defaulted(raw, want):
+    assert hook.wait_s(raw) == want
 
 
 def test_json_loads_yields_a_nan_that_a_comparison_would_silently_pass():
