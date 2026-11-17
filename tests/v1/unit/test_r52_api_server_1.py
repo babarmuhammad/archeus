@@ -111,8 +111,6 @@ def test_a_tunnel_host_port_is_one_to_65535(port, ok):
             auth.remote_host(host)
 
 
-@pytest.mark.xfail(strict=True, reason="server.py:175 translate echoes a NotFound id "
-                                       "unredacted; only the why text is scrubbed (translate)")
 def test_a_not_found_id_is_scrubbed_like_a_why_before_the_reply_echoes_it():
     _status, _code, detail, _headers = server.translate(
         errors.NotFound('token=' + 'Abc123xyz9876543'))
