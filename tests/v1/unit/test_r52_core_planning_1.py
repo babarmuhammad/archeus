@@ -28,9 +28,6 @@ def task(key, depends_on=(), **kw):
     return t
 
 
-@pytest.mark.xfail(strict=True, reason='validate.py:95-101 _plain folds case but not Unicode form, so a name '
-                   'in NFC and the same name in NFD (one file on macOS) are judged to differ and two '
-                   'tasks that write it can run in parallel')
 def test_the_same_name_in_two_unicode_forms_overlaps():
     assert V.overlap('café.txt', 'café.txt') is True
 
