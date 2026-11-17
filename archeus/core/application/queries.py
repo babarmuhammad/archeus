@@ -434,8 +434,11 @@ def get_plan(conn, plan_id):
                    key=_task_order)
     current, why = True, 'planned without a recorded context package'
     if p.context_package_id is not None:
-        mission = rows.get(conn, entities.Mission, p.mission_id).entity
-        current, why = planner.currency(conn, mission, p.context_package_id)
+        got = rows.get(conn, entities.Mission, p.mission_id)
+        if got is None:
+            current, why = False, 'its mission is missing'
+        else:
+            current, why = planner.currency(conn, got.entity, p.context_package_id)
     # P9 (§10.2): `current` keeps P8's meaning (context currency); these say
     # whether this exact version can be authorised now
     from . import authorization
