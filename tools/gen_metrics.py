@@ -132,7 +132,8 @@ def repo_facts():
         # smaller true number beats a missing one
         'tests': _collected_tests() or tests,
         'docs_pages': len([f for f in os.listdir(os.path.join(ROOT, 'docs'))
-                           if f.endswith('.md')]),
+                           if f.endswith('.md')]) if os.path.isdir(os.path.join(ROOT, 'docs'))
+        else 0,
         'commits': int(_git('rev-list', '--count', 'HEAD') or 0),
         'commits_30d': int(_git('rev-list', '--count', '--since=30 days ago', 'HEAD') or 0),
         'last_commit': _day(_git('log', '-1', '--format=%cI')),

@@ -190,9 +190,6 @@ def test_a_pyproject_saved_with_a_byte_order_mark_still_gives_its_version(repo):
     assert metrics.repo_facts()['version'] == '9.9.9'
 
 
-@pytest.mark.xfail(strict=True, reason='tools/gen_metrics.py:124-126, a repository without a '
-                   'docs/ folder makes os.listdir raise FileNotFoundError; it should count zero '
-                   'pages')
 def test_a_missing_docs_folder_counts_zero_pages(repo):
     _put(repo, 'pyproject.toml', b'version = "1.0"\n')
     assert metrics.repo_facts()['docs_pages'] == 0
