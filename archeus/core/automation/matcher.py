@@ -38,8 +38,8 @@ _UNIT_S = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}
 
 _PLACEHOLDER = re.compile(r'\{([^{}]*)\}')
 _ALLOWED = re.compile(r'(event\.type|event\.seq|subject\.kind|subject\.id|payload\.\w+)')
-_CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064'
-                      r'\u2066-\u2069\ufeff]+')
+_CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e'
+                      r'\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]+')
 _SCALARS = (str, int, float, bool, type(None))
 
 
