@@ -73,6 +73,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A plan whose mission is missing is reported as not current.** `get_plan` gives the reason `its
+  mission is missing` instead of failing the read.
+- **An approval whose mission is missing answers `not_awaiting`.** The reason names the missing mission.
+- **Sync answers `404 not_found` when the device's own row is missing.** Before, the request failed.
+- **A usage row whose route decision is missing is left out of the by-model breakdown.** Its totals still
+  count it.
+- **A policy base refuses a path that has a Windows device name as a segment.** Names such as `CON`,
+  `NUL`, `COM1` and `LPT1` are refused with or without an extension, so such a path is not inside the base.
+- **The TUI stream ignores a server-sent event id longer than 18 digits.** Before, the id was converted
+  with `int()` whatever its length.
+- **The TUI Work screen shows a mission row that has no state as unknown.** Before, the screen failed on
+  it.
+- **An execution whose `pressure` is a boolean or not a finite number is refused when it is built.**
+- **The GUI server does not read the body of a refused POST whose `Content-Length` has more than 12 digits.**
+  It replies with the refusal and then closes the connection.
+- **Version strings compare digit runs of more than 18 digits as 10 to the 18th.** Before, a run longer than
+  the interpreter's integer-conversion limit failed the comparison.
+- **The docs site audit tool percent-encodes each folder name it lists.** This is maintainer tooling
+  (`tools/audit_site.py`), not part of the product.
 - **The attention timeline reads its events in chunks of 500.** Before, one query named every event,
   so a timeline longer than SQLite's bound-value limit failed the read.
 - **A routing escalation from an unknown tier, or from the top tier, is not offered.** Before, either
