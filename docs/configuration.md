@@ -100,7 +100,7 @@ sentinel-delimited section:
 ```
 
 Re-running the analysis for the same server updates only that section; other content is
-untouched. Access via: main screen → **⚙ Global CLAUDE.md / MCP Analysis**, or the Global
+untouched. The section uses the file's own line endings, so a CRLF file stays CRLF. Access via: main screen → **⚙ Global CLAUDE.md / MCP Analysis**, or the Global
 CLAUDE.md page in the [desktop app](desktop.md).
 
 Because it loads in **every** project, its size is a per-turn tax everywhere; the
