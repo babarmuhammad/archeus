@@ -57,8 +57,6 @@ def test_pause_on_a_reply_without_a_state_is_exit_2_not_a_crash(running):
     assert cli.main(['pause', 'msn_1']) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/main.py:328-330 _get returns None "
-                   "silently with no local token, so top (main.py:594-596) exits 2 with nothing said")
 def test_top_with_no_local_token_says_why_on_stderr(running, capsys):
     running.setattr(discovery, 'read_local_token', lambda: None)
     assert cli.main(['top', '--once']) == 2

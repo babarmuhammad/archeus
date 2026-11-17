@@ -137,7 +137,18 @@ USAGE = """usage: archeus core [--open] [--remote-host H]...
 _TERMS = {'permit': 'permitted', 'refuse': 'refused'}
 
 
+class _NoToken(Exception):
+    """No local token could be read: _get said so and sent nothing; main exits 2."""
+
+
 def main(argv):
+    try:
+        return _main(argv)
+    except _NoToken:
+        return 2
+
+
+def _main(argv):
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, 'reconfigure'):
             s.reconfigure(encoding='utf-8', errors='replace')
@@ -327,7 +338,9 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
         deadline = clock() + within
     token = discovery.read_local_token()
     if token is None:
-        return None
+        print('Core did not answer: no local token could be read, so nothing was sent to it',
+              file=sys.stderr)
+        raise _NoToken()
     core = client.Core(info['port'], token)
     try:
         if method == 'GET' and within is None:
@@ -349,7 +362,10 @@ def _launch_code(info, slot=None):
     body = {'scopes': ['observe', 'control', 'approve', 'admin']}
     if slot:
         body['supersede'] = slot
-    out = _get(info, 'POST', endpoints.launch_code(), body)
+    try:
+        out = _get(info, 'POST', endpoints.launch_code(), body)
+    except _NoToken:
+        return None
     if out is None:
         print('could not get a launch code from Core on port %d' % info['port'], file=sys.stderr)
         return None
