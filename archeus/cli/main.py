@@ -489,6 +489,9 @@ def pause(mission_id):
     if out is None:
         print('Core refused to pause %s' % mission_id, file=sys.stderr)
         return 2
+    if not isinstance(out, dict) or not isinstance(out.get('state'), str):
+        print('Core did not answer for %s' % mission_id, file=sys.stderr)
+        return 2
     from .tui.view import clean
     print('%s: %s (its executions halt at their next tool call)' % (mission_id,
                                                                   clean(out['state'])))

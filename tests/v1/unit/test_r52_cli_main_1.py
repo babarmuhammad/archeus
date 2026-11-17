@@ -52,8 +52,6 @@ def test_status_with_a_health_answer_missing_engine_is_exit_2_not_a_crash(runnin
     assert cli.status() == 2
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/main.py:494 clean(out['state']) "
-                   "raises KeyError on a pause answer without state")
 def test_pause_on_a_reply_without_a_state_is_exit_2_not_a_crash(running):
     running.setattr(cli, '_get', lambda *a, **k: {'id': 'msn_1'})
     assert cli.main(['pause', 'msn_1']) == 2
