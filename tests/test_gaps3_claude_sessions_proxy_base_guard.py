@@ -100,6 +100,7 @@ class FakeHandler:
                  fail_read=False, fail_write=False):
         self.headers = _Headers(headers or {})
         self.path = path
+        self.command = 'GET'
         self.close_connection = False           # the stdlib's keep-alive default
         self.server = types.SimpleNamespace(server_address=('127.0.0.1', port))
         self.log = []            # ordered (op, detail) tuples
