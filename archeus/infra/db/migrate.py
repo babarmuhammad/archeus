@@ -35,8 +35,12 @@ def migrations(directory=None):
     if [v for v, _f in found] != list(range(1, len(found) + 1)):
         raise MigrationError('migrations must be numbered 0001.. with no gap or '
                              'duplicate: %s' % [f for _v, f in found])
-    return [(v, f, open(os.path.join(directory, f), encoding='utf-8').read())
-            for v, f in found]
+    return [(v, f, _read(os.path.join(directory, f))) for v, f in found]
+
+
+def _read(path):
+    with open(path, encoding='utf-8') as fh:
+        return fh.read()
 
 
 def statements(sql):

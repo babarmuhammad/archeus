@@ -19,7 +19,6 @@ def _listing_warnings(directory):
     return [w for w in caught if issubclass(w.category, ResourceWarning)]
 
 
-@pytest.mark.xfail(strict=True, reason="migrate.py:38 migrations() opens each file without closing it (open(...).read()), so a ResourceWarning is emitted for every migration file")
 def test_listing_the_migrations_leaves_no_file_open(tmp_path):
     (tmp_path / '0001_one.sql').write_text('CREATE TABLE one (x);\n', encoding='utf-8')
     (tmp_path / '0002_two.sql').write_text('CREATE TABLE two (x);\n', encoding='utf-8')
