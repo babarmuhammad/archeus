@@ -70,3 +70,32 @@ def test_the_apex_sitemap_routes_are_its_locations_paths_deduplicated(audit):
 def test_a_missing_apex_sitemap_gives_no_routes(audit):
     mod, _site = audit
     assert mod._www_paths() == []
+
+
+def _hooks(monkeypatch, tmp_path):
+    spec = importlib.util.spec_from_file_location(
+        'mkdocs_hooks_under_test', os.path.join(ROOT, 'tools', 'mkdocs_hooks.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    repo = tmp_path / 'repo'
+    (repo / 'docs').mkdir(parents=True)
+    (tmp_path / 'outside.md').write_text('SECRET-OUTSIDE', encoding='utf-8')
+    monkeypatch.setattr(mod, 'ROOT', str(repo))
+    return mod
+
+
+def test_an_include_of_a_file_inside_the_repo_is_expanded(monkeypatch, tmp_path):
+    mod = _hooks(monkeypatch, tmp_path)
+    (tmp_path / 'repo' / 'docs' / 'part.md').write_text('inner', encoding='utf-8')
+    assert mod._expand('a\n--8<-- "docs/part.md"\nb') == 'a\ninner\nb'
+
+
+@pytest.mark.xfail(strict=True, reason='mkdocs_hooks.py:52-58 _expand: an include path is joined '
+                                       'onto the repo root with no containment check, so a '
+                                       'relative or absolute path reads a file outside the repo '
+                                       'into the published page; whether includes may leave the '
+                                       'repo is the owner\'s call')
+def test_an_include_that_climbs_out_of_the_repo_is_not_expanded(monkeypatch, tmp_path):
+    mod = _hooks(monkeypatch, tmp_path)
+    text = '--8<-- "../outside.md"'
+    assert 'SECRET-OUTSIDE' not in mod._expand(text)
