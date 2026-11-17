@@ -85,8 +85,6 @@ def test_attach_on_an_unreadable_discovery_file_starts_nothing_and_sends_nothing
     assert 'nothing was sent' in why
 
 
-@pytest.mark.xfail(strict=True, reason="defect: archeus/cli/gui.py:215 body['events'] raises "
-                   "KeyError on a dict reply without events")
 def test_notices_on_a_reply_without_events_leaves_the_cursor_and_says_nothing():
     assert gui.Shell(INFO, Own({'count': 1})).notices(7) == (7, [])
 

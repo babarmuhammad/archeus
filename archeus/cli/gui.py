@@ -210,7 +210,7 @@ class Shell:
             body = self._own.get(endpoints.events(after=after, limit=500))[0]
         except client.CoreError as e:
             return self.notices(None) if e.status == 410 and after is not None else (after, [])
-        if not isinstance(body, dict):
+        if not isinstance(body, dict) or not isinstance(body.get('events'), list):
             return after, []
         events = body['events']
         said = [s for s in map(notice, events) if s]
