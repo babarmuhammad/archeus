@@ -109,6 +109,19 @@ def test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent(core, capsys
     assert 'Core may have applied the change' in err and 'archeus status' in err
 
 
+@pytest.mark.parametrize('body, cap', [(b'{"state": "pau', None), (b'{"state": "paused"}', 4)],
+                         ids=['malformed_json', 'over_size_cap'])
+def test_a_200_to_a_change_that_is_unreadable_may_have_applied(body, cap, core, monkeypatch, capsys):
+    from archeus.cli.tui import client as C
+    if cap is not None:
+        monkeypatch.setattr(C, '_ANSWER_MAX', cap)
+    core(Resp(body))
+    assert cli.main(['pause', 'msn_1']) == 2
+    err = capsys.readouterr().err
+    assert 'Nothing was sent' not in err
+    assert 'Core may have applied the change' in err
+
+
 def test_a_change_whose_answer_arrives_past_the_deadline_may_have_applied(core, monkeypatch, capsys):
     from archeus.cli.tui import client as C
     ticks = iter([0.0])                       # post() starts the clock at 0; every later read is past 10 s

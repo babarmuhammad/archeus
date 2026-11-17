@@ -39,8 +39,8 @@ def _body(r, mutating=False):
         return json.loads(raw or b'null')
     except (ValueError, RecursionError, OSError, http.client.HTTPException) as e:
         detail = {'why': type(e).__name__}
-        # a cut answer to a change: Core answered 200, so it may have applied it
-        if mutating and isinstance(e, (OSError, http.client.HTTPException)):
+        # a 200 answer to a change that cannot be read: Core answered, so it may have applied it
+        if mutating:
             detail['answered'] = True
         raise CoreError(0, 'network', detail) from None
 
