@@ -407,7 +407,9 @@ class ExecutionManager:
             # Uncharged: a harness that cannot start a process, isolated or not, is
             # infrastructure, not the user's task failing (P11's O7, decided
             # 2026-10-08). The task goes back to READY under O7's start wait and the
-            # harness's breaker, both derived from these `spawn` ends (T-106).
+            # harness's breaker, both derived from these `spawn` ends (T-106). The refusal
+            # records an event with the reason; the traceback goes to the log at ERROR.
+            log.error('execution %s: the spawn failed unexpectedly', e.id, exc_info=True)
             self._revoke_broker(e, brk)
             self._do(X.refuse, execution_id=e.id, reason='the process did not start: %s' % err,
                      stop_reason='binding' if isinstance(err, base.AlreadySpawned)
