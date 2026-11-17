@@ -29,13 +29,16 @@ def targets(actions):
     return {p for a in actions for p in (a.paths or ())}
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:423-428 _glob_base stops the literal prefix at '
-                   'the first glob part, so a `..` after it is never seen and the glob is judged '
-                   'at src, though Glob expands it to the parent of the workspace')
 @pytest.mark.parametrize('pattern', ['src/**/../../*', 'src/*/../../*', 'src\\**\\..\\..\\*'])
 def test_a_dotdot_after_a_wildcard_is_not_judged_as_inside_the_wildcard_prefix(pattern):
     actions, _ = canon('Glob', {'pattern': pattern})
     assert 'src' not in targets(actions)
+
+
+def test_a_dotdot_after_a_wildcard_that_stays_inside_is_still_inside():
+    actions, unclassified = canon('Glob', {'pattern': 'src/*/../x'})
+    assert unclassified is False
+    assert all(not p.startswith(('..', '/')) for p in targets(actions))
 
 
 def test_read_of_a_dotdot_after_a_literal_double_star_resolves_to_where_it_points():

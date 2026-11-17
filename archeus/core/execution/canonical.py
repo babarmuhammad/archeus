@@ -420,8 +420,13 @@ def _glob_base(base, pattern):
     if not (pattern[0] in '/\\~' or '..' in parts or re.match(r'[A-Za-z]:', pattern)):
         return base
     prefix = []
-    for part in parts:
+    for i, part in enumerate(parts):
         if _GLOB.search(part):
+            if '..' in parts[i + 1:]:
+                # a wildcard may match no directory, and then a `..` after it climbs one level more:
+                # with every wildcard dropped, the path is the outermost one the glob can reach
+                lit = posixpath.normpath('/'.join(p for p in parts if not _GLOB.search(p)))
+                return lit if lit.startswith('~') else os.path.join(base, lit)
             break
         prefix.append(part)
     lit = '/'.join(prefix) or '/'
