@@ -64,9 +64,6 @@ def test_a_notes_file_one_byte_over_the_cap_is_refused(tmp_path, artifacts):
         ingest.read_notes(p)
 
 
-@pytest.mark.xfail(strict=True, reason='router.py:223 and 230: an adapter stating only effort names '
-                   'outside EFFORTS passes the allowed set to fit(), whose ok[0] at router.py:111 raises '
-                   'IndexError; the model should accept none of the harness efforts instead')
 def test_an_effort_list_with_no_known_level_clamps_to_nothing_not_a_crash():
     c = {'_h': {'id': 'h', 'efforts': ['high', 'turbo'],
                 'models': [{'id': 'm', 'tier': 'mid', 'efforts': ['turbo']}], 'capabilities': []},
