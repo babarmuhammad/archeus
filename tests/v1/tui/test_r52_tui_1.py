@@ -76,8 +76,5 @@ def test_a_destination_id_that_is_not_known_is_an_error_not_a_silent_default():
         screens.dest('not_a_destination')
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/cli/tui/screens.py:group_of, line 446, a '
-                   'mission row from Core with no `state` key raises KeyError and takes the '
-                   'whole Work screen down, where one row should be shown as unknown')
 def test_a_mission_row_without_a_state_is_shown_not_raised():
     assert screens.group_of({'id': 'm1'}, set()) == 'ended'
