@@ -38,8 +38,6 @@ def test_qwen2213_f4_a_naive_stamp_is_read_as_utc_on_every_host():
     assert _instant('2026-11-01T01:30:00') == _instant('2026-11-01T01:30:00Z')
 
 
-@pytest.mark.xfail(strict=True, reason='actions.py:70-78 Action consumes an iterable argv twice: the '
-                   'member check drains it, so the stored argv is () and the approval hash loses the command')
 def test_qwen2213_f8_an_iterator_argv_keeps_its_members():
     from archeus.core.domain.actions import Action
     got = Action(action_class='exec', target='sh', argv=iter(['rm', 'f']))
