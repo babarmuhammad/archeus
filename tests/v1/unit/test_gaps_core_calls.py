@@ -254,8 +254,8 @@ def test_a_degraded_ask_account_never_runs_and_says_its_call_never_asks(db):
 def test_a_workdir_that_cannot_be_made_fails_the_call_with_nothing_spawned(db):
     """calls.py:123-129 (K-O2): the directory is made only once the call is
     about to run, and an OSError there ends it `failed` before the adapter is
-    asked for anything — with a usage row (`failed` may have run elsewhere:
-    basis none, never a hidden absence)."""
+    asked for anything. It is a failure in the outcome but not a call: no usage
+    row (end_call spawned=False, 21c9aa91, owner answer r51)."""
     caller = FakeCaller('pi', replies=_OK)
 
     def workdir(_rd):
@@ -269,8 +269,7 @@ def test_a_workdir_that_cannot_be_made_fails_the_call_with_nothing_spawned(db):
     assert rd.outcome['state'] == 'failed'              # nothing ran: no attempt is claimed
     assert 'attempts' not in rd.outcome
     assert rd.outcome['reason'] == got.detail
-    (led,) = _ledgers(db)
-    assert led.basis == 'none'
+    assert _ledgers(db) == []
 
 
 def test_a_bug_in_the_workdir_maker_is_never_softened_into_a_failed_call(db):
