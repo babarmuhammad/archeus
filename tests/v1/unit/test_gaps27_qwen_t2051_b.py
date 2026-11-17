@@ -12,6 +12,7 @@ HUGE = int('1' + '0' * 400)
 class _Answer:
     def __init__(self, lines):
         self.lines = lines
+        self._wire = iter(lines)
 
     def __enter__(self):
         return self
@@ -21,6 +22,10 @@ class _Answer:
 
     def __iter__(self):
         return iter(self.lines)
+
+    def readline(self, limit=-1):
+        raw = next(self._wire, b'')
+        return raw if limit < 0 else raw[:limit]
 
 
 def _events(monkeypatch, lines):
