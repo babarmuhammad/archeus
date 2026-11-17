@@ -383,6 +383,9 @@ Two paths, both documented in the UI:
 2. **Core down or unreachable:** `archeus estop` (or the desktop shell's tray item, which runs
    the same code, dispatched without starting Core) writes `<ARCHEUS_HOME>/run/STOP` and kills
    every live process in `processes.jsonl` whose create_time matches (`kill_pid_tree`).
+   When Core answers and refuses the stop, or answers without confirming it, the same local kill
+   still runs; `archeus estop` then prints `Core did not confirm the stop` and exits 0 if that kill
+   worked.
 
 Semantics:
 - **Hook-enforced harnesses** (Claude Code): the policy hook checks the sentinel first, using
