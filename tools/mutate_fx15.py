@@ -111,9 +111,8 @@ MUTATIONS = [
         self._thread.join(timeout)""")],
      [A + 'test_production_core_binds_every_switch']),
     ('G17', 'a closed broker still issues', [(BRK,
-     r"""            self._closed = True
-            drained = self._drained.wait_for(""",
-     r"""            drained = self._drained.wait_for(""")],
+     r"""            self._closed = True""",
+     r"""            pass""")],
      [N + 'test_a_closed_broker_revokes_its_grants_and_issues_no_more_listeners',
       A + 'test_no_listener_is_bound_after_the_activation_closed']),
     ('G18', 'an issue in flight when the broker closes keeps its listener', [(BRK,
