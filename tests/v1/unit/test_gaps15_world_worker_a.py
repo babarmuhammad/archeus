@@ -152,3 +152,17 @@ def test_a_previous_inspection_feeds_its_payload_row_and_obs_to_diff_and_models(
     assert seen['models'] == ({'a': 1}, {'b': 1})
     kw = calls[-1][1]
     assert (kw['diff_from_previous'], kw['models_added']) == ('CHG', ['m'])
+
+
+class _BusyWriter:
+    def execute(self, command, args):
+        raise RuntimeError('2 commands already queued')
+
+
+def test_fyq5_a_failed_event_log_prune_does_not_end_the_sweep():
+    """Qwen F5: retain() runs before the sweep on the worker thread. A prune that cannot
+    be queued must be logged, not raised: the exception would end the engine's pass loop."""
+    w = World(SimpleNamespace(read=_Db().read, writer=_BusyWriter()), actor='actor-1')
+    w._run = lambda command, **kw: {'failed': 0}
+    assert w.sweep() == 0
+    assert w.pruned_at is not None

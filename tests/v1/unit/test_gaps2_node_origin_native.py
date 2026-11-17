@@ -313,6 +313,17 @@ def test_a_parent_created_in_the_same_tick_as_the_child_ends_the_chain():
     assert info.outside_core is False and info.same_session is True    # a cut walk is never outside Core (T-2174)
 
 
+def test_fyq5_a_parent_id_of_zero_is_an_unwalked_chain_never_outside_core():
+    """Qwen F11: a parent id of 0 (Toolhelp's answer for a parent it cannot read) used to
+    end the loop as if the walk had reached the top, so outside_core read True with no
+    ancestry examined. A chain that was never walked is never outside Core."""
+    api = FakeApi()
+    api.table[4124] = _proc(4124, 0, 100, 'curl.exe')
+    info = _readers(api).read_process(4124)
+    assert info.ancestors == ()
+    assert info.outside_core is False
+
+
 # ── 10. the process handle is closed in the finally even when the Job probe fails ──
 
 def test_a_failing_job_probe_still_closes_the_process_handle_once_and_in_order():

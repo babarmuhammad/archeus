@@ -39,7 +39,7 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True)
         outcome = dict(outcome, reason=redact(outcome['reason']))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
-    ran = spawned and (usage is not None or outcome['state'] not in NOT_RUN)
+    ran = usage is not None or (spawned and outcome['state'] not in NOT_RUN)
     if ran and row.entity.subject.kind == 'archeus_call':
         u = {k: usage[k] for k in ('tokens_in', 'tokens_out', 'cache_read', 'cache_write',
                                    'cost_usd') if (usage or {}).get(k) is not None}
