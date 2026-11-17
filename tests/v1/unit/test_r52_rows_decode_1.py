@@ -1,17 +1,20 @@
-"""archeus/infra/db/rows.py `decode` over every entity class in TABLES: a stored body whose
-field has a wrong JSON shape (scalar for a list, number for text, text for an int, bool, huge,
-null, an unknown enum value) must either decode or raise only the family `rows.listed` catches
-(ValueError, IndexError, KeyError, TypeError, AttributeError); and a shape the entity's own
-constructor refuses must never decode silently. Records are dicts shaped like a sqlite3.Row
-(body plus the metadata columns); no database file is written."""
+"""archeus/infra/db/rows.py over the entity classes in TABLES. For each class with a buildable
+baseline, every field is written with a wrong JSON shape (scalar for a list, number for text,
+text for an int, bool, huge, null, a bogus enum) and two invariants are checked: decode raises
+only the family `rows.listed` catches (ValueError, IndexError, KeyError, TypeError,
+AttributeError), and a shape the entity's own constructor refuses never decodes silently.
+Then a few DB-level cases write a scalar-in-list body through raw SQL into a migrated tmp
+database and check that get and where raise while listed skips it and logs its id.
+Records are dicts shaped like a sqlite3.Row; no database is written except in tmp_path."""
 
 import dataclasses
 import json
+import logging
 
 import pytest
 
 from archeus.core.domain import ids, states
-from archeus.infra.db import rows
+from archeus.infra.db import connection, migrate, rows
 
 CAUGHT = (ValueError, IndexError, KeyError, TypeError, AttributeError)
 META_VALUES = {'version': 1, 'created_at': '2026-11-17T10:00:00.000Z',
@@ -23,8 +26,6 @@ WRONG = {
     int: ['7', True, 1.5, 2 ** 80, None],
     bool: ['yes', 1, None],
 }
-
-
 FILL = {str: 'x', int: 1, bool: False, tuple: (), dict: {}}
 
 
@@ -68,68 +69,125 @@ def _baseline(cls):
 
 
 BASELINES = {cls: _baseline(cls) for cls in rows.TABLES}
-CASES = []
-for _cls, _base in BASELINES.items():
-    if _base is None:
-        continue
-    for _f in dataclasses.fields(_cls):
-        if _f.name == 'id':
-            continue
-        for _kind in (WRONG.get(_f.type, []) if isinstance(_f.type, type) else []):
-            for _value in _kind if isinstance(_kind, list) else [_kind]:
-                CASES.append(pytest.param(_cls, _f.name, _value,
-                                          id='%s.%s=%s' % (_cls.__name__, _f.name, _value)))
+BASELINED = [cls for cls, base in BASELINES.items() if base is not None]
 NO_BASELINE = sorted(c.__name__ for c, b in BASELINES.items() if b is None)
 
 
-def _record(cls, data):
+def _record(data):
     record = {'body': json.dumps(data)}
     record.update(META_VALUES)
     record['id'] = data.get('id', 'x')
     return record
 
 
-def test_every_class_with_a_buildable_baseline_decodes_its_own_good_row():
-    decoded = [cls for cls, base in BASELINES.items() if base is not None]
-    assert decoded, 'no entity class had a buildable baseline'
-    for cls in decoded:
-        got = rows.decode(cls, _record(cls, json.loads(json.dumps(BASELINES[cls]))))
-        assert isinstance(got.entity, cls)
+def _cases(cls):
+    base = BASELINES[cls]
+    for f in dataclasses.fields(cls):
+        if f.name == 'id' or not isinstance(f.type, type):
+            continue
+        for value in WRONG.get(f.type, []):
+            yield f.name, value
 
 
-@pytest.mark.parametrize('cls,field,value', CASES)
-def test_a_wrong_shape_decodes_or_raises_only_the_family_listed_catches(cls, field, value):
-    data = dict(BASELINES[cls])
-    data[field] = value
-    record = _record(cls, data)
+def _failures(cls):
+    out = []
+    base = BASELINES[cls]
+    for field, value in _cases(cls):
+        data = dict(base)
+        data[field] = value
+        where = '%s.%s=%r' % (cls.__name__, field, value)
+        try:
+            rows.decode(cls, _record(data))
+        except CAUGHT:
+            pass
+        except Exception as err:
+            out.append('%s raised %s: %s' % (where, type(err).__name__, err))
+            continue
+        try:
+            cls(**json.loads(json.dumps(data)))
+        except Exception:
+            refused = True
+        else:
+            refused = False
+        if refused:
+            try:
+                rows.decode(cls, _record(data))
+            except CAUGHT:
+                pass
+            else:
+                out.append('%s is refused by the constructor but decoded silently' % where)
+    return out
+
+
+def test_a_class_with_a_buildable_baseline_decodes_its_own_good_row():
+    assert BASELINED, 'no entity class had a buildable baseline'
+    for cls in BASELINED:
+        assert isinstance(rows.decode(cls, _record(json.loads(json.dumps(BASELINES[cls])))).entity,
+                          cls)
+
+
+@pytest.mark.parametrize('cls', BASELINED, ids=lambda c: c.__name__)
+def test_every_wrong_shape_of_this_class_decodes_or_is_refused_within_the_family(cls):
+    failures = _failures(cls)
+    assert not failures, '%d failing shapes; first 20:\n%s' % (len(failures),
+                                                              '\n'.join(failures[:20]))
+
+
+def _db(tmp_path):
+    path = str(tmp_path / 'archeus.db')
+    conn = connection.connect(path)
+    migrate.migrate(conn)
+    conn.execute('PRAGMA foreign_keys = OFF')
+    return conn
+
+
+def _seed_scalar_in_list(conn, cls, field, row_id):
+    """Insert one row whose body has a scalar where `field` is a list, with every NOT NULL
+    column filled so the insert itself succeeds."""
+    table = rows.table(cls)
+    cols = [r[1] for r in conn.execute('PRAGMA table_info(%s)' % table)]
+    body = dict(BASELINES[cls])
+    body['id'] = row_id
+    body[field] = 5
+    values = {'id': row_id, 'body': json.dumps(body), **META_VALUES}
+    for r in conn.execute('PRAGMA table_info(%s)' % table):
+        name, notnull = r[1], r[3]
+        if name not in values and notnull and not r[5]:
+            values[name] = 1 if r[2].upper() == 'INTEGER' else 'x'
+    conn.execute('INSERT INTO %s (%s) VALUES (%s)' % (
+        table, ', '.join(values), ', '.join('?' * len(values))), tuple(values.values()))
+    return cols
+
+
+def _list_field(cls):
+    """A tuple field that is stored only in body (a promoted column would override it)."""
+    if cls not in BASELINED:
+        return None
+    for f in dataclasses.fields(cls):
+        if f.type is tuple and f.name != 'id':
+            return f.name
+    return None
+
+
+DB_CASES = [cls for cls in BASELINED if _list_field(cls)][:3]
+
+
+@pytest.mark.parametrize('cls', DB_CASES, ids=lambda c: c.__name__)
+def test_a_scalar_in_a_list_field_in_the_database_is_refused_by_get_and_where_and_skipped_by_listed(
+        cls, tmp_path, caplog):
+    field = _list_field(cls)
+    conn = _db(tmp_path)
     try:
-        rows.decode(cls, record)
-    except CAUGHT:
-        return
-    except Exception as err:  # any other exception escapes `listed`
-        pytest.fail('%s.%s=%r raised %s: %s' % (cls.__name__, field, value,
-                                                type(err).__name__, err))
-
-
-@pytest.mark.parametrize('cls,field,value', CASES)
-def test_a_shape_the_constructor_refuses_never_decodes_silently(cls, field, value):
-    data = dict(BASELINES[cls])
-    data[field] = value
-    try:
-        cls(**json.loads(json.dumps(data)))
-    except Exception:
-        direct_refused = True
-    else:
-        direct_refused = False
-    if not direct_refused:
-        return
-    try:
-        rows.decode(cls, _record(cls, data))
-    except CAUGHT:
-        return
-    pytest.fail('%s.%s=%r is refused by the constructor but decoded silently'
-                % (cls.__name__, field, value))
-
-
-def test_the_classes_without_a_baseline_are_named_so_the_gap_is_visible():
-    assert isinstance(NO_BASELINE, list)
+        row_id = 'row-decode-1'
+        cols = _seed_scalar_in_list(conn, cls, field, row_id)
+        if field in cols:
+            pytest.skip('%s.%s is a promoted column' % (cls.__name__, field))
+        with pytest.raises(CAUGHT):
+            rows.get(conn, cls, row_id)
+        with pytest.raises(CAUGHT):
+            rows.where(conn, cls)
+        with caplog.at_level(logging.WARNING, logger='archeus.core'):
+            assert rows.listed(conn, cls) == []
+        assert row_id in caplog.text
+    finally:
+        conn.close()
