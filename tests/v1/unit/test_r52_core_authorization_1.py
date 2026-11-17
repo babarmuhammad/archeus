@@ -1,0 +1,78 @@
+"""R52 probes for archeus/core/application/authorization.py: the expiry normalisation of
+a rule's timestamp, what an approval covers (exact item, step-up given), which approvals
+are usable at a clock (action ones expire, approved plan and task ones do not, D8), and
+the expiry sweep (pending ones end, approved action ones end, approved plan ones stay).
+Pure calls and fakes for the row readers and the lifecycle; no database.
+"""
+
+from types import SimpleNamespace
+
+import pytest
+
+from archeus.core.application import authorization as A
+
+NOW = '2026-06-01T00:00:00.000Z'
+
+
+def _approval(**over):
+    base = dict(id='apr_1', kind='action', state='APPROVED', expires_at='2026-12-01T00:00:00.000Z',
+                step_up=False, items=({'task': 'tsk_1', 'action': {'action_class': 'exec'}},),
+                action_hash='h_1')
+    base.update(over)
+    return SimpleNamespace(**base)
+
+
+def test_an_expiry_without_a_timezone_is_refused_and_an_offset_is_taken_as_utc():
+    with pytest.raises(ValueError):
+        A._expiry('2026-06-01T00:00:00')
+    assert A._expiry('2026-06-01T02:00:00+02:00') == '2026-06-01T00:00:00.000Z'
+    assert A._expiry(None) is None
+
+
+def test_an_approval_covers_exactly_its_item_and_a_step_up_must_have_been_given():
+    a = _approval()
+    item = {'task': 'tsk_1', 'action': {'action_class': 'exec'}}
+    assert A._covers(a, item, False) is True
+    assert A._covers(a, {'task': 'tsk_1', 'action': {'action_class': 'write'}}, False) is False
+    assert A._covers(a, {'task': 'tsk_2', 'action': {'action_class': 'exec'}}, False) is False
+    assert A._covers(a, item, True) is False
+    assert A._covers(_approval(step_up=True), item, True) is True
+
+
+def test_an_action_approval_past_its_expiry_is_not_usable_and_a_live_one_is(monkeypatch):
+    expired = _approval(expires_at=NOW)
+    monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=expired))
+    assert A._usable(None, 'h_1', NOW) is None
+    live = _approval()
+    monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=live))
+    assert A._usable(None, 'h_1', NOW) is live
+
+
+def test_an_approved_plan_approval_stays_usable_past_its_expiry_by_design(monkeypatch):
+    plan = _approval(kind='plan', expires_at='2026-01-01T00:00:00.000Z')
+    monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=plan))
+    assert A._usable(None, 'h_plan', NOW) is plan
+
+
+def test_the_expiry_sweep_ends_pending_and_approved_action_approvals_and_keeps_approved_plans(
+        monkeypatch):
+    rows = [SimpleNamespace(entity=_approval(id='p_pending', kind='plan', state='PENDING',
+                                             expires_at=NOW)),
+            SimpleNamespace(entity=_approval(id='a_approved', kind='action', state='APPROVED',
+                                             expires_at=NOW)),
+            SimpleNamespace(entity=_approval(id='pl_approved', kind='plan', state='APPROVED',
+                                             expires_at=NOW)),
+            SimpleNamespace(entity=_approval(id='a_live', kind='action', state='APPROVED',
+                                             expires_at='2026-12-01T00:00:00.000Z'))]
+    fired = []
+    monkeypatch.setattr(A.rows, 'where', lambda conn, cls: rows)
+    monkeypatch.setattr(A.lifecycle, 'fire',
+                        lambda tx, cls, eid, trigger, **kw: fired.append((eid, trigger)))
+    out = A.expire_due(SimpleNamespace(conn=None, now=NOW), actor=None)
+    assert fired == [('p_pending', 'ttl_elapsed'), ('a_approved', 'ttl_elapsed')]
+    assert out == {'expired': ['p_pending', 'a_approved']}
+
+
+def test_the_action_ttl_is_two_hours_and_the_plan_and_task_ttl_are_a_day():
+    assert A.TTL['action'].total_seconds() == 2 * 3600
+    assert A.TTL['plan'].total_seconds() == A.TTL['task'].total_seconds() == 24 * 3600
