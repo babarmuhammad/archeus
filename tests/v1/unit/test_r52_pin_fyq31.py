@@ -16,9 +16,6 @@ def _record(n):
     return 'pbkdf2_sha256$%s$%s$%s' % (n, '1' * 32, '2' * 64)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='archeus/core/application/commands.py:106-110 pin_matches runs the KDF for any '
-                          'iteration count in the stored record, with no bound (10**9 never returns)')
 def test_a_record_with_a_huge_iteration_count_is_refused_before_the_kdf(monkeypatch):
     calls = []
 
