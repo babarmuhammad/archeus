@@ -229,7 +229,8 @@ class Core:
             with self._open('POST', path, body, deadline=time.monotonic() + TIMEOUT_S) as r:
                 return _body(r, mutating=True)
         except TimeoutError:
-            raise CoreError(0, 'network', {'why': 'TimeoutError'}) from None
+            # only an answer read past the deadline gets here: Core replied, so it may have applied the change
+            raise CoreError(0, 'network', {'why': 'TimeoutError', 'answered': True}) from None
 
     def events(self, last_id=None):
         """The raw event stream: yields frames {id?, event, data?}; a comment line

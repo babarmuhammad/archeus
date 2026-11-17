@@ -109,6 +109,17 @@ def test_a_pause_whose_answer_was_cut_does_not_say_nothing_was_sent(core, capsys
     assert 'Core may have applied the change' in err and 'archeus status' in err
 
 
+def test_a_change_whose_answer_arrives_past_the_deadline_may_have_applied(core, monkeypatch, capsys):
+    from archeus.cli.tui import client as C
+    ticks = iter([0.0])                       # post() starts the clock at 0; every later read is past 10 s
+    monkeypatch.setattr(C.time, 'monotonic', lambda: next(ticks, 11.0))
+    core(http_error(503, refusal_body('busy', {})))
+    assert cli.main(['pause', 'msn_1']) == 2
+    err = capsys.readouterr().err
+    assert 'Nothing was sent' not in err
+    assert 'Core may have applied the change' in err
+
+
 def test_an_error_body_cut_short_is_a_refusal_not_a_crash(core):
     core(Truncated('http://127.0.0.1:9001/v1/x', 500, 'x', {}, None))
     try:
