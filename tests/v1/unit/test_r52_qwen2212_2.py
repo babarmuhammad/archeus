@@ -41,13 +41,12 @@ def test_resumable_skips_a_mission_row_that_is_missing(monkeypatch):
     assert C.resumable(object()) == ('pb1', [])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F6 malformed sha: get_verification (queries.py:~312) passes any non-None "
-    "output_sha256 to store.path_for, which raises ValueError on a non-sha256 value"))
 def test_verification_evidence_degrades_on_a_malformed_sha(monkeypatch):
     row = SimpleNamespace(entity=SimpleNamespace(checks=[{'name': 'lint', 'output_sha256': 'not-a-sha'}]))
     monkeypatch.setattr(rows, 'get', lambda *a, **k: row)
     monkeypatch.setattr(Q, 'view', lambda r: {})
+    monkeypatch.setattr(Q, '_homes', lambda conn, homes: {})
+    monkeypatch.setattr(Q, '_public_verification', lambda out, homes: out)
     out = Q.get_verification(object(), 'ver1')
     assert out['evidence'][0]['available'] is False
 
