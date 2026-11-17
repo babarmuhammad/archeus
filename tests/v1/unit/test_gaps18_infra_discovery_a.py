@@ -170,14 +170,13 @@ def test_read_core_json_refuses_a_malformed_shape(archeus_home, payload):
     assert discovery.read_core_json() is None
 
 
-def test_read_core_json_shape_and_bool_pid(archeus_home):
-    """A JSON bool passes isinstance(..., int). Recorded as current behaviour, not as a defect:
-    whether a bool pid should be refused is for the owner."""
+def test_read_core_json_refuses_a_bool_pid(archeus_home):
+    """A JSON bool passes isinstance(..., int) but is not a pid: taken as one it names
+    pid 1. The record is refused, as a bool port already is."""
     discovery.ensure_run_dir()
     with open(discovery.core_json_path(), 'wb') as f:
         f.write(b'{"pid": true, "port": 1, "create_time": null}')
-    info = discovery.read_core_json()
-    assert info is not None and info['pid'] is True
+    assert discovery.read_core_json() is None
 
 
 def test_read_core_json_recursion_is_none(archeus_home):

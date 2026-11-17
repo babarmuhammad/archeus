@@ -91,9 +91,10 @@ def archeus_home(environ=None, platform=None):
     path = os.path.abspath(path)
     # not just ~/.archeus itself: legacy cleanup (gui_api._managed_path_ok) may
     # delete below ANY directory named .archeus, so no V1 home may sit in one.
-    # Windows drops trailing spaces and dots from a name, so '.archeus ' is the same dir.
+    # Windows drops trailing spaces and dots from a name, so '.archeus ' is the same dir there.
+    strip = ' .' if plat.startswith('win') else ''
     parts = os.path.normcase(path).replace('\\', '/').split('/')
-    if any(part.rstrip(' .') == LEGACY_DIRNAME for part in parts):
+    if any(part.rstrip(strip) == LEGACY_DIRNAME for part in parts):
         raise ValueError('ARCHEUS_HOME may not be (or be inside) a legacy .archeus '
                          'directory, which holds legacy project data: %s' % path)
     return path

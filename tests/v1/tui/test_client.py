@@ -78,7 +78,7 @@ def test_a_complete_body_received_at_deadline_is_rejected(monkeypatch):
     class Response(io.BytesIO):
         headers = {}
 
-        def read(self):
+        def read(self, *_a):
             clock[0] = 0.1
             return b'null'
     monkeypatch.setattr(C.time, 'monotonic', lambda: clock[0])
@@ -153,7 +153,7 @@ def test_a_complete_error_body_received_at_deadline_is_rejected():
     clock = [0.0]
 
     class Body(io.BytesIO):
-        def read(self):
+        def read(self, *_a):
             clock[0] = 0.1
             return b'{"error":"not_found"}'
     error = urllib.error.HTTPError('http://127.0.0.1/x', 404, 'missing', {}, Body())

@@ -66,8 +66,9 @@ class _Answer:
     def __init__(self, body=b'null', headers=None, lines=()):
         self.body, self.headers, self.lines = body, _Headers(**(headers or {})), list(lines)
         self.entered = self.exited = False
+        self._wire, self._buf = None, b''
 
-    def read(self):
+    def read(self, *_a):
         return self.body
 
     def __iter__(self):
@@ -76,6 +77,17 @@ class _Answer:
                 item()
                 continue
             yield item
+
+    def readline(self, limit=-1):
+        if self._wire is None:
+            self._wire = self.__iter__()
+        if not self._buf:
+            self._buf = next(self._wire, b'')
+        cut = self._buf.find(b'\n') + 1 or len(self._buf)
+        if limit >= 0:
+            cut = min(cut, limit)
+        out, self._buf = self._buf[:cut], self._buf[cut:]
+        return out
 
     def __enter__(self):
         self.entered = True
@@ -119,6 +131,7 @@ def opener(monkeypatch):
         o = _Opener(*answers)
         made.append(o)
         monkeypatch.setattr(C, '_OPENER', o)
+        monkeypatch.setattr(C, '_DEADLINE_OPENER', o)
         return o
     return make
 

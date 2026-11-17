@@ -156,6 +156,9 @@ def explain(r):
     if code == 'refused':
         return 'Refused: %s' % _s(d.get('why'))
     if code == 'network':
+        if d.get('answered'):
+            return ('The answer was cut off; Core may have applied the change. '
+                    'Run `archeus status` to check.')
         return 'Archeus could not be reached. Nothing was sent.'
     return '%s %s' % (r['status'], code)
 

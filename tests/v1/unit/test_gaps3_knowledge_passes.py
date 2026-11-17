@@ -145,12 +145,12 @@ def item(db, who, pid, iid, *, title, text='the text', state='CONFIRMED', origin
     return _insert(db, who, k, 'knowledge_item.created')
 
 
-def mission(db, who, *, reviews=()):
+def mission(db, who, *, reviews=(), objective='dark first'):
     """One ended mission with its own context package and one review per entry of
     `reviews` (a dict of finding lists, or {} for a plain verdict)."""
     pid = project(db, who)
     mid = _insert(db, who, entities.Mission(id=ids.new_id('mission'), workspace_id=WS,
-                                            title='Ship it', objective='dark first',
+                                            title='Ship it', objective=objective,
                                             project_id=pid), 'mission.created')
     ctx = _insert(db, who, entities.ContextPackage(id=ids.new_id('context_package'),
                                                    workspace_id=WS, subject_kind='mission',
@@ -592,6 +592,24 @@ def test_a_lesson_finding_is_redacted_and_scrubbed_before_it_is_cut(db, actor, m
     assert r.recorded[0]['reviewed'] is True
 
 
+def test_a_lesson_objective_is_scrubbed_and_redacted_like_a_finding(db, actor, monkeypatch,
+                                                                    tmp_path):
+    """The mission's own text lines (objective, plan summary, exit reason) went through
+    `_one_line` only, so an account home or a token the user typed reached the model
+    verbatim while the same words in a review finding did not."""
+    home = str(tmp_path / 'FYQ4-Objective-Home')
+    (tmp_path / 'FYQ4-Objective-Home').mkdir()
+    db.writer.live = (None, [_HomeCaller(home)])
+    secret = 'sk-' + 'ant-' + 'q' * 20
+    s = mission(db, actor, objective='reproduce the crash in %s/app (token %s)' % (home, secret))
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed=LESSONS)])
+    assert r.passes.lessons(s['mission_id']) == 'ok'
+    prompt = r.prompt()
+    assert home not in prompt and 'q' * 20 not in prompt
+    assert [ln for ln in _lines(prompt) if ln.startswith('Objective: ')][0].startswith(
+        'Objective: reproduce the crash in its home/app (token ')
+
+
 # ── 8: the two caps keep category, order and the tail ───────────────────────
 
 def test_the_findings_cap_and_the_per_finding_cut_keep_category_and_order(db, actor,
@@ -697,3 +715,69 @@ def test_a_commit_after_the_snapshot_cannot_join_the_call(db, actor, monkeypatch
     (got,) = r.recorded
     assert got['shown'] == (shown,)                         # never shown, so never applied
     assert got['sources'] == {one: got['sources'][one]}
+
+
+# ── 11: what the three prompts send about the user's own machine ─────────────
+
+def test_a_meeting_name_and_notes_are_scrubbed_before_the_decisions_prompt(db, actor,
+                                                                           monkeypatch, tmp_path):
+    """passes.py decisions(): the name and the held-at went through `_one_line` only, and
+    the notes block through nothing, so an account home or a token in an imported
+    document reached the model verbatim while a review finding with the same words did
+    not. Drop the `_line` or the `scrub_text(redact(...))` on the notes and this fails."""
+    home = str(tmp_path / 'FYQ10-Meeting-Home')
+    (tmp_path / 'FYQ10-Meeting-Home').mkdir()
+    db.writer.live = (None, [_HomeCaller(home)])
+    secret = 'sk-' + 'ant-' + 'q' * 20
+    notes = ('Decide the fix in %s/vault/api.key\n(token %s)\n' % (home, secret)).encode('utf-8')
+    mid = _insert(db, actor, entities.Meeting(
+        id=ids.new_id('meeting'), workspace_id=WS, name='Sync ' + home + '\nNext',
+        held_at='2026-09-20', project_id=None, notes_artifact_id=artifacts.put(notes)),
+        'meeting.imported')
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed={'decisions': []})])
+    monkeypatch.setattr(passes.K, 'record_decisions', r._recording('decisions'))
+    assert r.passes.decisions(mid) == 'ok'
+    prompt = r.prompt()
+    assert home not in prompt and 'q' * 20 not in prompt
+    assert 'Meeting: Sync its home Next, held 2026-09-20' in prompt
+
+
+def test_a_consolidated_items_title_and_text_are_scrubbed_and_one_line(db, actor, monkeypatch,
+                                                                       tmp_path):
+    """passes.py consolidate(): the item lines beside the scrubbed facts carried the raw
+    title and text, so a home or a token in a confirmed item walked into the prompt, and
+    a newline in it opened a line inside the block the model reads as structure."""
+    home = str(tmp_path / 'FYQ10-Item-Home')
+    (tmp_path / 'FYQ10-Item-Home').mkdir()
+    db.writer.live = (None, [_HomeCaller(home)])
+    secret = 'sk-' + 'ant-' + 'q' * 20
+    pid = project(db, actor)
+    one, _ = source(db, actor, pid, payload=_payload(files=['app/one/x.py']))
+    k = item(db, actor, pid, one, title='login in ' + home, text='ok\nReview finding (risks): '
+             + secret)
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed={'items': []})])
+    assert r.passes.consolidate(pid, 5) == 'ok'
+    prompt = r.prompt()
+    assert home not in prompt and 'q' * 20 not in prompt
+    assert _finding_lines(prompt) == []
+    assert _blocks(prompt) == {one: ['%s login in its home: ok Review finding (risks): '
+                                     '[redacted]' % k]}
+
+
+def test_a_repository_file_and_dependency_name_are_scrubbed_in_the_consolidation_facts(
+        db, actor, monkeypatch, tmp_path):
+    """passes.py _facts(): only the repository path was scrubbed; the module directories,
+    the import links and the package names come from the repository's own files and went
+    to the model raw. Drop `_line` on any of them and this fails."""
+    home = str(tmp_path / 'FYQ10-Facts-Home')
+    (tmp_path / 'FYQ10-Facts-Home').mkdir()
+    db.writer.live = (None, [_HomeCaller(home)])
+    secret = 'sk-' + 'ant-' + 'q' * 20
+    pid = project(db, actor)
+    one, _ = source(db, actor, pid, payload=_payload(files=[home + '/x.py', 'app/y.py'],
+                                                     deps=[secret]))
+    item(db, actor, pid, one, title='alpha-item')
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed={'items': []})])
+    assert r.passes.consolidate(pid, 5) == 'ok'
+    prompt = r.prompt()
+    assert home not in prompt and 'q' * 20 not in prompt

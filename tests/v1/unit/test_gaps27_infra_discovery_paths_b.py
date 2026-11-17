@@ -73,6 +73,29 @@ def test_read_core_json_refuses_a_boolean_port(archeus_home):
     assert info is None
 
 
+def test_read_core_json_refuses_a_boolean_pid(archeus_home):
+    """`True` is an int: taken as a pid it names pid 1 once the reader casts it."""
+    _write_core_json(b'{"pid": true, "create_time": 1, "port": 8111}')
+    assert discovery.read_core_json() is None
+
+
+@pytest.mark.parametrize('create_time', [True, False], ids=['true', 'false'])
+def test_read_core_json_refuses_a_boolean_create_time(archeus_home, create_time):
+    _write_core_json(('{"pid": 4242, "create_time": %s, "port": 8111}'
+                      % ('true' if create_time else 'false')).encode())
+    assert discovery.read_core_json() is None
+
+
+@pytest.mark.parametrize('create_time', ['null', '1', '"Mon Jan  1 00:00:00 2026"'],
+                         ids=['unreadable', 'int', 'bsd-lstart'])
+def test_read_core_json_keeps_every_create_time_a_platform_reports(archeus_home, create_time):
+    """None is what discover() reads as unidentifiable; an int is Windows and Linux;
+    the BSD `ps lstart` value is a string. All three stay readable."""
+    _write_core_json(('{"pid": 4242, "create_time": %s, "port": 8111}' % create_time).encode())
+    info = discovery.read_core_json()
+    assert info is not None and info['pid'] == 4242
+
+
 # ── discovery: the local token reader ──
 
 def test_read_local_token_treats_a_non_utf8_file_as_absent(archeus_home):
@@ -136,6 +159,14 @@ def test_a_legacy_component_with_a_trailing_space_is_refused(tmp_path):
     spelled = os.path.join(str(tmp_path), '.archeus ', 'v1')
     outcome = _outcome(lambda: paths.archeus_home(_env(tmp_path, ARCHEUS_HOME=spelled), 'win32'))
     assert outcome[0] == 'raised' and 'legacy' in outcome[1]
+
+
+def test_a_trailing_space_is_no_alias_for_the_legacy_directory_on_posix(tmp_path):
+    """The trailing-space rule is Windows naming. On POSIX '.archeus ' is a directory
+    of its own, so a home inside it is valid, not a legacy one."""
+    spelled = os.path.join(str(tmp_path), '.archeus ', 'v1')
+    got = paths.archeus_home(_env(tmp_path, ARCHEUS_HOME=spelled), 'linux')
+    assert got == os.path.abspath(spelled)
 
 
 @pytest.mark.parametrize('plat,key', [('linux', 'HOME'), ('win32', 'USERPROFILE')],
