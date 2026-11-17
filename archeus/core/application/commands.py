@@ -459,8 +459,9 @@ class Missions:
         no routing input, no account, no state."""
         if not isinstance(priority, int) or isinstance(priority, bool):
             raise ValueError('a priority is an integer, higher first: %r' % (priority,))
-        if not -2 ** 63 <= priority < 2 ** 63:
-            raise ValueError('a priority is an integer from -2**63 to 2**63-1: %r' % (priority,))
+        if not -entities.PRIORITY_LIMIT <= priority <= entities.PRIORITY_LIMIT:
+            raise ValueError('a priority is an integer from -(2**53-1) to 2**53-1: %r'
+                             % (priority,))
         row = lifecycle.load(tx, entities.Mission, mission_id)
         m = row.entity
         if m.state in states.terminal('mission'):
@@ -533,9 +534,7 @@ class Missions:
         engine's step, never a declaration: `unrecoverable` is judged without
         the actor. `considered` says which exits were tried and why."""
         row = lifecycle.load(tx, entities.Mission, mission_id)
-        if expected_version is not None and (type(expected_version) is not int
-                                             or expected_version != row.version):
-            raise lifecycle.VersionConflict(mission_id, expected_version, row.version)
+        lifecycle.check_expected(mission_id, expected_version, row.version)
         state, considered, f = row.entity.state, [], None
         for trigger in DECISIONS.get(state, ()):
             # every decision exit is a guarded edge: advance holds no legality

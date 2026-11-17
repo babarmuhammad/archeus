@@ -8,9 +8,12 @@ once: in its column or in `body`, never both, so the two cannot disagree.
 """
 
 import json
+import logging
 from dataclasses import dataclass, fields
 
 from ...core.domain import entities
+
+log = logging.getLogger('archeus.core')
 
 #: Entity class -> table. The one declaration of which entities the current
 #: schema persists; a phase that persists a new entity adds its row here and its
@@ -111,8 +114,7 @@ def get(conn, cls, entity_id):
     return None if record is None else decode(cls, record)
 
 
-def where(conn, cls, **eq):
-    """Every row of *cls* whose promoted columns equal *eq*, oldest first."""
+def _select(conn, cls, eq):
     name = table(cls)
     unknown = set(eq) - set(columns(conn, name))
     if unknown:
@@ -120,7 +122,24 @@ def where(conn, cls, **eq):
     sql = 'SELECT * FROM %s' % name
     if eq:
         sql += ' WHERE ' + ' AND '.join('%s = ?' % c for c in eq)
-    return [decode(cls, r) for r in conn.execute(sql + ' ORDER BY rowid', tuple(eq.values()))]
+    return conn.execute(sql + ' ORDER BY rowid', tuple(eq.values()))
+
+
+def where(conn, cls, **eq):
+    """Every row of *cls* whose promoted columns equal *eq*, oldest first."""
+    return [decode(cls, r) for r in _select(conn, cls, eq)]
+
+
+def listed(conn, cls, **eq):
+    """`where` for a listing: a row that will not decode is logged by id and skipped.
+    `get` still raises for that row."""
+    out = []
+    for r in _select(conn, cls, eq):
+        try:
+            out.append(decode(cls, r))
+        except ValueError:
+            log.warning('skipped an unreadable %s row %s', table(cls), r['id'])
+    return out
 
 
 def where_not(conn, cls, column, values):

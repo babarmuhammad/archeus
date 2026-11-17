@@ -18,6 +18,8 @@ def system_value(value, homes, *, authored=(), path_keys=(), _path=()):
             box[at] = new = {}
             for k, x in v.items():
                 sk = k if raw else scrub_text(k, homes)
+                if sk in new:
+                    raise ValueError('two keys of one object scrub to the same name')
                 new[sk] = None
                 todo.append((x, (*path, k), new, sk, raw))
         elif isinstance(v, (list, tuple)):

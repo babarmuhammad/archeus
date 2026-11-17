@@ -294,6 +294,19 @@ def test_g8_a_row_missing_a_required_field_never_decodes_to_defaults(raw):
         rows.decode(entities.Mission, rec)
 
 
+def test_r51_a_listing_skips_a_row_with_a_scalar_in_a_list_field_and_a_direct_read_still_raises(
+        raw, caplog):
+    """Owner round 51, decision 5: the listing logs the row id and skips it; reading that
+    one row by id still raises, so nothing reads it back as a defaulted entity."""
+    _mission_row(raw, body='{"title": "M", "objective": "o", "requirements": "oops"}',
+                 id=SEED_ID, workspace_id='ws_global', state='CREATED')
+    with caplog.at_level('WARNING', logger='archeus.core'):
+        assert rows.listed(raw, entities.Mission) == []
+    assert SEED_ID in caplog.text
+    with pytest.raises(ValueError):
+        rows.get(raw, entities.Mission, SEED_ID)
+
+
 @pytest.mark.parametrize('missing', rows.META + ('body',))
 def test_g9_a_row_that_lost_its_metadata_or_body_column_is_refused(raw, missing):
     """rows.py:98 and 100 read `body` and every name in META by key. A row that has

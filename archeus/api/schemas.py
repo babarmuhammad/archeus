@@ -1263,7 +1263,9 @@ KEYED_VERSIONED = {'type': 'object', 'properties': {
     'idempotency_key': KEY, 'expected_version': {'type': 'integer', 'nullable': True}},
     'required': ['idempotency_key']}
 REPRIORITIZE = {'type': 'object', 'properties': {
-    'idempotency_key': KEY, 'priority': {'type': 'integer'},
+    'idempotency_key': KEY,
+    'priority': {'type': 'integer', 'minimum': -entities.PRIORITY_LIMIT,
+                 'maximum': entities.PRIORITY_LIMIT},
     'expected_version': {'type': 'integer', 'nullable': True}},
     'required': ['idempotency_key', 'priority']}
 #: `name` (P19 B8): the desktop shell names its own credential's row

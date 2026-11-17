@@ -9,6 +9,7 @@ a model's structured output (ADR-0006, ADR-0022) check shapes with.
     {'ref': '<name in types>'}          a named type
     'nullable': True                    also accepts null
     'maxLength': n                      on a string
+    'minimum': n, 'maximum': n          on an integer, inclusive
 """
 import math
 
@@ -44,6 +45,8 @@ def validate(value, schema, field=None, types=None):
         raise Invalid(field, 'is not a finite number')
     if t == 'integer' and not -2 ** 63 <= value < 2 ** 63:
         raise Invalid(field, 'is outside the 64-bit integer range')
+    if t == 'integer' and not schema.get('minimum', value) <= value <= schema.get('maximum', value):
+        raise Invalid(field, 'is outside %s to %s' % (schema.get('minimum'), schema.get('maximum')))
     if t == 'string':
         try:
             value.encode('utf-8')          # a lone surrogate is not text any file or process takes

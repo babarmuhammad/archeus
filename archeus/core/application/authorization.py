@@ -673,8 +673,7 @@ def decide(tx, *, actor, policy, missions, approval_id, decision, action_hash, n
         raise ValueError('a decision is approve, reject or request_changes')
     _principal(tx, actor, 'approve')
     row = lifecycle.load(tx, entities.Approval, approval_id)
-    if expected_version is not None and expected_version != row.version:
-        raise lifecycle.VersionConflict(approval_id, expected_version, row.version)
+    lifecycle.check_expected(approval_id, expected_version, row.version)
     a = row.entity
     trigger = 'reject' if decision == 'request_changes' else decision
     _refuse_hash(a, action_hash, trigger)       # a replay of a decision is bound to the hash too

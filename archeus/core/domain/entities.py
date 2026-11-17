@@ -17,6 +17,7 @@ import dataclasses
 import math
 import re
 from dataclasses import dataclass, fields
+from datetime import datetime, timezone
 from typing import ClassVar
 
 from . import ids, states
@@ -31,8 +32,17 @@ def _hex64(v):
     return isinstance(v, str) and _HEX64.fullmatch(v) is not None
 
 
+def _instant(text):
+    """An ISO-8601 stamp as an aware datetime (`Z` or an offset; a naive stamp reads as local)."""
+    return datetime.fromisoformat(text.replace('Z', '+00:00')).astimezone(timezone.utc)
+
+
 #: a commit id, SHA-1 or SHA-256, lowercase (PV-20 K2, T-049 §9)
 SEED_REVISION = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
+#: C0 and C1 controls, DEL, and the Unicode line and paragraph separators
+_CONTROL = re.compile('[\x00-\x1f\x7f-\x9f  ]')
+#: the widest integer JSON carries exactly: a mission priority stays inside it
+PRIORITY_LIMIT = 2 ** 53 - 1
 #: `_FROZEN` value meaning every field except the state
 FROZEN_ALL = ('*',)
 #: Autonomy profiles, loosest last (p9-design-gate §5, D5)
@@ -46,6 +56,8 @@ class Entity:
     _STATE    (field, machine) validated against states.states(machine); a
               missing value defaults to the machine's initial state
     _TEXT     fields that must be non-empty strings
+    _ONE_LINE text fields that refuse control characters and line breaks
+    _MAX_LEN  {field: most characters}
     _CHOICES  {field: allowed values}
     _REFS     {field: id kind or tuple of kinds} for foreign keys
     _NONNEG   integer fields that must be >= 0 (`_MIN1` for >= 1)
@@ -58,6 +70,8 @@ class Entity:
     _ID: ClassVar = None
     _STATE: ClassVar = None
     _TEXT: ClassVar = ()
+    _ONE_LINE: ClassVar = ()
+    _MAX_LEN: ClassVar = {}
     _CHOICES: ClassVar = {}
     _REFS: ClassVar = {}
     _NONNEG: ClassVar = ()
@@ -126,6 +140,12 @@ class Entity:
             if not (isinstance(v, str) and v.strip()):
                 if not (v is None and field in optional):
                     bad(field, 'must be a non-empty string')
+        for field in self._ONE_LINE:
+            if _CONTROL.search(getattr(self, field)):
+                bad(field, 'has a control character or line break')
+        for field, most in self._MAX_LEN.items():
+            if len(getattr(self, field)) > most:
+                bad(field, 'is longer than %d characters' % most)
         for field, allowed in self._CHOICES.items():
             v = getattr(self, field)
             if v not in allowed and not (v is None and field in optional):
@@ -261,6 +281,7 @@ class Device(Entity):
 class Workspace(Entity):
     _ID = 'workspace'
     _TEXT = ('name',)
+    _ONE_LINE = ('name',)
     id: str
     name: str
 
@@ -289,6 +310,7 @@ class Person(Entity):
 class Project(Entity):
     _ID = 'project'
     _TEXT = ('name',)
+    _ONE_LINE = ('name',)
     _CHOICES = {'state': ('ACTIVE', 'ARCHIVED')}
     id: str
     workspace_id: str
@@ -715,6 +737,8 @@ class Mission(Entity):
     _ID = 'mission'
     _STATE = ('state', 'mission')
     _TEXT = ('title', 'objective')
+    _ONE_LINE = ('title',)
+    _MAX_LEN = {'title': 200, 'objective': 10_000}
     _CHOICES = {'origin': ('conversation', 'idea', 'automation', 'legacy_import', 'api'),
                 'autonomy_profile': AUTONOMY_PROFILES}
     _NONNEG = ('max_replans',)
@@ -1099,6 +1123,8 @@ class Execution(Entity):
     state: str = None
 
     def _check(self):
+        if self.started_at and self.ended_at and _instant(self.ended_at) < _instant(self.started_at):
+            raise ValueError('Execution.ended_at is before started_at')
         if self.inventory_sha256 is not None and not _hex64(self.inventory_sha256):
             raise ValueError('Execution.inventory_sha256 names an artifact (a sha256)')
         if self.isolated is not None and not isinstance(self.isolated, bool):

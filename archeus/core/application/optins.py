@@ -61,8 +61,7 @@ def set_opt_in(tx, *, actor, owner_id, kind, name, opted_in, expected_version=No
                            digest=digest, **{owner + '_id': owner_id})
         row = tx.insert(o, actor=actor)
     elif row.entity.opted_in == opted_in and (not opted_in or row.entity.digest == digest):
-        if expected_version is not None and expected_version != row.version:
-            raise lifecycle.VersionConflict(row.entity.id, expected_version, row.version)
+        lifecycle.check_expected(row.entity.id, expected_version, row.version)
         return {'opt_in': view(row), 'changed': False}
     else:
         fields = {'opted_in': opted_in, **({'digest': digest} if opted_in else {})}
