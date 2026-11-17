@@ -107,10 +107,10 @@ def test_an_unavailable_retry_keeps_the_ledger_row_of_the_attempt_that_ran(db):
     assert len(_ledgers(db)) == 1
 
 
-def test_a_retry_that_times_out_with_no_figures_still_leaves_one_ledger_row(db):
-    """calls.py:148 with a timeout: attempt 2 reports nothing, so the figure attempt 1
-    reported is unknown (basis none, tokens None), and the call still has its one row, not
-    a missing one. A part is never read as the whole."""
+def test_a_retry_that_times_out_with_no_figures_keeps_the_earlier_attempts_figures(db):
+    """calls.py:148 with a timeout: attempt 2 reports nothing, so it erases nothing (owner
+    answer r51, T-2197): attempt 1's real figures stay, as a partial total, one row. A part
+    is never read as the whole."""
     system, user = _actors(db)
     _permit(db, user, 'pi')
     scripted = Scripted('pi', [_no_json({'tokens_in': 20}),
@@ -118,7 +118,36 @@ def test_a_retry_that_times_out_with_no_figures_still_leaves_one_ledger_row(db):
     got = _ask(_own(db, system, [scripted]))
     assert (got.state, got.attempts) == ('timeout', 2)
     (led,) = _ledgers(db)
-    assert (led.basis, led.tokens_in, led.tokens_out) == ('none', None, None)
+    assert (led.basis, led.tokens_in, led.tokens_out) == ('partial', 20, None)
+
+
+def test_a_call_that_fails_before_its_spawn_is_a_failure_but_not_a_call(db):
+    """T-2197: a working directory that cannot be made ends the call 'failed' with nothing
+    spawned: the outcome says so, and no usage row counts it as a call."""
+    system, user = _actors(db)
+    _permit(db, user, 'pi')
+    scripted = Scripted('pi', [base.CallResult(text='', parsed={}, usage={})])
+
+    def no_directory(rd):
+        raise OSError('no room')
+    got = _ask(_own(db, system, [scripted]), workdir=no_directory)
+    assert got.state == 'failed'
+    assert [d.outcome['state'] for d in _decisions(db)] == ['failed']
+    assert _ledgers(db) == []
+
+
+def test_by_model_ignores_a_pass_on_a_run_that_ended_in_error(monkeypatch):
+    tables = {
+        'Task': [SimpleNamespace(id='t1', kind='k')],
+        'Verification': [SimpleNamespace(id='v1', execution_id='e1', state='PASSED')],
+        'Execution': [SimpleNamespace(id='e1', task_id='t1', mission_id='m1', model='mod',
+                                      effort='low', state='ENDED_ERROR', charged=True)],
+    }
+    monkeypatch.setattr(outcomes.rows, 'where', lambda conn, cls, **eq: [
+        SimpleNamespace(entity=e) for e in tables.get(cls.__name__, ())])
+    conn = SimpleNamespace(execute=lambda *a, **k: [])
+    (g,) = outcomes.by_model(conn)
+    assert (g['executions'], g['passed'], g['unverified']) == (1, 0, 1)
 
 
 def test_a_model_refusal_is_a_partial_total_and_a_refusal_without_figures_still_has_a_row(db):
