@@ -215,6 +215,21 @@ def test_r51_a_automation_listing_skips_the_unreadable_row_and_logs_its_id(db, c
     assert bad.id in caplog.text
 
 
+def test_r51_a_session_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the sessions listing."""
+    from archeus.core.application import sessions
+
+    def session():
+        return entities.Session(id=ids.new_id('session'), harness_id='claude_code',
+                                workspace_id='ws_global', cwd='/work', mode='manual')
+    good, bad = session(), session()
+    _store(db, (good, {}), (bad, {'body': '{"cwd": "/work", "mode": "not-a-mode"}'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = sessions.listing(conn)
+    assert [s['id'] for s in got] == [good.id]
+    assert bad.id in caplog.text
+
+
 def test_r51_a_policy_listing_refuses_an_unreadable_rule_rather_than_skip_it(db):
     """The policy listing also feeds authorization.user_rules, the rules the engine judges by. A
     rule the engine cannot read is refused (fail closed), not silently dropped, so this pins that
