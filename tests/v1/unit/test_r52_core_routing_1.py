@@ -47,9 +47,6 @@ def test_a_legacy_feed_maps_the_session_and_weekly_labels_to_its_windows(monkeyp
                    'observed_at': 100.0, 'source': 'usage_api'}
 
 
-@pytest.mark.xfail(strict=True, reason='usage.py:63-70 LegacyUsageFeed.read: a session window '
-                                       'whose percentage is None is kept as a window of None; '
-                                       'only a reading that was observed may be returned')
 def test_a_legacy_window_without_a_percentage_is_not_a_reading(monkeypatch):
     from claude_sessions import usage as legacy
     monkeypatch.setattr(legacy, 'windows_snapshot',
