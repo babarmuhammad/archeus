@@ -97,8 +97,8 @@ def test_a_read_open_of_a_read_only_database_reads_its_schema(tmp_path):
 # ── db/migrate.py: the numbering and the version the file claims ───────────
 
 def test_a_gap_in_the_migration_numbers_refuses_the_whole_set(tmp_path):
-    (tmp_path / '0001_a.sql').write_text('CREATE TABLE a (x);\n')
-    (tmp_path / '0003_c.sql').write_text('CREATE TABLE c (x);\n')
+    (tmp_path / '0001_a.sql').write_text('CREATE TABLE a (x);\n', encoding='utf-8')
+    (tmp_path / '0003_c.sql').write_text('CREATE TABLE c (x);\n', encoding='utf-8')
     with pytest.raises(migrate.MigrationError, match='no gap'):
         migrate.migrations(str(tmp_path))
 
