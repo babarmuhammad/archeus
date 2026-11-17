@@ -1130,6 +1130,9 @@ class Execution(Entity):
     def _check(self):
         if self.started_at and self.ended_at and _instant(self.ended_at) < _instant(self.started_at):
             raise ValueError('Execution.ended_at is before started_at')
+        if self.pressure is not None and (isinstance(self.pressure, bool) or not (
+                isinstance(self.pressure, (int, float)) and math.isfinite(self.pressure))):
+            raise ValueError('Execution.pressure is a finite number: %r' % (self.pressure,))
         if self.inventory_sha256 is not None and not _hex64(self.inventory_sha256):
             raise ValueError('Execution.inventory_sha256 names an artifact (a sha256)')
         if self.isolated is not None and not isinstance(self.isolated, bool):

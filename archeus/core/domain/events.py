@@ -213,6 +213,8 @@ class Event:
             problems.append('id is not a ULID')
         if self.subject.kind != row[1]:
             problems.append('%s is about a %s, not a %s' % (self.type, row[1], self.subject.kind))
+        if self.subject.kind in ids.PREFIXES and not ids.is_id(self.subject.id, self.subject.kind):
+            problems.append('subject id %r is not a %s id' % (self.subject.id, self.subject.kind))
         if self.actor.kind not in PRINCIPAL_SCOPES:
             problems.append('actor kind %r is not a principal kind' % self.actor.kind)
         if not ids.is_id(self.actor.id, 'principal'):

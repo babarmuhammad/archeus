@@ -59,8 +59,8 @@ _last = [0, 0]          # [ms, rand] of the previous new_ulid()
 
 def encode(ms, rand):
     """The 26-character ULID for a millisecond timestamp and 80 random bits."""
-    if isinstance(ms, bool):
-        raise TypeError('ULID millisecond is an int, not a bool')
+    if isinstance(ms, bool) or isinstance(rand, bool):
+        raise TypeError('ULID components are ints, not bools')
     if not (0 <= ms <= _MAX_MS and 0 <= rand <= _MAX_RAND):
         raise ValueError('ULID component out of range')
     n = (ms << 80) | rand
