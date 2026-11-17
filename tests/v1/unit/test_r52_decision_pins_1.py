@@ -245,6 +245,23 @@ def test_r51_an_attention_listing_skips_the_unreadable_row_and_logs_its_id(db, c
     assert bad.id in caplog.text
 
 
+def test_r51_an_opt_in_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the opt-in listing."""
+    from archeus.core.application import optins
+
+    project = entities.Project(id=ids.new_id('project'), workspace_id='ws_global', name='p')
+
+    def opt_in(name):
+        return entities.OptIn(id=ids.new_id('opt_in'), kind='mcp', name=name, opted_in=True,
+                              project_id=project.id)
+    good, bad = opt_in('good'), opt_in('lost')
+    _store(db, (project, {}), (good, {}), (bad, {'kind': 'not-a-kind'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = optins.listing(conn)
+    assert [o['id'] for o in got] == [good.id]
+    assert bad.id in caplog.text
+
+
 def test_r51_a_policy_listing_refuses_an_unreadable_rule_rather_than_skip_it(db):
     """The policy listing also feeds authorization.user_rules, the rules the engine judges by. A
     rule the engine cannot read is refused (fail closed), not silently dropped, so this pins that

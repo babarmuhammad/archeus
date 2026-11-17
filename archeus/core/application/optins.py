@@ -81,7 +81,7 @@ def listing(conn):
     from ...infra.db import rows
     return [dict(view(r), owner=r.entity.owner,
                  owner_id=r.entity.account_id or r.entity.project_id)
-            for r in rows.where(conn, entities.OptIn)]
+            for r in rows.listed(conn, entities.OptIn)]
 
 
 def _applying(conn, account_id, project_id):
