@@ -150,6 +150,12 @@ WRITERS = {
     ('archeus/harnesses/sources.py', 'flag_argv'):
         (1, "run/exec/<id>/res/mcp.json: opted-in MCP servers' env and headers (third-party "
             'keys), kept only while the execution runs (T-099)'),
+    ('archeus/core/execution/manager.py', 'ExecutionManager._spawn'):
+        (1, 'not a secret write: the ERROR log line of an unexpected spawn error carries the '
+            'execution id and the traceback (f59ebb94); the census taints e broadly through the '
+            'spawn assignments, so e.id counts. The hook token is not in those arguments; a '
+            'traceback whose message embedded it would be a leak, and nothing in spawn puts it '
+            'in an exception message'),
 }
 
 _FILE_SINKS = {'json.dump'}
