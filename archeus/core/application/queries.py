@@ -246,9 +246,9 @@ def get_knowledge(conn, knowledge_item_id):
         seen.add(nxt.entity.id)
         after.append(nxt.entity.id)
         cur = nxt.entity
-    rels = [view(r) for r in rows.where(conn, entities.Relation, src_kind='knowledge_item',
-                                        src_id=knowledge_item_id)]
-    rels += [view(r) for r in rows.where(conn, entities.Relation, dst_kind='knowledge_item',
+    rels = [view(r) for r in rows.listed(conn, entities.Relation, src_kind='knowledge_item',
+                                         src_id=knowledge_item_id)]
+    rels += [view(r) for r in rows.listed(conn, entities.Relation, dst_kind='knowledge_item',
                                          dst_id=knowledge_item_id)]
     return dict(view(row), chain=chain + [knowledge_item_id] + after, relations=rels)
 
@@ -291,7 +291,7 @@ def route_decisions(conn, source_id=None, purpose=None, *, homes=None):
     the decision is about, or its subject: a task's decisions are found by the
     task and by its mission)."""
     eq = {} if purpose is None else {'purpose': purpose}
-    got = rows.where(conn, entities.RouteDecision, **eq)
+    got = rows.listed(conn, entities.RouteDecision, **eq)
     if source_id is not None:
         got = [r for r in got if source_id in (r.entity.subject.id, r.entity.source
                                                and r.entity.source.id)]
@@ -341,7 +341,7 @@ def messages(conn, conversation_id, after=None, *, homes=None):
         cid = _conversation(conn, conversation_id)
         if cid is None:
             return []
-        got = [view(r) for r in rows.where(conn, entities.Message, conversation_id=cid)]
+        got = [view(r) for r in rows.listed(conn, entities.Message, conversation_id=cid)]
     if after is not None:
         idx = [i for i, m in enumerate(got) if m['id'] == after]
         if not idx:
@@ -527,7 +527,7 @@ def policies(conn):
     from ..policy import rules as R
     from . import authorization
     u = authorization.owner(conn)
-    user = [view(r) for r in rows.where(conn, entities.PolicyRule)]
+    user = [view(r) for r in rows.listed(conn, entities.PolicyRule)]
     return {'builtin': R.builtin(), 'profiles': {
         name: {c: {'decision': d, 'boundary': b} for c, (d, b) in table.items()}
         for name, table in R.PROFILES.items()},
