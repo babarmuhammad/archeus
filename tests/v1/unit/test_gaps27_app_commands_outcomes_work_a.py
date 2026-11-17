@@ -121,14 +121,14 @@ def test_a_priority_too_big_for_a_machine_int_is_refused_and_writes_nothing(db):
 
 def test_advance_refuses_a_bool_expected_version(db):
     mid = _mission_in(db)
-    with pytest.raises((lifecycle.VersionConflict, ValueError)):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         db.writer.execute(MISSIONS.advance,
                           dict(actor=ACTOR, mission_id=mid, expected_version=True))
 
 
 def test_pause_refuses_a_bool_expected_version(db):
     mid = _mission_in(db, state='EXECUTING')
-    with pytest.raises((lifecycle.VersionConflict, ValueError)):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         db.writer.execute(MISSIONS.pause,
                           dict(actor=ACTOR, mission_id=mid, expected_version=True))
     assert _row(db, entities.Mission, mid).entity.state == 'EXECUTING'
