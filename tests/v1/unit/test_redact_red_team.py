@@ -375,11 +375,27 @@ def test_pem_state_helpers_on_1mb():
     _timed(lambda: last_mark('-----END ' * (MB // 9)))
 
 
+def _growth(make, fn, n, reps=3):
+    """Best-of-reps time of fn on a 4n input over the same on an n input. Linear cost gives
+    about 4, quadratic about 16; a loaded machine slows both runs alike, so no wall clock
+    limit is needed."""
+    def best(size):
+        data = make(size)
+        times = []
+        for _ in range(reps):
+            t = time.perf_counter()
+            fn(data)
+            times.append(time.perf_counter() - t)
+        return min(times)
+    small, big = best(n), best(4 * n)
+    assert big < 8 * max(small, 0.005), '%.3fs for n, %.3fs for 4n' % (small, big)
+
+
 def test_redact_json_one_mb_pairs_and_many_keys():
-    _timed(lambda: redact_json({'x' * MB: 'y' * MB}))
-    _timed(lambda: redact_json({'sk-AAAAAAAA%d' % i: 'sk-BBBBBBBBB' for i in range(100000)}))
-    _timed(lambda: redact_json({'k%d sk-AAAAAAAA' % i: 'v' for i in range(100000)}))
-    _timed(lambda: redact_json({str(i) + 'k' * 1000: 'y' * 1000 for i in range(1500)}))
+    _growth(lambda n: {'x' * n: 'y' * n}, redact_json, MB // 4)
+    _growth(lambda n: {'sk-AAAAAAAA%d' % i: 'sk-BBBBBBBBB' for i in range(n)}, redact_json, 25000)
+    _growth(lambda n: {'k%d sk-AAAAAAAA' % i: 'v' for i in range(n)}, redact_json, 25000)
+    _growth(lambda n: {str(i) + 'k' * 1000: 'y' * 1000 for i in range(n)}, redact_json, 375)
 
 
 def test_redact_json_deep_nesting_is_iterative():
