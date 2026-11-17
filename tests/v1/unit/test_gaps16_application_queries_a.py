@@ -47,6 +47,7 @@ def db(monkeypatch):
 
     monkeypatch.setattr(queries.rows, 'get', get)
     monkeypatch.setattr(queries.rows, 'where', where)
+    monkeypatch.setattr(queries.rows, 'listed', where)
     monkeypatch.setattr(queries, 'view', lambda r: dict(r.data))
     return state
 
