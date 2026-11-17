@@ -103,8 +103,6 @@ def test_a_pair_redeem_whose_starter_is_gone_is_401_invalid_pairing_code():
     assert (e.value.status, e.value.code) == (401, 'invalid_pairing_code')
 
 
-@pytest.mark.xfail(strict=True, reason="routes.py:298 pair_redeem stores the name untrimmed; "
-                                       "launch_redeem (routes.py:242) trims it")
 def test_a_paired_device_name_is_stored_trimmed_as_a_launch_name_is():
     api = _api()
     api.pairing.redeem = _Rec(ret={'name': None, 'scopes': ['observe'], 'starter': 'prn_s',

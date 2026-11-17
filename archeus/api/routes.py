@@ -295,7 +295,7 @@ def pair_redeem(req):
     expires = auth.iso(datetime.now(timezone.utc) + timedelta(days=auth.PAIRED_TOKEN_DAYS))
     try:
         out = req.run(commands.register_device, {
-            'name': grant['name'] or b.get('name') or 'paired %s' % b['platform'],
+            'name': grant['name'] or (b.get('name') or '').strip() or 'paired %s' % b['platform'],
             'platform': b['platform'], 'token_hash': auth.token_hash(token),
             'scopes': grant['scopes'], 'expires_at': expires, 'origin': 'paired',
             'client_type': 'spa', 'host_label': grant['host_label'],
