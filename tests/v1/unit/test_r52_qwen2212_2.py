@@ -16,6 +16,7 @@ from archeus.core.application import commands as C
 from archeus.core.application import outcomes as O
 from archeus.core.application import queries as Q
 from archeus.core.application import resources as RS
+from archeus.core.domain import entities
 from archeus.infra.db import rows
 
 
@@ -128,6 +129,23 @@ def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypat
     groups = O.by_model(db)
     assert [g['executions'] for g in groups] == [1]
     assert groups[0]['tokens'] == 3
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F3 missing row: queries.get_plan (queries.py:437) calls .entity on rows.get(Mission) "
+    "with no None check, so a plan whose mission row is gone raises AttributeError"))
+def test_get_plan_reports_a_plan_whose_mission_is_missing(monkeypatch):
+    plan = SimpleNamespace(entity=SimpleNamespace(
+        id='p1', mission_id='gone', context_package_id='cp1', state='PROPOSED',
+        plan_version=1, supersedes_plan_id=None, route_decision_id=None))
+    monkeypatch.setattr(rows, 'get', lambda conn, cls, i: plan if cls is entities.Plan else None)
+    monkeypatch.setattr(rows, 'where', lambda *a, **k: [])
+    monkeypatch.setattr(Q, 'view', lambda r: {'id': r.entity.id})
+    monkeypatch.setattr(Q, 'active_plan', lambda conn, mid: SimpleNamespace(
+        entity=SimpleNamespace(id='other')))
+    monkeypatch.setattr(Z, 'intact', lambda conn, p: True)
+    got = Q.get_plan(object(), 'p1')
+    assert got['current'] is False and 'mission' in got['current_why']
 
 
 def test_ineligible_names_an_approval_whose_mission_is_missing(monkeypatch):
