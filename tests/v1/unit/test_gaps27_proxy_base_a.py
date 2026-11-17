@@ -169,6 +169,20 @@ def test_a_non_digit_content_length_drains_nothing():
         assert h.reads == [], bad
 
 
+def test_a_denied_body_left_undrained_closes_the_socket_before_the_403():
+    """deny() drains only a body of 1..1 MiB. A larger declared body, or one whose
+    Content-Length does not parse, is left unread on a keep-alive socket, and the next
+    request is read from those bytes. Such a socket must close, as read_body does. A
+    zero-length body has nothing to leave behind and keeps the socket."""
+    for bad in ('2000000', '+5'):
+        h = _Handler(_Headers({'Content-Length': bad}))
+        assert proxy_base.deny(h, LABEL, 'bad host') is False
+        assert h.close_connection is True, bad
+    h = _Handler(_Headers({'Content-Length': '0'}))
+    assert proxy_base.deny(h, LABEL, 'bad host') is False
+    assert h.close_connection is False
+
+
 # ── refusals never carry or log the credential ───────────────
 
 def test_a_refused_credential_is_neither_echoed_in_the_403_nor_logged(caplog):
