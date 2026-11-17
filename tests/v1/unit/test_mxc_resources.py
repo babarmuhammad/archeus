@@ -261,7 +261,7 @@ def test_workload_identity_is_never_part_of_the_separation_key():
 
 
 def test_one_host_sid_shared_by_two_executions_never_merges_them():
-    other = build(execution_id='exec-2')
+    other = build_pair(execution_id='exec-2', pid=42)
     assert other.observed.workload_identity == build().observed.workload_identity
     assert resources.same_execution(build(), other) is False
     assert resources.separation_problems([build(), other]) == []
@@ -286,13 +286,14 @@ def test_reusing_an_execution_id_with_another_creation_time_fails_closed():
 
 
 def test_two_executions_sharing_one_host_sid_separate_without_problems():
-    records = [build(), build(execution_id='exec-2'),
-               build(execution_id='exec-3', observed=observed(workload_identity=OTHER_OWNER))]
+    records = [build(), build_pair(execution_id='exec-2', pid=42),
+               build(execution_id='exec-3', pid=43,
+                     observed=observed(pid=43, workload_identity=OTHER_OWNER))]
     assert resources.separation_problems(records) == []
 
 
 def test_an_absent_observation_fails_closed_for_separation():
-    assert resources.separation_problems([build(), build(execution_id='exec-2',
+    assert resources.separation_problems([build(), build(execution_id='exec-2', pid=42,
                                                          observed=None)]) == [
         'execution exec-2: observation missing, separation unverified']
 

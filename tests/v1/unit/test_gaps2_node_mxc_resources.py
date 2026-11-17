@@ -111,7 +111,7 @@ def test_a_record_without_an_observation_still_exposes_process_reuse():
         'execution exec-1: execution id reused by another process']
 
     problems = resources.separation_problems([
-        build(execution_id='zz-exec', observed=None),
+        build(execution_id='zz-exec', pid=51, observed=None),
         build_pair(execution_id='mm-exec', pid=71),
         build_pair(execution_id='mm-exec', pid=72),
         build(execution_id='aa-exec'),
