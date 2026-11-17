@@ -20,17 +20,33 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unreachable.
 - **Stored rows with a bad field are skipped in five listings.** The mission, knowledge-item, idea,
   approval and policy-decision listings leave out a row of their own table that will not decode,
-  and log its id. Every other listing, and any related row a listing reads, still fails on a bad
-  row. Reading that one row directly still fails.
+  or whose body is null or not an object, and log its id. Every other listing, and any related row
+  a listing reads, still fails on a bad row. Reading that one row directly still fails.
 - **Plan task inputs order the plan.** An input from another task counts as a dependency for the
   order and the cycle check, and a task that takes an input from itself is refused. Duplicate
   dependency edges are merged, so a plan's task numbering can change.
-- **Automation triggers and templates replace invisible characters with a space.** Zero-width,
-  bidirectional-control and word-joiner characters, and control characters, are not stored as
-  they were typed.
-- **A malformed Core discovery record is ignored.** A record whose `pid` is not an integer, whose
-  `port` is not an integer in range, or that has no `create_time`, is discarded, so the CLI reports
-  Core as not running.
+- **Automation triggers and templates replace invisible characters with a space.** Control
+  characters, zero-width and word-joiner characters, bidirectional marks and isolates, the byte-order
+  mark and the Arabic letter mark are not stored as they were typed.
+- **A malformed Core discovery record is ignored.** A record whose `pid` is not an integer (a
+  boolean is refused too), whose `port` is not an integer in range, or that has no `create_time`, is
+  discarded, so the CLI reports Core as not running.
+- **Knowledge passes scrub home paths and secrets from what they send to a model.** The prompts for
+  lessons, decisions, consolidation and repository facts redact secrets and replace home-directory
+  shapes before the text is sent.
+- **The local proxy refuses a request without its key.** When a key is configured, a request
+  without it is refused; the readiness probe is the one exception.
+- **The local proxy closes the connection after a refusal it cannot drain.** That covers conflicting
+  or chunked framing, and a declared body that is unparseable or over 1 MiB.
+- **An approval whose expiry cannot be read does not grant its execution.**
+- **The legacy `.archeus` home check strips trailing spaces and dots on Windows only.**
+- **The TUI client caps answers and stream lines.** An answer or error body over 16 MiB is refused
+  as a network error. An event-stream line over 1 MiB is read to its end and skipped. A POST has a
+  10 second deadline.
+- **A cut answer to a change says so.** The message reads "The answer was cut off; Core may have
+  applied the change. Run `archeus status` to check." instead of "Nothing was sent."
+- **`archeus estop` exits 0 when the local kill works.** If Core does not confirm the stop, the
+  command says "Core did not confirm the stop". It exits 2 only when the STOP file cannot be written.
 - **Event log retention runs at start and daily.** It runs once when Core starts and then once a
   day. A consumer whose cursor has not moved for 30 days no longer holds the log back.
 - **Unexpected spawn errors are logged at ERROR.** The traceback goes to the log and an event
@@ -50,15 +66,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A public view with two keys that map to one name is refused.** It used to return a wrong value
   silently.
 - **A call that failed before its process started is not counted as a call.** It writes no usage
-  row unless usage is reported. A later attempt with no figures no longer erases the figures of an
+  row unless the adapter reported figures. A later attempt with no figures no longer erases the figures of an
   earlier attempt.
-- **A passed verification on a run that ended in error is not counted as passed** in the outcome
-  statistics. It is counted as unverified.
+- **A passed verification on a run that ended in error is not counted as passed** in the by-model
+  outcome statistics. It is counted as unverified. The by-context figures are unchanged.
 - **A failed knowledge rerun keeps the previous summary.** The failure is logged.
-- **A quarantine held by a cancel stays in place.** Only a fresh verification lifts it.
+- **A quarantine held by a cancel stays in place.** It is lifted only when the cancelled run itself
+  verifies the disposal.
 - **A process whose parent chain is broken is refused as an origin.** A chain cut short by a dead,
-  unreadable or recycled parent, or by the ancestor depth cap, no longer counts as outside Core. A
-  user whose terminal or launcher has closed may be refused as a result.
+  unreadable or recycled parent, by an empty parent name, or by the ancestor depth cap, no longer
+  counts as outside Core. A user whose terminal or launcher has closed may be refused as a result.
 - **Local home paths in short 8.3 form are expanded** before home matching on Windows. UNC homes
   are not probed.
 
