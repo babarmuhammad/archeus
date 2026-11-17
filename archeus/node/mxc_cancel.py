@@ -125,8 +125,8 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
         verdict = STILL_RUNNING
     else:
         verdict = DISPOSED_VERIFIED
-    if prior == QUARANTINE_UNVERIFIED:
-        verdict = QUARANTINE_UNVERIFIED           # held: only a fresh verification lifts a quarantine
+    if prior == QUARANTINE_UNVERIFIED and verdict != DISPOSED_VERIFIED:
+        verdict = QUARANTINE_UNVERIFIED           # held until this run verifies disposal
 
     order.append('record')
     facts = {'order': list(order), 'faults': dict(faults), 'quiescent': quiescent,
