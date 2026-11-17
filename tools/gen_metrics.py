@@ -132,7 +132,8 @@ def repo_facts():
         # smaller true number beats a missing one
         'tests': _collected_tests() or tests,
         'docs_pages': len([f for f in os.listdir(os.path.join(ROOT, 'docs'))
-                           if f.endswith('.md')]),
+                           if f.endswith('.md')]) if os.path.isdir(os.path.join(ROOT, 'docs'))
+        else 0,
         'commits': int(_git('rev-list', '--count', 'HEAD') or 0),
         'commits_30d': int(_git('rev-list', '--count', '--since=30 days ago', 'HEAD') or 0),
         'last_commit': _day(_git('log', '-1', '--format=%cI')),
@@ -142,7 +143,7 @@ def repo_facts():
 def _read(rel):
     # join returns an absolute second argument unchanged, so a caller may pass
     # either a repo-relative name or a full path out of os.walk.
-    with open(os.path.join(ROOT, rel), encoding='utf-8', errors='ignore') as f:
+    with open(os.path.join(ROOT, rel), encoding='utf-8-sig', errors='ignore') as f:
         return f.read()
 
 

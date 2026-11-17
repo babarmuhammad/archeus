@@ -443,7 +443,7 @@ def chat_approval(app, doc, aid, ident, cid):
 # ── Work ─────────────────────────────────────────────────────────────────────
 
 def group_of(m, waiting):
-    cls = P.present('mission', m['state'])['cls']
+    cls = P.present('mission', m.get('state'))['cls']
     if m['id'] in waiting and cls not in ('done', 'inactive', 'failed'):
         return 'needs'
     return next((g for g, _t, cs in WORK_GROUPS if cls in cs), 'ended')

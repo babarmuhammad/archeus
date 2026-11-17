@@ -133,11 +133,18 @@ def _check(path, base, types, problems, images=True):
         except ValueError as exc:
             bad('JSON-LD does not parse: %s' % exc)
             continue
+        if not isinstance(data, (dict, list)):
+            bad('JSON-LD is neither an object nor an array')
+            continue
         nodes = data.get('@graph', [data]) if isinstance(data, dict) else data
+        if not isinstance(nodes, list):
+            nodes = [nodes]
         for node in nodes:
             if not isinstance(node, dict):
                 continue
-            seen.add(node.get('@type'))
+            node_type = node.get('@type')
+            seen.update(t for t in (node_type if isinstance(node_type, list) else [node_type])
+                        if isinstance(t, str))
             for key in ('name', 'headline', 'description'):
                 if key in node and (node[key] is None or not str(node[key]).strip()):
                     bad('JSON-LD %s has an empty %s' % (node.get('@type'), key))
