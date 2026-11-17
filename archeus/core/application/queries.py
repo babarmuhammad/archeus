@@ -98,9 +98,15 @@ def get_verification(conn, verification_id, *, homes=None):
     if row is None:
         raise NotFound(verification_id)
     out = view(row)
+
+    def available(sha):
+        try:
+            return sha is not None and os.path.exists(store.path_for(sha))
+        except ValueError:                  # not a sha256 this store could hold: unavailable
+            return False
+
     out['evidence'] = [{'check': c['name'], 'output_sha256': c.get('output_sha256'),
-                        'available': c.get('output_sha256') is not None
-                        and os.path.exists(store.path_for(c['output_sha256']))}
+                        'available': available(c.get('output_sha256'))}
                        for c in row.entity.checks]
     return _public_verification(out, _homes(conn, homes))
 

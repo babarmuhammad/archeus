@@ -334,10 +334,14 @@ def _models(caps):
 
 
 def harness_view(adapter, exempt):
-    info = adapter.discover()
-    caps = adapter.capabilities(None) if info.installed else None
+    try:
+        info = adapter.discover()
+        caps = adapter.capabilities(None) if info.installed else None
+    except Exception:          # a failing probe marks the harness unusable, the read still answers
+        info, caps = None, None
     # the version it reports, None when unprobed (ADR-0031 §6: the snapshot records it)
-    return {'id': adapter.id, 'installed': bool(info.installed), 'installed_version': info.version,
+    return {'id': adapter.id, 'installed': bool(info and info.installed),
+            'installed_version': info.version if info else None,
             'capabilities': sorted(caps.capabilities) if caps else [],
             'enforcement': caps.enforcement if caps else None,
             'structured_output': caps.structured_output if caps else None,
@@ -523,12 +527,12 @@ def _escalation(conn, task):
     if rec is None:
         return None
     last = rows.decode(entities.RouteDecision, rec)
-    low = next((c['lowered_to'] for c in last.entity.candidates
+    low = next((c['lowered_to'] for c in last.entity.candidates or ()
                 if c.get('lowered_to') and c.get('eliminated_at_step') is None), None)
     failed = [v for v in rows.where(conn, entities.Verification, plan_id=task.plan_id)
               if v.entity.subject.id == task.id and v.entity.state == 'FAILED'
               and v.created_at > last.created_at]
-    if low is None or not failed:
+    if low not in R.TIERS or R.TIERS.index(low) + 1 >= len(R.TIERS) or not failed:
         return None
     return {'from': low, 'to': R.TIERS[R.TIERS.index(low) + 1]}
 

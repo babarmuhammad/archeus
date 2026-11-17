@@ -89,9 +89,11 @@ def by_model(conn):
             g['cache_read'] = _add(g['cache_read'], u.cache_read)
             g['cache_write'] = _add(g['cache_write'], u.cache_write)
             if u.route_decision_id not in routes:
-                routes[u.route_decision_id] = rows.get(conn, entities.RouteDecision,
-                                                       u.route_decision_id).entity
+                got = rows.get(conn, entities.RouteDecision, u.route_decision_id)
+                routes[u.route_decision_id] = got.entity if got is not None else None
             d = routes[u.route_decision_id]
+            if d is None:               # a dangling decision: the totals above still count
+                continue
             b = g['by_route'].setdefault((d.harness_id, d.account_ref, d.model), {
                 'harness': d.harness_id, 'account_ref': d.account_ref, 'model': d.model,
                 'cache_read': None, 'cache_write': None})
