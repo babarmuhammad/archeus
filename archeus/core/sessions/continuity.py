@@ -8,6 +8,8 @@ their rows at the moment of the call (D9), and a session's own fields are
 cursors into them (its mission link, its last-seen event, its last package).
 """
 
+import unicodedata
+
 from ...infra.db import rows
 from ...infra.eventlog import outbox
 from ..context import assemble as context
@@ -19,7 +21,15 @@ from ..world.digest import digest
 
 
 def _plan_order(key):
-    return (not key[1:].isdecimal(), int(key[1:]) if key[1:].isdecimal() else 0, key)
+    """Numeric order of a `t<n>` key without converting it: the digits as ASCII
+    (any script's decimal digit reads as its value), leading zeros dropped, then
+    the length and the text, which is the value's order. int() refuses past
+    sys.get_int_max_str_digits(), and a key is the planner's text."""
+    digits = key[1:]
+    if not digits.isdecimal():
+        return (True, 0, '', key)
+    value = ''.join(str(unicodedata.decimal(c)) for c in digits).lstrip('0')
+    return (False, len(value), value, key)
 
 
 def mission_state(conn, mission_id):

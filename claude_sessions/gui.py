@@ -618,16 +618,29 @@ class _Handler(BaseHTTPRequestHandler):
         return hmac.compare_digest(str(got or '').encode('latin-1', 'replace'),
                                    TOKEN.encode('latin-1'))
 
+    def _refuse(self, code, body):
+        """A refusal. A POST's declared body is read first: a reply sent with bytes
+        still unread resets the connection on Windows, and the client then never
+        sees the refusal (the same reason proxy_base.deny drains)."""
+        if self.command == 'POST':
+            lengths = self.headers.get_all('Content-Length') or []
+            if len(lengths) == 1 and lengths[0].strip().isdigit():
+                n = int(lengths[0].strip())
+                self._drain(min(n, MAX_DRAIN))
+                if n > MAX_DRAIN:
+                    self.close_connection = True
+        self._send(code, body)
+
     def _guard(self):
         """Reject anything a cross-origin page could send (see module doc)."""
         if not self._host_ok():
-            self._send(403, {'error': 'bad host'})
+            self._refuse(403, {'error': 'bad host'})
             return False
         if not self._fetch_metadata_ok():
-            self._send(403, {'error': 'cross-site request'})
+            self._refuse(403, {'error': 'cross-site request'})
             return False
         if not self._token_ok(self._single('X-Archeus')):
-            self._send(403, {'error': 'missing or bad X-Archeus header'})
+            self._refuse(403, {'error': 'missing or bad X-Archeus header'})
             return False
         return True
 
@@ -830,6 +843,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._guard():
+            return
+        if self.headers.get_all('Transfer-Encoding'):
+            self.close_connection = True
+            self._send(400, {'error': 'chunked or transfer-encoded body is not accepted'})
             return
         lengths = self.headers.get_all('Content-Length') or ['0']
         try:

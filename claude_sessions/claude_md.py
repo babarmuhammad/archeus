@@ -199,7 +199,7 @@ def _preserve_block(final, existing, start=_MEMORY_START, end=_MEMORY_END,
     return final.rstrip('\r\n') + '\n\n' + block
 
 
-_STRAY_STOP = re.compile(r'\n\n|\n(?=<!--)')
+_STRAY_STOP = re.compile(r'\r?\n\r?\n|\n(?=<!--)')
 
 
 def _drop_blocks(text, start, end, strays=True):

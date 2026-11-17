@@ -409,15 +409,30 @@ def test_the_fold_remembers_a_bounded_number_of_streams(tmp_path, monkeypatch):
 
 # ── blowups ──
 
+def _best(fn, reps=3):
+    """The fastest of *reps* runs, after one warm-up call."""
+    fn()
+    times = []
+    for _ in range(reps):
+        t = time.perf_counter()
+        fn()
+        times.append(time.perf_counter() - t)
+    return min(times)
+
+
 def test_a_window_of_tiny_lines_reads_only_the_newest_lines(rig):
-    """The window is the newest MAX_EVENTS lines too, not the whole 4 MiB of 2M lines."""
-    with open(rig.paths.stream, 'wb') as f:
-        f.write(b'a\n' * (output.MAX_BYTES // 2))
-    t = time.perf_counter()
-    got = rig.read(0)
-    dt = time.perf_counter() - t
-    assert len(got['events']) == output.MAX_EVENTS
-    assert dt < 2, '%.1fs for one 4 MiB window of 2-byte lines' % dt
+    """The window is the newest MAX_EVENTS lines too, not the whole 4 MiB of 2M lines: a
+    stream four windows long costs what one window costs, so the read is bounded by the
+    window and not by the file."""
+    def stream(size):
+        with open(rig.paths.stream, 'wb') as f:
+            f.write(b'a\n' * (size // 2))
+    stream(output.MAX_BYTES)
+    small = _best(lambda: rig.read(0))
+    stream(4 * output.MAX_BYTES)
+    big = _best(lambda: rig.read(0))
+    assert len(rig.read(0)['events']) == output.MAX_EVENTS
+    assert big < 2 * max(small, 0.005), '%.3fs for one window, %.3fs for four' % (small, big)
 
 
 def test_an_event_nested_past_the_depth_cap_is_a_stderr_line(rig):
@@ -444,9 +459,13 @@ def test_ten_thousand_keys_and_one_mb_line(rig):
     rig.write([{'type': 'assistant', 'message': {'content': [
         {'type': 'tool_use', 'name': 'x', 'id': 't', 'input': big}]}},
         ev('word ' * 200000)])
-    t = time.perf_counter()
-    text = rig.text()
-    assert 'AAAAAAAAAA' not in text and time.perf_counter() - t < 2
+    assert 'AAAAAAAAAA' not in rig.text()
+
+    def cost(words):
+        rig.write([ev('word ' * words)])
+        return _best(rig.text)
+    small, large = cost(50000), cost(200000)
+    assert large < 8 * max(small, 0.005), '%.3fs for 50k words, %.3fs for 200k' % (small, large)
 
 
 def test_one_mb_line_with_a_key_in_it(rig):

@@ -142,11 +142,19 @@ def test_invalid_input(command):
     assert isinstance(classify(command, CONTEXT), Held)
 
 
+def _scan_time(n, reps=3):
+    command = 'cat ' + 'a' * (n - 4)
+    times = []
+    for _ in range(reps):
+        start = perf_counter()
+        assert isinstance(classify(command, CONTEXT), Held)
+        times.append(perf_counter() - start)
+    return min(times)
+
+
 def test_budget_and_linear_adversarial_scan():
-    command = 'cat ' + 'a' * (100000 - 4)
-    start = perf_counter()
-    assert isinstance(classify(command, CONTEXT), Held)
-    assert perf_counter() - start < 0.25
+    small, big = _scan_time(25000), _scan_time(100000)
+    assert big < 8 * max(small, 0.005), (small, big)
     assert classify('x' * (MAX_INPUT_LENGTH + 1), CONTEXT) == Held(Reason.BUDGET)
     assert classify('x' * MAX_INPUT_LENGTH, CONTEXT).reason != Reason.BUDGET
 

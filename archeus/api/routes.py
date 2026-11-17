@@ -295,7 +295,7 @@ def pair_redeem(req):
     expires = auth.iso(datetime.now(timezone.utc) + timedelta(days=auth.PAIRED_TOKEN_DAYS))
     try:
         out = req.run(commands.register_device, {
-            'name': grant['name'] or b.get('name') or 'paired %s' % b['platform'],
+            'name': grant['name'] or (b.get('name') or '').strip() or 'paired %s' % b['platform'],
             'platform': b['platform'], 'token_hash': auth.token_hash(token),
             'scopes': grant['scopes'], 'expires_at': expires, 'origin': 'paired',
             'client_type': 'spa', 'host_label': grant['host_label'],
@@ -497,7 +497,8 @@ def consolidate_knowledge(req):
     the knowledge worker answers it, capped per day, with CANDIDATEs only."""
     b = req.body
     return 200, req.run(knowledge.request_consolidation, {
-        'project_id': b['project_id'], 'max_items': b.get('max_items') or 20})
+        'project_id': b['project_id'],
+        'max_items': 20 if b.get('max_items') is None else b['max_items']})
 
 
 def record_feedback(req):

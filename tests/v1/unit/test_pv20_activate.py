@@ -54,7 +54,11 @@ class OriginApi:
         return [origin_native.TcpRow('127.0.0.1', 50000, '127.0.0.1', 7337, 5, 42)]
 
     def process(self, pid, jobs):
-        return origin_native.RawProcess(True, 100, 0, 'user.exe', 7, False)
+        tree = {42: (100, 43, 'user.exe'), 43: (50, 0, 'explorer.exe')}
+        if pid not in tree:
+            return None
+        creation, parent, name = tree[pid]
+        return origin_native.RawProcess(True, creation, parent, name, 7, False)
 
     def core_pid(self):
         return 900

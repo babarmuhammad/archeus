@@ -912,7 +912,8 @@ def get_config_dir():
     """
     env = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip()
     override = env or load_settings().get('claude_config_dir', '')
-    if isinstance(override, str) and override:
+    override = override.strip() if isinstance(override, str) else ''
+    if override:
         return _absolute(os.path.expanduser(os.path.expandvars(override)))
     return os.path.join(_USERPROFILE, '.claude')
 

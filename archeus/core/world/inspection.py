@@ -197,7 +197,8 @@ def _dependencies(root, notes):
                 sect = re.search(r'^\[dependencies\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
                 for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
                                             sect.group(1) if sect else '', re.M):
-                    v = re.search(r'"([^"]+)"', rest)
+                    v = (re.search(r'[{,]\s*version\s*=\s*"([^"]+)"', rest)
+                         if rest.lstrip().startswith('{') else re.search(r'"([^"]+)"', rest))
                     deps.append({'name': norm_package(dep),
                                  'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
                 for dep, body in re.findall(

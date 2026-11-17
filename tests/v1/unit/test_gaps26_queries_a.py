@@ -81,6 +81,7 @@ class FakeRows:
     def install(self, monkeypatch):
         monkeypatch.setattr(queries.rows, 'get', self.get)
         monkeypatch.setattr(queries.rows, 'where', self.where)
+        monkeypatch.setattr(queries.rows, 'listed', self.where)
         return self
 
 

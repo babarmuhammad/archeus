@@ -113,10 +113,11 @@ def test_a_reprioritise_beyond_the_integer_range_is_declined_not_crashed(db, arg
 def test_a_non_integer_expected_version_is_refused_and_writes_nothing(db, expected):
     """lifecycle.py:106-108: `type(expected_version) is not int` refuses a value that
     is not an int, even one equal to the row's version. A JSON client sending "1" or
-    true is refused with VersionConflict and the row and its trail are untouched."""
+    true is refused with ValueError (400, owner decision r51; only a different int is a
+    VersionConflict) and the row and its trail are untouched."""
     m = _mission('M')
     _write(db, m)
-    with pytest.raises(lifecycle.VersionConflict):
+    with pytest.raises(ValueError, match='expected_version is an integer'):
         db.writer.execute(lambda tx: lifecycle.fire(
             tx, entities.Mission, m.id, 'start', actor=ACTOR, reason='go',
             expected_version=expected), {})

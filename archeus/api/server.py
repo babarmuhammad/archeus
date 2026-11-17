@@ -130,10 +130,14 @@ class Static:
 def translate(e):
     """(status, code, detail, headers) for any exception a request can raise.
     The `why` text is free text an application may build from a caller's value
-    (a `%r` of a key or a path), so it is redacted here, the one place it leaves."""
+    (a `%r` of a key or a path), and a NotFound's `id` is the caller's own path
+    segment: both are redacted here, the one place they leave."""
     status, code, detail, headers = _translate(e)
-    if isinstance(detail, dict) and isinstance(detail.get('why'), str):
-        detail = dict(detail, why=scrub_shape(redact(detail['why'])))
+    if isinstance(detail, dict):
+        scrubbed = {k: scrub_shape(redact(v)) for k, v in detail.items()
+                    if k in ('why', 'id') and isinstance(v, str)}
+        if scrubbed:
+            detail = dict(detail, **scrubbed)
     return status, code, detail, headers
 
 

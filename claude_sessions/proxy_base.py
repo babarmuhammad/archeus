@@ -62,7 +62,7 @@ def _started_at(data):
         t = float((data or {}).get('started') or 0)
     except (TypeError, ValueError, OverflowError):
         return 0.0
-    return t if math.isfinite(t) else 0.0
+    return t if math.isfinite(t) and t <= time.time() else 0.0
 
 
 class Daemon:
@@ -255,7 +255,7 @@ class Daemon:
             self.clear_lock()
             return True, 'no %s recorded' % self.label
         if data.get('claim'):       # the pid is the caller spawning the daemon, never the daemon
-            if time.time() - _started_at(data) < READY_TIMEOUT:
+            if time.time() - _started_at(data) < READY_TIMEOUT or pid_alive(pid) is True:
                 return False, '%s is still starting' % self.label
             self.clear_lock()
             return True, 'no %s recorded' % self.label
@@ -323,10 +323,11 @@ def guard(handler, key, marker_path, label):
         if any(handler.headers.get_all(h) or []):
             return deny(handler, label, 'browser-originated request')
     key = (key or '').strip()
-    if key and handler.path != marker_path:
-        got = (handler.headers.get('x-api-key')
-               or (handler.headers.get('Authorization') or '').removeprefix('Bearer ')
-               or '').strip()
+    if key and not (handler.path == marker_path and handler.command == 'GET'):
+        authz = handler.headers.get('Authorization') or ''
+        if authz[:7].lower() == 'bearer ':
+            authz = authz[7:]
+        got = (handler.headers.get('x-api-key') or authz or '').strip()
         # bytes, not str: compare_digest raises TypeError on non-ASCII str. Both
         # sides are encoded the same injective way, so distinct credentials stay
         # distinct; 'surrogatepass' keeps a stray surrogate from raising.

@@ -485,7 +485,7 @@ def simulate(conn, automation_id, *, now, days=30, limit=outbox.MAX_LIMIT, homes
     have fired on, and why (ADR-0020); for a schedule, how many times it would
     have come due had it run for the whole window. Writes nothing; depth, rate
     and state are not simulated — they depend on what the runs would have done."""
-    if not 1 <= days <= 180:
+    if type(days) is not int or not 1 <= days <= 180:
         raise ValueError('days is 1..180')
     a = get_automation(conn, automation_id, runs=0)
     if a['trigger'].get('kind') == 'schedule':

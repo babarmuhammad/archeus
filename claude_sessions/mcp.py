@@ -199,6 +199,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
         except Exception:
             return False   # its text is unknown: not ours to replace
 
+    eol = '\r\n' if '\r\n' in existing else '\n'
+    section = section.replace('\r\n', '\n').replace('\n', eol)
     if not well_formed(existing, start_tag, end_tag):
         return False   # stray markers: not ours to rewrite, same as unreadable
     span = block_span(existing, start_tag, end_tag)
@@ -208,7 +210,6 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
         # the span stops before END's own line break, which existing[span[1]:] keeps
         final = existing[:span[0]] + section.rstrip('\n') + existing[span[1]:]
     elif existing:
-        eol = '\r\n' if '\r\n' in existing else '\n'
         final = existing.rstrip('\r\n') + eol * 2 + section
     else:
         final = '# Global Claude Context\n<!-- Edit freely — MCP sections auto-updated -->\n\n' + section
