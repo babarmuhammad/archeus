@@ -65,6 +65,14 @@ REQUEST_DIR, RESPONSE_DIR, SENTINEL_DIR = 'req', 'res', 'ctl'
 DENY_EXIT = 2
 
 
+def _unique(pairs):
+    # a repeated key would be read last-wins: an answer with two decisions is no answer
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('a field name repeats')
+    return obj
+
+
 def decision(kind, reason=''):
     """The stdout JSON of an exit-0 answer: allow, halt or a PreCompact's continue."""
     if kind == 'continue':
@@ -207,7 +215,7 @@ def run(payload, environ):
             return 'halt', why
         try:
             with open(res, encoding='utf-8') as f:
-                got = json.load(f)
+                got = json.load(f, object_pairs_hook=_unique)
         except (OSError, ValueError):
             time.sleep(POLL_S)
             continue
