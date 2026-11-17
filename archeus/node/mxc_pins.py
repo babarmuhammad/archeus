@@ -55,10 +55,17 @@ def _shaped(value, shape):
     return type(value) is shape
 
 
+def _no_duplicate_keys(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError('a duplicate key in the pins file')
+    return dict(pairs)
+
+
 def load():
     try:
         with open(PINS_FILE, 'rb') as f:
-            pins = json.loads(f.read().decode('utf-8'))
+            pins = json.loads(f.read().decode('utf-8'), object_pairs_hook=_no_duplicate_keys)
     except (OSError, ValueError, RecursionError) as err:
         raise PinError('the reviewed pins cannot be read') from err
     if digest(pins) != PINS_DIGEST:
