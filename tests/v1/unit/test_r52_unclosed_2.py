@@ -7,8 +7,6 @@ import importlib.util
 import os
 import warnings
 
-import pytest
-
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
 
@@ -25,10 +23,6 @@ def _tool(monkeypatch, tmp_path):
     return mod
 
 
-@pytest.mark.xfail(strict=True, reason='tools/gen_api_docs.py:349 main --check: '
-                                       "cur = open(path, encoding='utf-8').read() leaves the "
-                                       'generated file open until it is freed, a ResourceWarning '
-                                       'and a Windows lock on the file')
 def test_checking_a_generated_file_leaves_no_file_open(monkeypatch, tmp_path):
     mod = _tool(monkeypatch, tmp_path)
     with warnings.catch_warnings(record=True) as caught:

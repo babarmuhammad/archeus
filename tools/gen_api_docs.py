@@ -346,7 +346,8 @@ def main(argv):
         rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
         if '--check' in argv:
             try:
-                cur = open(path, encoding='utf-8').read()
+                with open(path, encoding='utf-8') as fh:
+                    cur = fh.read()
             except OSError:
                 cur = ''
             if cur.replace('\r\n', '\n') != text:
