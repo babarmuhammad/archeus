@@ -78,7 +78,6 @@ def test_a_body_with_a_five_thousand_digit_content_length_is_refused_not_raised(
 
 
 # gui.py:628 (_refuse parses a Content-Length before a refused POST; added in c65945ba)
-@pytest.mark.xfail(strict=True, raises=ValueError, reason='gui.py:628 _refuse calls int() on an all-digit Content-Length of any length before answering the refusal')
 def test_a_refused_post_with_a_five_thousand_digit_content_length_is_still_refused(digit_limit):
     digit_limit(gui)
     h = object.__new__(gui._Handler)
