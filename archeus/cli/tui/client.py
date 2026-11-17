@@ -25,13 +25,35 @@ TIMEOUT_S = 10
 STREAM_TIMEOUT_S = 45
 #: ASCII digits only: int() would also take '-1', '1_000' and non-ASCII digits
 _DECIMAL = re.compile('[0-9]+')
+#: the largest answer or error body read; a longer one is refused, never buffered whole
+_ANSWER_MAX = 16 << 20
+#: one stream line, newline included; an over-long line is dropped, never handed on
+_LINE_MAX = 1 << 20
 
 
 def _body(r):
     try:
-        return json.loads(r.read() or b'null')
+        raw = r.read(_ANSWER_MAX + 1)
+        if len(raw) > _ANSWER_MAX:
+            raise ValueError('answer over the size cap')
+        return json.loads(raw or b'null')
     except (ValueError, RecursionError, OSError, http.client.HTTPException) as e:
         raise CoreError(0, 'network', {'why': type(e).__name__}) from None
+
+
+def _lines(r):
+    """The wire lines of a stream, each at most _LINE_MAX bytes. An over-long line is
+    read to its end and yielded as None, so no more than one chunk is ever held."""
+    while True:
+        raw = r.readline(_LINE_MAX + 1)
+        if not raw:
+            return
+        if len(raw) <= _LINE_MAX:
+            yield raw
+            continue
+        while raw and not raw.endswith(b'\n'):
+            raw = r.readline(_LINE_MAX + 1)
+        yield None
 
 
 class CoreError(Exception):
@@ -125,7 +147,8 @@ _DEADLINE_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), 
 
 def _error(e, deadline=None, clock=None):
     try:
-        body = json.loads(e.read() or b'{}')
+        raw = e.read(_ANSWER_MAX + 1)
+        body = json.loads(raw or b'{}') if len(raw) <= _ANSWER_MAX else {}
     except (ValueError, RecursionError, OSError, http.client.HTTPException):
         body = {}
     if not isinstance(body, dict):
@@ -198,8 +221,11 @@ class Core:
             return body, seq
 
     def post(self, path, body):
-        with self._open('POST', path, body) as r:
-            return _body(r)
+        try:
+            with self._open('POST', path, body, deadline=time.monotonic() + TIMEOUT_S) as r:
+                return _body(r)
+        except TimeoutError:
+            raise CoreError(0, 'network', {'why': 'TimeoutError'}) from None
 
     def events(self, last_id=None):
         """The raw event stream: yields frames {id?, event, data?}; a comment line
@@ -209,12 +235,18 @@ class Core:
             headers['Last-Event-ID'] = str(last_id)
         with self._open('GET', STREAM_PATH, headers=headers, timeout=STREAM_TIMEOUT_S) as r:
             yield {'event': OPENED}            # the stream answered 200, before any frame
-            frame, seen, comment, data = {'event': 'message'}, False, False, []
-            for n, raw in enumerate(r):
+            frame, seen, comment, data, skip = {'event': 'message'}, False, False, [], False
+            for n, raw in enumerate(_lines(r)):
+                if raw is None:
+                    frame, seen, comment, skip = {'event': 'message'}, False, False, True
+                    data.clear()
+                    continue
                 line = raw.decode('utf-8', 'replace').rstrip('\r\n')
                 if n == 0:
                     line = line.removeprefix(chr(0xfeff))
                 if line:
+                    if skip:
+                        continue
                     if line.startswith(':'):
                         comment = True
                         continue
@@ -228,6 +260,9 @@ class Core:
                         frame['event'] = v
                     elif k == 'data':
                         data.append(v)
+                    continue
+                if skip:
+                    skip = False
                     continue
                 if any(data):
                     frame['data'] = json.loads('\n'.join(data))

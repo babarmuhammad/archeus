@@ -91,6 +91,7 @@ def core(monkeypatch):
 
     def answer_with(answer):
         monkeypatch.setattr(client, '_OPENER', Wire(answer))
+        monkeypatch.setattr(client, '_DEADLINE_OPENER', Wire(answer))
     return answer_with
 
 
