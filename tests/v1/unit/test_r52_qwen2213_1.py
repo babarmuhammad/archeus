@@ -29,8 +29,6 @@ def test_qwen2213_f3_a_nan_execution_pressure_is_refused():
                            mission_id=ids.new_id('mission'), pressure=float('nan'))
 
 
-@pytest.mark.xfail(strict=True, reason='ids.py:62-63 encode checks only ms for bool; a bool rand '
-                   'passes (True is an int) and mints the id of rand=1')
 def test_qwen2213_f10_a_bool_random_part_is_refused():
     with pytest.raises(TypeError):
         ids.encode(0, True)
