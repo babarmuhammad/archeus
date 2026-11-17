@@ -147,7 +147,7 @@ def _credential(info):
     except client.CoreError:
         return None
     token = out.get('token')
-    return client.Core(info['port'], token) if token else None
+    return client.Core(info['port'], token) if isinstance(token, str) and token else None
 
 
 def estop():

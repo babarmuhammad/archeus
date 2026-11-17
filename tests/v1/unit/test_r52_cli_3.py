@@ -81,9 +81,6 @@ def test_no_local_token_gives_no_credential_and_sends_nothing(monkeypatch):
     assert gui._credential(INFO) is None
 
 
-@pytest.mark.xfail(strict=True, reason='gui.py:147-148: a redeemed token that is not text is '
-                                       'kept as the credential; the next request fails with '
-                                       'TypeError in client._open, past the CoreError handler')
 def test_a_redeemed_token_that_is_not_text_gives_no_credential(monkeypatch):
     _redeem_with(monkeypatch, {'token': 42})
     assert gui._credential(INFO) is None
