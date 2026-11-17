@@ -54,7 +54,10 @@ def _init(exe, home, extra, port):
             if line is None:
                 return None
             if b'"subtype":"init"' in line:
-                return json.loads(line)
+                try:
+                    return json.loads(line)
+                except ValueError:
+                    return None
     except queue.Empty:
         return None
     finally:

@@ -49,9 +49,6 @@ def _fake_cli(monkeypatch, lines):
     monkeypatch.setattr(drift.proc, 'kill_tree', lambda p: None)
 
 
-@pytest.mark.xfail(strict=True, reason='tools/claude_tool_drift.py:56-57, a line that names the '
-                   'init subtype but is not JSON raises ValueError out of _init, so check() '
-                   'crashes and the exit status (1, drift) is wrong; the contract says exit 2')
 def test_a_malformed_init_line_is_no_init_event(tmp_path, monkeypatch):
     _fake_cli(monkeypatch, [b'{"type":"system","subtype":"init", oops\n'])
     assert drift._init('claude', str(tmp_path), [], 1) is None
