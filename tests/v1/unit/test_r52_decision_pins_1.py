@@ -158,6 +158,19 @@ def test_r51_a_message_listing_skips_the_unreadable_row_and_logs_its_id(db, capl
     assert bad.id in caplog.text
 
 
+@pytest.mark.xfail(strict=True, reason='queries.py:218 search() scans every row of each table with '
+                   'rows.where, so one unreadable knowledge item turns the command bar answer into a 500')
+def test_r51_a_search_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
+    """Decision 13 on the command bar's search: the listing answers with its valid hits."""
+    good = _item('alpha plan')
+    bad = _item('alpha lost')
+    _store(db, (good, {}), (bad, {'type': 'NOT_A_TYPE'}))
+    with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
+        got = queries.search(conn, 'alpha')
+    assert [k['id'] for k in got['knowledge']] == [good.id]
+    assert bad.id in caplog.text
+
+
 def test_r51_a_policy_listing_refuses_an_unreadable_rule_rather_than_skip_it(db):
     """The policy listing also feeds authorization.user_rules, the rules the engine judges by. A
     rule the engine cannot read is refused (fail closed), not silently dropped, so this pins that
