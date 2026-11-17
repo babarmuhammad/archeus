@@ -3,15 +3,11 @@ tests leave open (test_gaps_cli_tui_client.py, test_gaps5_cli_tui_client.py,
 test_gaps15_cli_tui_client_a.py, test_gaps27_tui_client_a.py,
 test_gaps27_tui_round2_b.py, tests/v1/tui/test_client.py).
 
-Strict xfails still open at the tip (client.py line numbers). The defects fixed
-under T-2167 are unmarked tests now.
-  X1  client.py:29        `_body` reads the answer with no size bound.
-  X2  client.py:125       `_error` reads the error body with no size bound.
-  X9  client.py:206, 220  no bound on one SSE line or on its accumulated data; a 4 MiB
-                          frame is handed on whole. (Owner question: which cap.)
-  X15 client.py:193-195   `post()` has no total deadline, so a Core that drips its answer
-                          holds the POST (estop included) for as long as it likes.
-                          (Owner question: intended for estop?)
+The T-2167 fixes, now unmarked tests (owner decision, round 51):
+  X1  an answer body is capped at 16 MiB (client.py `_ANSWER_MAX`).
+  X2  an error body is capped at 16 MiB; over the cap its detail is dropped, the status kept.
+  X9  one SSE line is capped at 1 MiB (`_LINE_MAX`); an over-long line is dropped, never handed on.
+  X15 `post()` has a 10 s total deadline; estop falls back to the local kill after it.
 
 Passing pins (status PASS, no mark): a UTF-8 BOM on a JSON answer is read
 (client.py:29); invalid UTF-8 in an answer is a network refusal (client.py:29-31);
@@ -61,13 +57,16 @@ class _Resp:
     def __init__(self, body=b'null', headers=None, lines=()):
         self.body, self.headers, self.lines = body, _Headers(**(headers or {})), list(lines)
         self.read_args = []
+        self._wire = None
 
     def read(self, *args):
         self.read_args.append(args)
         return self.body
 
-    def __iter__(self):
-        return iter(self.lines)
+    def readline(self, limit=-1):
+        if self._wire is None:
+            self._wire = io.BytesIO(b''.join(self.lines))
+        return self._wire.readline(limit)
 
     def __enter__(self):
         return self
@@ -126,6 +125,7 @@ def serve(monkeypatch):
     def make(*answers):
         o = _Opener(*answers)
         monkeypatch.setattr(C, '_OPENER', o)
+        monkeypatch.setattr(C, '_DEADLINE_OPENER', o)
         return o
     return make
 
@@ -189,7 +189,6 @@ def test_a_body_that_is_not_json_serialisable_fails_before_any_request_is_opened
 
 # ── strict xfails: open defects ──
 
-@pytest.mark.xfail(strict=True, reason='client.py:29 _body reads the answer with no size bound')
 def test_an_answer_body_is_read_with_a_size_bound(serve):
     r = _Resp(body=b'{}')
     serve(r)
@@ -197,7 +196,13 @@ def test_an_answer_body_is_read_with_a_size_bound(serve):
     assert r.read_args and all(len(a) == 1 for a in r.read_args)
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:125 _error reads the error body with no size bound')
+def test_an_answer_over_16_mib_is_a_network_refusal(serve):
+    serve(_Resp(body=b'0' * ((16 << 20) + 1)))
+    with pytest.raises(C.CoreError) as ei:
+        C.Core(PORT, TOKEN).post('/v1/x', {})
+    assert (ei.value.status, ei.value.code) == (0, 'network')
+
+
 def test_an_error_body_is_read_with_a_size_bound(serve):
     fp = _RecFP(b'{"error": "conflict"}')
     serve(urllib.error.HTTPError('http://127.0.0.1:%d/v1/x' % PORT, 409, 'msg',
@@ -205,6 +210,13 @@ def test_an_error_body_is_read_with_a_size_bound(serve):
     with pytest.raises(C.CoreError):
         C.Core(PORT, TOKEN).get('/v1/x')
     assert fp.reads and all(len(a) == 1 for a in fp.reads)
+
+
+def test_an_error_body_over_16_mib_keeps_only_the_status(serve):
+    serve(_http_error(409, b'{"error": "conflict"' + b' ' * (16 << 20)))
+    with pytest.raises(C.CoreError) as ei:
+        C.Core(PORT, TOKEN).get('/v1/x')
+    assert (ei.value.status, ei.value.code) == (409, 'http_409')
 
 
 def test_a_deeply_nested_answer_is_a_network_refusal_not_a_crash(serve):
@@ -245,10 +257,15 @@ def test_a_deeply_nested_frame_does_not_end_the_stream_thread(serve):
     assert ('signal', 'stream_lost') in out.got
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:206,220 no bound on one SSE line; a 4 MiB frame is handed on whole')
 def test_a_single_oversized_frame_is_refused_not_buffered(serve):
     frames = _stream(serve, b'data: "' + b'a' * (4 << 20) + b'"\n', b'\n')
     assert frames == [], 'an oversized frame was handed on'
+
+
+def test_an_oversized_frame_is_dropped_and_the_next_frame_still_arrives(serve):
+    frames = _stream(serve, b'id: 1\n', b'data: "' + b'a' * (2 << 20) + b'"\n', b'\n',
+                     b'id: 2\n', b'event: y\n', b'data: {}\n', b'\n')
+    assert frames == [{'id': 2, 'event': 'y', 'data': {}}]
 
 
 @pytest.mark.parametrize('seq', ['-1', '1_000', '٥'], ids=['negative', 'underscore', 'arabic-digit'])
@@ -280,8 +297,37 @@ def test_a_refusal_code_is_always_a_string(serve):
     assert isinstance(ei.value.code, str)
 
 
-@pytest.mark.xfail(strict=True, reason='client.py:193-195 post() has no total deadline; a dripping Core holds it forever')
-def test_a_post_has_a_total_deadline(serve):
+def test_a_post_has_a_total_deadline(serve, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(C.time, 'monotonic', lambda: clock[0])
     o = serve(_Resp(body=b'{}'))
     C.Core(PORT, TOKEN).post('/v1/x', {})
-    assert o.reqs[0].deadline is not None
+    assert C.TIMEOUT_S == 10
+    assert o.reqs[0].deadline == 100.0 + 10
+
+    class _Drip(io.RawIOBase):
+        """A body that arrives one byte per 4 s of the fake clock, and never ends."""
+        def readable(self):
+            return True
+
+        def readinto(self, buf):
+            clock[0] += 4.0
+            buf[0:1] = b'x'
+            return 1
+
+    class _Sock:
+        def settimeout(self, _t):
+            pass
+
+    class _Stalled(_Resp):
+        def read(self, n):
+            reader = C._DeadlineReader(_Drip(), _Sock(), 100.0 + C.TIMEOUT_S, clock=lambda: clock[0])
+            return io.BufferedReader(reader).read(n)
+
+    clock[0] = 100.0
+    serve(_Stalled())
+    with pytest.raises(C.CoreError) as ei:
+        C.Core(PORT, TOKEN).post('/v1/x', {})
+    assert (ei.value.status, ei.value.code) == (0, 'network')
+    assert ei.value.detail == {'why': 'TimeoutError', 'answered': True}
+    assert 100.0 + C.TIMEOUT_S <= clock[0] < 100.0 + C.TIMEOUT_S + 4.0    # stopped at the deadline, not after

@@ -55,14 +55,26 @@ class _Resp:
     def __init__(self, body=b'null', lines=(), read_exc=None, headers=None):
         self.body, self.lines, self.read_exc = body, list(lines), read_exc
         self.headers = _Headers(**(headers or {}))
+        self._wire, self._buf = None, b''
 
-    def read(self):
+    def read(self, *_a):
         if self.read_exc is not None:
             raise self.read_exc
         return self.body
 
     def __iter__(self):
         return iter(self.lines)
+
+    def readline(self, limit=-1):
+        if self._wire is None:
+            self._wire = iter(self.lines)
+        if not self._buf:
+            self._buf = next(self._wire, b'')
+        cut = self._buf.find(b'\n') + 1 or len(self._buf)
+        if limit >= 0:
+            cut = min(cut, limit)
+        out, self._buf = self._buf[:cut], self._buf[cut:]
+        return out
 
     def __enter__(self):
         return self
@@ -93,6 +105,7 @@ def wire(monkeypatch):
     def make(*answers):
         o = _Opener(*answers)
         monkeypatch.setattr(C, '_OPENER', o)
+        monkeypatch.setattr(C, '_DEADLINE_OPENER', o)
         return o
     return make
 

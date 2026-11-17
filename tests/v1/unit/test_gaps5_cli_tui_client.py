@@ -75,7 +75,7 @@ class _Answer:
         self.read_clock = read_clock
         self.entered = self.exited = False
 
-    def read(self):
+    def read(self, *_a):
         if self.read_clock is not None:
             self.read_clock[0][0] = self.read_clock[1]
         return self.body
