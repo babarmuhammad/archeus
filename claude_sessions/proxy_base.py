@@ -255,7 +255,7 @@ class Daemon:
             self.clear_lock()
             return True, 'no %s recorded' % self.label
         if data.get('claim'):       # the pid is the caller spawning the daemon, never the daemon
-            if time.time() - _started_at(data) < READY_TIMEOUT:
+            if time.time() - _started_at(data) < READY_TIMEOUT or pid_alive(pid) is True:
                 return False, '%s is still starting' % self.label
             self.clear_lock()
             return True, 'no %s recorded' % self.label

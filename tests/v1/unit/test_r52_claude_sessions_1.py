@@ -11,6 +11,7 @@ import io
 import json
 import os
 from email.message import Message
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -105,6 +106,28 @@ def test_a_relative_config_dir_from_the_environment_resolves_against_the_cwd(mon
     got = _c.get_config_dir()
     assert os.path.isabs(got)
     assert got == os.path.abspath('acct-rel')
+
+
+def test_stop_keeps_a_future_claim_whose_pid_is_alive(monkeypatch):
+    d = proxy_base.Daemon('failover-r52', '--failover-serve')
+    path = _lock_path(d.name)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'pid': 4242, 'port': PORT, 'started': time.time() + 3600, 'claim': True}, f)
+    monkeypatch.setattr(proxy_base, 'pid_alive', lambda pid: True)
+    ok, msg = d.stop()
+    assert ok is False and 'still starting' in msg
+    assert os.path.exists(path)
+
+
+def test_stop_keeps_an_old_claim_whose_pid_is_alive(monkeypatch):
+    d = proxy_base.Daemon('failover-r52', '--failover-serve')
+    path = _lock_path(d.name)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'pid': 4242, 'port': PORT, 'started': time.time() - 3600, 'claim': True}, f)
+    monkeypatch.setattr(proxy_base, 'pid_alive', lambda pid: True)
+    ok, _msg = d.stop()
+    assert ok is False
+    assert os.path.exists(path)
 
 
 def test_a_lock_file_holding_a_json_list_reads_as_no_lock(tmp_path):
