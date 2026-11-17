@@ -130,10 +130,6 @@ def test_by_model_survives_a_usage_row_whose_route_decision_is_missing(monkeypat
     assert groups[0]['tokens'] == 3
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F3 missing row: authorization.ineligible (authorization.py:628) calls .entity on "
-    "rows.get() with no None check, so an approval whose mission row is gone raises "
-    "AttributeError"))
 def test_ineligible_names_an_approval_whose_mission_is_missing(monkeypatch):
     approval = SimpleNamespace(id='ap1', expires_at='2099-01-01T00:00:00.000Z', kind='plan',
                                mission_id='gone', plan_id='p1')

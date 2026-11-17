@@ -625,7 +625,10 @@ def ineligible(conn, a, *, now, approve=True):
     from .commands import active_plan
     if a.expires_at <= now:
         return 'expired', 'expired at %s' % a.expires_at
-    mission = rows.get(conn, entities.Mission, a.mission_id).entity
+    got = rows.get(conn, entities.Mission, a.mission_id)
+    if got is None:
+        return 'not_awaiting', 'mission %s is missing' % a.mission_id
+    mission = got.entity
     if a.kind == 'start':
         return None if mission.state == 'CREATED' else (
             'not_awaiting', 'mission %s is %s' % (mission.id, mission.state))
