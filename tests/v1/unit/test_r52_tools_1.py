@@ -108,9 +108,6 @@ def _wheel(path, html, extra):
     return str(path)
 
 
-@pytest.mark.xfail(strict=True, reason='tools/check_wheel.py:21 REFS matches double-quoted '
-                   'attributes only, so a valid single-quoted script reference is not found '
-                   'and the wheel is refused with "references no script"')
 def test_a_single_quoted_asset_reference_is_checked_like_a_double_quoted_one(tmp_path):
     html = "<script type='module' src='/assets/app.js'></script>"
     path = _wheel(tmp_path / 'ok.whl', html,

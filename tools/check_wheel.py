@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 
 STATIC = 'archeus/api/static/'
-REFS = re.compile(r'(?:src|href)="/assets/([^"]+)"')
+REFS = re.compile(r'''(?:src|href)=["']/assets/([^"']+)["']''')
 
 RUN = r'''
 import json, os, shutil, socket, sys, tempfile, urllib.request
