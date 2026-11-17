@@ -20,9 +20,6 @@ def test_qwen2213_f1_a_task_failure_class_typo_is_refused():
                       failure_class='credetial')
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:1101 Execution.pressure is not checked for '
-                   'finiteness, unlike its siblings; nan >= threshold is False, so a NaN pressure '
-                   'never hands an execution off')
 def test_qwen2213_f3_a_nan_execution_pressure_is_refused():
     with pytest.raises(ValueError):
         entities.Execution(id=ids.new_id('execution'), task_id=ids.new_id('task'),
