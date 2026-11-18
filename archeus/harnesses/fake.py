@@ -89,6 +89,7 @@ class FakeHarness:
                             pins=spec.opt_pins)
 
     def start(self, spec):
+        base.check_spawnable(spec)
         steps = list(spec.task_contract.get('fake_scenario', ()))
         if spec.task_contract.get('continuation'):
             # a continuation after a hand-off (p12-design-gate D18): a step marked

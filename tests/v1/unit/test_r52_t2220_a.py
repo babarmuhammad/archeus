@@ -64,8 +64,6 @@ def test_r52_t2220_a_failed_rollback_does_not_pool_the_connection(tmp_path):
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F1: the claude_code adapter writes '
-                   'res/settings.json in argv() before base.spawn raises AlreadySpawned')
 def test_r52_t2220_a_refused_claude_start_writes_no_config(tmp_path):
     spec = base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='p',
                               workdir=str(tmp_path), task_contract={})
