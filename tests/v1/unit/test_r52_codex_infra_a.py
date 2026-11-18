@@ -6,8 +6,6 @@ and checks the thread exits and closes its connection."""
 
 import threading
 
-import pytest
-
 from archeus.infra.db import connection, migrate, writer
 
 WAIT = 5
@@ -25,8 +23,6 @@ class _Tracked:
         self._conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason='writer.py Writer.close: the stop marker is dropped on '
-                   'queue.Full (~:425) and the worker loop (~:441) blocks on an empty queue')
 def test_close_over_a_full_queue_still_lets_the_writer_thread_exit(tmp_path):
     closed = threading.Event()
 
