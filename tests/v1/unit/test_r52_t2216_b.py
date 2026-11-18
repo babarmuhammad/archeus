@@ -71,8 +71,6 @@ def test_f7_an_edit_that_differs_only_in_invalid_utf8_changes_the_digest(monkeyp
     assert before is None or before != after
 
 
-@pytest.mark.xfail(strict=True, reason='F7 archeus/node/local.py:1173-1175 joins names with a '
-                   'newline for --stdin-paths, so x\\ny is split into two operands')
 def test_f7_a_newline_in_an_untracked_name_is_hashed_as_one_path(monkeypatch, tmp_path):
     outputs = {'rev-parse': b'abc123\n', 'diff': b'', 'ls-files': b'x\0x\ny\0y\0'}
     contents = {'x': b'one', 'y': b'two', 'x\ny': b'first'}
