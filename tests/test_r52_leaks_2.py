@@ -102,7 +102,6 @@ def test_once_closes_the_upstream_response_on_success(monkeypatch):
     assert resp.closes == 1
 
 
-@pytest.mark.xfail(strict=True, reason="gateway.py:538 and :542-552: _once answers a 502 on an HTTPError from urlopen and never closes its fp (the upstream response)")
 def test_once_closes_the_upstream_error_response(monkeypatch):
     resp = _Resp()
     err = _http_error(resp)

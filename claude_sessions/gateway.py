@@ -37,6 +37,7 @@ upstream chunk, not just until the first byte.
 import json
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -535,7 +536,11 @@ class _Handler(BaseHTTPRequestHandler):
         key = (prof or {}).get('gateway_target_api_key') or ''
         if key:
             req.add_header('Authorization', 'Bearer ' + key)
-        return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
+        try:
+            return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
+        except urllib.error.HTTPError as e:
+            e.close()
+            raise
 
     def _once(self, body, prof):
         try:
