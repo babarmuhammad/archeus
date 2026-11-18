@@ -54,13 +54,18 @@ MUTATIONS = [
      "if digits.isascii() and digits.isdigit() and len(digits) <= 12:",
      "if digits.isdigit() and len(digits) <= 12:")],
      ['tests/test_r52_codex_2.py::test_a_content_length_of_superscript_two_is_refused_403']),
-    ('M05', 'a rooted glob with a wildcard before `..` is judged under its base', [(CAN,
-     r"""                if rooted:
-                    raise ValueError('a rooted glob with a wildcard before `..`')
+    ('M05', 'a rooted or `**` glob with a wildcard before `..` is judged under its base', [(CAN,
+     r"""                if rooted or '**' in parts[i]:
+                    raise ValueError('a glob with a wildcard that cannot be folded before `..`')
 """,
      "")],
      ['tests/v1/unit/test_r52_codex_1.py::test_a_rooted_glob_with_a_wildcard_before_dotdot_is_unclassified',
-      'tests/v1/unit/test_r52_codex_1.py::test_a_glob_with_a_wildcard_before_dotdot_is_not_judged_under_the_name_it_drops_to']),
+      'tests/v1/unit/test_r52_codex_1.py::test_a_double_star_before_dotdot_is_unclassified']),
+    ('M23', 'a wildcard before `..` is not folded against it', [(CAN,
+     "                return os.path.join(base, posixpath.normpath('/'.join(parts)))\n",
+     "                return base\n")],
+     ['tests/v1/unit/test_r52_codex_1.py::test_a_glob_that_climbs_out_after_a_wildcard_is_not_judged_inside',
+      'tests/v1/unit/test_r52_codex_1.py::test_a_glob_that_folds_inside_the_base_keeps_its_folded_target']),
     ('M06', 'git branch --set-upstream-to=X with no name reads instead of writing', [(CAN,
      "if _branch_long(rest, _BRANCH_WRITE) or any(",
      "if any(a in _BRANCH_WRITE for a in rest) or any(")],
