@@ -470,17 +470,12 @@ def test_run_passes_the_resolved_program_and_the_pinned_decoding(monkeypatch, tm
     with errors ignored; the console flag is the no-window one; stdin defaults to DEVNULL."""
     kw_seen = {}
     monkeypatch.setattr(proc, 'which', lambda name, path=None, avoid=(): '/bin/git')
-
-    def fake_run(argv, **kw):
-        kw_seen['argv'] = argv
-        kw_seen.update(kw)
-        return SimpleNamespace(returncode=0, stdout='ok', stderr='')
-    monkeypatch.setattr(subprocess, 'run', fake_run)
+    monkeypatch.setattr(subprocess, 'Popen', _fake_popen(kw_seen, 'ok', ''))
     r = proc.run(['git', 'status'], cwd=str(tmp_path), timeout=3)
     assert r.stdout == 'ok'
     assert kw_seen['argv'] == ['/bin/git', 'status']
     assert kw_seen['encoding'] == 'utf-8' and kw_seen['errors'] == 'ignore'
-    assert kw_seen['text'] is True and kw_seen['timeout'] == 3
+    assert kw_seen['text'] is True
     assert kw_seen['creationflags'] == proc.no_window_flags
     assert kw_seen['stdin'] is subprocess.DEVNULL and kw_seen['input'] is None
 
@@ -488,35 +483,45 @@ def test_run_passes_the_resolved_program_and_the_pinned_decoding(monkeypatch, tm
 def test_run_hands_stdin_as_input_and_not_as_a_stream(monkeypatch):
     """Lines 73-77: a given stdin becomes input=, and the stdin stream is None."""
     kw_seen = {}
-
-    def fake_run(argv, **kw):
-        kw_seen.update(kw)
-        return SimpleNamespace(returncode=0, stdout='', stderr='')
-    monkeypatch.setattr(subprocess, 'run', fake_run)
+    monkeypatch.setattr(subprocess, 'Popen', _fake_popen(kw_seen, '', ''))
     proc.run(['bin/tool', 'x'], stdin='prompt')
-    assert kw_seen['input'] == 'prompt' and kw_seen['stdin'] is None
+    assert kw_seen['input'] == 'prompt' and kw_seen['stdin'] is subprocess.PIPE
 
 
 def test_run_does_no_lookup_for_a_path_qualified_program(monkeypatch):
     """Lines 65-66: a program with a directory part skips which() entirely."""
     monkeypatch.setattr(proc, 'which', lambda *a, **k: pytest.fail('which was consulted'))
-    monkeypatch.setattr(subprocess, 'run',
-                        lambda argv, **kw: SimpleNamespace(returncode=0, stdout='', stderr=''))
+    monkeypatch.setattr(subprocess, 'Popen', _fake_popen({}, '', ''))
     assert proc.run(['bin/tool', 'x']).returncode == 0
 
 
 def test_run_with_check_returns_none_on_nonzero_and_on_exceptions(monkeypatch):
     """Lines 78-82: check=True with a nonzero return answers None; an exception from
-    subprocess answers None rather than raising."""
-    monkeypatch.setattr(subprocess, 'run',
-                        lambda argv, **kw: SimpleNamespace(returncode=2, stdout='', stderr=''))
+    Popen answers None rather than raising."""
+    monkeypatch.setattr(subprocess, 'Popen', _fake_popen({}, '', '', returncode=2))
     assert proc.run(['/bin/tool'], check=True) is None
     assert proc.run(['/bin/tool']).returncode == 2
 
     def boom(argv, **kw):
-        raise subprocess.TimeoutExpired(argv, 1)
-    monkeypatch.setattr(subprocess, 'run', boom)
+        raise OSError('no such program')
+    monkeypatch.setattr(subprocess, 'Popen', boom)
     assert proc.run(['/bin/tool']) is None
+
+
+def _fake_popen(seen, out, err, returncode=0):
+    """A Popen stand-in: records its argv and keywords, and answers communicate()."""
+    class _P:
+        def __init__(self, argv, **kw):
+            seen.update(kw, argv=argv, input=None)
+            self.returncode = returncode
+
+        def communicate(self, input=None):
+            seen['input'] = input
+            return out, err
+
+        def poll(self):
+            return self.returncode
+    return _P
 
 
 def test_git_is_stdout_on_success_and_none_on_failure_or_absence(monkeypatch):

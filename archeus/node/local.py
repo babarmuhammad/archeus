@@ -951,7 +951,7 @@ class LocalNode:
     def registry():
         """Every registry line, oldest first (lines that are not JSON objects skipped)."""
         try:
-            with open(processes_registry(), encoding='utf-8') as f:
+            with open(processes_registry(), encoding='utf-8', errors='replace') as f:  # a torn byte must not hide the other lines
                 raw = f.read().splitlines()
         except FileNotFoundError:
             return []
