@@ -51,9 +51,6 @@ def test_r52_t2220_a_busy_begin_leaves_the_pool_usable(tmp_path):
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F2: a failed ROLLBACK leaves an open '
-                   'transaction, and read() pools that connection, so every later read '
-                   'fails at BEGIN')
 def test_r52_t2220_a_failed_rollback_does_not_pool_the_connection(tmp_path):
     db = Database.open(str(tmp_path / 'core.db'))
     try:
@@ -62,7 +59,7 @@ def test_r52_t2220_a_failed_rollback_does_not_pool_the_connection(tmp_path):
             with db.read() as c:
                 c.execute('SELECT 1').fetchone()
         with db.read() as c:
-            assert c.execute('SELECT 1').fetchone() == (1,)
+            assert c.execute('SELECT 1').fetchone()[0] == 1
     finally:
         db.close()
 

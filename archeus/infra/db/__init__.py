@@ -66,14 +66,16 @@ class Database:
         except queue.Empty:
             conn = connection.connect(self.path, readonly=True)
             conn.homes_cache = self.homes_cache
+        clean = False
         try:
             conn.execute('BEGIN')
             try:
                 yield conn
             finally:
                 conn.execute('ROLLBACK')        # read-only: ending the snapshot
+                clean = True
         finally:
-            if self._closed:
+            if self._closed or not clean:
                 conn.close()
             else:
                 self._idle.put(conn)
