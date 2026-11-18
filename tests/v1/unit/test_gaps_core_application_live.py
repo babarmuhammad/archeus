@@ -383,8 +383,8 @@ def test_transitions_reads_only_that_executions_own_state_changes_in_the_order_w
     w.moved(eid, to='HANDING_OFF', reason='the real asking')
     w.moved(sibling, to='HANDING_OFF', reason='another executions asking')   # another subject_id
     w.moved(eid, to='HANDING_OFF', reason='not a state change', type_='execution.hook')
-    # a record of another kind that carries this very id as its subject
-    w.moved(eid, to='HANDING_OFF', reason='not about an execution', subject='task',
+    # a record of another kind, about this execution's task (a valid task id, so it can be written)
+    w.moved(tid, to='HANDING_OFF', reason='not about an execution', subject='task',
             type_='task.state_changed')
     w.misfiled(eid, reason='filed under the wrong subject kind')                # a corrupt record
     assert w.transitions(eid) == [('RUNNING', 'RUNNING', 'its process exists'),
