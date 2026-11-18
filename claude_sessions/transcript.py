@@ -56,11 +56,10 @@ def _message(obj):
                     texts.append(t)
     elif isinstance(content, str) and content.strip():
         texts.append(content.strip())
+    # light noise filter per block: a leading reminder must not take the prompt down with it
+    texts = [t for t in texts if not t.startswith(('<', 'Caveat:'))]
     text = '\n'.join(texts)
     if not text:
-        return None
-    # light noise filter — keep real conversation, drop harness chatter
-    if text.startswith('<') or text.startswith('Caveat:'):
         return None
     return {'role': role, 'text': text, 'ts': obj.get('timestamp', '')}
 
@@ -72,6 +71,7 @@ def page(jsonl_path, offset=0, limit=400):
     used to be serialised into a single response. `next_offset` counts LINES
     consumed, so the caller never has to guess how many the filtering dropped.
     """
+    limit = max(1, limit)
     lines = 0
     out, more = [], False
     for obj in _t.iter_json(jsonl_path, offset=offset):

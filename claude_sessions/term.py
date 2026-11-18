@@ -34,9 +34,14 @@ __all__ = ['kbhit', 'getch', 'key_event', 'enable_vt', 'clear', 'BACKEND']
 
 # ── raw byte access ──────────────────────────────────────────
 
+_eof = False   # stdin closed: select keeps reporting it readable, so it must not count as a key
+
+
 def kbhit():
     if msvcrt is not None:
         return msvcrt.kbhit()
+    if _eof:
+        return False
     try:
         return bool(select.select([sys.stdin], [], [], 0)[0])
     except Exception:
@@ -45,9 +50,13 @@ def kbhit():
 
 def getch():
     """One raw byte, as bytes."""
+    global _eof
     if msvcrt is not None:
         return msvcrt.getch()
-    return os.read(sys.stdin.fileno(), 1)
+    b = os.read(sys.stdin.fileno(), 1)
+    if not b:
+        _eof = True
+    return b
 
 
 _DBCS = (932, 936, 949, 950)
@@ -105,6 +114,12 @@ def _decode_windows():
     if key == 9:  return ('tab',)
     if 32 <= key <= 126:
         return ('char', chr(key))
+    if key >= 0xc0 and _console_cp() == 65001:
+        need = 1 if key < 0xe0 else (2 if key < 0xf0 else 3)
+        try:
+            return ('char', (raw + b''.join(getch() for _ in range(need))).decode('utf-8'))
+        except UnicodeDecodeError:
+            return None
     if key > 127:
         ch = _console_char(raw)
         if ch is None and _console_cp() in _DBCS:
