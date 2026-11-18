@@ -797,8 +797,8 @@ def test_spawn_hands_the_backend_it_was_built_with(monkeypatch, win32):
     ('create_job', 2185), ('job_facts', 2212), ('job_active_processes', 2221),
     ('assign_job', 2231), ('close_job', 2243), ('close_handle', 2248),
     ('job_handles_of', 2280), ('_handle_flags', 2317), ('token', 2358),
-    ('read_identity', 2376), ('_token_buffer', 2437), ('capability_grants', 2449),
-    ('open_inherited', 2511), ('launch', 2521), ('spawn', 2525),
+    ('read_identity', 2376), ('_token_buffer', 2433), ('capability_grants', 2446),
+    ('open_inherited', 2508), ('launch', 2518), ('spawn', 2522),
 ])
 def test_the_branches_quoted_here_are_where_this_file_says_they_are(method, line):
     assert _definition_line(method) == line
