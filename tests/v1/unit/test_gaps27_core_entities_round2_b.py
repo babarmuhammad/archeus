@@ -18,9 +18,8 @@ Message.text, because the house rule is no validation for caller-bug-only inputs
 Status key: OPEN = strict xfail, the source defect is still there, owner decision
 pending; pass = a passing pin of correct behaviour.
 
-Open (strict xfail, owner decision pending):
-  OPEN  entities.py:736         Mission.priority: no int check (docs: "integer");
-                                'high' and 1.5 accepted
+Fixed (pass):
+  fixed entities.py:736         Mission.priority refuses a non-int (5f211c9b; the mark is gone)
   fixed entities.py:259/287/713  Workspace.name, Project.name, Mission.title refuse ESC,
                                 CR and LF (owner round 51, decision 1; the mark is gone)
 
@@ -137,11 +136,6 @@ def test_a_mission_success_criteria_that_is_not_a_list_is_refused_as_a_value_err
         _mission(success_criteria=5)
 
 
-# ── open: owner decision pending ────────────────────────────────────────────
-
-@pytest.mark.xfail(strict=True, reason='entities.py:736 — OPEN, owner decision pending: '
-                   'Mission.priority has no int check (docs say "integer"); a str or a float '
-                   'is accepted')
 @pytest.mark.parametrize('bad', ['high', 1.5], ids=['str', 'float'])
 def test_a_mission_priority_is_an_integer(bad):
     with pytest.raises(ValueError):
