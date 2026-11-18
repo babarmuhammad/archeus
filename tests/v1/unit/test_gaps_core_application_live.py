@@ -130,7 +130,7 @@ class World:
         self.do(cmd, actor=self.system)
         return eid
 
-    def misfiled(self, eid, *, reason='a state change filed under another kind'):
+    def misfiled(self, eid, *, reason='a state change filed under another kind', type_=None):
         """A row the log should never have held: an `execution.state_changed`
         payload filed under a *task* subject. `Tx.append` stores what a command
         hands it (only `new_event` checks the kind against the type), and reading
@@ -143,7 +143,7 @@ class World:
                 'INSERT INTO events (id, type, at, actor_kind, actor_id, cause_chain, '
                 'subject_kind, subject_id, workspace_id, project_id, visibility, payload) '
                 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                (ev.id, ev.type, ev.at, ev.actor.kind, ev.actor.id, '[]', 'task', eid,
+                (ev.id, type_ or ev.type, ev.at, ev.actor.kind, ev.actor.id, '[]', 'task', eid,
                  ev.workspace, ev.project, ev.visibility, json.dumps(ev.payload)))
         self.do(cmd)
 
@@ -384,8 +384,7 @@ def test_transitions_reads_only_that_executions_own_state_changes_in_the_order_w
     w.moved(sibling, to='HANDING_OFF', reason='another executions asking')   # another subject_id
     w.moved(eid, to='HANDING_OFF', reason='not a state change', type_='execution.hook')
     # a record of another kind that carries this very id as its subject
-    w.moved(eid, to='HANDING_OFF', reason='not about an execution', subject='task',
-            type_='task.state_changed')
+    w.misfiled(eid, reason='not about an execution', type_='task.state_changed')
     w.misfiled(eid, reason='filed under the wrong subject kind')                # a corrupt record
     assert w.transitions(eid) == [('RUNNING', 'RUNNING', 'its process exists'),
                                   ('RUNNING', 'HANDING_OFF', 'the real asking')]
