@@ -77,10 +77,7 @@ def test_f6_the_provider_token_count_survives_a_non_mapping_entry():
     assert _provider_tokens({'qwen-x': 0}) == 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'F5: transcript.page(limit=0) returns next_offset == offset, so a caller that '
-    'follows next_offset re-reads the same empty window forever'))
-def test_f5_a_zero_limit_page_still_moves_the_offset(tmp_path):
+def test_a_zero_limit_page_still_moves_the_offset(tmp_path):
     from claude_sessions.transcript import page
     p = tmp_path / 's.jsonl'
     _write(p, [{'role': 'user', 'content': 'hello there'}])

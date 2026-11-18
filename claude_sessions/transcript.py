@@ -71,6 +71,7 @@ def page(jsonl_path, offset=0, limit=400):
     used to be serialised into a single response. `next_offset` counts LINES
     consumed, so the caller never has to guess how many the filtering dropped.
     """
+    limit = max(1, limit)
     lines = 0
     out, more = [], False
     for obj in _t.iter_json(jsonl_path, offset=offset):
