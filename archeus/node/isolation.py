@@ -2395,8 +2395,6 @@ if WINDOWS:
 
         def _token_groups(self, tok, cls):
             buf, got = self._token_buffer(tok, cls)
-            if buf is None:
-                return []
             n = C.cast(buf, C.POINTER(W.DWORD))[0]
             wide = C.sizeof(C.c_void_p) == 8
             # TOKEN_GROUPS/_CAPABILITIES: a DWORD count, then the SID_AND_ATTRIBUTES[]
@@ -2415,19 +2413,15 @@ if WINDOWS:
 
         def _token_flag(self, tok, cls):
             buf, _ = self._token_buffer(tok, cls)
-            return None if buf is None else C.cast(buf, C.POINTER(W.DWORD))[0]
+            return C.cast(buf, C.POINTER(W.DWORD))[0]
 
         def _token_sid(self, tok, cls):
             buf, _ = self._token_buffer(tok, cls)
-            if buf is None:
-                return None
             psid = C.cast(buf, C.POINTER(C.c_void_p))[0]
             return _sid_str(psid) if psid else None
 
         def _token_integrity(self, tok):
             buf, _ = self._token_buffer(tok, TOKEN_INTEGRITY_LEVEL)
-            if buf is None:
-                return None
             psid = C.cast(buf, C.POINTER(C.c_void_p))[0]
             if not psid:
                 return None
