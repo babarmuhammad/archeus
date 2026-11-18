@@ -450,7 +450,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     extra = read_extra_paths(proj_folder)
     if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
+        env['PATH'] = os.pathsep.join(list(extra) + [env.get('PATH', '')])
     if prov_env:
         env.update(prov_env)
 

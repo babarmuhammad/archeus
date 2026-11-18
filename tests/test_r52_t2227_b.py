@@ -51,7 +51,6 @@ def test_scheduled_loop_prompt_carries_headless_mark(monkeypatch, tmp_path):
     assert sessions.HEADLESS_MARK in kw['stdin']
 
 
-@pytest.mark.xfail(strict=True, reason="F8: build_exec_launch joins extra PATH dirs with ';' on every platform")
 def test_extra_path_dirs_join_with_the_platform_separator(monkeypatch, tmp_path):
     monkeypatch.setattr(os, 'pathsep', ':')
     monkeypatch.setenv('PATH', '/usr/bin')
