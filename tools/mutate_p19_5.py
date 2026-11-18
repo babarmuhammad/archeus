@@ -984,7 +984,7 @@ MUTATIONS = [
      "export const deserves = (e: Ended) => e.state === 'ENDED_OK' &&", "export const deserves = (e: Ended) => !!e.state &&")],
      [TOAST_TS]),
     ('N236', 'a toast though the row is on screen', [(APP,
-     "  if (h.startsWith(`#/o/mission/${mission}`) || h.startsWith(`#/o/execution/${execution}`)) return true;",
+     "  if (h.startsWith(objectHref('mission', mission)) || h.startsWith(objectHref('execution', execution))) return true;",
      "  if (h) return false;")],
      [TOAST_LONG]),
     ('N237', 'an end heard again is toasted again', [(TOAST,
