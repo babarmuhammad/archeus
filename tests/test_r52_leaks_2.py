@@ -124,7 +124,6 @@ def test_stream_closes_the_upstream_response_on_success(monkeypatch):
     assert resp.closes == 1
 
 
-@pytest.mark.xfail(strict=True, reason="gateway.py:552-594: the response is opened at :552 but the try/finally that closes it starts at :594, so a failed send_response/end_headers leaves it open")
 def test_stream_closes_the_upstream_response_when_the_client_is_gone(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
     monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)

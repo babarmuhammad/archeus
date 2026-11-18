@@ -558,11 +558,15 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/event-stream')
-        self.send_header('Cache-Control', 'no-cache')
-        self.send_header('Connection', 'close')
-        self.end_headers()
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+        except BaseException:
+            resp.close()
+            raise
 
         # ONE writer: the ping thread and the relay loop share this socket, and
         # an interleaved write lands inside another frame.
