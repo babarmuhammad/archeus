@@ -261,6 +261,13 @@ def _core_args(args):
 
 def core(*, open_browser=False, remote_hosts=()):
     from ..infra import discovery
+    from ..core import runtime
+    from ..api import auth
+    try:
+        hosts = [auth.remote_host(h) for h in remote_hosts]
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     if open_browser:
         state, info = discovery.discover()
         if state == 'running':          # ask the running Core instead of starting one
@@ -271,13 +278,6 @@ def core(*, open_browser=False, remote_hosts=()):
             webbrowser.open(url)
             print('opened Archeus on http://127.0.0.1:%d' % info['port'])
             return 0
-    from ..core import runtime
-    from ..api import auth
-    try:
-        hosts = [auth.remote_host(h) for h in remote_hosts]
-    except ValueError as e:
-        print(str(e), file=sys.stderr)
-        return 2
     return runtime.run(port=runtime.DEFAULT_PORT, open_browser=open_browser, remote_hosts=hosts)
 
 

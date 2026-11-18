@@ -43,7 +43,6 @@ def test_F1_b_an_unreadable_discovery_file_is_not_called_not_running(monkeypatch
     assert 'not running' not in capsys.readouterr().err
 
 
-@pytest.mark.xfail(strict=True, reason='core --open returns 0 and opens the browser before --remote-host is validated')
 def test_F2_a_malformed_remote_host_is_refused_before_the_browser_opens(monkeypatch):
     with pytest.raises(ValueError):
         auth.remote_host(BAD_HOST)
