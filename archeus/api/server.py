@@ -362,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
     def run(self, fn, kwargs, *, actor_id=None, keyed=True):
         actor = Ref('user_device', actor_id or self.principal['principal_id'])
         key = self.body.get('idempotency_key') if keyed else None
+        if key is not None:
+            key = '%s:%s' % (actor.id, key)     # the writer's key table is global
         fut = self.api.db.writer.submit(fn, dict(kwargs, actor=actor), idempotency_key=key)
         out = fut.result(self.api.command_timeout)
         self.replayed, self.proven = fut.replayed, fut.proven
