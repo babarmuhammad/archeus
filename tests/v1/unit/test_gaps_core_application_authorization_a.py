@@ -121,7 +121,7 @@ def _tamper(tx, *, pid, actor):
     body['summary'] = 'tampered by the test'
     tx.execute('UPDATE plans SET body = ? WHERE id = ?',
                (json.dumps(body, sort_keys=True), pid))
-    tx.append(new_event('mission.updated', Ref('mission', 'm'), actor, payload={},
+    tx.append(new_event('mission.updated', Ref('mission', ids.new_id('mission')), actor, payload={},
                         workspace=ids.GLOBAL_WORKSPACE))
 
 
