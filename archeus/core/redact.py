@@ -36,6 +36,7 @@ _PARTS = (
     r'(?:%s)_[A-Za-z0-9_\-]{8,}' % '|'.join(TOKEN_PREFIXES.values()),
     r'sk-[A-Za-z0-9_\-]{8,}', r'(?i:sk-ant)-[A-Za-z0-9_\-]{8,}',
     r'(?:gsk|sk_live|sk_test|rk_live|npm)_[A-Za-z0-9]{16,}',
+    r'(?:hf|dckr_pat|dop_v1|shpat|sbp)_[A-Za-z0-9]{8,}',
     r'gh[pousr]_[A-Za-z0-9]{8,}', r'github_pat_[A-Za-z0-9_]{8,}', r'glpat-[A-Za-z0-9_\-]{12,}',
     r'(?:AKIA|ASIA)[0-9A-Z]{12,}', r'AIza[0-9A-Za-z_\-]{30,}', r'xox[abprs]-[A-Za-z0-9\-]{8,}',
     r'(?i:bearer)\s+[A-Za-z0-9._~+/=\-]{8,}',
@@ -67,14 +68,14 @@ _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
 # (first character, second character, the rest of the name, the value)
 _KEYED = (
-    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd))' + _SEP, _VALUE),
+    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd|phrase))' + _SEP, _VALUE),
     ('[Pp]', '[Rr]', r'(?i:ivate)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[Tt]', '[Oo]', r'(?i:ken)' + _SEP, _VALUE),
     ('[Ss]', '[Ee]', r'(?i:cret)(?:[_\-]?(?i:key))?' + _SEP, _VALUE),
     ('[Aa]', '[Pp]', r'(?i:i)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[Aa]', '[Cc]', r'(?i:cess)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[_.\\-]', '[Pp]', r'(?i:ass|wd)' + _SEP, _VALUE),
-    ('-', '-', r'(?<!\S--)[A-Za-z0-9\-]*?(?i:pass(?:word|wd)?|token|secret|api-?key)[ \t]+', _VALUE),
+    ('-', '-', r'(?<!\S--)[A-Za-z0-9\-]*?(?i:pass(?:word|wd|phrase)?|token|secret|api-?key)[ \t]+', _VALUE),
     ('[Aa]', '[Uu]', r'(?i:thorization)' + _HEADER, _HEADER_VALUE),
     ('[Cc]', '[Oo]', r'(?i:okie)' + _HEADER, _HEADER_VALUE),
     # a URL query's `key` only: a bare key is a field name in JSON and task data

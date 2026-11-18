@@ -13,16 +13,12 @@ from archeus.core import redact
 S = 'Qx9Lm2Pz' + '7Rt4Vb8Nw3Kd'
 
 
-@pytest.mark.xfail(strict=True, reason='redact._KEYED names no passphrase, so a passphrase '
-                   'value is kept in plain, JSON and long-flag form')
 def test_a_passphrase_value_is_redacted_in_every_shape():
     for text in ('passphrase: ' + S, 'passphrase=' + S, '{"passphrase": "' + S + '"}',
                  '--passphrase ' + S):
         assert S not in redact.redact(text), text
 
 
-@pytest.mark.xfail(strict=True, reason='redact._PARTS lists no hf_, dckr_pat_, dop_v1_, shpat_ '
-                   'or sbp_ token prefix, so these tokens are kept')
 def test_a_vendor_token_with_an_unambiguous_prefix_is_redacted():
     for text in ('hf_' + S, 'dckr_pat_' + S, 'dop_v1_' + S.lower(), 'shpat_' + S.lower(),
                  'sbp_' + S):
