@@ -197,6 +197,13 @@ def test_corrupt_record(journal, damage):
         'e1'] == ledger.DEAD_UNVERIFIED
 
 
+def test_same_length_digest_mismatch_is_invalid_without_anchor(journal):
+    create(journal)
+    data = journal.journals()['e1'].replace(b'"pid":41', b'"pid":42')
+    assert data != journal.journals()['e1']
+    assert ledger.read_records(data, 'e1')[1] is True
+
+
 def test_completion_and_disposal(journal):
     create(journal)
     with pytest.raises(ValueError):
