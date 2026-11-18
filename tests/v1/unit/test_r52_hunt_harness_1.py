@@ -6,6 +6,8 @@ to a pass when the one-guard fix lands in its own commit.
 
 import json
 import os
+import sys
+import time
 
 import pytest
 
@@ -13,6 +15,7 @@ from archeus.core import memory_export as M
 from archeus.core.homes import Homes
 from archeus.infra.paths import processes_registry
 from archeus.node.local import LocalNode
+from claude_sessions import proc
 
 HOMES = Homes([], [], platform='win32')
 PROJECT = {'id': 'pj_1', 'name': 'Demo'}
@@ -40,3 +43,14 @@ def test_a_torn_utf8_byte_in_the_process_registry_keeps_the_other_lines(archeus_
         f.write(json.dumps(spawn, sort_keys=True).encode() + b'\n')
         f.write(b'{"op": "spawn", "note": "' + bytes([0xE2, 0x82]) + b'\n')
     assert [x['execution_id'] for x in LocalNode.unended()] == ['ex_good']
+
+
+@pytest.mark.xfail(strict=True, reason='run_capped times out only its direct child, so a '
+                   'grandchild that inherited stdout holds the read past the timeout')
+def test_run_capped_returns_at_its_timeout_when_a_grandchild_holds_stdout():
+    script = ('import subprocess, sys\n'
+              'subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"])\n'
+              'import time; time.sleep(6)\n')
+    start = time.monotonic()
+    proc.run_capped([sys.executable, '-c', script], timeout=1, max_bytes=1024)
+    assert time.monotonic() - start < 4
