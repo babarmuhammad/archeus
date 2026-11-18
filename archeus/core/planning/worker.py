@@ -134,9 +134,8 @@ class Planner:
             homes = resources.bound_homes(conn, self.db.writer.live)
             pkg = public_context(rows.get(conn, entities.ContextPackage, pkg_id).entity.to_dict(),
                                  homes)
-            lines, facts = planner.describe(conn, pkg, m)
-            own = len(m.requirements) + len(m.constraints)     # the mission's own lines stay as typed
-            lines = lines[:own] + [scrub_text(redact(x), homes) for x in lines[own:]]
+            lines, facts = planner.describe(conn, pkg, m,
+                                            scrub=lambda t: scrub_text(redact(t), homes))
             replan = _replan(conn, m, why, homes)
         c = self.calls.run(purpose='planner', source={'kind': 'mission', 'id': mission_id},
                            workspace_id=m.workspace_id, project_id=m.project_id,

@@ -28,10 +28,6 @@ def plan_rig():
         r.close()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "planning/planner.py describe cuts the world line to 400 characters before "
-    "planning/worker.py:139 scrubs it with the live homes, so a registered home that "
-    "straddles the cut keeps its readable prefix in the planner prompt"))
 def test_a_registered_home_straddling_the_400_character_cut_leaks_no_prefix(plan_rig, tmp_path,
                                                                              monkeypatch):
     home = str(tmp_path / 'Work-Claude')
