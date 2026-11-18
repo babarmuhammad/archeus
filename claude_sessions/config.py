@@ -840,6 +840,8 @@ def write_atomic(path, text, mode=None):
             raise
         with f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())    # the rename must not outlive the data it names
         if mode is None:
             try:
                 os.chmod(tmp, os.stat(path).st_mode & 0o777)

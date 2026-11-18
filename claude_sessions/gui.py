@@ -545,6 +545,12 @@ TOKEN = secrets.token_urlsafe(24)
 REQUEST_TIMEOUT_S = 30.0
 
 
+def _refuse_constant(token):
+    """json.loads takes NaN and Infinity by default, and int(Infinity) is an
+    OverflowError that the handlers do not map, so it came back as a 500."""
+    raise ValueError('non-finite number not accepted: %s' % token)
+
+
 class _Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_S
 
@@ -879,7 +885,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(413, {'error': 'body too large'})
             return
         try:
-            body = json.loads(self.rfile.read(n) or b'{}')
+            body = json.loads(self.rfile.read(n) or b'{}', parse_constant=_refuse_constant)
         except Exception:
             self._send(400, {'error': 'bad json'})
             return
@@ -1020,7 +1026,8 @@ def _api_settings(q, body):
     # api_key only overwritten when the user actually typed a new one — never
     # blanked by a settings-save round-trip that omits it because the frontend
     # never receives the raw key back to resubmit
-    save_settings(s)
+    if not save_settings(s):
+        return {'ok': False, 'error': 'settings.json could not be written; not saved'}
     # The rotation mode chip IS the switch for the StopFailure hook — a second
     # toggle for the mechanism that implements a policy is a second thing to get
     # out of step with it.

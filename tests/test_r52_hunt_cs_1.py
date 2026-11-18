@@ -1,0 +1,117 @@
+"""Strict xfail probes for the claude_sessions defect hunt (r52, cs-1).
+
+Each probe pins the behaviour a fix must produce. A probe that passes today is
+a defect that is still open, so the marker is strict: the day the fix lands
+the probe turns into a failure that says the marker must go.
+"""
+
+import http.client
+import json
+import os
+import sys
+import threading
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from harness import Sandbox  # noqa: E402
+from claude_sessions import config, gui, jsonstore  # noqa: E402
+
+#: built at runtime so the file itself carries no literal non-finite token
+_INF = 'Infi' + 'nity'
+
+
+def _serve():
+    srv = gui.make_server(0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def _post(srv, path, raw):
+    conn = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=20)
+    conn.request('POST', path, body=raw, headers={
+        'X-Archeus': gui.TOKEN, 'Content-Type': 'application/json',
+        'Host': '127.0.0.1:%d' % srv.server_address[1]})
+    resp = conn.getresponse()
+    data = resp.read()
+    conn.close()
+    try:
+        return resp.status, json.loads(data or b'{}')
+    except ValueError:
+        return resp.status, {'raw': data[:200].decode('utf-8', 'replace')}
+
+
+@pytest.fixture
+def server(monkeypatch, tmp_path):
+    Sandbox(monkeypatch, tmp_path)
+    srv = _serve()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+# ── 1. inbound non-finite numbers reach int() and come back as 500 ──
+
+def test_a_post_infinity_is_refused_not_500(server):
+    code, _ = _post(server, '/api/memory/toggles',
+                    ('{"enc": "", "budget": %s}' % _INF).encode())
+    assert 400 <= code < 500
+
+
+def test_a_hooks_label_infinity_index_is_refused_not_500(server):
+    code, _ = _post(server, '/api/hooks/label',
+                    ('{"event": "PreToolUse", "index": %s}' % _INF).encode())
+    assert 400 <= code < 500
+
+
+# ── 2. a settings save that did not reach disk is reported as saved ──
+
+def test_a_settings_save_that_fails_is_not_reported_ok(server, monkeypatch):
+    monkeypatch.setattr(config, 'write_atomic', lambda *a, **k: False)
+    code, d = _post(server, '/api/settings', b'{"ui_mode": "tui"}')
+    assert code >= 400 or d.get('ok') is False
+
+
+# ── 3. jsonstore quarantines a file another writer has just replaced ──
+
+@pytest.mark.xfail(strict=True, reason=(
+    'jsonstore.load moves the file aside after a failed decode with no check '
+    'that it is still the bytes that failed; a writer that replaces it in that '
+    'window loses the new file to .corrupt-*. Window injected in _quarantine'))
+def test_a_load_keeps_a_file_replaced_before_it_is_moved_aside(tmp_path, monkeypatch):
+    path = str(tmp_path / 'state.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('{"broken": ')
+    fresh = {'kept': True}
+
+    real_quarantine = jsonstore._quarantine
+
+    def replaced_then_quarantined(p):
+        config.write_json_atomic(p, fresh)
+        return real_quarantine(p)
+
+    monkeypatch.setattr(jsonstore, '_quarantine', replaced_then_quarantined)
+    got = jsonstore.load(path, expect=dict)
+    assert got == fresh
+
+
+# ── 4. the atomic writer never flushes the temp file to disk ──
+
+def test_a_write_atomic_fsyncs_before_rename(tmp_path, monkeypatch):
+    synced = []
+    real_fsync = os.fsync
+    monkeypatch.setattr(os, 'fsync', lambda fd: (synced.append(fd), real_fsync(fd)))
+    assert config.write_atomic(str(tmp_path / 'x.json'), '{}') is True
+    assert synced, 'no fsync before os.replace'
+
+
+# ── 5. owner decision: settings save accepts a null/wrong-typed interval ──
+
+@pytest.mark.xfail(strict=True, reason=(
+    'OWNER DECISION (see owner-question text): _api_settings stores any JSON '
+    'type for a generic key; auto_memory_interval null persists and makes '
+    'GET /api/memory/state answer 500 (int(None) in api_memory_state)'))
+def test_a_settings_refuses_a_null_auto_memory_interval(server):
+    code, _ = _post(server, '/api/settings', b'{"auto_memory_interval": null}')
+    assert 400 <= code < 500
