@@ -72,6 +72,18 @@ MUTATIONS = [
         port = dead.getsockname()[1]
 """)],
      [PROBES + 'test_tool_drift_closes_the_dead_socket_when_bind_fails']),
+    ('L07', 'a failed pinger start or translator build leaves the upstream response open', [(GW,
+     r"""        except BaseException:
+            done.set()
+            resp.close()
+            raise
+""",
+     r"""        except BaseException:
+            done.set()
+            raise
+""")],
+     ['tests/test_r52_leaks_4.py::test_stream_closes_the_upstream_response_when_the_pinger_cannot_start',
+      'tests/test_r52_leaks_4.py::test_stream_closes_the_upstream_response_when_the_translator_cannot_build']),
 ]
 
 
