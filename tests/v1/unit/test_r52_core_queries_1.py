@@ -47,7 +47,7 @@ def _device(principal='prn_1', device='dvc_1'):
 @pytest.fixture
 def devices(monkeypatch):
     rows = [_device()]
-    monkeypatch.setattr(queries.rows, 'where',
+    monkeypatch.setattr(queries.rows, 'listed',
                         lambda conn, cls, **eq: rows if cls is entities.Device else [])
     monkeypatch.setattr(authorization, 'is_paired', lambda d: True)
     return rows
@@ -126,7 +126,7 @@ def test_search_matches_a_title_whatever_the_case_of_the_needle(monkeypatch):
                                view={'id': 'msn_' + title, 'title': title, 'name': title,
                                      'state': state, 'version': 1})
     missions = [hit('Fix the Login flow'), hit('Unrelated')]
-    monkeypatch.setattr(queries.rows, 'where',
+    monkeypatch.setattr(queries.rows, 'listed',
                         lambda conn, cls: missions if cls is entities.Mission else [])
     monkeypatch.setattr(queries, 'view', lambda r: r.view)
     out = queries.search(None, 'LOGIN')
