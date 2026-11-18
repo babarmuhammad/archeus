@@ -929,8 +929,8 @@ def _git_actions(sub, rest, argv, ctx):
                        branch=branch)]
     if (sub == 'reset' and '--hard' in rest) or (sub == 'clean' and any(
             a.startswith('-') and 'f' in a for a in rest)) or (
-            sub == 'branch' and any(a == '--delete' or re.fullmatch(r'-[a-zA-Z]*[dD][a-zA-Z]*', a)
-                                    for a in rest)):
+            sub == 'branch' and (_branch_long(rest, ('--delete',)) or any(
+                re.fullmatch(r'-[a-zA-Z]*[dD][a-zA-Z]*', a) for a in rest))):
         return [Action(action_class='destructive', target='git ' + sub, argv=argv,
                        branch=branch)]
     if sub == 'branch' and _branch_writes(rest):
@@ -962,10 +962,18 @@ _BRANCH_WRITE = ('--force', '--move', '--copy', '--set-upstream-to', '--unset-up
                  '--edit-description', '--create-reflog')
 
 
+def _branch_long(rest, names):
+    """Whether a git branch long option is one of names. Git takes an unambiguous prefix of a long
+    option, and its value follows '=', so the name is matched before '=' and by prefix."""
+    return any(len(n) > 2 and any(w.startswith(n) for w in names)
+               for n in (a.split('=', 1)[0] for a in rest if a.startswith('--')))
+
+
 def _branch_writes(rest):
     """Whether a git branch call writes a ref: a force, move, copy or upstream flag, or a name
     that is not the --list pattern (a name creates the branch). A bare listing reads."""
-    if any(a in _BRANCH_WRITE or re.fullmatch(r'-[a-zA-Z]*[fmMcCu][a-zA-Z]*', a) for a in rest):
+    if _branch_long(rest, _BRANCH_WRITE) or any(
+            re.fullmatch(r'-[a-zA-Z]*[fmMcCu][a-zA-Z]*', a) for a in rest):
         return True
     return any(not a.startswith('-') for a in rest) and not any(
         a in ('-l', '--list') for a in rest)
