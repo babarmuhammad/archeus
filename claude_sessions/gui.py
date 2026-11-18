@@ -631,7 +631,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.command == 'POST':
             lengths = self.headers.get_all('Content-Length') or []
             digits = lengths[0].strip() if len(lengths) == 1 else ''
-            if digits.isdigit() and len(digits) <= 12:    # no int() on an unbounded digit run
+            if digits.isascii() and digits.isdigit() and len(digits) <= 12:    # no int() on an unbounded digit run
                 n = int(digits)
                 self._drain(min(n, MAX_DRAIN))
                 if n > MAX_DRAIN:
