@@ -895,6 +895,8 @@ def _build_ai_context(project_path, proj_folder):
                                  (['branch', '--show-current'], 'Branch'),
                                  (['log', '--oneline', '-15'], 'Recent commits')):
                 got = (_git(args, repo) or '').strip()
+                if label_ == 'Origin':
+                    got = _no_userinfo(got)
                 if got:
                     sep = '\n' if label_ == 'Recent commits' else ' '
                     parts.append(f"{label_}:{sep}{got}")
@@ -904,7 +906,7 @@ def _build_ai_context(project_path, proj_folder):
                     try:
                         with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
                             content = f.read(3000)
-                        parts.append(f"README ({readme}):\n{content}")
+                        parts.append(f"README ({readme}):\n{redact(content)}")
                         break
                     except Exception:
                         pass
@@ -946,7 +948,7 @@ def _build_ai_context(project_path, proj_folder):
             if user_msgs:
                 parts.append(f"\nSession [{label}]:")
                 for msg in user_msgs[:5]:
-                    parts.append(f"  - {msg[:150]}")
+                    parts.append(f"  - {redact(msg)[:150]}")
 
     return '\n'.join(parts)
 

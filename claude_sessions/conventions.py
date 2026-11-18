@@ -9,6 +9,8 @@ import os
 import json
 import math
 
+from archeus.core.redact import redact
+
 from . import config as _c
 from . import render
 from .memory import _tokens, tokens_estimate
@@ -221,7 +223,7 @@ def build_block():
         return ''
     lines = ["## Conventions (archeus — learned across your projects)"]
     for c in convs:
-        line = "- " + ' '.join(render.clean(c['text']).replace('<!--', '<!- -').split())
+        line = "- " + ' '.join(render.clean(redact(c['text'])).replace('<!--', '<!- -').split())
         if tokens_estimate('\n'.join(lines + [line])) > MAX_TOKENS:
             break
         lines.append(line)
