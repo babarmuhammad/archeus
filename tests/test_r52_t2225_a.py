@@ -8,6 +8,7 @@ a fixed defect into a failure that says the marker must go.
 import json
 import sys
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -60,3 +61,47 @@ def test_a_utf8_console_keeps_a_multibyte_character(monkeypatch, ch):
     term = _windows_keys(monkeypatch, feed, 65001)
     assert term.key_event() == ('char', ch)
     assert feed == []
+
+
+def test_a_non_mapping_usage_entry_does_not_crash_the_cost_estimate():
+    from claude_sessions.stats import estimate_cost
+    cost, _exact = estimate_cost({'claude-3-5-sonnet': 0})
+    assert cost == 0.0
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
+    'F6: stats._provider_tokens calls sum(mu.values()) on every usage entry, so a '
+    'non-mapping entry from the disk stats cache raises AttributeError'))
+def test_f6_the_provider_token_count_survives_a_non_mapping_entry():
+    from claude_sessions.stats import _provider_tokens
+    assert _provider_tokens({'qwen-x': 0}) == 0
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'F5: transcript.page(limit=0) returns next_offset == offset, so a caller that '
+    'follows next_offset re-reads the same empty window forever'))
+def test_f5_a_zero_limit_page_still_moves_the_offset(tmp_path):
+    from claude_sessions.transcript import page
+    p = tmp_path / 's.jsonl'
+    _write(p, [{'role': 'user', 'content': 'hello there'}])
+    assert page(str(p), 0, 0)['next_offset'] > 0
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'F1 (POSIX, injected stream): after stdin reports EOF, term.kbhit stays true, so '
+    'ui.flush_input never returns'))
+def test_f1_a_closed_stdin_is_not_a_pending_key(monkeypatch):
+    import sys
+    from claude_sessions import term
+
+    class _Stdin:
+        def fileno(self):
+            return 0
+
+    monkeypatch.setattr(sys, 'stdin', _Stdin())
+    monkeypatch.setattr(term, 'msvcrt', None)
+    monkeypatch.setattr(term, 'select', SimpleNamespace(select=lambda r, w, x, t: (r, [], [])),
+                        raising=False)
+    monkeypatch.setattr(term.os, 'read', lambda fd, n: b'')
+    assert term.getch() == b''
+    assert term.kbhit() is False

@@ -176,6 +176,9 @@ def estimate_cost(usage_by_model):
     total = 0.0
     exact = True
     for model, u in (usage_by_model or {}).items():
+        if not isinstance(u, dict):
+            exact = False
+            continue
         rates, known = _rates_for(model, table)
         if not known:
             exact = False
