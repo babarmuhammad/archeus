@@ -18,8 +18,6 @@ def db(archeus_home):
     d.close()
 
 
-@pytest.mark.xfail(strict=True, reason='resume answers a reused request id as duplicate '
-                                       'even when the model differs from the one it used')
 def test_a_resume_reusing_a_request_id_with_another_model_is_refused(x):
     s = x.session()
     x.sessions.resume(x.user, session_id=s['id'], request_id='r1')
@@ -28,8 +26,6 @@ def test_a_resume_reusing_a_request_id_with_another_model_is_refused(x):
     assert x.s(s['id']).model == 'fake-model'
 
 
-@pytest.mark.xfail(strict=True, reason='hand-off answers a reused request id with the first '
-                                       'target even when the harness differs')
 def test_b_handoff_reusing_a_request_id_for_another_harness_is_refused(x):
     s = x.session()
     first = x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
