@@ -13,8 +13,6 @@ def db(archeus_home):
     d.close()
 
 
-@pytest.mark.xfail(strict=True, reason='knowledge._selected keeps duplicate ids: the second '
-                   'pass retracts a RETRACTED item (illegal transition), the transaction rolls back')
 def test_a_selector_naming_one_id_twice_retracts_it_once(db):
     actor = Ref('system', ids.new_id('principal'))
     pid = ids.new_id('project')
