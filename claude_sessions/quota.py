@@ -209,6 +209,7 @@ def note_limit(cfgdir=None, window=True, ttl=None):
         _window_observed[key] = until
     try:
         from . import jsonstore
+        _latch = (0.0, {})          # another process may have written since our cached read
         d = dict(_latch_read())
         # a locked latch read as {}: writing now would erase the other accounts' latches
         if os.path.abspath(latch_file()) in jsonstore.unreadable:

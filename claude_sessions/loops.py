@@ -43,6 +43,7 @@ import json
 import math
 import os
 import re
+import shlex
 import sys
 import time
 import uuid
@@ -413,7 +414,7 @@ def _cron_write(loop_id, mins, argv):
         spec = ('*/%d * * * *' % mins if mins < 60 else
                 ('0 */%d * * *' % (mins // 60) if mins < 1440 else
                  '0 3 */%d * *' % (mins // 1440)))
-        lines.append('%s %s %s' % (spec, ' '.join(argv), _cron_tag(loop_id)))
+        lines.append('%s %s %s' % (spec, ' '.join(shlex.quote(a) for a in argv), _cron_tag(loop_id)))
     text = '\n'.join(lines).strip() + '\n'
     w = proc.run(['crontab', '-'], stdin=text, timeout=15)
     if w is None or w.returncode:
