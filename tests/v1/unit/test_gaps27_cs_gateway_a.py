@@ -410,7 +410,7 @@ def test_an_upstream_http_error_body_carries_its_reason_not_the_key(monkeypatch)
     """gateway.py:535-538: the 502 message is the exception text; it names the
     status but the profile key is not in it."""
     def refused(req, timeout=None):
-        raise urllib.error.HTTPError(req.full_url, 401, 'Unauthorized', {}, None)
+        raise urllib.error.HTTPError(req.full_url, 401, 'Unauthorized', {}, io.BytesIO(b''))
 
     monkeypatch.setattr(urllib.request, 'urlopen', refused)
     h = _handler()
