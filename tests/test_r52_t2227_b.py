@@ -91,7 +91,6 @@ def latch_sandbox(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.xfail(strict=True, reason="F10: note_limit writes the latch file from a stale read cache and drops another account's entry")
 def test_note_limit_keeps_an_entry_written_after_the_cache_was_read(latch_sandbox):
     a = str(latch_sandbox / 'acct-a')
     b = str(latch_sandbox / 'acct-b')
