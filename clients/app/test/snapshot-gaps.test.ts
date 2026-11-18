@@ -178,3 +178,38 @@ test('the database creates the now store on upgrade', async () => {
   await loadSnapshot();
   assert.deepEqual(created, ['now']);
 });
+
+test('keep returns a promise that settles only once its transaction has committed', { todo: 'snapshot.ts db() resolves on request success, before the commit, and keep() returns nothing to await' }, async () => {
+  let commit: (() => void) | undefined;
+  g.indexedDB = {
+    open: () => {
+      const req: Record<string, unknown> = {
+        result: {
+          transaction: () => {
+            const tx: Record<string, unknown> = {
+              objectStore: () => ({
+                put: () => {
+                  const r: Record<string, unknown> = {};
+                  setTimeout(() => (r.onsuccess as () => void)?.());
+                  return r;
+                },
+              }),
+            };
+            commit = () => (tx.oncomplete as () => void)?.();
+            return tx;
+          },
+        },
+      };
+      setTimeout(() => (req.onsuccess as () => void)?.());
+      return req;
+    },
+  };
+  let settled = false;
+  const p = keep(paths.status(), {}, 1) as Promise<unknown>;
+  void p.then(() => (settled = true));
+  await settle();
+  assert.equal(settled, false, 'resolved before the commit');
+  commit?.();
+  await settle();
+  assert.equal(settled, true, 'never resolved after the commit');
+});
