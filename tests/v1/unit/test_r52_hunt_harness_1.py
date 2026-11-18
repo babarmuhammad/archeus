@@ -25,8 +25,6 @@ def item(**kw):
     return dict(base, **kw)
 
 
-@pytest.mark.xfail(strict=True, reason='memory export scrubs only registered homes; an '
-                   'unregistered C:\\Users\\<name> shape reaches the markdown file')
 def test_an_unregistered_user_profile_path_is_scrubbed_from_the_export():
     profile = 'C:\\' + 'Users\\' + 'Ada'
     text = M.render(PROJECT, [item(title='Build', text='ran in ' + profile + '\\proj')], HOMES)

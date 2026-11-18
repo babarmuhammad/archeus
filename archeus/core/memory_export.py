@@ -26,7 +26,7 @@ FIELDS = (('id', 'id'), ('origin', 'origin'), ('observed', 'observed_at'),
 
 
 def _clean(text, homes):
-    return H.scrub_text(redact.redact(_CONTROL.sub('', text)), homes) if text else ''
+    return H.scrub_shape(H.scrub_text(redact.redact(_CONTROL.sub('', text)), homes)) if text else ''
 
 
 def _line(text):
