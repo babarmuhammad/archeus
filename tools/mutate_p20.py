@@ -959,7 +959,7 @@ MUTATIONS = [
      [RU + 'test_T106r8_a_decision_recorded_in_the_written_form_replays_the_same']),
     # T-106 correction r11 (review of 65dd37c)
     ('Q184', 'rows that cannot count take a slot of the 600 cap (no SQL pre-filter on the counted shapes)',
-     [(EXE, "WHERE body LIKE ? AND (state = 'INTENT'", "WHERE body LIKE ? AND (1 = 1")],
+     [(EXE, r"WHERE body LIKE ? ESCAPE '\\' AND (state = 'INTENT'", r"WHERE body LIKE ? ESCAPE '\\' AND (1 = 1")],
      [XU + 'test_O7_rows_that_cannot_count_take_no_slot_of_the_cap']),
     # PV20-09: the provider broker plumbing (switches off)
     ('Q185', 'a broker grant is issued without a request ceiling', [(BRK,

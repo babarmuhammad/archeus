@@ -361,6 +361,9 @@ def retry(tx, *, actor, verification_id, switches=None):
             v.verifier_version == CONFINED_VERIFIER and e is not None
             and confined(e, v.revision, v.workspace, switches=switches)):
         raise Refused('verification %s is not retried: %s' % (v.id, WITHHELD))
+    if v.errors >= ERROR_ATTEMPTS and not v.holds_mission:
+        raise Refused('verification %s is not retried: it failed %d times, the mission waits '
+                      'for the user' % (v.id, v.errors))
     _fire(tx, entities.Verification, v.id, 'retry', actor,
           'retrying after: %s' % (v.error or 'an error'), fields={'holds_mission': False})
     _fire(tx, entities.Verification, v.id, 'start', actor, 'verifier %s' % v.verifier)

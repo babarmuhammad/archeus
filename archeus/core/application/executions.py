@@ -170,12 +170,14 @@ def _newest(conn, harness_id, now):
     # T-106 r8); a decided_at column (or json1 once the floor allows it) bounds it by time
     found = []
     key = '"harness_id": ' + json.dumps(harness_id)       # the body's own encoding of the key
+    # LIKE reads _ and % in the id as wildcards: claude_code would also match claudeXcode's rows
+    like = key.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
     for rec in conn.execute(
-            "SELECT * FROM executions WHERE body LIKE ? AND (state = 'INTENT'"
+            "SELECT * FROM executions WHERE body LIKE ? ESCAPE '\\' AND (state = 'INTENT'"
             " OR body LIKE '%\"stop_reason\": \"spawn\"%' OR body LIKE '%\"started_at\": \"%')"
             " AND NOT (state = 'INTENT' AND mission_id IN"
             " (SELECT id FROM missions WHERE state != 'EXECUTING'))"
-            " ORDER BY rowid DESC LIMIT 600", ('%' + key + '%',)):
+            " ORDER BY rowid DESC LIMIT 600", ('%' + like + '%',)):
         x = rows.decode(entities.Execution, rec).entity
         if x.harness_id != harness_id or not (
                 x.stop_reason == 'spawn' or x.started_at or x.state == 'INTENT'):
