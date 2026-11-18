@@ -21,15 +21,11 @@ def test_a_glob_with_a_wildcard_before_dotdot_is_not_judged_under_the_name_it_dr
     assert unclassified or not any(R.inside(t, 'secret/**') for t in targets), targets
 
 
-@pytest.mark.xfail(strict=True, reason='policy/rules.py:158 _DEVICE_STEM lacks the superscript COM '
-                   'digits that infra/paths.py:105 _DEVICE recognises')
 @pytest.mark.parametrize('digit', [chr(0xB9), chr(0xB2), chr(0xB3)])
 def test_a_com_device_with_a_superscript_digit_is_not_inside_a_base(digit):
     assert R.inside('base/COM' + digit + '.txt', 'base/**') is False
 
 
-@pytest.mark.xfail(strict=True, reason='policy/rules.py:158 _DEVICE_STEM lacks CONIN$ and CONOUT$ '
-                   'that infra/paths.py:105 _DEVICE recognises')
 @pytest.mark.parametrize('name', ['CONOUT$', 'CONIN$', 'conout$.txt'])
 def test_a_console_device_name_is_not_inside_a_base(name):
     assert R.inside('base/' + name, 'base/**') is False
