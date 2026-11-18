@@ -463,7 +463,7 @@ def work(app, doc):
             doc.empty('No missions yet. Tell Archeus what you want on Now.')
         for gid, title, _cs in WORK_GROUPS:
             ms = sorted((m for m in ml['missions'] if group_of(m, waiting) == gid),
-                        key=lambda m: m['updated_at'], reverse=True)
+                        key=lambda m: m.get('updated_at') or '', reverse=True)
             if not ms:
                 continue
             doc.h('%s · %d' % (title, len(ms)))

@@ -19,8 +19,6 @@ def _no_updated_at():
     return {k: v for k, v in mission_row('m1').items() if k != 'updated_at'}
 
 
-@pytest.mark.xfail(strict=True, reason='F6: work() sorts on m["updated_at"]; a None or absent '
-                   'value raises TypeError or KeyError before any row is drawn')
 @pytest.mark.parametrize('row', [lambda: dict(mission_row('m1'), updated_at=None),
                                  _no_updated_at], ids=['null', 'absent'])
 def test_work_draws_a_mission_with_no_updated_at_instead_of_crashing(row):
