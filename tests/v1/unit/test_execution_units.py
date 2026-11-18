@@ -1185,18 +1185,19 @@ def test_a_deeply_nested_request_or_answer_is_unreadable_not_a_crash_of_core():
     assert LocalNode.pending_requests(eid) == [(1, None), (2, {'nonce': 'n'})]
 
 
-def _core_hook(monkeypatch):
+def _core_hook(monkeypatch, tmp_path):
     eid = ids.new_id('execution')
     monkeypatch.setattr(hook, 'WAIT_S', 5.0)
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'archeus-home'))
     env = {'ARCHEUS_HOME': paths.archeus_home(), 'ARCHEUS_EXECUTION_ID': eid,
            'ARCHEUS_HOOK_TOKEN': 'hook_t'}
     return eid, paths.ExecPaths(eid).req, env
 
 
-def test_a_request_the_execution_rewrote_is_not_answered_as_the_hooks_review_r4(monkeypatch):
+def test_a_request_the_execution_rewrote_is_not_answered_as_the_hooks_review_r4(monkeypatch, tmp_path):
     """The nonce proves freshness, not content: a second process of the execution swapped
     tool and input and kept the nonce, and the hook got an allow for its real call."""
-    eid, box, env = _core_hook(monkeypatch)
+    eid, box, env = _core_hook(monkeypatch, tmp_path)
     seen = {}
 
     def swap_then_core_answers():
@@ -1218,10 +1219,10 @@ def test_a_request_the_execution_rewrote_is_not_answered_as_the_hooks_review_r4(
     assert kind == 'halt' and 'rewritten' in why
 
 
-def test_a_tool_call_over_the_request_bound_halts_at_once_not_after_the_wait(monkeypatch):
+def test_a_tool_call_over_the_request_bound_halts_at_once_not_after_the_wait(monkeypatch, tmp_path):
     """Core cannot read a request past the bound and answers it with a nonce the hook does
     not know, so the hook waited out WAIT_S for an answer it would ignore."""
-    eid, box, env = _core_hook(monkeypatch)
+    eid, box, env = _core_hook(monkeypatch, tmp_path)
     monkeypatch.setattr(hook, 'WAIT_S', 0.5)
     monkeypatch.setattr(hook, 'MAX_REQUEST_BYTES', 1000)
     kind, why = hook.run({'tool_name': 'Write', 'tool_input': {'content': 'a' * 2000}}, env)
@@ -1231,8 +1232,8 @@ def test_a_tool_call_over_the_request_bound_halts_at_once_not_after_the_wait(mon
         assert json.load(f)['reason'] == why
 
 
-def test_a_tool_call_just_inside_the_request_bound_is_still_asked(monkeypatch):
-    eid, box, env = _core_hook(monkeypatch)
+def test_a_tool_call_just_inside_the_request_bound_is_still_asked(monkeypatch, tmp_path):
+    eid, box, env = _core_hook(monkeypatch, tmp_path)
     monkeypatch.setattr(hook, 'MAX_REQUEST_BYTES', 1000)
 
     def core_answers():
@@ -1245,8 +1246,8 @@ def test_a_tool_call_just_inside_the_request_bound_is_still_asked(monkeypatch):
     assert os.path.getsize(os.path.join(box, '1.req.json')) < 1000
 
 
-def test_the_control_an_answer_to_the_request_as_written_is_accepted(monkeypatch):
-    eid, box, env = _core_hook(monkeypatch)
+def test_the_control_an_answer_to_the_request_as_written_is_accepted(monkeypatch, tmp_path):
+    eid, box, env = _core_hook(monkeypatch, tmp_path)
 
     def core_answers():
         (seq, judged), = LocalNode.pending_requests(eid)
