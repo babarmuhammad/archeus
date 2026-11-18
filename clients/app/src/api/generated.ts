@@ -1772,7 +1772,7 @@ function qs(q: Record<string, string | number | undefined>): string {
   return p.length ? '?' + p.join('&') : '';
 }
 
-const seg = (v: string) => /^\.+$/.test(v) ? v.replace(/\./g, '%2E') : encodeURIComponent(v);
+export const seg = (v: string) => /^\.+$/.test(v) ? v.replace(/\./g, '%2E') : encodeURIComponent(v);
 
 /** Every read's path, one builder per GET route (p19-design-gate B11): what a
  * client reads and caches by, so a route rename fails the type check. */

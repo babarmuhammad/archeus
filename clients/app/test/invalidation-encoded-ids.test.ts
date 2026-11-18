@@ -9,7 +9,7 @@ import { staleBy } from '../src/data/invalidation.ts';
 const frame = (kind: string, id: string) => ({ event: kind + '.state_changed', data: { subject: { kind, id }, scope: {} } });
 
 for (const id of ['a/b', 'x%y', '..']) {
-  test(`an execution frame for ${JSON.stringify(id)} makes the encoded read of that execution stale`, { todo: 'invalidation.ts matches the raw id, not the encoded path' }, () => {
+  test(`an execution frame for ${JSON.stringify(id)} makes the encoded read of that execution stale`, () => {
     assert.ok(staleBy(frame('execution', id))(paths.getExecution(id)), paths.getExecution(id));
   });
 }

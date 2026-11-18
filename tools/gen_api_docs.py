@@ -191,7 +191,7 @@ def render_v1_client():
             '',
             # encodeURIComponent leaves '.' alone, so an id of '.' or '..' would be a
             # dot segment the browser resolves away; a dot-only segment is encoded instead.
-            "const seg = (v: string) => /^\\.+$/.test(v) ? v.replace(/\\./g, '%2E') : encodeURIComponent(v);",
+            "export const seg = (v: string) => /^\\.+$/.test(v) ? v.replace(/\\./g, '%2E') : encodeURIComponent(v);",
             '',
             '/** Every read\'s path, one builder per GET route (p19-design-gate B11): what a',
             ' * client reads and caches by, so a route rename fails the type check. */',
