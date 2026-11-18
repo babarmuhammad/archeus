@@ -282,11 +282,11 @@ class _Handler(BaseHTTPRequestHandler):
         cls = (http.client.HTTPSConnection if u.scheme == 'https'
                else http.client.HTTPConnection)
         conn = cls(u.hostname, u.port, timeout=_CONNECT_TIMEOUT)
-        conn.request(self.command, self.path, body=body,
-                     headers=self._fwd_headers(len(body or b''), prof))
-        if conn.sock is not None:
-            conn.sock.settimeout(timeout)
         try:
+            conn.request(self.command, self.path, body=body,
+                         headers=self._fwd_headers(len(body or b''), prof))
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
             return conn, conn.getresponse()
         except BaseException:
             conn.close()

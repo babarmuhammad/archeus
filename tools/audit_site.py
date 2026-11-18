@@ -239,7 +239,9 @@ def _serve_www():
             with urllib.request.urlopen(base + '/', timeout=1) as r:
                 r.read(1)
             return proc, base
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.fp is not None:
+                e.fp.close()
             if proc.poll() is not None:
                 print('next start exited before it served anything')
                 return None, ''
