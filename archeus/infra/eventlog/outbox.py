@@ -42,14 +42,18 @@ def floor(conn):
 
 
 def decode(r):
-    payload = json.loads(r['payload'])
+    try:
+        payload = json.loads(r['payload'])
+        cause_chain = json.loads(r['cause_chain'])
+    except RecursionError as err:         # nested past the decoder limit: a poison row, not a crash
+        raise ValueError('stored event JSON is nested too deeply') from err
     if not isinstance(payload, dict):
         raise ValueError('stored event payload must be an object')
     return Event(seq=r['seq'], id=r['id'], type=r['type'], at=r['at'],
                  actor={'kind': r['actor_kind'], 'id': r['actor_id']},
                  subject={'kind': r['subject_kind'], 'id': r['subject_id']},
                  workspace=r['workspace_id'], project=r['project_id'],
-                 cause_chain=json.loads(r['cause_chain']), visibility=r['visibility'],
+                 cause_chain=cause_chain, visibility=r['visibility'],
                  payload=payload)
 
 
