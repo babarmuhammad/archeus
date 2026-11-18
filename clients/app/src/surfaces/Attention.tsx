@@ -7,7 +7,7 @@ import { announceApproval } from '../a11y/announce.ts';
 import { decideBody } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { useRead, useRefresh } from '../data/cache.ts';
-import { objectHref } from '../nav/destinations.ts';
+import { href, objectHref } from '../nav/destinations.ts';
 import { ago, attentionLabel, resetText, stepUpBlocked } from '../state/present.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
 
@@ -85,7 +85,7 @@ export const MACHINE: Record<string, string> = {
 
 export const LINK: Record<string, (i: AttentionItem) => string> = {
   mission: (i) => objectHref('mission', i.ref.id),
-  drift: (i) => (i.project_id ? `#/world/${i.project_id}` : '#/world'),
+  drift: (i) => (i.project_id ? href({ view: 'world', project: i.project_id }) : '#/world'),
   automation: () => '#/control/automations',
   account: () => '#/control/resources',
 };

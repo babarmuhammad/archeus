@@ -3,6 +3,7 @@
 // screen, it only says which reads to repeat. A subject kind with no rule
 // makes nothing stale — a view can be late, never wrong. Pure.
 import { RULES } from './rules.ts';
+import { seg } from '../api/generated.ts';
 
 /** Per subject kind, the read paths it can change: clients/app/tokens/invalidation.json,
  * generated into ./rules.ts (p17-design-gate A1). `{id}` is the subject's id, `*` one
@@ -20,7 +21,7 @@ function compile(pattern: string, id: string): RegExp {
   const body = rest
     .split('{id}')
     .map((part) => part.split('*').map(esc).join('[^/?]+'))
-    .join(esc(id));
+    .join(esc(seg(id)));
   return new RegExp('^' + body + tail + '$');
 }
 

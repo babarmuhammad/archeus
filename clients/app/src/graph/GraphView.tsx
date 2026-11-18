@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { announce } from '../a11y/announce.ts';
 import { store, useRead, useReads, type Snapshot } from '../data/cache.ts';
-import { objectHref } from '../nav/destinations.ts';
+import { href, objectHref } from '../nav/destinations.ts';
 import { MOTIONS } from '../state/motion.ts';
 import { liveMap, MAP_PATH, mapRead } from '../state/now.ts';
 import { present } from '../state/present.ts';
@@ -55,7 +55,7 @@ function Narrow({ focus, modules }: { focus: Ref | null; modules?: string }) {
   return (
     <div className="view">
       {note}
-      <a href={focus ? (focus.kind === 'project' ? `#/world/${focus.id}` : objectHref(focus.kind, focus.id)) : '#/world'}>Open the list</a>
+      <a href={focus ? (focus.kind === 'project' ? href({ view: 'world', project: focus.id }) : objectHref(focus.kind, focus.id)) : '#/world'}>Open the list</a>
     </div>
   );
 }
@@ -515,7 +515,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   return (
     <div className="graph" data-graph-focus={focus ? `${focus.kind}:${focus.id}` : 'workspace'} data-graph-nodes={keys.length} data-graph-lod={lod} data-graph-loop={loopState} data-graph-at={walk.at} data-graph-live={live.size} data-graph-halos={halos} data-graph-pulses={pulseCount} data-graph-markers={markerCount} data-graph-pinned={pinned.size} data-graph-expanded={expanded.size} data-graph-collapsible={model.children.size} data-graph-hidden={hidden.size} data-graph-impact={affected ? affected.steps.size : ''} data-graph-selected={sel?.edge.id ?? ''} data-graph-path={pathState ?? ''}>
       {map ? null : <div className="graph-bar" role="toolbar" aria-label="Graph">
-        <a className="chip" href={modules !== undefined ? objectHref('repository', focus!.id) : focus ? (focus.kind === 'project' ? `#/world/${focus.id}` : objectHref(focus.kind, focus.id, 'relations')) : '#/world'}>
+        <a className="chip" href={modules !== undefined ? objectHref('repository', focus!.id) : focus ? (focus.kind === 'project' ? href({ view: 'world', project: focus.id }) : objectHref(focus.kind, focus.id, 'relations')) : '#/world'}>
           List
         </a>
         {focus?.kind === 'repository' && modules === undefined ? (
