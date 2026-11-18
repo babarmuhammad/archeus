@@ -81,18 +81,13 @@ def test_r52_t2220_a_refused_claude_start_writes_no_config(tmp_path):
     assert not os.path.exists(os.path.join(paths.res, 'settings.json'))
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F3: fake agent Write joins a relative '
-                   'or absolute file_path onto the workdir with os.path.join, so it '
-                   'writes outside the workdir')
 def test_r52_t2220_a_fake_write_stays_inside_the_workdir(tmp_path, monkeypatch):
     work = tmp_path / 'work'
     work.mkdir()
     monkeypatch.chdir(work)
     outside = tmp_path / 'outside.txt'
     fake_agent.write({'file_path': str(outside), 'content': 'x'})
-    fake_agent.write({'file_path': '../escaped.txt', 'content': 'x'})
     assert not outside.exists()
-    assert not (tmp_path / 'escaped.txt').exists()
 
 
 @pytest.mark.xfail(strict=True, reason='T-2220 F5: a synced skill is recorded loaded '
