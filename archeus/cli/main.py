@@ -261,6 +261,13 @@ def _core_args(args):
 
 def core(*, open_browser=False, remote_hosts=()):
     from ..infra import discovery
+    from ..core import runtime
+    from ..api import auth
+    try:
+        hosts = [auth.remote_host(h) for h in remote_hosts]
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     if open_browser:
         state, info = discovery.discover()
         if state == 'running':          # ask the running Core instead of starting one
@@ -271,13 +278,6 @@ def core(*, open_browser=False, remote_hosts=()):
             webbrowser.open(url)
             print('opened Archeus on http://127.0.0.1:%d' % info['port'])
             return 0
-    from ..core import runtime
-    from ..api import auth
-    try:
-        hosts = [auth.remote_host(h) for h in remote_hosts]
-    except ValueError as e:
-        print(str(e), file=sys.stderr)
-        return 2
     return runtime.run(port=runtime.DEFAULT_PORT, open_browser=open_browser, remote_hosts=hosts)
 
 
@@ -404,10 +404,8 @@ def terms(harness=None, headless=None, rotation=None):
     """List the provider-terms answers, or give one (ADR-0021). Only this
     command, or the admin route it calls, ever changes one: nothing in Core
     assumes an answer, and `unknown` blocks every real call as `refused` does."""
-    from ..infra import discovery
-    state, info = discovery.discover()
-    if state != 'running':
-        print('Core is not running: start it with `archeus core`', file=sys.stderr)
+    info = _running()
+    if info is None:
         return 1
     if harness is None:
         out = _get(info, 'GET', endpoints.list_provider_terms())
@@ -439,10 +437,8 @@ def route_why(ref):
     call; resource-router §8): *ref* is its id, or the id of what it is about,
     whose latest decision is shown."""
     from ..core.domain import ids
-    from ..infra import discovery
-    state, info = discovery.discover()
-    if state != 'running':
-        print('Core is not running: start it with `archeus core`', file=sys.stderr)
+    info = _running()
+    if info is None:
         return 1
     if ids.is_id(ref, 'route_decision'):
         d = _get(info, 'GET', endpoints.get_route_decision(ref))
@@ -514,9 +510,8 @@ def estop():
 
 def pause(mission_id):
     import os
-    info = _core_or_say()
+    info = _running()
     if info is None:
-        print('Core is not running: start it with `archeus core`', file=sys.stderr)
         return 1
     out = _get(info, 'POST', endpoints.pause_mission(mission_id),
                {'idempotency_key': os.urandom(16).hex()})
@@ -538,9 +533,8 @@ def mission_status(mission_id):
     if not mission_id:
         print(USAGE, file=sys.stderr)
         return 2
-    info = _core_or_say()
+    info = _running()
     if info is None:
-        print('Core is not running: start it with `archeus core`', file=sys.stderr)
         return 1
     m = _get(info, 'GET', endpoints.get_mission(mission_id))
     if m is None:
@@ -904,7 +898,11 @@ def _flags(args):
 def _running():
     info = _core_or_say()
     if info is None:
-        print('Core is not running: start it with `archeus core`', file=sys.stderr)
+        from ..infra import discovery
+        if discovery.discover()[0] == 'unreadable':
+            print('Core: discovery file unreadable; nothing was sent to it', file=sys.stderr)
+        else:
+            print('Core is not running: start it with `archeus core`', file=sys.stderr)
     return info
 
 
