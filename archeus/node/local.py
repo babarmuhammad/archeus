@@ -1171,6 +1171,8 @@ class LocalNode:
         if head is None or diff is None or others is None:
             return None
         paths = sorted(p for p in others.split('\0') if p)
+        if any('\n' in p for p in paths):
+            return None
         hashes = git('hash-object', '--stdin-paths', stdin='\n'.join(paths) + '\n') \
             if paths else ''
         if hashes is None:
