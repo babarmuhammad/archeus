@@ -23,7 +23,7 @@ GUI = 'claude_sessions/gui.py'
 PB = 'claude_sessions/proxy_base.py'
 MIG = 'archeus/infra/db/migrate.py'
 KW = 'archeus/core/knowledge/worker.py'
-PW = 'archeus/core/planning/worker.py'
+PLAN = 'archeus/core/planning/planner.py'
 
 MUTATIONS = [
     ('X01', 'a failed upstream open leaves its connection open', [(FAIL,
@@ -66,10 +66,15 @@ MUTATIONS = [
      r"""            return redact('error: %s: %s' % (type(x).__name__, x))""",
      r"""            return 'error: %s: %s' % (type(x).__name__, x)""")],
      ['tests/v1/unit/test_r52_t2214_b.py::test_f2_a_failing_pass_records_its_error_with_secrets_redacted']),
-    ('X08', 'the planner prompt carries world context lines unscrubbed', [(PW,
-     r"""            lines = lines[:own] + [scrub_text(redact(x), homes) for x in lines[own:]]""",
-     r"""            lines = lines[:own] + list(lines[own:])""")],
-     ['tests/v1/unit/test_r52_t2215_b.py::test_the_planner_prompt_carries_no_registered_home_from_a_world_item']),
+    ('X08', 'the planner prompt carries world context lines unscrubbed', [(PLAN,
+     r"""        if scrub:
+            text = scrub(text)
+""",
+     r"""        if scrub:
+            text = text
+""")],
+     ['tests/v1/unit/test_r52_t2215_b.py::test_the_planner_prompt_carries_no_registered_home_from_a_world_item',
+      'tests/v1/unit/test_r52_t2215_d.py::test_a_registered_home_straddling_the_400_character_cut_leaks_no_prefix']),
 ]
 
 

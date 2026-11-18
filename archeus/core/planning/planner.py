@@ -117,9 +117,11 @@ def handles(pkg):
     return out
 
 
-def describe(conn, pkg, mission):
+def describe(conn, pkg, mission, scrub=None):
     """(prompt lines, {handle: facts}): the mission's requirements and
-    constraints (`r`, `c`) and the package's world items, read from the rows."""
+    constraints (`r`, `c`) and the package's world items, read from the rows.
+    `scrub` runs on each world text before it is cut to 400 characters, so a
+    registered home that straddles the cut is never left as a readable prefix."""
     lines, facts = [], {}
     for letter, field in (('r', 'requirements'), ('c', 'constraints')):
         for i, item in enumerate(getattr(mission, field), 1):
@@ -150,6 +152,8 @@ def describe(conn, pkg, mission):
             m = rows.get(conn, entities.Meeting, ref['id']).entity
             label, text = 'meeting', '%s, %s' % (m.name, m.held_at or 'undated')
         facts[h] = f
+        if scrub:
+            text = scrub(text)
         lines.append('[%s] %s: %s' % (h, label, ' '.join(text.split())[:400]))
     return lines, facts
 
