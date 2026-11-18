@@ -299,7 +299,8 @@ def test_S20_a_reused_historical_package_reaches_the_planner_projected(
     r.sys(seed)
     seen = []
     real = W.planner.describe
-    monkeypatch.setattr(W.planner, 'describe', lambda conn, pkg, m: seen.append(pkg) or real(conn, pkg, m))
+    monkeypatch.setattr(W.planner, 'describe',
+                        lambda conn, pkg, m, **kw: seen.append(pkg) or real(conn, pkg, m, **kw))
     assert r.planner.plan(mid, seq, 'first plan').startswith('plan:')
     assert [p['id'] for p in seen] == [pkg_id]
     assert seen[0]['items'][0]['reason'] == 'at its home'
