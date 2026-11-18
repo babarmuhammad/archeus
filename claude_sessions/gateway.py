@@ -51,7 +51,6 @@ from .omniroute import _without_userinfo
 
 netsafe.install()
 
-_CONNECT_TIMEOUT = 15
 _READ_TIMEOUT = 600        # a local model can be slow; the ping keeps the client alive
 _PING_EVERY = 20           # well inside Claude Code's ~90s idle abort
 _CHUNK = 65536
@@ -537,7 +536,7 @@ class _Handler(BaseHTTPRequestHandler):
         if key:
             req.add_header('Authorization', 'Bearer ' + key)
         try:
-            return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
+            return urllib.request.urlopen(req, timeout=_READ_TIMEOUT)
         except urllib.error.HTTPError as e:
             e.close()
             raise
@@ -628,8 +627,11 @@ def _estimate_tokens(body):
     number beats a 404 the client has to special-case."""
     n = len(_flatten_text(body.get('system')))
     for msg in body.get('messages') or []:
+        if not isinstance(msg, dict):
+            continue
         c = msg.get('content')
         n += len(c) if isinstance(c, str) else len(_flatten_text(c))
     for t in body.get('tools') or []:
-        n += len(json.dumps(t.get('input_schema') or {}))
+        if isinstance(t, dict):
+            n += len(json.dumps(t.get('input_schema') or {}))
     return max(1, n // 4)

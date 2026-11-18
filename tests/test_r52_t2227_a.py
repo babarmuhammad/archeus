@@ -34,7 +34,6 @@ def test_f1_pin_unrouted_claude_limit_still_latches(tmp_path):
     assert quota._key(str(tmp_path / 'a')) in quota._observed
 
 
-@pytest.mark.xfail(strict=True, reason='F2: upstream read is bound to the 15 s connect timeout')
 def test_f2_upstream_call_uses_the_read_timeout_for_the_stream(monkeypatch):
     seen = {}
 
@@ -92,7 +91,6 @@ def test_f4_gateway_daemon_refuses_to_start_unauthenticated(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason='F5: count_tokens crashes on a non-dict message or tool entry')
 def test_f5_count_tokens_estimate_survives_non_dict_entries():
     assert isinstance(gateway._estimate_tokens({'messages': ['hi']}), int)
     assert isinstance(gateway._estimate_tokens({'tools': [1]}), int)
