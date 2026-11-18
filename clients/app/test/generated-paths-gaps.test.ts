@@ -87,3 +87,7 @@ test('a normal id still goes through encodeURIComponent, dots included', () => {
   assert.equal(paths.getMission('a b'), '/v1/missions/' + encodeURIComponent('a b'));
   assert.equal(paths.getMission('a.b'), '/v1/missions/a.b');
 });
+
+test('a dot-only id stays inside its object route after URL normalisation', { todo: 'generated.ts seg: %2E is still a dot segment to the URL parser (WHATWG), so the browser resolves /v1/missions/%2E%2E to /v1/; owner decides how dot-only ids are refused' }, () => {
+  assert.match(new URL(paths.getMission('..'), 'http://127.0.0.1').pathname, /^\/v1\/missions\/[^/]+$/);
+});

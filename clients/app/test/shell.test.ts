@@ -89,3 +89,7 @@ test('the client holds no shadow policy, grammar or session logic (§19, M29)', 
   for (const f of ['data/connection.ts', 'data/cache.ts', 'api/stream.ts', 'api/transport.ts'])
     assert.ok(!readFileSync(join(SRC, f), 'utf8').includes('/v1/sessions'), f);
 });
+
+test('a malformed percent escape in the hash is the fallback route, not a throw', { todo: 'destinations.ts:23 map(decodeURIComponent) throws URIError on a lone %, and the render takes the shell down' }, () => {
+  assert.deepEqual(parse('#/o/mission/%'), { view: 'now' });
+});

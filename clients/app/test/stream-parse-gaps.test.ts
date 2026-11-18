@@ -141,3 +141,8 @@ test('malformed data JSON emits no frame and the stream reports LOST', async () 
 test('a data field with no space after its colon is not parsed (documented limit)', async () => {
   assert.deepEqual(await parsed([bytes('data:{"a":1}\n\n')]), [{ event: 'message' }]);
 });
+
+test('an id above 2^53 keeps its exact digits (Core allows 18)', { todo: 'stream.ts:43 Number(v) rounds the cursor; Last-Event-ID then has 19 digits and Core refuses it (routes.py _cursor)' }, async () => {
+  const [f] = await parsed([bytes('id: 999999999999999999\nevent: x\ndata: {}\n\n')]);
+  assert.equal(String(f.id), '999999999999999999');
+});
