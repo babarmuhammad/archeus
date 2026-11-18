@@ -40,8 +40,6 @@ def _verification(**over):
     return SimpleNamespace(**v)
 
 
-@pytest.mark.xfail(strict=True, reason='F7: retry does not read errors; the ERROR_ATTEMPTS cap is '
-                   'enforced only by the worker, not in the retry transaction')
 def test_F7_retry_refuses_a_row_that_used_its_attempts(monkeypatch):
     row = _verification()
     fired = []
