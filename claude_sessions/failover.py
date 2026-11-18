@@ -303,22 +303,26 @@ class _Handler(BaseHTTPRequestHandler):
     def _relay(self, resp, conn, extra):
         """Stream the committed response through verbatim. The ONLY place that
         writes a proxied body — once here, no retry is possible."""
-        self.send_response(resp.status)
-        streaming = resp.getheader('Content-Length') is None
-        for k, v in resp.getheaders():
-            if k.lower() in ('transfer-encoding', 'connection'):
-                continue
-            self.send_header(k, v)
-        for k, v in extra.items():
-            self.send_header(k, v)
-        if streaming:
-            # ponytail: close-delimited SSE relay rather than re-emitting chunked
-            # framing. Costs one handshake per turn, and Claude Code already opens
-            # a fresh request per turn. Upgrade path: emit real chunked framing.
-            self.close_connection = True
-        self.end_headers()
-        if conn.sock is not None:
-            conn.sock.settimeout(None)      # long turns; no retry left to protect
+        try:
+            self.send_response(resp.status)
+            streaming = resp.getheader('Content-Length') is None
+            for k, v in resp.getheaders():
+                if k.lower() in ('transfer-encoding', 'connection'):
+                    continue
+                self.send_header(k, v)
+            for k, v in extra.items():
+                self.send_header(k, v)
+            if streaming:
+                # ponytail: close-delimited SSE relay rather than re-emitting chunked
+                # framing. Costs one handshake per turn, and Claude Code already opens
+                # a fresh request per turn. Upgrade path: emit real chunked framing.
+                self.close_connection = True
+            self.end_headers()
+            if conn.sock is not None:
+                conn.sock.settimeout(None)      # long turns; no retry left to protect
+        except Exception:
+            conn.close()
+            raise
         try:
             while True:
                 chunk = resp.read(_CHUNK)
