@@ -20,7 +20,13 @@ export type Route =
 export function parse(hash: string, under: Destination['id'] = 'now'): Route {
   const h = hash.replace(/^#/, '');
   if (!h.startsWith('/')) return { view: 'now' };
-  const [a, b, c, d, e, f] = h.slice(1).split('/').map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = h.slice(1).split('/').map(decodeURIComponent);
+  } catch {
+    return { view: 'now' }; // a lone % is not a route; the render must not throw on it
+  }
+  const [a, b, c, d, e, f] = parts;
   if (a === 'o' && b && c) return { view: 'object', kind: b, id: c, tab: d || undefined, under };
   // the spatial view, a mode of World (p18-design-gate A4); no project id is `graph`
   if (a === 'world' && b === 'graph') {
