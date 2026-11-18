@@ -46,7 +46,7 @@ def test_a_duplicate_key_is_recorded_as_an_unreadable_file_like_malformed_json(d
     (work / '.mcp.json').write_text(DUPLICATE, encoding='utf-8')
     inv = _take(home, work, ())
     assert [(i['type'], i['error']) for i in inv['items'] if i['type'] == 'unreadable'] == [
-        ('unreadable', 'not JSON')]
+        ('unreadable', 'a repeated key: the file is refused whole')]
 
 
 def test_a_mcp_file_without_duplicates_still_loads_its_servers(dirs):
