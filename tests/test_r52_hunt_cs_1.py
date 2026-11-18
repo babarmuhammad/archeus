@@ -53,18 +53,12 @@ def server(monkeypatch, tmp_path):
 
 # ── 1. inbound non-finite numbers reach int() and come back as 500 ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'gui.py do_POST json.loads accepts Infinity; int(inf) raises OverflowError, '
-    'which gui._api does not map, so /api/memory/toggles answers 500'))
 def test_a_post_infinity_is_refused_not_500(server):
     code, _ = _post(server, '/api/memory/toggles',
                     ('{"enc": "", "budget": %s}' % _INF).encode())
     assert 400 <= code < 500
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'gui_api.api_hooks_label catches IndexError/ValueError/TypeError around '
-    'int(index) but not OverflowError, so Infinity answers 500'))
 def test_a_hooks_label_infinity_index_is_refused_not_500(server):
     code, _ = _post(server, '/api/hooks/label',
                     ('{"event": "PreToolUse", "index": %s}' % _INF).encode())

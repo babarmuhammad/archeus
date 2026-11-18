@@ -545,6 +545,12 @@ TOKEN = secrets.token_urlsafe(24)
 REQUEST_TIMEOUT_S = 30.0
 
 
+def _refuse_constant(token):
+    """json.loads takes NaN and Infinity by default, and int(Infinity) is an
+    OverflowError that the handlers do not map, so it came back as a 500."""
+    raise ValueError('non-finite number not accepted: %s' % token)
+
+
 class _Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_S
 
@@ -879,7 +885,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(413, {'error': 'body too large'})
             return
         try:
-            body = json.loads(self.rfile.read(n) or b'{}')
+            body = json.loads(self.rfile.read(n) or b'{}', parse_constant=_refuse_constant)
         except Exception:
             self._send(400, {'error': 'bad json'})
             return
