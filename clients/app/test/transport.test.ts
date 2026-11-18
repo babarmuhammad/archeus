@@ -10,9 +10,15 @@ let answer: (path: string, init: RequestInit) => Promise<Response>;
 let log: string[];
 const g = globalThis as Record<string, unknown>;
 
+// the transaction the next store call runs in; it commits once its request has succeeded
+let tx: Record<string, unknown> | undefined;
 function request(result?: unknown) {
   const r: Record<string, unknown> = { result };
-  setTimeout(() => (r.onsuccess as () => void)?.());
+  const t = tx;
+  setTimeout(() => {
+    (r.onsuccess as () => void)?.();
+    (t?.oncomplete as () => void)?.();
+  });
   return r;
 }
 
@@ -29,7 +35,7 @@ beforeEach(() => {
     delete: (k: string) => (log.push('delete ' + k), disk.delete(k), request()),
     clear: () => request(),
   };
-  g.indexedDB = { open: () => request({ transaction: () => ({ objectStore: () => store }) }) };
+  g.indexedDB = { open: () => request({ transaction: () => (tx = { objectStore: () => store }) }) };
   g.fetch = (path: string, init: RequestInit) => {
     log.push(`${init.method} ${path} ${(init.headers as Record<string, string>).Authorization ?? '-'}`);
     return answer(path, init);

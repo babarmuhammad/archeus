@@ -28,9 +28,14 @@ function store<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBReques
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const req = op(open.result.transaction(STORE, mode).objectStore(STORE));
-      req.onsuccess = () => resolve(req.result);
+      const tx = open.result.transaction(STORE, mode);
+      const req = op(tx.objectStore(STORE));
+      let out: T;
+      req.onsuccess = () => (out = req.result);
       req.onerror = () => reject(req.error);
+      // a write is saved when its transaction commits, not when the request succeeds
+      tx.oncomplete = () => resolve(out);
+      tx.onabort = () => reject(tx.error);
     };
   });
 }
