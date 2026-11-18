@@ -2322,7 +2322,7 @@ if WINDOWS:
 
         def _handles_of(self, pid):
             size = W.ULONG(1 << 20)
-            while True:
+            for _ in range(6):
                 buf = (C.c_byte * size.value)()
                 st = _NtQuerySystemInformation(0x40, buf, size, None)
                 if st == 0:
@@ -2331,6 +2331,8 @@ if WINDOWS:
                     size = W.ULONG(size.value * 2)
                     continue
                 raise IsolationUnavailable('handle_enum', 'ntstatus=%s' % hex(st & 0xFFFFFFFF))
+            else:
+                raise IsolationUnavailable('handle_enum', 'handle table too large')
             n = C.cast(buf, C.POINTER(W.ULONG))[0]
             base = C.addressof(buf) + 16
             out = []
