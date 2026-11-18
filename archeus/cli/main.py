@@ -902,10 +902,15 @@ def _flags(args):
 
 
 def _running():
-    info = _core_or_say()
-    if info is None:
+    from ..infra import discovery
+    state, info = discovery.discover()
+    if state == 'running':
+        return info
+    if state == 'unreadable':
+        print('Core: discovery file unreadable; nothing was sent to it', file=sys.stderr)
+    else:
         print('Core is not running: start it with `archeus core`', file=sys.stderr)
-    return info
+    return None
 
 
 def sessions(opts):

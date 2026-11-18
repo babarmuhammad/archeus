@@ -37,7 +37,6 @@ def test_F1_a_missing_local_token_is_said_as_no_token_not_as_a_refusal(monkeypat
     assert 'no local token' in err and 'Core refused' not in err
 
 
-@pytest.mark.xfail(strict=True, reason='an unreadable discovery file is said to be "not running"')
 def test_F1_b_an_unreadable_discovery_file_is_not_called_not_running(monkeypatch, capsys):
     monkeypatch.setattr(discovery, 'discover', lambda: ('unreadable', None))
     cli.main(['pause', 'msn_7'])
