@@ -26,7 +26,7 @@ import {
 } from '../api/generated.ts';
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
-import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations.ts';
+import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ago, endReason, ended, explainState, inline, inventoryLines, offers, statusLine, technical } from '../state/present.ts';
 import { Relations } from '../components/Relations.tsx';
 import { Conversation } from './Now.tsx';
@@ -45,7 +45,7 @@ export function MissionInspector({ id, tab, onTab }: { id: string; tab?: string;
             <div className="meta">
               <StateBadge machine="mission" state={mission.state} />
               <span>{statusLine({ ...mission, pending_approval: mission.pending_approval_id ? { kind: 'plan' } : null, tasks: plan.data?.plan?.tasks }) || null}</span>
-              {mission.project_id ? <a href={`#/world/${mission.project_id}`}>project</a> : null}
+              {mission.project_id ? <a href={href({ view: 'world', project: mission.project_id })}>project</a> : null}
               <Fresh snap={m} />
             </div>
             <MissionActions mission={mission} />

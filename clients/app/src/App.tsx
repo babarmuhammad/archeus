@@ -452,7 +452,7 @@ function Icon({ id }: { id: string }) {
  * on screen now: then the row's own state change says it, and no toast does. */
 function onScreen(mission: string, execution: string): boolean {
   const h = location.hash;
-  if (h.startsWith(`#/o/mission/${mission}`) || h.startsWith(`#/o/execution/${execution}`)) return true;
+  if (h.startsWith(objectHref('mission', mission)) || h.startsWith(objectHref('execution', execution))) return true;
   const sel = `[data-mission="${CSS.escape(mission)}"], [data-execution="${CSS.escape(execution)}"]`;
   return [...document.querySelectorAll(sel)].some((el) => {
     const r = el.getBoundingClientRect();

@@ -7,9 +7,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const HAND_BUILT = /#\/(?:world|work|o\/\w+)\/\$\{/;
 
-test('no source builds a hash route with an unencoded id', { todo: 'World, Work, Mission, Attention, GraphView and App build #/world/${id}, #/work/${id} or #/o/<kind>/${id} by hand' }, () => {
+test('no source builds a hash route with an unencoded id', () => {
   const src = new URL('../src/', import.meta.url);
   const offenders = readdirSync(src, { recursive: true })
+    .map((f) => String(f))
     .filter((f) => /\.tsx?$/.test(f))
     .filter((f) => HAND_BUILT.test(readFileSync(new URL(f, src), 'utf8')));
   assert.deepEqual(offenders, []);

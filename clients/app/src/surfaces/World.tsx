@@ -9,7 +9,7 @@ import { canCommand } from '../data/connection.ts';
 import { useConn } from '../data/cache.ts';
 import { send } from '../data/core.ts';
 import { useRead } from '../data/cache.ts';
-import { INSPECTOR_TABS, TAB_LABEL, objectHref } from '../nav/destinations.ts';
+import { INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { ago } from '../state/present.ts';
 import { GraphLink, Relations } from '../components/Relations.tsx';
 import { useWide } from '../graph/wide.ts';
@@ -34,7 +34,7 @@ export function WorldView() {
                   <ul className="rows">
                     {l.projects.map((x) => (
                       <li key={x.id} className="row-item" data-project={x.id} {...thread(changed('project', x.id))}>
-                        <a className="row-link" href={`#/world/${x.id}`}>
+                        <a className="row-link" href={href({ view: 'world', project: x.id })}>
                           <span className="title">{x.name}</span>
                           <Changed on={changed('project', x.id)} />
                           <span className="status">
@@ -119,7 +119,7 @@ export function ProjectPage({ id }: { id: string }) {
             <Fresh snap={p} />
             <Details rows={[['Project id', x.id], ['Workspace id', x.workspace_id as string | undefined]]} />
             <p>
-              <a href={`#/work/${x.id}`}>Its missions in Work</a> · <GraphLink kind="project" id={x.id} /> · roots <span className="mono">{x.root_paths.join(', ')}</span>
+              <a href={href({ view: 'work', project: x.id })}>Its missions in Work</a> · <GraphLink kind="project" id={x.id} /> · roots <span className="mono">{x.root_paths.join(', ')}</span>
             </p>
             {(x.repositories ?? []).map((r) => (
               <Section key={r.id} title={`${r.kind} · ${r.path}`} changed={changed('repository', r.id)}>
