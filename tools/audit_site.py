@@ -236,7 +236,8 @@ def _serve_www():
     base = 'http://127.0.0.1:%d' % port
     for _ in range(120):
         try:
-            urllib.request.urlopen(base + '/', timeout=1).read(1)
+            with urllib.request.urlopen(base + '/', timeout=1) as r:
+                r.read(1)
             return proc, base
         except (urllib.error.URLError, OSError):
             if proc.poll() is not None:

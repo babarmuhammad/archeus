@@ -54,9 +54,11 @@ def check_endpoint(base, label='OmniRoute/failover endpoint'):
     from . import netsafe
     netsafe.install()
     try:
-        urllib.request.urlopen(base + '/v1/models', timeout=5)
-    except urllib.error.HTTPError:
-        pass                        # any HTTP status = alive
+        with urllib.request.urlopen(base + '/v1/models', timeout=5):
+            pass
+    except urllib.error.HTTPError as e:
+        if e.fp is not None:        # any HTTP status = alive; a fake HTTPError may carry no body
+            e.fp.close()
     except Exception as e:
         raise RuntimeError('%s %s is not reachable: %s' % (label, base, e))
 

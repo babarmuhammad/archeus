@@ -37,6 +37,7 @@ upstream chunk, not just until the first byte.
 import json
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -535,7 +536,11 @@ class _Handler(BaseHTTPRequestHandler):
         key = (prof or {}).get('gateway_target_api_key') or ''
         if key:
             req.add_header('Authorization', 'Bearer ' + key)
-        return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
+        try:
+            return urllib.request.urlopen(req, timeout=_CONNECT_TIMEOUT)
+        except urllib.error.HTTPError as e:
+            e.close()
+            raise
 
     def _once(self, body, prof):
         try:
@@ -553,11 +558,15 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/event-stream')
-        self.send_header('Cache-Control', 'no-cache')
-        self.send_header('Connection', 'close')
-        self.end_headers()
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+        except BaseException:
+            resp.close()
+            raise
 
         # ONE writer: the ping thread and the relay loop share this socket, and
         # an interleaved write lands inside another frame.

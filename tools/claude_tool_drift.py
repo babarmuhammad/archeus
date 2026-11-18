@@ -87,8 +87,8 @@ def check(exe=None, home=None):
     version = printed[0]
     mapped = [t for ts in tools.TOOLS.values() for t in ts]
     dead = socket.socket()
-    dead.bind(('127.0.0.1', 0))                     # bound, never listening: refused
     try:
+        dead.bind(('127.0.0.1', 0))                 # bound, never listening: refused
         port = dead.getsockname()[1]
         runs, want = {}, {}
         for m in tools.SNAPSHOT['models']:
