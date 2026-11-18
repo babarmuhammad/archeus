@@ -93,10 +93,19 @@ def archeus_home(environ=None, platform=None):
     # delete below ANY directory named .archeus, so no V1 home may sit in one.
     # Windows drops trailing spaces and dots from a name, so '.archeus ' is the same dir there.
     strip = ' .' if plat.startswith('win') else ''
-    parts = os.path.normcase(path).replace('\\', '/').split('/')
-    if any(part.rstrip(strip) == LEGACY_DIRNAME for part in parts):
-        raise ValueError('ARCHEUS_HOME may not be (or be inside) a legacy .archeus '
-                         'directory, which holds legacy project data: %s' % path)
+    # the spelling and where it resolves: a junction names the legacy directory without its name.
+    # A UNC share is not resolved: an offline share would block the call (as homes.py does).
+    spellings = [path]
+    if not path.startswith(('\\\\', '//')):
+        try:
+            spellings.append(os.path.realpath(path))
+        except OSError:
+            pass
+    for spelling in spellings:
+        parts = os.path.normcase(spelling).replace('\\', '/').split('/')
+        if any(part.rstrip(strip) == LEGACY_DIRNAME for part in parts):
+            raise ValueError('ARCHEUS_HOME may not be (or be inside) a legacy .archeus '
+                             'directory, which holds legacy project data: %s' % path)
     return path
 
 
@@ -148,14 +157,20 @@ def _worktree(project_id, mission_id, leaf):
     root = os.path.join(archeus_home(), 'worktrees')
     legacy = os.path.join(root, project_id, mission_id, leaf)
     try:
+        _no_links(root, os.path.join(root, project_id), os.path.join(root, project_id, mission_id))
         _plain_dir(legacy)              # a link planted there would be returned as the worktree
         return legacy
     except OSError:
         pass
     ulid = os.path.join(root, mission_id.split('_', 1)[-1])
-    if os.path.lexists(ulid):
-        _plain_dir(ulid)                # a link planted there would be returned as the worktree
+    _no_links(root, ulid)               # a link above the leaf would send the worktree elsewhere
     return os.path.join(ulid, leaf)
+
+
+def _no_links(*dirs):
+    for d in dirs:
+        if os.path.lexists(d):
+            _plain_dir(d)
 
 
 def run_dir():
