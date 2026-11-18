@@ -40,17 +40,22 @@ function db<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const req = op(open.result.transaction(STORE, mode).objectStore(STORE));
-      req.onsuccess = () => resolve(req.result);
+      const tx = open.result.transaction(STORE, mode);
+      const req = op(tx.objectStore(STORE));
+      let out: T;
+      req.onsuccess = () => (out = req.result);
       req.onerror = () => reject(req.error);
+      // a write is kept when its transaction commits, not when the request succeeds
+      tx.oncomplete = () => resolve(out);
+      tx.onabort = () => reject(tx.error);
     };
   });
 }
 
-export function keep(path: string, data: unknown, seq: number | undefined) {
+export function keep(path: string, data: unknown, seq: number | undefined): Promise<void> | undefined {
   if (!NOW_READS.includes(path)) return;
   const k: Kept = { origin: location.origin, path, data: keptData(path, data), seq: seq ?? null, at: new Date().toISOString() };
-  db('readwrite', (s) => s.put(k, `${k.origin} ${path}`)).catch(() => undefined);
+  return db('readwrite', (s) => s.put(k, `${k.origin} ${path}`)).then(() => undefined, () => undefined);
 }
 
 /** This Core origin's snapshot: every Now read, or null when one is missing. */
