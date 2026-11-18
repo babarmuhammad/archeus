@@ -66,7 +66,6 @@ def _handler():
         _fwd_headers=lambda n, prof: {})
 
 
-@pytest.mark.xfail(strict=True, reason="failover.py:285: conn.request sits outside the try in _open, so a failed send leaves the connection open")
 def test_open_closes_the_connection_when_the_send_fails(conns):
     conns.request_fail = OSError('reset while sending')
     with pytest.raises(OSError):
@@ -74,7 +73,6 @@ def test_open_closes_the_connection_when_the_send_fails(conns):
     assert conns.made and conns.made[0].closed
 
 
-@pytest.mark.xfail(strict=True, reason="failover.py:287-288: conn.sock.settimeout sits outside the try in _open, so a failed settimeout leaves the connection open")
 def test_open_closes_the_connection_when_the_timeout_setup_fails(conns):
     conns.sock_fail = OSError('bad socket')
     with pytest.raises(OSError):
