@@ -639,23 +639,27 @@ def test_the_token_report_carries_both_group_classes(boundary, win32, monkeypatc
     assert win32.closed == [0x99, 0x51]
 
 
-@pytest.mark.parametrize('reader,answer', [
-    ('_token_sid', None), ('_token_flag', None), ('_token_groups', [])],
-    ids=['no-sid', 'no-appcontainer-flag', 'no-groups'])
-def test_a_token_that_refuses_to_be_read_reads_as_unknown(boundary, win32, reader, answer):
+@pytest.mark.parametrize('reader', ['_token_sid', '_token_flag', '_token_groups'],
+                         ids=['no-sid', 'no-appcontainer-flag', 'no-groups'])
+def test_a_token_that_refuses_to_be_read_fails_closed(boundary, win32, reader):
+    # a failed read is a failure, never an empty answer (T-2217 F5: "holds no capabilities").
     # ERROR_INSUFFICIENT_BUFFER is the only reason to retry; anything else stops here
     calls = win32.answer('_GetTokenInformation', 0)
     win32.error = 5
-    assert getattr(boundary, reader)(0x99, 1) == answer
+    with pytest.raises(iso.IsolationUnavailable) as err:
+        getattr(boundary, reader)(0x99, 1)
+    assert err.value.reason == 'winapi' and 'winerror=5' in str(err.value)
     assert len(calls) == 1                              # one attempt, never a retry loop
 
 
-def test_a_buffer_that_never_fits_gives_up_and_says_nothing(boundary, win32):
+def test_a_buffer_that_never_fits_fails_closed_after_four_attempts(boundary, win32):
     # the grow-and-retry loop is bounded at 4: an OS that never answers cannot spin here
     calls = win32.answer('_GetTokenInformation', 0)
     win32.error = 122
-    buf, got = BOUNDARY()._token_buffer(0x99, 1)
-    assert (buf, got) == (None, None) and len(calls) == 4
+    with pytest.raises(iso.IsolationUnavailable) as err:
+        BOUNDARY()._token_buffer(0x99, 1)
+    assert err.value.reason == 'winapi' and 'winerror=122' in str(err.value)
+    assert len(calls) == 4
 
 
 def test_a_null_sid_pointer_is_answered_without_calling_the_api(boundary, win32):
