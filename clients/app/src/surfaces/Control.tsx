@@ -620,7 +620,6 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
   const [model, setModel] = useState('');
   const [reason, setReason] = useState('');
   const reread = [paths.listSessions()];
-  const rid = () => crypto.randomUUID();
   return (
     <div className="session-actions">
       {later ? (
@@ -629,7 +628,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
         </p>
       ) : null}
       {resumable ? (
-        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => api.resumeSession(send(), x.id, { request_id: rid(), deliver_brief: true, idempotency_key: key })} reread={reread} />
+        <ActionButton label="Resume" scope="control" kind="primary" run={(key) => api.resumeSession(send(), x.id, { request_id: key, deliver_brief: true, idempotency_key: key })} reread={reread} />
       ) : null}
       {x.state === 'OPEN' ? <ActionButton label="Close" scope="control" run={(key) => api.closeSession(send(), x.id, { idempotency_key: key })} reread={reread} /> : null}
       {!resumable && !later ? (
@@ -667,7 +666,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           label="Hand off"
           scope="control"
           disabled={harness ? null : 'Choose the target harness.'}
-          run={(key) => api.handoffSession(send(), x.id, { request_id: rid(), harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
+          run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
           reread={reread}
         />
       </details>
