@@ -217,7 +217,8 @@ class Shell:
             return self.notices(None) if e.status == 410 and after is not None else (after, [])
         if not isinstance(body, dict) or not isinstance(body.get('events'), list):
             return after, []
-        events = body['events']
+        events = [e for e in body['events']
+                  if isinstance(e, dict) and isinstance(e.get('seq'), int)]
         said = [s for s in map(notice, events) if s]
         return (events[-1]['seq'] if events else after), said
 

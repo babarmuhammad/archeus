@@ -89,13 +89,11 @@ def test_F3_d_tui_open_without_an_id_is_refused(monkeypatch):
     assert opened == []
 
 
-@pytest.mark.xfail(strict=True, reason='notices reads events[-1]["seq"] outside its guard, so a newest row without seq raises')
 def test_F4_a_newest_event_without_a_seq_does_not_raise():
     shell = _shell_answering({'events': [{'type': 'core.estopped', 'seq': 4}, {'type': 'core.estopped'}]})
     shell.notices(3)
 
 
-@pytest.mark.xfail(strict=True, reason='notice reads a non-object event with .get and raises AttributeError')
 def test_F4_b_a_non_object_event_does_not_raise():
     shell = _shell_answering({'events': ['junk', {'type': 'core.estopped', 'seq': 4}]})
     shell.notices(3)
