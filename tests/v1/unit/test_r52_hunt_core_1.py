@@ -38,3 +38,18 @@ def test_b_handoff_reusing_a_request_id_for_another_harness_is_refused(x):
         x.sessions.handoff(x.user, source_session_id=s['id'], request_id='h1',
                            harness_id='fake_a')
     assert len(x.all(entities.Session)) == 2 and first['harness_id'] == 'fake_b'
+
+
+@pytest.mark.xfail(strict=True, reason='retry moves a mission criterion verification of a '
+                                       'cancelled mission to RUNNING, which only a boot sweep settles')
+def test_c_retry_of_a_mission_criterion_on_a_cancelled_mission_is_refused(db):
+    from archeus.core.application import verification as V
+    from archeus.core.domain.values import Ref
+    from v1.unit import test_gaps_core_application_verification as G
+    actor = G.who('system')
+    w = G._seed(db, actor, mission={'state': 'CANCELLED'})
+    vid = G._verification(db, actor, w, subject=Ref('mission', w['mid']), execution_id=None,
+                          state='ERROR', criterion=0, revision=G.HEAD, errors=1, error='x')
+    with pytest.raises(V.Refused):
+        G._do(db, V.retry, actor=actor, verification_id=vid)
+    assert G._row(db, entities.Verification, vid).state == 'ERROR'
