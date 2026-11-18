@@ -130,8 +130,6 @@ def test_r52_t2220_a_truncation_keeps_the_loaded_mcp_server(tmp_path, monkeypatc
     assert any(i['type'] == 'mcp_server' and i['name'] == 'srv' for i in inv['items'])
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F7: precompact.json is written in place, '
-                   'so a write cut short leaves a torn record')
 def test_r52_t2220_a_precompact_record_survives_a_torn_write(tmp_path, monkeypatch):
     env = {'ARCHEUS_HOME': str(tmp_path), 'ARCHEUS_EXECUTION_ID': EID,
            'ARCHEUS_HOOK_TOKEN': 'tok'}
