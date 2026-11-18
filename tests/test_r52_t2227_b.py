@@ -66,7 +66,6 @@ def test_extra_path_dirs_join_with_the_platform_separator(monkeypatch, tmp_path)
     assert env['PATH'] == '/a:/b:/usr/bin'
 
 
-@pytest.mark.xfail(strict=True, reason="F9: POSIX cron line joins argv without shell quoting, so spaced paths split")
 def test_cron_line_quotes_argv_elements_that_contain_spaces(monkeypatch):
     argv = ['/home/me/my venv/bin/python', '-m', 'claude_sessions', '--loop-run',
             'abc123', '--cfgdir', '/home/me/my acct']
