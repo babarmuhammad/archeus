@@ -54,19 +54,16 @@ def test_F2_a_malformed_remote_host_is_refused_before_the_browser_opens(monkeypa
     assert opened == []
 
 
-@pytest.mark.xfail(strict=True, reason='_path builds /v1/missions/ for an empty id instead of refusing it')
 def test_F3_a_path_refuses_an_empty_id():
     with pytest.raises(ValueError):
         endpoints.get_mission('')
 
 
-@pytest.mark.xfail(strict=True, reason='_path raises TypeError for a non-text id instead of a refusal')
 def test_F3_b_path_refuses_a_non_text_id_with_a_value_error():
     with pytest.raises(ValueError):
         endpoints.get_mission(123)
 
 
-@pytest.mark.xfail(strict=True, reason='devices revoke with an empty id sends /v1/devices//revoke')
 def test_F3_c_devices_revoke_with_an_empty_id_sends_nothing(monkeypatch):
     sent = []
     monkeypatch.setattr(cli, '_running', lambda: INFO)
@@ -75,7 +72,6 @@ def test_F3_c_devices_revoke_with_an_empty_id_sends_nothing(monkeypatch):
     assert sent == []
 
 
-@pytest.mark.xfail(strict=True, reason='archeus tui --open with no /ID opens an object with an empty id')
 def test_F3_d_tui_open_without_an_id_is_refused(monkeypatch):
     opened = []
 

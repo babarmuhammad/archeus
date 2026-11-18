@@ -182,7 +182,7 @@ MUTATIONS = [
      "    g = doc.load('/v1/digest', 'the digest')")],
      [DG + 'test_the_cli_and_the_tui_read_every_path_from_the_generated_client']),
     ('P17', 'the Python client puts an id in a path unencoded', [(PYAPI,
-     "    seg = quote(id_, safe='')   # a non-text id raises TypeError here",
+     "    seg = quote(id_, safe='')",
      "    seg = id_")],
      [PYCLIENT]),
     ('P18', 'the Python client sends an absent query value', [(PYAPI,
