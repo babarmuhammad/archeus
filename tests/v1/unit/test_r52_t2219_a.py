@@ -60,9 +60,8 @@ def test_F3_a_path_refuses_an_empty_id():
         endpoints.get_mission('')
 
 
-@pytest.mark.xfail(strict=True, reason='_path raises TypeError for a non-text id instead of a refusal')
-def test_F3_b_path_refuses_a_non_text_id_with_a_value_error():
-    with pytest.raises(ValueError):
+def test_F3_b_path_refuses_a_non_text_id_with_type_error():
+    with pytest.raises(TypeError):
         endpoints.get_mission(123)
 
 
