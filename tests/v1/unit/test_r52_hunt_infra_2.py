@@ -23,8 +23,6 @@ def _junction(link, target):
 
 
 @WINDOWS_ONLY
-@pytest.mark.xfail(strict=True, reason='archeus_home compares spellings: a junction that resolves '
-                   'to the legacy .archeus directory is accepted as a V1 home')
 def test_archeus_home_refuses_a_junction_that_resolves_to_the_legacy_dir(tmp_path):
     legacy = tmp_path / ('.arch' + 'eus')
     legacy.mkdir()
@@ -36,9 +34,6 @@ def test_archeus_home_refuses_a_junction_that_resolves_to_the_legacy_dir(tmp_pat
 
 @WINDOWS_ONLY
 @pytest.mark.parametrize('redirect', ['project', 'worktrees'])
-@pytest.mark.xfail(strict=True, reason='_worktree checks only the leaf it returns: a junction '
-                   'above it (the project folder or the worktrees folder) sends the worktree '
-                   'outside ARCHEUS_HOME')
 def test_worktree_resolver_refuses_a_junction_above_the_leaf(tmp_path, monkeypatch, redirect):
     home = tmp_path / 'home'
     outside = tmp_path / 'outside'
