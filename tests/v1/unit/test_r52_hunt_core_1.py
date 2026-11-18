@@ -40,8 +40,6 @@ def test_b_handoff_reusing_a_request_id_for_another_harness_is_refused(x):
     assert len(x.all(entities.Session)) == 2 and first['harness_id'] == 'fake_b'
 
 
-@pytest.mark.xfail(strict=True, reason='retry moves a mission criterion verification of a '
-                                       'cancelled mission to RUNNING, which only a boot sweep settles')
 def test_c_retry_of_a_mission_criterion_on_a_cancelled_mission_is_refused(db):
     from archeus.core.application import verification as V
     from archeus.core.domain.values import Ref
