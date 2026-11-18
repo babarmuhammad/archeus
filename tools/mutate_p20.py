@@ -586,8 +586,8 @@ MUTATIONS = [
      [SEC + 'test_every_source_in_archeus_is_in_the_secrets_table_with_its_count']),
     # Slice H, D13: each breaker tripped and its recovery observed
     ('Q104', 'the breaker counts every failure, not only resource and auth', [(EXE,
-     "and x.entity.failure in ('resource', 'auth') and x.entity.ended_at]",
-     "and x.entity.ended_at]")],
+     "and x.failure in ('resource', 'auth')]",
+     "]")],
      [XI + 'test_D13_the_execution_breaker_trips_opens_cools_and_recovers']),
     ('Q105', 'an OPEN account never cools down', [(EXE,
      "elif a.health == 'OPEN' and now - since >= COOLDOWN_S:",
