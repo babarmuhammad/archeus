@@ -67,9 +67,6 @@ def test_a_hooks_label_infinity_index_is_refused_not_500(server):
 
 # ── 2. a settings save that did not reach disk is reported as saved ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'gui._api_settings ignores the save_settings result and always returns '
-    '{"ok": true}; api_memory_auto_set checks the same result'))
 def test_a_settings_save_that_fails_is_not_reported_ok(server, monkeypatch):
     monkeypatch.setattr(config, 'write_atomic', lambda *a, **k: False)
     code, d = _post(server, '/api/settings', b'{"ui_mode": "tui"}')
