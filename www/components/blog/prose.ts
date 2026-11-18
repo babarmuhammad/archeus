@@ -11,13 +11,16 @@ export const readingTime = (text: string): number =>
   Math.max(1, Math.round(text.trim().split(/\s+/).length / 220));
 
 /** en-GB gives "1 September 2026" — unambiguous for both readings of 09/01. */
-export const humanDate = (iso: string): string =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+export const humanDate = (iso: string): string => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) throw new Error(`humanDate: "${iso}" is not a yyyy-mm-dd date`);
+  return d.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   });
+};
 
 export type Heading = { id: string; text: string };
 
@@ -48,7 +51,7 @@ const slugify = (s: string): string =>
  */
 export function withHeadingIds(html: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
 
   const out = html.replace(
     /<h2([^>]*)>([\s\S]*?)<\/h2>/g,
@@ -58,11 +61,14 @@ export function withHeadingIds(html: string): { html: string; headings: Heading[
 
       let id = existing?.[1] ?? slugify(text);
       if (!id) return whole; // an empty heading anchors nothing
-      if (!existing) {
-        // Two sections called "The short answer" must not share an anchor.
-        const n = seen.get(id) ?? 0;
-        seen.set(id, n + 1);
-        if (n) id = `${id}-${n + 1}`;
+      if (existing) {
+        used.add(id);
+      } else {
+        // Two sections called "The short answer" must not share an anchor, and
+        // neither may a heading slugged "foo-2" once "Foo" twice has taken it.
+        const base = id;
+        for (let n = 1; used.has(id); n++) id = `${base}-${n + 1}`;
+        used.add(id);
       }
 
       headings.push({ id, text });
