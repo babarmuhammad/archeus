@@ -55,7 +55,7 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-test('a read still in flight when its path is invalidated unshown is read again when shown next', { todo: 'cache.ts invalidate() deletes an unlistened entry that has a fetch in flight; the late answer is then kept as current' }, async () => {
+test('a read still in flight when its path is invalidated unshown is read again when shown next', async () => {
   const { store } = await load();
   const first = deferred<unknown>();
   const reads: string[] = [];
