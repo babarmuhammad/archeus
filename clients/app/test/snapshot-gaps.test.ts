@@ -50,6 +50,7 @@ function fakeIndexedDB() {
   const db = {
     createObjectStore: (name: string) => created.push(name),
     transaction: () => (tx = { objectStore: () => store }),
+    close: () => {},
   };
   return {
     open: () => {
@@ -191,6 +192,7 @@ test('keep returns a promise that settles only once its transaction has committe
     open: () => {
       const req: Record<string, unknown> = {
         result: {
+          close: () => {},
           transaction: () => {
             const tx: Record<string, unknown> = {
               objectStore: () => ({

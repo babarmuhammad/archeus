@@ -147,6 +147,7 @@ class Store {
         for (const [path, e] of this.entries) {
           if (!preds.some((p) => p(path))) continue;
           if (e.listeners.size) void this.fetch(path);
+          else if (e.inflight) e.again = true; // the answer in flight predates this frame: read once more
           else this.entries.delete(path); // read again when next shown
         }
       }, 50);

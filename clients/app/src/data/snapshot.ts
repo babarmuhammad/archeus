@@ -46,8 +46,8 @@ function db<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T
       req.onsuccess = () => (out = req.result);
       req.onerror = () => reject(req.error);
       // a write is kept when its transaction commits, not when the request succeeds
-      tx.oncomplete = () => resolve(out);
-      tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => (open.result.close(), resolve(out));
+      tx.onabort = () => (open.result.close(), reject(tx.error));
     };
   });
 }

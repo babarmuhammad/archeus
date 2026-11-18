@@ -15,7 +15,7 @@ test('clearToken rejects when its transaction aborts after the delete request su
     open: () => {
       const open: Record<string, unknown> = {};
       const tx: Record<string, unknown> = { error, objectStore: () => ({ delete: () => abortAfterSuccess() }) };
-      open.result = { transaction: () => tx };
+      open.result = { transaction: () => tx, close: () => {} };
       setTimeout(() => (open.onsuccess as () => void)?.());
       function abortAfterSuccess() {
         const req: Record<string, unknown> = { result: undefined };
