@@ -52,7 +52,6 @@ class _Client:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason="failover.py:306-322: the response headers are written before the try/finally in _relay (:322) that closes conn, so a client gone at header time leaves the upstream connection open")
 def test_relay_closes_the_upstream_when_the_client_is_gone_before_the_headers(monkeypatch):
     conn = _Conn()
     client = _Client(BrokenPipeError('client went away'))
