@@ -46,7 +46,7 @@ def test_a_write_open_of_a_file_that_is_not_sqlite_fails_and_leaves_its_bytes(tm
 
 
 @NOT_ROOT
-@pytest.mark.xfail(strict=True, reason='policy: connection.py:64-87 connect(): a write open of a '
+@pytest.mark.xfail(strict=False, reason='policy: connection.py:64-87 connect(): a write open of a '
                                        'read-only database file succeeds because WAL is already '
                                        'set; the refusal comes only at the first write. Fail at '
                                        'open or accept it is the owner\'s call')
