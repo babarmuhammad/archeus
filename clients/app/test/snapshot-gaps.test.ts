@@ -19,11 +19,17 @@ let hadLocation: boolean;
 let savedLocation: unknown;
 let savedIndexedDB: unknown;
 
+// the transaction the next store call runs in; it commits once its request has succeeded
+let tx: Record<string, unknown> | undefined;
 function request(result: unknown, fail = false) {
   const r: Record<string, unknown> = { result };
+  const t = tx;
   setTimeout(() => {
     if (fail) (r.onerror as () => void)?.();
-    else (r.onsuccess as () => void)?.();
+    else {
+      (r.onsuccess as () => void)?.();
+      (t?.oncomplete as () => void)?.();
+    }
   });
   return r;
 }
@@ -43,7 +49,7 @@ function fakeIndexedDB() {
   };
   const db = {
     createObjectStore: (name: string) => created.push(name),
-    transaction: () => ({ objectStore: () => store }),
+    transaction: () => (tx = { objectStore: () => store }),
   };
   return {
     open: () => {
@@ -130,7 +136,7 @@ test('keep without a location global throws ReferenceError to the caller and ope
 
 test('keep swallows a failed put: it returns undefined and writes nothing', async () => {
   failPut = true;
-  assert.equal(keep(paths.digest(), { text: 'x' }, 1), undefined);
+  assert.equal(await keep(paths.digest(), { text: 'x' }, 1), undefined);
   await settle();
   assert.equal(rows.size, 0);
 });
@@ -177,4 +183,39 @@ test('clearSnapshot empties the store for every origin, resolves undefined, and 
 test('the database creates the now store on upgrade', async () => {
   await loadSnapshot();
   assert.deepEqual(created, ['now']);
+});
+
+test('keep returns a promise that settles only once its transaction has committed', async () => {
+  let commit: (() => void) | undefined;
+  g.indexedDB = {
+    open: () => {
+      const req: Record<string, unknown> = {
+        result: {
+          transaction: () => {
+            const tx: Record<string, unknown> = {
+              objectStore: () => ({
+                put: () => {
+                  const r: Record<string, unknown> = {};
+                  setTimeout(() => (r.onsuccess as () => void)?.());
+                  return r;
+                },
+              }),
+            };
+            commit = () => (tx.oncomplete as () => void)?.();
+            return tx;
+          },
+        },
+      };
+      setTimeout(() => (req.onsuccess as () => void)?.());
+      return req;
+    },
+  };
+  let settled = false;
+  const p = keep(paths.status(), {}, 1) as Promise<unknown>;
+  void p.then(() => (settled = true));
+  await settle();
+  assert.equal(settled, false, 'resolved before the commit');
+  commit?.();
+  await settle();
+  assert.equal(settled, true, 'never resolved after the commit');
 });
