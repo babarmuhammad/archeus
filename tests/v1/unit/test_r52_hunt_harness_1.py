@@ -31,8 +31,6 @@ def test_an_unregistered_user_profile_path_is_scrubbed_from_the_export():
     assert 'Ada' not in text
 
 
-@pytest.mark.xfail(strict=True, reason='process registry is read with strict UTF-8, so one '
-                   'torn byte makes unended() raise and the e-stop without Core cannot kill')
 def test_a_torn_utf8_byte_in_the_process_registry_keeps_the_other_lines(archeus_home):
     path = processes_registry()
     os.makedirs(os.path.dirname(path), exist_ok=True)
