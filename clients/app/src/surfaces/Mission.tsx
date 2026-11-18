@@ -865,7 +865,7 @@ function Replay({ events, truncated }: { events: TraceT['events']; truncated: bo
   const [pos, setPos] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(10);
-  const at = pos ?? events.length - 1;
+  const at = Math.min(pos ?? events.length - 1, events.length - 1);
   useEffect(() => {
     if (!playing) return;
     if (at >= events.length - 1) {
