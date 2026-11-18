@@ -151,7 +151,6 @@ def audit(tmp_path, monkeypatch):
     return audit
 
 
-@pytest.mark.xfail(strict=True, reason="tools/audit_site.py:239-243: an HTTPError raised by urlopen itself is retried without close, so its body stays open")
 def test_serve_www_closes_the_http_error_it_retries(monkeypatch, audit):
     body = _Body()
     refused = urllib.error.HTTPError('http://127.0.0.1:4321/', 503, 'starting', {}, body)
