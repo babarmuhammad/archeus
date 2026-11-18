@@ -99,8 +99,6 @@ def _fail(at, **extra):
     return dict(dict(stop_reason='spawn', ended_at=at, summary='no process'), **extra)
 
 
-@pytest.mark.xfail(strict=True, reason='F9: the breaker LIKE pattern is not escaped, so a '
-                   'harness id with _ also matches claudeXcode and crowds the 600-row read')
 def test_F9_a_look_alike_harness_does_not_crowd_the_breaker_window(plain_rows):
     c = _streak_db(
         *[('ABANDONED', at, _fail(at, harness_id='claude_code'))
