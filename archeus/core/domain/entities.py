@@ -839,6 +839,8 @@ class Mission(Entity):
         if self.held_from is not None and (not isinstance(self.held_from, str)
                                            or self.held_from not in states.states('mission')):
             raise ValueError('Mission.held_from is not a mission state: %r' % (self.held_from,))
+        if not (isinstance(self.priority, int) and not isinstance(self.priority, bool)):
+            raise ValueError('Mission.priority is an integer: %r' % (self.priority,))
         v = self.decided_plan_version
         if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 1):
             raise ValueError('Mission.decided_plan_version is a plan_version >= 1: %r' % (v,))

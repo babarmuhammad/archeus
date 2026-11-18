@@ -24,9 +24,6 @@ def test_an_int_priority_is_kept():
     assert _mission(priority=3).priority == 3
 
 
-@pytest.mark.xfail(strict=True, reason='domain/entities.py Mission._check reads max_replans and '
-                   'decided_plan_version but not priority, so a string, a bool or a float is '
-                   'stored as the dispatch order')
 @pytest.mark.parametrize('priority', ['5', True, 1.5])
 def test_a_mission_priority_that_is_not_an_int_is_refused(priority):
     with pytest.raises(ValueError):
