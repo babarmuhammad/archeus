@@ -95,7 +95,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Upstream and probe connections are closed on the error paths that kept them open.** The gateway closes
   its upstream response when the upstream answers with an HTTP error, when the stream fails before the
   relay starts, and when its ping thread or translator cannot start. The failover proxy closes its
-  connection when the send or its timeout setup fails. The endpoint check closes its response and the
+  connection when the send or its timeout setup fails, and when the client leaves before the relayed
+  response headers are written. The endpoint check closes its response and the
   error body of an HTTP status. Migration files are closed after they are read, so on Windows they no
   longer stay locked. The docs site audit and the Claude Code tool-drift check, both maintainer tooling
   and not part of the product, also close their connections and sockets on the same kind of failure.
