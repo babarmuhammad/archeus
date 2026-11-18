@@ -19,7 +19,7 @@ import math
 import sys
 import time
 
-from ._api import NoId, endpoints
+from ._api import endpoints
 
 #: Verbs whose behaviour belongs to a later phase: they do nothing, say so,
 #: and exit 2, so no script ever sees a verb change from "opened the TUI" to
@@ -153,9 +153,6 @@ def main(argv):
     try:
         return _main(argv)
     except _NoToken:
-        return 2
-    except NoId as e:
-        print(e, file=sys.stderr)
         return 2
     except (AttributeError, IndexError, KeyError, TypeError):
         if (not _asked or (argv[:1] or [''])[0] in _NOT_CORE_ANSWER

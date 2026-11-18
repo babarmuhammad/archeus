@@ -14,17 +14,11 @@ def _q(pairs):
     return '?' + urlencode(q, quote_via=quote, safe='') if q else ''
 
 
-class NoId(ValueError):
-    pass
-
-
 def _path(r_path, id_=None):
     head, _, tail = r_path.partition('{id}')
     if not _:
         return r_path
-    if not isinstance(id_, str) or not id_:
-        raise NoId('%s: no id to send, so nothing was sent' % r_path)
-    seg = quote(id_, safe='')
+    seg = quote(id_, safe='')   # a non-text id raises TypeError here
     if not seg.strip('.'):
         seg = seg.replace('.', '%2E')
     return head + seg + tail

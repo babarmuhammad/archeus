@@ -569,9 +569,6 @@ def main(argv):
     ap.add_argument('--once', action='store_true', help='print one screen and exit')
     ap.add_argument('--light', action='store_true', help='colours for a light terminal')
     a = ap.parse_args(argv)
-    if a.open and not a.open.partition('/')[2]:
-        print('--open takes KIND/ID, for example mission/msn_...', file=sys.stderr)
-        return 2
     core, why = C.Core.local()
     if core is None:
         code, text = NO_CORE[why]
