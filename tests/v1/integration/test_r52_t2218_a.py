@@ -95,8 +95,6 @@ def test_a_key_chosen_by_another_device_never_returns_the_owners_response(remote
     assert not (second.status == 200 and _mission_id(second) == _mission_id(first))
 
 
-@pytest.mark.xfail(strict=True, reason='F5: another device can poison a key, so the '
-                   "owner's command is refused as a conflict")
 def test_a_key_chosen_by_another_device_does_not_refuse_a_different_command(remote):
     phone = _pair(remote, ['observe', 'control'])
     first = remote.http('POST', '/v1/missions', body={
