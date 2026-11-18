@@ -100,8 +100,8 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     code says so."""
     p = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                         creationflags=no_window_flags)
-    timer = threading.Timer(timeout, p.kill)
+                         creationflags=no_window_flags, start_new_session=not WINDOWS)
+    timer = threading.Timer(timeout, lambda: kill_tree(p))
     timer.start()
     buf = b''
     try:

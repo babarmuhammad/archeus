@@ -45,8 +45,6 @@ def test_a_torn_utf8_byte_in_the_process_registry_keeps_the_other_lines(archeus_
     assert [x['execution_id'] for x in LocalNode.unended()] == ['ex_good']
 
 
-@pytest.mark.xfail(strict=True, reason='run_capped times out only its direct child, so a '
-                   'grandchild that inherited stdout holds the read past the timeout')
 def test_run_capped_returns_at_its_timeout_when_a_grandchild_holds_stdout():
     script = ('import subprocess, sys\n'
               'subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"])\n'
