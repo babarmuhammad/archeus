@@ -135,6 +135,14 @@ def _edge(out, holder, field, kind, value, **extra):
                         **extra))
 
 
+def _deps(depends_on):
+    """A task's depends_on as keys: a legacy string or an absent value holds none, so the
+    forward and the reverse read of an edge see the same keys."""
+    if depends_on is None or isinstance(depends_on, str):
+        return ()
+    return tuple(k for k in depends_on if isinstance(k, str))
+
+
 def held_edges(conn, kind, e):
     """The edges the row *e* of *kind* holds, from its own columns (and, for a
     mission, the pending approval `get_mission` derives the same way)."""
@@ -159,9 +167,8 @@ def held_edges(conn, kind, e):
         _edge(out, me, 'tasks.plan_id', 'plan', e.plan_id, structural=True)
         if e.depends_on:
             by_key = {r.entity.key: r.entity.id for r in rows.where(conn, E.Task, plan_id=e.plan_id)}
-            for k in (() if isinstance(e.depends_on, str) else e.depends_on):
-                if isinstance(k, str):
-                    _edge(out, me, 'Task.depends_on', 'task', by_key.get(k))
+            for k in _deps(e.depends_on):
+                _edge(out, me, 'Task.depends_on', 'task', by_key.get(k))
     elif kind == 'execution':
         _edge(out, me, 'executions.task_id', 'task', e.task_id)
         _edge(out, me, 'executions.mission_id', 'mission', e.mission_id)
@@ -236,7 +243,7 @@ def _holders(conn, kind, node_id):
         me = rows.get(conn, E.Task, node_id)
         if me is not None:
             add('task', [t for t in rows.where(conn, E.Task, plan_id=me.entity.plan_id)
-                         if me.entity.key in (t.entity.depends_on or ())])
+                         if me.entity.key in _deps(t.entity.depends_on)])
     elif kind == 'execution':
         me = rows.get(conn, E.Execution, node_id)
         if me is not None:
