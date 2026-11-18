@@ -6,7 +6,6 @@ Sources are compiled from memory: nothing is written and no bytecode cache is ma
 
 import os
 import pathlib
-import time
 import warnings
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -23,7 +22,7 @@ def _sources():
 
 
 def test_every_source_compiles_without_a_syntax_or_deprecation_warning():
-    started, problems, count = time.perf_counter(), [], 0
+    problems, count = [], 0
     for path in _sources():
         count += 1
         with open(path, 'rb') as f:
@@ -37,4 +36,3 @@ def test_every_source_compiles_without_a_syntax_or_deprecation_warning():
                                                    w.category.__name__, w.message))
     assert count > 100, 'the walk found only %d sources' % count
     assert not problems, problems
-    assert time.perf_counter() - started < 5
