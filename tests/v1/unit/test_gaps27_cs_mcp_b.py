@@ -222,7 +222,7 @@ def test_a_failed_claude_md_replace_leaves_the_old_file_intact(tmp_path, monkeyp
 @pytest.mark.parametrize('raw, expected', [
     (b'["not", "an", "object"]', ([], 'not a JSON object')),
     (b'{"mcpServers": ["a", "b"]}', ([], None)),
-    (b'{"mcpServers": {"ok": {"command": "x"}, "bad": 7}}', (['bad', 'ok'], None)),
+    (b'{"mcpServers": {"ok": {"command": "x"}, "bad": 7}}', (['ok'], None)),
     (b'\xef\xbb\xbf{"mcpServers": {"bom": {}}}', (['bom'], None)),
     (b'\xff\xfe{"mcpServers": {}}', ([], 'not JSON')),
 ])
