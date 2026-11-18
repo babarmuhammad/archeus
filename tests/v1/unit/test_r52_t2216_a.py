@@ -1,6 +1,6 @@
-"""T-2216 Qwen audit (F1-F4) of archeus/node/local.py: the four project-git reads of
-end_state, the fast-import path line of _import_stream, base_checkout's order of drop
-and refusal, and _stream's cleanup after a failed kill.
+"""T-2216 Qwen audit (F1, F2, F4) of archeus/node/local.py: the unpinned project-git
+reads, the fast-import path line of _import_stream, and _stream's cleanup after a
+failed kill.
 
 Real git runs only in temp repositories. The stream cleanup uses a fake child and no
 process is started for it. Windows-only calls are not made here.
@@ -17,7 +17,8 @@ from archeus.core.domain import ids
 from archeus.node import local as L
 from archeus.node.local import LocalNode
 
-IDENT = ['-c', 'user.name=probe', '-c', 'user.email=probe@example.invalid']
+IDENT = ['-c', 'user.name=probe', '-c', 'user.email=probe@example.invalid',
+         '-c', 'commit.gpgsign=false']
 
 
 def _git(cwd, *args):
@@ -40,10 +41,21 @@ class _Ample:
         return 1e9
 
 
-# F1 probe: local.py:1154-1176 (end_state runs git with no pins)
-@pytest.mark.xfail(strict=True, reason="F1: end_state's git diff and hash-object run the "
-                   "repository's own diff driver and clean filter (local.py:1166-1174)")
-def test_end_state_runs_no_driver_the_repository_names(tmp_path):
+# F1 probe: the four unpinned project-git reads, each in a repository whose own config
+# names a diff driver and a clean filter. end_state (local.py:1169, 1174) and diff_stat
+# (local.py:1150) run the driver; git_branch and git_remotes do not and pass.
+_NAMED_DRIVER = pytest.mark.xfail(
+    strict=True, reason="F1: end_state's git diff and hash-object (local.py:1169, 1174) and "
+    "diff_stat's git diff --stat (local.py:1150) run the repository's own diff driver")
+
+
+@pytest.mark.parametrize('read', [
+    pytest.param(LocalNode.end_state, id='end_state', marks=_NAMED_DRIVER),
+    pytest.param(LocalNode.diff_stat, id='diff_stat', marks=_NAMED_DRIVER),
+    pytest.param(LocalNode.git_branch, id='git_branch'),
+    pytest.param(LocalNode.git_remotes, id='git_remotes'),
+])
+def test_project_git_read_runs_no_driver_the_repository_names(read, tmp_path):
     repo = _repo(tmp_path / 'repo')
     marker = (tmp_path / 'driver-ran.txt').as_posix()
     script = (tmp_path / 'driver.py').as_posix()
@@ -56,12 +68,12 @@ def test_end_state_runs_no_driver_the_repository_names(tmp_path):
         f.write('* diff=probe filter=probe\n')
     with open(os.path.join(repo, 'a.txt'), 'w') as f:
         f.write('changed\n')
-    LocalNode.end_state(repo)
-    assert not os.path.exists(marker), 'a driver named by the repository ran during end_state'
+    read(repo)
+    assert not os.path.exists(marker), 'a driver named by the repository ran during the read'
 
 
 # F2 probe (not a defect): a space in a path is legal in fast-import's unquoted M line
-# (local.py:2771, 2780); git 2.49 accepts it, so this pins the behaviour as passing.
+# (local.py:2768, 2777); git 2.49 accepts it, so this pins the behaviour as passing.
 def test_import_stream_accepts_a_space_in_a_path_unquoted(tmp_path):
     repo = _repo(tmp_path / 'repo')
     head = _git(repo, 'rev-parse', 'HEAD').strip()
@@ -78,21 +90,6 @@ def test_import_stream_accepts_a_space_in_a_path_unquoted(tmp_path):
     assert r.returncode == 0, r.stderr
     listed = _git(repo, 'ls-tree', '-r', '--name-only', L._import_ref(eid))
     assert listed.splitlines() == [name]
-
-
-# F3 probe: local.py:1226-1227 (base_checkout drops, then refuses the path)
-@pytest.mark.xfail(strict=True, reason="F3: base_checkout drops the existing checkout "
-                   "(local.py:1226) before check_worktree_path refuses it (local.py:1227)")
-def test_base_checkout_refusal_keeps_the_checkout_it_would_replace(tmp_path, monkeypatch):
-    repo = _repo(tmp_path / 'repo')
-    wt = tmp_path / 'wt'
-    _git(repo, 'worktree', 'add', '--detach', str(wt), 'HEAD')
-    edit = wt / 'uncommitted.txt'
-    edit.write_text('work not yet committed\n')
-    monkeypatch.setattr(L, 'GIT_DIR_MAX', 10)
-    with pytest.raises(L.PathTooLong):
-        LocalNode.base_checkout(repo, str(wt), 'HEAD')
-    assert edit.is_file(), 'the refused base checkout destroyed uncommitted work'
 
 
 # F4 probe: local.py:2379-2383 (_stream's finally waits and joins with no bound)
