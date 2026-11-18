@@ -58,10 +58,6 @@ def _raw_row(db, payload):
     return db.writer.execute(insert, {'values': row})
 
 
-@pytest.mark.xfail(strict=True, reason='deliver: consumers.py:60 catches ValueError only; '
-                   'outbox.decode json.loads raises RecursionError on a payload nested past '
-                   'the decoder limit, so the readable prefix before it is never delivered '
-                   'and the error escapes instead of halting at the row (r51 poison-row answer)')
 def test_a_payload_nested_past_the_decoder_limit_halts_at_its_row_after_the_readable_prefix(
         db, new_mission):
     new_mission()
