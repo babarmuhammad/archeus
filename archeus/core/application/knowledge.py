@@ -157,7 +157,7 @@ def _selected(tx, selector):
         if not (isinstance(selector['ids'], list)
                 and all(isinstance(i, str) for i in selector['ids'])):
             raise ValueError("a selector's ids are a list of strings")
-        return [_load(tx, i) for i in selector['ids']]
+        return [_load(tx, i) for i in dict.fromkeys(selector['ids'])]
     eq = {k: selector[k] for k in ('project_id', 'type') if selector.get(k) is not None}
     if 'project_id' not in eq:
         raise ValueError('a selector without ids needs a project_id')
