@@ -69,17 +69,34 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
         if exe is None:
             return None
         args = [exe, *args[1:]]
+    # Popen, not subprocess.run: its timeout kills only the direct child and then waits
+    # for the pipes, so a grandchild holding stdout held the call past the timeout.
+    # The timer kills the whole tree (kill_tree), as run_capped does.
     try:
-        r = subprocess.run(args, cwd=cwd, env=env, capture_output=True,
-                           text=True, encoding='utf-8', errors='ignore',
-                           timeout=timeout, input=stdin,
-                           stdin=None if stdin is not None else subprocess.DEVNULL,
-                           creationflags=no_window_flags)
+        p = subprocess.Popen(args, cwd=cwd, env=env, text=True, encoding='utf-8',
+                             errors='ignore', stdin=subprocess.PIPE if stdin is not None
+                             else subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, creationflags=no_window_flags,
+                             start_new_session=not WINDOWS)
     except Exception:
         return None
-    if check and r.returncode:
+    late = threading.Event()
+
+    def expire():
+        late.set()
+        kill_tree(p)
+    timer = threading.Timer(timeout, expire)
+    timer.start()
+    try:
+        out, err = p.communicate(stdin)
+    except Exception:
+        kill_tree(p)
         return None
-    return r
+    finally:
+        timer.cancel()
+    if late.is_set() or (check and p.returncode):
+        return None
+    return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
 def git(args, cwd, timeout=15):

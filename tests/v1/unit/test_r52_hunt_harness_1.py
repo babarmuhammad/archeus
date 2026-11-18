@@ -54,9 +54,6 @@ def test_run_capped_returns_at_its_timeout_when_a_grandchild_holds_stdout():
     assert time.monotonic() - start < 4
 
 
-@pytest.mark.xfail(strict=True, reason='proc.run uses subprocess.run, which on Windows waits '
-                   'for the pipes after killing only the direct child, so a grandchild that '
-                   'inherited stdout holds the call past its timeout')
 def test_proc_run_returns_at_its_timeout_when_a_grandchild_holds_stdout():
     script = ('import subprocess, sys\n'
               'subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"])\n'
