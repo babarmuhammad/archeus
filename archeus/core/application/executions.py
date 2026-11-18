@@ -1165,6 +1165,8 @@ def accounts_tick(tx, *, actor, now=None):
     breaker (per registered account, resource/auth failures only)."""
     now = time.time() if now is None else now
     moved = []
+    ended = [r.entity for r in tx.where(entities.Execution)
+             if r.entity.state in ('ENDED_ERROR', 'ENDED_OK') and r.entity.ended_at]
     for r in tx.where(entities.Account):
         a, since = r.entity, _epoch(r.updated_at)
         if a.health == 'LIMITED' and a.limited_until and limit_passed(a.limited_until, now):
@@ -1173,12 +1175,11 @@ def accounts_tick(tx, *, actor, now=None):
                            fields={'limited_until': None})
             moved.append((a.id, 'AVAILABLE'))
             continue
-        errs = [_epoch(x.entity.ended_at) for x in tx.where(entities.Execution)
-                if x.entity.account_id == a.id and x.entity.state == 'ENDED_ERROR'
-                and x.entity.failure in ('resource', 'auth') and x.entity.ended_at]
-        oks = [_epoch(x.entity.ended_at) for x in tx.where(entities.Execution)
-               if x.entity.account_id == a.id and x.entity.state == 'ENDED_OK'
-               and x.entity.ended_at]
+        errs = [_epoch(x.ended_at) for x in ended
+                if x.account_id == a.id and x.state == 'ENDED_ERROR'
+                and x.failure in ('resource', 'auth')]
+        oks = [_epoch(x.ended_at) for x in ended
+               if x.account_id == a.id and x.state == 'ENDED_OK']
         recent = [t for t in errs if t > now - STORM_WINDOW_S]
         beat = now - since >= BEAT_S
         if a.health in ('AVAILABLE', 'CONSTRAINED') and len(recent) >= STORM:
@@ -1191,9 +1192,9 @@ def accounts_tick(tx, *, actor, now=None):
             trig, to = 'cooldown_elapsed', 'DEGRADED'
         else:
             continue
-        lifecycle.fire(tx, entities.Account, a.id, trig, actor=actor,
-                       reason='breaker: %d resource errors in %d s' % (len(recent),
-                                                                        STORM_WINDOW_S))
+        reason = ('breaker: %d resource errors in %d s' % (len(recent), STORM_WINDOW_S)
+                  if trig == 'error_storm' else 'breaker: %s' % trig)
+        lifecycle.fire(tx, entities.Account, a.id, trig, actor=actor, reason=reason)
         moved.append((a.id, to))
     return {'moved': moved}
 
