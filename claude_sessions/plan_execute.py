@@ -26,17 +26,25 @@ PLAN_FILE = os.path.join(store.WORKDIR, 'plan-latest.md')
 # the plan job spinning in 'running' forever. Overridable via the
 # ARCHEUS_PLAN_TIMEOUT env var or the plan_timeout_sec setting (see
 # _plan_timeout); the value here is the floor default.
-_PLAN_TIMEOUT = int(os.environ.get('ARCHEUS_PLAN_TIMEOUT', '900'))
+_PLAN_TIMEOUT = 900
+
+
+def _env_timeout():
+    try:
+        t = int(os.environ.get('ARCHEUS_PLAN_TIMEOUT') or _PLAN_TIMEOUT)
+    except ValueError:
+        return _PLAN_TIMEOUT
+    return t if t > 0 else _PLAN_TIMEOUT
 
 
 def _plan_timeout():
     """Effective plan-generation timeout in seconds: settings
-    'plan_timeout_sec' wins, then the env/constant default (900)."""
+    'plan_timeout_sec' wins, then the env var, then the constant (900)."""
     try:
-        t = int(_c.load_settings().get('plan_timeout_sec') or _PLAN_TIMEOUT)
+        t = int(_c.load_settings().get('plan_timeout_sec') or _env_timeout())
     except Exception:
-        return _PLAN_TIMEOUT
-    return t if t > 0 else _PLAN_TIMEOUT
+        return _env_timeout()
+    return t if t > 0 else _env_timeout()
 
 
 def check_endpoint(base, label='OmniRoute/failover endpoint'):
