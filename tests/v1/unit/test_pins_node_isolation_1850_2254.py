@@ -747,7 +747,8 @@ def test_a_token_report_is_read_when_it_fits_and_never_guessed(host):
     assert host.boundary._token_groups(None, host.ns['TOKEN_GROUPS']) == [CAP_SID] * 12
     host.calls = []
     host.fail('GetTokenInformation', 5)
-    assert host.boundary._token_sid(None, host.ns['TOKEN_USER']) is None
+    with pytest.raises(iso.IsolationUnavailable, match='winerror=5'):
+        host.boundary._token_sid(None, host.ns['TOKEN_USER'])
     assert len(host.calls_of('GetTokenInformation')) == 1
 
     def never_fits(token, cls, buf, size, got):
@@ -756,7 +757,8 @@ def test_a_token_report_is_read_when_it_fits_and_never_guessed(host):
 
     host.calls = []
     host.give('GetTokenInformation', never_fits)
-    assert host.boundary._token_flag(None, host.ns['TOKEN_IS_APPCONTAINER']) is None
+    with pytest.raises(iso.IsolationUnavailable, match='winerror=122'):
+        host.boundary._token_flag(None, host.ns['TOKEN_IS_APPCONTAINER'])
     assert len(host.calls_of('GetTokenInformation')) == 4
 
 
