@@ -6,8 +6,6 @@ while record() still returns True.
 import json
 import threading
 
-import pytest
-
 from claude_sessions import events
 
 
@@ -19,7 +17,6 @@ def _fill_past_the_cap(p):
             f.write(line.replace('"ts": 1', '"ts": %d' % i) + '\n')
 
 
-@pytest.mark.xfail(strict=True, reason='events.py: an append between _rotate reading the tail and os.replace is dropped')
 def test_an_append_during_rotation_survives(monkeypatch, tmp_path):
     p = tmp_path / 'ev.jsonl'
     monkeypatch.setattr(events, 'path', lambda: str(p))
