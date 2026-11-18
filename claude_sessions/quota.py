@@ -403,6 +403,8 @@ def note_failure(args, env, text):
     """
     if not is_limit_error(text):
         return
+    if (env or {}).get('ANTHROPIC_BASE_URL'):
+        return
     from .harnesses import of_argv, DEFAULT
     d = of_argv(args)
     if d is None or d['id'] != DEFAULT:

@@ -22,7 +22,6 @@ def _routed_env(cfgdir):
     return {'CLAUDE_CONFIG_DIR': cfgdir, 'ANTHROPIC_BASE_URL': 'http://127.0.0.1:9'}
 
 
-@pytest.mark.xfail(strict=True, reason='F1: a routed call 429 latches the local Claude account')
 def test_f1_routed_claude_call_limit_text_does_not_latch_the_claude_account(tmp_path):
     env = _routed_env(str(tmp_path / 'a'))
     quota.note_failure(['claude', '-p', 'x'], env, 'HTTP 429: too many requests')
