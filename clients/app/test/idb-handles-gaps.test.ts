@@ -75,13 +75,13 @@ afterEach(() => {
   g.location = savedLocation;
 });
 
-test('a snapshot write closes the database connection it opened once its transaction commits', { todo: 'data/snapshot.ts db() never calls close(); each Now read leaves an open IndexedDB connection' }, async () => {
+test('a snapshot write closes the database connection it opened once its transaction commits', async () => {
   await keep(paths.status(), { ok: true }, 1);
   await settle();
   assert.equal(closed, opened);
 });
 
-test('a token write or delete closes the database connection it opened', { todo: 'api/transport.ts store() never calls close(); every token read and write leaves an open connection' }, async () => {
+test('a token write or delete closes the database connection it opened', async () => {
   await clearToken();
   await settle();
   assert.equal(closed, opened);

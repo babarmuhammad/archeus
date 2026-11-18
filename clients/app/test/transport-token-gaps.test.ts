@@ -51,7 +51,7 @@ function fakeIndexedDB() {
   };
   return {
     open: () => {
-      const req: Record<string, unknown> = { result: { transaction: () => (tx = { objectStore: () => store }) } };
+      const req: Record<string, unknown> = { result: { transaction: () => (tx = { objectStore: () => store }), close: () => {} } };
       setTimeout(() => (req.onsuccess as () => void)?.());
       return req;
     },

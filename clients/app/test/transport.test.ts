@@ -35,7 +35,7 @@ beforeEach(() => {
     delete: (k: string) => (log.push('delete ' + k), disk.delete(k), request()),
     clear: () => request(),
   };
-  g.indexedDB = { open: () => request({ transaction: () => (tx = { objectStore: () => store }) }) };
+  g.indexedDB = { open: () => request({ transaction: () => (tx = { objectStore: () => store }), close: () => {} }) };
   g.fetch = (path: string, init: RequestInit) => {
     log.push(`${init.method} ${path} ${(init.headers as Record<string, string>).Authorization ?? '-'}`);
     return answer(path, init);
