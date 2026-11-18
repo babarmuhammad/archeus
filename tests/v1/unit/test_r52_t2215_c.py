@@ -53,9 +53,6 @@ def _tool_on_path(tmp_path, monkeypatch):
 
 # F6: verification/worker.py:294-299 decodes every Execution row for each confined attempt.
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F6 verification/worker.py:294-299: the K1 workdir read decodes every Execution row "
-    "(rows.where with no filter), so the count grows with all executions ever created"))
 def test_r52_k1_read_decodes_only_executions_that_carry_a_workdir(rig, monkeypatch, stage):
     monkeypatch.setattr(V, 'CONFINED_VERIFICATION_ENABLED', True)
     fake = _Confined()
