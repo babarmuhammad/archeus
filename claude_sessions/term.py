@@ -105,6 +105,12 @@ def _decode_windows():
     if key == 9:  return ('tab',)
     if 32 <= key <= 126:
         return ('char', chr(key))
+    if key >= 0xc0 and _console_cp() == 65001:
+        need = 1 if key < 0xe0 else (2 if key < 0xf0 else 3)
+        try:
+            return ('char', (raw + b''.join(getch() for _ in range(need))).decode('utf-8'))
+        except UnicodeDecodeError:
+            return None
     if key > 127:
         ch = _console_char(raw)
         if ch is None and _console_cp() in _DBCS:

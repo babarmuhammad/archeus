@@ -42,3 +42,21 @@ def test_the_real_prompt_survives_a_leading_reminder_block(tmp_path):
     ])])
     msgs = iter_transcript(str(p))
     assert len(msgs) == 1 and msgs[0]['text'] == 'please rename the session'
+
+
+def _windows_keys(monkeypatch, feed, cp):
+    from claude_sessions import term
+    monkeypatch.setattr(term, 'BACKEND', 'windows')
+    monkeypatch.setattr(term, 'getch', lambda: feed.pop(0))
+    monkeypatch.setattr(term, '_console_cp', lambda: cp)
+    monkeypatch.setattr(term, '_lead', [])
+    return term
+
+
+@pytest.mark.parametrize('ch', ['é', '€', '🙂'])
+def test_a_utf8_console_keeps_a_multibyte_character(monkeypatch, ch):
+    raw = list(ch.encode('utf-8'))
+    feed = [bytes([b]) for b in raw]
+    term = _windows_keys(monkeypatch, feed, 65001)
+    assert term.key_event() == ('char', ch)
+    assert feed == []
