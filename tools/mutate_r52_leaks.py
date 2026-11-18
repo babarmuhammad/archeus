@@ -84,6 +84,21 @@ MUTATIONS = [
 """)],
      ['tests/test_r52_leaks_4.py::test_stream_closes_the_upstream_response_when_the_pinger_cannot_start',
       'tests/test_r52_leaks_4.py::test_stream_closes_the_upstream_response_when_the_translator_cannot_build']),
+    ('L08', 'a client gone before the relay headers leaves the upstream connection open', [('claude_sessions/failover.py',
+     r"""            self.end_headers()
+            if conn.sock is not None:
+                conn.sock.settimeout(None)      # long turns; no retry left to protect
+        except Exception:
+            conn.close()
+            raise
+""",
+     r"""            self.end_headers()
+            if conn.sock is not None:
+                conn.sock.settimeout(None)      # long turns; no retry left to protect
+        except Exception:
+            raise
+""")],
+     ['tests/test_r52_leaks_5.py::test_relay_closes_the_upstream_when_the_client_is_gone_before_the_headers']),
 ]
 
 
