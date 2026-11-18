@@ -2430,6 +2430,8 @@ if WINDOWS:
             if not psid:
                 return None
             n = C.cast(psid, C.POINTER(C.c_ubyte))[1]
+            if not n:
+                return None
             return '0x%x' % C.cast(psid + 8, C.POINTER(W.DWORD))[n - 1]
 
         def _token_buffer(self, tok, cls):

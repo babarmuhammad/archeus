@@ -81,8 +81,6 @@ def test_a_failed_capability_read_is_not_an_empty_capability_list(monkeypatch):
 
 
 @WINDOWS_ONLY
-@pytest.mark.xfail(strict=True, reason='F5: an integrity SID with SubAuthorityCount 0 is read '
-                   'at index -1 and reported as a plausible 0x... integrity level')
 def test_a_zero_subauthority_integrity_sid_has_no_integrity_level(monkeypatch):
     sid = C.create_string_buffer(bytes([1, 0]) + bytes(6))         # revision 1, count 0
     holder = (C.c_void_p * 1)(C.addressof(sid))
