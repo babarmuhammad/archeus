@@ -11,6 +11,7 @@ import copy
 import re
 
 from ..domain.actions import RULE_CLASSES
+from ...infra.paths import device_name
 
 LEVELS = ('GLOBAL', 'USER', 'WORKSPACE', 'PROJECT', 'MISSION', 'TASK')
 #: DENY > ASK > ALLOW_WITHIN_BOUNDARY > ALLOW (plan §13)
@@ -155,13 +156,10 @@ def glob(pattern, value, loose=False, fold=True):
     return _regex(pattern, loose, fold).match(_norm(value)) is not None
 
 
-_DEVICE_STEM = re.compile(r'(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])', re.IGNORECASE)
-
-
 def _device_segment(segment):
     """A segment whose stem (before the first dot, trailing spaces dropped) is a
     Windows device name."""
-    return _DEVICE_STEM.fullmatch(segment.split('.')[0].rstrip(' ')) is not None
+    return device_name(segment)
 
 
 def _parent_step(segment):

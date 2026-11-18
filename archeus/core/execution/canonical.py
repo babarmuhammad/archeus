@@ -417,16 +417,19 @@ def _glob_base(base, pattern):
     if not isinstance(pattern, str) or not pattern:
         return base
     parts = pattern.replace('\\', '/').split('/')
-    if not (pattern[0] in '/\\~' or '..' in parts or re.match(r'[A-Za-z]:', pattern)):
+    rooted = pattern[0] in '/\\~' or bool(re.match(r'[A-Za-z]:', pattern))
+    if not (rooted or '..' in parts):
         return base
     prefix = []
     for i, part in enumerate(parts):
         if _GLOB.search(part):
             if '..' in parts[i + 1:]:
-                # a wildcard may match no directory, and then a `..` after it climbs one level more:
-                # with every wildcard dropped, the path is the outermost one the glob can reach
-                lit = posixpath.normpath('/'.join(p for p in parts if not _GLOB.search(p)))
-                return lit if lit.startswith('~') else os.path.join(base, lit)
+                # `src/*/../x` reaches src/x, which no literal path names: dropping the wildcard
+                # would judge `x`. A relative glob stays under its base, so the base is the target;
+                # a rooted one has no base to stay in and is refused (canonicalise: unclassified)
+                if rooted:
+                    raise ValueError('a rooted glob with a wildcard before `..`')
+                return base
             break
         prefix.append(part)
     lit = '/'.join(prefix) or '/'

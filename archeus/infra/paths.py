@@ -105,13 +105,19 @@ _UNSAFE = re.compile(r'[\\:<>"|?*\x00-\x1f\x7f]')
 _DEVICE = re.compile(r'(?i)(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])')
 
 
+def device_name(name):
+    """True when *name*'s stem (before the first dot, trailing spaces dropped) is a Windows
+    device. The one device list: policy's containment check uses it too."""
+    return _DEVICE.fullmatch(name.split('.')[0].rstrip(' ')) is not None
+
+
 def refused_component(name):
     """True when *name* is not a plain Windows file name: Windows resolves it to another
     entry (a trailing dot or space, a `:` stream) or to a device, or git keeps it for
     itself (`.git`, its 8.3 alias). The one rule every path Core builds from outside
     text goes through."""
     return (name in ('', '.', '..') or bool(_UNSAFE.search(name)) or name[-1] in '. '
-            or bool(_DEVICE.fullmatch(name.split('.')[0].rstrip(' ')))
+            or device_name(name)
             or name.casefold() in ('.git', 'git~1'))
 
 
