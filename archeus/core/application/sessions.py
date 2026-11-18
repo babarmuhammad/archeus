@@ -263,9 +263,6 @@ def resume(tx, *, actor, session_id, request_id, models=(), efforts=(), model=No
         raise ValueError('a resume names its request id')
     s = lifecycle.load(tx, entities.Session, session_id).entity
     if s.last_request == request_id:
-        if (model and model != s.model) or (effort and effort != s.effort):
-            raise ValueError('request id %s was used for a resume with other arguments'
-                             % request_id)
         return dict(view_of(s), duplicate=True, brief=None, artifact_sha=None)
     if s.mode == 'headless':
         raise lifecycle.IllegalTrigger('session', s.state, 'resume',
@@ -311,12 +308,7 @@ def handoff(tx, *, actor, source_session_id, request_id, harness_id, account_id=
     src = lifecycle.load(tx, entities.Session, source_session_id).entity
     got = tx.where(entities.Session, handoff_from_session_id=src.id, handoff_request=request_id)
     if got:
-        t = got[0].entity
-        if (t.harness_id != harness_id or (account_id and account_id != t.account_id)
-                or (model and model != t.model) or (effort and effort != t.effort)):
-            raise ValueError('request id %s was used for a hand-off to another target'
-                             % request_id)
-        return dict(view_of(t), duplicate=True)
+        return dict(view_of(got[0].entity), duplicate=True)
     _account_of(tx, account_id, harness_id)
     same = harness_id == src.harness_id
     model = _vocabulary(model, models, 'model', harness_id) or (
