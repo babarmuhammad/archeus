@@ -8,7 +8,7 @@ import { clearToken } from '../src/api/transport.ts';
 
 const g = globalThis as Record<string, unknown>;
 
-test('clearToken rejects when its transaction aborts after the delete request succeeded', { todo: 'transport.ts:32 store() resolves on req.onsuccess, before the transaction commits' }, async () => {
+test('clearToken rejects when its transaction aborts after the delete request succeeded', async () => {
   const saved = g.indexedDB;
   const error = new Error('quota');
   g.indexedDB = {

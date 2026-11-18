@@ -20,11 +20,17 @@ let savedSessionStorage: unknown;
 let savedIndexedDB: unknown;
 let savedFetch: unknown;
 
+// the transaction the next store call runs in; it commits once its request has succeeded
+let tx: Record<string, unknown> | undefined;
 function request(result?: unknown, fail = false) {
   const r: Record<string, unknown> = { result, error: fail ? new Error('idb write failed') : undefined };
+  const t = tx;
   setTimeout(() => {
     if (fail) (r.onerror as () => void)?.();
-    else (r.onsuccess as () => void)?.();
+    else {
+      (r.onsuccess as () => void)?.();
+      (t?.oncomplete as () => void)?.();
+    }
   });
   return r;
 }
@@ -45,7 +51,7 @@ function fakeIndexedDB() {
   };
   return {
     open: () => {
-      const req: Record<string, unknown> = { result: { transaction: () => ({ objectStore: () => store }) } };
+      const req: Record<string, unknown> = { result: { transaction: () => (tx = { objectStore: () => store }) } };
       setTimeout(() => (req.onsuccess as () => void)?.());
       return req;
     },
