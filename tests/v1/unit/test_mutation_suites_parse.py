@@ -24,7 +24,7 @@ SUITES = ['mutate_p%d' % n for n in range(8, 22)] + ['mutate_p19_5', 'mutate_ap1
     'mutate_mxc_gen', 'mutate_origin_native', 'mutate_mxc_g', 'mutate_mxc_boundary',
     'mutate_mxc_verifier', 'mutate_mxc_lifecycle', 'mutate_mxc_seed', 'mutate_mxc_watchdog_host', 'mutate_mxc_policy',
     'mutate_mxc_broker', 'mutate_pv20_activate', 'mutate_planted', 'mutate_skillscan', 'mutate_fx16', 'mutate_r52',
-    'mutate_r52_leaks', 'mutate_r52_b', 'mutate_r52_c']
+    'mutate_r52_leaks', 'mutate_r52_b', 'mutate_r52_c', 'mutate_r52_d']
 TS_OK = bool(shutil.which('node')) and os.path.isdir(
     os.path.join(ROOT, 'clients', 'app', 'node_modules', 'typescript'))
 
