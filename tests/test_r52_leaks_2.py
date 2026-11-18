@@ -201,7 +201,6 @@ def www(tmp_path, monkeypatch):
     return audit
 
 
-@pytest.mark.xfail(strict=True, reason="tools/audit_site.py:239: the readiness probe urlopen(...).read(1) discards the response without close")
 def test_serve_www_closes_the_probe_response_once_it_answers(monkeypatch, www):
     resp = _Resp(data=b'<')
     monkeypatch.setattr(urllib.request, 'urlopen', lambda url, timeout=None: resp)
@@ -209,7 +208,6 @@ def test_serve_www_closes_the_probe_response_once_it_answers(monkeypatch, www):
     assert base.startswith('http://127.0.0.1:') and resp.closes == 1
 
 
-@pytest.mark.xfail(strict=True, reason="tools/audit_site.py:239: a probe whose read(1) raises is retried and its response stays open")
 def test_serve_www_closes_the_probe_response_when_its_read_fails(monkeypatch, www):
     first = _Resp(fail_read=ConnectionResetError('reset'))
     second = _Resp(data=b'<')
