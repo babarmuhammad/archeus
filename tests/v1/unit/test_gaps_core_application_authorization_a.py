@@ -113,7 +113,7 @@ def _world(*, classes=('deploy',), capabilities=(), touches=(), plan_state='APPR
     return db, user_ref, system_ref, {'mid': mid, 'pid': pid, 'tid': tid}
 
 
-def _tamper(tx, *, pid, actor):
+def _tamper(tx, *, pid, mid, actor):
     """Change one digested field of the plan row behind Core's back: exactly
     the tampering dispatch's recompute exists to catch."""
     body = json.loads(tx.execute('SELECT body FROM plans WHERE id = ?',
@@ -121,7 +121,7 @@ def _tamper(tx, *, pid, actor):
     body['summary'] = 'tampered by the test'
     tx.execute('UPDATE plans SET body = ? WHERE id = ?',
                (json.dumps(body, sort_keys=True), pid))
-    tx.append(new_event('mission.updated', Ref('mission', 'm'), actor, payload={},
+    tx.append(new_event('mission.updated', Ref('mission', mid), actor, payload={},
                         workspace=ids.GLOBAL_WORKSPACE))
 
 
@@ -201,7 +201,7 @@ def test_a_tampered_plan_is_never_the_approved_plan_and_its_dispatch_is_denied()
             assert authorization.intact(r, plan) is True
             # the plan approval exists and reads APPROVED while the plan is intact
             assert authorization.plan_approval_state(r, plan) == 'APPROVED'
-        db.writer.execute(_tamper, {'pid': k['pid'], 'actor': sys_ref})
+        db.writer.execute(_tamper, {'pid': k['pid'], 'mid': k['mid'], 'actor': sys_ref})
         with db.read() as r:
             plan = rows.get(r, entities.Plan, k['pid']).entity
             assert authorization.intact(r, plan) is False
