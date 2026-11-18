@@ -26,6 +26,7 @@ Reading is `transcripts.iter_json` — the one streaming reader for this format,
 exactly as `automode.denials` already does for `denied.jsonl`.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -114,18 +115,19 @@ def record(src, msg, *, level='error', detail='', proj=''):
                            'proj': redact(str(proj or ''))[:80]}, ensure_ascii=False)
         p = path()
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        torn = False
-        if os.path.isfile(p) and os.path.getsize(p):
-            with open(p, 'rb') as f:
-                f.seek(-1, os.SEEK_END)
-                torn = f.read(1) != b'\n'
-        with open(p, 'a', encoding='utf-8') as f:
-            f.write(('\n' if torn else '') + line + '\n')
-        _recent[key] = now
-        if len(_recent) > 500:                     # bounded memo, oldest out
-            for k, _ in sorted(_recent.items(), key=lambda kv: kv[1])[:250]:
-                _recent.pop(k, None)
-        _rotate(p)
+        with _exclusive(p):
+            torn = False
+            if os.path.isfile(p) and os.path.getsize(p):
+                with open(p, 'rb') as f:
+                    f.seek(-1, os.SEEK_END)
+                    torn = f.read(1) != b'\n'
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(('\n' if torn else '') + line + '\n')
+            _recent[key] = now
+            if len(_recent) > 500:                 # bounded memo, oldest out
+                for k, _ in sorted(_recent.items(), key=lambda kv: kv[1])[:250]:
+                    _recent.pop(k, None)
+            _rotate(p)
         return True
     except Exception:
         return False
@@ -197,21 +199,34 @@ def _rotate(p):
         # segment is a whole record; otherwise it is the end of one and is dropped
         if before_cut != b'\n':
             tail = tail.split(b'\n', 1)[1] if b'\n' in tail else b''
-        # bytes in, bytes out. Reading binary and writing TEXT lets Windows
-        # translate the '\n' this joins with into '\r\n' on top of a '\r' the
-        # decoded line already ended with, which leaves a stray carriage return
-        # inside every record and an empty final line.
         lines = [ln.rstrip('\r') for ln in tail.decode('utf-8', 'ignore').split('\n')
                  if ln.strip()]
-        body = ''.join(ln + '\n' for ln in _thin(lines)).encode('utf-8')
-        # written beside the log and swapped in, so an interrupted write leaves
-        # the old audit whole instead of an empty or half-written file
-        tmp = p + '.tmp'
-        with open(tmp, 'wb') as f:
-            f.write(body)
-        os.replace(tmp, p)
+        # write_atomic: a temp name unique per call (two rotations never share
+        # one) and a swap that an interrupted write cannot leave half-done
+        _c.write_atomic(p, ''.join(ln + '\n' for ln in _thin(lines)))
     except Exception:
         pass
+
+
+@contextlib.contextmanager
+def _exclusive(p):
+    """Cross-process lock for an append or a rotation of `p`. The TUI, GUI
+    server, scheduler and proxy all write this file, and a rotation that reads
+    the tail and then replaces the file drops any append made in between."""
+    with open(p + '.lock', 'a+b') as f:
+        if os.name == 'nt':
+            import msvcrt
+            f.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    continue
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 # ── TUI screen ───────────────────────────────────────────────
