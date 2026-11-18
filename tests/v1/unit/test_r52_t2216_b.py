@@ -34,8 +34,6 @@ class FakePolicyApi:
         self.closed.append(handle)
 
 
-@pytest.mark.xfail(strict=True, reason='F6 archeus/node/mxc_native.py:65-68 duplicate-path '
-                   'branch raises without close_handle on the new handle')
 def test_f6_duplicate_policy_path_releases_the_new_handle_and_keeps_the_lease():
     api = FakePolicyApi([101, 102])
     transport = native.Transport(api, object())

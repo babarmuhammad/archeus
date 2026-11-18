@@ -64,6 +64,7 @@ class Transport:
             raise MxcUnavailable('absolute protected policy path required')
         if path in self._policies:
             # not remove_policy: that deletes the file at this path, which is the live lease's
+            self.api.close_handle(handle)
             raise MxcUnavailable('protected policy path already leased')
         self._policies[path] = handle
         return path
