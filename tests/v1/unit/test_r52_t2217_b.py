@@ -54,8 +54,6 @@ def test_teardown_that_races_job_creation_still_closes_the_job():
 
 
 @pytest.mark.skipif(iso.WindowsBoundary is None, reason='the Windows boundary')
-@pytest.mark.xfail(strict=True, reason='F8: _handles_of doubles the handle table with no '
-                   'attempt cap and no size cap')
 def test_the_handle_table_read_gives_up_after_a_bounded_number_of_attempts(monkeypatch):
     calls = []
 
