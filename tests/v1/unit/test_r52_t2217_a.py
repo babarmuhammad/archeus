@@ -73,8 +73,6 @@ def test_job_handles_of_reports_an_inheritable_job_as_inheritable():
 
 
 @WINDOWS_ONLY
-@pytest.mark.xfail(strict=True, reason='F5: a GetTokenInformation read that fails answers an '
-                   'empty list, so an unread capability list is stored as held-empty')
 def test_a_failed_capability_read_is_not_an_empty_capability_list(monkeypatch):
     monkeypatch.setattr(iso, '_GetTokenInformation', lambda *a: 0)
     monkeypatch.setattr(iso, '_err', lambda: 5)

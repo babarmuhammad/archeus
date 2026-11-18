@@ -2439,10 +2439,11 @@ if WINDOWS:
                 got = W.DWORD(0)
                 if _GetTokenInformation(tok, cls, buf, C.sizeof(buf), C.byref(got)):
                     return buf, got
-                if _err() != 122:
-                    return None, None
+                code = _err()
+                if code != 122:
+                    raise _WinFail('GetTokenInformation', code)
                 need = W.DWORD(max(64, got.value))
-            return None, None
+            raise _WinFail('GetTokenInformation', 122)
 
         def capability_grants(self):
             """§4.9: this boundary grants no capability to anybody, so there are none
