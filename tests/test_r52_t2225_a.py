@@ -84,10 +84,7 @@ def test_a_zero_limit_page_still_moves_the_offset(tmp_path):
     assert page(str(p), 0, 0)['next_offset'] > 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'F1 (POSIX, injected stream): after stdin reports EOF, term.kbhit stays true, so '
-    'ui.flush_input never returns'))
-def test_f1_a_closed_stdin_is_not_a_pending_key(monkeypatch):
+def test_a_closed_stdin_is_not_a_pending_key(monkeypatch):
     import sys
     from claude_sessions import term
 
@@ -95,6 +92,7 @@ def test_f1_a_closed_stdin_is_not_a_pending_key(monkeypatch):
         def fileno(self):
             return 0
 
+    monkeypatch.setattr(term, '_eof', False)
     monkeypatch.setattr(sys, 'stdin', _Stdin())
     monkeypatch.setattr(term, 'msvcrt', None)
     monkeypatch.setattr(term, 'select', SimpleNamespace(select=lambda r, w, x, t: (r, [], [])),

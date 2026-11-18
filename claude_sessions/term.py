@@ -34,9 +34,14 @@ __all__ = ['kbhit', 'getch', 'key_event', 'enable_vt', 'clear', 'BACKEND']
 
 # ── raw byte access ──────────────────────────────────────────
 
+_eof = False   # stdin closed: select keeps reporting it readable, so it must not count as a key
+
+
 def kbhit():
     if msvcrt is not None:
         return msvcrt.kbhit()
+    if _eof:
+        return False
     try:
         return bool(select.select([sys.stdin], [], [], 0)[0])
     except Exception:
@@ -45,9 +50,13 @@ def kbhit():
 
 def getch():
     """One raw byte, as bytes."""
+    global _eof
     if msvcrt is not None:
         return msvcrt.getch()
-    return os.read(sys.stdin.fileno(), 1)
+    b = os.read(sys.stdin.fileno(), 1)
+    if not b:
+        _eof = True
+    return b
 
 
 _DBCS = (932, 936, 949, 950)
