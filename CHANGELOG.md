@@ -19,10 +19,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
   version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
   unreachable.
-- **A reply with NaN or Infinity is an error, not a bare token.** The local API, the GUI server and
-  the local model proxies no longer write `NaN` or `Infinity` into a JSON reply, which strict JSON
-  parsers reject. The API and the GUI answer `500` with a short JSON error body, and the proxies
-  answer `502`.
+- **A reply with NaN or Infinity is an error, not a bare token.** The local API and the GUI server no
+  longer write `NaN` or `Infinity` into a JSON reply, which strict JSON parsers reject; they answer `500`
+  with a short JSON error body instead. The local model gateway and the other proxy replies written by
+  `proxy_base.write_json` answer `502` in the same case. The failover proxy relays upstream bodies as they
+  arrive and is not changed by this.
 - **Event subject ids are checked against their kind.** An event whose subject id lacks the prefix
   its kind requires is refused, as an actor id already was. Kinds without a prefix are unchanged.
 - **Stored rows with a bad field are skipped in the listings.** The mission, knowledge-item, idea,
@@ -88,12 +89,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Session stamps with milliseconds or a UTC offset are read.** Before, such a stamp was read as the
   oldest possible time, so a session lookup kept every transcript of the folder and could bind the wrong
   provider session.
-- **Dependency keys match whole task keys.** Before, a task named `t1` was treated as a holder of any task
-  whose `depends_on` named `t10`, so it could hold that task back.
-- **Connections and files are closed on every path.** Migration files are closed after they are read, so
-  on Windows they no longer stay locked. The local model proxies, the endpoint check and the docs site audit
-  also close their connections when a read or a send fails. This is maintainer tooling for the docs audit,
-  not part of the product.
+- **A legacy string `depends_on` is ignored.** Before, a task whose `depends_on` was a plain string such as
+  `t10` was matched by substring, so it was counted as a holder of a task named `t1`. Such a value now
+  holds nothing, in either direction.
+- **Upstream and probe connections are closed on the error paths that kept them open.** The gateway closes
+  its upstream response when the upstream answers with an HTTP error, when the stream fails before the
+  relay starts, and when its ping thread or translator cannot start. The failover proxy closes its
+  connection when the send or its timeout setup fails. The endpoint check closes its response and the
+  error body of an HTTP status. Migration files are closed after they are read, so on Windows they no
+  longer stay locked. The docs site audit and the Claude Code tool-drift check, both maintainer tooling
+  and not part of the product, also close their connections and sockets on the same kind of failure.
+- **An execution whose context window is too small to divide by reads its pressure as not measured.**
+  Before, the ratio overflowed to infinity and was recorded as a real pressure.
 - **A plan whose mission is missing is reported as not current.** `get_plan` gives the reason `its
   mission is missing` instead of failing the read.
 - **An approval whose mission is missing answers `not_awaiting`.** The reason names the missing mission.
@@ -122,7 +129,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A pause batch that names a mission that no longer exists is applied to the rest.** Before, the
   missing row failed the whole batch.
 - **A stored PIN record that is not a hash this Archeus wrote is a wrong PIN.** Before, a malformed
-  record raised instead of answering no.
+  record raised instead of answering no. A record whose iteration count is 0, above 9,999,999, or longer
+  than 18 digits is a wrong PIN too, and the key derivation is not run on it.
 - **A harness whose probe fails is listed as not installed.** The other harnesses still answer. Before,
   one failing probe failed the whole harness list.
 - **A `Content-Length` longer than 12 digits is refused with `413` `request_too_large`.** It gets the same
@@ -134,7 +142,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in a text field is reported as `not valid text` for that item, instead of raising while the answer is
   checked.
 - **A usage window whose percentage is not a number is ignored.** It is left out of the usage figures and
-  does not affect routing.
+  does not affect routing. A boolean or NaN percentage in the legacy usage feed is ignored the same way.
 - **The local model proxies refuse a request target that is not in origin form.** The failover and
   gateway proxies answer `403` with a `permission_error` whose message ends `refused (bad request
   target)` for a target that is an absolute URL or an authority. Before, such a target was forwarded,
