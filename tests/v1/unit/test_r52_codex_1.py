@@ -13,15 +13,18 @@ from archeus.core.policy import rules as R
 CTX = {'workdir': 'workspace-root', 'branch': None, 'remotes': {}}
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:428 a wildcard before `..` is dropped, so '
-                   'src/*/../secret is judged as `secret`, although it reaches src/secret')
 def test_a_glob_with_a_wildcard_before_dotdot_is_not_judged_under_the_name_it_drops_to():
     actions, unclassified = C.canonicalise('Glob', {'pattern': 'src/*/../secret'}, CTX)
     targets = {p for a in actions for p in (a.paths or ())}
     assert unclassified or not any(R.inside(t, 'secret/**') for t in targets), targets
 
 
-@pytest.mark.parametrize('digit', [chr(0xB9), chr(0xB2), chr(0xB3)])
+def test_a_rooted_glob_with_a_wildcard_before_dotdot_is_unclassified():
+    _, unclassified = C.canonicalise('Glob', {'pattern': '/etc/*/../shadow'}, CTX)
+    assert unclassified is True
+
+
+@pytest.mark.parametrize('digit',[chr(0xB9), chr(0xB2), chr(0xB3)])
 def test_a_com_device_with_a_superscript_digit_is_not_inside_a_base(digit):
     assert R.inside('base/COM' + digit + '.txt', 'base/**') is False
 
