@@ -292,8 +292,12 @@ class VerifyWorker:
                 # nothing awaits this attempt any more: its principal may go
                 log.info('verification: confined %s not recorded: %s', vid, err)
         with self.db.read() as conn:     # K1: no store call may name a recorded workdir
-            workdirs = [x.entity.workdir for x in rows.where(conn, entities.Execution)
-                        if x.entity.workdir]
+            # workdir is a body field, not a column, and json_extract is banned (SQLite
+            # floor): the LIKE decodes only the rows that hold a non-null workdir
+            recs = conn.execute('SELECT * FROM executions WHERE body LIKE ? ORDER BY rowid',
+                                ('%"workdir": "%',)).fetchall()
+            workdirs = [x.entity.workdir for x in (rows.decode(entities.Execution, r)
+                                                   for r in recs) if x.entity.workdir]
         self.node.run_confined_check(vid, attempt, argv, toolchain=toolchain,
                                      timeout=self.timeout_s, record=record,
                                      project_id=project_id, revision=revision,
