@@ -101,9 +101,6 @@ def test_a_load_keeps_a_file_replaced_during_its_read(tmp_path, monkeypatch):
 
 # ── 4. the atomic writer never flushes the temp file to disk ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'config.write_atomic calls os.replace without os.fsync on the temp file, so '
-    'a crash after the rename can leave an empty file under the real name'))
 def test_a_write_atomic_fsyncs_before_rename(tmp_path, monkeypatch):
     synced = []
     real_fsync = os.fsync
