@@ -75,7 +75,7 @@ def test_lost_create_reply(journal):
 
 def test_flush_before_advance(journal, monkeypatch):
     synced = []
-    monkeypatch.setattr(ledger.os, 'fsync', lambda fd: synced.append(fd))
+    only_ledger_fsync(monkeypatch, lambda fd: synced.append(fd))
 
     def advance(child):
         assert len(synced) >= 2
