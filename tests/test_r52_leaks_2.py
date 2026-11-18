@@ -225,7 +225,6 @@ class _ToolSock(_Sock):
             raise OSError('no port')
 
 
-@pytest.mark.xfail(strict=True, reason="tools/claude_tool_drift.py:89-90: dead.bind sits outside the try/finally that closes the socket, so a failed bind leaks it")
 def test_tool_drift_closes_the_dead_socket_when_bind_fails(monkeypatch, tmp_path):
     drift = _load_tool('claude_tool_drift')
     made = []
