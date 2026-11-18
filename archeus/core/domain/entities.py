@@ -362,6 +362,7 @@ class RepositoryInspection(Entity):
     _STATE = ('state', 'repository_inspection')
     _REFS = {'repository_id': 'repository'}
     _NONNEG = ('extractor_version', 'attempts')
+    _FROZEN = ('repository_id', 'revision', 'extractor_version')
     id: str
     repository_id: str
     extractor_version: int
