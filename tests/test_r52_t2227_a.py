@@ -98,7 +98,6 @@ def test_f5_count_tokens_estimate_survives_non_dict_entries():
     assert isinstance(gateway._estimate_tokens({'tools': [1]}), int)
 
 
-@pytest.mark.xfail(strict=True, reason='F6: a non-integer ARCHEUS_PLAN_TIMEOUT breaks the module import')
 def test_f6_a_bad_plan_timeout_env_does_not_break_the_import():
     env = dict(os.environ, ARCHEUS_PLAN_TIMEOUT='900s')
     r = subprocess.run([sys.executable, '-c', 'import claude_sessions.plan_execute'],
