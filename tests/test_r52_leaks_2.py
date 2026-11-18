@@ -139,7 +139,6 @@ def endpoint(monkeypatch):
     monkeypatch.setattr(netsafe, 'install', lambda: None)
 
 
-@pytest.mark.xfail(strict=True, reason="plan_execute.py:57: check_endpoint discards the urlopen response on success without closing it")
 def test_endpoint_check_closes_the_response_when_the_port_answers(monkeypatch, endpoint):
     resp = _Resp()
     monkeypatch.setattr(urllib.request, 'urlopen', lambda url, timeout=None: resp)
@@ -147,7 +146,6 @@ def test_endpoint_check_closes_the_response_when_the_port_answers(monkeypatch, e
     assert resp.closes == 1
 
 
-@pytest.mark.xfail(strict=True, reason="plan_execute.py:57-59: an HTTPError status is accepted as alive but its fp (the response) is never closed")
 def test_endpoint_check_closes_the_response_on_an_http_status(monkeypatch, endpoint):
     resp = _Resp()
     err = _http_error(resp)
