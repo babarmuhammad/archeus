@@ -13,11 +13,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   when they contain a control character or a line break. A mission title is at most
   200 characters and a mission objective at most 10,000. Longer values are refused.
 - **Mission priority has a fixed range.** It runs from -(2**53-1) to 2**53-1, the widest
-  integer JSON carries exactly. The API schema declares the same range.
+  integer JSON carries exactly. The API schema declares the same range. A priority that is not an
+  integer, including a boolean, is refused.
 - **`expected_version` must be an integer.** A float such as `3.0` is refused with `400
   invalid_request`. A `409 version_conflict` from a caller's `expected_version` means a real
   version mismatch. A `409` with `current: null` is a lost row race, which one writer makes
   unreachable.
+- **A reply with NaN or Infinity is an error, not a bare token.** The local API, the GUI server and
+  the local model proxies no longer write `NaN` or `Infinity` into a JSON reply, which strict JSON
+  parsers reject. The API and the GUI answer `500` with a short JSON error body, and the proxies
+  answer `502`.
+- **Event subject ids are checked against their kind.** An event whose subject id lacks the prefix
+  its kind requires is refused, as an actor id already was. Kinds without a prefix are unchanged.
 - **Stored rows with a bad field are skipped in the listings.** The mission, knowledge-item, idea,
   approval, policy-decision, policy-rule, relation, route-decision, message, device, provider-terms,
   automation, session and opt-in listings leave out a row of their own table that will not
@@ -73,6 +80,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Planner prompts scrub home paths and secrets from the world context.** Before, knowledge text and
+  repository and project paths reached the planner prompt raw, and a home path cut by the 400-character
+  limit kept its readable start. The mission's own requirement and constraint lines are still sent as typed.
+- **A knowledge worker's failure text is redacted before it is stored** as its consumer effect, the same
+  as the intent worker's.
+- **Session stamps with milliseconds or a UTC offset are read.** Before, such a stamp was read as the
+  oldest possible time, so a session lookup kept every transcript of the folder and could bind the wrong
+  provider session.
+- **Dependency keys match whole task keys.** Before, a task named `t1` was treated as a holder of any task
+  whose `depends_on` named `t10`, so it could hold that task back.
+- **Connections and files are closed on every path.** Migration files are closed after they are read, so
+  on Windows they no longer stay locked. The local model proxies, the endpoint check and the docs site audit
+  also close their connections when a read or a send fails. This is maintainer tooling for the docs audit,
+  not part of the product.
 - **A plan whose mission is missing is reported as not current.** `get_plan` gives the reason `its
   mission is missing` instead of failing the read.
 - **An approval whose mission is missing answers `not_awaiting`.** The reason names the missing mission.
@@ -130,9 +151,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The docs metrics generator counts zero docs pages when `docs/` is missing, and reads a source or
   `pyproject.toml` that starts with a byte-order mark.** This is maintainer tooling (`tools/gen_metrics.py`),
   not part of the product.
-- **API error text hides home directories.** A `C:/Users/<name>` or `/home/<name>` shape in the
-  `why` or `id` text of an API error is replaced before the response leaves Core. Other error
-  fields, including a guard's or policy decision's `reason`, are not scrubbed.
+- **API error text hides home directories and secrets.** A `C:/Users/<name>` or `/home/<name>` shape,
+  and a secret-shaped value, in the `why` or `id` text of an API error is replaced before the response
+  leaves Core. Other error fields, including a guard's or policy decision's `reason`, are not scrubbed.
 - **The global CLAUDE.md keeps its line endings.** The MCP section is written with the file's own
   line endings, so a CRLF file stays CRLF. A START marker with no END after it is stray text and
   no longer makes the rest of the file a block.
@@ -146,7 +167,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **JSON files with a repeated key are refused.** A repeated key used to be read last-wins. Now it is
   refused in the MCP config files, the hook answer file (read as no answer), the MXC pins file, the
   store pin record, the staged package metadata and manifest, the ledger records and anchors, the
-  isolation records and ledger, the quarantine ledger and the inventory artifact.
+  isolation records and ledger, the quarantine ledger and the inventory artifact. A settings file with a
+  repeated key gives that as its reason, not `not JSON`.
 - **The GUI server refuses a request with `Transfer-Encoding` with `400`.** It also reads a refused
   POST body with a single numeric `Content-Length` before it replies, so the client sees the refusal
   rather than a reset connection.
