@@ -424,12 +424,13 @@ def _glob_base(base, pattern):
     for i, part in enumerate(parts):
         if _GLOB.search(part):
             if '..' in parts[i + 1:]:
-                # `src/*/../x` reaches src/x, which no literal path names: dropping the wildcard
-                # would judge `x`. A relative glob stays under its base, so the base is the target;
-                # a rooted one has no base to stay in and is refused (canonicalise: unclassified)
-                if rooted:
-                    raise ValueError('a rooted glob with a wildcard before `..`')
-                return base
+                # `src/*/../x` reaches src/x: a wildcard names one directory, so folding it
+                # against the `..` after it gives the target, and `*/../../x` climbs out of the
+                # base. `**` may span any number of directories, so it has no fold, and a rooted
+                # glob has no base to fold against: both are refused (canonicalise: unclassified)
+                if rooted or '**' in parts[i]:
+                    raise ValueError('a glob with a wildcard that cannot be folded before `..`')
+                return os.path.join(base, posixpath.normpath('/'.join(parts)))
             break
         prefix.append(part)
     lit = '/'.join(prefix) or '/'

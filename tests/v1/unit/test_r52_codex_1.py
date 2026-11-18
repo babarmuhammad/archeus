@@ -19,6 +19,25 @@ def test_a_glob_with_a_wildcard_before_dotdot_is_not_judged_under_the_name_it_dr
     assert unclassified or not any(R.inside(t, 'secret/**') for t in targets), targets
 
 
+@pytest.mark.parametrize('pattern', ['*/../../secret', 'src/*/../../../secret'])
+def test_a_glob_that_climbs_out_after_a_wildcard_is_not_judged_inside(pattern):
+    actions, unclassified = C.canonicalise('Glob', {'pattern': pattern}, CTX)
+    targets = {p for a in actions for p in (a.paths or ())}
+    assert unclassified or not any(p in ('.', 'secret', 'src/secret') for p in targets), targets
+
+
+@pytest.mark.parametrize('pattern', ['**/../x', 'src/**/../x'])
+def test_a_double_star_before_dotdot_is_unclassified(pattern):
+    _, unclassified = C.canonicalise('Glob', {'pattern': pattern}, CTX)
+    assert unclassified is True
+
+
+def test_a_glob_that_folds_inside_the_base_keeps_its_folded_target():
+    actions, unclassified = C.canonicalise('Glob', {'pattern': 'src/*/../x'}, CTX)
+    assert not unclassified
+    assert {p for a in actions for p in a.paths} == {'src/x'}
+
+
 def test_a_rooted_glob_with_a_wildcard_before_dotdot_is_unclassified():
     _, unclassified = C.canonicalise('Glob', {'pattern': '/etc/*/../shadow'}, CTX)
     assert unclassified is True
