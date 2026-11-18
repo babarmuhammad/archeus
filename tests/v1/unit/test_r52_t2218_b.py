@@ -32,15 +32,9 @@ def _guard_failed(reason):
 
 @pytest.mark.parametrize('make', [
     pytest.param(lambda: _policy_denied('path ' + HOME + ' is outside the project root'),
-                 id='policy-reason',
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     'F6: translate() scrubs only the why and id keys; PolicyDenied '
-                     'reason keeps the home-shaped path in the 423 body'))),
+                 id='policy-reason'),
     pytest.param(lambda: _guard_failed('the file ' + HOME + ' is missing'),
-                 id='guard-reason',
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     'F6: translate() scrubs only the why and id keys; GuardFailed '
-                     'reason keeps the home-shaped path in the 422 body'))),
+                 id='guard-reason'),
 ])
 def test_f6_a_home_path_in_a_reason_leaf_is_not_echoed(make):
     _status, _code, detail, _headers = server.translate(make())
