@@ -11,6 +11,16 @@ def journal(tmp_path):
     return ledger.Ledger(tmp_path / 'ledger')
 
 
+def only_ledger_fsync(monkeypatch, fsync):
+    real = ledger.os
+
+    class Os:
+        def __getattr__(self, name):
+            return fsync if name == 'fsync' else getattr(real, name)
+
+    monkeypatch.setattr(ledger, 'os', Os())
+
+
 def create(journal, advance=lambda child: None):
     return journal.create('e1', {'request': 'only'},
                           lambda: (SimpleNamespace(pid=41, create_time=900),
@@ -288,7 +298,7 @@ def test_fsync_failure_prevents_create(journal, monkeypatch):
     def failed(fd):
         raise OSError('flush failed')
 
-    monkeypatch.setattr(ledger.os, 'fsync', failed)
+    only_ledger_fsync(monkeypatch, failed)
     with pytest.raises(OSError, match='flush failed'):
         journal.create('e1', {}, lambda: pytest.fail('create before durable intent'),
                        lambda child: pytest.fail('advanced'))
@@ -334,7 +344,7 @@ def test_ownership_fsync_failure_prevents_advance(journal, monkeypatch):
         if rows and rows[-1]['op'] == 'ownership':
             raise OSError('ownership flush failed')
 
-    monkeypatch.setattr(ledger.os, 'fsync', sync)
+    only_ledger_fsync(monkeypatch, sync)
     with pytest.raises(OSError, match='ownership flush failed'):
         create(journal, lambda child: pytest.fail('advanced without durable ownership'))
 
