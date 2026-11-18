@@ -102,8 +102,6 @@ def test_r52_t2220_a_synced_skill_recorded_loaded_is_not_disabled(tmp_path):
     assert inv['flags']['disable_slash_commands'] is False
 
 
-@pytest.mark.xfail(strict=True, reason='T-2220 F6: the MAX_ITEMS cut drops the tail, '
-                   'which holds the opted-in MCP server the spawn is given')
 def test_r52_t2220_a_truncation_keeps_the_loaded_mcp_server(tmp_path, monkeypatch):
     monkeypatch.setattr(sources, 'MAX_ITEMS', 2)
     managed = tmp_path / 'managed.json'
