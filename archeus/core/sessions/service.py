@@ -13,10 +13,9 @@ are settled as expired, never replayed (D21), and every OPEN session's
 provider session is looked for.
 """
 
-import calendar
 import logging
 import os
-import time
+from datetime import datetime, timezone
 
 from ...harnesses import sessions as SA
 from ...infra.artifacts import store as artifacts
@@ -260,9 +259,10 @@ def _deliver(path, data):
 
 
 def _epoch(iso):
-    if not iso:
+    if not iso or 'T' not in iso:          # the service writes ISO 8601 with a T, never a space
         return 0.0
     try:
-        return float(calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')))
+        t = datetime.fromisoformat(iso.replace('Z', '+00:00'))
     except ValueError:
         return 0.0
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp()
