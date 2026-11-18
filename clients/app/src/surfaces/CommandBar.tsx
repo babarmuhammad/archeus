@@ -77,10 +77,11 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
 
   async function tell() {
     let outcome: 'ok' | 'refused' | 'network' = 'ok';
+    const sent = q;
     try {
-      await api.postMessage(send(), 'primary', { text: q, idempotency_key: tellKey.current });
+      await api.postMessage(send(), 'primary', { text: sent, idempotency_key: tellKey.current });
       setMsg('Sent to Archeus — its reply appears on Now.');
-      setQ('');
+      setQ((cur) => (cur === sent ? '' : cur));
       store.invalidate((p) => p.startsWith(paths.listMessages('primary')));
     } catch (e) {
       const ce = e instanceof CoreError ? e : new CoreError(0, 'network', {});

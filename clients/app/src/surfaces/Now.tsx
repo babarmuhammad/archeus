@@ -372,7 +372,7 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           reread={[paths.listMessages(conversation)]}
           onDone={() => {
             setSent(text);
-            setText('');
+            setText((cur) => (cur === text ? '' : cur));
           }}
         />
       </form>
