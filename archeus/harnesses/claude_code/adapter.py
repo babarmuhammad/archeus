@@ -247,6 +247,7 @@ class ClaudeCodeAdapter:
         from claude_sessions.sessions import HEADLESS_MARK
         if self._find() is None:
             raise base.SpawnFailed('no claude binary found')
+        base.check_spawnable(spec)
         session = spec.resume_ref or str(uuid.uuid4())
         spec = replace(spec, env=self._env(spec), prompt=spec.prompt + '\n\n' + HEADLESS_MARK)
         handle, child = base.spawn(spec, self.argv(spec, session))

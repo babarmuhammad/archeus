@@ -176,8 +176,10 @@ def run(payload, environ):
         # Core, never asked of it; compaction itself goes ahead
         try:
             _mailbox(box)
-            with open(os.path.join(box, 'precompact.json'), 'w', encoding='utf-8') as f:
+            tmp = os.path.join(box, 'precompact.json.%d.tmp' % os.getpid())
+            with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump({'at': time.time(), 'trigger': payload.get('trigger')}, f)
+            os.replace(tmp, os.path.join(box, 'precompact.json'))
         except OSError:
             pass
         return 'continue', ''

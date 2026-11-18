@@ -337,19 +337,10 @@ def halted_path(exec_dir):
     return os.path.join(exec_dir, REQUEST_DIR, 'halted.json')
 
 
-def spawn(spec, argv):
-    """Start *argv* for *spec* under the process I/O contract.
-
-    Returns `(ProcessHandle, Popen)`. The Popen is for the caller that started
-    the process (its exit code); everything durable is in the handle and the
-    files. The child's environment carries `ARCHEUS_EXECUTION_ID` (which makes
-    the legacy account hooks stand down — the P0.5 guard) and `ARCHEUS_HOME`.
-
-    Process 1 of an execution needs no marker yet (a marker means a process may
-    exist). Process k > 1 (a resume, P11) needs the marker of process k - 1 AND
-    its `ended` tombstone — proof the last one is gone — and replaces both, so
-    one execution never has two processes at once. The stream is appended to.
-    """
+def check_spawnable(spec):
+    """Raise AlreadySpawned while a process may still exist for *spec*. An adapter
+    calls it before it writes any spawn configuration, so a refused start leaves a
+    live process's files alone; spawn runs it again as the last word."""
     paths = ExecPaths(spec.execution_id)
     seq = spec.process_seq
     if seq <= 1:
@@ -364,6 +355,24 @@ def spawn(spec, argv):
                 or not os.path.exists(paths.ended):
             raise AlreadySpawned('%s: process %d may still be running'
                                  % (spec.execution_id, seq - 1))
+
+
+def spawn(spec, argv):
+    """Start *argv* for *spec* under the process I/O contract.
+
+    Returns `(ProcessHandle, Popen)`. The Popen is for the caller that started
+    the process (its exit code); everything durable is in the handle and the
+    files. The child's environment carries `ARCHEUS_EXECUTION_ID` (which makes
+    the legacy account hooks stand down — the P0.5 guard) and `ARCHEUS_HOME`.
+
+    Process 1 of an execution needs no marker yet (a marker means a process may
+    exist). Process k > 1 (a resume, P11) needs the marker of process k - 1 AND
+    its `ended` tombstone — proof the last one is gone — and replaces both, so
+    one execution never has two processes at once. The stream is appended to.
+    """
+    check_spawnable(spec)
+    paths = ExecPaths(spec.execution_id)
+    seq = spec.process_seq
     try:
         child = _start(spec, argv, paths, seq)
     except BaseException as err:

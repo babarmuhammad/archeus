@@ -415,10 +415,14 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
              'mcp_servers': servers,
              'disable_slash_commands': not skill_in,
              'plugin_dirs': dirs}
+    # a cut drops what the spawn is not handed first; kept items keep their order
+    rank = sorted(range(len(items)), key=lambda i: (items[i]['status'] not in LOADED,
+                                                    items[i]['status'] != 'not_excludable'))
+    kept = sorted(rank[:MAX_ITEMS])
     return {'inventory_version': 2, 'observed': False,
             'opt_ins': [{'owner': o, 'kind': k, 'name': n} for o, k, n in opt_ins],
             'recorded_only': list(recorded_only),
-            'flags': flags, 'items': items[:MAX_ITEMS], 'truncated': len(items) > MAX_ITEMS}
+            'flags': flags, 'items': [items[i] for i in kept], 'truncated': len(items) > MAX_ITEMS}
 
 
 def mcp_config(home, workdir, servers):
