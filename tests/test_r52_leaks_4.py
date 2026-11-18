@@ -52,7 +52,6 @@ PROF = {'gateway_target_base_url': 'https://models.invalid/v1', 'gateway_target_
 BODY = {'model': 'm', 'max_tokens': 8, 'stream': True, 'messages': [{'role': 'user', 'content': 'hi'}]}
 
 
-@pytest.mark.xfail(strict=True, reason="gateway.py:600-601: threading.Thread(...).start() runs outside the try/finally that closes resp, so a failed thread start leaves the upstream response open")
 def test_stream_closes_the_upstream_response_when_the_pinger_cannot_start(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
     monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
@@ -70,7 +69,6 @@ def test_stream_closes_the_upstream_response_when_the_pinger_cannot_start(monkey
     assert resp.closes == 1
 
 
-@pytest.mark.xfail(strict=True, reason="gateway.py:602: StreamTranslator(...) runs outside the try/finally that closes resp, so a failed translator build leaves the upstream response open")
 def test_stream_closes_the_upstream_response_when_the_translator_cannot_build(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
     monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)

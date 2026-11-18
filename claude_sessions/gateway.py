@@ -597,9 +597,14 @@ class _Handler(BaseHTTPRequestHandler):
                     except Exception:
                         return
 
-        t = threading.Thread(target=pinger, daemon=True)
-        t.start()
-        tr = StreamTranslator(body.get('model') or '')
+        try:
+            t = threading.Thread(target=pinger, daemon=True)
+            t.start()
+            tr = StreamTranslator(body.get('model') or '')
+        except BaseException:
+            done.set()
+            resp.close()
+            raise
         try:
             for chunk in iter_sse(resp):
                 last[0] = time.time()
