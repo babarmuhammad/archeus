@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { staleBy } from '../src/data/invalidation.ts';
 
-test('a frame whose subject kind names an Object prototype member makes nothing stale', { todo: 'invalidation.ts reads RULES[kind] with no own-key check; an inherited member is not a list and .map throws' }, () => {
+test('a frame whose subject kind names an Object prototype member makes nothing stale', () => {
   for (const kind of ['constructor', 'toString']) {
     const stale = staleBy({ event: 'x', data: { subject: { kind, id: '1' } } });
     assert.equal(stale('/v1/missions'), false);

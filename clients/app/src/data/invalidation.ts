@@ -28,7 +28,7 @@ function compile(pattern: string, id: string): RegExp {
 /** A predicate over cache keys (read paths) for one frame. */
 export function staleBy(frame: { event: string; data?: unknown }): (path: string) => boolean {
   const subject = (frame.data as { subject?: { kind?: string; id?: string } } | undefined)?.subject;
-  const rules = subject?.kind ? RULES[subject.kind] ?? [] : [];
+  const rules = subject?.kind && Object.hasOwn(RULES, subject.kind) ? RULES[subject.kind] : [];
   const rx = rules.map((p) => compile(p, subject?.id ?? ''));
   return (path) => rx.some((r) => r.test(path));
 }
