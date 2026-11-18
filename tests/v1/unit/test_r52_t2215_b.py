@@ -44,11 +44,6 @@ def world_rig(tmp_path, monkeypatch):
         r.close()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F3: planning/planner.py:120-155 (describe) puts knowledge text and project and "
-    "repository paths into the prompt unscrubbed; planning/worker.py:133-136 builds the "
-    "scrubbed package and never uses it for those lines. brain/intent.py:129 and "
-    "verification/reviewer.py:57 scrub the same kind of text with the live homes."))
 def test_the_planner_prompt_carries_no_registered_home_from_a_world_item(plan_rig, tmp_path,
                                                                         monkeypatch):
     home = str(tmp_path / 'Work-Claude')
