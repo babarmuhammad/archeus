@@ -35,20 +35,14 @@ def test_upstream_set_with_a_space_before_its_value_is_a_write():
     assert classes('git branch --set-upstream-to origin/main') == ['write_repo']
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:961-971 _branch_writes matches --set-upstream-to '
-                   'only as the exact token, so --set-upstream-to=origin/main with no branch name reads')
 def test_upstream_set_with_an_equals_value_and_no_branch_name_is_a_write():
     assert classes('git branch --set-upstream-to=origin/main') == ['write_repo']
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:961-971 _branch_writes takes only exact long names, '
-                   'but git takes the unambiguous prefix --set-upstream-t, which writes the upstream')
 def test_an_unambiguous_prefix_of_an_upstream_flag_is_a_write():
     assert classes('git branch --set-upstream-t=origin/main') == ['write_repo']
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:932 destructive check matches --delete exactly, but '
-                   'git takes the prefix --del, which deletes the branch')
 def test_an_unambiguous_prefix_of_delete_is_destructive():
     assert classes('git branch --del old') == ['destructive']
 
