@@ -76,26 +76,23 @@ def test_a_settings_save_that_fails_is_not_reported_ok(server, monkeypatch):
 # ── 3. jsonstore quarantines a file another writer has just replaced ──
 
 @pytest.mark.xfail(strict=True, reason=(
-    'jsonstore.load moves the file aside on a decode error without checking '
-    'it is still the bytes that failed, so a valid file written in the gap is '
-    'moved to .corrupt-* and load returns the empty default'))
-def test_a_load_keeps_a_file_replaced_during_its_read(tmp_path, monkeypatch):
+    'jsonstore.load moves the file aside after a failed decode with no check '
+    'that it is still the bytes that failed; a writer that replaces it in that '
+    'window loses the new file to .corrupt-*. Window injected in _quarantine'))
+def test_a_load_keeps_a_file_replaced_before_it_is_moved_aside(tmp_path, monkeypatch):
     path = str(tmp_path / 'state.json')
     with open(path, 'w', encoding='utf-8') as f:
         f.write('{"broken": ')
     fresh = {'kept': True}
 
-    real_load = json.load
+    real_quarantine = jsonstore._quarantine
 
-    def replace_then_fail(fp, *a, **k):
-        config.write_json_atomic(path, fresh)
-        raise json.JSONDecodeError('Expecting value', '', 0)
+    def replaced_then_quarantined(p):
+        config.write_json_atomic(p, fresh)
+        return real_quarantine(p)
 
-    monkeypatch.setattr(jsonstore.json, 'load', replace_then_fail)
-    try:
-        got = jsonstore.load(path, expect=dict)
-    finally:
-        monkeypatch.setattr(jsonstore.json, 'load', real_load)
+    monkeypatch.setattr(jsonstore, '_quarantine', replaced_then_quarantined)
+    got = jsonstore.load(path, expect=dict)
     assert got == fresh
 
 
