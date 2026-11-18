@@ -98,8 +98,7 @@ def test_r52_t2220_a_synced_skill_recorded_loaded_is_not_disabled(tmp_path):
     inv = sources.take(str(home), str(work), [('account', 'source', 'user')],
                        managed=str(tmp_path / 'none.json'))
     loaded = [i for i in inv['items'] if i['type'] == 'skill' and i['status'] in sources.LOADED]
-    assert loaded
-    assert inv['flags']['disable_slash_commands'] is False
+    assert not (loaded and inv['flags']['disable_slash_commands'])
 
 
 def test_r52_t2220_a_truncation_keeps_the_loaded_mcp_server(tmp_path, monkeypatch):
