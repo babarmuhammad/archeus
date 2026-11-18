@@ -86,3 +86,51 @@ test('a token write or delete closes the database connection it opened', async (
   await settle();
   assert.equal(closed, opened);
 });
+
+// the transaction aborts after its request succeeded: the connection still closes
+test('an aborted snapshot write or token delete closes the database connection it opened', async () => {
+  g.indexedDB = {
+    open() {
+      opened++;
+      const req: Record<string, unknown> = {};
+      const db = {
+        createObjectStore() {},
+        close() {
+          closed++;
+        },
+        transaction() {
+          const tx: Record<string, unknown> = { error: new Error('quota') };
+          tx.objectStore = () => ({
+            put() {
+              return aborting(tx);
+            },
+            delete() {
+              return aborting(tx);
+            },
+          });
+          return tx;
+        },
+      };
+      req.result = db;
+      setTimeout(() => {
+        (req.onupgradeneeded as () => void)?.();
+        (req.onsuccess as () => void)?.();
+      }, 0);
+      return req;
+    },
+  };
+  await keep(paths.status(), { ok: true }, 1);
+  await assert.rejects(clearToken());
+  await settle();
+  assert.equal(opened, 2);
+  assert.equal(closed, opened);
+});
+
+function aborting(tx: Record<string, unknown>) {
+  const r: Record<string, unknown> = {};
+  setTimeout(() => {
+    (r.onsuccess as () => void)?.();
+    (tx.onabort as () => void)?.();
+  }, 0);
+  return r;
+}
