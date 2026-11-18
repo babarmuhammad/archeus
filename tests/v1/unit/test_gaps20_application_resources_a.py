@@ -46,7 +46,7 @@ def _plan(rig, mid):
 
 
 def _route(rig, *, task_id, mission_id, candidates):
-    time.sleep(0.005)               # created_at is millisecond-stamped; the order must show
+    time.sleep(0.02)                # created_at is ms-stamped; Windows time.time ticks ~16 ms
     rd = entities.RouteDecision(
         id=ids.new_id('route_decision'), subject=Ref('task', task_id), result='selected',
         mission_id=mission_id, task_id=task_id, candidates=candidates, harness_id='fake',
@@ -60,7 +60,7 @@ def _route(rig, *, task_id, mission_id, candidates):
 
 
 def _failed(rig, *, task_id, plan_id):
-    time.sleep(0.005)
+    time.sleep(0.02)
     v = entities.Verification(id=ids.new_id('verification'), subject=Ref('task', task_id),
                               verifier='code', plan_id=plan_id, state='FAILED')
 
