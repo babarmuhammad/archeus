@@ -354,6 +354,9 @@ def retry(tx, *, actor, verification_id, switches=None):
         mission_id = t.mission_id
     else:
         mission_id = v.subject.id
+        if not mission_open(_mission(tx, mission_id)):
+            raise Refused('verification %s is not retried: mission %s is not verifying'
+                          % (v.id, mission_id))
     if not unconfined(tx.conn, mission_id) and not (
             v.verifier_version == CONFINED_VERIFIER and e is not None
             and confined(e, v.revision, v.workspace, switches=switches)):
