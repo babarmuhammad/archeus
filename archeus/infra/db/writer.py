@@ -437,7 +437,9 @@ class Writer:
             return
         self._ready.set()
         try:
-            while True:
+            # submit refuses once _closed is set, so an empty queue stays empty: a close
+            # whose stop marker timed out out ends the loop here, not on a get() that never returns
+            while not (self._closed and self._q.empty()):
                 item = self._q.get()
                 if item is _STOP:
                     break
