@@ -72,8 +72,6 @@ def test_the_handle_table_read_gives_up_after_a_bounded_number_of_attempts(monke
     assert len(calls) <= 6
 
 
-@pytest.mark.xfail(strict=True, reason='F9: check_destination lets a resolver error that is '
-                   'not OSError escape the lookup thread as a traceback on stderr')
 def test_a_resolver_bug_is_a_502_with_no_thread_traceback(monkeypatch):
     hooks = []
     monkeypatch.setattr(threading, 'excepthook', hooks.append)

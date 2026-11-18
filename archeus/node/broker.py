@@ -192,7 +192,7 @@ def check_destination(up, resolve=None):
     def look():
         try:
             found.append(resolve(u.hostname, port or 443))
-        except OSError:
+        except Exception:
             pass
     lookup = threading.Thread(target=look, daemon=True)
     lookup.start()
