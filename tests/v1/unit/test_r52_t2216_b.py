@@ -8,8 +8,6 @@ proc.run actually passes, so the byte loss is the real one.
 """
 
 import hashlib
-import subprocess
-from types import SimpleNamespace
 
 import pytest
 
@@ -46,16 +44,19 @@ def test_f6_duplicate_policy_path_releases_the_new_handle_and_keeps_the_lease():
 
 
 def _fake_git(monkeypatch, outputs, contents=None):
-    def run(args, **kw):
-        sub = args[2]
-        if sub == 'hash-object':
-            lines = [line for line in kw['input'].split('\n') if line]
-            out = ''.join(hashlib.sha1(contents[line]).hexdigest() + '\n' for line in lines)
-            return subprocess.CompletedProcess(args, 0, stdout=out, stderr='')
-        raw = outputs[sub]
-        return subprocess.CompletedProcess(args, 0, stdout=raw.decode(kw['encoding'], kw['errors']),
-                                           stderr='')
-    monkeypatch.setattr(proc, 'subprocess', SimpleNamespace(run=run, DEVNULL=-3))
+    class FakePopen:
+        def __init__(self, args, text=None, encoding=None, errors=None, **kw):
+            self.args, self.returncode = args, 0
+            self.codec = (encoding, errors)
+
+        def communicate(self, stdin=None):
+            sub = self.args[2]
+            if sub == 'hash-object':
+                lines = [line for line in stdin.split('\n') if line]
+                return ''.join(hashlib.sha1(contents[line]).hexdigest() + '\n'
+                               for line in lines), ''
+            return outputs[sub].decode(*self.codec), ''
+    monkeypatch.setattr(proc.subprocess, 'Popen', FakePopen)
     monkeypatch.setattr(proc, 'which', lambda name, path=None, avoid=(): '/fake/bin/git')
 
 

@@ -1,5 +1,5 @@
 from claude_sessions import config as c
-from claude_sessions import omniroute
+from claude_sessions import omniroute, proc
 
 
 def test_provider_env_disabled_by_default():
@@ -384,13 +384,8 @@ def test_cli_strips_ansi_log_preamble_before_json(monkeypatch):
         returncode = 0
     import os
     import shutil
-    import subprocess
     monkeypatch.setattr(shutil, 'which', lambda name: os.path.abspath('omniroute'))
-    # `_cli` goes through proc.run, which is the only place a subprocess starts.
-    # This used to patch `omniroute.subprocess` and worked only because that name
-    # was the shared module object — i.e. it was patching this same attribute by
-    # a longer route, through an import omniroute no longer has.
-    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: FakeCompleted())
+    monkeypatch.setattr(proc, 'run', lambda *a, **k: FakeCompleted())
     assert omniroute._cli(['providers', 'list', '--json']) == {'providers': []}
 
 

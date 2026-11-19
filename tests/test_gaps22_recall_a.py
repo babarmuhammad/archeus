@@ -8,14 +8,12 @@ Probes, with the branch each one reaches:
 5. score_entities 202     identical evidence keeps graph order (pins current order)
 6. score_entities 166-179 a name with an accented word is found by that word; a non-Latin query retrieves nothing
 7. _log_hits 370, _hit_name 358, fold_hits 388  backslash, CR, LF and accented names round-trip the sidecar
-8. lexical.py:19 via retrieve  an entity named with a non-ASCII word is retrieved by that word (strict xfail: _WORD is ASCII-only)
+8. lexical.py:19 via retrieve  an entity named with a non-ASCII word is retrieved by that word (was a strict xfail while _WORD was ASCII-only; fixed by 754ce9e4)
 
 Already pinned elsewhere and not repeated: budget fit and rendering (test_recall_eval,
 test_recall), hits sidecar (test_gaps8_recall_a), rule frontmatter (test_gaps8_recall_b,
 test_memrules), episode scoring (test_gaps12_recall_b).
 """
-
-import pytest
 
 from claude_sessions import recall, worklog
 
@@ -88,9 +86,6 @@ def test_an_accented_name_is_found_by_its_accented_word_and_non_latin_queries_fi
         'text': '', 'tokens': 0, 'items': [], 'empty': True}
 
 
-@pytest.mark.xfail(strict=True, reason="lexical.py:19 _WORD is [a-z0-9]+, so a name with an accented "
-                   "letter tokenizes to a stopword (the name 'Nandu' with acute accents gives 'and'): "
-                   "the entity can never be retrieved by its own name")
 def test_an_entity_is_retrieved_by_its_own_accented_name(monkeypatch):
     mem = _mem(_ent('Ñandú', 'parses ñandú input'))
     assert 'Ñandú' in _retrieve(monkeypatch, mem, 'ÑANDÚ')['items']
