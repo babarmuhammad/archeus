@@ -82,10 +82,6 @@ vm.runInContext(FLOW_SRC + `
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    "flow.js tail() has no in-flight guard: two overlapping follow polls "
-    "send the same since= offset, and both answers append the same events, "
-    "so EVS ends with 4 entries for a 2-event batch"))
 def test_overlapping_follow_polls_do_not_duplicate_events():
     flow = open(os.path.join(WEB, 'flow.js'), encoding='utf-8').read()
     script = ('const vm = require("vm");\n'

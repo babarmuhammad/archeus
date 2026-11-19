@@ -325,8 +325,13 @@ $('#follow').addEventListener('change', () => {
   if ($('#follow').checked) poll = setInterval(tail, 1000);
   header();
 });
+/* One poll at a time: the server re-reads the transcript on every call, so a
+   long session can outlast the 1s interval, and a second request sent with the
+   same `since=` would append the same events again. */
+let tailing = false;
 async function tail() {
-  if (document.hidden) return;
+  if (document.hidden || tailing) return;
+  tailing = true;
   try {
     const r = await fetch(location.pathname + location.search + '&since=' + off,
       { headers: { 'Accept': 'application/json' } });
@@ -339,6 +344,7 @@ async function tail() {
     if (atEnd) { cur = TOTAL; keepInView(); }
     syncScrub(); header(); draw();
   } catch (e) { /* a poll that fails is a poll that retries in a second */ }
+  finally { tailing = false; }
 }
 
 function header() {
