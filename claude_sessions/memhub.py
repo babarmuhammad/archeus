@@ -100,7 +100,7 @@ def hub_screen(project_path, proj_folder, project_name):
     while True:
         st = _state(project_path, proj_folder)
         mem, est = st['mem'], st['est']
-        gen = str(mem.get('generated_at') or '')
+        gen = render.clean(mem.get('generated_at') or '')
 
         frame = [render.header('ARCHEUS', render.clean(project_name), 'MEMORY'), '']
         relations = mem.get('relations')
@@ -110,7 +110,7 @@ def hub_screen(project_path, proj_folder, project_name):
         if not isinstance(module_edges, list):
             module_edges = []
         auto_at = mem.get('auto_updated')
-        auto_at = auto_at[:16] if isinstance(auto_at, str) else 'unknown'
+        auto_at = render.clean(auto_at)[:16] if isinstance(auto_at, str) else 'unknown'
         if st['entities']:
             frame.append(f"  {C_OK}● {len(st['entities'])} entities{C_RESET}"
                          f"  {C_DIM}· {len(relations)} relations"
