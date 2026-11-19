@@ -549,7 +549,9 @@ def auth_state(home=None):
     out = ((r.stdout or '') + (r.stderr or '')).strip().lower()
     if not out:
         return 'unknown'
-    return 'missing' if 'not logged in' in out else 'ok'
+    if 'not logged in' in out:
+        return 'missing'
+    return 'ok' if 'logged in' in out else 'unknown'
 
 
 def doctor(home=None):
@@ -575,7 +577,7 @@ def doctor(home=None):
     r = proc.run([exe, 'doctor'], env=env, timeout=90)
     out = (r.stdout or '') if r else ''
     ver = latest = ''
-    auth = 'ok'
+    auth = 'unknown'
     notes = []
     m = re.search(r'Codex Doctor\s+v(\S+)', out)
     if m:

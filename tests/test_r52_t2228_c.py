@@ -20,20 +20,17 @@ def codex_exe(monkeypatch):
     monkeypatch.setattr(harnesses, 'exe', lambda hid=None: 'codex.exe')
 
 
-@pytest.mark.xfail(strict=True, reason="F8: doctor() returns auth 'ok' when proc.run gave None")
 def test_doctor_that_produced_nothing_does_not_report_signed_in(monkeypatch, codex_exe):
     monkeypatch.setattr(proc, 'run', lambda *a, **k: None)
     assert codex.doctor('')['auth'] == 'unknown'
 
 
-@pytest.mark.xfail(strict=True, reason="F8: doctor() keeps auth 'ok' when no auth line is printed")
 def test_doctor_without_an_auth_line_does_not_report_signed_in(monkeypatch, codex_exe):
     monkeypatch.setattr(proc, 'run', lambda *a, **k: types.SimpleNamespace(
         returncode=0, stdout='Codex Doctor v0.142.0\n', stderr=''))
     assert codex.doctor('')['auth'] == 'unknown'
 
 
-@pytest.mark.xfail(strict=True, reason="F8: auth_state() answers 'ok' for unrecognised wording")
 def test_auth_state_with_unrecognised_wording_is_not_ok(monkeypatch, codex_exe):
     monkeypatch.setattr(proc, 'run', lambda *a, **k: types.SimpleNamespace(
         stdout='Error: 401 unauthorized, token expired', stderr=''))
