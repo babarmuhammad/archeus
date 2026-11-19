@@ -1,3 +1,13 @@
+"""The Win32 MXC call-contract suite, Windows only: break each Win32 call contract in
+archeus/node/win32_mxc.py (the attribute list, handle inheritance, the suspended create)
+run the test written for each, and require it to fail. 
+    py tools/mutate_mxc_w32.py          every mutation (W01-W06)
+    py tools/mutate_mxc_w32.py W02      only this
+
+It edits archeus/node/win32_mxc.py and restores it whatever happens: run it with nothing
+else against the tree.
+"""
+
 import os
 import sys
 

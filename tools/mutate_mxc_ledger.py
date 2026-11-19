@@ -1,3 +1,14 @@
+"""The MXC ledger suite: break each rule of the per-execution journal in
+archeus/node/mxc_ledger.py (the intent written before the native create, the journal names,
+the case-folded comparison) run the test written for each, and require it to fail.
+
+    py tools/mutate_mxc_ledger.py           every mutation (L01-L12)
+    py tools/mutate_mxc_ledger.py L04 L07  only these
+
+It edits archeus/node/mxc_ledger.py and restores it whatever happens: run it with nothing
+else against the tree.
+"""
+
 import os
 import sys
 

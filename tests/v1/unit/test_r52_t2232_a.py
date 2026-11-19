@@ -92,16 +92,7 @@ SUITE_HEADERS = [
     'mutate_mxc_boundary', 'mutate_mxc_broker', 'mutate_mxc_g', 'mutate_mxc_gen',
     'mutate_mxc_lifecycle', 'mutate_mxc_policy', 'mutate_mxc_verifier', 'mutate_mxc_watchdog_host',
     'mutate_mxc_wire',
-    pytest.param('mutate_mxc_seed', marks=pytest.mark.xfail(
-        strict=True, reason='the header does not name archeus/node/local.py, which MS29/MS30 edit')),
-    pytest.param('mutate_mxc_job', marks=pytest.mark.xfail(
-        strict=True, reason='no module header: no usage line, no target files, no warning')),
-    pytest.param('mutate_mxc_ledger', marks=pytest.mark.xfail(
-        strict=True, reason='no module header: no usage line, no target files, no warning')),
-    pytest.param('mutate_mxc_native', marks=pytest.mark.xfail(
-        strict=True, reason='no module header: no usage line, no target files, no warning')),
-    pytest.param('mutate_mxc_w32', marks=pytest.mark.xfail(
-        strict=True, reason='no module header: no usage line, no target files, no warning')),
+    'mutate_mxc_seed', 'mutate_mxc_job', 'mutate_mxc_ledger', 'mutate_mxc_native', 'mutate_mxc_w32',
 ]
 
 
