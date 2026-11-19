@@ -16,7 +16,6 @@ from claude_sessions import (context_inject as ci, ctxaudit, diskgc, hooks,
                              llmcall, memrules, skillscan, workspace, worklog)
 
 
-@pytest.mark.xfail(strict=True, reason='memrules.sync_rules raises TypeError on an unhashable module value, before its try block')
 def test_sync_rules_survives_unhashable_module_value(tmp_path, monkeypatch):
     monkeypatch.setattr(_c, 'load_settings', lambda: {})
     ents = [

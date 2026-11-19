@@ -143,7 +143,8 @@ def sync_rules(project_path, proj_folder, mem):
     by_unit = {}
     for e in mem.get('entities') or []:
         if not isinstance(e, dict) or e.get('type') == 'lesson' or not e.get('valid', True) \
-                or not isinstance(e.get('name'), str):
+                or not isinstance(e.get('name'), str) \
+                or not isinstance(e.get('repo', ''), str) or not isinstance(e.get('module', ''), str):
             continue
         by_unit.setdefault((e.get('repo', ''), e.get('module', '')), {}).setdefault(e.get('name'), e)
 
