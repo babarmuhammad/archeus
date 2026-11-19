@@ -10,7 +10,7 @@ import { edgeWords, tierOf } from '../src/graph/relations.ts';
 
 const INHERITED = ['constructor', '__proto__', 'toString'];
 
-test('lookOf gives an endpoint look for an inherited kind name', { skip: "fyq125 probe, known failure: lookOf(constructor).shape is undefined (ENCODING inherited); expected endpoint" }, () => {
+test('lookOf gives an endpoint look for an inherited kind name', () => {
   for (const kind of INHERITED) assert.equal(lookOf(kind).shape, 'endpoint', kind);
 });
 

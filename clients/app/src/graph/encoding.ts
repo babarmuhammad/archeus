@@ -45,7 +45,8 @@ export const ENCODING: Readonly<Record<string, KindLook>> = {
 export function lookOf(kind: string, endpoint?: boolean, ktype?: string | null): KindLook {
   if (endpoint) return { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
   if (kind === 'knowledge_item' && ktype === 'DECISION') return { shape: 'diamond', state: false, noun: 'decision' };
-  return ENCODING[kind] ?? { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
+  if (Object.hasOwn(ENCODING, kind)) return ENCODING[kind];
+  return { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
 }
 
 /** The CSS custom property a node is coloured with: a state colour only where
