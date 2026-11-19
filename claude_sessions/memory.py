@@ -87,6 +87,15 @@ def _migrate(m):
     if not isinstance(m['entities'], list):
         m['entities'] = []
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
+    # a hand-edited or older graph must not make a read path fail on its shape
+    for key in ('relations', 'module_edges'):
+        if not isinstance(m[key], list):
+            m[key] = []
+        m[key] = [x for x in m[key] if isinstance(x, dict)]
+    for key in ('summaries', 'repo_summaries'):
+        if not isinstance(m[key], dict):
+            m[key] = {}
+        m[key] = {k: v for k, v in m[key].items() if isinstance(v, str)}
     if not isinstance(m['session_counter'], int):
         m['session_counter'] = 0
     if not isinstance(m['provenance'], dict):

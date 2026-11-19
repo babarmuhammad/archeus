@@ -30,7 +30,6 @@ def _graph(**over):
 
 # ── graph load: a hand-edited graph must degrade, not crash a read path ──
 
-@pytest.mark.xfail(strict=True, reason="_migrate keeps a relation that is a string, so recall.build_index raises AttributeError on relation.get")
 def test_r52_hunt_t_a_string_relation_in_graph_does_not_break_recall(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, _enc, folder, _ = sb.add_project('alpha')
@@ -39,7 +38,6 @@ def test_r52_hunt_t_a_string_relation_in_graph_does_not_break_recall(monkeypatch
     assert isinstance(result, dict)
 
 
-@pytest.mark.xfail(strict=True, reason="_migrate keeps summaries as null, so build_digest_micro raises AttributeError on summaries.get")
 def test_r52_hunt_t_b_null_summaries_in_graph_does_not_break_the_digest(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, _enc, folder, _ = sb.add_project('alpha')
