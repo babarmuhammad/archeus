@@ -72,8 +72,6 @@ def test_a_promotion_cannot_supersede_an_item_of_another_project(db):
              promote={'type': 'LESSON', 'title': 'New', 'supersedes_id': old})
 
 
-@pytest.mark.xfail(strict=True, reason='_expiry lets OverflowError out for a timestamp whose UTC '
-                   'form falls outside the datetime range')
 def test_an_expiry_at_the_edge_of_the_calendar_is_a_value_error():
     with pytest.raises(ValueError):
         A._expiry('0001-01-01T00:00:00+01:00')
