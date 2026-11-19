@@ -1149,6 +1149,10 @@ def _ai_hook(cfgdir=None):
     if matcher:
         entry['matcher'] = matcher
     s = _load(cfgdir)
+    if not _holds(s, event, 'hooks'):
+        flash(f"settings.json has a {event} block that is not a list; nothing was written",
+              ok=False, secs=2.4)
+        return
     s.setdefault('hooks', {}).setdefault(event, []).append(entry)
     ok = _save(s, cfgdir)
     flash("Hook added" if ok else "Write failed", ok=ok, secs=1.4)
