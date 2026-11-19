@@ -280,12 +280,12 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if not isinstance(blocks, dict) or any(
                     not isinstance(blocks.get(event, []), list) for event, _ in todo):
                 step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
-                continue
-            for event, entry in todo:
-                blocks.setdefault(event, []).append(entry)
-            s['hooks'] = blocks
-            ok = h._save(s, cfgdir) if todo else True
-            step(name, 'hooks', '%d hook(s)' % len(todo), ok)
+            else:
+                for event, entry in todo:
+                    blocks.setdefault(event, []).append(entry)
+                s['hooks'] = blocks
+                ok = h._save(s, cfgdir) if todo else True
+                step(name, 'hooks', '%d hook(s)' % len(todo), ok)
 
         if 'statusline' in want and m['statusline']:
             ok, msg = statusline.install(cfgdir)
@@ -312,6 +312,9 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
 
         for sk in (m['skills'] if 'skills' in want else []):
             from . import skills as skills_mod
+            if sk not in u_skills:
+                step(name, 'skills', '%s (source no longer exists)' % sk, False)
+                continue
             root = skills_mod.personal_dir(cfgdir)
             if os.path.lexists(os.path.join(root, sk)):
                 step(name, 'skills', '%s (already exists, left as is)' % sk, False)
@@ -322,10 +325,12 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
         if 'claude_md' in want and m['claude_md'] and union_md:
             target = _c.global_claude_md_for(cfgdir)
             if os.path.exists(target):
-                step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
-                continue
+                cur = _md_text(target, 'utf-8-sig')
+                if cur is None or cur.strip():
+                    step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
+                    continue
             try:
-                with open(union_md, encoding='utf-8', newline='') as f:
+                with open(union_md, encoding='utf-8-sig', newline='') as f:
                     text = f.read()
             except (OSError, UnicodeDecodeError):
                 text = None
