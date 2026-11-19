@@ -66,8 +66,6 @@ def test_codex_prompt_sits_behind_an_option_terminator():
     assert argv.index('--') < len(argv) - 1
 
 
-@pytest.mark.xfail(strict=True, reason="source defect: codex.db_path sorts state_*.sqlite "
-                   "lexicographically, so state_5 beats state_10 and the oldest index wins")
 def test_db_path_picks_the_highest_version_not_the_last_name(tmp_path):
     home = str(tmp_path / '.codex')
     os.makedirs(home)

@@ -23,6 +23,7 @@ has locked is a normal Tuesday, not an error worth showing.
 import glob
 import math
 import os
+import re
 import sqlite3
 from urllib.parse import urlsplit
 
@@ -42,12 +43,18 @@ _COLS = ('id', 'rollout_path', 'cwd', 'preview', 'first_user_message',
          'created_at_ms')
 
 
+def _state_version(path):
+    m = re.search(r'state_(\d+)\.sqlite\Z', path)
+    return int(m.group(1)) if m else -1
+
+
 def db_path(home):
-    """The newest state database under *home*, or ''."""
+    """The newest state database under *home*, or ''. The version is the number
+    in the name: as text, state_10 sorts before state_5."""
     if not home:
         return ''
-    got = sorted(glob.glob(os.path.join(home, 'state_*.sqlite')))
-    return got[-1] if got else ''
+    got = glob.glob(os.path.join(home, 'state_*.sqlite'))
+    return max(got, key=_state_version) if got else ''
 
 
 def _rows(home, where='', args=()):
