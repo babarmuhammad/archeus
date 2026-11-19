@@ -1,8 +1,8 @@
-"""Round 52, card T-2233 (Qwen review): strict xfail probes for the findings that
-read as real after the source check. Each one names the finding it pins.
+"""Round 52, card T-2233 (Qwen review): probes for the findings that read as real
+after the source check. Each one names the finding it pins.
 
-A probe here fails for the stated reason today. A fix flips its probe to a plain
-test in the same commit as the fix."""
+A probe that is still strict xfail fails for the stated reason today. A fix flips
+its probe to a plain test in the same commit as the fix."""
 
 import pytest
 
@@ -11,6 +11,7 @@ from archeus.core.domain import entities
 
 from .test_gaps_core_missions_intent import ASKED, Rig, reading
 
+
 @pytest.fixture
 def make():
     return lambda **kw: Rig(**kw)
@@ -18,7 +19,6 @@ def make():
 
 # F3: the reason of a reading that could not be applied goes into RouteDecision.outcome
 # without redact(); the sibling planning worker redacts its reason.
-@pytest.mark.xfail(strict=True, reason="F3: the apply failure reason is stored unredacted")
 def test_f3_a_reading_that_cannot_be_applied_stores_a_redacted_reason(make, monkeypatch):
     r = make()
     rd = r.open_call()
