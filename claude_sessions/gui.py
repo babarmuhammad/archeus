@@ -367,8 +367,8 @@ def state_payload():
         # the terminal UI has to open on the same default.
         'launch_targets': _harnesses.launch_targets(),
         'launch_default': _harnesses.default_target(),
-        'harnesses_disabled': list(s.get('harnesses_disabled') or []),
-        'providers_disabled': list(s.get('providers_disabled') or []),
+        'harnesses_disabled': _harnesses._name_list(s.get('harnesses_disabled')),
+        'providers_disabled': _harnesses._name_list(s.get('providers_disabled')),
         'theme': s.get('theme', 'default'),
         'motion': _motion_level(s),
         # 0 = never dragged; the CSS default stays in charge
@@ -377,7 +377,7 @@ def state_payload():
         # '' = wear whatever skin the selected palette names as its default
         'skin': s.get('skin', ''),
         # '' = classic mode (palette x skin). A name = that world, locked.
-        'world': s.get('world', '') if s.get('world') in _themes.WORLDS else '',
+        'world': s['world'] if isinstance(s.get('world'), str) and s['world'] in _themes.WORLDS else '',
         'stage': _stage_tier(s),
         # 0 = follow whatever the look asks for; 40..100 = an explicit override
         'surface': _surface(s),
