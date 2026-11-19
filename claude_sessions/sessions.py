@@ -339,7 +339,7 @@ def save_name(proj_folder, sid, name):
 def load_extra_paths(proj_folder):
     try:
         with open(os.path.join(proj_folder, 'extra-paths.txt'), 'r', encoding='utf-8') as f:
-            return [l.strip() for l in f if l.strip()]
+            return [l.strip() for l in f if l.strip() and not l.strip().startswith('#')]
     except Exception:
         return []
 
