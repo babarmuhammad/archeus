@@ -568,12 +568,17 @@ def disabled():
     lessons, CLAUDE.md generation and every other AI feature, so switching it
     off would hide the app's own engine while it kept running.
     """
-    got = _c.load_settings().get('harnesses_disabled') or []
-    if isinstance(got, str):
-        got = [got]
-    elif not isinstance(got, (list, tuple, set)):
-        got = []
-    return {h for h in got if h != DEFAULT}
+    return {h for h in _name_list(_c.load_settings().get('harnesses_disabled')) if h != DEFAULT}
+
+
+def _name_list(raw):
+    """A settings value holding ids: a bare string is one id, anything that is
+    not a list of ids is none. Hand-edited settings reach here in both shapes."""
+    if isinstance(raw, str):
+        return [raw] if raw else []
+    if isinstance(raw, (list, tuple, set)):
+        return list(raw)
+    return []
 
 
 def instances():
@@ -612,7 +617,7 @@ def launch_targets():
     """
     settings = _c.load_settings()
     off = disabled()
-    off_p = set(settings.get('providers_disabled') or [])
+    off_p = set(_name_list(settings.get('providers_disabled')))
     rows = []
     for hid in ids():
         if hid in off or (hid != DEFAULT and not exe(hid)):
@@ -626,6 +631,8 @@ def launch_targets():
                      'provider': '',
                      'caps': {k: list(cap(hid, k)) for k in CAPS}})
     for prof in (settings.get('providers') or []):
+        if not isinstance(prof, dict):
+            continue
         pid = prof.get('id') or ''
         if not pid or pid in off_p:
             continue

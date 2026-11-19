@@ -71,9 +71,6 @@ def _launch_keys(monkeypatch, settings):
     return [r['key'] for r in h.launch_targets()]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7: providers_disabled written as a bare string is iterated character by character, "
-    "so the disabled provider stays in launch_targets"))
 def test_string_providers_disabled_hides_the_provider(monkeypatch):
     keys = _launch_keys(monkeypatch, {
         'providers': [{'id': 'ollama', 'name': 'Ollama'}],
@@ -82,9 +79,6 @@ def test_string_providers_disabled_hides_the_provider(monkeypatch):
     assert 'provider:ollama' not in keys
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7: a non-dict entry in providers raises AttributeError in launch_targets, "
-    "so the whole launch picker fails"))
 def test_non_dict_provider_entry_does_not_break_the_picker(monkeypatch):
     keys = _launch_keys(monkeypatch, {
         'providers': ['junk', {'id': 'p1', 'name': 'A'}],
