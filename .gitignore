@@ -97,3 +97,4 @@ docs/architecture/reference
 *.sqlite3
 .pytest_cache/
 time-log.jsonl
+.mutation-run.lock

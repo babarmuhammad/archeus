@@ -1,3 +1,14 @@
+"""The MXC native launcher suite: break each rule of the native child launcher in
+archeus/node/mxc_native.py and of its MXC entry in archeus/node/mxc.py, run the test written
+for each, and require it to fail.
+
+    py tools/mutate_mxc_native.py           every mutation (N01-N28)
+    py tools/mutate_mxc_native.py N01 N18  only these
+
+It edits archeus/node/mxc_native.py and archeus/node/mxc.py and restores them whatever
+happens: run it with nothing else against the tree.
+"""
+
 import os
 import sys
 

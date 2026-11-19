@@ -1,3 +1,14 @@
+"""The mxc_native Job suite: break the assignment, membership and single-resume rules that
+archeus/node/mxc_native.py keeps for each child's Job object, run the test written for each,
+and require it to fail.
+
+    py tools/mutate_mxc_job.py          every mutation (J01-J05)
+    py tools/mutate_mxc_job.py J01 J03  only these
+
+It edits archeus/node/mxc_native.py and restores it whatever happens: run it with nothing
+else against the tree.
+"""
+
 import os
 import sys
 

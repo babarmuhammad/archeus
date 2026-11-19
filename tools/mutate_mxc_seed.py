@@ -6,8 +6,8 @@ to fail.
     py tools/mutate_mxc_seed.py                 every mutation
     py tools/mutate_mxc_seed.py MS01 MS10       only these
 
-It edits archeus/node/seed.py and archeus/core/execution/manager.py, and restores them
-whatever happens: run it with nothing else against the tree.
+It edits archeus/node/seed.py, archeus/node/local.py and archeus/core/execution/manager.py,
+and restores them whatever happens: run it with nothing else against the tree.
 """
 
 import os
