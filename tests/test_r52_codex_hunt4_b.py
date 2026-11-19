@@ -17,8 +17,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from claude_sessions import hooks, memory, proc as _proc, quota, ui
 
 
-@pytest.mark.xfail(strict=True, reason='add_hook load-append-save is not serialised: '
-                   'two concurrent adds both load the file and the later save erases the other')
 def test_concurrent_add_hook_keeps_both_additions(tmp_path, monkeypatch):
     real_load = hooks._load
     gate = threading.Barrier(2, timeout=0.5)

@@ -6,10 +6,12 @@ Stop, ...). This edits the `hooks` block; disabled hooks are parked under
 `hooks_disabled` so they round-trip without losing config.
 """
 
+import functools
 import json
 import os
 import re
 import sys
+import threading
 
 # waiver: `settings_path` below stays the cfgdir=None answer on purpose —
 # see settings_path_for. Nine tests monkeypatch that attribute, and every
@@ -106,6 +108,21 @@ EVENT_WHEN = {
     'Elicitation': 'when an MCP server asks you something',
     'ElicitationResult': 'after you answer an MCP server',
 }
+
+
+# ponytail: one lock for every account's settings.json, per file if writes ever queue
+_SETTINGS_EDIT = threading.RLock()
+
+
+def _edits_settings(fn):
+    """Run *fn* under _SETTINGS_EDIT. A settings.json edit reads, changes and
+    writes back; os.replace makes each write whole but cannot stop two edits
+    from reading the same file, so the later save erased the earlier addition."""
+    @functools.wraps(fn)
+    def run(*a, **kw):
+        with _SETTINGS_EDIT:
+            return fn(*a, **kw)
+    return run
 
 
 def _py_hook(script):
@@ -435,6 +452,7 @@ def _memory_hook_command():
     return f'"{sys.executable}" "{script}"'
 
 
+@_edits_settings
 def install_memory_hook(cfgdir=None):
     """Idempotently install (or repair) the UserPromptSubmit recall hook in
     user-scope settings.json. Returns True when present after the call."""
@@ -480,6 +498,7 @@ def _worklog_hook_command():
 _WORKLOG_EVENTS = ('SessionStart', 'SessionEnd')
 
 
+@_edits_settings
 def install_worklog_hook(cfgdir=None):
     """Idempotently install (or repair) the recent-work hook on SessionStart +
     Stop in user-scope settings.json. Returns True when present after."""
@@ -546,6 +565,7 @@ def _status_hooks(s, event):
     return (h for _, h in _ours_pairs(s, event, 'status_hook.py'))
 
 
+@_edits_settings
 def install_status_hook(cfgdir=None):
     """Idempotently install (or repair) the status hook on its events. A disabled
     copy counts as installed. False when settings.json has a shape it cannot add to."""
@@ -597,6 +617,7 @@ def _limit_hook_command():
     return f'"{sys.executable}" "{script}"'
 
 
+@_edits_settings
 def install_limit_hook(cfgdir=None):
     """Idempotently install (or repair) the rotation hook. True when present."""
     s = _load(cfgdir)
@@ -689,6 +710,7 @@ def _save(d, cfgdir=None):
     return _c.write_json_atomic(settings_path_for(cfgdir), d)
 
 
+@_edits_settings
 def _remove_ours(cfgdir, script, events, keys=('hooks',)):
     """Drop our *script* hooks under *events*. An entry or block of a shape this
     code does not own is skipped, never written over, so a foreign item beside
@@ -1173,6 +1195,7 @@ def _move(s, event, idx, src_key, dst_key):
     return entry
 
 
+@_edits_settings
 def _move_across(event, index, src_key, dst_key, cfgdir=None):
     """Move one hook out of `src_key` in every account that has it.
 
@@ -1223,6 +1246,7 @@ def set_hook_enabled(event, index, enabled, cfgdir=None):
     return _move_across(event, index, src, dst, cfgdir)
 
 
+@_edits_settings
 def add_hook(event, command, matcher='', cfgdir=None, name='', cat=''):
     """Write one hand-authored hook. Returns (ok, error).
 
