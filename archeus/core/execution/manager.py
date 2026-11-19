@@ -84,8 +84,9 @@ def line_of(ev):
     t = ev.get('type', '?')
     if t == 'tool':
         what = ev.get('input')
-        what = what.get('command') or what.get('file_path') or what if isinstance(
-            what, dict) else what
+        if isinstance(what, dict):
+            # no command or path field: the key names, never the values (a file body rides in them)
+            what = what.get('command') or what.get('file_path') or ','.join(sorted(what))
         s = 'tool %s: %s' % (ev.get('name'), what)
     elif t in ('assistant', 'stderr', 'result'):
         s = '%s: %s' % (t, ev.get('text') or ev.get('summary') or '')
@@ -635,7 +636,8 @@ class ExecutionManager:
         running execution is handed off."""
         if p['window'] is None:
             w, p['window_source'] = self._window(e, p['adapter'])
-            p['window'] = w or 0
+            # ponytail: an unknown window is asked again on every report; cache by time if capabilities gets costly
+            p['window'] = w
         p['context'], got = P.reported(usage, p['window'], p['window_source'], p['offset'],
                                        p['context'])
         if got is None:
@@ -1312,6 +1314,7 @@ def _facts_from(ev, p):
         for line in text.splitlines():
             if line.strip().startswith('DECISION:'):
                 p['decisions'].append(redact(line.strip()[len('DECISION:'):].strip())[:FACT_CAP])
+                del p['decisions'][:-30]        # the readers keep the newest 30 (the [-30:] below)
     if t in ('error', 'stderr', 'limit'):
         p['last_error'] = redact(str(ev.get('text') or ev.get('error') or ev.get('kind')
                                      or t))[:FACT_CAP]

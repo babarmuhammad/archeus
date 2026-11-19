@@ -613,8 +613,8 @@ MUTATIONS = [
       'test_H04b_a_malformed_simulated_action_or_rule_is_a_400_not_a_500',
       FZ + 'test_no_fuzzed_command_body_is_a_500']),
     ('Q110', 'a path the OS cannot resolve raises out of the canonicaliser', [(CANON,
-     "    except (OSError, ValueError):",
-     "    except KeyError:")],
+     "    except (OSError, ValueError):      # a path the OS refuses to resolve (NUL, too long)",
+     "    except KeyError:      # a path the OS refuses to resolve (NUL, too long)")],
      ['tests/v1/unit/test_execution_units.py::'
       'test_a_path_the_os_cannot_resolve_is_unclassified_not_an_error',
       FZ + 'test_the_canonicaliser_answers_every_fuzzed_call_conservatively']),
