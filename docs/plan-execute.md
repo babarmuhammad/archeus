@@ -55,7 +55,7 @@ pick a model from the **OMNIROUTE** menu (appears only when OmniRoute is reachab
 configured base URL), your session runs entirely on OmniRoute's free/cheap tier, with full
 access to every Claude Code feature:
 
-- **Agents & subagents** — all work. `CLAUDE_CODE_SUBAGENT_MODEL=claude-sonnet-5` is automatically set, so subagents always run on a capable model (Sonnet 5) even when the main session uses a free-tier model that may lack `tool_use` or have a small context window.
+- **Agents & subagents** — work, but on the session's own model. archeus does not set `CLAUDE_CODE_SUBAGENT_MODEL` for an OmniRoute session, because a routed backend cannot resolve a bare Anthropic model id; subagents inherit the free-tier model, and with it any missing `tool_use` or small context window.
 - **Skills** — load on demand, unchanged. Skills are client-side SKILL.md files discovered from `.claude/skills/`; the Sonnet 5 subagent model handles them correctly.
 - **Per-project memory, hooks, MCP servers** — all client-side, model-agnostic. They load from `CLAUDE_CONFIG_DIR` and the project's `.claude/` as usual, unchanged.
 - **Plan→Execute** — the plan-execute modal in the GUI has an **Execute via** toggle (Anthropic / OmniRoute). Selecting OmniRoute routes the execute half through OmniRoute (same agent/skill/memory guarantees). The Plan→Execute TUI path automatically picks the provider when `provider_exec_model` is configured.
@@ -63,7 +63,7 @@ access to every Claude Code feature:
 ### Caveats
 
 - Anthropic usage tracking won't reflect OmniRoute spend (cost tracking is separate).
-- Free-tier models often have small context windows (<16K tokens). Use the TUI's context-warning on `CLAUDE.md` + rules + plan over ~8K tokens.
+- Free-tier models often have small context windows (<16K tokens). Before a Plan→Execute launch archeus estimates the session's context as 10K tokens for Claude Code's own system prompt plus a quarter of the bytes in `CLAUDE.md` and the rule files, with the plan counted at three times its length, and shows a warning when that passes 60% of the profile's context window (or 18K tokens when no window is set). The warning never blocks the launch.
 - Some free models lack `tool_use`, which degrades agents, skills, and MCP tool calls. The Sonnet 5 subagent override covers the common case, but the main model's own capabilities remain the free model's.
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set automatically to block telemetry that free models might reject or that unnecessary calls to the Anthropic API may fail on.
 
