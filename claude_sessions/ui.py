@@ -203,10 +203,10 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     errdr.start()
 
     flush_input()
-    start = time.time()
+    start = time.monotonic()
     tick = 0
     while proc.poll() is None:
-        if time.time() - start > timeout:
+        if time.monotonic() - start > timeout:
             _cancel_child(proc, reader, errdr)
             return None, False
         # drain all pending input so keys don't backlog into the next screen
@@ -223,7 +223,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
             f"  {label}",
             '',
             '  ' + render.progress_bar(tick),
-            f"  {C_DIM}{int(time.time() - start)}s elapsed{C_RESET}",
+            f"  {C_DIM}{int(time.monotonic() - start)}s elapsed{C_RESET}",
             '',
             render.hint_keys([('ESC', 'cancel')]),
         ])
@@ -328,10 +328,10 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     errdr.start()
 
     flush_input()
-    start = time.time()
+    start = time.monotonic()
     tick = 0
     while proc.poll() is None:
-        if time.time() - start > timeout:
+        if time.monotonic() - start > timeout:
             _cancel_child(proc, reader, errdr)
             return None, False
         while True:
@@ -345,7 +345,7 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
             render.header(*crumbs), '',
             f"  {label}", '',
             '  ' + render.progress_bar(tick),
-            f"  {C_DIM}{int(time.time() - start)}s elapsed{C_RESET}", '',
+            f"  {C_DIM}{int(time.monotonic() - start)}s elapsed{C_RESET}", '',
             render.hint_keys([('ESC', 'cancel')]),
         ])
         tick += 1

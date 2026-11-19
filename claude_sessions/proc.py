@@ -553,11 +553,11 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
     if not argv:
         return 2
     out('Waiting for archeus to exit...')
-    deadline = None if timeout is None else time.time() + timeout
+    deadline = None if timeout is None else time.monotonic() + timeout
     while pid:
         if pid_alive(pid) is not True:
             break
-        if deadline is not None and time.time() >= deadline:
+        if deadline is not None and time.monotonic() >= deadline:
             out('Gave up waiting for pid %d — NOT installing over a running '
                 'archeus. Quit it and update again.' % pid)
             return 1

@@ -196,15 +196,15 @@ class Daemon:
         data = self.read_lock()
         if data and pid_alive(data.get('pid')) is True and str(data.get('port')) == str(port):
             # Alive but not answering the marker yet — give it a moment.
-            deadline = time.time() + 5
-            while time.time() < deadline:
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
                 if self.is_ready(port):
                     return _ok()
                 time.sleep(0.3)
 
         if not self.claim_spawn(port):
-            deadline = time.time() + READY_TIMEOUT
-            while time.time() < deadline:
+            deadline = time.monotonic() + READY_TIMEOUT
+            while time.monotonic() < deadline:
                 if self.is_ready(port):
                     return _ok()
                 time.sleep(0.3)
@@ -237,8 +237,8 @@ class Daemon:
             self.clear_lock()       # release the claim, or nothing may ever retry
             return False, 'could not start %s: %s' % (self.label, e)
 
-        deadline = time.time() + READY_TIMEOUT
-        while time.time() < deadline:
+        deadline = time.monotonic() + READY_TIMEOUT
+        while time.monotonic() < deadline:
             if self.is_ready(port):
                 return _ok()
             time.sleep(0.4)

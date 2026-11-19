@@ -1197,7 +1197,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     stderr_lines = []
     cancelled = False
     ai_content = ''
-    start_t = time.time()
+    start_t = time.monotonic()
 
 
     try:
@@ -1322,7 +1322,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     f"  Claude is analyzing the project and writing CLAUDE.md...",
                     '',
                     '  ' + render.progress_bar(spin_i),
-                    f"  {C_DIM}{int(time.time() - start_t)}s elapsed · "
+                    f"  {C_DIM}{int(time.monotonic() - start_t)}s elapsed · "
                     f"{len(ai_content)} chars received{C_RESET}",
                     '',
                     (f"  {C_DIM}{preview}{C_RESET}" if preview else ''),
@@ -1331,10 +1331,11 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                 ])
                 spin_i += 1
                 time.sleep(0.1)
-                # Wall clock. ESC was the only way out, so a wedged `claude`
-                # hung an unattended caller — a GUI job thread, or the headless
-                # bg worker — forever.
-                if time.time() - start_t > _AI_ANALYZE_TIMEOUT:
+                # Monotonic: a wall-clock step would stretch or cut this limit.
+                # ESC was the only way out, so a wedged `claude` hung an
+                # unattended caller — a GUI job thread, or the headless bg
+                # worker — forever.
+                if time.monotonic() - start_t > _AI_ANALYZE_TIMEOUT:
                     from . import proc as _proc
                     _proc.kill_tree(proc)
                     cancelled = True
