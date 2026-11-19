@@ -8,6 +8,7 @@ a real binary or the network.
 """
 
 import json
+import os
 
 import pytest
 
@@ -84,3 +85,18 @@ def test_non_dict_provider_entry_does_not_break_the_picker(monkeypatch):
         'providers': ['junk', {'id': 'p1', 'name': 'A'}],
     })
     assert keys == ['claude', 'provider:p1']
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F10: the user-profile base is spliced into the glob pattern unescaped, so the "
+    "brackets in 'mab[dev]' are read as a character class and codex is reported missing"))
+def test_exe_found_under_a_profile_path_with_glob_characters(monkeypatch, tmp_path):
+    from claude_sessions import proc
+    profile = tmp_path / 'mab[dev]'
+    binary = profile / '.local' / 'bin' / 'codex.exe'
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b'')
+    monkeypatch.setattr(_c, '_USERPROFILE', str(profile))
+    monkeypatch.setattr(_c, 'load_settings', lambda: {})
+    monkeypatch.setattr(proc, 'which', lambda name: None)
+    assert h.exe('codex') == os.path.normpath(str(binary))
