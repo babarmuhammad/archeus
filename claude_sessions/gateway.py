@@ -468,6 +468,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+    timeout = 30            # a client that stalls mid-request must not hold its thread
 
     def _profile(self):
         """THIS daemon's profile, re-read per request but looked up by the id

@@ -17,10 +17,6 @@ import pytest
 from claude_sessions import connections, gateway
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'gateway._Handler sets no client socket timeout, so a client that sends a '
-    'partial request holds its handler thread forever (failover._Handler has '
-    'timeout = 30 for the same stall)'))
 def test_gateway_handler_has_a_client_socket_timeout():
     t = gateway._Handler.timeout
     assert isinstance(t, (int, float)) and not isinstance(t, bool) and 0 < t <= 120, (
