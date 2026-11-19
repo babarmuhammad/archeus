@@ -76,7 +76,6 @@ def _dirs(tmp_path, *names):
     return out
 
 
-@pytest.mark.xfail(strict=True, reason="F9A: a non-list hooks event `continue`s the whole account")
 def test_a_malformed_hooks_block_does_not_drop_the_statusline(world, tmp_path):
     src, work = _dirs(tmp_path, 'src', 'work')
     with open(os.path.join(src, 'settings.json'), 'w', encoding='utf-8') as f:

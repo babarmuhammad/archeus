@@ -280,12 +280,12 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if not isinstance(blocks, dict) or any(
                     not isinstance(blocks.get(event, []), list) for event, _ in todo):
                 step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
-                continue
-            for event, entry in todo:
-                blocks.setdefault(event, []).append(entry)
-            s['hooks'] = blocks
-            ok = h._save(s, cfgdir) if todo else True
-            step(name, 'hooks', '%d hook(s)' % len(todo), ok)
+            else:
+                for event, entry in todo:
+                    blocks.setdefault(event, []).append(entry)
+                s['hooks'] = blocks
+                ok = h._save(s, cfgdir) if todo else True
+                step(name, 'hooks', '%d hook(s)' % len(todo), ok)
 
         if 'statusline' in want and m['statusline']:
             ok, msg = statusline.install(cfgdir)
