@@ -30,12 +30,15 @@ def _history_fixture(tmp_path, suffixes):
     return str(jsonl)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F8: history lists the zero-padded '@v01' snapshot as version 1, but "
-    "read_version(1) formats '@v1', finds nothing and returns None"))
 def test_every_listed_checkpoint_version_is_readable(tmp_path):
     jsonl = _history_fixture(tmp_path, ['01'])
     hist = c.history(SID, jsonl, str(tmp_path))
     for f in hist['files']:
         for ver in f['versions']:
             assert c.read_version(SID, f['path'], ver['v'], str(tmp_path)) is not None
+
+
+def test_zero_padded_snapshot_is_not_listed_as_a_version(tmp_path):
+    jsonl = _history_fixture(tmp_path, ['01', '2'])
+    hist = c.history(SID, jsonl, str(tmp_path))
+    assert [v['v'] for f in hist['files'] for v in f['versions']] == [2]
