@@ -102,8 +102,8 @@ def test_a_blank_claude_md_is_overwritten_by_the_union_copy(world, tmp_path):
     acct, src = _dirs(tmp_path, 'acct', 'src')
     with open(os.path.join(acct, 'CLAUDE.md'), 'w', encoding='utf-8') as f:
         f.write('  \n')
-    with open(os.path.join(src, 'CLAUDE.md'), 'w', encoding='utf-8') as f:
-        f.write('# rules\n')
+    with open(os.path.join(src, 'CLAUDE.md'), 'wb') as f:
+        f.write(b'# rules\n')
     world['accounts'] = [('acct', acct), ('src', src)]
     d = {'accounts': [_row('acct', acct, {'claude_md': True}),
                       _row('src', src, have_md=True)],
