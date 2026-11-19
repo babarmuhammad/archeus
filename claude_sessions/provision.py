@@ -330,7 +330,7 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
                     step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
                     continue
             try:
-                with open(union_md, encoding='utf-8', newline='') as f:
+                with open(union_md, encoding='utf-8-sig', newline='') as f:
                     text = f.read()
             except (OSError, UnicodeDecodeError):
                 text = None

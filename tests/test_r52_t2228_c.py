@@ -114,7 +114,6 @@ def test_a_blank_claude_md_is_overwritten_by_the_union_copy(world, tmp_path):
         assert f.read() == b'# rules\n'
 
 
-@pytest.mark.xfail(strict=True, reason="F9D: the BOM of a source CLAUDE.md is copied into the target")
 def test_a_bom_on_the_source_claude_md_is_not_copied(world, tmp_path):
     acct, src = _dirs(tmp_path, 'acct', 'src')
     with open(os.path.join(src, 'CLAUDE.md'), 'wb') as f:
