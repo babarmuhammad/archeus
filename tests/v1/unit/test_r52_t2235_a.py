@@ -85,7 +85,6 @@ def test_F12_workdir_error_keeps_the_home_path_out_of_the_call_record(db):
 
 
 # F8: export lets _write's OSError escape as a traceback; the other failures print and return.
-@pytest.mark.xfail(strict=True, reason="F8: export raises OSError out of _write instead of printing and returning 1")
 def test_F8_export_to_a_directory_prints_and_returns_one(tmp_path, monkeypatch, capsys):
     db_file = tmp_path / 'archeus.db'
     db_file.write_bytes(b'')

@@ -93,6 +93,10 @@ def export(project_id, out):
         return 1
     finally:
         conn.close()
-    _write(out, text)
+    try:
+        _write(out, text)
+    except OSError as e:
+        print('could not write %s: %s' % (out, e), file=sys.stderr)
+        return 1
     print('wrote %s' % out)
     return 0
