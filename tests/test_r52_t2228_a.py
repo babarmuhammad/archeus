@@ -27,8 +27,6 @@ def flat(*parts):
     return out
 
 
-@pytest.mark.xfail(strict=True, reason="F1: a '|' typed into a resume-named session name "
-                   "reaches the choice file unstripped and adds a field")
 def test_pipe_in_resume_name_adds_no_field(monkeypatch):
     monkeypatch.setattr(main_mod, 'config_dir', 'cfgdir')
     name = 'My' + P + 'Name'
@@ -40,8 +38,6 @@ def test_pipe_in_resume_name_adds_no_field(monkeypatch):
     assert got['model'] == 'sonnet' and got['cfgdir'] == 'acct'
 
 
-@pytest.mark.xfail(strict=True, reason="F10: the last-session store is written before "
-                   "the action validator rejects the action and says nothing was changed")
 def test_rejected_action_does_not_save_last_session(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     sb.add_project('alpha', n_sessions=0)
@@ -67,8 +63,6 @@ def test_rejected_action_does_not_save_last_session(monkeypatch, tmp_path):
     assert saved == []
 
 
-@pytest.mark.xfail(strict=True, reason="F7: _direct_launch replaces every RuntimeError "
-                   "from build_launch_command with 'claude.exe not found'")
 def test_launch_refusal_shows_its_own_reason(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
 
@@ -89,8 +83,6 @@ def test_launch_refusal_shows_its_own_reason(monkeypatch, tmp_path):
     assert 'claude.exe not found' not in cap.plain
 
 
-@pytest.mark.xfail(strict=True, reason="F12: __main__.py reads the --cfgdir value with an "
-                   "unchecked index and raises IndexError when --cfgdir is the last argument")
 def test_cfgdir_as_last_argument_is_refused_with_a_message(monkeypatch):
     monkeypatch.setattr(sys, 'argv', ['archeus', '--loop-run', 'C:\\proj', '--cfgdir'])
     with pytest.raises(SystemExit) as e:

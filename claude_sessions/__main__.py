@@ -33,7 +33,12 @@ if len(sys.argv) >= 2 and sys.argv[1] in ('--version', '-V'):
 # `claude -p`. `loops` reaches config/proc and nothing else.
 if len(sys.argv) >= 3 and sys.argv[1] == '--loop-run':
     from .loops import run_once
-    _cfg = sys.argv[sys.argv.index('--cfgdir') + 1] if '--cfgdir' in sys.argv else None
+    _cfg = None
+    if '--cfgdir' in sys.argv:
+        _at = sys.argv.index('--cfgdir') + 1
+        if _at >= len(sys.argv):
+            raise SystemExit('archeus --loop-run: --cfgdir needs a folder after it')
+        _cfg = sys.argv[_at]
     raise SystemExit(run_once(sys.argv[2], _cfg))
 
 # The deferred self-upgrade worker (versions.update_self spawns it). Dispatched
