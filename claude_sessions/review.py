@@ -218,11 +218,13 @@ def render_lines(result):
         return [f"{_c.C_OK}No issues found above the confidence threshold.{_c.C_RESET}" + tail]
     lines = [f"{_c.C_BOLD}Found {len(findings)} issue(s):{_c.C_RESET}", '']
     for f in findings:
-        sev = str(f.get('severity', '?')).lower()
+        sev = render.clean(f.get('severity', '?')).lower()
         col = SEV_COLOR.get(sev, _c.C_RESET)
-        loc = f"{f.get('file', '?')}:{f.get('line', '?')}"
-        lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{f.get('category', '')}, "
-                     f"{f.get('confidence', '?')}%]{_c.C_RESET}  {loc}")
+        loc = render.clean(f"{f.get('file', '?')}:{f.get('line', '?')}")
+        cat = render.clean(f.get('category', ''))
+        conf = render.clean(f.get('confidence', '?'))
+        lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{cat}, "
+                     f"{conf}%]{_c.C_RESET}  {loc}")
         lines.append(f"    {render.clean(f.get('summary', ''))}")
         detail = render.clean(f.get('detail')).strip()
         if detail:

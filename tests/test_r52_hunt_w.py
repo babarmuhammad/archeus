@@ -63,9 +63,6 @@ def _review_with(**fields):
     return {'findings': [finding], 'empty': False, 'raw_count': 1, 'min': 80}
 
 
-@pytest.mark.xfail(strict=True, reason="review.render_lines prints file, category and "
-                   "severity raw, so an OSC sequence in a model-echoed field reaches "
-                   "the TTY through review_cli")
 @pytest.mark.parametrize('field', ['file', 'category', 'severity'])
 def test_review_lines_carry_no_escape_from_a_model_field(field):
     text = '\n'.join(review.render_lines(_review_with(**{field: 'x' + OSC})))
