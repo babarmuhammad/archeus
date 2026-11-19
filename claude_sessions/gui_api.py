@@ -380,6 +380,8 @@ GATE_TIMEOUT = 300
 def _gate(job, title, old, new, diff):
     """Park the job until the GUI approves/rejects the proposed content."""
     with job['lock']:
+        if job['cancelled']:
+            return False
         job['gate'] = {'title': title, 'old': old, 'new': new, 'diff': diff}
         job['decision'] = None
         job['decision_evt'].clear()
@@ -985,7 +987,7 @@ def call(fn, q=None, body=None):
 _REQUEST_PARAMS = frozenset((
     'enc', 'sid', 'cfgdir', 'target_cfgdir', 'path', 'action', 'kind', 'name',
     'id', 'dir', 'file', 'key', 'event', 'scope', 'text', 'value', 'model',
-    'task', 'url', 'query', 'q', 'ts',
+    'task', 'url', 'query', 'q', 'ts', 'index',
 ))
 
 
@@ -2033,7 +2035,7 @@ def api_disk(q, body):
 def api_disk_gc(q, body):
     from . import diskgc
     return diskgc.run(days=int(body.get('days') or 0),
-                      apply=bool(body.get('apply')),
+                      apply=body.get('apply') is True,
                       cfgdir=body.get('cfgdir') or None)
 
 
@@ -2080,8 +2082,12 @@ def api_memory_toggles(q, body):
         except ValueError as e:
             raise BadRequest(str(e))
     if 'budget' in body:
+        try:
+            budget = int(body['budget'] or 0)
+        except TypeError:
+            raise BadRequest('budget must be a whole number')
         s = load_settings()
-        s['memory_budget'] = max(0, min(20000, int(body['budget'] or 0)))
+        s['memory_budget'] = max(0, min(20000, budget))
         save_settings(s)
     s = load_settings()
     proj = (s.get('project_defaults') or {}).get(enc) or {}
@@ -3172,11 +3178,14 @@ def api_system_prompt_get(q, body):
 
 
 def api_system_prompt_set(q, body):
+    text = body.get('text', '')
+    if not isinstance(text, str):
+        raise BadRequest('text must be a string')
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, 'system-prompt.txt')
     with open(p, 'w', encoding='utf-8') as f:
-        f.write(body.get('text', ''))
+        f.write(text)
     return {'ok': True}
 
 
