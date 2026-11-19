@@ -83,9 +83,6 @@ def test_session_info_header_carries_no_escape(monkeypatch, tmp_path, stats):
 
 # ── diffview: a damaged change index is overwritten and its history lost ─────
 
-@pytest.mark.xfail(strict=True, reason="diffview.record reads index.json with a "
-                   "lenient loader that drops unparseable content and then writes "
-                   "a new index over it, so the damaged history is gone")
 def test_recording_a_change_keeps_a_damaged_index_on_disk(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     snap = tmp_path / '.archeus' / 'snapshots'
