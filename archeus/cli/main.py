@@ -828,8 +828,9 @@ def automation(what, arg):
     from .tui.view import clean
     if what == 'list':
         for x in out['automations']:
+            trigger = x['trigger'].get('type') or 'every %s' % x['trigger'].get('every')
             print('%s  %-10s %-28s %s' % (clean(x['id']), clean(x['state']),
-                                          clean(x['trigger']['type']), clean(x['name'])))
+                                          clean(trigger), clean(x['name'])))
         for q in out['quarantined']:
             print('quarantined event %d: %s' % (q['seq'], clean(q['error'])))
         if not out['automations']:

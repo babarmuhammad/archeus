@@ -969,10 +969,11 @@ class LocalNode:
     def unended(cls):
         """The registry's spawn lines with no end line: what may still run."""
         lines = cls.registry()
-        ended = {(x.get('execution_id'), x.get('process_seq')) for x in lines
-                 if x.get('op') == 'end'}
-        return [x for x in lines if x.get('op') == 'spawn'
-                and (x.get('execution_id'), x.get('process_seq')) not in ended]
+        # a tuple key raises on a malformed line whose id is a list or dict
+        def key(x):
+            return json.dumps([x.get('execution_id'), x.get('process_seq')], sort_keys=True)
+        ended = {key(x) for x in lines if x.get('op') == 'end'}
+        return [x for x in lines if x.get('op') == 'spawn' and key(x) not in ended]
 
     def compact_registry(self):
         """Keep only processes with no end line (boot, §15.2)."""
