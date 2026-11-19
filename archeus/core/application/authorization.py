@@ -85,11 +85,11 @@ def _expiry(ts):
         return None
     try:
         at = _parse(ts)
-    except (AttributeError, ValueError):
-        at = None
-    if at is None or at.tzinfo is None:
-        raise ValueError('expires_at is an ISO timestamp with a timezone: %r' % (ts,))
-    return _iso(at.astimezone(timezone.utc))
+        if at.tzinfo is None:
+            raise ValueError('no timezone')
+        return _iso(at.astimezone(timezone.utc))      # OverflowError: UTC is past the calendar
+    except (AttributeError, ValueError, OverflowError):
+        raise ValueError('expires_at is an ISO timestamp with a timezone: %r' % (ts,)) from None
 
 
 def owner(conn):
