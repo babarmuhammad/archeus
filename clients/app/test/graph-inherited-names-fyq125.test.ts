@@ -18,7 +18,7 @@ test('dashOf gives the solid dash for an inherited tier name', () => {
   for (const tier of INHERITED) assert.deepEqual(dashOf(tier), DASH.solid, tier);
 });
 
-test('edgeWords falls back to the field name for an inherited field name', { skip: "fyq125 probe, known failure: edgeWords(constructor) is undefined (EDGE_WORDS inherited); expected the field name" }, () => {
+test('edgeWords falls back to the field name for an inherited field name', () => {
   for (const field of INHERITED) assert.equal(edgeWords(field, true), field, field);
 });
 
