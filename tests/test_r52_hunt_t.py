@@ -48,14 +48,12 @@ def test_r52_hunt_t_b_null_summaries_in_graph_does_not_break_the_digest(monkeypa
 
 # ── model answers on the prose fallback path ─────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="_extract accepts a dict with no entities list as a successful empty answer, so the loop invalidates the unit's facts and records its hashes as current")
 def test_r52_hunt_t_c_extract_treats_an_answer_without_entities_as_a_failure(monkeypatch):
     for answer in ({'summary': 'Looks fine'}, {'summary': 's', 'entities': 'none'}):
         monkeypatch.setattr(memory, '_claude_json', lambda *a, _x=answer, **k: _x)
         assert memory._extract('corpus', '.', unit='r/m') is None, answer
 
 
-@pytest.mark.xfail(strict=True, reason="_extract passes a non-string entity name and a null summary into the graph; the checkpoint saves them and _consolidate then raises AttributeError on name.strip() on every later refresh")
 def test_r52_hunt_t_d_extract_keeps_only_string_names_and_summaries(monkeypatch):
     monkeypatch.setattr(memory, '_claude_json', lambda *a, **k: {
         'summary': 's',
