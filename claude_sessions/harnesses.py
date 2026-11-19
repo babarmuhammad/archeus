@@ -577,7 +577,7 @@ def _name_list(raw):
     if isinstance(raw, str):
         return [raw] if raw else []
     if isinstance(raw, (list, tuple, set)):
-        return list(raw)
+        return [h for h in raw if isinstance(h, str)]
     return []
 
 
@@ -633,8 +633,8 @@ def launch_targets():
     for prof in (settings.get('providers') or []):
         if not isinstance(prof, dict):
             continue
-        pid = prof.get('id') or ''
-        if not pid or pid in off_p:
+        pid = prof.get('id')
+        if not isinstance(pid, str) or not pid or pid in off_p:
             continue
         # a provider RIDES on Claude Code — it repoints the base URL of the
         # same binary — so it inherits that harness's capabilities wholesale.
