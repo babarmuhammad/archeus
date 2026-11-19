@@ -700,7 +700,7 @@ def sync_project_agents(project_path, refs, routed=None):
                 collided.add(fn)
                 continue
             if routed:
-                content = open(src, encoding='utf-8', errors='replace').read()
+                content = open(src, encoding='utf-8-sig', errors='replace').read()
                 # Remove model: line from YAML frontmatter between --- fences
                 if content.startswith('---'):
                     end = content.find('\n---', 3)

@@ -18,10 +18,6 @@ from harness import Sandbox  # noqa: E402
 from claude_sessions import agents, skills, skillscan, proc, diffview  # noqa: E402
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='sync_project_agents reads a BOM-prefixed library agent with '
-                          'utf-8, so the leading BOM hides its frontmatter and the model: '
-                          'line is not stripped for a routed session')
 def test_routed_sync_strips_model_from_a_bom_agent(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     lib = sb.agents_lib / '01-core'
