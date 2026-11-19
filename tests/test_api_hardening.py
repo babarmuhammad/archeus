@@ -187,7 +187,7 @@ def test_the_gate_reports_its_countdown():
     job = {'id': 'g', 'status': 'running', 'label': 'g', 'messages': [],
            'error': '', 'started': time.time(), 'gate': None, 'decision': None,
            'decision_evt': threading.Event(), 'lock': threading.RLock(),
-           'result': None}
+           'result': None, 'cancelled': False}
     with gui_api._JOBS_LOCK:
         gui_api._JOBS['g'] = job
 
