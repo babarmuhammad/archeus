@@ -126,8 +126,6 @@ def test_f5_a_tiny_timeout_is_never_a_zero_deadline():
     assert ctx._limits()['timeout_ms'] >= 1
 
 
-@pytest.mark.xfail(strict=True, reason='F6: a non-numeric minimum passes _audit and raises '
-                   'TypeError on every value')
 def test_f6_a_non_numeric_bound_is_refused_when_the_validator_is_built():
     with pytest.raises(mxc_schema.SchemaError):
         mxc_schema.validator({'type': 'number', 'minimum': '5'})
