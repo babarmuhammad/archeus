@@ -101,22 +101,23 @@ def test_reader_inside_progress_write_keeps_live_lock(monkeypatch, tmp_path):
 
 
 @pytest.mark.xfail(strict=True, reason='acquire_scan_lock creates the lock empty with '
-                   'O_EXCL and fills it later; a reader in that window reads no live '
-                   'worker')
-def test_reader_inside_acquire_sees_new_lock(monkeypatch, tmp_path):
+                   'O_EXCL and fills it later; a reader in that window finds a lock '
+                   'file it cannot parse and reports no live worker')
+def test_reader_never_sees_empty_lock_file(monkeypatch, tmp_path):
     proj = _proj(tmp_path)
     seen = {}
     real_iso = memory._iso
 
     def reader_in_window():
-        if 'value' not in seen:
-            seen['value'] = memory._read_scan_lock(proj)
+        if 'partial' not in seen:
+            existed = os.path.exists(_lock_file(proj))
+            seen['partial'] = existed and memory._read_scan_lock(proj) is None
         return real_iso()
 
     monkeypatch.setattr(memory, '_iso', reader_in_window)
     assert memory.acquire_scan_lock(proj) is True
 
-    assert seen['value'] is not None
+    assert seen['partial'] is False
     memory.clear_scan_lock(proj)
 
 
