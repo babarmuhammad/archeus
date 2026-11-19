@@ -843,13 +843,6 @@ def run():
     opts.setdefault('provider', '')
     opts.setdefault('provider_model', '')
 
-    # Persist last session for quick-resume (resume/fork only)
-    if choice and choice not in ('terminal', 'new', 'continue'):
-        sid = choice.split('::')[1] if '::' in choice else \
-              (choice.split(':')[1] if ':' in choice else '')
-        if sid:
-            save_last_session(path, encoded_name, sid, cfgdir=opts.get('cfgdir') or config_dir)
-
     # Validate action format before handing to the bat launcher
     valid = (
         choice in ('terminal', 'new', 'continue')
@@ -888,6 +881,14 @@ def run():
         print("  a path but very little tooling handles it — or move the project.")
         pause("\n  Press Enter to exit...")
         sys.exit(1)
+
+    # Persist last session for quick-resume (resume/fork only), once the action
+    # is accepted: a rejected action must leave the stored session untouched.
+    if choice and choice not in ('terminal', 'new', 'continue'):
+        sid = choice.split('::')[1] if '::' in choice else \
+              (choice.split(':')[1] if ':' in choice else '')
+        if sid:
+            save_last_session(path, encoded_name, sid, cfgdir=opts.get('cfgdir') or config_dir)
 
     # cmd reads the choice file in the ANSI codepage — keep bat-bound
     # name/worktree ASCII-safe (direct launch is unaffected).
@@ -953,7 +954,7 @@ def build_choice_line(path, encoded_name, choice, opts):
     backend identity, which is the same hole one level up."""
     def sv(x):
         return str(x).replace('|', '') if x else '-'
-    return '|'.join(['v8', path, encoded_name or '-', choice,
+    return '|'.join(['v8', path, encoded_name or '-', sv(choice),
                      sv(opts['effort']), sv(opts['model']), sv(opts['perm']),
                      sv(opts['name']), sv(opts['worktree']),
                      sv(opts.get('cfgdir') or config_dir),
@@ -1046,9 +1047,9 @@ def _direct_launch(path, encoded_name, choice, opts):
 
     try:
         args, env, proj_folder = build_launch_command(path, encoded_name, choice, opts)
-    except RuntimeError:
+    except RuntimeError as e:
         _cls()
-        print(f"\n  ✘ claude.exe not found — cannot launch.")
+        print(f"\n  ✘ {e} — cannot launch.")
         pause("\n  Press Enter to exit...")
         sys.exit(1)
 
