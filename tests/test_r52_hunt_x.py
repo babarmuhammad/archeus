@@ -41,10 +41,6 @@ def _graph(label):
             'meta': {'project_name': 'proj', 'counts': {}, 'languages': []}}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'render_html substitutes its placeholders one after another, so the text '
-    'of a graph node that names a placeholder is replaced inside the graph '
-    'payload and the embedded JSON no longer matches the graph'))
 def test_graph_page_keeps_a_node_named_like_a_placeholder():
     graph = _graph('__MEMORY_JSON__.py')
     html = connections.render_html(graph)
