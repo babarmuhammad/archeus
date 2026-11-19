@@ -29,3 +29,15 @@ test('a post with no title is titled from its slug, not its file name', { todo: 
 test('a front-matter tags scalar is kept as one tag, not dropped', { todo: 'blog.ts parse(): tags: claude-code (a string, not a list) is dropped to [] by Array.isArray with no error' }, () => {
   assert.doesNotMatch(blogSource, /Array\.isArray\(data\.tags\) \? data\.tags\.map\(String\) : \[\]/);
 });
+
+test('a heading with no text gets no TOC entry', { todo: 'withHeadingIds: the section-N fallback also fires for an empty heading, so <h2></h2> and an image-only heading get a blank TOC label' }, () => {
+  assert.deepEqual(withHeadingIds('<h2></h2>').headings, []);
+  assert.deepEqual(withHeadingIds('<h2><img src="x" alt="y"></h2>').headings, []);
+});
+
+const rssSource = readFileSync(new URL('../app/blog/rss.xml/route.ts', import.meta.url), 'utf8');
+
+test('the RSS item link and guid are XML-escaped', { todo: 'app/blog/rss.xml/route.ts interpolates the URL into <link> and <guid> without esc(), so a post file named R&D.md emits a raw & the feed parser rejects' }, () => {
+  assert.doesNotMatch(rssSource, /<link>\$\{link\}<\/link>/);
+  assert.doesNotMatch(rssSource, /isPermaLink="true">\$\{link\}</);
+});
