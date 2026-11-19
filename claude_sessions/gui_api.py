@@ -3537,6 +3537,11 @@ def _job_daemon_profile(body):
 
 def api_job_start(q, body):
     kind = body.get('kind', '')
+    # plan_make and plan_launch hand `account` to a spawned claude as its config
+    # dir, so it gets the same check as `cfgdir`; PARAM_CHECKS only names cfgdir
+    if kind in ('plan_make', 'plan_launch') and body.get('account') not in (None, ''):
+        if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
+            raise BadRequest('invalid account')
     path = body.get('path', '')
     enc = body.get('enc', '')
     folder = _folder(body.get('cfgdir'), enc) if enc else None

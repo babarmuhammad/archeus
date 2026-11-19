@@ -52,9 +52,6 @@ def test_infinite_number_in_body_is_a_400(monkeypatch, tmp_path, route, body):
         gui_api.call(route, None, body)
 
 
-@pytest.mark.xfail(strict=True, reason="plan_launch takes body['account'] as a config dir "
-                   "(CLAUDE_CONFIG_DIR of the spawned claude) but check_params only checks "
-                   "cfgdir and target_cfgdir, so an unknown directory is accepted")
 def test_plan_launch_refuses_an_account_that_is_not_a_known_home(monkeypatch, tmp_path, started):
     Sandbox(monkeypatch, tmp_path)
     proj = tmp_path / 'proj'
