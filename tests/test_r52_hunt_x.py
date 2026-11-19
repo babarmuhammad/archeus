@@ -23,9 +23,6 @@ def test_gateway_handler_has_a_client_socket_timeout():
         'gateway._Handler.timeout is %r' % (t,))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'target_error compares the hostname before IDNA maps the ideographic and '
-    'fullwidth full stops, so a spelled-out Anthropic host is accepted'))
 def test_gateway_target_refuses_full_stop_variants_of_anthropic_hosts():
     for host in ('api。anthropic。com',
                  'api．anthropic．com',
