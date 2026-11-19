@@ -220,7 +220,10 @@ def unwrap_structured(raw):
         env = None
     if isinstance(env, dict):
         c = env.get('total_cost_usd')
-        cost = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) else None
+        try:
+            cost = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) else None
+        except OverflowError:       # an integer too large for a float is no cost at all
+            cost = None
         if isinstance(env.get('structured_output'), (dict, list)):
             return env['structured_output'], cost
         if env.get('is_error') is True:

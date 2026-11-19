@@ -80,7 +80,6 @@ def test_second_injection_does_not_overwrite_first_session_context(tmp_path, mon
         assert 'BODY-A' in f.read()
 
 
-@pytest.mark.xfail(strict=True, reason='llmcall.unwrap_structured calls math.isfinite on a huge JSON integer cost and raises OverflowError')
 def test_unwrap_structured_survives_huge_integer_cost():
     raw = '{"total_cost_usd": ' + '9' * 400 + ', "result": ' + json.dumps('{"a": 1}') + '}'
     parsed, cost = llmcall.unwrap_structured(raw)
