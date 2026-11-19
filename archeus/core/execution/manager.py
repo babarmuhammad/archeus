@@ -635,7 +635,8 @@ class ExecutionManager:
         running execution is handed off."""
         if p['window'] is None:
             w, p['window_source'] = self._window(e, p['adapter'])
-            p['window'] = w or 0
+            # ponytail: an unknown window is asked again on every report; cache by time if capabilities gets costly
+            p['window'] = w
         p['context'], got = P.reported(usage, p['window'], p['window_source'], p['offset'],
                                        p['context'])
         if got is None:

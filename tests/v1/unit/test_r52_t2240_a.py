@@ -42,7 +42,6 @@ def test_f5_ceilings_skips_an_account_with_no_policy_row(monkeypatch):
     m._ceilings([SimpleNamespace(account_id='acc', state='RUNNING')])
 
 
-@pytest.mark.xfail(strict=True, reason="F6: a failed window probe is cached as 0 and never asked again")
 def test_f6_unknown_window_is_asked_again_on_the_next_report(monkeypatch):
     m = _bare()
     answers = iter([(None, 'none'), (200, 'offer')])
