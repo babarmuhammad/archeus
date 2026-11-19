@@ -1296,7 +1296,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     # The `result` event carries the final answer — it wins
                     # outright (streamed assistant text can include tool chatter
                     # or commentary that previously leaked into the file).
-                    if etype == 'result' and ev.get('result'):
+                    if etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:
                         result_content = ev['result']
                     elif etype in ('assistant', 'text', 'content_block_delta', 'message'):
                         if len(text) > printed_len:
