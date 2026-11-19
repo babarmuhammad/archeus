@@ -49,10 +49,6 @@ def test_description_rewrite_drops_a_block_scalar_continuation(tmp_path):
     assert 'tools: Read' in text
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='skillscan._read decodes every file as utf-8, so a UTF-16 script '
-                          '(Windows PowerShell 5.1 Out-File default) is NUL-interleaved and no '
-                          'rule matches it, yet it is counted as inspected')
 def test_scan_reads_a_utf16_powershell_script(tmp_path):
     root = tmp_path / 'bundle'
     (root / 'scripts').mkdir(parents=True)

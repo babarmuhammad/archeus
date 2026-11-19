@@ -504,7 +504,12 @@ def lint_drift(first, second):
 
 def _read(path):
     try:
-        with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
+        with open(path, 'rb') as f:
+            head = f.read(2)
+        # Windows PowerShell 5.1 writes UTF-16 by default; read as utf-8 it is NUL-interleaved
+        # and no rule matches it
+        enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+        with open(path, 'r', encoding=enc, errors='replace') as f:
             return f.read(_MAX_BYTES)
     except Exception:
         return None
