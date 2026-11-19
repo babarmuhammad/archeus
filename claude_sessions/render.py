@@ -296,7 +296,7 @@ def sep_line(label):
     current terminal width; anything else renders as a dim label."""
     if label and set(label.strip()) == {'─'}:
         return hline()
-    return f"  {C_DIM}{trunc(label, content_width() - 2)}{C_RESET}"
+    return f"  {C_DIM}{trunc(sgr_safe(label), content_width() - 2)}{C_RESET}"
 
 
 def row(label, selected=False):
