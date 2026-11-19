@@ -135,7 +135,7 @@ export class Loop {
     } else {
       this.last = null;
       this.slow = 0;
-      this.onState?.('parked');
+      if (this.frame === null) this.onState?.('parked'); // a frame the draw asked for is still owed
     }
   }
 
