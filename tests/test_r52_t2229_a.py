@@ -100,7 +100,6 @@ def test_f4_pin_ordinary_command_word_is_still_counted(tmp_path):
 
 # F5 (REAL): one unlistable directory makes os.walk's onerror set `truncated`,
 # and the loop then breaks at the next directory, dropping its files.
-@pytest.mark.xfail(strict=True, reason='F5: an unreadable directory stops the walk, so later directories are never listed')
 def test_f5_an_unlistable_directory_does_not_stop_the_source_walk(monkeypatch, tmp_path):
     def fake_walk(top, onerror=None, **kwargs):
         yield (top, ['bad', 'ok', 'more'], ['top.py'])
