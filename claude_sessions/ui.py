@@ -207,7 +207,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     tick = 0
     while proc.poll() is None:
         if time.time() - start > timeout:
-            proc.kill()
+            _cancel_child(proc, reader, errdr)
             return None, False
         # drain all pending input so keys don't backlog into the next screen
         while True:
@@ -215,7 +215,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
             if not ev:
                 break
             if ev[0] == 'esc':
-                proc.kill()
+                _cancel_child(proc, reader, errdr)
                 return None, True
         render.render_frame([
             render.header(*crumbs),
@@ -236,6 +236,21 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
         _note_failure(args, env, proc.returncode, errs, chunks)
         return None, False
     return (chunks[0] if chunks else ''), False
+
+
+def _cancel_child(proc, *readers):
+    """Stop a progress child and everything it spawned, then reap it and wait
+    for its pipe readers. Popen.kill reaches only the direct child, and a
+    grandchild holding the inherited stdout kept the readers blocked."""
+    import subprocess
+    from .proc import kill_tree
+    kill_tree(proc)
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    for r in readers:
+        r.join(timeout=5)
 
 
 def _note_failure(args, env, code, errs, chunks=()):
@@ -317,14 +332,14 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     tick = 0
     while proc.poll() is None:
         if time.time() - start > timeout:
-            proc.kill()
+            _cancel_child(proc, reader, errdr)
             return None, False
         while True:
             ev = poll_event()
             if not ev:
                 break
             if ev[0] == 'esc':
-                proc.kill()
+                _cancel_child(proc, reader, errdr)
                 return None, True
         render.render_frame([
             render.header(*crumbs), '',

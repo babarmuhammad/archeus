@@ -66,8 +66,6 @@ class _FakeProc:
         return 0
 
 
-@pytest.mark.xfail(strict=True, reason='progress runner cancel calls proc.kill() on the direct '
-                   'child only, never kill_tree, and neither reaps nor joins the reader threads')
 @pytest.mark.parametrize('runner', ['run_with_progress', 'run_with_progress_stdin'])
 def test_esc_cancel_kills_the_tree_and_reaps_the_child(runner, monkeypatch):
     fake = _FakeProc()
