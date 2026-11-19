@@ -49,9 +49,6 @@ def _lesson_mem(last_used):
         {'id': 'lesson:a:0', 'type': 'lesson', 'status': 'approved', 'last_used': last_used}]}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F9: memory_lessons_ttl given as the string '30' makes apply_decay compare int <= str "
-    "and raise TypeError after the paid lesson calls have run"))
 def test_string_ttl_does_not_crash_decay_and_uses_the_default(tmp_path):
     mem = _lesson_mem(last_used=4)
     removed = lessons.apply_decay(mem, settings={'memory_lessons_ttl': '30'})

@@ -208,6 +208,10 @@ def apply_decay(mem, settings=None):
     """Evict unpinned lessons unused for > memory_lessons_ttl sessions."""
     from .config import load_settings
     ttl = (settings if settings is not None else load_settings()).get('memory_lessons_ttl', 30)
+    try:
+        ttl = int(ttl)
+    except (TypeError, ValueError, OverflowError):
+        ttl = 30
     counter = mem.get('session_counter', 0)
     def keep(e):
         if e.get('type') != 'lesson' or e.get('status') == 'pinned':
