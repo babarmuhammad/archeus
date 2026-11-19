@@ -1297,7 +1297,7 @@ def models(*extra):
     else:
         ids, labels = list(MODELS), list(MODEL_LABELS)
     for mid in extra:
-        mid = (mid or '').strip()
+        mid = mid.strip() if isinstance(mid, str) else ''
         if mid and mid not in ids:
             ids.append(mid)
             labels.append(mid[7:] if mid.startswith('claude-') else mid)

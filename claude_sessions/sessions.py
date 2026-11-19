@@ -338,7 +338,7 @@ def save_name(proj_folder, sid, name):
 
 def load_extra_paths(proj_folder):
     try:
-        with open(os.path.join(proj_folder, 'extra-paths.txt'), 'r', encoding='utf-8') as f:
+        with open(os.path.join(proj_folder, 'extra-paths.txt'), 'r', encoding='utf-8-sig') as f:
             return [l.strip() for l in f if l.strip() and not l.strip().startswith('#')]
     except Exception:
         return []
@@ -483,7 +483,7 @@ def load_add_dirs(proj_folder):
     if not proj_folder:
         return []
     try:
-        with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8') as f:
+        with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8-sig') as f:
             return [l.strip() for l in f if l.strip() and not l.startswith('#')]
     except Exception:
         return []
@@ -557,7 +557,7 @@ def read_extra_paths(proj_folder):
         return []
     paths = []
     try:
-        with open(ep, 'r', encoding='utf-8', errors='ignore') as f:
+        with open(ep, 'r', encoding='utf-8-sig', errors='ignore') as f:
             for line in f:
                 p = line.strip()
                 if p and not p.startswith('#') and os.path.isdir(p):

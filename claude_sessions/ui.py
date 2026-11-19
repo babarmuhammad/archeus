@@ -444,7 +444,7 @@ def multiselect(items, title, preselected=None, hint='', view_fn=None):
 
 def text_input(prompt, default=''):
     flush_input()
-    buf = list(default)
+    buf = list(default) if isinstance(default, str) else []
     while True:
         frame = [
             render.header(WORDMARK, 'INPUT'),
@@ -1417,10 +1417,12 @@ def paths_menu(proj_folder, project_name, filename='extra-paths.txt', title='EXT
     """Edit a per-project line-list file (extra-paths.txt or add-dirs.txt)."""
     def _load():
         try:
-            with open(os.path.join(proj_folder, filename), 'r', encoding='utf-8') as f:
+            with open(os.path.join(proj_folder, filename), 'r', encoding='utf-8-sig') as f:
                 return [l.strip() for l in f if l.strip()]
-        except Exception:
+        except FileNotFoundError:
             return []
+        except Exception:
+            return None     # present but unreadable: a save would overwrite it
 
     def _save(paths):
         os.makedirs(proj_folder, exist_ok=True)   # a folder Claude never ran in has none yet
@@ -1428,6 +1430,9 @@ def paths_menu(proj_folder, project_name, filename='extra-paths.txt', title='EXT
 
     while True:
         paths = _load()
+        if paths is None:
+            flash(f"{filename} could not be read as UTF-8; fix it by hand first", ok=False, secs=2)
+            return
         items = [(f"{'─' * W}", None)]
         for p in paths:
             items.append((render.trunc(p, render.content_width() - 8), f"path:{p}"))
