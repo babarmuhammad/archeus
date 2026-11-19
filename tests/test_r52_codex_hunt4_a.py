@@ -42,8 +42,6 @@ def _lock_file(proj):
     return os.path.join(proj, memory.MEM_SUBDIR, memory.SCAN_LOCK)
 
 
-@pytest.mark.xfail(strict=True, reason='scan_guard reentrancy is process-wide: '
-                   'a second thread joins another thread\'s live lock')
 def test_scan_guard_second_thread_does_not_run_concurrently(monkeypatch, tmp_path):
     proj = _proj(tmp_path)
     entered = threading.Event()

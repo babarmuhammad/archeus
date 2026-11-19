@@ -182,6 +182,9 @@ SCAN_LOCK_STALE_SEC = 900
 #: was written into the other's lock file and whichever finished first cleared
 #: reporting for both.
 _scan_lock_roots = set()
+#: root -> thread ident that acquired it. Reentrancy is per thread: a second
+#: thread in this process must be refused, not waved through.
+_scan_lock_owner = {}
 _scan_lock_root = None      # deprecated alias, kept for tests that monkeypatch it
 
 
@@ -261,6 +264,7 @@ def acquire_scan_lock(project_path):
         return False
     root = os.path.abspath(project_path)
     _scan_lock_roots.add(root)
+    _scan_lock_owner[root] = threading.get_ident()
     _scan_lock_root = root
     return True
 
@@ -275,6 +279,7 @@ def clear_scan_lock(project_path):
             pass
     root = os.path.abspath(project_path or '')
     _scan_lock_roots.discard(root)
+    _scan_lock_owner.pop(root, None)
     if _scan_lock_root == root:
         _scan_lock_root = next(iter(_scan_lock_roots), None)
 
@@ -302,7 +307,7 @@ class scan_guard:
         self.mine = False
 
     def __enter__(self):
-        if not self.root or self.root in _scan_lock_roots:
+        if not self.root or _scan_lock_owner.get(self.root) == threading.get_ident():
             return self
         if not acquire_scan_lock(self.root):
             raise MemoryBusy('a memory scan is already running for this project')
