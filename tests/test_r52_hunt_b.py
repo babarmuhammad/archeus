@@ -42,7 +42,6 @@ def test_audit_items_survives_non_int_session_cap(tmp_path, monkeypatch):
     assert any(i['label'].startswith('CLAUDE.md · session topics') for i in items)
 
 
-@pytest.mark.xfail(strict=True, reason='worklog.summarize_transcript tests an unhashable tool name against a set and raises TypeError')
 def test_summarize_transcript_survives_list_tool_name(tmp_path):
     line = {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
         {'type': 'tool_use', 'name': ['Edit'], 'input': {'file_path': 'a.py'}}]}}
