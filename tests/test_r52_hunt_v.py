@@ -46,10 +46,6 @@ def _stamp(path, payload):
         json.dump(payload, fh)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "R52 probe: released() treats any cache whose fetched stamp is in the future "
-    "as fresh (time.time() - fetched is negative, so it is under CACHE_TTL), so a "
-    "clock that stepped back serves the cached list without ever refetching"))
 def test_r52_hunt_v_b_a_released_cache_stamped_in_the_future_is_refetched(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     _stamp(versions._cache_path(), {'latest': '9.9.9', 'stable': '9.9.8', 'versions': ['9.9.9'],
@@ -65,10 +61,6 @@ def test_r52_hunt_v_b_a_released_cache_stamped_in_the_future_is_refetched(monkey
     assert calls, 'a fetched stamp in the future must not count as fresh'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "R52 probe: self_released() has the same future-stamp hole as released(): a "
-    "PyPI answer stamped ahead of the clock is served for as long as the clock "
-    "takes to catch up"))
 def test_r52_hunt_v_c_a_self_cache_stamped_in_the_future_is_refetched(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     _stamp(versions._self_cache_path(), {'latest': '9.9.9', 'fetched': time.time() + 10 * 86400})

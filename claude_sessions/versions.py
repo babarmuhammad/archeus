@@ -177,7 +177,7 @@ def released(refresh=False):
     """
     cached = _read_cache(_cache_path())
     fresh = (cached.get('versions')
-             and time.time() - cached['fetched'] < CACHE_TTL)
+             and 0 <= time.time() - cached['fetched'] < CACHE_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
     # imported HERE, not at module level: urllib pulls ssl and http.client, and
@@ -393,7 +393,7 @@ def self_released(refresh=False):
     """
     cached = _read_cache(_self_cache_path())
     fresh = (cached.get('latest')
-             and time.time() - cached['fetched'] < SELF_TTL)
+             and 0 <= time.time() - cached['fetched'] < SELF_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
     import http.client, urllib.error, urllib.request     # see released(), same reason
