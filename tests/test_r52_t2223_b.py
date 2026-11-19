@@ -53,8 +53,6 @@ def test_a7_open_project_refresh_forwards_the_body_cfgdir(monkeypatch, tmp_path)
     assert seen == ['ACCOUNT-B']
 
 
-@pytest.mark.xfail(strict=True, reason='the reaper marks a stuck job error without setting ended, so '
-               'job_status keeps counting elapsed against the wall clock')
 def test_a10_reaped_job_has_an_end_time(monkeypatch):
     job = gui_api.new_job('stuck test')
     job['status'] = 'running'
