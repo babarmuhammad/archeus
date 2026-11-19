@@ -136,9 +136,6 @@ class _Attrs(html.parser.HTMLParser):
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    "instruments.js INST.html() puts the key into data-k without escaping, "
-    "so a login name containing a double quote splits the attribute"))
 def test_instrument_markup_keeps_its_key_intact():
     inst = open(os.path.join(WEB, 'instruments.js'), encoding='utf-8').read()
     key = 'acct:' + 'work"x'
