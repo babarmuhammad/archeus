@@ -224,12 +224,17 @@ class LegacyOwnCallPreference:
     def get(self):
         from claude_sessions.config import load_settings
         s = load_settings()
-        raw = s.get('headless_harness')
-        raw = raw.strip() if isinstance(raw, str) else ''
+        raw = _text(s.get('headless_harness'))
         return OwnCallPreference(
             harness=LEGACY_HARNESS_IDS.get(raw, raw) or None,
-            model=(s.get('headless_harness_model') or '').strip() or None,
-            claude_model=(s.get('extract_model') or '').strip() or None)
+            model=_text(s.get('headless_harness_model')) or None,
+            claude_model=_text(s.get('extract_model')) or None)
+
+
+def _text(value):
+    """A settings value as stripped text; a non-string (a hand-edited 5 or [])
+    is no setting."""
+    return value.strip() if isinstance(value, str) else ''
 
 
 class FixedOwnCallPreference:

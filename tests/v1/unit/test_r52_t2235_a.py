@@ -125,7 +125,6 @@ def test_F7_backlog_is_capped_at_max_days():
 
 
 # nit: LegacyOwnCallPreference strips a non-string model setting and raises AttributeError.
-@pytest.mark.xfail(strict=True, reason="nit: a non-string headless_harness_model setting raises AttributeError in get()")
 def test_non_string_model_settings_are_ignored(monkeypatch):
     import claude_sessions.config as cfg
     monkeypatch.setattr(cfg, 'load_settings',
