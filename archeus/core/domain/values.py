@@ -1,6 +1,18 @@
 """Small value types and the closed vocabularies entities are validated against."""
 
+import math
 from dataclasses import dataclass
+
+
+def finite_number(v):
+    """A real finite number; a bool is not one, and an int past float range is not one
+    (math.isfinite raises OverflowError on it)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
 
 
 @dataclass(frozen=True)

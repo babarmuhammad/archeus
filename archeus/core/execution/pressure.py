@@ -9,6 +9,8 @@ Unknown stays None — nothing here turns a missing reading into 0.
 
 import math
 
+from ..domain.values import finite_number
+
 #: p12-design-gate D20 (FROZEN): the pressure that hands an execution off, and
 #: the policy stand-in for the PreCompact signal — not a measured ratio
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = 0.75, 0.9
@@ -27,7 +29,7 @@ def reported(usage, window, window_source, at_seq, prev=None):
     # NaN fails every comparison, so this also refuses NaN and inf
     if not got or not all(0 <= x < 1e15 for x in got):
         return prev, None
-    if not (isinstance(window, (int, float)) and math.isfinite(window) and window > 0):
+    if not (finite_number(window) and window > 0):
         window = None
     used = int(sum(got))
     ctx = dict(_NONE, **(prev or {}))
