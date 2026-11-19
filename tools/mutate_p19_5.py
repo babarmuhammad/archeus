@@ -940,8 +940,8 @@ MUTATIONS = [
      [ALL]),
     # R10b: reprioritise as an absolute priority (D-14, rulebook §46.1)
     ('N223', 'an ended mission offers a priority', [(PRESENT,
-     "export const ended = (machine: string, state: string) => !TRIGGERS[machine]?.[state]?.length;",
-     "export const ended = (machine: string, state: string) => !TRIGGERS[machine]?.[state]?.length && false;")],
+     "export const ended = (machine: string, state: string) => !entry(TRIGGERS, machine, state)?.length;",
+     "export const ended = (machine: string, state: string) => !entry(TRIGGERS, machine, state)?.length && false;")],
      [PRESENT_TS, PRI_END]),
     ('N224', 'Set priority sends a priority other than the one typed', [(MISSION,
      "{ priority: Number(v), expected_version", "{ priority: Number(v) + 1, expected_version")],
