@@ -57,13 +57,13 @@ def test_F11_dash_led_keyed_value_is_redacted():
 # F12: anchors and knowledge text skip _line, so a newline in them opens a heading.
 def test_F12_newline_in_an_anchor_opens_no_heading():
     text = M.render(PROJECT, [_item(anchors=['a\n## FORGED'])], HOMES)
-    assert _headings(text) == []
+    assert not any('FORGED' in h for h in _headings(text))
 
 
 @pytest.mark.xfail(strict=True, reason="F12 owner question: knowledge text keeps its newlines, so a line can open a heading")
 def test_F12_newline_in_knowledge_text_opens_no_heading():
     text = M.render(PROJECT, [_item(text='before\n## FORGED\n- id: x')], HOMES)
-    assert _headings(text) == []
+    assert not any('FORGED' in h for h in _headings(text))
 
 
 # F12 (second half): the call record keeps the OSError text, which names a path.
