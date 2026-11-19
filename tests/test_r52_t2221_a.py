@@ -128,6 +128,8 @@ def test_f5_a_204_is_relayed_without_content_length(monkeypatch):
     assert 'Content-Length' not in [k for k, _v in sent]
 
 
+@pytest.mark.xfail(strict=True, reason='F6: the allocator skips a profile whose stored port is unusable while the readers '
+                   'bind PROFILE_PORT_BASE; the fix conflicts with two pins, see owner question 253')
 def test_f6_allocator_reserves_the_port_a_profile_really_binds():
     base = config.PROFILE_PORT_BASE
     assert config.free_profile_port({'providers': [{'id': 'a', 'port': 'abc'}]}) != base

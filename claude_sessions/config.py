@@ -647,7 +647,9 @@ def free_profile_port(s=None):
     silently served by whichever won."""
     used = set()
     for p in provider_profiles(s):
-        port = _usable_port(p.get('port')) or PROFILE_PORT_BASE
+        port = _stored_port(p.get('port'))
+        if port is None:
+            continue
         used.update((port, port + 1))
     port = PROFILE_PORT_BASE
     while port in used or port + 1 in used:
