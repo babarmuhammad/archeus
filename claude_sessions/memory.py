@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 
+from archeus.core.domain.values import finite_number
 from . import config as _c
 from . import jsonstore
 from . import store as _store
@@ -927,7 +928,7 @@ def charge(mem):
     if not c or not isinstance(c, (int, float)) or not math.isfinite(c):
         return 0.0
     prev = mem.get('cost_usd_total')
-    if not isinstance(prev, (int, float)) or not math.isfinite(prev):
+    if not finite_number(prev):
         prev = 0
     mem['cost_usd_total'] = round(prev + c, 4)
     mem['cost_history'] = ((mem.get('cost_history') or []) + [round(c, 4)])[-COST_HISTORY:]

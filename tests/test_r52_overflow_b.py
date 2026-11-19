@@ -14,9 +14,6 @@ from claude_sessions import codex, conventions, memhub, memory, quota, rotate, u
 BIG = 10 ** 400
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/memory.py charge: prev cost_usd_total read from the graph file is an "
-    "int past float range; math.isfinite raises"))
 def test_charge_refuses_a_cost_total_past_float_range(monkeypatch):
     monkeypatch.setattr(memory, 'last_call_cost', 0.25)
     mem = {'cost_usd_total': BIG}
