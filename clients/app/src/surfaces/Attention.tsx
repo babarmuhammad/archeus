@@ -66,7 +66,7 @@ function AttentionEntry({ item }: { item: AttentionItem }) {
         <p>
           {item.reason ? <span><Prose text={item.reason} /> · </span> : null}
           {typeof item.until === 'string' ? <span>{resetText(item.until)} · </span> : null}
-          <a href={LINK[item.kind]?.(item) ?? '#/attention'}>Open</a>
+          <a href={Object.hasOwn(LINK, item.kind) ? LINK[item.kind]?.(item) ?? '#/attention' : '#/attention'}>Open</a>
         </p>
       )}
     </article>

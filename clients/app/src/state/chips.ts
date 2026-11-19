@@ -80,8 +80,9 @@ const NOT_RUN: Record<string, string> = { deny: 'refused', halt: 'held' };
 
 /** The chip's words: what the agent asked, and whether Core let it. */
 export function chipText(a: Current): string {
-  const t = [VERB[a.action_class] ?? a.action_class, a.label].filter(Boolean).join(' ');
-  return a.decision in NOT_RUN ? `${NOT_RUN[a.decision]}: ${t}` : t;
+  const verb = Object.hasOwn(VERB, a.action_class) ? VERB[a.action_class] : a.action_class;
+  const t = [verb, a.label].filter(Boolean).join(' ');
+  return Object.hasOwn(NOT_RUN, a.decision) ? `${NOT_RUN[a.decision]}: ${t}` : t;
 }
 
 /** The execution a frame says asked about a tool call, or null. */

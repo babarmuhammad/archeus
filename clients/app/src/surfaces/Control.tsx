@@ -961,7 +961,7 @@ function HealthSection() {
             <ul className="rows" data-health-attention="">
               {mine.map((i) => (
                 <li key={i.kind + i.ref.id} className="row-item">
-                  <StateBadge machine={MACHINE[i.kind]} state={i.state} /> <a href={LINK[i.kind](i)}>{attentionLabel(i)}</a>
+                  <StateBadge machine={MACHINE[i.kind]} state={i.state} /> <a href={Object.hasOwn(LINK, i.kind) ? LINK[i.kind](i) : '#/attention'}>{attentionLabel(i)}</a>
                   {i.reason ? ` · ${i.reason}` : null}
                 </li>
               ))}

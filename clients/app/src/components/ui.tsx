@@ -444,7 +444,7 @@ const NAMED: Record<string, { path: (id: string) => string; name: (r: Record<str
 /** RefLabel's words as text, read from the object's own row: what an
  * announcement says. */
 export async function refName(kind: string, id: string): Promise<string> {
-  const n = NAMED[kind];
+  const n = Object.hasOwn(NAMED, kind) ? NAMED[kind] : undefined;
   const word = kind.replace('_', ' ');
   if (!n) return word;
   await store.fetch(n.path(id));
@@ -456,7 +456,7 @@ export async function refName(kind: string, id: string): Promise<string> {
 /** An object named as a person would: its title when it has one (read from
  * its own row), else its kind alone — its id is in its own Details. */
 export function RefLabel({ kind, id }: { kind: string; id: string }) {
-  const n = NAMED[kind];
+  const n = Object.hasOwn(NAMED, kind) ? NAMED[kind] : undefined;
   const s = useRead<Record<string, unknown>>(n ? n.path(id) : null);
   const name = n && s.data ? n.name(s.data) : null;
   return (

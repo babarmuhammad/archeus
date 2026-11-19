@@ -4,14 +4,21 @@
 // rows' (P9–P15). Pure: the node tests and the mutation suite run it directly.
 import { CLASSES, ID_KINDS, LABELS, PRESENTATION, TRIGGERS } from './presentation.ts';
 
+// Server names index these tables: an inherited name (`constructor`) is unknown, not a built-in.
+const own = <T>(t: Record<string, T>, k: string): T | undefined => (Object.hasOwn(t, k) ? t[k] : undefined);
+const entry = <T>(t: Record<string, Record<string, T>>, machine: string, state: string): T | undefined => {
+  const row = own(t, machine);
+  return row ? own(row, state) : undefined;
+};
+
 /** Whether the state machine has *trigger* from *state* at all — what a button
  * may be offered for. Whether it may fire now is Core's (guards, P9). */
 export const offers = (machine: string, state: string, ...trigger: string[]) =>
-  trigger.some((t) => TRIGGERS[machine]?.[state]?.includes(t) ?? false);
+  trigger.some((t) => entry(TRIGGERS, machine, state)?.includes(t) ?? false);
 
 /** Whether *state* ends its machine: no trigger leaves it (a mission's
  * COMPLETED and CANCELLED). Core still refuses whatever it refuses. */
-export const ended = (machine: string, state: string) => !TRIGGERS[machine]?.[state]?.length;
+export const ended = (machine: string, state: string) => !entry(TRIGGERS, machine, state)?.length;
 
 const STOPPED: Record<string, string> = {
   user: 'stopped by you',
@@ -64,10 +71,10 @@ export interface Look {
 /** The presentation of *state* of *machine*; an unknown state is shown as
  * itself, neutral, rather than guessed into a class. */
 export function present(machine: string, state: string): Look {
-  const cls = PRESENTATION[machine]?.[state];
+  const cls = entry(PRESENTATION, machine, state);
   if (!cls) return { cls: 'neutral', glyph: '?', role: 'text-2', label: state };
   const c = CLASSES[cls];
-  return { cls, glyph: c.glyph, role: c.role, label: LABELS[machine]?.[state] ?? state };
+  return { cls, glyph: c.glyph, role: c.role, label: entry(LABELS, machine, state) ?? state };
 }
 
 /** What a state badge renders: the glyph is decoration (hidden from assistive
@@ -253,7 +260,7 @@ const REASON_LABEL: Record<string, string> = {
 };
 
 export const attentionLabel = (i: { kind: string; reason_code: string }) =>
-  REASON_LABEL[`${i.kind}.${i.reason_code}`] ?? KIND_LABEL[i.kind] ?? i.kind;
+  REASON_LABEL[`${i.kind}.${i.reason_code}`] ?? own(KIND_LABEL, i.kind) ?? i.kind;
 
 /** A figure Core could not measure is unknown, never 0 (ADR-0048 D-25.3). */
 export const known = (v: number | null, show: (n: number) => string) => (v === null ? 'unknown' : show(v));
@@ -521,7 +528,7 @@ export function inventoryLines(inv: InventoryLike | null | undefined): [string, 
     ['Observed on a real run', inv.observed ? 'yes' : 'no: predicted before the spawn, by the rule PV-19 observed'],
   ];
   for (const i of inv.items ?? [])
-    rows.push([`${INVENTORY_TYPE[i.type] ?? i.type} (${i.source})`, `${i.name}: ${INVENTORY_STATUS[i.status] ?? i.status}`]);
+    rows.push([`${own(INVENTORY_TYPE, i.type) ?? i.type} (${i.source})`, `${i.name}: ${own(INVENTORY_STATUS, i.status) ?? i.status}`]);
   if (inv.truncated) rows.push(['More', 'the record was cut; not every item is listed']);
   return rows;
 }

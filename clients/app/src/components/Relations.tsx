@@ -64,7 +64,7 @@ function RelationList({ edges, of }: { edges: Edge[]; of: { kind: string; id: st
         {shown.map((e, i) => (
           <li key={i} data-ref={`${e.to.kind}:${e.to.id}`} data-inactive={e.inactive ? '' : undefined} {...thread(changed(e.to.kind, e.to.id))}>
             <span className="rel">{e.rel}</span>
-            {e.tier ? (
+            {e.tier && Object.hasOwn(TIER_WORD, e.tier) ? (
               <span className="tier" data-style={TIER_STYLE[e.tier]}>
                 <span className="swatch" aria-hidden="true" />
                 {TIER_WORD[e.tier]}

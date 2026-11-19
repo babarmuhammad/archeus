@@ -46,6 +46,8 @@ function rowOf(r: Ref, scope: string): Element | null {
   }) ?? null;
 }
 
+const headline = (h: string) => (Object.hasOwn(HEADLINE, h) ? HEADLINE[h] : h);
+
 const HEADLINE: Record<string, string> = {
   needs_you: 'needs you',
   drift_found: 'drift found',
@@ -246,7 +248,7 @@ export function OfflineNow({ kept }: { kept: Kept[] }) {
                       <span className="ref-kind">{x.ref.kind.replace('_', ' ')}</span>
                       {title ? ` ${x.ref.kind === 'mission' ? '' : 'for '}${title}` : null}
                     </span>{' '}
-                    · {HEADLINE[x.headline] ?? x.headline} · {x.count} {x.count === 1 ? 'event' : 'events'}
+                    · {headline(x.headline)} · {x.count} {x.count === 1 ? 'event' : 'events'}
                     </>)}
                   </li>
                 );
@@ -295,7 +297,7 @@ function DigestSection() {
                   <a href={objectHref(x.ref.kind, x.ref.id)}>
                     <RefLabel kind={x.ref.kind} id={x.ref.id} />
                   </a>{' '}
-                  {HEADLINE[x.headline] ?? x.headline} · {x.count} {x.count === 1 ? 'event' : 'events'}
+                  {headline(x.headline)} · {x.count} {x.count === 1 ? 'event' : 'events'}
                   </>)}
                 </li>
               ))}

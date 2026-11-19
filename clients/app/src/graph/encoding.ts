@@ -55,7 +55,7 @@ export function lookOf(kind: string, endpoint?: boolean, ktype?: string | null):
  * superseded or rejected — A3). */
 export function colourVar(kind: string, machine?: string, state?: string): string {
   if (kind === 'plan' && machine && state && present(machine, state).cls === 'inactive') return '--text-3';
-  const look = ENCODING[kind];
+  const look = Object.hasOwn(ENCODING, kind) ? ENCODING[kind] : undefined;
   if (!look?.state || !machine || !state) return '--text-2';
   const role = present(machine, state).role;
   return '--' + role.replace('.', '-');
