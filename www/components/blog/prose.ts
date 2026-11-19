@@ -13,7 +13,8 @@ export const readingTime = (text: string): number =>
 /** en-GB gives "1 September 2026" — unambiguous for both readings of 09/01. */
 export const humanDate = (iso: string): string => {
   const d = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) throw new Error(`humanDate: "${iso}" is not a yyyy-mm-dd date`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso)
+    throw new Error(`humanDate: "${iso}" is not a yyyy-mm-dd date`);
   return d.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
@@ -40,6 +41,8 @@ const slugify = (s: string): string =>
   s
     .replace(/<[^>]+>/g, '')
     .replace(/&[a-z#0-9]+;/gi, ' ')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
@@ -59,8 +62,8 @@ export function withHeadingIds(html: string): { html: string; headings: Heading[
       const text = decode(inner.replace(/<[^>]+>/g, '')).trim();
       const existing = attrs.match(/\bid="([^"]*)"/);
 
-      let id = existing?.[1] ?? slugify(text);
-      if (!id) return whole; // an empty heading anchors nothing
+      let id = existing?.[1] ?? (slugify(text) || `section-${headings.length + 1}`);
+      if (!id) return whole;
       if (existing) {
         used.add(id);
       } else {
