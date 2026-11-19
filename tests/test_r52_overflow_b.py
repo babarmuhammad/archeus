@@ -59,9 +59,6 @@ def test_latch_until_past_float_range_is_no_latch(monkeypatch):
     assert quota._latch_get('acct') == (0.0, False)
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/codex.py _rl_window: float() of used_percent past float range from a "
-    "codex rollout raises OverflowError, not caught"))
 def test_codex_used_percent_past_float_range_is_no_window():
     assert codex._rl_window({'used_percent': BIG}) is None
 

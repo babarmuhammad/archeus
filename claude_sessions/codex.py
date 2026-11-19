@@ -464,7 +464,7 @@ def _rl_window(d):
         return None
     try:
         pct = float(pct)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not math.isfinite(pct):
         return None
