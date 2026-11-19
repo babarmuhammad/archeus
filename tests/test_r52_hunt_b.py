@@ -50,7 +50,6 @@ def test_summarize_transcript_survives_list_tool_name(tmp_path):
     assert files == []
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan.scan_bundle opens a plan path that resolves outside the bundle root and reports its credential text')
 def test_scan_bundle_does_not_read_outside_its_root(tmp_path):
     bundle = tmp_path / 'bundle'
     bundle.mkdir()
