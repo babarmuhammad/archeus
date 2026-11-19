@@ -48,9 +48,6 @@ class _Time:
         time.sleep(min(seconds, 0.001))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'T-2224 F7: a dict result reaches _valid_claude_md outside the try and '
-    'raises AttributeError instead of falling back to the standard scaffold'))
 @pytest.mark.parametrize('result', [{'text': 'x'}, ['x']])
 def test_a_non_string_result_falls_back_to_the_scaffold(monkeypatch, tmp_path, result):
     line = json.dumps({'type': 'result', 'result': result}) + '\n'
