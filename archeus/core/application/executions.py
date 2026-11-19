@@ -629,6 +629,9 @@ def _ledger(tx, actor, e, usage, total=False):
         return                      # never spawned: nothing was consumed
     u = _usage(usage)
     if not u:
+        # the halt or approval that kept it alive already wrote its row from these figures
+        if tx.where(entities.UsageLedger, execution_id=e.id):
+            return
         u, total = _usage(e.usage), False
     # ponytail: one row per execution, so a resumed one is only a lower bound;
     # per-process rows would make it a total
