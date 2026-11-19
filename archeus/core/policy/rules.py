@@ -128,6 +128,11 @@ def _clean(s):
     return re.sub(r'(?<=[^./])\.+(?=/|$)', '', p)      # a '..' segment stays visible
 
 
+def _without_streams(p):
+    """*p* with each segment's NTFS stream name cut: `src/a.py:x` names `src/a.py`."""
+    return '/'.join(s.split(':', 1)[0] for s in p.split('/'))
+
+
 def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
@@ -230,6 +235,9 @@ def matches(r, action):
             norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
+            if loose and key == 'path_glob':
+                # a restrictive rule also reads the file a stream names: `.env::$DATA` is `.env`
+                vals = vals + [_without_streams(v) for v in vals]
             hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
             ok = any(hits) if loose else all(hits)
         if not ok:
