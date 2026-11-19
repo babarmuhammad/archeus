@@ -17,6 +17,7 @@ Two ideas make this thin:
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -947,10 +948,23 @@ PARAM_CHECKS = {
 }
 
 
+#: wire names that only ever hold a string. A number or a list here reaches
+#: os.path, a str method or a set lookup and came back as a 500, not a 400.
+STR_PARAMS = ('path', 'name', 'kind', 'perm')
+
+
 def check_params(params):
     """Raise BadRequest for any known parameter present but malformed."""
     if not isinstance(params, dict):
         return
+    # json.loads takes the bare words Infinity and NaN, and int(inf) raises
+    # OverflowError, which gui._api does not map to a 400
+    if any(isinstance(v, float) and not math.isfinite(v) for v in params.values()):
+        raise BadRequest('numbers must be finite')
+    for name in STR_PARAMS:
+        v = params.get(name)
+        if v not in (None, '') and not isinstance(v, str):
+            raise BadRequest('invalid %s' % name)
     for name, ok in PARAM_CHECKS.items():
         v = params.get(name)
         if v in (None, ''):
@@ -3523,6 +3537,11 @@ def _job_daemon_profile(body):
 
 def api_job_start(q, body):
     kind = body.get('kind', '')
+    # plan_make and plan_launch hand `account` to a spawned claude as its config
+    # dir, so it gets the same check as `cfgdir`; PARAM_CHECKS only names cfgdir
+    if kind in ('plan_make', 'plan_launch') and body.get('account') not in (None, ''):
+        if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
+            raise BadRequest('invalid account')
     path = body.get('path', '')
     enc = body.get('enc', '')
     folder = _folder(body.get('cfgdir'), enc) if enc else None
