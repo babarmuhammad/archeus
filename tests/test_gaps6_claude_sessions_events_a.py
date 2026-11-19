@@ -58,9 +58,11 @@ def test_failed_append_does_not_suppress_same_event_retry(audit, monkeypatch):
     attempts = []
 
     def flaky(path, *args, **kwargs):
-        attempts.append(path)
-        if len(attempts) == 1:
-            raise OSError('append fault')
+        # the .lock sidecar is opened too; only the log's own opens count
+        if path == str(p):
+            attempts.append(path)
+            if len(attempts) == 1:
+                raise OSError('append fault')
         return builtins.open(path, *args, **kwargs)
 
     monkeypatch.setattr(e, 'open', flaky, raising=False)
