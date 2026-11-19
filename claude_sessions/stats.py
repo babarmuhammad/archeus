@@ -120,6 +120,8 @@ def _harness_rates():
         except Exception:
             continue
         for r in rows:
+            if not isinstance(r, dict) or not isinstance(r.get('id'), str):
+                continue
             c = r.get('cost') or {}
             if not isinstance(c, dict) or 'input' not in c:
                 continue

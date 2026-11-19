@@ -52,8 +52,6 @@ def test_f7_an_empty_harness_catalogue_is_read_once(monkeypatch):
     assert calls == ['pi']
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason='F7: a non-dict row in another program\'s '
-                   'catalogue escapes the try, so r.get raises out of _harness_rates')
 def test_f7_a_malformed_catalogue_row_is_skipped_not_raised(monkeypatch):
     rows = ['junk', {'cost': {'input': 1, 'output': 2}},
             {'id': 'p/ok', 'cost': {'input': 1, 'output': 2}}]
@@ -67,15 +65,11 @@ def test_f7_a_malformed_catalogue_row_is_skipped_not_raised(monkeypatch):
 
 # ── F8: typed text echoed without clean() ──────────────────────
 
-@pytest.mark.xfail(strict=True, reason='F8: render.hint_keys cleans key and label but echoes prefix '
-                   'and suffix raw, so an escape in a pager query reaches the terminal')
 def test_f8_hint_keys_prefix_cannot_carry_an_escape(monkeypatch):
     out = render.hint_keys([('ENTER', 'go')], prefix='\x1b[2J')
     assert '\x1b[2J' not in out
 
 
-@pytest.mark.xfail(strict=True, reason='F8: text_input echoes its buffer raw (ui.py text_input frame), '
-                   'so a C1 character typed or pasted is written to the screen')
 def test_f8_text_input_echo_drops_control_characters(monkeypatch):
     frames = _frames(monkeypatch)
     _scripted(monkeypatch, [('char', '\x9b'), ('enter', None)])
@@ -86,8 +80,6 @@ def test_f8_text_input_echo_drops_control_characters(monkeypatch):
 
 # ── F9: diffview.confirm writes proposed bytes raw ─────────────
 
-@pytest.mark.xfail(strict=True, reason='F9: diffview.confirm fits the proposed lines without sgr_safe, '
-                   'so an escape in the file content is written to the approval screen')
 def test_f9_confirm_preview_of_content_is_inert(monkeypatch):
     frames = _frames(monkeypatch)
     _scripted(monkeypatch, [('enter', None)])
@@ -96,8 +88,6 @@ def test_f9_confirm_preview_of_content_is_inert(monkeypatch):
     assert not any('\x1b[2J' in ln for ln in shown)
 
 
-@pytest.mark.xfail(strict=True, reason='F9: confirm builds its header from the title raw, so an escape '
-                   'in a title reaches the screen')
 def test_f9_confirm_title_is_inert(monkeypatch):
     frames = _frames(monkeypatch)
     _scripted(monkeypatch, [('enter', None)])
@@ -108,8 +98,6 @@ def test_f9_confirm_title_is_inert(monkeypatch):
 
 # ── F10: an unreadable transcript exports as an empty success ──
 
-@pytest.mark.xfail(strict=True, reason='F10: iter_json returns nothing on any OSError, so an unreadable '
-                   'transcript exports a header-only file and reports success')
 def test_f10_an_unreadable_transcript_is_not_exported_as_empty(monkeypatch, tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
@@ -131,8 +119,6 @@ def _sid_files(folder, sid):
     (folder / f'{sid}.name').write_text('name', encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, reason='F11: _delete_session removes the .name and .jsonl before its '
-                   'containment check on the sidecar directory, so a refusal still loses the transcript')
 def test_f11_delete_refusal_leaves_the_transcript_in_place(tmp_path):
     live = tmp_path / 'live'
     outside = tmp_path / 'outside'
@@ -151,7 +137,8 @@ def test_f11_delete_refusal_leaves_the_transcript_in_place(tmp_path):
 
 
 @pytest.mark.xfail(strict=True, reason='F11: _move_session moves the .name file and the sidecar before the '
-                   'transcript, so a failed transcript move splits the session across two folders')
+                   'transcript, so a failed transcript move splits the session across two folders '
+                   '(pinned order in test_gaps16_session_menu_a; owner question)')
 def test_f11_failed_transcript_move_leaves_the_session_whole(monkeypatch, tmp_path):
     live, arch = tmp_path / 'live', tmp_path / 'arch'
     _sid_files(live, 'abc123')
@@ -171,7 +158,8 @@ def test_f11_failed_transcript_move_leaves_the_session_whole(monkeypatch, tmp_pa
 
 
 @pytest.mark.xfail(strict=True, reason='F11: when the archive already holds the sidecar directory, '
-                   'shutil.move nests it as archived/sid/sid instead of refusing or merging')
+                   'shutil.move nests it as archived/sid/sid (pinned in test_gaps16_session_menu_a; '
+                   'owner question)')
 def test_f11_archiving_over_an_existing_sidecar_does_not_nest_it(tmp_path):
     live, arch = tmp_path / 'live', tmp_path / 'arch'
     _sid_files(live, 'abc123')

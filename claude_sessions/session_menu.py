@@ -168,6 +168,9 @@ def _delete_session(folder, sid):
     """Remove session files. Returns list of error strings (empty = ok)."""
     if not store.is_encoded(sid):
         return [f"not a session id: {sid!r}, nothing removed"]
+    sid_dir = os.path.join(folder, sid)
+    if os.path.isdir(sid_dir) and not _strictly_inside(folder, sid_dir):
+        return [f"{sid}/: outside the project folder, not removed"]
     errors = []
     for fname in [f"{sid}.name", f"{sid}.jsonl"]:
         fp = os.path.join(folder, fname)
@@ -176,11 +179,7 @@ def _delete_session(folder, sid):
                 os.remove(fp)
             except Exception as e:
                 errors.append(f"{fname}: {e}")
-    sid_dir = os.path.join(folder, sid)
     if os.path.isdir(sid_dir):
-        if not _strictly_inside(folder, sid_dir):
-            errors.append(f"{sid}/: outside the project folder, not removed")
-            return errors
         try:
             shutil.rmtree(sid_dir)
         except Exception as e:
@@ -456,7 +455,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
 
         # Search bar — always visible; focused = cursor + blinking input indicator
         if search_focused:
-            frame.append(f"  {C_SEL}▸{C_RESET} {C_SRCH}[ {filter_str}▌ ]{C_RESET}")
+            frame.append(f"  {C_SEL}▸{C_RESET} {C_SRCH}[ {render.clean(filter_str)}▌ ]{C_RESET}")
         elif filter_str:
             frame.append(f"    {C_SRCH}[ {filter_str} ]{C_RESET}  {C_DIM}(↑ to edit, ESC to clear){C_RESET}")
         else:

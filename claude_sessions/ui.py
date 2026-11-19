@@ -436,7 +436,7 @@ def text_input(prompt, default=''):
             '',
             f"  {C_TITLE}{prompt}{C_RESET}",
             '',
-            f"  {C_SEL}>{C_RESET} {''.join(buf)}{C_SRCH}▌{C_RESET}",
+            f"  {C_SEL}>{C_RESET} {render.clean(''.join(buf))}{C_SRCH}▌{C_RESET}",
             '',
             render.hint_keys([('ENTER', 'confirm'), ('ESC', 'cancel'), ('BACKSPACE', 'delete')]),
         ]
@@ -638,7 +638,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
             frame.append('')
 
         if search_str:
-            frame.append(f"  {C_SRCH}[ {search_str}▌ ]{C_RESET}")
+            frame.append(f"  {C_SRCH}[ {render.clean(search_str)}▌ ]{C_RESET}")
         else:
             frame.append(f"  {C_DIM}[ search... ]{C_RESET}")
         frame.append('')

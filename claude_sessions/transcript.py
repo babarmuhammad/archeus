@@ -17,6 +17,18 @@ from . import transcripts as _t
 
 # ── extraction ───────────────────────────────────────────────
 
+def _read_error(jsonl_path):
+    """Why the transcript cannot be opened, or None. A missing file is not an
+    error here: it reads as an empty session, as it always has."""
+    try:
+        with open(jsonl_path, 'rb'):
+            return None
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        return str(e)
+
+
 def iter_transcript(jsonl_path, *, limit=None, offset=0, max_bytes=None):
     """Conversation messages: [{'role','text','ts'}]. Text blocks only —
     tool calls, tool results, thinking blocks and API errors are dropped.
@@ -151,6 +163,10 @@ def view_transcript(proj_folder, sid, project_name, project_path):
     from .ui import pager, flash
 
     jsonl = store.transcript_path(proj_folder, sid)
+    err = _read_error(jsonl)
+    if err:
+        flash(f"Cannot read transcript: {err}", ok=False, secs=1.6)
+        return
     msgs  = iter_transcript(jsonl)
     stats = get_session_stats_cached(jsonl)
     name  = load_name(proj_folder, sid)
@@ -210,11 +226,14 @@ def export_transcript(proj_folder, sid, project_path):
     from .stats import get_session_stats_cached
 
     jsonl = store.transcript_path(proj_folder, sid)
+    err = _read_error(jsonl)
+    if err:
+        return False, f"Export failed: {err}"
     msgs  = iter_transcript(jsonl)
     stats = get_session_stats_cached(jsonl)
     name  = load_name(proj_folder, sid)
 
-    title = render.strip_ansi(name or stats.get('title') or sid[:8])
+    title =render.strip_ansi(name or stats.get('title') or sid[:8])
     out = [f"# Claude session — {title}", '']
     out += ['- ' + render.strip_ansi(l) for l in metadata_lines(stats, name, sid, plain=True)]
     out += ['', '---', '']

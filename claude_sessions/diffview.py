@@ -82,7 +82,7 @@ def colorize(diff_lines):
 def show(old, new, title):
     """Open a colored unified diff in the pager. ESC/ENTER dismiss."""
     from .ui import pager
-    label = title
+    title = label = render.clean(title)
     if (old or '').splitlines() == (new or '').splitlines():
         pager(('ARCHEUS', title, 'DIFF'),
               [f"{_c.C_DIM}(no changes){_c.C_RESET}"], hint='ESC back')
@@ -100,6 +100,7 @@ def confirm(old, new, title):
     toggles between the diff and the full proposed content. ENTER approve,
     ESC reject. Returns True (approve) / False (reject)."""
     from .ui import flush_input, wait_event
+    title = render.clean(title)
     has_old = bool((old or '').strip()) and old != new
     added, removed = stat(old, new) if has_old else (0, 0)
     diff_body = colorize(unified(old, new, title)) if has_old else []
@@ -120,7 +121,7 @@ def confirm(old, new, title):
             hdr = f"{_c.C_DIM}{title} — new content (nothing to compare){_c.C_RESET}"
         frame = [render.header('ARCHEUS', title, 'REVIEW'), '', '  ' + hdr, render.hline()]
         for ln in body[top:top + page]:
-            frame.append(render.fit('  ' + ln, render.content_width()))
+            frame.append(render.fit('  ' + render.sgr_safe(ln), render.content_width()))
         frame.append('')
         keys = [('↑↓', 'scroll'), ('←→/SPACE', 'page')]
         if has_old:

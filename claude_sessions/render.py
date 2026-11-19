@@ -327,8 +327,8 @@ def hint_keys(pairs, prefix='', suffix=''):
     rendered as `⇧K hand o…` and read as a rendering bug. A `+n` tail says the
     rest are still there — `/` opens the palette that lists them all.
     """
-    lead = f"  {C_DIM}{prefix}{C_RESET}   " if prefix else "  "
-    tail = f"   {C_DIM}{suffix}{C_RESET}" if suffix else ''
+    lead = f"  {C_DIM}{sgr_safe(prefix)}{C_RESET}   " if prefix else "  "
+    tail = f"   {C_DIM}{sgr_safe(suffix)}{C_RESET}" if suffix else ''
     room = content_width() - disp_width(lead) - disp_width(tail)
 
     def pack(space):
