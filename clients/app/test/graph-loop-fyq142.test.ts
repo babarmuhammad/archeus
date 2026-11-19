@@ -23,7 +23,7 @@ function fakeHost() {
   return { host, st };
 }
 
-test('a frame requested by a draw keeps the reported state running', { todo: 'loop.ts tick: the final else reports parked although the frame the draw requested is pending' }, () => {
+test('a frame requested by a draw keeps the reported state running', () => {
   const { host, st } = fakeHost();
   const states: LoopState[] = [];
   let asked = false;
