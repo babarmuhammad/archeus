@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -6,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import Sandbox, run_flow, typed, UP, DOWN, RIGHT, ENTER, ESC
 
 from claude_sessions import mcp as mcp_mod
+from claude_sessions import proc
 
 
 def flat(*parts):
@@ -113,13 +115,11 @@ timed-out: npx -y other-server - Connection timed out
 
 
 def _fake_claude(monkeypatch, stdout, stderr=''):
-    import subprocess
-    class R:
-        pass
-    r = R()
-    r.stdout, r.stderr, r.returncode = stdout, stderr, 0
+    # mcp reads `claude mcp list` through proc.run, which starts it with Popen,
+    # so a fake on subprocess.run is never reached and the real CLI path is tried
+    r = subprocess.CompletedProcess(['claude', 'mcp', 'list'], 0, stdout, stderr)
     monkeypatch.setattr(mcp_mod, 'get_claude_exe', lambda: os.path.abspath('claude.exe'))
-    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: r)
+    monkeypatch.setattr(proc, 'run', lambda *a, **k: r)
 
 
 def test_a_failed_server_is_listed_not_dropped(monkeypatch):
