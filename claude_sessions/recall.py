@@ -405,7 +405,8 @@ def fold_hits(project_path, proj_folder, mem):
     except OSError:
         return False
     for e in mem.get('entities', []):
-        n = counts.get(e.get('name'))
+        name = e.get('name')
+        n = counts.get(name) if isinstance(name, str) else None
         if n:
             e['hits'] = e.get('hits', 0) + n
             if e.get('type') == 'lesson':

@@ -29,7 +29,6 @@ def test_raw_autoMode_write_keeps_the_defaults_sentinel(tmp_path):
         'built-in soft_deny rules discarded: autoMode saved without "$defaults"')
 
 
-@pytest.mark.xfail(strict=True, reason='fold_hits raises on an unhashable entity name')
 def test_fold_hits_tolerates_an_entity_with_a_list_name(tmp_path):
     root = str(tmp_path)
     recall._log_hits(root, None, ['alpha'])
@@ -52,7 +51,6 @@ def test_hit_logged_while_folding_survives_the_fold(tmp_path, monkeypatch):
     assert recall.hits_pending(root, None) == 1, 'the beta hit was lost with the fold'
 
 
-@pytest.mark.xfail(strict=True, reason='install_skill deletes the old copy before copying')
 def test_failed_install_keeps_the_previous_copy(tmp_path, monkeypatch):
     src = _skill(tmp_path / 'incoming', 'demo', 'new body')
     root = tmp_path / 'root'
