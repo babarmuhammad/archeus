@@ -45,10 +45,6 @@ def test_a_schedule_trigger_lists_as_a_row(monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines()[0].startswith('au1  ON')
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-    "node/local.py unended() builds a set of (execution_id, process_seq) from end lines, and "
-    "a registry end line whose execution_id is a list is unhashable, so estop_without_core "
-    "aborts before it kills a valid registered process"))
 def test_a_malformed_end_line_does_not_stop_the_e_stop_from_killing_a_valid_process(seams):
     node = LocalNode()
     eid = ids.new_id('execution')
