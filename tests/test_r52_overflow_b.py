@@ -28,7 +28,8 @@ def test_confidence_past_float_range_reads_as_zero():
 def test_memory_frame_with_cost_past_float_range_renders(monkeypatch):
     mem = {'last_cost_usd': BIG, 'last_extracted': 1}
     monkeypatch.setattr(memhub, '_state', lambda p, f: {
-        'mem': mem, 'est': 0, 'entities': [], 'lessons': [], 'pending': [], 'settings': {},
+        'mem': mem, 'est': {'digest_tokens': 0, 'rules': []}, 'entities': [], 'lessons': [],
+        'pending': [], 'settings': {},
         'hook_on': False, 'rules_on': True, 'auto_on': False, 'enc': 'x'})
 
     class _Stop(Exception):
