@@ -91,6 +91,17 @@ def well_formed(text, start, end):
     return len(kinds) % 2 == 0 and all(k == (i % 2 == 0) for i, k in enumerate(kinds))
 
 
+def splice_block(text, span, section):
+    """`text` with the block at `span` replaced by `section` ('' removes it). The
+    bytes around the block are spliced untouched, and the newline that closed the
+    old END line is kept as it was, so a CRLF file or a missing final newline
+    stays so. Same digest in, same bytes out."""
+    head, rest = _cut(text, span)
+    cr = span[1] - 1 if text[span[1] - 1:span[1]] == '\r' else span[1]
+    closing = text[cr:_owned_stop(text, span)]
+    return head + (section.rstrip('\r\n') + closing if section else '') + rest
+
+
 def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     """Insert, replace or REMOVE one sentinel block in <project>/<filename>,
     leaving everything else (user prose, AUTOGEN, SESSIONS, other blocks)
@@ -113,13 +124,7 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     section = section.replace('\r\n', '\n').replace('\n', eol)
     span = block_span(old, start, end)
     if span:
-        # The bytes around the block are spliced untouched, and the newline that
-        # closed the old END line is kept as it was, so a CRLF file or a missing
-        # final newline stays so. Same digest in, same bytes out.
-        head, rest = _cut(old, span)
-        cr = span[1] - 1 if old[span[1] - 1:span[1]] == '\r' else span[1]
-        closing = old[cr:_owned_stop(old, span)]
-        new = head + (section.rstrip('\r\n') + closing if section else '') + rest
+        new = splice_block(old, span, section)
     elif not section:
         return True, old, old               # nothing to remove
     elif old:

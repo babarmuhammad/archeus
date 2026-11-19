@@ -907,7 +907,7 @@ def charge(mem):
     a query is not memory being built.
     """
     c = last_call_cost
-    if not c or not math.isfinite(c):
+    if not c or not isinstance(c, (int, float)) or not math.isfinite(c):
         return 0.0
     prev = mem.get('cost_usd_total')
     if not isinstance(prev, (int, float)) or not math.isfinite(prev):

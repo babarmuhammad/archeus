@@ -74,13 +74,17 @@ def _iter_project_graphs():
             continue
         for enc in names:
             folder = os.path.join(root, enc)
-            d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))
+            ppath = paths.get(enc) or _actual(enc, folder)
+            # the working copy first, as load_memory reads it: the mirror can be
+            # behind it, and a write of a stale mirror reverts the live graph
+            d = (_load_graph(store.workfile(ppath, 'memory', 'graph.json')) if ppath else None) \
+                or _load_graph(store.workfile(folder, 'memory', 'graph.json'))
             if d and enc not in seen:
                 seen.add(enc)
                 # the working-dir path matters for WRITES: save_memory mirrors
                 # to both, and pinning only the encoded copy leaves the working
                 # one (which load_memory reads first) to win the next read
-                yield enc, d, paths.get(enc) or _actual(enc, folder), folder
+                yield enc, d, ppath, folder
     # working-directory copies, for projects whose mirror was never written
     for enc, ppath in paths.items():
         if enc in seen or not ppath:
@@ -237,7 +241,7 @@ def sync_to_global(cfgdir=None):
     global_claude_md = global_claude_md_for(cfgdir)
     if not load_settings().get('conventions_to_global', True):
         return False
-    from .claude_md import well_formed
+    from .claude_md import block_span, splice_block, well_formed
     block_body = build_block()
     old = ''
     if os.path.isfile(global_claude_md):
@@ -246,22 +250,21 @@ def sync_to_global(cfgdir=None):
                 old = f.read()
         except Exception:
             return False   # its text is unknown: not ours to replace
-    start, end = old.find(_CONV_START), old.find(_CONV_END)
-    has_block = start >= 0 and end >= 0
-    if has_block and not well_formed(old, _CONV_START, _CONV_END):
+    span = block_span(old, _CONV_START, _CONV_END)
+    if not well_formed(old, _CONV_START, _CONV_END) and (span or _CONV_END in old):
         return False   # reversed or stray markers: not ours to rewrite
     if not block_body:
         # nothing to promote — strip any existing block, leave the rest
-        if not has_block:
+        if span is None:
             return False
-        new = (old[:start] + old[end + len(_CONV_END):]).rstrip('\n') + '\n'
+        new = splice_block(old, span, '').rstrip('\n') + '\n'
     else:
         from .config import generated_note
         note = generated_note('conventions that recur across your projects',
                               "archeus's Global CLAUDE.md page")
         section = f"{_CONV_START}\n{note}\n{block_body}\n{_CONV_END}"
-        if has_block:
-            new = old[:start] + section + old[end + len(_CONV_END):]
+        if span:
+            new = splice_block(old, span, section)
         elif old.strip():
             new = old.rstrip('\n') + '\n\n' + section + '\n'
         else:
