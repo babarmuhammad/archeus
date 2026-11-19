@@ -55,7 +55,9 @@ def run(days=0, apply=False, cfgdir=None):
 
     Returns {'days', 'applied', 'accounts': [...], 'bytes', 'files', 'kept'}.
     """
-    days = max(0, days)    # a negative age would put the cutoff in the future
+    # a negative age would put the cutoff in the future; capped so a huge age
+    # cannot overflow the cutoff, and an infinite one still keeps everything
+    days = min(max(0, days), MAX_DAYS)
     accounts = _c.all_config_dirs() if cfgdir is None else [('', cfgdir)]
     accounts = [(n, d) for n, d in accounts if d and os.path.isabs(d)]
     out = []

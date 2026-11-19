@@ -87,7 +87,6 @@ def test_unwrap_structured_survives_huge_integer_cost():
     assert cost is None
 
 
-@pytest.mark.xfail(strict=True, reason='diskgc.run takes days unclamped, so an astronomically large age overflows time.time() arithmetic and raises OverflowError')
 def test_run_survives_absurd_retention_days(tmp_path):
     out = diskgc.run(days=10 ** 400, cfgdir=str(tmp_path / 'acct'))
     assert out['applied'] is False
