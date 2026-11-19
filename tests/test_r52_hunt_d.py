@@ -21,9 +21,6 @@ def _settings(tmp_path, body):
     return tmp_path
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason='hooks._ai_hook appends to settings hooks without the shape '
-                          'guard add_hook uses, so a list-shaped hooks block crashes')
 def test_ai_hook_leaves_a_non_object_hooks_block_alone(tmp_path, monkeypatch):
     cfg = _settings(tmp_path, {'hooks': []})
     monkeypatch.setattr(hooks, 'text_input', lambda *a, **k: 'log every stop')
