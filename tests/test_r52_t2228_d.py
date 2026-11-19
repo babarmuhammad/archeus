@@ -28,7 +28,6 @@ def test_status_carries_the_last_fetch_error(monkeypatch, tmp_path):
     assert 'no route' in models.status()['error']
 
 
-@pytest.mark.xfail(strict=True, reason="load_extra_paths keeps '#' lines that read_extra_paths skips")
 def test_load_extra_paths_skips_comment_lines(tmp_path):
     (tmp_path / 'extra-paths.txt').write_text('# my note\nC:\\tools\n', encoding='utf-8')
     assert sessions.load_extra_paths(str(tmp_path)) == ['C:\\tools']
