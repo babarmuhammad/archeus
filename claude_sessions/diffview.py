@@ -13,6 +13,7 @@ import time
 import difflib
 
 from . import config as _c
+from . import jsonstore
 from . import render
 from . import store
 
@@ -172,12 +173,8 @@ def _read_text(p):
 
 
 def _read_index(d):
-    try:
-        with open(os.path.join(d, _INDEX), encoding='utf-8') as f:
-            data = json.load(f)
-        return [e for e in data if isinstance(e, dict)] if isinstance(data, list) else []
-    except Exception:
-        return []
+    data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list)
+    return [e for e in data if isinstance(e, dict)]
 
 
 def record(project_path, proj_folder, key, old, new):
