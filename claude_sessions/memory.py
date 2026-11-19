@@ -943,7 +943,10 @@ def charge(mem):
     memory call is paid for; `ask_memory` deliberately does not call it, because
     a query is not memory being built.
     """
+    global last_call_cost
     c = last_call_cost
+    # consumed: a unit or session that makes no call must not book the previous one again
+    last_call_cost = None
     if not c or not isinstance(c, (int, float)) or not math.isfinite(c):
         return 0.0
     prev = mem.get('cost_usd_total')

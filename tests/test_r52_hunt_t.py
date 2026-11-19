@@ -77,7 +77,6 @@ def test_r52_hunt_t_e_rule_frontmatter_stays_fast_on_a_long_value():
 
 # ── cost accounting ──────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="a session with an empty transcript tail makes no Claude call, but scan_sessions still charges memory.last_call_cost, which still holds the previous call's cost: 0.5 paid once is booked twice")
 def test_r52_hunt_t_f_session_without_a_call_is_not_charged_the_previous_cost(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, _enc, folder, _ = sb.add_project('alpha')
