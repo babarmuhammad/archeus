@@ -30,7 +30,7 @@ test('a front-matter tags scalar is kept as one tag, not dropped', { todo: 'blog
   assert.doesNotMatch(blogSource, /Array\.isArray\(data\.tags\) \? data\.tags\.map\(String\) : \[\]/);
 });
 
-test('a heading with no text gets no TOC entry', { todo: 'withHeadingIds: the section-N fallback also fires for an empty heading, so <h2></h2> and an image-only heading get a blank TOC label' }, () => {
+test('a heading with no text gets no TOC entry', () => {
   assert.deepEqual(withHeadingIds('<h2></h2>').headings, []);
   assert.deepEqual(withHeadingIds('<h2><img src="x" alt="y"></h2>').headings, []);
 });

@@ -62,7 +62,7 @@ export function withHeadingIds(html: string): { html: string; headings: Heading[
       const text = decode(inner.replace(/<[^>]+>/g, '')).trim();
       const existing = attrs.match(/\bid="([^"]*)"/);
 
-      let id = existing?.[1] ?? (slugify(text) || `section-${headings.length + 1}`);
+      let id = existing?.[1] ?? (slugify(text) || (text && `section-${headings.length + 1}`));
       if (!id) return whole;
       if (existing) {
         used.add(id);
