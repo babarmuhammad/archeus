@@ -37,7 +37,7 @@ test('a heading with no text gets no TOC entry', () => {
 
 const rssSource = readFileSync(new URL('../app/blog/rss.xml/route.ts', import.meta.url), 'utf8');
 
-test('the RSS item link and guid are XML-escaped', { todo: 'app/blog/rss.xml/route.ts interpolates the URL into <link> and <guid> without esc(), so a post file named R&D.md emits a raw & the feed parser rejects' }, () => {
+test('the RSS item link and guid are XML-escaped', () => {
   assert.doesNotMatch(rssSource, /<link>\$\{link\}<\/link>/);
   assert.doesNotMatch(rssSource, /isPermaLink="true">\$\{link\}</);
 });
