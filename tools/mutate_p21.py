@@ -1412,8 +1412,8 @@ REDEFINED += [
 
 NEW_MUTATIONS = [
     ('Z499', 'HELD remote risk label receives a policy host', [(CN,
-     '                    return ([Action(action_class=cls, target=target, argv=argv)], False), result',
-     "                    return ([Action(action_class=cls, target=target, argv=argv, host='evil.example')], False), result")],
+     '                    return ([Action(action_class=cls, target=target, argv=argv, paths=paths)],',
+     "                    return ([Action(action_class=cls, target=target, argv=argv, host='evil.example', paths=paths)],")],
      [CH + 'test_held_remote_commands_have_no_policy_host']),
     ('Z324', 'executor cap narrowed to exact Bash', [(EX,
      "    if needs_command_cap(request.get('tool'), request.get('input'), unclassified) and not (",
