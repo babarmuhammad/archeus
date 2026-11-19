@@ -74,9 +74,6 @@ def test_db_path_picks_the_highest_version_not_the_last_name(tmp_path):
     assert codex.db_path(home).endswith('state_10.sqlite')
 
 
-@pytest.mark.xfail(strict=True, reason="source defect: codex._rows builds a sqlite file: URI "
-                   "from the raw path, so '#' truncates it and '%' is read as an escape; "
-                   "the failure is swallowed and reads as no sessions")
 def test_a_codex_home_with_uri_metacharacters_is_still_read(tmp_path):
     home = str(tmp_path / ('codex' + '#' + '100' + '%' + 'home'))
     _threads_db(home)
