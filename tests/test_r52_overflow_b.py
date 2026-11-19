@@ -25,9 +25,6 @@ def test_confidence_past_float_range_reads_as_zero():
     assert conventions._confidence({'confidence': BIG}) == 0
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/memhub.py hub_screen: last_cost_usd past float range from the graph "
-    "file reaches math.isfinite in the frame"))
 def test_memory_frame_with_cost_past_float_range_renders(monkeypatch):
     mem = {'last_cost_usd': BIG, 'last_extracted': 1}
     monkeypatch.setattr(memhub, '_state', lambda p, f: {
