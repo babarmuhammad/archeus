@@ -281,9 +281,9 @@ class _Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(self._upstream(prof))
         cls = (http.client.HTTPSConnection if u.scheme == 'https'
                else http.client.HTTPConnection)
-        conn = cls(u.hostname, u.port, timeout=_CONNECT_TIMEOUT)
+        conn = cls(u.hostname, u.port, timeout=min(_CONNECT_TIMEOUT, timeout))
         try:
-            conn.request(self.command, self.path, body=body,
+            conn.request(self.command, u.path.rstrip('/') + self.path, body=body,
                          headers=self._fwd_headers(len(body or b''), prof))
             if conn.sock is not None:
                 conn.sock.settimeout(timeout)
@@ -309,6 +309,8 @@ class _Handler(BaseHTTPRequestHandler):
             for k, v in resp.getheaders():
                 if k.lower() in ('transfer-encoding', 'connection'):
                     continue
+                if resp.status == 204 and k.lower() == 'content-length':
+                    continue        # RFC 9110: a 204 has no body, so it must not declare one
                 self.send_header(k, v)
             for k, v in extra.items():
                 self.send_header(k, v)
@@ -421,7 +423,8 @@ class _Handler(BaseHTTPRequestHandler):
             a0 = time.monotonic()
             last = (i == len(cands) - 1)
             try:
-                conn, resp = self._open(prof, out)
+                left = _TOTAL_BUDGET - (time.monotonic() - t0)
+                conn, resp = self._open(prof, out, timeout=min(_FIRST_BYTE_TIMEOUT, left))
             except Exception as e:
                 took = time.monotonic() - a0
                 why = 'TIMEOUT' if isinstance(e, (TimeoutError, OSError)) and 'timed out' in str(e).lower() else redact(str(e))[:60]

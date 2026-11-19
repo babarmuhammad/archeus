@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from . import config as _c
 from . import netsafe
+from . import render
 
 netsafe.install()
 
@@ -350,7 +351,7 @@ def _extract_windows(data):
             pct = norm(item.get('percent'))
             if pct is None:
                 continue
-            out.append((_limit_label(item), pct, item.get('resets_at')))
+            out.append((render.clean(_limit_label(item)), pct, item.get('resets_at')))
 
     # Fallback: top-level per-window dicts carrying `utilization`.
     if not out:
@@ -360,7 +361,7 @@ def _extract_windows(data):
             pct = norm(val.get('utilization'))
             if pct is None:
                 continue
-            out.append((_window_label(key), pct, val.get('resets_at')))
+            out.append((render.clean(_window_label(key)), pct, val.get('resets_at')))
 
     order = {'session': 0, 'weekly': 1}   # session, all-models weekly, then per-model
     out.sort(key=lambda w: order.get(w[0], 5))
