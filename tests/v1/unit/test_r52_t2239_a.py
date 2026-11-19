@@ -68,8 +68,6 @@ def test_a_command_that_only_mints_a_token_is_refused(tmp_path):
         d.close()
 
 
-@pytest.mark.xfail(strict=True, reason="backup.py:48 both copies use dest + '.tmp'; the second "
-                   "copy removes the first copy's open temp file")
 def test_two_backups_to_one_destination_both_succeed(tmp_path):
     src = sqlite3.connect(':memory:')
     src.execute('CREATE TABLE t (x)')
@@ -102,8 +100,6 @@ def test_a_failed_publish_leaves_no_temp_file(tmp_path, monkeypatch):
     assert leftovers == []
 
 
-@pytest.mark.xfail(strict=True, reason="backup.py:58 daily's os.replace onto a day's file that a "
-                   "reader holds open fails at once on Windows; store.put waits it out")
 def test_daily_waits_out_a_reader_of_todays_copy(tmp_path):
     src = sqlite3.connect(':memory:')
     src.execute('CREATE TABLE t (x)')
@@ -120,8 +116,6 @@ def test_daily_waits_out_a_reader_of_todays_copy(tmp_path):
         reader.close()
 
 
-@pytest.mark.xfail(strict=True, reason="rows.py:150 a None in the exclusions makes 'NOT IN' "
-                   "three-valued, so the query silently returns no rows")
 def test_where_not_refuses_a_none_exclusion(tmp_path):
     d = _open(tmp_path)
     try:
@@ -142,8 +136,6 @@ def test_a_unc_shaped_home_is_not_read_as_a_uri_authority():
     assert 'authority' not in str(err.value)
 
 
-@pytest.mark.xfail(strict=True, reason="paths.py:163 every OSError from the legacy probe is "
-                   "swallowed, so an unreadable legacy directory silently picks the other layout")
 def test_an_unreadable_legacy_directory_is_not_bypassed(tmp_path, monkeypatch):
     home = str(tmp_path / 'home')
     monkeypatch.setenv('ARCHEUS_HOME', home)
@@ -160,8 +152,6 @@ def test_an_unreadable_legacy_directory_is_not_bypassed(tmp_path, monkeypatch):
         paths.mission_worktree_path(pid, mid)
 
 
-@pytest.mark.xfail(strict=True, reason="db/__init__.py:91 one pooled reader whose close raises "
-                   "stops the drain and skips writer.close")
 def test_a_failing_pooled_reader_still_stops_the_writer(tmp_path):
     d = _open(tmp_path)
 

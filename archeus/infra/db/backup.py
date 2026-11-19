@@ -23,7 +23,9 @@ migration  `migration-archeus-vA-to-vB-YYYYMMDD-HHMMSS[-N].db`, taken before a
 import contextlib
 import os
 import re
+import secrets
 import sqlite3
+import time
 import urllib.parse
 from datetime import datetime, timezone
 
@@ -38,6 +40,18 @@ def backups_dir(home=None):
     return os.path.join(paths.archeus_home() if home is None else home, 'backups')
 
 
+def _replace_when_free(src, dst):
+    # Windows refuses to rename over a file a reader holds open; wait briefly, as store.put does
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
+
+
 def backup(source, dest, *, replace=True):
     """Snapshot the database open on *source* (a sqlite3 connection) to *dest*.
     replace=False never overwrites: an existing *dest* raises FileExistsError,
@@ -45,9 +59,10 @@ def backup(source, dest, *, replace=True):
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     if not replace and os.path.exists(dest):
         raise FileExistsError(dest)
-    tmp = dest + '.tmp'
-    if os.path.exists(tmp):
-        os.remove(tmp)
+    stale = dest + '.tmp'                  # debris a killed writer left under the old name
+    if os.path.exists(stale):
+        os.remove(stale)
+    tmp = '%s.%d.%s.tmp' % (dest, os.getpid(), secrets.token_hex(8))
     try:
         target = sqlite3.connect(tmp)
         try:
@@ -55,7 +70,7 @@ def backup(source, dest, *, replace=True):
         finally:
             target.close()
         if replace:
-            os.replace(tmp, dest)
+            _replace_when_free(tmp, dest)
         else:
             # ponytail: needs hard links (NTFS/ext4/APFS); where they are missing the
             # backup fails loudly and a migration waiting on it does not run.

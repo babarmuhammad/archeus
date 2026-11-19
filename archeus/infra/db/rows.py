@@ -147,6 +147,9 @@ def where_not(conn, cls, column, values):
     name = table(cls)
     if column not in columns(conn, name):
         raise LookupError('%s has no column %s' % (name, column))
+    values = tuple(values)
+    if any(v is None for v in values):
+        raise ValueError('where_not excludes concrete values only: NOT IN never matches a NULL')
     sql = 'SELECT * FROM %s WHERE %s NOT IN (%s) ORDER BY rowid' % (
         name, column, ', '.join('?' for _ in values))
     return [decode(cls, r) for r in conn.execute(sql, tuple(values))]
