@@ -21,9 +21,6 @@ def test_charge_refuses_a_cost_total_past_float_range(monkeypatch):
     assert mem['cost_usd_total'] == 0.25
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/conventions.py _confidence: an int confidence past float range passes "
-    "the isinstance guard and math.isfinite raises"))
 def test_confidence_past_float_range_reads_as_zero():
     assert conventions._confidence({'confidence': BIG}) == 0
 

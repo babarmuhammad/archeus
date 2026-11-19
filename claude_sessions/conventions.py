@@ -7,8 +7,8 @@ pytest") is remembered everywhere. Token-frugal (≤ ~200 tok), fully automatic.
 
 import os
 import json
-import math
 
+from archeus.core.domain.values import finite_number
 from archeus.core.redact import redact
 
 from . import config as _c
@@ -106,7 +106,7 @@ def _actual(enc, folder):
 
 def _confidence(e):
     c = e.get('confidence')
-    return c if isinstance(c, (int, float)) and math.isfinite(c) else 0
+    return c if finite_number(c) else 0
 
 
 def _live_lessons(g):
