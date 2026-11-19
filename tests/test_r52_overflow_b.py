@@ -54,9 +54,6 @@ def test_rotate_threshold_past_float_range_falls_back_to_default(monkeypatch):
     assert rotate.threshold() == rotate.THRESHOLD_DEFAULT
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/quota.py _latch_get: float() of an 'until' past float range from the "
-    "latch file raises OverflowError, not caught"))
 def test_latch_until_past_float_range_is_no_latch(monkeypatch):
     monkeypatch.setattr(quota, '_latch_read', lambda: {'acct': {'until': BIG}})
     assert quota._latch_get('acct') == (0.0, False)
