@@ -24,14 +24,13 @@ import contextlib
 import hashlib
 import hmac
 import json
-import math
 import re
 import time
 
 from ...infra.db import rows
 from ..domain import entities, ids, instants, states
 from ..domain.events import caused_by, new_event
-from ..domain.values import Ref
+from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
 from ..execution.canonical import needs_command_cap
 from . import authorization, lifecycle
@@ -480,7 +479,7 @@ def _usage(usage):
         if k not in _USAGE_KEYS or isinstance(v, bool):
             continue
         if k == 'cost_usd':
-            if isinstance(v, (int, float)) and math.isfinite(v) and v >= 0:
+            if finite_number(v) and v >= 0:
                 out[k] = v
         elif isinstance(v, int) and v >= 0:
             out[k] = v

@@ -14,7 +14,6 @@ a new copy of the checks. `Event` lives in events.py beside its type registry.
 """
 
 import dataclasses
-import math
 import re
 from dataclasses import dataclass, fields
 from datetime import timezone
@@ -24,7 +23,7 @@ from . import ids, states
 from .actions import (ACTION_CLASSES, APPROVAL_KINDS, BOUNDARY_KEYS, DECISIONS, MATCH_KEYS,
                       RULE_CLASSES, Action)
 from .instants import instant
-from .values import ORIGINS, PRINCIPAL_SCOPES, SOURCE_KINDS, Ref
+from .values import ORIGINS, PRINCIPAL_SCOPES, SOURCE_KINDS, Ref, finite_number
 
 _HEX64 = re.compile(r'[0-9a-f]{64}')
 
@@ -816,8 +815,7 @@ class Mission(Entity):
                     raise ValueError('Mission.resource_preferences[%r] is a list of ids' % k)
             for k in SPEND_CAP_KEYS:
                 v = rp.get(k)
-                if v is not None and not (isinstance(v, (int, float)) and not isinstance(v, bool)
-                                          and math.isfinite(v) and v >= 0):
+                if v is not None and not (finite_number(v) and v >= 0):
                     raise ValueError('Mission.resource_preferences[%r] is a number >= 0 or None: '
                                      '%r' % (k, v))
             if not isinstance(rp.get('directives') or (), (list, tuple)):
@@ -1133,8 +1131,7 @@ class Execution(Entity):
     def _check(self):
         if self.started_at and self.ended_at and _instant(self.ended_at) < _instant(self.started_at):
             raise ValueError('Execution.ended_at is before started_at')
-        if self.pressure is not None and (isinstance(self.pressure, bool) or not (
-                isinstance(self.pressure, (int, float)) and math.isfinite(self.pressure))):
+        if self.pressure is not None and not finite_number(self.pressure):
             raise ValueError('Execution.pressure is a finite number: %r' % (self.pressure,))
         if self.inventory_sha256 is not None and not _hex64(self.inventory_sha256):
             raise ValueError('Execution.inventory_sha256 names an artifact (a sha256)')
@@ -1590,8 +1587,7 @@ class ResourcePolicy(Entity):
         if self.reserve_pct + self.brain_reserve_pct > self.allocation_pct:
             raise ValueError('reserves exceed the allocation: nothing would ever route here')
         for k, v in (self.budgets or {}).items():
-            if k not in BUDGET_KEYS or isinstance(v, bool) or not (
-                    isinstance(v, (int, float)) and math.isfinite(v) and v >= 0):
+            if k not in BUDGET_KEYS or not (finite_number(v) and v >= 0):
                 raise ValueError('a budget is one of %s, a number >= 0: %r' % (BUDGET_KEYS,
                                                                             {k: v}))
         for p in self.project_allow + self.project_deny:
@@ -1689,9 +1685,7 @@ class UsageSnapshot(Entity):
     resets_at: str = None
 
     def _check(self):
-        if not (isinstance(self.utilisation_pct, (int, float))
-                and not isinstance(self.utilisation_pct, bool)
-                and math.isfinite(self.utilisation_pct) and self.utilisation_pct >= 0):
+        if not (finite_number(self.utilisation_pct) and self.utilisation_pct >= 0):
             raise ValueError('utilisation_pct must be a number >= 0')
 
 
@@ -1736,8 +1730,7 @@ class UsageLedger(Entity):
             if v is not None and not (isinstance(v, int) and not isinstance(v, bool) and v >= 0):
                 raise ValueError('UsageLedger.%s must be an integer >= 0 or None: %r' % (f, v))
         c = self.cost_usd
-        if c is not None and not (isinstance(c, (int, float)) and not isinstance(c, bool)
-                                  and math.isfinite(c) and c >= 0):
+        if c is not None and not (finite_number(c) and c >= 0):
             raise ValueError('UsageLedger.cost_usd must be a finite amount >= 0 or None: %r' % (c,))
 
 
