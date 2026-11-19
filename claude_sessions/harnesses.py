@@ -755,7 +755,7 @@ def exe(hid=None):
         found = []
         for pat in d.get('exe_globs', ()):
             found += _glob.glob(os.path.normpath(
-                os.path.join(_c._USERPROFILE, pat % name)))
+                os.path.join(_glob.escape(_c._USERPROFILE), pat % name)))
         if found:
             # Codex's install directory is named by a hash of the build and the
             # previous one is left behind, so the newest match is the one that

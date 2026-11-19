@@ -87,9 +87,6 @@ def test_non_dict_provider_entry_does_not_break_the_picker(monkeypatch):
     assert keys == ['claude', 'provider:p1']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F10: the user-profile base is spliced into the glob pattern unescaped, so the "
-    "brackets in 'mab[dev]' are read as a character class and codex is reported missing"))
 def test_exe_found_under_a_profile_path_with_glob_characters(monkeypatch, tmp_path):
     from claude_sessions import proc
     profile = tmp_path / 'mab[dev]'
@@ -100,3 +97,63 @@ def test_exe_found_under_a_profile_path_with_glob_characters(monkeypatch, tmp_pa
     monkeypatch.setattr(_c, 'load_settings', lambda: {})
     monkeypatch.setattr(proc, 'which', lambda name: None)
     assert h.exe('codex') == os.path.normpath(str(binary))
+
+
+def _lesson_entity(lid, status):
+    return {'id': lid, 'name': 'first', 'type': 'lesson', 'summary': 'use tabs',
+            'kind': 'convention', 'confidence': 0.5, 'status': status, 'sid': 's0',
+            'sids': ['s0'], 'last_used': 0, 'repo': '', 'module': '(project)',
+            'source_files': [], 'rank': 0}
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F12: the scan holds the graph across its Claude calls, so an approval made in the "
+    "review screen meanwhile is overwritten by the scan's next save"))
+def test_approval_made_during_a_scan_survives_the_scans_next_save(monkeypatch, tmp_path):
+    from claude_sessions import memory
+    monkeypatch.setattr(_c, 'load_settings', lambda: {})
+    project = str(tmp_path / 'proj')
+    graph = memory._empty()
+    graph['entities'].append(_lesson_entity('lesson:s0:0', 'pending'))
+    memory.save_memory(project, None, graph)
+    scan = memory.load_memory(project, None)
+    lessons._set_status(project, None, 'lesson:s0:0', 'approved')
+    lessons.merge_lessons(scan, [{'title': 'second', 'summary': 'use spaces',
+                                  'kind': 'convention', 'confidence': 0.5, 'files': []}], 's1')
+    memory.save_memory(project, None, scan)
+    after = {e['id']: e.get('status') for e in memory.load_memory(project, None)['entities']}
+    assert after['lesson:s0:0'] == 'approved'
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F11: .git/HEAD is read as utf-8, so a byte order mark makes head_branch return '' "
+    "and the repository shows as detached"))
+def test_head_branch_survives_a_byte_order_mark(tmp_path):
+    from claude_sessions import repos
+    repo = tmp_path / 'repo'
+    (repo / '.git').mkdir(parents=True)
+    (repo / '.git' / 'HEAD').write_bytes(b'\xef\xbb\xbfref: refs/heads/main\n')
+    assert repos.head_branch(str(repo)) == 'main'
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F11: a .git file read as utf-8 keeps its byte order mark, so 'gitdir:' is not "
+    "recognised and the linked worktree is not classified"))
+def test_gitfile_with_byte_order_mark_resolves_its_gitdir(tmp_path):
+    from claude_sessions import repos
+    wt = tmp_path / 'wt'
+    wt.mkdir()
+    (wt / '.git').write_bytes(b'\xef\xbb\xbfgitdir: ../main/.git/worktrees/wt\n')
+    assert repos._gitdir(str(wt)) == os.path.normpath(
+        str(tmp_path / 'main' / '.git' / 'worktrees' / 'wt'))
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F11: versions._clone_head reads .git/HEAD as utf-8, so a byte order mark is returned "
+    "as part of the 12-character version string"))
+def test_clone_head_survives_a_byte_order_mark(tmp_path):
+    from claude_sessions import versions
+    root = tmp_path / 'mkt'
+    (root / '.git').mkdir(parents=True)
+    (root / '.git' / 'HEAD').write_bytes(b'\xef\xbb\xbf' + b'a' * 40 + b'\n')
+    assert versions._clone_head(str(root)) == 'a' * 12
