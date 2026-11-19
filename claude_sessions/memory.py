@@ -672,9 +672,12 @@ def _extract(corpus_text, cwd, unit='', progress=''):
     # hashes as current, so the module's memory was wiped and never retried.
     if not isinstance(data, dict):
         return None
+
+    def _dicts(v):
+        return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
     return {'summary': data.get('summary', '') or '',
-            'entities': data.get('entities', []) or [],
-            'relations': data.get('relations', []) or []}
+            'entities': _dicts(data.get('entities')),
+            'relations': _dicts(data.get('relations'))}
 
 
 def _answer(context, question, cwd):

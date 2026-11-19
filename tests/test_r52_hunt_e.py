@@ -16,11 +16,7 @@ from claude_sessions import config, gui, memory, skills
 from claude_sessions.gui_api import BadRequest
 
 
-@pytest.mark.xfail(strict=True, reason="a non-dict entity from the unvalidated fallback parse passes through _extract")
 def test_extract_drops_non_dict_entities_from_fallback_parse(monkeypatch):
-    # Fails because _extract returns the bare string 'bare' in entities, and
-    # _refresh_locked then calls e.get('name') on it, which raises AttributeError
-    # and aborts the whole refresh.
     monkeypatch.setattr(memory, '_claude_json', lambda *a, **k: {
         'summary': 's',
         'entities': ['bare', {'name': 'Real', 'type': 'module', 'summary': 'x'}],
@@ -54,8 +50,6 @@ def test_write_skill_raw_does_not_replace_existing_skill(tmp_path):
 
 @pytest.mark.xfail(strict=True, reason="a negative headless budget is clamped to 0, which disables the spend cap")
 def test_negative_headless_budget_is_refused_not_stored_as_no_cap(monkeypatch):
-    # Fails because _api_settings clamps with max(0.0, ...) and stores 0.0;
-    # budget_args() then returns no --max-budget-usd, so the cap is silently off.
     saved = []
     monkeypatch.setattr(gui, 'load_settings', lambda: dict(config._DEFAULT_SETTINGS))
     monkeypatch.setattr(gui, 'save_settings', lambda s: saved.append(dict(s)) or True)
@@ -66,6 +60,4 @@ def test_negative_headless_budget_is_refused_not_stored_as_no_cap(monkeypatch):
 
 @pytest.mark.xfail(strict=True, reason="migration crashes on a non-string provider_base_url")
 def test_profile_name_tolerates_non_string_base_url():
-    # Fails because _profile_name_for calls .strip() on a non-str base_url and
-    # raises AttributeError, which aborts migrate_settings for that file.
     assert config._profile_name_for({'kind': 'anthropic', 'base_url': 5}) == 'Provider'
