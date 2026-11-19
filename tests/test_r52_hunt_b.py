@@ -28,7 +28,6 @@ def test_sync_rules_survives_unhashable_module_value(tmp_path, monkeypatch):
     assert memrules.rule_filename('r', 'good') in written
 
 
-@pytest.mark.xfail(strict=True, reason='ctxaudit.audit_items compares the entry count with a non-int claude_md_sessions_cap and raises TypeError')
 def test_audit_items_survives_non_int_session_cap(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, '_global_md_paths', lambda: [])
     monkeypatch.setattr(hooks, '_load', lambda *a, **k: {})
