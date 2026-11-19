@@ -82,5 +82,5 @@ export type Tier = keyof typeof TIER_WORD;
  * does not define is none — never guessed. */
 export function tierOf(e: { tier?: string | null }): Tier | null {
   if (!e.tier) return 'EXTRACTED';
-  return e.tier in TIER_WORD ? (e.tier as Tier) : null;
+  return Object.hasOwn(TIER_WORD, e.tier) ? (e.tier as Tier) : null;
 }

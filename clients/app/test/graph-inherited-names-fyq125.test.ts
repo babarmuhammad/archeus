@@ -22,11 +22,11 @@ test('edgeWords falls back to the field name for an inherited field name', () =>
   for (const field of INHERITED) assert.equal(edgeWords(field, true), field, field);
 });
 
-test('tierOf reads an inherited tier name as no tier', { skip: "fyq125 probe, known failure: tierOf({tier:'constructor'}) returns 'constructor' (in operator); expected null" }, () => {
+test('tierOf reads an inherited tier name as no tier', () => {
   for (const tier of INHERITED) assert.equal(tierOf({ tier }), null, tier);
 });
 
-test('the mirror never prints a built-in function for an inherited tier', { skip: "fyq125 probe, known failure: mirror text contains the built-in function source for tier constructor" }, () => {
+test('the mirror never prints a built-in function for an inherited tier', () => {
   const data = {
     nodes: [
       { kind: 'mission', id: 'm1', label: 'M1' },
