@@ -107,6 +107,13 @@ def test_protected_block_keeps_its_crlf():
     assert f"{S}\r\nmem\r\n{E}\r\n" in out
 
 
+def test_upsert_keeps_the_crlf_ending_after_the_replaced_block(tmp_path):
+    with open(os.path.join(tmp_path, 'CLAUDE.md'), 'w', encoding='utf-8', newline='') as f:
+        f.write(f"# P\r\n{S}\r\nold\r\n{E}\r\nafter\r\n")
+    ok, _old, new = cm.upsert_block(str(tmp_path), S, E, f"{S}\nnew\n{E}")
+    assert ok and new == f"# P\r\n{S}\r\nnew\r\n{E}\r\nafter\r\n"
+
+
 def test_protected_block_keeps_its_own_closing_terminator():
     existing = f"# P\r\n{S}\r\nmem\r\n{E}\n"
     out = cm._preserve_block("# P\n\nnew prose\n", existing)
