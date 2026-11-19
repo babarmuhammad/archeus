@@ -497,7 +497,9 @@ def _rule_frontmatter(text):
     """
     unit = glob = ''
     scoped = False
-    lines = [ln.strip() for ln in text.splitlines()[:64]]
+    # the cap keeps the backtracking-prone value regexes linear on a long line;
+    # a real frontmatter value is a glob or a unit name, far under 512 characters
+    lines = [ln.strip()[:512] for ln in text.splitlines()[:64]]
     if not lines or lines[0] != '---' or '---' not in lines[1:]:
         return unit, glob, scoped
     for ln in lines[1:lines.index('---', 1)]:

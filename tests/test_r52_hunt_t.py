@@ -67,7 +67,6 @@ def test_r52_hunt_t_d_extract_keeps_only_string_names_and_summaries(monkeypatch)
 
 # ── recall frontmatter of a rule file in the repo ────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="_rule_frontmatter's '\\s*$' backtracks quadratically over a long run of spaces inside one frontmatter line: 30000 spaces take about 3.5 s")
 def test_r52_hunt_t_e_rule_frontmatter_stays_fast_on_a_long_value():
     line = '- a' + ' ' * 30000 + 'b'
     text = '---\ndescription: "archeus memory: u"\npaths:\n' + line + '\n---\n'
