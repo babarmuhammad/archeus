@@ -144,7 +144,7 @@ def extract_lessons(project_path, proj_folder, sid):
             conf = 0.5 if raw is None else float(raw)  # the prose fallback is not schema-checked
         except (TypeError, ValueError, OverflowError):
             conf = 0.5
-        if not math.isfinite(conf):
+        if not math.isfinite(conf) or not 0.0 <= conf <= 1.0:
             conf = 0.0
         files = l.get('files') if isinstance(l.get('files'), list) else []
         out.append({'title': str(l['title'])[:80],

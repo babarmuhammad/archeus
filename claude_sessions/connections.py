@@ -83,12 +83,13 @@ def _walk_source_files(root, max_files):
     mutation. Returns (abs_paths, truncated); a directory that cannot be listed
     counts as truncated, its subtree is missing."""
     files = []
-    truncated = False
+    capped = False
+    unreadable_seen = False
     root = os.path.abspath(root)
 
     def unreadable(_err):
-        nonlocal truncated
-        truncated = True
+        nonlocal unreadable_seen
+        unreadable_seen = True
 
     for cur, dirs, names in os.walk(root, onerror=unreadable):
         depth = _rel(root, cur).count('/') if cur != root else 0
@@ -100,12 +101,12 @@ def _walk_source_files(root, max_files):
             if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT:
                 continue
             if len(files) >= max_files:
-                truncated = True
+                capped = True
                 break
             files.append(os.path.join(cur, nm))
-        if truncated:
+        if capped:
             break
-    return files, truncated
+    return files, capped or unreadable_seen
 
 
 def _discover_repos(root, proj_folder):
