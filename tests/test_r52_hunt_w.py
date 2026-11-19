@@ -71,9 +71,6 @@ def test_review_lines_carry_no_escape_from_a_model_field(field):
 
 # ── transcript: the info header is not passed through the pager sanitiser ────
 
-@pytest.mark.xfail(strict=True, reason="transcript.metadata_lines puts the model names "
-                   "and the branch into the header raw, and pager frames header_lines "
-                   "without sgr_safe, so an OSC in either reaches the screen")
 @pytest.mark.parametrize('stats', [
     {'models': ['m' + OSC], 'count': 1},
     {'branch': 'main' + OSC, 'count': 1},
