@@ -82,14 +82,23 @@ export function build(d: GraphData): Model {
   const byKey = new Map<string, GNode>();
   for (const n of d.nodes) byKey.set(keyOf(n), n);
   const parentOf = new Map<string, string | null>();
-  const children = new Map<string, string[]>();
   for (const n of d.nodes) {
-    const k = keyOf(n);
     const p = n.parent ? keyOf(n.parent) : null;
-    const loaded = p && byKey.has(p) && p !== k ? p : null;
-    parentOf.set(k, loaded);
-    if (loaded) children.set(loaded, [...(children.get(loaded) ?? []), k]);
+    parentOf.set(keyOf(n), p && byKey.has(p) ? p : null);
   }
+  // a link that leads back to its own node is a cycle with no top: drop it, so layout always reaches a top
+  for (const k of parentOf.keys()) {
+    const seen = new Set<string>();
+    for (let q = parentOf.get(k) ?? null; q && !seen.has(q); q = parentOf.get(q) ?? null) {
+      if (q === k) {
+        parentOf.set(k, null);
+        break;
+      }
+      seen.add(q);
+    }
+  }
+  const children = new Map<string, string[]>();
+  for (const [k, p] of parentOf) if (p) children.set(p, [...(children.get(p) ?? []), k]);
   return { nodes: d.nodes, byKey, parentOf, children, edges: d.edges };
 }
 
