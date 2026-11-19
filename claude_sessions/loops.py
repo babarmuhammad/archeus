@@ -409,6 +409,8 @@ def _cron_write(loop_id, mins, argv):
     r = proc.run(['crontab', '-l'], timeout=15)
     if r is None:
         return False, 'cron is not available on this machine'
+    if r.returncode and 'no crontab' not in (r.stderr or '').lower():
+        return False, (r.stderr or 'crontab -l failed').strip()[:200]
     lines = [ln for ln in (r.stdout or '').splitlines() if not _ours(ln, loop_id)]
     if argv is not None:
         spec = ('*/%d * * * *' % mins if mins < 60 else

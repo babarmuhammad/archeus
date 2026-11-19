@@ -40,9 +40,6 @@ def _posix_crontab(monkeypatch, listing):
 
 # ── loops: a failed crontab listing must not become an empty crontab ─────────
 
-@pytest.mark.xfail(strict=True, reason="loops._cron_write ignores the crontab -l "
-                   "return code, so a permission error reads as an empty crontab "
-                   "and crontab - replaces the user's whole table")
 def test_a_failed_crontab_listing_is_refused_and_nothing_is_written(monkeypatch):
     calls = _posix_crontab(monkeypatch, _Result(1, '', 'crontab: permission denied'))
     ok, _msg = loops._cron_write('abc12345', 0, None)
