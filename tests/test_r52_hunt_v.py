@@ -26,11 +26,6 @@ def _assistant(msg_id, block, out_tokens):
                         'content': [block]}}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "R52 probe: Claude Code writes one transcript line per content block of an "
-    "API response, all carrying the same message id and the same usage. "
-    "_fold_claude sums the usage of every line, so one response is counted once "
-    "per block"))
 def test_r52_hunt_v_a_one_response_split_over_lines_counts_its_usage_once(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     f = tmp_path / 'split.jsonl'

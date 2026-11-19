@@ -111,7 +111,7 @@ _EMPTY_STATS = {
 #: upgrade. A field being ADDED is caught automatically by the key-set check in
 #: `_disk_cache_hit` (an entry missing it would KeyError at the first indexed
 #: read); this constant is for the case that check cannot see.
-_STATS_SCHEMA = 2
+_STATS_SCHEMA = 3
 
 
 _iso_to_epoch = _t.iso_to_epoch
@@ -162,6 +162,18 @@ def _disk_cache_store(jsonl_path, key, s):
         pass
 
 
+def _response_id(obj):
+    """The API message id of a Claude assistant line, or ''.
+
+    Claude Code writes one line per content block of a response, and every one
+    of those lines carries the same id and the same usage, so a repeat is
+    counted once.
+    """
+    msg = obj.get('message')
+    mid = msg.get('id') if isinstance(msg, dict) else None
+    return mid if obj.get('type') == 'assistant' and isinstance(mid, str) else ''
+
+
 def _parse_session(jsonl_path):
     """Single-pass parse, cached by (mtime, size): memory → disk → parse.
     Returns a stats dict: preview, count, title, usage_by_model, models,
@@ -188,8 +200,15 @@ def _parse_session(jsonl_path):
     s['models'] = []
     # which CLI wrote this file decides what its records look like; the parse
     # around it — the cache, the key, the single pass — does not change
-    fold = _harnesses.impl('fold', _harnesses.of_path(jsonl_path)['id'])
+    harness = _harnesses.of_path(jsonl_path)['id']
+    fold = _harnesses.impl('fold', harness)
+    seen = set()
     for obj in _t.iter_json(jsonl_path):
+        rid = _response_id(obj) if harness == _harnesses.DEFAULT else ''
+        if rid:
+            if rid in seen:
+                continue
+            seen.add(rid)
         fold(obj, s)
 
     _info_cache[jsonl_path] = (key, s)
