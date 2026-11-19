@@ -283,7 +283,7 @@ export function KnowledgeInspector({ id, tab, onTab }: { id: string; tab?: strin
                 <ActionButton label="Retract" scope="control" kind="danger" confirm="Retract this item: it stops being used as context. The row and its provenance are kept." run={(key) => api.retractKnowledge(send(), id, { idempotency_key: key, expected_version: Number(k.version) })} reread={reread} />
               ) : null}
             </div>
-            <Forget id={k.id} />
+            <Forget key={k.id} id={k.id} />
             <Details
               rows={[
                 ['Knowledge item id', k.id],

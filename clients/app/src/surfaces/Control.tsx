@@ -149,7 +149,7 @@ function Simulate() {
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>
           Action class
-          <select value={cls} onChange={(e) => setCls(e.target.value)}>
+          <select value={cls} onChange={(e) => { setCls(e.target.value); setGot(null); }}>
             {classesOf(policies.data).map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -157,7 +157,7 @@ function Simulate() {
         </label>
         <label>
           Target (optional)
-          <input value={target} onChange={(e) => setTarget(e.target.value)} className="mono" />
+          <input value={target} onChange={(e) => { setTarget(e.target.value); setGot(null); }} className="mono" />
         </label>
         <ActionButton
           label="Simulate"
