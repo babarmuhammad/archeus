@@ -27,9 +27,6 @@ SOCIAL = ('<meta property="og:title" content="t"><meta property="og:description"
 LD = '<script type="application/ld+json">{"@type":"TechArticle","name":"n"}</script>'
 
 
-@pytest.mark.xfail(strict=True, reason='check_site_seo measures the escaped source of the '
-                   'description, so each &#39; counts 5 characters and a 120-character snippet '
-                   'is reported as 200 characters')
 def test_description_length_counts_rendered_text_not_escaped_source(tmp_path):
     mod = _load('check_site_seo')
     desc = 'a' * 100 + "&#39;" * 20          # renders as 120 characters
@@ -42,8 +39,6 @@ def test_description_length_counts_rendered_text_not_escaped_source(tmp_path):
     assert not [p for p in problems if 'description' in p], problems
 
 
-@pytest.mark.xfail(strict=True, reason='_mut_migration counts any non-zero pytest exit as a caught '
-                   'mutant, so pytest exit 5 (no tests collected) passes the gate')
 def test_no_tests_collected_is_not_a_caught_mutant(monkeypatch, tmp_path):
     mod = _load('_mut_migration')
     target = tmp_path / 'migrate.py'
@@ -55,9 +50,6 @@ def test_no_tests_collected_is_not_a_caught_mutant(monkeypatch, tmp_path):
     assert mod.main() == 1
 
 
-@pytest.mark.xfail(strict=True, reason='claude_tool_drift lets a BrokenPipeError from writing to a '
-                   'CLI that exits at once escape check(); the uncaught exception exits 1, which '
-                   'the contract reads as drift instead of exit 2 (CLI could not be read)')
 def test_cli_that_exits_before_reading_stdin_is_error_exit_2(monkeypatch, tmp_path):
     mod = _load('claude_tool_drift')
 
