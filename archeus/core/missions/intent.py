@@ -40,6 +40,7 @@ from ..application import calls as C
 from ..application import commands, grammar, resources
 from ..brain import intent as brain
 from ..domain import entities, ids
+from ..homes import scrub_shape
 from ..redact import redact
 
 log = logging.getLogger('archeus.core')
@@ -114,7 +115,8 @@ class Intents:
                 return 'already read'
             # an Intent cannot hold an empty utterance: nothing to read
             if not ''.join(c for c in msg.text
-                           if unicodedata.category(c) != 'Cf' and c not in BLANK_FILLERS).strip():
+                           if unicodedata.category(c) not in ('Cc', 'Cf')
+                           and c not in BLANK_FILLERS).strip():
                 return ''
             ask = _asked(conn, msg.in_reply_to)
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity
@@ -159,9 +161,10 @@ class Intents:
         except Exception as e:
             # nothing it wrote survives (one transaction); the call still ends
             self._do(C.end_call, route_decision_id=c.route_decision_id,
-                     outcome={'state': 'failed', 'reason': 'could not apply the reading: '
-                              '%s: %s' % (type(e).__name__, e), 'attempts': c.attempts,
-                              'account_ref': c.account_ref}, usage=c.usage or None)
+                     outcome={'state': 'failed', 'reason': scrub_shape(redact(
+                              'could not apply the reading: %s: %s' % (type(e).__name__, e))),
+                              'attempts': c.attempts, 'account_ref': c.account_ref},
+                     usage=c.usage or None)
             raise
 
 
