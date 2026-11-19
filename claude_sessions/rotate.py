@@ -105,7 +105,7 @@ def threshold():
         return THRESHOLD_DEFAULT
     try:
         v = float(raw or THRESHOLD_DEFAULT)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return THRESHOLD_DEFAULT
     if not math.isfinite(v):
         return THRESHOLD_DEFAULT

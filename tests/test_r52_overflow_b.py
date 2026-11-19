@@ -49,9 +49,6 @@ def test_usage_window_past_float_range_is_dropped():
     assert usage._extract_windows({'limits': [{'percent': BIG, 'group': 'session'}]}) == []
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/rotate.py threshold: float() of rotate_threshold past float range from "
-    "settings.json raises OverflowError, not caught"))
 def test_rotate_threshold_past_float_range_falls_back_to_default(monkeypatch):
     monkeypatch.setattr(rotate, '_settings', lambda: {'rotate_threshold': BIG})
     assert rotate.threshold() == rotate.THRESHOLD_DEFAULT
