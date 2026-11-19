@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from claude_sessions import checkpoints as c
+from claude_sessions import checkpoints as c, lessons
 
 SID = 'sess-1'
 EDITED = '/work/a.txt'
@@ -42,3 +42,27 @@ def test_zero_padded_snapshot_is_not_listed_as_a_version(tmp_path):
     jsonl = _history_fixture(tmp_path, ['01', '2'])
     hist = c.history(SID, jsonl, str(tmp_path))
     assert [v['v'] for f in hist['files'] for v in f['versions']] == [2]
+
+
+def _lesson_mem(last_used):
+    return {'session_counter': 5, 'entities': [
+        {'id': 'lesson:a:0', 'type': 'lesson', 'status': 'approved', 'last_used': last_used}]}
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F9: memory_lessons_ttl given as the string '30' makes apply_decay compare int <= str "
+    "and raise TypeError after the paid lesson calls have run"))
+def test_string_ttl_does_not_crash_decay_and_uses_the_default(tmp_path):
+    mem = _lesson_mem(last_used=4)
+    removed = lessons.apply_decay(mem, settings={'memory_lessons_ttl': '30'})
+    assert removed == 0
+    assert len(mem['entities']) == 1
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F9: memory_lessons_ttl 0 evicts an approved lesson last used one session ago; "
+    "owner decision, see the owner question for F9"))
+def test_zero_ttl_keeps_lesson_used_last_session(tmp_path):
+    mem = _lesson_mem(last_used=4)
+    removed = lessons.apply_decay(mem, settings={'memory_lessons_ttl': 0})
+    assert removed == 0
