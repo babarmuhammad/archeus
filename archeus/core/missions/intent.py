@@ -115,7 +115,8 @@ class Intents:
                 return 'already read'
             # an Intent cannot hold an empty utterance: nothing to read
             if not ''.join(c for c in msg.text
-                           if unicodedata.category(c) != 'Cf' and c not in BLANK_FILLERS).strip():
+                           if unicodedata.category(c) not in ('Cc', 'Cf')
+                           and c not in BLANK_FILLERS).strip():
                 return ''
             ask = _asked(conn, msg.in_reply_to)
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity

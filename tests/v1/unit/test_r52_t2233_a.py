@@ -36,8 +36,8 @@ def test_f3_a_reading_that_cannot_be_applied_stores_a_redacted_reason(make, monk
 
 
 # F10: the worker's blank check keeps Cc, the brain's drops it, so a control-only turn
-# reaches the model. Owner question: silent skip or a decline reply.
-@pytest.mark.xfail(strict=True, reason="F10: a control-only turn reaches the model call")
+# reaches the model; the worker now drops Cc as the brain does, so the turn is skipped as
+# whitespace-only turns already are.
 def test_f10_a_control_only_turn_never_reaches_the_model(make):
     r = make()
     r.calls.left = [reading(ASKED)]
