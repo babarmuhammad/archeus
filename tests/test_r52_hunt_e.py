@@ -48,7 +48,6 @@ def test_write_skill_raw_does_not_replace_existing_skill(tmp_path):
     assert got == '' and text == 'user-written body\n'
 
 
-@pytest.mark.xfail(strict=True, reason="a negative headless budget is clamped to 0, which disables the spend cap")
 def test_negative_headless_budget_is_refused_not_stored_as_no_cap(monkeypatch):
     saved = []
     monkeypatch.setattr(gui, 'load_settings', lambda: dict(config._DEFAULT_SETTINGS))
