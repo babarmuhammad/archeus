@@ -337,7 +337,12 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
                     if program == 'git' and sub == 'push' and _push_parts(rest, ctx.get('branch'))[2]:
                         return ([Action(action_class=cls, target=target, argv=argv),
                                  Action(action_class='destructive', target=target, argv=argv)], False), result
-                    return ([Action(action_class=cls, target=target, argv=argv)], False), result
+                    # the file operations judge their operands, as command() gives them
+                    paths = (_paths([t.text for t in tokens[1:]], ctx)
+                             if program in ('rm', 'rmdir', 'mv', 'cp', 'mkdir', 'touch', 'chmod', 'ln')
+                             else None)
+                    return ([Action(action_class=cls, target=target, argv=argv, paths=paths)],
+                            False), result
         # Digest binds truncated input without retaining its unbounded representation.
         return ([_unclassified('command', _stored_command(cmd, tool))], True), result
     row = next(row for row in command_allowlist.ROWS if row.id == result.row_id)

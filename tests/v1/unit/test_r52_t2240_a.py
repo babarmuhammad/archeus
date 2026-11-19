@@ -25,7 +25,6 @@ def test_f1_curl_policy_host_is_the_url_not_a_dotted_flag_value(tmp_path):
     assert action.host == 'evil.example'
 
 
-@pytest.mark.xfail(strict=True, reason="F2: a held mv/cp/rm label carries no operand paths")
 def test_f2_held_file_command_carries_its_operands(tmp_path):
     cmd = 'mv secrets.env ' + '..' + '/outside/'
     (action,), unclassified = C.canonicalise_hook('Bash', {'command': cmd}, _ctx(tmp_path))[0]
