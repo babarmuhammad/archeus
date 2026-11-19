@@ -528,6 +528,14 @@ def scan_file(rel, text):
     return out
 
 
+def _contained(path, root):
+    try:
+        real_root = os.path.realpath(root)
+        return os.path.commonpath([os.path.realpath(path), real_root]) == real_root
+    except ValueError:
+        return False
+
+
 def scan_bundle(root, plan):
     """Inspect a cloned bundle.
 
@@ -545,6 +553,10 @@ def scan_bundle(root, plan):
         if not os.path.isfile(full):
             continue
         n_files += 1
+        if not _contained(full, root):
+            findings.append(('med', src, 'outside the bundle',
+                             'resolves outside the bundle, so it was not read', 1, ''))
+            continue
         if os.path.splitext(src)[1].lower() not in _TEXTY:
             continue
         text = _read(full)

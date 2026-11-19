@@ -176,7 +176,8 @@ def summarize_transcript(transcript_path, root=''):
             for block in content:
                 if not isinstance(block, dict):
                     continue
-                if block.get('type') == 'tool_use' and block.get('name') in _EDIT_TOOLS:
+                if block.get('type') == 'tool_use' and isinstance(block.get('name'), str) \
+                        and block.get('name') in _EDIT_TOOLS:
                     inp = block.get('input') if isinstance(block.get('input'), dict) else {}
                     fp = inp.get('file_path') or inp.get('notebook_path')
                     if fp:
