@@ -53,7 +53,6 @@ def test_F11_dash_led_keyed_value_is_redacted():
 
 
 # F12: anchors and knowledge text skip _line, so a newline in them opens a heading.
-@pytest.mark.xfail(strict=True, reason="F12: an anchor with a newline opens a heading (anchors skip _line)")
 def test_F12_newline_in_an_anchor_opens_no_heading():
     text = M.render(PROJECT, [_item(anchors=['a\n## FORGED'])], HOMES)
     assert _headings(text) == []

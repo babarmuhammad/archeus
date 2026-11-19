@@ -53,7 +53,7 @@ def render(project, items, homes):
             meta.append(('source', _clean('%s %s' % (i['source_ref']['kind'], i['source_ref']['id']), homes)))
         anchors = [i['anchors']] if isinstance(i['anchors'], str) else i['anchors']
         if anchors:
-            meta.append(('anchors', ', '.join(_clean(a, homes) for a in anchors)))
+            meta.append(('anchors', ', '.join(_line(_clean(a, homes)) for a in anchors)))
         out += ['- %s: %s' % (label, value) for label, value in meta] + ['']
         if i['text']:
             out += [_clean(i['text'], homes).rstrip(), '']
