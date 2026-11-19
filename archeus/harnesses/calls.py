@@ -38,7 +38,12 @@ def is_count(v):
 
 
 def is_cost(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+    try:
+        return math.isfinite(v) and v >= 0
+    except OverflowError:   # an int past float range is no cost
+        return False
 
 
 def _usage(envelope):

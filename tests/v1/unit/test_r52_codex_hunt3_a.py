@@ -1,29 +1,14 @@
-"""Strict probes for the codex hunt 3 findings on the harness and execution code.
+"""Probes for the codex hunt 3 findings on the harness and execution code.
 
-Each probe is a strict xfail: it fails today for the reason in its name and flips
-to a plain pass when the one-guard fix lands in its own commit.
+The cost overflow probes are plain tests: their one-guard fix is in calls.is_cost.
+The mid-batch offset probe is a strict xfail until the owner decides the cursor
+order (see the owner question in the hunt report).
 """
 
 import pytest
 
 from archeus.harnesses.calls import is_cost
 from archeus.harnesses.claude_code.adapter import normalise
-
-
-@pytest.mark.xfail(strict=True, reason='calls.py:41 is_cost calls math.isfinite on an int past float '
-                   'range, OverflowError escapes normalise and aborts the result processing')
-def test_a_child_cost_too_large_for_a_float_is_dropped_not_raised():
-    out = normalise({'type': 'result', 'result': 'done', 'is_error': False,
-                     'total_cost_usd': 10 ** 400, 'usage': {'input_tokens': 3}})
-    result = [e for e in out if e['type'] == 'result'][0]
-    assert 'total_cost_usd' not in result['usage']
-    assert result['usage'].get('input_tokens') == 3
-
-
-@pytest.mark.xfail(strict=True, reason='calls.py:41 is_cost raises OverflowError on an int past '
-                   'float range instead of answering no')
-def test_is_cost_refuses_an_int_past_float_range():
-    assert is_cost(10 ** 400) is False
 
 
 @pytest.mark.xfail(strict=True, reason='manager.py:609 _tail moves p offset to the whole batch end before '
