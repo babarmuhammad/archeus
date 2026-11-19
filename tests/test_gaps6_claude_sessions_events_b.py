@@ -77,17 +77,14 @@ def test_rotation_seeks_bounded_tail_before_read(monkeypatch, tmp_path):
             calls.append(('read', self.tell(), args))
             return super().read(*args)
 
-    class Output(io.BytesIO):
-        def close(self):
-            calls.append(('write', self.getvalue()))
-            super().close()
-
     monkeypatch.setattr(e, 'MAX_BYTES', 10)
     monkeypatch.setattr(e, '_KEEP_BYTES', 12)
     monkeypatch.setattr(e, 'os', SimpleNamespace(SEEK_END=os.SEEK_END,
                         path=SimpleNamespace(getsize=lambda p: 100)))
-    monkeypatch.setattr(e, 'open', lambda path, mode: Tail(b'x' * 90 + b'\n{"msg":1}\n')
-                        if mode == 'rb' else Output(), raising=False)
+    monkeypatch.setattr(e, 'open', lambda path, mode: Tail(b'x' * 90 + b'\n{"msg":1}\n'),
+                        raising=False)
+    monkeypatch.setattr(e._c, 'write_atomic',
+                        lambda path, text, mode=None: calls.append(('write', text.encode())))
     e._rotate(p)
     assert calls[0] == ('seek', -12, os.SEEK_END)
     assert calls[1][0] == 'read' and calls[1][1] > 0
@@ -111,22 +108,11 @@ def test_interrupted_rotation_preserves_old_complete_audit(monkeypatch, tmp_path
     monkeypatch.setattr(e, 'MAX_BYTES', 5)
     monkeypatch.setattr(e, '_KEEP_BYTES', len(old) - 1)
 
-    class Interrupted:
-        def __init__(self, path):
-            self.path = path
+    def interrupted(fd):
+        # the fault lands after the temp file holds the new text, before the swap
+        raise OSError('write fault')
 
-        def __enter__(self):
-            self.fh = builtins.open(self.path, 'wb')
-            return self
-
-        def write(self, data):
-            raise OSError('write fault')
-
-        def __exit__(self, *args):
-            self.fh.close()
-
-    monkeypatch.setattr(e, 'open', lambda path, mode: Interrupted(path) if mode == 'wb'
-                        else builtins.open(path, mode), raising=False)
+    monkeypatch.setattr(e._c.os, 'fsync', interrupted)
     e._rotate(str(p))
     assert p.read_bytes() == old
 
@@ -159,15 +145,20 @@ def test_rotation_faults_do_not_escape_or_touch_unrelated_file(monkeypatch, tmp_
 
     def open_log(path, mode):
         modes.append(mode)
-        if (stage == 'read' and mode == 'rb') or (stage == 'write' and mode == 'wb'):
+        if stage == 'read' and mode == 'rb':
             raise OSError('open fault')
         return builtins.open(path, mode)
+
+    def fsync_fault(fd):
+        raise OSError('write fault')
 
     monkeypatch.setattr(e, 'os', SimpleNamespace(SEEK_END=os.SEEK_END,
                         path=SimpleNamespace(getsize=size)))
     monkeypatch.setattr(e, 'open', open_log, raising=False)
+    if stage == 'write':
+        monkeypatch.setattr(e._c.os, 'fsync', fsync_fault)
     assert e._rotate(str(p)) is None
-    assert modes == {'size': [], 'read': ['rb'], 'write': ['rb', 'wb']}[stage]
+    assert modes == {'size': [], 'read': ['rb'], 'write': ['rb']}[stage]
     assert p.read_bytes() == old and sibling.read_bytes() == b'unrelated'
 
 
