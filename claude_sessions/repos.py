@@ -66,7 +66,7 @@ def _gitdir(path):
     if os.path.isdir(g):
         return g
     try:
-        with open(g, encoding='utf-8', errors='ignore') as f:
+        with open(g, encoding='utf-8-sig', errors='ignore') as f:
             text = f.read(4096).strip()
     except (OSError, ValueError):
         return ''
@@ -189,7 +189,7 @@ def head_branch(repo):
     if not gd:
         return ''
     try:
-        with open(os.path.join(gd, 'HEAD'), encoding='utf-8', errors='ignore') as f:
+        with open(os.path.join(gd, 'HEAD'), encoding='utf-8-sig', errors='ignore') as f:
             text = f.readline(4096).strip()
     except OSError:
         return ''

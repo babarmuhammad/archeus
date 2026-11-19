@@ -27,7 +27,7 @@ import re
 
 from . import config as _c
 
-_VER = re.compile(r'^([0-9a-f]{8,64})@v(\d+)\Z')
+_VER = re.compile(r'^([0-9a-f]{8,64})@v(0|[1-9][0-9]*)\Z')
 _PLAIN_SID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*\Z')
 
 
