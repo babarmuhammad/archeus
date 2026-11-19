@@ -28,10 +28,7 @@ def test_extract_drops_non_dict_entities_from_fallback_parse(monkeypatch):
     assert [e['name'] for e in ex['entities']] == ['Real']
 
 
-@pytest.mark.xfail(strict=True, reason="_migrate keeps a non-dict provenance, so later .get() on it raises")
 def test_migrate_replaces_non_dict_provenance(tmp_path):
-    # Fails because _migrate only checks entities and session_counter; a list in
-    # 'provenance' survives and _changed_units calls prov.get(rel), raising.
     m = memory._migrate({'schema_version': memory.SCHEMA_VERSION, 'provenance': []})
     assert isinstance(m['provenance'], dict)
 

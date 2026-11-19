@@ -87,6 +87,8 @@ def _migrate(m):
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
     if not isinstance(m['session_counter'], int):
         m['session_counter'] = 0
+    if not isinstance(m['provenance'], dict):
+        m['provenance'] = {}
     if not isinstance(m['lessons_scanned'], dict):
         m['lessons_scanned'] = {}
     version = m['schema_version']
