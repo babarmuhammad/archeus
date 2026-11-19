@@ -20,7 +20,7 @@ export interface Edge {
  * (`holder`), or at the row it names. A `Relation` row says its own `rel`. */
 export function edgeWords(field: string, holder: boolean, rel?: string | null): string {
   if (field.startsWith('relations.')) return holder ? String(rel) : `${String(rel)} (from)`;
-  const w = EDGE_WORDS[field];
+  const w = Object.hasOwn(EDGE_WORDS, field) ? EDGE_WORDS[field] : undefined;
   return w ? w[holder ? 0 : 1] : field;
 }
 
@@ -82,5 +82,5 @@ export type Tier = keyof typeof TIER_WORD;
  * does not define is none — never guessed. */
 export function tierOf(e: { tier?: string | null }): Tier | null {
   if (!e.tier) return 'EXTRACTED';
-  return e.tier in TIER_WORD ? (e.tier as Tier) : null;
+  return Object.hasOwn(TIER_WORD, e.tier) ? (e.tier as Tier) : null;
 }

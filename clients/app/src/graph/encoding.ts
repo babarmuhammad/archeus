@@ -45,7 +45,8 @@ export const ENCODING: Readonly<Record<string, KindLook>> = {
 export function lookOf(kind: string, endpoint?: boolean, ktype?: string | null): KindLook {
   if (endpoint) return { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
   if (kind === 'knowledge_item' && ktype === 'DECISION') return { shape: 'diamond', state: false, noun: 'decision' };
-  return ENCODING[kind] ?? { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
+  if (Object.hasOwn(ENCODING, kind)) return ENCODING[kind];
+  return { shape: 'endpoint', state: false, noun: kind.replace(/_/g, ' ') };
 }
 
 /** The CSS custom property a node is coloured with: a state colour only where
@@ -107,8 +108,8 @@ export function attrsText(a?: Record<string, unknown> | null): string {
 export const DASH: Readonly<Record<string, readonly number[]>> = { solid: [], dashed: [6, 4], dotted: [1.5, 3] };
 
 export function dashOf(tier?: string | null): readonly number[] {
-  if (!tier) return DASH.solid;
-  return DASH[TIER_STYLE[tier as keyof typeof TIER_STYLE] ?? 'solid'];
+  if (!tier || !Object.hasOwn(TIER_STYLE, tier)) return DASH.solid;
+  return DASH[TIER_STYLE[tier as keyof typeof TIER_STYLE]];
 }
 
 /** Line width of a (possibly lifted) edge: 1 px, thickening with how many

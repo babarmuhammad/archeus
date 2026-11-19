@@ -35,7 +35,7 @@ export function mirrorRows(model: Model, pinned: ReadonlySet<string> = new Set()
         const other = model.byKey.get(keyOf(holder ? e.to : e.from));
         const text =
           `${edgeWords(e.field, holder, e.rel)} ${other ? other.label : (holder ? e.to : e.from).id}` +
-          (e.tier && e.tier in TIER_WORD ? ` (${TIER_WORD[e.tier as keyof typeof TIER_WORD]})` : '') +
+          (e.tier && Object.hasOwn(TIER_WORD, e.tier) ? ` (${TIER_WORD[e.tier as keyof typeof TIER_WORD]})` : '') +
           (e.inactive ? ' — no longer current' : '') +
           (e.count && e.count > 1 ? ` ×${e.count}` : '') +
           (live ? ' — live now' : '');
