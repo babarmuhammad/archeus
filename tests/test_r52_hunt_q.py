@@ -26,9 +26,6 @@ def started(monkeypatch):
     return jobs
 
 
-@pytest.mark.xfail(strict=True, reason="a non-string path/name/kind reaches os.path.basename, "
-                   "str.strip or str.startswith in gui_api.api_job_start and api_mcp_add: "
-                   "TypeError/AttributeError, so a 500 where a 400 belongs")
 @pytest.mark.parametrize('route, body', [
     (gui_api.api_job_start, {'kind': 'memory_queue', 'path': 5}),
     (gui_api.api_job_start, {'kind': 'memory_queue', 'path': ['x']}),
@@ -43,9 +40,6 @@ def test_non_string_wire_value_is_a_400(monkeypatch, tmp_path, started, route, b
     assert not started
 
 
-@pytest.mark.xfail(strict=True, reason="a JSON Infinity (or 1e999) passes json.loads as "
-                   "float('inf'); int(inf) raises OverflowError, which gui._api does not map "
-                   "to 400, so the request is a 500")
 @pytest.mark.parametrize('route, body', [
     (gui_api.api_memory_toggles, {'budget': math.inf}),
     (gui_api.api_disk_gc, {'days': math.inf}),

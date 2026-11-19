@@ -17,6 +17,7 @@ Two ideas make this thin:
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -947,10 +948,23 @@ PARAM_CHECKS = {
 }
 
 
+#: wire names that only ever hold a string. A number or a list here reaches
+#: os.path, a str method or a set lookup and came back as a 500, not a 400.
+STR_PARAMS = ('path', 'name', 'kind', 'perm')
+
+
 def check_params(params):
     """Raise BadRequest for any known parameter present but malformed."""
     if not isinstance(params, dict):
         return
+    # json.loads takes the bare words Infinity and NaN, and int(inf) raises
+    # OverflowError, which gui._api does not map to a 400
+    if any(isinstance(v, float) and not math.isfinite(v) for v in params.values()):
+        raise BadRequest('numbers must be finite')
+    for name in STR_PARAMS:
+        v = params.get(name)
+        if v not in (None, '') and not isinstance(v, str):
+            raise BadRequest('invalid %s' % name)
     for name, ok in PARAM_CHECKS.items():
         v = params.get(name)
         if v in (None, ''):
