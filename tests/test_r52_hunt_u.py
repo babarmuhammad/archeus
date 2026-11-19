@@ -62,10 +62,6 @@ def test_scan_reads_a_utf16_powershell_script(tmp_path):
     assert 'shell out' in {f[2] for f in findings}
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='install_from_git reads an agent as utf-8 after the skills are '
-                          'already installed, so a cp1252 agent raises UnicodeDecodeError '
-                          '(its docstring promises it never raises) and leaves a partial install')
 def test_git_install_refuses_a_non_utf8_agent_without_raising(monkeypatch, tmp_path):
     def fake_clone(argv, **_kw):
         dest = argv[-1]

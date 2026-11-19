@@ -498,6 +498,12 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
             for fn in sorted(os.listdir(agents_src)):
                 if not fn.endswith('.md'):
                     continue
+                try:
+                    with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
+                        f.read()
+                except (OSError, UnicodeDecodeError):
+                    # refused here, before any skill is written: the write loop below cannot undo them
+                    return False, f'agent {fn} is not UTF-8 text, so nothing was installed'
                 agent_files.append(fn)
                 plan.append((f'agents/{fn}', os.path.join(agents_dest_dir, fn), 'agent'))
 
