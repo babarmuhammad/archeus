@@ -115,7 +115,6 @@ def test_f5_an_unlistable_directory_does_not_stop_the_source_walk(monkeypatch, t
 
 # F6 (REAL): the old scheduled task's delete return code is ignored, and the
 # loop is re-registered anyway, leaving two tasks.
-@pytest.mark.xfail(strict=True, reason='F6: a failed schtasks /delete is ignored and the loop is re-registered beside the old task')
 def test_f6_a_failed_old_task_delete_does_not_reschedule_the_loop(monkeypatch, tmp_path):
     monkeypatch.setattr(proc, 'WINDOWS', True)
     monkeypatch.setattr(loops, '_load', lambda cfgdir=None: [{'id': 'abc', 'interval': '1h'}])

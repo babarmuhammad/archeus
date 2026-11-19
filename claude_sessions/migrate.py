@@ -571,7 +571,10 @@ def _sweep_loops(cfgdir, fixed, failed):
             q = proc.run(['schtasks', '/query', '/tn', tn], timeout=30)
             if q is None or q.returncode:
                 continue
-            proc.run(['schtasks', '/delete', '/tn', tn, '/f'], timeout=30)
+            d = proc.run(['schtasks', '/delete', '/tn', tn, '/f'], timeout=30)
+            if d is None or d.returncode:
+                failed.append((cfgdir, 'could not delete the old task ' + tn))
+                continue
             stale.append(r)
     else:
         cur = proc.run(['crontab', '-l'], timeout=15)
