@@ -415,9 +415,18 @@ def install_skill(src_dir, dest_root):
         # cost the copy that was already installed
         staged = tempfile.mkdtemp(dir=dest_root, prefix='.' + name + '-')
         shutil.copytree(src_dir, os.path.join(staged, name))
-        if os.path.isdir(dest):
-            shutil.rmtree(dest)
-        os.replace(os.path.join(staged, name), dest)
+        # a rename, not rmtree: with a file held open, rmtree deletes the rest of the old copy
+        # before it fails, while the rename fails with the old copy untouched
+        previous = os.path.join(staged, 'previous')
+        moved = os.path.isdir(dest)
+        if moved:
+            os.replace(dest, previous)
+        try:
+            os.replace(os.path.join(staged, name), dest)
+        except Exception:
+            if moved:
+                os.replace(previous, dest)
+            raise
         return dest
     except Exception:
         return ''
@@ -498,6 +507,12 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
             for fn in sorted(os.listdir(agents_src)):
                 if not fn.endswith('.md'):
                     continue
+                try:
+                    with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
+                        f.read()
+                except (OSError, UnicodeDecodeError):
+                    # refused here, before any skill is written: the write loop below cannot undo them
+                    return False, f'agent {fn} is not UTF-8 text, so nothing was installed'
                 agent_files.append(fn)
                 plan.append((f'agents/{fn}', os.path.join(agents_dest_dir, fn), 'agent'))
 

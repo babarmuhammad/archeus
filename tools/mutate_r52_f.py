@@ -83,14 +83,18 @@ MUTATIONS = [
      "    if False:\n")],
      [HUNT_D + 'test_ai_hook_leaves_a_non_object_hooks_block_alone']),
     ('F02', 'a failed skill copy replaces the installed copy (skills.install_skill)', [(SKILLS,
-     "        staged = tempfile.mkdtemp(dir=dest_root, prefix='.' + name + '-')\n"
-     "        shutil.copytree(src_dir, os.path.join(staged, name))\n"
-     "        if os.path.isdir(dest):\n"
-     "            shutil.rmtree(dest)\n"
-     "        os.replace(os.path.join(staged, name), dest)\n",
-     "        if os.path.isdir(dest):\n"
-     "            shutil.rmtree(dest)\n"
-     "        shutil.copytree(src_dir, dest)\n")],
+     "        previous = os.path.join(staged, 'previous')\n"
+     "        moved = os.path.isdir(dest)\n"
+     "        if moved:\n"
+     "            os.replace(dest, previous)\n"
+     "        try:\n"
+     "            os.replace(os.path.join(staged, name), dest)\n",
+     "        previous = os.path.join(staged, 'previous')\n"
+     "        moved = os.path.isdir(dest)\n"
+     "        if moved:\n"
+     "            os.replace(dest, previous)\n"
+     "        try:\n"
+     "            shutil.copytree(src_dir, dest)\n")],
      [HUNT_C + 'test_failed_install_keeps_the_previous_copy']),
     ('F03', 'a bundle path that resolves outside the bundle is read (skillscan.scan_bundle)', [(SKILLSCAN,
      "        if not _contained(full, root):",
