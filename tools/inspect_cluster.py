@@ -29,7 +29,8 @@ import smoke_gui                                    # noqa: E402
 from claude_sessions import gui                     # noqa: E402
 from playwright.sync_api import sync_playwright     # noqa: E402
 
-OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'cluster.png')
+OUT = pathlib.Path(next((a for i, a in enumerate(sys.argv) if i > 0 and not a.startswith('--')
+                         and sys.argv[i - 1] != '--node'), 'cluster.png'))
 NODE = int(sys.argv[sys.argv.index('--node') + 1]) if '--node' in sys.argv else -1
 LINK = '--link' in sys.argv
 

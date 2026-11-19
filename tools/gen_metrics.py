@@ -240,6 +240,8 @@ def write_badge(tests):
     makes the badge and the dashboard the same measurement. No test asserts it —
     a gate would fail every pull request that adds a test, which is why this is
     refreshed weekly by the metrics workflow instead."""
+    if not tests:
+        return
     text = _read('README.md')
     new = re.sub(r'(badge/tests-)\d+', r'\g<1>%d' % tests, text)
     if new == text:

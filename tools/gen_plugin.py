@@ -47,6 +47,8 @@ def _have():
     out = {}
     for root, _dirs, names in os.walk(DST):
         for n in names:
+            if n != 'SKILL.md':
+                continue
             p = os.path.join(root, n)
             out[os.path.relpath(p, DST)] = open(
                 p, encoding='utf-8').read().replace('\r\n', '\n')
