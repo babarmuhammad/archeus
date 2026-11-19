@@ -453,14 +453,14 @@ def test_kill_pid_tree_accepts_a_text_pid_and_signals_the_int(monkeypatch):
 
 def test_run_refuses_a_bare_name_path_does_not_hold_and_checks_the_avoided_cwd(monkeypatch, tmp_path):
     """Lines 65-71: a bare program name goes through which(avoid=[cwd]); no hit is None,
-    and subprocess.run is never called."""
+    and Popen is never called."""
     seen = {}
 
     def which(name, path=None, avoid=()):
         seen['avoid'] = list(avoid)
         return None
     monkeypatch.setattr(proc, 'which', which)
-    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: pytest.fail('a bare name was run'))
+    monkeypatch.setattr(subprocess, 'Popen', lambda *a, **k: pytest.fail('a bare name was run'))
     assert proc.run(['git', 'status'], cwd=str(tmp_path)) is None
     assert seen['avoid'] == [str(tmp_path)]
 
