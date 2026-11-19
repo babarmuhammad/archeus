@@ -71,7 +71,6 @@ def test_conventions_block_is_redacted(monkeypatch):
     assert tok not in block
 
 
-@pytest.mark.xfail(strict=True, reason='sync_to_global splices by str.find and cuts quoted prose markers')
 def test_sync_to_global_keeps_prose_that_quotes_markers(tmp_path, monkeypatch):
     monkeypatch.setattr(conventions, 'build_block', lambda: '## Conventions\n- new rule')
     from claude_sessions import config
@@ -87,6 +86,24 @@ def test_sync_to_global_keeps_prose_that_quotes_markers(tmp_path, monkeypatch):
     got = target.read_text(encoding='utf-8')
     assert 'KEEP-ME line of the user' in got
     assert 'new rule' in got
+
+
+def test_sync_to_global_strip_keeps_prose_that_quotes_markers(tmp_path, monkeypatch):
+    monkeypatch.setattr(conventions, 'build_block', lambda: '')
+    from claude_sessions import config
+    monkeypatch.setattr(config, 'load_settings', lambda: {'conventions_to_global': True})
+    cfg = tmp_path / 'cfg'
+    cfg.mkdir()
+    target = cfg / 'CLAUDE.md'
+    target.write_text(
+        'Notes: the block is delimited by ' + _CONV_START + ' markers, see below.\n'
+        'KEEP-ME line of the user\n\n'
+        + _CONV_START + '\nold body\n' + _CONV_END + '\n', encoding='utf-8')
+    assert conventions.sync_to_global(str(cfg)) is True
+    got = target.read_text(encoding='utf-8')
+    assert 'KEEP-ME line of the user' in got
+    assert 'old body' not in got
+    assert got.count(_CONV_START) == 1 and _CONV_END not in got
 
 
 @pytest.mark.xfail(strict=True, reason='sync_project_agents deletes a user file named by a repo-forged manifest')
