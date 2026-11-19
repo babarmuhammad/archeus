@@ -82,10 +82,6 @@ def test_git_install_refuses_a_non_utf8_agent_without_raising(monkeypatch, tmp_p
     assert not (acct / 'agents' / 'rev.md').exists()
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='install_skill deletes the old copy with rmtree before the replace, '
-                          'so a file held open by another process leaves the installed skill '
-                          'half deleted and the install still reports failure')
 def test_failed_replace_leaves_the_installed_skill_whole(tmp_path):
     src = tmp_path / 'incoming' / 'demo'
     src.mkdir(parents=True)

@@ -415,9 +415,18 @@ def install_skill(src_dir, dest_root):
         # cost the copy that was already installed
         staged = tempfile.mkdtemp(dir=dest_root, prefix='.' + name + '-')
         shutil.copytree(src_dir, os.path.join(staged, name))
-        if os.path.isdir(dest):
-            shutil.rmtree(dest)
-        os.replace(os.path.join(staged, name), dest)
+        # a rename, not rmtree: with a file held open, rmtree deletes the rest of the old copy
+        # before it fails, while the rename fails with the old copy untouched
+        previous = os.path.join(staged, 'previous')
+        moved = os.path.isdir(dest)
+        if moved:
+            os.replace(dest, previous)
+        try:
+            os.replace(os.path.join(staged, name), dest)
+        except Exception:
+            if moved:
+                os.replace(previous, dest)
+            raise
         return dest
     except Exception:
         return ''
