@@ -29,8 +29,6 @@ def _tree(tmp_path, monkeypatch):
     return target
 
 
-@pytest.mark.xfail(strict=True, reason='an unknown mutant id is not refused: the run exits 0 '
-                                       'after "0/0 killed"')
 @pytest.mark.parametrize('argv', [['W48'], ['--help']])
 def test_an_unknown_id_on_a_real_suite_exits_non_zero(argv):
     proc = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'mutate_mxc_wire.py'), *argv],
@@ -38,8 +36,6 @@ def test_an_unknown_id_on_a_real_suite_exits_non_zero(argv):
     assert proc.returncode != 0, proc.stdout
 
 
-@pytest.mark.xfail(strict=True, reason='a selection that names an unknown id next to a known one '
-                                       'silently drops the unknown id')
 def test_a_selection_with_an_unknown_id_is_refused(tmp_path, monkeypatch):
     target = _tree(tmp_path, monkeypatch)
     monkeypatch.setattr(mutate_p18, '_run', lambda tests, fail_fast=True: (0, ''))
@@ -48,7 +44,6 @@ def test_a_selection_with_an_unknown_id_is_refused(tmp_path, monkeypatch):
     assert target.read_text(encoding='utf-8') == ORIGINAL
 
 
-@pytest.mark.xfail(strict=True, reason='a timed-out mutant run is scored killed (caught = code != 0)')
 def test_a_timed_out_mutant_run_is_not_reported_as_killed(tmp_path, monkeypatch, capsys):
     _tree(tmp_path, monkeypatch)
     calls = {'n': 0}
@@ -65,8 +60,6 @@ def test_a_timed_out_mutant_run_is_not_reported_as_killed(tmp_path, monkeypatch,
     assert re.search(r'^%s\s+killed' % MID, out, re.M) is None, out
 
 
-@pytest.mark.xfail(strict=True, reason='a second run starts while the first holds the tree; '
-                                       'nothing refuses it, so both write the same files')
 def test_a_second_run_is_refused_while_a_first_holds_the_tree(tmp_path, monkeypatch):
     _tree(tmp_path, monkeypatch)
     seen = []
@@ -86,8 +79,6 @@ def test_a_second_run_is_refused_while_a_first_holds_the_tree(tmp_path, monkeypa
     assert seen[-1:] == ['refused'], seen
 
 
-@pytest.mark.xfail(strict=True, reason='there is no --check mode: the flag is taken as an unknown '
-                                       'id and the anchors are only checked inside a full run')
 def test_check_mode_validates_anchors_without_running_a_test(tmp_path, monkeypatch):
     target = _tree(tmp_path, monkeypatch)
     ran = []

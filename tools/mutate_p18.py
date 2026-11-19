@@ -336,6 +336,10 @@ def _build():
         raise SystemExit('the SPA does not build:\n' + r.stdout[-2000:] + r.stderr[-2000:])
 
 
+LOCK = '.mutation-run.lock'
+TIMED_OUT = 'timed out'
+
+
 def _run(tests, fail_fast=True):
     """(returncode, output) of the guarding tests: pytest ids and node test files."""
     node = [t[5:] for t in tests if t.startswith('node:')]
@@ -356,7 +360,7 @@ def _run(tests, fail_fast=True):
                                timeout=mutate_p11.TIMEOUT_S, shell=os.name == 'nt')
             out, code = out + r.stdout, code or r.returncode
     except subprocess.TimeoutExpired:
-        return 1, 'timed out'
+        return 1, TIMED_OUT
     return code, out
 
 
@@ -365,15 +369,41 @@ def _needs_build(tests):
 
 
 def run(selected=()):
+    # one run per tree: a second one would restore the first one's mutant as the "original"
+    lock = os.path.join(mutate_p11.ROOT, LOCK)
+    try:
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        raise SystemExit('another mutation run holds the tree (%s); wait for it, or delete the file '
+                         'if no run is alive' % lock)
+    try:
+        return _suite(selected)
+    finally:
+        os.remove(lock)
+
+
+def _suite(selected):
+    check = '--check' in selected
+    selected = [s for s in selected if s != '--check']
+    ids = [m[0] for m in MUTATIONS]
+    unknown = [s for s in selected if s not in ids]
+    if unknown:
+        raise SystemExit('no such mutant: %s (this suite runs %s to %s)'
+                         % (', '.join(unknown), ids[0], ids[-1]))
     chosen = [m for m in MUTATIONS if not selected or m[0] in selected]
+    if not chosen:
+        raise SystemExit('no mutant selected')
     for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
         mutate_p11._apply(edits)
+    if check:
+        print('%d mutant(s): every anchor occurs once and every mutated file parses' % len(chosen))
+        return 0
     if any(_needs_build(m[3]) for m in chosen):
         _build()
     code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
     if code:
         raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s' % out[-6000:])
-    survived, killed = [], []
+    survived, killed, timeouts = [], [], []
     for mid, what, edits, tests in chosen:
         files = mutate_p11._apply(edits)
         build = _needs_build(tests)
@@ -384,7 +414,7 @@ def run(selected=()):
             if build:
                 _build()
             code, out = _run(tests)
-            caught = code != 0
+            caught = code != 0 and out != TIMED_OUT
             # the failing test that names this mutant, else the first: a kill is
             # auditable by name (a mutant that does not parse never gets here)
             fails = [f.strip() for f in re.findall(
@@ -398,11 +428,18 @@ def run(selected=()):
                 mutate_p11._drop_pyc(path)
             if build:
                 _build()
-        (killed if caught else survived).append(mid)
-        print('%-5s %-8s %s%s' % (mid, 'killed' if caught else 'SURVIVED', what, how),
-              flush=True)
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived)))
-    return 1 if survived else 0
+        if out == TIMED_OUT:
+            verdict = 'TIMEOUT'
+            timeouts.append(mid)
+        else:
+            verdict = 'killed' if caught else 'SURVIVED'
+            (killed if caught else survived).append(mid)
+        print('%-5s %-8s %s%s' % (mid, verdict, what, how), flush=True)
+    total = len(killed) + len(survived) + len(timeouts)
+    print('\n%d/%d killed' % (len(killed), total))
+    if timeouts:
+        print('%d timed out: not a kill, the run fails' % len(timeouts))
+    return 1 if survived or timeouts else 0
 
 
 if __name__ == '__main__':
