@@ -38,6 +38,7 @@ import json
 import os
 import re
 import sys
+from html import unescape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, 'site')
@@ -106,7 +107,7 @@ def _check(path, base, types, problems, images=True):
         bad('canonical is not absolute: %s' % canon.group(1))
 
     # --- description ------------------------------------------------------
-    desc = meta.get('description', '')
+    desc = unescape(meta.get('description', ''))
     if not desc:
         bad('no meta description')
     elif len(desc) > DESC_MAX:
