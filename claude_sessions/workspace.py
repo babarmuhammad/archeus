@@ -22,6 +22,7 @@ import hashlib
 import subprocess
 from datetime import datetime, timezone
 
+from archeus.core.domain.values import finite_number
 from . import config as _c
 from . import render
 from . import store
@@ -572,7 +573,7 @@ def compute_status(project_path, proj_folder=None):
 
 
 def _is_count(v):
-    return isinstance(v, (int, float)) and math.isfinite(v)
+    return finite_number(v)
 
 
 def _last_gen(m):

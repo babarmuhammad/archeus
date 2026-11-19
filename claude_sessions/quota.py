@@ -149,7 +149,7 @@ def _latch_get(key):
         return (0.0, False)
     try:
         until = float(e.get('until') or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return (0.0, False)
     if not math.isfinite(until) or until > time.time() + _MAX_LATCH:
         return (0.0, False)

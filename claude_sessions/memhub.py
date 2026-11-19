@@ -7,9 +7,9 @@ the old split between ⇧M (memory-map) and n→m (semantic build) that users
 conflated.
 """
 
-import math
 import os
 
+from archeus.core.domain.values import finite_number
 from . import memory
 from . import render
 from .config import C_DIM, C_RESET, C_OK, C_WARN
@@ -132,7 +132,7 @@ def hub_screen(project_path, proj_folder, project_name):
                          f"  {C_DIM}(the next cycle takes them, or press b now){C_RESET}")
         if mem.get('last_cost_usd'):
             cost = mem['last_cost_usd']
-            cost_txt = f"${cost:.3f}" if isinstance(cost, (int, float)) and math.isfinite(cost) else 'cost unknown'
+            cost_txt = f"${cost:.3f}" if finite_number(cost) else 'cost unknown'
             frame.append(f"  {C_DIM}● last cycle: {mem.get('last_extracted', 0)} module(s), "
                          f"{cost_txt}{C_RESET}")
         frame += ['', render.hline(), '',
