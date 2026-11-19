@@ -58,7 +58,6 @@ def test_f2_pin_set_environment_keeps_the_users_other_settings(tmp_path):
 
 # F3 (REAL): a model answering on a 0-100 scale is stored as-is, and the
 # auto-approve gate (confidence >= 0.8) then approves it.
-@pytest.mark.xfail(strict=True, reason='F3: lesson confidence 90 is kept unbounded, so the 0.8 auto-approve gate passes it')
 def test_f3_lesson_confidence_is_bounded_to_zero_one(monkeypatch, tmp_path):
     monkeypatch.setattr(lessons, '_transcript_tail', lambda proj, sid: 'a transcript')
     monkeypatch.setattr(memory, '_claude_json', lambda *a, **k: {'lessons': [
