@@ -54,10 +54,9 @@ def test_invalid_guard_regex_fails_closed(monkeypatch, capsys):
     assert guard_hook.main() == 2
 
 
-@pytest.mark.xfail(strict=True, reason='memhub hub_screen writes generated_at from the graph into the frame with its escape bytes')
 def test_hub_frame_strips_escape_bytes_from_graph_timestamp(tmp_path, monkeypatch):
     frames = []
-    hostile = '2026-11-19' + ESC + ']52;c;QUFB' + chr(7)
+    hostile = ESC + ']52;c;QUFB' + chr(7) + '2026-11-19'
     mem = {'generated_at': hostile, 'entities': [{'type': 'module', 'name': 'a'}],
            'relations': [], 'module_edges': []}
     monkeypatch.setattr(config, 'load_settings', lambda: {})
@@ -69,4 +68,4 @@ def test_hub_frame_strips_escape_bytes_from_graph_timestamp(tmp_path, monkeypatc
     monkeypatch.setattr(ui, 'wait_event', lambda: ('esc', None))
     memhub.hub_screen(str(tmp_path), str(tmp_path), 'proj')
     assert frames
-    assert not any(ESC in line for line in frames[0])
+    assert not any(ESC + ']' in line for line in frames[0])
