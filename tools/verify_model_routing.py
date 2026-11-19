@@ -117,7 +117,10 @@ def main():
     for t in result["agent_violations"]:
         print("  - [agent] %s (uuid=%s)" % (t["model"], t["uuid"]))
 
-    failed = bool(result["main_violations"] or result["agent_violations"])
+    judged = sum(1 for t in turns if _reported(t["model"]))
+    if not judged:
+        print("FAIL: no reported turn was judged (%d assistant turns, none with a model id)" % len(turns))
+    failed = not judged or bool(result["main_violations"] or result["agent_violations"])
     print("RESULT:", "FAIL" if failed else "PASS")
     sys.exit(1 if failed else 0)
 
