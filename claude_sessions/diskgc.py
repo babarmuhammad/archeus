@@ -133,9 +133,22 @@ def _sweep(cfgdir, cutoff, referenced, apply):
     return rows, total + size, files + n, kept + k
 
 
+def _real_child(parent, n):
+    """A folder directly under *parent* that is not a link or junction.
+
+    os.walk descends into a junction, which Python 3.10 does not report as a
+    symlink, so the walk would count files that live outside the account.
+    """
+    child = os.path.join(parent, n)
+    return os.path.isdir(child) and (
+        os.path.normcase(os.path.realpath(child))
+        == os.path.normcase(os.path.join(os.path.realpath(parent), n)))
+
+
 def _prune_tree(path, cutoff, apply, cfgdir, referenced):
     size = files = 0
     for root, dirs, names in os.walk(path):
+        dirs[:] = [d for d in dirs if _real_child(root, d)]
         if root == path:   # file-history/<session id>/: a referenced session keeps its snapshots
             dirs[:] = [d for d in dirs if d not in referenced]
         for n in names:

@@ -76,11 +76,6 @@ def test_r52_hunt_v_c_a_self_cache_stamped_in_the_future_is_refetched(monkeypatc
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='directory junctions are a Windows form')
-@pytest.mark.xfail(strict=True, reason=(
-    "R52 probe: diskgc._prune_tree walks with os.walk, which descends into a "
-    "directory junction under file-history (Python 3.10 reports it as a real "
-    "directory). The files behind it are counted in the dry run, then refused by "
-    "_remove on apply, so the report overstates what a sweep would delete"))
 def test_r52_hunt_v_d_dry_run_does_not_count_files_behind_a_junction(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     cfg = tmp_path / 'acct'
