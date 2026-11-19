@@ -134,7 +134,7 @@ def test_a_rejected_install_writes_nothing(tmp_path, monkeypatch):
     """THE test in this file. Everything else is heuristics; this is the
     contract. The plan is built before any copy happens, so a rejection leaves
     the disk exactly as it was."""
-    from claude_sessions import skills, diffview, config as cfg
+    from claude_sessions import skills, diffview, config as cfg, proc
 
     src, _plan = _bundle(tmp_path)
     proj = tmp_path / 'proj'
@@ -154,7 +154,7 @@ def test_a_rejected_install_writes_nothing(tmp_path, monkeypatch):
             returncode = 0
             stderr = ''
         return R()
-    monkeypatch.setattr('subprocess.run', fake_run)
+    monkeypatch.setattr(proc, 'run', fake_run)
 
     seen = {}
     monkeypatch.setattr(diffview, 'confirm',
@@ -172,7 +172,7 @@ def test_a_rejected_install_writes_nothing(tmp_path, monkeypatch):
 
 def test_an_approved_install_proceeds(tmp_path, monkeypatch):
     """The gate must not be a wall."""
-    from claude_sessions import skills, diffview, config as cfg
+    from claude_sessions import skills, diffview, config as cfg, proc
 
     src, _plan = _bundle(tmp_path)
     proj = tmp_path / 'proj'
@@ -191,7 +191,7 @@ def test_an_approved_install_proceeds(tmp_path, monkeypatch):
             returncode = 0
             stderr = ''
         return R()
-    monkeypatch.setattr('subprocess.run', fake_run)
+    monkeypatch.setattr(proc, 'run', fake_run)
     monkeypatch.setattr(diffview, 'confirm', lambda old, new, title: True)
 
     ok, msg = skills.install_from_git('https://example/x', str(proj))
