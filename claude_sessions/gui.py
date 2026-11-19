@@ -994,10 +994,12 @@ def _api_settings(q, body):
     # is the one float, and an unclamped one silently disables the cap
     if 'headless_budget_usd' in body:
         try:
-            s['headless_budget_usd'] = max(0.0, min(1000.0,
-                                                    float(body['headless_budget_usd'] or 0)))
+            budget = float(body['headless_budget_usd'] or 0)
         except (TypeError, ValueError):
             raise BadRequest('headless_budget_usd must be a number')
+        if not budget >= 0:
+            raise BadRequest('headless_budget_usd must be zero or more')
+        s['headless_budget_usd'] = min(1000.0, budget)
     # memory limits are read by the detached memory worker and bound what it
     # may SPEND, so they are clamped here rather than trusted off the wire.
     # 0/blank means "no cap", which the backend spells as None.

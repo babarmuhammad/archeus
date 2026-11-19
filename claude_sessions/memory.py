@@ -87,6 +87,8 @@ def _migrate(m):
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
     if not isinstance(m['session_counter'], int):
         m['session_counter'] = 0
+    if not isinstance(m['provenance'], dict):
+        m['provenance'] = {}
     if not isinstance(m['lessons_scanned'], dict):
         m['lessons_scanned'] = {}
     version = m['schema_version']
@@ -672,9 +674,12 @@ def _extract(corpus_text, cwd, unit='', progress=''):
     # hashes as current, so the module's memory was wiped and never retried.
     if not isinstance(data, dict):
         return None
+
+    def _dicts(v):
+        return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
     return {'summary': data.get('summary', '') or '',
-            'entities': data.get('entities', []) or [],
-            'relations': data.get('relations', []) or []}
+            'entities': _dicts(data.get('entities')),
+            'relations': _dicts(data.get('relations'))}
 
 
 def _answer(context, question, cwd):

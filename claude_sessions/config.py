@@ -577,7 +577,8 @@ def _profile_name_for(flat):
     """A name for the one backend that existed before names did."""
     if (flat.get('kind') or '') == 'omniroute':
         return 'OmniRoute'
-    url = (flat.get('base_url') or '').strip()
+    raw = flat.get('base_url')
+    url = raw.strip() if isinstance(raw, str) else ''
     if url:
         from urllib.parse import urlsplit
         host = urlsplit(url).hostname or ''
