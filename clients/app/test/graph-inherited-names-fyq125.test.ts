@@ -14,7 +14,7 @@ test('lookOf gives an endpoint look for an inherited kind name', () => {
   for (const kind of INHERITED) assert.equal(lookOf(kind).shape, 'endpoint', kind);
 });
 
-test('dashOf gives the solid dash for an inherited tier name', { skip: "fyq125 probe, known failure: dashOf(constructor) is undefined (DASH[TIER_STYLE] inherited); expected []" }, () => {
+test('dashOf gives the solid dash for an inherited tier name', () => {
   for (const tier of INHERITED) assert.deepEqual(dashOf(tier), DASH.solid, tier);
 });
 
