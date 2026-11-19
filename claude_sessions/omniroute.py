@@ -528,8 +528,8 @@ def ensure_running(base_url, timeout=25):
     from . import proc
     if proc.run([exe, 'serve', '--daemon'], timeout=15) is None:
         return False, 'could not start OmniRoute'
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         if is_reachable(base_url, timeout=2):
             return True, 'started'
         time.sleep(1)

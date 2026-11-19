@@ -166,8 +166,6 @@ class _Clock:
         self._mono += s
 
 
-@pytest.mark.xfail(strict=True, reason='progress runner measures its timeout with '
-                   'time.time(); a one-hour wall-clock step kills valid work')
 def test_progress_runner_survives_wall_clock_step(monkeypatch):
     from claude_sessions import quota, memory as _mem
     fake = _FakeProc()

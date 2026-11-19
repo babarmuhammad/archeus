@@ -470,7 +470,7 @@ def test_ensure_running_spawns_once_then_polls_until_reachable(monkeypatch):
         now[0] += s
 
     monkeypatch.setattr(omniroute, 'is_reachable', lambda *a, **k: next(probes))
-    monkeypatch.setattr(omniroute, 'time', SimpleNamespace(time=lambda: now[0], sleep=fake_sleep))
+    monkeypatch.setattr(omniroute, 'time', SimpleNamespace(monotonic=lambda: now[0], sleep=fake_sleep))
     monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
 
     def fake_run(args, **k):
@@ -495,7 +495,7 @@ def test_ensure_running_gives_up_at_the_deadline(monkeypatch):
         now[0] += s
 
     monkeypatch.setattr(omniroute, 'is_reachable', lambda *a, **k: False)
-    monkeypatch.setattr(omniroute, 'time', SimpleNamespace(time=lambda: now[0], sleep=fake_sleep))
+    monkeypatch.setattr(omniroute, 'time', SimpleNamespace(monotonic=lambda: now[0], sleep=fake_sleep))
     monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
     monkeypatch.setattr(proc, 'run', lambda *a, **k: _Done(''))
     ok, msg = omniroute.ensure_running('http://h:1', timeout=3)
