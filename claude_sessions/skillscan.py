@@ -505,12 +505,13 @@ def lint_drift(first, second):
 def _read(path):
     try:
         with open(path, 'rb') as f:
-            head = f.read(2)
-        # Windows PowerShell 5.1 writes UTF-16 by default; read as utf-8 it is NUL-interleaved
-        # and no rule matches it
-        enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-        with open(path, 'r', encoding=enc, errors='replace') as f:
-            return f.read(_MAX_BYTES)
+            raw = f.read(_MAX_BYTES * 2)
+        text = raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]
+        # Windows PowerShell 5.1 writes UTF-16 by default and no rule matches it read as utf-8;
+        # both readings are scanned because a UTF-8 file can start with a UTF-16 mark to hide
+        if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
+            text += '\n' + raw.decode('utf-16', errors='replace')[:_MAX_BYTES]
+        return text
     except Exception:
         return None
 
