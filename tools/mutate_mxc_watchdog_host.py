@@ -139,7 +139,8 @@ MUTATIONS = [
      "        refused = sorted(self.registered & set(status['rejected']))", '        refused = []')],
      [REFUSED]),
     ('WH18', 'a launch stands the host down from a shared watch', [(HB,
-     "        if report['state'] != mxc_watchdog.ARMED or len(report['recorded']) != 1:",
+     "        if (report['state'] != mxc_watchdog.ARMED or len(report['recorded']) != 1\n"
+     "                or report['recorded'][0] not in self.registered):",
      '        if False:')], [SOLE]),
     ('WH19', 'a malformed job is registered', [(HB,
      '        problem = mxc_watchdog._job_problem(job)', '        problem = None')], [MALFORMED]),

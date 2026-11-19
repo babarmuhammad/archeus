@@ -110,8 +110,6 @@ def test_a_bytes_grant_root_is_refused_as_a_failed_scan(tmp_path):
         linkscan.check_grants([os.fsencode(str(tmp_path))], Refused)
 
 
-@pytest.mark.xfail(strict=True, reason='F11b: WatchdogProxy.stand_down accepts a host-recorded '
-                   'id that this proxy never registered')
 def test_a_stand_down_for_an_execution_this_proxy_never_registered_is_refused(monkeypatch):
     monkeypatch.setattr(H, 'HEARTBEAT_ENABLED', True)
     appended = []
@@ -161,8 +159,6 @@ def test_a_recorder_that_persists_nothing_does_not_yield_a_disposed_verdict():
     assert verdict != cancel_mod.DISPOSED_VERIFIED
 
 
-@pytest.mark.xfail(strict=True, reason='F9b: pipe() stops closing at the first refused '
-                   'CloseHandle and leaks the second handle')
 def test_a_pipe_that_fails_to_go_non_blocking_closes_both_handles(monkeypatch):
     monkeypatch.setattr(w.c, 'get_last_error', lambda: 5, raising=False)
     closed = []
@@ -190,3 +186,26 @@ def test_a_pipe_that_fails_to_go_non_blocking_closes_both_handles(monkeypatch):
     with pytest.raises(w.Win32Error):
         api.pipe(parent_reads=True)
     assert closed == [11, 12]
+
+
+def test_a_process_that_fails_to_launch_closes_both_handles(monkeypatch):
+    monkeypatch.setattr(w.c, 'get_last_error', lambda: 5, raising=False)
+    closed = []
+
+    def create_process(*args):
+        info = args[-1]._obj
+        info.process, info.thread = 201, 202
+        return 0
+
+    def close(handle):
+        closed.append(handle)
+        return 0 if handle == 202 else 1
+
+    api = object.__new__(w.Win32Api)
+    api.functions = {'CreateProcessW': create_process, 'CloseHandle': close}
+    attributes = w.Attributes(w.c.create_string_buffer(128), (w.HANDLE * 3)(101, 102, 103))
+    with pytest.raises(w.Win32Error):
+        api.create_process_w(application='cmd.exe', command_line='cmd /c exit 7',
+                             flags=0x80404, attributes=attributes, inherit_handles=True,
+                             std_handles=(101, 102, 103), cwd='C:\\private', env={})
+    assert closed == [202, 201]

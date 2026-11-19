@@ -179,7 +179,8 @@ class WatchdogProxy:
 
     def stand_down(self, reason='stood_down'):
         report = self.report()
-        if report['state'] != mxc_watchdog.ARMED or len(report['recorded']) != 1:
+        if (report['state'] != mxc_watchdog.ARMED or len(report['recorded']) != 1
+                or report['recorded'][0] not in self.registered):
             raise mxc_watchdog.WatchdogUnavailable('the host cannot stand down from here')
         self.channel.append({'kind': 'stand_down', 'execution_id': report['recorded'][0],
                              'reason': reason})
