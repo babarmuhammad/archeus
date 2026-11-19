@@ -43,8 +43,12 @@ def _init(exe, home, extra, port):
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, cwd=ROOT, env=env)
-    p.stdin.write(b'tool drift check')
-    p.stdin.close()
+    try:
+        p.stdin.write(b'tool drift check')
+        p.stdin.close()
+    except OSError:
+        proc.kill_tree(p)
+        return None
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(x) for x in p.stdout] + [q.put(None)],
                      daemon=True).start()

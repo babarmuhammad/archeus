@@ -144,7 +144,7 @@ def main():
             r = subprocess.run([sys.executable, '-m', 'pytest', '-q',
                                 'tests/test_migration.py'],
                                cwd=ROOT, capture_output=True, text=True)
-            caught = r.returncode != 0
+            caught = r.returncode == 1
             if not caught:
                 bad.append(label)
             print('%-8s %s' % ('caught' if caught else 'MISSED', label))
