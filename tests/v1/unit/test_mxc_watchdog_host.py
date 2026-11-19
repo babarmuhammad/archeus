@@ -874,6 +874,13 @@ def test_a_proxy_stands_down_only_from_a_sole_armed_job(env):
     assert [m for m in env.host_channel.read() if m['kind'] == 'stand_down'] == []
 
 
+def test_a_proxy_cannot_stand_down_a_sole_watch_it_did_not_register(env):
+    armed(env, 'a-p1')
+    with pytest.raises(wd.WatchdogUnavailable):
+        env.proxy.stand_down()
+    assert [m for m in env.host_channel.read() if m['kind'] == 'stand_down'] == []
+
+
 def test_a_proxy_cannot_stand_down_a_host_that_is_not_armed(env):
     hosted(env)
     with pytest.raises(wd.WatchdogUnavailable):

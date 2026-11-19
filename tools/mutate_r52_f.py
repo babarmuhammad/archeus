@@ -194,7 +194,8 @@ MUTATIONS = [
     ('F23', 'a proxy stands down a watch it did not register (mxc_heartbeat.WatchdogProxy.stand_down)', [(MXC_HB,
      "or len(report['recorded']) != 1\n                or report['recorded'][0] not in self.registered):",
      "or len(report['recorded']) != 1):")],
-     [MXC_HOST + 'test_a_proxy_stands_down_only_from_a_sole_armed_job']),
+     [MXC_HOST + 'test_a_proxy_stands_down_only_from_a_sole_armed_job',
+      MXC_HOST + 'test_a_proxy_cannot_stand_down_a_sole_watch_it_did_not_register']),
     ('F24', 'the base_url path dropped from failover upstream requests (failover._Handler)', [(FAILOVER,
      "u.path.rstrip('/') + self.path",
      "self.path")],
@@ -214,7 +215,7 @@ MUTATIONS = [
     ('F28', 'the CRLF ending of a CLAUDE.md block not kept (claude_md.splice_block)', [(CLAUDE_MD,
      "cr = span[1] - 1 if text[span[1] - 1:span[1]] == '\\r' else span[1]",
      "cr = span[1]")],
-     [CRLF_BLOCK]),
+     [CRLF_BLOCK, 'tests/test_claude_md_bytes.py::test_upsert_keeps_the_crlf_ending_after_the_replaced_block']),
     ('F29', 'the encoded mirror graph read before the working graph (conventions._iter_project_graphs)', [(CONVENTIONS,
      "            d = (_load_graph(store.workfile(ppath, 'memory', 'graph.json')) if ppath else None) \\\n"
      "                or _load_graph(store.workfile(folder, 'memory', 'graph.json'))",
