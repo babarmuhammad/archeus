@@ -55,7 +55,6 @@ def test_f6_unknown_window_is_asked_again_on_the_next_report(monkeypatch):
     assert p['pressure'] == 0.5
 
 
-@pytest.mark.xfail(strict=True, reason="F7: a tool input with no command or path is stored whole")
 def test_f7_tool_line_without_command_or_path_names_keys_only():
     body = 'BODY_' + 'SECRET_TEXT'
     got = M.line_of({'type': 'tool', 'name': 'NotebookEdit',

@@ -84,8 +84,9 @@ def line_of(ev):
     t = ev.get('type', '?')
     if t == 'tool':
         what = ev.get('input')
-        what = what.get('command') or what.get('file_path') or what if isinstance(
-            what, dict) else what
+        if isinstance(what, dict):
+            # no command or path field: the key names, never the values (a file body rides in them)
+            what = what.get('command') or what.get('file_path') or ','.join(sorted(what))
         s = 'tool %s: %s' % (ev.get('name'), what)
     elif t in ('assistant', 'stderr', 'result'):
         s = '%s: %s' % (t, ev.get('text') or ev.get('summary') or '')
