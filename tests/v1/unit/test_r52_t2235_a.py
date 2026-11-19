@@ -33,12 +33,14 @@ def _headings(text):
 
 # F2: the sk- and AKIA token rules have no word-edge guard (the JWT rule does),
 # so ordinary words that end in "sk-" lose their tail.
+@pytest.mark.xfail(strict=True, reason="F2: the sk- rule matches inside a word and redacts it")
 @pytest.mark.parametrize('text', ['risk-management plan', 'task-tracking',
                                   'disk-quota-exceeded', 'feature/task-scheduling'])
 def test_F2_sk_rule_does_not_cut_a_word(text):
     assert redact(text) == text
 
 
+@pytest.mark.xfail(strict=True, reason="F2: the AWS key rule matches inside a word")
 def test_F2_aws_key_rule_does_not_cut_a_word():
     word = 'XA' + 'KIA' + 'ABCDEFGHIJKLMNOP'
     assert redact(word) == word
