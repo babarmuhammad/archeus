@@ -15,6 +15,7 @@ import os
 import re
 import json
 import math
+import tempfile
 import threading
 import time
 
@@ -247,21 +248,10 @@ def acquire_scan_lock(project_path):
     _read_scan_lock(project_path)       # reclaims a dead worker's lock, if any
     try:
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        return False                    # a live worker holds it
+        _write_lock_file(p, {'pid': os.getpid(), 'started': _iso(),
+                             'updated': time.time(), 'progress': ''}, exclusive=True)
     except Exception:
-        return False
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump({'pid': os.getpid(), 'started': _iso(),
-                       'updated': time.time(), 'progress': ''}, f)
-    except Exception:
-        try:
-            os.remove(p)                # never leave a lock we cannot describe
-        except OSError:
-            pass
-        return False
+        return False                    # a live worker holds it, or no write
     root = os.path.abspath(project_path)
     _scan_lock_roots.add(root)
     _scan_lock_owner[root] = threading.get_ident()
@@ -320,18 +310,35 @@ class scan_guard:
         return False
 
 
+def _write_lock_file(p, data, exclusive=False):
+    """Publish the lock file whole: JSON goes to a temp file first, then is linked
+    (exclusive: fails if a lock exists) or swapped in. A reader never sees a
+    truncated or half-written lock, which it would read as stale and remove."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+        if exclusive:
+            os.link(tmp, p)
+        else:
+            os.replace(tmp, p)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def _report_progress(text, project_path=None):
     """Update the scan-lock progress line — no-op unless this process holds a
     lock (foreground refresh/scan calls this too; it must stay silent there)."""
-    import time
     root = os.path.abspath(project_path) if project_path else _scan_lock_root
     if not root or root not in _scan_lock_roots:
         return
     p = _scan_lock_path(root)
     try:
-        with open(p, 'w', encoding='utf-8') as f:
-            json.dump({'pid': os.getpid(), 'started': _iso(),
-                       'updated': time.time(), 'progress': str(text)}, f)
+        _write_lock_file(p, {'pid': os.getpid(), 'started': _iso(),
+                             'updated': time.time(), 'progress': str(text)})
     except Exception:
         pass
 

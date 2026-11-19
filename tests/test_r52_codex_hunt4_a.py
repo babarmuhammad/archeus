@@ -77,8 +77,6 @@ def test_scan_guard_second_thread_does_not_run_concurrently(monkeypatch, tmp_pat
     assert state['max'] == 1
 
 
-@pytest.mark.xfail(strict=True, reason='_report_progress truncates the live lock in '
-                   'place; a reader in that window removes it as stale')
 def test_reader_inside_progress_write_keeps_live_lock(monkeypatch, tmp_path):
     proj = _proj(tmp_path)
     assert memory.acquire_scan_lock(proj) is True
@@ -98,9 +96,6 @@ def test_reader_inside_progress_write_keeps_live_lock(monkeypatch, tmp_path):
     memory.clear_scan_lock(proj)
 
 
-@pytest.mark.xfail(strict=True, reason='acquire_scan_lock creates the lock empty with '
-                   'O_EXCL and fills it later; a reader in that window finds a lock '
-                   'file it cannot parse and reports no live worker')
 def test_reader_never_sees_empty_lock_file(monkeypatch, tmp_path):
     proj = _proj(tmp_path)
     seen = {}
