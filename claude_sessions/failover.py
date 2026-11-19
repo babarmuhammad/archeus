@@ -283,7 +283,7 @@ class _Handler(BaseHTTPRequestHandler):
                else http.client.HTTPConnection)
         conn = cls(u.hostname, u.port, timeout=_CONNECT_TIMEOUT)
         try:
-            conn.request(self.command, self.path, body=body,
+            conn.request(self.command, u.path.rstrip('/') + self.path, body=body,
                          headers=self._fwd_headers(len(body or b''), prof))
             if conn.sock is not None:
                 conn.sock.settimeout(timeout)

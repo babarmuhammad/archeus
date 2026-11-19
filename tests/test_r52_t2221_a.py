@@ -34,7 +34,6 @@ class _RecordingConn:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason='F1: _open sends self.path and drops the base_url path prefix')
 def test_f1_upstream_path_prefix_is_kept_when_failover_forwards(monkeypatch):
     """A base_url of https://gw.example.com/anthropic must send the request to
     /anthropic/v1/messages, not /v1/messages."""
