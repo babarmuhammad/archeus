@@ -34,10 +34,6 @@ def test_routed_sync_strips_model_from_a_bom_agent(monkeypatch, tmp_path):
     assert 'model:' not in copied
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='apply_descriptions_dir replaces only the description line of a '
-                          'block scalar, so its indented continuation lines survive and '
-                          'join the new description on the next YAML read')
 def test_description_rewrite_drops_a_block_scalar_continuation(tmp_path):
     d = tmp_path / 'agents'
     d.mkdir()
