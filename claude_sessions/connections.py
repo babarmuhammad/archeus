@@ -1042,14 +1042,16 @@ def render_html(graph, memory=None, default_view='code'):
     if not memory:
         default_view = 'code'
     title = _htmlmod.escape(graph['meta'].get('project_name', 'project'))
-    return (_HTML_TEMPLATE
-            .replace('__GRAPH_JSON__', payload)
-            .replace('__MEMORY_JSON__', mem_payload)
-            .replace('__DEFAULT_VIEW__', json.dumps(default_view))
-            .replace('__COLORS_JSON__', json.dumps(TYPE_COLORS))
-            .replace('__CLUSTER_JSON__', json.dumps(_cluster_payload()))
-            .replace('__AUTOEXP__', str(AUTO_EXPAND_NODES))
-            .replace('__TITLE__', title))
+    subs = {'__GRAPH_JSON__': payload,
+            '__MEMORY_JSON__': mem_payload,
+            '__DEFAULT_VIEW__': json.dumps(default_view),
+            '__COLORS_JSON__': json.dumps(TYPE_COLORS),
+            '__CLUSTER_JSON__': json.dumps(_cluster_payload()),
+            '__AUTOEXP__': str(AUTO_EXPAND_NODES),
+            '__TITLE__': title}
+    # one pass, so a value that holds a placeholder name (a file or node called
+    # __TITLE__) is never rescanned and rewritten inside the graph payload
+    return re.sub('|'.join(map(re.escape, subs)), lambda m: subs[m.group(0)], _HTML_TEMPLATE)
 
 
 def _cluster_payload():

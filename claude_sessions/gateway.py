@@ -82,6 +82,9 @@ def _marker_path():
 #: refuse, and refusing here means nobody can later "generalize" this module into
 #: that without deleting a line that says why.
 _FORBIDDEN_HOSTS = ('anthropic.com', 'claude.ai')
+# the IDNA codec reads these as label separators, so a host spelled with them
+# resolves to the forbidden name while the plain-string check misses it
+_FULL_STOPS = {ord(c): '.' for c in '。．｡'}
 
 _warned = set()
 _print_lock = threading.Lock()
@@ -101,7 +104,7 @@ def target_error(url):
     if not isinstance(url, str):
         return 'no gateway target configured'
     try:
-        host = (urllib.parse.urlsplit(url).hostname or '').lower()
+        host = (urllib.parse.urlsplit(url).hostname or '').lower().translate(_FULL_STOPS)
     except ValueError:
         return 'gateway target is not a valid URL'
     if host.endswith('.'):
@@ -465,6 +468,7 @@ def make_server(port=0):
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    timeout = 30            # a client that stalls mid-request must not hold its thread
 
     def log_message(self, *a):
         pass
