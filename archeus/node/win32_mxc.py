@@ -203,9 +203,7 @@ class Win32Api:
             self._call('SetNamedPipeHandleState', parent, c.byref(mode), None, None)
             return parent, child
         except BaseException:
-            for handle in (read.value, write.value):
-                if handle:
-                    self.close_handle(handle)
+            self._close_all(handle for handle in (read.value, write.value) if handle)
             raise
 
     def attribute_list(self, handles: tuple) -> object:
@@ -247,9 +245,7 @@ class Win32Api:
             self._call('CreateProcessW', application, command, None, None, True,
                        flags, environment, cwd, c.byref(startup), c.byref(info))
         except BaseException:
-            for handle in (info.thread, info.process):
-                if handle:
-                    self.close_handle(handle)
+            self._close_all(handle for handle in (info.thread, info.process) if handle)
             raise
         return info.process, info.thread, info.pid
 
