@@ -312,6 +312,9 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
 
         for sk in (m['skills'] if 'skills' in want else []):
             from . import skills as skills_mod
+            if sk not in u_skills:
+                step(name, 'skills', '%s (source no longer exists)' % sk, False)
+                continue
             root = skills_mod.personal_dir(cfgdir)
             if os.path.lexists(os.path.join(root, sk)):
                 step(name, 'skills', '%s (already exists, left as is)' % sk, False)

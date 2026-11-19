@@ -90,7 +90,6 @@ def test_a_malformed_hooks_block_does_not_drop_the_statusline(world, tmp_path):
     assert ('work', 'statusline') in [(n, k) for n, k, _, _ in done]
 
 
-@pytest.mark.xfail(strict=True, reason="F9B: a skill gone before apply raises KeyError from u_skills[sk]")
 def test_a_skill_gone_before_apply_is_reported_not_raised(world, tmp_path):
     (work,) = _dirs(tmp_path, 'work')
     world['accounts'] = [('work', work)]
