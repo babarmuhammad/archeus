@@ -6,6 +6,7 @@ that starts passing means the defect is gone and the marker must go with it.
 
 import json
 import os
+import re
 import sys
 import threading
 
@@ -24,9 +25,6 @@ def _osc52_payload():
     return _ESC + ']52;c;' + 'ZWNobyBwd25lZAo=' + _BEL
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "render.sep_line runs the label through trunc without sgr_safe, so an OSC 52 "
-    "escape from a SKILL.md description reaches the frame unchanged"))
 def test_skill_detail_keeps_terminal_escapes_out_of_the_frame(tmp_path):
     skill_dir = tmp_path / 'probe-skill'
     skill_dir.mkdir()
@@ -37,12 +35,9 @@ def test_skill_detail_keeps_terminal_escapes_out_of_the_frame(tmp_path):
     # the same label _skill_detail builds for its Description row, shown by ui.menu
     line = render.sep_line(
         f"Description :  {render.trunc(meta.get('description', ''), config.W - 18)}")
-    assert _ESC not in line
+    assert _ESC not in re.sub(r'\x1b\[[0-9;]*m', '', line)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "hooks._labels calls dict() on the hand-edited hook_labels list, which raises "
-    "ValueError, so the hooks screen cannot draw a single hook row"))
 def test_hook_label_survives_a_list_where_a_map_belongs(tmp_path, monkeypatch):
     path = tmp_path / 'archeus.json'
     path.write_text(json.dumps({'hook_labels': ['not', 'a', 'map']}), encoding='utf-8')

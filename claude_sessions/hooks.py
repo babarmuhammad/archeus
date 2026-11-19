@@ -884,8 +884,14 @@ def _label_key(event, cmds):
     return '%s\x00%s' % (event or '', '\x00'.join(cmds or ()))
 
 
+def _label_map(s):
+    """hook_labels from settings as a dict; a hand-edited list or string is no map."""
+    raw = s.get('hook_labels')
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 def _labels():
-    return dict(_c.load_settings().get('hook_labels') or {})
+    return _label_map(_c.load_settings())
 
 
 def label_of(event, cmds):
@@ -898,7 +904,7 @@ def set_label(event, cmds, name=None, cat=None):
     """Name and/or file one hook. Either field empty clears it; a row with
     nothing left in it is dropped rather than kept as an empty dict."""
     s = _c.load_settings()
-    labels = dict(s.get('hook_labels') or {})
+    labels = _label_map(s)
     k = _label_key(event, cmds)
     row = dict(labels.get(k) or {})
     if name is not None:
@@ -928,7 +934,7 @@ def rekey_label(event, old_cmds, new_cmds):
     if not row:
         return False
     s = _c.load_settings()
-    labels = dict(s.get('hook_labels') or {})
+    labels = _label_map(s)
     labels.pop(_label_key(event, old_cmds), None)
     labels[_label_key(event, new_cmds)] = row
     s['hook_labels'] = labels
