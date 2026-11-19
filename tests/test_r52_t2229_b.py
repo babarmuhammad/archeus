@@ -1,4 +1,4 @@
-"""R52 T-2229 probes for Qwen findings F8-F12 (checkpoints, settings writers,
+﻿"""R52 T-2229 probes for Qwen findings F8-F12 (checkpoints, settings writers,
 lessons, harnesses, repos).
 
 Each strict xfail fails for the reason in its marker. When its fix lands the
@@ -125,9 +125,6 @@ def test_approval_made_during_a_scan_survives_the_scans_next_save(monkeypatch, t
     assert after['lesson:s0:0'] == 'approved'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F11: .git/HEAD is read as utf-8, so a byte order mark makes head_branch return '' "
-    "and the repository shows as detached"))
 def test_head_branch_survives_a_byte_order_mark(tmp_path):
     from claude_sessions import repos
     repo = tmp_path / 'repo'
@@ -136,9 +133,6 @@ def test_head_branch_survives_a_byte_order_mark(tmp_path):
     assert repos.head_branch(str(repo)) == 'main'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F11: a .git file read as utf-8 keeps its byte order mark, so 'gitdir:' is not "
-    "recognised and the linked worktree is not classified"))
 def test_gitfile_with_byte_order_mark_resolves_its_gitdir(tmp_path):
     from claude_sessions import repos
     wt = tmp_path / 'wt'
@@ -148,9 +142,6 @@ def test_gitfile_with_byte_order_mark_resolves_its_gitdir(tmp_path):
         str(tmp_path / 'main' / '.git' / 'worktrees' / 'wt'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F11: versions._clone_head reads .git/HEAD as utf-8, so a byte order mark is returned "
-    "as part of the 12-character version string"))
 def test_clone_head_survives_a_byte_order_mark(tmp_path):
     from claude_sessions import versions
     root = tmp_path / 'mkt'

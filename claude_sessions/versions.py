@@ -694,7 +694,7 @@ def _clone_head(root):
     if not root:
         return ''
     try:
-        head = open(os.path.join(root, '.git', 'HEAD'), encoding='utf-8').read().strip()
+        head = open(os.path.join(root, '.git', 'HEAD'), encoding='utf-8-sig').read().strip()
     except OSError:
         return ''
     if not head.startswith('ref:'):
