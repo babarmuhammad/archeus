@@ -215,7 +215,7 @@ def _rotation_menu():
             if not math.isfinite(t):
                 flash('Not a number', ok=False, secs=1.4)
                 continue
-            s['rotate_threshold'] = t
+            s['rotate_threshold'] = min(100.0, max(50.0, t))
             if not save_settings(s):
                 flash("Could not save settings", ok=False, secs=2)
         elif sel.startswith('acct:'):
@@ -403,7 +403,7 @@ def _env_for(d, hid=None):
     from . import harnesses
     resolved = _resolved(d) if hid in (None, harnesses.DEFAULT) else (
         d or harnesses.home_dir(hid))
-    return _c.account_env(resolved)
+    return _c.account_env(resolved, hid)
 
 
 def _login(d, hid=None):

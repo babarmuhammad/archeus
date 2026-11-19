@@ -1,4 +1,4 @@
-"""T-2221 review probes (Qwen hypotheses F1-F9), strict xfail: each states the
+"""T-2221 review probes (Qwen hypotheses F1-F9), strict xfail where the finding is open: each states the
 correct behaviour and fails today for the reason in its docstring. Remove the
 marker when the matching fix lands."""
 
@@ -85,7 +85,6 @@ def test_f2_key_refusal_from_one_candidate_is_not_a_model_verdict(monkeypatch):
     assert ('a', False) not in learned
 
 
-@pytest.mark.xfail(strict=True, reason='F3: _env_for drops the harness, so a Codex home gets CLAUDE_CONFIG_DIR')
 def test_f3_login_into_a_codex_home_exports_codex_home(tmp_path):
     home = str(tmp_path / 'codex-work')
     env = accounts._env_for(home, 'codex')
@@ -98,7 +97,6 @@ def test_f4_request_handler_has_a_read_timeout():
     assert failover._Handler.timeout is not None
 
 
-@pytest.mark.xfail(strict=True, reason='F5: a 204 relayed with an upstream Content-Length promises a body that never comes')
 def test_f5_a_204_is_relayed_without_content_length(monkeypatch):
     sent = []
     h = _handler()
@@ -130,13 +128,11 @@ def test_f5_a_204_is_relayed_without_content_length(monkeypatch):
     assert 'Content-Length' not in [k for k, _v in sent]
 
 
-@pytest.mark.xfail(strict=True, reason='F6: the allocator skips a non-numeric port that the readers still bind at PROFILE_PORT_BASE')
 def test_f6_allocator_reserves_the_port_a_profile_really_binds():
     base = config.PROFILE_PORT_BASE
     assert config.free_profile_port({'providers': [{'id': 'a', 'port': 'abc'}]}) != base
 
 
-@pytest.mark.xfail(strict=True, reason='F7: display_name from the usage response reaches the terminal uncleaned')
 def test_f7_limit_labels_from_the_usage_response_carry_no_escapes():
     data = {'limits': [{'kind': 'weekly_scoped', 'percent': 5,
                         'scope': {'model': {'display_name': '\x1b]0;owned\x07Fable'}}}]}
@@ -144,7 +140,6 @@ def test_f7_limit_labels_from_the_usage_response_carry_no_escapes():
     assert labels and all('\x1b' not in lbl and '\x07' not in lbl for lbl in labels)
 
 
-@pytest.mark.xfail(strict=True, reason='F8: the budget gates only the start of a candidate, so its timeout is not clamped to what is left')
 def test_f8_each_candidate_timeout_fits_the_remaining_budget(monkeypatch):
     granted = []
     monkeypatch.setattr(failover, '_TOTAL_BUDGET', 5)
@@ -163,7 +158,6 @@ def test_f8_each_candidate_timeout_fits_the_remaining_budget(monkeypatch):
     assert granted and max(granted) <= failover._TOTAL_BUDGET
 
 
-@pytest.mark.xfail(strict=True, reason='F9: the rotation prompt says 50-100 but a typed -5 is saved as-is')
 def test_f9_threshold_typed_out_of_range_is_saved_clamped(monkeypatch):
     saved = []
     monkeypatch.setattr(rotate, 'state', lambda: {'mode': 'ask', 'threshold': 98.0,
