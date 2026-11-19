@@ -11,6 +11,18 @@ from archeus.harnesses.calls import is_cost
 from archeus.harnesses.claude_code.adapter import normalise
 
 
+def test_a_child_cost_too_large_for_a_float_is_dropped_not_raised():
+    out = normalise({'type': 'result', 'result': 'done', 'is_error': False,
+                     'total_cost_usd': 10 ** 400, 'usage': {'input_tokens': 3}})
+    result = [e for e in out if e['type'] == 'result'][0]
+    assert 'total_cost_usd' not in result['usage']
+    assert result['usage'].get('input_tokens') == 3
+
+
+def test_is_cost_refuses_an_int_past_float_range():
+    assert is_cost(10 ** 400) is False
+
+
 @pytest.mark.xfail(strict=True, reason='manager.py:609 _tail moves p offset to the whole batch end before '
                    'the batch is read; a pressure hand-off persists that offset while the later model '
                    'event is still unprocessed, so a crash there skips it on adoption')
