@@ -8,8 +8,6 @@ says an empty filter means everything.
 
 from types import SimpleNamespace
 
-import pytest
-
 from archeus.api import sse
 
 
@@ -19,8 +17,6 @@ def _event(type_='run.started', project='p1'):
                            workspace='w1', project=project)
 
 
-@pytest.mark.xfail(strict=True, reason='a blank project query value narrows the stream to '
-                   'project-less events; sse.narrowing treats an empty string as a project id')
 def test_blank_project_filter_keeps_every_project():
     keep = sse.narrowing(projects=[''])
     assert keep(_event(project='p1'))

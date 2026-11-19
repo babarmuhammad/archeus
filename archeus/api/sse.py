@@ -62,7 +62,7 @@ def narrowing(projects=(), types=()):
     """The subscription filter (p15-design-gate §11): keep an event of one of
     *projects* (or of no project) whose type starts with one of *types*. Empty
     means everything. It can only remove what the unfiltered stream carries."""
-    projects, types = frozenset(projects), tuple(types)
+    projects, types = frozenset(p for p in projects if p), tuple(types)
 
     def keep(e):
         return ((not projects or e.project is None or e.project in projects)
