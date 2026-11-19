@@ -49,13 +49,9 @@ def git(monkeypatch):
 
     def run(args, **kw):
         fake.calls.append(list(args))
-        raw = fake.out
-        if kw.get('encoding'):
-            raw = raw.decode(kw['encoding'], kw.get('errors') or 'strict')
-        return _Done(raw)
+        return _Done(fake.out.decode('utf-8', 'ignore'))
 
-    monkeypatch.setattr(proc, 'which', lambda name, avoid=None: name)
-    monkeypatch.setattr(proc.subprocess, 'run', run)
+    monkeypatch.setattr(proc, 'run', run)
     return fake
 
 
