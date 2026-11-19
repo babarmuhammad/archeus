@@ -41,9 +41,6 @@ def test_memory_frame_with_cost_past_float_range_renders(monkeypatch):
         memhub.hub_screen('p', 'f', 'name')
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/workspace.py _is_count: sessions_at_gen read from the manifest is an int "
-    "past float range; math.isfinite raises"))
 def test_is_count_refuses_an_int_past_float_range():
     assert workspace._is_count(BIG) is False
 
