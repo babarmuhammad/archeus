@@ -72,7 +72,6 @@ def db():
     d.close()
 
 
-@pytest.mark.xfail(strict=True, reason="F12: the workdir OSError goes into the call record without redact or home scrub")
 def test_F12_workdir_error_keeps_the_home_path_out_of_the_call_record(db):
     caller = FakeCaller('pi', replies=_OK)
 

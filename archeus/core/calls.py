@@ -25,6 +25,7 @@ from collections import namedtuple
 
 from ..harnesses.fake import is_fake_caller
 from ..infra.paths import stop_sentinel
+from .homes import scrub_shape
 from .redact import redact
 from .routing import router as R
 from .routing.usage import NoUsageFeed
@@ -129,7 +130,7 @@ class OwnCalls:
             try:
                 workdir = workdir(rd)
             except OSError as e:
-                why = 'no working directory for the call: %s' % e
+                why = 'no working directory for the call: %s' % redact(scrub_shape(str(e)))
                 self._end(rd, 'failed', spawned=False, reason=why)
                 return Called(rd, 'failed', None, None, why, 0, None)
         spec = base.CallSpec(route_decision_id=rd, purpose=purpose, prompt=prompt,
