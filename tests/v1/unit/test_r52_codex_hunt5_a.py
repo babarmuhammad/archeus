@@ -26,8 +26,6 @@ def r(db):
     return Rig(db)
 
 
-@pytest.mark.xfail(strict=True, reason='executions.py:365 refuse() re-ledgers a paused '
-                   'execution whose usage record_end already wrote (double count)')
 def test_a_paused_execution_that_reported_usage_and_is_stopped_consumes_it_once(r):
     r.account('A')
     mid = r.ready()
