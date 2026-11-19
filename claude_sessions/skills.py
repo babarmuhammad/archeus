@@ -40,6 +40,7 @@ Mirrors agents.py so the two managers feel identical.
 import os
 import re
 import shutil
+import tempfile
 
 from .config import W, get_claude_exe, open_in_editor
 from .ui import (menu, text_input, flash, pause, confirm, multiselect,
@@ -405,14 +406,24 @@ def install_skill(src_dir, dest_root):
     # the rmtree below would delete the source itself (install_personal of a personal skill)
     if os.path.normcase(os.path.realpath(src_dir)) == os.path.normcase(os.path.realpath(dest)):
         return dest
+    staged = None
+    if os.path.lexists(dest) and not os.path.isdir(dest):
+        return ''
     try:
         os.makedirs(dest_root, exist_ok=True)
+        # copied beside the target first: a copy that fails part-way must not
+        # cost the copy that was already installed
+        staged = tempfile.mkdtemp(dir=dest_root, prefix='.' + name + '-')
+        shutil.copytree(src_dir, os.path.join(staged, name))
         if os.path.isdir(dest):
             shutil.rmtree(dest)
-        shutil.copytree(src_dir, dest)
+        os.replace(os.path.join(staged, name), dest)
         return dest
     except Exception:
         return ''
+    finally:
+        if staged:
+            shutil.rmtree(staged, ignore_errors=True)
 
 
 def delete_skill(skill_dir):
