@@ -325,8 +325,10 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
         if 'claude_md' in want and m['claude_md'] and union_md:
             target = _c.global_claude_md_for(cfgdir)
             if os.path.exists(target):
-                step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
-                continue
+                cur = _md_text(target, 'utf-8-sig')
+                if cur is None or cur.strip():
+                    step(name, 'claude_md', '%s (already exists, left as is)' % os.path.basename(union_md), False)
+                    continue
             try:
                 with open(union_md, encoding='utf-8', newline='') as f:
                     text = f.read()

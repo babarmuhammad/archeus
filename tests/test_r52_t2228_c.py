@@ -98,7 +98,6 @@ def test_a_skill_gone_before_apply_is_reported_not_raised(world, tmp_path):
     assert ('work', 'skills', 'ghost (source no longer exists)', False) in done
 
 
-@pytest.mark.xfail(strict=True, reason="F9C: a blank CLAUDE.md counts as missing but is never overwritten")
 def test_a_blank_claude_md_is_overwritten_by_the_union_copy(world, tmp_path):
     acct, src = _dirs(tmp_path, 'acct', 'src')
     with open(os.path.join(acct, 'CLAUDE.md'), 'w', encoding='utf-8') as f:
