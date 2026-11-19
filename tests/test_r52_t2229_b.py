@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from claude_sessions import checkpoints as c, lessons
+from claude_sessions import checkpoints as c, config as _c, harnesses as h, lessons
 
 SID = 'sess-1'
 EDITED = '/work/a.txt'
@@ -63,3 +63,30 @@ def test_zero_ttl_keeps_lesson_used_last_session(tmp_path):
     mem = _lesson_mem(last_used=4)
     removed = lessons.apply_decay(mem, settings={'memory_lessons_ttl': 0})
     assert removed == 0
+
+
+def _launch_keys(monkeypatch, settings):
+    monkeypatch.setattr(h, 'exe', lambda hid=None: None)
+    monkeypatch.setattr(_c, 'load_settings', lambda: settings)
+    return [r['key'] for r in h.launch_targets()]
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F7: providers_disabled written as a bare string is iterated character by character, "
+    "so the disabled provider stays in launch_targets"))
+def test_string_providers_disabled_hides_the_provider(monkeypatch):
+    keys = _launch_keys(monkeypatch, {
+        'providers': [{'id': 'ollama', 'name': 'Ollama'}],
+        'providers_disabled': 'ollama',
+    })
+    assert 'provider:ollama' not in keys
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "F7: a non-dict entry in providers raises AttributeError in launch_targets, "
+    "so the whole launch picker fails"))
+def test_non_dict_provider_entry_does_not_break_the_picker(monkeypatch):
+    keys = _launch_keys(monkeypatch, {
+        'providers': ['junk', {'id': 'p1', 'name': 'A'}],
+    })
+    assert keys == ['claude', 'provider:p1']
