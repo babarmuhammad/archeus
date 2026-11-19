@@ -10,11 +10,11 @@ const world = readFileSync(new URL('../src/surfaces/World.tsx', import.meta.url)
 const control = readFileSync(new URL('../src/surfaces/Control.tsx', import.meta.url), 'utf8');
 const simulate = control.slice(control.indexOf('function Simulate()'), control.indexOf('\n}', control.indexOf('function Simulate()')));
 
-test('Forget is keyed by its item, so a preview never carries to another item', { todo: 'World.tsx:286 renders <Forget id={k.id} /> with no key: the preview of one item is reused for the next' }, () => {
+test('Forget is keyed by its item, so a preview never carries to another item', () => {
   assert.match(world, /<Forget key=\{k\.id\} id=\{k\.id\} \/>/);
 });
 
-test('Simulate drops its verdict when the action class or target is edited', { todo: 'Control.tsx Simulate keeps the last verdict after the class or target changes' }, () => {
+test('Simulate drops its verdict when the action class or target is edited', () => {
   assert.match(simulate, /setCls\(e\.target\.value\);\s*setGot\(null\);/);
   assert.match(simulate, /setTarget\(e\.target\.value\);\s*setGot\(null\);/);
 });
