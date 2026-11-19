@@ -140,6 +140,7 @@ def _reap_locked():
         if j['status'] in ('running', 'awaiting') \
                 and now - max(j['started'], j.get('beat') or 0) > _STUCK_AFTER:
             j['status'] = 'error'
+            j['ended'] = now
             j['error'] = j.get('error') or 'abandoned after %dh' % (_STUCK_AFTER // 3600)
     terminal = [j for j in _JOBS.values() if j['status'] not in ('running', 'awaiting')]
     if len(terminal) > _KEEP_TERMINAL:
