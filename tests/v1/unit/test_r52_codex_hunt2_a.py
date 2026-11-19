@@ -35,9 +35,6 @@ def test_a_changed_constraint_set_at_the_same_revision_is_reassessed_without_a_r
     assert out['changed'] is True
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason=(
-    "cli/main.py automation list reads x['trigger']['type'], which a schedule trigger "
-    "{'kind': 'schedule', 'every': '15m'} does not have (matcher.py _schedule)"))
 def test_a_schedule_trigger_lists_as_a_row(monkeypatch, capsys):
     monkeypatch.setattr(main, '_running', lambda: {'port': 9})
     answer = {'automations': [{'id': 'au1', 'state': 'ON', 'name': 'nightly',
