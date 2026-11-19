@@ -77,8 +77,6 @@ def test_f2_a_damaged_channel_line_does_not_stop_a_live_core(tmp_path):
     assert ('terminate', CORE_PID, CORE_TIME) not in env.events
 
 
-@pytest.mark.xfail(strict=True, reason='F2: a deadline of 0 raises out of _register, is caught '
-                   'as a channel fault and terminates a live Core')
 def test_f2_a_bad_deadline_does_not_stop_a_live_core(tmp_path):
     env = _host(tmp_path, deadline_s=0)
     _register(env)
