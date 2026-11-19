@@ -110,9 +110,6 @@ console.log(JSON.stringify({q, compiles, err}));
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    "app.js qs() leaves an apostrophe unencoded, so the Graph tab onclick "
-    "for a project path containing ' is a JS syntax error"))
 def test_graph_tab_onclick_compiles_for_apostrophe_in_path():
     app = open(os.path.join(WEB, 'app.js'), encoding='utf-8').read()
     script = ('const vm = require("vm");\n'

@@ -175,7 +175,9 @@ function acctColor(name){
   if(i<0||i>=ACCT_RAMP.length)return 'var(--dim)';
   return `hsl(${ACCT_RAMP[i][0]} 80% ${ACCT_RAMP[i][1]}%)`;
 }
-function qs(o){return Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');}
+/* encodeURIComponent leaves ' alone, and qs() output is spliced into an onclick
+   as a single-quoted JS string (the Graph tab), where a raw ' ends the literal. */
+function qs(o){return Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v).replace(/'/g,'%27')).join('&');}
 
 /* ── inline SVG icons (Google Material Icons path data, 24×24) ── */
 const ICONS={
