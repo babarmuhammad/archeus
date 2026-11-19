@@ -807,6 +807,9 @@ def test_job_plan_make_forwards_account(monkeypatch, tmp_path):
     from claude_sessions import config as config_mod2, gui_api
     monkeypatch.setattr(config_mod2, 'get_claude_exe', lambda: r'C:\fake.exe')
     other_acct = str(tmp_path / 'other-account')
+    from claude_sessions import gui_api as _ga, harnesses as _h
+    _homes = _h._homes
+    monkeypatch.setattr(_h, '_homes', lambda: list(_homes()) + [('claude', other_acct)])
     captured = {}
     def fake_run_cancellable(args, **kw):
         captured['env'] = kw.get('env')
@@ -832,6 +835,9 @@ def test_job_plan_launch_forwards_account(monkeypatch, tmp_path):
     from claude_sessions import plan_execute, config as config_mod2
     monkeypatch.setattr(config_mod2, 'get_claude_exe', lambda: r'C:\fake.exe')
     other_acct = str(tmp_path / 'other-account')
+    from claude_sessions import gui_api as _ga, harnesses as _h
+    _homes = _h._homes
+    monkeypatch.setattr(_h, '_homes', lambda: list(_homes()) + [('claude', other_acct)])
     captured = {}
     import subprocess
     monkeypatch.setattr(subprocess, 'Popen',
