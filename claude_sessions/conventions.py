@@ -74,13 +74,17 @@ def _iter_project_graphs():
             continue
         for enc in names:
             folder = os.path.join(root, enc)
-            d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))
+            ppath = paths.get(enc) or _actual(enc, folder)
+            # the working copy first, as load_memory reads it: the mirror can be
+            # behind it, and a write of a stale mirror reverts the live graph
+            d = (_load_graph(store.workfile(ppath, 'memory', 'graph.json')) if ppath else None) \
+                or _load_graph(store.workfile(folder, 'memory', 'graph.json'))
             if d and enc not in seen:
                 seen.add(enc)
                 # the working-dir path matters for WRITES: save_memory mirrors
                 # to both, and pinning only the encoded copy leaves the working
                 # one (which load_memory reads first) to win the next read
-                yield enc, d, paths.get(enc) or _actual(enc, folder), folder
+                yield enc, d, ppath, folder
     # working-directory copies, for projects whose mirror was never written
     for enc, ppath in paths.items():
         if enc in seen or not ppath:

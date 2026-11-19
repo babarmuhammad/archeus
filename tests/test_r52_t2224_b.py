@@ -30,7 +30,6 @@ def _read_graph(folder):
         return json.load(f)
 
 
-@pytest.mark.xfail(strict=True, reason='pin_convention reads the stale encoded mirror and saves it over the live working graph')
 def test_pin_convention_does_not_revert_the_live_working_graph(tmp_path, monkeypatch):
     cfg = tmp_path / 'cfg'
     mirror = cfg / 'projects' / ENC
