@@ -23,8 +23,9 @@ has locked is a normal Tuesday, not an error worth showing.
 import glob
 import math
 import os
+import re
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from . import paths as _paths
 from . import transcripts as _t
@@ -42,12 +43,18 @@ _COLS = ('id', 'rollout_path', 'cwd', 'preview', 'first_user_message',
          'created_at_ms')
 
 
+def _state_version(path):
+    m = re.search(r'state_(\d+)\.sqlite\Z', path)
+    return int(m.group(1)) if m else -1
+
+
 def db_path(home):
-    """The newest state database under *home*, or ''."""
+    """The newest state database under *home*, or ''. The version is the number
+    in the name: as text, state_10 sorts before state_5."""
     if not home:
         return ''
-    got = sorted(glob.glob(os.path.join(home, 'state_*.sqlite')))
-    return got[-1] if got else ''
+    got = glob.glob(os.path.join(home, 'state_*.sqlite'))
+    return max(got, key=_state_version) if got else ''
 
 
 def _rows(home, where='', args=()):
@@ -58,7 +65,9 @@ def _rows(home, where='', args=()):
     if not p:
         return []
     try:
-        con = sqlite3.connect('file:%s?mode=ro' % p.replace(os.sep, '/'),
+        # quoted: sqlite parses the URI, so a '#', '?' or '%' in the home path
+        # would otherwise truncate it or fail to decode
+        con = sqlite3.connect('file:%s?mode=ro' % quote(p.replace(os.sep, '/'), safe='/:'),
                               uri=True, timeout=_TIMEOUT)
         try:
             cur = con.execute(

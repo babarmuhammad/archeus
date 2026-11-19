@@ -316,6 +316,8 @@ def format_age(mtime):
 # ── persistence helpers ──────────────────────────────────────
 
 def load_name(proj_folder, sid):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', str(sid)):
+        return ''
     try:
         with open(os.path.join(proj_folder, f"{sid}.name"), 'r', encoding='utf-8') as f:
             return f.read().strip()
