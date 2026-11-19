@@ -160,7 +160,7 @@ def _worktree(project_id, mission_id, leaf):
         _no_links(root, os.path.join(root, project_id), os.path.join(root, project_id, mission_id))
         _plain_dir(legacy)              # a link planted there would be returned as the worktree
         return legacy
-    except OSError:
+    except (FileNotFoundError, NotPlainDir):
         pass
     ulid = os.path.join(root, mission_id.split('_', 1)[-1])
     _no_links(root, ulid)               # a link above the leaf would send the worktree elsewhere
@@ -284,11 +284,15 @@ def call_dir(route_decision_id):
     return os.path.join(run_dir(), 'calls', route_decision_id)
 
 
+class NotPlainDir(OSError):
+    """A link, junction or file where a plain directory belongs."""
+
+
 def _plain_dir(path):
     st = os.lstat(path)
     if (getattr(st, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
             or not stat.S_ISDIR(st.st_mode)):
-        raise OSError('not a plain directory (a link, junction or file): %s' % path)
+        raise NotPlainDir('not a plain directory (a link, junction or file): %s' % path)
 
 
 def fresh_call_dir(route_decision_id):

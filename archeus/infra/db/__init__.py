@@ -86,9 +86,13 @@ class Database:
         # readers first: they open the file mode=ro and cannot checkpoint, so the writer
         # must be the last connection to close for the WAL to fold into the database
         self._closed = True
-        while True:
-            try:
-                self._idle.get_nowait().close()
-            except queue.Empty:
-                break
-        self.writer.close(drain=drain)
+        try:
+            while True:
+                try:
+                    conn = self._idle.get_nowait()
+                except queue.Empty:
+                    break
+                with contextlib.suppress(Exception):
+                    conn.close()
+        finally:
+            self.writer.close(drain=drain)
