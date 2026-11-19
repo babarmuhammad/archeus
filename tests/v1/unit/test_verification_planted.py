@@ -176,6 +176,17 @@ def _bare_git_calls(monkeypatch, ws):
     os.makedirs(os.path.join(w, '.git'), exist_ok=True)
     open(os.path.join(w, '.git', 'config'), 'w').close()
 
+    class _Recorded:
+        # proc.run (the bare-name helpers: git_branch, end_state) starts its child with Popen
+        pid, returncode = 0, 0
+
+        def __init__(self, argv, *, cwd=None, **kw):
+            calls.append(SimpleNamespace(argv=list(argv), cwd=cwd))
+
+        def communicate(self, stdin=None):
+            return 'a' * 40 + '\n', ''
+    monkeypatch.setattr(local.proc.subprocess, 'Popen', _Recorded)
+
     def run(argv, *, cwd=None, **kw):
         # the guarded runner reads bytes and probes `git version` itself; proc.run reads text
         text = bool(kw.get('text'))

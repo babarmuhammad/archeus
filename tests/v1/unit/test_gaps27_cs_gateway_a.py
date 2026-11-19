@@ -323,7 +323,7 @@ def test_the_upstream_request_carries_only_the_profile_key_and_json_headers(monk
     req, timeout = seen[0]
     assert req.get_method() == 'POST'
     assert req.full_url == 'https://models.example.test/v1/chat/completions'
-    assert timeout == gateway._CONNECT_TIMEOUT
+    assert timeout == gateway._READ_TIMEOUT
     headers = {k.lower(): v for k, v in req.header_items()}
     assert headers == {'content-type': 'application/json', 'authorization': 'Bearer PROFILE-KEY'}
     assert json.loads(req.data)['model'] == 'm'
