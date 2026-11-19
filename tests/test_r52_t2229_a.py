@@ -78,7 +78,6 @@ def test_f3_pin_a_proper_fraction_still_auto_approves(monkeypatch, tmp_path):
 
 # F4 (REAL): the redaction test runs on the lowercased word, and the AWS key
 # pattern is upper-case only, so the lowercased key is counted and written.
-@pytest.mark.xfail(strict=True, reason='F4: redact() is tested after lower(); an upper-case AKIA key passes as akia... and becomes an allowlist candidate')
 def test_f4_upper_case_key_used_as_a_command_word_is_not_counted(tmp_path):
     key = 'AKIA' + 'IOSFODNN7EXAMPLE'
     proj = tmp_path / 'proj'

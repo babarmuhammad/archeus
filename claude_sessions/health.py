@@ -254,10 +254,12 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
                     inp = block.get('input')
                     cmd = inp.get('command') if isinstance(inp, dict) else None
                     words = cmd.split() if isinstance(cmd, str) else []
-                    word = words[0].lower() if words else ''
-                    # a token run as a command (`sk-...`) passes the character test
-                    if word and re.fullmatch(r'[a-z0-9_.-]+', word) and redact(word) == word:
-                        counts[word] += 1
+                    word = words[0] if words else ''
+                    # a token run as a command (`sk-...`) passes the character test;
+                    # redact the case as typed, since AKIA-style keys match upper case only
+                    if (word and re.fullmatch(r'[A-Za-z0-9_.-]+', word)
+                            and redact(word) == word and redact(word.lower()) == word.lower()):
+                        counts[word.lower()] += 1
     return [(w, c) for w, c in counts.most_common() if c >= min_count][:top_k]
 
 
