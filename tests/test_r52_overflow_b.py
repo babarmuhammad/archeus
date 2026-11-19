@@ -63,8 +63,5 @@ def test_codex_used_percent_past_float_range_is_no_window():
     assert codex._rl_window({'used_percent': BIG}) is None
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/ui.py _usd_cap: float() of headless_budget_usd past float range from "
-    "settings.json raises OverflowError, not caught"))
 def test_usd_cap_past_float_range_is_no_cap():
     assert ui._usd_cap(BIG) is None
