@@ -54,6 +54,8 @@ function iRgba(hex, a) {
   return `rgba(${INST.rgb(hex)},${a})`;
 }
 function iClamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+/* keys are 'acct:' + a login name the user typed, so one can hold a quote */
+function iAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 /* The event palette is authored ONCE, in Python, for the standalone flow page —
    which is always dark, so every hue sits at 70-85% lightness. The dashboard is
@@ -149,9 +151,9 @@ const INST = {
       `<div class="iread"><b data-fmt="${o.fmt || 'pct'}">–</b>` +
       (o.unit ? `<i>${o.unit}</i>` : '') +
       (o.sub ? `<u>${o.sub}</u>` : '') + `</div>`;
-    return `<div class="iwrap i-${kind}${o.big ? ' big' : ''}" data-k="${key}"` +
-      (o.title ? ` title="${o.title}"` : '') + `>` +
-      `<div class="inst" data-inst="${kind}" data-k="${key}">` +
+    return `<div class="iwrap i-${kind}${o.big ? ' big' : ''}" data-k="${iAttr(key)}"` +
+      (o.title ? ` title="${iAttr(o.title)}"` : '') + `>` +
+      `<div class="inst" data-inst="${kind}" data-k="${iAttr(key)}">` +
       `<canvas></canvas>${over ? read : ''}</div>` +
       (over ? '' : read) +
       (o.label ? `<div class="ilbl">${o.label}</div>` : '') + `</div>`;
