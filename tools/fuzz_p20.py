@@ -230,13 +230,14 @@ def fuzz_routes(api, token, seed, budget):
             status = _Request(api, route.method, path, raw, token)._status
         except Exception as e:                      # _serve answers every exception
             failures.append((route.method, path, raw[:200], repr(e)))
-            continue
-        # 503 is Core saying busy or stopping, which the fuzz itself can cause
-        if status is None or (status >= 500 and status != 503):
-            failures.append((route.method, path, raw[:200], status))
-        # an e-stop the fuzz fired answers every later evaluation DENY before the
-        # engine reads a rule, so its effect is undone: the next body reaches policy
-        LocalNode.clear_estop()
+        else:
+            # 503 is Core saying busy or stopping, which the fuzz itself can cause
+            if status is None or (status >= 500 and status != 503):
+                failures.append((route.method, path, raw[:200], status))
+        finally:
+            # an e-stop the fuzz fired answers every later evaluation DENY before the
+            # engine reads a rule, so its effect is undone: the next body reaches policy
+            LocalNode.clear_estop()
     return failures
 
 

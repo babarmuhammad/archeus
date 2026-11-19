@@ -38,7 +38,7 @@ def _run_main(monkeypatch, capsys, argv):
     try:
         V.main()
     except SystemExit as exc:
-        return exc.value.code, capsys.readouterr().out
+        return exc.code, capsys.readouterr().out
     return 0, capsys.readouterr().out
 
 
@@ -57,14 +57,12 @@ def test_f1_no_argument_does_not_read_transcripts_from_the_account_home(monkeypa
 
 # ── finding 2: a gate that judged nothing must not print PASS ─────────────
 
-@pytest.mark.xfail(strict=True, reason='F2: transcript with no assistant turns prints RESULT: PASS, exit 0')
 def test_f2_transcript_with_no_assistant_turns_does_not_pass(monkeypatch, capsys, tmp_path):
     path = _jsonl(tmp_path / 'empty.jsonl', [json.dumps({'type': 'user', 'uuid': 'x'})])
     code, out = _run_main(monkeypatch, capsys, ['verify', str(path)])
     assert code not in (0, None), out
 
 
-@pytest.mark.xfail(strict=True, reason='F2: assistant turns that carry no model id print RESULT: PASS')
 def test_f2_turns_without_any_model_id_do_not_pass(monkeypatch, capsys, tmp_path):
     path = _jsonl(tmp_path / 'nomodel.jsonl', [
         json.dumps({'type': 'assistant', 'message': {}, 'uuid': 'a'}),
@@ -85,7 +83,6 @@ def repo(monkeypatch, tmp_path):
     return tmp_path, rels
 
 
-@pytest.mark.xfail(strict=True, reason='F8: a host label ending in a hyphen (foo-.com) is accepted and rewritten')
 def test_f8_host_label_with_trailing_hyphen_is_refused(repo, capsys):
     root, rels = repo
     rels.append('a.txt')
@@ -94,7 +91,6 @@ def test_f8_host_label_with_trailing_hyphen_is_refused(repo, capsys):
     assert (root / 'a.txt').read_text(encoding='utf-8') == 'on %s' % SD.CURRENT
 
 
-@pytest.mark.xfail(strict=True, reason='F8: a label with a hyphen next to a dot (foo.-bar.com) is accepted')
 def test_f8_host_label_with_hyphen_after_a_dot_is_refused(repo, capsys):
     root, rels = repo
     rels.append('a.txt')
@@ -142,7 +138,6 @@ def test_f3_same_size_different_content_is_rewritten(opt, tmp_path):
 
 # ── finding 4: the e-stop clear must run on every fuzz iteration ──────────
 
-@pytest.mark.xfail(strict=True, reason='F4: an iteration whose request raises skips LocalNode.clear_estop()')
 def test_f4_estop_is_cleared_on_every_iteration_even_when_a_request_raises(monkeypatch):
     calls = []
 
