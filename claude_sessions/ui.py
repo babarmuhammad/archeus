@@ -1198,7 +1198,7 @@ def settings_menu():
                     f = float(v or 0)
                 except ValueError:
                     f = None
-                if f is None or math.isinf(f):
+                if f is None or not math.isfinite(f):
                     flash("Not a number", ok=False, secs=1.4)
                 else:
                     s['headless_budget_usd'] = max(0.0, f)
