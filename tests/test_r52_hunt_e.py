@@ -57,6 +57,5 @@ def test_negative_headless_budget_is_refused_not_stored_as_no_cap(monkeypatch):
     assert not saved or saved[-1].get('headless_budget_usd') != 0.0
 
 
-@pytest.mark.xfail(strict=True, reason="migration crashes on a non-string provider_base_url")
 def test_profile_name_tolerates_non_string_base_url():
     assert config._profile_name_for({'kind': 'anthropic', 'base_url': 5}) == 'Provider'
