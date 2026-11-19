@@ -80,8 +80,6 @@ def test_a_codex_home_with_uri_metacharacters_is_still_read(tmp_path):
     assert [r['id'] for r in codex._rows(home)] == ['s1']
 
 
-@pytest.mark.xfail(strict=True, reason="source defect: sessions.load_name opens "
-                   "<proj_folder>/<sid>.name with no plain-id check, unlike save_name")
 def test_load_name_refuses_a_session_id_that_is_not_plain(tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
