@@ -337,7 +337,7 @@ def _extract_windows(data):
     def norm(v):
         try:
             f = float(v)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         return None if math.isnan(f) else max(0.0, min(f, 100.0))
 

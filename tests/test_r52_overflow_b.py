@@ -45,9 +45,6 @@ def test_is_count_refuses_an_int_past_float_range():
     assert workspace._is_count(BIG) is False
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError, reason=(
-    "claude_sessions/usage.py _extract_windows norm: float() of an int past float range "
-    "from a usage response raises OverflowError, not caught"))
 def test_usage_window_past_float_range_is_dropped():
     assert usage._extract_windows({'limits': [{'percent': BIG, 'group': 'session'}]}) == []
 
