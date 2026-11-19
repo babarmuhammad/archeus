@@ -1,4 +1,4 @@
-﻿"""R52 T-2229 probes for Qwen findings F8-F12 (checkpoints, settings writers,
+"""R52 T-2229 probes for Qwen findings F8-F12 (checkpoints, settings writers,
 lessons, harnesses, repos).
 
 Each strict xfail fails for the reason in its marker. When its fix lands the
