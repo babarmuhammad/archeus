@@ -113,9 +113,9 @@ class WatchdogHost:
         name = message['execution_id']
         why = self._ownership_problem(name, message['pid'], message['create_time'])
         if why is None:
-            if self.dog is None or self.dog.state is mxc_watchdog.STOOD_DOWN:
-                self.dog, self.pending = self._arm(), []
             try:
+                if self.dog is None or self.dog.state is mxc_watchdog.STOOD_DOWN:
+                    self.dog, self.pending = self._arm(), []
                 self.dog.record({'execution_id': name, 'pid': message['pid'],
                                  'create_time': message['create_time'], 'job_ref': name})
             except mxc_watchdog.WatchdogUnavailable as err:
