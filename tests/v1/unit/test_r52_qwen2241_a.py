@@ -184,16 +184,12 @@ def test_f8_stray_start_marker_blocks_the_append(tmp_path, monkeypatch):
 
 
 # F9: a negative ttl evicts every unpinned lesson; a string counter raises
-@pytest.mark.xfail(strict=True, reason="F9: memory_lessons_ttl = -1 passes int() and evicts "
-                   "every unpinned lesson on the next decay")
 def test_f9_negative_ttl_evicts_nothing():
     mem = {'session_counter': 10,
            'entities': [{'type': 'lesson', 'status': 'approved', 'last_used': 10}]}
     assert lessons.apply_decay(mem, settings={'memory_lessons_ttl': -1}) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="F9: a string session_counter from graph.json raises "
-                   "TypeError inside apply_decay's keep()")
 def test_f9_string_counter_does_not_raise():
     mem = {'session_counter': '41',
            'entities': [{'type': 'lesson', 'status': 'approved', 'last_used': 38}]}
