@@ -101,9 +101,9 @@ MUTATIONS = [
      "        if False:")],
      [HUNT_B + 'test_scan_bundle_does_not_read_outside_its_root']),
     ('F04', 'a non-string system prompt is written (gui_api.api_system_prompt_set)', [(GUI_API,
-     "def api_system_prompt_set(q, body):\n    text = body.get('text', '')\n"
+     "def api_system_prompt_set(q, body):\n    text = body['text']\n"
      "    if not isinstance(text, str):\n        raise BadRequest('text must be a string')",
-     "def api_system_prompt_set(q, body):\n    text = body.get('text', '')\n"
+     "def api_system_prompt_set(q, body):\n    text = body['text']\n"
      "    if False:\n        raise BadRequest('text must be a string')")],
      [HUNT_I + 'test_system_prompt_null_text_keeps_existing_file']),
     ('F05', 'a string "false" applies disk-gc (gui_api.api_disk_gc)', [(GUI_API,

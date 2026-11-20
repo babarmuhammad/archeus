@@ -951,7 +951,7 @@ PARAM_CHECKS = {
 #: wire names that only ever hold a string. A number or a list here reaches
 #: os.path, a str method or a set lookup and came back as a 500, not a 400.
 STR_PARAMS = ('path', 'name', 'kind', 'perm', 'text', 'body', 'description',
-              'prompt')
+              'prompt', 'category')
 
 
 def check_params(params):
@@ -1894,7 +1894,8 @@ def api_agent_create(q, body):
 
 def api_agent_delete(q, body):
     f = body['file']
-    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f) \
+            or os.path.basename(os.path.dirname(os.path.abspath(f))) != 'agents':
         raise BadRequest('not an agent file archeus manages')
     try:
         os.remove(f)
@@ -1928,12 +1929,13 @@ def api_agents_session(q, body):
     from .agents import sync_project_agents
     from .sessions import save_session_agents
     refs = body.get('refs', [])
+    path = body['path']
     folder = _folder(body.get('cfgdir'), body['enc'])
     if os.path.isdir(folder):
         save_session_agents(folder, '__project__', refs)
-    n = sync_project_agents(body['path'], refs)
+    n = sync_project_agents(path, refs)
     from .agents import routing_table
-    return {'ok': True, 'active': n, 'routed': len(routing_table(body['path']))}
+    return {'ok': True, 'active': n, 'routed': len(routing_table(path))}
 
 
 def api_health(q, body):
@@ -2209,7 +2211,7 @@ def api_global_claude_md_save(q, body):
     """Atomic, because Claude Code reads this file every session."""
     path = _c.global_claude_md_for(body.get('cfgdir'))
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    ok = _c.write_atomic(path, body.get('text', ''))
+    ok = _c.write_atomic(path, body['text'])
     return {'ok': ok, 'path': path}
 
 
@@ -2665,7 +2667,11 @@ def api_project_hide(q, body):
     and un-hiding costs one settings write. The GUI sidebar and the TUI project
     menu both read the same flag."""
     from .config import set_project_hidden
-    set_project_hidden(body['enc'], bool(body.get('hidden', True)))
+    hidden = body.get('hidden', True)
+    if not isinstance(hidden, bool):
+        raise BadRequest('hidden must be true or false')
+    if not set_project_hidden(body['enc'], hidden):
+        return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
 
 
@@ -2957,7 +2963,7 @@ def api_claude_md_save(q, body):
     the same reason `/api/global-claude-md` is: one name for one file."""
     from .claude_md import set_manual_prose
     ok, err = set_manual_prose(body['path'], _folder(body.get('cfgdir'), body['enc']),
-                               body.get('text', ''))
+                               body['text'])
     return {'ok': ok, 'error': err}
 
 
@@ -3202,7 +3208,7 @@ def api_system_prompt_get(q, body):
 
 
 def api_system_prompt_set(q, body):
-    text = body.get('text', '')
+    text = body['text']
     if not isinstance(text, str):
         raise BadRequest('text must be a string')
     folder = _folder(body.get('cfgdir'), body['enc'])
@@ -3244,6 +3250,8 @@ def api_add_dirs_set(q, body):
     dirs = body.get('dirs', [])
     if not isinstance(dirs, list):
         raise BadRequest('dirs must be a list')
+    if not all(isinstance(d, str) for d in dirs):
+        raise BadRequest('dirs must be a list of strings')
     if not save_add_dirs(folder, [d.strip() for d in dirs if d.strip()]):
         return {'ok': False, 'error': 'add-dirs.txt could not be written'}
     return {'ok': True}
