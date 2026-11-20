@@ -325,13 +325,14 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       // recorded edge. Under reduced motion the timeline still records the
       // event (it never plays later) and the 2 px static live edge says it.
       const t = markerFor(f, modelRef.current, visRef.current, drawnRef.current, liveRef.current);
-      if (t && timeline.start('travelling-marker', markerTarget(t, f.id), f.id, now, host.reduced()) && loop!.animate('travelling-marker'))
+      const seq = f.id === undefined ? undefined : Number(f.id);
+      if (t && timeline.start('travelling-marker', markerTarget(t, seq), seq, now, host.reduced()) && loop!.animate('travelling-marker'))
         setMarkerCount((n) => n + 1);
       const d = pulseFor(f, drawnRef.current, liveRef.current, lastPulse.current, now, host.reduced());
       // reduced motion: the thick static edge says it instead. The timeline
       // refuses an event it has presented (a reconnect or a second tab re-sending
       // it): a pulse is never replayed, and one running keeps its own start.
-      if (!d || !timeline.start('execution-pulse', d.id, f.id, now, host.reduced()) || !loop!.animate('execution-pulse')) return;
+      if (!d || !timeline.start('execution-pulse', d.id, seq, now, host.reduced()) || !loop!.animate('execution-pulse')) return;
       lastPulse.current.set(d.id, now);
       setPulseCount((n) => n + 1);
     });

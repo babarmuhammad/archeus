@@ -6,7 +6,8 @@ export const RULES: Record<string, string[]> = {
     "/v1/missions**",
     "/v1/attention",
     "/v1/digest",
-    "/v1/status**"
+    "/v1/status**",
+    "/v1/search**"
   ],
   "plan": [
     "/v1/world/graph**",
@@ -65,7 +66,8 @@ export const RULES: Record<string, string[]> = {
   "knowledge_item": [
     "/v1/world/graph**",
     "/v1/knowledge**",
-    "/v1/attention"
+    "/v1/attention",
+    "/v1/search**"
   ],
   "relation": [
     "/v1/world/graph**",
@@ -86,7 +88,8 @@ export const RULES: Record<string, string[]> = {
     "/v1/world/graph**",
     "/v1/projects**",
     "/v1/status**",
-    "/v1/digest"
+    "/v1/digest",
+    "/v1/search**"
   ],
   "repository": [
     "/v1/world/graph**",

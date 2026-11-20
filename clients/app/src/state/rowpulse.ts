@@ -13,7 +13,7 @@ import type { Timeline } from './timeline.ts';
 export const ROW_PULSE_EVERY_MS = MOTIONS['row-pulse'].min_interval_ms;
 
 export interface PulseFrame {
-  id?: number;
+  id?: string;
   event: string;
   data?: unknown;
 }
@@ -57,16 +57,17 @@ export class RowPulses {
     const x = pulseSubject(f);
     if (!x || !this.shown.size) return;
     if (this.quiet()) {
-      this.timeline.start('row-pulse', '', f.id, this.host.now(), true);
+      this.timeline.start('row-pulse', '', Number(f.id), this.host.now(), true);
       return;
     }
     const e = await this.host.read(x);
     if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();
     if (now - (this.last.get(e.mission_id) ?? -Infinity) < ROW_PULSE_EVERY_MS) return;
-    if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, f.id, now, this.quiet())) return;
+    const seq = Number(f.id);
+    if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, seq, now, this.quiet())) return;
     this.last.set(e.mission_id, now);
-    this.seqs.set(e.mission_id, f.id!);
+    this.seqs.set(e.mission_id, seq);
     this.listeners.forEach((l) => l());
   }
 

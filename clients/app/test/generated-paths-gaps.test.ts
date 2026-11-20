@@ -77,10 +77,10 @@ test('a wrapper with a default query sends the same path as the path builder', a
 // A dot segment makes the browser resolve the URL to a list route ('/v1/' or
 // '/v1/missions/'), so an id of '..' names no object. Reach: destinations.ts:24
 // parses '#/o/mission/..' to the id '..', which the object route then reads.
-test('a dot-only id is encoded, never sent as a dot segment', () => {
-  assert.equal(paths.getMission('..'), '/v1/missions/%2E%2E');
-  assert.equal(paths.getMission('.'), '/v1/missions/%2E');
-  assert.equal(paths.getMission('...'), '/v1/missions/%2E%2E%2E');
+test('a dot-only id is refused, never sent as a dot segment', () => {
+  assert.throws(() => paths.getMission('..'), /dot-only id/);
+  assert.throws(() => paths.getMission('.'), /dot-only id/);
+  assert.throws(() => paths.getMission('...'), /dot-only id/);
 });
 
 test('a normal id still goes through encodeURIComponent, dots included', () => {
@@ -88,6 +88,3 @@ test('a normal id still goes through encodeURIComponent, dots included', () => {
   assert.equal(paths.getMission('a.b'), '/v1/missions/a.b');
 });
 
-test('a dot-only id stays inside its object route after URL normalisation', { todo: 'generated.ts seg: %2E is still a dot segment to the URL parser (WHATWG), so the browser resolves /v1/missions/%2E%2E to /v1/; owner decides how dot-only ids are refused' }, () => {
-  assert.match(new URL(paths.getMission('..'), 'http://127.0.0.1').pathname, /^\/v1\/missions\/[^/]+$/);
-});

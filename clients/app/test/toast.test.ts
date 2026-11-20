@@ -11,7 +11,7 @@ const at = (ms: number) => new Date(Date.parse(T0) + ms).toISOString();
 const ended = (over: Partial<Ended> = {}): Ended => ({
   id: 'exe_1', mission_id: 'msn_1', attempt: 1, state: 'ENDED_OK', started_at: T0, ended_at: at(12_000), ...over,
 });
-const frame = (seq: number, id = 'exe_1', event = 'execution.ended') => ({ id: seq, event, data: { subject: { kind: 'execution', id } } });
+const frame = (seq: number, id = 'exe_1', event = 'execution.ended') => ({ id: String(seq), event, data: { subject: { kind: 'execution', id } } });
 
 function setup(reads: Record<string, Ended>, o: { reduced?: boolean; onScreen?: boolean } = {}) {
   const host = {
@@ -37,7 +37,7 @@ test('only an execution.ended frame with a seq about an execution names an ended
   assert.equal(endedSubject(frame(3)), 'exe_1');
   assert.equal(endedSubject({ event: 'execution.ended', data: { subject: { kind: 'execution', id: 'x' } } }), null);
   assert.equal(endedSubject(frame(3, 'exe_1', 'execution.progress')), null);
-  assert.equal(endedSubject({ id: 3, event: 'execution.ended', data: { subject: { kind: 'mission', id: 'm' } } }), null);
+  assert.equal(endedSubject({ id: '3', event: 'execution.ended', data: { subject: { kind: 'mission', id: 'm' } } }), null);
 });
 
 test('work deserves a toast when Core read it ENDED_OK after running 10 s or more (D-8)', () => {

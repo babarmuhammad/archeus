@@ -12,7 +12,7 @@ import { MARK, ORBIT_EVERY_MS, Orbit, attemptIds, favicon, presence, runningMiss
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const frame = (id: number | undefined, event = 'execution.progress', kind = 'execution') => ({
-  id,
+  id: id === undefined ? undefined : String(id),
   event,
   data: { subject: { kind, id: 'exe_1' } },
 });
@@ -95,7 +95,7 @@ test('nothing presented turns again; nothing but an execution frame with a seq t
   r.o.frame(frame(undefined));
   r.o.frame(frame(20, 'mission.state_changed', 'mission'));
   r.o.frame(frame(21, 'execution.progress', 'task'));
-  r.o.frame({ id: 22, event: 'resync', data: undefined });
+  r.o.frame({ id: '22', event: 'resync', data: undefined });
   assert.equal(r.o.current(), 10);
   assert.equal(r.heard(), 1);
 });

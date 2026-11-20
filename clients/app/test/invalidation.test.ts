@@ -40,7 +40,7 @@ test('an approval frame re-reads approvals, attention and missions', () => {
   assert.ok(stale('/v1/approvals/apr_1') && stale('/v1/attention') && stale('/v1/missions/msn_9'));
 });
 
-test('a search answer is stale when a searchable mission, project or knowledge item changes (pv20-fyq59 10)', { todo: 'rules.ts has no /v1/search path for these kinds' }, () => {
+test('a search answer is stale when a searchable mission, project or knowledge item changes (pv20-fyq59 10)', () => {
   for (const kind of ['mission', 'project', 'knowledge_item']) assert.ok(staleBy(frame(kind, 'x_1'))('/v1/search?q=deploy'), kind);
 });
 

@@ -69,7 +69,7 @@ afterEach(() => {
 
 test('a block with id, event and JSON data is one frame with all three', async () => {
   assert.deepEqual(await parsed([bytes('id: 7\nevent: execution.ended\ndata: {"a":1}\n\n')]), [
-    { event: 'execution.ended', id: 7, data: { a: 1 } },
+    { event: 'execution.ended', id: '7', data: { a: 1 } },
   ]);
 });
 
@@ -88,7 +88,7 @@ test('a field value keeps every colon after the first ": "', async () => {
 test('a frame split across chunks, and a UTF-8 character split across chunks, decode as one chunk does', async () => {
   const text = 'id: 1\nevent: note\ndata: {"t":"é"}\n\n';
   const whole = await parsed([bytes(text)]);
-  assert.deepEqual(whole, [{ event: 'note', id: 1, data: { t: 'é' } }]);
+  assert.deepEqual(whole, [{ event: 'note', id: '1', data: { t: 'é' } }]);
   // split inside the two bytes of 'é'
   const cut = bytes('id: 1\nevent: note\ndata: {"t":"').length + 1;
   const b = bytes(text);
@@ -100,13 +100,13 @@ test('a frame split across chunks, and a UTF-8 character split across chunks, de
 test('two complete frames in one chunk are both emitted in order; a partial tail waits for its blank line', async () => {
   const two = 'id: 1\nevent: a\ndata: {}\n\nid: 2\nevent: b\ndata: {}\n\n';
   assert.deepEqual(await parsed([bytes(two + 'id: 3\nevent: c')]), [
-    { event: 'a', id: 1, data: {} },
-    { event: 'b', id: 2, data: {} },
+    { event: 'a', id: '1', data: {} },
+    { event: 'b', id: '2', data: {} },
   ]);
   assert.deepEqual(await parsed([bytes(two + 'id: 3\nevent: c'), bytes('\ndata: {}\n\n')]), [
-    { event: 'a', id: 1, data: {} },
-    { event: 'b', id: 2, data: {} },
-    { event: 'c', id: 3, data: {} },
+    { event: 'a', id: '1', data: {} },
+    { event: 'b', id: '2', data: {} },
+    { event: 'c', id: '3', data: {} },
   ]);
 });
 
@@ -116,10 +116,10 @@ test('CRLF-separated frames are not emitted (documented limit)', async () => {
   assert.deepEqual(await parsed([bytes('id: 1\r\nevent: a\r\ndata: {}\r\n\r\n')]), []);
 });
 
-test('a non-numeric id becomes NaN', async () => {
+test('a non-numeric id is dropped and the frame keeps its event', async () => {
   const [f] = await parsed([bytes('id: abc\nevent: x\n\n')]);
   assert.equal(f?.event, 'x');
-  assert.ok(Number.isNaN(f?.id));
+  assert.equal(f?.id, undefined);
 });
 
 // Core always writes valid JSON, so a parse failure is a limit: the throw leaves
@@ -142,7 +142,13 @@ test('a data field with no space after its colon is not parsed (documented limit
   assert.deepEqual(await parsed([bytes('data:{"a":1}\n\n')]), [{ event: 'message' }]);
 });
 
-test('an id above 2^53 keeps its exact digits (Core allows 18)', { todo: 'stream.ts:43 Number(v) rounds the cursor; Last-Event-ID then has 19 digits and Core refuses it (routes.py _cursor)' }, async () => {
+test('an id above 2^53 keeps its exact digits (Core allows 18)', async () => {
   const [f] = await parsed([bytes('id: 999999999999999999\nevent: x\ndata: {}\n\n')]);
-  assert.equal(String(f.id), '999999999999999999');
+  assert.equal(f.id, '999999999999999999');
+});
+
+test('an id longer than 18 digits is dropped, not rounded or sent back', async () => {
+  const [f] = await parsed([bytes('id: 9999999999999999999\nevent: x\ndata: {}\n\n')]);
+  assert.equal(f?.event, 'x');
+  assert.equal(f?.id, undefined);
 });

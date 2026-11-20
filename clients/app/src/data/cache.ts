@@ -8,7 +8,7 @@ import { CoreError } from '../api/transport.ts';
 import { initial, next, type ConnState, type Signal } from './connection.ts';
 
 export interface Frame {
-  id?: number; // Core's event seq (the SSE id): the event's own time
+  id?: string; // Core's event seq (the SSE id, decimal digits): the event's own time
   event: string;
   data?: unknown;
 }

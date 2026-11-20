@@ -10,7 +10,7 @@
 import { STREAM_PATH } from './generated.ts';
 
 export interface Frame {
-  id?: number;
+  id?: string; // decimal digits as sent: Number() would round ids above 2^53
   event: string;
   data?: unknown;
 }
@@ -40,7 +40,9 @@ function parse(block: string): Frame | null {
     const k = i < 0 ? line : line.slice(0, i);
     const v = i < 0 ? '' : line.slice(i + 2);
     seen = true;
-    if (k === 'id') f.id = Number(v);
+    if (k === 'id') {
+      if (/^\d{1,18}$/.test(v)) f.id = v;
+    }
     else if (k === 'event') f.event = v;
     else if (k === 'data') f.data = JSON.parse(v);
   }
@@ -67,12 +69,12 @@ async function read(body: ReadableStream<Uint8Array>, emit: (f: Frame) => void) 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) {
-  let last: number | undefined;
+  let last: string | undefined;
   let delay = 250;
   while (!stop.aborted) {
     try {
       const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      if (last !== undefined) headers['Last-Event-ID'] = String(last);
+      if (last !== undefined) headers['Last-Event-ID'] = last;
       const r = await fetch(STREAM_PATH, { headers, signal: stop, cache: 'no-store' });
       if (r.status === 401) {
         emit({ event: UNAUTHENTICATED });
