@@ -417,7 +417,8 @@ def install_skill(src_dir, dest_root):
         shutil.copytree(src_dir, os.path.join(staged, name))
         # a rename, not rmtree: with a file held open, rmtree deletes the rest of the old copy
         # before it fails, while the rename fails with the old copy untouched
-        previous = os.path.join(staged, 'previous')
+        # name + '.previous': a valid skill name never holds a dot, and this can never equal the copy's path
+        previous = os.path.join(staged, name + '.previous')
         moved = os.path.isdir(dest)
         if moved:
             os.replace(dest, previous)

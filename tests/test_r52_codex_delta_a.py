@@ -27,9 +27,6 @@ def _write_skill(folder, body):
 
 # ── finding 2: updating an installed skill named 'previous' ─────────────────
 
-@pytest.mark.xfail(strict=True, reason="F2: install_skill backs the old copy up to staged/'previous', "
-                   "which is the staged new copy of a skill named 'previous', so os.replace fails "
-                   "and install returns ''")
 def test_f2_updating_an_installed_skill_named_previous_succeeds(tmp_path):
     src = _write_skill(tmp_path / 'src' / 'previous', 'NEW')
     root = tmp_path / 'root'
