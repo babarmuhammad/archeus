@@ -66,7 +66,7 @@ MUTATIONS = [
      [R2 + 'test_r52_hunt_r2_b_a_non_string_extra_model_id_is_not_listed']),
     # ── ui.text_input: a non-str default starts an empty buffer ──
     ('I02', 'a non-str default is listed into the input buffer (ui.text_input)', [(UI,
-     "    buf = list(default) if isinstance(default, str) else []",
+     "    buf = list('' if default is None else str(default))",
      "    buf = list(default)")],
      [S + 'test_settings_headless_model_row_opens_on_a_null_value']),
     # ── ui.paths_menu._load: an unreadable file is refused, not overwritten ──
@@ -166,8 +166,8 @@ MUTATIONS = [
      "        cat = f.get('category', '')")],
      [W + 'test_review_lines_carry_no_escape_from_a_model_field[category]']),
     ('I23', 'a session model name is written to the info header without render.clean (transcript.metadata_lines)', [(TRANSCRIPT,
-     "render.clean(', '.join(stats.get('models') or []))",
-     "', '.join(stats.get('models') or [])")],
+     "render.clean(', '.join(str(m) for m in stats.get('models') or []))",
+     "', '.join(str(m) for m in stats.get('models') or [])")],
      [W + 'test_session_info_header_carries_no_escape[stats0]']),
     # ── diffview._read_index: the index is read through jsonstore.load ──
     ('I24', 'the change index is read with plain json, so a damaged index is not kept aside (diffview._read_index)', [(DIFFVIEW,
