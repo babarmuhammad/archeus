@@ -43,7 +43,6 @@ def test_f4_corrupt_working_copy_does_not_hide_the_mirror(tmp_path, monkeypatch)
 
 # ── F5 (owner): a quoted git subcommand keeps only the exec label, not destructive ──
 
-@pytest.mark.xfail(strict=True, reason="owner question 357: a quoted git subcommand is not classified destructive")
 @pytest.mark.parametrize('command', [
     "git 'clean' -fdx ../../sibling",
     'git "push" --force origin main',

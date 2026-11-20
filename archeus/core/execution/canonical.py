@@ -324,7 +324,7 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
             tokens = command_allowlist._scan(cmd)
             if not isinstance(tokens, command_allowlist.Held) and tokens and not tokens[0].quoted:
                 program = tokens[0].text
-                sub = tokens[1].text if len(tokens) > 1 and not tokens[1].quoted else None
+                sub = tokens[1].text if len(tokens) > 1 else None   # quotes are shell syntax: 'clean' is clean
                 cls = (_HELD_SUBCOMMAND_CLASSES.get((program, sub))
                        or _HELD_PROGRAM_CLASSES.get(program))
                 if cls:
