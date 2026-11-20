@@ -342,7 +342,8 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
                     try:
                         paths = (_paths([t.text for t in tokens[1:]], ctx)
                                  if program in ('rm', 'rmdir', 'mv', 'cp', 'mkdir', 'touch', 'chmod', 'ln')
-                                 else None)
+                                 else _paths([t.text for t in tokens[2:]], ctx)
+                                 if (program, sub) == ('git', 'clean') else None)
                     except (OSError, ValueError):
                         paths = None
                     return ([Action(action_class=cls, target=target, argv=argv, paths=paths)],

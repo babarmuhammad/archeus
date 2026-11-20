@@ -76,7 +76,6 @@ def test_a_drive_letter_is_not_read_as_a_stream_name():
     assert not R.matches(deny, Action(action_class='write_repo', target='x', paths=('C:/x/y',)))
 
 
-@pytest.mark.xfail(strict=True, reason="git clean operands are not judged: paths is None")
 def test_a_git_clean_judges_its_pathspec_like_rm_does(tmp_path):
     acts, _ = C.canonicalise('Bash', {'command': 'git clean -fdx ../sibling'},
                              {'workdir': str(tmp_path), 'branch': None})
