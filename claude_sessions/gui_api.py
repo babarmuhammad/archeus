@@ -1754,7 +1754,10 @@ def api_hooks_label(q, body):
     block = (d.get('hooks' if body.get('enabled', True) is not False
                     else 'hooks_disabled') or {}).get(event) or []
     try:
-        entry = block[int(body.get('index'))]
+        index = int(body.get('index'))
+        if index < 0:
+            raise IndexError
+        entry = block[index]
     except (IndexError, ValueError, TypeError):
         return {'ok': False, 'error': 'not found'}
     hooks.set_label(event, hooks._cmd_keys(entry),

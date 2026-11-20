@@ -25,7 +25,6 @@ def test_usage_daily_negative_days_is_bad_request(monkeypatch):
         gui_api.call(gui_api.api_usage_daily, {'days': '-1000000000000'}, None)
 
 
-@pytest.mark.xfail(strict=True, reason="hooks/label: index -1 is accepted and labels the last hook")
 def test_hooks_label_negative_index_is_not_found(monkeypatch):
     calls = []
     entries = [{'hooks': [{'type': 'command', 'command': 'first'}]},
