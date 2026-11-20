@@ -12,7 +12,7 @@ import { ALPHA } from '../src/state/tokens.ts';
 const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
 const T = 'probe';
 
-test('finding 2: the relationship chips stay rendered while a chip filter is set', { todo: T }, () => {
+test('finding 2: the relationship chips stay rendered while a chip filter is set', () => {
   assert.ok(/\{rels\.length > 1 \|\| only \? \(/.test(view), 'the chip group is hidden while a chip filter is set');
 });
 

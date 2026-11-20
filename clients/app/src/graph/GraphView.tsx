@@ -554,7 +554,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
             ))}
           </select>
         ) : null}
-        {rels.length > 1 ? (
+        {rels.length > 1 || only ? (
           <span className="chips" role="group" aria-label="Show one relationship">
             <button type="button" className={only ? 'chip' : 'chip on'} aria-pressed={!only} onClick={() => setOnly(null)}>
               All
