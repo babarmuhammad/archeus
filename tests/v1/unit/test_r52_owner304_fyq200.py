@@ -10,7 +10,6 @@ import pytest
 DOC = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'docs', 'accounts.md')
 
 
-@pytest.mark.xfail(strict=True, reason="owner question 304: accounts.md says archeus never reads an OAuth token")
 def test_accounts_doc_states_what_the_usage_poll_does_with_the_token():
     with open(DOC, encoding='utf-8') as f:
         text = f.read()
