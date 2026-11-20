@@ -1894,7 +1894,8 @@ def api_agent_create(q, body):
 
 def api_agent_delete(q, body):
     f = body['file']
-    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f):
+    if not isinstance(f, str) or not f.lower().endswith('.md') or not _managed_path_ok(f) \
+            or os.path.basename(os.path.dirname(os.path.abspath(f))) != 'agents':
         raise BadRequest('not an agent file archeus manages')
     try:
         os.remove(f)

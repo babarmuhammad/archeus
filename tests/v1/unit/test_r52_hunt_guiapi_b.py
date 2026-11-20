@@ -63,9 +63,6 @@ def test_system_prompt_save_without_text_keeps_the_file(sandbox):
     assert sp.read_text(encoding='utf-8') == 'Be terse.\n'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_agent_delete accepts any .md under a harness home, so the account '
-    'CLAUDE.md sitting in the home is deleted through the agent endpoint'))
 def test_agent_delete_refuses_the_account_claude_md(sandbox, monkeypatch):
     home, _folder = sandbox
     monkeypatch.setattr(harnesses, '_homes', lambda: [('claude', str(home))])
