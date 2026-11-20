@@ -44,8 +44,6 @@ def _headers(pairs):
 
 
 # F1: the scan lock gives up on any OSError from the hardlink claim
-@pytest.mark.xfail(strict=True, reason="F1: os.link failure (EPERM on a filesystem "
-                   "without hardlinks) is reported as a live lock holder")
 def test_f1_scan_lock_claimed_when_hardlinks_refused(tmp_path, monkeypatch):
     import errno
 

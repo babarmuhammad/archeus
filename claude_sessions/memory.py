@@ -320,7 +320,15 @@ def _write_lock_file(p, data, exclusive=False):
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump(data, f)
         if exclusive:
-            os.link(tmp, p)
+            try:
+                os.link(tmp, p)
+            except FileExistsError:
+                raise
+            except OSError:
+                # no hardlinks here (FAT/exFAT, some network shares): claim with O_EXCL
+                fd2 = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                with os.fdopen(fd2, 'w', encoding='utf-8') as f:
+                    json.dump(data, f)
         else:
             os.replace(tmp, p)
     finally:
