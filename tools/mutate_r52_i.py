@@ -89,8 +89,8 @@ MUTATIONS = [
      r"        fm = re.sub(r'(?m)^description:[^\r\n]*', lambda _m: line, fm, count=1)")],
      [U + 'test_description_rewrite_drops_a_block_scalar_continuation']),
     ('I07', 'a library agent copied to a project is read as plain utf-8 (agents.sync_project_agents)', [(AGENTS,
-     "                content = open(src, encoding='utf-8-sig', errors='replace').read()",
-     "                content = open(src, encoding='utf-8', errors='replace').read()")],
+     "            with open(src, encoding='utf-8-sig', errors='surrogateescape', newline='') as f:",
+     "            with open(src, encoding='utf-8', errors='surrogateescape', newline='') as f:")],
      [U + 'test_routed_sync_strips_model_from_a_bom_agent']),
     # ── skillscan._read: a UTF-16 BOM file is also read as UTF-16 ──
     ('I08', 'a UTF-16 skill file is scanned only as UTF-8 (skillscan._read)', [(SKILLSCAN,

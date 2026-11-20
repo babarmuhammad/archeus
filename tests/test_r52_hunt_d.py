@@ -9,8 +9,6 @@ the UI prompts are stubbed, and no account home is read.
 import json
 import os
 
-import pytest
-
 from claude_sessions import agents
 from claude_sessions import hooks
 from claude_sessions import memory
@@ -35,10 +33,6 @@ def test_ai_hook_leaves_a_non_object_hooks_block_alone(tmp_path, monkeypatch):
     assert json.loads((cfg / 'settings.json').read_text(encoding='utf-8')) == {'hooks': []}
 
 
-@pytest.mark.xfail(strict=True,
-                   reason='sync_project_agents trusts the project manifest: a name it lists '
-                          'is removed even when the file is the user\'s own, so a forged '
-                          'manifest deletes a user agent')
 def test_sync_keeps_a_user_agent_that_a_manifest_merely_names(tmp_path):
     project = tmp_path / 'proj'
     dest = project / '.claude' / 'agents'

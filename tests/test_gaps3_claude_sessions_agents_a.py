@@ -594,7 +594,7 @@ def test_a_frontmatter_value_cannot_forge_a_second_key(monkeypatch, tmp_path):
 
     assert r['ok'] is True
     meta, _body = agents.parse_agent(r['path'])
-    assert set(meta) == {'name', 'description', 'category'}, meta
+    assert set(meta) == {'name', 'description', 'category', agents._KEY}, meta
     assert meta['name'] == 'ok' and 'model' not in meta, meta
 
 
@@ -604,5 +604,5 @@ def test_write_agent_flattens_a_crlf_value_onto_one_frontmatter_line(tmp_path):
     assert agents.write_agent(path, {'name': 'a', 'description': 'x\r\ny'}, 'body')
 
     head = open(path, encoding='utf-8').read().split('---')[1]
-    assert head.split('\n') == ['', 'name: a', 'description: x y', ''], head
-    assert agents.parse_agent(path)[0] == {'name': 'a', 'description': 'x y'}
+    assert head.split('\n')[:3] == ['', 'name: a', 'description: x y'], head
+    assert agents.parse_agent(path)[0] == {'name': 'a', 'description': 'x y', agents._KEY: agents._mark('crlf.md')}
