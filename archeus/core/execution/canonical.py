@@ -322,7 +322,7 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
         # Labels preserve policy floors, never eligibility or legacy parsing.
         if tool == 'Bash' and isinstance(cmd, str) and len(cmd) <= command_allowlist.MAX_INPUT_LENGTH:
             tokens = command_allowlist._scan(cmd)
-            if not isinstance(tokens, command_allowlist.Held) and tokens and not tokens[0].quoted:
+            if not isinstance(tokens, command_allowlist.Held) and tokens:
                 program = tokens[0].text
                 sub = tokens[1].text if len(tokens) > 1 else None   # quotes are shell syntax: 'clean' is clean
                 cls = (_HELD_SUBCOMMAND_CLASSES.get((program, sub))

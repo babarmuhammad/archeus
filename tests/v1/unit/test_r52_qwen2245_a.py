@@ -54,8 +54,6 @@ def test_f5_quoted_git_destructive_subcommand_keeps_the_destructive_class(tmp_pa
     assert any(a.action_class == 'destructive' for a in acts), [a.action_class for a in acts]
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py:325 `not tokens[0].quoted` skips the held-class lookup, '
-                   'so a quoted program name is classed exec and not destructive')
 def test_f5_quoted_git_clean_keeps_the_destructive_class(tmp_path):
     (acts, held), _ = C.canonicalise_hook('Bash', '"git" clean -fd',
                                           {'workdir': str(tmp_path), 'branch': None})
