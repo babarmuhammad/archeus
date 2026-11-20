@@ -15,7 +15,6 @@ from claude_sessions import proc as _proc
 from claude_sessions import sessions, skills, skillscan, transcript, ui, usage, versions
 
 
-@pytest.mark.xfail(strict=True, reason="a non-string default shows as an empty field, so ENTER saves ''")
 def test_text_input_shows_a_non_string_default_as_text(monkeypatch):
     monkeypatch.setattr(ui, 'flush_input', lambda: None)
     monkeypatch.setattr(ui, 'wait_event', lambda: ('enter',))
