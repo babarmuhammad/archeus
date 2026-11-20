@@ -1003,11 +1003,17 @@ def _paths(args, ctx):
     return got or ('.',)
 
 
+def _is_exclude(a):
+    """Whether a is --exclude or an unambiguous prefix of it: git takes '--e', '--ex', ..."""
+    name = a.split('=', 1)[0]
+    return len(name) >= 3 and '--exclude'.startswith(name)
+
+
 def _clean_paths(args, ctx):
     """What git clean deletes is its pathspecs. An -e/--exclude operand is kept, not deleted,
     and with no pathspec the whole tree goes: neither names its targets, so they stay unknown
     (None), which restrictive rules match."""
-    if any(a.startswith('--exclude') or (a.startswith('-') and not a.startswith('--') and 'e' in a)
+    if any(_is_exclude(a) or (a.startswith('-') and not a.startswith('--') and 'e' in a)
            for a in args):
         return None
     if '--' in args:
