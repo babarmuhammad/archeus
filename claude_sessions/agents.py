@@ -5,6 +5,7 @@ Format: YAML-ish frontmatter between `---` fences (name, description,
 tools, model) followed by the system-prompt body.
 """
 
+import hashlib
 import os
 import re
 
@@ -53,8 +54,42 @@ def parse_agent(path):
     return meta, body
 
 
+#: frontmatter key of the ownership mark. Claude Code ignores keys it does not know
+#: (as it does `category`), and write_agent keeps them.
+_KEY = 'archeus-managed'
+
+
+def _mark(fn):
+    return hashlib.sha256(fn.encode('utf-8')).hexdigest()[:12]
+
+
+def _stamp(text, fn):
+    """`text` with the ownership mark as the last frontmatter line. A file with no
+    frontmatter gets a block that holds only the mark, and a file already marked
+    for `fn` comes back unchanged."""
+    if _parse_md(text)[0].get(_KEY) == _mark(fn):
+        return text
+    line = f'{_KEY}: {_mark(fn)}'
+    if text.startswith('---'):
+        end = text.find('\n---', 3)
+        if end != -1:
+            return text[:end] + '\n' + line + text[end:]
+    return f'---\n{line}\n---\n\n{text.lstrip()}'
+
+
+def _ours(path):
+    """True when archeus placed this file: its frontmatter carries the mark for its name.
+    A manifest in the repo can name any file, but it cannot make the user's own file
+    carry this line."""
+    if not os.path.isfile(path):
+        return False
+    meta, _ = parse_agent(path)
+    return meta.get(_KEY) == _mark(os.path.basename(path))
+
+
 def write_agent(path, meta, body):
     """Write an agent .md with frontmatter. Returns True on success."""
+    meta = {**meta, _KEY: _mark(os.path.basename(path))}
     order = ['name', 'description', 'tools', 'model']
     keys = order + [k for k in meta if k not in order
                     and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', k)]
@@ -291,6 +326,7 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
             text = md[:3] + '\ncategory: ' + cat + md[3:]
         else:
             text = f'---\ncategory: {cat}\n---\n\n{md}'
+    text = _stamp(text, os.path.basename(path))
     try:
         os.makedirs(d, exist_ok=True)
         if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
@@ -629,7 +665,7 @@ def sync_project_agents(project_path, refs, routed=None):
         from .config import load_settings
         from .config import active_provider
         routed = bool(active_provider())
-    import json, shutil, re
+    import json, re
     if not project_path:
         return 0
     dest = os.path.join(project_path, '.claude', 'agents')
@@ -647,8 +683,9 @@ def sync_project_agents(project_path, refs, routed=None):
         src = find_library_agent(ref)
         if src:
             desired[os.path.basename(src)] = src
-    # a name on disk that the previous manifest does not list is the user's own file
-    managed = {fn for fn in prev if _managed_name(fn)}
+    # only a file that carries archeus's mark is ours: a name the manifest lists, on disk
+    # without the mark (the user's own, or an older archeus file), is never removed or overwritten
+    managed = {fn for fn in prev if _managed_name(fn) and _ours(os.path.join(dest, fn))}
     for fn in list(desired):
         if fn not in managed and os.path.lexists(os.path.join(dest, fn)):
             del desired[fn]
@@ -676,18 +713,18 @@ def sync_project_agents(project_path, refs, routed=None):
         return 0
 
     # remove managed files no longer selected
-    for fn in prev:
-        if _managed_name(fn) and fn not in desired:
-            fp = os.path.join(dest, fn)
-            if os.path.isfile(fp):
-                try:
-                    os.remove(fp)
-                except Exception:
-                    pass
+    for fn in sorted(managed - set(desired)):
+        fp = os.path.join(dest, fn)
+        if os.path.isfile(fp):
+            try:
+                os.remove(fp)
+            except Exception:
+                pass
 
     # copy selected (strip model: frontmatter when routing via OmniRoute
     # so agents inherit CLAUDE_CODE_SUBAGENT_MODEL instead of trying to
-    # call a bare Anthropic model id through the OmniRoute proxy)
+    # call a bare Anthropic model id through the OmniRoute proxy). Every copy
+    # is stamped with the mark, so a later sync can remove or update it.
     written = []
     collided = set()
     for fn, src in desired.items():
@@ -699,26 +736,26 @@ def sync_project_agents(project_path, refs, routed=None):
             if not _own_file(dest_path, dest):
                 collided.add(fn)
                 continue
-            if routed:
-                content = open(src, encoding='utf-8-sig', errors='replace').read()
+            with open(src, encoding='utf-8-sig', errors='surrogateescape', newline='') as f:
+                content = f.read()
+            if routed and content.startswith('---'):
                 # Remove model: line from YAML frontmatter between --- fences
-                if content.startswith('---'):
-                    end = content.find('\n---', 3)
-                    if end != -1:
-                        fm = content[3:end]
-                        body = content[end + 4:]
-                        fm_lines = [l for l in fm.splitlines()
-                                    if not l.strip().startswith('model:')]
-                        content = '---' + '\n'.join(fm_lines) + '\n---' + body
-                with open(dest_path, 'x' if new else 'w', encoding='utf-8') as f:
-                    f.write(content)
-            else:
-                # reserve the name first; copyfile then fills our own empty file
-                if new:
-                    open(dest_path, 'xb').close()
+                end = content.find('\n---', 3)
+                if end != -1:
+                    fm = content[3:end]
+                    body = content[end + 4:]
+                    fm_lines = [l for l in fm.splitlines()
+                                if not l.strip().startswith('model:')]
+                    content = '---' + '\n'.join(fm_lines) + '\n---' + body
+            content = _stamp(content, fn)
+            # 'x' raises FileExistsError for a user file that appeared after the check, which
+            # the handler below records as a collision; a partly written file of ours is removed
+            with open(dest_path, 'x' if new else 'w', encoding='utf-8',
+                      errors='surrogateescape', newline='') as f:
                 try:
-                    shutil.copyfile(src, dest_path)
+                    f.write(content)
                 except Exception:
+                    f.close()
                     if new:
                         os.remove(dest_path)
                     raise

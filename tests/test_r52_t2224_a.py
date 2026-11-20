@@ -3,8 +3,6 @@ import sys
 import json
 import subprocess
 
-import pytest
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from claude_sessions import claude_md, conventions, agents
@@ -106,7 +104,6 @@ def test_sync_to_global_strip_keeps_prose_that_quotes_markers(tmp_path, monkeypa
     assert got.count(_CONV_START) == 1 and _CONV_END not in got
 
 
-@pytest.mark.xfail(strict=True, reason='sync_project_agents deletes a user file named by a repo-forged manifest')
 def test_forged_manifest_does_not_delete_user_agent(tmp_path):
     project = tmp_path / 'proj'
     dest = project / '.claude' / 'agents'

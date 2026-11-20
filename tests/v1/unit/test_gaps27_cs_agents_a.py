@@ -241,7 +241,8 @@ def test_deselecting_a_managed_symlink_removes_the_link_and_not_its_target(
     proj = _proj(tmp_path)
     dest = _dest(proj)
     victim = tmp_path / 'outside.md'
-    victim.write_text('KEEP\n', encoding='utf-8')
+    kept = agents._stamp('KEEP\n', 'reviewer.md')
+    victim.write_text(kept, encoding='utf-8')
     _link_file(dest / 'reviewer.md', victim)
     (dest / '.archeus-managed.json').write_text(json.dumps(['reviewer.md']), encoding='utf-8')
 
@@ -249,7 +250,7 @@ def test_deselecting_a_managed_symlink_removes_the_link_and_not_its_target(
 
     assert n == 0
     assert not os.path.lexists(dest / 'reviewer.md')
-    assert victim.read_text(encoding='utf-8') == 'KEEP\n'
+    assert victim.read_text(encoding='utf-8') == kept
 
 
 def test_deleting_a_symlinked_library_entry_removes_the_link_only(monkeypatch, tmp_path):

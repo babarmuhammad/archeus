@@ -447,6 +447,11 @@ def delete_skill(skill_dir):
         return False
 
 
+def _outside_msg(full, root):
+    rel = os.path.relpath(full, root).replace('\\', '/')
+    return f'{rel} resolves outside the repo, so nothing was installed'
+
+
 def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
     """Clone a skill+agents bundle from a git repo and install it the way
     its own README documents (e.g. fable-foreman —
@@ -492,6 +497,7 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
         agents_src = os.path.join(tmp, 'agents')
         agents_dest_dir = os.path.join(_c.resolve_config_dir(cfgdir), 'agents')
         plan, skill_dirs, agent_files = [], [], []
+        from . import skillscan
         if os.path.isdir(skills_src):
             for name in sorted(os.listdir(skills_src)):
                 d = os.path.join(skills_src, name)
@@ -501,7 +507,11 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                 dest_root = os.path.join(
                     project_skills_dir(project_path, cfgdir) if project_path
                     else personal_dir(cfgdir), name)
-                for base, _dirs, files in os.walk(d):
+                for base, dirs, files in os.walk(d):
+                    # os.walk does not descend a symlinked folder, but the copy does
+                    for x in dirs + files:
+                        if not skillscan._contained(os.path.join(base, x), tmp):
+                            return False, _outside_msg(os.path.join(base, x), tmp)
                     for fn in sorted(files):
                         full = os.path.join(base, fn)
                         rel = os.path.relpath(full, tmp).replace('\\', '/')
@@ -511,6 +521,8 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
             for fn in sorted(os.listdir(agents_src)):
                 if not fn.endswith('.md'):
                     continue
+                if not skillscan._contained(os.path.join(agents_src, fn), tmp):
+                    return False, _outside_msg(os.path.join(agents_src, fn), tmp)
                 try:
                     with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
                         f.read()
@@ -522,7 +534,6 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
 
         if not plan:
             return False, 'No skills/ or agents/ folder found in that repo'
-        from . import skillscan
         if not skillscan.review_gate(tmp, plan, source=repo_url):
             return False, 'Cancelled — nothing was installed'
 

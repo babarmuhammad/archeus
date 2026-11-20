@@ -377,7 +377,7 @@ def test_unresolvable_ref_is_not_counted_or_created(env, tmp_path):
     proj = _proj(tmp_path)
     dest = _dest(proj)
     os.makedirs(dest, exist_ok=True)
-    _write(os.path.join(dest, 'old.md'), 'managed, now deselected\n')
+    _write(os.path.join(dest, 'old.md'), agents._stamp('managed, now deselected\n', 'old.md'))
     _write(os.path.join(dest, 'user.md'), 'user owned\n')
     _write(_manifest_path(proj), json.dumps(['old.md']))
 
@@ -411,20 +411,22 @@ def test_copyfile_failure_is_not_counted_or_recorded(env, tmp_path, monkeypatch)
     dest = _dest(proj)
     os.makedirs(dest, exist_ok=True)
     gone = os.path.join(dest, 'old.md')
-    _write(gone, 'managed, now deselected\n')
+    _write(gone, agents._stamp('managed, now deselected\n', 'old.md'))
     _write(_manifest_path(proj), json.dumps(['old.md']))
 
     real_copyfile = shutil.copyfile
     seen = []
 
-    def fake_copyfile(src, dst, *a, **kw):
-        # removal must already have happened before the first copy
-        seen.append(os.path.isfile(gone))
-        if str(dst).endswith('backend.md'):
-            raise OSError('simulated copy failure')
-        return real_copyfile(src, dst, *a, **kw)
+    real_stamp = agents._stamp
 
-    monkeypatch.setattr(shutil, 'copyfile', fake_copyfile)
+    def fake_stamp(text, fn):
+        # removal must already have happened before the first copy is written
+        seen.append(os.path.isfile(gone))
+        if fn == 'backend.md':
+            raise OSError('simulated copy failure')
+        return real_stamp(text, fn)
+
+    monkeypatch.setattr(agents, '_stamp', fake_stamp)
 
     n = agents.sync_project_agents(proj, ['01-core/rev', '01-core/backend'])
 
@@ -596,7 +598,7 @@ def test_legitimate_managed_name_is_removed_once_deselected(env, tmp_path):
     proj = _proj(tmp_path)
     dest = _dest(proj)
     os.makedirs(dest, exist_ok=True)
-    _write(os.path.join(dest, 'old.md'), 'managed, now deselected\n')
+    _write(os.path.join(dest, 'old.md'), agents._stamp('managed, now deselected\n', 'old.md'))
     _write(os.path.join(dest, 'user.md'), 'user owned\n')
     _write(_manifest_path(proj), json.dumps(['old.md']))
 
@@ -687,7 +689,7 @@ def test_torn_manifest_write_keeps_the_managed_record(env, tmp_path, monkeypatch
     """
     _seed(env, '01-core', 'a')
     proj = _proj(tmp_path)
-    _write(os.path.join(_dest(proj), 'a.md'), 'managed\n')
+    _write(os.path.join(_dest(proj), 'a.md'), agents._stamp('managed\n', 'a.md'))
     _write(_manifest_path(proj), json.dumps(['a.md']))
     _tear_manifest_write(monkeypatch, proj)
 
@@ -707,7 +709,7 @@ def test_refused_record_does_not_remove_a_deselected_managed_file(env, tmp_path,
     """
     _seed(env, '01-core', 'rev')
     proj = _proj(tmp_path)
-    gone = _write(os.path.join(_dest(proj), 'old.md'), 'managed, now deselected\n')
+    gone = _write(os.path.join(_dest(proj), 'old.md'), agents._stamp('managed, now deselected\n', 'old.md'))
     _write(_manifest_path(proj), json.dumps(['old.md']))
     _tear_manifest_write(monkeypatch, proj)
 
@@ -723,7 +725,7 @@ def test_selected_managed_file_is_still_refreshed(env, tmp_path):
     with the library copy and stays recorded. Passes before and after the fix."""
     _seed(env, '01-core', 'a', text='---\nname: a\ndescription: Use when a.\n---\n\nNEW BODY\n')
     proj = _proj(tmp_path)
-    fp = _write(os.path.join(_dest(proj), 'a.md'), 'OLD BODY\n')
+    fp = _write(os.path.join(_dest(proj), 'a.md'), agents._stamp('OLD BODY\n', 'a.md'))
     _write(_manifest_path(proj), json.dumps(['a.md']))
 
     assert agents.sync_project_agents(proj, ['01-core/a']) == 1

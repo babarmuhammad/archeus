@@ -40,7 +40,13 @@ def _write(tmp_path, meta, body='body', name='agent.md'):
 
 
 def _frontmatter_lines(text):
-    return text.split('---')[1].strip('\n').split('\n')
+    return [l for l in text.split('---')[1].strip('\n').split('\n')
+            if not l.startswith(agents._KEY + ':')]
+
+
+def _user(meta):
+    """The keys the caller wrote, without archeus's ownership mark."""
+    return {k: v for k, v in meta.items() if k != agents._KEY}
 
 
 def test_description_newline_cannot_add_a_model_key(tmp_path):
@@ -48,7 +54,7 @@ def test_description_newline_cannot_add_a_model_key(tmp_path):
     path, text = _write(tmp_path, {'name': 'a', 'description': 'x\nmodel: opus'})
 
     meta, _ = agents.parse_agent(path)
-    assert set(meta) == {'name', 'description'}, meta
+    assert set(_user(meta)) == {'name', 'description'}, meta
     assert meta['description'] == 'x model: opus'
 
 
@@ -68,7 +74,7 @@ def test_name_with_newline_and_fence_cannot_end_the_frontmatter(tmp_path):
                         body='real body')
 
     meta, body = agents.parse_agent(path)
-    assert meta == {'name': 'a --- model: opus', 'description': 'd'}, meta
+    assert _user(meta) == {'name': 'a --- model: opus', 'description': 'd'}, meta
     assert body == 'real body\n', body
 
 
@@ -86,7 +92,7 @@ def test_body_that_looks_like_frontmatter_stays_body(tmp_path):
     path, text = _write(tmp_path, {'name': 'a'}, body=evil)
 
     meta, body = agents.parse_agent(path)
-    assert meta == {'name': 'a'}, meta
+    assert _user(meta) == {'name': 'a'}, meta
     assert body == evil + '\n', body
 
 
@@ -96,7 +102,7 @@ def test_multiline_unicode_description_adds_no_keys(tmp_path):
     path, _ = _write(tmp_path, {'name': 'a', 'description': desc})
 
     meta, _ = agents.parse_agent(path)
-    assert set(meta) == {'name', 'description'}, meta
+    assert set(_user(meta)) == {'name', 'description'}, meta
     assert meta['description'] == 'Résumé — 日本語 model: haiku tools: Bash'
 
 
@@ -105,7 +111,7 @@ def test_colon_inside_single_line_value_keeps_one_key(tmp_path):
     path, _ = _write(tmp_path, {'name': 'a', 'description': 'use: this: now'})
 
     meta, _ = agents.parse_agent(path)
-    assert meta == {'name': 'a', 'description': 'use: this: now'}, meta
+    assert _user(meta) == {'name': 'a', 'description': 'use: this: now'}, meta
 
 
 def test_known_fields_first_unknown_after_and_model_not_overridable(tmp_path):
@@ -128,7 +134,7 @@ def test_falsy_optional_values_are_omitted_and_body_unchanged(tmp_path):
 
     assert _frontmatter_lines(text) == ['name: a'], text
     meta, body = agents.parse_agent(path)
-    assert meta == {'name': 'a'}, meta
+    assert _user(meta) == {'name': 'a'}, meta
     assert body == '  keep me\n', body
 
 
