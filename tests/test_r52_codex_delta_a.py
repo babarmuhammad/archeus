@@ -46,8 +46,6 @@ def repo(monkeypatch, tmp_path):
     return tmp_path
 
 
-@pytest.mark.xfail(strict=True, reason="F3: set_domain's host regex allows only single interior hyphens, "
-                   "so xn--bcher-kva.de exits 2 with 'does not look like a bare hostname'")
 def test_f3_punycode_host_with_double_hyphen_is_accepted(repo, capsys):
     assert SD.main(['set_domain.py', 'xn--bcher-kva.de']) != 2
 
