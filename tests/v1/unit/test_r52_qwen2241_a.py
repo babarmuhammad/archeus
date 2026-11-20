@@ -171,8 +171,6 @@ def test_f7_string_sessions_cap_does_not_break_the_writer(tmp_path, monkeypatch)
 
 
 # F8: a stray start marker makes sync append a second block
-@pytest.mark.xfail(strict=True, reason="F8: sync_to_global appends a block after a stray "
-                   "CONVENTIONS start marker, leaving the file unbalanced")
 def test_f8_stray_start_marker_blocks_the_append(tmp_path, monkeypatch):
     from claude_sessions import config as cfg_mod
     path = tmp_path / 'CLAUDE.md'
