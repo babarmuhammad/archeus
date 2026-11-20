@@ -628,14 +628,18 @@ def _ledger(tx, actor, e, usage, total=False):
     if e.route_decision_id is None or e.process_seq < 1:
         return                      # never spawned: nothing was consumed
     u = _usage(usage)
+    held = tx.where(entities.UsageLedger, execution_id=e.id)
     if not u:
         # the halt or approval that kept it alive already wrote its row from these figures
-        if tx.where(entities.UsageLedger, execution_id=e.id):
-            return
         u, total = _usage(e.usage), False
+        if held and (not u or held[0].entity.basis != 'none'):
+            return
     # ponytail: one row per execution, so a resumed one is only a lower bound;
     # per-process rows would make it a total
     basis = 'none' if not u else 'reported_total' if total and e.process_seq == 1 else 'partial'
+    if held and held[0].entity.basis == 'none':
+        tx.update(entities.UsageLedger, held[0].entity.id, dict(u, basis=basis), actor=actor)
+        return
     tx.insert(entities.UsageLedger(id=ids.new_id('usage_ledger'), execution_id=e.id,
                                    route_decision_id=e.route_decision_id,
                                    account_id=e.account_id, basis=basis, **u), actor=actor)

@@ -45,7 +45,7 @@ def test_a_blank_project_filter_keeps_only_project_less_events():
 
 class _FakeTx:
     def __init__(self, prior):
-        self.prior, self.inserted = prior, []
+        self.prior, self.inserted, self.updated = prior, [], []
 
     def where(self, cls, **kw):
         return list(self.prior) if cls is entities.UsageLedger else []
@@ -53,14 +53,18 @@ class _FakeTx:
     def insert(self, entity, actor=None):
         self.inserted.append(entity)
 
+    def update(self, cls, entity_id, fields, actor=None):
+        self.updated.append((entity_id, dict(fields)))
 
-@pytest.mark.xfail(strict=True, reason="a none-basis row from the halt hides the execution's figures")
-def test_figures_on_the_execution_are_recorded_beside_an_earlier_none_row():
-    tx = _FakeTx(prior=[object()])
+
+def test_figures_on_the_execution_fill_an_earlier_none_row_in_place():
+    tx = _FakeTx(prior=[SimpleNamespace(entity=SimpleNamespace(id='usage_ledger_1', basis='none'))])
     e = SimpleNamespace(id='exe_1', route_decision_id='rd_1', process_seq=1,
                         account_id='acc_1', usage={'input_tokens': 10, 'output_tokens': 2})
     X._ledger(tx, 'actor', e, {})
-    assert [x for x in tx.inserted if x.tokens_in == 10], 'no row carries the figures'
+    assert tx.updated == [('usage_ledger_1', {'tokens_in': 10, 'tokens_out': 2,
+                                              'basis': 'partial'})]
+    assert tx.inserted == []
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='NTFS stream names are a Windows spelling')

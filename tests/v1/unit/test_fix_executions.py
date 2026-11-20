@@ -51,6 +51,32 @@ def test_a_rejected_approval_ends_with_its_ledger_row():
         db.close()
 
 
+def test_figures_that_arrive_after_a_none_row_fill_that_row_once():
+    db, user, system, k = _world('AWAITING_APPROVAL', process_seq=1, approval_state='REJECTED')
+    eid = k['eid']
+    try:
+        def route_and_halt(tx, **_):
+            rd = entities.RouteDecision(id=ids.new_id('route_decision'),
+                                        subject=Ref('archeus_call', 'brain'), decided_by='router',
+                                        result='selected', outcome={'state': 'ok'})
+            tx.insert(rd, actor=user)
+            tx.update(entities.Execution, eid, {'route_decision_id': rd.id}, actor=user)
+            X._ledger(tx, user, tx.get(entities.Execution, eid).entity, None)
+            tx.append(new_event('execution.progress', Ref('execution', eid), user,
+                                payload={}, workspace=ids.GLOBAL_WORKSPACE))
+        db.writer.execute(route_and_halt, {})
+        assert [x.basis for x in _ledger(db, eid)] == ['none']
+        def figures(tx, **_):
+            tx.update(entities.Execution, eid, {'usage': {'tokens_in': 7}}, actor=user)
+            tx.append(new_event('execution.progress', Ref('execution', eid), user,
+                                payload={}, workspace=ids.GLOBAL_WORKSPACE))
+        db.writer.execute(figures, {})
+        db.writer.execute(X.approval_answered, {'actor': system, 'execution_id': eid})
+        assert [(x.basis, x.tokens_in) for x in _ledger(db, eid)] == [('partial', 7)]
+    finally:
+        db.close()
+
+
 def _t(epoch):
     return X._iso(epoch)
 
