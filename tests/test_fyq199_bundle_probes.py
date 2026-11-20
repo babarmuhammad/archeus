@@ -52,8 +52,6 @@ def test_scan_reads_a_text_file_with_an_unlisted_extension(tmp_path):
     assert 'shell out' in {f[2] for f in findings}
 
 
-@pytest.mark.xfail(strict=True, reason='skillscan._read returns [] for any file with a NUL in its first 8 KB, '
-                   'so a non-image binary is dropped without a finding; owner 20 Nov wants med "binary, not inspected"')
 def test_a_non_image_binary_is_reported_as_not_inspected(tmp_path):
     _write(str(tmp_path), 'bin/helper.dat', b'MZ\x00\x00' + b'x' * 16 + b'\n')
 
