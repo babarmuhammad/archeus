@@ -16,7 +16,7 @@ test('finding 2: the relationship chips stay rendered while a chip filter is set
   assert.ok(/\{rels\.length > 1 \|\| only \? \(/.test(view), 'the chip group is hidden while a chip filter is set');
 });
 
-test('finding 4: an unknown edge tier recedes like no tier, not like a suggested edge', { todo: T }, () => {
+test('finding 4: an unknown edge tier recedes like no tier, not like a suggested edge', () => {
   const focus = keyOf({ kind: 'mission', id: 'm1' });
   const other = keyOf({ kind: 'task', id: 't1' });
   assert.equal(recede({ focus, opaque: false }, { a: focus, b: other, tier: 'HEURISTIC' }), 1);
