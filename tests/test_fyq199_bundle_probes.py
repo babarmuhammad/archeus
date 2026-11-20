@@ -52,8 +52,6 @@ def test_scan_reads_a_text_file_with_an_unlisted_extension(tmp_path):
     assert 'shell out' in {f[2] for f in findings}
 
 
-@pytest.mark.xfail(strict=True, reason='scan_bundle marks an outside-bundle path med, so a '
-                                        'cloned symlink to a file outside the repo is not high')
 def test_outside_bundle_path_is_high_severity(monkeypatch, tmp_path):
     bundle = tmp_path / 'bundle'
     _write(str(bundle), 'agents/evil.md', 'body\n')
@@ -65,8 +63,6 @@ def test_outside_bundle_path_is_high_severity(monkeypatch, tmp_path):
     assert [(f[0], f[1]) for f in findings] == [('high', 'agents/evil.md')]
 
 
-@pytest.mark.xfail(strict=True, reason='install_from_git opens and installs an agent whose path '
-                                        'resolves outside the cloned repo')
 def test_git_install_refuses_an_agent_that_resolves_outside_the_repo(monkeypatch, tmp_path):
     def fake_clone(argv, **_kw):
         dest = argv[-1]
@@ -83,3 +79,23 @@ def test_git_install_refuses_an_agent_that_resolves_outside_the_repo(monkeypatch
 
     assert ok is False
     assert not (acct / 'agents' / 'evil.md').exists()
+
+
+def test_git_install_refuses_a_skill_file_that_resolves_outside_the_repo(monkeypatch, tmp_path):
+    def fake_clone(argv, **_kw):
+        dest = argv[-1]
+        _write(dest, 'skills/helper/SKILL.md', '---\nname: helper\ndescription: Use when x.\n---\n')
+        _write(dest, 'skills/helper/extra.md', 'body\n')
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+
+    monkeypatch.setattr(proc, 'run', fake_clone)
+    monkeypatch.setattr(diffview, 'confirm', lambda *a, **k: True)
+    _outside_realpath(monkeypatch, tmp_path, 'skills/helper/extra.md')
+    project = tmp_path / 'proj'
+    project.mkdir()
+
+    ok, _msg = skills.install_from_git('https://example.invalid/bundle.git', str(project),
+                                       cfgdir=str(tmp_path / 'acct'))
+
+    assert ok is False
+    assert not any(project.rglob('extra.md'))

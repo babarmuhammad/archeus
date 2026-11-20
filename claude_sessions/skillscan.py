@@ -557,7 +557,7 @@ def scan_bundle(root, plan):
             continue
         n_files += 1
         if not _contained(full, root):
-            findings.append(('med', src, 'outside the bundle',
+            findings.append(('high', src, 'outside the bundle',
                              'resolves outside the bundle, so it was not read', 1, ''))
             continue
         readings = _read(full)
