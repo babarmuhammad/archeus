@@ -64,14 +64,12 @@ def test_figures_on_the_execution_are_recorded_beside_an_earlier_none_row():
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='NTFS stream names are a Windows spelling')
-@pytest.mark.xfail(strict=True, reason="a deny naming a stream does not cover the plain file")
 def test_a_deny_naming_a_stream_also_covers_the_plain_file():
     deny = R.rule(id='t', scope_level='GLOBAL', action_class='write_repo', decision='DENY',
                   match={'path_glob': ['evil.txt::$DATA']})
     assert R.matches(deny, Action(action_class='write_repo', target='x', paths=('evil.txt',)))
 
 
-@pytest.mark.xfail(strict=True, reason="a drive letter is cut as a stream name: C:/x/y gains the spelling C/x/y")
 def test_a_drive_letter_is_not_read_as_a_stream_name():
     deny = R.rule(id='t', scope_level='GLOBAL', action_class='write_repo', decision='DENY',
                   match={'path_glob': ['C/**']})
