@@ -483,7 +483,8 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
     step = max(1, workers)
     with concurrent.futures.ThreadPoolExecutor(max_workers=step) as ex:
         for i in range(0, len(pending), step):
-            if _t.time() - t0 > budget or (want and n_ok >= want):
+            # budget 0 probes nothing: the strict clock test alone lets one batch through
+            if budget <= 0 or _t.time() - t0 > budget or (want and n_ok >= want):
                 for mid in pending[i:]:
                     results.append({'id': mid, 'ok': False, 'status': 'skipped',
                                     'served': '', 'detail': 'not probed — enough found'

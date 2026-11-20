@@ -473,7 +473,7 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             commits = load_settings().get('claude_md_commits', 7)
         except Exception:
             commits = 7
-    commits = int(commits or 7)
+    commits = 7 if commits is None else int(commits)
     block = _AUTOGEN_NOTE + '\n'
 
     extra_paths = read_extra_paths(proj_folder)

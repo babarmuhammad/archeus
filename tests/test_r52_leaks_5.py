@@ -24,6 +24,8 @@ class _Resp:
     def read(self, n):
         return b''
 
+    read1 = read
+
 
 class _Conn:
     sock = None

@@ -49,6 +49,8 @@ class _Resp:
             raise self._read_error
         return self._chunks.pop(0) if self._chunks else b''
 
+    read1 = read
+
 
 class _Conn:
     def __init__(self, model, close_error=None):

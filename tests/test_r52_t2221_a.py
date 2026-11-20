@@ -66,6 +66,8 @@ def test_f2_key_refusal_from_one_candidate_is_not_a_model_verdict(monkeypatch):
         def read(self, n=None):
             return self._body
 
+        read1 = read
+
         def getheader(self, name, default=None):
             return default
 
@@ -117,6 +119,8 @@ def test_f5_a_204_is_relayed_without_content_length(monkeypatch):
 
         def read(self, n=None):
             return b''
+
+        read1 = read
 
     class _Conn:
         sock = None

@@ -44,6 +44,7 @@ from .render import clean
 _CONNECT_TIMEOUT = 10      # upstream is loopback; this is a safety net only
 _FIRST_BYTE_TIMEOUT = 45   # per candidate, waiting for status+headers
 _TOTAL_BUDGET = 90         # wall clock across ALL candidates for one request
+_IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long ends the relay
 _CHUNK = 65536
 _LOG_MAX = 1 << 20
 
@@ -285,9 +286,14 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             conn.request(self.command, u.path.rstrip('/') + self.path, body=body,
                          headers=self._fwd_headers(len(body or b''), prof))
-            if conn.sock is not None:
-                conn.sock.settimeout(timeout)
-            return conn, conn.getresponse()
+            sock = conn.sock
+            if sock is not None:
+                sock.settimeout(timeout)
+            resp = conn.getresponse()
+            # getresponse() detaches the socket from a close-delimited (SSE) reply, and
+            # _relay must still bound that socket after the commit point
+            conn.sock = sock
+            return conn, resp
         except BaseException:
             conn.close()
             raise
@@ -323,19 +329,21 @@ class _Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
             self.end_headers()
             if conn.sock is not None:
-                conn.sock.settimeout(None)      # long turns; no retry left to protect
+                conn.sock.settimeout(_IDLE_TIMEOUT)     # long turns stay open; a dead stream does not
         except Exception:
             conn.close()
             raise
         try:
             while True:
-                chunk = resp.read(_CHUNK)
+                chunk = resp.read1(_CHUNK)      # read(n) would hold a streamed reply until n bytes or EOF
                 if not chunk:
                     break
                 self.wfile.write(chunk)
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             pass                            # client left; long past the commit point
+        except TimeoutError:
+            self.close_connection = True    # upstream idle past _IDLE_TIMEOUT: close the client too
         finally:
             try:
                 conn.close()

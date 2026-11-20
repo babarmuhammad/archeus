@@ -122,6 +122,8 @@ class _Resp:
             raise step
         return step
 
+    read1 = read
+
 
 def test_post_guard_refusal_reads_no_body_and_forwards_nothing(monkeypatch):
     _guard(monkeypatch, False)
@@ -317,7 +319,7 @@ def test_relay_disconnect_closes_owned_conn_without_retry(monkeypatch):
     assert len(opened) == 1
     assert h.wfile.getvalue() == b'part1'
     assert conn.closed == 1
-    assert sock.timeouts[-1] is None
+    assert sock.timeouts[-1] == failover._IDLE_TIMEOUT      # Q90: idle bound after commit, not None
 
 
 def test_relay_streaming_response_marks_connection_close(monkeypatch):
