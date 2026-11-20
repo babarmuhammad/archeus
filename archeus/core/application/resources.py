@@ -393,6 +393,12 @@ def _registered(conn, harness_ids, feed, now):
         a = r.entity
         if a.harness_id not in harness_ids:
             continue
+        if a.id not in policies:          # Q103: no policy invented; kept out of routing
+            out.append({'id': a.id, 'ref': a.home_ref or a.id, 'home_ref': a.home_ref,
+                        'harness': a.harness_id, 'label': a.label, 'auth_kind': a.auth_kind,
+                        'registered': False, 'health': a.health, 'why_not': 'policy_missing',
+                        'policy': None, 'usage': None, 'ledger': None})
+            continue
         fed = feed.read({'id': a.id, 'harness_id': a.harness_id, 'home_ref': a.home_ref})
         if fed:
             readings[a.id] = fed
@@ -920,17 +926,21 @@ def account_view(conn, row, work=None, now=None, counts=None):
     a = row.entity
     now = time.time() if now is None else now
     work = live_work(conn, now=now) if work is None else work
-    (p,) = rows.where(conn, entities.ResourcePolicy, account_id=a.id)
+    pols = rows.where(conn, entities.ResourcePolicy, account_id=a.id)
+    p = pols[0] if pols else None
     led = ledger_totals(conn, a.id, _iso(now)[:10], now, counts)
     if led['running']:
         led['complete'] = {'tokens': False, 'cost': False}
     # an account's home is a path on this machine, so the accounts view never shows it
     # (owner, 2026-10-21); the adapters and Core's own reads take it from the row
-    return dict({k: v for k, v in view(row).items() if k not in HOME_FIELDS},
-                resource_policy=view(p), usage=latest_usage(conn, a.id),
-                policy=effective_policy(p.entity), ledger=led,
-                consumers=[{k: w.get(k) for k in CONSUMER_FIELDS}
-                           for w in work if w['account_id'] == a.id])
+    out = dict({k: v for k, v in view(row).items() if k not in HOME_FIELDS},
+               resource_policy=view(p) if p else None, usage=latest_usage(conn, a.id),
+               policy=effective_policy(p.entity) if p else None, ledger=led,
+               consumers=[{k: w.get(k) for k in CONSUMER_FIELDS}
+                          for w in work if w['account_id'] == a.id])
+    if p is None:
+        out['why_not'] = 'policy_missing'
+    return out
 
 
 def accounts(conn, public_homes=None):

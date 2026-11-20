@@ -963,6 +963,10 @@ STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'breaker', 'pause_timeout',
                 'spawn')
 #: How an adapter classifies an end (p11-design-gate §9.1): who owns it.
 FAILURES = ('resource', 'task', 'auth', 'limit')
+# Task.failure_class: guards.NOT_RETRYABLE reads policy, credential and human; the rest are
+# the classes the code writes. A typo here would otherwise be retried by default (Q101).
+TASK_FAILURE_CLASSES = ('execution', 'resource', 'task', 'auth', 'limit', 'policy', 'credential',
+                        'human', 'import', 'verification', 'context_insufficient')
 #: How an execution's served model is known (ADR-0031 §6, p21-design-gate D4), lowest
 #: first: the route asked for it < a proxy says it chose it < the transcript reports it <
 #: the usage attributes it. A level is never claimed without its source.
@@ -976,7 +980,7 @@ class Task(Entity):
     _MACHINES = {'integration': 'integration_state'}
     _TEXT = ('key', 'title')
     _CHOICES = {'kind': TASK_KINDS, 'min_model_tier': MODEL_TIERS, 'effort': EFFORTS,
-                'workspace_mode': WORKSPACE_MODES}
+                'workspace_mode': WORKSPACE_MODES, 'failure_class': TASK_FAILURE_CLASSES}
     _REFS = {'plan_id': 'plan', 'mission_id': 'mission'}
     _MIN1 = ('max_attempts', 'estimate')
     # the dispatch contract is part of the plan version it belongs to (D12)
@@ -1038,6 +1042,15 @@ class Task(Entity):
                 raise ValueError('an acceptance criterion is {text, check}: %r' % (c,))
         for r in self.refs:
             check_ref(r, 'a task ref')
+
+    @classmethod
+    def from_dict(cls, data):
+        # a stored class from before the list reads as 'human' (blocked, never retried by
+        # default) so the row stays decodable; the constructor still refuses a typo
+        fc = data.get('failure_class')
+        if fc is not None and fc not in TASK_FAILURE_CLASSES:
+            data = dict(data, failure_class='human')
+        return super().from_dict(data)
 
 
 @entity

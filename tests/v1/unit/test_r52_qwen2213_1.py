@@ -9,10 +9,6 @@ import pytest
 from archeus.core.domain import entities, ids
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py Task._CHOICES has no failure_class and '
-                   'Task.failure_class (entities.py:1014) takes any text, so a typo decides replan or '
-                   'block silently (guards.py:231 NOT_RETRYABLE). Owner question: which values may '
-                   'Task.failure_class take?')
 def test_qwen2213_f1_a_task_failure_class_typo_is_refused():
     with pytest.raises(ValueError):
         entities.Task(id=ids.new_id('task'), plan_id=ids.new_id('plan'),
