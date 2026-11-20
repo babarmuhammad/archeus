@@ -21,8 +21,6 @@ def _load(name):
     return mod
 
 
-@pytest.mark.xfail(strict=True, reason='gen_metrics --offline rewrites docs/dashboard.md with '
-                   'em-dashes over the committed remote numbers and "not yet published"')
 def test_offline_run_keeps_the_committed_remote_numbers(tmp_path, monkeypatch):
     mod = _load('gen_metrics')
     out = tmp_path / 'dashboard.md'
