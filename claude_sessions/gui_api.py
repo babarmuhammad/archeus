@@ -1929,12 +1929,13 @@ def api_agents_session(q, body):
     from .agents import sync_project_agents
     from .sessions import save_session_agents
     refs = body.get('refs', [])
+    path = body['path']
     folder = _folder(body.get('cfgdir'), body['enc'])
     if os.path.isdir(folder):
         save_session_agents(folder, '__project__', refs)
-    n = sync_project_agents(body['path'], refs)
+    n = sync_project_agents(path, refs)
     from .agents import routing_table
-    return {'ok': True, 'active': n, 'routed': len(routing_table(body['path']))}
+    return {'ok': True, 'active': n, 'routed': len(routing_table(path))}
 
 
 def api_health(q, body):

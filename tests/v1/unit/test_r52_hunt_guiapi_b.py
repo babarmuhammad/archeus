@@ -101,9 +101,6 @@ def test_project_hide_reports_a_refused_save(sandbox, monkeypatch):
     assert out.get('ok') is False
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_agents_session saves the session agents before it reads body["path"], '
-    'so a request that answers 400 has already rewritten session-agents.json'))
 def test_agents_session_checks_the_path_before_saving(sandbox):
     _root, folder = sandbox
     rec = folder / 'session-agents.json'
