@@ -21,11 +21,13 @@ def _write(path, text):
 @pytest.mark.xfail(strict=True, reason="proc.run passes cmd metacharacters in an argument to a .cmd shim, "
                                        "so cmd.exe runs the text after the & as a second command")
 def test_run_refuses_cmd_metacharacters_for_a_cmd_shim(tmp_path):
-    marker = tmp_path / 'ran-by-shim.txt'
+    # no space in the attack word: list2cmdline quotes a word with a space, and
+    # inside quotes cmd does not split on the &
+    marker = 'ran-by-shim.txt'
     shim = _write(tmp_path / 'fakecli.cmd', '@echo off\r\nexit /b 0\r\n')
-    evil = 'x&' + 'echo ran>' + str(marker)
-    proc.run([shim, 'mcp', 'get', evil], timeout=20)
-    assert not marker.exists(), 'cmd.exe ran the second command from the argument'
+    evil = 'x' + '&' + 'ver>' + marker
+    proc.run([shim, 'mcp', 'get', evil], cwd=str(tmp_path), timeout=20)
+    assert not (tmp_path / marker).exists(), 'cmd.exe ran the second command from the argument'
 
 
 @pytest.mark.skipif(not proc.WINDOWS, reason="taskkill tree semantics are Windows-only")
