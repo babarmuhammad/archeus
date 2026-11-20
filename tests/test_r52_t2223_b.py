@@ -130,8 +130,6 @@ def test_a9_plain_usage_read_does_not_refresh(monkeypatch):
     assert started == []
 
 
-@pytest.mark.xfail(strict=True, reason='api_hooks_label passes a negative index straight into the list, '
-               'so index -1 renames the last hook of the event')
 def test_a6_label_with_negative_index_touches_nothing(monkeypatch):
     monkeypatch.setattr(hooks, '_load', lambda cfgdir=None: {'hooks': {'PreToolUse': ['first', 'last']}})
     monkeypatch.setattr(hooks, '_cmd_keys', lambda e: e)
