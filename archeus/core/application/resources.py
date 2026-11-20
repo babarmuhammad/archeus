@@ -195,13 +195,14 @@ def observe(tx, *, actor, readings):
         # the same value, observed again within the staleness window, is not news
         fresh = have.get('observed_at') is not None and (
             rd['observed_at'] - have['observed_at'] <= R.STALE_S)
+        resets = rd.get('resets_at') or {}
         for w, pct in sorted(rd['windows'].items()):
             if (have['windows'].get(w) == pct and fresh
-                    and have.get('resets_at', {}).get(w) == rd['resets_at'].get(w)):
+                    and have.get('resets_at', {}).get(w) == resets.get(w)):
                 continue
             s = entities.UsageSnapshot(id=ids.new_id('usage_snapshot'), account_id=account_id,
                                        window=w, utilisation_pct=pct, source=rd['source'],
-                                       observed_at=at, resets_at=rd['resets_at'].get(w))
+                                       observed_at=at, resets_at=resets.get(w))
             tx.insert(s, actor=actor)
             tx.append(new_event('usage.observed', Ref('account', account_id), actor,
                                 payload={'window': w, 'pct': pct, 'source': rd['source']},

@@ -222,12 +222,12 @@ MUTATIONS = [
      "cr = span[1]")],
      [CRLF_BLOCK, 'tests/test_claude_md_bytes.py::test_upsert_keeps_the_crlf_ending_after_the_replaced_block']),
     ('F29', 'the encoded mirror graph read before the working graph (conventions._iter_project_graphs)', [(CONVENTIONS,
-     "            work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''\n"
-     "            if work and os.path.exists(work):\n"
-     "                d = _load_graph(work)\n"
-     "            else:\n"
-     "                d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))",
-     "            d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))")],
+     "            live = _parse_graph(work) if work and os.path.exists(work) else None\n"
+     "            if live is None:        # no working copy, or one that does not parse: the mirror\n"
+     "                live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))\n"
+     "            d = live if live and live.get('entities') else None",
+     "            live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))\n"
+     "            d = live if live and live.get('entities') else None")],
      [T2224B + 'test_pin_convention_does_not_revert_the_live_working_graph']),
     ('F30', 'a non-int lesson TTL passed to decay (lessons.apply_decay)', [(LESSONS,
      "    try:\n        ttl = int(ttl)\n    except (TypeError, ValueError, OverflowError):\n        ttl = 30\n",
