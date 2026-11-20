@@ -14,6 +14,8 @@ description: >-
 - **Lead agent** — also set a single `--agent` (from `~/.claude/agents/`) in launch options
 - **Why copy, not `--agents`** — inline `--agents` JSON rides the command line (Windows ~32KB cap); a handful of real, multi-KB agents overruns it (`WinError 206`). Copying into `.claude/agents/` has no size limit and matches how Claude Code natively loads project subagents.
 
+The agent sync writes and removes only the files that carry the `archeus-managed` mark in their frontmatter, which are the ones archeus placed. An agent file in `.claude/agents/` without that mark, whether it is an older archeus file or one you wrote yourself, is kept as it is: sync never updates or removes it. To get rid of such a file, delete it by hand.
+
 ## Adaptive agent selection (`g`)
 
 The agents screen opens with a **"Suggested for this project"** section — library agents
