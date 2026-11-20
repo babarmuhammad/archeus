@@ -944,8 +944,14 @@ class LocalNode:
     def _registry(self, line):
         path = processes_registry()
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(line, sort_keys=True) + '\n')
+        text = json.dumps(line, sort_keys=True) + '\n'
+        with open(path, 'a+b') as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell():
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b'\n':      # a torn tail from a crash: this line starts its own
+                    text = '\n' + text
+            f.write(text.encode('utf-8'))
 
     @staticmethod
     def registry():

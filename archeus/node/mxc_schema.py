@@ -26,6 +26,12 @@ class SchemaError(ValueError):
     pass
 
 
+def _type_names(value):
+    names = [value] if isinstance(value, str) else value
+    return isinstance(names, list) and bool(names) and all(
+        isinstance(n, str) and (n in _TYPES or n in ('integer', 'number')) for n in names)
+
+
 def _audit(schema):
     if isinstance(schema, bool):
         return
@@ -34,6 +40,10 @@ def _audit(schema):
     for key, value in schema.items():
         if key in ('enum', 'required') and not isinstance(value, list):
             raise SchemaError('%s must be a list' % key)
+        if key == 'required' and not all(isinstance(name, str) for name in value):
+            raise SchemaError('required must name properties')
+        if key == 'type' and not _type_names(value):
+            raise SchemaError('type must name JSON types')
         if key in ('minimum', 'maximum') and (
                 type(value) not in (int, float)
                 or (type(value) is float and not math.isfinite(value))):
