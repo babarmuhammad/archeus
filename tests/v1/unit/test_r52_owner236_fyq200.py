@@ -11,7 +11,6 @@ import pytest
 from tools import verify_model_routing as V
 
 
-@pytest.mark.xfail(strict=True, reason="owner question 236: main() with no argument reads the newest transcript")
 def test_no_argument_never_reads_a_transcript(monkeypatch, capsys, tmp_path):
     projects = tmp_path / 'projects'
     projects.mkdir()
