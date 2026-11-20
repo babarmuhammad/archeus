@@ -2084,6 +2084,13 @@ def api_memory_toggles(q, body):
     from .config import load_settings, save_settings
     from . import hooks, memhub
     enc = body.get('enc', '')
+    # all three values are parsed before the first write, so a bad one leaves nothing changed
+    budget = None
+    if 'budget' in body:
+        try:
+            budget = int(body['budget'] or 0)
+        except (TypeError, ValueError, OverflowError):
+            raise BadRequest('budget must be a whole number')
     if 'hook' in body:
         try:
             memhub.set_prompt_hook(enc, body['hook'])
@@ -2095,11 +2102,7 @@ def api_memory_toggles(q, body):
                                     _folder(body.get('cfgdir'), enc) if enc else None)
         except ValueError as e:
             raise BadRequest(str(e))
-    if 'budget' in body:
-        try:
-            budget = int(body['budget'] or 0)
-        except TypeError:
-            raise BadRequest('budget must be a whole number')
+    if budget is not None:
         s = load_settings()
         s['memory_budget'] = max(0, min(20000, budget))
         save_settings(s)

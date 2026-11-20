@@ -287,15 +287,11 @@ def test_f11_stream_writes_not_under_request_deadline(monkeypatch):
 
 
 # F12: a non-numeric budget is a 500, and the hook/rules writes land first
-@pytest.mark.xfail(strict=True, reason="F12: api_memory_toggles catches only TypeError, so "
-                   "budget 'abc' raises ValueError past the BadRequest mapping")
 def test_f12_non_numeric_budget_is_a_bad_request():
     with pytest.raises(gui_api.BadRequest):
         gui_api.api_memory_toggles(None, {'enc': 'C--proj', 'budget': 'abc'})
 
 
-@pytest.mark.xfail(strict=True, reason="F12: a bad budget is checked after set_prompt_hook has "
-                   "already written the hook")
 def test_f12_bad_budget_writes_nothing_first(monkeypatch):
     written = []
     monkeypatch.setattr(memhub, 'set_prompt_hook', lambda enc, hook: written.append(hook))
