@@ -70,8 +70,6 @@ def test_timeout_reaps_the_headless_child_and_closes_its_pipes(monkeypatch):
         'the pipes are still open and the child is not reaped after the timeout'
 
 
-@pytest.mark.xfail(strict=True, reason="term drops the byte that follows a bare Escape, so Esc then a letter "
-                                       "loses the letter (pinned by test_esc_then_letter_consumes_the_letter)")
 def test_a_letter_after_a_bare_escape_is_not_lost(monkeypatch):
     stream = [b'\x1b', b'q']
     monkeypatch.setattr(term, 'BACKEND', 'posix')

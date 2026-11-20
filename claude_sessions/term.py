@@ -35,9 +35,12 @@ __all__ = ['kbhit', 'getch', 'key_event', 'enable_vt', 'clear', 'lock_file', 'BA
 # ── raw byte access ──────────────────────────────────────────
 
 _eof = False   # stdin closed: select keeps reporting it readable, so it must not count as a key
+_pushed = []   # a byte read ahead while deciding a bare Esc; kbhit and getch serve it first
 
 
 def kbhit():
+    if _pushed:
+        return True
     if msvcrt is not None:
         return msvcrt.kbhit()
     if _eof:
@@ -51,6 +54,8 @@ def kbhit():
 def getch():
     """One raw byte, as bytes."""
     global _eof
+    if _pushed:
+        return _pushed.pop(0)
     if msvcrt is not None:
         return msvcrt.getch()
     b = os.read(sys.stdin.fileno(), 1)
@@ -133,7 +138,7 @@ _CSI = {'A': ('up',), 'B': ('down',), 'C': ('right',), 'D': ('left',)}
 
 
 def _decode_posix():
-    b = getch()
+    b = _pushed.pop(0) if _pushed else getch()
     if not b:
         return None
     key = b[0]
@@ -154,6 +159,10 @@ def _decode_escape():
     timing: a real Escape has nothing behind it."""
     nxt = _getch_timeout(0.03)
     if nxt not in (b'[', b'O'):
+        # a second Esc is dropped (Esc Esc is one event); any other byte is the
+        # next key, typed right after the Esc (Alt+letter), so it is kept
+        if nxt and nxt != b'\x1b':
+            _pushed.append(nxt)
         return ('esc',)
     final = _getch_timeout(0.03)
     if not final:
