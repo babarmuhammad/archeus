@@ -466,7 +466,6 @@ def test_the_cooldown_expires_so_a_lost_handoff_is_retried(monkeypatch, tmp_path
     assert not quota.offered_recently('S6')
 
 
-@pytest.mark.xfail(strict=True, reason='quota.offered_recently rejects a stamp whose mtime is a hair ahead of time.time()')
 def test_a_just_marked_stamp_reads_as_offered_despite_clock_skew(monkeypatch):
     quota.mark_offered('S8')
     mtime = os.path.getmtime(quota._offer_stamp('S8'))

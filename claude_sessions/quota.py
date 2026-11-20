@@ -180,7 +180,9 @@ def _offer_stamp(sid):
 def offered_recently(sid):
     """True while this session's last offer is still inside the cool-down."""
     try:
-        return 0 <= time.time() - os.path.getmtime(_offer_stamp(sid)) < OFFER_COOLDOWN
+        # a second of slack: the file's mtime and time.time() can disagree by a
+        # fraction of a millisecond, which made a stamp written a moment ago stale
+        return -1 <= time.time() - os.path.getmtime(_offer_stamp(sid)) < OFFER_COOLDOWN
     except OSError:
         return False
 
