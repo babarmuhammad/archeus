@@ -118,8 +118,6 @@ def test_f4_pin_never_writes_mirror_over_live_working_copy(tmp_path, monkeypatch
 
 
 # F5: plan_replan spawns claude under an unvalidated account dir
-@pytest.mark.xfail(strict=True, reason="F5: api_job_start validates account only for "
-                   "plan_make and plan_launch; plan_replan passes it on as CLAUDE_CONFIG_DIR")
 def test_f5_plan_replan_account_must_be_a_known_home(tmp_path, monkeypatch):
     from claude_sessions import plan_execute
 
@@ -133,8 +131,6 @@ def test_f5_plan_replan_account_must_be_a_known_home(tmp_path, monkeypatch):
 
 
 # F5 (second sink): a newline in the account label reaches the launched prompt
-@pytest.mark.xfail(strict=True, reason="F5: api_inject_launch writes the account label into "
-                   "the launched session's pointer text with no control-character check")
 def test_f5_inject_account_label_rejects_control_characters(tmp_path, monkeypatch):
     from claude_sessions import context_inject
     captured = []
