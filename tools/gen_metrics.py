@@ -8,6 +8,7 @@ time, so the site stays a static build with no runtime service and no API key.
 
     py -3 tools/gen_metrics.py            # rewrite docs/dashboard.md + the badge
     py -3 tools/gen_metrics.py --offline  # badge only, no network: the page needs the remote numbers
+    GEN_METRICS_TESTS=defs py -3 tools/gen_metrics.py  # test count = def count (what CI commits)
 
 A failed fetch is an error, not a dash: writing placeholders over good data
 would quietly turn the dashboard into a page of em-dashes that still looks like
@@ -93,7 +94,8 @@ def _collected_tests():
     added tests (2017 -> 1622), because the number it replaced had come from
     pytest. Collection does not execute anything, so it costs seconds.
 
-    The fallback matters: the metrics workflow installs nothing but Python.
+    Without pytest on the machine this returns 0 and repo_facts falls back to the
+    definition count. metrics.yml sets GEN_METRICS_TESTS=defs instead of relying on that.
     """
     try:
         r = subprocess.run([sys.executable, '-m', 'pytest', '--collect-only', '-q'],
@@ -128,9 +130,11 @@ def repo_facts():
         'version': version,
         'py_files': py,
         'loc': loc,
-        # collected cases when pytest is here, definitions when it is not — a
-        # smaller true number beats a missing one
-        'tests': _collected_tests() or tests,
+        # GEN_METRICS_TESTS=defs is set by metrics.yml, which has no pytest: the
+        # definition count is then the one source, and the dashboard and the badge
+        # both carry it. Otherwise: collected cases, or definitions if pytest is absent.
+        'tests': (tests if os.environ.get('GEN_METRICS_TESTS') == 'defs'
+                  else _collected_tests() or tests),
         'docs_pages': len([f for f in os.listdir(os.path.join(ROOT, 'docs'))
                            if f.endswith('.md')]) if os.path.isdir(os.path.join(ROOT, 'docs'))
         else 0,

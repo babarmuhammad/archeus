@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc --noEmit -p . && vite build",
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --experimental-strip-types --no-warnings --test \"test/*.test.ts\""
+    "test": "node --experimental-strip-types --no-warnings --test \"test/*.test.ts\" \"test/*.test.mjs\""
   },
   "dependencies": {
     "qrcode-generator": "2.0.4",
