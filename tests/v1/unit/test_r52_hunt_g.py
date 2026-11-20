@@ -72,9 +72,6 @@ def test_cli_that_exits_before_reading_stdin_is_error_exit_2(monkeypatch, tmp_pa
     assert out.get('error'), out
 
 
-@pytest.mark.xfail(strict=True, reason='claude_tool_drift runs check() on the account config dir '
-                   'when no --home is given (config.resolve_config_dir(None)), so the CLI reads '
-                   'the account home without being asked')
 def test_default_run_does_not_touch_the_account_home(monkeypatch, tmp_path):
     mod = _load('claude_tool_drift')
     called = []

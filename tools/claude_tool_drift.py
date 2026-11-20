@@ -3,6 +3,9 @@
 
     py tools/claude_tool_drift.py [--home <account config dir>] [--json]
 
+Without --home the start-up runs on an empty temporary config dir, so no account state is
+read; --home names the account config dir to run on, on request only.
+
 Record-only and makes no model call: Claude Code is started on the account,
 with every HTTPS connection refused (a proxy on a port that is bound and never
 listens), and stopped as soon as it reports its `init` event. For every model
@@ -22,6 +25,7 @@ import queue
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,7 +87,6 @@ def check(exe=None, home=None):
     exe = exe or config.get_claude_exe()
     if not exe:
         return {'version': '', 'error': 'no Claude Code executable found'}
-    home = home or config.resolve_config_dir(None)
     try:
         printed = subprocess.run([exe, '--version'], capture_output=True, text=True,
                                  timeout=60).stdout.split()
@@ -93,19 +96,21 @@ def check(exe=None, home=None):
         return {'version': '', 'error': '%s printed no version' % exe}
     version = printed[0]
     mapped = [t for ts in tools.TOOLS.values() for t in ts]
-    dead = socket.socket()
-    try:
-        dead.bind(('127.0.0.1', 0))                 # bound, never listening: refused
-        port = dead.getsockname()[1]
-        runs, want = {}, {}
-        for m in tools.SNAPSHOT['models']:
-            runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port)
-            runs[m + '+slash'] = _init(exe, home, ['--model', m], port)
-            want[m], want[m + '+slash'] = expected(m), expected(m, slash=True)
-        runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port)
-        want['mapped'] = (set(mapped) & tools.offered()) | {tools.SKILL}
-    finally:
-        dead.close()
+    with tempfile.TemporaryDirectory() as scratch:   # empty: the account home is read only with --home
+        home = home or scratch
+        dead = socket.socket()
+        try:
+            dead.bind(('127.0.0.1', 0))             # bound, never listening: refused
+            port = dead.getsockname()[1]
+            runs, want = {}, {}
+            for m in tools.SNAPSHOT['models']:
+                runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port)
+                runs[m + '+slash'] = _init(exe, home, ['--model', m], port)
+                want[m], want[m + '+slash'] = expected(m), expected(m, slash=True)
+            runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port)
+            want['mapped'] = (set(mapped) & tools.offered()) | {tools.SKILL}
+        finally:
+            dead.close()
     if not all(runs.values()):
         return {'version': version, 'error': 'no init event from %s for %s' % (
             exe, [k for k, v in runs.items() if not v])}
