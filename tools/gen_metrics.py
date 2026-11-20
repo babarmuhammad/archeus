@@ -7,7 +7,7 @@ API (stars, forks, issues, latest release). Nothing is fetched at page-render
 time, so the site stays a static build with no runtime service and no API key.
 
     py -3 tools/gen_metrics.py            # rewrite docs/dashboard.md + the badge
-    py -3 tools/gen_metrics.py --offline  # repo-only numbers, no network
+    py -3 tools/gen_metrics.py --offline  # badge only, no network: the page needs the remote numbers
 
 A failed fetch is an error, not a dash: writing placeholders over good data
 would quietly turn the dashboard into a page of em-dashes that still looks like
@@ -260,10 +260,13 @@ def main(argv):
         print('metrics fetch failed (%s) — docs/dashboard.md left as it is' % e)
         return 1
     facts = repo_facts()
-    text = render(facts, remote)
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
-    print('wrote', OUT)
+    if '--offline' in argv:
+        # render() would print "not yet published" and dashes over the committed figures
+        print('--offline: docs/dashboard.md left as it is')
+    else:
+        with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(render(facts, remote))
+        print('wrote', OUT)
     write_badge(facts['tests'])
     return 0
 

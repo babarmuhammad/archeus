@@ -154,7 +154,9 @@ QUERY_TYPES = {'state': "Mission['state']", 'after': 'number', 'limit': 'number'
                'from': 'number', 'before': 'number', 'depth': 'number', 'focus': 'string',
                'by': "'account' | 'mission' | 'pass'",
                ('/v1/knowledge', 'state'): "KnowledgeItem['state']",
-               ('/v1/approvals', 'state'): "Approval['state']"}
+               ('/v1/approvals', 'state'): "Approval['state']",
+               ('/v1/sessions', 'state'): "Session['state']",
+               ('/v1/ideas', 'state'): "Idea['state']"}
 
 
 def render_v1_client():
