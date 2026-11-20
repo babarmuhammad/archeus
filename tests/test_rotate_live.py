@@ -21,6 +21,7 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -463,6 +464,13 @@ def test_the_cooldown_expires_so_a_lost_handoff_is_retried(monkeypatch, tmp_path
     old = os.path.getmtime(stamp) - quota.OFFER_COOLDOWN - 5
     os.utime(stamp, (old, old))
     assert not quota.offered_recently('S6')
+
+
+def test_a_just_marked_stamp_reads_as_offered_despite_clock_skew(monkeypatch):
+    quota.mark_offered('S8')
+    mtime = os.path.getmtime(quota._offer_stamp('S8'))
+    monkeypatch.setattr(quota, 'time', SimpleNamespace(time=lambda: mtime - 0.001))
+    assert quota.offered_recently('S8')
 
 
 def test_a_rotation_and_its_absence_both_reach_the_log(monkeypatch, tmp_path):

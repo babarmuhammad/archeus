@@ -38,6 +38,10 @@ def test_limit_latch_goes_to_the_account_whose_transcript_it_is(tmp_path, monkey
     monkeypatch.delenv('CLAUDE_CONFIG_DIR', raising=False)
     monkeypatch.delenv('ARCHEUS_EXECUTION_ID', raising=False)
     monkeypatch.setattr(quota, 'latch_file', lambda: str(tmp_path / 'latch.json'))
+    # the hook latches the default home when no account is named; keep that in
+    # a dict of this test's own, or it is seen by every later test in the process
+    monkeypatch.setattr(quota, '_observed', {})
+    monkeypatch.setattr(quota, '_window_observed', {})
     monkeypatch.setattr(rotate, 'offer', lambda *a, **k: (False, ''))
     limit_hook.handle({'cwd': str(tmp_path), 'session_id': 's1',
                        'transcript_path': str(transcript)})
