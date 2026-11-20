@@ -52,7 +52,6 @@ def test_non_string_body_field_is_bad_request(monkeypatch, tmp_path):
                      {'path': 'p', 'enc': 'e', 'kind': 'schedule', 'interval': 5})
 
 
-@pytest.mark.xfail(strict=True, reason="web/app.js: a failed memory toggle is toasted with the green ok class")
 def test_failed_toast_is_not_styled_ok():
     with open(WEB, encoding='utf-8') as f:
         src = f.read()
