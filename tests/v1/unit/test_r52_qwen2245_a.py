@@ -73,19 +73,16 @@ def test_f8_unchanged_reading_without_resets_at_is_a_no_op(monkeypatch):
 
 # ── F10: schema patterns and bounds are checked at registration ──
 
-@pytest.mark.xfail(strict=True, reason="an invalid pattern registers and raises re.error at validation")
 def test_f10_invalid_pattern_is_refused_at_registration():
     with pytest.raises(ms.SchemaError):
         ms.validator({'type': 'string', 'pattern': '('})
 
 
-@pytest.mark.xfail(strict=True, reason="minItems above maxItems registers and denies every value")
 def test_f10_unsatisfiable_item_bounds_are_refused_at_registration():
     with pytest.raises(ms.SchemaError):
         ms.validator({'type': 'array', 'minItems': 5, 'maxItems': 1})
 
 
-@pytest.mark.xfail(strict=True, reason="a negative bound is refused with the wording 'must be an integer'")
 def test_f10_negative_bound_message_says_non_negative():
     with pytest.raises(ms.SchemaError, match='non-negative integer'):
         ms.validator({'type': 'string', 'maxLength': -1})

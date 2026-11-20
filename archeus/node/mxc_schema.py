@@ -40,7 +40,12 @@ def _audit(schema):
             raise SchemaError('%s must be a finite number' % key)
         if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and (
                 type(value) is not int or value < 0):
-            raise SchemaError('%s must be an integer' % key)
+            raise SchemaError('%s must be a non-negative integer' % key)
+        if key == 'pattern':
+            try:
+                re.compile(_ecma(value), re.ASCII)
+            except (re.error, TypeError):
+                raise SchemaError('pattern is not a valid regular expression') from None
         if key in _ANNOTATIONS or key in _PLAIN:
             continue
         if key in _NAMED and isinstance(value, dict):
@@ -53,6 +58,9 @@ def _audit(schema):
                 _audit(sub)
         else:
             raise SchemaError('schema keyword not implemented: %s' % key)
+    for lo, hi in (('minItems', 'maxItems'), ('minLength', 'maxLength')):
+        if lo in schema and hi in schema and schema[lo] > schema[hi]:
+            raise SchemaError('%s is above %s, so no value can match' % (lo, hi))
 
 
 def _type(value, name):
