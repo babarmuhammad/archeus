@@ -74,9 +74,6 @@ def test_agent_delete_refuses_the_account_claude_md(sandbox, monkeypatch):
     assert md.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_add_dirs_set has no all-strings check (api_extra_paths_set has one), '
-    'so a number in dirs reaches .strip() and answers 500 instead of 400'))
 def test_add_dirs_set_non_string_entry_is_bad_request(sandbox):
     _root, folder = sandbox
     with pytest.raises(gui_api.BadRequest):

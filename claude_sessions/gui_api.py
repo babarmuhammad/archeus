@@ -3245,6 +3245,8 @@ def api_add_dirs_set(q, body):
     dirs = body.get('dirs', [])
     if not isinstance(dirs, list):
         raise BadRequest('dirs must be a list')
+    if not all(isinstance(d, str) for d in dirs):
+        raise BadRequest('dirs must be a list of strings')
     if not save_add_dirs(folder, [d.strip() for d in dirs if d.strip()]):
         return {'ok': False, 'error': 'add-dirs.txt could not be written'}
     return {'ok': True}
