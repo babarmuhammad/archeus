@@ -426,7 +426,10 @@ def install_skill(src_dir, dest_root):
             os.replace(os.path.join(staged, name), dest)
         except Exception:
             if moved:
-                os.replace(previous, dest)
+                try:
+                    os.replace(previous, dest)
+                except OSError:
+                    staged = None   # the old copy now lives only in staged: keep it
             raise
         return dest
     except Exception:

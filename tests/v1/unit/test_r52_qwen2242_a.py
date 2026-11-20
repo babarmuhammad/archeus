@@ -45,7 +45,6 @@ def test_account_instrument_read_does_not_splice_the_key_into_a_selector():
     assert 'querySelector(`.iwrap[data-k="${key}"]' not in js
 
 
-@pytest.mark.xfail(strict=True, reason="a failed restore after a failed install deletes the old copy kept in staged")
 def test_install_skill_keeps_the_old_copy_when_the_restore_also_fails(tmp_path, monkeypatch):
     src = tmp_path / 'src' / 'demo'
     src.mkdir(parents=True)
