@@ -32,8 +32,6 @@ def test_torn_registry_tail_does_not_hide_the_next_spawn():
     assert 'e2' in [x['execution_id'] for x in LocalNode.unended()]
 
 
-@pytest.mark.xfail(strict=True, reason="mxc_schema._audit accepts a non-string required entry "
-                   "and a non-type-name type, so validator() builds and then raises TypeError")
 @pytest.mark.parametrize('schema', [{'required': [['a']]}, {'type': 42},
                                     {'type': ['string', {}]}, {'type': 'widget'}])
 def test_schema_audit_refuses_wrong_keyword_types_at_build(schema):
