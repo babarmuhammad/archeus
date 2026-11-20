@@ -74,8 +74,6 @@ def test_a_stale_version_enabling_an_enabled_automation_is_refused(rig):
 
 # ── F2: resources.observe drops a changed reset time at the same utilisation ─
 
-@pytest.mark.xfail(strict=True, reason='observe skips a reading whose utilisation is the '
-                   'same and fresh, so a revised resets_at is never stored')
 def test_a_revised_reset_time_at_the_same_utilisation_is_stored(db, actors):
     acc = db.writer.execute(resources.register_account, dict(
         actor=actors.user, harness_id=HARNESS, label='A', auth_kind='api_key',
