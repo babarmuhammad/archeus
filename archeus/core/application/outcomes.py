@@ -21,14 +21,15 @@ def _count(conn, cls, key, keep=lambda e: True):
     return n
 
 
-def by_model(conn):
+def by_model(conn, public=lambda key: key):
     """One dict per (kind, model, effort), sorted by it: `executions` that ended
     OK or by their own fault, how many of them `passed` or `failed` their latest
     verification (`unverified`: neither), and what they consumed. `tokens` and
     `cost_usd` sum only what was reported (None: nothing was), and `complete` says
     every figure is the harness's own total, so a lower bound is never read as one.
     `cache_read` and `cache_write` sum the same way, and `by_route` splits them by
-    the (harness, account_ref, model) of the route decision each ledger row names.
+    the (harness, account_ref, model) of the route decision each ledger row names, with
+    `account_ref` passed through *public* first, as `usage` does for its accounts.
     Rework is counted over the group's own rows: `verification_attempts` is the
     verifier retries (ERROR -> PENDING transitions) of its executions' verifications,
     i.e. the runs beyond each one's first (None when none was verified),
@@ -94,8 +95,9 @@ def by_model(conn):
             d = routes[u.route_decision_id]
             if d is None:               # a dangling decision: the totals above still count
                 continue
-            b = g['by_route'].setdefault((d.harness_id, d.account_ref, d.model), {
-                'harness': d.harness_id, 'account_ref': d.account_ref, 'model': d.model,
+            ref = public(d.account_ref)
+            b = g['by_route'].setdefault((d.harness_id, ref, d.model), {
+                'harness': d.harness_id, 'account_ref': ref, 'model': d.model,
                 'cache_read': None, 'cache_write': None})
             b['cache_read'] = _add(b['cache_read'], u.cache_read)
             b['cache_write'] = _add(b['cache_write'], u.cache_write)

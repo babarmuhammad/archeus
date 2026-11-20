@@ -31,14 +31,10 @@ def test_a_macos_profile_path_is_scrubbed_by_the_shape_rule():
     assert 'ada' not in H.scrub_shape('failed at /' + 'Users/ada/proj/x.py')
 
 
-@pytest.mark.xfail(strict=True, reason='redact does not fold full-width characters, so a '
-                   'full-width equals sign (U+FF1D) hides a password value')
 def test_a_fullwidth_equals_sign_does_not_hide_a_password():
     assert S not in redact.redact('password\uff1d' + S)
 
 
-@pytest.mark.xfail(strict=True, reason='redact has no bare pwd name at the start of a string '
-                   'or after a quote, so a pwd key or pwd= value is kept')
 def test_a_pwd_key_is_redacted():
     for text in ('pwd=' + S, '{"pwd": "' + S + '"}'):
         assert S not in redact.redact(text), text

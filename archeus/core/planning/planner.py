@@ -23,6 +23,7 @@ from ...infra.eventlog import outbox
 from ..context.assemble import CHALLENGEABLE
 from ..domain import entities
 from ..domain.actions import ACTION_CLASSES
+from ..homes import scrub_shape
 from . import validate
 
 #: handle letter per package item kind (the mission itself gets none)
@@ -154,6 +155,7 @@ def describe(conn, pkg, mission, scrub=None):
         facts[h] = f
         if scrub:
             text = scrub(text)
+        text = scrub_shape(text)        # before the cut: a cut profile path is no longer matched
         lines.append('[%s] %s: %s' % (h, label, ' '.join(text.split())[:400]))
     return lines, facts
 

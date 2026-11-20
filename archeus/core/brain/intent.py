@@ -15,7 +15,7 @@ import unicodedata
 
 from ...infra.db import rows
 from ..domain import entities, states
-from ..homes import scrub_text
+from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 from ..context.assemble import CHALLENGEABLE
 
@@ -126,7 +126,7 @@ def describe(conn, pkg, homes):
             f.update(state=k.state, ktype=k.type, source_kind=k.source_kind)
             label = '%s %s' % (k.type, 'CONFIRMED' if k.state == 'CONFIRMED'
                                else 'not confirmed (%s)' % k.state.lower())
-            text = scrub_text(redact('%s. %s' % (k.title, k.text) if k.text else k.title), homes)
+            text = scrub_shape(scrub_text(redact('%s. %s' % (k.title, k.text) if k.text else k.title), homes))
         elif kind == 'mission':
             m = rows.get(conn, entities.Mission, ref['id']).entity
             f.update(state=m.state)
@@ -138,7 +138,7 @@ def describe(conn, pkg, homes):
         elif kind == 'project':
             p = rows.get(conn, entities.Project, ref['id']).entity
             label, text = 'project', '%s (%s)' % (p.name, ', '.join(
-                scrub_text(x, homes) for x in p.root_paths))
+                scrub_shape(scrub_text(x, homes)) for x in p.root_paths))
         elif kind == 'message':
             m = rows.get(conn, entities.Message, ref['id']).entity
             # a user turn is known by what its reply produced, too
@@ -146,7 +146,7 @@ def describe(conn, pkg, homes):
                                                      in_reply_to=m.id)]
             f.update(author=m.author, cards=[dict(c) for x in [m] + replies for c in x.cards])
             label = 'earlier %s turn' % m.author
-            text = m.text if m.author == 'user' else scrub_text(redact(m.text), homes)
+            text = m.text if m.author == 'user' else scrub_shape(scrub_text(redact(m.text), homes))
         else:
             mt = rows.get(conn, entities.Meeting, ref['id']).entity
             label, text = 'meeting', '%s, %s' % (mt.name, mt.held_at or 'undated')

@@ -3,6 +3,7 @@
 writer of text that leaves a process."""
 
 import re
+import unicodedata
 
 from archeus.core.domain.ids import TOKEN_PREFIXES
 
@@ -86,6 +87,9 @@ _KEYED = (
 _PARTS += ('[PpTtSsAaCcKk_.\\-](?:%s)' % '|'.join(
     '%s(?<=%s.)%s(?P<v%d>%s)' % (second, first, rest, i, value)
     for i, (first, second, rest, value) in enumerate(_KEYED)),)
+# `pwd` alone is a secret name only as a JSON key or an assignment, and a path value
+# (`PWD=/home/app`, the shell's working directory) is not one
+_PARTS += (_EDGE + r'(?i:pwd)' + _SEP + r'(?![/\\])(?P<v%d>%s)' % (len(_KEYED), _VALUE),)
 SECRET = re.compile('|'.join(_PARTS))
 
 # A short flag is a password only for the command it belongs to (`-p` is a port for
@@ -116,11 +120,44 @@ def _scoped(m):
     return _mask(m)
 
 
+def _folded(text):
+    """(the NFKC copy of *text*, the index in *text* of the character each copy character
+    came from), or None when NFKC changes nothing: a full-width equals sign is then matched as `=`."""
+    if text.isascii() or unicodedata.normalize('NFKC', text) == text:
+        return None
+    parts = [unicodedata.normalize('NFKC', c) for c in text]
+    return ''.join(parts), [i for i, p in enumerate(parts) for _ in p]
+
+
+def _splice(text, norm, at):
+    """SECRET over *norm*, the folded copy of *text*. Each match is written from the original
+    characters it covers, its kept name too, and the rest of *text* stays as it was."""
+    def orig(i):
+        return at[i] if i < len(at) else len(text)
+    out, last = [], 0
+    for m in SECRET.finditer(norm):
+        g = m.lastgroup
+        if g is not None and g[0] == 'v':
+            kept = m.start(g)
+        elif g == 'keep':
+            kept = m.end(g)
+        else:
+            kept = m.start()
+        out.append(text[last:orig(m.start())])
+        out.append(text[orig(m.start()):orig(kept)] + '[redacted]')
+        last = at[m.end() - 1] + 1
+    out.append(text[last:])
+    return ''.join(out)
+
+
 def redact(text):
     # every scoped rule needs one of these, and a scan per string is a fifth of the time per MB
     if ' -p' in text or ' -a' in text or '\t-' in text or 'configure' in text or '-stdin' in text:
         text = _SCOPED.sub(_scoped, text)
-    return SECRET.sub(_mask, text)
+    folded = _folded(text)
+    if folded is None:
+        return SECRET.sub(_mask, text)
+    return _splice(text, *folded)
 
 
 # A key's lines may come as several strings: stream lines, or JSON values. The
