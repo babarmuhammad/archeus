@@ -37,7 +37,6 @@ def test_extra_paths_save_refuses_to_overwrite_an_unreadable_file(tmp_path):
     assert p.read_bytes() == raw
 
 
-@pytest.mark.xfail(strict=True, reason="setRead/setUnit splice the raw account key into a CSS selector in app.js")
 def test_account_instrument_read_does_not_splice_the_key_into_a_selector():
     app_js = os.path.join(os.path.dirname(ui.__file__), 'web', 'app.js')
     with open(app_js, encoding='utf-8') as f:
