@@ -62,6 +62,7 @@ def test_f7_tool_line_without_command_or_path_names_keys_only():
     assert body not in got
 
 
+@pytest.mark.xfail(strict=True, reason="owner question 328: DECISION lines are kept for the process lifetime, test_gaps19_execution_manager_a pins no cap until the end")
 def test_f8_decision_lines_keep_only_the_newest_thirty():
     p = ExecutionManager._fresh(None, None, 1, 0, None)
     text = '\n'.join('DECISION: step %d' % i for i in range(40))

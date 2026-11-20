@@ -1314,7 +1314,6 @@ def _facts_from(ev, p):
         for line in text.splitlines():
             if line.strip().startswith('DECISION:'):
                 p['decisions'].append(redact(line.strip()[len('DECISION:'):].strip())[:FACT_CAP])
-                del p['decisions'][:-30]        # the readers keep the newest 30 (the [-30:] below)
     if t in ('error', 'stderr', 'limit'):
         p['last_error'] = redact(str(ev.get('text') or ev.get('error') or ev.get('kind')
                                      or t))[:FACT_CAP]
