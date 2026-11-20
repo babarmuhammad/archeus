@@ -24,7 +24,6 @@ _cfg = config
 
 # ── F4: a corrupt working copy must not hide a healthy mirror (load_memory reads it so) ──
 
-@pytest.mark.xfail(strict=True, reason="a corrupt working copy hides the healthy mirror from the convention scan")
 def test_f4_corrupt_working_copy_does_not_hide_the_mirror(tmp_path, monkeypatch):
     cfg = tmp_path / 'cfg'
     proj = tmp_path / 'proj'

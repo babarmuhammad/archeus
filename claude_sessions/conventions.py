@@ -80,10 +80,10 @@ def _iter_project_graphs():
             # the working copy exists it is the live graph even when it has no
             # entities, so the mirror is read only for a project with no working copy
             work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''
-            if work and os.path.exists(work):
-                d = _load_graph(work)
-            else:
-                d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))
+            live = _parse_graph(work) if work and os.path.exists(work) else None
+            if live is None:        # no working copy, or one that does not parse: the mirror
+                live = _parse_graph(store.workfile(folder, 'memory', 'graph.json'))
+            d = live if live and live.get('entities') else None
             if d and enc not in seen:
                 seen.add(enc)
                 # the working-dir path matters for WRITES: save_memory mirrors
@@ -126,13 +126,19 @@ def _live_lessons(g):
             and isinstance(e.get('summary'), str) and e['summary'].strip()]
 
 
-def _load_graph(p):
+def _parse_graph(p):
+    """The JSON object in *p*, or None when it is missing, unreadable or not an object."""
     try:
         with open(p, encoding='utf-8-sig') as f:
             d = json.load(f)
-        return d if isinstance(d, dict) and d.get('entities') else None
+        return d if isinstance(d, dict) else None
     except Exception:
         return None
+
+
+def _load_graph(p):
+    d = _parse_graph(p)
+    return d if d and d.get('entities') else None
 
 
 def _candidates():
