@@ -18,8 +18,6 @@ def _write(path, text):
 
 
 @pytest.mark.skipif(not proc.WINDOWS, reason="cmd.exe shims exist on Windows only")
-@pytest.mark.xfail(strict=True, reason="proc.run passes cmd metacharacters in an argument to a .cmd shim, "
-                                       "so cmd.exe runs the text after the & as a second command")
 def test_run_refuses_cmd_metacharacters_for_a_cmd_shim(tmp_path):
     # no space in the attack word: list2cmdline quotes a word with a space, and
     # inside quotes cmd does not split on the &
