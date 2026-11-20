@@ -20,8 +20,6 @@ from archeus.node import mxc_watchdog_host as host_mod
 from archeus.node.local import LocalNode
 
 
-@pytest.mark.xfail(strict=True, reason="a torn registry tail with no newline glues to the next "
-                   "append, so the appended spawn line is unparseable and missing from unended()")
 def test_torn_registry_tail_does_not_hide_the_next_spawn():
     path = paths.processes_registry()
     os.makedirs(os.path.dirname(path), exist_ok=True)
