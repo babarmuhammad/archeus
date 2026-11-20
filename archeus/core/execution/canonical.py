@@ -342,7 +342,7 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
                     try:
                         paths = (_paths([t.text for t in tokens[1:]], ctx)
                                  if program in ('rm', 'rmdir', 'mv', 'cp', 'mkdir', 'touch', 'chmod', 'ln')
-                                 else _paths([t.text for t in tokens[2:]], ctx)
+                                 else _clean_paths([t.text for t in tokens[2:]], ctx)
                                  if (program, sub) == ('git', 'clean') else None)
                     except (OSError, ValueError):
                         paths = None
@@ -1001,6 +1001,20 @@ def _recursive(args):
 def _paths(args, ctx):
     got = tuple(workspace_path(a, ctx.get('workdir')) for a in args if not a.startswith('-'))
     return got or ('.',)
+
+
+def _clean_paths(args, ctx):
+    """What git clean deletes is its pathspecs. An -e/--exclude operand is kept, not deleted,
+    and with no pathspec the whole tree goes: neither names its targets, so they stay unknown
+    (None), which restrictive rules match."""
+    if any(a.startswith('--exclude') or (a.startswith('-') and not a.startswith('--') and 'e' in a)
+           for a in args):
+        return None
+    if '--' in args:
+        spec = args[args.index('--') + 1:]
+    else:
+        spec = [a for a in args if not a.startswith('-')]
+    return tuple(workspace_path(a, ctx.get('workdir')) for a in spec) or None
 
 
 def _find(args, tv, ctx):
