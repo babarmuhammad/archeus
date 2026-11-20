@@ -131,6 +131,7 @@ export class Chips {
     const a = e?.current_action;
     if (!e || !a || a.seq <= (this.chipped.get(x) ?? -Infinity)) return;
     if (!LIVE.includes(e.state ?? '')) return; // a late hook from a run that has ended: its last action is not news
+    this.chipped.delete(x); // re-set moves it to the back, so eviction follows last use
     this.chipped.set(x, a.seq);
     if (this.chipped.size > CHIPPED_MAX) this.chipped.delete(this.chipped.keys().next().value!);
     const row = this.rows.get(e.mission_id);

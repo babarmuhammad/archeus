@@ -84,7 +84,7 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
       throw new CoreError(0, 'network', {});
     }
     const seq = r.headers.get('X-Archeus-Seq');
-    if (seq !== null && onSeq) onSeq(path, Number(seq));
+    if (seq !== null && onSeq && Number.isFinite(Number(seq))) onSeq(path, Number(seq));
     const data = await r.json().catch(() => undefined);
     // a body that never arrived whole (the connection dropped mid-read) is no
     // answer: never data, which a read would show and the snapshot would keep

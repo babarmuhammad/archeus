@@ -124,7 +124,14 @@ class Store {
         try {
           const data = await this.send('GET', path);
           this.set(path, { data, pending: false, gen, seq: this.seqs.get(path) });
-          this.readListeners.forEach((l) => l(path, data, this.seqs.get(path)));
+          // a listener's failure is its own: it must not turn this read into an error
+          this.readListeners.forEach((l) => {
+            try {
+              l(path, data, this.seqs.get(path));
+            } catch {
+              /* the read stands; the other listeners still hear it */
+            }
+          });
         } catch (err) {
           const error = err instanceof CoreError ? err : new CoreError(0, 'network', {});
           if (error.status === 401) this.signal('unauthorized');
