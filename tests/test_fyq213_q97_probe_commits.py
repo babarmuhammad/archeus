@@ -10,7 +10,6 @@ import pytest
 from claude_sessions import claude_md
 
 
-@pytest.mark.xfail(strict=True, reason="Q97: commits 0 is read as unset (`or 7`) and the block lists seven commits")
 def test_q97_zero_commits_lists_no_commit(tmp_path):
     repo = tmp_path / 'repo'
     repo.mkdir()
