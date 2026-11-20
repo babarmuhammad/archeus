@@ -264,8 +264,9 @@ def main(argv):
         # render() would print "not yet published" and dashes over the committed figures
         print('--offline: docs/dashboard.md left as it is')
     else:
+        text = render(facts, remote)
         with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-            f.write(render(facts, remote))
+            f.write(text)
         print('wrote', OUT)
     write_badge(facts['tests'])
     return 0

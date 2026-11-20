@@ -27,8 +27,6 @@ def metrics(monkeypatch):
     return mod
 
 
-@pytest.mark.xfail(strict=True, reason="gen_metrics.main opens OUT with 'w' before render() "
-                   "runs, so a render ValueError truncates docs/dashboard.md")
 def test_failed_render_keeps_committed_dashboard(metrics, monkeypatch, tmp_path):
     out = tmp_path / 'dashboard.md'
     out.write_text(PREVIOUS, encoding='utf-8')
