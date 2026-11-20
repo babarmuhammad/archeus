@@ -190,8 +190,8 @@ MUTATIONS = [
      [U + '::test_a_larger_window_is_never_preferred']),
     # ── the measurement writes nothing (ADR-0046, MG-6) ──
     ('Z21', 'git may refresh the index while measuring', [(ND,
-     "            r = proc.run(['git', '--no-optional-locks', *args], cwd=workdir, stdin=stdin)",
-     "            r = proc.run(['git', *args], cwd=workdir, stdin=stdin)")],
+     "            r = _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin)",
+     "            r = _project_git(workdir, [*args], stdin=stdin)")],
      [U + '::test_the_end_state_digest_measures_head_diff_and_untracked_and_writes_nothing']),
     ('Z22', 'untracked files written into the object store while measuring', [(ND,
      "        hashes = git('hash-object', '--stdin-paths',",

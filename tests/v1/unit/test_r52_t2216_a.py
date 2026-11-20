@@ -41,17 +41,12 @@ class _Ample:
         return 1e9
 
 
-# F1 probe: the four unpinned project-git reads, each in a repository whose own config
-# names a diff driver and a clean filter. end_state (local.py:1169, 1174) and diff_stat
-# (local.py:1150) run the driver; git_branch and git_remotes do not and pass.
-_NAMED_DRIVER = pytest.mark.xfail(
-    strict=True, reason="F1: end_state's git diff and hash-object (local.py:1169, 1174) and "
-    "diff_stat's git diff --stat (local.py:1150) run the repository's own diff driver")
-
-
+# F1 probe: the four project-git reads, each in a repository whose own config names a diff
+# driver and a clean filter. end_state and diff_stat run through _project_git, which runs
+# no driver; git_branch and git_remotes never ran one.
 @pytest.mark.parametrize('read', [
-    pytest.param(LocalNode.end_state, id='end_state', marks=_NAMED_DRIVER),
-    pytest.param(LocalNode.diff_stat, id='diff_stat', marks=_NAMED_DRIVER),
+    pytest.param(LocalNode.end_state, id='end_state'),
+    pytest.param(LocalNode.diff_stat, id='diff_stat'),
     pytest.param(LocalNode.git_branch, id='git_branch'),
     pytest.param(LocalNode.git_remotes, id='git_remotes'),
 ])

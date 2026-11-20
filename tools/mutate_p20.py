@@ -996,7 +996,7 @@ MUTATIONS = [
      '    if not isinstance(doc, dict):')],
      ['tests/v1/unit/test_provider_broker.py::test_the_body_must_name_exactly_the_pinned_model']),
     ('Q191', 'an https upstream may resolve to a private address', [(BRK,
-     '        public = bool(addrs) and all(ipaddress.ip_address(a).is_global for a in addrs)',
+     '        public = bool(addrs) and all(_global(a) for a in addrs)',
      '        public = bool(addrs)')],
      ['tests/v1/unit/test_provider_broker.py::test_only_public_https_or_an_exact_loopback_proxy_is_a_destination']),
     ('Q192', 'a refusal keeps the broker digest', [('archeus/core/application/executions.py',

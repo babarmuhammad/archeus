@@ -164,6 +164,17 @@ def pipe_name(b, nonce):
                                                 b.process_seq, nonce)
 
 
+_NAT64 = ipaddress.ip_network('64:ff9b::/96')
+
+
+def _global(addr):
+    ip = ipaddress.ip_address(addr)
+    if ip.version == 6 and ip in _NAT64:
+        # a NAT64 gateway carries the embedded IPv4 address, so that one decides
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global
+
+
 def check_destination(up, resolve=None):
     """The addresses *up* may be reached at, or Refused. https to public addresses only;
     a provider proxy only at an exact loopback http endpoint. Resolved here, and the
@@ -201,7 +212,7 @@ def check_destination(up, resolve=None):
         raise Refused(502, 'the upstream does not resolve')
     addrs = sorted(set(found[0]))
     try:
-        public = bool(addrs) and all(ipaddress.ip_address(a).is_global for a in addrs)
+        public = bool(addrs) and all(_global(a) for a in addrs)
     except ValueError:
         public = False
     if not public:

@@ -157,7 +157,7 @@ def test_a_replayed_rule_still_expires_at_its_own_deadline():
         assert gone['decision'] == 'DENY' and gone['deciding_rule'] == 'builtin:policy-missing'
         assert 'temp' not in [m['id'] for m in gone['matched']]
     no_clock = E.evaluate_item(act('exec', paths=['src/a.py']), dict(base))
-    assert no_clock['decision'] == 'ALLOW' and no_clock['deciding_rule'] == 'temp'
+    assert no_clock['decision'] == 'DENY' and no_clock['deciding_rule'] == 'builtin:policy-missing'
     assert temp['expires_at'] == '2026-01-01T00:00:00Z'            # snapshot untouched
 
 

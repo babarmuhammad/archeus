@@ -132,10 +132,6 @@ def test_an_upstream_that_does_not_resolve_is_a_502_and_not_retried():
     assert e.value.status == 502
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/node/broker.py:check_destination, lines 167-210 '
-                   'admits 64:ff9b::7f00:1 (NAT64 for 127.0.0.1): it is is_global, and a local '
-                   'NAT64 gateway would carry the connection to loopback; refusing it changes '
-                   'what an upstream may reach, so it is an owner decision, not a guard')
 def test_a_nat64_address_that_embeds_loopback_is_refused():
     with pytest.raises(broker.Refused):
         broker.check_destination(broker.Upstream('https://api.example.invalid', 'https'),
