@@ -37,7 +37,7 @@ async function settleAll() {
   for (let i = 0; i < 50; i++) await new Promise<void>((r) => setImmediate(r));
 }
 
-test('F1 a read listener that throws leaves the successful read a success and reaches the other listeners', { todo: 'F1 cache.ts:127 readListeners.forEach has no per-listener guard: a throw is caught as a network error and skips later listeners' }, async () => {
+test('F1 a read listener that throws leaves the successful read a success and reaches the other listeners', async () => {
   const { store } = (await import(`../src/data/cache.ts?r52=${++cacheLoads}`)) as typeof import('../src/data/cache.ts');
   const send: Send = async <T>(): Promise<T> => 'v1' as T;
   store.configure(send);
