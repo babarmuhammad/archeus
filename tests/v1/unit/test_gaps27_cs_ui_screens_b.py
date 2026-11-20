@@ -228,16 +228,23 @@ def test_budget_typed_text_is_refused_and_file_unchanged(monkeypatch, home, flas
     assert flashes and flashes[0] == ('Not a number', False)
 
 
-@pytest.mark.parametrize('typed', [
-    pytest.param('nan', marks=pytest.mark.xfail(strict=True, reason=(
-        'owner question 283: 92d120fd refuses a nan budget with a flash, this pin stores 0.0'))),
-    '-5'])
+@pytest.mark.parametrize('typed', ['-5'])
 def test_budget_typed_nan_or_negative_is_stored_as_zero(monkeypatch, home, flashes, typed):
     cfg = _seed(home, {})
     _script_menu(monkeypatch, 'headless_budget_usd', 'back')
     _script_text(monkeypatch, typed)
     ui.settings_menu()
     assert json.loads(cfg.read_text(encoding='utf-8'))['headless_budget_usd'] == 0.0
+
+
+def test_budget_typed_nan_is_refused_and_nothing_stored(monkeypatch, home, flashes):
+    # owner question 283: a nan budget is refused with a flash and no write
+    cfg = _seed(home, {})
+    _script_menu(monkeypatch, 'headless_budget_usd', 'back')
+    _script_text(monkeypatch, 'nan')
+    ui.settings_menu()
+    assert 'headless_budget_usd' not in json.loads(cfg.read_text(encoding='utf-8'))
+    assert flashes and flashes[0] == ('Not a number', False)
 
 
 def test_budget_label_of_a_plain_cap(home):
