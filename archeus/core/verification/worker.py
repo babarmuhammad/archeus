@@ -403,12 +403,17 @@ class VerifyWorker:
                 root = evidence.project_root(conn, m.project_id)
                 tests, builds = evidence.commands(conn, m.project_id, root)
             cmds = [('test', c) for c in tests] + [('build', c) for c in builds]
+            integrated = m.integration_base is not None
+            before = self._tree_check(v.workspace) if integrated else None
             checks = evidence.run_commands(self.node, v.workspace, cmds, verification_id=v.id,
                                            timeout_s=self.timeout_s,
                                            verifier_version=v.verifier_version)
             checks = self._with_base(v.id, m, v.plan_id, root, v.base_revision, cmds, checks,
                                      v.verifier_version)
-            head = self.node.git_head(v.workspace) if m.integration_base is not None else None
+            after = self._tree_check(v.workspace) if integrated else None
+            if before or after:
+                checks.append(before or after)
+            head = self.node.git_head(v.workspace) if integrated else None
             self._do(V.record, missions=self.missions, verification_id=v.id, checks=checks,
                      head=head)
         return True
@@ -480,6 +485,16 @@ class VerifyWorker:
 
     # ── verifying a mission's criteria (§11, §13) ──
 
+    def _tree_check(self, ws):
+        """An integrated mission's workspace must hold no tracked change around its
+        commands, and git must say so: the same rule the task path applies (§8.3)."""
+        dirty = self.node.git_dirty(ws, tracked_only=True)
+        if not dirty and dirty is not None:
+            return None
+        return {'name': 'workspace', 'kind': 'git', 'result': 'error',
+                'detail': ('tracked changes in the workspace' if dirty
+                           else 'git status refused or unavailable for the workspace')}
+
     def _verify_mission(self, mission_id):
         with self.db.read() as conn:
             m = rows.get(conn, entities.Mission, mission_id).entity
@@ -524,6 +539,8 @@ class VerifyWorker:
                                 verifier=_CODE, criterion=i, revision=m.integration_head,
                                 base_revision=m.integration_base, workspace=ws,
                                 criteria=crit) for i, crit in auto]
+            integrated = m.integration_base is not None
+            before = self._tree_check(ws) if integrated else None
             checks = evidence.run_commands(self.node, ws, cmds,
                                            verification_id=started[0]['verification_id'],
                                            timeout_s=self.timeout_s,
@@ -531,9 +548,12 @@ class VerifyWorker:
             checks = self._with_base(started[0]['verification_id'], m, plan.entity.id, root,
                                      m.integration_base, cmds, checks,
                                      started[0]['verifier_version'])
+            after = self._tree_check(ws) if integrated else None
+            if before or after:
+                checks.append(before or after)
             started = [out['verification_id'] for out in started]
             # the branch may have moved while the commands ran: the last record notes it
-            head = self.node.git_head(ws) if m.integration_base is not None else None
+            head = self.node.git_head(ws) if integrated else None
             for n, vid in enumerate(started, 1):
                 self._do(V.record, missions=self.missions, verification_id=vid, checks=checks,
                          head=head if n == len(started) else None)
