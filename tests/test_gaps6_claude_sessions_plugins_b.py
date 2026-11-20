@@ -210,3 +210,22 @@ def test_corrupt_or_scalar_inventory_falls_back_without_rewriting(tmp_path):
     assert [r['key'] for r in plugins.installed(str(bom))] == ['p@m']
     assert plugins.known_marketplaces(str(bom)) == []
     assert snapshot() == before
+
+
+@pytest.mark.xfail(strict=True, reason='review_plugin (plugins.py:505) hands a file that resolves outside the '
+                   'plugin to the gate, which can approve it; install_from_git refuses the install instead')
+def test_plugin_with_a_file_resolving_outside_the_bundle_is_refused(review, monkeypatch, tmp_path):
+    plugin_tree(review.root, 'plugin.json', 'agents/evil.md')
+    outside = str(tmp_path / 'outside' / 'secret.md')
+    real = os.path.realpath
+    want = os.path.join('agents', 'evil.md')
+
+    def fake(p, *a, **k):
+        if os.path.normpath(str(p)).endswith(want):
+            return outside
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(os.path, 'realpath', fake)
+    review.gate_result = True
+    assert plugins.review_plugin('p', 'm') is False
+    assert review.gate == []
