@@ -87,14 +87,10 @@ def test_f2_forwarded_target_not_doubled(monkeypatch):
 
 
 # F3: IDNA-equivalent spellings of the forbidden hosts pass the gateway guard
-@pytest.mark.xfail(strict=True, reason="F3: fullwidth a (U+FF41) host passes target_error "
-                   "because str.lower() skips IDNA NFKC mapping; the resolver maps it to anthropic.com")
 def test_f3_fullwidth_anthropic_host_refused():
     assert gateway.target_error('https://\uff41nthropic.com') != ''
 
 
-@pytest.mark.xfail(strict=True, reason="F3: fullwidth c (U+FF43) host passes target_error "
-                   "because str.lower() skips IDNA NFKC mapping; the resolver maps it to claude.ai")
 def test_f3_fullwidth_claude_host_refused():
     assert gateway.target_error('https://\uff43laude.ai') != ''
 
