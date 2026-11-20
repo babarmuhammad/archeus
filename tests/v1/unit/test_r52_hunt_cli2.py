@@ -78,8 +78,6 @@ def test_a_message_to_another_thread_gets_its_own_idempotency_key():
     assert first != second
 
 
-@pytest.mark.xfail(strict=True, reason='Retire has no confirm; Archive, its sibling on the same '
-                                       'screen, asks for one')
 def test_retiring_a_policy_rule_asks_for_confirmation_like_archiving_an_automation():
     policies = {'user_profile': 'standard', 'policy_version': 'p' * 16,
                 'profiles': {'careful': {'deploy': {'decision': 'ask'}},

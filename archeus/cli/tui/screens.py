@@ -798,7 +798,8 @@ def autonomy(app, doc):
             Act('T', 'Retire', 'admin',
                 lambda k, v, rid=r['id']: app.core.post(endpoints.retire_rule(rid),
                                                         {'idempotency_key': k}),
-                reread=[endpoints.get_policies()], ident='retire:' + r['id'])]
+                reread=[endpoints.get_policies()], ident='retire:' + r['id'],
+                confirm='Retire this rule: the policy stops applying it.')]
         doc.add('  ' + T(app, '%s · %s → ' % (r['scope_level'], r['action_class']))
                 + T(app, r['decision'], bold=True)
                 + ('  ' + app.st.paint('locked', 'text-2') if r.get('locked') else '')
