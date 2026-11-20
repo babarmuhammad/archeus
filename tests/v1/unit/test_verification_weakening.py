@@ -415,6 +415,9 @@ def test_a_child_that_keeps_writing_is_stopped_at_the_cap_and_reaped(monkeypatch
     real = subprocess.Popen
 
     def recording(*a, **kw):
+        # kill_tree runs taskkill through the same Popen; only the capped child is the one under test
+        if a[0][0] != sys.executable:
+            return real(*a, **kw)
         started.append(real(*a, **kw))
         return started[-1]
     monkeypatch.setattr(proc.subprocess, 'Popen', recording)

@@ -44,12 +44,15 @@ def _claudemd_project(tmp_path, text):
     return str(proj)
 
 
-def test_session_cap_zero_or_none_disables_the_warning(tmp_path):
+def test_session_cap_zero_is_flagged_uncapped_and_none_is_the_default(tmp_path):
     proj = _claudemd_project(tmp_path, '# Compact instructions\n' + _sessions_block(3))
-    for cap in (0, None):
-        items = ctxaudit.audit_items(proj, None, settings={'claude_md_sessions_cap': cap})
-        row = _by_label(items)['CLAUDE.md · session topics (3)']
-        assert row['warnings'] == [], cap
+    items = ctxaudit.audit_items(proj, None, settings={'claude_md_sessions_cap': 0})
+    row = _by_label(items)['CLAUDE.md · session topics (3)']
+    assert row['warnings'] == ['session topics uncapped (cap 0)']
+    # None is not an int, so sessions_cap falls back to the default 10, which 3 entries fit
+    items = ctxaudit.audit_items(proj, None, settings={'claude_md_sessions_cap': None})
+    row = _by_label(items)['CLAUDE.md · session topics (3)']
+    assert row['warnings'] == []
     items = ctxaudit.audit_items(proj, None, settings={'claude_md_sessions_cap': 2})
     row = _by_label(items)['CLAUDE.md · session topics (3)']
     assert row['warnings'] == ['3 session entries (cap 2) — prune (p)']

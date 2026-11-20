@@ -106,7 +106,8 @@ class WatchdogHost:
                 self.core_gone = False
 
     def _beat(self, message):
-        if self.dog is not None and message['sent_at'] >= self.dog.armed_at:
+        if (self.dog is not None and self.dog.state is mxc_watchdog.ARMED
+                and message['sent_at'] >= self.dog.armed_at):
             self.pending.append({'seq': message['seq'], 'sent_at': message['sent_at']})
 
     def _register(self, message):

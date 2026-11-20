@@ -174,8 +174,9 @@ MUTATIONS = [
      '        if current is not None and (type(current) is not int or current <= 0):',
      '        if False:')], [MALFORMED_CORE]),
     ('WH32', 'a beat from before the watch began reaches the watchdog', [(HOST,
-     "        if self.dog is not None and message['sent_at'] >= self.dog.armed_at:",
-     '        if self.dog is not None:')], [BEFORE]),
+     "        if (self.dog is not None and self.dog.state is mxc_watchdog.ARMED\n"
+     "                and message['sent_at'] >= self.dog.armed_at):",
+     '        if (self.dog is not None and self.dog.state is mxc_watchdog.ARMED):')], [BEFORE]),
     ('WH33', 'a stood down watch is never re-armed', [(HOST,
      '            if self.dog is None or self.dog.state is mxc_watchdog.STOOD_DOWN:',
      '            if self.dog is None:')], [REARM]),

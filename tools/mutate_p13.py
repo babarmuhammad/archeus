@@ -388,7 +388,7 @@ MUTATIONS = [
      "        buf = p.stdout.read()\n")],
      [W + '::test_a_child_that_keeps_writing_is_stopped_at_the_cap_and_reaped']),
     ('Z94', 'a child past the cap is not stopped', [(PRC,
-     "            p.terminate()\n            try:\n                p.wait(timeout=0.5)\n"
+     "            kill_tree(p)\n            try:\n                p.wait(timeout=0.5)\n"
      "            except subprocess.TimeoutExpired:\n                p.kill()\n        p.wait()",
      "            pass\n        p.wait()")],
      [W + '::test_a_child_that_keeps_writing_is_stopped_at_the_cap_and_reaped']),

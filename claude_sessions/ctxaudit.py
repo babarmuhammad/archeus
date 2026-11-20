@@ -164,7 +164,9 @@ def audit_items(project_path, proj_folder, settings=None):
             n_entries = sum(1 for l in blocks['sessions'].splitlines()
                             if l.strip().startswith('- '))
             w = []
-            if cap and n_entries > cap:
+            if not cap:
+                w.append('session topics uncapped (cap 0)')
+            elif n_entries > cap:
                 w.append(f"{n_entries} session entries (cap {cap}) — prune (p)")
             add(f'CLAUDE.md · session topics ({n_entries})',
                 tokens_estimate(blocks['sessions']), md_path, warnings=w)

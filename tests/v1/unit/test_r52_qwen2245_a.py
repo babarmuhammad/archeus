@@ -108,7 +108,6 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(_cfg, 'all_config_dirs', lambda: [])
 
 
-@pytest.mark.xfail(strict=True, reason="owner question: an uncapped session list (cap 0) raises no warning")
 def test_f12_uncapped_session_list_is_flagged(tmp_path, _isolated):
     proj = tmp_path / 'proj'
     proj.mkdir()

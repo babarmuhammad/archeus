@@ -51,11 +51,11 @@ def test_delete_maps_and_insert_is_ignored(monkeypatch):
     assert term.key_event() == ('char', 'x')
 
 
-def test_esc_then_letter_consumes_the_letter(monkeypatch):
+def test_esc_then_letter_is_pushed_back(monkeypatch):
     keys = Keys(b'\x1bx')
     keys.install(monkeypatch)
     assert term.key_event() == ('esc',)
-    assert keys.data == []
+    assert term.key_event() == ('char', 'x')
 
 
 def test_double_escape_yields_one_event(monkeypatch):

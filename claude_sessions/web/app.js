@@ -5977,7 +5977,8 @@ async function hookRm(event,index,enabled){
   if(!await confirmBox('Remove this hook?'))return;
   await post('/api/hooks/remove',{event,index,enabled,cfgdir:HKACCT||undefined});
   toast('Removed','ok');drawPage('hooks');}
-async function hookPurge(){const r=await post('/api/hooks/purge',{});
+async function hookPurge(){if(!await confirmBox('Remove the broken hooks?','Removes from settings.json, for every account: hooks whose command starts with ruff, pytest, prettier, eslint or gofmt with no "command -v" guard, and old PowerShell hooks. A hook of yours that matches is removed too.'))return;
+  const r=await post('/api/hooks/purge',{});
   toast(`Purged ${r.removed} broken hook(s)`,'ok');drawPage('hooks');}
 /* The third way to get a hook, and the one that did not exist: you could
    install a ready-made one, ask Claude to write one, or hand-edit Claude Code's

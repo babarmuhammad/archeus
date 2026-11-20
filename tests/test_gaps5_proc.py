@@ -127,8 +127,7 @@ def test_cut_true_exactly_max_bytes_terminate_and_reap(monkeypatch):
 
     assert r.cut is True
     assert r.stdout == b'xxxxx'
-    assert fake_p.terminated is True
-    assert fake_p.killed is False
+    assert fake_p.killed is True
     assert fake_p.stdout.closed is True
     assert fake_p.stdout.close_count == 1
     assert timers[0].cancelled is True
@@ -153,7 +152,6 @@ def test_terminate_wait_timeoutexpired_falls_through_to_kill(monkeypatch):
 
     r = proc.run_capped(['fake'], timeout=5, max_bytes=3)
 
-    assert fake_p.terminated is True
     assert fake_p.killed is True
     assert fake_p.wait_calls == [0.5, None]
     assert r.cut is True
@@ -179,7 +177,7 @@ def test_max_bytes_zero_one_byte_returns_empty_cut_true(monkeypatch):
     assert r.cut is True
     assert r.stdout == b''
     assert r.stderr == b''
-    assert fake_p.terminated is True
+    assert fake_p.killed is True
     assert timers[0].cancelled is True
 
 

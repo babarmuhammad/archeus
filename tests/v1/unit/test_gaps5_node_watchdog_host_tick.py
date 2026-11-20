@@ -229,7 +229,7 @@ def test_beats_held_during_a_stand_down_never_keep_the_replacement_watch_alive(e
     assert env.host.tick() == wd.STOOD_DOWN
     env.core.append({'kind': 'beat', 'seq': 1, 'sent_at': env.clock.now})
     assert env.host.tick() == wd.STOOD_DOWN   # a retired watch is not re-armed by a beat
-    assert env.host.pending == [{'seq': 1, 'sent_at': env.clock.now}]
+    assert env.host.pending == []             # a beat is not kept while the watch is stood down
     own(env, 'e2-p1', PID + 1, CREATION_TIME + 1)
     register(env, 'e2-p1', PID + 1, CREATION_TIME + 1)
     assert env.host.tick() == wd.ARMED
@@ -239,6 +239,18 @@ def test_beats_held_during_a_stand_down_never_keep_the_replacement_watch_alive(e
     assert events(env) == [('sentinel',), ('terminate', PID + 1, CREATION_TIME + 1)]
     assert env.host.dog.report()['last_beat'] is None
     assert env.host.dog.report()['verdicts'][0]['reason'] == 'core_silent'
+
+
+def test_a_beat_after_the_re_arm_reaches_the_new_watch(env):
+    armed(env)
+    env.core.append({'kind': 'stand_down', 'execution_id': 'e1-p1', 'reason': 'launch ended'})
+    assert env.host.tick() == wd.STOOD_DOWN
+    own(env, 'e2-p1', PID + 1, CREATION_TIME + 1)
+    register(env, 'e2-p1', PID + 1, CREATION_TIME + 1)
+    assert env.host.tick() == wd.ARMED
+    env.core.append({'kind': 'beat', 'seq': 1, 'sent_at': env.clock.now})
+    assert env.host.tick() == wd.ARMED
+    assert env.host.dog.report()['last_beat'] == env.clock.now
 
 
 def test_a_fault_after_a_stand_down_outranks_the_stood_down_report(env):

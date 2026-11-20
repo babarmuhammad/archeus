@@ -29,8 +29,6 @@ def test_run_refuses_cmd_metacharacters_for_a_cmd_shim(tmp_path):
 
 
 @pytest.mark.skipif(not proc.WINDOWS, reason="taskkill tree semantics are Windows-only")
-@pytest.mark.xfail(strict=True, reason="run_capped stops only the direct child when the output is cut, "
-                                       "so a grandchild keeps running")
 def test_cut_output_stops_the_grandchild_as_well(tmp_path):
     pidfile = tmp_path / 'grandchild.pid'
     script = (
@@ -72,8 +70,6 @@ def test_timeout_reaps_the_headless_child_and_closes_its_pipes(monkeypatch):
         'the pipes are still open and the child is not reaped after the timeout'
 
 
-@pytest.mark.xfail(strict=True, reason="term drops the byte that follows a bare Escape, so Esc then a letter "
-                                       "loses the letter (pinned by test_esc_then_letter_consumes_the_letter)")
 def test_a_letter_after_a_bare_escape_is_not_lost(monkeypatch):
     stream = [b'\x1b', b'q']
     monkeypatch.setattr(term, 'BACKEND', 'posix')
