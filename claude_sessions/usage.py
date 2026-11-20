@@ -339,7 +339,7 @@ def _extract_windows(data):
             f = float(v)
         except (TypeError, ValueError, OverflowError):
             return None
-        return None if math.isnan(f) else max(0.0, min(f, 100.0))
+        return max(0.0, min(f, 100.0)) if math.isfinite(f) else None
 
     out = []
     # Prefer the authoritative `limits` array (explicit percent + group).

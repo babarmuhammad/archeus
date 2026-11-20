@@ -245,12 +245,14 @@ def _cancel_child(proc, *readers):
     import subprocess
     from .proc import kill_tree
     kill_tree(proc)
+    render.render_frame(['', '  stopping...'])
+    deadline = time.monotonic() + 3
     try:
-        proc.wait(timeout=5)
+        proc.wait(timeout=max(0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
         pass
     for r in readers:
-        r.join(timeout=5)
+        r.join(timeout=max(0, deadline - time.monotonic()))
 
 
 def _note_failure(args, env, code, errs, chunks=()):

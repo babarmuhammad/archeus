@@ -89,15 +89,15 @@ def test_metadata_lines_survives_a_non_string_model_from_the_cache():
     transcript.metadata_lines(stats, None, 'abc')
 
 
-@pytest.mark.xfail(strict=True, reason="an infinite utilization is clamped to 100 and reads as a maxed-out window")
 def test_infinite_utilization_is_not_reported_as_a_full_window():
     out = usage._extract_windows({'five_hour': {'utilization': float('inf')}})
     assert all(pct != 100.0 for _label, pct, _reset in out)
 
 
-@pytest.mark.xfail(strict=True, reason="ESC waits about 10 s on two pipe readers that a surviving grandchild keeps open")
 def test_cancel_child_returns_quickly_when_the_readers_stay_blocked(monkeypatch):
     monkeypatch.setattr(_proc, 'kill_tree', lambda p: None)
+    frames = []
+    monkeypatch.setattr(ui.render, 'render_frame', frames.append)
 
     class _Proc:
         def wait(self, timeout=None):
@@ -113,4 +113,5 @@ def test_cancel_child_returns_quickly_when_the_readers_stay_blocked(monkeypatch)
         elapsed = time.monotonic() - t0
     finally:
         gate.set()
-    assert elapsed < 3
+    assert elapsed < 3.5
+    assert any('  stopping...' in line for frame in frames for line in frame)

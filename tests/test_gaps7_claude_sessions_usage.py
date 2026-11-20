@@ -8,7 +8,7 @@ per-entry filters (328-338), the legacy top-level fallback that runs only when
 
 Selected branches (denial/fail-closed first, then boundaries, then error paths):
  1. :326      float NaN and string 'nan' drop the entry; they are never clamped
- 2. :326      +inf clamps to 100, -inf to 0, in both the limits and legacy schemas
+ 2. :326      +inf and -inf drop the entry too, in both the limits and legacy schemas
  3. :323      numeric strings (exponent, padded) normalize; an invalid string is
               ignored without losing its valid sibling
  4. :335      a missing or None percent is ignored; a missing reset stays None
@@ -51,17 +51,17 @@ def test_nan_and_nan_string_drop_the_entry_instead_of_clamping():
         ('Fable', 42.0, None)]
 
 
-def test_infinities_clamp_to_0_and_100_in_both_schemas():
-    """Branch :326 (clamp arms). min(inf, 100) and max(0.0, -inf) are the only
-    paths that turn an infinite value into a window; '1e999' parses to inf too."""
+def test_infinities_drop_their_window_and_large_finite_values_clamp():
+    """Branch :326. A non-finite value (inf, -inf, '1e999') drops its window rather
+    than reading as 100 or 0; a large finite value still clamps to the 0-100 range."""
     limits = {'limits': [{'kind': 'session', 'percent': float('inf')},
                          {'kind': 'weekly_all', 'percent': float('-inf')}]}
-    assert usage._extract_windows(limits) == [('session', 100.0, None),
-                                              ('weekly', 0.0, None)]
+    assert usage._extract_windows(limits) == []
     legacy = {'five_hour': {'utilization': '1e999'},
               'seven_day': {'utilization': -float('inf')}}
-    assert usage._extract_windows(legacy) == [('session', 100.0, None),
-                                              ('weekly', 0.0, None)]
+    assert usage._extract_windows(legacy) == []
+    assert usage._extract_windows({'limits': [{'kind': 'session', 'percent': 1e308}]}) == [
+        ('session', 100.0, None)]
 
 
 def test_numeric_strings_normalize_and_invalid_sibling_is_skipped():

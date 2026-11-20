@@ -1706,7 +1706,7 @@ class UsageLedger(Entity):
              'route_decision_id': 'route_decision'}
     _CHOICES = {'basis': LEDGER_BASIS}
     _FIGURES = ('tokens_in', 'tokens_out', 'cache_read', 'cache_write')
-    _FROZEN = FROZEN_ALL
+    _FROZEN = ('execution_id', 'route_decision_id', 'account_id', 'account_ref')
     id: str
     execution_id: str = None
     route_decision_id: str = None

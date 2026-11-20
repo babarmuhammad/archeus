@@ -97,7 +97,7 @@ MUTATIONS = [
      [T2224C + 'test_a_non_string_result_falls_back_to_the_scaffold']),
     # ── usage ledger: an execution with a row takes no second usage fallback ──
     ('H10', 'a stopped execution that already has a ledger row writes its fallback usage again (executions._ledger)', [(EXECUTIONS,
-     "        if tx.where(entities.UsageLedger, execution_id=e.id):\n            return\n",
+     "        if held and (not u or held[0].entity.basis != 'none'):\n            return\n",
      "")],
      [CODEX5A + 'test_a_paused_execution_that_reported_usage_and_is_stopped_consumes_it_once']),
     # ── extra-paths: a comment line is no path (test_r52_t2228_d.py) ──

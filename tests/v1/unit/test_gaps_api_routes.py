@@ -352,13 +352,17 @@ def test_a_pair_redeem_hashes_the_pin_and_registers_as_the_starter():
 
 
 def test_pair_start_narrows_the_grant_and_refuses_a_blank_name_or_label():
-    req = _Req(headers={'Host': LOCAL_HOST}, body={'scopes': ['admin', 'observe', 'bogus']})
+    req = _Req(headers={'Host': LOCAL_HOST}, body={'scopes': ['control', 'observe', 'bogus']})
     status, out = routes.pair_start(req)
     (grant,), _kw = req.api.pairing.mint.calls[0]
-    assert grant['scopes'] == ['observe', 'admin']              # SCOPES order, no bogus
+    assert grant['scopes'] == ['observe', 'control']            # SCOPES order, no bogus
     req = _Req(headers={'Host': LOCAL_HOST}, body={'scopes': ['admin']})
     bad = pytest.raises(Invalid, routes.pair_start, req)
     assert (bad.value.field, bad.value.why) == ('scopes', 'always includes observe')
+    req = _Req(headers={'Host': LOCAL_HOST}, body={'scopes': ['observe', 'admin']})
+    bad = pytest.raises(Invalid, routes.pair_start, req)
+    assert (bad.value.field, bad.value.why) == (
+        'scopes', 'may include only observe, control and approve')
     for field in ('name', 'host_label'):
         req = _Req(headers={'Host': LOCAL_HOST}, body={field: '   '})
         bad = pytest.raises(Invalid, routes.pair_start, req)

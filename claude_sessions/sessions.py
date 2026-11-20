@@ -515,7 +515,7 @@ def load_add_dirs(proj_folder):
         return []
     try:
         with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8-sig') as f:
-            return [l.strip() for l in f if l.strip() and not l.startswith('#')]
+            return [l.strip() for l in f if l.strip() and not l.lstrip().startswith('#')]
     except Exception:
         return []
 
