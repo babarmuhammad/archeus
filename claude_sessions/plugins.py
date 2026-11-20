@@ -496,7 +496,11 @@ def review_plugin(name, marketplace, cfg_dir=None):
                 'source you would give your shell to.',
             'Install without review?'))
     plan = []
-    for base, _dirs, files in os.walk(root):
+    for base, dirs, files in os.walk(root):
+        for fn in dirs + files:
+            full = os.path.join(base, fn)
+            if not skillscan._contained(full, root):
+                return False    # refused outright, as skills.install_from_git refuses it
         for fn in files:
             full = os.path.join(base, fn)
             rel = os.path.relpath(full, root).replace('\\', '/')

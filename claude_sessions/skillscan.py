@@ -51,6 +51,9 @@ from collections import namedtuple
 #: file bodies larger than this are truncated before matching. A skill that
 #: needs a megabyte of prose is already worth a second look.
 _MAX_BYTES = 400_000
+#: binary files of these kinds are counted out silently; any other binary gets a med finding
+_QUIET_BINARY = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico',
+                 '.zip', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.7z', '.rar')
 #: findings kept per rule per file: one bad file must not bury the report
 _PER_RULE = 20
 
@@ -566,6 +569,9 @@ def scan_bundle(root, plan):
                              1, ''))
             continue
         if not readings:        # binary: not text, nothing to match
+            if not src.lower().endswith(_QUIET_BINARY):
+                findings.append(('med', src, 'binary, not inspected',
+                                 'a binary file, so its contents were not inspected', 1, ''))
             continue
         n_scanned += 1
         earlier = set()         # labels an earlier reading already reported for this file
