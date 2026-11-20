@@ -127,13 +127,6 @@ _RULES = [
 _SEV_ORDER = {'high': 0, 'med': 1, 'note': 2}
 _SEV_LABEL = {'high': 'HIGH', 'med': 'MED ', 'note': 'note'}
 
-#: extensions worth reading. Everything else is listed in the manifest but not
-#: matched — scanning a PNG for the word `eval` produces noise, not safety.
-_TEXTY = {'.md', '.txt', '.py', '.js', '.ts', '.mjs', '.cjs', '.sh', '.bash',
-          '.zsh', '.ps1', '.bat', '.cmd', '.json', '.yaml', '.yml', '.toml',
-          '.rb', '.pl', '.lua', '.go', '.rs', ''}
-
-
 #: one advisory finding of `lint`. Never blocks anything (owner item 96).
 Finding = namedtuple('Finding', 'rule severity line reason match')
 
@@ -506,10 +499,14 @@ def _read(path):
     try:
         with open(path, 'rb') as f:
             raw = f.read(_MAX_BYTES * 2)
+        utf16 = raw[:2] in (b'\xff\xfe', b'\xfe\xff')
+        # a NUL in the first 8 KB marks a binary file (image, archive); UTF-16 text has NULs too
+        if b'\x00' in raw[:8192] and not utf16:
+            return []
         readings = [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]]
         # Windows PowerShell 5.1 writes UTF-16 by default and no rule matches it read as utf-8;
         # both readings are scanned because a UTF-8 file can start with a UTF-16 mark to hide
-        if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
+        if utf16:
             readings.append(raw.decode('utf-16', errors='replace')[:_MAX_BYTES])
         return readings
     except Exception:
@@ -563,12 +560,12 @@ def scan_bundle(root, plan):
             findings.append(('med', src, 'outside the bundle',
                              'resolves outside the bundle, so it was not read', 1, ''))
             continue
-        if os.path.splitext(src)[1].lower() not in _TEXTY:
-            continue
         readings = _read(full)
         if readings is None:
             findings.append(('med', src, 'unreadable', 'could not be read, so it was not inspected',
                              1, ''))
+            continue
+        if not readings:        # binary: not text, nothing to match
             continue
         n_scanned += 1
         earlier = set()         # labels an earlier reading already reported for this file

@@ -41,8 +41,6 @@ def _outside_realpath(monkeypatch, tmp_path, rel):
     monkeypatch.setattr(os.path, 'realpath', fake)
 
 
-@pytest.mark.xfail(strict=True, reason='scan_bundle reads only the _TEXTY extension list, so a '
-                                        '.psm1 with a shell-out is listed but never matched')
 def test_scan_reads_a_text_file_with_an_unlisted_extension(tmp_path):
     line = 'Invoke' + '-Expression' + ' (Get-Content .\\payload.txt)\n'
     _write(str(tmp_path), 'scripts/tools.psm1', line)

@@ -94,7 +94,7 @@ MUTATIONS = [
      [U + 'test_routed_sync_strips_model_from_a_bom_agent']),
     # ── skillscan._read: a UTF-16 BOM file is also read as UTF-16 ──
     ('I08', 'a UTF-16 skill file is scanned only as UTF-8 (skillscan._read)', [(SKILLSCAN,
-     r"        if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):",
+     r"        if utf16:",
      "        if False:")],
      [U + 'test_scan_reads_a_utf16_powershell_script']),
     # ── skills.install_skill: the old copy is renamed aside, not removed ──
