@@ -584,15 +584,28 @@ def is_paired(device):
     return device.origin == 'paired' or device.platform in PAIRED_PLATFORMS
 
 
-def _step_up_valid(tx, actor, proof):
-    """A local client satisfies step-up by being local; a paired one needs a
-    proof, which P15 defines as its PIN (D16; p15-design-gate §6.6)."""
+def _paired_devices(conn, actor):
+    return [d.entity for d in rows.where(conn, entities.Device, principal_id=actor.id)
+            if is_paired(d.entity)]
+
+
+def pin_verdict(conn, actor, proof):
+    """Whether the PIN *proof* is the one every paired device of *actor* was made
+    with (P15 D16; p15-design-gate §6.6). The HTTP thread runs it before the command
+    is queued (Q140): the PBKDF2 per paired device must not run in the writer. False
+    when the actor has no paired device, since a proof then has nothing to match."""
     from .commands import pin_matches
-    paired = [d.entity for d in rows.where(tx.conn, entities.Device, principal_id=actor.id)
-              if is_paired(d.entity)]
-    if not paired:
-        return proof is None
-    tx.proven = all(pin_matches(d.pin_hash, proof) for d in paired)
+    paired = _paired_devices(conn, actor)
+    return bool(paired) and all(pin_matches(d.pin_hash, proof) for d in paired)
+
+
+def _step_up_valid(tx, actor, verdict):
+    """`verdict` is None when no proof was given, else `pin_verdict` for the proof.
+    A local client satisfies step-up by being local; a paired one needs a proof
+    that matched."""
+    if verdict is None:
+        return not _paired_devices(tx.conn, actor)
+    tx.proven = verdict is True
     return tx.proven
 
 
@@ -670,7 +683,8 @@ def decide(tx, *, actor, policy, missions, approval_id, decision, action_hash, n
     """A user device decides an approval (§8.5): `approve`, `reject`, or
     (a plan) `request_changes`. Everything is re-judged in this transaction;
     a refusal writes nothing, except a DENY found at approve time, which is
-    recorded and answered as `denied`."""
+    recorded and answered as `denied`. `step_up` is None when no PIN was given, else
+    the `pin_verdict` of the PIN: the HTTP thread checks the PIN, the writer reads the answer."""
     from .commands import active_plan
     if decision not in _DECIDED:
         raise ValueError('a decision is approve, reject or request_changes')

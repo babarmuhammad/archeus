@@ -210,6 +210,14 @@ def _decision_body(**over):
     return dict({'text': 'approve', 'decision': dict(CARD), 'idempotency_key': 'k-1'}, **over)
 
 
+@pytest.fixture(autouse=True)
+def _pin_verdict(monkeypatch):
+    """The PIN is checked on the HTTP thread against the device's PIN record (Q140);
+    these fakes hold none, so the rule stands in: 482913 is the right PIN."""
+    monkeypatch.setattr('archeus.core.application.authorization.pin_verdict',
+                        lambda conn, actor, proof: proof == '482913')
+
+
 # ══ 1. a message decision needs `approve`, BEFORE any proof is weighed (837-838) ══
 
 def test_a_message_decision_without_approve_is_refused_before_any_proof_is_counted():
@@ -265,7 +273,7 @@ def test_a_message_decision_carries_the_cards_hash_its_version_and_the_proof():
     assert call.keyed is True, 'a decision is a command: it carries its idempotency key'
     assert call.kwargs == {'text': 'approve', 'conversation_id': 'cnv_9',
                            'approval_id': 'apr_1', 'action_hash': 'h' * 64,
-                           'expected_version': 4, 'step_up': '482913'}
+                           'expected_version': 4, 'step_up': True}
     assert req.api.step_up.begin.calls == [(('dvc_phone',), {})], 'the proof was counted'
     assert req.api.step_up.end.calls == [(('dvc_phone',), {})]
 

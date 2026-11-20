@@ -47,9 +47,17 @@ class _Rec:
         return self.ret
 
 
+@pytest.fixture(autouse=True)
+def _pin_verdict(monkeypatch):
+    """The PIN is checked on the HTTP thread against the device's PIN record (Q140);
+    these fakes hold none, so the rule stands in: 482913 is the right PIN."""
+    monkeypatch.setattr('archeus.core.application.authorization.pin_verdict',
+                        lambda conn, actor, proof: proof == '482913')
+
+
 def _api(**over):
     api = SimpleNamespace(
-        db=None,
+        db=_Db(),
         origin=SimpleNamespace(local_host=lambda h: h == LOCAL_HOST, remote=None),
         launch=SimpleNamespace(mint=_Rec(ret='code-minted'), redeem=_Rec(ret=None)),
         pairing=SimpleNamespace(mint=_Rec(ret='CODE'), redeem=_Rec(ret=None)),

@@ -17,7 +17,6 @@ def rig(db):
     return Rig(db)
 
 
-@pytest.mark.xfail(strict=True, reason="owner question 140: pin_matches runs the PBKDF2 inside the writer thread")
 def test_f2_the_pin_kdf_does_not_run_on_the_writer_thread(rig, monkeypatch):
     mid, a = _waiting_plan_approval(rig)
     who, _dev = _paired(rig, name='phone', token_hash='b' * 64, pin='123456')
