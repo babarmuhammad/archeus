@@ -4,8 +4,8 @@ JSON tools) reject.
 
 Sources: claude_sessions/config.py:873 (write_json_atomic, json.dumps with the default
 allow_nan) and archeus/cli/main.py:848 (automation show, why and simulate print
-json.dumps(redact_json(out)) with the default allow_nan). Both probes are strict xfails
-until the owner answers: the expected behaviour is a refusal, not a silent token.
+json.dumps(redact_json(out)) with the default allow_nan). The 122 writer now refuses (its
+probe passes); the 123 probe stays a strict xfail until the owner answers.
 """
 
 import json
@@ -20,9 +20,6 @@ def _refuse_constant(name):
     raise ValueError('%s is not JSON' % name)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/config.py:873 write_json_atomic writes a bare NaN/Infinity token into "
-    "the file (json.dumps default allow_nan); owner question 122"))
 @pytest.mark.parametrize('bad', [float('nan'), float('inf')])
 def test_a_non_finite_value_is_refused_and_the_old_file_is_kept(tmp_path, bad):
     p = tmp_path / 'settings.json'

@@ -882,7 +882,9 @@ def write_atomic(path, text, mode=None):
 
 
 def write_json_atomic(path, obj, indent=2, mode=None):
-    return write_atomic(path, json.dumps(obj, indent=indent), mode=mode)
+    # allow_nan=False: a bare NaN/Infinity token is not JSON, and Claude Code cannot
+    # parse the settings file it lands in. Raised before any temp file exists.
+    return write_atomic(path, json.dumps(obj, indent=indent, allow_nan=False), mode=mode)
 
 
 def save_settings(s):
