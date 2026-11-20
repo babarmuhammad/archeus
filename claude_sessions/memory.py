@@ -348,7 +348,7 @@ def _write_lock_file(p, data, exclusive=False):
                 # no hardlinks here (FAT/exFAT, some network shares): claim with O_EXCL. The
                 # file stays empty until this write, which _read_scan_lock takes as a claim
                 # in progress; a failed write removes it, so no lock is left undescribed
-                fd2 = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                fd2 = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
                 try:
                     buf = json.dumps(data).encode('utf-8')
                     while buf:

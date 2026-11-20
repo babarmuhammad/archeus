@@ -710,7 +710,7 @@ def _clone_head(root):
     except OSError:
         pass
     try:
-        with open(os.path.join(root, '.git', 'packed-refs'), encoding='utf-8') as f:
+        with open(os.path.join(root, '.git', 'packed-refs'), encoding='utf-8-sig') as f:
             for line in f:
                 sha, _, name = line.strip().partition(' ')
                 if name == ref:

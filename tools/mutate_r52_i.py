@@ -171,7 +171,7 @@ MUTATIONS = [
      [W + 'test_session_info_header_carries_no_escape[stats0]']),
     # ── diffview._read_index: the index is read through jsonstore.load ──
     ('I24', 'the change index is read with plain json, so a damaged index is not kept aside (diffview._read_index)', [(DIFFVIEW,
-     "    data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list)",
+     "    data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list, quarantine=quarantine)",
      "    data = json.load(open(os.path.join(d, _INDEX), encoding='utf-8')) if os.path.exists(os.path.join(d, _INDEX)) else []")],
      [W + 'test_recording_a_change_keeps_a_damaged_index_on_disk']),
     # ── authorization._expiry: a timestamp past the calendar is a ValueError ──
