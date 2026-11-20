@@ -47,8 +47,6 @@ class _Clock:
         return self.now
 
 
-@pytest.mark.xfail(strict=True, reason="beats are appended to pending while the watch is "
-                   "STOOD_DOWN and nothing drains them, so the list grows with each beat")
 def test_beats_are_not_held_after_the_watch_stood_down(tmp_path):
     clock = _Clock(100.0)
     channel = mxc_heartbeat.Channel(tmp_path / 'channel')
