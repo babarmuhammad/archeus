@@ -950,7 +950,8 @@ PARAM_CHECKS = {
 
 #: wire names that only ever hold a string. A number or a list here reaches
 #: os.path, a str method or a set lookup and came back as a 500, not a 400.
-STR_PARAMS = ('path', 'name', 'kind', 'perm')
+STR_PARAMS = ('path', 'name', 'kind', 'perm', 'text', 'body', 'description',
+              'prompt')
 
 
 def check_params(params):
@@ -3144,6 +3145,9 @@ def api_loop_start(q, body):
     perm = b.get('perm') or 'auto'
     if perm not in {p for p, _d in loops.PERMS}:
         raise BadRequest('unknown permission mode: %s' % perm)
+    # not in check_params' STR_PARAMS: /api/memory/auto sends a number here
+    if b.get('interval') not in (None, '') and not isinstance(b['interval'], str):
+        raise BadRequest('interval must be text')
     text = loops.loop_prompt(b.get('interval', ''), b.get('prompt', ''))
 
     if kind == 'schedule':

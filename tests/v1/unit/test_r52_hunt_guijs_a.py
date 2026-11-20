@@ -43,7 +43,6 @@ def test_agent_create_reports_failed_write(monkeypatch, tmp_path):
     assert out['ok'] is False
 
 
-@pytest.mark.xfail(strict=True, reason="check_params: a non-string body/text/interval reaches str methods and 500s")
 def test_non_string_body_field_is_bad_request(monkeypatch, tmp_path):
     monkeypatch.setattr(skills, 'personal_dir', lambda cfgdir=None: str(tmp_path))
     with pytest.raises(gui_api.BadRequest):
