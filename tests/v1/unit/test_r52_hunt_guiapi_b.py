@@ -81,9 +81,6 @@ def test_add_dirs_set_non_string_entry_is_bad_request(sandbox):
     assert not (folder / 'add-dirs.txt').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_agent_create calls .strip() on body["category"], which check_params '
-    'does not type-check, so a number answers 500 instead of 400'))
 def test_agent_create_non_string_category_is_bad_request(sandbox):
     with pytest.raises(gui_api.BadRequest):
         gui_api.call(gui_api.api_agent_create, {}, {'name': 'reviewer', 'category': 5})
