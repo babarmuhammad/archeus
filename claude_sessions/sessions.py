@@ -111,7 +111,7 @@ _EMPTY_STATS = {
 #: upgrade. A field being ADDED is caught automatically by the key-set check in
 #: `_disk_cache_hit` (an entry missing it would KeyError at the first indexed
 #: read); this constant is for the case that check cannot see.
-_STATS_SCHEMA = 4
+_STATS_SCHEMA = 5
 
 
 _iso_to_epoch = _t.iso_to_epoch
@@ -232,7 +232,7 @@ def _fold_claude(obj, s, repeat=False):
 
     `repeat` marks a further block of an assistant response already folded:
     its metadata still counts (the last block can be the latest activity), but
-    the response count and its usage do not.
+    the response count, its usage and its API error flag do not.
     """
     if obj.get('type') == 'ai-title' and not s['title']:
         title = obj.get('title') or obj.get('content') or ''
@@ -252,7 +252,7 @@ def _fold_claude(obj, s, repeat=False):
         s['branch'] = obj['gitBranch']
     if obj.get('cwd'):
         s['cwd'] = obj['cwd']
-    if obj.get('isApiErrorMessage'):
+    if obj.get('isApiErrorMessage') and not repeat:
         s['api_errors'] += 1
 
     msg  = obj.get('message')

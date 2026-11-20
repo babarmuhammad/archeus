@@ -165,10 +165,11 @@ def test_extra_paths_set_strips_and_drops_blank_entries(cfg):
     assert (folder / 'extra-paths.txt').read_text(encoding='utf-8') == '/a\n/b'
 
 
-def test_extra_paths_set_missing_key_clears_list(cfg):
+def test_extra_paths_set_missing_key_is_bad_request(cfg):
     folder = _project_folder(cfg)
-    gui_api.api_extra_paths_set({}, {'cfgdir': str(cfg), 'enc': ENC})
-    assert (folder / 'extra-paths.txt').read_text(encoding='utf-8') == ''
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_extra_paths_set({}, {'cfgdir': str(cfg), 'enc': ENC})
+    assert not (folder / 'extra-paths.txt').exists()
 
 
 def test_extra_paths_set_string_is_bad_request(cfg):
