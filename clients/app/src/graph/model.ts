@@ -152,7 +152,7 @@ export function lifted(m: Model, vis: ReadonlySet<string>, keep: (e: GEdge) => b
     if (!a || !b || a === b) continue;
     const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
     const d = byPair.get(pair);
-    const n = e.count ?? 1;
+    const n = Math.max(1, Number(e.count ?? 1) || 1);
     if (!d) byPair.set(pair, { id: e.id, a, b, count: n, edges: [e], tier: e.tier, inactive: !!e.inactive, structural: !!e.structural });
     else {
       d.count += n;

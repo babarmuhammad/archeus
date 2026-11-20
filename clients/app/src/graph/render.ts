@@ -14,6 +14,7 @@
 import { ALPHA } from '../state/tokens.ts';
 import { attrsText, colourVar, countsText, dashOf, lookOf, radiusOf, tracePath, widthOf } from './encoding.ts';
 import { ancestors, travelOf, type Drawn, type Model } from './model.ts';
+import { tierOf } from './relations.ts';
 import type { Point } from './layout.ts';
 import type { LegendRow } from './legend.ts';
 
@@ -217,7 +218,8 @@ function drawHulls(ctx: CanvasRenderingContext2D, s: Scene, stats: DrawStats) {
  * caller never asks. Opaque: nothing recedes. */
 export function recede(s: Pick<Scene, 'focus' | 'opaque'>, d: Pick<Drawn, 'a' | 'b' | 'tier'>): number {
   if (s.opaque) return 1;
-  if (d.tier && d.tier !== 'EXTRACTED') return ALPHA['alpha-recede'];
+  const tier = tierOf(d);
+  if (tier && tier !== 'EXTRACTED') return ALPHA['alpha-recede'];
   return !s.focus || d.a === s.focus || d.b === s.focus ? 1 : ALPHA['alpha-recede'];
 }
 

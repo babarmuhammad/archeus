@@ -554,7 +554,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
             ))}
           </select>
         ) : null}
-        {rels.length > 1 ? (
+        {rels.length > 1 || only ? (
           <span className="chips" role="group" aria-label="Show one relationship">
             <button type="button" className={only ? 'chip' : 'chip on'} aria-pressed={!only} onClick={() => setOnly(null)}>
               All
@@ -578,7 +578,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
           No path within the loaded neighbourhood.
         </p>
       ) : null}
-      {data.truncated ? <p className="status-line">{hiddenCount} more not shown — open a “+N” node or focus closer.</p> : null}
+      {data.truncated && hiddenCount > 0 ? <p className="status-line">{hiddenCount} more not shown — open a “+N” node or focus closer.</p> : null}
       <canvas
         ref={canvas}
         className="graph-canvas"
