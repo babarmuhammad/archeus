@@ -201,6 +201,10 @@ def read_all():
     return {name: read(d) for name, d in hooks.account_dirs()}
 
 
+#: autoMode sections where a list without "$defaults" replaces the built-in rules
+_AUTOMODE_LISTS = ('environment', 'allow', 'soft_deny', 'hard_deny')
+
+
 def write(key, value, cfgdir=None):
     """Set or clear ONE key. Returns (ok, message).
 
@@ -224,6 +228,13 @@ def write(key, value, cfgdir=None):
         if not _del_path(s, key):
             return True, 'already unset'
         return bool(hooks._save(s, cfgdir)), 'cleared %s' % key
+    if key == 'autoMode' and isinstance(coerced, dict):
+        bare = [k for k in _AUTOMODE_LISTS
+                if isinstance(coerced.get(k), list) and '$defaults' not in coerced[k]]
+        if bare:
+            return False, ('autoMode %s without "$defaults": the built-in rules would be '
+                           'discarded. Add "$defaults" to each list; not saved'
+                           % ', '.join(bare))
     _set_path(s, key, coerced)
     return bool(hooks._save(s, cfgdir)), 'set %s' % key
 
