@@ -578,7 +578,7 @@ MUTATIONS = [
      "    if (s.halo.has(k)) {\n      ctx.fillStyle = s.colour('--thread');", "    if (s.halo.has(k) && s.keys.length < 0) {\n      ctx.fillStyle = s.colour('--thread');")],
      [CORE_E2E]),
     ('N112', 'a suggested edge of the focus at full strength', [(RENDER,
-     "  if (d.tier && d.tier !== 'EXTRACTED') return ALPHA['alpha-recede'];\n", '')],
+     "  if (tier && tier !== 'EXTRACTED') return ALPHA['alpha-recede'];\n", '')],
      [CONST_TS]),
     ('N113', 'unfocused recorded edges never recede', [(RENDER,
      "  return !s.focus || d.a === s.focus || d.b === s.focus ? 1 : ALPHA['alpha-recede'];", '  return 1;')],
