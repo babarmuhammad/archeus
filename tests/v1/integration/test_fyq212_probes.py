@@ -20,8 +20,6 @@ NO_HOMES = Homes()
 USAGE = {'input_tokens': 10, 'output_tokens': 5, 'total_cost_usd': 0.25}
 
 
-@pytest.mark.xfail(strict=True, reason='by_model takes no public mapper, so each route '
-                   "decision's raw account_ref is emitted")
 def test_by_model_takes_the_public_mapper(db):
     rig, _acct = _rig(db)
     _finish(rig, 'low', 'pass', USAGE)

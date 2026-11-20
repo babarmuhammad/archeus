@@ -223,7 +223,7 @@ MUTATIONS = [
      "    return (total or 0) + (n or 0)\n",
      [OC + '::test_nothing_reported_stays_none_never_zero']),
     ('R39', 'cache totals not split by account', OUT,
-     "(d.harness_id, d.account_ref, d.model), {",
+     "(d.harness_id, ref, d.model), {",
      "(d.harness_id, d.model), {",
      [OC + '::test_cache_totals_sum_what_was_reported_and_split_by_route']),
     ('R40', 'a first verification counted as a retry', OUT,
