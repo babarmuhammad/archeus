@@ -84,8 +84,6 @@ def test_a_resolver_bug_is_a_502_with_no_thread_traceback(monkeypatch):
     assert hooks == [], 'the lookup thread let an error escape'
 
 
-@pytest.mark.xfail(strict=True, reason='F11: grant_established credits an allow ACE that an '
-                   'explicit deny for the same SID blocks')
 def test_an_explicit_deny_for_the_execution_blocks_the_grant():
     class Readers(iso.DaclReaders):
         def dacl(self, path):

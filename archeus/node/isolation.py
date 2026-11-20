@@ -1887,6 +1887,7 @@ ACCESS_ALLOWED_CALLBACK_ACE_TYPE, ACCESS_DENIED_CALLBACK_ACE_TYPE = 0x9, 0xA
 DACL_ACE_TYPES = (ACCESS_ALLOWED_ACE_TYPE, ACCESS_DENIED_ACE_TYPE,
                   ACCESS_ALLOWED_CALLBACK_ACE_TYPE, ACCESS_DENIED_CALLBACK_ACE_TYPE)
 ALLOW_ACE_TYPES = (ACCESS_ALLOWED_ACE_TYPE, ACCESS_ALLOWED_CALLBACK_ACE_TYPE)
+DENY_ACE_TYPES = (ACCESS_DENIED_ACE_TYPE, ACCESS_DENIED_CALLBACK_ACE_TYPE)
 #: an inherit-only ACE controls what is created inside a directory, not the directory
 INHERIT_ONLY_ACE = 0x08
 SYSTEM_SID = 'S-1-5-18'
@@ -1968,12 +1969,17 @@ class DaclReaders:
         not exceed is judged over all of them, conditional and inherit-only included,
         because either may reach the execution (an inherit-only ACE reaches what is
         created inside *path*). One acceptable ACE beside a broader one is not a grant."""
-        held = reach = 0
+        held = reach = denied = 0
         for t, s, m, f in self.dacl(path):
-            if t in ALLOW_ACE_TYPES and s == sid:
+            if s != sid:
+                continue
+            if t in ALLOW_ACE_TYPES:
                 reach |= m
                 if t == ACCESS_ALLOWED_ACE_TYPE and not f & INHERIT_ONLY_ACE:
                     held |= m
+            elif t in DENY_ACE_TYPES and not f & INHERIT_ONLY_ACE:
+                denied |= m
+        held &= ~denied             # a deny for the same SID takes the right back: fail closed
         return access_covered(held, access) and access_covered(reach, access)
 
     def granted_to(self, path, sid):
