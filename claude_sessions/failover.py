@@ -306,12 +306,14 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             self.send_response(resp.status)
             streaming = resp.getheader('Content-Length') is None
+            key = (_c.provider_profile(_SERVING) or {}).get('api_key') or ''
             for k, v in resp.getheaders():
                 if k.lower() in ('transfer-encoding', 'connection'):
                     continue
                 if resp.status == 204 and k.lower() == 'content-length':
                     continue        # RFC 9110: a 204 has no body, so it must not declare one
-                self.send_header(k, v)
+                # an upstream that echoes the profile key must not hand it back in a header
+                self.send_header(k, v.replace(key, '[redacted]') if key else v)
             for k, v in extra.items():
                 self.send_header(k, v)
             if streaming:

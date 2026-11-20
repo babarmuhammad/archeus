@@ -1,11 +1,9 @@
 """Owner question 89 (fyq17): `failover._Handler._relay` copies upstream response headers
 verbatim, so an upstream that echoes the profile key in a header hands it back to the
 client. The client holds the key already, but the relayed header should not carry it.
-Bodies are untouched by decision. Strict xfail: fails under --runxfail for the reason in
-its marker. The key is built from fragments so no literal credential sits in this file.
+Bodies are untouched by decision. The key is built from fragments so no literal
+credential sits in this file.
 """
-
-import pytest
 
 from claude_sessions import config as _c
 from claude_sessions import failover
@@ -50,9 +48,6 @@ class _Client:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason='failover._relay copies an upstream response header '
-                   'value unchanged (failover.py:309-314), so an upstream that echoes the '
-                   'profile key returns it to the client')
 def test_relay_redacts_the_profile_key_in_relayed_headers(monkeypatch):
     monkeypatch.setattr(failover, '_SERVING', 'p1')
     monkeypatch.setattr(_c, 'provider_profile',
