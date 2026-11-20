@@ -24,8 +24,6 @@ from archeus.core.policy import rules as R         # noqa: E402
 from claude_sessions import memory                 # noqa: E402
 
 
-@pytest.mark.xfail(strict=True, reason="git clean -e operands are read as deletion targets, "
-                                       "so a DENY on .env does not match the clean")
 @pytest.mark.parametrize('flag', ['-e ', '--exclude='])
 def test_git_clean_exclude_operand_keeps_deny_on_env(tmp_path, flag):
     deny = R.rule(id='t', scope_level='GLOBAL', action_class='destructive', decision='DENY',
