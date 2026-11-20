@@ -2591,7 +2591,7 @@ async function tagS(i){const s=SESS[i];
    there was no route at all. One writer per flag, in memhub. */
 async function memToggle(patch){
   const r=await post('/api/memory/toggles',Object.assign({},C(),{path:CUR.path},patch));
-  toast(r.ok?'Saved':'Failed','ok');drawMemory();}
+  toast(r.ok?'Saved':'Failed',r.ok?'ok':'err');drawMemory();}
 
 /* memory tab.
 
@@ -4871,7 +4871,7 @@ async function agNew(){
   if(v===null||!v[0].trim())return;
   const r=await post('/api/agents/create',{name:v[0],description:v[1],
     category:v[2],scope:v[3],tools:v[4],model:v[5],path:CUR?CUR.path:'',body:v[6]});
-  toast(r.ok?'Agent created':'Failed','ok');drawPage('agents');
+  toast(r.ok?'Agent created':'Failed',r.ok?'ok':'err');drawPage('agents');
 }
 async function agAI(){
   /* The same fields agNew() collects, because the agent lands in the same

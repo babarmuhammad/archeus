@@ -950,7 +950,8 @@ PARAM_CHECKS = {
 
 #: wire names that only ever hold a string. A number or a list here reaches
 #: os.path, a str method or a set lookup and came back as a 500, not a 400.
-STR_PARAMS = ('path', 'name', 'kind', 'perm')
+STR_PARAMS = ('path', 'name', 'kind', 'perm', 'text', 'body', 'description',
+              'prompt')
 
 
 def check_params(params):
@@ -1134,8 +1135,8 @@ def api_tags_set(q, body):
 def api_usage_daily(q, body):
     from .stats import usage_by_day, fmt_tok
     days = int(q.get('days', 14))
-    if days > 3660:
-        raise ValueError('days must be 3660 or fewer')
+    if not 0 <= days <= 3660:
+        raise ValueError('days must be between 0 and 3660')
     rows = []
     for day, usage, cost, n_sessions in usage_by_day(
             _entries(q.get('hid') or ''), days=days, silent=True):
@@ -1754,7 +1755,10 @@ def api_hooks_label(q, body):
     block = (d.get('hooks' if body.get('enabled', True) is not False
                     else 'hooks_disabled') or {}).get(event) or []
     try:
-        entry = block[int(body.get('index'))]
+        index = int(body.get('index'))
+        if index < 0:
+            raise IndexError
+        entry = block[index]
     except (IndexError, ValueError, TypeError):
         return {'ok': False, 'error': 'not found'}
     hooks.set_label(event, hooks._cmd_keys(entry),
@@ -1879,13 +1883,13 @@ def api_agent_create(q, body):
     # it does not recognise, and `write_agent` preserves any key not in its
     # fixed order, so filing an agent costs nothing at load time.
     cat = (body.get('category') or '').strip()
-    write_agent(p, {'name': body['name'],
-                    'description': body.get('description', ''),
-                    **({'tools': body['tools']} if body.get('tools') else {}),
-                    **({'model': body['model']} if body.get('model') else {}),
-                    **({'category': cat} if cat else {})},
-                body.get('body', ''))
-    return {'ok': True, 'file': p}
+    ok = write_agent(p, {'name': body['name'],
+                         'description': body.get('description', ''),
+                         **({'tools': body['tools']} if body.get('tools') else {}),
+                         **({'model': body['model']} if body.get('model') else {}),
+                         **({'category': cat} if cat else {})},
+                     body.get('body', ''))
+    return {'ok': ok, 'file': p if ok else ''}
 
 
 def api_agent_delete(q, body):
@@ -3141,6 +3145,9 @@ def api_loop_start(q, body):
     perm = b.get('perm') or 'auto'
     if perm not in {p for p, _d in loops.PERMS}:
         raise BadRequest('unknown permission mode: %s' % perm)
+    # not in check_params' STR_PARAMS: /api/memory/auto sends a number here
+    if b.get('interval') not in (None, '') and not isinstance(b['interval'], str):
+        raise BadRequest('interval must be text')
     text = loops.loop_prompt(b.get('interval', ''), b.get('prompt', ''))
 
     if kind == 'schedule':
