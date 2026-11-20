@@ -147,8 +147,6 @@ def test_f5_inject_account_label_rejects_control_characters(tmp_path, monkeypatc
 
 
 # F6: settings.json read-modify-write outside the settings lock
-@pytest.mark.xfail(strict=True, reason="F6: _ai_hook and _purge_legacy read and write "
-                   "settings.json without holding _SETTINGS_EDIT")
 def test_f6_settings_writers_hold_the_settings_lock():
     src = open(hooks.__file__, encoding='utf-8').read()
     tree = ast.parse(src)
