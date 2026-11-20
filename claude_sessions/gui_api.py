@@ -2209,7 +2209,7 @@ def api_global_claude_md_save(q, body):
     """Atomic, because Claude Code reads this file every session."""
     path = _c.global_claude_md_for(body.get('cfgdir'))
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    ok = _c.write_atomic(path, body.get('text', ''))
+    ok = _c.write_atomic(path, body['text'])
     return {'ok': ok, 'path': path}
 
 
@@ -2957,7 +2957,7 @@ def api_claude_md_save(q, body):
     the same reason `/api/global-claude-md` is: one name for one file."""
     from .claude_md import set_manual_prose
     ok, err = set_manual_prose(body['path'], _folder(body.get('cfgdir'), body['enc']),
-                               body.get('text', ''))
+                               body['text'])
     return {'ok': ok, 'error': err}
 
 
@@ -3202,7 +3202,7 @@ def api_system_prompt_get(q, body):
 
 
 def api_system_prompt_set(q, body):
-    text = body.get('text', '')
+    text = body['text']
     if not isinstance(text, str):
         raise BadRequest('text must be a string')
     folder = _folder(body.get('cfgdir'), body['enc'])

@@ -35,9 +35,6 @@ def sandbox(tmp_path, monkeypatch):
     return root, folder
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_claude_md_save reads body.get("text", "") so a request without text '
-    'clears the hand-written prose of the project CLAUDE.md'))
 def test_claude_md_save_without_text_keeps_the_prose(sandbox, tmp_path):
     proj = tmp_path / 'proj'
     proj.mkdir()
@@ -48,9 +45,6 @@ def test_claude_md_save_without_text_keeps_the_prose(sandbox, tmp_path):
     assert 'Hand written prose.' in md.read_text(encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_global_claude_md_save reads body.get("text", "") so a request without '
-    'text empties the account-global CLAUDE.md'))
 def test_global_claude_md_save_without_text_keeps_the_file(sandbox):
     root, _folder = sandbox
     md = root / 'CLAUDE.md'
@@ -60,9 +54,6 @@ def test_global_claude_md_save_without_text_keeps_the_file(sandbox):
     assert md.read_text(encoding='utf-8') == 'Hand prose.\n'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_system_prompt_set reads body.get("text", "") and opens the file with '
-    'mode w, so a request without text truncates system-prompt.txt'))
 def test_system_prompt_save_without_text_keeps_the_file(sandbox):
     _root, folder = sandbox
     sp = folder / 'system-prompt.txt'
