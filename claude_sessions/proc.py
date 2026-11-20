@@ -69,6 +69,9 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
         if exe is None:
             return None
         args = [exe, *args[1:]]
+    if _cmd_unsafe(args):
+        # a .cmd/.bat shim runs under cmd.exe, which would read & | > in an argument
+        return None
     # Popen, not subprocess.run: its timeout kills only the direct child and then waits
     # for the pipes, so a grandchild holding stdout held the call past the timeout.
     # The timer kills the whole tree (kill_tree), as run_capped does.
