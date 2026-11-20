@@ -43,7 +43,13 @@ def test_a_worktree_merge_returns_on_a_request_thread(sandbox, monkeypatch):
     t = threading.Thread(target=run, daemon=True)
     t.start()
     t.join(3)
-    assert not t.is_alive(), 'request thread is still parked in the pager'
+    try:
+        assert not t.is_alive(), 'request thread is still parked in the pager'
+    finally:
+        # a thread parked in the pager would otherwise read the next test's keystrokes
+        while t.is_alive():
+            ui._pushback.append(('esc',))
+            t.join(0.5)
 
 
 # ── 2. settings accept any existing file as the editor, and open-editor runs it ──
