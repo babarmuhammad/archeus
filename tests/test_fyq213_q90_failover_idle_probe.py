@@ -20,7 +20,6 @@ def _isolate_state(monkeypatch, tmp_path):
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
 
 
-@pytest.mark.xfail(strict=True, reason="Q90: after the commit point the upstream socket has no idle bound, so a stalled body keeps the client waiting")
 def test_q90_stalled_upstream_body_ends_the_relay(monkeypatch):
     release = threading.Event()
 

@@ -44,6 +44,7 @@ from .render import clean
 _CONNECT_TIMEOUT = 10      # upstream is loopback; this is a safety net only
 _FIRST_BYTE_TIMEOUT = 45   # per candidate, waiting for status+headers
 _TOTAL_BUDGET = 90         # wall clock across ALL candidates for one request
+_IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long ends the relay
 _CHUNK = 65536
 _LOG_MAX = 1 << 20
 
@@ -321,7 +322,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
             self.end_headers()
             if conn.sock is not None:
-                conn.sock.settimeout(None)      # long turns; no retry left to protect
+                conn.sock.settimeout(_IDLE_TIMEOUT)     # long turns stay open; a dead stream does not
         except Exception:
             conn.close()
             raise
@@ -334,6 +335,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             pass                            # client left; long past the commit point
+        except TimeoutError:
+            self.close_connection = True    # upstream idle past _IDLE_TIMEOUT: close the client too
         finally:
             try:
                 conn.close()
