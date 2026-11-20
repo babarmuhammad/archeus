@@ -123,6 +123,18 @@ def test_tests_fall_back_to_definitions_when_pytest_gives_zero(metrics, monkeypa
     assert metrics.repo_facts()['tests'] == 999
 
 
+def test_defs_mode_counts_definitions_and_never_asks_pytest(metrics, monkeypatch, tmp_path):
+    """Branch gen_metrics.py:131-135: GEN_METRICS_TESTS=defs (set by metrics.yml) takes the
+    `def test_` count even when pytest could collect, so CI has one count source."""
+    _tree(tmp_path)
+    monkeypatch.setenv('GEN_METRICS_TESTS', 'defs')
+
+    def asked():
+        raise AssertionError('pytest must not be asked in defs mode')
+    monkeypatch.setattr(metrics, '_collected_tests', asked)
+    assert metrics.repo_facts()['tests'] == 2
+
+
 def test_version_line_is_required(metrics, monkeypatch, tmp_path):
     """Line gen_metrics.py:109: no `version = "..."` line raises AttributeError, by design."""
     _write(tmp_path, 'pyproject.toml', 'name = "archeus"\n')

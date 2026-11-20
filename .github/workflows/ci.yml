@@ -279,6 +279,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       # The same built-HTML check the docs job runs, against the other site.
       # It found four descriptions too long to render in a search result and a
