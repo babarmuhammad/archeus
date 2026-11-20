@@ -19,7 +19,6 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
     os.path.abspath(__file__))))), 'claude_sessions', 'web', 'app.js')
 
 
-@pytest.mark.xfail(strict=True, reason="usage/daily: a negative days reaches timedelta and raises OverflowError (500)")
 def test_usage_daily_negative_days_is_bad_request(monkeypatch):
     monkeypatch.setattr(gui_api, '_entries', lambda hid='': [])
     with pytest.raises(ValueError):

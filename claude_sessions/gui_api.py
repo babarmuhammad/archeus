@@ -1134,8 +1134,8 @@ def api_tags_set(q, body):
 def api_usage_daily(q, body):
     from .stats import usage_by_day, fmt_tok
     days = int(q.get('days', 14))
-    if days > 3660:
-        raise ValueError('days must be 3660 or fewer')
+    if not 0 <= days <= 3660:
+        raise ValueError('days must be between 0 and 3660')
     rows = []
     for day, usage, cost, n_sessions in usage_by_day(
             _entries(q.get('hid') or ''), days=days, silent=True):
