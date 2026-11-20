@@ -33,7 +33,7 @@ test('finding 6: a non-numeric eliminated attribute adds no count line', () => {
   assert.equal(attrsText({ eliminated: 2 }), '2 eliminated');
 });
 
-test('finding 8: a string edge count is read as a number when bundled', { todo: T }, () => {
+test('finding 8: a string edge count is read as a number when bundled', () => {
   const data = {
     nodes: [
       { kind: 'task', id: 't1', label: 'T1' },
