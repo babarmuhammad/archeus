@@ -262,8 +262,11 @@ def sync_to_global(cfgdir=None):
         except Exception:
             return False   # its text is unknown: not ours to replace
     span = block_span(old, _CONV_START, _CONV_END)
-    if not well_formed(old, _CONV_START, _CONV_END) and (span or _CONV_END in old):
-        return False   # reversed or stray markers: not ours to rewrite
+    if not well_formed(old, _CONV_START, _CONV_END):
+        # a stray start or end marker: appending or splicing would leave the file
+        # unbalanced for every later sync, so refuse, and say why
+        _c.log.warning('conventions: CLAUDE.md has stray CONVENTIONS markers; not rewritten')
+        return False
     if not block_body:
         # nothing to promote — strip any existing block, leave the rest
         if span is None:
