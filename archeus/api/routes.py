@@ -353,6 +353,7 @@ def get_project(req):
 
 
 def create_project(req):
+    _loopback(req)
     return 200, req.run(world.create_project, {'name': req.body['name'],
                                                'root_paths': req.body['root_paths']})
 
@@ -512,6 +513,7 @@ def record_feedback(req):
 
 
 def import_meeting(req):
+    _loopback(req)
     b = req.body
     n = ingest.read_notes(b['path'], b.get('held_at'),
                           allow_undated=b.get('allow_undated') is True)
