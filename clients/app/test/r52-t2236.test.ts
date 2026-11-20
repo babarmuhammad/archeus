@@ -119,7 +119,7 @@ test('F3 a non-numeric SSE id is not sent back as Last-Event-ID on reconnect', {
 
 // ── F4: href() encodes kind and tab as it encodes id, so the route parses back ──
 
-test('F4 an object route whose kind or tab holds a slash parses back to itself', { todo: 'F4 nav/destinations.ts:43 interpolates kind and tab without encodeURIComponent' }, () => {
+test('F4 an object route whose kind or tab holds a slash parses back to itself', () => {
   const withTab = { view: 'object' as const, kind: 'mission', id: 'm_1', tab: 'plan/x', under: 'now' as const };
   assert.deepEqual(parse(href(withTab)), withTab);
   const withKind = { view: 'object' as const, kind: 'knowledge/item', id: 'k_1', tab: undefined, under: 'now' as const };

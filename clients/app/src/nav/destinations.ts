@@ -40,10 +40,10 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
 }
 
 export function href(r: Route): string {
-  if (r.view === 'object') return `#/o/${r.kind}/${encodeURIComponent(r.id)}${r.tab ? '/' + r.tab : ''}`;
+  if (r.view === 'object') return `#/o/${encodeURIComponent(r.kind)}/${encodeURIComponent(r.id)}${r.tab ? '/' + encodeURIComponent(r.tab) : ''}`;
   if (r.view === 'world' && r.graph) {
     if (r.graph === 'world') return '#/world/graph';
-    const base = `#/world/graph/${r.graph.kind}/${encodeURIComponent(r.graph.id)}`;
+    const base = `#/world/graph/${encodeURIComponent(r.graph.kind)}/${encodeURIComponent(r.graph.id)}`;
     return r.modules === undefined ? base : `${base}/modules${r.modules ? '/' + encodeURIComponent(r.modules) : ''}`;
   }
   if ((r.view === 'world' || r.view === 'work') && r.project) return `#/${r.view}/${encodeURIComponent(r.project)}`;
