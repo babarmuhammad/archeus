@@ -255,7 +255,7 @@ def test_the_request_log_never_records_a_token_or_a_code(core, caplog):
 
 # ── a paired credential: privileged only through the remote host (T-059) ──
 
-def _paired(core, scopes=auth.SCOPES):
+def _paired(core, scopes=auth.PAIR_SCOPES):
     code = core.http('POST', '/v1/devices/pair/start', body={'scopes': list(scopes)})
     return _redeem(core, 'pair', code.json()['code']).json()['token']
 
@@ -267,13 +267,15 @@ def _mission(core, token, **kw):
 
 def test_a_paired_credential_on_the_loopback_host_reaches_no_privileged_route(core):
     """Q4-A: neither branch's path, so no §3.6 effect, and nothing written."""
-    token = _paired(core)                                  # every scope: only the Host refuses
+    token = _paired(core)                                  # every pairable scope: only the Host refuses
     before = _head(core), _devices(core)
     for key in sorted(routes.PRIVILEGED):
         if SCOPE[key] is None:
             continue                                       # a redemption reads no credential
         r = core.http(key[0], _path(key[1]), body={}, token=token)
-        assert (r.status, r.json()['error']) == (403, 'remote_host_required'), key
+        # a pairing never carries admin (Q180), so admin routes refuse on scope first
+        want = 'scope_required' if SCOPE[key] not in auth.PAIR_SCOPES else 'remote_host_required'
+        assert (r.status, r.json()['error']) == (403, want), key
     assert (_head(core), _devices(core)) == before
 
 

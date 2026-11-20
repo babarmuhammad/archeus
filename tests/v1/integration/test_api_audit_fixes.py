@@ -41,7 +41,7 @@ def test_f2_a_device_cannot_pair_a_client_with_scopes_it_lacks(tc):
     assert (r.status, r.json()['error']) == (403, 'scope_required')
     assert r.json()['detail'] == {'scope': 'control'}
     ok = tc.http('POST', '/v1/devices/pair/start', token=token, body={'scopes': ['observe', 'admin']})
-    assert ok.status == 200 and ok.json()['scopes'] == ['observe', 'admin']
+    assert (ok.status, ok.json()['error']) == (400, 'invalid_request')
 
 
 # ── F3: revoking a device cancels the codes it minted ──

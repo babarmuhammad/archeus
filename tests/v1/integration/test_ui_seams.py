@@ -256,11 +256,12 @@ def test_a_launch_grant_never_exceeds_the_minters_own_scopes(tc):
         403, 'scope_required', {'scope': 'control'})
     assert tc.http('POST', '/v1/devices/launch/code', token=token,
                    body={'scopes': ['observe', 'admin']}).status == 200
-    s = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe', 'admin']})
+    s = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe']})
     paired = request(tc.base_url, 'POST', '/v1/devices/pair/redeem',
                      body={'code': s.json()['code'], 'platform': 'web'}).json()['token']
+    # a pairing never carries admin (Q180), so the paired credential is refused on scope first
     assert tc.http('POST', '/v1/devices/launch/code', token=paired,
-                   body={'scopes': ['observe']}).json()['error'] == 'remote_host_required'
+                   body={'scopes': ['observe']}).json()['error'] == 'scope_required'
     assert auth.LAUNCH_SCOPES == ('observe',)
 
 

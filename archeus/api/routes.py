@@ -263,6 +263,8 @@ def pair_start(req):
     for s in scopes:
         if s not in req.principal['scopes']:
             raise Refused(403, 'scope_required', {'scope': s})
+    if any(s not in auth.PAIR_SCOPES for s in scopes):
+        raise Invalid('scopes', 'may include only observe, control and approve')
     for f in ('name', 'host_label'):
         if b.get(f) is not None and not b[f].strip():
             raise Invalid(f, 'is a non-empty string')
