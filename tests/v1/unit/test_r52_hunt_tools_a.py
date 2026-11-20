@@ -36,8 +36,6 @@ def test_offline_run_keeps_the_committed_remote_numbers(tmp_path, monkeypatch):
     assert '| Stars | 9 |' in text, text
 
 
-@pytest.mark.xfail(strict=True, reason="gen_api_docs types the sessions and ideas `state` "
-                   "filter as Mission['state'], which is not their state set")
 def test_sessions_and_ideas_state_filters_use_their_own_states():
     mod = _load('gen_api_docs')
     text = mod.render_v1_client()

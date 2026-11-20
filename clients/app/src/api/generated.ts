@@ -1808,13 +1808,13 @@ export const paths = {
   getExecution: (id: string) => '/v1/executions/' + seg(id),
   listTaskExecutions: (id: string) => '/v1/tasks/' + seg(id) + '/executions',
   executionStream: (id: string, query: { from?: number } = {}) => '/v1/executions/' + seg(id) + '/stream' + qs(query),
-  listSessions: (query: { project?: string; mission?: string; state?: Mission['state'] } = {}) => '/v1/sessions' + qs(query),
+  listSessions: (query: { project?: string; mission?: string; state?: Session['state'] } = {}) => '/v1/sessions' + qs(query),
   getSession: (id: string) => '/v1/sessions/' + seg(id),
   sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
   listCheckpoints: (id: string) => '/v1/executions/' + seg(id) + '/checkpoints',
   listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + seg(id) + '/messages' + qs(query),
   getIntent: (id: string) => '/v1/intents/' + seg(id),
-  listIdeas: (query: { state?: Mission['state'] } = {}) => '/v1/ideas' + qs(query),
+  listIdeas: (query: { state?: Idea['state'] } = {}) => '/v1/ideas' + qs(query),
   getPolicies: () => '/v1/policies',
   listPolicyDecisions: (query: { mission?: string; stage?: string } = {}) => '/v1/policy-decisions' + qs(query),
   getPolicyDecision: (id: string) => '/v1/policy-decisions/' + seg(id),
@@ -1967,7 +1967,7 @@ export const api = {
     send<Estopped>('POST', '/v1/estop', body),
   rearm: (send: Send, body: RearmRequest) =>
     send<Rearmed>('POST', '/v1/rearm', body),
-  listSessions: (send: Send, query: { project?: string; mission?: string; state?: Mission['state'] } = {}) =>
+  listSessions: (send: Send, query: { project?: string; mission?: string; state?: Session['state'] } = {}) =>
     send<SessionList>('GET', paths.listSessions(query)),
   getSession: (send: Send, id: string) =>
     send<Session>('GET', paths.getSession(id)),
@@ -1995,7 +1995,7 @@ export const api = {
     send<Intent>('GET', paths.getIntent(id)),
   clarifyIntent: (send: Send, id: string, body: ClarifyIntentRequest) =>
     send<Replied>('POST', '/v1/intents/' + seg(id) + '/clarify', body),
-  listIdeas: (send: Send, query: { state?: Mission['state'] } = {}) =>
+  listIdeas: (send: Send, query: { state?: Idea['state'] } = {}) =>
     send<IdeaList>('GET', paths.listIdeas(query)),
   getPolicies: (send: Send) =>
     send<Policies>('GET', paths.getPolicies()),
