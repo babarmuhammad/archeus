@@ -87,14 +87,14 @@ MUTATIONS = [
     ('L08', 'a client gone before the relay headers leaves the upstream connection open', [('claude_sessions/failover.py',
      r"""            self.end_headers()
             if conn.sock is not None:
-                conn.sock.settimeout(None)      # long turns; no retry left to protect
+                conn.sock.settimeout(_IDLE_TIMEOUT)     # long turns stay open; a dead stream does not
         except Exception:
             conn.close()
             raise
 """,
      r"""            self.end_headers()
             if conn.sock is not None:
-                conn.sock.settimeout(None)      # long turns; no retry left to protect
+                conn.sock.settimeout(_IDLE_TIMEOUT)     # long turns stay open; a dead stream does not
         except Exception:
             raise
 """)],
