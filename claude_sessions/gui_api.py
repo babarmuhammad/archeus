@@ -3228,7 +3228,7 @@ def api_extra_paths_set(q, body):
     from .sessions import save_extra_paths
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    paths = body.get('paths', [])
+    paths = body.get('paths')
     if not isinstance(paths, list):
         raise BadRequest('paths must be a list')
     if not all(isinstance(p, str) for p in paths):
@@ -3247,7 +3247,7 @@ def api_add_dirs_set(q, body):
     from .sessions import save_add_dirs
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
-    dirs = body.get('dirs', [])
+    dirs = body.get('dirs')
     if not isinstance(dirs, list):
         raise BadRequest('dirs must be a list')
     if not all(isinstance(d, str) for d in dirs):
