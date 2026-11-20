@@ -25,8 +25,6 @@ def test_a_vendor_token_with_an_unambiguous_prefix_is_redacted():
         assert redact.redact(text) == '[redacted]', text
 
 
-@pytest.mark.xfail(strict=True, reason='homes._SHAPE matches C:\\Users and /home only, so the '
-                   'macOS /Users/<name> profile path is kept by scrub_shape')
 def test_a_macos_profile_path_is_scrubbed_by_the_shape_rule():
     assert 'ada' not in H.scrub_shape('failed at /' + 'Users/ada/proj/x.py')
 
