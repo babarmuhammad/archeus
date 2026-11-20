@@ -86,9 +86,6 @@ def test_agent_create_non_string_category_is_bad_request(sandbox):
         gui_api.call(gui_api.api_agent_create, {}, {'name': 'reviewer', 'category': 5})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_project_hide passes bool(body.get("hidden", True)) straight through, '
-    'so the string "false" hides the project'))
 def test_project_hide_string_false_is_refused(sandbox, monkeypatch):
     seen = []
     monkeypatch.setattr(_c, 'set_project_hidden', lambda enc, hidden=True: seen.append(hidden))
@@ -97,9 +94,6 @@ def test_project_hide_string_false_is_refused(sandbox, monkeypatch):
     assert seen == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_project_hide discards the result of set_project_hidden, so a refused '
-    'settings save still answers ok'))
 def test_project_hide_reports_a_refused_save(sandbox, monkeypatch):
     monkeypatch.setattr(_c, 'load_settings', lambda *a, **k: {})
     monkeypatch.setattr(_c, 'save_settings', lambda *a, **k: False)

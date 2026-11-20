@@ -2666,7 +2666,11 @@ def api_project_hide(q, body):
     and un-hiding costs one settings write. The GUI sidebar and the TUI project
     menu both read the same flag."""
     from .config import set_project_hidden
-    set_project_hidden(body['enc'], bool(body.get('hidden', True)))
+    hidden = body.get('hidden', True)
+    if not isinstance(hidden, bool):
+        raise BadRequest('hidden must be true or false')
+    if not set_project_hidden(body['enc'], hidden):
+        return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
 
 
