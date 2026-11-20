@@ -231,7 +231,16 @@ function Outcome({ m }: { m: Mission }) {
  * a cost ceiling — never a merged "model" picker; the router still decides. */
 function ResourcePreferences({ m }: { m: Mission }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ preferred_harnesses: '', forbidden_harnesses: '', preferred_accounts: '', forbidden_accounts: '', max_cost_band: '' });
+  const [f, setF] = useState(() => {
+    const p = (m.resource_preferences ?? {}) as Prefs;
+    return {
+      preferred_harnesses: (p.preferred_harnesses ?? []).join(', '),
+      forbidden_harnesses: (p.forbidden_harnesses ?? []).join(', '),
+      preferred_accounts: (p.preferred_accounts ?? []).join(', '),
+      forbidden_accounts: (p.forbidden_accounts ?? []).join(', '),
+      max_cost_band: p.max_cost_band ?? '',
+    };
+  });
   const list = (s: string) => (s.trim() ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
   if (!open)
     return (
