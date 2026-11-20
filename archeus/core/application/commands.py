@@ -481,6 +481,7 @@ class Missions:
         if m.state in states.terminal('mission'):
             raise lifecycle.IllegalTrigger('mission', m.state, 'reprioritise',
                                            'the mission has ended')
+        lifecycle.check_expected(mission_id, expected_version, row.version)
         if m.priority == priority:
             return _result(row)
         out = tx.update(entities.Mission, mission_id, {'priority': priority}, actor=actor,

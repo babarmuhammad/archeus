@@ -196,7 +196,8 @@ def observe(tx, *, actor, readings):
         fresh = have.get('observed_at') is not None and (
             rd['observed_at'] - have['observed_at'] <= R.STALE_S)
         for w, pct in sorted(rd['windows'].items()):
-            if have['windows'].get(w) == pct and fresh:
+            if (have['windows'].get(w) == pct and fresh
+                    and have.get('resets_at', {}).get(w) == rd['resets_at'].get(w)):
                 continue
             s = entities.UsageSnapshot(id=ids.new_id('usage_snapshot'), account_id=account_id,
                                        window=w, utilisation_pct=pct, source=rd['source'],
