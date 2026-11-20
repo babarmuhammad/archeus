@@ -91,7 +91,7 @@ def show(old, new, title):
     added, removed = stat(old, new)
     header = [f"{_c.C_OK}+{added}{_c.C_RESET}  {_c.C_ERR}-{removed}{_c.C_RESET}"
               f"   {_c.C_DIM}{label}{_c.C_RESET}"]
-    body = colorize(unified(old, new, label))
+    body = colorize(unified(render.clean_block(old), render.clean_block(new), label))
     pager(('ARCHEUS', title, 'DIFF'), body, header_lines=header, hint='ESC back')
 
 
@@ -104,8 +104,10 @@ def confirm(old, new, title):
     title = render.clean(title)
     has_old = bool((old or '').strip()) and old != new
     added, removed = stat(old, new) if has_old else (0, 0)
-    diff_body = colorize(unified(old, new, title)) if has_old else []
-    full_body = (new or '').splitlines()
+    # the file text is drawn inert: a concealed or coloured run in it must not change
+    # what the approver sees, and the counts above are still the raw change
+    diff_body = colorize(unified(render.clean_block(old), render.clean_block(new), title)) if has_old else []
+    full_body = render.clean_block(new).splitlines()
     mode_diff = has_old
 
     flush_input()

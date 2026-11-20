@@ -451,7 +451,7 @@ def text_input(prompt, default=''):
             '',
             f"  {C_TITLE}{prompt}{C_RESET}",
             '',
-            f"  {C_SEL}>{C_RESET} {render.clean(''.join(buf))}{C_SRCH}▌{C_RESET}",
+            f"  {C_SEL}>{C_RESET} {render.tail(render.clean(''.join(buf)), render.content_width() - 6)}{C_SRCH}▌{C_RESET}",
             '',
             render.hint_keys([('ENTER', 'confirm'), ('ESC', 'cancel'), ('BACKSPACE', 'delete')]),
         ]
@@ -509,7 +509,7 @@ def path_input(prompt, default=''):
         frame = [
             render.header(WORDMARK, 'OPEN PROJECT'), '',
             f"  {C_TITLE}{prompt}{C_RESET}", '',
-            f"  {C_SEL}>{C_RESET} {render.trunc(render.clean(text), cw - 6)}{C_SRCH}▌{C_RESET}", '',
+            f"  {C_SEL}>{C_RESET} {render.tail(render.clean(text), cw - 6)}{C_SRCH}▌{C_RESET}", '',
         ]
         for i, n in enumerate(sugg):
             shown = render.clean(n)
@@ -548,7 +548,10 @@ def path_input(prompt, default=''):
                 buf = list(_join_path(base, sugg[sel]) + os.sep)
                 sel = -1
             elif sugg:
-                lcp = os.path.commonprefix(sugg)
+                # every name starts with the typed partial ignoring case, so keep the
+                # typed letters when the names disagree on case (Projects, programs)
+                common = os.path.commonprefix([s.lower() for s in sugg])
+                lcp = sugg[0][:max(len(common), len(partial))]
                 target = _join_path(base, lcp)
                 if len(sugg) == 1:
                     target += os.sep
@@ -633,7 +636,7 @@ def menu(items, title, footer='', footer_fn=None, banner_fn=None):
             return items
         fl = search_str.lower()
         result = [(l, v) for l, v in items
-                  if v is not None and fl in _lab(l).lower()]
+                  if v is not None and fl in render.strip_ansi(_lab(l)).lower()]
         extras = [(l, v) for l, v in items
                   if v == '__global_claude_md__' and (l, v) not in result]
         return (result + extras) if result else items
@@ -1317,6 +1320,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
     header_lines = header_lines or []
     query = ''
     matches = []
+    hit = -1        # index into matches of the match the last n/p/search jumped to
     pending = None  # event carried over from the coalescing drain
 
     def _find(q):
@@ -1334,7 +1338,10 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         else:
             pos = f"{min(top + page, len(lines))}/{len(lines)}"
         if query:
-            mpos = bisect.bisect_right(matches, top)
+            # the match n/p last landed on counts even when the last-page clamp keeps it
+            # on screen while its line is after the top: bisect would show 0 there
+            in_view = hit >= 0 and top <= matches[hit] < top + page
+            mpos = hit + 1 if in_view else bisect.bisect_right(matches, top)
             pos += f"   {C_SRCH}'{query}' {mpos}/{len(matches)}{C_RESET}"
 
         match_set = set(matches) if query else ()
@@ -1372,6 +1379,7 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
             if q is not None:
                 query = q
                 matches = _find(query) if query else []
+                hit = 0 if matches else -1
                 if query and not matches:
                     flash(f"No matches for '{query}'", ok=False)
                 elif matches:
@@ -1382,15 +1390,26 @@ def pager(crumbs, lines, hint='', header_lines=None, extra_keys=(),
         elif ev[0] == 'char' and ev[1] in extra_keys:
             return ev[1]
         elif ev[0] == 'char' and ev[1] == 'n' and matches:
-            nxt = [m for m in matches if m > top]
-            top = nxt[0] if nxt else matches[0]          # wrap to first
+            # step from the match on screen; after a manual scroll that match is gone,
+            # so the next one is the first match below the view
+            if hit >= 0 and top <= matches[hit] < top + page:
+                hit = (hit + 1) % len(matches)
+            else:
+                nxt = [i for i, m in enumerate(matches) if m > top]
+                hit = nxt[0] if nxt else 0               # wrap to first
+            top = matches[hit]
         elif ev[0] == 'char' and ev[1] == 'p' and matches:
-            prv = [m for m in matches if m < top]
-            top = prv[-1] if prv else matches[-1]        # wrap to last
+            if hit >= 0 and top <= matches[hit] < top + page:
+                hit = (hit - 1) % len(matches)
+            else:
+                prv = [i for i, m in enumerate(matches) if m < top]
+                hit = prv[-1] if prv else len(matches) - 1   # wrap to last
+            top = matches[hit]
         elif ev[0] == 'esc':
             if query:
                 query = ''
                 matches = []
+                hit = -1
             else:
                 return None
         elif ev[0] == 'enter':

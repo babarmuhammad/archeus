@@ -3,7 +3,6 @@
 import os
 import re
 import json
-import textwrap
 from datetime import datetime
 
 from .config import C_RESET, C_DIM, C_BOLD, C_ACCENT, C_OK
@@ -190,7 +189,7 @@ def view_transcript(proj_folder, sid, project_name, project_path):
         else:
             lines.append(f"{C_OK}▸ Claude{C_RESET}{ts}")
         for para in m['text'].split('\n'):
-            wrapped = textwrap.wrap(render.clean(para), width) or ['']
+            wrapped = render.wrap(render.clean(para), width)
             lines.extend(wrapped)
         lines.append('')
 

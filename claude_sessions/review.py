@@ -217,6 +217,8 @@ def render_lines(result):
                 f"{result['min']}%){_c.C_RESET}" if n else '')
         return [f"{_c.C_OK}No issues found above the confidence threshold.{_c.C_RESET}" + tail]
     lines = [f"{_c.C_BOLD}Found {len(findings)} issue(s):{_c.C_RESET}", '']
+    # the pager cuts a row at the content width, so a long summary or fix is wrapped here
+    width = render.content_width() - 6
     for f in findings:
         sev = render.clean(f.get('severity', '?')).lower()
         col = SEV_COLOR.get(sev, _c.C_RESET)
@@ -225,10 +227,10 @@ def render_lines(result):
         conf = render.clean(f.get('confidence', '?'))
         lines.append(f"{col}● {sev.upper():<8}{_c.C_RESET} {_c.C_DIM}[{cat}, "
                      f"{conf}%]{_c.C_RESET}  {loc}")
-        lines.append(f"    {render.clean(f.get('summary', ''))}")
+        lines += [f"    {part}" for part in render.wrap(render.clean(f.get('summary', '')), width)]
         detail = render.clean(f.get('detail')).strip()
         if detail:
-            lines.append(f"    {_c.C_DIM}{detail}{_c.C_RESET}")
+            lines += [f"    {_c.C_DIM}{part}{_c.C_RESET}" for part in render.wrap(detail, width)]
         lines.append('')
     return lines
 
