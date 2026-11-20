@@ -32,7 +32,7 @@ import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { scheduleRows } from '../state/now.ts';
 import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type NotifyState } from '../state/notify.ts';
-import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
+import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, policyProblem, type PolicyDraft } from '../state/policy.ts';
 import { LINK, MACHINE } from './Attention.tsx';
 import { QR } from '../components/QR.tsx';
@@ -144,13 +144,15 @@ function Simulate() {
   const [cls, setCls] = useState<string>('git_push');
   const [target, setTarget] = useState('');
   const [got, setGot] = useState<Simulation | null>(null);
+  const list = classesOf(policies.data);
+  const sel = selectedClass(list, cls);
   return (
     <Section title="What would happen if…">
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>
           Action class
-          <select value={cls} onChange={(e) => { setCls(e.target.value); setGot(null); }}>
-            {classesOf(policies.data).map((c) => (
+          <select value={sel} onChange={(e) => { setCls(e.target.value); setGot(null); }}>
+            {list.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
@@ -162,7 +164,7 @@ function Simulate() {
         <ActionButton
           label="Simulate"
           scope="observe"
-          run={() => api.simulatePolicy(send(), { action: { class: cls, target: target || null } })}
+          run={() => api.simulatePolicy(send(), { action: { class: sel, target: target || null } })}
           onDone={(out) => setGot(out as Simulation)}
         />
       </form>
