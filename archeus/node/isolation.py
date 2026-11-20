@@ -2292,7 +2292,7 @@ if WINDOWS:
                     if self._obj_type(h) != 'Job':
                         continue
                     out.append({'handle': h, 'type': 'Job', 'name': self._obj_name(h),
-                                'inheritable': bool(self._handle_flags(h) & HANDLE_FLAG_INHERIT)})
+                                'inheritable': None})
                 finally:
                     _CloseHandle(h)
             return out
