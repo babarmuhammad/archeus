@@ -705,7 +705,7 @@ def _clone_head(root):
     if not path.startswith(git + os.sep):
         return ''
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8-sig') as f:
             return f.read().strip()[:12]
     except OSError:
         pass

@@ -74,7 +74,6 @@ def test_utf16_skill_finding_reports_its_own_line(tmp_path):
     assert hidden and hidden[0][4] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="a BOM on the ref file leaves U+FEFF in front of the sha")
 def test_clone_head_survives_a_byte_order_mark_on_the_ref_file(tmp_path):
     git = tmp_path / '.git'
     (git / 'refs' / 'heads').mkdir(parents=True)
