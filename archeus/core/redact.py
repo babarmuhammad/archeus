@@ -35,6 +35,8 @@ _QUOTE = r'''(?:\\*["'])?'''
 _PARTS = (
     r'(?:%s)_[A-Za-z0-9_\-]{8,}' % '|'.join(TOKEN_PREFIXES.values()),
     r'sk-[A-Za-z0-9_\-]{8,}', r'(?i:sk-ant)-[A-Za-z0-9_\-]{8,}',
+    # a 24-character body keeps prose such as `xai-based` out of the redaction
+    _EDGE + r'(?:xai|pplx|pypi)-[A-Za-z0-9_\-]{24,}',
     r'(?:gsk|sk_live|sk_test|rk_live|npm)_[A-Za-z0-9]{16,}',
     r'(?:hf|dckr_pat|dop_v1|shpat|sbp)_[A-Za-z0-9]{8,}',
     r'gh[pousr]_[A-Za-z0-9]{8,}', r'github_pat_[A-Za-z0-9_]{8,}', r'glpat-[A-Za-z0-9_\-]{12,}',
