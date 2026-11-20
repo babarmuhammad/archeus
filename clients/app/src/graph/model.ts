@@ -104,11 +104,7 @@ export function build(d: GraphData): Model {
 
 export function ancestors(m: Model, k: string): string[] {
   const out: string[] = [];
-  let p = m.parentOf.get(k) ?? null;
-  for (let guard = 0; p && guard < 64; guard++) {
-    out.push(p);
-    p = m.parentOf.get(p) ?? null;
-  }
+  for (let p = m.parentOf.get(k) ?? null; p; p = m.parentOf.get(p) ?? null) out.push(p);
   return out;
 }
 

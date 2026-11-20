@@ -54,7 +54,19 @@ const slugify = (s: string): string =>
  */
 export function withHeadingIds(html: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
+  // every authored id is reserved up front, so a slug never takes one a later heading carries
+  const authored = new Set([...html.matchAll(/<h2[^>]*\bid="([^"]*)"/g)].map((m) => m[1]));
   const used = new Set<string>();
+  let sections = 0; // section-N fallbacks handed out: a fallback's number moves only with the fallbacks before it
+
+  // Two sections called "The short answer" must not share an anchor, and neither may
+  // a heading slugged "foo-2" once "Foo" twice has taken it.
+  const unique = (base: string): string => {
+    let id = base;
+    for (let n = 2; used.has(id) || authored.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return id;
+  };
 
   const out = html.replace(
     /<h2([^>]*)>([\s\S]*?)<\/h2>/g,
@@ -62,20 +74,17 @@ export function withHeadingIds(html: string): { html: string; headings: Heading[
       const text = decode(inner.replace(/<[^>]+>/g, '')).trim();
       const existing = attrs.match(/\bid="([^"]*)"/);
 
-      let id = existing?.[1] ?? (slugify(text) || (text && `section-${headings.length + 1}`));
-      if (!id) return whole;
-      if (existing) {
-        used.add(id);
-      } else {
-        // Two sections called "The short answer" must not share an anchor, and
-        // neither may a heading slugged "foo-2" once "Foo" twice has taken it.
-        const base = id;
-        for (let n = 1; used.has(id); n++) id = `${base}-${n + 1}`;
-        used.add(id);
+      // a heading that already carries an id keeps it, unless an earlier heading has it
+      if (existing && existing[1] && !used.has(existing[1])) {
+        used.add(existing[1]);
+        headings.push({ id: existing[1], text });
+        return whole;
       }
-
+      const base = existing ? existing[1] : slugify(text) || (text && `section-${++sections}`);
+      if (!base) return whole;
+      const id = unique(base);
       headings.push({ id, text });
-      return existing ? whole : `<h2${attrs} id="${id}">${inner}</h2>`;
+      return existing ? `<h2${attrs.replace(/\bid="[^"]*"/, `id="${id}"`)}>${inner}</h2>` : `<h2${attrs} id="${id}">${inner}</h2>`;
     },
   );
 
