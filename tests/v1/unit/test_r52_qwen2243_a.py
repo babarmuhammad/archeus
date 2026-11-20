@@ -77,9 +77,9 @@ def test_a_drive_letter_is_not_read_as_a_stream_name():
 
 
 def test_a_git_clean_judges_its_pathspec_like_rm_does(tmp_path):
-    acts, _ = C.canonicalise('Bash', {'command': 'git clean -fdx ../sibling'},
-                             {'workdir': str(tmp_path), 'branch': None})
-    assert acts[0].paths is not None
+    (acts, held), _ = C.canonicalise_hook('Bash', 'git clean -fdx ../sibling',
+                                          {'workdir': str(tmp_path), 'branch': None})
+    assert held is False and acts[0].paths is not None
 
 
 def test_a_negative_length_bound_is_refused():
