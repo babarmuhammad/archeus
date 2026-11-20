@@ -88,10 +88,10 @@ def test_memory_budget_clamped_to_range(settings, monkeypatch):
         assert out['budget'] == saved
 
 
-# 2060 — a non-numeric budget is a ValueError from int(); nothing is saved
+# 2060 — a non-numeric budget is a BadRequest (400), not a bare ValueError; nothing is saved
 def test_memory_budget_non_numeric_saves_nothing(settings):
     settings['settings'] = {'memory_budget': 600}
-    with pytest.raises(ValueError, match="invalid literal for int"):
+    with pytest.raises(gui_api.BadRequest, match="whole number"):
         gui_api.call(gui_api.api_memory_toggles, {}, {'budget': 'abc'})
     assert settings['saves'] == []
     assert settings['settings']['memory_budget'] == 600
