@@ -212,8 +212,6 @@ def test_corrupt_or_scalar_inventory_falls_back_without_rewriting(tmp_path):
     assert snapshot() == before
 
 
-@pytest.mark.xfail(strict=True, reason='review_plugin (plugins.py:505) hands a file that resolves outside the '
-                   'plugin to the gate, which can approve it; install_from_git refuses the install instead')
 def test_plugin_with_a_file_resolving_outside_the_bundle_is_refused(review, monkeypatch, tmp_path):
     plugin_tree(review.root, 'plugin.json', 'agents/evil.md')
     outside = str(tmp_path / 'outside' / 'secret.md')
