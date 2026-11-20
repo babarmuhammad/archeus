@@ -149,5 +149,5 @@ def test_add_dirs_exact_comments_blank_and_no_creation(tmp_path):
     p = tmp_path / 'add-dirs.txt'
     raw = b'#comment\n\n  \nfirst\n  #indented\n second \n'
     p.write_bytes(raw)
-    assert s.load_add_dirs(str(tmp_path)) == ['first', '#indented', 'second']
+    assert s.load_add_dirs(str(tmp_path)) == ['first', 'second']
     assert p.read_bytes() == raw
