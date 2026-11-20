@@ -474,7 +474,10 @@ rollout_file). `UsageLedger`: what Archeus itself consumed (`execution_id`, `acc
 A row for one of Archeus's own calls, which has no execution, carries its `route_decision_id`
 instead (ADR-0022). *ADR-0048 (AP-1):* every consumer that ran writes exactly one row; each figure
 is a number or `None` (not reported — never 0), and the row carries `basis` ∈ `reported_total` |
-`partial` | `none`.
+`partial` | `none`. The identity fields (`execution_id`, `route_decision_id`, `account_id`,
+`account_ref`) never change after insert; the figures and `basis` may be updated once, in place,
+only to fill a `none` row when figures arrive later for the same execution (owner decision, 20 Nov
+2026), so an execution keeps one row.
 
 ### 8.6 RouteDecision
 Persisted for every routing call: `subject` (task / review / `archeus_call` with its `purpose` —

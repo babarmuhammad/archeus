@@ -19,8 +19,7 @@
  *   - clients/app/src/surfaces/Control.tsx:815-833 (the caller contract on the return value)
  *
  * The ten final selected branches, ranked by risk (see /work/QWEN-DONE-T-1187.md for the
- * evidence trail from the card's ten starting probes, and for the one defect kept as an
- * expected failure):
+ * evidence trail from the card's ten starting probes):
  *   1  G01  appearance.js:16,17  a theme/contrast name that only exists on a prototype is
  *                                denied (hasOwnProperty / indexOf, not `in`, not truthiness)
  *   2  G02  appearance.js:9-15,29  storage unreachable (identifier or getItem throws): the
@@ -42,8 +41,6 @@
  *   10 G09  appearance.js:21,26  no theme-color meta and no color-scheme meta: nothing throws,
  *                                nothing is invented; a broken document or a refusing meta or a
  *                                lost querySelectorAll all fail loud, and are never swallowed
- *   EF1  appearance.js:10 vs 16-17  a choice the parser denies is nevertheless persisted.
- *        Kept as a strict expected-failure wrapper (it fails on an unexpected pass).
  *
  * Independent by construction: nothing is imported from any other test_gaps3 file and no
  * test depends on queue order. Every OS-specific behaviour (media queries, storage faults,
