@@ -172,7 +172,7 @@ def _harnesses_screen():
                     doc['version'],
                     '   (%s available)' % doc['latest']
                     if doc.get('latest') and doc['latest'] != doc['version'] else ''))
-            if doc.get('auth') in ('ok', 'missing'):     # 'unknown' is no answer: no row
+            if doc.get('auth') not in (None, '', 'unknown'):   # 'unknown' is no answer: no row
                 lines.insert(1, 'signed in           %s'
                              % ('yes' if doc['auth'] == 'ok' else 'no'))
         lines.append('WHAT WORKS HERE')
