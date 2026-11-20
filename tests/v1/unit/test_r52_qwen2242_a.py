@@ -29,7 +29,6 @@ def test_extra_paths_get_then_set_keeps_the_comment_line(tmp_path):
     assert '# my note' in (tmp_path / 'extra-paths.txt').read_text(encoding='utf-8')
 
 
-@pytest.mark.xfail(strict=True, reason="a UTF-16 extra-paths.txt reads as empty, so a save overwrites it")
 def test_extra_paths_save_refuses_to_overwrite_an_unreadable_file(tmp_path):
     p = tmp_path / 'extra-paths.txt'
     raw = b'\xff\xfe' + ('C:' + '\\' + 'tools\n').encode('utf-16-le')
