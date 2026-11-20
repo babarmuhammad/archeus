@@ -113,8 +113,9 @@ def git(args, cwd, timeout=15):
 def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     """`run` for a child whose stdout may be large: at most *max_bytes* of it are
     read, in chunks while the child runs. The CompletedProcess has `cut` True when
-    the child had more, and then the child was stopped (terminated, killed after
-    a short wait) and reaped, so it is never left writing into a pipe nobody reads.
+    the child had more, and then the child and its tree are killed (kill_tree; a
+    grandchild holding the pipe would otherwise keep running) and reaped, so
+    nothing is left writing into a pipe nobody reads.
     stderr is discarded, not piped, for the same reason. It raises what Popen
     raises when the child cannot start; a timeout kills the child and its return
     code says so."""
@@ -133,7 +134,7 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
             buf += chunk
         cut = len(buf) > max_bytes
         if cut:
-            p.terminate()
+            kill_tree(p)
             try:
                 p.wait(timeout=0.5)
             except subprocess.TimeoutExpired:
