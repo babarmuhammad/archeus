@@ -1882,13 +1882,13 @@ def api_agent_create(q, body):
     # it does not recognise, and `write_agent` preserves any key not in its
     # fixed order, so filing an agent costs nothing at load time.
     cat = (body.get('category') or '').strip()
-    write_agent(p, {'name': body['name'],
-                    'description': body.get('description', ''),
-                    **({'tools': body['tools']} if body.get('tools') else {}),
-                    **({'model': body['model']} if body.get('model') else {}),
-                    **({'category': cat} if cat else {})},
-                body.get('body', ''))
-    return {'ok': True, 'file': p}
+    ok = write_agent(p, {'name': body['name'],
+                         'description': body.get('description', ''),
+                         **({'tools': body['tools']} if body.get('tools') else {}),
+                         **({'model': body['model']} if body.get('model') else {}),
+                         **({'category': cat} if cat else {})},
+                     body.get('body', ''))
+    return {'ok': ok, 'file': p if ok else ''}
 
 
 def api_agent_delete(q, body):

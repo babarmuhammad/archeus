@@ -36,7 +36,6 @@ def test_hooks_label_negative_index_is_not_found(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="agent create: a failed write still answers ok true")
 def test_agent_create_reports_failed_write(monkeypatch, tmp_path):
     monkeypatch.setattr(agents, 'user_agents_dir', lambda: str(tmp_path))
     monkeypatch.setattr(agents, 'write_agent', lambda *a, **k: False)
