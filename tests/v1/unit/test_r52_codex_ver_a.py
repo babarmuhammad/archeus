@@ -48,9 +48,6 @@ def _tree_dirtied_by_the_command(state):
     return run_check, git_dirty
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "fyq172 worker.py:536-539: an integrated mission's criterion passes though its command "
-    "left tracked changes; only HEAD is read after the run, so the PASSED row is recorded"))
 def test_r52_fyq172_mission_command_that_dirties_the_tree_is_no_pass(rig):
     state = {'dirty': False}
     run_check, git_dirty = _tree_dirtied_by_the_command(state)
@@ -64,9 +61,6 @@ def test_r52_fyq172_mission_command_that_dirties_the_tree_is_no_pass(rig):
     assert {'tracked_only': True} in state['asked']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "fyq172 worker.py:406-413: the retry of an integrated mission criterion repeats the "
-    "HEAD-only read, so a command that dirties the tree again passes"))
 def test_r52_fyq172_mission_retry_that_dirties_the_tree_is_no_pass(rig):
     state = {'dirty': False}
     run_check, git_dirty = _tree_dirtied_by_the_command(state)
