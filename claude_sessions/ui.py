@@ -444,7 +444,7 @@ def multiselect(items, title, preselected=None, hint='', view_fn=None):
 
 def text_input(prompt, default=''):
     flush_input()
-    buf = list(default) if isinstance(default, str) else []
+    buf = list('' if default is None else str(default))
     while True:
         frame = [
             render.header(WORDMARK, 'INPUT'),

@@ -1907,13 +1907,15 @@ function feedDashboard(d,plan){
    imperative counterpart to the declarative [data-num] sweep: a gauge's value
    arrives from a feed, not from markup, so re-rendering the page must not reset
    the number to whatever the template happened to say. */
+/* the key is looked up by value: a login name can hold a quote, which would break a selector */
+function iWrapOf(key){return [...document.querySelectorAll('.iwrap')].find(w=>w.dataset.k===key)||null;}
 function setRead(key,v){
-  const el=document.querySelector(`.iwrap[data-k="${key}"] .iread b`);
+  const w=iWrapOf(key),el=w&&w.querySelector('.iread b');
   if(!el)return;
   MO.count(el,v,MO_FMT[el.dataset.fmt]||MO_FMT.int);
 }
 function setUnit(key,txt){
-  const el=document.querySelector(`.iwrap[data-k="${key}"] .iread i`);
+  const w=iWrapOf(key),el=w&&w.querySelector('.iread i');
   if(el)el.textContent=txt;
 }
 function projectRowHtml(p){
