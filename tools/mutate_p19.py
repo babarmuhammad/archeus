@@ -365,8 +365,8 @@ MUTATIONS = [
      "{ text: 'stop', confirm: { message_id: message && id }, idempotency_key: key }")],
      [STOP_E2E]),
     ('P62', "the SPA's emergency-stop card runs another command", [(NOW,
-     "run={(key) => api.estop(send(), { idempotency_key: key })} reread={['/v1']} />\n        </div>\n      )}\n    </article>\n  );\n}\n\n/** `stop` on",
-     "run={(key) => api.rearm(send(), { idempotency_key: key })} reread={['/v1']} />\n        </div>\n      )}\n    </article>\n  );\n}\n\n/** `stop` on")],
+     "run={(key) => api.estop(send(), { idempotency_key: key })} reread={['/v1']} />\n        </div>\n      ) : (",
+     "run={(key) => api.rearm(send(), { idempotency_key: key })} reread={['/v1']} />\n        </div>\n      ) : (")],
      [STOP_E2E]),
     # ── B10b: resource directives (ADR-0042 §2-§4; G3, G4, G14) ──
     ('P63', "`don't use` narrows nothing", [(CONV,

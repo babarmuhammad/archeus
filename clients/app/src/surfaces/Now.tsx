@@ -524,12 +524,12 @@ function ChatEstop() {
   return (
     <article className="card" aria-label="emergency stop">
       <p>Every running execution is killed now and Archeus refuses new work until you re-arm it. Missions are not lost; they wait.</p>
-      {st.data && !st.data.armed ? (
-        <p className="hint">The emergency stop is engaged.</p>
-      ) : (
+      {st.data?.armed === true ? (
         <div className="row">
           <ActionButton label="Emergency stop" scope="control" kind="danger" run={(key) => api.estop(send(), { idempotency_key: key })} reread={['/v1']} />
         </div>
+      ) : (
+        <p className="hint">{st.data?.armed === false ? 'The emergency stop is engaged.' : 'Checking whether Archeus is armed…'}</p>
       )}
     </article>
   );
