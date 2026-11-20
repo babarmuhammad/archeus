@@ -43,7 +43,10 @@ def main():
     try:
         hit = re.search(pattern, val)
     except re.error:
-        return 0
+        # a broken block rule must not silently allow what it was written to stop
+        sys.stderr.write('archeus: invalid guard pattern %r in rule %r; blocking until it is fixed\n'
+                         % (pattern, msg))
+        return 2
     if not hit:
         return 0
     # The decision is already made; explaining it must never be able to undo it.
