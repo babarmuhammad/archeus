@@ -543,6 +543,9 @@ TOKEN = secrets.token_urlsafe(24)
 #: a socket read or write that stalls this long drops the connection, so a client
 #: that stops mid-request cannot hold one of the MAX_CONNECTIONS slots forever
 REQUEST_TIMEOUT_S = 30.0
+#: most of a refused POST body read before any auth check; a larger one closes the
+#: connection after the refusal, so an unauthenticated peer cannot pin a thread on it
+REFUSE_DRAIN = 64 * 1024
 
 
 def _refuse_constant(token):
@@ -639,8 +642,8 @@ class _Handler(BaseHTTPRequestHandler):
             digits = lengths[0].strip() if len(lengths) == 1 else ''
             if digits.isascii() and digits.isdigit() and len(digits) <= 12:    # no int() on an unbounded digit run
                 n = int(digits)
-                self._drain(min(n, MAX_DRAIN))
-                if n > MAX_DRAIN:
+                self._drain(min(n, REFUSE_DRAIN))
+                if n > REFUSE_DRAIN:
                     self.close_connection = True
             elif digits:
                 self.close_connection = True

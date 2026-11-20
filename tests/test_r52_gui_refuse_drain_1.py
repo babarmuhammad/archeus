@@ -24,9 +24,6 @@ def _refusing_post(length):
     return h, body, sent
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/gui.py _refuse drains up to MAX_DRAIN (8 MiB) of a refused POST body "
-    "before any auth check and keeps the connection open; owner question 110"))
 def test_a_refused_post_drains_at_most_64_kib_and_closes_above_it():
     h, body, sent = _refusing_post(1024 * 1024)
     h._refuse(403, {'error': 'bad host'})
