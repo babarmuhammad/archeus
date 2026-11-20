@@ -22,7 +22,6 @@ from archeus.core.execution import canonical as C  # noqa: E402
 from claude_sessions import memory                 # noqa: E402
 
 
-@pytest.mark.xfail(strict=True, reason='git clean reads an abbreviated --exclude operand as a target')
 @pytest.mark.parametrize('flag', ['--e', '--ex', '--excl'])
 def test_git_clean_abbreviated_exclude_is_not_a_target(tmp_path, flag):
     command = 'git clean -fd ' + flag + ' keep'
@@ -31,7 +30,6 @@ def test_git_clean_abbreviated_exclude_is_not_a_target(tmp_path, flag):
     assert acts[0].paths is None, 'keep read as a target: paths=%r' % (acts[0].paths,)
 
 
-@pytest.mark.xfail(strict=True, reason='git clean reads an attached abbreviated --exclude value as a target')
 def test_git_clean_attached_abbreviated_exclude_is_not_a_target(tmp_path):
     command = 'git clean -fd ' + '--ex' + '=keep sub'
     (acts, held), _ = C.canonicalise_hook('Bash', command,
@@ -39,7 +37,6 @@ def test_git_clean_attached_abbreviated_exclude_is_not_a_target(tmp_path):
     assert acts[0].paths is None, 'keep read as a target: paths=%r' % (acts[0].paths,)
 
 
-@pytest.mark.xfail(strict=True, reason='the O_EXCL fallback writes the lock with a short os.write')
 def test_short_write_on_fallback_lock_is_completed(monkeypatch, tmp_path):
     proj = str(tmp_path / 'proj')
     os.makedirs(os.path.join(proj, memory.MEM_SUBDIR))

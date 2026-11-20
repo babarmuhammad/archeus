@@ -350,7 +350,9 @@ def _write_lock_file(p, data, exclusive=False):
                 # in progress; a failed write removes it, so no lock is left undescribed
                 fd2 = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 try:
-                    os.write(fd2, json.dumps(data).encode('utf-8'))
+                    buf = json.dumps(data).encode('utf-8')
+                    while buf:
+                        buf = buf[os.write(fd2, buf):]
                 except BaseException:
                     os.close(fd2)
                     os.remove(p)
