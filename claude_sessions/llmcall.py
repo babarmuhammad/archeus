@@ -151,23 +151,35 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
             return Result(p.returncode, redact(stdout), reason, error, False)
         return Result(0, stdout, '', '', False)
     except subprocess.TimeoutExpired:
-        _proc.kill_tree(p)          # kill() leaves a cmd or node wrapper's child spending
+        _reap(p)                    # kill() leaves a cmd or node wrapper's child spending
         msg = ('timed out after %ss — upstream may be an unresponsive '
                'OmniRoute/failover endpoint' % timeout)
         from . import events
         events.record('subprocess', msg, detail=detail)
         return Result(None, '', '', msg, True)
     except Exception as e:
-        _proc.kill_tree(p)
+        _reap(p)
         return Result(None, '', '', str(e), False)
     except BaseException:
         # its own session on POSIX: a terminal Ctrl-C no longer reaches the child
-        _proc.kill_tree(p)
+        _reap(p)
         raise
     finally:
         done.set()
         if t is not None:
             t.join(timeout=2)
+
+
+def _reap(p):
+    """Kill the child's tree, then reap it and close its pipes. The wait is bounded:
+    a grandchild that escaped the kill keeps the pipes open, and that must not
+    hang the caller. Best effort: a failure here must not replace the caller's result."""
+    from . import proc as _proc
+    _proc.kill_tree(p)
+    try:
+        p.communicate(timeout=5)
+    except Exception:
+        pass
 
 
 def parse_json(text):

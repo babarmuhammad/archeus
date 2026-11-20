@@ -53,8 +53,6 @@ def test_cut_output_stops_the_grandchild_as_well(tmp_path):
                            capture_output=True)
 
 
-@pytest.mark.xfail(strict=True, reason="run_headless leaves the child's pipes open and its Popen unreaped "
-                                       "after a timeout")
 def test_timeout_reaps_the_headless_child_and_closes_its_pipes(monkeypatch):
     from claude_sessions import events
     seen = []
@@ -75,7 +73,7 @@ def test_timeout_reaps_the_headless_child_and_closes_its_pipes(monkeypatch):
 
 
 @pytest.mark.xfail(strict=True, reason="term drops the byte that follows a bare Escape, so Esc then a letter "
-                                       "loses the letter")
+                                       "loses the letter (pinned by test_esc_then_letter_consumes_the_letter)")
 def test_a_letter_after_a_bare_escape_is_not_lost(monkeypatch):
     stream = [b'\x1b', b'q']
     monkeypatch.setattr(term, 'BACKEND', 'posix')
