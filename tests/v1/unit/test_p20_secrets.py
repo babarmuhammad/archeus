@@ -108,6 +108,8 @@ SITES = {
         (1, NOT_SECRET, 'the nonce that binds an answer to its request'),
     ('archeus/node/staging.py', 'stage', 'os.urandom'):
         (1, NOT_SECRET, 'a temporary directory name'),
+    ('archeus/infra/db/backup.py', 'backup', 'secrets.token_hex'):
+        (1, NOT_SECRET, 'a unique temporary file name beside the backup destination'),
     ('archeus/cli/gui.py', 'Shell.pause_all', 'os.urandom'):
         (1, NOT_SECRET, 'an idempotency key'),
     ('archeus/harnesses/claude_code/adapter.py', 'ClaudeCodeAdapter.start', 'uuid.uuid4'):
