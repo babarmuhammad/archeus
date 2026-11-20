@@ -286,9 +286,14 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             conn.request(self.command, u.path.rstrip('/') + self.path, body=body,
                          headers=self._fwd_headers(len(body or b''), prof))
-            if conn.sock is not None:
-                conn.sock.settimeout(timeout)
-            return conn, conn.getresponse()
+            sock = conn.sock
+            if sock is not None:
+                sock.settimeout(timeout)
+            resp = conn.getresponse()
+            # getresponse() detaches the socket from a close-delimited (SSE) reply, and
+            # _relay must still bound that socket after the commit point
+            conn.sock = sock
+            return conn, resp
         except BaseException:
             conn.close()
             raise
@@ -328,7 +333,7 @@ class _Handler(BaseHTTPRequestHandler):
             raise
         try:
             while True:
-                chunk = resp.read(_CHUNK)
+                chunk = resp.read1(_CHUNK)      # read(n) would hold a streamed reply until n bytes or EOF
                 if not chunk:
                     break
                 self.wfile.write(chunk)

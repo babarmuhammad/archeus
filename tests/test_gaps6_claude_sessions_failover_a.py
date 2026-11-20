@@ -122,6 +122,8 @@ class _Resp:
             raise step
         return step
 
+    read1 = read
+
 
 def test_post_guard_refusal_reads_no_body_and_forwards_nothing(monkeypatch):
     _guard(monkeypatch, False)
