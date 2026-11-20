@@ -26,7 +26,7 @@ from .test_gaps_node_local_a import CREATED, PID, pinned_process_table, seams  #
     "world.py record_assessment: a constraint set that changed after the last assessment, at "
     "the same revision, raises IllegalTrigger instead of moving the repository through "
     "constraints_changed; the worker then re-runs the pass with changed=True (owner question)"))
-def test_a_changed_constraint_set_at_the_same_revision_is_reassessed_without_a_refusal(env):
+def test_a_changed_constraint_set_at_the_same_revision_is_reassessed_without_a_refusal(env):  # noqa: F811
     env.put('Repository', repo(architecture_state='CONSISTENT', last_inspection_id='ins-old',
                                last_revision='rev-A', evaluated_against='tok-old'))
     env.put('RepositoryInspection', insp('ins-1', state='COMPLETED', rev='rev-A'))
@@ -45,7 +45,7 @@ def test_a_schedule_trigger_lists_as_a_row(monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines()[0].startswith('au1  ON')
 
 
-def test_a_malformed_end_line_does_not_stop_the_e_stop_from_killing_a_valid_process(seams):
+def test_a_malformed_end_line_does_not_stop_the_e_stop_from_killing_a_valid_process(seams):  # noqa: F811
     node = LocalNode()
     eid = ids.new_id('execution')
     node._registry({'op': 'spawn', 'execution_id': eid, 'process_seq': 1, 'pid': PID,
