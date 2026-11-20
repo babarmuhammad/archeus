@@ -50,8 +50,8 @@ test('finding 8: a string edge count is read as a number when bundled', { todo: 
   assert.equal(drawn[0].count, 4);
 });
 
-test('finding 10: the truncated status line is shown only when something is hidden', { todo: T }, () => {
-  assert.ok(/\{data\.truncated && hiddenCount > 0 \? \(/.test(view), 'the status line shows for a truncated read with nothing hidden');
+test('finding 10: the truncated status line is shown only when something is hidden', () => {
+  assert.ok(/\{data\.truncated && hiddenCount > 0 \? </.test(view), 'the status line shows for a truncated read with nothing hidden');
 });
 
 test('finding 7 (owner question): the per-focus position cache is bounded', { todo: 'owner question: GraphView POSITIONS/PINS cap' }, () => {

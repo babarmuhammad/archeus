@@ -578,7 +578,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
           No path within the loaded neighbourhood.
         </p>
       ) : null}
-      {data.truncated ? <p className="status-line">{hiddenCount} more not shown — open a “+N” node or focus closer.</p> : null}
+      {data.truncated && hiddenCount > 0 ? <p className="status-line">{hiddenCount} more not shown — open a “+N” node or focus closer.</p> : null}
       <canvas
         ref={canvas}
         className="graph-canvas"
