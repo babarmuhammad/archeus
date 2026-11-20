@@ -44,8 +44,18 @@ def test_a_pwd_key_is_redacted():
         assert S not in redact.redact(text), text
 
 
-@pytest.mark.xfail(strict=True, reason='redact has no xai-, pplx-, pypi-, ya29. or telegram '
-                   'bot-id shape: each would also match prose, so the list is an owner call')
 def test_a_provider_token_with_a_common_prefix_is_redacted():
-    for text in ('xai-' + S, 'pplx-' + S, 'pypi-AgEI' + S, 'ya29.' + S):
+    body = S + 'Yq3e'
+    for text in ('xai-' + body, 'pplx-' + body, 'pypi-AgEI' + S):
         assert redact.redact(text) == '[redacted]', text
+
+
+def test_a_common_prefix_in_prose_or_a_short_body_is_kept():
+    for text in ('xai-based', 'pplx-based tools', 'pypi-packages', 'xai-' + S):
+        assert redact.redact(text) == text, text
+
+
+@pytest.mark.xfail(strict=True, reason='ya29. and the telegram bot-id shape wait for the owner '
+                   '(Q190): not yet in redact')
+def test_a_google_oauth_token_is_redacted():
+    assert redact.redact('ya29.' + S) == '[redacted]'
