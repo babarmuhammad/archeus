@@ -54,6 +54,14 @@ def test_f5_quoted_git_destructive_subcommand_keeps_the_destructive_class(tmp_pa
     assert any(a.action_class == 'destructive' for a in acts), [a.action_class for a in acts]
 
 
+@pytest.mark.xfail(strict=True, reason='canonical.py:325 `not tokens[0].quoted` skips the held-class lookup, '
+                   'so a quoted program name is classed exec and not destructive')
+def test_f5_quoted_git_clean_keeps_the_destructive_class(tmp_path):
+    (acts, held), _ = C.canonicalise_hook('Bash', '"git" clean -fd',
+                                          {'workdir': str(tmp_path), 'branch': None})
+    assert any(a.action_class == 'destructive' for a in acts), [a.action_class for a in acts]
+
+
 # ── F8: an unchanged reading without resets_at is a no-op, not a KeyError ──
 
 def test_f8_unchanged_reading_without_resets_at_is_a_no_op(monkeypatch):
