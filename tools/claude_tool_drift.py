@@ -84,8 +84,11 @@ def check(exe=None, home=None):
     if not exe:
         return {'version': '', 'error': 'no Claude Code executable found'}
     home = home or config.resolve_config_dir(None)
-    printed = subprocess.run([exe, '--version'], capture_output=True, text=True,
-                             timeout=60).stdout.split()
+    try:
+        printed = subprocess.run([exe, '--version'], capture_output=True, text=True,
+                                 timeout=60).stdout.split()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {'version': '', 'error': '%s did not run: %s' % (exe, exc)}
     if not printed:
         return {'version': '', 'error': '%s printed no version' % exe}
     version = printed[0]

@@ -46,9 +46,6 @@ def test_sessions_and_ideas_state_filters_use_their_own_states():
         assert all("Mission['state']" not in ln for ln in lines), lines
 
 
-@pytest.mark.xfail(strict=True, reason="claude_tool_drift lets an OSError from the CLI's "
-                   "--version run escape main, so the process exits 1 (the drift code) "
-                   "instead of the documented 2")
 def test_unrunnable_claude_cli_exits_2_not_1(tmp_path, monkeypatch):
     mod = _load('claude_tool_drift')
     monkeypatch.setattr(mod.config, 'get_claude_exe', lambda: 'claude-broken')
