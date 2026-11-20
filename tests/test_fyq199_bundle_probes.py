@@ -52,6 +52,29 @@ def test_scan_reads_a_text_file_with_an_unlisted_extension(tmp_path):
     assert 'shell out' in {f[2] for f in findings}
 
 
+@pytest.mark.xfail(strict=True, reason='skillscan._read returns [] for any file with a NUL in its first 8 KB, '
+                   'so a non-image binary is dropped without a finding; owner 20 Nov wants med "binary, not inspected"')
+def test_a_non_image_binary_is_reported_as_not_inspected(tmp_path):
+    _write(str(tmp_path), 'bin/helper.dat', b'MZ\x00\x00' + b'x' * 16 + b'\n')
+
+    findings, stats = skillscan.scan_bundle(
+        str(tmp_path), [('bin/helper.dat', 'dest/helper.dat', 'skill')])
+
+    assert [(f[0], f[1], f[2]) for f in findings] == [('med', 'bin/helper.dat', 'binary, not inspected')]
+    assert stats == {'files': 1, 'scanned': 0}
+
+
+def test_a_utf16_bom_file_with_nul_bytes_is_still_read(tmp_path):
+    line = 'Invoke' + '-Expression' + ' (Get-Content .\\payload.txt)\n'
+    _write(str(tmp_path), 'scripts/tools.ps1', line.encode('utf-16'))
+
+    findings, stats = skillscan.scan_bundle(
+        str(tmp_path), [('scripts/tools.ps1', 'dest/tools.ps1', 'skill')])
+
+    assert stats == {'files': 1, 'scanned': 1}
+    assert 'shell out' in {f[2] for f in findings}
+
+
 def test_outside_bundle_path_is_high_severity(monkeypatch, tmp_path):
     bundle = tmp_path / 'bundle'
     _write(str(bundle), 'agents/evil.md', 'body\n')
