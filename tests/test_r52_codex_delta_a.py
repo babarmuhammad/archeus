@@ -60,8 +60,6 @@ def _block(msg_id, block_ts, text):
                         'content': [{'type': 'text', 'text': text}]}}
 
 
-@pytest.mark.xfail(strict=True, reason="F4: _parse_session skips the second block of a response before "
-                   "_fold_claude sees it, so last_ts stays at the first block's 23:59")
 def test_f4_repeated_response_block_moves_last_ts_to_its_own_timestamp(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     f = tmp_path / 'split-day.jsonl'
