@@ -91,7 +91,6 @@ def test_a_negative_length_bound_is_refused():
         ms.validator({'type': 'string', 'maxLength': -1})
 
 
-@pytest.mark.xfail(strict=True, reason="an undeletable legacy .tmp raises and stops the backup")
 def test_an_undeletable_legacy_tmp_does_not_stop_the_backup(tmp_path, monkeypatch):
     src = sqlite3.connect(':memory:')
     src.execute('CREATE TABLE t (a)')
