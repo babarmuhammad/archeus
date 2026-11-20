@@ -63,8 +63,6 @@ def keys_sent(core):
     return [body['idempotency_key'] for _path, body in core.posts]
 
 
-@pytest.mark.xfail(strict=True, reason='Message in two threads shares ident "Message", so the '
-                                       'mission thread reuses the failed primary key')
 def test_a_message_to_another_thread_gets_its_own_idempotency_key():
     # the primary Message failed on the network; the same text sent to a mission's
     # thread is a different request and must not reuse the failed one's key

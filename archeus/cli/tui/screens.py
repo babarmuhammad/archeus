@@ -289,7 +289,8 @@ def conversation(app, doc, cid='primary', title='Conversation'):
             lambda key, v: app.core.post(endpoints.post_message(cid),
                                          {'text': v['text'], 'idempotency_key': key}),
             fields=[('text', 'Tell Archeus what you want', True)],
-            reread=[endpoints.list_messages(cid)], sent='Sent — Archeus is reading it.')
+            reread=[endpoints.list_messages(cid)], ident='message:' + cid,
+            sent='Sent — Archeus is reading it.')
     if ml is None:
         return
     msgs = ml['messages']
