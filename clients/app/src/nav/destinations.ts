@@ -27,7 +27,8 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
     return { view: 'now' }; // a lone % is not a route; the render must not throw on it
   }
   const [a, b, c, d, e, f] = parts;
-  if (a === 'o' && b && c) return { view: 'object', kind: b, id: c, tab: d || undefined, under };
+  // a dot-only id names no object (fetch would resolve it away): it is Now
+  if (a === 'o' && b && c) return /^\.+$/.test(c) ? { view: 'now' } : { view: 'object', kind: b, id: c, tab: d || undefined, under };
   // the spatial view, a mode of World (p18-design-gate A4); no project id is `graph`
   if (a === 'world' && b === 'graph') {
     if (!c || !d) return { view: 'world', graph: 'world' };

@@ -194,9 +194,9 @@ def render_v1_client():
             "  return p.length ? '?' + p.join('&') : '';",
             '}',
             '',
-            # encodeURIComponent leaves '.' alone, so an id of '.' or '..' would be a
-            # dot segment the browser resolves away; a dot-only segment is encoded instead.
-            "export const seg = (v: string) => /^\\.+$/.test(v) ? v.replace(/\\./g, '%2E') : encodeURIComponent(v);",
+            # encodeURIComponent leaves '.' alone, and fetch resolves a dot segment
+            # (%2E too) away, so no encoding keeps a dot-only id inside its route: refuse it.
+            "export const seg = (v: string) => { if (/^\\.+$/.test(v)) throw new Error('a dot-only id names no object'); return encodeURIComponent(v); };",
             '',
             '/** Every read\'s path, one builder per GET route (p19-design-gate B11): what a',
             ' * client reads and caches by, so a route rename fails the type check. */',
