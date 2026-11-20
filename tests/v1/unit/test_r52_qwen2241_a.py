@@ -197,8 +197,6 @@ def test_f9_string_counter_does_not_raise():
 
 
 # F10: an unparsed Codex auth line is rendered as "signed in no"
-@pytest.mark.xfail(strict=True, reason="F10: the harnesses screen renders doctor auth 'unknown' "
-                   "as 'signed in no', because it tests truthiness, not 'ok'")
 def test_f10_unknown_codex_auth_is_not_shown_as_signed_out(monkeypatch):
     captured = []
 
