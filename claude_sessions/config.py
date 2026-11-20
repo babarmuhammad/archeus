@@ -425,6 +425,15 @@ def _norm_model(m):
     return m
 
 
+def sessions_cap(settings):
+    """claude_md_sessions_cap as a non-negative int: anything else is the default 10.
+    Both the CLAUDE.md writer and the audit screen read the setting through here."""
+    cap = (settings or {}).get('claude_md_sessions_cap', 10)
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        return 10
+    return cap
+
+
 def load_settings():
     """Read ~/.claude/archeus.json, merged over defaults. Never raises."""
     from . import jsonstore     # lazy: jsonstore imports this module

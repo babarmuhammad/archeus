@@ -142,9 +142,7 @@ def audit_items(project_path, proj_folder, settings=None):
     md = _read(md_path) if md_path else ''
     if md:
         blocks = split_blocks(md)
-        cap = settings.get('claude_md_sessions_cap', 10)
-        if not isinstance(cap, int) or isinstance(cap, bool):
-            cap = 10
+        cap = _c.sessions_cap(settings)
         manual_warn = []
         if len(md.splitlines()) > CLAUDE_MD_LINES_WARN:
             manual_warn.append(f"CLAUDE.md > {CLAUDE_MD_LINES_WARN} lines — compress it (c)")

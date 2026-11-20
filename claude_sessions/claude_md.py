@@ -366,8 +366,8 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
     unbounded session log is a permanent per-message token tax."""
     if cap is None:
         try:
-            from .config import load_settings
-            cap = load_settings().get('claude_md_sessions_cap', 10)
+            from .config import load_settings, sessions_cap
+            cap = sessions_cap(load_settings())
         except Exception:
             cap = 10
     # archeus's own headless calls (extract a module, distil lessons, compress

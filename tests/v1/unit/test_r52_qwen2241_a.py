@@ -164,8 +164,6 @@ def test_f6_settings_writers_hold_the_settings_lock():
 
 
 # F7: a non-int cap reaches the slice in the CLAUDE.md writer
-@pytest.mark.xfail(strict=True, reason="F7: claude_md._build_sessions_block slices with a "
-                   "string claude_md_sessions_cap: TypeError on the write path")
 def test_f7_string_sessions_cap_does_not_break_the_writer(tmp_path, monkeypatch):
     monkeypatch.setattr(_c, 'load_settings', lambda: {'claude_md_sessions_cap': '10'})
     claude_md._build_sessions_block(str(tmp_path / 'no-such-folder'),
