@@ -171,15 +171,35 @@ def run_headless(cmd, input_text=None, *, cwd=None, env=None, timeout=600,
 
 
 def _reap(p):
-    """Kill the child's tree, then reap it and close its pipes. The wait is bounded:
+    """Kill the child's tree, then reap it and close its pipes. Every wait is bounded:
     a grandchild that escaped the kill keeps the pipes open, and that must not
     hang the caller. Best effort: a failure here must not replace the caller's result."""
     from . import proc as _proc
-    _proc.kill_tree(p)
     try:
-        p.communicate(timeout=5)
+        _proc.kill_tree(p)
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            # the tree kill missed the child: take the child itself, then reap it
+            p.kill()
+            p.wait(timeout=5)
     except Exception:
         pass
+    # On Windows a close can block while a grandchild holds the pipe, so it runs on
+    # a daemon thread that is abandoned after 2 s.
+    # ponytail: one leaked thread per held pipe, only when a grandchild escapes the kill
+    closer = threading.Thread(target=_close_pipes, args=(p,), daemon=True)
+    closer.start()
+    closer.join(2)
+
+
+def _close_pipes(p):
+    for f in (p.stdin, p.stdout, p.stderr):
+        if f is not None:
+            try:
+                f.close()
+            except Exception:
+                pass
 
 
 def parse_json(text):
