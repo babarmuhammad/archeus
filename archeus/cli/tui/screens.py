@@ -289,7 +289,8 @@ def conversation(app, doc, cid='primary', title='Conversation'):
             lambda key, v: app.core.post(endpoints.post_message(cid),
                                          {'text': v['text'], 'idempotency_key': key}),
             fields=[('text', 'Tell Archeus what you want', True)],
-            reread=[endpoints.list_messages(cid)], sent='Sent — Archeus is reading it.')
+            reread=[endpoints.list_messages(cid)], ident='message:' + cid,
+            sent='Sent — Archeus is reading it.')
     if ml is None:
         return
     msgs = ml['messages']
@@ -797,7 +798,8 @@ def autonomy(app, doc):
             Act('T', 'Retire', 'admin',
                 lambda k, v, rid=r['id']: app.core.post(endpoints.retire_rule(rid),
                                                         {'idempotency_key': k}),
-                reread=[endpoints.get_policies()], ident='retire:' + r['id'])]
+                reread=[endpoints.get_policies()], ident='retire:' + r['id'],
+                confirm='Retire this rule: the policy stops applying it.')]
         doc.add('  ' + T(app, '%s · %s → ' % (r['scope_level'], r['action_class']))
                 + T(app, r['decision'], bold=True)
                 + ('  ' + app.st.paint('locked', 'text-2') if r.get('locked') else '')
