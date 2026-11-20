@@ -6,7 +6,7 @@ Selected probes, denial first, then boundaries, then error paths:
 230 unreadable existing file is not replaced by an empty one (test_unreadable_file_is_not_overwritten, strict xfail)
 245 valid block replaced, manual prefix/suffix and other blocks kept (test_valid_block_replaced_around_manual_text)
 238 empty body removes only the owned block (test_empty_body_removes_only_owned_block)
-246 missing owned block appended, unterminated marker kept (test_missing_owned_block_appends_without_erasing_manual_text)
+246 unterminated marker refused, file kept as it was (test_missing_owned_block_appends_without_erasing_manual_text)
 246 duplicate owned blocks do not swallow prose (test_duplicate_owned_blocks_keep_surrounding_prose)
 250 identical block returns True without write (test_identical_block_returns_true_without_write, strict xfail)
 245 re-sync of a block is a fixed point (test_resync_of_block_followed_by_text_is_a_fixed_point, strict xfail)
@@ -135,11 +135,8 @@ def test_empty_body_removes_only_owned_block(monkeypatch, tmp_path):
 def test_missing_owned_block_appends_without_erasing_manual_text(monkeypatch, tmp_path):
     old = 'MANUAL A\n' + START + '\nunterminated tail\n'
     target, _writes = _arrange(monkeypatch, tmp_path, old=old, body='- rule')
-    assert conventions.sync_to_global() is True
-    out = _read(target)
-    assert out.startswith('MANUAL A\n')
-    assert 'unterminated tail' in out
-    assert out.endswith(_section('- rule'))
+    assert conventions.sync_to_global() is False
+    assert _read(target) == old
 
 
 def test_duplicate_owned_blocks_keep_surrounding_prose(monkeypatch, tmp_path):

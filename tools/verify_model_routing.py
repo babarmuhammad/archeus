@@ -1,7 +1,6 @@
 """Verify model routing: OmniRoute for main execution, Sonnet 5 for agents/skills."""
-import json, glob, os, sys
+import json, sys
 
-CONFIG_PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects", "D--Claude")
 SYNTHETIC = ("", "<synthetic>")
 
 
@@ -92,16 +91,11 @@ def check_routing(turns):
 
 
 # ── Step 10 ─────────────────────────────────────────────────────────────
-def newest_transcript():
-    """Find the newest .jsonl transcript in the config projects dir."""
-    files = glob.glob(os.path.join(CONFIG_PROJECTS, "*.jsonl"))
-    if not files:
-        sys.exit("ERROR: no transcript found in " + CONFIG_PROJECTS)
-    return max(files, key=os.path.getmtime)
-
-
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else newest_transcript()
+    # the transcript is named, never looked up: this tool does not read an account home
+    if len(sys.argv) < 2:
+        sys.exit("usage: verify_model_routing.py <transcript.jsonl>")
+    path = sys.argv[1]
 
     turns = load_assistant_turns(path)
     result = check_routing(turns)

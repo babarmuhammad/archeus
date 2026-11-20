@@ -645,8 +645,8 @@ MUTATIONS = [
      [PRS + 'test_J01_a_paired_client_re_arms_only_with_its_pin',
       PRS + 'test_J02_a_paired_client_without_a_pin_cannot_re_arm_and_the_desktop_can']),
     ('Q116', "the re-arm route drops the client's proof", [(ROUTES,
-     "lambda proof: req.run(req.api.executions.rearm, {'step_up': proof}))",
-     "lambda proof: req.run(req.api.executions.rearm, {'step_up': None}))")],
+     "lambda verdict: req.run(req.api.executions.rearm, {'step_up': verdict}))",
+     "lambda verdict: req.run(req.api.executions.rearm, {'step_up': None}))")],
      [PRS + 'test_J01_a_paired_client_re_arms_only_with_its_pin']),
     ('Q117', 'a wrong re-arm PIN is not counted toward the revocation', [(ROUTES,
      "            if counted and 'step-up' in e.result.reason:\n"

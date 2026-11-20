@@ -43,9 +43,13 @@ def test_f4_corrupt_working_copy_does_not_hide_the_mirror(tmp_path, monkeypatch)
 
 # ── F5 (owner): a quoted git subcommand keeps only the exec label, not destructive ──
 
-@pytest.mark.xfail(strict=True, reason="owner question: quoted git subcommand 'clean' is not classified destructive")
-def test_f5_quoted_git_clean_keeps_the_destructive_class(tmp_path):
-    (acts, held), _ = C.canonicalise_hook('Bash', "git 'clean' -fdx ../../sibling",
+@pytest.mark.parametrize('command', [
+    "git 'clean' -fdx ../../sibling",
+    'git "push" --force origin main',
+    "git 'reset' --hard",
+])
+def test_f5_quoted_git_destructive_subcommand_keeps_the_destructive_class(tmp_path, command):
+    (acts, held), _ = C.canonicalise_hook('Bash', command,
                                           {'workdir': str(tmp_path), 'branch': None})
     assert any(a.action_class == 'destructive' for a in acts), [a.action_class for a in acts]
 

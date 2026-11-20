@@ -81,6 +81,14 @@ def Req(**over):
     return req
 
 
+@pytest.fixture(autouse=True)
+def _pin_verdict(monkeypatch):
+    """The PIN is checked on the HTTP thread against the device's PIN record (Q140);
+    these fakes hold none, so the rule stands in: 482913 is the right PIN."""
+    monkeypatch.setattr('archeus.core.application.authorization.pin_verdict',
+                        lambda conn, actor, proof: proof == '482913')
+
+
 def api(**over):
     """The `Api` a handler reads: the DB read, the origin, the two code stores and
     one attribute per application service a route may run through `req.run`."""

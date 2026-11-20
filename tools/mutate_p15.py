@@ -157,7 +157,7 @@ MUTATIONS = [
      [U + '::test_P32_a_redemption_cannot_carry_a_selection_or_a_scope']),
     ('M21', "the route drops the client's step-up proof on its way to P9", [(RTS,
      "            'action_hash': b['action_hash'], 'note': b.get('note'), "
-     "'step_up': proof,",
+     "'step_up': verdict,",
      "            'action_hash': b['action_hash'], 'note': b.get('note'), 'step_up': None,")],
      [I + '::test_P14_R1_a_paired_client_approves_through_p9_with_its_pin']),
     ('M24', "a pairing grants more scope than the minting device holds", [(RTS,

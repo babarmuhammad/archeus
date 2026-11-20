@@ -1,11 +1,9 @@
-"""Round-19 gaps, tools/verify_model_routing.py lines 1-126: model classification,
-the transcript parser, the sidechain and main-turn routing rules, the newest
-transcript pick and main's exit paths. Transcripts are small JSONL files in
-tmp_path; CONFIG_PROJECTS is pointed there, the real ~/.claude is never read.
+"""Round-19 gaps, tools/verify_model_routing.py: model classification, the transcript
+parser, the sidechain and main-turn routing rules and main's exit paths. Transcripts
+are small JSONL files in tmp_path; the tool never looks up an account home.
 """
 
 import json
-import os
 import sys
 
 import pytest
@@ -108,23 +106,6 @@ def test_load_assistant_turns_keeps_assistant_lines_and_tolerates_gaps(tmp_path)
     ]
 
 
-def test_newest_transcript_exits_with_error_when_none_found(monkeypatch, tmp_path):
-    monkeypatch.setattr(V, 'CONFIG_PROJECTS', str(tmp_path))
-    with pytest.raises(SystemExit) as exc:
-        V.newest_transcript()
-    assert str(exc.value).startswith('ERROR: no transcript found in ')
-
-
-def test_newest_transcript_returns_largest_mtime(monkeypatch, tmp_path):
-    monkeypatch.setattr(V, 'CONFIG_PROJECTS', str(tmp_path))
-    old = _jsonl(tmp_path / 'old.jsonl', ['{}'])
-    new = _jsonl(tmp_path / 'new.jsonl', ['{}'])
-    _jsonl(tmp_path / 'notes.txt', ['{}'])
-    os.utime(old, (1_000_000_000, 1_000_000_000))
-    os.utime(new, (2_000_000_000, 2_000_000_000))
-    assert V.newest_transcript() == str(new)
-
-
 def _run_main(monkeypatch, capsys, argv):
     monkeypatch.setattr(sys, 'argv', argv)
     with pytest.raises(SystemExit) as exc:
@@ -159,9 +140,8 @@ def test_main_violation_prints_one_line_each_and_fails(monkeypatch, capsys, tmp_
     assert out.rstrip().endswith('RESULT: FAIL')
 
 
-def test_main_without_argument_checks_the_newest_transcript(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(V, 'CONFIG_PROJECTS', str(tmp_path))
-    path = _jsonl(tmp_path / 'only.jsonl', [_turn('deepseek-v3', uuid='m1')])
+def test_main_without_argument_exits_with_usage_and_reads_nothing(monkeypatch, capsys):
+    monkeypatch.setattr(V, 'load_assistant_turns', lambda path: pytest.fail('read a transcript'))
     code, out = _run_main(monkeypatch, capsys, ['verify'])
-    assert code == 0
-    assert 'TRANSCRIPT: %s' % path in out
+    assert code not in (0, None)
+    assert out == ''

@@ -41,11 +41,11 @@ def test_each_decision_line_is_redacted_and_capped_and_only_real_prefixes_count(
     assert [len(d) for d in p['decisions']] == [M.FACT_CAP, 4]
 
 
-def test_the_decisions_list_has_no_cap_until_the_end_and_only_the_last_thirty_survive():
+def test_the_decisions_list_keeps_only_the_last_thirty_as_it_grows():
     p = {'decisions': []}
     for n in range(40):
         M._facts_from({'type': 'assistant', 'text': 'DECISION: d%d' % n}, p)
-    assert len(p['decisions']) == 40
+    assert len(p['decisions']) == 30
     unmeasured = M._unmeasured(p)
     assert unmeasured['decisions'] == ['d%d' % n for n in range(10, 40)]
     assert unmeasured['files_changed'] == [M.UNMEASURED] and unmeasured['end_state'] is None

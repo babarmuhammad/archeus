@@ -61,15 +61,15 @@ MUTATIONS = [
      [PROBES + 'test_serve_www_closes_the_probe_response_once_it_answers',
       PROBES + 'test_serve_www_closes_the_probe_response_when_its_read_fails']),
     ('L06', 'the dead socket is bound outside the try that closes it', [(DRIFT,
-     r"""    dead = socket.socket()
-    try:
-        dead.bind(('127.0.0.1', 0))                 # bound, never listening: refused
-        port = dead.getsockname()[1]
+     r"""        dead = socket.socket()
+        try:
+            dead.bind(('127.0.0.1', 0))             # bound, never listening: refused
+            port = dead.getsockname()[1]
 """,
-     r"""    dead = socket.socket()
-    dead.bind(('127.0.0.1', 0))                     # bound, never listening: refused
-    try:
-        port = dead.getsockname()[1]
+     r"""        dead = socket.socket()
+        dead.bind(('127.0.0.1', 0))                 # bound, never listening: refused
+        try:
+            port = dead.getsockname()[1]
 """)],
      [PROBES + 'test_tool_drift_closes_the_dead_socket_when_bind_fails']),
     ('L07', 'a failed pinger start or translator build leaves the upstream response open', [(GW,
