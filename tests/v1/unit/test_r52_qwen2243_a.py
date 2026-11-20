@@ -85,7 +85,6 @@ def test_a_git_clean_judges_its_pathspec_like_rm_does(tmp_path):
     assert acts[0].paths is not None
 
 
-@pytest.mark.xfail(strict=True, reason="a negative length bound passes the integer check")
 def test_a_negative_length_bound_is_refused():
     with pytest.raises(ms.SchemaError):
         ms.validator({'type': 'string', 'maxLength': -1})

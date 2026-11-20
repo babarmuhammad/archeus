@@ -192,7 +192,8 @@ MUTATIONS = [
     ('F22', 'a non-numeric schema bound or item count accepted (mxc_schema._audit)', [(MXC_SCHEMA,
      "        if key in ('minimum', 'maximum') and (",
      "        if False and ("), (MXC_SCHEMA,
-     "        if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and type(value) is not int:",
+     "        if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and (\n"
+     "                type(value) is not int or value < 0):",
      "        if False:")],
      [U_T2230A + 'test_f6_a_non_numeric_bound_is_refused_when_the_validator_is_built']),
     ('F23', 'a proxy stands down a watch it did not register (mxc_heartbeat.WatchdogProxy.stand_down)', [(MXC_HB,
