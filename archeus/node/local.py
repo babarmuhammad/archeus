@@ -1154,7 +1154,7 @@ class LocalNode:
         not a repository (p12-design-gate §8.2)."""
         if not workdir or not os.path.isdir(workdir):
             return []
-        out = proc.git(['diff', '--stat', 'HEAD'], workdir) or ''
+        out = _project_git_text(workdir, ['diff', '--stat', 'HEAD']) or ''
         return [line.strip() for line in out.splitlines() if line.strip()][:30]
 
     @staticmethod
@@ -1170,7 +1170,7 @@ class LocalNode:
             return None
 
         def git(*args, stdin=None):
-            r = proc.run(['git', '--no-optional-locks', *args], cwd=workdir, stdin=stdin)
+            r = _project_git(workdir, ['--no-optional-locks', *args], stdin=stdin)
             return None if r is None or r.returncode else r.stdout
         head = git('rev-parse', '--verify', 'HEAD')
         diff = git('diff', '--binary', 'HEAD')
@@ -1878,7 +1878,7 @@ def _project_git_text(root, args, timeout=60):
     return None if r is None or r.returncode else r.stdout
 
 
-def _project_git(root, args, timeout=60, max_bytes=None):
+def _project_git(root, args, timeout=60, max_bytes=None, stdin=None):
     """A Git call in a project's own repository that runs none of its code: no
     hook, fsmonitor, filter or merge driver selected by an attribute, replace ref
     or lazy fetch, and no configuration but the repository's own. A repository
@@ -1910,8 +1910,10 @@ def _project_git(root, args, timeout=60, max_bytes=None):
         def run(argv, cwd, cap=None):
             if cap is not None:
                 return proc.run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=cap)
+            data = None if stdin is None else stdin.encode('utf-8', 'surrogateescape')
             return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=timeout,
-                                  stdin=subprocess.DEVNULL, creationflags=proc.no_window_flags)
+                                  input=data, stdin=None if data is not None else subprocess.DEVNULL,
+                                  creationflags=proc.no_window_flags)
         try:
             if exe not in _VERSION:
                 out = run([exe, 'version'], empty).stdout.decode('utf-8', 'replace').strip()

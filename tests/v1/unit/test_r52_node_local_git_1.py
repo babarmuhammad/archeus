@@ -22,9 +22,6 @@ def _git(repo, *args):
 
 
 @pytest.mark.skipif(GIT is None, reason='needs git on PATH')
-@pytest.mark.xfail(strict=True, reason='archeus/node/local.py end_state (1173-1176) runs git diff '
-                   'without _project_git, so the repository configured diff.probe.textconv runs '
-                   'and writes the marker (T-2216 F1); diff_stat is not affected by textconv')
 def test_a_repository_textconv_driver_does_not_run_on_end_state(tmp_path):
     repo = tmp_path / 'repo'
     repo.mkdir()

@@ -124,8 +124,9 @@ class Seam:
         monkeypatch.setattr(local.proc, 'run', self.run)
         monkeypatch.setattr(local, '_project_git_text', lambda root, args, timeout=60:
                             self.git(args, root, timeout))
-        monkeypatch.setattr(local, '_project_git', lambda root, args, timeout=60:
-                            self.run(['git'] + list(args), cwd=root, timeout=timeout))
+        monkeypatch.setattr(local, '_project_git', lambda root, args, timeout=60, stdin=None,
+                            max_bytes=None: self.run(['git'] + list(args), cwd=root,
+                                                     timeout=timeout, stdin=stdin))
 
     def git(self, args, cwd, timeout=15):
         self.git_calls.append(SimpleNamespace(argv=list(args), cwd=cwd, timeout=timeout))
