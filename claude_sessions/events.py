@@ -35,6 +35,7 @@ import time
 from archeus.core.redact import redact
 
 from . import config as _c
+from . import term
 
 __all__ = ['path', 'record', 'read', 'MAX_BYTES']
 
@@ -214,18 +215,7 @@ def _exclusive(p):
     server, scheduler and proxy all write this file, and a rotation that reads
     the tail and then replaces the file drops any append made in between."""
     with open(p + '.lock', 'a+b') as f:
-        if os.name == 'nt':
-            import msvcrt
-            f.seek(0)
-            while True:
-                try:
-                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
-                    break
-                except OSError:
-                    continue
-        else:
-            import fcntl
-            fcntl.flock(f, fcntl.LOCK_EX)
+        term.lock_file(f)
         yield
 
 

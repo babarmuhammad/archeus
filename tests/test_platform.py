@@ -99,7 +99,6 @@ def _modules(root):
             yield name, io.open(os.path.join(root, name), encoding='utf-8').read()
 
 
-@pytest.mark.xfail(strict=True, reason='owner question: events lock')
 def test_only_term_imports_msvcrt():
     """It was `ui.py`'s import, and ui is imported by every screen — so on
     POSIX this one line made the entire package unimportable."""

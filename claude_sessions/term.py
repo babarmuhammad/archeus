@@ -29,7 +29,7 @@ else:
     import termios
     import tty
 
-__all__ = ['kbhit', 'getch', 'key_event', 'enable_vt', 'clear', 'BACKEND']
+__all__ = ['kbhit', 'getch', 'key_event', 'enable_vt', 'clear', 'lock_file', 'BACKEND']
 
 
 # ── raw byte access ──────────────────────────────────────────
@@ -241,3 +241,19 @@ def clear():
     else:
         sys.stdout.write('\x1b[2J\x1b[H')
         sys.stdout.flush()
+
+
+def lock_file(f):
+    """Block until this process holds an exclusive lock on the open file `f`.
+    The lock goes when `f` is closed."""
+    if WINDOWS:
+        f.seek(0)
+        while True:
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                break
+            except OSError:      # LK_LOCK gives up after ~10 tries; keep trying
+                continue
+    else:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX)
