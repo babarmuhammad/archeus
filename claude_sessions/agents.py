@@ -283,17 +283,17 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
     d = (project_agents_dir(project_path) if scope == 'project' and project_path
          else user_agents_dir())
     path = os.path.join(d, f'{_slug(name)}.md')
-    if category.strip():
-        meta, body = _parse_md(md)
-        meta.setdefault('category', category.strip())
-        if write_agent(path, meta, body):
-            return {'ok': True, 'path': path, 'name': name, 'error': '',
-                    'warnings': warnings}
-        return {'ok': False, 'error': 'write failed', 'path': path, 'name': name,
-                'warnings': warnings}
+    text = md
+    cat = ' '.join(category.split())
+    if cat and 'category' not in _parse_md(md)[0]:
+        # spliced into the frontmatter as written: re-emitting it would drop block lists and folded values
+        if md.startswith('---') and md.find('\n---', 3) != -1:
+            text = md[:3] + '\ncategory: ' + cat + md[3:]
+        else:
+            text = f'---\ncategory: {cat}\n---\n\n{md}'
     try:
         os.makedirs(d, exist_ok=True)
-        if not _c.write_atomic(path, md if md.endswith('\n') else md + '\n'):
+        if not _c.write_atomic(path, text if text.endswith('\n') else text + '\n'):
             raise OSError('write failed')
         return {'ok': True, 'path': path, 'name': name, 'error': '',
                 'warnings': warnings}

@@ -1,11 +1,6 @@
 """fyq190 hunt probes for claude_sessions hooks, mcp, connections, agents, skills,
 lessons, stats and usage. Every file lives under tmp_path; no account home, no
 credential file, no network."""
-import pytest
-
-
-@pytest.mark.xfail(strict=True, reason="agents.write_agent_raw with a category re-emits the frontmatter "
-                   "through parse/write_agent, which drops block-list tools and folded description lines")
 def test_category_filing_keeps_block_list_tools_and_folded_description(monkeypatch, tmp_path):
     from claude_sessions import agents
     agents_dir = str(tmp_path / 'agents')
