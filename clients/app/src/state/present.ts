@@ -267,8 +267,13 @@ export const known = (v: number | null, show: (n: number) => string) => (v === n
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** A limited account's reset: "resets in 5 min", or "reset due" once the instant has passed
  * while Core still reports LIMITED (the reset worker has not run yet). */
-export const resetText = (until: string, now = Date.now()) =>
-  Date.parse(until) <= now ? 'reset due' : `resets ${ago(until, now)}`;
+export const resetText = (until: string, now = Date.now()) => {
+  const t = Date.parse(until);
+  if (Number.isNaN(t)) return 'reset time unknown';
+  return t <= now ? 'reset due' : `resets ${ago(until, now)}`;
+};
+/** The class a picker shows: the chosen one while the list still has it, else its first entry. */
+export const selectedClass = (list: readonly string[], cls: string) => (list.includes(cls) ? cls : (list[0] ?? ''));
 export const spanText = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${(s / 3600).toFixed(1)} h`);
 
 // ── plain language: a value as words, an identifier behind Details (R1, rulebook §15) ──
