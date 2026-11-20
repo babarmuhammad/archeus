@@ -96,8 +96,6 @@ def test_f3_fullwidth_claude_host_refused():
 
 
 # F4: a working copy that reads as empty is replaced by a stale mirror on pin
-@pytest.mark.xfail(strict=True, reason="F4: conventions falls back to the stale mirror when "
-                   "the working graph has no entities, and pin_convention writes it over the working copy")
 def test_f4_pin_never_writes_mirror_over_live_working_copy(tmp_path, monkeypatch):
     work = tmp_path / 'work'
     cfg = tmp_path / 'cfg'
