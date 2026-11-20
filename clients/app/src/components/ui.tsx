@@ -13,6 +13,7 @@ import { send } from '../data/core.ts';
 import { framesSlow, reducedMotion } from '../graph/loop.ts';
 import { RowPulses } from '../state/rowpulse.ts';
 import { Chips, type Chip } from '../state/chips.ts';
+import { ownText } from '../state/text.ts';
 import { announce } from '../a11y/announce.ts';
 import { timeline } from '../state/timeline.ts';
 
@@ -450,8 +451,8 @@ export async function refName(kind: string, id: string): Promise<string> {
   if (!n) return word;
   await store.fetch(n.path(id));
   const d = store.snapshot(n.path(id)).data as Record<string, unknown> | undefined;
-  const name = d ? n.name(d) : null;
-  return name ? `${word} ${String(name)}` : word;
+  const name = d ? ownText(n.name(d)) : '';
+  return name ? `${word} ${name}` : word;
 }
 
 /** An object named as a person would: its title when it has one (read from

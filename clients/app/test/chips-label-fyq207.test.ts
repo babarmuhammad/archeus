@@ -7,7 +7,7 @@ import { chipText, type Current } from '../src/state/chips.ts';
 const act = (over: Record<string, unknown>) =>
   ({ action_class: 'read', label: 'a.py', decision: 'allow', seq: 1, ...over }) as unknown as Current;
 
-test('chipText keeps the verb and drops a label that is not a string', { todo: 'fyq207 probe: non-string label is printed' }, () => {
+test('chipText keeps the verb and drops a label that is not a string', () => {
   assert.equal(chipText(act({ label: 42 })), 'reading');
   assert.equal(chipText(act({ label: { x: 1 } })), 'reading');
   assert.equal(chipText(act({ label: ['a'] })), 'reading');

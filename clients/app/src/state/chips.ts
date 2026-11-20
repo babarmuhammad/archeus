@@ -13,6 +13,7 @@
 // and leaves without its fade.
 import { MOTIONS } from './motion.ts';
 import type { Timeline } from './timeline.ts';
+import { ownText } from './text.ts';
 
 const M = MOTIONS['activity-chip'];
 export const CHIP_TTL_MS = M.ttl_ms;
@@ -81,7 +82,7 @@ const NOT_RUN: Record<string, string> = { deny: 'refused', halt: 'held' };
 /** The chip's words: what the agent asked, and whether Core let it. */
 export function chipText(a: Current): string {
   const verb = Object.hasOwn(VERB, a.action_class) ? VERB[a.action_class] : a.action_class;
-  const t = [verb, a.label].filter(Boolean).join(' ');
+  const t = [verb, ownText(a.label)].filter(Boolean).join(' ');
   return Object.hasOwn(NOT_RUN, a.decision) ? `${NOT_RUN[a.decision]}: ${t}` : t;
 }
 
