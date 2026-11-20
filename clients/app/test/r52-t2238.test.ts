@@ -27,7 +27,7 @@ test('finding 5: a relations edge with no rel names its field, not the word "und
   assert.doesNotMatch(edgeWords('relations.x', false, null), /undefined|null/);
 });
 
-test('finding 6: a non-numeric eliminated attribute adds no count line', { todo: T }, () => {
+test('finding 6: a non-numeric eliminated attribute adds no count line', () => {
   assert.doesNotMatch(attrsText({ eliminated: 'three' }), /NaN/);
   assert.doesNotMatch(attrsText({ eliminated: true }), /eliminated/);
   assert.equal(attrsText({ eliminated: 2 }), '2 eliminated');

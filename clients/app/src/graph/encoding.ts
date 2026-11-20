@@ -98,6 +98,7 @@ export function attrsText(a?: Record<string, unknown> | null): string {
   for (const [k, word] of ROUTE_ATTR_WORDS) {
     const v = a[k];
     if (v === null || v === undefined || v === '' || v === 0 || (Array.isArray(v) && !v.length)) continue;
+    if (k === 'eliminated' && !Number.isFinite(v)) continue;
     out.push(k === 'eliminated' ? `${Number(v)} eliminated` : `${word} ${Array.isArray(v) ? v.map(String).join(', ') : String(v)}`);
   }
   return out.join(' · ');
