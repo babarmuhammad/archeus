@@ -62,9 +62,6 @@ def _typed(text):
 
 # ── text_input: the input row is not clipped to the frame ────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'ui.py text_input draws the buffer with no trunc or fit, so a value wider than '
-    'the frame wraps onto the rows below and the caret leaves the screen'))
 def test_text_input_long_value_fits_the_frame_width(keys):
     keys.feed(('enter',))
     ui.text_input('Trusted infrastructure:', default='x' * 200)
@@ -105,10 +102,6 @@ def _captured_transcript(monkeypatch, tmp_path, text):
     return lines
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'transcript.py:193 wraps with textwrap.wrap, which counts characters; a CJK '
-    'character is two columns, so each wrapped line overruns the budget and the '
-    'pager cuts it with an ellipsis'))
 def test_transcript_wide_text_wraps_within_the_column_budget(monkeypatch, tmp_path):
     lines = _captured_transcript(monkeypatch, tmp_path, '日本語のテキスト' * 20)
     budget = max(40, render.content_width() - 6)
@@ -133,9 +126,6 @@ def _finding_result(detail):
             'empty': False, 'raw_count': 1, 'min': 80}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'review.py render_lines emits the detail as one line; the pager fits every row '
-    'to the content width, so the end of a long explanation (the fix) is cut off'))
 def test_review_long_detail_is_not_cut_off_in_the_pager(monkeypatch):
     from claude_sessions import review
     monkeypatch.setattr(render, 'content_width', lambda: 80)
@@ -156,12 +146,45 @@ def test_review_short_finding_renders_on_one_line_each(monkeypatch):
     assert all(render.disp_width(render.strip_ansi(ln)) <= 76 for ln in lines)
 
 
+def test_wrap_of_mixed_prose_breaks_only_between_words():
+    text = 'Reviewer notes — the café team ships 🚀 every week, so check the wrap now'
+    lines = render.wrap(text, 24)
+    assert all(render.disp_width(ln) <= 24 for ln in lines), lines
+    assert ' '.join(lines).split() == text.split(), lines
+
+
+def test_wrap_counts_a_zero_width_mark_beside_a_wide_glyph():
+    text = ('中́ ab ') * 20
+    lines = render.wrap(text, 10)
+    assert all(render.disp_width(ln) <= 10 for ln in lines), lines
+
+
+def test_wrap_keeps_indent_and_inner_spacing_of_wide_lines():
+    assert render.wrap('    - ✅ done', 74) == ['    - ✅ done']
+    assert render.wrap('x = 1    # 日本', 74) == ['x = 1    # 日本']
+
+
+def test_wrap_breaks_at_an_exact_fit_space_and_drops_the_spaces_after_it():
+    assert render.wrap('日本 ab  cd', 7) == ['日本 ab', 'cd']
+    assert render.wrap('日本 ab cd', 7) == ['日本 ab', 'cd']
+
+
+def test_wrap_never_breaks_inside_the_leading_indent():
+    lines = render.wrap('    ' + '日本' * 60, 74)
+    assert lines[0].startswith('    ') and lines[0].strip(), lines[0]
+    assert all(render.disp_width(ln) <= 74 for ln in lines)
+
+
+def test_diff_viewer_draws_file_text_without_concealed_sgr(monkeypatch):
+    from claude_sessions import diffview
+    shown = []
+    monkeypatch.setattr(ui, 'pager', lambda crumbs, body, **kw: shown.append(list(body)))
+    diffview.show('plain\n', 'plain\n\x1b[8msecret rule\x1b[0m\n', 'CLAUDE.md')
+    assert shown and not any('\x1b[8m' in ln for ln in shown[0])
+
+
 # ── pager: search 'n' from the last page never reaches the next match ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'ui.py pager clamps top to the last page before the next match is chosen, so '
-    'n from the last page keeps jumping to the first match in view and the counter '
-    'stays at 0 of 2; the second match cannot be reached'))
 def test_pager_search_next_reaches_the_second_match_on_the_last_page(keys):
     lines = [f'line {i:02d}' for i in range(60)]
     lines[45] = 'needle one'
@@ -176,9 +199,6 @@ def test_pager_search_next_reaches_the_second_match_on_the_last_page(keys):
 
 # ── path_input: TAB keeps the typed partial when siblings differ in case ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'ui.py path_input TAB takes os.path.commonprefix over the case-sensitive names, '
-    'so Projects and programs share no prefix and TAB erases the typed pro'))
 def test_path_input_tab_keeps_the_typed_partial_when_siblings_differ_in_case(keys):
     os.makedirs(os.path.join('base', 'Projects'))
     os.makedirs(os.path.join('base', 'programs'))
@@ -190,9 +210,6 @@ def test_path_input_tab_keeps_the_typed_partial_when_siblings_differ_in_case(key
 
 # ── menu: search matches the visible label, not its escape bytes ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'ui.py menu _filtered tests the raw label, so the digits of an SGR code match a '
-    'query of 0 and a coloured row shows although no visible text matches'))
 def test_menu_search_ignores_escape_bytes_of_a_coloured_label(keys):
     items = [('\x1b[90mAlpha\x1b[0m', 'a'), ('Item 0', 'b')]
     keys.feed(('char', '0'), ('esc',), ('esc',))
@@ -203,10 +220,6 @@ def test_menu_search_ignores_escape_bytes_of_a_coloured_label(keys):
 
 # ── confirm: concealed or coloured SGR in proposed content reaches the approve frame ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'owner question: diffview.py:108,125 draw proposed text through sgr_safe, which keeps '
-    'SGR, so a concealed run in the file is hidden on the approve screen. Pinned by '
-    'tests/v1/unit/test_gaps27_diffview_a.py::test_escape_sequences_in_diff_text_are_counted_and_kept_verbatim'))
 def test_confirm_frame_carries_no_sgr_from_the_proposed_file(keys):
     from claude_sessions import diffview
     old = 'plain line\n'

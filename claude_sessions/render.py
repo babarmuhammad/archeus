@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import shutil
+import textwrap
 import unicodedata
 
 from . import config as _c
@@ -143,6 +144,57 @@ def pad(s, width, align='left'):
 def fit(s, width, align='left'):
     """Truncate + pad to exactly `width` display columns."""
     return pad(trunc(s, width), width, align)
+
+
+def tail(s, width):
+    """The end of *s* that fits *width* columns, led by '…' when the start is cut.
+    For a line being typed into: the caret sits at the end, so the end must show."""
+    if width <= 0:
+        return ''
+    if disp_width(s) <= width:
+        return s
+    out, used = [], 0
+    for ch in reversed(s):
+        used += _char_width(ch)
+        if used > width - 1:
+            break
+        out.append(ch)
+    return '…' + ''.join(reversed(out))
+
+
+def wrap(s, width):
+    """*s* as lines of at most *width* display columns. textwrap counts characters,
+    so text with wide or zero-width glyphs would drift off the budget; text where every
+    character is exactly one column keeps textwrap's breaks. The other path breaks at
+    the last space that fits, after the line's own indent, keeps the spacing inside a
+    line, and hard-cuts only a run with no such space. One pass: linear in len(s)."""
+    if s.isascii() or all(_char_width(ch) == 1 for ch in s):
+        return textwrap.wrap(s, width) or ['']
+    lines, pos, n = [], 0, len(s)
+    while True:
+        start = pos
+        while start < n and s[start] == ' ':
+            start += 1
+        end, used = pos, 0
+        while end < n:
+            w = _char_width(s[end])
+            if used + w > width:
+                break
+            used += w
+            end += 1
+        if end >= n:
+            lines.append(s[pos:])
+            return lines
+        sp = end if s[end] == ' ' else s.rfind(' ', start, end)
+        if sp > start:
+            lines.append(s[pos:sp])
+            pos = sp + 1
+            while pos < n and s[pos] == ' ':
+                pos += 1
+        else:
+            end = max(end, pos + 1)      # a glyph wider than the budget still gets a line
+            lines.append(s[pos:end])
+            pos = end
 
 
 # ── frame renderer ───────────────────────────────────────────
