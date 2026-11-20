@@ -90,11 +90,6 @@ def test_an_include_of_a_file_inside_the_repo_is_expanded(monkeypatch, tmp_path)
     assert mod._expand('a\n--8<-- "docs/part.md"\nb') == 'a\ninner\nb'
 
 
-@pytest.mark.xfail(strict=True, reason='mkdocs_hooks.py:52-58 _expand: an include path is joined '
-                                       'onto the repo root with no containment check, so a '
-                                       'relative or absolute path reads a file outside the repo '
-                                       'into the published page; whether includes may leave the '
-                                       'repo is the owner\'s call')
 def test_an_include_that_climbs_out_of_the_repo_is_not_expanded(monkeypatch, tmp_path):
     mod = _hooks(monkeypatch, tmp_path)
     text = '--8<-- "../outside.md"'

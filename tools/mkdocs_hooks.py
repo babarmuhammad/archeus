@@ -51,7 +51,14 @@ _PAGES = []
 
 def _expand(text):
     def sub(m):
-        path = os.path.join(ROOT, m.group(1).replace('/', os.sep))
+        root = os.path.realpath(ROOT)
+        path = os.path.realpath(os.path.join(root, m.group(1).replace('/', os.sep)))
+        try:
+            inside = os.path.normcase(os.path.commonpath([path, root])) == os.path.normcase(root)
+        except ValueError:
+            inside = False
+        if not inside:
+            return m.group(0)
         try:
             with open(path, encoding='utf-8') as f:
                 return f.read()
