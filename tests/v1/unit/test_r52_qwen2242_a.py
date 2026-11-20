@@ -82,7 +82,6 @@ def test_clone_head_survives_a_byte_order_mark_on_the_ref_file(tmp_path):
     assert versions._clone_head(str(tmp_path)) == 'f' * 12
 
 
-@pytest.mark.xfail(strict=True, reason="a non-string model in the cached stats makes metadata_lines raise TypeError")
 def test_metadata_lines_survives_a_non_string_model_from_the_cache():
     stats = dict(sessions._EMPTY_STATS)
     stats['usage_by_model'] = {}

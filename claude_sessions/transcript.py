@@ -131,7 +131,7 @@ def metadata_lines(stats, name, sid, plain=False):
     lines = [
         f"{d}Name     :{r} {b}{render.clean(name or stats.get('title') or '(unnamed)')}{r}",
         f"{d}Session  :{r} {sid}",
-        f"{d}Model(s) :{r} {render.clean(', '.join(stats.get('models') or [])) or '?'}",
+        f"{d}Model(s) :{r} {render.clean(', '.join(str(m) for m in stats.get('models') or [])) or '?'}",
         f"{d}Branch   :{r} {render.clean(stats.get('branch') or '?')}    {d}CWD:{r} {render.clean(stats.get('cwd') or '?')}",
         f"{d}Activity :{r} {_fmt_ts(stats.get('first_ts'))} → {_fmt_ts(stats.get('last_ts'))}"
         + (f"  ({dur})" if dur else ''),
