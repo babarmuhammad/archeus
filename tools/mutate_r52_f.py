@@ -144,10 +144,8 @@ MUTATIONS = [
      "    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0")],
      [U_CODEX3A + 'test_is_cost_refuses_an_int_past_float_range']),
     ('F13', 'a non-dict entity or relation kept from the fallback parse (memory._extract)', [(MEMORY,
-     "            'entities': _dicts(data.get('entities')),\n"
-     "            'relations': _dicts(data.get('relations'))}",
-     "            'entities': data.get('entities', []) or [],\n"
-     "            'relations': data.get('relations', []) or []}")],
+     "                for e in _dicts(data['entities'])",
+     "                for e in data['entities']")],
      [HUNT_E + 'test_extract_drops_non_dict_entities_from_fallback_parse']),
     ('F14', 'a non-dict provenance kept on migrate (memory._migrate)', [(MEMORY,
      "    if not isinstance(m['provenance'], dict):\n        m['provenance'] = {}\n",

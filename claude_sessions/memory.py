@@ -87,6 +87,15 @@ def _migrate(m):
     if not isinstance(m['entities'], list):
         m['entities'] = []
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
+    # a hand-edited or older graph must not make a read path fail on its shape
+    for key in ('relations', 'module_edges'):
+        if not isinstance(m[key], list):
+            m[key] = []
+        m[key] = [x for x in m[key] if isinstance(x, dict)]
+    for key in ('summaries', 'repo_summaries'):
+        if not isinstance(m[key], dict):
+            m[key] = {}
+        m[key] = {k: v for k, v in m[key].items() if isinstance(v, str)}
     if not isinstance(m['session_counter'], int):
         m['session_counter'] = 0
     if not isinstance(m['provenance'], dict):
@@ -711,14 +720,24 @@ def _extract(corpus_text, cwd, unit='', progress=''):
     # able to tell them apart. Returning an empty result for a failure made the
     # loop invalidate every fact it already knew about the module AND record its
     # hashes as current, so the module's memory was wiped and never retried.
-    if not isinstance(data, dict):
+    # an answer without an entities list is a malformed answer, not an empty one
+    if not isinstance(data, dict) or not isinstance(data.get('entities'), list):
         return None
 
     def _dicts(v):
         return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
-    return {'summary': data.get('summary', '') or '',
-            'entities': _dicts(data.get('entities')),
-            'relations': _dicts(data.get('relations'))}
+
+    def _text(v):
+        return v if isinstance(v, str) else ''
+    # the prose fallback is not schema-checked: a name or endpoint that is not a
+    # string would reach _consolidate and fail every later refresh
+    entities = [dict(e, summary=_text(e.get('summary')))
+                for e in _dicts(data['entities'])
+                if isinstance(e.get('name'), str) and e['name'].strip()]
+    relations = [r for r in _dicts(data.get('relations'))
+                 if isinstance(r.get('source'), str) and isinstance(r.get('target'), str)]
+    return {'summary': _text(data.get('summary')),
+            'entities': entities, 'relations': relations}
 
 
 def _answer(context, question, cwd):
