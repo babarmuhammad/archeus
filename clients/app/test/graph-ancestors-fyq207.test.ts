@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ancestors, build, type GraphData } from '../src/graph/model.ts';
 
-test('ancestors keeps every ancestor of a nest deeper than 64 steps', { todo: 'fyq207 probe: 64-step cap cuts the chain' }, () => {
+test('ancestors keeps every ancestor of a nest deeper than 64 steps', () => {
   const depth = 70;
   const nodes = [];
   for (let i = 0; i <= depth; i++) {
