@@ -89,7 +89,6 @@ def test_metadata_lines_survives_a_non_string_model_from_the_cache():
     transcript.metadata_lines(stats, None, 'abc')
 
 
-@pytest.mark.xfail(strict=True, reason="an infinite utilization is clamped to 100 and reads as a maxed-out window")
 def test_infinite_utilization_is_not_reported_as_a_full_window():
     out = usage._extract_windows({'five_hour': {'utilization': float('inf')}})
     assert all(pct != 100.0 for _label, pct, _reset in out)
