@@ -66,7 +66,6 @@ def test_install_skill_keeps_the_old_copy_when_the_restore_also_fails(tmp_path, 
     assert any(p.read_text(encoding='utf-8') == 'old' for p in root.rglob('SKILL.md'))
 
 
-@pytest.mark.xfail(strict=True, reason="the UTF-16 reading is appended to the UTF-8 reading, so its line number counts the garbage")
 def test_utf16_skill_finding_reports_its_own_line(tmp_path):
     text = 'line one\nline two\nzero\u200bwidth here\n'
     (tmp_path / 'SKILL.md').write_bytes(b'\xff\xfe' + text.encode('utf-16-le'))

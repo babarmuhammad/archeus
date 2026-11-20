@@ -506,12 +506,12 @@ def _read(path):
     try:
         with open(path, 'rb') as f:
             raw = f.read(_MAX_BYTES * 2)
-        text = raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]
+        readings = [raw.decode('utf-8-sig', errors='replace')[:_MAX_BYTES]]
         # Windows PowerShell 5.1 writes UTF-16 by default and no rule matches it read as utf-8;
         # both readings are scanned because a UTF-8 file can start with a UTF-16 mark to hide
         if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
-            text += '\n' + raw.decode('utf-16', errors='replace')[:_MAX_BYTES]
-        return text
+            readings.append(raw.decode('utf-16', errors='replace')[:_MAX_BYTES])
+        return readings
     except Exception:
         return None
 
@@ -565,19 +565,20 @@ def scan_bundle(root, plan):
             continue
         if os.path.splitext(src)[1].lower() not in _TEXTY:
             continue
-        text = _read(full)
-        if text is None:
+        readings = _read(full)
+        if readings is None:
             findings.append(('med', src, 'unreadable', 'could not be read, so it was not inspected',
                              1, ''))
             continue
         n_scanned += 1
-        old = scan_file(src, text)
-        for sev, label, why, line, excerpt in old:
-            findings.append((sev, src, label, why, line, excerpt))
-        seen = {f[1] for f in old}
-        for f in lint(text):
-            if _COVERED.get(f.rule) not in seen:
-                findings.append((f.severity, src, f.rule, f.reason, f.line, f.match))
+        for text in readings:   # each reading counts its own lines
+            old = scan_file(src, text)
+            for sev, label, why, line, excerpt in old:
+                findings.append((sev, src, label, why, line, excerpt))
+            seen = {f[1] for f in old}
+            for f in lint(text):
+                if _COVERED.get(f.rule) not in seen:
+                    findings.append((f.severity, src, f.rule, f.reason, f.line, f.match))
     findings.sort(key=lambda f: (_SEV_ORDER.get(f[0], 9), f[1], f[4]))
     return findings, {'files': n_files, 'scanned': n_scanned}
 
