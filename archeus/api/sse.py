@@ -202,6 +202,14 @@ class Streams:
                 return stream.why
             seen = writer.commit_count
             while True:
+                # checked before every page read, not only after the backlog drains: a
+                # revocation, a withdrawn tunnel origin or a close lands within one page
+                if not self._still_valid(req.token_hash):
+                    return 'revoked'
+                if not req.origin_holds():
+                    return 'origin_lost'
+                if self.stopping() or stream.closing.is_set():
+                    break               # the outer loop tells a stop from a close
                 try:
                     page = self._page(cursor)
                 except outbox.CursorExpired as e:
@@ -225,10 +233,3 @@ class Streams:
                 wait = self.heartbeat_s
             writer.wait_commit(seen, wait,
                                until=lambda: stream.closing.is_set() or self.stopping())
-            # a revocation made any other way still closes within one wake
-            if not self._still_valid(req.token_hash):
-                return 'revoked'
-            # the transport origin is re-checked too: a stream opened over a tunnel
-            # that is withdrawn, or whose binding lapses, closes within one wake
-            if not req.origin_holds():
-                return 'origin_lost'

@@ -59,9 +59,6 @@ def _ev(seq):
                      Ref('system', ids.new_id('principal')), payload={}, seq=seq)
 
 
-@pytest.mark.xfail(strict=True, reason='sse.py:204-219: the replay loop breaks only on a short '
-                   'page, so credential and origin checks (:229-234) wait for the backlog to '
-                   'drain; a revoked stream keeps sending full pages')
 def test_a_revoked_credential_closes_the_stream_before_a_full_page_backlog_is_read(monkeypatch):
     """sse.py:204-219 then :229-230: with the token revoked while page one is served, the
     stream must close with 'revoked' before it reads page two. The loop only checks after

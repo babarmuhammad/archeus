@@ -90,6 +90,7 @@ carry scope `admin` (`:988`, `:996`).
 | Approvals (P9) | `/v1/approvals?state=&mission=`, `/v1/approvals/{id}` (with `eligible`) | `approvals/{id}/decide` (scope `approve`; `approve`, `reject`, `request_changes`, echoing `action_hash`) |
 | Automations | `/v1/automations`, `/v1/automations/{id}/runs` | `create`, `enable`, `disable`, `archive`, `run-now` (*as built: `GET /v1/automations`, `/{id}`, `/{id}/simulate` and `/v1/automation-runs/{id}`; `POST /v1/automations` and `/{id}/state`; no `/runs`, `archive` or `run-now` route*) |
 | Devices / Nodes | `/v1/devices`, `/v1/nodes` (not built: no `/v1/nodes` route) | `launch/code` (local token only), `launch/redeem` (loopback only), `pair/start` (local only), `pair/redeem`, `devices/{id}/revoke`, `estop`, `rearm` |
+| Projects / meetings (local only) | `POST /v1/projects`, `POST /v1/meetings/import` | both name a path on Core's disk, so both need a loopback peer and loopback Host |
 | UI reads (*as built, P16*, p16-design-gate §30) | `GET /v1/attention`, `GET /v1/missions/{id}/timeline?before&limit`, `GET /v1/executions/{id}/stream?from` (redacted output tail), public `/sw.js` and `/manifest.webmanifest` | `launch/code` now carries the minter's chosen scopes (bounded by its own, always `observe`); `launch/redeem` grants exactly them (D2). *P20 D1:* `launch/code` may carry `supersede: "desktop shell"` (admin, loopback); redeeming it revokes every ACTIVE client that took that slot before and closes its streams |
 | Events | `/v1/events?after=&limit=` (paged catch-up), `/v1/events/stream` (SSE) | — |
 | Hooks (execution scope only) | — | `/v1/hook/evaluate`, `/v1/hook/report`, `/v1/hook/checkpoint`, `/v1/hook/request-approval` (not built: no `/v1/hook/*` route exists; the hook talks to Core through the file mailbox, `harnesses/hook.py`) |
@@ -279,7 +280,7 @@ user runs.
 *As built (P15, [p15-design-gate.md](p15-design-gate.md) §8, D16, D17, D21):* remote access is
 opt-in with `archeus core --remote-host <dns name>` (repeatable; no wildcard, no IP literal). A
 request naming that host must carry `Origin: https://<host>` when it carries an Origin at all. A
-local-only route (`launch/*`, `pair/start`) requires a loopback peer **and** the loopback Host,
+local-only route (`launch/*`, `pair/start`, `POST /v1/projects`, `POST /v1/meetings/import`) requires a loopback peer **and** the loopback Host,
 because a tunnel's requests also arrive from loopback. A local credential (the CLI's token, a
 launch-code browser) is honoured on the loopback Host only: through a tunnel a client is a paired
 one. Tunnel choice (Q2) stays PROPOSED.

@@ -46,8 +46,6 @@ def _mission_id(r):
     return (body.get('mission') or body)['id']
 
 
-@pytest.mark.xfail(strict=True, reason='F1: /v1/meetings/import reads a caller-named path '
-                   'from the tunnel host; the loopback gate (_loopback) is not applied')
 def test_a_paired_admin_on_the_tunnel_host_cannot_import_a_file_from_disk(remote, tmp_path):
     token = _pair(remote, ADMIN_SCOPES)
     notes = tmp_path / 'notes.md'
@@ -57,8 +55,6 @@ def test_a_paired_admin_on_the_tunnel_host_cannot_import_a_file_from_disk(remote
     assert (r.status, r.json().get('error')) == (403, 'host_not_allowed')
 
 
-@pytest.mark.xfail(strict=True, reason='F1: /v1/projects takes caller-named root_paths from '
-                   'the tunnel host; the loopback gate (_loopback) is not applied')
 def test_a_paired_admin_on_the_tunnel_host_cannot_add_a_project_root(remote, tmp_path):
     token = _pair(remote, ADMIN_SCOPES)
     r = remote.http('POST', '/v1/projects', token=token, headers=TUNNEL,
@@ -103,3 +99,11 @@ def test_a_key_chosen_by_another_device_does_not_refuse_a_different_command(remo
     second = remote.http('POST', '/v1/missions', token=phone, headers=TUNNEL, body={
         'title': 'Phone', 'objective': 'p', 'idempotency_key': 'poison-f5'})
     assert second.status == 200, second.body
+
+
+@pytest.mark.xfail(strict=True, reason='Q180 owner decision: a pairing grant never carries admin. '
+                   'Pinned by test_api_audit_fixes.py::test_f2_a_device_cannot_pair_a_client_with_'
+                   'scopes_it_lacks (asserts admin is granted); owner to confirm the pin change')
+def test_a_pairing_grant_never_carries_the_admin_scope(tc):
+    r = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe', 'admin']})
+    assert r.status != 200 or 'admin' not in r.json()['scopes'], r.json()
