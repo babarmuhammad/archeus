@@ -19,7 +19,7 @@ export interface Edge {
 /** An edge's words from where one stands: at the row holding its field
  * (`holder`), or at the row it names. A `Relation` row says its own `rel`. */
 export function edgeWords(field: string, holder: boolean, rel?: string | null): string {
-  if (field.startsWith('relations.')) return holder ? String(rel) : `${String(rel)} (from)`;
+  if (field.startsWith('relations.')) return typeof rel !== 'string' ? field : holder ? rel : `${rel} (from)`;
   const w = Object.hasOwn(EDGE_WORDS, field) ? EDGE_WORDS[field] : undefined;
   return w ? w[holder ? 0 : 1] : field;
 }

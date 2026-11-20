@@ -22,7 +22,7 @@ test('finding 4: an unknown edge tier recedes like no tier, not like a suggested
   assert.equal(recede({ focus, opaque: false }, { a: focus, b: other, tier: 'HEURISTIC' }), 1);
 });
 
-test('finding 5: a relations edge with no rel names its field, not the word "undefined"', { todo: T }, () => {
+test('finding 5: a relations edge with no rel names its field, not the word "undefined"', () => {
   assert.equal(edgeWords('relations.x', true, undefined), 'relations.x');
   assert.doesNotMatch(edgeWords('relations.x', false, null), /undefined|null/);
 });
