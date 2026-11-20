@@ -287,6 +287,7 @@ export function ActionButton({
             <button
               type="button"
               className={`btn ${kind === 'danger' ? 'danger' : 'primary'}`}
+              disabled={!!why || busy}
               onClick={() => {
                 dialog.current?.close();
                 void go();

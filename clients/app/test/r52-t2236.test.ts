@@ -56,7 +56,7 @@ test('F1 a read listener that throws leaves the successful read a success and re
 
 // ── F2: the confirm button of ActionButton checks the same guard as the main button ──
 
-test('F2 the confirm dialog button repeats the disabled and connection guard of the main button', { todo: 'F2 ui.tsx:287-296 confirm onClick sends without the why/busy check of the main button' }, () => {
+test('F2 the confirm dialog button repeats the disabled and connection guard of the main button', () => {
   const src = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
   const dialog = src.slice(src.indexOf('<dialog'), src.indexOf('</dialog>'));
   assert.match(dialog, /\b(why|busy)\b/, 'the confirm button must not send while why or busy is set');
