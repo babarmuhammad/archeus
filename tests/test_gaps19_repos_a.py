@@ -104,8 +104,13 @@ def test_index_mismatch_forces_refetch(tmp_path, monkeypatch):
     calls = []
     _fake_fields(monkeypatch, GOOD, calls)
     repos.state(r, refresh=True)
-    with open(os.path.join(r, '.git', 'index'), 'wb') as f:
+    index = os.path.join(r, '.git', 'index')
+    with open(index, 'wb') as f:
         f.write(b'changed index, different size')
+    # NTFS stamps mtime on the system tick (~15 ms): a rewrite in the same tick
+    # keeps the old st_mtime_ns, so the index looks unchanged. Set it explicitly.
+    t = os.stat(index).st_mtime_ns + 2 * 10**9
+    os.utime(index, ns=(t, t))
     repos.state(r, refresh=True)
     assert len(calls) == 2
 
