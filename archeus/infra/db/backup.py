@@ -60,7 +60,7 @@ def backup(source, dest, *, replace=True):
     if not replace and os.path.exists(dest):
         raise FileExistsError(dest)
     stale = dest + '.tmp'                  # debris a killed writer left under the old name
-    if os.path.exists(stale):
+    with contextlib.suppress(OSError):      # debris that cannot be removed must not stop the backup
         os.remove(stale)
     tmp = '%s.%d.%s.tmp' % (dest, os.getpid(), secrets.token_hex(8))
     try:

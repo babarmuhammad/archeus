@@ -129,8 +129,10 @@ def _clean(s):
 
 
 def _without_streams(p):
-    """*p* with each segment's NTFS stream name cut: `src/a.py:x` names `src/a.py`."""
-    return '/'.join(s.split(':', 1)[0] for s in p.split('/'))
+    """*p* with each segment's NTFS stream name cut: `src/a.py:x` names `src/a.py`. A drive
+    letter is not a stream name, so `C:/a` keeps its drive."""
+    return '/'.join(s if re.fullmatch(r'[A-Za-z]:', s) else s.split(':', 1)[0]
+                    for s in p.split('/'))
 
 
 def _regex(pattern, loose, fold):
@@ -238,6 +240,8 @@ def matches(r, action):
             if loose and key == 'path_glob':
                 # a restrictive rule also reads the file a stream names: `.env::$DATA` is `.env`
                 vals = vals + [_without_streams(v) for v in vals]
+            wants = (list(wants) + [_without_streams(w) for w in wants]
+                     if loose and key == 'path_glob' else wants)
             hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
             ok = any(hits) if loose else all(hits)
         if not ok:

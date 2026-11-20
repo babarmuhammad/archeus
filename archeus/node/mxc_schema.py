@@ -38,7 +38,8 @@ def _audit(schema):
                 type(value) not in (int, float)
                 or (type(value) is float and not math.isfinite(value))):
             raise SchemaError('%s must be a finite number' % key)
-        if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and type(value) is not int:
+        if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and (
+                type(value) is not int or value < 0):
             raise SchemaError('%s must be an integer' % key)
         if key in _ANNOTATIONS or key in _PLAIN:
             continue
