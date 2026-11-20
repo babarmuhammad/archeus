@@ -7,8 +7,6 @@ import os
 import re
 import sys
 
-import pytest
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from claude_sessions.gui_html import PAGE
@@ -16,8 +14,6 @@ from claude_sessions.gui_html import PAGE
 _JS = re.sub(r'/\*.*?\*/', '', PAGE[PAGE.index('</style>'):], flags=re.S)
 
 
-@pytest.mark.xfail(strict=True, reason="GUI hookPurge posts /api/hooks/purge with no confirm, "
-                                       "unlike the TUI's confirm before _purge_legacy saves")
 def test_purge_broken_asks_before_it_posts():
     i = _JS.index('async function hookPurge(')
     end = _JS.index('\nasync function hookNew(', i)
