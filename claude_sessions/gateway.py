@@ -446,6 +446,10 @@ def serve_cli(port, pid=''):
     if why:
         _emit('archeus gateway: %s' % why)
         return 1
+    if not prof.get('api_key') and prof.get('gateway_target_api_key'):
+        _emit('archeus gateway: profile %s has a target key but no api_key — refusing to start: '
+              'any local process could spend the target key. Set the profile api_key.' % prof['id'])
+        return 1
     try:
         srv = make_server(port)
     except Exception as e:

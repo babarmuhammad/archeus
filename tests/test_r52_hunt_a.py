@@ -48,7 +48,6 @@ def test_limit_latch_goes_to_the_account_whose_transcript_it_is(tmp_path, monkey
     assert quota._key(str(acct_b)) in quota._window_observed
 
 
-@pytest.mark.xfail(strict=True, reason='guard_hook treats an invalid regex as no match, so the rule never blocks')
 def test_invalid_guard_regex_fails_closed(monkeypatch, capsys):
     import io
     import json

@@ -71,7 +71,6 @@ class _Started(BaseException):
     pass
 
 
-@pytest.mark.xfail(strict=True, reason='F4: a gateway profile with only a target key starts with no local bearer')
 def test_f4_gateway_daemon_refuses_to_start_unauthenticated(monkeypatch):
     from claude_sessions import config as _c
     prof = {'id': 'p1', 'name': 'gw', 'gateway_kind': 'openai', 'api_key': '',

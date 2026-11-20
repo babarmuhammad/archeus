@@ -21,10 +21,10 @@ def _skill(root, name, text):
     return d
 
 
-@pytest.mark.xfail(strict=True, reason='autoMode JSON write drops the $defaults sentinel')
 def test_raw_autoMode_write_keeps_the_defaults_sentinel(tmp_path):
     ok, _msg = ccsettings.write('autoMode', {'soft_deny': ['only mine']}, cfgdir=str(tmp_path))
-    saved = json.loads((tmp_path / 'settings.json').read_text(encoding='utf-8'))
+    path = tmp_path / 'settings.json'
+    saved = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     assert (not ok) or '$defaults' in saved.get('autoMode', {}), (
         'built-in soft_deny rules discarded: autoMode saved without "$defaults"')
 

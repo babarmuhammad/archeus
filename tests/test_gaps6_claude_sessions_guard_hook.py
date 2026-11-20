@@ -6,7 +6,7 @@ only tests healthy pipe/non-ASCII subprocess, not any failure seam below.
 2 :48/:51 test_pipe_failure_still_blocks
 3 :39 test_only_selected_field_is_searched (test_tui_hooks.test_guard_hook_blocks_and_passes uses command only)
 4 :41 test_inline_flags_search_multiline (same closest test has single line)
-5 :42 test_invalid_regex_has_no_block_claim (same closest test has valid regex)
+5 :42 test_invalid_regex_fails_closed_and_names_the_rule (same closest test has valid regex)
 6 :35 test_bad_json_never_searches (same closest test has valid JSON)
 7 :37/:39 test_payload_shapes (same closest test has object tool_input)
 8 :29/:32 test_short_argv_and_exact_default (same closest test supplies message)
@@ -80,11 +80,14 @@ def test_inline_flags_search_multiline(guard):
     assert guard.sys.stderr.getvalue() == 'archeus: blocked by archeus\n'
 
 
-def test_invalid_regex_has_no_block_claim(guard):
+def test_invalid_regex_fails_closed_and_names_the_rule(guard):
     guard.sys.argv[2] = '['
     payload(guard, {'tool_input': {'command': 'danger'}})
-    assert guard.main() == 0
-    assert guard.sys.stderr.getvalue() == guard.sys.stdout.getvalue() == ''
+    assert guard.main() == 2
+    assert guard.sys.stderr.getvalue() == (
+        "archeus: invalid guard pattern '[' in rule 'blocked by archeus'; "
+        'blocking until it is fixed\n')
+    assert guard.sys.stdout.getvalue() == ''
 
 
 def test_bad_json_never_searches(guard, monkeypatch):
