@@ -172,8 +172,8 @@ def _read_text(p):
         return ''
 
 
-def _read_index(d):
-    data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list)
+def _read_index(d, quarantine=True):
+    data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list, quarantine=quarantine)
     return [e for e in data if isinstance(e, dict)]
 
 
@@ -236,7 +236,7 @@ def versions(project_path, proj_folder, key):
         files = _version_files(d, key)
         if not files:
             continue
-        stats = {_as_ts(e.get('ts')): e for e in _read_index(d) if e.get('key') == key}
+        stats = {_as_ts(e.get('ts')): e for e in _read_index(d, quarantine=False) if e.get('key') == key}
         return [{'ts': ts, 'added': stats.get(ts, {}).get('added', 0),
                  'removed': stats.get(ts, {}).get('removed', 0)}
                 for ts, _p in files]
@@ -318,7 +318,7 @@ def load_prev(project_path, proj_folder, key):
 def last_change(project_path, proj_folder, key):
     """Latest index entry for `key`, or None."""
     for d in _candidate_dirs(project_path, proj_folder):
-        for e in reversed(_read_index(d)):
+        for e in reversed(_read_index(d, quarantine=False)):
             if e.get('key') == key:
                 return e
     return None

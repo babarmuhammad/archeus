@@ -130,7 +130,7 @@ def metadata_lines(stats, name, sid, plain=False):
     dur = _fmt_duration(stats.get('first_ts'), stats.get('last_ts'))
     lines = [
         f"{d}Name     :{r} {b}{render.clean(name or stats.get('title') or '(unnamed)')}{r}",
-        f"{d}Session  :{r} {sid}",
+        f"{d}Session  :{r} {render.clean(sid)}",
         f"{d}Model(s) :{r} {render.clean(', '.join(str(m) for m in stats.get('models') or [])) or '?'}",
         f"{d}Branch   :{r} {render.clean(stats.get('branch') or '?')}    {d}CWD:{r} {render.clean(stats.get('cwd') or '?')}",
         f"{d}Activity :{r} {_fmt_ts(stats.get('first_ts'))} → {_fmt_ts(stats.get('last_ts'))}"

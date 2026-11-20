@@ -28,7 +28,6 @@ def _spy_exclusive_opens(monkeypatch, target):
     return seen
 
 
-@pytest.mark.xfail(strict=True, reason="the no-hardlink lock claim is opened without a 0600 mode")
 def test_scan_lock_fallback_claim_is_created_owner_only(monkeypatch, tmp_path):
     p = tmp_path / 'scan.lock'
 
@@ -41,14 +40,12 @@ def test_scan_lock_fallback_claim_is_created_owner_only(monkeypatch, tmp_path):
     assert seen == [(0o600,)]
 
 
-@pytest.mark.xfail(strict=True, reason="a bare-str lock payload reaches the launch pointer unchecked")
 def test_inject_launch_rejects_a_non_string_account_label(tmp_path):
     body = {'account': ['a', "'" + 'b'], 'path': '', 'enc': 'x', 'sid': 's'}
     with pytest.raises(gui_api.BadRequest):
         gui_api.api_inject_launch({}, body)
 
 
-@pytest.mark.xfail(strict=True, reason="a hidden character reported once per reading of a UTF-16 file")
 def test_utf16_hidden_character_is_reported_once(tmp_path):
     # UTF-16LE U+200B (0B 20) is also E2 80 8B read as UTF-8, so both readings hold it
     raw = b'\xff\xfe' + b'\x0b\x20' + b'\xe2\x80\x8b'
@@ -58,7 +55,6 @@ def test_utf16_hidden_character_is_reported_once(tmp_path):
     assert len(hidden) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="a BOM on packed-refs leaks into the first ref's sha")
 def test_packed_refs_with_a_bom_return_a_clean_sha(tmp_path):
     sha = '0123456789abcdef0123456789abcdef01234567'
     root = tmp_path / 'clone'
@@ -94,15 +90,15 @@ def test_failed_restore_leaves_no_staging_dir_behind(monkeypatch, tmp_path):
     assert leftovers == []
 
 
-@pytest.mark.xfail(strict=True, reason="the session id line of the metadata panel is not cleaned")
 def test_metadata_session_id_is_cleaned(tmp_path):
     stats = {'models': [], 'usage_by_model': {}}
     lines = transcript.metadata_lines(stats, 'name', 'abc' + '\x1b' + '[31mZ', plain=True)
     assert not any('\x1b' in line for line in lines)
 
 
-@pytest.mark.xfail(strict=True, reason="a browse read of a corrupt index.json quarantines the file")
 def test_reading_a_corrupt_diff_index_does_not_move_it(tmp_path):
-    (tmp_path / diffview._INDEX).write_text('{not json', encoding='utf-8')
-    assert diffview._read_index(str(tmp_path)) == []
-    assert (tmp_path / diffview._INDEX).exists()
+    snap = tmp_path / diffview._SNAP_SUBDIR
+    snap.mkdir(parents=True)
+    (snap / diffview._INDEX).write_text('{not json', encoding='utf-8')
+    assert diffview.last_change(str(tmp_path), None, 'k') is None
+    assert (snap / diffview._INDEX).exists()

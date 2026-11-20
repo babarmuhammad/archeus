@@ -3334,8 +3334,8 @@ def api_inject_launch(q, body):
     from .paths import encode_component, resolve_dir
 
     # the label goes into the launched session's pointer text: no line breaks in it
-    acct_label = body.get('account', 'default')
-    if isinstance(acct_label, str) and any(ord(c) < 32 for c in acct_label):
+    acct_label = body.get('account') or 'default'
+    if not isinstance(acct_label, str) or any(ord(c) < 32 for c in acct_label):
         raise BadRequest('invalid account')
     raw = body['path']
     path = resolve_dir(raw)         # becomes a subprocess cwd below
@@ -3349,7 +3349,7 @@ def api_inject_launch(q, body):
         # and the launch goes through the harness-aware builder. The pointer is
         # the OPENING MESSAGE rather than a system prompt because that is the
         # one channel pi and Codex both have.
-        acct = body.get('account', 'default')
+        acct = acct_label
         _ctx, title = _write_context_file(path, src_folder, body['sid'], acct)
         pointer = (f"Prior conversation context (from the '{acct}' account, "
                    f"session '{title}') is saved at "
@@ -3385,10 +3385,9 @@ def api_inject_launch(q, body):
     if body.get('resume') and os.path.isfile(jsonl):
         args = [exe, '--resume', jsonl, '--fork-session']
     else:
-        ctx_path, title = _write_context_file(path, src_folder, body['sid'],
-                                              body.get('account', 'default'))
+        ctx_path, title = _write_context_file(path, src_folder, body['sid'], acct_label)
         pointer = (f"Prior conversation context (from the "
-                   f"'{body.get('account', 'default')}' account, session '{title}') "
+                   f"'{acct_label}' account, session '{title}') "
                    f"is saved at {CTX_FILE.replace(os.sep, '/')}. Read it first for "
                    f"background, then continue from where the user picks up.")
         args = [exe, '--append-system-prompt', pointer]

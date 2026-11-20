@@ -571,14 +571,16 @@ def scan_bundle(root, plan):
                              1, ''))
             continue
         n_scanned += 1
+        earlier = set()         # labels an earlier reading already reported for this file
         for text in readings:   # each reading counts its own lines
             old = scan_file(src, text)
-            for sev, label, why, line, excerpt in old:
-                findings.append((sev, src, label, why, line, excerpt))
             seen = {f[1] for f in old}
-            for f in lint(text):
-                if _COVERED.get(f.rule) not in seen:
-                    findings.append((f.severity, src, f.rule, f.reason, f.line, f.match))
+            hits = list(old) + [(f.severity, f.rule, f.reason, f.line, f.match)
+                                for f in lint(text) if _COVERED.get(f.rule) not in seen]
+            for sev, label, why, line, excerpt in hits:
+                if label not in earlier:
+                    findings.append((sev, src, label, why, line, excerpt))
+            earlier |= {h[1] for h in hits}
     findings.sort(key=lambda f: (_SEV_ORDER.get(f[0], 9), f[1], f[4]))
     return findings, {'files': n_files, 'scanned': n_scanned}
 
