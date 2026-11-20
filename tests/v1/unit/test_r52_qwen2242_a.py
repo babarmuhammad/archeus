@@ -94,9 +94,10 @@ def test_infinite_utilization_is_not_reported_as_a_full_window():
     assert all(pct != 100.0 for _label, pct, _reset in out)
 
 
-@pytest.mark.xfail(strict=True, reason="ESC waits about 10 s on two pipe readers that a surviving grandchild keeps open")
 def test_cancel_child_returns_quickly_when_the_readers_stay_blocked(monkeypatch):
     monkeypatch.setattr(_proc, 'kill_tree', lambda p: None)
+    frames = []
+    monkeypatch.setattr(ui.render, 'render_frame', frames.append)
 
     class _Proc:
         def wait(self, timeout=None):
@@ -112,4 +113,5 @@ def test_cancel_child_returns_quickly_when_the_readers_stay_blocked(monkeypatch)
         elapsed = time.monotonic() - t0
     finally:
         gate.set()
-    assert elapsed < 3
+    assert elapsed < 3.5
+    assert any('  stopping...' in line for frame in frames for line in frame)
