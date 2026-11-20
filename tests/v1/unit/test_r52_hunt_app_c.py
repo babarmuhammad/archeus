@@ -1,13 +1,9 @@
-import pytest
-
 from archeus.core.application import executions as X
 from archeus.core.domain import entities
 
 from v1.unit.test_gaps_core_application_executions import _row, _world
 
 
-@pytest.mark.xfail(strict=True, reason="a progress report whose usage holds no usable figure "
-                   "overwrites the stored cumulative usage with an empty dict")
 def test_a_progress_report_with_no_usable_figures_keeps_the_stored_usage():
     db, user, system, k = _world('RUNNING', process_seq=1)
     try:

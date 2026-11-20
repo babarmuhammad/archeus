@@ -420,7 +420,7 @@ def record_progress(tx, *, actor, execution_id, offset, events=0, lines=(), usag
     if e.state == 'STARTING' and events:
         e = _fire(tx, e.id, 'first_output', actor, 'the process wrote output')
     got = {'stream_offset': offset}
-    if usage:
+    if _usage(usage):          # a report with no usable figure keeps the stored usage
         got['usage'] = _usage(usage)
     if pressure is not None:
         got['pressure'] = round(float(pressure), 4)
