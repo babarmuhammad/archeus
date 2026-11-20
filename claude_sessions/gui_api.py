@@ -3556,6 +3556,21 @@ def _job_daemon_profile(body):
     return prof
 
 
+def _whole_count(body, name, default):
+    """A non-negative whole number from a job body. An absent key keeps the
+    default; an explicit 0 stays 0 (`or default` would turn it into the default)."""
+    v = body.get(name)
+    if v in (None, ''):
+        return default
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        raise BadRequest('%s must be a whole number' % name)
+    if n < 0:
+        raise BadRequest('%s must not be negative' % name)
+    return n
+
+
 def api_job_start(q, body):
     kind = body.get('kind', '')
     # plan_make, plan_launch and plan_replan hand `account` to a spawned claude as
@@ -3962,6 +3977,8 @@ def api_job_start(q, body):
         jid = start_job('Starting OmniRoute', _ensure)
     elif kind == 'provider_probe':
         from . import omniroute
+        want = _whole_count(body, 'want', 3)
+        budget = _whole_count(body, 'budget', 45)
 
         def _probe():
             prof = _job_profile(body) or {}
@@ -3983,8 +4000,8 @@ def api_job_start(q, body):
             res = omniroute.probe_models(
                 base, ids, key,
                 timeout=int(body.get('timeout') or 15),
-                want=int(body.get('want') or 3),
-                budget=int(body.get('budget') or 45),
+                want=want,
+                budget=budget,
                 skip={} if full else None)
             omniroute.save_dead(res, clear=full)
             working = [r['id'] for r in res if r['ok']]

@@ -52,7 +52,6 @@ def test_q96_absent_keys_keep_the_defaults(probe_env):
     assert seen[0]['timeout'] == 15
 
 
-@pytest.mark.xfail(strict=True, reason="Q96: explicit budget 0 is read as 45 s, so real billed probes still run")
 def test_q96_explicit_zero_budget_probes_nothing(probe_env, monkeypatch):
     jobs, probed, _seen = probe_env
     monkeypatch.setattr(time, 'time', lambda: 1000.0)   # fixed clock: elapsed is exactly 0
@@ -62,7 +61,6 @@ def test_q96_explicit_zero_budget_probes_nothing(probe_env, monkeypatch):
     assert probed == []
 
 
-@pytest.mark.xfail(strict=True, reason="Q96: explicit want 0 is read as 3, so only three candidates are probed")
 def test_q96_explicit_zero_want_means_all_candidates(probe_env):
     jobs, _probed, seen = probe_env
     gui_api.api_job_start(None, {'kind': 'provider_probe', 'models': _models(5),
@@ -71,7 +69,6 @@ def test_q96_explicit_zero_want_means_all_candidates(probe_env):
     assert seen[0]['want'] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="Q96: a negative budget is accepted instead of refused")
 @pytest.mark.parametrize('name', ['budget', 'want'])
 def test_q96_negative_budget_or_want_is_refused(probe_env, name):
     with pytest.raises(gui_api.BadRequest):
