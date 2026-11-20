@@ -186,7 +186,7 @@ test('F9 two approvals announced in one tick each stay visible for the 30 ms wri
 
 // ── F10: the chipped map evicts by last use, not first insertion ──
 
-const frame = (id: number, ex: string): ChipFrame => ({ id, event: 'execution.hook', data: { subject: { kind: 'execution', id: ex } } });
+const frame = (id: number, ex: string): ChipFrame => ({ id: String(id), event: 'execution.hook', data: { subject: { kind: 'execution', id: ex } } });
 const act = (seq: number): Current => ({ action_class: 'read', label: 'src/a.py', decision: 'allow', seq });
 
 test('F10 an execution chipped again keeps its guard: the eviction drops the least recently chipped one', async () => {

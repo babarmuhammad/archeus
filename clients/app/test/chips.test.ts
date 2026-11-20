@@ -13,7 +13,7 @@ import { Timeline } from '../src/state/timeline.ts';
 import { CHIPS_PER_ROW, CHIP_TTL_ERROR_MS, CHIP_TTL_MS, Chips, QUEUE_MAX, chipText, hookSubject, type ChipFrame, type Current } from '../src/state/chips.ts';
 
 const frame = (id: number | undefined, ex = 'ex_a', event = 'execution.hook'): ChipFrame => ({
-  id,
+  id: id === undefined ? undefined : String(id),
   event,
   data: { subject: { kind: 'execution', id: ex } },
 });
@@ -46,7 +46,7 @@ test('only an execution.hook frame with a seq, about an execution, can chip a ro
   assert.equal(hookSubject(frame(5)), 'ex_a');
   assert.equal(hookSubject(frame(undefined)), null);
   assert.equal(hookSubject(frame(5, 'ex_a', 'execution.progress')), null);
-  assert.equal(hookSubject({ id: 5, event: 'execution.hook', data: { subject: { kind: 'task', id: 't' } } }), null);
+  assert.equal(hookSubject({ id: '5', event: 'execution.hook', data: { subject: { kind: 'task', id: 't' } } }), null);
 });
 
 test('the words say what the agent asked and whether Core let it', () => {

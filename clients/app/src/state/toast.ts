@@ -14,7 +14,7 @@ export const TOAST_AFTER_MS = 10_000;
 export const TOAST_TTL_MS = MOTIONS.toast.ttl_ms ?? 4000;
 
 export interface ToastFrame {
-  id?: number;
+  id?: string;
   event: string;
   data?: unknown;
 }
@@ -83,14 +83,15 @@ export class Toasts {
   private async handle(f: ToastFrame) {
     const x = endedSubject(f);
     // no replay: an end at or below the newest one heard is never toasted
-    if (!x || f.id! <= this.seen) return;
-    this.seen = f.id!;
+    const seq = Number(f.id);
+    if (!x || seq <= this.seen) return;
+    this.seen = seq;
     const e = await this.host.read(x);
     if (!deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
     // the fade is the registered motion; under reduced motion the timeline
     // refuses it and the toast appears and leaves at once
-    const fade = this.timeline.start('toast', 'shell', f.id, this.host.now(), this.host.reduced());
-    this.current = { seq: f.id!, mission: e.mission_id, attempt: e.attempt, title: await this.host.title(e.mission_id), still: !fade };
+    const fade = this.timeline.start('toast', 'shell', seq, this.host.now(), this.host.reduced());
+    this.current = { seq, mission: e.mission_id, attempt: e.attempt, title: await this.host.title(e.mission_id), still: !fade };
     this.listeners.forEach((l) => l());
   }
 

@@ -24,7 +24,7 @@ export function linksOf(links: readonly unknown[]): Ref[] {
 }
 
 /** The message a stream frame says arrived, when it has a seq. */
-export function messageHeard(f: { id?: number; event: string; data?: unknown }): string | null {
+export function messageHeard(f: { id?: string; event: string; data?: unknown }): string | null {
   const s = (f.data as { subject?: { kind?: string; id?: string } } | undefined)?.subject;
   return f.id !== undefined && f.event === 'message.created' && s?.kind === 'message' && s.id ? s.id : null;
 }

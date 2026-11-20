@@ -127,8 +127,8 @@ test('a reconnect resumes after the highest frame id delivered', async () => {
   assert.deepEqual(got, [
     { event: RESYNC },
     { event: OPENED },
-    { event: 'a', id: 3, data: {} },
-    { event: 'b', id: 4, data: {} },
+    { event: 'a', id: '3', data: {} },
+    { event: 'b', id: '4', data: {} },
     { event: LOST },
     { event: UNAUTHENTICATED },
   ]);
@@ -219,7 +219,7 @@ test('cleanup stops the loop; the lead frames are posted and a HELLO is answered
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
   // the leader posts its frames to the other tabs: HELLO on subscribe, then OPENED and x
-  assert.deepEqual(posted, [{ event: 'hello' }, { event: OPENED }, { event: 'x', id: 1, data: {} }]);
+  assert.deepEqual(posted, [{ event: 'hello' }, { event: OPENED }, { event: 'x', id: '1', data: {} }]);
   // another tab says hello while this stream is open: the leader answers OPENED
   const channel = channels[0];
   channel?.onmessage?.({ data: { event: 'hello' } });

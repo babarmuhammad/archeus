@@ -36,7 +36,7 @@ test('a message\'s links are the objects they name, in order, each once; nothing
 });
 
 test('only a message.created frame with a seq, about a message, says a message arrived', () => {
-  const f = (id: number | undefined, event = 'message.created', kind = 'message') => ({ id, event, data: { subject: { kind, id: 'msg_1' } } });
+  const f = (id: number | undefined, event = 'message.created', kind = 'message') => ({ id: id === undefined ? undefined : String(id), event, data: { subject: { kind, id: 'msg_1' } } });
   assert.equal(messageHeard(f(7)), 'msg_1');
   assert.equal(messageHeard(f(undefined)), null);
   assert.equal(messageHeard(f(7, 'mission.updated')), null);
@@ -82,6 +82,6 @@ test('one travel at a time, never twice for one message, never under reduced mot
 
 test('Now handles each message once and draws only for an Archeus message with links', () => {
   const now = readFileSync(new URL('../src/surfaces/Now.tsx', import.meta.url), 'utf8');
-  assert.match(now, /if \(id && !handled\.has\(id\)\) heard\.set\(id, f\.id!\);/);
+  assert.match(now, /if \(id && !handled\.has\(id\)\) heard\.set\(id, Number\(f\.id\)\);/);
   assert.match(now, /const links = m\.author === 'archeus' \? linksOf\(m\.links\) : \[\];/);
 });

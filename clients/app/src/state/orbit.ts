@@ -49,9 +49,9 @@ export class Orbit {
     if (!pulseSubject(f)) return;
     const now = this.host.now();
     if (now - this.last < ORBIT_EVERY_MS) return;
-    if (!this.timeline.start('presence-orbit', 'shell', f.id, now, this.host.reduced())) return;
+    if (!this.timeline.start('presence-orbit', 'shell', f.id === undefined ? undefined : Number(f.id), now, this.host.reduced())) return;
     this.last = now;
-    this.seq = f.id!;
+    this.seq = Number(f.id);
     this.listeners.forEach((l) => l());
   }
 

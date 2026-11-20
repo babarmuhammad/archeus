@@ -13,7 +13,7 @@ import { Loop, framesSlow } from '../src/graph/loop.ts';
 import { fakeHost } from './motion-harness.ts';
 
 const frame = (id: number | undefined, ex = 'ex_a', event = 'execution.progress'): PulseFrame => ({
-  id,
+  id: id === undefined ? undefined : String(id),
   event,
   data: { subject: { kind: 'execution', id: ex } },
 });
@@ -51,8 +51,8 @@ test('only an execution.* frame with a seq, about an execution, can pulse a row'
   assert.equal(pulseSubject(frame(5)), 'ex_a');
   assert.equal(pulseSubject(frame(undefined)), null, 'no seq: nothing to mark as presented');
   assert.equal(pulseSubject(frame(5, 'ex_a', 'mission.state_changed')), null);
-  assert.equal(pulseSubject({ id: 5, event: 'execution.progress', data: { subject: { kind: 'task', id: 't' } } }), null);
-  assert.equal(pulseSubject({ id: 5, event: 'resync' }), null);
+  assert.equal(pulseSubject({ id: '5', event: 'execution.progress', data: { subject: { kind: 'task', id: 't' } } }), null);
+  assert.equal(pulseSubject({ id: '5', event: 'resync' }), null);
 });
 
 test('a frame pulses exactly the row of the mission Core says the execution belongs to', async () => {

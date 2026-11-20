@@ -29,7 +29,7 @@ const heard = new Map<string, number>();
 const handled = new Set<string>();
 store.onFrame((f) => {
   const id = messageHeard(f);
-  if (id && !handled.has(id)) heard.set(id, f.id!);
+  if (id && !handled.has(id)) heard.set(id, Number(f.id));
 });
 
 /** A linked object's row in *scope* (Now's main column, or a mission's Now
