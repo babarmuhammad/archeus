@@ -212,11 +212,18 @@ def apply_decay(mem, settings=None):
         ttl = int(ttl)
     except (TypeError, ValueError, OverflowError):
         ttl = 30
+    if ttl < 0:
+        ttl = 30                # a negative age window would evict every unpinned lesson
     counter = mem.get('session_counter', 0)
+    if not isinstance(counter, int) or isinstance(counter, bool):
+        counter = 0             # graph.json is outside input: no decay rather than a TypeError
     def keep(e):
         if e.get('type') != 'lesson' or e.get('status') == 'pinned':
             return True
-        return counter - e.get('last_used', counter) <= ttl
+        last = e.get('last_used', counter)
+        if not isinstance(last, int) or isinstance(last, bool):
+            return True
+        return counter - last <= ttl
     before = len(mem.get('entities', []))
     mem['entities'] = [e for e in mem.get('entities', []) if keep(e)]
     return before - len(mem['entities'])

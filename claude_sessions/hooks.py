@@ -1076,6 +1076,7 @@ def _is_broken(cmd):
     return False
 
 
+@_edits_settings
 def _purge_legacy(cfgdir=None):
     """Remove hook entries whose commands are known to error (old PowerShell
     blocks / unguarded formatters). Re-add the fixed templates afterwards."""
@@ -1176,13 +1177,15 @@ def _ai_hook(cfgdir=None):
     entry = {'hooks': [{'type': 'command', 'command': command}]}
     if matcher:
         entry['matcher'] = matcher
-    s = _load(cfgdir)
-    if not _holds(s, event, 'hooks'):
-        flash(f"settings.json has a {event} block that is not a list; nothing was written",
-              ok=False, secs=2.4)
-        return
-    s.setdefault('hooks', {}).setdefault(event, []).append(entry)
-    ok = _save(s, cfgdir)
+    # only the read-modify-write holds the lock: the approve pager above must not
+    with _SETTINGS_EDIT:
+        s = _load(cfgdir)
+        if not _holds(s, event, 'hooks'):
+            flash(f"settings.json has a {event} block that is not a list; nothing was written",
+                  ok=False, secs=2.4)
+            return
+        s.setdefault('hooks', {}).setdefault(event, []).append(entry)
+        ok = _save(s, cfgdir)
     flash("Hook added" if ok else "Write failed", ok=ok, secs=1.4)
 
 

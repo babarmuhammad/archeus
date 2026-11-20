@@ -2084,6 +2084,13 @@ def api_memory_toggles(q, body):
     from .config import load_settings, save_settings
     from . import hooks, memhub
     enc = body.get('enc', '')
+    # all three values are parsed before the first write, so a bad one leaves nothing changed
+    budget = None
+    if 'budget' in body:
+        try:
+            budget = int(body['budget'] or 0)
+        except (TypeError, ValueError, OverflowError):
+            raise BadRequest('budget must be a whole number')
     if 'hook' in body:
         try:
             memhub.set_prompt_hook(enc, body['hook'])
@@ -2095,11 +2102,7 @@ def api_memory_toggles(q, body):
                                     _folder(body.get('cfgdir'), enc) if enc else None)
         except ValueError as e:
             raise BadRequest(str(e))
-    if 'budget' in body:
-        try:
-            budget = int(body['budget'] or 0)
-        except TypeError:
-            raise BadRequest('budget must be a whole number')
+    if budget is not None:
         s = load_settings()
         s['memory_budget'] = max(0, min(20000, budget))
         save_settings(s)
@@ -3330,6 +3333,10 @@ def api_inject_launch(q, body):
     from .sessions import load_add_dirs, read_extra_paths
     from .paths import encode_component, resolve_dir
 
+    # the label goes into the launched session's pointer text: no line breaks in it
+    acct_label = body.get('account', 'default')
+    if isinstance(acct_label, str) and any(ord(c) < 32 for c in acct_label):
+        raise BadRequest('invalid account')
     raw = body['path']
     path = resolve_dir(raw)         # becomes a subprocess cwd below
     if not path:
@@ -3537,9 +3544,9 @@ def _job_daemon_profile(body):
 
 def api_job_start(q, body):
     kind = body.get('kind', '')
-    # plan_make and plan_launch hand `account` to a spawned claude as its config
-    # dir, so it gets the same check as `cfgdir`; PARAM_CHECKS only names cfgdir
-    if kind in ('plan_make', 'plan_launch') and body.get('account') not in (None, ''):
+    # plan_make, plan_launch and plan_replan hand `account` to a spawned claude as
+    # its config dir, so it gets the same check as `cfgdir`; PARAM_CHECKS only names cfgdir
+    if kind in ('plan_make', 'plan_launch', 'plan_replan') and body.get('account') not in (None, ''):
         if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
             raise BadRequest('invalid account')
     path = body.get('path', '')

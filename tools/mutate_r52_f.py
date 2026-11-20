@@ -112,7 +112,7 @@ MUTATIONS = [
      [HUNT_I + 'test_disk_gc_string_false_does_not_apply']),
     ('F06', 'a list memory budget is read instead of refused (gui_api.api_memory_toggles)', [(GUI_API,
      "        try:\n            budget = int(body['budget'] or 0)\n"
-     "        except TypeError:\n            raise BadRequest('budget must be a whole number')\n",
+     "        except (TypeError, ValueError, OverflowError):\n            raise BadRequest('budget must be a whole number')\n",
      "        budget = int(body['budget'] or 0)\n")],
      [HUNT_I + 'test_memory_budget_list_is_bad_request']),
     ('F07', 'a non-string repo or module entity is synced (memrules.sync_rules)', [(MEMRULES,
@@ -124,8 +124,8 @@ MUTATIONS = [
      "")],
      [HUNT_B + 'test_summarize_transcript_survives_list_tool_name']),
     ('F09', 'a non-int sessions cap is used as is (ctxaudit.audit_items)', [(CTXAUDIT,
-     "        if not isinstance(cap, int) or isinstance(cap, bool):\n            cap = 10",
-     "        if False:\n            cap = 10")],
+     "        cap = _c.sessions_cap(settings)",
+     "        cap = settings.get('claude_md_sessions_cap', 10)")],
      [HUNT_B + 'test_audit_items_survives_non_int_session_cap']),
     ('F10', 'an absurd retention age overflows the cutoff (diskgc.run)', [(DISKGC,
      "    days = min(max(0, days), MAX_DAYS)",
@@ -221,8 +221,11 @@ MUTATIONS = [
      "cr = span[1]")],
      [CRLF_BLOCK, 'tests/test_claude_md_bytes.py::test_upsert_keeps_the_crlf_ending_after_the_replaced_block']),
     ('F29', 'the encoded mirror graph read before the working graph (conventions._iter_project_graphs)', [(CONVENTIONS,
-     "            d = (_load_graph(store.workfile(ppath, 'memory', 'graph.json')) if ppath else None) \\\n"
-     "                or _load_graph(store.workfile(folder, 'memory', 'graph.json'))",
+     "            work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''\n"
+     "            if work and os.path.exists(work):\n"
+     "                d = _load_graph(work)\n"
+     "            else:\n"
+     "                d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))",
      "            d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))")],
      [T2224B + 'test_pin_convention_does_not_revert_the_live_working_graph']),
     ('F30', 'a non-int lesson TTL passed to decay (lessons.apply_decay)', [(LESSONS,

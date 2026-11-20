@@ -104,8 +104,10 @@ def target_error(url):
     if not isinstance(url, str):
         return 'no gateway target configured'
     try:
-        host = (urllib.parse.urlsplit(url).hostname or '').lower().translate(_FULL_STOPS)
-    except ValueError:
+        host = urllib.parse.urlsplit(url).hostname or ''
+        # IDNA maps fullwidth Latin to ASCII (what the resolver connects to); str.lower() does not
+        host = host.translate(_FULL_STOPS).encode('idna').decode('ascii').lower()
+    except (ValueError, UnicodeError):
         return 'gateway target is not a valid URL'
     if host.endswith('.'):
         host = host[:-1]

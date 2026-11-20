@@ -144,8 +144,8 @@ MUTATIONS = [
      "    timeout = None")],
      [X + 'test_gateway_handler_has_a_client_socket_timeout']),
     ('I19', 'a full-width ideographic or halfwidth full stop is not folded to a dot (gateway.target_error)', [(GATEWAY,
-     "        host = (urllib.parse.urlsplit(url).hostname or '').lower().translate(_FULL_STOPS)",
-     "        host = (urllib.parse.urlsplit(url).hostname or '').lower()")],
+     "        host = host.translate(_FULL_STOPS).encode('idna').decode('ascii').lower()",
+     "        host = host.encode('idna').decode('ascii').lower()")],
      [X + 'test_gateway_target_refuses_full_stop_variants_of_anthropic_hosts']),
     # ── connections.render_html: one pass, so a placeholder name is not rescanned ──
     ('I20', 'the graph page fills its placeholders in sequence, so a node name is rescanned (connections.render_html)', [(CONNECTIONS,

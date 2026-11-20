@@ -76,9 +76,14 @@ def _iter_project_graphs():
             folder = os.path.join(root, enc)
             ppath = paths.get(enc) or _actual(enc, folder)
             # the working copy first, as load_memory reads it: the mirror can be
-            # behind it, and a write of a stale mirror reverts the live graph
-            d = (_load_graph(store.workfile(ppath, 'memory', 'graph.json')) if ppath else None) \
-                or _load_graph(store.workfile(folder, 'memory', 'graph.json'))
+            # behind it, and a write of a stale mirror reverts the live graph. Once
+            # the working copy exists it is the live graph even when it has no
+            # entities, so the mirror is read only for a project with no working copy
+            work = store.workfile(ppath, 'memory', 'graph.json') if ppath else ''
+            if work and os.path.exists(work):
+                d = _load_graph(work)
+            else:
+                d = _load_graph(store.workfile(folder, 'memory', 'graph.json'))
             if d and enc not in seen:
                 seen.add(enc)
                 # the working-dir path matters for WRITES: save_memory mirrors
@@ -251,8 +256,11 @@ def sync_to_global(cfgdir=None):
         except Exception:
             return False   # its text is unknown: not ours to replace
     span = block_span(old, _CONV_START, _CONV_END)
-    if not well_formed(old, _CONV_START, _CONV_END) and (span or _CONV_END in old):
-        return False   # reversed or stray markers: not ours to rewrite
+    if not well_formed(old, _CONV_START, _CONV_END):
+        # a stray start or end marker: appending or splicing would leave the file
+        # unbalanced for every later sync, so refuse, and say why
+        _c.log.warning('conventions: CLAUDE.md has stray CONVENTIONS markers; not rewritten')
+        return False
     if not block_body:
         # nothing to promote — strip any existing block, leave the rest
         if span is None:
