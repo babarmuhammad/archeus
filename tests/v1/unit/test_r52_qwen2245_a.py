@@ -53,7 +53,6 @@ def test_f5_quoted_git_clean_keeps_the_destructive_class(tmp_path):
 
 # ── F8: an unchanged reading without resets_at is a no-op, not a KeyError ──
 
-@pytest.mark.xfail(strict=True, reason="an unchanged usage reading without resets_at raises KeyError on the skip path")
 def test_f8_unchanged_reading_without_resets_at_is_a_no_op(monkeypatch):
     monkeypatch.setattr(RS, 'latest_usage', lambda conn, acc: {
         'windows': {'5h': 12.0}, 'resets_at': {}, 'observed_at': 100.0, 'source': 'usage_api'})
