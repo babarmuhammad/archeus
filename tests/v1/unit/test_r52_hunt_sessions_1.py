@@ -35,8 +35,6 @@ def test_a_fullwidth_equals_sign_does_not_hide_a_password():
     assert S not in redact.redact('password\uff1d' + S)
 
 
-@pytest.mark.xfail(strict=True, reason='redact has no bare pwd name at the start of a string '
-                   'or after a quote, so a pwd key or pwd= value is kept')
 def test_a_pwd_key_is_redacted():
     for text in ('pwd=' + S, '{"pwd": "' + S + '"}'):
         assert S not in redact.redact(text), text

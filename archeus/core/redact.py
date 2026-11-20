@@ -85,6 +85,9 @@ _KEYED = (
 _PARTS += ('[PpTtSsAaCcKk_.\\-](?:%s)' % '|'.join(
     '%s(?<=%s.)%s(?P<v%d>%s)' % (second, first, rest, i, value)
     for i, (first, second, rest, value) in enumerate(_KEYED)),)
+# `pwd` alone is a secret name only as a JSON key or an assignment, and a path value
+# (`PWD=/home/app`, the shell's working directory) is not one
+_PARTS += (_EDGE + r'(?i:pwd)' + _SEP + r'(?![/\\])(?P<v%d>%s)' % (len(_KEYED), _VALUE),)
 SECRET = re.compile('|'.join(_PARTS))
 
 # A short flag is a password only for the command it belongs to (`-p` is a port for
