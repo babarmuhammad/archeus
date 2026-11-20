@@ -28,8 +28,6 @@ def test_by_model_takes_the_public_mapper(db):
     assert {r['account_ref'] for g in got for r in g['by_route']} == {'PUBLIC-ID'}
 
 
-@pytest.mark.xfail(strict=True, reason='planner.describe scrubs world text with the caller hook '
-                   'only, so a generic C:\\Users\\<name> project root is kept')
 def test_the_planner_prompt_scrubs_a_generic_profile_path(monkeypatch):
     project = SimpleNamespace(name='demo', root_paths=[HOME])
     monkeypatch.setattr(planner.rows, 'get', lambda conn, cls, i: SimpleNamespace(entity=project))
@@ -41,8 +39,6 @@ def test_the_planner_prompt_scrubs_a_generic_profile_path(monkeypatch):
     assert 'zqpx' not in '\n'.join(lines) and lines
 
 
-@pytest.mark.xfail(strict=True, reason='brain.describe projects a knowledge text and a project '
-                   'root with the registered homes only, so a generic profile path is kept')
 def test_the_brain_prompt_scrubs_a_generic_profile_path(monkeypatch):
     def get(conn, cls, i):
         if cls is entities.Project:
@@ -57,8 +53,6 @@ def test_the_brain_prompt_scrubs_a_generic_profile_path(monkeypatch):
     assert 'zqpx' not in '\n'.join(lines) and len(lines) == 2
 
 
-@pytest.mark.xfail(strict=True, reason='reviewer.rules scrubs REVIEW.md text with the registered '
-                   'homes only, so a generic profile path is kept')
 def test_the_review_rules_prompt_scrubs_a_generic_profile_path(monkeypatch):
     monkeypatch.setattr(reviewer.rows, 'where', lambda conn, cls, **eq: [])
     m = SimpleNamespace(project_id='P1', integration_base='abc')
@@ -66,8 +60,6 @@ def test_the_review_rules_prompt_scrubs_a_generic_profile_path(monkeypatch):
     assert out and 'zqpx' not in '\n'.join(out)
 
 
-@pytest.mark.xfail(strict=True, reason='reviewer.prompt scrubs the agent claim with the registered '
-                   'homes only, so a generic profile path in the claim is kept')
 def test_the_review_prompt_scrubs_a_generic_profile_path_in_the_claim(monkeypatch):
     task = SimpleNamespace(id='T1', key='t1', title='x', state='DONE', objective='o', acceptance=[])
     ex = SimpleNamespace(summary='ran in ' + HOME, attempt=1)

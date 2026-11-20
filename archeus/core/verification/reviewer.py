@@ -12,7 +12,7 @@ from ...infra.db import rows
 from ..application.commands import active_plan
 from ..domain import entities
 from ..domain.values import Ref
-from ..homes import scrub_text
+from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 
 _S = {'type': 'string', 'maxLength': 2000}
@@ -54,11 +54,11 @@ def rules(conn, m, review_md, homes):
                if r.entity.state == 'CONFIRMED' and r.entity.source_kind == 'review']
     out = []
     if review_md:
-        data = scrub_text(redact(review_md), homes).encode('utf-8')
+        data = scrub_shape(scrub_text(redact(review_md), homes)).encode('utf-8')
         out += ['%s at %s%s:' % (RULES_FILE, (m.integration_base or '')[:12],
                                  ' (truncated)' if len(data) > RULES_BYTES else ''),
                 data[:RULES_BYTES].decode('utf-8', 'ignore')]
-    out += ['- lesson: %s' % scrub_text(redact('%s: %s' % (k.title, k.text)), homes)[:RULE_CHARS]
+    out += ['- lesson: %s' % scrub_shape(scrub_text(redact('%s: %s' % (k.title, k.text)), homes))[:RULE_CHARS]
             for k in lessons[-RULES_LESSONS:]]
     return [RULES_HEADER] + out if out else []
 
@@ -98,11 +98,12 @@ def prompt(conn, m, diff, homes, rules_lines=()):
                     '%s %s' % (c['name'], c['result']) for c in v.checks) or 'no checks'))
             # a finding quotes the agent's own lines: quoted so none reads as Core's
             lines += ['    advisory, read from the diff, QUOTING the change: %s'
-                      % json.dumps(scrub_text(redact(f), homes), ensure_ascii=False)
+                      % json.dumps(scrub_shape(scrub_text(redact(f), homes)), ensure_ascii=False)
                       for c in v.checks for f in c.get('findings', ())[:20]]
         for e in (r.entity for r in rows.where(conn, entities.Execution, task_id=t.id)):
             if e.summary:
-                claim = json.dumps(scrub_text(redact(e.summary), homes)[:500], ensure_ascii=False)
+                claim = json.dumps(scrub_shape(scrub_text(redact(e.summary), homes))[:500],
+                                   ensure_ascii=False)
                 lines.append('    CLAIM by the agent (attempt %d): %s' % (e.attempt, claim))
     mission_vs = [v for v in vs if v.subject == Ref('mission', m.id)
                   and v.revision == m.integration_head]
