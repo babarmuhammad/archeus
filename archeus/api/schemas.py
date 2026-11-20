@@ -1224,9 +1224,9 @@ MISSION_RESOURCES = {'type': 'object', 'properties': {
     'preferred_accounts': _IDS, 'preferred_harnesses': _IDS, 'forbidden_accounts': _IDS,
     'forbidden_harnesses': _IDS,
     'max_cost_band': {'type': 'string', 'nullable': True, 'enum': list(entities.COST_BANDS)},
-    'idempotency_key': KEY},
+    'expected_version': _INT, 'idempotency_key': KEY},
     'required': ['idempotency_key']}
-_S = {'type': 'string', 'nullable': True}
+_S ={'type': 'string', 'nullable': True}
 CREATE_SESSION = {'type': 'object', 'properties': {
     'harness_id': {'type': 'string'}, 'cwd': {'type': 'string'},
     'launch': {'type': 'boolean', 'nullable': True},

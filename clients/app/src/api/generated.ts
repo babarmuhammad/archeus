@@ -1588,6 +1588,7 @@ export interface SetMissionResourcesRequest {
   forbidden_accounts?: string[] | null;
   forbidden_harnesses?: string[] | null;
   max_cost_band?: 'low' | 'medium' | 'high' | null;
+  expected_version?: number | null;
   idempotency_key: string;
 }
 
