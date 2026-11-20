@@ -177,6 +177,7 @@ def set_state(tx, *, actor, automation_id, action, expected_version=None):
         raise ValueError('action is enable, disable or archive')
     row = lifecycle.load(tx, entities.Automation, automation_id)
     to = _ACTIONS[action]
+    lifecycle.check_expected(automation_id, expected_version, row.version)
     if row.entity.state == to:
         return {'id': automation_id, 'state': to, 'version': row.version, 'changed': False}
     trigger = {'ENABLED': 'user_reenables' if row.entity.state == 'SUSPENDED'

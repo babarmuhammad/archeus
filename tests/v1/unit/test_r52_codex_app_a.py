@@ -49,8 +49,6 @@ def rig():
 
 # ── F1a: commands.reprioritise returns before the version check ───────────
 
-@pytest.mark.xfail(strict=True, reason='reprioritise returns on an unchanged priority '
-                   'before check_expected, so a stale expected_version succeeds')
 def test_a_stale_version_with_an_unchanged_priority_is_refused(db):
     actor = who()
     mid = _seed(db, actor)
@@ -64,8 +62,6 @@ def test_a_stale_version_with_an_unchanged_priority_is_refused(db):
 
 # ── F1b: automations.set_state returns before the version check ───────────
 
-@pytest.mark.xfail(strict=True, reason='set_state returns when the state already equals '
-                   'the target, before check_expected, so a stale expected_version succeeds')
 def test_a_stale_version_enabling_an_enabled_automation_is_refused(rig):
     aid = rig.automation()
     rig.do(A.set_state, actor=rig.admin, automation_id=aid, action='disable')
