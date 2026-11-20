@@ -29,7 +29,7 @@ _FILE = re.compile(r'file:(?://([^/]*))?(/.*)?$', re.I)
 _LONG = re.compile(r'[\\/]{2}[?.][\\/](UNC[\\/])?', re.I)
 _MSYS = re.compile(r'/(?:cygdrive/|mnt/)?([A-Za-z])(?:/|$)')
 _DRIVE = re.compile(r'([A-Za-z]):[\\/]')
-_SHAPE = re.compile(r'(?i)(?<![\w.~])(?:[a-z]:[\\/]+users[\\/]+|/home/)[^\\/\s\'"<>,;()\[\]{}]+')
+_SHAPE = re.compile(r'(?i)(?<![\w.~])(?:[a-z]:[\\/]+users[\\/]+|/home/|/users/)[^\\/\s\'"<>,;()\[\]{}]+')
 
 
 def _windows_style(p):

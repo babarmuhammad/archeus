@@ -172,7 +172,7 @@ def test_core_is_the_sole_job_holder(boundary):
     # handles in Core's own process rises by exactly one when it creates a Job.
     def unnamed_jobs():
         return [h for h in boundary.job_handles_of(os.getpid())
-                if h['type'] == 'Job' and not h['name'] and not h['inheritable']]
+                if h['type'] == 'Job' and not h['name'] and h['inheritable'] is False]
     before = len(unnamed_jobs())
     job = boundary.create_job(ids.new_id('execution'))
     boundary._pv20_created['jobs'].append(job)

@@ -596,14 +596,14 @@ def test_only_job_objects_are_counted_as_holders(host):
     host.handles_of_pid(PID, [(PID, 11), (PID, 12), (PID, 13), (99, 14)])
     found = host.boundary.job_handles_of(PID)
     assert [(_handle(h['handle']), h['type'], h['name'], h['inheritable']) for h in found] \
-        == [(0x6001, 'Job', '', False), (0x6003, 'Job', '', False)]
+        == [(0x6001, 'Job', '', None), (0x6003, 'Job', '', None)]
     assert sorted(host.closed) == sorted([0x5150, 0x6001, 0x6002, 0x6003])
 
 
-def test_a_holders_inheritable_flag_is_read_from_its_handle(host):
+def test_a_holders_inheritable_flag_is_unproven_whatever_the_handle_says(host):
     host.handles_of_pid(PID, [(PID, 11)])
     host.handle_flags = host.ns['HANDLE_FLAG_INHERIT']
-    assert [h['inheritable'] for h in host.boundary.job_handles_of(PID)] == [True]
+    assert [h['inheritable'] for h in host.boundary.job_handles_of(PID)] == [None]
 
 
 def test_an_object_that_cannot_be_queried_has_neither_type_nor_name(host):

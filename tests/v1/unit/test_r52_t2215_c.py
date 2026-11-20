@@ -87,10 +87,6 @@ def test_r52_k1_read_decodes_only_executions_that_carry_a_workdir(rig, monkeypat
 # F7: verification/worker.py:493-500,532: the criteria of a mission with no integration
 # branch, unguarded, run their commands in the user's project root.
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F7 verification/worker.py:493-500,532: with integration_base None and no guard, the "
-    "automatic criteria run with cwd = the user's project root and nothing is checked "
-    "before or after; owner decision pending (guard it, or send to a person)"))
 def test_r52_criteria_of_an_unintegrated_mission_never_run_in_the_users_root(rig, monkeypatch):
     ran_in = []
 
@@ -100,4 +96,4 @@ def test_r52_criteria_of_an_unintegrated_mission_never_run_in_the_users_root(rig
     r = rig(mission_state='VERIFYING', success=(AUTO,), base=None, head=None,
             task_state='SUCCEEDED', node=_Node(git_head=_script(REV), run_check=run_check))
     assert r.worker.pass_once() == {'changed': True, 'did': 'verify_mission'}
-    assert ran_in and r.root not in ran_in
+    assert ran_in == []

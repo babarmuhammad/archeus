@@ -512,7 +512,7 @@ class VerifyWorker:
                 self._do(V.note_integration_head, mission_id=m.id, head=disk)
                 return True
         else:
-            ws = root if root and not guarded and self.node.git_head(root) else None
+            ws = None           # no integration branch: nothing recorded to verify in, a person decides
         if guarded:
             ws = None           # A6: every criterion is a person's, and none is run anywhere
         at_head = [v for v in vs if v.revision == m.integration_head]

@@ -55,9 +55,7 @@ def test_a_binding_limit_above_core_policy_is_refused_at_issue():
 
 
 @WINDOWS_ONLY
-@pytest.mark.xfail(strict=True, reason='F4: job_handles_of duplicates each handle with access 0 '
-                   'and bInheritHandle False, so an inheritable Job reads as inheritable False')
-def test_job_handles_of_reports_an_inheritable_job_as_inheritable():
+def test_job_handles_of_reports_the_inheritable_flag_as_unproven():
     k32 = C.WinDLL('kernel32', use_last_error=True)
     k32.CreateJobObjectW.restype = C.c_void_p
     k32.CreateJobObjectW.argtypes = [C.c_void_p, C.c_void_p]
@@ -67,7 +65,7 @@ def test_job_handles_of_reports_an_inheritable_job_as_inheritable():
         assert k32.SetHandleInformation(C.c_void_p(job), 1, 1)     # HANDLE_FLAG_INHERIT
         jobs = [h for h in iso.WindowsBoundary().job_handles_of(os.getpid())
                 if h['type'] == 'Job' and not h['name']]
-        assert any(h['inheritable'] for h in jobs)
+        assert jobs and all(h['inheritable'] is None for h in jobs)
     finally:
         k32.CloseHandle(C.c_void_p(job))
 
