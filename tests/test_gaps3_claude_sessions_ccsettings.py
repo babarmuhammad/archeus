@@ -19,7 +19,7 @@ dict path at :325 and was replaced by its uncovered fault composition:
  1. save failure on set AND clear reports ok=False        ccsettings.py:219, :225
  2. unknown key refused BEFORE any load or save           ccsettings.py:212-213
  3. clearing an unset key is a no-op that never saves     ccsettings.py:178-179, :217-218
- 4. dotted set below a non-dict block replaces only it    ccsettings.py:160-162 (:146-148 read half)
+ 4. dotted set below a non-dict block is refused (Q92)    ccsettings.py:153-163 (:146-148 read half)
  5. allow/deny survive coercion; a refusal never saves    ccsettings.py:161, :220-222
  6. int refuses '4.5'/junk/TypeError; float xfail         ccsettings.py:240-244 (defect :242)
  7. bool coercion: int 1 -> True, 2 refused, 'OFF' False  ccsettings.py:232-239
@@ -143,22 +143,21 @@ def test_clearing_an_unset_key_writes_nothing(acct, monkeypatch):
     assert (acct / 'settings.json').read_text(encoding='utf-8') == seed
 
 
-# ── 4. a corrupt (non-dict) block: read fails closed, set replaces only it ───
+# ── 4. a corrupt (non-dict) block: read fails closed, set refuses and names it ─
 
-def test_setting_below_a_scalar_block_replaces_only_it(acct):
-    """_set_path's `else {}` branch at ccsettings.py:160-162 (a dotted write
-    whose intermediate exists as a non-dict) and _get_path's not-a-dict
-    return at :146-148. test_clientstate.py:325 only ever seeds `permissions`
-    as a dict, so it exercises the dict(nxt) copy half and never the else;
-    replacing the ternary with setdefault() (keep the scalar, crash inside) or
-    with `dict(nxt) if not isinstance(...)` passes every current test."""
+def test_setting_below_a_scalar_block_is_refused_and_names_it(acct):
+    """_set_path's refusal at ccsettings.py:153-163 (a dotted write whose
+    intermediate exists as a non-dict) and _get_path's not-a-dict return at
+    :146-148. Q92 (owner, 20 Nov): the scalar is never replaced, so the write
+    returns False, names the key and leaves the file as it was. Replacing the
+    refusal with the old silent `{}` replacement fails this test."""
     _seed(acct, {'permissions': 'legacy-scalar', 'model': 'opus'})
     # read side first: descending through the scalar must read MISSING, not raise
     assert ccsettings.read(str(acct)) == {'model': 'opus'}
     ok, msg = ccsettings.write('permissions.defaultMode', 'plan', str(acct))
-    assert ok, msg
-    assert _file(acct) == {'permissions': {'defaultMode': 'plan'},
-                           'model': 'opus'}
+    assert not ok
+    assert 'permissions' in msg
+    assert _file(acct) == {'permissions': 'legacy-scalar', 'model': 'opus'}
 
 
 # ── 5. permission siblings across coercion; refusal stops at validation ──────

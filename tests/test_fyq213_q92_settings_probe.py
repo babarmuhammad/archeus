@@ -10,7 +10,6 @@ import pytest
 from claude_sessions import ccsettings
 
 
-@pytest.mark.xfail(strict=True, reason="Q92: _set_path replaces a non-object parent with {} and the write succeeds")
 @pytest.mark.parametrize('legacy', ['legacy-string', ['allow-list']])
 def test_q92_dotted_write_refuses_non_object_parent(tmp_path, legacy):
     path = tmp_path / 'settings.json'

@@ -153,14 +153,23 @@ def _get_path(d, key):
 def _set_path(d, key, value):
     """Write a dotted key IN PLACE, creating intermediate dicts. Every level is
     read-modify-written, so the siblings health.propose_allowlist and denygen
-    put in `permissions` survive."""
+    put in `permissions` survive. An intermediate that holds a non-object is
+    never replaced: nothing is written and that dotted prefix is returned."""
     parts = key.split('.')
+    cur = d
+    for i, part in enumerate(parts[:-1]):
+        if part not in cur:
+            break
+        if not isinstance(cur[part], dict):
+            return '.'.join(parts[:i + 1])
+        cur = cur[part]
     cur = d
     for part in parts[:-1]:
         nxt = cur.get(part)
         cur[part] = dict(nxt) if isinstance(nxt, dict) else {}
         cur = cur[part]
     cur[parts[-1]] = value
+    return None
 
 
 def _del_path(d, key):
@@ -235,7 +244,10 @@ def write(key, value, cfgdir=None):
             return False, ('autoMode %s without "$defaults": the built-in rules would be '
                            'discarded. Add "$defaults" to each list; not saved'
                            % ', '.join(bare))
-    _set_path(s, key, coerced)
+    blocked = _set_path(s, key, coerced)
+    if blocked:
+        return False, ('%s holds a value that is not an object in settings.json; not saved. '
+                       'Fix that key by hand first' % blocked)
     return bool(hooks._save(s, cfgdir)), 'set %s' % key
 
 
