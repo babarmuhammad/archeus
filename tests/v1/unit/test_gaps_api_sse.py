@@ -217,7 +217,7 @@ def test_an_withdrawn_origin_closes_the_stream_within_one_wake(monkeypatch):
     req = _Req(conn=_Conn())
     writer.on_wait = lambda n, w: setattr(req, 'origin_ok', False) if n == 1 else None
     assert st.serve(req, 0) is None
-    assert req.origin_checks == 1                                  # checked once per wake
+    assert req.origin_checks == 2                                  # once before the page read (Q153), once on the wake
     assert req.runs[-1][1]['reason'] == 'origin_lost' and req.runs[-1][1]['opened'] is False
     assert st.count() == 0
 

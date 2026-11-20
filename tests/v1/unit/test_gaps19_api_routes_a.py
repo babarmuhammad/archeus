@@ -9,12 +9,19 @@ three gaps those tests leave open: a refused begin that is not a lockout, an err
 not a GuardFailed, and the order of the revoke's reset and stream close.
 """
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
 
 from archeus.api import routes
 from archeus.api.routes import Refused
+
+
+@pytest.fixture(autouse=True)
+def _pin_verdict(monkeypatch):
+    monkeypatch.setattr('archeus.core.application.authorization.pin_verdict',
+                        lambda conn, actor, proof: True)
 
 
 class StepUp:
@@ -44,7 +51,7 @@ def _req(log, step_up, proven=False):
         log.append(('run', fn, kwargs, kw.get('keyed', True)))
     sse = SimpleNamespace(close_device=lambda device_id: log.append(('close', device_id)))
     return SimpleNamespace(principal={'device_id': 'dvc_u', 'origin': 'paired'},
-                           api=SimpleNamespace(step_up=step_up, sse=sse),
+                           api=SimpleNamespace(step_up=step_up, sse=sse, db=SimpleNamespace(read=lambda: nullcontext(None))),
                            proven=proven, run=run)
 
 
