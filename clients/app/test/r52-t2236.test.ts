@@ -128,7 +128,7 @@ test('F4 an object route whose kind or tab holds a slash parses back to itself',
 
 // ── F6: a non-numeric X-Archeus-Seq is not reported as a seq ──
 
-test('F6 a non-numeric X-Archeus-Seq header is not reported to onSeq', { todo: 'F6 transport.ts:87 passes Number(seq) without a finite check' }, async () => {
+test('F6 a non-numeric X-Archeus-Seq header is not reported to onSeq', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'X-Archeus-Seq': 'garbage' } });
   const seen: unknown[] = [];
