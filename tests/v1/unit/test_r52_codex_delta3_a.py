@@ -36,8 +36,6 @@ def test_git_clean_exclude_operand_keeps_deny_on_env(tmp_path, flag):
         command, acts[0].paths)
 
 
-@pytest.mark.xfail(strict=True, reason="an empty lock file from a claim still being written is "
-                                       "read as stale and removed, so a second worker takes it")
 @pytest.mark.parametrize('hardlinks', [True, False])
 def test_empty_claim_in_progress_is_not_taken_over(monkeypatch, tmp_path, hardlinks):
     proj = str(tmp_path / 'proj')

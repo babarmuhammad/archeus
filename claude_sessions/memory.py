@@ -178,6 +178,8 @@ def save_memory(project_path, proj_folder, m):
 
 SCAN_LOCK = 'scan.lock'
 SCAN_LOCK_STALE_SEC = 900
+#: an empty lock file this young is a claim whose JSON is not written yet, not a stale lock
+SCAN_LOCK_CLAIM_SEC = 5
 #: projects THIS process currently holds a lock for. A single global root meant
 #: two concurrent refreshes (the on-open async one can overlap a scheduler pass)
 #: shared one slot: the second acquirer overwrote it, so one project's progress
@@ -201,9 +203,16 @@ def _pid_alive(pid):
     return proc.pid_alive(pid)
 
 
+def _claim_in_progress(p):
+    """An empty lock file a few seconds old: an O_EXCL claim whose JSON is not written yet."""
+    try:
+        return os.path.getsize(p) == 0 and time.time() - os.path.getmtime(p) < SCAN_LOCK_CLAIM_SEC
+    except OSError:
+        return False
+
+
 def _read_scan_lock(project_path):
     """Live lock dict, or None (missing / unreadable / stale — stale removed)."""
-    import time
     p = _scan_lock_path(project_path)
     if not p or not os.path.isfile(p):
         return None
@@ -212,6 +221,8 @@ def _read_scan_lock(project_path):
             data = json.load(f)
     except Exception:
         data = None
+    if data is None and _claim_in_progress(p):
+        return {}                       # another worker's O_EXCL claim, JSON still unwritten
     stale = True
     if isinstance(data, dict):
         alive = _pid_alive(data.get('pid'))
@@ -325,10 +336,17 @@ def _write_lock_file(p, data, exclusive=False):
             except FileExistsError:
                 raise
             except OSError:
-                # no hardlinks here (FAT/exFAT, some network shares): claim with O_EXCL
+                # no hardlinks here (FAT/exFAT, some network shares): claim with O_EXCL. The
+                # file stays empty until this write, which _read_scan_lock takes as a claim
+                # in progress; a failed write removes it, so no lock is left undescribed
                 fd2 = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                with os.fdopen(fd2, 'w', encoding='utf-8') as f:
-                    json.dump(data, f)
+                try:
+                    os.write(fd2, json.dumps(data).encode('utf-8'))
+                except BaseException:
+                    os.close(fd2)
+                    os.remove(p)
+                    raise
+                os.close(fd2)
         else:
             os.replace(tmp, p)
     finally:
