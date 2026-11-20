@@ -16,9 +16,6 @@ def _api_error(msg_id):
                         'content': [{'type': 'text', 'text': 'api glitch'}]}}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'owner question 335: _fold_claude counts api_errors per block, so a repeated '
-    'block of one response counts twice'))
 def test_repeated_api_error_block_counts_once(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     f = tmp_path / 'api-error-repeat.jsonl'

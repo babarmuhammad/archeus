@@ -9,6 +9,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Historical usage and cost totals for multi-block responses drop.** A Claude response written as
+  several transcript blocks is now counted once for its API error flag as well as for its usage, after
+  the response-id dedupe. Totals from older transcripts fall for such responses; the stats cache is
+  rebuilt on first read.
 - **Names and titles are one line.** Workspace and project names, and mission titles, are refused
   when they contain a control character or a line break. A mission title is at most
   200 characters and a mission objective at most 10,000. Longer values are refused.

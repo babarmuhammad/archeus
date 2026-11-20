@@ -135,7 +135,7 @@ MUTATIONS = [
      "    return mid if obj.get('type') == 'assistant' else ''")],
      [R2 + 'test_r52_hunt_r2_c_a_non_string_response_id_does_not_break_the_count']),
     ('I17', 'the stats cache schema is 2, so a schema-2 cache entry is reused (sessions._STATS_SCHEMA)', [(SESSIONS,
-     "_STATS_SCHEMA = 4",
+     "_STATS_SCHEMA = 5",
      "_STATS_SCHEMA = 2")],
      [R2 + 'test_r52_hunt_r2_d_a_stats_cache_from_an_older_schema_is_not_served']),
     # ── gateway: a stalled client times out; full-stop variants fold to a dot ──
