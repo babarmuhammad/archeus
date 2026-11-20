@@ -138,7 +138,7 @@ def main(argv):
         print('       py tools/set_domain.py --check')
         return 2
     new_host = args[0].strip().lower().rstrip('/')
-    if not re.fullmatch(r'([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z0-9]+(-[a-z0-9]+)*', new_host):
+    if not re.fullmatch(r'([a-z0-9]+(-+[a-z0-9]+)*\.)+[a-z0-9]+(-+[a-z0-9]+)*', new_host):
         print('%r does not look like a bare hostname (no scheme, no path)' % new_host)
         return 2
     if new_host == CURRENT:

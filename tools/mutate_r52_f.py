@@ -83,13 +83,13 @@ MUTATIONS = [
      "    if False:\n")],
      [HUNT_D + 'test_ai_hook_leaves_a_non_object_hooks_block_alone']),
     ('F02', 'a failed skill copy replaces the installed copy (skills.install_skill)', [(SKILLS,
-     "        previous = os.path.join(staged, 'previous')\n"
+     "        previous = os.path.join(staged, name + '.previous')\n"
      "        moved = os.path.isdir(dest)\n"
      "        if moved:\n"
      "            os.replace(dest, previous)\n"
      "        try:\n"
      "            os.replace(os.path.join(staged, name), dest)\n",
-     "        previous = os.path.join(staged, 'previous')\n"
+     "        previous = os.path.join(staged, name + '.previous')\n"
      "        moved = os.path.isdir(dest)\n"
      "        if moved:\n"
      "            os.replace(dest, previous)\n"
@@ -276,7 +276,7 @@ MUTATIONS = [
      "    failed = bool(result[\"main_violations\"] or result[\"agent_violations\"])")],
      [U_T2231A + 'test_f2_turns_without_any_model_id_do_not_pass']),
     ('F41', 'a host label ending in a hyphen accepted by set_domain', [(SET_DOMAIN,
-     "    if not re.fullmatch(r'([a-z0-9]+(-[a-z0-9]+)*\\.)+[a-z0-9]+(-[a-z0-9]+)*', new_host):",
+     "    if not re.fullmatch(r'([a-z0-9]+(-+[a-z0-9]+)*\\.)+[a-z0-9]+(-+[a-z0-9]+)*', new_host):",
      "    if not re.fullmatch(r'[a-z0-9-]+(\\.[a-z0-9-]+)+', new_host):")],
      [U_T2231A + 'test_f8_host_label_with_trailing_hyphen_is_refused']),
     ('F42', 'a run that catches no mutant counted as caught (_mut_migration)', [(MUT_MIG,

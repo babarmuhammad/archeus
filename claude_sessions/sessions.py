@@ -111,7 +111,7 @@ _EMPTY_STATS = {
 #: upgrade. A field being ADDED is caught automatically by the key-set check in
 #: `_disk_cache_hit` (an entry missing it would KeyError at the first indexed
 #: read); this constant is for the case that check cannot see.
-_STATS_SCHEMA = 3
+_STATS_SCHEMA = 4
 
 
 _iso_to_epoch = _t.iso_to_epoch
@@ -206,10 +206,10 @@ def _parse_session(jsonl_path):
     for obj in _t.iter_json(jsonl_path):
         rid = _response_id(obj) if harness == _harnesses.DEFAULT else ''
         if rid:
-            if rid in seen:
-                continue
+            _fold_claude(obj, s, repeat=rid in seen)
             seen.add(rid)
-        fold(obj, s)
+        else:
+            fold(obj, s)
 
     _info_cache[jsonl_path] = (key, s)
     _disk_cache_store(jsonl_path, key, s)
@@ -222,13 +222,17 @@ def _tok(v):
     return max(0, v) if isinstance(v, (int, float)) else 0
 
 
-def _fold_claude(obj, s):
+def _fold_claude(obj, s, repeat=False):
     """One record of a Claude Code transcript into the shared stats dict.
 
     Lifted out of the parser unchanged. Every field name in here is Claude
     Code's — `message.model`, `gitBranch`, `isApiErrorMessage`, the
     `<synthetic>` sentinel — which is exactly why it had to stop being the
     parser's own body: a Codex rollout answers to none of them.
+
+    `repeat` marks a further block of an assistant response already folded:
+    its metadata still counts (the last block can be the latest activity), but
+    the response count and its usage do not.
     """
     if obj.get('type') == 'ai-title' and not s['title']:
         title = obj.get('title') or obj.get('content') or ''
@@ -255,7 +259,7 @@ def _fold_claude(obj, s):
     if not isinstance(msg, dict):
         msg = {}
     role = obj.get('role') or msg.get('role', '')
-    if role in ('user', 'assistant'):
+    if role in ('user', 'assistant') and not repeat:
         s['count'] += 1
     if role == 'user':
         for text in _extract_texts(obj):
@@ -278,7 +282,7 @@ def _fold_claude(obj, s):
             usage = {}
         if model and model not in s['models']:
             s['models'].append(model)
-        if usage and model:
+        if usage and model and not repeat:
             u = s['usage_by_model'].setdefault(
                 model, {'in': 0, 'out': 0, 'cache_read': 0, 'cache_create': 0})
             u['in']           += _tok(usage.get('input_tokens'))
