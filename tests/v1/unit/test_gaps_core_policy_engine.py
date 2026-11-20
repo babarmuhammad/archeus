@@ -346,19 +346,18 @@ def test_a_locked_boundary_holds_beside_another_rule_at_the_same_level():
 # ── the expiry boundary: engine.py:72 ───────────────────────────────────────
 
 def test_expiry_is_inclusive_and_only_the_callers_clock_expires_a_rule():
-    """engine.py:72 — `not (r.get('expires_at') and now and r['expires_at'] <=
-    now)`: `<=`, so the second a temporary rule expires it is gone (`<` leaves
-    it live for the whole of its last second, and a rule the owner revoked by
-    expiry keeps answering); and `and now`, so a context with no clock expires
-    nothing — the engine never reads one itself, which is why every caller that
-    must expire has to pass `now`."""
+    """engine.py:78 — an expiring rule is dropped when `r['expires_at'] <= now`, so
+    the second a temporary rule expires it is gone (`<` leaves it live for the
+    whole of its last second, and a rule the owner revoked by expiry keeps
+    answering); and with no clock an expiring ALLOW is dropped too (fail closed,
+    Q139), so the engine never grants on a rule it cannot check."""
     temp = rule('USER', 'git_push', 'ALLOW', id='temp', expires_at='2026-01-01T00:00:00Z')
     profile = 'profile:standard@%d:USER:git_push' % R.PROFILES_VERSION
     assert ev(act('git_push'), temp, now='2026-01-01T00:00:00Z')['deciding_rule'] == profile
     assert ev(act('git_push'), temp, now='2026-01-01T00:00:01Z')['deciding_rule'] == profile
     assert ev(act('git_push'), temp, now='2025-12-31T23:59:59Z')['deciding_rule'] == 'temp'
-    assert ev(act('git_push'), temp)['deciding_rule'] == 'temp'          # no clock at all
-    assert ev(act('git_push'), temp, now=None)['deciding_rule'] == 'temp'
+    assert ev(act('git_push'), temp)['deciding_rule'] == profile         # no clock at all
+    assert ev(act('git_push'), temp, now=None)['deciding_rule'] == profile
     # a rule with no expiry answers whatever the clock says
     assert ev(act('git_push'), rule('USER', 'git_push', 'ALLOW', id='plain'),
               now='2999-01-01T00:00:00Z')['deciding_rule'] == 'plain'

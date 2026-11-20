@@ -98,10 +98,10 @@ def test_a_rule_is_expired_at_the_instant_it_says_not_one_after():
     assert ev(act('git_push'), ok, now='2026-01-01T00:00:00Z')['decision'] == 'ASK'
 
 
-def test_the_engine_reads_no_clock_so_no_now_means_no_expiry():
+def test_an_expiring_allow_with_no_clock_is_dropped_not_granted():
     old = rule('USER', 'git_push', 'ALLOW', id='exp2', expires_at='2000-01-01T00:00:00Z')
     r = ev(act('git_push'), old)
-    assert r['decision'] == 'ALLOW' and r['deciding_rule'] == 'exp2'
+    assert r['decision'] == 'ASK' and r['deciding_rule'] != 'exp2'
 
 
 # ── the implicit task contract (engine.py:74) ────────────────────────────────
