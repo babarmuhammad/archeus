@@ -134,7 +134,7 @@ class Daemon:
             except FileExistsError:
                 data = self.read_lock()
                 fresh = data and time.time() - _started_at(data) < READY_TIMEOUT
-                if fresh or (data and pid_alive(data.get('pid')) is True):
+                if fresh or (data and pid_alive(data.get('pid')) is True and not _pid_reused(data)):
                     return False        # someone else is on it; go wait
                 if self.read_lock() == data:     # a claim written since our read is not ours
                     self.clear_lock()            # stale claim from a dead run — retry once
@@ -255,7 +255,8 @@ class Daemon:
             self.clear_lock()
             return True, 'no %s recorded' % self.label
         if data.get('claim'):       # the pid is the caller spawning the daemon, never the daemon
-            if time.time() - _started_at(data) < READY_TIMEOUT or pid_alive(pid) is True:
+            if time.time() - _started_at(data) < READY_TIMEOUT or (
+                    pid_alive(pid) is True and not _pid_reused(data)):
                 return False, '%s is still starting' % self.label
             self.clear_lock()
             return True, 'no %s recorded' % self.label
@@ -297,6 +298,17 @@ def pid_alive(pid):
     """True/False, or None when undeterminable (caller decides)."""
     from . import proc
     return proc.pid_alive(pid)
+
+
+def _pid_reused(data):
+    """True when the lock's pid is a live process other than the one that wrote the lock.
+    A lock without a creation time cannot be told apart, so it is not reused."""
+    from . import proc
+    ctime = data.get('ctime')
+    if ctime is None:
+        return False
+    now = proc.process_create_time(data.get('pid'))
+    return now is not None and now != ctime
 
 
 def guard(handler, key, marker_path, label):

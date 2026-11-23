@@ -40,9 +40,6 @@ def _write_claim(d, **fields):
         json.dump(data, f)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/proxy_base.py Daemon.stop: a stale claim whose pid is alive is "
-    "kept as 'still starting' even when that pid is a reused, unrelated process"))
 def test_stop_clears_a_stale_claim_whose_pid_was_reused():
     d = _daemon()
     _write_claim(d, started=0, ctime=REUSED_CTIME)
@@ -50,9 +47,6 @@ def test_stop_clears_a_stale_claim_whose_pid_was_reused():
     assert not os.path.exists(d.lock_path())
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/proxy_base.py Daemon.claim_spawn: a stale claim whose pid is alive "
-    "is never taken over, even when that pid is a reused, unrelated process"))
 def test_claim_spawn_takes_over_a_stale_claim_whose_pid_was_reused():
     d = _daemon()
     _write_claim(d, started=0, ctime=REUSED_CTIME)
