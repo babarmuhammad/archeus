@@ -33,12 +33,14 @@ class Refused(Conflict):
     """A session operation the world does not allow now (409): the reason says why."""
 
 
-def delivery_path(cwd, session_id):
-    """`<cwd>/.archeus/sessions/<id>.md`: the delivery copy of a session's
-    artifact (D15). Per session, never overwritten, never read back, inside the
-    `.archeus/` directory whose `.gitignore` is `*`."""
+def delivery_path(cwd, session_id, artifact_sha):
+    """`<cwd>/.archeus/sessions/<id>-<sha12>.md`: the delivery copy of one brief (D15). Keyed by
+    the artifact's sha, so a later brief for the same session gets its own copy and the agent
+    is not pointed at a stale one. Never overwritten, never read back, inside the `.archeus/`
+    directory whose `.gitignore` is `*`."""
     from claude_sessions import store
-    return os.path.join(store.workdir(cwd), 'sessions', '%s.md' % session_id)
+    return os.path.join(store.workdir(cwd), 'sessions',
+                        '%s-%s.md' % (session_id, artifact_sha[:12]))
 
 
 def opening(session_id, path, what):
@@ -203,7 +205,7 @@ class SessionService:
         try:
             first = None
             if artifact_sha:
-                path = delivery_path(s.cwd, s.id)
+                path = delivery_path(s.cwd, s.id, artifact_sha)
                 if not os.path.exists(path):
                     _deliver(path, artifacts.get(artifact_sha))
                 first = opening(s.id, path, what)
