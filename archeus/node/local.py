@@ -2335,10 +2335,7 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          start_new_session=os.name != 'nt')
     late, err, fed = threading.Event(), bytearray(), []
-
-    def expire():
-        late.set()
-        proc.kill_tree(p)
+    rd, box, started = None, [], []
 
     def drain():
         for chunk in iter(lambda: p.stderr.read(_CHUNK), b''):
@@ -2354,7 +2351,7 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
                     break
                 except BaseException as e:      # producing the stream failed: that is
                     fed.append(e)               # the failure, and nothing is finished
-                    proc.kill_tree(p)
+                    proc.kill_group(p)
                     break
                 try:
                     p.stdin.write(chunk)
@@ -2364,18 +2361,37 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
             _quietly(p.stdin.close)     # EOF for the child, on every path
     # everything after Popen runs under the cleanup below: a helper that fails to
     # start must not leave the child, its pipes or stdin without an owner
-    timer, started = threading.Timer(timeout, expire), []
+    def read():
+        try:
+            for chunk in iter(lambda: p.stdout.read1(_CHUNK), b''):
+                sink.feed(chunk)
+        except BaseException as e:
+            box.append(e)
     try:
-        timer.start()
         for target in (drain, feed) if stdin is not None else (drain,):
             t = threading.Thread(target=target, daemon=True)
             t.start()
             started.append((target, t))
-        for chunk in iter(lambda: p.stdout.read1(_CHUNK), b''):
-            sink.feed(chunk)
-        p.wait()
+        # the read is bounded by the deadline itself: a grandchild holding stdout keeps
+        # it open after the kill, so waiting for EOF alone could block past the timeout
+        rd = threading.Thread(target=read, daemon=True)
+        rd.start()
+        rd.join(timeout)
+        if rd.is_alive():
+            late.set()
+            proc.kill_group(p)
+            rd.join(5)
+        if rd.is_alive():
+            raise StoreError('git %s held its output past its deadline' % argv[-1:])
+        if box:
+            raise box[0]
+        try:
+            p.wait(30)
+        except subprocess.TimeoutExpired:
+            proc.kill_group(p)
+            raise StoreError('git %s could not be reaped' % argv[-1:])
         for _target, t in started:
-            t.join()
+            t.join(5)
         if fed:
             raise fed[0]
         if late.is_set():
@@ -2384,18 +2400,17 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
             raise StoreError('git failed: %s' % bytes(err).decode('utf-8', 'replace').strip())
         sink.end()
     except BaseException:
-        proc.kill_tree(p)
-        _quietly(sink.abort)
+        proc.kill_group(p)
+        if rd is None or not rd.is_alive():     # a live reader still owns the sink
+            _quietly(sink.abort)
         raise
     finally:
-        timer.cancel()
-        p.wait()
-        for _target, t in started:
-            t.join()
+        if rd is None or not rd.is_alive():
+            _quietly(p.stdout.close)
+        if not any(t.is_alive() for _target, t in started if _target is drain):
+            _quietly(p.stderr.close)
         if stdin is not None and feed not in [x for x, _t in started]:
-            _quietly(p.stdin.close)     # no feeder started to close it
-        for pipe in (p.stdout, p.stderr):  # stdin: the feeder's finally
-            _quietly(pipe.close)
+            _quietly(p.stdin.close)     # no feeder started to close it; the feeder's finally otherwise
 
 
 def _quietly(close):
