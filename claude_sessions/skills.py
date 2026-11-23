@@ -498,15 +498,15 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
         agents_dest_dir = os.path.join(_c.resolve_config_dir(cfgdir), 'agents')
         plan, skill_dirs, agent_files = [], [], []
         from . import skillscan
+        # the roots install_project / install_personal write, so the gate shows every file
+        roots = (_harnesses.project_skill_roots(project_path) if project_path
+                 else [root for _n, root in _harnesses.skill_roots()])
         if os.path.isdir(skills_src):
             for name in sorted(os.listdir(skills_src)):
                 d = os.path.join(skills_src, name)
                 if not os.path.isfile(skill_md(d)):
                     continue
                 skill_dirs.append((name, d))
-                dest_root = os.path.join(
-                    project_skills_dir(project_path, cfgdir) if project_path
-                    else personal_dir(cfgdir), name)
                 for base, dirs, files in os.walk(d):
                     # os.walk does not descend a symlinked folder, but the copy does
                     for x in dirs + files:
@@ -516,7 +516,8 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                         full = os.path.join(base, fn)
                         rel = os.path.relpath(full, tmp).replace('\\', '/')
                         sub = os.path.relpath(full, d)
-                        plan.append((rel, os.path.join(dest_root, sub), 'skill'))
+                        for root in roots:
+                            plan.append((rel, os.path.join(root, name, sub), 'skill'))
         if os.path.isdir(agents_src):
             for fn in sorted(os.listdir(agents_src)):
                 if not fn.endswith('.md'):
@@ -532,8 +533,10 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                 agent_files.append(fn)
                 plan.append((f'agents/{fn}', os.path.join(agents_dest_dir, fn), 'agent'))
 
-        if not plan:
+        if not skill_dirs and not agent_files:
             return False, 'No skills/ or agents/ folder found in that repo'
+        if not plan:
+            return False, 'no installed CLI has a skills folder to install into'
         if not skillscan.review_gate(tmp, plan, source=repo_url):
             return False, 'Cancelled — nothing was installed'
 
