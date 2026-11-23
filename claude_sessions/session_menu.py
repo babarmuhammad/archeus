@@ -209,12 +209,24 @@ def _move_session(src_folder, dst_folder, sid):
         moves.append((sid_dir, os.path.join(dst_folder, sid)))
     moves.append((store.transcript_path(src_folder, sid),
                   store.transcript_path(dst_folder, sid)))     # jsonl last
+    taken = [dst for _, dst in moves if os.path.exists(dst)]
+    if taken:
+        # a move onto an existing name nests the source inside it (shutil.move), and the
+        # session would split across two folders: refuse before anything moves
+        return [f"{os.path.basename(taken[0])}: already in {dst_folder}, nothing moved"]
+    done = []
     for src, dst in moves:
         try:
             shutil.move(src, dst)
         except Exception as e:
             errors.append(f"{os.path.basename(src)}: {e}")
+            for back_src, back_dst in reversed(done):
+                try:
+                    shutil.move(back_src, back_dst)
+                except Exception as back:
+                    errors.append(f"{os.path.basename(back_src)}: could not move back: {back}")
             break
+        done.append((dst, src))
     return errors
 
 

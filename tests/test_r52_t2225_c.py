@@ -134,9 +134,6 @@ def test_f11_delete_refusal_leaves_the_transcript_in_place(tmp_path):
     assert (live / 'abc123.jsonl').exists()
 
 
-@pytest.mark.xfail(strict=True, reason='F11: _move_session moves the .name file and the sidecar before the '
-                   'transcript, so a failed transcript move splits the session across two folders '
-                   '(pinned order in test_gaps16_session_menu_a; owner question)')
 def test_f11_failed_transcript_move_leaves_the_session_whole(monkeypatch, tmp_path):
     live, arch = tmp_path / 'live', tmp_path / 'arch'
     _sid_files(live, 'abc123')
@@ -155,9 +152,6 @@ def test_f11_failed_transcript_move_leaves_the_session_whole(monkeypatch, tmp_pa
     assert (live / 'abc123').is_dir()
 
 
-@pytest.mark.xfail(strict=True, reason='F11: when the archive already holds the sidecar directory, '
-                   'shutil.move nests it as archived/sid/sid (pinned in test_gaps16_session_menu_a; '
-                   'owner question)')
 def test_f11_archiving_over_an_existing_sidecar_does_not_nest_it(tmp_path):
     live, arch = tmp_path / 'live', tmp_path / 'arch'
     _sid_files(live, 'abc123')
