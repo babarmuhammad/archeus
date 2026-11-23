@@ -105,9 +105,10 @@ def decode(cls, record):
         raise ValueError('a stored body is nested too deeply to read') from None
     data.update({k: record[k] for k in record.keys()
                  if k in names and not (record[k] is None and k in data)})
-    # a stored text over its cap loads cut to it: the cap is for new writes (Entity.__post_init__)
+    # a stored text over its cap loads cut to it: the cap is for new writes (Entity.__post_init__);
+    # a write-only cap (`_WRITE_CAP`) loads the text whole
     for k, most in cls._MAX_LEN.items():
-        if isinstance(data.get(k), str) and len(data[k]) > most:
+        if k not in cls._WRITE_CAP and isinstance(data.get(k), str) and len(data[k]) > most:
             data[k] = data[k][:most]
     # a pressure stored before the write-side refusal (executions.record_progress) is
     # not a number: read it as unknown and log it, so the row still loads
@@ -116,7 +117,12 @@ def decode(cls, record):
             isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p)):
         log.warning('execution row %s has a non-finite pressure, read as unknown', record['id'])
         data['pressure'] = None
-    return Row(cls.from_dict(data), *(record[m] for m in META))
+    token = entities.STORED.set(True)
+    try:
+        entity = cls.from_dict(data)
+    finally:
+        entities.STORED.reset(token)
+    return Row(entity, *(record[m] for m in META))
 
 
 def get(conn, cls, entity_id):
@@ -126,15 +132,20 @@ def get(conn, cls, entity_id):
     return None if record is None else decode(cls, record)
 
 
-def _select(conn, cls, eq):
+def _select(conn, cls, eq, after_rowid=None):
     name = table(cls)
     unknown = set(eq) - set(columns(conn, name))
     if unknown:
         raise LookupError('%s has no column %s' % (name, sorted(unknown)))
+    clauses = ['%s = ?' % c for c in eq]
+    params = tuple(eq.values())
+    if after_rowid is not None:
+        clauses.append('rowid > ?')
+        params += (after_rowid,)
     sql = 'SELECT * FROM %s' % name
-    if eq:
-        sql += ' WHERE ' + ' AND '.join('%s = ?' % c for c in eq)
-    return conn.execute(sql + ' ORDER BY rowid', tuple(eq.values()))
+    if clauses:
+        sql += ' WHERE ' + ' AND '.join(clauses)
+    return conn.execute(sql + ' ORDER BY rowid', params)
 
 
 def where(conn, cls, **eq):
@@ -142,11 +153,11 @@ def where(conn, cls, **eq):
     return [decode(cls, r) for r in _select(conn, cls, eq)]
 
 
-def listed(conn, cls, **eq):
+def listed(conn, cls, *, after_rowid=None, **eq):
     """`where` for a listing: a row that will not decode is logged by id and skipped.
-    `get` still raises for that row."""
+    `get` still raises for that row. *after_rowid* reads only the rows past it."""
     out = []
-    for r in _select(conn, cls, eq):
+    for r in _select(conn, cls, eq, after_rowid):
         try:
             out.append(decode(cls, r))
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:

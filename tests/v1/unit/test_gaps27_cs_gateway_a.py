@@ -53,6 +53,7 @@ class _Resp:
 
 def _handler(headers=None):
     h = gateway._Handler.__new__(gateway._Handler)
+    h.connection = type('Conn', (), {'settimeout': lambda self, t: None})()
     h.headers = headers or {}
     h.wfile = io.BytesIO()
     h.statuses = []

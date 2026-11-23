@@ -8,6 +8,7 @@ snapshot every rule it read and replay from the snapshot alone.
 """
 
 import copy
+import os
 import re
 
 from ..domain.actions import RULE_CLASSES
@@ -135,6 +136,18 @@ def _without_streams(p):
                     for s in p.split('/'))
 
 
+def _long_name(p):
+    """*p* with each 8.3 short segment (`ENV~1`) spelt as its long name, or None.
+    Windows only, and only for a path that exists: a short name is a file on
+    disk, so anything else has nothing to expand."""
+    if os.name != 'nt' or not os.path.exists(p):
+        return None
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    n = ctypes.windll.kernel32.GetLongPathNameW(p, buf, 32768)
+    return _norm(buf.value) if 0 < n < 32768 else None
+
+
 def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
@@ -238,8 +251,10 @@ def matches(r, action):
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
             if loose and key == 'path_glob':
-                # a restrictive rule also reads the file a stream names: `.env::$DATA` is `.env`
-                vals = vals + [_without_streams(v) for v in vals]
+                # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)
+                # and the long name of an 8.3 short one (`ENV~1` is `.env`)
+                found = [x for x in (_long_name(v) for v in vals) if x]
+                vals = vals + [_without_streams(v) for v in vals + found]
             wants = (list(wants) + [_without_streams(w) for w in wants]
                      if loose and key == 'path_glob' else wants)
             hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]

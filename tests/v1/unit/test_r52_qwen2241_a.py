@@ -228,8 +228,6 @@ def test_f10_unknown_codex_auth_is_not_shown_as_signed_out(monkeypatch):
 
 
 # F11: the stream's socket writes run under the 30 s request deadline
-@pytest.mark.xfail(strict=True, reason="F11: gateway _Handler.timeout = 30 applies to the whole "
-                   "connection, so SSE writes during a stream run under a 30 s deadline")
 def test_f11_stream_writes_not_under_request_deadline(monkeypatch):
     class FakeSock:
         def __init__(self, t):

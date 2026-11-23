@@ -531,9 +531,12 @@ def _read_homes(req, conn):
 
 def list_route_decisions(req):
     with req.api.db.read() as conn:
+        source = _one(req.query, 'source')
+        if _one(req.query, 'latest') == '1':        # a "latest" lookup: strict, one at most
+            one = queries.latest_route_decision(conn, source, homes=_read_homes(req, conn))
+            return 200, {'route_decisions': [] if one is None else [one]}
         return 200, {'route_decisions': queries.route_decisions(
-            conn, _one(req.query, 'source'), _one(req.query, 'purpose'),
-            homes=_read_homes(req, conn))}
+            conn, source, _one(req.query, 'purpose'), homes=_read_homes(req, conn))}
 
 
 def get_route_decision(req):
@@ -1364,7 +1367,7 @@ QUERY = {'/v1/missions': ('state', 'project'), '/v1/events': ('after', 'limit'),
          '/v1/knowledge': ('project', 'state', 'type'), '/v1/search': ('q',),
          '/v1/metrics': ('days',),
          '/v1/usage': ('by',),
-         '/v1/route-decisions': ('source', 'purpose'),
+         '/v1/route-decisions': ('source', 'purpose', 'latest'),
          '/v1/conversations/{id}/messages': ('after',), '/v1/ideas': ('state',),
          '/v1/policy-decisions': ('mission', 'stage'), '/v1/approvals': ('state', 'mission'),
          '/v1/automations/{id}/simulate': ('days',),

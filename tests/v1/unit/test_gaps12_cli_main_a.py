@@ -101,7 +101,8 @@ def test_route_why_uses_the_id_route_or_the_last_listed_decision(core, monkeypat
     core.answers = [{'route_decisions': [{'id': 'rd_a', 'explanation': 'old'},
                                          {'id': 'rd_b', 'explanation': 'latest'}]}]
     assert cli_main.route_why('msn_x') == 0
-    assert core.calls[1][2] == cli_main.endpoints.list_route_decisions(source='msn_x')
+    assert core.calls[1][2] == cli_main.endpoints.list_route_decisions(source='msn_x',
+                                                                       latest=True)
     out = capsys.readouterr().out
     assert 'latest' in out and 'old' not in out
 

@@ -305,7 +305,7 @@ def fresh_call_dir(route_decision_id):
     for d in chain[1:]:
         os.makedirs(d, mode=0o700, exist_ok=True)
         _plain_dir(d)
-    os.mkdir(leaf)                      # fresh only: an existing one is refused
+    os.mkdir(leaf, 0o700)               # fresh only: an existing one is refused
     for d in chain + [leaf]:
         _plain_dir(d)
     if os.listdir(leaf):
