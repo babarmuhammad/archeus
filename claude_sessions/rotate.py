@@ -272,7 +272,9 @@ def offer(path, transcript, sid, why=''):
         if recently_offered(sid):
             return False, 'already offered'
         from . import quota
-        quota.mark_offered(sid)
+        if not quota.mark_offered(sid):
+            _log('could not stamp the offer, so it is not made', why)
+            return False, 'could not stamp the offer'
     name = name_of(to)
     if not hands_off():
         # `ask` cannot open a window, so the whole of it is reaching the user
