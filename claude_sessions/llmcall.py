@@ -275,4 +275,6 @@ def budget_args():
         cap = float(load_settings().get('headless_budget_usd') or 0)
     except Exception:
         return []
-    return ['--max-budget-usd', f'{cap:g}'] if math.isfinite(cap) and cap > 0 else []
+    if not math.isfinite(cap):          # a corrupt cap never raises the ceiling (owner Q120)
+        cap = 1.0
+    return ['--max-budget-usd', f'{cap:g}'] if cap > 0 else []
