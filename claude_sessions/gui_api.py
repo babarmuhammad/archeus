@@ -459,11 +459,11 @@ def _refresh_project(path, folder, auto_cap=6, cfgdir=None):
     return True
 
 
-def _refresh_async(path, folder, auto_cap=6):
+def _refresh_async(path, folder, auto_cap=6, cfgdir=None):
     """Fire _refresh_project on its own daemon thread (used by the on-open
     autoscan so the HTTP request returns immediately)."""
     import threading
-    threading.Thread(target=_refresh_project, args=(path, folder, auto_cap),
+    threading.Thread(target=_refresh_project, args=(path, folder, auto_cap, cfgdir),
                      daemon=True).start()
 
 
@@ -674,7 +674,8 @@ def build_queue(job=None, cap=6):
 
 
 def _auto_projects():
-    """[(path, folder, enc)] for every project opted into auto-memory."""
+    """[(path, folder, enc, cfgdir)] for every project opted into auto-memory.
+    cfgdir is the account whose quota the project's refresh spends."""
     from . import gui, memory
     out = []
     for p in gui.list_projects():
@@ -683,7 +684,7 @@ def _auto_projects():
         if memory.auto_enabled(p['path'], p['encoded']):
             out.append((p['path'],
                         _store.project_folder(p['primary_cfgdir'], p['encoded']),
-                        p['encoded']))
+                        p['encoded'], p['primary_cfgdir']))
     return out
 
 
@@ -699,7 +700,7 @@ def _auto_scan_pass():
     from . import memory
     owed = False
     refreshed = 0
-    for path, folder, _enc in _auto_projects():
+    for path, folder, _enc, cfgdir in _auto_projects():
         try:
             if memory.scan_lock_status(path) is not None:
                 owed = True                               # still running
@@ -714,7 +715,7 @@ def _auto_scan_pass():
                 # opted-in project whether or not there is anything to extract.
                 memory.forget_pass(path, folder)
                 continue
-            _refresh_project(path, folder, auto_cap=6)    # blocking, sequential
+            _refresh_project(path, folder, auto_cap=6, cfgdir=cfgdir)    # blocking, sequential
             refreshed += 1
             if memory.is_stale(path, folder):
                 owed = True                               # capped — more to do
@@ -2588,7 +2589,8 @@ def api_memory_autoscan(q, body):
         on_open = memory.refresh_on_open(path, body.get('enc', ''))
         # only refresh when something changed (or the user forced it)
         if (force or on_open) and memory.is_stale(path, folder):
-            _refresh_async(path, folder, auto_cap=None if force else 6)
+            _refresh_async(path, folder, auto_cap=None if force else 6,
+                           cfgdir=body.get('cfgdir') or None)
             running = True
     except Exception:
         _c.log.exception('gui memory autoscan failed')

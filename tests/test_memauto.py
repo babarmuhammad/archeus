@@ -240,7 +240,7 @@ def test_every_runner_reads_the_same_per_project_flag(tmp_path, monkeypatch):
 
     memhub.set_auto_memory(enc, True)                 # the TUI control
     assert memory.auto_enabled(actual, enc) is True   # …seen by the schedulers
-    assert [p for p, _f, _e in gui_api._auto_projects()] == [actual]
+    assert [p for p, _f, _e, _c in gui_api._auto_projects()] == [actual]
 
     memhub.set_auto_memory(enc, False)
     assert memory.auto_enabled(actual, enc) is False
@@ -288,7 +288,7 @@ def test_the_gui_asks_the_same_question_the_tui_does(tmp_path, monkeypatch):
     actual, enc, folder, _ = sb.add_project('alpha')
     started = []
     monkeypatch.setattr(gui_api, '_refresh_async',
-                        lambda p, f, auto_cap=6: started.append((p, auto_cap)))
+                        lambda p, f, auto_cap=6, cfgdir=None: started.append((p, auto_cap)))
     monkeypatch.setattr(memory, 'is_stale', lambda *a, **k: True)
 
     memhub.set_auto_memory(enc, True)
