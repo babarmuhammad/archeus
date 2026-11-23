@@ -511,6 +511,8 @@ def test_run_with_check_returns_none_on_nonzero_and_on_exceptions(monkeypatch):
 def _fake_popen(seen, out, err, returncode=0):
     """A Popen stand-in: records its argv and keywords, and answers communicate()."""
     class _P:
+        stdout = stderr = None      # proc._close_pipes reads both after communicate()
+
         def __init__(self, argv, **kw):
             seen.update(kw, argv=argv, input=None)
             self.returncode = returncode
