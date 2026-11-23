@@ -265,7 +265,7 @@ test('a read before configure is a no-op, and a later subscribe reads normally',
   assert.equal(store.snapshot(path).data, 'v1');
 });
 
-test('a read nobody shows any more is evicted, not kept until a frame matches it (pv20-fyq59 11)', { todo: 'cache.ts keeps an unsubscribed entry until an invalidation matches its path' }, async () => {
+test('a read nobody shows any more is evicted, not kept until a frame matches it (pv20-fyq59 11)', async () => {
   const { store } = await load();
   const { send } = fakeSend(async () => 'hits');
   store.configure(send);
