@@ -55,9 +55,6 @@ def _patch_clock(monkeypatch, clock):
                                                         sleep=clock.sleep))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/core/engine.py run: a hand-off that never leaves HANDING_OFF is busy for "
-    "the whole total timeout; run raises only at the 1000 s deadline, not at a cap"))
 def test_a_hand_off_that_never_leaves_handing_off_is_stopped_by_a_cap(monkeypatch):
     clock = Clock()
     _patch_clock(monkeypatch, clock)
