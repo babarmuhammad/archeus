@@ -275,7 +275,7 @@ def test_the_per_wake_credential_check_fails_closed(monkeypatch):
             log.queue.append([_ev(9)])                          # and a page arrived with it
     writer.on_wait = on_wait
     assert st.serve(req, 0) is None
-    assert [h for _, h in log.credential_calls] == [req.token_hash] * 3    # once per wake
+    assert [h for _, h in log.credential_calls] == [req.token_hash] * 4    # before each page read: 3 wakes + the pass that saw it
     assert req.writes == [] and len(log.queue) == 1              # that page was never read
     assert req.runs[-1][0] is commands.record_connection
     assert req.runs[-1][1]['reason'] == 'revoked' and st.count() == 0
@@ -352,7 +352,7 @@ def test_a_withdrawn_origin_never_writes_the_pending_page(monkeypatch):
     assert st.serve(req, 0) is None
     assert _ids(req) == [1] and b'id: 2' not in b''.join(req.writes)
     assert len(log.queue) == 1 and log.reads == [(0, 1), (0, MAX)]    # the pending page stayed unread
-    assert req.origin_checks == 1                                      # one check per wake
+    assert req.origin_checks == 2                                      # before each page read: the wake, then the pass that saw it withdrawn
     assert req.runs[-1][1]['reason'] == 'origin_lost' and st.count() == 0
 
 
