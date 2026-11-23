@@ -16,6 +16,9 @@ _FAIL = re.compile(
 _SECTION = re.compile(r'=+ (FAILURES|ERRORS) =+')
 # a passing/progress line: says PASSED/ok/skipped or is just a dots-progress bar
 _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])?\s*$)', re.I)
+# inside a failure section only a per-test result line is noise; a traceback line
+# that happens to say "ok" or "pass" is part of the failure
+_RESULT = re.compile(r'^\s*(PASSED|SKIPPED|xfail)\b|\s(PASSED|SKIPPED|xfail)\s*$', re.I)
 
 
 def main():
@@ -32,10 +35,11 @@ def main():
             in_fail_section = True
         if _FAIL.search(ln):
             kept.append(ln)                          # failures always kept
+        elif in_fail_section:
+            if not _RESULT.search(ln):               # a traceback body; a result line is not
+                kept.append(ln)
         elif _PASS.search(ln):
             continue                                 # drop pass/progress noise anywhere
-        elif in_fail_section:
-            kept.append(ln)                          # traceback body inside the section
     kept = kept[:MAX_LINES]
     tail = lines[-TAIL_KEEP:] if len(lines) > TAIL_KEEP else lines
     suppressed = len(lines) - len(kept) - len(tail)

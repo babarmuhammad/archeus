@@ -132,11 +132,12 @@ def test_empty_body_removes_only_owned_block(monkeypatch, tmp_path):
     assert out.count('PRE PROSE') == 1 and out.count('POST PROSE') == 1
 
 
-def test_missing_owned_block_appends_without_erasing_manual_text(monkeypatch, tmp_path):
+def test_unterminated_start_marker_is_refused_and_kept(monkeypatch, tmp_path):
     old = 'MANUAL A\n' + START + '\nunterminated tail\n'
-    target, _writes = _arrange(monkeypatch, tmp_path, old=old, body='- rule')
+    target, writes = _arrange(monkeypatch, tmp_path, old=old, body='- rule')
     assert conventions.sync_to_global() is False
     assert _read(target) == old
+    assert writes == []
 
 
 def test_duplicate_owned_blocks_keep_surrounding_prose(monkeypatch, tmp_path):

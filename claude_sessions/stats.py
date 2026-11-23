@@ -93,6 +93,10 @@ def _cost_table():
 #: Process-lifetime, because what it reads is a file npm wrote at install time.
 #: Registered in tests/conftest's cache-leak fixture with the other three.
 _HARNESS_RATES = {}
+#: "the catalogue was read" lives IN the dict, under a key no model id can be, so
+#: a clear() of the dict (conftest, test_pi) also forgets the read; an empty
+#: catalogue is then remembered instead of walked again on every call
+_READ = ('catalogue-read',)
 
 
 def _harness_rates():
@@ -109,7 +113,7 @@ def _harness_rates():
     guess. `_GUESS_RATES` deliberately does not apply — an opus-tier guess on a
     gpt-5.6-luna session would be wrong by a factor of fifty.
     """
-    if _HARNESS_RATES:
+    if _READ in _HARNESS_RATES:
         return _HARNESS_RATES
     from . import harnesses as _h
     for hid in _h.ids():
@@ -134,6 +138,7 @@ def _harness_rates():
             # first and Codex the second, for models that are often the same
             for key in (r['id'], r['id'].split('/', 1)[-1]):
                 _HARNESS_RATES.setdefault(key, rates)
+    _HARNESS_RATES[_READ] = True
     return _HARNESS_RATES
 
 

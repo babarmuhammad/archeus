@@ -32,8 +32,6 @@ def _scripted(monkeypatch, events):
 
 # ── F7: harness rates ──────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason='F7: _harness_rates tests `if _HARNESS_RATES:`, so an empty '
-                   'catalogue is never remembered and the disk walk runs again on every call')
 def test_f7_an_empty_harness_catalogue_is_read_once(monkeypatch):
     calls = []
 

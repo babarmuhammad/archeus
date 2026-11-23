@@ -126,12 +126,6 @@ def test_block_force_push_blocks_combined_short_flags(guard):
 
 # ── strict xfails: test-output filter and rewrite ────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason=(
-    'testfilter_filter.py:35-38 the pass pattern is checked before the in-section rule, so a '
-    'traceback body line that mentions ok or pass is dropped from the failure section. Not a '
-    'fixture mistake, but a conflicting pin: tests/test_tui_hooks.py:254 '
-    '(test_testfilter_filter_keeps_failures_drops_passes) requires PASSED lines after a FAILURES '
-    'section to be dropped, so the in-section-first fix breaks it'))
 def test_failure_section_body_line_with_a_pass_word_is_kept(monkeypatch, capsys):
     body = ['=================================== FAILURES ===================================',
             '___________________________________ test_resp ___________________________________',
