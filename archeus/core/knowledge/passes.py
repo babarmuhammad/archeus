@@ -27,6 +27,7 @@ from ..application import calls as C
 from ..application import commands
 from ..application import knowledge as K
 from ..application import resources
+from ..context.notes import read_notes
 from ..domain import entities
 from ..homes import scrub_text
 from ..redact import redact
@@ -269,7 +270,7 @@ class Passes:
         if m.project_id is not None:
             pkg_id = self._do(commands.record_context_package, subject_kind='project',
                               subject_id=m.project_id, query=m.name)['id']
-        notes = artifacts.get(m.notes_artifact_id).decode('utf-8', 'replace')
+        notes = read_notes(m.notes_artifact_id, m.id)
         homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
         c = self.calls.run(purpose='knowledge_extraction',
                            source={'kind': 'meeting', 'id': m.id},
