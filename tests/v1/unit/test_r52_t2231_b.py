@@ -48,9 +48,6 @@ def test_f9_check_ignores_a_binary_asset_beside_a_skill(plugin_trees):
 
 # ── finding 10: gen_metrics rewrites README with text-mode I/O ──
 
-@pytest.mark.xfail(strict=True, reason='F10: write_badge reads README through text mode with errors=ignore '
-                   'and writes LF, so CRLF endings and invalid bytes do not survive '
-                   '(pinned by test_gaps16_tools_gen_metrics_b; owner question)')
 def test_f10_badge_rewrite_keeps_crlf_and_every_byte(monkeypatch, tmp_path):
     readme = tmp_path / 'README.md'
     original = b'# T\r\n\r\n[![tests](https://img.shields.io/badge/tests-100-green)](x)\r\n\xff end\r\n'
