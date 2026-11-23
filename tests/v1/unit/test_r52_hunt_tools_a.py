@@ -54,4 +54,4 @@ def test_unrunnable_claude_cli_exits_2_not_1(tmp_path, monkeypatch):
     def unrunnable(*args, **kwargs):
         raise OSError('exec format error')
     monkeypatch.setattr(mod.subprocess, 'run', unrunnable)
-    assert mod.main([]) == 2
+    assert mod.main(['--home', str(tmp_path)]) == 2

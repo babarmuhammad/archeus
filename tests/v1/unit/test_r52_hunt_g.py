@@ -80,12 +80,10 @@ def test_default_run_does_not_touch_the_account_home(monkeypatch, tmp_path):
     monkeypatch.setattr(mod, '_init', lambda *a, **k: None)
     monkeypatch.setattr(mod.subprocess, 'run',
                         lambda *a, **k: types.SimpleNamespace(stdout='2.1.0 (Claude Code)\n'))
-    mod.check(exe='claude')
+    mod.check(str(tmp_path), exe='claude')
     assert not called, 'default check resolved an account config dir: %r' % called
 
 
-@pytest.mark.xfail(strict=True, reason='make_og_card.draw_card swallows a failed mark and still '
-                   'overwrites the committed card PNGs without the logo, exit 0')
 def test_card_without_mark_does_not_overwrite_committed_png(monkeypatch, tmp_path):
     pytest.importorskip('PIL')
     mod = _load('make_og_card')
@@ -100,8 +98,6 @@ def test_card_without_mark_does_not_overwrite_committed_png(monkeypatch, tmp_pat
     assert out.read_bytes() == b'committed'
 
 
-@pytest.mark.xfail(strict=True, reason='make_gifs writes graph.gif into docs/, which the module '
-                   'docstring says must not happen (docs/ ships on every deploy)')
 def test_default_output_is_outside_docs(tmp_path):
     mod = _load('make_gifs')
     assert Path(mod.OUT_DIR).resolve() != (ROOT / 'docs').resolve(), mod.OUT_DIR

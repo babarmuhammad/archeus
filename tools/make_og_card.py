@@ -135,23 +135,22 @@ def draw_card():
     # Sized from the measured text, not from a chosen number: a fixed width goes
     # wrong the moment a tagline line gets longer, which is how an earlier
     # version landed the mark on top of the text.
-    try:
-        right = max(max(d.textbbox((x, 0), t, font=mid)[2] for t in tag_lines),
-                    max(d.textbbox((x + 30, 0), b, font=small)[2] for b in BULLETS))
-        margin = 44
-        avail_w = W - right - 2 * margin
-        avail_h = H - 2 * margin
-        if avail_w >= 200:                      # below that it reads as a smudge
-            mark = Image.open(MARK_SRC).convert('RGBA')
-            k = min(avail_w / mark.width, avail_h / mark.height)
-            mark = mark.resize((round(mark.width * k), round(mark.height * k)),
-                               Image.LANCZOS)
-            img.alpha_composite(mark, (W - mark.width - margin,
-                                       (H - mark.height) // 2))
-        else:
-            print('mark skipped: only %dpx of clear space' % avail_w)
-    except Exception as e:                      # Pillow missing, or no source
-        print('mark skipped:', e)
+    # a logo that cannot load is not caught: the run stops before the save, so the
+    # committed card is never replaced by one without the mark (Q273)
+    right = max(max(d.textbbox((x, 0), t, font=mid)[2] for t in tag_lines),
+                max(d.textbbox((x + 30, 0), b, font=small)[2] for b in BULLETS))
+    margin = 44
+    avail_w = W - right - 2 * margin
+    avail_h = H - 2 * margin
+    if avail_w >= 200:                      # below that it reads as a smudge
+        mark = Image.open(MARK_SRC).convert('RGBA')
+        k = min(avail_w / mark.width, avail_h / mark.height)
+        mark = mark.resize((round(mark.width * k), round(mark.height * k)),
+                           Image.LANCZOS)
+        img.alpha_composite(mark, (W - mark.width - margin,
+                                   (H - mark.height) // 2))
+    else:
+        print('mark skipped: only %dpx of clear space' % avail_w)
 
     flat = img.convert('RGB')
     for out in OUTS:
