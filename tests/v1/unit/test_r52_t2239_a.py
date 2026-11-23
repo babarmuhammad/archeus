@@ -56,8 +56,6 @@ def test_a_future_dated_event_does_not_pin_older_events(tmp_path):
         d.close()
 
 
-@pytest.mark.xfail(strict=True, reason="writer.py:167 insert_token never sets Tx.mutated, so a "
-                   "command whose only effect is a token commits with no event")
 def test_a_command_that_only_mints_a_token_is_refused(tmp_path):
     d = _open(tmp_path)
     try:
