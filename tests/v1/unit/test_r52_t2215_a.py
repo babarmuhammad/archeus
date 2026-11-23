@@ -47,11 +47,6 @@ def test_one_unreadable_task_workspace_does_not_escape_the_pass(rig):
     r.worker.pass_once()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="owner decision: evidence.py:36 falls back to the project's first repository "
-           "when none sits at root, so another repository's commands decide the verdict; "
-           "pinned by test_gaps_core_verification_evidence.py:190-194")
 def test_a_root_with_no_repository_of_its_own_gets_no_commands(db, tmp_path):
     proj = ids.new_id('project')
     root = str(tmp_path / 'myapp')
