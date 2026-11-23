@@ -29,8 +29,8 @@ test('a session lineage is typed as the ids Core sends (F2)', () => {
   assert.match(control, /lineage\?: string\[\]/);
 });
 
-test('an account policy draft is not reset by every re-read (F10)', {
-  todo: 'owner question: an open policy draft is discarded when the account version moves',
-}, () => {
-  assert.doesNotMatch(block(control, 'function PolicyForm('), /useEffect\(\(\) => \{\s*setD\(start\(\)\);/);
+test('an account policy draft is not reset by every re-read (F10)', () => {
+  const form = block(control, 'function PolicyForm(');
+  assert.doesNotMatch(form, /useEffect\(\(\) => \{\s*setD\(start\(\)\);/);
+  assert.match(form, /the policy changed underneath you, reload\?/);
 });
