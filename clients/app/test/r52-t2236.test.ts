@@ -72,7 +72,7 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-test('F3 a non-numeric SSE id is not sent back as Last-Event-ID on reconnect', { todo: 'F3 stream.ts:43 Number(v) gives NaN and stream.ts:75 sends it; pinned by stream-parse-gaps.test.ts:119' }, async () => {
+test('F3 a non-numeric SSE id is not sent back as Last-Event-ID on reconnect', async () => {
   const enc = new TextEncoder();
   const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const savedChannel = g.BroadcastChannel;
