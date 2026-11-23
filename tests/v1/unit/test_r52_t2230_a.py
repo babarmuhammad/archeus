@@ -29,8 +29,6 @@ def boundary(tmp_path):
                        schema_validator=None, process_reader=None)
 
 
-@pytest.mark.xfail(strict=True, reason='F1: granted_to answers True for a sid never reserved; '
-                   'pinned True by test_mxc_boundary.py:492 and test_gaps21 (owner question)')
 def test_f1_a_path_is_not_granted_to_a_principal_that_was_never_reserved(tmp_path):
     b = boundary(tmp_path)
     sid = b.create_profile(EXEC)['sid']

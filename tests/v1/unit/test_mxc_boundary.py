@@ -489,7 +489,7 @@ def test_a_granted_path_inside_core_state_reaches_nothing_of_it(tmp_path, sdk, g
     assert h.boundary.granted_to(os.path.dirname(req.workspace), identity['sid']) is False
     assert h.boundary.granted_to(os.path.join(req.workspace, 'a', 'b'),
                                  identity['sid']) is True
-    assert h.boundary.granted_to(req.workspace, 'psec:never-reserved') is True
+    assert h.boundary.granted_to(req.workspace, 'psec:never-reserved') is False
 
 
 def test_the_job_condition_reads_the_existing_job_code(tmp_path, sdk, gate):
