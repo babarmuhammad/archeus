@@ -1071,7 +1071,7 @@ MUTATIONS = [
      "")],
      [R9D + 'test_rejecting_a_result_asks_first']),
     ('N259', 'a failed attempt shows its raw end', [(PRESENT,
-     "      return `it ended with an error: ${FAILED[s(x.failure)] ?? 'the process exited with an error'}`;",
+     "      return `it ended with an error: ${own(FAILED, s(x.failure)) ?? 'the process exited with an error'}`;",
      "      return `exit ${String(x.exit_reason)} ${String((x as { exit_code?: unknown }).exit_code)}${FAILED.x ?? ''}`;")],
      [PRESENT_TS, R9D + 'test_a_failed_attempt_says_why_and_keeps_its_codes_in_details']),
     ('N260', 'the exit code is not in Details', [(MISSION,

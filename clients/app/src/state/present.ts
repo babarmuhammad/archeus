@@ -3,9 +3,8 @@
 // action is allowed, where work runs or whether it is done — those are the
 // rows' (P9–P15). Pure: the node tests and the mutation suite run it directly.
 import { CLASSES, ID_KINDS, LABELS, PRESENTATION, TRIGGERS } from './presentation.ts';
+import { own } from './own.ts';
 
-// Server names index these tables: an inherited name (`constructor`) is unknown, not a built-in.
-const own = <T>(t: Record<string, T>, k: string): T | undefined => (Object.hasOwn(t, k) ? t[k] : undefined);
 const entry = <T>(t: Record<string, Record<string, T>>, machine: string, state: string): T | undefined => {
   const row = own(t, machine);
   return row ? own(row, state) : undefined;
@@ -49,7 +48,7 @@ export function endReason(x: { state: string; exit_reason?: unknown; stop_reason
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   switch (s(x.exit_reason)) {
     case 'killed':
-      return STOPPED[s(x.stop_reason)] ?? 'stopped';
+      return own(STOPPED, s(x.stop_reason)) ?? 'stopped';
     case 'lost':
       return 'Archeus lost its process';
     case 'rejected':
@@ -57,7 +56,7 @@ export function endReason(x: { state: string; exit_reason?: unknown; stop_reason
     case 'abandoned':
       return 'it never started';
     default:
-      return `it ended with an error: ${FAILED[s(x.failure)] ?? 'the process exited with an error'}`;
+      return `it ended with an error: ${own(FAILED, s(x.failure)) ?? 'the process exited with an error'}`;
   }
 }
 
