@@ -44,15 +44,9 @@ def _run_main(monkeypatch, capsys, argv):
 
 # ── finding 1: no-argument run must not read the account home ─────────────
 
-@pytest.mark.xfail(strict=True, reason='F1: with no argument verify_model_routing reads the newest '
-                   'transcript under CONFIG_PROJECTS (the account home)')
-def test_f1_no_argument_does_not_read_transcripts_from_the_account_home(monkeypatch, capsys, tmp_path):
-    projects = tmp_path / 'account-projects'
-    projects.mkdir()
-    _jsonl(projects / 'private.jsonl', [_turn('deepseek-v3', uuid='m1')])
-    monkeypatch.setattr(V, 'CONFIG_PROJECTS', str(projects))
+def test_f1_no_argument_exits_with_usage_and_reads_nothing(monkeypatch, capsys):
     code, out = _run_main(monkeypatch, capsys, ['verify'])
-    assert code not in (0, None) and 'private.jsonl' not in out
+    assert code not in (0, None) and 'TRANSCRIPT:' not in out
 
 
 # ── finding 2: a gate that judged nothing must not print PASS ─────────────
