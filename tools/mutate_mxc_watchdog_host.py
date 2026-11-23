@@ -184,7 +184,7 @@ MUTATIONS = [
      "                and self.dog.report()['recorded'] == [message['execution_id']]):",
      '                ):')], [SHARED]),
     ('WH35', 'a damaged channel is swallowed and the watch goes on', [(HOST,
-     "            self.fault = 'channel read failed: %s' % type(err).__name__", '            pass')],
+     "            self.channel_fault = 'channel read failed: %s' % type(err).__name__", '            pass')],
      [CHANNEL_FAULT]),
     ('WH36', 'the watchdog reads a damaged channel as quiet', [(HOST,
      '            raise ValueError(self.fault)', '            pass')], [CHANNEL_FAULT]),

@@ -19,7 +19,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from . import authorization as A
 from . import calls as C
-from . import lifecycle
+from . import lifecycle, world
 from .queries import view
 
 #: a relation's endpoints that a model may name (the rest are Core's)
@@ -100,6 +100,7 @@ def confirm(tx, *, actor, knowledge_item_id, reason='confirmed by the user',
     krow, e = lifecycle.fire(tx, entities.KnowledgeItem, knowledge_item_id, 'confirm',
                              actor=actor, reason=reason, expected_version=expected_version)
     moved = [e]
+    _constraints_moved(tx, actor, row.entity, 'constraint %s confirmed' % knowledge_item_id)
     if old is not None:
         trigger, why = (('superseded', 'superseded by %s' % knowledge_item_id)
                         if was == 'CONFIRMED' else
@@ -108,6 +109,8 @@ def confirm(tx, *, actor, knowledge_item_id, reason='confirmed by the user',
                                 reason=why, fields={'valid_until': tx.now,
                                                     'superseded_by_id': knowledge_item_id})
         moved.append(e2)
+        if was == 'CONFIRMED':
+            _constraints_moved(tx, actor, _load(tx, old).entity, 'constraint %s ended' % old)
     return {'knowledge_item': view(krow), 'changed': True,
             'superseded': old if was == 'CONFIRMED' else None,
             'replaced': old if was == 'CANDIDATE' else None, 'seq': moved[-1].seq}
@@ -120,10 +123,19 @@ def reject(tx, *, actor, knowledge_item_id, reason='rejected by the user',
     return {'knowledge_item': view(krow), 'changed': True, 'seq': e.seq}
 
 
+def _constraints_moved(tx, actor, item, reason):
+    """A constraint (ARCHITECTURE item) entering or leaving the active set moves the
+    project's assessed repositories to STALE, as declare_constraint does."""
+    if item.type == 'ARCHITECTURE':
+        world.constraints_moved(tx, actor=actor, project_id=item.project_id, reason=reason)
+
+
 def retract(tx, *, actor, knowledge_item_id, reason='retracted by the user',
             expected_version=None):
+    item = _load(tx, knowledge_item_id).entity
     krow, e = lifecycle.fire(tx, entities.KnowledgeItem, knowledge_item_id, 'retract',
                              actor=actor, reason=reason, expected_version=expected_version)
+    _constraints_moved(tx, actor, item, 'constraint %s retracted' % knowledge_item_id)
     return {'knowledge_item': view(krow), 'changed': True, 'seq': e.seq}
 
 
@@ -189,6 +201,8 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
         if trigger:
             lifecycle.fire(tx, entities.KnowledgeItem, e.id, trigger, actor=actor,
                            reason='forgotten (%s)' % mode)
+            if trigger == 'retract':
+                _constraints_moved(tx, actor, e, 'constraint %s forgotten' % e.id)
         if purge:
             tx.update(entities.KnowledgeItem, e.id,
                       {'title': '[purged]', 'text': '', 'anchors': (), 'constraint': None,
@@ -204,6 +218,17 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
 
 # ── feedback (domain-model §7.8) ───────────────────────────────────────────
 
+def feedback_scope(tx, subject):
+    """The (workspace, project) that feedback on *subject* and its promotion land in."""
+    if subject.kind == 'mission':
+        m = lifecycle.load(tx, entities.Mission, subject.id).entity
+        return m.workspace_id, m.project_id
+    if subject.kind == 'knowledge_item':
+        k = _load(tx, subject.id).entity
+        return k.workspace_id, k.project_id
+    return ids.GLOBAL_WORKSPACE, None
+
+
 def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     """Feedback is history. With `promote` it is also the explicit step that
     proposes a PREFERENCE or LESSON: a CANDIDATE (§3: feedback never
@@ -214,14 +239,8 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     subject = Ref.from_wire(subject)
     if subject.kind not in FEEDBACK_SUBJECTS:
         raise ValueError('feedback is about one of %s' % (FEEDBACK_SUBJECTS,))
-    workspace, project = ids.GLOBAL_WORKSPACE, None
-    if subject.kind == 'mission':
-        m = lifecycle.load(tx, entities.Mission, subject.id).entity
-        workspace, project = m.workspace_id, m.project_id
-    elif subject.kind == 'knowledge_item':
-        k = _load(tx, subject.id).entity
-        workspace, project = k.workspace_id, k.project_id
-    fb = entities.Feedback(id=ids.new_id('feedback'), subject=subject, signal=signal,
+    workspace, project = feedback_scope(tx, subject)
+    fb =entities.Feedback(id=ids.new_id('feedback'), subject=subject, signal=signal,
                            text=text, workspace_id=workspace, project_id=project,
                            principal_id=actor.id)
     promoted = None
@@ -229,8 +248,13 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
         if promote.get('type') not in PROMOTABLE:
             raise ValueError('feedback promotes into one of %s' % (PROMOTABLE,))
         sup = promote.get('supersedes_id')
-        if sup is not None and _load(tx, sup).entity.state not in ('CONFIRMED', 'CANDIDATE'):
-            raise ValueError('%s is no longer live, so nothing can supersede it' % sup)
+        if sup is not None:
+            old = _load(tx, sup).entity
+            if old.state not in ('CONFIRMED', 'CANDIDATE'):
+                raise ValueError('%s is no longer live, so nothing can supersede it' % sup)
+            if (old.workspace_id, old.project_id) != (workspace, project):
+                raise ValueError('%s belongs to another project, so this promotion cannot '
+                                 'supersede it' % sup)
         promoted = new_item(tx, actor=actor, workspace_id=workspace, project_id=project,
                             type=promote['type'], title=promote['title'],
                             text=promote.get('text', ''), origin='explicit',

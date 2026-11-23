@@ -30,6 +30,7 @@ class Rig:
         monkeypatch.setattr(K, 'view', lambda row: row.id)
 
     def add(self, id_, state, supersedes_id=None, **kw):
+        kw.setdefault('type', 'PREFERENCE')   # a real item always has a type; not a constraint
         self.rows[id_] = SimpleNamespace(id=id_, state=state, supersedes_id=supersedes_id, **kw)
 
     def load(self, tx, cls, entity_id):

@@ -271,10 +271,10 @@ def test_owned_ids_past_the_bound_are_still_owned(effects, seen):
 
 # ── 9: the recorder's answer ────────────────────────────────────────────────
 
-def test_a_recorder_answering_nothing_known_keeps_the_computed_verdict(effects, seen):
+def test_a_recorder_answering_nothing_known_quarantines(effects, seen):
     ledger = Ledger(answer='not-a-verdict')
     verdict, _ = run(effects, ledger)
-    assert verdict == cancel.DISPOSED_VERIFIED
+    assert verdict == cancel.QUARANTINE_UNVERIFIED
     assert ledger.calls[-1][1] == cancel.DISPOSED_VERIFIED
 
 
@@ -300,6 +300,7 @@ def test_a_skipped_read_back_is_missing_from_the_order(effects, seen):
     verdict, _ = run(effects, ledger, clock=Clock(0.0, 5.0), wait_s=5.0)
     assert verdict == cancel.QUARANTINE_UNVERIFIED
     facts = ledger.calls[-1][2]
-    assert facts['order'] == ['revoke_admission', 'end_job', 'wait_quiescent', 'record']
+    assert facts['order'] == ['revoke_admission', 'end_job', 'wait_quiescent',
+                              'read_back_resources', 'record']
     assert facts['read_back'] == 'timed_out'
-    assert seen == list(STEPS[:3])
+    assert seen == list(STEPS)

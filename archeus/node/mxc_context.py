@@ -102,7 +102,8 @@ class MxcIsolationContext(IsolationContext):
             timeout = limits['timeout_s']
             if not _finite(timeout) or timeout <= 0:
                 raise ValueError('timeout_s must be a finite positive number')
-            out['timeout_ms'] = int(timeout * 1000)
+            # the native layer refuses a 0 ms process timeout (mxc.py: timeout must be > 0)
+            out['timeout_ms'] = max(1, int(timeout * 1000))
         return out
 
     def launch(self, argv, *, cwd, env, paths):

@@ -24,10 +24,6 @@ def _get(port, path):
         conn.close()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    '/graph accepts any existing directory in ?path= and renders its file '
-    'tree; it should refuse a directory that is not a known project folder, '
-    'the way /flow refuses an unknown cfgdir'))
 def test_graph_refuses_a_directory_that_is_not_a_project(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     elsewhere = tmp_path / 'elsewhere'

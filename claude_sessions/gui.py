@@ -792,9 +792,11 @@ class _Handler(BaseHTTPRequestHandler):
     def _serve_graph(self, q):
         try:
             from . import connections
+            from .gui_api import known_project_dir
             path, enc = q.get('path', ''), q.get('enc', '')
-            if not path or not os.path.isdir(path):
-                self._send(400, {'error': 'path is not a directory'})
+            path = known_project_dir(path)
+            if not path:
+                self._send(400, {'error': 'path is not a known project folder'})
                 return
             if enc and (os.sep in enc or '/' in enc or enc in ('.', '..')):
                 self._send(400, {'error': 'bad enc'})

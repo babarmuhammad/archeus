@@ -166,7 +166,8 @@ class MxcBoundary:
 
     def granted_to(self, path, sid):
         key = self._key_of(sid)
-        return key is None or any(iso._within(path, granted) for granted, _ in self._reserved[key])
+        return key is not None and any(iso._within(path, granted)
+                                       for granted, _ in self._reserved[key])
 
     def broad_write_grant(self, path, sid):
         return self.jobs.broad_writer(path)

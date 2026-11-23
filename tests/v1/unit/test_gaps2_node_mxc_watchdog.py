@@ -145,17 +145,20 @@ def test_an_identity_read_that_fails_half_way_through_kills_nobody():
 
 def test_a_late_heartbeat_never_moves_the_quiet_clock_back():
     # 3. Line 141-142: the second beat is valid (new seq, inside the window) but older, so last_beat
-    # has to stay at 120 and the deadline is still measured from 120. The 141->143 fall-through is
-    # the one arc no existing test in the slice reaches.
+    # has to stay at 120. Seq movement counts as liveness (owner Q232), so the quiet clock runs
+    # from the observed arrival at 130, not from the older sent_at.
     world = rig(table={41: 900}, batches=([beat(1, 120), beat(2, 105)], []))
     ref = record(world.watchdog)
     world.clock.now = 130.0                 # both beats sit inside [armed_at, now]
     assert world.watchdog.tick() == watchdog.ARMED
     assert world.watchdog.last_seq == 2 and world.watchdog.report()['last_beat'] == 120
-    world.clock.now = 140.0                       # 20 s of quiet: still inside the deadline
+    world.clock.now = 140.0                       # 10 s after the arrival: inside the deadline
     assert world.watchdog.tick() == watchdog.ARMED
     assert world.kill.killed == []
-    world.clock.now = 150.5                       # 30.5 s from 120, 45.5 s from 105
+    world.clock.now = 150.5                       # 20.5 s after the arrival: still inside
+    assert world.watchdog.tick() == watchdog.ARMED
+    assert world.kill.killed == []
+    world.clock.now = 160.5                       # 30.5 s after the arrival, not 45.5 from 105
     assert world.watchdog.tick() == watchdog.FIRED
     assert world.watchdog.report()['reason'] == 'core_silent' and world.kill.killed == [ref]
 

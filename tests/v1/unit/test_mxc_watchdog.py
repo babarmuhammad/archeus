@@ -126,9 +126,11 @@ def test_a_stale_heartbeat_never_moves_the_quiet_clock_back():
 def test_heartbeat_then_silence_fires_from_the_last_beat():
     world = make(batches=([beat(1, 100)], []), table={41: 900})
     ref = record(world.watchdog)
-    world.clock.advance(20)
+    world.clock.advance(20)                  # the beat arrives at 120: seq movement is liveness
     assert world.watchdog.tick() == watchdog.ARMED
-    world.clock.advance(11)
+    world.clock.advance(11)                  # 11 s after that arrival
+    assert world.watchdog.tick() == watchdog.ARMED
+    world.clock.advance(20)                  # 31 s after it
     assert world.watchdog.tick() == watchdog.FIRED
     assert world.killer.killed == [ref]
     assert world.watchdog.report()['reason'] == 'core_silent'

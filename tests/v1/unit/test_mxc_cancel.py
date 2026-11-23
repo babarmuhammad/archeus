@@ -95,7 +95,7 @@ def test_a_clean_cancel_disposes_in_the_locked_order(healthy, seen):
     assert seen['calls'] == list(STEPS)
     assert recorder.writes == [cancel_mod.DISPOSED_VERIFIED]
     assert recorder.factsets[0]['order'] == [*STEPS, 'record']
-    assert clock.readings == [0, 1, 2]
+    assert clock.readings == [0, 1]           # the deadline, then the one read-back check
 
 
 def test_admission_is_revoked_before_the_job_ends(healthy, seen):
@@ -229,7 +229,9 @@ def test_every_ownership_answer_that_means_gone_verifies_disposal(healthy, seen,
     assert recorder.factsets[0]['read_back'] == 'absent'
 
 
-def test_a_bound_already_elapsed_reads_back_nothing_and_quarantines(healthy, seen):
+def test_a_bound_already_elapsed_still_reads_back_and_quarantines(healthy, seen):
+    # T-454 owner decision Q229: the read-back runs whatever the clock says; a read that
+    # completes past the bound is still a timed-out read and verifies nothing
     def read(execution):
         seen['calls'].append('read_back_resources')
         return True
@@ -237,13 +239,13 @@ def test_a_bound_already_elapsed_reads_back_nothing_and_quarantines(healthy, see
     verdict, recorder, _ = run(healthy, overrides=(None, None, None, read),
                                clock_values=(0.0, 5.0), wait_s=5)
     assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
-    assert seen['calls'] == list(STEPS[:3])
+    assert seen['calls'] == list(STEPS)
     assert recorder.factsets[0]['faults'] == {'read_back': 'timed_out'}
     assert recorder.factsets[0]['read_back'] == 'timed_out'
 
 
 def test_a_read_back_that_overruns_the_bound_verifies_nothing(healthy, seen):
-    verdict, recorder, _ = run(healthy, clock_values=(0.0, 1.0, 5.0), wait_s=5)
+    verdict, recorder, _ = run(healthy, clock_values=(0.0, 5.0), wait_s=5)
     assert verdict == cancel_mod.QUARANTINE_UNVERIFIED
     assert seen['calls'] == list(STEPS)
     assert recorder.factsets[0]['faults'] == {'read_back': 'timed_out'}
@@ -329,7 +331,8 @@ def test_a_record_that_answers_with_nonsense_is_not_trusted_as_the_record(health
             return 'MAYBE'
 
     verdict, recorder, _ = run(healthy, recorder=Odd())
-    assert verdict == recorder.writes[0] == cancel_mod.DISPOSED_VERIFIED
+    assert verdict == cancel_mod.QUARANTINE_UNVERIFIED     # Q229: a non-answer quarantines
+    assert recorder.writes[0] == cancel_mod.DISPOSED_VERIFIED
 
 
 def test_a_missing_effect_is_a_programming_error(healthy):

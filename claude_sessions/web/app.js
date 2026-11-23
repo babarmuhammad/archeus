@@ -5850,8 +5850,13 @@ async function skNew(){
   if(v===null||!v[0].trim())return;
   const scope=sc?v[2]:'personal';
   const P=projCtx();
-  const r=await post('/api/skills/create',{name:v[0],description:v[1],
-    body:sc?v[3]:v[2],scope,path:P?P.path:'',cfgdir:SKACCT||undefined});
+  const req={name:v[0],description:v[1],
+    body:sc?v[3]:v[2],scope,path:P?P.path:'',cfgdir:SKACCT||undefined};
+  let r=await post('/api/skills/create',req);
+  if(r.exists){
+    if(!await confirmBox(`Replace the skill ${v[0]}?`,'A skill with this name already exists and its SKILL.md will be overwritten.'))return;
+    r=await post('/api/skills/create',{...req,overwrite:true});
+  }
   toast(r.ok?'Skill created':'Failed',r.ok?'ok':'err');drawPage('skills');
 }
 async function skAI(){

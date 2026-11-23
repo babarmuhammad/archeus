@@ -131,13 +131,22 @@ def declare_constraint(tx, *, actor, project_id, statement, kind=None, spec=None
                         workspace=k.workspace_id, project=project_id))
     krow, _e = lifecycle.fire(tx, entities.KnowledgeItem, k.id, 'confirm', actor=actor,
                               reason='declared by the user (origin explicit)')
+    stale = constraints_moved(tx, actor=actor, project_id=project_id,
+                              reason='constraint %s declared' % k.id)
+    return {'knowledge_item': view(krow), 'changed': True, 'stale': stale}
+
+
+def constraints_moved(tx, *, actor, project_id, reason):
+    """The project's constraint set changed (declared, retracted, superseded, or its
+    validity ended): every CONSISTENT or DRIFTED repository was assessed against the old
+    set, so it goes STALE. Returns the ids moved."""
     stale = []
     for r in tx.where(entities.Repository, project_id=project_id):
         if r.entity.architecture_state in ('CONSISTENT', 'DRIFTED'):
             lifecycle.fire(tx, entities.Repository, r.entity.id, 'constraints_changed',
-                           actor=actor, reason='constraint %s declared' % k.id)
+                           actor=actor, reason=reason)
             stale.append(r.entity.id)
-    return {'knowledge_item': view(krow), 'changed': True, 'stale': stale}
+    return stale
 
 
 # ── inspections (the world worker's) ───────────────────────────────────────

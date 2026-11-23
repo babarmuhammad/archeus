@@ -862,11 +862,22 @@ def _entries(hid=''):
             if os.path.normcase(os.path.abspath(r[3] or '')) in want]
 
 
+def _known_cfgdir(cfgdir):
+    """None for the active account, else the wire cfgdir once it is a home archeus
+    knows. store joins it into the projects root as given, so a `..` or any other
+    directory must not get that far."""
+    if not cfgdir:
+        return None
+    if not isinstance(cfgdir, str) or not _cfgdir_ok(cfgdir):
+        raise BadRequest('invalid account')
+    return cfgdir
+
+
 def _folder(cfgdir, enc):
     """The project folder for a request-supplied `enc`. Raises ValueError when
     `enc` is not something `paths.encode_component` could have produced — it
     reaches roughly forty endpoints straight off the wire."""
-    return _store.project_folder(cfgdir, enc)
+    return _store.project_folder(_known_cfgdir(cfgdir), enc)
 
 
 class BadRequest(ValueError):
@@ -928,6 +939,71 @@ def _managed_path_ok(v):
     if any(p.startswith(root + os.sep) for root in roots):
         return True
     return bool(set(p.split(os.sep)) & _harnesses.managed_dir_names())
+
+
+def _under_known_project(d):
+    want = os.path.normcase(d)
+    for _mt, actual, _enc, _home in _store.all_projects():
+        root = os.path.normcase(os.path.abspath(actual))
+        if want == root or want.startswith(root + os.sep):
+            return True
+    return False
+
+
+def known_project_dir(raw):
+    """`paths.resolve_dir`, then only a directory archeus knows: a project folder
+    or one inside it (a project is often a parent of repos). '' otherwise.
+
+    resolve_dir alone accepts any directory on the machine, and the write and
+    subprocess sinks behind the wire path (CLAUDE.md, settings.json, agents,
+    output styles, git) took it as is."""
+    from .paths import resolve_dir
+    d = resolve_dir(raw)
+    return d if d and _under_known_project(d) else ''
+
+
+def known_repo_dir(raw):
+    """A project directory, or a git worktree whose main repo is inside a known
+    project. A worktree usually sits beside its repo, outside the project folder."""
+    d = known_project_dir(raw)
+    if d:
+        return d
+    from .paths import resolve_dir
+    from .repos import _git
+    d = resolve_dir(raw)
+    if not d or not os.path.exists(os.path.join(d, '.git')):
+        return ''
+    common = (_git(['rev-parse', '--git-common-dir'], d) or '').strip()
+    common = os.path.abspath(os.path.join(d, common))
+    if os.path.basename(common) != '.git':
+        return ''
+    return d if _under_known_project(os.path.dirname(common)) else ''
+
+
+def _known_project(raw):
+    d = known_project_dir(raw)
+    if not d:
+        raise BadRequest('not a known project folder')
+    return d
+
+
+def _known_repo(raw):
+    d = known_repo_dir(raw)
+    if not d:
+        raise BadRequest('not a known project, repo or worktree')
+    return d
+
+
+def _skill_source_ok(v):
+    """A skill folder archeus may read or copy: one in a managed tree (a home, or a
+    project's .claude / .agents) or a starter shipped in the package."""
+    from .skills import bundled_templates_dir
+    if not isinstance(v, str) or not v:
+        return False
+    if _managed_path_ok(v):
+        return True
+    p = os.path.normcase(os.path.abspath(v))
+    return p.startswith(os.path.normcase(os.path.abspath(bundled_templates_dir())) + os.sep)
 
 
 #: checked by NAME, wherever they appear. These reach the filesystem; `path` is
@@ -1016,7 +1092,7 @@ _TRANSCRIPT_PAGE = 400
 
 def api_transcript(q, body):
     from .transcript import page
-    jsonl = _store.session_file(q.get('cfgdir'), q['enc'], q['sid'])
+    jsonl = _store.session_file(_known_cfgdir(q.get('cfgdir')), q['enc'], q['sid'])
     return page(jsonl, max(0, int(q.get('offset') or 0)),
                 min(_TRANSCRIPT_PAGE, max(1, int(q.get('limit') or _TRANSCRIPT_PAGE))))
 
@@ -1930,7 +2006,7 @@ def api_agents_session(q, body):
     from .agents import sync_project_agents
     from .sessions import save_session_agents
     refs = body.get('refs', [])
-    path = body['path']
+    path = _known_project(body.get('path'))
     folder = _folder(body.get('cfgdir'), body['enc'])
     if os.path.isdir(folder):
         save_session_agents(folder, '__project__', refs)
@@ -2138,6 +2214,8 @@ def api_skills_get(q, body):
 
 def api_skill_read(q, body):
     from .skills import parse_skill
+    if not _skill_source_ok(q['dir']):
+        raise BadRequest('not a skill directory archeus manages')
     meta, body_txt = parse_skill(q['dir'])
     return {'meta': meta, 'body': body_txt}
 
@@ -2150,7 +2228,7 @@ def _skill_dest(body):
     if body.get('scope') == 'project':
         if not body.get('path'):
             raise BadRequest('scope=project needs a path')
-        return project_skills_dir(body['path'])
+        return project_skills_dir(_known_project(body['path']))
     return personal_dir(body.get('cfgdir'))
 
 
@@ -2159,13 +2237,15 @@ def api_skill_install(q, body):
     see skills.install_personal for why personal means all of them, and every
     CLI on the machine besides."""
     from .skills import install_personal, install_project
+    if body.get('scope') == 'project' and not body.get('path'):
+        raise BadRequest('scope=project needs a path')
+    if not _skill_source_ok(body.get('dir')):
+        raise BadRequest('not a skill directory archeus manages')
     if body.get('scope') != 'project':
-        done = install_personal(body.get('dir', ''))
+        done = install_personal(body['dir'])
         return {'ok': bool(done), 'dir': done[0][1] if done else '',
                 'accounts': [n for n, _d in done]}
-    if not body.get('path'):
-        raise BadRequest('scope=project needs a path')
-    got = install_project(body.get('dir', ''), body['path'])
+    got = install_project(body['dir'], _known_project(body['path']))
     return {'ok': bool(got), 'dir': got[0] if got else '', 'dirs': got}
 
 
@@ -2185,10 +2265,14 @@ def api_skill_remove(q, body):
 
 
 def api_skill_create(q, body):
-    from .skills import write_skill, _slug
+    from .skills import write_skill, skill_md, _slug
     if not isinstance(body['name'], str):
         raise BadRequest('name must be a string')
     skill_dir = os.path.join(_skill_dest(body), _slug(body['name']))
+    # a request cannot ask the user, so an existing skill is refused until the
+    # client has confirmed the overwrite and sends overwrite=true
+    if os.path.isfile(skill_md(skill_dir)) and not body.get('overwrite'):
+        return {'ok': False, 'exists': True, 'dir': skill_dir}
     meta = {'name': _slug(body['name']), 'description': body.get('description', '')}
     if body.get('tools'):
         meta['allowed-tools'] = body['tools']
@@ -2853,7 +2937,7 @@ def api_ctxaudit_compact(q, body):
 def api_ctxaudit_protect(q, body):
     """Fence a section of CLAUDE.md so AI compression can never rewrite it."""
     from .ctxaudit import protect_section
-    md = os.path.join(body['path'], 'CLAUDE.md')
+    md = os.path.join(_known_project(body.get('path')), 'CLAUDE.md')
     ok = protect_section(md, body.get('text', ''))
     return {'ok': ok} if ok else {
         'ok': False, 'error': 'no matching unprotected section found'}
@@ -2867,8 +2951,9 @@ def api_deny_scan(q, body):
 
 def api_deny_apply(q, body):
     from .denygen import scan_heavy, merge_deny
-    pats = [p for p, _ in scan_heavy(body['path'])]
-    merged = merge_deny(body['path'], pats)
+    path = _known_project(body.get('path'))
+    pats = [p for p, _ in scan_heavy(path)]
+    merged = merge_deny(path, pats)
     if merged is None:
         return {'ok': False, 'error': 'settings.json not written (not a plain JSON object with a deny list, or the write failed); left unchanged'}
     added, existed = merged
@@ -3633,6 +3718,7 @@ def api_job_start(q, body):
         # it; the fields arrive as real body parameters now, which also fixes the
         # description having been fed in as the agent's NAME.
         from .agents import generate_agent_ai
+        from .claude_md import _pager_confirm
         name = (body.get('name') or '').strip()
         if not name:
             raise BadRequest('name is required')
@@ -3640,7 +3726,9 @@ def api_job_start(q, body):
         jid = start_job(f'Generating agent {name}',
                         lambda: generate_agent_ai(
                             name, body.get('description', ''), scope,
-                            path or None, body.get('category', '')))
+                            path or None, body.get('category', ''),
+                            approve=lambda md: _pager_confirm(
+                                f'AGENT  /  {name}  — approve to write', md)))
     elif kind == 'hook_ai':
         # cfgdir is forwarded: the hooks page has an account selector, and
         # without it every AI-generated hook landed on the active account no
@@ -3715,6 +3803,11 @@ def api_job_start(q, body):
         role = body.get('description', '') or sk_name
         proj = path or None
         def _skill():
+            from .ui import confirm
+            slug = skills._slug(sk_name)
+            if os.path.isfile(skills.skill_md(os.path.join(_skill_dest(body), slug))) \
+                    and not confirm(f"'{slug}' exists — overwrite?", danger=True):
+                return {'ok': False, 'rejected': True, 'exists': True}
             prompt = skills.build_ai_prompt(sk_name, role, proj)
             content = (memory._claude_stdin(prompt, cwd=path or '.') or '').strip()
             if not content:
@@ -4400,6 +4493,9 @@ def api_worktree_merge(q, body):
     branch = (body or {}).get('branch', '')
     if not path or not branch:
         return {'ok': False, 'message': 'path and branch required'}
+    path = known_repo_dir(path)
+    if not path:
+        return {'ok': False, 'message': 'not a known project, repo or worktree'}
     preview = worktrees.diff(path) or f'(no uncommitted diff in {path})'
     head = (f'Merge {branch} into the checked-out branch of '
             f'{os.path.basename(path)}?\n\n')
@@ -4411,7 +4507,7 @@ def api_worktree_merge(q, body):
 
 def api_worktree_diff(q, body):
     from . import worktrees
-    return {'diff': worktrees.diff(q.get('wt', ''))}
+    return {'diff': worktrees.diff(_known_repo(q.get('wt', '')))}
 
 
 def _cfg(d):
@@ -4426,7 +4522,7 @@ def api_output_styles(q, body):
     settings.json shadows the account's, so two files can name a style and only
     one of them is in force."""
     from . import outputstyles
-    path = q.get('path') or None
+    path = _known_project(q['path']) if q.get('path') else None
     return {'styles': outputstyles.listing(path, _cfg(q)),
             'active': outputstyles.current(path, _cfg(q)),
             'active_scope': outputstyles.active_scope(path, _cfg(q)),
@@ -4439,7 +4535,8 @@ def api_output_styles(q, body):
 def api_output_style_read(q, body):
     from . import outputstyles
     name = q.get('name', '')
-    return {'body': outputstyles.read(name, q.get('path') or None, _cfg(q)),
+    path = _known_project(q['path']) if q.get('path') else None
+    return {'body': outputstyles.read(name, path, _cfg(q)),
             'builtin': any(n.lower() == name.lower()
                            for n, _d in outputstyles.BUILTIN)}
 
@@ -4453,6 +4550,8 @@ def _style_args(b):
             raise BadRequest('%s must be a string' % k)
     if b.get('scope') == 'project' and not b.get('path'):
         raise BadRequest('scope=project needs a path')
+    if b.get('path'):
+        _known_project(b['path'])
 
 
 def api_output_style_install(q, body):

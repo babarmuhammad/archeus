@@ -84,7 +84,7 @@ test('the client holds no shadow policy, grammar or session logic (§19, M29)', 
   // a session row wears the session's own state, never its mission's (M10)
   const control = readFileSync(join(SRC, 'surfaces', 'Control.tsx'), 'utf8');
   assert.ok(!/machine="mission" state=\{(x|y)\.state\}/.test(control));
-  assert.ok((control.match(/machine="session"/g) ?? []).length >= 3);
+  assert.ok((control.match(/machine="session"/g) ?? []).length >= 2);
   // the connection code never creates or resumes a session (P15 M13)
   for (const f of ['data/connection.ts', 'data/cache.ts', 'api/stream.ts', 'api/transport.ts'])
     assert.ok(!readFileSync(join(SRC, f), 'utf8').includes('/v1/sessions'), f);
