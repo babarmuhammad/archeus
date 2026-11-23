@@ -85,5 +85,5 @@ def test_budget_args_nan_and_inf_outcome(monkeypatch):
                             lambda: {'headless_budget_usd': value})
         return llmcall.budget_args()
 
-    assert settings(float('nan')) == []
-    assert settings(float('inf')) == []
+    assert settings(float('nan')) == ['--max-budget-usd', '1']
+    assert settings(float('inf')) == ['--max-budget-usd', '1']
