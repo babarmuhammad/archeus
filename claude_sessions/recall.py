@@ -394,15 +394,27 @@ def fold_hits(project_path, proj_folder, mem):
     p = hits_log_path(project_path, proj_folder)
     if not p or not os.path.isfile(p):
         return False
+    # renamed away before it is read: a hit another session appends from now on goes to a
+    # fresh sidecar and is not deleted with this fold. ponytail: a fold that dies between
+    # the rename and the remove leaves `.fold` behind, which the next fold overwrites
+    folding = p + '.fold'
+    try:
+        os.replace(p, folding)
+    except OSError:
+        return False
     counts = {}
     try:
-        with open(p, encoding='utf-8-sig', errors='replace') as f:
+        with open(folding, encoding='utf-8-sig', errors='replace') as f:
             for line in f:
                 raw = line.rstrip('\n')
                 if raw.strip():
                     name = _hit_name(raw)
                     counts[name] = counts.get(name, 0) + 1
     except OSError:
+        try:
+            os.replace(folding, p)
+        except OSError:
+            pass
         return False
     for e in mem.get('entities', []):
         name = e.get('name')
@@ -412,7 +424,7 @@ def fold_hits(project_path, proj_folder, mem):
             if e.get('type') == 'lesson':
                 e['last_used'] = mem.get('session_counter', 0)
     try:
-        os.remove(p)
+        os.remove(folding)
     except OSError:
         pass
     return bool(counts)
