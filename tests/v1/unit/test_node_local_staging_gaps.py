@@ -126,7 +126,9 @@ def _children(monkeypatch):
 
     def guard(argv, *a, **k):
         p = real(argv, *a, **k)
-        started.append(p)
+        # the Windows kill of a child's tree is a taskkill process, not a child of the test
+        if not (isinstance(argv, (list, tuple)) and argv and argv[0] == 'taskkill'):
+            started.append(p)
         return p
     monkeypatch.setattr(subprocess, 'Popen', guard)
     return started
@@ -839,10 +841,10 @@ class TestByteCore:
         self._stream(monkeypatch, ECHO, sink, stdin=payload, cwd=tmp_path)
         assert sink.data == payload and sink.state == 'end'  # never decoded, never truncated
         assert [p.returncode for p in started] == [0]
-        # the two threads the byte core started are the ones that must be gone: which
+        # the threads the byte core started are the ones that must be gone: which
         # threads are alive in the process is not a comparison Windows answers the same
         # way, where the runner keeps worker threads Core never started (cause 6)
-        assert [t.__name__ for t, _h in made] == ['drain', 'feed']
+        assert [t.__name__ for t, _h in made] == ['drain', 'feed', 'read']
         assert [h.name for t, h in made if h.is_alive()] == []   # no feeder or drainer survived
 
     def test_a_sink_that_refuses_mid_stream_kills_the_child_and_is_aborted(self, monkeypatch,
@@ -1293,7 +1295,7 @@ class TestEStop:
         assert [s[2] for s in seen] == [True, True, True]         # every kill followed the flag
         assert LocalNode.disarmed() is True
         body = json.load(open(paths.stop_sentinel(), encoding='utf-8'))
-        assert set(body) == {'at'} and body['at'] > 0
+        assert set(body) == {'at', 'nonce'} and body['at'] > 0    # each engage writes a new nonce
         LocalNode.clear_estop()
         assert LocalNode.disarmed() is False and LocalNode.clear_estop() is None
 
