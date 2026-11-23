@@ -101,23 +101,20 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
         faults['wait_quiescent'] = type(err).__name__
 
     owned, read_back = None, None
-    if clock() >= deadline:
-        faults['read_back'] = read_back = 'timed_out'
-    else:
-        order.append('read_back_resources')
-        try:
-            ids = _owned_ids(read_back_resources(execution))
-            if ids is None:
-                faults['read_back'] = read_back = 'unknown_ownership'
-            elif ids:
-                faults['read_back'] = read_back = 'still_owned'
-                owned = sorted(ids)
-            elif clock() >= deadline:
-                faults['read_back'] = read_back = 'timed_out'
-            else:
-                read_back = 'absent'
-        except Exception as err:
-            faults['read_back'] = read_back = type(err).__name__
+    order.append('read_back_resources')
+    try:
+        ids = _owned_ids(read_back_resources(execution))
+        if ids is None:
+            faults['read_back'] = read_back = 'unknown_ownership'
+        elif ids:
+            faults['read_back'] = read_back = 'still_owned'
+            owned = sorted(ids)
+        elif clock() >= deadline:
+            faults['read_back'] = read_back = 'timed_out'
+        else:
+            read_back = 'absent'
+    except Exception as err:
+        faults['read_back'] = read_back = type(err).__name__
 
     if faults:
         verdict = QUARANTINE_UNVERIFIED
@@ -133,5 +130,5 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
              'read_back': read_back, 'owned': owned, 'prior': prior, 'wait_s': wait_s}
     recorded = record(execution, verdict, facts)
     if recorded not in VERDICTS:
-        return verdict
+        return QUARANTINE_UNVERIFIED              # a verdict the recorder did not confirm
     return max(verdict, recorded, key=_WORSE.index)   # a recorder never upgrades the verdict

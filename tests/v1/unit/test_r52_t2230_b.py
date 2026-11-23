@@ -128,8 +128,6 @@ def test_a_stand_down_for_an_execution_this_proxy_never_registered_is_refused(mo
     assert appended == []
 
 
-@pytest.mark.xfail(strict=True, reason='F10a: cancel skips the read-back once the bound has '
-                   'elapsed, the case the read-back exists for')
 def test_a_read_back_runs_even_when_the_quiescence_bound_has_elapsed():
     seen = []
     times = [0.0]
@@ -150,8 +148,6 @@ def test_a_read_back_runs_even_when_the_quiescence_bound_has_elapsed():
     assert 'read_back' in seen
 
 
-@pytest.mark.xfail(strict=True, reason='F10b: a recorder that persists nothing leaves the '
-                   'computed verdict reported as recorded')
 def test_a_recorder_that_persists_nothing_does_not_yield_a_disposed_verdict():
     verdict = cancel_mod.cancel(
         SimpleNamespace(id='e'), lambda e: None, lambda e: None, lambda e, d: True,
