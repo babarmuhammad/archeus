@@ -122,6 +122,8 @@ SITES = {
         (2, NOT_SECRET, 'the request ids of the Resume and Hand off actions'),
     ('archeus/node/win32_mxc.py', 'Win32Api.protected_policy', 'uuid.uuid4'):
         (1, NOT_SECRET, 'the name of a policy file in the private directory'),
+    ('archeus/node/local.py', 'LocalNode.engage_estop', 'os.urandom'):
+        (1, NOT_SECRET, 'the nonce that tells one e-stop sentinel from another; not a credential'),
 }
 #: every source in archeus/cli/main.py is an `os.urandom` idempotency key or request id
 CLI_KEYS = 'archeus/cli/main.py'
