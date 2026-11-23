@@ -12,7 +12,8 @@ from archeus.cli._api import endpoints
 from archeus.cli.tui import client as C
 from archeus.cli.tui import screens as SC
 from v1.unit.test_gaps27_tui_client_http_b import _Opener, _Resp
-from v1.unit.test_gaps_cli_tui_screens import make_app, mission_row, open_rows, render
+from v1.unit.test_gaps_cli_tui_screens import (device_row, make_app, mission_row, open_rows,
+                                               render, sync_view)
 
 
 def _no_updated_at():
@@ -44,3 +45,16 @@ def test_a_frame_far_over_the_line_cap_is_dropped_and_the_next_frame_arrives(mon
 def test_a_digest_group_with_no_ref_is_skipped_not_a_crash():
     app, _core = make_app({endpoints.digest(): {'groups': [{'headline': 'completed'}]}})
     assert SC.Doc(app, 100).changed() == set()
+
+
+def test_devices_skips_a_client_row_without_presence_and_says_so():
+    # owner decision (Q199): a client row the schema requires is skipped and counted
+    bad = dict(device_row('dev-bad'))
+    del bad['presence']
+    app, _core = make_app({endpoints.list_devices(): {'devices': [bad, device_row('dev-ok')]},
+                           endpoints.sync(): sync_view(client_id='dev-ok')})
+    doc = render(app, SC.devices)
+    texts = [ln['text'] for ln in doc.lines]
+    assert any('1 rows could not be shown' in t for t in texts)
+    assert not any('dev-bad' in t for t in texts)
+    assert any('dev-ok' in t for t in texts)

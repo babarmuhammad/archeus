@@ -967,7 +967,15 @@ def devices(app, doc):
     me = ((app.read(endpoints.sync())['data'] or {}).get('client') or {})
     if dl is not None:
         groups = {}
-        for x in dl['devices']:
+        # a client row Core's schema marks required, missing, is skipped and counted
+        shown = [x for x in dl['devices'] if isinstance(x.get('presence'), dict)
+                 and 'state' in x['presence'] and 'connections' in x['presence']]
+        if len(shown) < len(dl['devices']):
+            import logging
+            logging.getLogger(__name__).warning(
+                'client rows skipped: %s', [x.get('id') for x in dl['devices'] if x not in shown])
+            doc.hint('%d rows could not be shown' % (len(dl['devices']) - len(shown)))
+        for x in shown:
             groups.setdefault(x.get('host_label') or 'unlabelled', []).append(x)
         for label, ds in groups.items():
             doc.add('  ' + T(app, label, bold=True))
