@@ -13,8 +13,10 @@ from archeus.node import local as local_mod
 from archeus.node import mxc_cancel as cancel
 from archeus.node.local import LocalNode
 
-from .test_gaps6_core_application_world_a import (PRJ, REPO_A, SYS, FakeTx, _id, _item,  # noqa: F401
-                                                  _project, _repo, _rig)
+import dataclasses
+
+from .test_gaps6_core_application_world_a import (PRJ, REPO_A, SYS, FakeTx, Row,  # noqa: F401
+                                                  _id, _item, _project, _repo, _rig)
 
 
 def _cancel(read, record, clock_values):
@@ -23,8 +25,6 @@ def _cancel(read, record, clock_values):
                          clock=lambda: next(clock), wait_s=5)
 
 
-@pytest.mark.xfail(strict=True, reason='Q229: the read-back is skipped when the clock says the '
-                   'bound already elapsed')
 def test_fyq226_a_read_back_runs_whatever_the_clock_says():
     calls = []
 
@@ -36,8 +36,6 @@ def test_fyq226_a_read_back_runs_whatever_the_clock_says():
     assert calls == ['e1']
 
 
-@pytest.mark.xfail(strict=True, reason='Q229: a recorder that answers nothing known keeps the '
-                   'computed verdict instead of quarantining')
 def test_fyq226_a_recorder_answering_nothing_known_quarantines():
     def record(execution, verdict, facts):
         return None if verdict is None else 'not-a-verdict'
@@ -67,12 +65,33 @@ def _with_events(_rig, monkeypatch):
     monkeypatch.setattr(lifecycle, 'fire', fire)
 
 
-@pytest.mark.xfail(strict=True, reason='Q270: retracting a constraint does not move the CONSISTENT '
-                   'repositories of the project to STALE, as declare_constraint does')
 @pytest.mark.usefixtures('_with_events')
 def test_fyq226_a_retracting_a_constraint_marks_the_assessed_repository_stale():
     item = _id('knowledge_item', 'A')
     tx = FakeTx(_project(), _item(item),
                 _repo(REPO_A, path='/src/a', state='CONSISTENT', revision='r1'))
     K.retract(tx, actor=SYS, knowledge_item_id=item)
+    assert ('fire', 'Repository', REPO_A, 'constraints_changed') in tx.log
+
+
+class _TxWithClock(FakeTx):
+    now = '2026-11-23T00:00:00'
+
+
+@pytest.mark.usefixtures('_with_events')
+def test_fyq226_a_superseding_a_constraint_marks_the_assessed_repository_stale():
+    old, new = _id('knowledge_item', 'A'), _id('knowledge_item', 'B')
+    successor = dataclasses.replace(_item(new).entity, state='CANDIDATE', supersedes_id=old)
+    tx = _TxWithClock(_project(), _item(old), Row(successor),
+                      _repo(REPO_A, path='/src/a', state='CONSISTENT', revision='r1'))
+    K.confirm(tx, actor=SYS, knowledge_item_id=new)
+    assert ('fire', 'Repository', REPO_A, 'constraints_changed') in tx.log
+
+
+@pytest.mark.usefixtures('_with_events')
+def test_fyq226_a_forgetting_a_constraint_marks_the_assessed_repository_stale():
+    item = _id('knowledge_item', 'A')
+    tx = FakeTx(_project(), _item(item),
+                _repo(REPO_A, path='/src/a', state='DRIFTED', revision='r1'))
+    K.forget(tx, actor=SYS, selector={'ids': [item]}, mode='retract', dry_run=False)
     assert ('fire', 'Repository', REPO_A, 'constraints_changed') in tx.log
