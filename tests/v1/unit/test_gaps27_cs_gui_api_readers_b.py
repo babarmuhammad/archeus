@@ -30,6 +30,13 @@ from claude_sessions import config as _c  # noqa: E402
 from claude_sessions import gui_api, mcp, proc, transcripts  # noqa: E402
 from claude_sessions import transcript as _transcript  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _fake_homes_accepted(monkeypatch):
+    # these accounts are temp dirs, not harness homes; the home guard has its own probe
+    monkeypatch.setattr(gui_api, '_cfgdir_ok', lambda v: True)
+
+
 FAKE_KEY = 'sk-ant-api03-' + 'x' * 40
 
 

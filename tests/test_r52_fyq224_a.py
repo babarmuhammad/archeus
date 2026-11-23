@@ -82,9 +82,6 @@ def test_fyq224_skill_install_refuses_a_source_outside_a_skills_root(sandbox):
     assert not any(sandbox.cfg.rglob('elsewhere-skill'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    '_folder takes any cfgdir from a caller and joins it into the projects root; '
-    'it does not check that the home is one archeus knows'))
 def test_fyq224_folder_refuses_a_cfgdir_that_is_not_a_known_home(sandbox):
     other = sandbox.root / 'elsewhere'
     other.mkdir()

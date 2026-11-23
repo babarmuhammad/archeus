@@ -37,6 +37,13 @@ from claude_sessions import diffview, gui, gui_api, harnesses, loops, plugins, p
 from claude_sessions import context_inject, worktrees  # noqa: E402
 from claude_sessions.paths import encode_component  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _fake_homes_accepted(monkeypatch):
+    # these accounts are temp dirs, not harness homes; the home guard has its own probe
+    monkeypatch.setattr(gui_api, '_cfgdir_ok', lambda v: True)
+
+
 _REAL_SPAWN_EDITOR = _c._spawn_editor
 
 

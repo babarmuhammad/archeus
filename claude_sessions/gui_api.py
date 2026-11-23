@@ -861,11 +861,22 @@ def _entries(hid=''):
             if os.path.normcase(os.path.abspath(r[3] or '')) in want]
 
 
+def _known_cfgdir(cfgdir):
+    """None for the active account, else the wire cfgdir once it is a home archeus
+    knows. store joins it into the projects root as given, so a `..` or any other
+    directory must not get that far."""
+    if not cfgdir:
+        return None
+    if not isinstance(cfgdir, str) or not _cfgdir_ok(cfgdir):
+        raise BadRequest('invalid account')
+    return cfgdir
+
+
 def _folder(cfgdir, enc):
     """The project folder for a request-supplied `enc`. Raises ValueError when
     `enc` is not something `paths.encode_component` could have produced — it
     reaches roughly forty endpoints straight off the wire."""
-    return _store.project_folder(cfgdir, enc)
+    return _store.project_folder(_known_cfgdir(cfgdir), enc)
 
 
 class BadRequest(ValueError):
@@ -1080,7 +1091,7 @@ _TRANSCRIPT_PAGE = 400
 
 def api_transcript(q, body):
     from .transcript import page
-    jsonl = _store.session_file(q.get('cfgdir'), q['enc'], q['sid'])
+    jsonl = _store.session_file(_known_cfgdir(q.get('cfgdir')), q['enc'], q['sid'])
     return page(jsonl, max(0, int(q.get('offset') or 0)),
                 min(_TRANSCRIPT_PAGE, max(1, int(q.get('limit') or _TRANSCRIPT_PAGE))))
 
