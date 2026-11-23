@@ -70,7 +70,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/knowledge/consolidate` | control | required | — | `ConsolidateKnowledgeRequest` | `ConsolidationRequested` |
 | POST | `/v1/feedback` | control | required | — | `RecordFeedbackRequest` | `FeedbackRecorded` |
 | POST | `/v1/meetings/import` | admin | required | — | `ImportMeetingRequest` | `MeetingImported` |
-| GET | `/v1/route-decisions` | observe | — | `source`, `purpose` | — | `RouteDecisionList` |
+| GET | `/v1/route-decisions` | observe | — | `source`, `purpose`, `latest` | — | `RouteDecisionList` |
 | GET | `/v1/route-decisions/{id}` | observe | — | — | — | `RouteDecision` |
 | GET | `/v1/provider-terms` | observe | — | — | — | `ProviderTermsList` |
 | POST | `/v1/provider-terms/{id}` | admin | required | — | `DecideProviderTermsRequest` | `ProviderTermsDecided` |

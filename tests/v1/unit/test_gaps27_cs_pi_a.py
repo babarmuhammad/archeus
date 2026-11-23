@@ -122,6 +122,11 @@ def opened(monkeypatch):
                 self._rec.append(len(line))
                 yield line
 
+        def readline(self, *a):
+            line = self._fh.readline(*a)
+            self._rec.append(len(line))
+            return line
+
     def fake_open(path, *a, **k):
         rec = []
         log.append((str(path), rec))
