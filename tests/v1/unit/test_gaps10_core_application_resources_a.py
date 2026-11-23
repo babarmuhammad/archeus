@@ -88,7 +88,11 @@ class FakeRows:
         return [SimpleNamespace(entity=a) for a in self.accounts]
 
     def listed(self, conn, cls, *, after_rowid=None, **filters):
-        return self.where(conn, cls, **filters)
+        self.calls.append(('listed' if after_rowid is not None else 'where', cls.__name__))
+        if cls.__name__ == 'RouteDecision':
+            return [SimpleNamespace(entity=d[2]) for d in conn.decisions
+                    if after_rowid is None or d[0] > after_rowid]
+        return [SimpleNamespace(entity=a) for a in self.accounts]
 
     def decode(self, cls, raw):
         self.calls.append(('decode', cls.__name__))
