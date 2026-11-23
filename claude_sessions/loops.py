@@ -495,10 +495,17 @@ def _run_claude(row):
     exe = get_claude_exe()
     if not exe:
         return '', 'claude.exe not found', 127
-    args = [exe, '-p', '--output-format', 'json',
-            '--permission-mode', row.get('perm') or 'auto']
+    from .llmcall import MAX_TURNS, DISALLOWED_TOOLS
+    from .sessions import HEADLESS_MARK
+    mode = row.get('perm') or 'auto'
+    args = [exe, '-p', '--output-format', 'json', '--permission-mode', mode,
+            '--max-turns', MAX_TURNS]
+    # the fence only where the mode would otherwise run writes unasked; acceptEdits
+    # is a choice the user made in the picker, so it is left as they set it
+    if mode in ('auto', 'dontAsk'):
+        args += ['--disallowedTools', DISALLOWED_TOOLS]
     args += _budget_args()
-    prompt = row.get('prompt') or _default_prompt(row)
+    prompt = (row.get('prompt') or _default_prompt(row)) + '\n\n' + HEADLESS_MARK
     # A loop fires unattended, so the guard reports rather than asks; the reason
     # lands in row['last_error'], the journal and the notification for free.
     from . import quota
