@@ -323,13 +323,13 @@ def test_a_client_that_dies_mid_replay_frees_its_slot(monkeypatch):
     stream "clean" and the server never logs a broken client), nothing may be retried,
     and the teardown must still run exactly once."""
     st, log, writer = _streams(monkeypatch)
-    req = _Req(conn=_Conn())
+    req = _live_token(log, _Req(conn=_Conn()))                    # live, or the loop ends before any write
     req.write_fail = BrokenPipeError(32, 'Broken pipe')
     log.queue = [[_ev(1), _ev(2)]]
     with pytest.raises(BrokenPipeError):
         st.serve(req, 0)
     assert req.write_attempts == 1 and req.writes == []           # one attempt, nothing out
-    assert writer.waits == [] and req.origin_checks == 0          # the loop was left, not parked
+    assert writer.waits == [] and req.origin_checks == 1          # checked before the one page, then left, not parked
     assert [(r[0], r[1]['opened']) for r in req.runs] == [
         (commands.record_connection, True), (commands.record_connection, False)]
     assert req.runs[-1][1]['reason'] == 'client_gone'
