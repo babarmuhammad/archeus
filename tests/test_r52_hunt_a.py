@@ -31,7 +31,6 @@ def test_failure_section_source_line_with_pass_word_is_kept():
     assert '>       assert run() == ' + pass_word in out
 
 
-@pytest.mark.xfail(strict=True, reason='limit_hook latches the hook process default account, not the transcript account')
 def test_limit_latch_goes_to_the_account_whose_transcript_it_is(tmp_path, monkeypatch):
     acct_b = tmp_path / 'acctB'
     transcript = acct_b / 'projects' / 'proj' / 'session.jsonl'

@@ -1,10 +1,22 @@
 """proc.run_capped stop and reap lifecycle, with Popen and threading.Timer faked."""
 
+import os
 import subprocess
 
 import pytest
 
 from claude_sessions import proc
+
+
+@pytest.fixture(autouse=True)
+def _fake_exe_on_path(tmp_path, monkeypatch):
+    # run_capped resolves a bare name on PATH outside cwd, so 'fake' must exist there
+    bin_dir = tmp_path / 'bin'
+    bin_dir.mkdir()
+    for name in ('fake', 'fake.exe'):
+        (bin_dir / name).write_bytes(b'')
+        os.chmod(bin_dir / name, 0o755)
+    monkeypatch.setenv('PATH', str(bin_dir))
 
 
 class FakeStdout:

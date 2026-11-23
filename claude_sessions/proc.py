@@ -62,13 +62,9 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
     that decides to ask a question would otherwise block forever on a terminal
     nobody is watching — and inside a captured run there is no prompt to see.
     """
-    if args and not os.path.dirname(args[0]):
-        # a bare program name is never left to CreateProcess, which searches the
-        # current directory first; one PATH does not hold outside *cwd* is not run
-        exe = which(args[0], avoid=[cwd])
-        if exe is None:
-            return None
-        args = [exe, *args[1:]]
+    args = _resolve_program(args, cwd)
+    if args is None:
+        return None
     if _cmd_unsafe(args):
         # a .cmd/.bat shim runs under cmd.exe, which would read & | > in an argument
         return None
@@ -126,16 +122,32 @@ def git(args, cwd, timeout=15):
     return r.stdout
 
 
+def _resolve_program(args, cwd):
+    """*args* with a bare program name replaced by its absolute path, or None when
+    PATH does not hold it outside *cwd*. A bare name is never left to CreateProcess,
+    which searches the current directory first."""
+    if args and not os.path.dirname(args[0]):
+        exe = which(args[0], avoid=[cwd])
+        if exe is None:
+            return None
+        return [exe, *args[1:]]
+    return args
+
+
 def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     """`run` for a child whose stdout may be large: at most *max_bytes* of it are
     read, in chunks while the child runs. The CompletedProcess has `cut` True when
     the child had more, and then the child and its tree are killed (kill_tree; a
     grandchild holding the pipe would otherwise keep running) and reaped, so
     nothing is left writing into a pipe nobody reads.
-    stderr is discarded, not piped, for the same reason. It raises what Popen
-    raises when the child cannot start; a timeout kills the child and its return
-    code says so."""
-    p = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+    stderr is discarded, not piped, for the same reason. It raises FileNotFoundError
+    when the program is not found (a bare name PATH does not hold outside *cwd*
+    counts as not found) and what Popen raises otherwise; a timeout kills the child
+    and its return code says so."""
+    resolved = _resolve_program(args, cwd)
+    if resolved is None:
+        raise FileNotFoundError("%r is not on PATH outside the working directory" % args[0])
+    p = subprocess.Popen(resolved, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                          creationflags=no_window_flags, start_new_session=not WINDOWS)
     timer = threading.Timer(timeout, lambda: kill_tree(p))

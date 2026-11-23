@@ -34,9 +34,6 @@ class _FakeChild:
         return 0
 
 
-@pytest.mark.xfail(strict=True, reason="source defect: proc.run_capped hands a bare program "
-                   "name to Popen without the which(avoid=[cwd]) guard that proc.run applies, "
-                   "so CreateProcess can pick <cwd>\\probe-tool.exe before PATH")
 def test_run_capped_never_hands_a_bare_name_to_popen(monkeypatch, tmp_path):
     bin_dir = tmp_path / 'bin'
     bin_dir.mkdir()

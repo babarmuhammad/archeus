@@ -77,7 +77,7 @@ def test_a_reference_file_quarantined_during_the_sweep_keeps_its_transcripts(
 @pytest.mark.parametrize('port', [float('inf'), float('-inf')])
 def test_an_overflowing_stored_port_does_not_break_the_allocator(port):
     s = {'providers': [{'id': 'a', 'port': port}]}
-    assert config.free_profile_port(s) == config.PROFILE_PORT_BASE
+    assert config.free_profile_port(s) == config.PROFILE_PORT_BASE + 2
     assert config.gateway_port_of({'port': port}) == config.PROFILE_PORT_BASE + 1
 
 

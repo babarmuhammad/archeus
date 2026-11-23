@@ -46,6 +46,8 @@ _FIRST_BYTE_TIMEOUT = 45   # per candidate, waiting for status+headers
 _TOTAL_BUDGET = 90         # wall clock across ALL candidates for one request
 _IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long ends the relay
 _CHUNK = 65536
+# a key refused or a quota spent says nothing about the model, so it is never learned
+_NOT_A_MODEL_VERDICT = (401, 403, 429)
 _LOG_MAX = 1 << 20
 
 #: lock file, readiness marker, spawn/stop — shared with gateway.py, which is a
@@ -457,12 +459,14 @@ class _Handler(BaseHTTPRequestHandler):
                 tried.append({'model': model, 'status': resp.status, 'error': msg})
                 _c.log.warning('failover: %s -> HTTP %s (%s), next candidate',
                                model, resp.status, msg)
-                self._learn(model, False, 'HTTP %s: %s' % (resp.status, msg))
+                if resp.status not in _NOT_A_MODEL_VERDICT:
+                    self._learn(model, False, 'HTTP %s: %s' % (resp.status, msg))
                 continue
             self._note(model, time.monotonic() - a0,
                        '%s  served' % resp.status if resp.status < 400
                        else 'HTTP %s (last candidate)' % resp.status)
-            self._learn(model, resp.status < 400, 'HTTP %s' % resp.status)
+            if resp.status not in _NOT_A_MODEL_VERDICT:
+                self._learn(model, resp.status < 400, 'HTTP %s' % resp.status)
             extra = {'X-Archeus-Attempts': str(i + 1)}
             if model.isascii() and model.isprintable():
                 extra['X-Archeus-Model'] = model
