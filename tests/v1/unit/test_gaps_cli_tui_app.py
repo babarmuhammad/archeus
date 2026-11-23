@@ -294,10 +294,12 @@ def test_an_unknown_flag_is_a_usage_error_with_exit_code_2(capsys):
     assert 'unrecognized arguments' in capsys.readouterr().err
 
 
-def test_open_without_a_slash_gives_an_empty_id_and_extra_slashes_stay_in_the_id(monkeypatch):
+def test_open_without_a_slash_is_a_usage_error_and_extra_slashes_stay_in_the_id(monkeypatch):
+    # owner decision (Q201): an empty id is refused at the entry point, exit 2
     calls = _main_ready(monkeypatch)
-    A.main(['--open', 'mission'])
-    assert calls[-1][0].route == {'view': 'object', 'kind': 'mission', 'id': '', 'tab': None}
+    before = len(calls)
+    assert A.main(['--open', 'mission']) == 2
+    assert len(calls) == before
     A.main(['--open', 'mission/msn_1/extra'])
     assert calls[-1][0].route == {'view': 'object', 'kind': 'mission', 'id': 'msn_1/extra',
                                   'tab': None}
