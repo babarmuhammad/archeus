@@ -45,9 +45,9 @@ class Spawns:
 
 @pytest.fixture(autouse=True)
 def _tree_kill_is_the_fakes_kill(monkeypatch):
-    # _stream kills the whole tree (proc.kill_tree); the fake children here only
+    # _stream kills the whole group (proc.kill_group); the fake children here only
     # model the direct child, and a real taskkill must never see a fake pid
-    monkeypatch.setattr(local.proc, 'kill_tree', lambda p: p.kill())
+    monkeypatch.setattr(local.proc, 'kill_group', lambda p: p.kill())
 
 
 @pytest.fixture(autouse=True)
@@ -1001,7 +1001,7 @@ class Child:
     def kill(self):
         self.killed.set()
 
-    def wait(self):
+    def wait(self, timeout=None):
         self.returncode = -9 if self.killed.is_set() else 0 if self.code == 'gone' else self.code
         return self.returncode
 
