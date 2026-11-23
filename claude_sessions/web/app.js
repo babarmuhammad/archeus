@@ -3460,7 +3460,7 @@ async function handoffS(i){
   const v=await ask('Hand off — '+(s.title||s.sid.slice(0,8)),
     [{label:'Start the new chat under account',type:'select',options:opts}],
     "A new chat opens in this project, seeded with this session's transcript as "
-    +'context. The transcript is written to .archeus/injected-context.md and '
+    +'context. The transcript is written to a new .archeus/injected-context-*.md file and '
     +'the new session is told to read it first.');
   if(v===null)return;
   /* cfgdir + enc, not a folder path: the server derives the source folder

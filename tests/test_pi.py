@@ -9,6 +9,7 @@ fixture is a fake; the schema is the one in the package's own
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -656,9 +657,10 @@ def test_a_hand_off_to_pi_launches_pi_with_the_pointer(monkeypatch, tmp_path):
     assert r == {'ok': True}
     args, k = spawned[0]
     assert os.path.basename(args[0]).startswith('pi')
-    assert args[-2] == '--' and 'injected-context.md' in args[-1]
+    name = re.search(r'injected-context-[0-9a-f]{8}\.md', args[-1])
+    assert args[-2] == '--' and name
     assert k['env']['PI_CODING_AGENT_DIR'] == home
-    assert os.path.isfile(os.path.join(actual, '.archeus', 'injected-context.md'))
+    assert os.path.isfile(os.path.join(actual, '.archeus', name.group(0)))
 
 
 def test_project_setup_reports_a_count_not_a_crash(monkeypatch, tmp_path):
