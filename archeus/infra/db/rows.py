@@ -9,6 +9,7 @@ once: in its column or in `body`, never both, so the two cannot disagree.
 
 import json
 import logging
+import math
 from dataclasses import dataclass, fields
 
 from ...core.domain import entities
@@ -108,6 +109,13 @@ def decode(cls, record):
     for k, most in cls._MAX_LEN.items():
         if isinstance(data.get(k), str) and len(data[k]) > most:
             data[k] = data[k][:most]
+    # a pressure stored before the write-side refusal (executions.record_progress) is
+    # not a number: read it as unknown and log it, so the row still loads
+    p = data.get('pressure')
+    if cls is entities.Execution and p is not None and (
+            isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p)):
+        log.warning('execution row %s has a non-finite pressure, read as unknown', record['id'])
+        data['pressure'] = None
     return Row(cls.from_dict(data), *(record[m] for m in META))
 
 
