@@ -60,8 +60,11 @@ REQUEST_SLOTS = 32
 TUNNEL_BOOTSTRAP = ('POST', '/v1/devices/pair/redeem')
 COMMAND_TIMEOUT_S = 30.0
 #: How long a connection may stall while sending its request head or body before it
-#: is dropped; a stream lifts it once the head is read (`start_stream`).
+#: is dropped; a stream swaps it for the write timeout once the head is read (`start_stream`).
 REQUEST_TIMEOUT_S = 30.0
+#: a stream write that stalls this long (a reader that stopped reading) raises, and the
+#: stream closes; the client reconnects, so a stalled one holds no thread for ever
+STREAM_WRITE_TIMEOUT_S = 30.0
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 
 log = logging.getLogger('archeus.core')
@@ -370,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
         return out
 
     def start_stream(self):
-        self.connection.settimeout(None)
+        self.connection.settimeout(STREAM_WRITE_TIMEOUT_S)
         self.send_response(200)
         self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
         for k, v in auth.security_headers().items():
