@@ -14,6 +14,7 @@ removal (execution-architecture §2) is the guarantee.
 """
 
 import fnmatch
+import glob
 import hashlib
 import os
 import posixpath
@@ -384,7 +385,10 @@ def _canonicalise(tool, tool_input, ctx):
             base = _glob_base(base, tool_input.get('pattern'))
         rel = workspace_path(base, ctx.get('workdir'))
         cls = 'read' if tool in READ_TOOLS else 'write_repo'
-        return [Action(action_class=cls, target=rel, paths=(rel,))], False
+        outside = ()
+        if tool == 'Glob':
+            outside = _glob_outside(base, tool_input.get('pattern'), ctx.get('workdir'))
+        return [Action(action_class=cls, target=rel, paths=(rel, *outside))], False
     if tool == 'WebFetch':
         url = tool_input.get('url')
         host = host_of(url) if _text(url) else None
@@ -419,6 +423,17 @@ def openable(path):
             _units(c) > 255 for c in re.split(r'[\\/]' if os.name == 'nt' else '/', s)):
         raise ValueError('a path no OS can open')
     return s
+
+
+def _glob_outside(base, pattern, workdir):
+    """The matches of a Glob that resolve outside the workspace (a link out of it), as
+    workspace_path writes them: absolute, so P9 judges them as outside. The base alone
+    does not show them. ponytail: walks every match, per call; a cap if a big tree shows it."""
+    if not workdir or not isinstance(pattern, str) or not pattern:
+        return ()
+    found = glob.glob(os.path.join(workdir, os.path.expanduser(base), pattern), recursive=True)
+    shown = (workspace_path(m, workdir) for m in found)
+    return tuple(p for p in shown if os.path.isabs(p))
 
 
 def _glob_base(base, pattern):

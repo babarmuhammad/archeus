@@ -1,7 +1,6 @@
-"""Round 52 probes (fyq222): three more token shapes in `archeus/core/redact.py`, length
-caps on Message, Review, Execution, Plan and Device, a stored row over a cap, and a Glob
-match that leaves the workspace through a link. Strict xfail: each probe fails under
-`--runxfail` for the reason in its marker. Secret-shaped values are built at runtime from
+"""Round 52 pins (fyq222): three more token shapes in `archeus/core/redact.py`, length caps
+on Message, Review, Execution, Plan and Device, a stored row over a cap, and a Glob match
+that leaves the workspace through a link. Secret-shaped values are built at runtime from
 fragments, so no literal secret sits in this file.
 """
 
@@ -81,8 +80,6 @@ def test_a_stored_text_over_the_cap_loads_truncated():
     assert len(rows.decode(entities.Message, record).entity.text) == 10_000
 
 
-@pytest.mark.xfail(strict=True, reason='canonical.py classifies a Glob by its base only: a '
-                   'match that resolves through a link out of the workspace stays unseen')
 def test_a_glob_match_through_a_link_out_of_the_workspace_is_seen(tmp_path):
     ws, outside = tmp_path / 'ws', tmp_path / 'outside'
     ws.mkdir()
