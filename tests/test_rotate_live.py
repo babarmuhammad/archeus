@@ -190,10 +190,11 @@ def test_the_hook_latches_the_account_and_applies_the_mode(monkeypatch, tmp_path
     _live(monkeypatch, a)
     seen = {}
     monkeypatch.setattr(rotate, '_notify', lambda t, m: seen.setdefault('n', (t, m)))
+    transcript = os.path.join(a, 'projects', 'p', 'S1.jsonl')
     out = limit_hook.handle({'cwd': str(tmp_path), 'session_id': 'S1',
-                             'transcript_path': ''})
+                             'transcript_path': transcript})
     assert out == {'terminalSequence': limit_hook.BELL}
-    assert quota.window_limited(a)              # latched, for every process
+    assert quota.window_limited(a)              # latched on the transcript's account, for every process
     assert 'b' in seen['n'][1]                  # and the user was told where to go
 
 
