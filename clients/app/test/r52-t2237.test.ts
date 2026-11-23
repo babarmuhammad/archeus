@@ -33,4 +33,6 @@ test('an account policy draft is not reset by every re-read (F10)', () => {
   const form = block(control, 'function PolicyForm(');
   assert.doesNotMatch(form, /useEffect\(\(\) => \{\s*setD\(start\(\)\);/);
   assert.match(form, /the policy changed underneath you, reload\?/);
+  // the notice only when the new server policy differs from the draft: an own save leaves no notice
+  assert.match(form, /setMoved\(serverDraft\(\) !== ownDraft\(\)\)/);
 });
