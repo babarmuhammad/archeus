@@ -1020,7 +1020,17 @@ class LocalNode:
         """The sentinel first: every hook halts on it even if Core dies next."""
         os.makedirs(run_dir(), exist_ok=True)
         with open(stop_sentinel(), 'w', encoding='utf-8') as f:
-            f.write(json.dumps({'at': time.time()}))
+            f.write(json.dumps({'at': time.time(), 'nonce': os.urandom(8).hex()}))
+
+    @staticmethod
+    def estop_token():
+        """What the sentinel holds now: '' when absent. Each engage writes a new nonce,
+        so a re-arm can tell its sentinel from one an e-stop wrote meanwhile."""
+        try:
+            with open(stop_sentinel(), encoding='utf-8') as f:
+                return f.read()
+        except FileNotFoundError:
+            return ''
 
     @classmethod
     def estop_without_core(cls):

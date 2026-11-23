@@ -12,8 +12,6 @@ sentinel, and a replayed re-arm (T-107: nothing re-armed) never removes it.
 import contextlib
 from types import SimpleNamespace
 
-import pytest
-
 from archeus.api import routes
 from archeus.node.local import LocalNode
 
@@ -35,9 +33,6 @@ def _req(replayed, during=None):
                            run=run)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/api/routes.py rearm: the sentinel is removed after the re-arm's command even "
-    "when an e-stop engaged it while that command ran, so Core runs armed after the e-stop"))
 def test_a_rearm_keeps_a_sentinel_that_an_estop_engaged_while_it_committed(archeus_home):
     LocalNode.engage_estop()
     routes.rearm(_req(replayed=False, during=LocalNode.engage_estop))
