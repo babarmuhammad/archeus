@@ -41,6 +41,7 @@ def _engine(step, tick, busy, poll=0.001):
     eng = object.__new__(engine.Engine)
     eng.step = step
     eng._busy = busy
+    eng._handing_off = lambda _m: frozenset()
     eng.manager = SimpleNamespace(tick=tick)
     eng.poll = poll
     return eng
