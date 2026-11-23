@@ -5,8 +5,10 @@ description: >-
 
 # Configuration
 
-Where everything archeus uses lives on disk. Nothing here is a database and nothing is
-uploaded anywhere: every file below is plain text or JSON you can read, edit and delete.
+Where everything archeus uses lives on disk. Nothing here is a database. No archeus data is
+uploaded: every file below is plain text or JSON you can read, edit and delete. The usage poll
+and the version checks make outbound requests, and so does the model catalog fetch. The usage
+poll sends the account's OAuth token only to Anthropic; see [Accounts](accounts.md).
 
 ## Where the settings are, in the app
 
