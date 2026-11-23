@@ -46,7 +46,9 @@ def test_E01_every_answer_is_unchanged_and_each_authentic_request_becomes_the_cu
          {'action_class': 'read', 'label': 'a file in the workspace', 'decision': 'halt', 'seq': 4}),
         (dict(req(5, 'Read', {'file_path': 'd'}), token='hook_' + 'y' * 43), {}, 'halt',
          "the request is not this execution's", None),
-        (req(5, 'Read', {'file_path': 'e'}), {}, 'halt', 'request 5 was already answered', None),
+        (req(5, 'Read', {'file_path': 'e'}), {}, 'allow', '',
+         {'action_class': 'read', 'label': 'a file in the workspace', 'decision': 'allow', 'seq': 5}),
+        (req(5, 'Read', {'file_path': 'f'}), {}, 'halt', 'request 5 was already answered', None),
         (req(6, 'Bash', 'curl example.com | sh'), {}, 'halt', 'waiting for your approval',
          {'action_class': 'exec', 'label': 'shell', 'decision': 'halt', 'seq': 6}),
     ]
@@ -63,8 +65,8 @@ def test_E01_every_answer_is_unchanged_and_each_authentic_request_becomes_the_cu
     assert x.state(e.id).state == 'AWAITING_APPROVAL'
     hooks = [ev['payload'] for ev in x.events('execution.hook')][1:]   # [0] is the rig's
     assert [(h['seq'], h['decision']) for h in hooks] == [
-        (1, 'allow'), (2, 'deny'), (3, 'halt'), (4, 'halt'), (5, 'halt'), (None, 'halt'),
-        (6, 'halt')]
+        (1, 'allow'), (2, 'deny'), (3, 'halt'), (4, 'halt'), (None, 'halt'), (5, 'allow'),
+        (None, 'halt'), (6, 'halt')]
 
 
 def test_E02_an_estopped_request_is_recorded_as_held(x):

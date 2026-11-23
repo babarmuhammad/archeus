@@ -782,7 +782,7 @@ const NAV=[
   // plain '&', never '&amp;': every consumer escapes it (the tab strip, the nav
   // row, the help table), so a pre-escaped label came out as "Paths &amp; limits"
   // on screen. A LABEL is data; the entity goes in the markup, not in the data.
-  ['paths','folder','Paths & limits','Where archeus finds your editor and Claude Code, what its own calls may spend, and what the memory graph may hold.',()=>pgSetPaths,'form',''],
+  ['paths','folder','Paths & limits','Which Claude config folder is active, what its own calls may spend, and what the memory graph may hold.',()=>pgSetPaths,'form',''],
   ['models','ai','Models','The backends your sessions can run against — Anthropic, a local server, OpenRouter or OmniRoute — each with its own model and failover list.',()=>pgSetModels,'split',''],
   ['updates','refresh','Updates','Versions of archeus, Claude Code and the model catalogue — and what archeus checks on its own: updates, notifications, and the auto-memory schedule.',()=>pgSetUpdates,'form','versions'],
   ['searchp','search','Search','Full-text search over every session transcript on the machine.',()=>pgSearch,'feed',''],
@@ -6426,20 +6426,9 @@ const SETTINGS_CARDS={
 `,
   paths:o=>`  <div class="card"><h3>${ic('folder')} Paths &amp; limits</h3>
     <p style="color:var(--dim);font-size:13px;margin-bottom:8px">Blank means auto-detect. A path that does not exist is <b>refused</b> rather than saved — pinning a broken one makes every launch fail with no clue why. Each card here saves on its own — a Save that covered a page of unrelated settings is a Save you cannot press with confidence.</p>
-    <div class="fld"><label>Editor <span style="color:var(--dim2)">— what "open in editor" runs</span></label>
-      <input id="sEditor" placeholder="auto-detect (Notepad++, VS Code, notepad)"></div>
-    <div class="fld"><label>claude.exe <span style="color:var(--dim2)">— the Claude Code binary</span></label>
-      <input id="sClaudeExe" placeholder="auto-detect (~/.local/bin, then PATH)"></div>
-    <!-- One field per CLI, never a pair sharing a row: two binaries are two
-         values, which is the rule test_two_fields_share_a_row_only_when_they_
-         are_one_value states. Both are looked up the way claude.exe is — the
-         descriptor's install globs, then PATH — so blank is the normal state
-         and this is for an install those globs cannot reach.
-         NOTE no backticks in here: this comment is inside a template literal. -->
-    <div class="fld"><label>codex.exe <span style="color:var(--dim2)">— the Codex binary</span></label>
-      <input id="sCodexExe" placeholder="auto-detect (its hashed install dir, then PATH)"></div>
-    <div class="fld"><label>pi <span style="color:var(--dim2)">— the pi binary</span></label>
-      <input id="sPiExe" placeholder="auto-detect (npm global bin, then PATH)"></div>
+    <!-- The editor and the Claude, Codex and pi binaries are set in the TUI
+         only (Q220): they name programs archeus runs, so they never cross the
+         GUI wire. -->
     <div class="fld"><label>CLAUDE_CONFIG_DIR <span style="color:var(--dim2)">— which account is active</span></label>
       <input id="sCfgDir" placeholder="default: ~/.claude"></div>
     <div class="fld"><label>Budget cap <span style="color:var(--dim2)">— $ per headless call, 0 = no cap</span></label>
@@ -6561,10 +6550,6 @@ async function pgSettings(nav,part='settings'){
   if($('#sOtelHdr')){$('#sOtelHdr').value='';
     $('#sOtelHdr').placeholder=ST.otel_has_headers
       ?'set — leave blank to keep, or type to replace':'leave blank for none';}
-  if($('#sEditor'))$('#sEditor').value=ST.editor||'';
-  if($('#sClaudeExe'))$('#sClaudeExe').value=ST.claude_exe||'';
-  if($('#sCodexExe'))$('#sCodexExe').value=ST.codex_exe||'';
-  if($('#sPiExe'))$('#sPiExe').value=ST.pi_exe||'';
   if($('#sCfgDir'))$('#sCfgDir').value=ST.claude_config_dir||'';
   if($('#sBudget'))$('#sBudget').value=ST.headless_budget_usd||0;
   if($('#sMemCalls'))$('#sMemCalls').value=ST.memory_max_calls||0;
@@ -7398,10 +7383,7 @@ async function setMemLimitsSave(){
   ST=await api('/api/state');toast('Memory limits saved','ok');
 }
 async function setPathsSave(){
-  const r=await post('/api/settings',{editor:$('#sEditor').value.trim(),
-    claude_exe:$('#sClaudeExe').value.trim(),
-    codex_exe:$('#sCodexExe').value.trim(),
-    pi_exe:$('#sPiExe').value.trim(),
+  const r=await post('/api/settings',{
     claude_config_dir:$('#sCfgDir').value.trim(),
     headless_budget_usd:+($('#sBudget').value||0)});
   if(r&&r.error){toast(r.error,'err');return;}

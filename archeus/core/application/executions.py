@@ -988,13 +988,13 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     actions, unclassified = canon
     first = actions[0] if actions else None
     if e.state not in ('STARTING', 'RUNNING'):
-        return _hook_answer(tx, actor, e, seq, 'halt', 'the execution is %s' % e.state)
+        return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
     if seq <= e.hook_seq:
         return _hook_answer(tx, actor, e, None, 'halt', 'request %d was already answered' % seq)
     tok = (request or {}).get('token')
     if not (e.hook_token_hash and isinstance(tok, str) and hmac.compare_digest(
             token_hash(tok).encode(), e.hook_token_hash.encode())):
-        return _hook_answer(tx, actor, e, seq, 'halt', 'the request is not this execution\'s')
+        return _hook_answer(tx, actor, e, None, 'halt', 'the request is not this execution\'s')
     act = _current(first)
     if disarmed:
         return _hook_answer(tx, actor, e, seq, 'halt', 'emergency stop', act)

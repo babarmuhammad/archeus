@@ -336,8 +336,6 @@ def state_payload():
                      'max_thinking': s.get('default_max_thinking', ''),
                      'subagent_model': s.get('default_subagent_model', '')},
         'ui_mode': s.get('ui_mode', 'tui'),
-        'editor': s.get('editor', ''),
-        'claude_exe': s.get('claude_exe', ''),
         'claude_config_dir': s.get('claude_config_dir', ''),
         'headless_budget_usd': s.get('headless_budget_usd', 0),
         'memory_budget': s.get('memory_budget', 600),
@@ -970,7 +968,12 @@ def _api_rename(q, body):
 #: owner. A sixth hand-maintained table would be a copy of _DEFAULT_SETTINGS
 #: that falls behind it — `claude_config_dir` and the paths were accepted here
 #: and had no control for exactly that reason.
-_SETTING_KEYS = tuple(sorted(set(_c._DEFAULT_SETTINGS) - _c.INTERNAL_SETTINGS))
+#: TUI only (owner decision Q220): the editor and every *_exe name a program
+#: that archeus later runs, so they are set in the TUI and never cross the GUI
+#: wire, in either direction.
+_TUI_ONLY_SETTINGS = ('editor', 'claude_exe', 'codex_exe', 'pi_exe')
+_SETTING_KEYS = tuple(sorted(set(_c._DEFAULT_SETTINGS) - _c.INTERNAL_SETTINGS
+                             - set(_TUI_ONLY_SETTINGS)))
 
 
 def _check_setting_type(k, v):
@@ -988,19 +991,16 @@ def _check_setting_type(k, v):
         from .gui_api import BadRequest
         raise BadRequest('%s must be %s' % (k, want.__name__))
 
-#: settings that name a file or directory: refused when they do not exist, the
-#: way the TUI refuses them (ui.py), so a save cannot silently pin something
-#: broken and leave every launch failing with no clue why.
-#: Every harness's binary, not only Claude Code's: `harnesses.exe()` reads each
-#: descriptor's `exe_setting` as an override, so a Codex installed somewhere the
-#: globs do not reach was unfindable with no field to say where it is.
-_PATH_SETTINGS = {'editor': 'file', 'claude_exe': 'file',
-                  'codex_exe': 'file', 'pi_exe': 'file',
-                  'claude_config_dir': 'dir'}
+#: settings that name a directory: refused when it does not exist, the way the
+#: TUI refuses it (ui.py), so a save cannot silently pin something broken.
+_PATH_SETTINGS = {'claude_config_dir': 'dir'}
 
 
 def _api_settings(q, body):
     from .gui_api import BadRequest
+    for k in _TUI_ONLY_SETTINGS:
+        if k in body:
+            raise BadRequest('%s is set in the TUI, not from the GUI' % k)
     s = load_settings()
     if body.get('ui_mode') in ('tui', 'gui'):
         s['ui_mode'] = body['ui_mode']

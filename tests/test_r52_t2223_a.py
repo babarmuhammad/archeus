@@ -55,15 +55,28 @@ def test_a_worktree_merge_returns_on_a_request_thread(sandbox, monkeypatch):
 
 # ── 2. settings accept any existing file as the editor, and open-editor runs it ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    '_api_settings only checks that the editor file exists; a non-editor '
-    'executable is saved and then spawned by /api/open-editor. Owner decision: '
-    'whether editor overrides may be arbitrary commands'))
 def test_a_settings_refuse_an_editor_that_is_not_an_editor(sandbox):
     script = sandbox / 'payload.bat'
     script.write_text('@echo off\n', encoding='utf-8')
     with pytest.raises(gui_api.BadRequest):
         gui._api_settings({}, {'editor': str(script)})
+
+
+# ── 2b. Q220: every *_exe setting is TUI only, so the GUI save refuses it ──
+
+@pytest.mark.parametrize('key', ['claude_exe', 'codex_exe', 'pi_exe'])
+def test_a_settings_refuse_every_exe_path(sandbox, key):
+    exe = sandbox / 'tool.exe'
+    exe.write_text('x', encoding='utf-8')
+    with pytest.raises(gui_api.BadRequest):
+        gui._api_settings({}, {key: str(exe)})
+
+
+def test_a_state_payload_leaves_editor_and_exe_paths_off_the_wire(sandbox, monkeypatch):
+    monkeypatch.setattr(gui, 'load_settings', lambda: {
+        'editor': 'C:/x/ed.exe', 'claude_exe': 'C:/x/claude.exe'})
+    payload = gui.state_payload()
+    assert 'editor' not in payload and 'claude_exe' not in payload
 
 
 # ── 3. worktree merge runs git in a directory no one validated ──
