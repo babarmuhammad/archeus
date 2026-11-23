@@ -69,6 +69,7 @@ import hashlib
 from pathlib import Path
 
 BASELINES = ('f483f87', '61dc68f')
+FOLDED_MAX = 512
 POLICIES = ('all', 'deny_exec', 'ask_exec', 'deny_read', 'ask_read',
             'locked_exec', 'locked_read', 'exclude_exec', 'exclude_read')
 
@@ -92,9 +93,13 @@ def static_string(node):
         return node.value
     if isinstance(node, ast.BinOp):
         left, right = static_string(node.left), static_string(node.right)
-        if isinstance(node.op, ast.Add) and isinstance(left, str) and isinstance(right, str):
+        # a folded literal past FOLDED_MAX is not a corpus command (it would also be
+        # built in full before any size check, so the size is checked first)
+        if isinstance(node.op, ast.Add) and isinstance(left, str) and isinstance(right, str) \
+                and len(left) + len(right) <= FOLDED_MAX:
             return left + right
-        if isinstance(node.op, ast.Mult) and isinstance(left, str) and isinstance(right, int):
+        if isinstance(node.op, ast.Mult) and isinstance(left, str) and isinstance(right, int) \
+                and len(left) * right <= FOLDED_MAX:
             return left * right
     return None
 
@@ -189,8 +194,9 @@ def classify(root, shapes_path, out_path, candidate=False):
                 acts, unc = canonical.canonicalise(tool, {'command': cmd}, ctx)
             if type(unc) is not bool or not acts:
                 raise ValueError('missing actions or invalid unclassified flag')
-            held = (candidate and canonical.needs_command_cap(tool, {'command': cmd}, unc)
-                    and getattr(eligibility, 'status', None) != 'ALLOWED')
+            cap = getattr(canonical, 'needs_command_cap', None)
+            held = bool(cap and cap(tool, {'command': cmd}, unc)
+                        and getattr(eligibility, 'status', None) != 'ALLOWED')
             outcomes = {}
             for name, policy_ctx in policy_contexts.items():
                 decisions = [evaluate_item(action, dict(policy_ctx, unclassified=unc))['decision']

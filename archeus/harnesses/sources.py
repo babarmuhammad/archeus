@@ -47,6 +47,7 @@ OS or CLI boundary, and managed settings are still recorded as applied.
 import hashlib
 import json
 import os
+from collections import Counter
 import re
 import stat
 import sys
@@ -419,10 +420,12 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     rank = sorted(range(len(items)), key=lambda i: (items[i]['status'] not in LOADED,
                                                     items[i]['status'] != 'not_excludable'))
     kept = sorted(rank[:MAX_ITEMS])
+    cut = Counter(items[i]['status'] for i in rank[MAX_ITEMS:])
     return {'inventory_version': 2, 'observed': False,
             'opt_ins': [{'owner': o, 'kind': k, 'name': n} for o, k, n in opt_ins],
             'recorded_only': list(recorded_only),
-            'flags': flags, 'items': [items[i] for i in kept], 'truncated': len(items) > MAX_ITEMS}
+            'flags': flags, 'items': [items[i] for i in kept], 'truncated': len(items) > MAX_ITEMS,
+            'cut': dict(cut)}
 
 
 def mcp_config(home, workdir, servers):

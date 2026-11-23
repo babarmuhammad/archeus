@@ -36,7 +36,6 @@ def test_fold_hits_tolerates_an_entity_with_a_list_name(tmp_path):
     recall.fold_hits(root, None, mem)
 
 
-@pytest.mark.xfail(strict=True, reason='fold_hits deletes a hit appended while it folds')
 def test_hit_logged_while_folding_survives_the_fold(tmp_path, monkeypatch):
     root = str(tmp_path)
     recall._log_hits(root, None, ['alpha'])

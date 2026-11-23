@@ -84,8 +84,6 @@ def test_f11_node_flag_is_not_taken_as_the_output_path():
 
 # ── finding 12: test literals folded into the classifier corpus unbounded ──
 
-@pytest.mark.xfail(strict=True, reason='F12: static_string folds `"a" * 2_000_000` into a corpus command, so '
-                   'a test literal of any size becomes a row of corpus.json (owner question: bound or keep)')
 def test_f12_a_folded_test_literal_is_bounded_in_size():
     value = P.static_string(ast.parse("'a' * 2_000_000", mode='eval').body)
     assert value is None or len(value) <= 512

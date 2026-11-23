@@ -29,7 +29,7 @@ def test_move_session_order_and_failure_stop(tmp_path, monkeypatch):
     monkeypatch.setattr(session_menu.shutil, 'move', recorder)
     errs = _move_session(str(live), str(arch), 'abc')
 
-    assert calls == ['abc.name', 'abc']
+    assert calls == ['abc.name', 'abc', 'abc.name']      # the sidecar is moved back
     assert errs == ['abc: boom']
 
 
@@ -51,13 +51,10 @@ def test_move_session_makedirs_failure_moves_nothing(tmp_path, monkeypatch):
     assert calls == []
 
 
-def test_move_session_existing_sid_dir_nests(tmp_path):
-    """PREMISE (session_menu.py:186-193, caller session_menu.py:600): when
-    archived/<sid>/ already exists, shutil.move(src_dir, dst_dir) places the
-    source inside it as dst/<sid>/<sid>. Asserts the observed nesting, not a
-    defect: whether Claude recreates <sid>/ in the live folder after a resume
-    is not yet read, so it is not confirmed as reachable.
-    """
+def test_move_session_existing_sid_dir_is_refused_not_nested(tmp_path):
+    """When archived/<sid>/ already exists, shutil.move would nest the source inside
+    it as dst/<sid>/<sid> and split the session. The destinations are checked first:
+    nothing moves and the refusal is said."""
     live = tmp_path / 'live'
     arch = live / 'archived'
     (live / 'abc').mkdir(parents=True)
@@ -68,10 +65,11 @@ def test_move_session_existing_sid_dir_nests(tmp_path):
 
     errs = _move_session(str(live), str(arch), 'abc')
 
-    assert errs == []
-    assert (arch / 'abc' / 'abc' / 'x.txt').exists()
+    assert errs == ['abc: already in %s, nothing moved' % arch]
+    assert (live / 'abc' / 'x.txt').exists()
+    assert (live / 'abc.jsonl').exists()
     assert (arch / 'abc' / 'y.txt').exists()
-    assert not (live / 'abc').exists()
+    assert not (arch / 'abc' / 'abc').exists()
 
 
 def test_delete_session_partial_failure(tmp_path, monkeypatch):

@@ -46,7 +46,7 @@ def test_fold_keeps_an_unreadable_sidecar_and_the_graph(sidecar, monkeypatch):
     real_open = builtins.open
 
     def unreadable(path, *args, **kwargs):
-        if os.fspath(path) == sidecar:
+        if os.fspath(path) == sidecar + '.fold':      # the fold reads the renamed sidecar
             raise OSError('unreadable')
         return real_open(path, *args, **kwargs)
 
