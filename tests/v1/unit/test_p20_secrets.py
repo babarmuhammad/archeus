@@ -122,6 +122,8 @@ SITES = {
         (2, NOT_SECRET, 'the request ids of the Resume and Hand off actions'),
     ('archeus/node/win32_mxc.py', 'Win32Api.protected_policy', 'uuid.uuid4'):
         (1, NOT_SECRET, 'the name of a policy file in the private directory'),
+    ('archeus/node/local.py', 'LocalNode.engage_estop', 'os.urandom'):
+        (1, NOT_SECRET, 'the nonce that tells one e-stop sentinel from another; not a credential'),
 }
 #: every source in archeus/cli/main.py is an `os.urandom` idempotency key or request id
 CLI_KEYS = 'archeus/cli/main.py'
@@ -152,6 +154,9 @@ WRITERS = {
     ('archeus/harnesses/sources.py', 'flag_argv'):
         (1, "run/exec/<id>/res/mcp.json: opted-in MCP servers' env and headers (third-party "
             'keys), kept only while the execution runs (T-099)'),
+    ('archeus/node/local.py', 'LocalNode.engage_estop'):
+        (1, 'run/stop sentinel, plaintext JSON: the nonce is no credential (see SITES); the '
+            'sentinel file is the control, not the nonce'),
     ('archeus/core/execution/manager.py', 'ExecutionManager._spawn'):
         (1, 'not a secret write: the ERROR log line of an unexpected spawn error carries the '
             'execution id and the traceback (f59ebb94); the census taints e broadly through the '
