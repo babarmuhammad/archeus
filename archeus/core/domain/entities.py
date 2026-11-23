@@ -1057,10 +1057,11 @@ class Task(Entity):
 
     @classmethod
     def from_dict(cls, data):
-        # a stored class from before the list reads as 'human' (blocked, never retried by
-        # default) so the row stays decodable; the constructor still refuses a typo
+        # a stored text class from before the list reads as 'human' (blocked, never retried by
+        # default) so the row stays decodable; a non-text value is not a legacy class and the
+        # constructor refuses it
         fc = data.get('failure_class')
-        if fc is not None and fc not in TASK_FAILURE_CLASSES:
+        if isinstance(fc, str) and fc not in TASK_FAILURE_CLASSES:
             data = dict(data, failure_class='human')
         return super().from_dict(data)
 
