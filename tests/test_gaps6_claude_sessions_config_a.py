@@ -207,7 +207,7 @@ def test_occupied_failover_ports_are_skipped_in_steps_of_two():
     assert c.free_profile_port({'providers': [{'id': 'a', 'port': base},
                                               {'id': 'b', 'port': base + 2}]}) == base + 4
     assert c.free_profile_port({'providers': [{'id': 'a', 'port': base + 2}]}) == base
-    assert c.free_profile_port({'providers': [{'id': 'a', 'port': None}]}) == base
+    assert c.free_profile_port({'providers': [{'id': 'a', 'port': None}]}) == base + 2
 
 
 def test_an_odd_stored_port_never_makes_a_new_gateway_collide():

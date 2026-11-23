@@ -657,9 +657,9 @@ def free_profile_port(s=None):
     silently served by whichever won."""
     used = set()
     for p in provider_profiles(s):
-        port = _stored_port(p.get('port'))
-        if port is None:
-            continue
+        # a profile whose stored port is unusable is bound at PROFILE_PORT_BASE by
+        # its readers (gateway_port_of, failover), so the base is reserved for it here too
+        port = _usable_port(p.get('port')) or PROFILE_PORT_BASE
         used.update((port, port + 1))
     port = PROFILE_PORT_BASE
     while port in used or port + 1 in used:
