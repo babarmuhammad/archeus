@@ -60,8 +60,6 @@ def test_f5_quoted_git_clean_keeps_the_destructive_class(tmp_path):
     assert any(a.action_class == 'destructive' for a in acts), [a.action_class for a in acts]
 
 
-@pytest.mark.xfail(strict=True, reason="Q357 residue: a quote inside the subcommand word makes the "
-                   "scanner hold the line, and the held label falls back to exec")
 def test_f5_quote_inside_the_git_subcommand_word_keeps_the_destructive_class(tmp_path):
     cmd = 'git c' + '"l"' + 'ean -fd'
     (acts, held), _ = C.canonicalise_hook('Bash', cmd, {'workdir': str(tmp_path), 'branch': None})
