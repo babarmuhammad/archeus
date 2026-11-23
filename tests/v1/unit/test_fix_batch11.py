@@ -5,7 +5,9 @@ does not wedge Daemon.stop (F6); a failing step-up revoke does not open unlimite
 guesses (F4)."""
 
 import os
+from contextlib import nullcontext
 from types import SimpleNamespace
+from unittest import mock
 
 from archeus.harnesses import sources
 from archeus.infra import paths
@@ -118,13 +120,16 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
         revoked.append('landed')
 
     req = SimpleNamespace(principal={'device_id': 'dev1', 'origin': 'paired'}, replayed=False, proven=False, run=run,
-                          api=SimpleNamespace(step_up=su, sse=SimpleNamespace(close_device=lambda d: None)))
+                          api=SimpleNamespace(step_up=su, sse=SimpleNamespace(close_device=lambda d: None),
+                                              db=SimpleNamespace(read=lambda: nullcontext(None))))
     tried = []
 
     def wrong_pin(proof):
         tried.append(proof)
         raise routes.errors.GuardFailed('m', 'a', 'b', 't', SimpleNamespace(guard='g', reason='step-up proof wrong'))
 
+    pin_off = mock.patch('archeus.core.application.authorization.pin_verdict', return_value=False)
+    pin_off.start()
     for _ in range(200):
         try:
             routes._with_step_up(req, '000000', wrong_pin)
@@ -132,5 +137,6 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
             pass
         if revoked[-1:] == ['landed']:
             break
+    pin_off.stop()
     assert len(tried) == su.LIMIT and revoked == ['failed', 'failed', 'failed', 'landed']
     assert not su.locked('dev1')
