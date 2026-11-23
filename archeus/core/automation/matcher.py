@@ -23,6 +23,7 @@ TEMPLATE_KEYS = ('title', 'objective', 'success_criteria')
 FORBIDDEN_PREFIXES = ('automation.', 'automation_run.')
 #: a value substituted from an event is data: one line, this long at most
 MAX_VALUE = 200
+MAX_OBJECTIVE = 10_000      # the Mission objective cap (entities.Mission._MAX_LEN)
 #: three escalations or three rate-limited runs in the window suspend (§10)
 SUSPEND_AFTER = 3
 WINDOW_S = 3600
@@ -170,10 +171,12 @@ def render(template, event_type, seq, subject, payload):
               'subject.id': subject[1]}
 
     def sub(text):
+        # the author's literal text is scrubbed like a substituted value (owner Q126)
         return _PLACEHOLDER.sub(lambda m: _value(
             payload.get(m.group(1)[8:]) if m.group(1).startswith('payload.')
-            else values[m.group(1)]), text)
-    return {'title': sub(template['title'])[:MAX_VALUE], 'objective': sub(template['objective']),
+            else values[m.group(1)]), _CONTROL.sub(' ', text))
+    return {'title': sub(template['title'])[:MAX_VALUE],
+            'objective': sub(template['objective'])[:MAX_OBJECTIVE],
             'success_criteria': [dict(c) for c in template.get('success_criteria') or ()]}
 
 
