@@ -172,9 +172,9 @@ def _harnesses_screen():
                     doc['version'],
                     '   (%s available)' % doc['latest']
                     if doc.get('latest') and doc['latest'] != doc['version'] else ''))
-            if doc.get('auth') not in (None, '', 'unknown'):   # 'unknown' is no answer: no row
+            if doc.get('auth') not in (None, ''):
                 lines.insert(1, 'signed in           %s'
-                             % ('yes' if doc['auth'] == 'ok' else 'no'))
+                             % {'ok': 'yes', 'unknown': 'unknown'}.get(doc['auth'], 'no'))
         lines.append('WHAT WORKS HERE')
         for key, what in sorted(_h.CAPS.items()):
             ok, why = _h.cap(sel, key)

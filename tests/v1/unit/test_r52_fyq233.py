@@ -41,11 +41,9 @@ def test_is_internal_session_skips_a_line_over_the_cap(tmp_path):
     assert sessions.is_internal_session(path) is False
 
 
-@pytest.mark.xfail(strict=True, reason="a Codex auth of 'unknown' gets no doctor row in main.py, "
-                   "so the user cannot see it is unknown")
 def test_harness_doctor_shows_unknown_auth_as_its_own_state(monkeypatch):
     from test_gaps16_main_b import detail_lines, doc_impl
-    lines = detail_lines(monkeypatch, {'codex': '/bin/codex'},
+    lines = detail_lines(monkeypatch, {'claude': '/bin/claude'},
                          impl=doc_impl({'version': '1.0', 'latest': '1.0', 'auth': 'unknown'}))
     assert lines[1].startswith('signed in') and lines[1].endswith('unknown')
 
