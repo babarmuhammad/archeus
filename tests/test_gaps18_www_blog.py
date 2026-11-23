@@ -38,13 +38,14 @@ def test_iso_date_shapes(src):
 
 
 def test_slug_title_updated_fallbacks(src):
-    assert "slug: file.replace(/\\.md$/, '')" in src
-    assert 'title: String(data.title ?? file)' in src
+    assert "const slug = file.replace(/\\.md$/, '')" in src
+    assert 'title: String(data.title ?? slug)' in src
     assert 'updated: isoDate(data.updated ?? data.date)' in src
 
 
 def test_tags_and_faq_normalised(src):
-    assert 'tags: Array.isArray(data.tags) ? data.tags.map(String) : []' in src
+    assert 'tags: Array.isArray(data.tags) ? data.tags.map(String)' in src
+    assert ": data.tags == null || data.tags === '' ? [] : [String(data.tags)]," in src
     assert 'Array.isArray(data.faq)' in src
     assert "q: String(f?.q ?? '')" in src
     assert "a: String(f?.a ?? '')" in src

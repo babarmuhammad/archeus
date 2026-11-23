@@ -1289,7 +1289,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     candidates.append(ev.get('result', ''))
                     candidates.append(ev.get('output', ''))
 
-                    text = max(candidates, key=len)
+                    text = max((c for c in candidates if isinstance(c, str)), key=len, default='')
                     if not text:
                         continue
 

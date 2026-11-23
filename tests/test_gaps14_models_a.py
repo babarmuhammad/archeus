@@ -122,14 +122,14 @@ def test_undecodable_body_keeps_cache_and_reports_it(env):
     assert out['error'] != ''
 
 
-def test_an_empty_catalogue_is_refused_and_the_cache_file_is_untouched(env):
+def test_an_empty_catalogue_is_refused_and_keeps_the_models_with_the_error(env):
     _seed(env, _KEPT, 0)
-    before = open(env.cache, encoding='utf-8').read()
     env.body['value'] = _doc({'display_name': 'no id here'})
     out = m.fetch(refresh=True)
     assert out['models'] == _KEPT
     assert out['error'] == 'the catalogue came back empty'
-    assert open(env.cache, encoding='utf-8').read() == before
+    saved = json.loads(open(env.cache, encoding='utf-8').read())
+    assert saved['models'] == _KEPT and saved['error'] == 'the catalogue came back empty'
 
 
 def test_success_is_sorted_newest_first_and_saved(env):

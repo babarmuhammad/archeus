@@ -14,7 +14,6 @@ import pytest
 from claude_sessions import models, sessions
 
 
-@pytest.mark.xfail(strict=True, reason="models.status() hardcodes error='' and fetch() never persists its error")
 def test_status_carries_the_last_fetch_error(monkeypatch, tmp_path):
     monkeypatch.setattr(models, '_cache_path', lambda: str(tmp_path / 'archeus-models.json'))
     monkeypatch.setattr(models, '_token', lambda: 'tok-fake')

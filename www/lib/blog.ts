@@ -35,9 +35,10 @@ function parse(file: string): Post {
   // post shipped with two <h1> elements. Same fix as renderRepoMarkdown in
   // lib/build-data.ts, where it was a live bug on /contributing.
   const html = md.render(content.replace(/^# [^\n]*\r?\n/, ''));
+  const slug = file.replace(/\.md$/, '');
   return {
-    slug: file.replace(/\.md$/, ''),
-    title: String(data.title ?? file),
+    slug,
+    title: String(data.title ?? slug),
     description: String(data.description ?? ''),
     date: isoDate(data.date),
     // `dateModified` used to be set equal to `datePublished` for every post,
@@ -45,7 +46,8 @@ function parse(file: string): Post {
     // day all seven were published. An `updated:` key is the only honest source
     // — git mtime is the deploy checkout's, not the edit's.
     updated: isoDate(data.updated ?? data.date),
-    tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+    tags: Array.isArray(data.tags) ? data.tags.map(String)
+      : data.tags == null || data.tags === '' ? [] : [String(data.tags)],
     author: String(data.author ?? 'Babar Muhammad Anas'),
     faq: Array.isArray(data.faq)
       ? data.faq.map((f: { q?: unknown; a?: unknown }) => ({

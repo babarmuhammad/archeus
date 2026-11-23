@@ -3935,7 +3935,7 @@ async function pgHarness(nav){
       ${d.available?`<div class="kv">
         <span class="k">version</span><span>${esc(d.version||'—')}</span>
         <span class="k">latest</span><span>${esc(d.latest||'—')}</span>
-        <span class="k">signed in</span><span>${d.auth==='ok'?'yes':'no'}</span>
+        <span class="k">signed in</span><span>${d.auth==='ok'?'yes':d.auth==='unknown'?'unknown':'no'}</span>
         <span class="k">binary</span><code>${esc(d.exe||'—')}</code>
         <span class="k">home</span><code>${esc(d.home||'—')}</code>
         <span class="k">instructions file</span><code>${esc(d.instructions_file||'')}</code>
@@ -6045,7 +6045,8 @@ async function pgAccounts(nav){
   ACCTS=(d.accounts||[]);ACCTPLAN=pw;ACCTHID=hid;
   const authTag=a=>a.auth==='ok'?'<span class="tag ok">signed in</span>'
     :a.auth==='expired'?'<span class="tag warn">expired</span>'
-    :a.auth==='missing'?'<span class="tag warn">not signed in</span>':'';
+    :a.auth==='missing'?'<span class="tag warn">not signed in</span>'
+    :a.auth==='unknown'?'<span class="tag">unknown</span>':'';
   const row=(a,i)=>`<div class="hrow${a.active?' on':''}" data-i="${i}"
       data-f="${esc(a.name+' '+a.resolved)}" onclick="acctSel(${i})">
       <span class="dot${a.active?' pip':''}" style="background:${a.active?'var(--ok)':'var(--dim2)'};color:var(--ok)"></span>

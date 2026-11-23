@@ -32,6 +32,11 @@ class CountingFile(io.StringIO):
         self.reads += 1
         return super().__next__()
 
+    # iter_json reads with readline(MAX_LINE) (the line cap), so count that too
+    def readline(self, *args):
+        self.reads += 1
+        return super().readline(*args)
+
 
 def stream(monkeypatch, text):
     handle = CountingFile(text)

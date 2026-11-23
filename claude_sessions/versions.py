@@ -767,15 +767,19 @@ def _models_row(mst):
     """One line for the model catalogue: how many, how fresh, or that the
     picker is running on the bundled floor."""
     if not mst['live']:
-        return (f"{_c.C_DIM}not fetched — the picker is showing "
-                f"archeus's bundled list{_c.C_RESET}")
-    age = mst['age']
-    when = ('just now' if age < 90 else
-            f"{int(age // 60)}m ago" if age < 5400 else
-            f"{int(age // 3600)}h ago" if age < 172800 else
-            f"{int(age // 86400)}d ago")
-    return (f"{mst['count']} from Anthropic across {mst['families']} families  "
-            f"{_c.C_DIM}(checked {when}){_c.C_RESET}")
+        row = (f"{_c.C_DIM}not fetched — the picker is showing "
+               f"archeus's bundled list{_c.C_RESET}")
+    else:
+        age = mst['age']
+        when = ('just now' if age < 90 else
+                f"{int(age // 60)}m ago" if age < 5400 else
+                f"{int(age // 3600)}h ago" if age < 172800 else
+                f"{int(age // 86400)}d ago")
+        row = (f"{mst['count']} from Anthropic across {mst['families']} families  "
+               f"{_c.C_DIM}(checked {when}){_c.C_RESET}")
+    if mst.get('error'):
+        row += f"  {_c.C_DIM}last check failed: {mst['error']}{_c.C_RESET}"
+    return row
 
 
 def updates_menu():

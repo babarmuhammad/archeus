@@ -464,6 +464,8 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
     if (hits[0]) {
       setWalk({ at: hits[0], sel: 0, trail: [...walk.trail, walk.at] });
       setCentreOn({ k: hits[0] });
+    } else {
+      setCentreOn(null);
     }
   };
   // A13: the match is centred, at the current zoom, once the layout has placed it

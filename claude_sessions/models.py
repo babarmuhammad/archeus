@@ -144,6 +144,14 @@ def _row(m):
     }
 
 
+def _failed(keep, why):
+    """Keep the cached catalogue and save why the fetch failed, so status() can
+    report it after a restart; the next good fetch clears it."""
+    keep = dict(keep, error=why)
+    jsonstore.save(_cache_path(), keep)
+    return keep
+
+
 def fetch(refresh=False):
     """{'models','fetched','error'} — the catalogue, from a daily disk cache.
 
@@ -165,7 +173,7 @@ def fetch(refresh=False):
         return dict(keep, error='')
     token = _token()
     if not token:
-        return dict(keep, error='not logged in — run `claude login`')
+        return _failed(keep, 'not logged in — run `claude login`')
     try:
         req = urllib.request.Request(CATALOG_URL, headers={
             'Authorization': 'Bearer %s' % token,
@@ -178,11 +186,11 @@ def fetch(refresh=False):
         if not isinstance(doc, dict):
             raise ValueError('the catalogue is not a JSON object')
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
-        return dict(keep, error=str(e)[:200])
+        return _failed(keep, str(e)[:200])
     rows = [_row(m) for m in (doc.get('data') or []) if isinstance(m, dict)]
     rows = [r for r in rows if r['id']]
     if not rows:
-        return dict(keep, error='the catalogue came back empty')
+        return _failed(keep, 'the catalogue came back empty')
     rows.sort(key=lambda r: r['created'], reverse=True)      # newest first
     out = {'models': rows, 'fetched': time.time()}
     jsonstore.save(_cache_path(), out)
@@ -313,11 +321,13 @@ def status():
     c = catalogue()
     rows = list(c.get('models') or [])
     fetched = _num(c.get('fetched'), float)
+    raw = jsonstore.load(_cache_path(), {})
+    err = raw.get('error') if isinstance(raw, dict) else ''
     return {
         'count': len(rows),
         'families': len({r['family'] for r in rows if isinstance(r.get('family'), str) and r['family']}),
         'fetched': fetched,
         'age': (time.time() - fetched) if fetched else 0.0,
         'live': bool(rows),
-        'error': '',
+        'error': err if isinstance(err, str) else '',
     }

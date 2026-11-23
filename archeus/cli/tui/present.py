@@ -44,7 +44,9 @@ def is_done(machine, state):
 def presence_label(p):
     """P15 presence: a transport observation, never a person."""
     n = p['connections']
-    return {'connected': 'connected (%d %s)' % (n, 'stream' if n == 1 else 'streams'),
+    counted = 'connected (%d %s)' % (n, 'stream' if n == 1 else 'streams') \
+        if isinstance(n, int) else 'connected'
+    return {'connected': counted,
             'recent': 'seen in the last minute', 'absent': 'not connected',
             'revoked': 'revoked'}.get(p['state'], p['state'])
 
