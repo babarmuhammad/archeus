@@ -63,8 +63,15 @@ def test_job_handles_of_reports_the_inheritable_flag_as_unproven():
     assert job
     try:
         assert k32.SetHandleInformation(C.c_void_p(job), 1, 1)     # HANDLE_FLAG_INHERIT
-        jobs = [h for h in iso.WindowsBoundary().job_handles_of(os.getpid())
-                if h['type'] == 'Job' and not h['name']]
+        try:
+            handles = iso.WindowsBoundary().job_handles_of(os.getpid())
+        except iso.IsolationUnavailable as e:
+            # owner Q398 (a): the six-attempt handle-table cap stays; on a host whose table
+            # outgrows it the enumeration fails closed and this probe cannot run there
+            if e.reason == 'handle_enum':
+                pytest.skip('handle table too large to enumerate on this host (%s)' % e.detail)
+            raise
+        jobs = [h for h in handles if h['type'] == 'Job' and not h['name']]
         assert jobs and all(h['inheritable'] is None for h in jobs)
     finally:
         k32.CloseHandle(C.c_void_p(job))
