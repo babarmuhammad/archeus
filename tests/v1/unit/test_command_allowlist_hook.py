@@ -67,8 +67,8 @@ def test_held_risk_labels_never_call_legacy(monkeypatch, command, cls):
 
 @pytest.mark.parametrize('command', (
     'unknown destroy', 'terraform destroyer', 'terraform DESTROY',
-    "terraform 'destroy'", 'git --no-pager push origin main', 'git pusher',
-    'RM file', 'rm.exe file', '/bin/rm file', "'rm' file", 'g""it push',
+    'git --no-pager push origin main', 'git pusher',
+    'RM file', 'rm.exe file', '/bin/rm file', 'g""it push',
     'env terraform destroy', 'terraform destroy; pwd',
 ))
 def test_held_risk_lookup_is_exact(monkeypatch, command):

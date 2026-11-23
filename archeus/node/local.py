@@ -1121,7 +1121,7 @@ class LocalNode:
         config.write_json_atomic(
             os.path.join(paths.res, '%d.res.json' % seq),
             {'decision': decision, 'reason': reason,
-             'nonce': None if request is None else request.get('nonce'),
+             'nonce': None if request is None else json.loads(_nonce_text(request.get('nonce'))),
              'digest': None if request is None else hook.request_digest(request)},
             indent=None)
 
@@ -1799,7 +1799,15 @@ def _stamp(path):
 def _same(a, b):
     # NaN is not equal to itself, nor is a list or dict holding one: an execution that
     # wrote `"nonce": NaN` kept its request pending, and judged, on every tick
-    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    return _nonce_text(a) == _nonce_text(b)
+
+
+def _nonce_text(v):
+    # the answer file refuses NaN and Infinity, so a nonce holding one is answered as null
+    try:
+        return json.dumps(v, sort_keys=True, allow_nan=False)
+    except ValueError:
+        return 'null'
 
 
 def _read_object(path):
