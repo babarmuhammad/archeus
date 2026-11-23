@@ -314,6 +314,9 @@ def pair(opts):
 def devices(revoke_id=None):
     import os
     from .tui.view import clean
+    if revoke_id == '':
+        print('usage: archeus devices revoke <id>', file=sys.stderr)
+        return 2
     info = _running()
     if info is None:
         return 1

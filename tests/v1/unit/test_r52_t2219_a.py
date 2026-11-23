@@ -65,7 +65,6 @@ def test_F3_b_path_refuses_a_non_text_id_with_type_error():
         endpoints.get_mission(123)
 
 
-@pytest.mark.xfail(strict=True, reason='devices revoke with an empty id sends /v1/devices//revoke')
 def test_F3_c_devices_revoke_with_an_empty_id_sends_nothing(monkeypatch):
     sent = []
     monkeypatch.setattr(cli, '_running', lambda: INFO)
@@ -74,7 +73,6 @@ def test_F3_c_devices_revoke_with_an_empty_id_sends_nothing(monkeypatch):
     assert sent == []
 
 
-@pytest.mark.xfail(strict=True, reason='archeus tui --open with no /ID opens an object with an empty id')
 def test_F3_d_tui_open_without_an_id_is_refused(monkeypatch):
     opened = []
 

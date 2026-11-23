@@ -22,7 +22,6 @@ def test_text_input_shows_a_non_string_default_as_text(monkeypatch):
     assert ui.text_input('Model:', default=5) == '5'
 
 
-@pytest.mark.xfail(strict=True, reason="GET then SET of extra-paths.txt drops the '#' comment line")
 def test_extra_paths_get_then_set_keeps_the_comment_line(tmp_path):
     (tmp_path / 'extra-paths.txt').write_text('# my ' + 'note\nC:\\tools\n', encoding='utf-8')
     sessions.save_extra_paths(str(tmp_path), sessions.load_extra_paths(str(tmp_path)))

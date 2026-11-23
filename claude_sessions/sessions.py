@@ -380,14 +380,16 @@ def load_extra_paths(proj_folder):
 
 def save_extra_paths(proj_folder, paths):
     target = os.path.join(proj_folder, 'extra-paths.txt')
+    comments = []
     if os.path.exists(target):
         # present but unreadable (UTF-16, say): load_extra_paths reads it as empty, so a save would erase it
         try:
             with open(target, 'r', encoding='utf-8-sig') as f:
-                f.read()
+                # the GUI sends back only paths, so the '#' lines are carried over here
+                comments = [l.strip() for l in f if l.strip().startswith('#')]
         except (OSError, UnicodeDecodeError):
             return False
-    return _c.write_atomic(target, '\n'.join(paths))
+    return _c.write_atomic(target, '\n'.join(comments + paths))
 
 
 def session_changed_files(jsonl_path):
