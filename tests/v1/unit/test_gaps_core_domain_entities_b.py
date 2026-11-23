@@ -1734,7 +1734,9 @@ def test_a_run_refuses_a_state_of_another_machine():
                   'presented', 'items', 'expires_at', 'policy_decision_id', 'policy_version'}),
     (E.AutomationRun, {'automation_id', 'triggering_event_seq', 'triggering_event_id', 'depth',
                        'cause_chain', 'rationale'}),
-    (E.UsageSnapshot, None), (E.UsageLedger, None), (E.PolicyDecision, None),
+    (E.UsageSnapshot, None),
+    (E.UsageLedger, {'execution_id', 'route_decision_id', 'account_id', 'account_ref'}),
+    (E.PolicyDecision, None),
 ], ids=['verification', 'account', 'resource_policy', 'opt_in', 'policy_rule', 'route_decision',
         'approval', 'automation_run', 'usage_snapshot', 'usage_ledger', 'policy_decision'])
 def test_the_fields_frozen_at_insert_are_the_declared_ones(cls, expect):
