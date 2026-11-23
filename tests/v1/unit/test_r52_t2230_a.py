@@ -29,8 +29,6 @@ def boundary(tmp_path):
                        schema_validator=None, process_reader=None)
 
 
-@pytest.mark.xfail(strict=True, reason='F1: granted_to answers True for a sid never reserved; '
-                   'pinned True by test_mxc_boundary.py:492 and test_gaps21 (owner question)')
 def test_f1_a_path_is_not_granted_to_a_principal_that_was_never_reserved(tmp_path):
     b = boundary(tmp_path)
     sid = b.create_profile(EXEC)['sid']
@@ -65,8 +63,6 @@ def _register(env, name='e1-p1'):
                      'create_time': 900})
 
 
-@pytest.mark.xfail(strict=True, reason='F2: one malformed channel line makes the host stop a '
-                   'live Core (pinned by test_gaps5_node_watchdog_host_tick.py)')
 def test_f2_a_damaged_channel_line_does_not_stop_a_live_core(tmp_path):
     env = _host(tmp_path)
     _register(env)
@@ -84,8 +80,6 @@ def test_f2_a_bad_deadline_does_not_stop_a_live_core(tmp_path):
     assert ('terminate', CORE_PID, CORE_TIME) not in env.events
 
 
-@pytest.mark.xfail(strict=True, reason='F3: a frozen beat timestamp reads as silence and fires '
-                   'the watch on a Core that keeps beating')
 def test_f3_beats_with_advancing_sequence_keep_the_watch_alive():
     now, beats = [100.0], []
     seq = iter(range(1, 100))
@@ -116,8 +110,6 @@ def test_f4_a_record_appended_past_the_anchor_is_invalid(tmp_path):
     assert mxc_ledger.read_records(data, 'e1', anchor=anchor)[1] is True
 
 
-@pytest.mark.xfail(strict=True, reason='F5: a sub-millisecond timeout_s rounds down to a 0 ms '
-                   'deadline')
 def test_f5_a_tiny_timeout_is_never_a_zero_deadline():
     ctx = MxcIsolationContext.__new__(MxcIsolationContext)
     ctx.request = SimpleNamespace(limits={'timeout_s': 0.0009})
@@ -129,8 +121,6 @@ def test_f6_a_non_numeric_bound_is_refused_when_the_validator_is_built():
         mxc_schema.validator({'type': 'number', 'minimum': '5'})
 
 
-@pytest.mark.xfail(strict=True, reason='F6: uniqueItems is not typed, so a string is silently '
-                   'not enforced (pinned by test_gaps2_node_mxc_schema.py:36, owner question)')
 def test_f6_a_non_boolean_unique_items_is_refused_when_the_validator_is_built():
     with pytest.raises(mxc_schema.SchemaError):
         mxc_schema.validator({'type': 'array', 'uniqueItems': 'true'})

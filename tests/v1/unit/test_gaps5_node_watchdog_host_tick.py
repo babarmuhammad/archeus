@@ -151,9 +151,9 @@ def publish_log(env, ledger):
 # ── denial and fail-closed ──
 
 def test_a_host_already_stopped_refuses_to_reopen_supervision_but_still_publishes(env):
-    # probe 1, 60-61: done() short-circuits _advance; the STOPPED clause of 67-69 is final
-    with open(env.core.path, 'ab') as stream:
-        stream.write(b'oops\n')
+    # probe 1, 60-61: done() short-circuits _advance; the STOPPED clause of 67-69 is final.
+    # A channel fault no longer stops a live Core (owner Q231), so the stop comes from a core read fault.
+    env.host.fault = 'core read failed: OSError'
     assert env.host.tick() == wd.UNCERTAIN
     assert env.host.report()['core_stop'] == host_mod.STOPPED and env.host.done()
     frozen = list(env.world.events)
@@ -172,24 +172,23 @@ def test_a_host_already_stopped_refuses_to_reopen_supervision_but_still_publishe
     assert status['state'] == wd.UNCERTAIN and status['recorded'] == []
 
 
-def test_a_channel_fault_after_a_registration_keeps_the_owned_job_and_denies_the_stop(env):
-    # probe 2, 89-90 with 129-133: the fault is retained, prior ownership survives, the
-    # survivor is reported, never claimed stopped, and no workload kill is attempted yet
+def test_a_channel_fault_keeps_the_owned_job_and_never_stops_a_live_core(env):
+    # probe 2, 89-90 with 129-133, updated for T-2230 F2 (owner Q231): the fault is reported
+    # in the reason, the registration before it is kept, the dog stays armed and asks for no
+    # stop or kill; only its own deadline can end the watch
     armed(env)
-    env.world.survivors = {PID}
     with open(env.core.path, 'ab') as stream:
         stream.write(b'oops\n')
-    assert env.host.tick() == wd.UNCERTAIN
+    assert env.host.tick() == wd.ARMED
     report = env.host.report()
     assert report['reason'].startswith('channel read failed:')
     assert report['recorded'] == ['e1-p1']    # the registration before the fault is kept
-    assert env.host.dog.report()['reason'] == 'heartbeat channel read failed'  # drain refused
-    assert events(env) == [('sentinel',), ('terminate', CORE_PID, CORE_TIME)]  # no job kill
-    assert report['core_stop'].startswith('owned workload e1-p1 still running')
+    assert env.host.dog.report()['reason'] == 'armed'
+    assert events(env) == []                  # no sentinel, no Core or job kill
+    assert report['core_stop'] is None
     assert not env.host.done()
     status = env.core.read_status()
-    assert status['state'] == wd.UNCERTAIN and status['recorded'] == ['e1-p1']
-    assert status['core_stop'].startswith('owned workload e1-p1 still running')
+    assert status['state'] == wd.ARMED and status['recorded'] == ['e1-p1']
 
 
 def test_a_core_read_that_raises_after_a_good_channel_read_is_a_typed_fault(env):
@@ -253,22 +252,23 @@ def test_a_beat_after_the_re_arm_reaches_the_new_watch(env):
     assert env.host.dog.report()['last_beat'] == env.clock.now
 
 
-def test_a_fault_after_a_stand_down_outranks_the_stood_down_report(env):
-    # probe 5, 71-74: the retained fault wins over the retired watch at the publish
+def test_a_fault_after_a_stand_down_is_reported_without_overriding_the_stood_down_state(env):
+    # probe 5, 71-74, updated for T-2230 F2 (owner Q231): a channel fault is reported in the
+    # reason but no longer publishes UNCERTAIN or asks for a stop; the stood-down state stands
     armed(env)
     env.core.append({'kind': 'stand_down', 'execution_id': 'e1-p1', 'reason': 'launch ended'})
     assert env.host.tick() == wd.STOOD_DOWN
     del env.world.table[PID]                  # the stood-down launch really ended
     with open(env.core.path, 'ab') as stream:
         stream.write(b'oops\n')
-    assert env.host.tick() == wd.UNCERTAIN
-    assert env.host.dog.state == wd.STOOD_DOWN   # the dog is not rewritten; the fault wins
+    assert env.host.tick() == wd.STOOD_DOWN
+    assert env.host.dog.state == wd.STOOD_DOWN
     report = env.host.report()
     assert report['reason'].startswith('channel read failed:')
-    assert report['core_stop'] == host_mod.STOPPED
-    assert env.host.done()
-    assert events(env) == [('sentinel',), ('terminate', CORE_PID, CORE_TIME)]
-    assert env.core.read_status()['state'] == wd.UNCERTAIN   # never published as STOOD_DOWN
+    assert report['core_stop'] is None
+    assert not env.host.done()                # the Core is still alive: nothing ended it
+    assert events(env) == []
+    assert env.core.read_status()['state'] == wd.STOOD_DOWN
 
 
 def test_the_status_of_a_retrying_tick_is_published_after_the_attempt_with_its_failure(env):

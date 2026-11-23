@@ -68,8 +68,8 @@ MUTATIONS = [
      "        if key is None or access not in ('rw', 'rx'):", '        if key is None:')],
      [T + 'test_a_row_the_policy_cannot_list_is_not_an_established_grant']),
     ('MB12', 'a Core path under a granted one is not reachable', [(BOUNDARY,
-     '        return key is None or any(iso._within(path, granted) for granted, _ in '
-     'self._reserved[key])', '        return key is None')],
+     '        return key is not None and any(iso._within(path, granted)\n'
+     '                                       for granted, _ in self._reserved[key])', '        return key is not None')],
      [T + 'test_core_state_inside_a_granted_path_is_reachable_and_fails_two_conditions',
       T + 'test_a_granted_path_inside_core_state_reaches_nothing_of_it']),
     ('MB13', 'a broad principal that can write a grant is never looked for', [(BOUNDARY,

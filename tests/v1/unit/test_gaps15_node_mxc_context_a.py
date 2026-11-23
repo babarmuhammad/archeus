@@ -133,8 +133,8 @@ def test_a_timeout_in_seconds_becomes_milliseconds_and_an_absent_one_is_not_set(
     assert 'timeout_ms' not in _context({})._limits()
 
 
-def test_a_sub_millisecond_timeout_truncates_to_zero_as_the_boundary_receives_it():
-    assert _context({'timeout_s': 0.0007})._limits()['timeout_ms'] == 0
+def test_a_sub_millisecond_timeout_floors_at_one_millisecond_never_zero():
+    assert _context({'timeout_s': 0.0007})._limits()['timeout_ms'] == 1
 
 
 class Authority:

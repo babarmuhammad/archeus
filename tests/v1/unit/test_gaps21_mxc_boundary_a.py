@@ -68,7 +68,7 @@ def test_a_grant_covers_its_directory_and_inside_never_a_name_sharing_sibling(tm
     assert boundary.granted_to(str(root / 'sub' / 'deep'), sid) is True
     assert boundary.granted_to(str(sibling), sid) is False
     assert boundary.granted_to(str(tmp_path), sid) is False
-    assert boundary.granted_to(str(root), 'psec:never-reserved') is True
+    assert boundary.granted_to(str(root), 'psec:never-reserved') is False
 
 
 def test_releasing_a_profile_drops_its_grants_and_its_old_principal_reads_as_granted(tmp_path):
@@ -80,4 +80,4 @@ def test_releasing_a_profile_drops_its_grants_and_its_old_principal_reads_as_gra
     boundary.delete_profile(EXEC)
     assert boundary.profile_exists(EXEC) is False
     assert boundary.grant_established(str(granted), sid, 'rw') is False
-    assert boundary.granted_to(str(granted), sid) is True
+    assert boundary.granted_to(str(granted), sid) is False

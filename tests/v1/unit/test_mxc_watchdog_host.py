@@ -233,8 +233,8 @@ def test_a_hung_core_gets_the_sentinel_first_and_then_the_identity_checked_kill(
     armed(env)
     env.sender.beat()
     env.clock.now += DEADLINE - 1
-    assert env.host.tick() == wd.ARMED
-    env.clock.now += 1
+    assert env.host.tick() == wd.ARMED       # the beat arrives here: seq movement is liveness
+    env.clock.now += DEADLINE
     assert env.host.tick() == wd.FIRED
     assert events(env) == [('sentinel',), ('terminate', PID, CREATION_TIME)]
     status = env.core.read_status()
@@ -419,21 +419,25 @@ def test_a_replayed_sequence_is_uncertain(env):
     assert env.host.tick() == wd.UNCERTAIN
 
 
-def test_a_damaged_channel_is_uncertain_and_stops_core(env):
+def test_a_damaged_channel_keeps_the_dog_armed_until_its_own_deadline(env):
+    # owner Q231: a damaged line is reported, the dog stays armed and asks for no stop;
+    # only its own deadline ends the watch, through the identity-checked job kill
     armed(env)
     with open(env.core.path, 'ab') as stream:
         stream.write(b'oops\n')
+    env.clock.now += DEADLINE - 1
+    assert env.host.tick() == wd.ARMED
+    assert events(env) == []
     env.clock.now += DEADLINE * 2
-    assert env.host.tick() == wd.UNCERTAIN
-    assert events(env) == [('sentinel',), ('terminate', CORE_PID, CORE_TIME)]
-    assert env.host.done()
-    assert env.core.read_status()['state'] == wd.UNCERTAIN
+    assert env.host.tick() == wd.FIRED
+    assert events(env) == [('sentinel',), ('terminate', PID, CREATION_TIME)]
+    assert env.core.read_status()['state'] == wd.FIRED
 
 
-def test_a_damaged_channel_with_nothing_watched_ends_the_host(env):
+def test_a_damaged_channel_with_nothing_watched_leaves_the_host_idle(env):
     with open(env.core.path, 'ab') as stream:
         stream.write(b'oops\n')
-    assert env.host.tick() == wd.UNCERTAIN and env.host.done()
+    assert env.host.tick() == host_mod.IDLE and not env.host.done()
 
 
 def roll_back(env, by=1.0):
@@ -636,11 +640,11 @@ def test_a_clock_that_only_moves_forward_stops_nothing(env):
     assert events(env) == [] and env.host.report()['core_stop'] is None
 
 
-def test_a_damaged_channel_with_nothing_watched_ends_the_host_after_its_stop(env):
+def test_a_damaged_channel_never_claims_a_stop_of_a_live_core(env):
     with open(env.core.path, 'ab') as stream:
         stream.write(b'oops\n')
     env.host.tick()
-    assert env.host.report()['core_stop'] == host_mod.STOPPED and env.host.done()
+    assert env.host.report()['core_stop'] is None and not env.host.done()
 
 
 def test_a_core_already_gone_with_nothing_owned_is_stopped_whatever_terminate_says(env):
