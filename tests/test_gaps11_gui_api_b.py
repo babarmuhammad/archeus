@@ -73,23 +73,25 @@ def test_skill_dest_only_project_scope_uses_path(monkeypatch):
 def test_skill_install_personal_empty_result_is_not_ok(monkeypatch):
     monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
     monkeypatch.setattr(skills, 'install_personal', lambda src, *a: [])
+    monkeypatch.setattr(skills, 'stranded_staging', lambda roots: [])
     out = gui_api.call(gui_api.api_skill_install, {}, {'dir': '/src'})
-    assert out == {'ok': False, 'dir': '', 'accounts': []}
+    assert out == {'ok': False, 'dir': '', 'accounts': [], 'stranded': []}
 
 
 # 2114-2115 — project install reports the first dir and the full list
 def test_skill_install_project_returns_first_dir_and_list(monkeypatch):
     monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
     monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
+    monkeypatch.setattr(skills, 'stranded_staging', lambda roots: [])
     monkeypatch.setattr(skills, 'install_project', lambda src, path: ['/p/a', '/p/b'])
     out = gui_api.call(gui_api.api_skill_install, {}, {'scope': 'project', 'dir': '/src',
                                                        'path': '/p'})
-    assert out == {'ok': True, 'dir': '/p/a', 'dirs': ['/p/a', '/p/b']}
+    assert out == {'ok': True, 'dir': '/p/a', 'dirs': ['/p/a', '/p/b'], 'stranded': []}
 
     monkeypatch.setattr(skills, 'install_project', lambda src, path: [])
     out = gui_api.call(gui_api.api_skill_install, {}, {'scope': 'project', 'dir': '/src',
                                                        'path': '/p'})
-    assert out == {'ok': False, 'dir': '', 'dirs': []}
+    assert out == {'ok': False, 'dir': '', 'dirs': [], 'stranded': []}
 
 
 # 2085-2088 — read needs 'dir'; meta and body come back unchanged

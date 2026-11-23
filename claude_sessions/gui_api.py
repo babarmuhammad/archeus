@@ -2239,7 +2239,8 @@ def api_skill_install(q, body):
     """Install into the project, or into the personal scope of every account —
     see skills.install_personal for why personal means all of them, and every
     CLI on the machine besides."""
-    from .skills import install_personal, install_project
+    from .skills import install_personal, install_project, stranded_staging
+    from . import harnesses
     if body.get('scope') == 'project' and not body.get('path'):
         raise BadRequest('scope=project needs a path')
     if not _skill_source_ok(body.get('dir')):
@@ -2247,9 +2248,12 @@ def api_skill_install(q, body):
     if body.get('scope') != 'project':
         done = install_personal(body['dir'])
         return {'ok': bool(done), 'dir': done[0][1] if done else '',
-                'accounts': [n for n, _d in done]}
-    got = install_project(body['dir'], _known_project(body['path']))
-    return {'ok': bool(got), 'dir': got[0] if got else '', 'dirs': got}
+                'accounts': [n for n, _d in done],
+                'stranded': stranded_staging([r for _n, r in harnesses.skill_roots()])}
+    project = _known_project(body['path'])
+    got = install_project(body['dir'], project)
+    return {'ok': bool(got), 'dir': got[0] if got else '', 'dirs': got,
+            'stranded': stranded_staging(harnesses.project_skill_roots(project))}
 
 
 def api_skill_remove(q, body):

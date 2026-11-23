@@ -65,8 +65,7 @@ def test_packed_refs_with_a_bom_return_a_clean_sha(tmp_path):
     assert versions._clone_head(str(root)) == sha[:12]
 
 
-@pytest.mark.xfail(strict=True, reason="a failed restore leaves its .name-* dir that no later install reaps")
-def test_failed_restore_leaves_no_staging_dir_behind(monkeypatch, tmp_path):
+def test_failed_restore_keeps_its_staging_dir_and_lists_it(monkeypatch, tmp_path):
     src = tmp_path / 'src' / 'demo-skill'
     src.mkdir(parents=True)
     (src / 'SKILL.md').write_text('# demo\n', encoding='utf-8')
@@ -86,8 +85,10 @@ def test_failed_restore_leaves_no_staging_dir_behind(monkeypatch, tmp_path):
     assert skills.install_skill(str(src), str(root)) == ''
     monkeypatch.setattr(skills.os, 'replace', real_replace)
     assert skills.install_skill(str(src), str(root))
+    # the only copy of the old skill stays where the failed restore left it, and the report lists it
     leftovers = [e for e in os.listdir(root) if e.startswith('.demo-skill-')]
-    assert leftovers == []
+    assert len(leftovers) == 1 and os.path.isdir(os.path.join(root, leftovers[0]))
+    assert skills.stranded_staging([str(root)]) == [os.path.join(str(root), leftovers[0])]
 
 
 def test_metadata_session_id_is_cleaned(tmp_path):
