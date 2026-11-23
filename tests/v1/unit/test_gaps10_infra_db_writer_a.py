@@ -46,6 +46,7 @@ class Thing:
     title: str = ''
     code: str = ''
     locked: str = ''
+    _WRITE_CAP = ()
 
     @classmethod
     def frozen_fields(cls):
