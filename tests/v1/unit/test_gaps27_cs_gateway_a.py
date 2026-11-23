@@ -76,7 +76,7 @@ def _capture_urlopen(monkeypatch, reply=b'{}'):
         seen.append((req, timeout))
         return _Resp(reply)
 
-    monkeypatch.setattr(urllib.request, 'urlopen', fake)
+    monkeypatch.setattr(gateway._OPENER, 'open', fake)
     return seen
 
 
@@ -413,7 +413,7 @@ def test_an_upstream_http_error_body_carries_its_reason_not_the_key(monkeypatch)
     def refused(req, timeout=None):
         raise urllib.error.HTTPError(req.full_url, 401, 'Unauthorized', {}, io.BytesIO(b''))
 
-    monkeypatch.setattr(urllib.request, 'urlopen', refused)
+    monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _handler()
     h._once({'model': 'm', 'messages': []}, PROF)
     assert h.statuses == [502]

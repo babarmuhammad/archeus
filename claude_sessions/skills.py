@@ -439,6 +439,27 @@ def install_skill(src_dir, dest_root):
             shutil.rmtree(staged, ignore_errors=True)
 
 
+def _stranded_note(paths):
+    return ('; left in place: ' + ', '.join(os.path.basename(p) for p in paths)) if paths else ''
+
+
+def stranded_staging(roots):
+    """[dir]: the `.name-XXXX` staging dirs a failed install left under *roots*. A restore that failed
+    keeps the only copy of the old skill in one, so nothing removes them: they are listed, never deleted."""
+    out = []
+    for root in roots:
+        try:
+            names = os.listdir(root)
+        except OSError:
+            continue
+        for n in names:
+            d = os.path.join(root, n)
+            # mkdtemp's suffix is eight characters after the dash
+            if n.startswith('.') and '-' in n and len(n.rsplit('-', 1)[1]) == 8 and os.path.isdir(d):
+                out.append(d)
+    return out
+
+
 def delete_skill(skill_dir):
     try:
         shutil.rmtree(skill_dir)
@@ -772,12 +793,14 @@ def _skill_detail(skill_dir, scope, project_path):
         open_in_editor(skill_md(skill_dir))
     elif sel == 'personal':
         dest = save_to_library(skill_dir)
-        flash("Copied to personal skills" if dest else "Copy failed",
+        left = stranded_staging([r for _n, r in _harnesses.skill_roots()])
+        flash(("Copied to personal skills" if dest else "Copy failed") + _stranded_note(left),
               ok=bool(dest), secs=1.4)
     elif sel == 'project':
         got = install_project(skill_dir, project_path)
-        flash(f"Installed → {os.path.basename(got[0])}" if got else "Install failed",
-              ok=bool(got), secs=1.4)
+        left = stranded_staging(_harnesses.project_skill_roots(project_path))
+        flash((f"Installed → {os.path.basename(got[0])}" if got else "Install failed")
+              + _stranded_note(left), ok=bool(got), secs=1.4)
     elif sel == 'delete':
         if confirm(f"Delete skill '{cmd}' from {scope} skills?", danger=True):
             flash("Deleted" if delete_skill(skill_dir) else "Delete failed",

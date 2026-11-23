@@ -155,6 +155,7 @@ def _isolated(monkeypatch, tmp_path):
         raise AssertionError('network call attempted')
 
     monkeypatch.setattr(urllib.request, 'urlopen', no_network)
+    monkeypatch.setattr(gateway._OPENER, 'open', no_network)
     monkeypatch.setattr(http.client, 'HTTPConnection', no_network)
     monkeypatch.setattr(http.client, 'HTTPSConnection', no_network)
 
@@ -179,7 +180,7 @@ def test_both_proxies_bind_only_the_loopback_address(monkeypatch):
 ])
 def test_gateway_refuses_browser_and_duplicate_host_posts_before_any_upstream(monkeypatch, extra):
     seen = []
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda *a, **k: seen.append(a))
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda *a, **k: seen.append(a))
     h = _req(gateway._Handler, 'POST', '/v1/messages', GOOD + extra, b'{}')
     h.do_POST()
     assert _status(h) == 403
@@ -227,7 +228,7 @@ def test_gateway_relays_no_upstream_error_body_only_the_reason(monkeypatch):
         raise urllib.error.HTTPError(req.full_url, 500, 'Boom', {},
                                      io.BytesIO(b'bad\r\n\x1b[2J ' + FAKE_KEY.encode()))
 
-    monkeypatch.setattr(urllib.request, 'urlopen', refused)
+    monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _req(gateway._Handler, 'POST', '/v1/messages', GOOD, b'{}')
     h._once({'model': 'm', 'messages': []}, dict(GW_PROF))
     out = h.wfile.getvalue()
@@ -295,7 +296,7 @@ def test_gateway_upstream_error_message_redacts_exception_text(monkeypatch):
     def refused(req, timeout=None):
         raise OSError('dial failed with key ' + FAKE_KEY)
 
-    monkeypatch.setattr(urllib.request, 'urlopen', refused)
+    monkeypatch.setattr(gateway._OPENER, 'open', refused)
     h = _req(gateway._Handler, 'POST', '/v1/messages', GOOD, b'{}')
     h._once({'model': 'm', 'messages': []}, dict(GW_PROF))
     assert FAKE_KEY not in h.wfile.getvalue().decode('utf-8', 'replace')

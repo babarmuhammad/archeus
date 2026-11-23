@@ -39,11 +39,11 @@ def test_f1_pin_unrouted_claude_limit_still_latches(tmp_path):
 def test_f2_upstream_call_uses_the_read_timeout_for_the_stream(monkeypatch):
     seen = {}
 
-    def fake_urlopen(req, timeout=None):
+    def fake_open(req, timeout=None):
         seen['timeout'] = timeout
         return object()
 
-    monkeypatch.setattr(urllib.request, 'urlopen', fake_urlopen)
+    monkeypatch.setattr(gateway._OPENER, 'open', fake_open)
     prof = {'gateway_target_base_url': 'http://127.0.0.1:9/v1', 'gateway_target_api_key': ''}
     gateway._Handler._upstream_call(object(), {'model': 'm', 'messages': []}, prof)
     assert seen['timeout'] == gateway._READ_TIMEOUT
@@ -52,10 +52,9 @@ def test_f2_upstream_call_uses_the_read_timeout_for_the_stream(monkeypatch):
 _SYNTH_KEY = 'SYNTH-GATEWAY-KEY'
 
 
-@pytest.mark.xfail(strict=True, reason='F3: a plain (keyless) redirect may name anthropic.com and is followed')
 def test_f3_keyless_redirect_to_an_anthropic_host_is_refused():
     req = urllib.request.Request('https://a.example/v1/chat/completions')
-    got = netsafe.SameOriginRedirect().redirect_request(
+    got = gateway._UpstreamRedirects().redirect_request(
         req, None, 302, 'Found', {}, 'https://api.anthropic.com/v1/messages')
     assert got is None
 
@@ -102,6 +101,11 @@ class _Broken:
 
 
 class _Client:
+    class connection:   # the stream sets its write deadline on the client socket
+        @staticmethod
+        def settimeout(seconds):
+            pass
+
     def __init__(self, resp):
         self.wfile = io.BytesIO()
         self._resp = resp

@@ -119,6 +119,19 @@ def target_error(url):
     return ''
 
 
+class _UpstreamRedirects(netsafe.SameOriginRedirect):
+    """netsafe's guard plus the forbidden hosts: a keyless request has no credential to leak, but a
+    redirect from the upstream must still not reach the Anthropic client hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if target_error(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_UpstreamRedirects)
+
+
 def ensure_running(prof):
     if not isinstance(prof, dict) or not prof:
         return False, 'no provider profile'
@@ -549,7 +562,7 @@ class _Handler(BaseHTTPRequestHandler):
         if key:
             req.add_header('Authorization', 'Bearer ' + key)
         try:
-            return urllib.request.urlopen(req, timeout=_READ_TIMEOUT)
+            return _OPENER.open(req, timeout=_READ_TIMEOUT)
         except urllib.error.HTTPError as e:
             e.close()
             raise
