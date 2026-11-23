@@ -2454,6 +2454,10 @@ def _stream(argv, cwd, env, stdin, sink, timeout):
         sink.end()
     except BaseException:
         proc.kill_group(p)
+        try:        # reap the killed child, as the old finally did; bounded, a grandchild can hold it
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            pass
         if rd is None or not rd.is_alive():     # a live reader still owns the sink
             _quietly(sink.abort)
         raise
