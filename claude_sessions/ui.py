@@ -1013,8 +1013,16 @@ def _fully_qualified(path):
 
 
 def _budget_label(s):
-    cap = _usd_cap(s.get('headless_budget_usd'))
-    return f"${cap:g} per call" if cap else 'off'
+    v = s.get('headless_budget_usd')
+    cap = _usd_cap(v)
+    if cap:
+        return f"${cap:g} per call"
+    try:
+        if math.isnan(float(v)):
+            return 'not a number (set it again)'
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return 'off'
 
 
 _UPDATE_LABELS = {

@@ -55,9 +55,13 @@ MUTATIONS = [
     # ── policy: a restrictive path_glob also reads the file a stream name names ──
     ('H01', 'a restrictive path_glob no longer reads the file a stream name names (rules.matches)', [(RULES,
      "            if loose and key == 'path_glob':\n"
-     "                # a restrictive rule also reads the file a stream names: `.env::$DATA` is `.env`\n"
-     "                vals = vals + [_without_streams(v) for v in vals]\n",
-     "")],
+     "                # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)\n"
+     "                # and the long name of an 8.3 short one (`ENV~1` is `.env`)\n"
+     "                found = [x for x in (_long_name(v) for v in vals) if x]\n"
+     "                vals = vals + [_without_streams(v) for v in vals + found]\n",
+     "            if loose and key == 'path_glob':\n"
+     "                found = [x for x in (_long_name(v) for v in vals) if x]\n"
+     "                vals = vals + found\n")],
      [K + 'test_a_deny_on_an_env_file_also_covers_its_alternate_data_stream']),
     # ── render and hooks (test_r52_hunt_n.py) ──
     ('H02', 'a separator label keeps its terminal escapes (render.sep_line)', [(RENDER,

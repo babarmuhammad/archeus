@@ -265,9 +265,13 @@ def test_budget_typed_inf_is_refused(monkeypatch, home, flashes):
     assert flashes and flashes[0] == ('Not a number', False)
 
 
-@pytest.mark.parametrize('stored', [float('nan'), -5])
+@pytest.mark.parametrize('stored', [-5])
 def test_budget_label_of_an_unusable_stored_cap_says_off(home, stored):
     assert ui._budget_label({'headless_budget_usd': stored}) == 'off'
+
+
+def test_budget_label_of_a_stored_nan_says_not_a_number(home):
+    assert ui._budget_label({'headless_budget_usd': float('nan')}) == 'not a number (set it again)'
 
 
 # ── settings: enumerations and lists ─────────────────────────────
