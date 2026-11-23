@@ -965,13 +965,21 @@ class LocalNode:
         except FileNotFoundError:
             return []
         out = []
+        skipped = 0
         for line in raw:
+            if not line.strip():
+                continue
             try:
                 row = json.loads(line)
             except ValueError:
-                continue
+                row = None
             if isinstance(row, dict):
                 out.append(row)
+            else:
+                skipped += 1
+        if skipped:
+            # a torn or corrupt line is skipped so the e-stop still works on the rest; the count is logged
+            logging.getLogger(__name__).warning('registry: %d corrupt line(s) skipped', skipped)
         return out
 
     @classmethod
