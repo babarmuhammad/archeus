@@ -154,9 +154,6 @@ WRITERS = {
     ('archeus/harnesses/sources.py', 'flag_argv'):
         (1, "run/exec/<id>/res/mcp.json: opted-in MCP servers' env and headers (third-party "
             'keys), kept only while the execution runs (T-099)'),
-    ('archeus/node/local.py', 'LocalNode.engage_estop'):
-        (1, 'run/stop sentinel, plaintext JSON: the nonce is no credential (see SITES); the '
-            'sentinel file is the control, not the nonce'),
     ('archeus/core/execution/manager.py', 'ExecutionManager._spawn'):
         (1, 'not a secret write: the ERROR log line of an unexpected spawn error carries the '
             'execution id and the traceback (f59ebb94); the census taints e broadly through the '
