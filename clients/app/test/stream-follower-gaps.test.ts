@@ -67,7 +67,7 @@ afterEach(() => {
   g.fetch = savedFetch;
 });
 
-test("a leader's refused credential is not announced to a tab signed in with another valid credential", { todo: 'stream.ts:126 the leader posts UNAUTHENTICATED on the shared archeus-events channel and the follower relays it (else onFrame, :115); App.tsx:198 then signs the follower out although its own token is valid' }, async () => {
+test("a leader's refused credential is not announced to a tab signed in with another valid credential", async () => {
   install();
   const heardByB: Frame[] = [];
   const stopA = subscribe('token-a', () => undefined);

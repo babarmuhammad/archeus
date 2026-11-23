@@ -129,7 +129,10 @@ export function subscribe(token: string, onFrame: (f: Frame) => void): () => voi
     // otherwise wait for the next heartbeat to know)
     if (m.data.event === HELLO) {
       if (open) channel.postMessage({ event: OPENED });
-    } else onFrame(m.data);
+    } else if (m.data.event !== UNAUTHENTICATED) {
+      // a refusal is about the leader's credential only; a follower signs out on its own 401
+      onFrame(m.data);
+    }
   };
   channel.postMessage({ event: HELLO });
   const stop = new AbortController();
