@@ -87,6 +87,9 @@ class FakeRows:
             return [SimpleNamespace(entity=d[2]) for d in conn.decisions]
         return [SimpleNamespace(entity=a) for a in self.accounts]
 
+    def listed(self, conn, cls, *, after_rowid=None, **filters):
+        return self.where(conn, cls, **filters)
+
     def decode(self, cls, raw):
         self.calls.append(('decode', cls.__name__))
         return SimpleNamespace(entity=raw[2])
