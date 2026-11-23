@@ -61,8 +61,6 @@ def _item(db, *, project_id, state, title):
     return k.id
 
 
-@pytest.mark.xfail(strict=True, reason='record_feedback accepts a promotion whose supersedes_id '
-                   'names a live item of another project')
 def test_a_promotion_cannot_supersede_an_item_of_another_project(db):
     mine, other = _project(db, 'mine'), _project(db, 'other')
     mid = _mission(db, mine)

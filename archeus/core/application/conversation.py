@@ -565,7 +565,9 @@ class Conversations:
             sup = fb.get('supersedes')
             if sup is not None:
                 old = tx.get(entities.KnowledgeItem, sup)
-                if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED'):
+                scope = K.feedback_scope(tx, K.Ref.from_wire(subject))
+                if old is not None and old.entity.state in ('CANDIDATE', 'CONFIRMED') and (
+                        old.entity.workspace_id, old.entity.project_id) == scope:
                     promote['supersedes_id'] = sup
                     note = '; it would replace "%s" (%s)' % (old.entity.title, sup)
         out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],

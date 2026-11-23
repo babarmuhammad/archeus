@@ -204,6 +204,17 @@ def forget(tx, *, actor, selector, mode='retract', dry_run=True):
 
 # ── feedback (domain-model §7.8) ───────────────────────────────────────────
 
+def feedback_scope(tx, subject):
+    """The (workspace, project) that feedback on *subject* and its promotion land in."""
+    if subject.kind == 'mission':
+        m = lifecycle.load(tx, entities.Mission, subject.id).entity
+        return m.workspace_id, m.project_id
+    if subject.kind == 'knowledge_item':
+        k = _load(tx, subject.id).entity
+        return k.workspace_id, k.project_id
+    return ids.GLOBAL_WORKSPACE, None
+
+
 def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     """Feedback is history. With `promote` it is also the explicit step that
     proposes a PREFERENCE or LESSON: a CANDIDATE (§3: feedback never
@@ -214,14 +225,8 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
     subject = Ref.from_wire(subject)
     if subject.kind not in FEEDBACK_SUBJECTS:
         raise ValueError('feedback is about one of %s' % (FEEDBACK_SUBJECTS,))
-    workspace, project = ids.GLOBAL_WORKSPACE, None
-    if subject.kind == 'mission':
-        m = lifecycle.load(tx, entities.Mission, subject.id).entity
-        workspace, project = m.workspace_id, m.project_id
-    elif subject.kind == 'knowledge_item':
-        k = _load(tx, subject.id).entity
-        workspace, project = k.workspace_id, k.project_id
-    fb = entities.Feedback(id=ids.new_id('feedback'), subject=subject, signal=signal,
+    workspace, project = feedback_scope(tx, subject)
+    fb =entities.Feedback(id=ids.new_id('feedback'), subject=subject, signal=signal,
                            text=text, workspace_id=workspace, project_id=project,
                            principal_id=actor.id)
     promoted = None
@@ -229,8 +234,13 @@ def record_feedback(tx, *, actor, subject, signal, text='', promote=None):
         if promote.get('type') not in PROMOTABLE:
             raise ValueError('feedback promotes into one of %s' % (PROMOTABLE,))
         sup = promote.get('supersedes_id')
-        if sup is not None and _load(tx, sup).entity.state not in ('CONFIRMED', 'CANDIDATE'):
-            raise ValueError('%s is no longer live, so nothing can supersede it' % sup)
+        if sup is not None:
+            old = _load(tx, sup).entity
+            if old.state not in ('CONFIRMED', 'CANDIDATE'):
+                raise ValueError('%s is no longer live, so nothing can supersede it' % sup)
+            if (old.workspace_id, old.project_id) != (workspace, project):
+                raise ValueError('%s belongs to another project, so this promotion cannot '
+                                 'supersede it' % sup)
         promoted = new_item(tx, actor=actor, workspace_id=workspace, project_id=project,
                             type=promote['type'], title=promote['title'],
                             text=promote.get('text', ''), origin='explicit',
