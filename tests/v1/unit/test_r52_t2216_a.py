@@ -119,9 +119,6 @@ class _FailingSink:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason="F4: _stream's finally calls p.wait() with no timeout "
-                   "after the kill (local.py:2381), so a child that survives its kill blocks "
-                   "the caller")
 def test_stream_cleanup_gives_up_on_a_child_that_survives_its_kill(monkeypatch):
     monkeypatch.setattr(L.subprocess, 'Popen', _StuckChild)
     monkeypatch.setattr(L.proc, 'kill_tree', lambda p: None)
