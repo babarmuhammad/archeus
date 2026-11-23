@@ -3,8 +3,6 @@ decision about the task is unreadable it must fail (exit 2, nothing printed), no
 explanation of an older decision with exit 0.
 """
 
-import pytest
-
 from archeus.cli import main as cli
 from archeus.core.domain import entities, ids
 from archeus.core.domain.values import Ref
@@ -33,9 +31,6 @@ def _store_unreadable_decision(db, task_id):
     return newer.id
 
 
-@pytest.mark.xfail(strict=True, reason='main.py route why takes the last of the listing, and '
-                   'the listing skips the unreadable newest decision, so the older explanation '
-                   'is printed with exit 0; owner Q94: a latest lookup fails instead')
 def test_q94_a_route_why_fails_when_the_newest_decision_is_unreadable(core, capsys):
     mid = _post(core, '/v1/missions', {'title': 'Latest', 'objective': 'o'}).json()['id']
     _wait(lambda: core.http('GET', '/v1/missions/%s' % mid).json()['state'] == 'COMPLETED',

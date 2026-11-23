@@ -446,7 +446,7 @@ def route_why(ref):
     if ids.is_id(ref, 'route_decision'):
         d = _get(info, 'GET', endpoints.get_route_decision(ref))
     else:
-        got = _get(info, 'GET', endpoints.list_route_decisions(source=ref))
+        got = _get(info, 'GET', endpoints.list_route_decisions(source=ref, latest=True))
         if got is not None and not (isinstance(got, dict) and isinstance(got.get('route_decisions'), list)):
             print('Core did not answer', file=sys.stderr)
             return 2
