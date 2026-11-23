@@ -124,7 +124,60 @@ V1_VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pa
             'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory')
 
 
+def loop_run(argv):
+    """`archeus --loop-run <path> [--cfgdir X]`: one headless tick, no TUI. A
+    scheduled task fires this every N minutes, so it must not import the TUI
+    stack; `loops` reaches config and proc only."""
+    from .loops import run_once
+    cfg = None
+    if '--cfgdir' in argv:
+        at = argv.index('--cfgdir') + 1
+        if at >= len(argv):
+            raise SystemExit('archeus --loop-run: --cfgdir needs a folder after it')
+        cfg = argv[at]
+    raise SystemExit(run_once(argv[2], cfg))
+
+
+def self_update(argv):
+    """The deferred self-upgrade worker (versions.update_self spawns it). pip is
+    about to replace every file in this package, so the worker holds no lazy
+    import of one: `proc` and the after-steps are resolved here, before the wait."""
+    import json
+    import os
+    from .proc import wait_and_run
+    # `notify.command` needs the settings and the platform, both readable now.
+    _to = os.environ.get('ARCHEUS_UPDATE_TO') or ''
+    try:
+        _relaunch = json.loads(os.environ.get('ARCHEUS_RELAUNCH') or 'null')
+    except ValueError:
+        _relaunch = None
+    # the console scripts this process may have locked. Resolved by the PARENT,
+    # which is the one that knows how it was launched; the worker only moves
+    # what it is handed, and puts it back if the install fails.
+    try:
+        _free = json.loads(os.environ.get('ARCHEUS_FREE') or '[]')
+    except ValueError:
+        _free = []
+    _after = []
+    try:
+        from .notify import command, enabled
+        if enabled():
+            _after.append(command(
+                'archeus updated' + (' to ' + _to if _to else ''),
+                'archeus is restarting.' if _relaunch
+                else 'Start archeus to use the new version.'))
+    except Exception:
+        pass
+    if _relaunch:
+        _after.append(_relaunch)
+    raise SystemExit(wait_and_run(argv[2], argv[3:], after=_after, free=_free))
+
+
 def run():
+    if len(sys.argv) >= 3 and sys.argv[1] == '--loop-run':
+        loop_run(sys.argv)
+    if len(sys.argv) >= 4 and sys.argv[1] == '--self-update':
+        self_update(sys.argv)
     if len(sys.argv) >= 2 and sys.argv[1] == 'statusline':
         from .statusline import main
         raise SystemExit(main(sys.argv[2:]))

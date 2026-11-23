@@ -100,8 +100,8 @@ MUTATIONS = [
      "    # Validate action format before handing to the bat launcher\n",
      SAVE_BLOCK + "    # Validate action format before handing to the bat launcher\n")],
      [T2228A + 'test_rejected_action_does_not_save_last_session']),
-    ('T04', 'a --cfgdir with no folder after it read past the argv end (__main__ --loop-run)', [(PKG_MAIN,
-     "        if _at >= len(sys.argv):\n"
+    ('T04', 'a --cfgdir with no folder after it read past the argv end (cli.loop_run)', [('claude_sessions/cli.py',
+     "        if at >= len(argv):\n"
      "            raise SystemExit('archeus --loop-run: --cfgdir needs a folder after it')\n",
      "")],
      [T2228A + 'test_cfgdir_as_last_argument_is_refused_with_a_message']),

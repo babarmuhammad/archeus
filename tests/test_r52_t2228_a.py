@@ -90,8 +90,6 @@ def test_cfgdir_as_last_argument_is_refused_with_a_message(monkeypatch):
     assert isinstance(e.value.code, str) and '--cfgdir' in e.value.code
 
 
-@pytest.mark.xfail(strict=True, reason="F12 (owner question): the console script cli.run "
-                   "sends --loop-run to the interactive TUI instead of the headless loop")
 def test_console_script_loop_run_does_not_open_the_tui(monkeypatch):
     opened = []
     headless = []
