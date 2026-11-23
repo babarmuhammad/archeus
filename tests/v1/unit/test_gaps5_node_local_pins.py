@@ -326,7 +326,7 @@ def test_max_bytes_zero_still_uses_the_capped_runner_with_the_exact_timeout_env_
     ver = next(c for c in unc if c.stage == 'version')
     assert ver.argv == [EXE_A, 'version']
     assert ver.kw == {'cwd': h.empty, 'env': h.expected_env(), 'capture_output': True,
-                      'timeout': 17, 'stdin': subprocess.DEVNULL,
+                      'timeout': 17, 'input': None, 'stdin': subprocess.DEVNULL,
                       'creationflags': local.proc.no_window_flags}
 
 
