@@ -32,10 +32,9 @@ def test_unique_items_integer_one_does_not_enforce_uniqueness():
     # uniqueItems True (correct) rejects duplicates
     check = validator({'type': 'array', 'uniqueItems': True})
     assert check([1, 1]) is False, 'uniqueItems True must reject duplicates'
-    # uniqueItems 1 (truthy int) does NOT reject because `1 is True` is False
-    check_one = validator({'type': 'array', 'uniqueItems': 1})
-    assert check_one([1, 1]) is True, (
-        'inverting the identity check to truthiness would make this False')
+    # uniqueItems 1 (truthy int) is refused at build, so it can never fail open
+    with pytest.raises(SchemaError):
+        validator({"type": "array", "uniqueItems": 1})
     # uniqueItems False also does not enforce
     check_false = validator({'type': 'array', 'uniqueItems': False})
     assert check_false([1, 1]) is True

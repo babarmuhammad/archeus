@@ -127,8 +127,6 @@ def test_f6_a_non_numeric_bound_is_refused_when_the_validator_is_built():
         mxc_schema.validator({'type': 'number', 'minimum': '5'})
 
 
-@pytest.mark.xfail(strict=True, reason='F6: uniqueItems is not typed, so a string is silently '
-                   'not enforced (pinned by test_gaps2_node_mxc_schema.py:36, owner question)')
 def test_f6_a_non_boolean_unique_items_is_refused_when_the_validator_is_built():
     with pytest.raises(mxc_schema.SchemaError):
         mxc_schema.validator({'type': 'array', 'uniqueItems': 'true'})

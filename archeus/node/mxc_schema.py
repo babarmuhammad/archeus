@@ -51,6 +51,8 @@ def _audit(schema):
         if key in ('minItems', 'maxItems', 'minLength', 'maxLength') and (
                 type(value) is not int or value < 0):
             raise SchemaError('%s must be a non-negative integer' % key)
+        if key == 'uniqueItems' and type(value) is not bool:
+            raise SchemaError('uniqueItems must be a boolean')
         if key == 'pattern':
             try:
                 re.compile(_ecma(value), re.ASCII)
