@@ -48,6 +48,21 @@ def test_r52_t2222_f1_foreign_token_request_does_not_move_hook_seq(monkeypatch):
     assert all('hook_seq' not in fields for _k, _i, fields in tx.updates), tx.updates
 
 
+@pytest.mark.xfail(strict=True, reason='F1: _hook_answer writes hook_seq for a request to an '
+                   'execution that is not running (executions.py serve_hook, the state branch)')
+def test_r52_t2222_f1_not_running_request_does_not_move_hook_seq(monkeypatch):
+    e = SimpleNamespace(id='E1', state='ENDED_OK', hook_seq=5, task_id='T1',
+                        hook_token_hash=X.token_hash(RIGHT_TOKEN))
+    tx = _UpdateLog()
+    monkeypatch.setattr(X.lifecycle, 'load', lambda tx_, kind, id_: SimpleNamespace(entity=e))
+    monkeypatch.setattr(X, '_event', lambda *a, **kw: None)
+    monkeypatch.setattr(resources, 'cut_bound', lambda tx_, text, n: text)
+    X.serve_hook(tx, actor=None, policy=None, execution_id='E1', seq=999,
+                 request={'token': RIGHT_TOKEN, 'tool': 'Read'}, canon=([], []),
+                 cwd_ok=True, branch_ok=True, disarmed=False)
+    assert all('hook_seq' not in fields for _k, _i, fields in tx.updates), tx.updates
+
+
 # ── F2: the inspection row's identity fields are not declared frozen ──
 
 def test_r52_t2222_f2_inspection_identity_fields_are_frozen():

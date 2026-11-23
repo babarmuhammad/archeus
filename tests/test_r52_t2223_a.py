@@ -65,6 +65,29 @@ def test_a_settings_refuse_an_editor_that_is_not_an_editor(sandbox):
         gui._api_settings({}, {'editor': str(script)})
 
 
+# ── 2b. Q220: every *_exe setting is TUI only, so the GUI save refuses it ──
+
+@pytest.mark.xfail(strict=True, reason=(
+    '_api_settings stores an existing file as claude_exe, codex_exe or pi_exe; '
+    'Q220 decided these are TUI only and must not travel over the GUI wire'))
+@pytest.mark.parametrize('key', ['claude_exe', 'codex_exe', 'pi_exe'])
+def test_a_settings_refuse_every_exe_path(sandbox, key):
+    exe = sandbox / 'tool.exe'
+    exe.write_text('x', encoding='utf-8')
+    with pytest.raises(gui_api.BadRequest):
+        gui._api_settings({}, {key: str(exe)})
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    'state_payload sends the editor and claude_exe paths to the browser; Q220 '
+    'decided they leave the wire'))
+def test_a_state_payload_leaves_editor_and_exe_paths_off_the_wire(sandbox, monkeypatch):
+    monkeypatch.setattr(gui, 'load_settings', lambda: {
+        'editor': 'C:/x/ed.exe', 'claude_exe': 'C:/x/claude.exe'})
+    payload = gui.state_payload()
+    assert 'editor' not in payload and 'claude_exe' not in payload
+
+
 # ── 3. worktree merge runs git in a directory no one validated ──
 
 @pytest.mark.xfail(strict=True, reason=(
