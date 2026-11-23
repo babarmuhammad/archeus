@@ -282,6 +282,9 @@ class _Handler(BaseHTTPRequestHandler):
         untouched — returning from here is the last point at which a retry is
         still possible."""
         u = urllib.parse.urlsplit(self._upstream(prof))
+        if u.path.rstrip('/').endswith('/v1') and self.path.startswith('/v1/'):
+            # a profile saved before the save-time refusal: never send /v1/v1/...
+            raise OSError('provider base_url ends in /v1; save it as the host root')
         cls = (http.client.HTTPSConnection if u.scheme == 'https'
                else http.client.HTTPConnection)
         conn = cls(u.hostname, u.port, timeout=min(_CONNECT_TIMEOUT, timeout))

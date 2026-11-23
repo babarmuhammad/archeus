@@ -81,6 +81,8 @@ class _FResp:
         self._data = self._data[len(out):]
         return out
 
+    read1 = read     # the relay streams with read1 (aa41f23f)
+
     def getheader(self, name, default=None):
         return str(len(self._data)) if name.lower() == 'content-length' else default
 
