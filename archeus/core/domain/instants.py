@@ -30,7 +30,12 @@ def instant(iso):
         at = datetime.fromisoformat(_micro(iso.replace('Z', '+00:00')))
     except (AttributeError, TypeError, ValueError):
         return None
-    return at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
+    at = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
+    try:
+        at.astimezone()  # the platform's local time: OSError outside its range (Windows)
+    except (OSError, OverflowError):
+        return None
+    return at
 
 
 def _ms(at):

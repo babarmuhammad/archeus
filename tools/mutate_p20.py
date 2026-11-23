@@ -846,8 +846,8 @@ MUTATIONS = [
      [XU + 'test_O7_the_streak_reads_at_most_the_600_newest_harness_rows_once']),
     # T-106 correction r3 (review of 3f385f8) and r4 (review of 58b5743)
     ('Q159', 'a naive provider reset goes through timestamp(), which fails on Windows', [(INST,
-     "    return at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)",
-     "    return at.timestamp() if at.tzinfo is not None else at.timestamp()")],
+     "    at = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)",
+     "    at = at.timestamp() if at.tzinfo is not None else at.timestamp()")],
      [RU + 'test_T106r4_a_naive_reset_is_an_aware_instant_on_every_platform',
       SB + 'test_T106r2_a_malformed_provider_reset_never_stops_core']),
     ('Q160', 'a spawn end recorded ahead of the clock is counted (the window runs from it)',
