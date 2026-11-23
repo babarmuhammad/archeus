@@ -840,7 +840,12 @@ def automation(what, arg):
             print('Core did not answer', file=sys.stderr)
             return 2
         from ..core.redact import redact_json
-        print(json.dumps(redact_json(out), indent=2))
+        try:
+            text = json.dumps(redact_json(out), indent=2, allow_nan=False)
+        except ValueError as e:
+            print('cannot print as JSON: %s' % e, file=sys.stderr)
+            return 1
+        print(text)
     else:
         print('%s: %s' % (clean(out['id']), clean(out['state'])))
     return 0
