@@ -1065,8 +1065,8 @@ MUTATIONS = [
      [CS + 'test_missionless_start_simulation_matches_an_api_mission']),
     # ── P21 slice E: the activity chip's record (D6) and the chip (A-17) ──
     ('Z90', "a foreign request becomes the execution's current action", [(EX,
-     "        return _hook_answer(tx, actor, e, seq, 'halt', 'the request is not this execution\\'s')",
-     "        return _hook_answer(tx, actor, e, seq, 'halt', 'the request is not this execution\\'s',\n"
+     "        return _hook_answer(tx, actor, e, None, 'halt', 'the request is not this execution\\'s')",
+     "        return _hook_answer(tx, actor, e, None, 'halt', 'the request is not this execution\\'s',\n"
      "                            _current(first))")],
      [ACT + 'test_E01_every_answer_is_unchanged_and_each_authentic_request_becomes_the_current_action']),
     ('Z91', 'the record keeps the argv', [(EX,
@@ -1112,8 +1112,8 @@ MUTATIONS = [
      "'; '.join(reasons), _current(first))")],
      [ACT + 'test_E06_the_chip_names_the_action_that_decided_the_answer']),
     ('Z114', 'a request for a stopped execution records its first action', [(EX,
-     "        return _hook_answer(tx, actor, e, seq, 'halt', 'the execution is %s' % e.state)",
-     "        return _hook_answer(tx, actor, e, seq, 'halt', 'the execution is %s' % e.state,\n"
+     "        return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)",
+     "        return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state,\n"
      "                            _current(first))")],
      [ACT + 'test_E05_a_request_for_an_execution_that_is_not_live_records_nothing']),
     ('Z115', 'a path outside the workspace is named as a file in it', [(EX,
