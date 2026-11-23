@@ -240,8 +240,8 @@ MUTATIONS = [
        "            self.node.kill_identity(handle)")],
      [B6 + '::test_a_live_row_with_an_unregistered_harness_ends_with_a_reason_and_never_raises']),
     ('X43', 'an empty request answered with an answer that never matches it',
-     [(NODE, "'nonce': None if request is None else request.get('nonce'),",
-       "'nonce': request and request.get('nonce'),")],
+     [(NODE, "'nonce': None if request is None else json.loads(_nonce_text(request.get('nonce'))),",
+       "'nonce': request and json.loads(_nonce_text(request.get('nonce'))),")],
      [B6 + '::test_a_falsy_request_is_answered_once_not_on_every_pass']),
     # -- review fixes 1-6 (fix batch 10) --
     ('X44', 'a deeply nested request file raises out of the parse and the exec loop', [(NODE,
