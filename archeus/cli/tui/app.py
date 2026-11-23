@@ -153,7 +153,9 @@ class App:
 
     def frame(self):
         width, height = self.size()
-        width = max(width, MIN_WIDTH)
+        if width < MIN_WIDTH:
+            # ponytail: a one-line notice; a terminal under ~41 columns still wraps it
+            return [f'terminal is {width} columns; Archeus needs {MIN_WIDTH}']
         doc = self.build(width - 2)
         rows = self.rows()
         at = doc.item_rows.get(self.ui.get('focus_ref'))
