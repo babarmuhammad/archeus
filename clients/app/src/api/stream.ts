@@ -26,10 +26,14 @@ export const LOST = 'stream-lost';
 export const HEARTBEAT = 'heartbeat';
 const HELLO = 'hello';
 
+// a block whose data is not JSON: its id still counts for the reconnect, nothing is emitted
+const DROPPED = 'dropped';
+
 function parse(block: string): Frame | null {
   const f: Frame = { event: 'message' };
   let seen = false;
   let comment = false;
+  let bad = false;
   for (const line of block.split('\n')) {
     if (!line) continue;
     if (line.startsWith(':')) {
@@ -44,8 +48,15 @@ function parse(block: string): Frame | null {
       if (/^\d{1,18}$/.test(v)) f.id = v;
     }
     else if (k === 'event') f.event = v;
-    else if (k === 'data') f.data = JSON.parse(v);
+    else if (k === 'data') {
+      try {
+        f.data = JSON.parse(v);
+      } catch {
+        bad = true;
+      }
+    }
   }
+  if (bad) return { event: DROPPED, id: f.id };
   return seen ? f : comment ? { event: HEARTBEAT } : null;
 }
 
@@ -86,6 +97,10 @@ async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) 
       } else if (r.ok && r.body) {
         emit({ event: OPENED });
         await read(r.body, (f) => {
+          if (f.event === DROPPED) {
+            if (f.id !== undefined) last = f.id;
+            return;
+          }
           delay = 250; // only a delivered frame proves the stream works
           if (f.event === 'cursor_expired') {
             last = undefined;
