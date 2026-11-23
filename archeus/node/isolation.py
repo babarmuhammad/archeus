@@ -1172,12 +1172,15 @@ class Isolation:
         record kept, and an untrusted record, like a profile Core refused to adopt, is
         left as found. Only a profile the record says Core created is deleted (see
         `_unowned` for the rest)."""
-        rec = self.record(execution_id)
-        out = {'execution_id': execution_id, 'reason': reason, 'job': 'none',
-               'profile': 'none'}
-        if rec is None and execution_id not in self._jobs:
-            return None
-        closed = self._close_job(execution_id)
+        # _lock: a Job that _ensure_job is creating is either found here or created after
+        # this returns and not closed by it, never published unseen (owner Q178)
+        with self._lock:
+            rec = self.record(execution_id)
+            out = {'execution_id': execution_id, 'reason': reason, 'job': 'none',
+                   'profile': 'none'}
+            if rec is None and execution_id not in self._jobs:
+                return None
+            closed = self._close_job(execution_id)
         if closed:
             out['job'] = 'closed'
         if rec is None:
