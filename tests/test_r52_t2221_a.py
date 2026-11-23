@@ -46,7 +46,6 @@ def test_f1_upstream_path_prefix_is_kept_when_failover_forwards(monkeypatch):
     assert _RecordingConn.seen == ['/anthropic/v1/messages']
 
 
-@pytest.mark.xfail(strict=True, reason='F2: a 401 from one candidate is recorded as a verdict on the model')
 def test_f2_key_refusal_from_one_candidate_is_not_a_model_verdict(monkeypatch):
     """An 'invalid x-api-key' 401 is about the credential, so the model cache
     must not learn anything about candidate 'a'."""
