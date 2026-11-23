@@ -46,7 +46,7 @@ def graph(monkeypatch):
         state['graph'] = copy.deepcopy(m)
         state['saves'].append(copy.deepcopy(m))
     monkeypatch.setattr(memory, 'save_memory', _save)
-    monkeypatch.setattr(memory, 'charge', lambda mem: state['charges'].append(1))
+    monkeypatch.setattr(memory, 'charge', lambda mem, cost: state['charges'].append(1))
     monkeypatch.setattr(memory, '_report_progress', lambda *a, **k: None)
     monkeypatch.setattr(memory, '_iso', lambda: NOW)
     monkeypatch.setattr(memory, 'scan_lock_status', lambda p: None)

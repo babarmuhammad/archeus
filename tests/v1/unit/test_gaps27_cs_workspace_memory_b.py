@@ -125,19 +125,16 @@ def test_a_scan_lock_with_a_malformed_stamp_is_refused_or_reclaimed_not_raised(p
 
 
 @pytest.mark.parametrize('cost', [float('nan'), float('inf')])
-def test_a_non_finite_call_cost_does_not_poison_the_lifetime_total(monkeypatch, cost):
-    monkeypatch.setattr(memory, 'last_call_cost', cost)
+def test_a_non_finite_call_cost_does_not_poison_the_lifetime_total(cost):
     mem = memory._empty()
 
-    memory.charge(mem)
+    memory.charge(mem, cost)
 
     assert math.isfinite(mem['cost_usd_total'])
 
 
-def test_a_string_lifetime_total_does_not_break_charge(monkeypatch):
-    monkeypatch.setattr(memory, 'last_call_cost', 0.5)
-
-    memory.charge({'cost_usd_total': '3.5'})
+def test_a_string_lifetime_total_does_not_break_charge():
+    memory.charge({'cost_usd_total': '3.5'}, 0.5)
 
 
 def _graph(**over):

@@ -549,9 +549,11 @@ def list_provider_terms(req):
 
 def decide_provider_terms(req):
     b = req.body
-    return 200, req.run(own_calls.decide_provider_terms, {
-        'harness_id': req.params['id'], 'headless': b['headless'],
-        'rotation': b.get('rotation'), 'note': b.get('note') or ''})
+    kw = {'harness_id': req.params['id'], 'headless': b['headless'],
+          'rotation': b.get('rotation'), 'note': b.get('note') or ''}
+    if b.get('expected_version') is not None:
+        kw['expected_version'] = b['expected_version']
+    return 200, req.run(own_calls.decide_provider_terms, kw)
 
 
 def list_accounts(req):
@@ -574,8 +576,10 @@ def set_account_state(req):
     with req.api.db.read() as conn:
         a = queries.get_account(conn, req.params['id'])
     probe = req.api.resources.probe(a['harness_id'], a['home_ref']) if b['enabled'] else None
-    return 200, req.run(resources.set_account_enabled, {
-        'account_id': req.params['id'], 'enabled': b['enabled'], 'auth': probe})
+    kw = {'account_id': req.params['id'], 'enabled': b['enabled'], 'auth': probe}
+    if b.get('expected_version') is not None:
+        kw['expected_version'] = b['expected_version']
+    return 200, req.run(resources.set_account_enabled, kw)
 
 
 def set_resource_policy(req):

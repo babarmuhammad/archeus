@@ -91,7 +91,6 @@ def test_r52_hunt_t_f_session_without_a_call_is_not_charged_the_previous_cost(mo
     assert memory.load_memory(actual, folder).get('cost_usd_total') == 0.5
 
 
-@pytest.mark.xfail(strict=True, reason="memory.last_call_cost is one module global, so charge() on thread A books the 0.7 that thread B's call wrote after A's own 0.1 call")
 def test_r52_hunt_t_g_each_thread_charges_its_own_call(monkeypatch):
     monkeypatch.setattr(memory, 'headless_harness', lambda: harnesses.DEFAULT)
 
@@ -107,7 +106,7 @@ def test_r52_hunt_t_g_each_thread_charges_its_own_call(monkeypatch):
         memory._claude_json('thread-a prompt', '.', {'type': 'object'})
         a_returned.set()
         b_done.wait(5)
-        charged['a'] = memory.charge({})
+        charged['a'] = memory.charge({}, memory.last_call_cost())
 
     t = threading.Thread(target=thread_a)
     t.start()

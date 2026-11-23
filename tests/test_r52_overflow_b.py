@@ -14,10 +14,9 @@ from claude_sessions import codex, conventions, memhub, memory, quota, rotate, u
 BIG = 10 ** 400
 
 
-def test_charge_refuses_a_cost_total_past_float_range(monkeypatch):
-    monkeypatch.setattr(memory, 'last_call_cost', 0.25)
+def test_charge_refuses_a_cost_total_past_float_range():
     mem = {'cost_usd_total': BIG}
-    assert memory.charge(mem) == 0.25
+    assert memory.charge(mem, 0.25) == 0.25
     assert mem['cost_usd_total'] == 0.25
 
 

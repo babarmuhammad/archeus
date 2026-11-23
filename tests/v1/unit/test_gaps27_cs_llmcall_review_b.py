@@ -70,7 +70,7 @@ def test_non_finite_cost_is_not_charged(monkeypatch):
     monkeypatch.setattr(memory, '_claude_stdin', lambda *a, **k: raw)
     memory._claude_json('p', '/x', {})
     mem = {}
-    memory.charge(mem)
+    memory.charge(mem, memory.last_call_cost())
     assert math.isfinite(mem.get('cost_usd_total', 0.0))
 
 
@@ -178,7 +178,7 @@ def test_failed_extraction_leaves_the_session_for_a_retry(monkeypatch, tmp_path)
     mem = {'entities': [], 'session_counter': 0, 'lessons_scanned': {}}
     monkeypatch.setattr(memory, 'load_memory', lambda *a, **k: mem)
     monkeypatch.setattr(memory, 'save_memory', lambda *a, **k: True)
-    monkeypatch.setattr(memory, 'charge', lambda m: 0.0)
+    monkeypatch.setattr(memory, 'charge', lambda m, cost: 0.0)
     monkeypatch.setattr(memory, '_report_progress', lambda *a, **k: None)
     monkeypatch.setattr(lessons, '_transcript_tail', lambda proj, sid: 'USER: hi')
     monkeypatch.setattr(memory, '_claude_json', lambda *a, **k: None)

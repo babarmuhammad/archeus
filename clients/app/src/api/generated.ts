@@ -1552,6 +1552,7 @@ export interface DecideProviderTermsRequest {
   headless: 'unknown' | 'permitted' | 'refused';
   rotation?: 'unknown' | 'permitted' | 'refused' | null;
   note?: string | null;
+  expected_version?: number | null;
   idempotency_key: string;
 }
 
@@ -1565,6 +1566,7 @@ export interface RegisterAccountRequest {
 
 export interface SetAccountStateRequest {
   enabled: boolean;
+  expected_version?: number | null;
   idempotency_key: string;
 }
 
