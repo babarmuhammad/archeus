@@ -4,7 +4,8 @@ headless_budget_usd in archeus.json.
 json.load accepts a bare NaN, so the value reaches budget_args unchanged. budget_args
 then passes no --max-budget-usd, which reads as no cap. Separately, once write_json_atomic
 refuses non-finite numbers, every settings save that rewrites the file raises ValueError.
-Both probes are strict xfails until the owner answers.
+The budget probe passes since 1 USD fallback (owner question 120); the save probe stays a
+strict xfail until the owner answers question 122's follow-up.
 """
 
 import pytest
@@ -14,9 +15,6 @@ from claude_sessions import llmcall
 from harness import Sandbox
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/llmcall.py budget_args: a NaN headless_budget_usd passes no "
-    "--max-budget-usd, so the billed call runs unbounded; owner question 120"))
 def test_a_nan_budget_cap_in_settings_still_passes_a_budget_argument(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     with open(_c.settings_file, 'w', encoding='utf-8') as f:
