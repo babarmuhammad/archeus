@@ -68,6 +68,12 @@ PEER = ('127.0.0.1', 54321)
 HOMES = object()                               # the fake homes builder's answer
 
 
+@pytest.fixture(autouse=True)
+def _pin_verdict(monkeypatch):
+    monkeypatch.setattr('archeus.core.application.authorization.pin_verdict',
+                        lambda conn, actor, proof: True)
+
+
 def _principal(**over):
     p = {'principal_id': 'prn_u', 'device_id': 'dvc_u', 'origin': 'local',
          'scopes': list(auth.SCOPES)}
