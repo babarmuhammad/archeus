@@ -17,26 +17,18 @@ def saved(monkeypatch):
     return out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Q170: the generic settings loop stores any value; a str sent for an int key '
-    '(memory_lessons_ttl) is saved and not refused with BadRequest'))
 def test_a_wrong_typed_value_for_a_typed_key_is_refused(saved):
     with pytest.raises(BadRequest):
         gui._api_settings({}, {'memory_lessons_ttl': 'thirty'})
     assert not saved
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Q170: a str sent for a bool key (notifications) is saved and not refused'))
 def test_a_string_for_a_bool_key_is_refused(saved):
     with pytest.raises(BadRequest):
         gui._api_settings({}, {'notifications': 'off'})
     assert not saved
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Q170: a bool sent for an int key (surface) is saved and not refused; bool is an int '
-    'subclass in Python, so the check must exclude it'))
 def test_a_bool_for_an_int_key_is_refused(saved):
     with pytest.raises(BadRequest):
         gui._api_settings({}, {'surface': True})

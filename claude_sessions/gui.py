@@ -970,6 +970,22 @@ def _api_rename(q, body):
 #: and had no control for exactly that reason.
 _SETTING_KEYS = tuple(sorted(set(_c._DEFAULT_SETTINGS) - _c.INTERNAL_SETTINGS))
 
+
+def _check_setting_type(k, v):
+    """A key whose default fixes a type (int, float, bool or str) refuses a value of
+    another type: stored as-is it breaks whatever reads it later. A None default
+    stays free-form. bool is refused for int and float, since it is an int here."""
+    want = type(_c._DEFAULT_SETTINGS[k])
+    if want not in (int, float, bool, str):
+        return
+    if want in (int, float):
+        ok = isinstance(v, (int, float) if want is float else int) and not isinstance(v, bool)
+    else:
+        ok = isinstance(v, want)
+    if not ok:
+        from .gui_api import BadRequest
+        raise BadRequest('%s must be %s' % (k, want.__name__))
+
 #: settings that name a file or directory: refused when they do not exist, the
 #: way the TUI refuses them (ui.py), so a save cannot silently pin something
 #: broken and leave every launch failing with no clue why.
@@ -992,6 +1008,7 @@ def _api_settings(q, body):
             raise BadRequest('%s: no such %s — %s' % (k, kind, v[:120]))
     for k in _SETTING_KEYS:
         if k in body:
+            _check_setting_type(k, body[k])
             s[k] = body[k]
     # a dollar cap on archeus's own headless calls: its own owner because it
     # is the one float, and an unclamped one silently disables the cap
