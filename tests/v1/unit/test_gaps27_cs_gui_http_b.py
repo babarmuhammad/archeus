@@ -321,6 +321,9 @@ def test_a_negative_content_length_is_refused(monkeypatch, tmp_path):
 @pytest.mark.parametrize('enc', ['..', 'a/b'])
 def test_graph_refuses_a_traversal_enc_as_400(monkeypatch, tmp_path, enc):
     Sandbox(monkeypatch, tmp_path)
+    # the path must be a known project, or the 400 is the folder refusal and never the enc one
+    from claude_sessions import gui_api
+    monkeypatch.setattr(gui_api._store, 'all_projects', lambda: [(None, str(tmp_path), None, None)])
     srv, port = _serve()
     try:
         code, body = _exchange(port, '/graph?' + urlencode(

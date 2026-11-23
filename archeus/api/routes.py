@@ -761,7 +761,7 @@ def rearm(req):
 
 def _device(req):
     from ..core.domain.values import Ref
-    return Ref('user_device', req.principal['principal_id'])
+    return Ref('user_device', req.principal['device_id'])
 
 
 def list_sessions(req):
