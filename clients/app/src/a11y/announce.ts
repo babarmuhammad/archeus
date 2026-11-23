@@ -61,9 +61,28 @@ export function announce(text: string) {
   }
 }
 
+// assertive texts go one at a time: each stays 30 ms before the next clear
+const assertiveQueue: string[] = [];
+let assertiveBusy = false;
+function drainAssertive() {
+  const text = assertiveQueue.shift();
+  if (text === undefined) {
+    assertiveBusy = false;
+    return;
+  }
+  assertiveBusy = true;
+  const el = typeof document === 'undefined' ? null : document.getElementById('live-assertive');
+  if (el) el.textContent = '';
+  setTimeout(() => {
+    if (el) el.textContent = text;
+    setTimeout(drainAssertive, 30);
+  }, 30);
+}
+
 /** Once per approval id, assertively. */
 export function announceApproval(id: string, text: string) {
   if (announcedApprovals.has(id)) return;
   announcedApprovals.add(id);
-  write('live-assertive', text);
+  assertiveQueue.push(text);
+  if (!assertiveBusy) drainAssertive();
 }

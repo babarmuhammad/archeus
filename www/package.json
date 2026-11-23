@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --no-warnings --test test/blog-prose.test.ts test/r52-hunt.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test \"test/*.test.ts\""
   },
   "dependencies": {
     "gray-matter": "^4.0.3",

@@ -393,10 +393,13 @@ function PolicyForm({ a }: { a: Account }) {
   // a re-read keeps the open draft; the user decides whether to take the new policy
   const [moved, setMoved] = useState(false);
   const version = useRef(p.version);
+  // the draft as the server holds it now, against the draft as typed: an own save leaves them equal
+  const serverDraft = () => JSON.stringify([start(), p.fallback, p.project_allow ?? [], p.project_deny ?? []]);
+  const ownDraft = () => JSON.stringify([d, fallback, allow, deny]);
   useEffect(() => {
     if (version.current !== p.version) {
       version.current = p.version;
-      setMoved(true);
+      setMoved(serverDraft() !== ownDraft());
     }
   }, [p.version]);
   const reload = () => {
