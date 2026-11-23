@@ -54,7 +54,6 @@ def test_a_v_prefix_and_surrounding_space_are_one_version():
     assert versions._same_version('4.8.4', '4.8.5') is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='owner question 92: ccsettings.py _set_path (:153-163) replaces a non-object parent such as permissions: "oops" with {} and drops the user value without a word')
 def test_a_write_under_a_non_object_parent_does_not_silently_drop_the_value(monkeypatch):
     saved = {}
     monkeypatch.setattr(hooks, '_load', lambda cfgdir=None: {'permissions': 'oops'})
