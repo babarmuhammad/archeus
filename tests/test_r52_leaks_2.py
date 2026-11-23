@@ -70,6 +70,11 @@ class _Handler:
     _once = gateway._Handler._once
     _stream = gateway._Handler._stream
 
+    class connection:   # the stream sets its write deadline on the client socket
+        @staticmethod
+        def settimeout(seconds):
+            pass
+
     def __init__(self, resp, header_error=None):
         self.resp = resp
         self.header_error = header_error
@@ -96,7 +101,7 @@ def _http_error(resp):
 
 def test_once_closes_the_upstream_response_on_success(monkeypatch):
     resp = _Resp(data=b'{}')
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda *a, **k: None)
     _Handler(resp)._once(BODY, PROF)
     assert resp.closes == 1
@@ -109,7 +114,7 @@ def test_once_closes_the_upstream_error_response(monkeypatch):
     def refuse(req, timeout=None):
         raise err
 
-    monkeypatch.setattr(urllib.request, 'urlopen', refuse)
+    monkeypatch.setattr(gateway._OPENER, 'open', refuse)
     sent = []
     monkeypatch.setattr(gateway._proxy, 'write_json', lambda h, code, obj: sent.append(code))
     _Handler(resp)._once(BODY, PROF)
@@ -119,15 +124,15 @@ def test_once_closes_the_upstream_error_response(monkeypatch):
 
 def test_stream_closes_the_upstream_response_on_success(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
     _Handler(resp)._stream(dict(BODY, stream=True), PROF)
     assert resp.closes == 1
 
 
 def test_stream_closes_the_upstream_response_when_the_client_is_gone(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
-    handler = _Handler(resp, header_error=BrokenPipeError('client went away'))
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
+    handler =_Handler(resp, header_error=BrokenPipeError('client went away'))
     with pytest.raises(BrokenPipeError):
         handler._stream(dict(BODY, stream=True), PROF)
     assert resp.closes == 1

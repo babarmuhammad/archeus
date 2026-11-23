@@ -35,6 +35,11 @@ class _Handler:
     _upstream_call = gateway._Handler._upstream_call
     _stream = gateway._Handler._stream
 
+    class connection:   # the stream sets its write deadline on the client socket
+        @staticmethod
+        def settimeout(seconds):
+            pass
+
     def __init__(self):
         self.wfile = _Wfile()
 
@@ -54,7 +59,7 @@ BODY = {'model': 'm', 'max_tokens': 8, 'stream': True, 'messages': [{'role': 'us
 
 def test_stream_closes_the_upstream_response_when_the_pinger_cannot_start(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
 
     class _NoThread:
         def __init__(self, *a, **k):
@@ -71,7 +76,7 @@ def test_stream_closes_the_upstream_response_when_the_pinger_cannot_start(monkey
 
 def test_stream_closes_the_upstream_response_when_the_translator_cannot_build(monkeypatch):
     resp = _Resp(lines=[b'data: [DONE]\n'])
-    monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout=None: resp)
+    monkeypatch.setattr(gateway._OPENER, 'open', lambda req, timeout=None: resp)
 
     def no_translator(model):
         raise MemoryError('no room for a translator')
