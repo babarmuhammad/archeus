@@ -51,6 +51,7 @@ class WatchdogHost:
         self.engage_sentinel, self.journals = engage_sentinel, journals
         self.dog, self.pending = None, []
         self.rejected, self.sentinel, self.fault = {}, None, None
+        self.channel_fault = None
         self.core_gone = False
         self.core_stop = None
         self.stop_attempts = 0
@@ -76,18 +77,23 @@ class WatchdogHost:
     def report(self):
         held = self.dog.report() if self.dog is not None else {'recorded': [], 'verdicts': []}
         return {'at': self.clock(), 'state': self.state(),
-                'reason': self.fault or (self.dog.reason if self.dog is not None else (
-                    'core gone with nothing watched' if self.core_gone else 'idle')),
+                'reason': self.fault or self.channel_fault or (
+                    self.dog.reason if self.dog is not None else (
+                        'core gone with nothing watched' if self.core_gone else 'idle')),
                 'recorded': held['recorded'], 'verdicts': held['verdicts'],
                 'rejected': dict(self.rejected), 'sentinel': self.sentinel,
                 'core_stop': self.core_stop}
 
     def _read_channel(self):
+        # A damaged channel is reported, not acted on: Core liveness is judged by the Core
+        # identity read and the dog's own deadline, so a bad line never ends a live Core.
         try:
             for message in self.channel.read():
                 getattr(self, '_' + message['kind'])(message)
         except Exception as err:
-            self.fault = 'channel read failed: %s' % type(err).__name__
+            self.channel_fault = 'channel read failed: %s' % type(err).__name__
+        else:
+            self.channel_fault = None
 
     def _advance(self):
         self._read_channel()

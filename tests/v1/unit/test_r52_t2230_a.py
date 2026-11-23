@@ -63,8 +63,6 @@ def _register(env, name='e1-p1'):
                      'create_time': 900})
 
 
-@pytest.mark.xfail(strict=True, reason='F2: one malformed channel line makes the host stop a '
-                   'live Core (pinned by test_gaps5_node_watchdog_host_tick.py)')
 def test_f2_a_damaged_channel_line_does_not_stop_a_live_core(tmp_path):
     env = _host(tmp_path)
     _register(env)
