@@ -74,6 +74,7 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.setattr(SD, 'SKIP', set())
     rels = []
     monkeypatch.setattr(SD, 'tracked_text_files', lambda: list(rels))
+    monkeypatch.setattr(SD, 'untracked_files', lambda: [])
     return tmp_path, rels
 
 
@@ -93,12 +94,19 @@ def test_f8_host_label_with_hyphen_after_a_dot_is_refused(repo, capsys):
     assert (root / 'a.txt').read_text(encoding='utf-8') == 'on %s' % SD.CURRENT
 
 
-@pytest.mark.xfail(strict=True, reason='F8: --check returns 0 even when a tracked file cannot be scanned')
 def test_f8_check_fails_when_a_tracked_file_cannot_be_scanned(repo, capsys):
     root, rels = repo
     rels.append('bad.bin')
     (root / 'bad.bin').write_bytes(b'\xff ' + SD.CURRENT.encode('ascii'))
     assert SD.main(['set_domain.py', '--check']) != 0
+
+
+def test_f8_check_fails_when_an_untracked_file_names_the_host(repo, monkeypatch, capsys):
+    root, _rels = repo
+    (root / 'scratch.md').write_text('see %s' % SD.CURRENT, encoding='utf-8')
+    monkeypatch.setattr(SD, 'untracked_files', lambda: ['scratch.md'])
+    assert SD.main(['set_domain.py', '--check']) == 1
+    assert 'scratch.md' in capsys.readouterr().out
 
 
 # ── finding 3: freshness of the WebP sibling is decided by size ───────────

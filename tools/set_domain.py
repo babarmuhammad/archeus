@@ -81,6 +81,18 @@ def _read(rel):
         return None
 
 
+def unreadable_tracked():
+    """Tracked text files that are not UTF-8. The host in one of them is never
+    counted or rewritten, so --check has to refuse them rather than skip them."""
+    return [rel for rel in tracked_text_files() if _read(rel) is None]
+
+
+def untracked_files():
+    out = subprocess.run(['git', 'ls-files', '--others', '--exclude-standard'], cwd=ROOT,
+                         capture_output=True, text=True, encoding='utf-8', check=True).stdout
+    return [rel for rel in out.splitlines() if not rel.lower().endswith(BINARY)]
+
+
 def _named_in(rels, host):
     """`{file: [line numbers]}` over the given files. One scan, so the tracked
     list and the skip list can never disagree about what counts as a mention."""
@@ -122,6 +134,15 @@ def rewrite(new_host, old_host=CURRENT):
 def main(argv):
     if '--check' in argv:
         found = occurrences()
+        unread = unreadable_tracked()
+        loose = _named_in(untracked_files(), CURRENT)
+        if unread or loose:
+            print('%s is named where the rewrite cannot reach:' % CURRENT)
+            for rel in unread:
+                print('  %-28s tracked, not readable as UTF-8' % rel)
+            for rel, lines in loose.items():
+                print('  %-28s untracked, lines %s' % (rel, ', '.join(map(str, lines))))
+            return 1
         print('%s is named in %d tracked files, %d lines — all reachable.'
               % (CURRENT, len(found), sum(len(v) for v in found.values())))
         held = skipped_occurrences()
