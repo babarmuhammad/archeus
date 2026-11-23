@@ -5,6 +5,7 @@ turns its probe into a plain test. No network: urlopen is replaced, and the
 subprocess import runs against no server.
 """
 
+import io
 import os
 import subprocess
 import sys
@@ -89,6 +90,42 @@ def test_f4_gateway_daemon_refuses_to_start_unauthenticated(monkeypatch):
     except _Started:
         pass
     assert calls == []
+
+
+class _Broken:
+    def __iter__(self):
+        yield b'data: {"choices":[{"delta":{"content":"hi"}}]}\n'
+        raise OSError('connection reset')
+
+    def close(self):
+        pass
+
+
+class _Client:
+    def __init__(self, resp):
+        self.wfile = io.BytesIO()
+        self._resp = resp
+
+    def send_response(self, code):
+        pass
+
+    def send_header(self, key, value):
+        pass
+
+    def end_headers(self):
+        pass
+
+    def _upstream_call(self, body, prof):
+        return self._resp
+
+
+def test_f2_a_mid_stream_upstream_failure_ends_with_an_error_event_then_message_stop():
+    client = _Client(_Broken())
+    gateway._Handler._stream(client, {'model': 'm', 'messages': []}, {})
+    out = client.wfile.getvalue()
+    assert b'event: error\n' in out, 'the client was not told the stream failed'
+    assert out.index(b'event: error\n') < out.index(b'event: message_stop\n')
+    assert out.endswith(b'event: message_stop\ndata: {"type":"message_stop"}\n\n')
 
 
 def test_f5_count_tokens_estimate_survives_non_dict_entries():
