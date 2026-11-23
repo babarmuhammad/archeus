@@ -102,6 +102,5 @@ def test_F4_b_a_non_object_event_does_not_raise():
     shell.notices(3)
 
 
-@pytest.mark.xfail(strict=True, reason='presence_label raises KeyError on a presence state it does not list')
 def test_F5_an_unknown_presence_state_is_shown_as_itself():
     assert P.presence_label({'state': 'idle', 'connections': 0}) == 'idle'
