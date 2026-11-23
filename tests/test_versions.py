@@ -749,9 +749,9 @@ def test_the_worker_resolves_its_after_steps_before_the_install():
     lists — the toast and the relaunch — above the wait, and hands them over as
     plain lists."""
     src = io.open(os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), 'claude_sessions', '__main__.py'),
+        os.path.abspath(__file__))), 'claude_sessions', 'cli.py'),
         encoding='utf-8').read()
-    branch = src[src.index("== '--self-update'"):src.index('from .main import run')]
+    branch = src[src.index('def self_update('):src.index('def run():')]
     assert 'from .notify import command' in branch
     assert branch.index('from .notify import command') < branch.index('wait_and_run(')
     assert 'ARCHEUS_RELAUNCH' in branch and 'ARCHEUS_UPDATE_TO' in branch
