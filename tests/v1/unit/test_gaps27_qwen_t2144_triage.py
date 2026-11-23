@@ -257,7 +257,7 @@ def test_f12_two_keys_that_scrub_to_the_same_text_both_survive():
 def test_f13_an_adapter_probe_detail_with_a_home_path_is_scrubbed_before_the_event(monkeypatch):
     seen = {}
 
-    def fire(tx, cls, row_id, trigger, *, actor=None, reason=None):
+    def fire(tx, cls, row_id, trigger, *, actor=None, reason=None, expected_version=None):
         seen[trigger] = reason
 
     actor = SimpleNamespace(kind='user_device', id='dev1')

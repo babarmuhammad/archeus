@@ -19,7 +19,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from . import authorization as A
 from . import calls as C
-from . import lifecycle, world
+from . import lifecycle
 from .queries import view
 
 #: a relation's endpoints that a model may name (the rest are Core's)
@@ -127,6 +127,8 @@ def _constraints_moved(tx, actor, item, reason):
     """A constraint (ARCHITECTURE item) entering or leaving the active set moves the
     project's assessed repositories to STALE, as declare_constraint does."""
     if item.type == 'ARCHITECTURE':
+        # not at module top: world pulls git inspection and subprocess into the plan engine's imports
+        from . import world
         world.constraints_moved(tx, actor=actor, project_id=item.project_id, reason=reason)
 
 
