@@ -20,6 +20,12 @@ from unittest.mock import Mock
 
 import pytest
 
+from claude_sessions.status_hook import _cfgdir
+
+# the latch goes to the account of the transcript; a cwd-only event has no transcript,
+# so it falls back to the default config dir the same way status_hook does
+ACCOUNT = _cfgdir({'cwd': 'synthetic'})
+
 
 @pytest.fixture
 def hook(monkeypatch, tmp_path):
@@ -56,7 +62,7 @@ def test_execution_latches_before_env_check(hook):
 
     module.os.environ = Environment()
     assert module.handle({'cwd': 'synthetic'}) == {'terminalSequence': '\a'}
-    assert events == [('latch', (None,), {'window': True}),
+    assert events == [('latch', (ACCOUNT,), {'window': True}),
                       ('env', 'ARCHEUS_EXECUTION_ID')]
 
 
@@ -68,7 +74,7 @@ def test_latch_failure_prevents_offer(hook, monkeypatch):
     monkeypatch.setattr(rotate, 'offer', offer)
     feed(module, {'cwd': 'synthetic'})
     assert module.main() == 0
-    latch.assert_called_once_with(None, window=True)
+    latch.assert_called_once_with(ACCOUNT, window=True)
     offer.assert_not_called()
     module.print.assert_not_called()
 
@@ -84,7 +90,7 @@ def test_offer_failure_keeps_latch(hook, monkeypatch):
     monkeypatch.setattr(rotate, 'offer', offer)
     feed(module, {'cwd': 'synthetic'})
     assert module.main() == 0
-    assert events == [('latch', (None,), {'window': True}), ('offer_failed',)]
+    assert events == [('latch', (ACCOUNT,), {'window': True}), ('offer_failed',)]
     assert offer.call_count == 1
     module.print.assert_not_called()
 
@@ -103,7 +109,7 @@ def test_cwd_selection(hook):
 def test_offer_arguments(hook):
     module, _, _, events = hook
     module.handle({'cwd': 'synthetic', 'session_id': 123})
-    assert events == [('latch', (None,), {'window': True}),
+    assert events == [('latch', (ACCOUNT,), {'window': True}),
                       ('offer', ('synthetic', '', '123'),
                        {'why': 'rate_limit in a live session'})]
 

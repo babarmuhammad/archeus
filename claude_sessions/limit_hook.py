@@ -52,6 +52,7 @@ BELL = '\a'
 def handle(data):
     """The whole hook, minus stdin/stdout. Returns the JSON to print."""
     from claude_sessions import quota, rotate
+    from claude_sessions.status_hook import _cfgdir
     cwd = data.get('cwd') or os.getcwd()
     sid = str(data.get('session_id') or '')
     transcript = data.get('transcript_path') or ''
@@ -60,7 +61,8 @@ def handle(data):
     # `overloaded` error type for the transient case, so `rate_limit` reaching
     # this hook means the plan window. Latching it as a window limit is what
     # makes `rotate.spent` true for this account in every other process.
-    quota.note_limit(None, window=True)
+    # The account is the one that owns the transcript, not this process's default.
+    quota.note_limit(_cfgdir(data), window=True)
     # No `events` import here on purpose: a hook is on a per-turn path and every
     # writer to that log is an archeus-owned process. `rotate.offer` records
     # what happened, which is the fact worth having anyway.
