@@ -126,15 +126,20 @@ def get(conn, cls, entity_id):
     return None if record is None else decode(cls, record)
 
 
-def _select(conn, cls, eq):
+def _select(conn, cls, eq, after_rowid=None):
     name = table(cls)
     unknown = set(eq) - set(columns(conn, name))
     if unknown:
         raise LookupError('%s has no column %s' % (name, sorted(unknown)))
+    clauses = ['%s = ?' % c for c in eq]
+    params = tuple(eq.values())
+    if after_rowid is not None:
+        clauses.append('rowid > ?')
+        params += (after_rowid,)
     sql = 'SELECT * FROM %s' % name
-    if eq:
-        sql += ' WHERE ' + ' AND '.join('%s = ?' % c for c in eq)
-    return conn.execute(sql + ' ORDER BY rowid', tuple(eq.values()))
+    if clauses:
+        sql += ' WHERE ' + ' AND '.join(clauses)
+    return conn.execute(sql + ' ORDER BY rowid', params)
 
 
 def where(conn, cls, **eq):
@@ -142,11 +147,11 @@ def where(conn, cls, **eq):
     return [decode(cls, r) for r in _select(conn, cls, eq)]
 
 
-def listed(conn, cls, **eq):
+def listed(conn, cls, *, after_rowid=None, **eq):
     """`where` for a listing: a row that will not decode is logged by id and skipped.
-    `get` still raises for that row."""
+    `get` still raises for that row. *after_rowid* reads only the rows past it."""
     out = []
-    for r in _select(conn, cls, eq):
+    for r in _select(conn, cls, eq, after_rowid):
         try:
             out.append(decode(cls, r))
         except (ValueError, IndexError, KeyError, TypeError, AttributeError) as err:

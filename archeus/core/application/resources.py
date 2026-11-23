@@ -866,9 +866,7 @@ def _decision_homes(conn):
                 hit['key']).fetchone():
             defaults, historical = dict(hit['defaults']), dict(hit['historical'])
             after, built = hit['key'][0], hit['homes']
-    fresh = (rows.where(conn, entities.RouteDecision) if after is None else
-             [rows.decode(entities.RouteDecision, r) for r in conn.execute(
-                 'SELECT * FROM route_decisions WHERE rowid > ? ORDER BY rowid', (after,))])
+    fresh = rows.listed(conn, entities.RouteDecision, after_rowid=after)
     known = len(historical)
     for r in fresh:
         for a in (r.entity.input_snapshot or {}).get('accounts', ()):
