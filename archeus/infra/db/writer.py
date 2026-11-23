@@ -34,6 +34,7 @@ import time
 from concurrent.futures import Future
 from datetime import datetime, timedelta, timezone
 
+from ...core.domain import entities
 from ...core.domain import events as ev
 from ...core.domain import ids, states
 from ...core.domain.values import Ref
@@ -220,7 +221,7 @@ class Tx:
         if set(fields) & forbidden:
             raise ValueError('update may not set the id or the state; an edge does')
         _refuse_frozen(cls, fields)
-        entity = dataclasses.replace(row.entity, **fields)
+        entity = entities.rebuilt(row.entity, **fields)
         name = rows.table(cls)
         promoted, body = rows.encode(entity, rows.columns(self.conn, name))
         promoted.pop('id')
@@ -318,7 +319,7 @@ class Tx:
                 raise ValueError('fields may only start a secondary machine at its initial '
                                  'state, never move one: %s' % f)
         _refuse_frozen(cls, extra)
-        entity = dataclasses.replace(row.entity, **dict(extra, **{field: to}))
+        entity = entities.rebuilt(row.entity, **dict(extra, **{field: to}))
         name = rows.table(cls)
         promoted, body = rows.encode(entity, rows.columns(self.conn, name))
         promoted.pop('id')

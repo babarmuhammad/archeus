@@ -204,6 +204,18 @@ def entity(cls):
     return dataclass(frozen=True, kw_only=True)(cls)
 
 
+def rebuilt(stored, **changes):
+    """dataclasses.replace of a stored entity. A _WRITE_CAP field the change does not
+    name keeps its stored length (owner Q148), so an old row stays updatable."""
+    if set(changes) & set(type(stored)._WRITE_CAP):
+        return dataclasses.replace(stored, **changes)
+    token = STORED.set(True)
+    try:
+        return dataclasses.replace(stored, **changes)
+    finally:
+        STORED.reset(token)
+
+
 # ── identity, principals, devices (domain-model §3) ─────────────────────────
 
 @entity
