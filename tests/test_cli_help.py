@@ -127,8 +127,12 @@ def test_the_statusline_path_never_imports_the_v1_package():
     """J2 (p3.5b design gate §8): the V1 dispatch sits AFTER the statusline
     branch and imports lazily, so a conversation turn never pays for it. A
     structural check, not a timing one, so it is deterministic on CI."""
+    import ast
     r = _probe(['archeus', 'statusline'], stdin='{}')
-    assert r.stderr.strip().splitlines()[-1] == '[]', r.stderr
+    loaded = set(ast.literal_eval(r.stderr.strip().splitlines()[-1]))
+    # Q401: statusline.py keeps its instants import (stdlib-only module, no I/O).
+    allowed = {'archeus', 'archeus.core', 'archeus.core.domain', 'archeus.core.domain.instants'}
+    assert loaded <= allowed, r.stderr
 
 
 def test_a_locally_refused_v1_verb_imports_only_its_dispatcher():
