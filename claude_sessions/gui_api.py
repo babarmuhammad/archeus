@@ -3457,7 +3457,7 @@ def api_inject_launch(q, body):
     `/api/inject/sessions`, which is not a check. `cfgdir` goes through
     `PARAM_CHECKS` -> `_cfgdir_ok`, so it must name an account archeus knows.
     """
-    from .context_inject import _write_context_file, CTX_FILE
+    from .context_inject import _write_context_file
     from .config import get_claude_exe, launch_defaults
     from .sessions import load_add_dirs, read_extra_paths
     from .paths import encode_component, resolve_dir
@@ -3479,10 +3479,10 @@ def api_inject_launch(q, body):
         # the OPENING MESSAGE rather than a system prompt because that is the
         # one channel pi and Codex both have.
         acct = acct_label
-        _ctx, title = _write_context_file(path, src_folder, body['sid'], acct)
+        ctx_path, title = _write_context_file(path, src_folder, body['sid'], acct)
         pointer = (f"Prior conversation context (from the '{acct}' account, "
                    f"session '{title}') is saved at "
-                   f"{CTX_FILE.replace(os.sep, '/')}. Read it first for "
+                   f"{ctx_path.replace(os.sep, '/')}. Read it first for "
                    f"background, then wait for the user to pick up.")
         from . import gui as _gui
         ok, err = _gui.launch_session(path, encoded, 'new',
@@ -3517,7 +3517,7 @@ def api_inject_launch(q, body):
         ctx_path, title = _write_context_file(path, src_folder, body['sid'], acct_label)
         pointer = (f"Prior conversation context (from the "
                    f"'{acct_label}' account, session '{title}') "
-                   f"is saved at {CTX_FILE.replace(os.sep, '/')}. Read it first for "
+                   f"is saved at {ctx_path.replace(os.sep, '/')}. Read it first for "
                    f"background, then continue from where the user picks up.")
         args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)

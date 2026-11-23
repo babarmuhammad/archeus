@@ -39,6 +39,7 @@ and of; _write_context_file; main.build_launch_command; subprocess.call;
 system_prompt.merged_system_prompt; config.get_claude_exe and launch_defaults.
 """
 
+import glob
 import os
 import subprocess
 from types import SimpleNamespace
@@ -95,7 +96,7 @@ def _world(monkeypatch, tmp_path, target_harness='claude'):
 
     def write(project_path, folder, sid, acct):
         written.append((folder, sid, acct))
-        ctx = os.path.join(project_path, ci.CTX_FILE)
+        ctx = os.path.join(project_path, 'injected-context-stub.md')
         os.makedirs(os.path.dirname(ctx), exist_ok=True)
         with open(ctx, 'w', encoding='utf-8') as f:
             f.write(BODY)
@@ -144,7 +145,7 @@ def test_target_cancel_writes_nothing_and_looks_up_no_cli(monkeypatch, tmp_path,
                         lambda *a, **k: lookups.append('build') or (['x'], {}, None))
     assert _run(w) is False
     assert w.written == [] and lookups == [] and w.spawned == []
-    assert not os.path.exists(os.path.join(w.proj, ci.CTX_FILE))
+    assert not glob.glob(os.path.join(w.proj, store.WORKDIR, 'injected-context-*.md'))
 
 
 @pytest.mark.parametrize('target_harness', ['claude', 'codex'])
@@ -169,7 +170,7 @@ def test_alternate_builder_gets_the_chosen_target_and_an_inert_pointer(monkeypat
     assert args[0] == w.proj and args[1] == w.enc and args[2] == 'new'
     opts = args[3]
     assert opts['cfgdir'] == w.cfg['tgt']
-    assert 'injected-context.md' in opts['prompt'] and BODY not in opts['prompt']
+    assert 'injected-context-stub.md' in opts['prompt'] and BODY not in opts['prompt']
     assert kw == {}
 
 

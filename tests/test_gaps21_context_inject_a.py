@@ -91,7 +91,7 @@ def test_no_sessions_under_any_account_says_so_and_never_opens_a_menu(ctx, monke
     assert ci.run(str(ctx.proj), str(ctx.folder), 'proj') is False
     assert flashed and 'No sessions found' in flashed[0][0]
     assert flashed[0][1].get('ok') is False
-    assert not ctx.ctx_file.exists()
+    assert not list(ctx.ctx_file.parent.glob('injected-context-*.md'))
 
 
 def test_claude_target_without_an_executable_launches_nothing(ctx, monkeypatch):

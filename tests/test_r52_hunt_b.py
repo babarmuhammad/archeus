@@ -61,7 +61,6 @@ def test_scan_bundle_does_not_read_outside_its_root(tmp_path):
     assert not any(f[2] == 'reads credentials' for f in findings)
 
 
-@pytest.mark.xfail(strict=True, reason='context_inject writes every injection to one shared injected-context.md, so a second injection overwrites the first session context')
 def test_second_injection_does_not_overwrite_first_session_context(tmp_path, monkeypatch):
     from claude_sessions import stats as _stats, sessions as _sessions, transcript as _tr
     monkeypatch.setattr(ci, 'CTX_FILE', str(tmp_path / 'shared' / 'injected-context.md'))

@@ -29,7 +29,7 @@ def workdir(project_path):
     Everything archeus parks in someone else's repository goes here, and some
     of it is sensitive: `bash-log.txt` is every Bash command Claude Code ran in
     that project (`export TOKEN=…`, `curl -H "Authorization: …"`), and
-    `injected-context.md` is an entire transcript. archeus's own repo has the
+    `injected-context-*.md` is an entire transcript. archeus's own repo has the
     directory in `.gitignore`; nobody else's does, so the file landed in users'
     working trees looking like something to commit.
 

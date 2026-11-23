@@ -5,6 +5,7 @@ new session a short --append-system-prompt pointer (avoids the Windows argv
 length limit — the model reads the full file with its own tools)."""
 
 import os
+import secrets
 import subprocess
 
 from archeus.core.redact import redact
@@ -12,6 +13,13 @@ from .paths import encode_component
 from . import store
 
 CTX_FILE = os.path.join(store.WORKDIR, 'injected-context.md')
+
+
+def _ctx_file_name():
+    """A new name per injection: a second injection must not overwrite the file
+    a session launched earlier has not read yet."""
+    base, ext = os.path.splitext(CTX_FILE)
+    return f'{base}-{secrets.token_hex(4)}{ext}'
 
 
 def _account_dir_of(proj_folder):
@@ -70,7 +78,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
         out.append(redact(m['text']))
         out.append('')
 
-    ctx_path = os.path.join(project_path, CTX_FILE)
+    ctx_path = os.path.join(project_path, _ctx_file_name())
     os.makedirs(os.path.dirname(ctx_path), exist_ok=True)
     with open(ctx_path, 'w', encoding='utf-8', errors='replace') as f:
         f.write('\n'.join(out) + '\n')
@@ -143,7 +151,7 @@ def run(project_path, proj_folder, project_name):
         from .main import build_launch_command
         pointer = (f"Prior conversation context (from the '{acct_name}' account, "
                    f"session '{title}') is saved at "
-                   f"{CTX_FILE.replace(os.sep, '/')}. Read it first for "
+                   f"{ctx_path.replace(os.sep, '/')}. Read it first for "
                    f"background, then wait for the user to pick up.")
         try:
             args, env, _pf = build_launch_command(
@@ -174,7 +182,7 @@ def run(project_path, proj_folder, project_name):
     model, perm = launch_defaults(encoded)
 
     pointer = (f"Prior conversation context (from the '{acct_name}' account, session "
-               f"'{title}') is saved at {CTX_FILE.replace(os.sep, '/')}. Read it first "
+               f"'{title}') is saved at {ctx_path.replace(os.sep, '/')}. Read it first "
                f"for background, then continue from where the user picks up.")
     from .system_prompt import merged_system_prompt
     sp_file = os.path.join(target_folder, 'system-prompt.txt') if target_folder else ''

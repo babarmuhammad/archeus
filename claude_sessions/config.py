@@ -787,7 +787,7 @@ def _ensure_dir(d):
 
     Every writer under `<project>/.archeus` reaches the filesystem through
     write_atomic, and several of them park something sensitive there —
-    `bash-log.txt` is every Bash command Claude Code ran, `injected-context.md`
+    `bash-log.txt` is every Bash command Claude Code ran, `injected-context-*.md`
     is a whole transcript. archeus's own repo gitignores the directory;
     nobody else's does. Seeding it here rather than at each writer is what makes
     the guarantee hold for the next writer too. `store.workdir` is the same
