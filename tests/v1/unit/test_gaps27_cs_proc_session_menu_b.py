@@ -32,6 +32,7 @@ network is touched.
 """
 
 import io
+import os
 import subprocess
 import threading
 
@@ -78,9 +79,15 @@ class _Rec:
 
 
 @pytest.fixture
-def popen(monkeypatch):
+def popen(monkeypatch, tmp_path):
     _Rec.calls = []
     _Rec.data = b''
+    bin_dir = tmp_path / 'bin'
+    bin_dir.mkdir()
+    for name in ('tool', 'tool.exe'):
+        (bin_dir / name).write_bytes(b'')
+        os.chmod(bin_dir / name, 0o755)
+    monkeypatch.setenv('PATH', str(bin_dir))
     monkeypatch.setattr(subprocess, 'Popen', _Rec)
     return _Rec
 
