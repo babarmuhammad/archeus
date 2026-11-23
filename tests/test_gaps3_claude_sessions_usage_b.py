@@ -381,7 +381,8 @@ def test_missing_or_garbage_reset_stamps_never_promise_a_time():
         assert u._fmt_reset(garbage) == '?', garbage
 
     now = datetime.now()
-    assert u._fmt_reset(now.strftime('%Y-%m-%dT%H:%M:%S')) == now.strftime('%H:%M')
+    # an offset-aware stamp: a naive one is read as UTC by instants.instant, not as local
+    assert u._fmt_reset(now.astimezone().isoformat()) == now.strftime('%H:%M')
 
     later = now + timedelta(days=3)
     assert re.fullmatch(r'[A-Za-z]{3} \d{2}:\d{2}', u._fmt_reset(later.isoformat()))
