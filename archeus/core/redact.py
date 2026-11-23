@@ -156,6 +156,8 @@ def _splice(text, norm, at):
 
 
 def redact(text):
+    if not isinstance(text, str):
+        raise TypeError('redact takes text, not %s' % type(text).__name__)
     # every scoped rule needs one of these, and a scan per string is a fifth of the time per MB
     if ' -p' in text or ' -a' in text or '\t-' in text or 'configure' in text or '-stdin' in text:
         text = _SCOPED.sub(_scoped, text)
