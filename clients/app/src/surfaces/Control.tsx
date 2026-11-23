@@ -1,7 +1,7 @@
 // Control (p16-design-gate §6.11, §6.12, §6.9): how much Archeus may do and
 // with what. Every change is an admin command Core judges; nothing here
 // evaluates a policy, orders a route or starts a session by itself.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   paths,
   api,
@@ -390,12 +390,22 @@ function PolicyForm({ a }: { a: Account }) {
   const [fallback, setFallback] = useState(p.fallback);
   const [allow, setAllow] = useState<string[]>([...(p.project_allow ?? [])]);
   const [deny, setDeny] = useState<string[]>([...(p.project_deny ?? [])]);
+  // a re-read keeps the open draft; the user decides whether to take the new policy
+  const [moved, setMoved] = useState(false);
+  const version = useRef(p.version);
   useEffect(() => {
+    if (version.current !== p.version) {
+      version.current = p.version;
+      setMoved(true);
+    }
+  }, [p.version]);
+  const reload = () => {
     setD(start());
     setFallback(p.fallback);
     setAllow([...(p.project_allow ?? [])]);
     setDeny([...(p.project_deny ?? [])]);
-  }, [p.version]);
+    setMoved(false);
+  };
   const num = (k: keyof PolicyDraft, label: string, hint?: string) => (
     <label>
       {label}
@@ -407,6 +417,11 @@ function PolicyForm({ a }: { a: Account }) {
   return (
     <details className="form policy" data-policy-form={a.id} data-version={p.version}>
       <summary>Change this account's policy…</summary>
+      {moved ? (
+        <p role="status">
+          Heads up: the policy changed underneath you, reload? <button type="button" onClick={reload}>Reload</button>
+        </p>
+      ) : null}
       {num('priority', 'Priority', '— a lower number is tried first')}
       {num('allocation_pct', 'Allocation ceiling, % of the provider window', '— work starts only below it')}
       {num('reserve_pct', 'Reserve, %', '— kept free for you')}

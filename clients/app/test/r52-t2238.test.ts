@@ -53,8 +53,10 @@ test('finding 10: the truncated status line is shown only when something is hidd
   assert.ok(/\{data\.truncated && hiddenCount > 0 \? </.test(view), 'the status line shows for a truncated read with nothing hidden');
 });
 
-test('finding 7 (owner question): the per-focus position cache is bounded', { todo: 'owner question: GraphView POSITIONS/PINS cap' }, () => {
-  assert.ok(/const MAX_PATHS\b/.test(view), 'no cap constant for the per-focus position cache');
+test('finding 7 (owner question): the per-focus position cache is bounded', () => {
+  assert.ok(/const MAX_PATHS = 20\b/.test(view), 'no cap constant for the per-focus position cache');
+  assert.ok(/remember\(POSITIONS, path, merged\)/.test(view), 'POSITIONS is written through the capped helper');
+  assert.ok(/remember\(PINS, path, next\)/.test(view), 'PINS is written through the capped helper');
 });
 
 test('recede keeps a recorded edge of the focus at full strength', () => {

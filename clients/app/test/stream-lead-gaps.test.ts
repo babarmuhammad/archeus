@@ -173,7 +173,7 @@ test('failed attempts back off 250, 500, 1000, 2000, 4000, 8000, 8000 ms', async
   stop();
 });
 
-test('a 200 that opens resets the backoff to 250 ms before its stream is read', async () => {
+test('a 200 that opens with no frame keeps the doubled backoff', async () => {
   answer = (n, init) => (n <= 2 ? status(500) : n === 3 ? sse([], init) : status(500));
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
@@ -182,7 +182,26 @@ test('a 200 that opens resets the backoff to 250 ms before its stream is read', 
   mock.timers.tick(500); // fail 2 slept 500, so the delay is now 1000
   await settle();
   assert.equal(sent.length, 3);
-  // the 200 at attempt 3 opens with an empty body, so the next sleep is the reset 250
+  // the 200 at attempt 3 delivers no frame, so its loss sleeps the doubled 1000
+  mock.timers.tick(999);
+  await settle();
+  assert.equal(sent.length, 3);
+  mock.timers.tick(1);
+  await settle();
+  assert.equal(sent.length, 4);
+  stop();
+});
+
+test('a 200 that delivers a frame resets the backoff to 250 ms', async () => {
+  answer = (n, init) => (n <= 2 ? status(500) : n === 3 ? sse(['id: 1\nevent: x\ndata: {}\n\n'], init) : status(500));
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  mock.timers.tick(250);
+  await settle();
+  mock.timers.tick(500); // the delay is now 1000
+  await settle();
+  assert.equal(sent.length, 3);
+  // the frame at attempt 3 resets the delay, so its loss sleeps 250
   mock.timers.tick(249);
   await settle();
   assert.equal(sent.length, 3);

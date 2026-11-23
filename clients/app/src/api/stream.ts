@@ -84,9 +84,9 @@ async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) 
         last = undefined; // the cursor is gone: re-query, then live from the head
         emit({ event: RESYNC });
       } else if (r.ok && r.body) {
-        delay = 250;
         emit({ event: OPENED });
         await read(r.body, (f) => {
+          delay = 250; // only a delivered frame proves the stream works
           if (f.event === 'cursor_expired') {
             last = undefined;
             emit({ event: RESYNC });

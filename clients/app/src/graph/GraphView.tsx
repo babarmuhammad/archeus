@@ -60,11 +60,20 @@ function Narrow({ focus, modules }: { focus: Ref | null; modules?: string }) {
   );
 }
 
-// positions per focus, kept for the tab's life: Back returns to the same picture
+// positions per focus: Back returns to the same picture, up to MAX_PATHS foci
+const MAX_PATHS = 20;
 const POSITIONS = new Map<string, Map<string, Point>>();
 // pins per focus (A13): view state, in memory, this tab only — never stored,
 // never sent, not in the URL
 const PINS = new Map<string, Set<string>>();
+
+// a write moves the focus to the end; the first entry (least recent) goes past the cap
+function remember<V>(map: Map<string, V>, path: string, value: V) {
+  map.delete(path);
+  map.set(path, value);
+  const oldest = map.keys().next().value;
+  if (map.size > MAX_PATHS && oldest !== undefined) map.delete(oldest);
+}
 
 function Spatial({ focus, modules }: { focus: Ref | null; modules?: string }) {
   const path = graphPath(focus, modules);
@@ -134,7 +143,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   const pin = (k: string) => {
     if (!k) return;
     const next = toggle(pinned, k);
-    PINS.set(path, next);
+    remember(PINS, path, next);
     setPinnedState(next);
   };
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -181,8 +190,9 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       prev: kept,
       pinned,
     });
-    const merged = new Map([...kept, ...out]);
-    POSITIONS.set(path, merged);
+    // kept keys of nodes no longer in the model go; hidden ones stay for when they return
+    const merged = new Map([...[...kept].filter(([k]) => model.byKey.has(k)), ...out]);
+    remember(POSITIONS, path, merged);
     return merged;
   }, [model, keys, drawn, path, pinned, vis]);
 
@@ -435,6 +445,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
         return searchBox.current?.focus();
       case 'clear':
         setQuery('');
+        setCentreOn(null);
         setPathEnds([]);
         setImpact(false);
         return;
@@ -447,6 +458,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
 
   const onSearch = (q: string) => {
     setQuery(q);
+    setCentreOn(null); // a match placed later must not pull the camera after a cleared search
     const { hits, expanded: next } = search(model, expanded, q);
     setExpanded(next);
     if (hits[0]) {
