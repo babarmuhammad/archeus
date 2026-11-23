@@ -109,13 +109,14 @@ def register_account(tx, *, actor, harness_id, label, auth_kind, home_ref=None, 
     return account_view(tx.conn, tx.get(entities.Account, a.id))
 
 
-def set_account_enabled(tx, *, actor, account_id, enabled, auth=None):
+def set_account_enabled(tx, *, actor, account_id, enabled, auth=None, expected_version=None):
     """The user disables an account (never routed to) or enables it again
     (UNVERIFIED, then the probe's answer)."""
     _user(actor, 'enables or disables an account')
     lifecycle.fire(tx, entities.Account, account_id, 'user_enables' if enabled
                    else 'user_disables', actor=actor,
-                   reason='enabled on request' if enabled else 'disabled on request')
+                   reason='enabled on request' if enabled else 'disabled on request',
+                   expected_version=expected_version)
     if enabled and auth is not None:
         lifecycle.fire(tx, entities.Account, account_id,
                        'auth_ok' if auth['ok'] else 'auth_failed', actor=actor,

@@ -1133,7 +1133,8 @@ CLARIFY = {'type': 'object', 'properties': {
 PROVIDER_TERMS = {'type': 'object', 'properties': {
     'headless': {'type': 'string', 'enum': list(entities.TERMS)},
     'rotation': {'type': 'string', 'nullable': True, 'enum': list(entities.TERMS)},
-    'note': {'type': 'string', 'nullable': True}, 'idempotency_key': KEY},
+    'note': {'type': 'string', 'nullable': True},
+    'expected_version': {'type': 'integer', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['headless', 'idempotency_key']}
 _OBJ = {'type': 'object', 'nullable': True}
 CREATE_RULE = {'type': 'object', 'properties': {
@@ -1202,7 +1203,8 @@ REGISTER_ACCOUNT = {'type': 'object', 'properties': {
     'home_ref': {'type': 'string', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['harness_id', 'label', 'auth_kind', 'idempotency_key']}
 ACCOUNT_STATE = {'type': 'object', 'properties': {
-    'enabled': {'type': 'boolean'}, 'idempotency_key': KEY},
+    'enabled': {'type': 'boolean'},
+    'expected_version': {'type': 'integer', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['enabled', 'idempotency_key']}
 _INT = {'type': 'integer', 'nullable': True}
 RESOURCE_POLICY = {'type': 'object', 'properties': {

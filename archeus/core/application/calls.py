@@ -62,7 +62,8 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True)
     return {'route_decision_id': route_decision_id, 'state': outcome['state']}
 
 
-def decide_provider_terms(tx, *, actor, harness_id, headless, rotation=None, note=''):
+def decide_provider_terms(tx, *, actor, harness_id, headless, rotation=None, note='',
+                          expected_version=None):
     """The user's ADR-0021 answer for one harness. Only a user device may give
     it (the route's `admin` scope; Core's own principal never does)."""
     if actor.kind != 'user_device':
@@ -74,11 +75,13 @@ def decide_provider_terms(tx, *, actor, harness_id, headless, rotation=None, not
     if rotation is not None:
         fields['rotation'] = rotation
     if row is None:
+        lifecycle.check_expected(harness_id, expected_version, None)
         t = entities.ProviderTerms(id=harness_id, **fields)
         tx.insert(t, actor=actor)
     else:
         entities.ProviderTerms(**dict(row.entity.to_dict(), **fields))      # validate
-        tx.update(entities.ProviderTerms, harness_id, fields, actor=actor)
+        tx.update(entities.ProviderTerms, harness_id, fields, actor=actor,
+                  expected_version=expected_version)
     out = tx.get(entities.ProviderTerms, harness_id)
     tx.append(new_event('provider_terms.decided', Ref('provider_terms', harness_id), actor,
                         payload={'harness_id': harness_id, 'headless': out.entity.headless,
