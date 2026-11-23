@@ -99,7 +99,11 @@ class Store {
     const e = this.entry(path);
     e.listeners.add(l);
     if (e.snap === EMPTY || e.snap.gen < this.conn.gen) void this.fetch(path);
-    return () => e.listeners.delete(l);
+    return () => {
+      e.listeners.delete(l);
+      // a search is typed, one path per query: keep it only while someone shows it
+      if (e.listeners.size === 0 && path.startsWith('/v1/search')) this.entries.delete(path);
+    };
   }
 
   private set(path: string, snap: Snapshot<unknown>) {

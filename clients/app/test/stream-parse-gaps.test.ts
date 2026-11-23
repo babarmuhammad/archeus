@@ -122,18 +122,42 @@ test('a non-numeric id is dropped and the frame keeps its event', async () => {
   assert.equal(f?.id, undefined);
 });
 
-// Core always writes valid JSON, so a parse failure is a limit: the throw leaves
-// read(), the lead turns it into LOST, and no frame with that event is emitted.
-test('malformed data JSON emits no frame and the stream reports LOST', async () => {
-  respond([bytes('event: x\ndata: {bad\n\n')]);
+// Q173: a non-JSON data line is dropped; the stream stays up and its id is kept
+test('a non-JSON data line is dropped without LOST and the stream keeps reading', async () => {
+  g.fetch = () =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(bytes('id: 5\nevent: x\ndata: {bad\n\nid: 6\nevent: y\ndata: {}\n\n'));
+          },
+        }),
+        { status: 200 },
+      ),
+    );
   const got: Frame[] = [];
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
   stop();
   assert.deepEqual(
     got.map((f) => f.event),
-    [RESYNC, OPENED, LOST],
+    [RESYNC, OPENED, 'y'],
   );
+});
+
+test('a dropped non-JSON data line still advances the Last-Event-ID of the reconnect', async () => {
+  const sent: (string | undefined)[] = [];
+  g.fetch = (_u: string, init: { headers: Record<string, string> }) => {
+    sent.push(init.headers['Last-Event-ID']);
+    if (sent.length > 1) return Promise.resolve(new Response(null, { status: 401 }));
+    return Promise.resolve(new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(bytes('id: 5\nevent: x\ndata: {bad\n\n')); c.close(); } }), { status: 200 }));
+  };
+  const stop = subscribe('tok', () => undefined);
+  await settle();
+  mock.timers.tick(250);
+  await settle();
+  stop();
+  assert.equal(sent[1], '5');
 });
 
 // LIMIT: 'data:' with no space after the colon is not matched by indexOf(': ').

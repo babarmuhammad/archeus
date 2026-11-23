@@ -146,6 +146,10 @@ function Simulate() {
   const [got, setGot] = useState<Simulation | null>(null);
   const list = classesOf(policies.data);
   const sel = selectedClass(list, cls);
+  // a verdict is for the input it was asked about: one that returns after an edit is dropped
+  const now = useRef('');
+  now.current = `${sel}\n${target}`;
+  const asked = useRef('');
   return (
     <Section title="What would happen if…">
       <form className="form" onSubmit={(e) => e.preventDefault()}>
@@ -164,8 +168,13 @@ function Simulate() {
         <ActionButton
           label="Simulate"
           scope="observe"
-          run={() => api.simulatePolicy(send(), { action: { class: sel, target: target || null } })}
-          onDone={(out) => setGot(out as Simulation)}
+          run={() => {
+            asked.current = now.current;
+            return api.simulatePolicy(send(), { action: { class: sel, target: target || null } });
+          }}
+          onDone={(out) => {
+            if (asked.current === now.current) setGot(out as Simulation);
+          }}
         />
       </form>
       {got ? (
