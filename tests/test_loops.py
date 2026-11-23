@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import Sandbox
 
 from claude_sessions import loops, main as main_mod, proc
+from claude_sessions.sessions import HEADLESS_MARK
 
 
 
@@ -252,7 +253,7 @@ def test_a_run_is_headless_with_the_permission_mode_it_was_given(monkeypatch, tm
     assert '-p' in argv and '--output-format' in argv
     assert argv[argv.index('--permission-mode') + 1] == 'dontAsk'
     assert '--bare' not in argv
-    assert seen['kw']['stdin'] == 'check CI', 'the prompt goes on stdin, not the argv'
+    assert seen['kw']['stdin'] == 'check CI\n\n' + HEADLESS_MARK, 'the prompt goes on stdin, not the argv'
     assert seen['kw']['cwd'] == actual
     assert seen['kw']['env']['CLAUDE_CONFIG_DIR'] == str(sb.cfg), 'the account picker'
 
@@ -331,7 +332,7 @@ def test_a_scheduled_loop_with_no_prompt_runs_loop_md(monkeypatch, tmp_path):
     monkeypatch.setattr(loops.proc, 'run',
                         lambda argv, **kw: seen.update(kw) or _Ok('{"result":"ok"}'))
     loops.run_once(row['id'], str(sb.cfg))
-    assert seen['stdin'].strip() == 'Check the release PR.'
+    assert seen['stdin'].strip() == 'Check the release PR.\n\n' + HEADLESS_MARK
 
 
 def test_stopping_a_scheduled_loop_removes_the_task(monkeypatch, tmp_path):
