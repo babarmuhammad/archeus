@@ -60,6 +60,7 @@ def test_skill_install_project_scope_without_path_refused(monkeypatch):
 # 2096-2099 — only scope 'project' resolves to the project; a path on any other scope is ignored
 def test_skill_dest_only_project_scope_uses_path(monkeypatch):
     seen = []
+    monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
     monkeypatch.setattr(skills, 'project_skills_dir', lambda p, cfgdir=None: seen.append(('proj', p)) or 'P')
     monkeypatch.setattr(skills, 'personal_dir', lambda cfgdir=None: seen.append(('personal', cfgdir)) or 'U')
     assert gui_api._skill_dest({'scope': 'project', 'path': '/work'}) == 'P'
@@ -70,6 +71,7 @@ def test_skill_dest_only_project_scope_uses_path(monkeypatch):
 
 # 2108-2111 — personal install that wrote nothing is not ok, with no dir and no accounts
 def test_skill_install_personal_empty_result_is_not_ok(monkeypatch):
+    monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
     monkeypatch.setattr(skills, 'install_personal', lambda src, *a: [])
     out = gui_api.call(gui_api.api_skill_install, {}, {'dir': '/src'})
     assert out == {'ok': False, 'dir': '', 'accounts': []}
@@ -77,6 +79,8 @@ def test_skill_install_personal_empty_result_is_not_ok(monkeypatch):
 
 # 2114-2115 — project install reports the first dir and the full list
 def test_skill_install_project_returns_first_dir_and_list(monkeypatch):
+    monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
+    monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
     monkeypatch.setattr(skills, 'install_project', lambda src, path: ['/p/a', '/p/b'])
     out = gui_api.call(gui_api.api_skill_install, {}, {'scope': 'project', 'dir': '/src',
                                                        'path': '/p'})
@@ -93,6 +97,7 @@ def test_skill_read_missing_dir_is_bad_request_and_passes_through(monkeypatch):
     with pytest.raises(gui_api.BadRequest, match='missing parameter: dir'):
         gui_api.call(gui_api.api_skill_read, {}, None)
 
+    monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
     monkeypatch.setattr(skills, 'parse_skill', lambda d: ({'name': 'n'}, 'text'))
     out = gui_api.call(gui_api.api_skill_read, {'dir': '/s'}, None)
     assert out == {'meta': {'name': 'n'}, 'body': 'text'}

@@ -41,7 +41,7 @@ def test_job_start_agent_scope_mapping(started, monkeypatch):
     is passed as None, and the name is stripped."""
     seen = []
     monkeypatch.setattr(agents, 'generate_agent_ai',
-                        lambda *a: seen.append(a) or 'AGENT')
+                        lambda *a, **k: seen.append(a) or 'AGENT')
 
     gui_api.api_job_start(None, {'kind': 'agent_ai', 'name': ' helper ',
                                  'description': 'does x', 'scope': 'project',

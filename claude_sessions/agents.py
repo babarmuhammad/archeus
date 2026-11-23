@@ -355,7 +355,8 @@ def _parse_md(text):
     return meta, body
 
 
-def generate_agent_ai(name, role='', scope='user', project_path=None, category=''):
+def generate_agent_ai(name, role='', scope='user', project_path=None, category='',
+                      approve=None):
     """Author an agent with Claude and write it. NON-INTERACTIVE — this is what
     the GUI job calls, so it must not touch a keyboard primitive.
 
@@ -364,6 +365,9 @@ def generate_agent_ai(name, role='', scope='user', project_path=None, category='
     `--max-budget-usd` cap. Returns the same dict as `write_agent_raw`, so the
     job has something to report; the old flow returned None and the UI could not
     tell written from rejected from failed.
+
+    `approve(text)` is asked before anything is written: an agent file can grant
+    tools, so a generated one is written only after the user has read it.
     """
     from . import memory
     name = (name or '').strip()
@@ -377,6 +381,8 @@ def generate_agent_ai(name, role='', scope='user', project_path=None, category='
     if not (out or '').strip():
         return {'ok': False, 'error': memory.why_failed('No output from Claude'),
                 'path': '', 'name': name}
+    if approve is not None and not approve(out):
+        return {'ok': False, 'rejected': True, 'error': 'rejected', 'path': '', 'name': name}
     return write_agent_raw(out, name, scope, project_path, category)
 
 

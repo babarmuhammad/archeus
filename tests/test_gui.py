@@ -523,7 +523,7 @@ def test_graph_is_guarded_and_validates_its_path(monkeypatch, tmp_path):
         assert _raw(port, path='/graph?k=nope&path=%s' % real)[0] == 403
         code, body = _raw(port, path='/graph?k=%s&path=%s'
                           % (gui.TOKEN, tmp_path / 'nope'))
-        assert code == 400 and b'not a directory' in body
+        assert code == 400 and b'not a known project folder' in body
     finally:
         srv.shutdown()
 

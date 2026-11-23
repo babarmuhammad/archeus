@@ -28,6 +28,13 @@ from claude_sessions import agents, harnesses, jsonstore, skills  # noqa: E402
 from claude_sessions import config as _c  # noqa: E402
 from claude_sessions import gui_api, sessions  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _fake_homes_accepted(monkeypatch):
+    # these accounts are temp dirs, not harness homes; the home guard has its own probe
+    monkeypatch.setattr(gui_api, '_cfgdir_ok', lambda v: True)
+
+
 ENC = 'proj-a'
 
 

@@ -30,6 +30,7 @@ def sandbox(monkeypatch, tmp_path):
     'bridge only answers on a job thread, so the real pager runs wait_event '
     'with no keypress and the call never returns'))
 def test_a_worktree_merge_returns_on_a_request_thread(sandbox, monkeypatch):
+    monkeypatch.setattr(gui_api, 'known_repo_dir', lambda p: p)
     monkeypatch.setattr(worktrees, 'diff', lambda p: '')
     monkeypatch.setattr(worktrees, '_git', lambda *a, **k: 'Merge made\n')
     monkeypatch.setattr(ui.term, 'kbhit', lambda: False)
@@ -67,9 +68,6 @@ def test_a_settings_refuse_an_editor_that_is_not_an_editor(sandbox):
 
 # ── 3. worktree merge runs git in a directory no one validated ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_worktree_merge takes a wire path as the git cwd with no resolve_dir '
-    'check; its siblings (plan_launch, api_agent_create) refuse it first'))
 def test_a_worktree_merge_refuses_a_missing_directory(sandbox, monkeypatch):
     ran = []
     monkeypatch.setattr(worktrees, 'diff', lambda p: '')
@@ -83,9 +81,6 @@ def test_a_worktree_merge_refuses_a_missing_directory(sandbox, monkeypatch):
 
 # ── 4. skill read takes any directory; the sibling agent read is managed-only ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_skill_read parses <dir>/SKILL.md for any directory; api_agent_read and '
-    'api_skill_remove require _managed_path_ok'))
 def test_a_skill_read_refuses_an_unmanaged_directory(sandbox):
     skill = sandbox / 'elsewhere'
     skill.mkdir()
@@ -96,10 +91,6 @@ def test_a_skill_read_refuses_an_unmanaged_directory(sandbox):
 
 # ── 5. a project skill is written into a directory that does not exist ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    '_skill_dest joins the wire path with no existing-directory check, so '
-    'scope=project makes the skill folder anywhere; api_agent_create refuses it '
-    'via resolve_dir'))
 def test_a_project_skill_destination_must_be_an_existing_directory(sandbox):
     with pytest.raises(gui_api.BadRequest):
         gui_api._skill_dest({'scope': 'project', 'path': str(sandbox / 'nope')})
