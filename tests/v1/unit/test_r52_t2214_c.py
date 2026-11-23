@@ -1,16 +1,10 @@
 """Qwen T-2214 findings F3 and F5: a meeting whose notes blob cannot be read.
 
-F3: `Passes.decisions` (knowledge/passes.py) reads the notes artifact with no guard, so a
-missing blob raises before the model call. The raise is recorded as the event's effect
-by `_handle`, so the meeting never yields decisions.
+F3 (owner Q128): `Passes.decisions` holds its event (consumers.Hold) on an unreadable notes
+blob, so the event is delivered again and the model is never run on a name alone.
 
-F5: `_meetings` (context/assemble.py) catches OSError only, but `store.get` raises
-ValueError for a blob that no longer hashes to its address, so the corrupt case walks
-out of `gather()`.
-
-Both probes are strict xfail: they assert the sibling behaviour (an unreadable notes blob
-is a soft gap, as `_meetings` already treats a missing one). Whether corruption should
-be a soft gap or a failure is an owner question, see the report.
+F5 (owner Q129): `_meetings` (context/assemble.py) reads an unreadable blob as name-only,
+so a corrupt blob does not walk out of `gather()`.
 """
 
 from types import SimpleNamespace
@@ -25,6 +19,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.knowledge import passes
 from archeus.infra.artifacts import store
 from archeus.infra.db import Database
+from archeus.infra.eventlog import consumers
 
 WS = ids.GLOBAL_WORKSPACE
 
@@ -62,20 +57,14 @@ def _meeting_with_notes(db, who, sha):
     return mid
 
 
-def test_f3_a_missing_notes_blob_does_not_raise_out_of_decisions(db, actor, monkeypatch,
-                                                                 tmp_path):
-    # the store reads under tmp_path, so the blob is genuinely absent
+def test_f3_a_missing_notes_blob_holds_the_decisions_event(db, actor, monkeypatch, tmp_path):
+    # the store reads under tmp_path, so the blob is genuinely absent (owner Q128: Hold)
     monkeypatch.setattr(notes, 'artifacts', type('A', (), {
         'get': staticmethod(lambda sha: store.get(sha, home=str(tmp_path)))}))
     mid = _meeting_with_notes(db, actor, 'b' * 64)          # well-formed, never stored
     p = passes.Passes(db, actor=actor, calls=_Calls())
-    try:
+    with pytest.raises(consumers.Hold):
         p.decisions(mid)
-    except _Reached:
-        return                                              # notes read; model reached
-    except OSError as e:
-        pytest.fail('decisions raised %s on a missing notes blob' % type(e).__name__)
-    pytest.fail('decisions returned without reaching the model')
 
 
 def test_f5_a_corrupt_notes_blob_still_gathers_the_meeting_name(tmp_path, monkeypatch):

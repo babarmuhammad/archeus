@@ -70,6 +70,8 @@ class Knowledge:
         effect, never the worker's: the world worker's per-repository rule."""
         try:
             return self._dispatch(e)
+        except consumers.Hold:          # the event is held for redelivery, not failed (Q128)
+            raise
         except Exception as x:
             log.exception('knowledge pass for event %d failed', e.seq)
             return redact('error: %s: %s' % (type(x).__name__, x))

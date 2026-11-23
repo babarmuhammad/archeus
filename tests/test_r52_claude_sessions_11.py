@@ -21,6 +21,6 @@ def test_json_accepts_the_non_finite_tokens_that_every_guard_must_refuse():
 
 
 @pytest.mark.parametrize('token', ['NaN', 'Infinity', '-Infinity'])
-def test_a_non_finite_headless_budget_cap_passes_no_budget_argument(monkeypatch, token):
+def test_a_non_finite_headless_budget_cap_falls_back_to_one_dollar(monkeypatch, token):
     monkeypatch.setattr(_c, 'load_settings', lambda: json.loads('{"headless_budget_usd": %s}' % token))
-    assert '--max-budget-usd' not in llmcall.budget_args()
+    assert llmcall.budget_args() == ['--max-budget-usd', '1']

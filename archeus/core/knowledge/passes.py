@@ -23,11 +23,12 @@ import unicodedata
 from ...infra import paths
 from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
+from ...infra.eventlog import consumers
 from ..application import calls as C
 from ..application import commands
 from ..application import knowledge as K
 from ..application import resources
-from ..context.notes import read_notes
+from ..context.notes import read_notes_strict
 from ..domain import entities
 from ..homes import scrub_text
 from ..redact import redact
@@ -266,11 +267,15 @@ class Passes:
 
     def decisions(self, meeting_id):
         m = self._read(lambda c: rows.get(c, entities.Meeting, meeting_id)).entity
+        try:                 # read before anything is recorded: a Hold must not repeat writes
+            notes = read_notes_strict(m.notes_artifact_id)
+        except (OSError, ValueError):
+            # the notes blob is not readable: the event comes round again (owner Q128)
+            raise consumers.Hold from None
         pkg_id = None
         if m.project_id is not None:
             pkg_id = self._do(commands.record_context_package, subject_kind='project',
                               subject_id=m.project_id, query=m.name)['id']
-        notes = read_notes(m.notes_artifact_id, m.id)
         homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
         c = self.calls.run(purpose='knowledge_extraction',
                            source={'kind': 'meeting', 'id': m.id},

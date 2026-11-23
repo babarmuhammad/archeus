@@ -33,8 +33,6 @@ class _Node:
         pass
 
 
-@pytest.mark.xfail(strict=True, reason='F7: teardown tests the Job table outside _state, '
-                   'so a Job published after that test is never closed')
 def test_teardown_that_races_job_creation_still_closes_the_job():
     boundary = _Boundary()
     a = iso.Isolation(_Node(), boundary=boundary, plan=lambda spec: None)
@@ -42,14 +40,19 @@ def test_teardown_that_races_job_creation_still_closes_the_job():
     eid = ids.new_id('execution')
     real_create = boundary.create_job
 
+    racers = []
+
     def create_while_teardown_runs(execution_id):
         racer = threading.Thread(target=a.teardown, args=(execution_id,),
                                  kwargs={'reason': 'ended'}, daemon=True)
+        racers.append(racer)
         racer.start()
-        racer.join(2)
+        racer.join(0.2)                 # teardown waits here while the Job is being created
         return real_create(execution_id)
     boundary.create_job = create_while_teardown_runs
     a._ensure_job(eid)
+    for racer in racers:                # the teardown runs once _ensure_job releases _lock
+        racer.join(5)
     assert a.held_job(eid) is None, 'a Job published after teardown found nothing is still held'
 
 

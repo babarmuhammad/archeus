@@ -91,12 +91,15 @@ def test_a_schedule_pass_with_nothing_due_asks_no_writer_and_fires_nothing(monke
 
 # ── planning/worker.py: a malformed payload is an error answer, never a raise ──
 
-def test_a_malformed_payload_becomes_an_error_answer_and_the_worker_survives():
+def test_a_malformed_payload_is_held_then_quarantined_and_the_worker_survives():
+    # owner Q312: a failed round is held (consumers.Hold) for MAX_ATTEMPTS, then quarantined
     p = PW.Planner(None, actor='system', calls=None, planning=None)
     e = SimpleNamespace(seq=7, type='mission.updated', payload=['fields'],
                         subject=SimpleNamespace(id='mis_x'))
-    out = p._handle(e)
-    assert out.startswith('error: AttributeError: ')
+    for _ in range(PW.MAX_ATTEMPTS - 1):
+        with pytest.raises(consumers.Hold):
+            p._handle(e)
+    assert p._handle(e).startswith('quarantined: AttributeError: ')
 
 
 # ── xfails: source defects ─────────────────────────────────────────────────────
@@ -151,4 +154,7 @@ def test_a_round_that_raises_keeps_no_secret_from_its_error_answer(monkeypatch):
     monkeypatch.setattr(p, 'plan', boom)
     e = SimpleNamespace(seq=3, type='mission.state_changed', payload={'to': 'PLANNING'},
                         subject=SimpleNamespace(id='mis_x'))
+    for _ in range(PW.MAX_ATTEMPTS - 1):            # held first (owner Q312)
+        with pytest.raises(consumers.Hold):
+            p._handle(e)
     assert SECRET not in p._handle(e)
