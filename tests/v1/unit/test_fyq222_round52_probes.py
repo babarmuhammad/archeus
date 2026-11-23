@@ -19,17 +19,14 @@ from archeus.infra.db import rows
 B = 'Qx9Lm2Pz' + '7Rt4Vb8Nw3Kd'
 
 
-@pytest.mark.xfail(strict=True, reason='redact.py has no ya29. (Google OAuth access token) rule')
 def test_a_google_oauth_token_is_redacted():
     assert redact.redact('ya29.' + B * 2) == '[redacted]'
 
 
-@pytest.mark.xfail(strict=True, reason='redact.py has no SG. (SendGrid key) rule')
 def test_a_sendgrid_key_is_redacted():
     assert redact.redact('SG.' + B + 'Yq3e' + '.' + B * 2 + 'Yq3eAB') == '[redacted]'
 
 
-@pytest.mark.xfail(strict=True, reason='redact.py has no Telegram bot token rule')
 def test_a_telegram_bot_token_is_redacted():
     assert redact.redact('123456789:' + B * 2) == '[redacted]'
 

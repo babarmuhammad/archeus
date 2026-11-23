@@ -49,7 +49,5 @@ def test_a_common_prefix_in_prose_or_a_short_body_is_kept():
         assert redact.redact(text) == text, text
 
 
-@pytest.mark.xfail(strict=True, reason='ya29. and the telegram bot-id shape wait for the owner '
-                   '(Q190): not yet in redact')
 def test_a_google_oauth_token_is_redacted():
-    assert redact.redact('ya29.' + S) == '[redacted]'
+    assert redact.redact('ya29.' + S * 2) == '[redacted]'
