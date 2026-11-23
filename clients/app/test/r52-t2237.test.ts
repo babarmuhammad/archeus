@@ -25,9 +25,7 @@ test('routing preferences open with the mission saved lists, not blank (F4)', ()
   assert.match(block(mission, 'function ResourcePreferences('), /useState\(\(\) => \{[^]*?m\.resource_preferences/);
 });
 
-test('a session lineage is typed as the ids Core sends (F2)', {
-  todo: 'owner question: lineage and targets are id lists; the lineage tab still renders them as sessions',
-}, () => {
+test('a session lineage is typed as the ids Core sends (F2)', () => {
   assert.match(control, /lineage\?: string\[\]/);
 });
 

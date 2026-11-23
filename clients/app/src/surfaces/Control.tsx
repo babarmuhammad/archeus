@@ -504,7 +504,7 @@ function Sessions() {
 }
 
 export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string; onTab: (t: string) => void }) {
-  const s = useRead<Session & { lineage?: Session[]; targets?: Session[] }>(paths.getSession(id));
+  const s = useRead<Session & { lineage?: string[]; targets?: string[] }>(paths.getSession(id));
   const current = tab && INSPECTOR_TABS.session.includes(tab) ? tab : 'brief';
   const changed = useChanged();
   return (
@@ -529,17 +529,17 @@ export function SessionInspector({ id, tab, onTab }: { id: string; tab?: string;
                 ['Continues session (id)', x.handoff_from_session_id],
               ]}
             />
-            <SessionActions x={x} later={((x.targets ?? []) as unknown as string[]).at(-1)} />
+            <SessionActions x={x} later={(x.targets ?? []).at(-1)} />
           </header>
           <Tabs label="Session" current={current} onSelect={onTab} tabs={INSPECTOR_TABS.session.map((t) => ({ id: t, label: TAB_LABEL[t] }))} />
           <div role="tabpanel" id={`panel-${current}`} aria-labelledby={`tab-${current}`} className="panel">
             {current === 'brief' && <Brief id={id} />}
             {current === 'lineage' && (
               <ol className="list">
-                {[...(x.lineage ?? []), x, ...(x.targets ?? [])].map((y) => (
-                  <li key={y.id} {...thread(changed('session', y.id))}>
-                    <Changed on={changed('session', y.id)} />
-                    {y.id === x.id ? <strong>this session</strong> : <a href={objectHref('session', y.id)}>{(x.lineage ?? []).includes(y) ? 'an earlier session' : 'a later session'}</a>} · harness <span className="mono">{y.harness_id}</span> · <StateBadge machine="session" state={y.state} />
+                {[...(x.lineage ?? []), x.id, ...(x.targets ?? [])].map((y) => (
+                  <li key={y} {...thread(changed('session', y))}>
+                    <Changed on={changed('session', y)} />
+                    {y === x.id ? <strong>this session</strong> : <a href={objectHref('session', y)}>{(x.lineage ?? []).includes(y) ? 'an earlier session' : 'a later session'}</a>}
                   </li>
                 ))}
               </ol>
