@@ -3,7 +3,7 @@
 // stale (invalidation.ts) or the connection resyncs. It holds Core's answers
 // and nothing else — no optimistic write, no derived state.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { Send } from '../api/generated.ts';
+import { paths, type Send } from '../api/generated.ts';
 import { CoreError } from '../api/transport.ts';
 import { initial, next, type ConnState, type Signal } from './connection.ts';
 
@@ -102,7 +102,7 @@ class Store {
     return () => {
       e.listeners.delete(l);
       // a search is typed, one path per query: keep it only while someone shows it
-      if (e.listeners.size === 0 && path.startsWith('/v1/search')) this.entries.delete(path);
+      if (e.listeners.size === 0 && path.startsWith(paths.searchTitles())) this.entries.delete(path);
     };
   }
 
