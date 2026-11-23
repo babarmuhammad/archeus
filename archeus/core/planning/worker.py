@@ -42,6 +42,8 @@ from . import planner
 log = logging.getLogger('archeus.core')
 
 CONSUMER = 'plan'
+#: failed rounds on one event before it is recorded quarantined (owner Q312; as automation/worker.py)
+MAX_ATTEMPTS = 3
 
 
 def _starts_round(e, mission_id=None):
@@ -63,6 +65,7 @@ class Planner:
         self.db, self.actor, self.calls, self.planning = db, actor, calls, planning
         self.on_wake = None
         self.stopping = lambda: False
+        self.failures = {}
 
     def _do(self, command, **kw):
         return self.db.writer.execute(command, dict(kw, actor=self.actor))
@@ -93,7 +96,13 @@ class Planner:
             return ''
         except Exception as x:          # this event's failure, never the worker's death
             log.exception('planning for event %d failed', e.seq)
-            return redact('error: %s: %s' % (type(x).__name__, x))
+            why = redact('%s: %s' % (type(x).__name__, x))
+            tries = self.failures.get(e.seq, 0) + 1
+            if tries < MAX_ATTEMPTS:
+                self.failures[e.seq] = tries
+                raise consumers.Hold        # the batch stops here; the event comes round again
+            self.failures.pop(e.seq, None)
+            return 'quarantined: %s' % why
 
     def _retry_gated(self, seq, kind='call'):
         """Plan again every mission waiting in a planning state on *kind*: a

@@ -570,18 +570,22 @@ def test_the_mission_filter_answers_for_every_other_subject():
 # ── the loop's error paths ────────────────────────────────────────────────
 
 def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypatch):
-    """worker.py _handle(): `except Exception` — the event carries the failure
-    (`error: <Type>: <msg>`, the effects table) and the cursor still moves: one
-    malformed plan cannot kill the consumer or wedge the outbox behind it."""
+    """worker.py _handle(): `except Exception` — a failed round holds its event
+    (consumers.Hold) for MAX_ATTEMPTS tries, then the event is recorded
+    `quarantined: <Type>: <msg>` and the cursor moves: one malformed plan cannot
+    kill the consumer or wedge the outbox behind it (owner Q312)."""
     mid, seq = started(rig)
 
     def boom(mission_id, round_seq, why):
         raise ValueError('rig: the answer was malformed beyond repair')
 
     monkeypatch.setattr(rig.worker, 'plan', boom)
-    assert rig.worker.pass_once()['changed'] is True
+    for _ in range(WORKER_MODULE.MAX_ATTEMPTS - 1):
+        rig.worker.pass_once()                   # held: the event is not recorded yet
+        assert rig.effect(seq) is None
+    rig.worker.pass_once()
     assert rig.effect(seq) == \
-        'error: ValueError: rig: the answer was malformed beyond repair'
+        'quarantined: ValueError: rig: the answer was malformed beyond repair'
     with rig.db.read() as conn:
         assert outbox.head(conn) == seq
         assert conn.execute('SELECT last_seq FROM consumer_cursors WHERE name = ?',

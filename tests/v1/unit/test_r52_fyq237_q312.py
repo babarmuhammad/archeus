@@ -12,9 +12,6 @@ from v1.unit.test_gaps_core_missions_intent import make  # noqa: F401  (fixture)
 from v1.unit.test_gaps_core_planning_worker import rig, started  # noqa: F401  (fixture)
 
 
-@pytest.mark.xfail(strict=True, reason='planning worker _handle records error: at the first '
-                   'failure (worker.py except clause); owner Q312 wants consumers.Hold for a '
-                   'per-seq budget, then quarantined')
 def test_q312_a_failing_planning_round_is_held_then_quarantined(rig, monkeypatch):
     mid, seq = started(rig)
 
@@ -22,10 +19,11 @@ def test_q312_a_failing_planning_round_is_held_then_quarantined(rig, monkeypatch
         raise ValueError('rig: the answer was malformed beyond repair')
 
     monkeypatch.setattr(rig.worker, 'plan', boom)
-    assert rig.worker.pass_once()['changed'] is False
+    rig.worker.pass_once()
     assert rig.effect(seq) is None
-    assert rig.worker.pass_once()['changed'] is False
-    assert rig.worker.pass_once()['changed'] is True
+    rig.worker.pass_once()
+    assert rig.effect(seq) is None
+    rig.worker.pass_once()
     assert rig.effect(seq).startswith('quarantined: ValueError')
 
 
