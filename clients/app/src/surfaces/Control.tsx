@@ -403,12 +403,12 @@ function PolicyForm({ a }: { a: Account }) {
   const [moved, setMoved] = useState(false);
   const version = useRef(p.version);
   // the draft as the server holds it now, against the draft as typed: an own save leaves them equal
-  const serverDraft = () => JSON.stringify([start(), p.fallback, p.project_allow ?? [], p.project_deny ?? []]);
-  const ownDraft = () => JSON.stringify([d, fallback, allow, deny]);
+  const sameLists = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const sameDraft = (a: PolicyDraft, b: PolicyDraft) => (Object.keys(a) as (keyof PolicyDraft)[]).every((k) => a[k] === b[k]);
   useEffect(() => {
     if (version.current !== p.version) {
       version.current = p.version;
-      setMoved(serverDraft() !== ownDraft());
+      setMoved(!sameDraft(start(), d) || p.fallback !== fallback || !sameLists(p.project_allow ?? [], allow) || !sameLists(p.project_deny ?? [], deny));
     }
   }, [p.version]);
   const reload = () => {
