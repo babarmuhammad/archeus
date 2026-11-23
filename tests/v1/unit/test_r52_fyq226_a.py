@@ -46,8 +46,6 @@ def test_fyq226_a_recorder_answering_nothing_known_quarantines():
     assert verdict == cancel.QUARANTINE_UNVERIFIED
 
 
-@pytest.mark.xfail(strict=True, reason='Q271: a SPAWN line whose execution_id is a list is '
-                   'listed as unended, so the e-stop kills its pid')
 def test_fyq226_a_spawn_line_with_a_non_id_execution_id_is_not_listed(tmp_path, monkeypatch):
     path = tmp_path / 'processes.jsonl'
     bad = {'op': 'spawn', 'execution_id': ['x'], 'process_seq': 1, 'pid': 5, 'create_time': 6}

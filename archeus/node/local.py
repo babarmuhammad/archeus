@@ -17,6 +17,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -979,7 +980,16 @@ class LocalNode:
         def key(x):
             return json.dumps([x.get('execution_id'), x.get('process_seq')], sort_keys=True)
         ended = {key(x) for x in lines if x.get('op') == 'end'}
-        return [x for x in lines if x.get('op') == 'spawn' and key(x) not in ended]
+        out = []
+        for x in lines:
+            if x.get('op') != 'spawn' or key(x) in ended:
+                continue
+            # a spawn whose id is not an id is skipped, never killed: its pid is not ours to end
+            if not (isinstance(x.get('execution_id'), str) and x['execution_id']):
+                logging.getLogger(__name__).warning('registry spawn line skipped: bad execution_id')
+                continue
+            out.append(x)
+        return out
 
     def compact_registry(self):
         """Keep only processes with no end line (boot, §15.2)."""
