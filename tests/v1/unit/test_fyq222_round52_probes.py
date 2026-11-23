@@ -61,8 +61,6 @@ def _device(text):
                            name=text, platform='tui')
 
 
-@pytest.mark.xfail(strict=True, reason='Message.text, Review/Execution/Plan summary and '
-                   'Device.name have no length cap (10,000 and 200 characters asked)')
 def test_a_too_long_text_field_is_refused():
     for build, most in ((_message, 10_000), (_review, 10_000), (_execution, 10_000),
                         (_plan, 10_000), (_device, 200)):
@@ -75,8 +73,6 @@ def test_a_text_at_the_cap_is_accepted():
     assert len(_device('a' * 200).name) == 200
 
 
-@pytest.mark.xfail(strict=True, reason='rows.decode loads a stored Message text of 10,001 '
-                   'characters as it is: no truncation to the cap on read')
 def test_a_stored_text_over_the_cap_loads_truncated():
     body = {'id': ids.new_id('message'), 'conversation_id': ids.new_id('conversation'),
             'author': 'user', 'text': 'a' * 10_001}

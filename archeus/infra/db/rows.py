@@ -104,6 +104,10 @@ def decode(cls, record):
         raise ValueError('a stored body is nested too deeply to read') from None
     data.update({k: record[k] for k in record.keys()
                  if k in names and not (record[k] is None and k in data)})
+    # a stored text over its cap loads cut to it: the cap is for new writes (Entity.__post_init__)
+    for k, most in cls._MAX_LEN.items():
+        if isinstance(data.get(k), str) and len(data[k]) > most:
+            data[k] = data[k][:most]
     return Row(cls.from_dict(data), *(record[m] for m in META))
 
 
