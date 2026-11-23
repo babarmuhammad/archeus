@@ -81,7 +81,7 @@ class Watchdog:
         self.identity_reader, self.kill = identity_reader, kill
         self.state, self.reason = ARMED, 'armed'
         self.jobs, self.verdicts = [], []
-        self.last_seq, self.last_beat = 0, None
+        self.last_seq, self.last_beat, self.last_progress = 0, None, None
         try:
             armed_at = clock()
         except Exception:
@@ -90,6 +90,7 @@ class Watchdog:
             raise WatchdogUnavailable('clock malformed at arm time')
         self.armed_at = armed_at
         self.last_clock = armed_at
+        self.last_progress = armed_at
 
     def record(self, job):
         self._refuse_if_terminal('record a job')
@@ -141,6 +142,8 @@ class Watchdog:
             self.last_seq = beat['seq']
             if self.last_beat is None or beat['sent_at'] > self.last_beat:
                 self.last_beat = beat['sent_at']
+        if heartbeats:
+            self.last_progress = now
         if alive is False:
             return self._fire('core_dead')
         if now - self._quiet_since() >= self.deadline_s:
@@ -156,7 +159,8 @@ class Watchdog:
                 'verdicts': [dict(row) for row in self.verdicts]}
 
     def _quiet_since(self):
-        return self.last_beat if self.last_beat is not None else self.armed_at
+        beat = self.last_beat if self.last_beat is not None else self.armed_at
+        return max(beat, self.last_progress)
 
     def _refuse_if_terminal(self, action):
         if self.state is not ARMED:

@@ -82,8 +82,6 @@ def test_f2_a_bad_deadline_does_not_stop_a_live_core(tmp_path):
     assert ('terminate', CORE_PID, CORE_TIME) not in env.events
 
 
-@pytest.mark.xfail(strict=True, reason='F3: a frozen beat timestamp reads as silence and fires '
-                   'the watch on a Core that keeps beating')
 def test_f3_beats_with_advancing_sequence_keep_the_watch_alive():
     now, beats = [100.0], []
     seq = iter(range(1, 100))
