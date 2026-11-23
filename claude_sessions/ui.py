@@ -185,7 +185,8 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
         proc = subprocess.Popen(
             args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='ignore', cwd=cwd, env=env,
-            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            start_new_session=os.name != 'nt')
     except Exception:
         return None, False
 
@@ -308,7 +309,8 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         proc = subprocess.Popen(
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='ignore',
-            cwd=cwd, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            cwd=cwd, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            start_new_session=os.name != 'nt')
     except Exception:
         return None, False
 
