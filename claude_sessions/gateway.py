@@ -472,6 +472,9 @@ def make_server(port=0):
     return _proxy.make_server(port, _Handler, 'gateway')
 
 
+STREAM_WRITE_DEADLINE = 300     # seconds per SSE write; the request read keeps _Handler.timeout
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     timeout = 30            # a client that stalls mid-request must not hold its thread
@@ -567,6 +570,8 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {
                 'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}})
+        # ponytail: one long deadline for the stream; a dead client holds its thread up to this
+        self.connection.settimeout(STREAM_WRITE_DEADLINE)
         try:
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
