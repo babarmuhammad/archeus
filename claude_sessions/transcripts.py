@@ -15,6 +15,8 @@ only the lines mentioning `"Bash"` or `file_path`) never pays for a
 import json
 import os
 
+from archeus.core.domain.instants import instant
+
 __all__ = ['iter_json', 'iso_to_epoch', 'session_files']
 
 # ponytail: a character cap per physical line; a line past it is dropped whole,
@@ -84,11 +86,8 @@ def iso_to_epoch(ts):
     """Claude Code's ISO-8601 timestamps → epoch seconds, or None."""
     if not isinstance(ts, str) or not ts:
         return None
-    try:
-        from datetime import datetime
-        return datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp()
-    except Exception:
-        return None
+    at = instant(ts)
+    return None if at is None else at.timestamp()
 
 
 def session_files(folder, *, newest_first=True, limit=None):

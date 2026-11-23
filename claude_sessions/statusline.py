@@ -38,6 +38,8 @@ import os
 import re
 import sys
 
+from archeus.core.domain.instants import instant
+
 from . import render as _r      # NOT `render` — the public function below would shadow it
 from . import config as _c
 
@@ -112,14 +114,11 @@ def _iso_age(stamp):
     not of the last time something touched the file."""
     if not stamp:
         return None
-    try:
-        from datetime import datetime, timezone
-        t = datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=timezone.utc)
-        return max(0.0, datetime.now(timezone.utc).timestamp() - t.timestamp())
-    except Exception:
+    from datetime import datetime, timezone
+    t = instant(str(stamp))
+    if t is None:
         return None
+    return max(0.0, datetime.now(timezone.utc).timestamp() - t.timestamp())
 
 
 def _memory_bit(mem):
