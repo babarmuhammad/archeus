@@ -83,23 +83,39 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
                              start_new_session=not WINDOWS)
     except Exception:
         return None
-    late = threading.Event()
+    box = []
 
-    def expire():
-        late.set()
-        kill_tree(p)
-    timer = threading.Timer(timeout, expire)
-    timer.start()
-    try:
-        out, err = p.communicate(stdin)
-    except Exception:
-        kill_tree(p)
+    def pump():
+        try:
+            box.append(p.communicate(stdin))
+        except Exception:
+            kill_group(p)
+    t = threading.Thread(target=pump, daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        # a grandchild holding the pipes keeps communicate() blocked after the kill, so
+        # this join is bounded too: the pipes stay with the thread that owns them
+        kill_group(p)
+        t.join(3)
+        if not t.is_alive():
+            _close_pipes(p)
+        p.poll()
         return None
-    finally:
-        timer.cancel()
-    if late.is_set() or (check and p.returncode):
+    _close_pipes(p)
+    if not box or (check and p.returncode):
         return None
+    out, err = box[0]
     return subprocess.CompletedProcess(args, p.returncode, out, err)
+
+
+def _close_pipes(p):
+    for f in (p.stdout, p.stderr):
+        if f is not None:
+            try:
+                f.close()
+            except Exception:
+                pass
 
 
 def git(args, cwd, timeout=15):
@@ -602,6 +618,12 @@ def kill_tree(proc):
     thing the user actually wanted stopped still running."""
     if proc is None or proc.poll() is not None:
         return
+    kill_group(proc)
+
+
+def kill_group(proc):
+    """kill_tree without the has-exited shortcut: a direct child that already exited
+    can still have a grandchild holding its stdout pipe, and that one must die too."""
     try:
         if WINDOWS:
             r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
