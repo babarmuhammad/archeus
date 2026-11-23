@@ -240,8 +240,8 @@ class RecordingThread(_RealThread):
 
 
 @pytest.mark.parametrize('stdin,mode,threads,writes', [
-    (None, subprocess.DEVNULL, ['drain'], []),
-    (b'abc', subprocess.PIPE, ['drain', 'feed'], [b'abc']),
+    (None, subprocess.DEVNULL, ['drain', 'read'], []),
+    (b'abc', subprocess.PIPE, ['drain', 'feed', 'read'], [b'abc']),
 ])
 def test_stream_stdin_modes(env, monkeypatch, stdin, mode, threads, writes):
     monkeypatch.setattr(local.threading, 'Thread', RecordingThread)
