@@ -1076,6 +1076,30 @@ def _is_broken(cmd):
     return False
 
 
+def _archeus_wrote(h):
+    """Is hook *h* one archeus wrote: a command in its own template set (bare, the
+    way older versions wrote it, or guarded), or one of its script hooks. A broken
+    hook the user wrote is not archeus's to remove."""
+    cmd = str(h.get('command', '')).strip() if isinstance(h, dict) else ''
+    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or 'ConvertFrom-Json' in cmd:
+        return True
+    return False
+
+
+def _written_commands():
+    out = set()
+    for t in TEMPLATES.values():
+        for h in t['entry']['hooks']:
+            c = h.get('command', '')
+            out.add(c)
+            if ' && ' in c and c.endswith(' || true'):
+                out.add(c.split(' && ', 1)[1][:-len(' || true')])
+    return out
+
+
+_WRITTEN = _written_commands()
+
+
 @_edits_settings
 def _purge_legacy(cfgdir=None):
     """Remove hook entries whose commands are known to error (old PowerShell
@@ -1094,7 +1118,8 @@ def _purge_legacy(cfgdir=None):
                     kept.append(entry)
                     continue
                 hs = [h for h in hs_all
-                      if not (isinstance(h, dict) and _is_broken(h.get('command')))]
+                      if not (isinstance(h, dict) and _is_broken(h.get('command'))
+                              and _archeus_wrote(h))]
                 if not hs:
                     removed += 1
                     continue

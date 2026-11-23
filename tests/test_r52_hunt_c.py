@@ -66,7 +66,6 @@ def test_failed_install_keeps_the_previous_copy(tmp_path, monkeypatch):
     assert (old / 'SKILL.md').read_text(encoding='utf-8') == 'old body'
 
 
-@pytest.mark.xfail(strict=True, reason='install_from_git review plan names one account, install writes every account')
 def test_review_plan_lists_every_root_the_install_writes(tmp_path, monkeypatch):
     acct = tmp_path / 'acct'
     root_a = tmp_path / 'home_a' / 'skills'

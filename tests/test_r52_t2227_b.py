@@ -38,14 +38,12 @@ def _run_loop_claude(monkeypatch, tmp_path, row_extra=None):
     return calls[0]
 
 
-@pytest.mark.xfail(strict=True, reason="F7: scheduled loop argv has no --max-turns or --disallowedTools")
 def test_scheduled_loop_argv_carries_turn_cap_and_tool_fence(monkeypatch, tmp_path):
     argv, _kw = _run_loop_claude(monkeypatch, tmp_path)
     assert '--max-turns' in argv
     assert '--disallowedTools' in argv
 
 
-@pytest.mark.xfail(strict=True, reason="F7: scheduled loop stdin lacks sessions.HEADLESS_MARK")
 def test_scheduled_loop_prompt_carries_headless_mark(monkeypatch, tmp_path):
     _argv, kw = _run_loop_claude(monkeypatch, tmp_path)
     assert sessions.HEADLESS_MARK in kw['stdin']
@@ -103,7 +101,6 @@ def test_note_limit_keeps_an_entry_written_after_the_cache_was_read(latch_sandbo
     assert quota._key(b) in d
 
 
-@pytest.mark.xfail(strict=True, reason="F11: offer proceeds to notify and hand off when mark_offered cannot stamp")
 def test_offer_is_refused_when_the_stamp_cannot_be_written(monkeypatch):
     calls = []
     monkeypatch.setattr(rotate, 'enabled', lambda: True)

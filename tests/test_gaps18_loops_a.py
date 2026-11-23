@@ -14,7 +14,9 @@ from types import SimpleNamespace
 import pytest
 
 from claude_sessions import config
+from claude_sessions import llmcall
 from claude_sessions import loops
+from claude_sessions import sessions
 from claude_sessions import memory
 from claude_sessions import notify
 from claude_sessions import proc
@@ -168,8 +170,9 @@ def test_run_claude_argv_and_stdin(claude_env, tmp_path):
     assert loops._run_claude(row) == ('out', '', 0)
     argv, kw = claude_env.calls[0]
     assert argv == ['C:/bin/claude.exe', '-p', '--output-format', 'json',
-                    '--permission-mode', 'dontAsk', '--max-budget-usd', '1.5']
-    assert kw['stdin'] == 'check CI'
+                    '--permission-mode', 'dontAsk', '--max-turns', llmcall.MAX_TURNS,
+                    '--disallowedTools', llmcall.DISALLOWED_TOOLS, '--max-budget-usd', '1.5']
+    assert kw['stdin'] == 'check CI\n\n' + sessions.HEADLESS_MARK
     assert kw['timeout'] == 3600
     assert kw['cwd'] == row['path']
     assert kw['env'] == claude_env.env
@@ -180,6 +183,10 @@ def test_run_claude_argv_and_stdin(claude_env, tmp_path):
     argv, kw = claude_env.calls[1]
     assert argv[argv.index('--permission-mode') + 1] == 'auto'
     assert kw['cwd'] is None
+
+    loops._run_claude(_row(tmp_path, perm='acceptEdits'))
+    argv, _kw = claude_env.calls[2]
+    assert '--max-turns' in argv and '--disallowedTools' not in argv
 
 
 def test_run_once_renew_during_run_reaches_disk(rec, tmp_path):

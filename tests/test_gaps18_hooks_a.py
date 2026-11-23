@@ -121,7 +121,7 @@ def test_purge_empty_hooks_entry_probe(tmp_path, flashes, asked):
 
 def test_purge_pops_empty_event(tmp_path, flashes, asked):
     cfg = _seed(tmp_path, {'hooks': {
-        'PreToolUse': [{'matcher': 'Bash', **_cmd('ruff check .')}],
+        'PreToolUse': [{'matcher': 'Bash', **_cmd('prettier --write .')}],
         'Stop': [_cmd('git status -sb')]}})
     asked(True)
     hooks._purge_legacy(cfg)

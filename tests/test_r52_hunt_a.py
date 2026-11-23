@@ -17,7 +17,6 @@ FILTER = os.path.join(os.path.dirname(os.path.abspath(limit_hook.__file__)),
                       'testfilter_filter.py')
 
 
-@pytest.mark.xfail(strict=True, reason='testfilter drops a failure-section source line that contains a pass word')
 def test_failure_section_source_line_with_pass_word_is_kept():
     pass_word = "'" + 'o' + 'k' + "'"
     lines = ['collected 1 item', '', '=== FAILURES ===', '___ test_x ___',
