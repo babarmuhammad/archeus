@@ -174,8 +174,6 @@ def test_f5_baseline_classification_records_the_command_cap(tmp_path):
 
 # ── finding 6: a bad tokens.json must produce a report, not a traceback ───
 
-@pytest.mark.xfail(strict=True, reason='F6: tokens.json with a non-numeric space entry raises TypeError from a '
-                   'renderer instead of returning a problem list')
 def test_f6_bad_tokens_file_is_reported_not_raised(monkeypatch, capsys):
     real_load = GU.load
     tokens = real_load(GU.TOKENS)
