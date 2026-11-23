@@ -28,7 +28,8 @@ cleanup:
 10. 2318, 2334, 2364 PREMISE (T-1563 card): expire calls Popen.kill (the direct child only);
     proc.kill_tree is what run_check uses (local.py:1419; claude_sessions/proc.py:569).
     A grandchild holding stdout keeps read1 (2351) and the joins (2355, 2370) waiting past
-    the deadline. Fixed: _stream now uses proc.kill_tree; test_stream_deadline_kills_the_whole_tree.
+    the deadline. Fixed: _stream kills through proc.kill_group (the tree, past the has-exited shortcut of
+    kill_tree); test_stream_deadline_kills_the_whole_tree.
 
 Fakes: a FakePopen recording kill, wait and the stdin writes and closes, scripted stdout
 and stderr pipes, a FakeTimer fired by hand, a recording sink, and kill_tree replaced by
@@ -161,16 +162,19 @@ def stream(env, stdin=None, timeout=30):
     return local._stream(['git', 'status'], None, None, stdin, env.sink, timeout)
 
 
-def test_stream_deadline_and_exit_failure(env):
-    env.script.update(stdout=[b'out'], fire_on_stdout=True, code=0)
+def test_stream_deadline_and_exit_failure(env, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(local.proc, 'kill_group',
+                        lambda child: (env.tree_kills.append(child), child.kill(), gate.set()))
+    env.script.update(stdout=[b'out'], code=0, gate=gate, reading=threading.Event())
     with pytest.raises(StoreError) as deadline:
-        stream(env)
+        stream(env, timeout=0.2)                # the reader holds the pipe until the kill
     assert str(deadline.value) == "git %s ran past its deadline" % (['status'],)
     assert env.sink.calls == [('feed', b'out'), ('abort',)]
-    assert env.popens[0].kills == 2 and env.timers[0].cancelled == 1
+    assert env.popens[0].kills == 2 and len(env.tree_kills) == 2
 
-    env.popens.clear(), env.timers.clear(), env.sink.calls.clear()
-    env.script.update(stdout=[], fire_on_stdout=False, code=128, stderr=[b'  fatal: boom\n'])
+    env.popens.clear(), env.tree_kills.clear(), env.sink.calls.clear()
+    env.script.update(stdout=[], gate=None, reading=None, code=128, stderr=[b'  fatal: boom\n'])
     with pytest.raises(StoreError) as failed:
         stream(env)
     assert str(failed.value) == 'git failed: fatal: boom'
@@ -283,25 +287,23 @@ def test_stream_close_when_feeder_not_started(env, monkeypatch):
     p = env.popens[0]
     assert p.stdin.writes == [] and p.stdin.closed == 1
     assert p.kills == 1 and env.sink.calls == [('abort',)]
-    assert env.timers[0].cancelled == 1
 
 
 def test_stream_deadline_kills_the_whole_tree(env, monkeypatch):
     gate, reading = threading.Event(), threading.Event()
     env.script.update(code=0, gate=gate, reading=reading)
-    monkeypatch.setattr(local.proc, 'kill_tree',
+    monkeypatch.setattr(local.proc, 'kill_group',
                         lambda child: (env.tree_kills.append(child), gate.set()))
 
     def run():
         try:
-            stream(env)
+            stream(env, timeout=0.2)
         except BaseException:
             pass
     t = _RealThread(target=run, daemon=True)
     t.start()
     try:
         assert reading.wait(5)
-        env.timers[0].fire()
         t.join(1)
         assert not t.is_alive(), 'the deadline passed and the reader is still on the pipe'
         assert env.tree_kills[0] is env.popens[0]
