@@ -1862,7 +1862,8 @@ def api_hooks_purge(q, body):
                     continue
                 block = d[key][event]
                 keep = [e for e in block
-                        if not any(hooks._is_broken(c) for c in hooks._entry_commands(e))]
+                        if not any(hooks._is_broken(c) and hooks._archeus_wrote({'command': c})
+                                   for c in hooks._entry_commands(e))]
                 removed += len(block) - len(keep)
                 if keep:
                     d[key][event] = keep

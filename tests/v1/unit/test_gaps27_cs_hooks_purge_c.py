@@ -20,7 +20,7 @@ from harness import Sandbox  # noqa: E402
 from claude_sessions import config as _c, events, harnesses, jsonstore, proc, skillscan, skills, hooks  # noqa: E402
 
 
-BROKEN_ENTRY = {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'prettier --write x'}]}
+BROKEN_ENTRY = {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'prettier --write .'}]}
 VALID = {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'echo ok-hook'}]}
 
 
@@ -140,3 +140,12 @@ def test_install_from_git_writes_the_agent_copy_through_write_atomic(git, tmp_pa
     agent = os.path.normpath(os.path.join(str(git.home), 'agents', 'w.md'))
     assert agent in written
     assert 'model: haiku' in open(agent, encoding='utf-8').read()
+
+
+def test_api_hooks_purge_keeps_a_broken_hook_the_user_wrote(acct):
+    from claude_sessions import gui_api
+    _seed(acct, {'hooks': {'Stop': [{'matcher': 'Bash', 'hooks': [
+        {'type': 'command', 'command': 'prettier --write x'}]}]}})
+    assert gui_api.api_hooks_purge(None, {'cfgdir': acct}) == {'ok': True, 'removed': 0}
+    assert _json(acct) == {'hooks': {'Stop': [{'matcher': 'Bash', 'hooks': [
+        {'type': 'command', 'command': 'prettier --write x'}]}]}}
