@@ -135,11 +135,6 @@ def test_agent_read_refuses_a_file_outside_the_managed_folders(root, tmp_path):
         gui_api.call(gui_api.api_agent_read, {'file': str(secret)}, None)
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/claude_sessions/gui_api.py:2101 api_skill_read "
-                   "hands q['dir'] to skills.parse_skill with no containment check. A containment "
-                   "check conflicts with the passing test tests/test_gaps11_gui_api_b.py:97, which "
-                   "pins a read of dir '/s' passing through; the bundled skills_templates dir would "
-                   "also need an allowed root (skills.py:58-60)")
 def test_skill_read_refuses_a_skill_dir_outside_the_managed_folders(root, tmp_path):
     d = tmp_path / 'loot'
     d.mkdir()

@@ -398,6 +398,8 @@ def test_marketplace_non_string_source_is_an_error_result_not_an_exception(cli):
 @pytest.fixture
 def merge(monkeypatch):
     seen = {'git': [], 'confirm': []}
+    # the guard (known_repo_dir) is covered by test_r52_fyq224_a; these pin the merge flow
+    monkeypatch.setattr(gui_api, 'known_repo_dir', lambda p: p)
     monkeypatch.setattr(worktrees, 'diff', lambda p: '')
     monkeypatch.setattr(worktrees, '_git',
                         lambda args, cwd, timeout=None: (seen['git'].append((list(args), cwd)),

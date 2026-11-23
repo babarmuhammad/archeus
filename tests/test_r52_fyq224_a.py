@@ -34,9 +34,6 @@ def _unknown_dir(sandbox, name='elsewhere'):
 
 # ── 221: writes into a directory that is not a known project ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_ctxaudit_protect writes CLAUDE.md under the wire path with no '
-    'known-project check; it accepts any existing directory'))
 def test_fyq224_ctxaudit_protect_refuses_a_directory_that_is_not_a_project(sandbox):
     d = _unknown_dir(sandbox)
     (d / 'CLAUDE.md').write_text('## Rules\n\nkeep this rule\n', encoding='utf-8')
@@ -44,9 +41,6 @@ def test_fyq224_ctxaudit_protect_refuses_a_directory_that_is_not_a_project(sandb
         gui_api.api_ctxaudit_protect({}, {'path': str(d), 'text': 'keep this rule'})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_deny_apply merges into <path>/.claude/settings.json with no known-project '
-    'check; it writes into any existing directory'))
 def test_fyq224_deny_apply_refuses_a_directory_that_is_not_a_project(sandbox):
     d = _unknown_dir(sandbox)
     (d / '.claude').mkdir()
@@ -56,9 +50,6 @@ def test_fyq224_deny_apply_refuses_a_directory_that_is_not_a_project(sandbox):
         gui_api.api_deny_apply({}, {'path': str(d)})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_agents_session syncs agents into <path>/.claude/agents with no '
-    'known-project check, so an unknown directory gets agent files'))
 def test_fyq224_agents_session_refuses_a_directory_that_is_not_a_project(sandbox):
     d = _unknown_dir(sandbox)
     with pytest.raises(gui_api.BadRequest):
@@ -67,9 +58,6 @@ def test_fyq224_agents_session_refuses_a_directory_that_is_not_a_project(sandbox
     assert not (d / '.claude').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_output_style_save writes <path>/.claude/output-styles for any existing '
-    'or missing project path; it is not checked against the known projects'))
 def test_fyq224_output_style_save_refuses_a_project_that_is_not_known(sandbox):
     missing = sandbox.root / 'nope'
     with pytest.raises(gui_api.BadRequest):
@@ -79,17 +67,12 @@ def test_fyq224_output_style_save_refuses_a_project_that_is_not_known(sandbox):
     assert not (missing / '.claude').exists()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_worktree_diff runs git diff in the wire path with no known-repo check'))
 def test_fyq224_worktree_diff_refuses_a_directory_that_is_not_a_repo(sandbox):
     missing = sandbox.root / 'nope'
     with pytest.raises(gui_api.BadRequest):
         gui_api.api_worktree_diff({'wt': str(missing)}, {})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_skill_install copies any folder holding a SKILL.md into every '
-    'account skills root; the source is not checked against a skills root'))
 def test_fyq224_skill_install_refuses_a_source_outside_a_skills_root(sandbox):
     src = sandbox.root / 'elsewhere-skill'
     src.mkdir()
