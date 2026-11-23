@@ -29,7 +29,8 @@ class Runaway(BaseException):
 # ── engine._busy: a live process keeps the mission waited for ───────────────
 
 def _states(*states):
-    return [SimpleNamespace(entity=SimpleNamespace(state=s)) for s in states]
+    return [SimpleNamespace(entity=SimpleNamespace(id='x%d' % i, state=s))
+            for i, s in enumerate(states)]
 
 
 class _Read:

@@ -178,7 +178,7 @@ def _bare_git_calls(monkeypatch, ws):
 
     class _Recorded:
         # proc.run (the bare-name helpers: git_branch, end_state) starts its child with Popen
-        pid, returncode = 0, 0
+        pid, returncode, stdout, stderr = 0, 0, None, None
 
         def __init__(self, argv, *, cwd=None, **kw):
             calls.append(SimpleNamespace(argv=list(argv), cwd=cwd))

@@ -463,7 +463,7 @@ def test_limit_latches_the_window_and_offers_a_successor(tmp_path, monkeypatch, 
                                                          capsys):
     _utf8(monkeypatch, _limit(str(tmp_path)))
     assert limit_hook.main() == 0
-    assert limit_calls['note'] == [((None,), {'window': True})]
+    assert limit_calls['note'] == [((str(tmp_path / 'claude'),), {'window': True})]
     assert limit_calls['offer'] == [(str(tmp_path), '/t.jsonl', 'sid-1')]
     assert json.loads(capsys.readouterr().out) == {'terminalSequence': '\a'}
 
