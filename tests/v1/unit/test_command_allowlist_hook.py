@@ -68,7 +68,7 @@ def test_held_risk_labels_never_call_legacy(monkeypatch, command, cls):
 @pytest.mark.parametrize('command', (
     'unknown destroy', 'terraform destroyer', 'terraform DESTROY',
     'git --no-pager push origin main', 'git pusher',
-    'RM file', 'rm.exe file', '/bin/rm file', 'g""it push',
+    'RM file', 'rm.exe file', '/bin/rm file', 'git c"l"ean $HOME',
     'env terraform destroy', 'terraform destroy; pwd',
 ))
 def test_held_risk_lookup_is_exact(monkeypatch, command):
@@ -79,6 +79,18 @@ def test_held_risk_lookup_is_exact(monkeypatch, command):
     assert isinstance(result, Held) and unclassified
     assert actions[0].action_class == 'exec' and actions[0].target == 'command'
     assert actions[0].argv == (command, 'Bash')
+
+
+@pytest.mark.parametrize('command, cls', (
+    ('g""it push', 'git_push'), ('git c"l"ean -fd', 'destructive'),
+))
+def test_a_quote_inside_a_word_is_judged_as_the_word_the_shell_reads(monkeypatch, command, cls):
+    def forbidden(*args):
+        pytest.fail('legacy classifier reached HELD input')
+    monkeypatch.setattr(C, 'canonicalise', forbidden)
+    (actions, unclassified), result = C.canonicalise_hook('Bash', command, {'workdir': '.'})
+    assert isinstance(result, Held) and not unclassified
+    assert [a.action_class for a in actions] == [cls]
 
 
 @pytest.mark.parametrize('command', (

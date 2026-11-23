@@ -309,6 +309,19 @@ def _stored_command(cmd, tool):
     return (type(cmd).__name__, value[:bound], digest, name)
 
 
+def _shell_words(cmd):
+    """The words of a command the scanner held only for its quotes (`c"l"ean -fd`), quotes removed,
+    or None when a character the scanner refuses or an operator outside the quotes is present."""
+    if any(c in command_allowlist._ALWAYS_FORBIDDEN or not 32 <= ord(c) <= 126 and c != '\t' for c in cmd):
+        return None
+    if any(c in command_allowlist._OPERATORS for c in _outside_quotes(cmd)):
+        return None
+    try:
+        return tuple(command_allowlist._Token(word, False) for word in shlex.split(cmd, posix=True))
+    except ValueError:
+        return None
+
+
 def canonicalise_hook(tool, tool_input, ctx, command_context=None):
     if tool in STRUCTURED_TOOLS:
         canon = canonicalise(tool, tool_input, ctx)
@@ -323,6 +336,8 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
         # Labels preserve policy floors, never eligibility or legacy parsing.
         if tool == 'Bash' and isinstance(cmd, str) and len(cmd) <= command_allowlist.MAX_INPUT_LENGTH:
             tokens = command_allowlist._scan(cmd)
+            if isinstance(tokens, command_allowlist.Held) and tokens.reason is command_allowlist.Reason.QUOTING:
+                tokens = _shell_words(cmd) or tokens
             if not isinstance(tokens, command_allowlist.Held) and tokens:
                 program = tokens[0].text
                 sub = tokens[1].text if len(tokens) > 1 else None   # quotes are shell syntax: 'clean' is clean

@@ -628,6 +628,13 @@ class _Handler(BaseHTTPRequestHandler):
             write(tr.finish())
         except Exception as e:
             _emit('gateway: stream failed: %s' % redact(str(e)))
+            # the stream still ends in the Messages API shape: an error event, then message_stop
+            try:
+                write([_sse('error', {'type': 'error', 'error': {
+                    'type': 'api_error', 'message': 'gateway upstream: %s' % redact(str(e))}}),
+                    _sse('message_stop', {'type': 'message_stop'})])
+            except Exception:
+                pass
         finally:
             done.set()
             try:
