@@ -160,16 +160,15 @@ def test_clearing_one_nested_key_keeps_its_siblings_and_prunes_only_an_emptied_b
     assert _file(acct) == {'theme': 'dark'}
 
 
-def test_null_block_is_replaced_by_a_nested_write(acct):
-    """ccsettings.py:146-148 and :160-162. `permissions: null` is not a dict, so
-    _get_path reports the key as unset, and _set_path builds a fresh block in its
-    place. Nothing else in the file is touched."""
+def test_null_block_is_refused_and_the_file_is_left_alone(acct):
+    """ccsettings.py _set_path. `permissions: null` is not a dict: the write is refused
+    and names the key, so the user fixes it by hand (owner answer 92). Nothing is replaced."""
     (acct / 'settings.json').write_text(json.dumps({'permissions': None, 'theme': 'dark'}),
                                         encoding='utf-8')
     assert ccsettings.read(str(acct)) == {'theme': 'dark'}
     ok, msg = ccsettings.write('permissions.defaultMode', 'plan', str(acct))
-    assert (ok, msg) == (True, 'set permissions.defaultMode')
-    assert _file(acct) == {'permissions': {'defaultMode': 'plan'}, 'theme': 'dark'}
+    assert ok is False and 'permissions' in msg and 'by hand first' in msg
+    assert _file(acct) == {'permissions': None, 'theme': 'dark'}
 
 
 def test_unreadable_settings_reads_as_empty_and_is_left_on_disk(acct, monkeypatch):
