@@ -57,9 +57,6 @@ def test_string_ttl_does_not_crash_decay_and_uses_the_default(tmp_path):
     assert len(mem['entities']) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "F9: memory_lessons_ttl 0 evicts an approved lesson last used one session ago; "
-    "owner decision, see the owner question for F9"))
 def test_zero_ttl_keeps_lesson_used_last_session(tmp_path):
     mem = _lesson_mem(last_used=4)
     removed = lessons.apply_decay(mem, settings={'memory_lessons_ttl': 0})

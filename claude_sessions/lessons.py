@@ -220,6 +220,8 @@ def apply_decay(mem, settings=None):
     def keep(e):
         if e.get('type') != 'lesson' or e.get('status') == 'pinned':
             return True
+        if not ttl:
+            return True         # 0 reads as off, as every other setting does: no age eviction
         last = e.get('last_used', counter)
         if not isinstance(last, int) or isinstance(last, bool):
             return True
