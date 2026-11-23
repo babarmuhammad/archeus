@@ -362,6 +362,13 @@ def test_g10_the_record_is_cut_at_exactly_max_items_and_the_cut_is_said(world, m
     assert inv['items'] == full[:-1]                                # the head, not the tail
 
 
+def test_q204_a_cut_record_says_how_many_of_each_status_it_dropped(world, monkeypatch):
+    full = take(world)['items']
+    monkeypatch.setattr(sources, 'MAX_ITEMS', len(full) - 3)
+    inv = take(world)
+    assert sum(inv['cut'].values()) == 3
+
+
 def test_g11_an_unbounded_settings_file_cannot_make_an_unbounded_record(world):
     """sources.py:292-298 with 366 and the default MAX_ITEMS: 800 hooks in one
     settings file are recorded as at most MAX_ITEMS items and the cut is said. The
