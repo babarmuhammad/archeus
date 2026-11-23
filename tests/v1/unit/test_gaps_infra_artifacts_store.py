@@ -124,21 +124,18 @@ def test_path_for_refuses_malformed_digests(sha, tmp_path):
         store.path_for(sha, home=str(tmp_path))
 
 
-def test_put_refuses_to_overwrite_an_existing_address(tmp_path):
-    """store.py:34 (`if not os.path.exists(dest):`): the writer never touches a
-    published address, even when its bytes are wrong — immutability is enforced
-    by absence of any write path, and corruption is the *reader's* to report.
-    Removing the exists check (always rewrite) would let a late put silently
-    "repair" — i.e. silently rewrite through — an address a reader already saw
-    as corrupt; this test pins that put returns the sha and the disk keeps the
-    forged bytes."""
+def test_put_leaves_an_intact_existing_blob_alone(tmp_path, monkeypatch):
+    """store.py put(): a blob whose bytes still hash to its address is never
+    rewritten, so a second put of the same bytes writes nothing. A corrupt blob
+    is repaired instead (test_r52_fyq233 / test_r52_hunt_m)."""
     home = tmp_path / 'h-immutable'
     sha = store.put(DATA, home=str(home))
-    with open(store.path_for(sha, home=str(home)), 'wb') as f:
-        f.write(b'forged body\n')
+
+    def no_rewrite(*args, **kwargs):
+        raise AssertionError('an intact blob was rewritten')
+    monkeypatch.setattr(store.os, 'replace', no_rewrite)
     assert store.put(DATA, home=str(home)) == sha
-    with pytest.raises(ValueError, match='corrupt'):
-        store.get(sha, home=str(home))
+    assert store.get(sha, home=str(home)) == DATA
 
 
 # ── boundary values ──

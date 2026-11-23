@@ -28,11 +28,20 @@ def path_for(sha, home=None):
     return os.path.join(root(home), sha[:2], sha[2:4], sha)
 
 
+def _intact(path, sha):
+    try:
+        with open(path, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest() == sha
+    except OSError:
+        return False
+
+
 def put(data, home=None):
-    """Store *data* (bytes); returns its sha256."""
+    """Store *data* (bytes); returns its sha256. A blob already at the address
+    is kept only while its bytes still hash to it, else the same bytes replace it."""
     sha = hashlib.sha256(data).hexdigest()
     dest = path_for(sha, home)
-    if not os.path.isfile(dest):
+    if not _intact(dest, sha):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = '%s.%d.%d.tmp' % (dest, os.getpid(), threading.get_ident())
         with open(tmp, 'wb') as f:
@@ -44,7 +53,7 @@ def put(data, home=None):
         except OSError:
             # a reader holding dest open can block the rename on Windows; the
             # same bytes are already published, so the put still succeeds
-            if not os.path.isfile(dest):
+            if not _intact(dest, sha):
                 raise
             os.remove(tmp)
     return sha

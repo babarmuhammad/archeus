@@ -10,8 +10,6 @@ from archeus.cli.tui import present as P
 from archeus.infra.artifacts import store
 
 
-@pytest.mark.xfail(strict=True, reason='put() over a corrupt blob with the same bytes returns the '
-                   'sha and keeps the corrupt file, so get() raises ValueError corrupt')
 def test_put_repairs_a_corrupt_blob_when_the_same_bytes_come_back(tmp_path):
     home = str(tmp_path / 'h')
     data = b'meeting notes: the same bytes'
