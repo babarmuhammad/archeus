@@ -99,14 +99,15 @@ def test_a_stale_process_token_halts_after_its_successor_is_prepared(rig):
 
 def test_another_executions_real_token_halts_this_one_and_leaves_its_owner_alone(rig):
     """P4: A's genuine token in B's mailbox. B halts and its sequence number is
-    spent; A's mailbox, state and sequence are untouched."""
+    not spent, since the token check failed; A's mailbox, state and sequence are
+    untouched."""
     db, who, eids = rig
     out = _ask(db, eids['b'], 1, TOKENS['a'])
     assert (out['decision'], out['reason']) == ('halt', FOREIGN)
-    assert _e(db, eids['b']).hook_seq == 1
+    assert _e(db, eids['b']).hook_seq == 0
     a = _e(db, eids['a'])
     assert (a.state, a.hook_seq) == ('RUNNING', 0)
-    assert _ask(db, eids['b'], 1, TOKENS['b'])['reason'] == 'request 1 was already answered'
+    assert 'already answered' not in _ask(db, eids['b'], 1, TOKENS['b'])['reason']
     _nothing_approved(db)
 
 

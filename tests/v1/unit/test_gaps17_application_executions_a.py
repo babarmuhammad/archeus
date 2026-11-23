@@ -153,7 +153,7 @@ def test_hook_halts_when_execution_not_running(ladder):
     got = _serve(ladder)
     assert got == {'decision': 'halt', 'reason': 'the execution is ENDED_OK',
                    'execution_id': 'E1'}
-    assert ladder.calls == [('halt', 'the execution is ENDED_OK', 6, None)]
+    assert ladder.calls == [('halt', 'the execution is ENDED_OK', None, None)]
     assert ladder.fires == [] and ladder.e.state == 'ENDED_OK'
 
 
