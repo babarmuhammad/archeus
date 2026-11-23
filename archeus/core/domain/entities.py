@@ -13,6 +13,7 @@ variables read by `Entity.__post_init__`) so a new entity is a field list, not
 a new copy of the checks. `Event` lives in events.py beside its type registry.
 """
 
+import contextvars
 import dataclasses
 import re
 from dataclasses import dataclass, fields
@@ -49,6 +50,9 @@ _CONTROL = re.compile('[\x00-\x1f\x7f-\x9f  ]')
 PRIORITY_LIMIT = 2 ** 53 - 1
 #: `_FROZEN` value meaning every field except the state
 FROZEN_ALL = ('*',)
+#: True while rows.decode builds an entity from a stored row: a `_WRITE_CAP` length is not
+#: checked then, so a row written before the cap still loads (owner Q148)
+STORED = contextvars.ContextVar('stored_row', default=False)
 #: Autonomy profiles, loosest last (p9-design-gate §5, D5)
 AUTONOMY_PROFILES = ('careful', 'standard', 'autonomous')
 
@@ -62,6 +66,7 @@ class Entity:
     _TEXT     fields that must be non-empty strings
     _ONE_LINE text fields that refuse control characters and line breaks
     _MAX_LEN  {field: most characters}
+    _WRITE_CAP fields whose _MAX_LEN applies to new writes only (a stored row loads whole)
     _CHOICES  {field: allowed values}
     _REFS     {field: id kind or tuple of kinds} for foreign keys
     _NONNEG   integer fields that must be >= 0 (`_MIN1` for >= 1)
@@ -76,6 +81,7 @@ class Entity:
     _TEXT: ClassVar = ()
     _ONE_LINE: ClassVar = ()
     _MAX_LEN: ClassVar = {}
+    _WRITE_CAP: ClassVar = ()
     _CHOICES: ClassVar = {}
     _REFS: ClassVar = {}
     _NONNEG: ClassVar = ()
@@ -148,6 +154,8 @@ class Entity:
             if _CONTROL.search(getattr(self, field)):
                 bad(field, 'has a control character or line break')
         for field, most in self._MAX_LEN.items():
+            if field in self._WRITE_CAP and STORED.get():
+                continue
             if isinstance(getattr(self, field), str) and len(getattr(self, field)) > most:
                 bad(field, 'is longer than %d characters' % most)
         for field, allowed in self._CHOICES.items():
@@ -746,6 +754,7 @@ class Mission(Entity):
     _TEXT = ('title', 'objective')
     _ONE_LINE = ('title',)
     _MAX_LEN = {'title': 200, 'objective': 10_000}
+    _WRITE_CAP = ('title',)
     _CHOICES = {'origin': ('conversation', 'idea', 'automation', 'legacy_import', 'api'),
                 'autonomy_profile': AUTONOMY_PROFILES}
     _NONNEG = ('max_replans',)
