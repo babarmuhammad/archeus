@@ -11,8 +11,6 @@ from claude_sessions import proc
 AMP = chr(38)
 
 
-@pytest.mark.xfail(strict=True, reason="fyq234 Q285: run_capped hands a .cmd shim with a cmd "
-                                       "metacharacter to Popen; proc.run refuses it")
 def test_run_capped_refuses_a_cmd_shim_with_metacharacters(monkeypatch):
     calls = []
 

@@ -147,6 +147,9 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     resolved = _resolve_program(args, cwd)
     if resolved is None:
         raise FileNotFoundError("%r is not on PATH outside the working directory" % args[0])
+    if _cmd_unsafe(resolved):
+        # raised, not returned as None: callers read .stdout from the result
+        raise OSError(_CMD_REFUSED)
     p = subprocess.Popen(resolved, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                          creationflags=no_window_flags, start_new_session=not WINDOWS)
