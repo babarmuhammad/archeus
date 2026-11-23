@@ -58,15 +58,26 @@ def test_f1_scan_lock_claimed_when_hardlinks_refused(tmp_path, monkeypatch):
         memory.clear_scan_lock(project)
 
 
-# F2: a base_url that already carries /v1 doubles the path
-@pytest.mark.xfail(strict=True, reason="F2: failover prepends base path to self.path, "
-                   "so base .../v1 forwards /v1/v1/messages (owner: base_url convention)")
-def test_f2_forwarded_target_not_doubled(monkeypatch):
+# F2: a base_url that already carries /v1 doubles the path, so it is refused at save time
+@pytest.mark.xfail(strict=True, reason="F2 (Q344): a provider base_url ending /v1 is saved "
+                   "without a refusal, and failover then forwards /v1/v1/messages")
+def test_f2_base_url_ending_v1_is_refused_at_save():
+    from claude_sessions import gui
+    from claude_sessions.gui_api import BadRequest
+    with pytest.raises(BadRequest):
+        gui._clean_profile({'name': 'p', 'kind': 'generic', 'base_url': 'http://gw.example.com/v1'})
+
+
+# Q344 residual: a profile saved before the save-time refusal still forwards /v1/v1/...
+# so _open refuses it before any connection is made
+@pytest.mark.xfail(strict=True, reason="F2 (Q344 residual): failover._open opens a connection "
+                   "to a base_url ending /v1 and forwards /v1/v1/messages")
+def test_f2_open_refuses_a_v1_base_url_before_connecting(monkeypatch):
     seen = []
 
     class FakeConn:
         def __init__(self, host, port=None, timeout=None, **kw):
-            self.sock = None
+            seen.append(host)
 
         def request(self, method, url, body=None, headers=None):
             seen.append(url)
@@ -80,10 +91,10 @@ def test_f2_forwarded_target_not_doubled(monkeypatch):
     h.command = 'POST'
     h.path = '/v1/messages'
     h.headers = _headers([('Content-Type', 'application/json')])
-    prof = {'name': 'p', 'base_url': 'http://gw.example.com/v1'}
-    with pytest.raises(OSError):
+    prof = {'name': 'p', 'kind': 'generic', 'base_url': 'http://gw.example.com/v1'}
+    with pytest.raises(OSError, match='/v1'):
         h._open(prof, b'{}')
-    assert seen and '/v1/v1/' not in seen[0]
+    assert seen == [], 'a /v1 base_url reached the network'
 
 
 # F3: IDNA-equivalent spellings of the forbidden hosts pass the gateway guard
