@@ -276,6 +276,14 @@ def _dim_unavailable(label, key):
     return label if ok else f"{C_DIM}{label}{C_RESET}"
 
 
+def project_defaults_of(settings, encoded_name):
+    """The launch choices remembered for one project. A hand-edited settings file
+    can hold a non-dict here; that is read as nothing remembered, not a crash."""
+    pd = settings.get('project_defaults')
+    d = pd.get(encoded_name or '', {}) if isinstance(pd, dict) else {}
+    return d if isinstance(d, dict) else {}
+
+
 def run():
     # `archeus --help` / `-h` / `help` — FIRST: a released package must answer
     # the one thing a new user types, and it must never start a UI to do it.
@@ -745,7 +753,7 @@ def run():
         if choice == 'terminal':
             break
         settings = load_settings()
-        proj_def = settings.get('project_defaults', {}).get(encoded_name or '', {})
+        proj_def = project_defaults_of(settings, encoded_name)
         from .agents import list_all_agent_names, sync_project_agents
         from .sessions import load_session_agents
 
@@ -809,7 +817,9 @@ def run():
                             routed=bool(opts.get('provider')))
         # Remember per-project launch choices
         if encoded_name:
-            settings.setdefault('project_defaults', {})[encoded_name] = {
+            if not isinstance(settings.get('project_defaults'), dict):
+                settings['project_defaults'] = {}
+            settings['project_defaults'][encoded_name] = {
                 'effort': opts['effort'], 'model': opts['model'],
                 'permission': opts['perm'],
                 'max_thinking': opts.get('max_thinking', ''),
