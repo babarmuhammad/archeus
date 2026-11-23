@@ -32,9 +32,6 @@ def homes():
     return Homes([HOME], [], shorts=lambda _: None, path_flavour='windows')
 
 
-@pytest.mark.xfail(strict=True, reason='public.py:20-22 two dict keys that are spellings of one '
-                   'home scrub to the same handle, so the second overwrites the first and a '
-                   'value is lost')
 def test_two_spellings_of_one_home_as_keys_keep_both_values(homes):
     out = system_value({HOME: 1, HOME_BACKSLASH: 2}, homes)
     assert sorted(out.values()) == [1, 2]

@@ -24,11 +24,12 @@ def _mission(**kw):
     return entities.Mission(**base)
 
 
-def test_a_home_shaped_key_collision_is_refused_not_merged():
-    # owner r51 (public.py key collision): a data bug fails loudly, it never ships a wrong value
+def test_a_home_shaped_key_collision_keeps_both_values_under_distinct_names():
+    # owner Q141: two keys that scrub to one name stay two fields, the second as `name #2`
     homes = Homes(registered_homes=['C:/Users/ada'])
-    with pytest.raises(ValueError, match='scrub to the same name'):
-        public.system_value({'C:/Users/ada/x': 1, 'C:/users/ada/x': 2}, homes)
+    out = public.system_value({'C:/Users/ada/x': 1, 'C:/users/ada/x': 2}, homes)
+    assert len(out) == 2 and sorted(out.values()) == [1, 2]
+    assert all(k.startswith('its home/x') for k in out), out
 
 
 def test_a_mission_title_and_objective_have_their_limits():
