@@ -47,6 +47,7 @@ from .application import executions as X
 from .application.work import PolicyDenied
 from .domain import entities, states
 from .domain.values import Ref
+from .execution import manager as _exec_manager
 from .execution.manager import ExecutionManager
 from .planning.validate import overlap
 
@@ -128,6 +129,8 @@ class Engine:
         pass and waits while one of the mission's processes is running, which
         the Core runtime does on its own thread (P11)."""
         deadline, steps = time.monotonic() + timeout, 0
+        cap = _exec_manager.PAUSE_TIMEOUT_S + 30    # a hand-off that never ends is stopped here
+        handoffs = {}                               # execution id -> when it was first seen
         while steps < max_steps:
             out = self.step(mission_id)
             if out['changed']:
@@ -136,9 +139,14 @@ class Engine:
             ticked = self.manager.tick()
             if not ticked and not self._busy(mission_id):
                 return out
-            if time.monotonic() > deadline:
+            now = time.monotonic()
+            if now > deadline:
                 raise RuntimeError('mission %s: its executions ran past %.0fs'
                                    % (mission_id, timeout))
+            handoffs = {x: handoffs.get(x, now) for x in self._handing_off(mission_id)}
+            if any(now - since > cap for since in handoffs.values()):
+                raise RuntimeError('mission %s: a hand-off ran past its %.0fs cap'
+                                   % (mission_id, cap))
             if not ticked:
                 time.sleep(self.poll)
         raise RuntimeError('mission %s did not settle in %d steps' % (mission_id, max_steps))
@@ -149,6 +157,13 @@ class Engine:
             return any(x.entity.state in ('INTENT', 'STARTING', 'RUNNING', 'PAUSING',
                                           'STOPPING', 'HANDING_OFF')
                        for x in rows.where(r, entities.Execution, mission_id=mission_id))
+
+    def _handing_off(self, mission_id):
+        """The ids of the mission's executions in HANDING_OFF."""
+        with self.db.read() as r:
+            return frozenset(x.entity.id for x in rows.where(r, entities.Execution,
+                                                             mission_id=mission_id)
+                             if x.entity.state == 'HANDING_OFF')
 
     def step(self, mission_id):
         """One unit of progress: {'changed', 'did', 'state', 'stop'}. `stop`
