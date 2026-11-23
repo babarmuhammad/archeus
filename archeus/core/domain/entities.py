@@ -148,7 +148,7 @@ class Entity:
             if _CONTROL.search(getattr(self, field)):
                 bad(field, 'has a control character or line break')
         for field, most in self._MAX_LEN.items():
-            if len(getattr(self, field)) > most:
+            if isinstance(getattr(self, field), str) and len(getattr(self, field)) > most:
                 bad(field, 'is longer than %d characters' % most)
         for field, allowed in self._CHOICES.items():
             v = getattr(self, field)
@@ -256,6 +256,7 @@ class Device(Entity):
     _ID = 'device'
     _STATE = ('state', 'device')
     _TEXT = ('name', 'host_label')
+    _MAX_LEN = {'name': 200}
     _CHOICES = {'platform': ('desktop', 'web', 'ios', 'android', 'tui'),
                 'origin': ('local', 'paired'), 'client_type': ('cli', 'spa'),
                 'supersede': SUPERSEDE_SLOTS}
@@ -642,6 +643,7 @@ class Message(Entity):
     """One turn (domain-model §6). `cards` are `{type, ref, ...}` references to
     what the turn produced; `links` the world objects it touched (`{ref, ...}`)."""
     _ID = 'message'
+    _MAX_LEN = {'text': 10_000}
     _CHOICES = {'author': ('user', 'archeus', 'system')}
     _REFS = {'conversation_id': 'conversation', 'in_reply_to': 'message',
              'intent_id': 'intent', 'principal_id': 'principal'}
@@ -884,6 +886,7 @@ class Plan(Entity):
     ready for the policy stage — not approved, authorised or executable."""
     _ID = 'plan'
     _STATE = ('state', 'plan')
+    _MAX_LEN = {'summary': 10_000}
     _REFS = {'mission_id': 'mission', 'supersedes_plan_id': 'plan',
              'route_decision_id': 'route_decision', 'context_package_id': 'context_package',
              'edited_by': 'principal'}
@@ -1057,6 +1060,7 @@ class Task(Entity):
 class Execution(Entity):
     _ID = 'execution'
     _STATE = ('state', 'execution')
+    _MAX_LEN = {'summary': 10_000}
     _REFS = {'task_id': 'task', 'mission_id': 'mission', 'route_decision_id': 'route_decision',
              'account_id': 'account', 'plan_id': 'plan', 'policy_decision_id': 'policy_decision',
              'session_id': 'session', 'handoff_from': 'execution'}
@@ -1345,6 +1349,7 @@ class Review(Entity):
     _ID = 'review'
     _STATE = ('state', 'review')
     _TEXT = ('reviewer',)
+    _MAX_LEN = {'summary': 10_000}
     _CHOICES = {'verdict': ('accept', 'changes_requested', 'reject')}
     _REFS = {'mission_id': 'mission', 'plan_id': 'plan', 'route_decision_id': 'route_decision',
              'principal_id': 'principal'}

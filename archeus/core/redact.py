@@ -38,6 +38,11 @@ _PARTS = (
     r'sk-[A-Za-z0-9_\-]{8,}', r'(?i:sk-ant)-[A-Za-z0-9_\-]{8,}',
     # a 24-character body keeps prose such as `xai-based` out of the redaction
     _EDGE + r'(?:xai|pplx|pypi)-[A-Za-z0-9_\-]{24,}',
+    # minimum bodies from the real formats: a Google access token runs past 100 characters,
+    # a SendGrid key is SG. + 22 + . + 43, a Telegram bot token is its id, `:` and 35 characters
+    _EDGE + r'ya29\.[A-Za-z0-9_\-]{30,}',
+    _EDGE + r'SG\.[A-Za-z0-9_\-]{22,}\.[A-Za-z0-9_\-]{43,}',
+    _EDGE + r'\d{8,}:[A-Za-z0-9_\-]{35,}',
     r'(?:gsk|sk_live|sk_test|rk_live|npm)_[A-Za-z0-9]{16,}',
     r'(?:hf|dckr_pat|dop_v1|shpat|sbp)_[A-Za-z0-9]{8,}',
     r'gh[pousr]_[A-Za-z0-9]{8,}', r'github_pat_[A-Za-z0-9_]{8,}', r'glpat-[A-Za-z0-9_\-]{12,}',

@@ -244,12 +244,12 @@ def test_f11_an_integral_float_expected_version_is_refused_and_an_int_is_taken()
         writer.check_expected('mis_1', 2, 3)
 
 
-# ── F12: two keys that scrub to the same text are refused, not merged ───────────
+# ── F12: two keys that scrub to the same text both survive, under distinct names ─
 
-def test_f12_two_keys_that_scrub_to_the_same_text_are_refused():
+def test_f12_two_keys_that_scrub_to_the_same_text_both_survive():
     hm = H.Homes(['/home/dev/a', '/home/dev/b'], shorts=lambda p: None)
-    with pytest.raises(ValueError):
-        public.system_value({'/home/dev/a': 1, '/home/dev/b': 2}, hm)
+    out = public.system_value({'/home/dev/a': 1, '/home/dev/b': 2}, hm)
+    assert sorted(out.values()) == [1, 2] and len(out) == 2
 
 
 # ── F13: an adapter's login detail is home-scrubbed before it reaches the event ──
