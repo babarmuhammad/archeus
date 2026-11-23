@@ -722,7 +722,7 @@ def test_the_previous_version_is_read_into_the_replan_prompt(rig):
     mid = rig.mission_row(state='PLANNING')
     pid = rig.place_plan(mission_id=mid, plan_version=2)
     t1 = rig.place_task(pid, mid, key='t1', title='Add the flag',
-                        state='FAILED', failure_class='tests')
+                        state='FAILED', failure_class='task')
     rig.place_task(pid, mid, key='t2', title='Write the docs', state='PENDING')
     rig.place_verification(pid, mid, state='FAILED')
     rig.place_review(pid, mid, verdict='accept', state='ACCEPTED')
@@ -736,7 +736,7 @@ def test_the_previous_version_is_read_into_the_replan_prompt(rig):
     prompt = rig.calls.seen[0]['prompt']
     assert 'This is a new plan: a check failed' in prompt
     assert 'Previous plan v2:' in prompt
-    assert '- t1 Add the flag (FAILED), failed: tests' in prompt
+    assert '- t1 Add the flag (FAILED), failed: task' in prompt
     assert '- t2 Write the docs (PENDING)' in prompt
     assert 'Failed check: %s: code' % mid in prompt
     assert 'Review: accept' in prompt
