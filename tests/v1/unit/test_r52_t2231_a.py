@@ -159,8 +159,6 @@ def test_f4_estop_is_cleared_on_every_iteration_even_when_a_request_raises(monke
 
 # ── finding 5: the baseline never records a held command ──────────────────
 
-@pytest.mark.xfail(strict=True, reason='F5: classify(candidate=False) hard-codes held=False, so held-cap-removed '
-                   'can never fire')
 def test_f5_baseline_classification_records_the_command_cap(tmp_path):
     from archeus.core.execution import canonical
     import tools.p21_classifier_moves as P

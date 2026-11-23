@@ -189,8 +189,9 @@ def classify(root, shapes_path, out_path, candidate=False):
                 acts, unc = canonical.canonicalise(tool, {'command': cmd}, ctx)
             if type(unc) is not bool or not acts:
                 raise ValueError('missing actions or invalid unclassified flag')
-            held = (candidate and canonical.needs_command_cap(tool, {'command': cmd}, unc)
-                    and getattr(eligibility, 'status', None) != 'ALLOWED')
+            cap = getattr(canonical, 'needs_command_cap', None)
+            held = bool(cap and cap(tool, {'command': cmd}, unc)
+                        and getattr(eligibility, 'status', None) != 'ALLOWED')
             outcomes = {}
             for name, policy_ctx in policy_contexts.items():
                 decisions = [evaluate_item(action, dict(policy_ctx, unclassified=unc))['decision']
