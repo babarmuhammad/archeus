@@ -24,7 +24,7 @@ def test_a_brief_that_cannot_be_read_is_a_reported_launch_and_leaves_no_empty_fi
     out = rig.service._launch(s.id, 'f' * 64, 'the context')
     assert out['launched'] is False and out['error']
     assert rig.data(S.launched)['error'] == out['error']
-    assert not os.path.exists(rig.delivery(s.id)) and rig.term.opened == []
+    assert not os.path.exists(rig.delivery(s.id, 'f' * 64)) and rig.term.opened == []
 
 
 def test_the_sweep_goes_on_after_one_session_cannot_be_asked(rig):
