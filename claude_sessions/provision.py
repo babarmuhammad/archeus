@@ -272,20 +272,21 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             step(name, 'plugins', key if ok else '%s: %s' % (key, msg), ok)
 
         if 'hooks' in want and m['hooks']:
-            s = h._load(cfgdir)
-            have = set(_hooks_of(cfgdir))
-            todo = [(event, entry) for (event, keys), entry in u_hooks.items()
-                    if (event, keys) not in have]
-            blocks = s.get('hooks', {})
-            if not isinstance(blocks, dict) or any(
-                    not isinstance(blocks.get(event, []), list) for event, _ in todo):
-                step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
-            else:
-                for event, entry in todo:
-                    blocks.setdefault(event, []).append(entry)
-                s['hooks'] = blocks
-                ok = h._save(s, cfgdir) if todo else True
-                step(name, 'hooks', '%d hook(s)' % len(todo), ok)
+            with _c.SETTINGS_EDIT:
+                s = h._load(cfgdir)
+                have = set(_hooks_of(cfgdir))
+                todo = [(event, entry) for (event, keys), entry in u_hooks.items()
+                        if (event, keys) not in have]
+                blocks = s.get('hooks', {})
+                if not isinstance(blocks, dict) or any(
+                        not isinstance(blocks.get(event, []), list) for event, _ in todo):
+                    step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
+                else:
+                    for event, entry in todo:
+                        blocks.setdefault(event, []).append(entry)
+                    s['hooks'] = blocks
+                    ok = h._save(s, cfgdir) if todo else True
+                    step(name, 'hooks', '%d hook(s)' % len(todo), ok)
 
         if 'statusline' in want and m['statusline']:
             ok, msg = statusline.install(cfgdir)

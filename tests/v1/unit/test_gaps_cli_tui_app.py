@@ -213,11 +213,11 @@ def test_the_picker_cursor_cannot_leave_the_hit_list():
     assert m['i'] == 0
 
 
-def test_a_narrow_terminal_is_still_given_the_minimum_width():
+def test_a_narrow_terminal_gets_one_line_naming_the_width_it_needs():
     app = A.App(FakeCore(), Style(False, 'dark', False), size=lambda: (10, 30), stream=False)
     app.signal('stream_open')
     lines = app.frame()
-    assert lines and all(len(x) == A.MIN_WIDTH for x in lines)
+    assert lines == ['terminal is 10 columns; Archeus needs 60']
 
 
 def test_the_status_line_disappears_when_its_seconds_are_up():

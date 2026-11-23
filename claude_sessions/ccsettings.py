@@ -18,6 +18,7 @@ The schema is what makes the editor typed: a key's kind decides the control the
 UI draws and the validation applied before anything is written.
 """
 
+from . import config as _c
 from . import hooks
 
 __all__ = ['SCHEMA', 'read', 'write', 'read_all']
@@ -214,6 +215,7 @@ def read_all():
 _AUTOMODE_LISTS = ('environment', 'allow', 'soft_deny', 'hard_deny')
 
 
+@_c.edits_settings
 def write(key, value, cfgdir=None):
     """Set or clear ONE key. Returns (ok, message).
 

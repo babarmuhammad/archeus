@@ -92,9 +92,6 @@ def test_retiring_a_policy_rule_asks_for_confirmation_like_archiving_an_automati
     assert act_named(doc, 'T')['confirm']
 
 
-@pytest.mark.xfail(strict=True, reason='pinned by test_a_narrow_terminal_is_still_given_the_'
-                                       'minimum_width: a frame is drawn 60 columns wide on any '
-                                       'terminal; owner question')
 def test_a_frame_fits_a_50_column_terminal():
     app = A.App(ScriptedCore({}), Style(False, 'dark', False), size=lambda: (50, 30),
                 stream=False)
