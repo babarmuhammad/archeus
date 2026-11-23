@@ -445,6 +445,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
         return searchBox.current?.focus();
       case 'clear':
         setQuery('');
+        setCentreOn(null);
         setPathEnds([]);
         setImpact(false);
         return;
@@ -457,6 +458,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
 
   const onSearch = (q: string) => {
     setQuery(q);
+    setCentreOn(null); // a match placed later must not pull the camera after a cleared search
     const { hits, expanded: next } = search(model, expanded, q);
     setExpanded(next);
     if (hits[0]) {
