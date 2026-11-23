@@ -6086,6 +6086,7 @@ let ACCTS=[],ACCTPLAN=[],ACCTHID='claude';
 const ACCTINTRO='<div class="empty">Pick a login to open a terminal under it, sign in, rename it or remove it.</div>';
 function acctSel(i){
   const a=ACCTS[i];if(!a)return;
+  try{localStorage.setItem('ctl_account',a.dir);}catch(e){}
   document.querySelectorAll('#content .hrow').forEach(el=>
     el.classList.toggle('on',+el.dataset.i===i));
   const h=$('#acDet');if(!h)return;

@@ -21,6 +21,5 @@ def _acct_sel_body():
     return m.group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="fyq234 Q306: acctSel never writes ctl_account, so the saved account is never set")
 def test_acct_sel_saves_the_chosen_account_to_local_storage():
     assert "localStorage.setItem('ctl_account'" in _acct_sel_body()
