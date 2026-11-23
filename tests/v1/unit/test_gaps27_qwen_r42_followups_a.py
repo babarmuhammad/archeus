@@ -319,12 +319,11 @@ def test_extra_paths_set_refuses_a_non_string_element_as_bad_request(home, tmp_p
 
 
 def test_extra_paths_set_reports_a_failed_write(home, tmp_path, monkeypatch):
-    cfg = tmp_path / 'cfg'
-    cfg.mkdir()
+    # no cfgdir: an unknown home is refused (400) before the write, which is not
+    # the failure this test is about; the active account is the known one
     monkeypatch.setattr(sessions, 'save_extra_paths', lambda folder, paths: False)
 
-    out = gui_api.api_extra_paths_set({}, {'cfgdir': str(cfg), 'enc': 'proj-a',
-                                           'paths': ['docs']})
+    out = gui_api.api_extra_paths_set({}, {'enc': 'proj-a', 'paths': ['docs']})
 
     assert out['ok'] is False
 
