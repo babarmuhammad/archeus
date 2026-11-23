@@ -51,7 +51,7 @@ class FakeTx:
         self.log.append(('get', cls.__name__))
         return self.store.get((cls, entity_id))
 
-    def update(self, cls, entity_id, fields, *, actor):
+    def update(self, cls, entity_id, fields, *, actor, expected_version=None):
         self.log.append(('update', cls.__name__))
         old = self.store[(cls, entity_id)]
         if dataclasses.is_dataclass(old.entity):
