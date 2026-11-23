@@ -54,8 +54,6 @@ def test_harness_doctor_shows_unknown_auth_as_its_own_state(monkeypatch):
     assert lines[1].startswith('signed in') and lines[1].endswith('unknown')
 
 
-@pytest.mark.xfail(strict=True, reason="a non-string assistant text enters the candidates, and "
-                   "a later str method on it raises AttributeError")
 def test_a_non_string_assistant_text_falls_back_to_the_scaffold(monkeypatch, tmp_path):
     from test_r52_t2224_c import _Proc, _Time
     import subprocess
