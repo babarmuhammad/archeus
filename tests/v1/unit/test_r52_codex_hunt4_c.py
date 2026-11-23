@@ -24,8 +24,6 @@ class _Adapter:
         return SimpleNamespace(argv=['agent'], env={}, ref='ref-1')
 
 
-@pytest.mark.xfail(strict=True, reason='_launch writes the delivery copy only when the file is '
-                   'absent, so a second brief for the same session is never delivered')
 def test_a_second_brief_replaces_the_delivered_copy(tmp_path, monkeypatch):
     blobs = {'sha-1': b'FIRST BRIEF', 'sha-2': b'SECOND BRIEF: what changed since'}
     monkeypatch.setattr(SV, 'artifacts', SimpleNamespace(get=lambda sha: blobs[sha]))
@@ -47,5 +45,5 @@ def test_a_second_brief_replaces_the_delivered_copy(tmp_path, monkeypatch):
     session.launch_seq = 2
     svc._launch('ses_1', 'sha-2', 'the brief of what changed')
 
-    with open(SV.delivery_path(str(tmp_path), 'ses_1'), 'rb') as f:
+    with open(SV.delivery_path(str(tmp_path), 'ses_1', 'sha-2'), 'rb') as f:
         assert f.read() == b'SECOND BRIEF: what changed since'

@@ -19,8 +19,8 @@ from archeus.node import broker
 # ── sessions: the delivery copy and the working directory ───────────────────
 
 def test_the_delivery_copy_lives_under_the_working_directorys_archeus_folder(tmp_path):
-    path = service.delivery_path(str(tmp_path), 'ses_1')
-    assert path == os.path.join(str(tmp_path), '.archeus', 'sessions', 'ses_1.md')
+    path = service.delivery_path(str(tmp_path), 'ses_1', 'a' * 64)
+    assert path == os.path.join(str(tmp_path), '.archeus', 'sessions', 'ses_1-' + 'a' * 12 + '.md')
 
 
 def test_the_opening_names_the_file_and_grants_nothing():

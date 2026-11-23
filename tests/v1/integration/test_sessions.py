@@ -215,7 +215,7 @@ def test_T21_the_target_gets_the_rendered_artifact_and_none_of_the_source_s_own_
     (spec,) = x.fb.launched
     assert spec.resume_ref is None and src.provider_session_ref not in json.dumps(
         x.term.opened)
-    path = SV.delivery_path(str(x.cwd), out['id'])
+    path = SV.delivery_path(str(x.cwd), out['id'], out['handoff_artifact_sha'])
     text = open(path, encoding='utf-8').read()
     assert 'fix the login' in text and 'done with step one' in text
     assert 'sk-aaaa' not in text and '[redacted]' in text

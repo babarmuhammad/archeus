@@ -231,8 +231,8 @@ class Rig:
     def names(self):
         return [c.name for c in self.writes.calls]
 
-    def delivery(self, sid):
-        return SV.delivery_path(self.cwd, sid)
+    def delivery(self, sid, sha):
+        return SV.delivery_path(self.cwd, sid, sha)
 
 
 @pytest.fixture
@@ -484,12 +484,12 @@ def test_the_brief_is_delivered_only_when_the_caller_asked_for_it(rig):
     sha = artifacts.put(b'THE BRIEF BYTES')
     rig.answer(S.resume, {'duplicate': False, 'artifact_sha': sha})
     rig.service.resume(USER, session_id=s.id, request_id='r1')
-    assert not os.path.exists(rig.delivery(s.id))            # not asked for: nothing delivered
+    assert not os.path.exists(rig.delivery(s.id, sha))       # not asked for: nothing delivered
     assert rig.fa.launched[-1].opening is None               # and no opening line pointing at it
     rig.service.resume(USER, session_id=s.id, request_id='r2', deliver_brief=True)
-    with open(rig.delivery(s.id), 'rb') as f:
+    with open(rig.delivery(s.id, sha), 'rb') as f:
         assert f.read() == b'THE BRIEF BYTES'
-    assert rig.delivery(s.id) in rig.fa.launched[-1].opening
+    assert rig.delivery(s.id, sha) in rig.fa.launched[-1].opening
 
 
 def test_a_session_with_an_unparsable_start_still_resumes(rig):
@@ -567,7 +567,7 @@ def test_the_launch_that_loses_its_claim_opens_nothing_and_records_nothing(rig):
     assert second == {'launched': False, 'reason': 'nothing to launch'}
     assert rig.names() == ['claim_launch'] and rig.term.opened == []
     assert rig.fb.launched == [] and rig.fa.launched[-1].opening is None
-    assert not os.path.exists(rig.delivery(s.id))
+    assert not os.path.exists(rig.delivery(s.id, 'a' * 64))
 
 
 def test_two_callers_ask_for_the_same_launch_and_one_terminal_opens(rig):
@@ -611,13 +611,13 @@ def test_the_delivery_copy_is_written_once_and_never_overwritten(rig):
     s = rig.session(launch_seq=1)
     sha = artifacts.put(b'THE CONTEXT')
     rig.service._launch(s.id, sha, 'the context handed over')
-    with open(rig.delivery(s.id), 'rb') as f:
+    with open(rig.delivery(s.id, sha), 'rb') as f:
         assert f.read() == b'THE CONTEXT'
     assert rig.fa.launched[-1].opening.startswith('Before anything else, read ')
-    with open(rig.delivery(s.id), 'wb') as f:
+    with open(rig.delivery(s.id, sha), 'wb') as f:
         f.write(b'WHAT THE USER WROTE')
     rig.service._launch(s.id, sha, 'the context handed over')
-    with open(rig.delivery(s.id), 'rb') as f:
+    with open(rig.delivery(s.id, sha), 'rb') as f:
         assert f.read() == b'WHAT THE USER WROTE'
 
 
@@ -686,8 +686,8 @@ def test_the_delivery_copy_lives_inside_the_project_and_grants_nothing(rig):
     """service.py:34-45 — `delivery_path` stays inside the project's `.archeus/
     sessions/` (the directory whose `.gitignore` is `*`), and `opening` names the
     copy, the session and the fact that it grants no permission."""
-    path = SV.delivery_path(rig.cwd, 'ses_1')
-    assert path == os.path.join(rig.cwd, '.archeus', 'sessions', 'ses_1.md')
+    path = SV.delivery_path(rig.cwd, 'ses_1', 'f' * 64)
+    assert path == os.path.join(rig.cwd, '.archeus', 'sessions', 'ses_1-' + 'f' * 12 + '.md')
     assert os.path.isdir(os.path.dirname(os.path.dirname(path)))
     text = SV.opening('ses_1', path, 'the brief')
     assert path in text and 'ses_1' in text and 'grants no permission' in text
