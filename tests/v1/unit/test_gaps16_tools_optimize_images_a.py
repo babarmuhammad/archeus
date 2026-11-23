@@ -178,13 +178,23 @@ def test_write_none_retires_a_stale_file_and_check_keeps_it(opt, tmp_path, capsy
     assert 'removed' in capsys.readouterr().out
 
 
-def test_write_leaves_a_near_identical_file_alone(opt, tmp_path):
-    """Lines 205-206: an existing file within 1024 bytes of the new data is kept and not stale."""
+def test_write_leaves_an_identical_file_alone(opt, tmp_path):
+    """Lines 205-206: an existing file with the same bytes is kept and not stale."""
     out = _put(tmp_path, os.path.join('docs', 'x.webp'), b'a' * 100)
     _put(tmp_path, os.path.join('docs', 'x.png'), b's' * 2000)
     stale = []
-    assert opt._write('docs/x.webp', 'docs/x.png', b'b' * 150, stale, False, 'n') == 0
+    assert opt._write('docs/x.webp', 'docs/x.png', b'a' * 100, stale, False, 'n') == 0
     assert stale == [] and Path(out).read_bytes() == b'a' * 100
+
+
+def test_write_rewrites_a_near_identical_file(opt, tmp_path):
+    """A same-size or near-size file with different bytes is stale: a size window
+    cannot tell a screenshot apart from its predecessor."""
+    out = _put(tmp_path, os.path.join('docs', 'x.webp'), b'a' * 100)
+    _put(tmp_path, os.path.join('docs', 'x.png'), b's' * 2000)
+    stale = []
+    assert opt._write('docs/x.webp', 'docs/x.png', b'b' * 150, stale, False, 'n') == 1850
+    assert stale == ['docs/x.webp'] and Path(out).read_bytes() == b'b' * 150
 
 
 def test_write_rewrites_and_reports_the_saving(opt, tmp_path):

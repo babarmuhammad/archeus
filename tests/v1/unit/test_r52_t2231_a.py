@@ -121,7 +121,6 @@ def _put(root, rel, data):
     return str(path)
 
 
-@pytest.mark.xfail(strict=True, reason='F3: a same-size WebP with different bytes is kept as current')
 def test_f3_same_size_different_content_is_rewritten(opt, tmp_path):
     out = _put(tmp_path, os.path.join('docs', 'x.webp'), b'a' * 500)
     _put(tmp_path, os.path.join('docs', 'x.png'), b's' * 2000)

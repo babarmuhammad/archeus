@@ -202,8 +202,10 @@ def _write(out_rel, src_rel, data, stale, check, note):
                 os.remove(out)
                 print('%-34s removed — the PNG beside it is smaller' % out_rel)
         return 0
-    if os.path.isfile(out) and abs(os.path.getsize(out) - len(data)) <= 1024:
-        return 0
+    if os.path.isfile(out):
+        with open(out, 'rb') as f:
+            if f.read() == data:
+                return 0
     before = os.path.getsize(os.path.join(ROOT, src_rel))
     stale.append(out_rel)
     if not check:
