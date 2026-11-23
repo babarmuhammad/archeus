@@ -114,8 +114,6 @@ def test_f4_a_record_appended_past_the_anchor_is_invalid(tmp_path):
     assert mxc_ledger.read_records(data, 'e1', anchor=anchor)[1] is True
 
 
-@pytest.mark.xfail(strict=True, reason='F5: a sub-millisecond timeout_s rounds down to a 0 ms '
-                   'deadline')
 def test_f5_a_tiny_timeout_is_never_a_zero_deadline():
     ctx = MxcIsolationContext.__new__(MxcIsolationContext)
     ctx.request = SimpleNamespace(limits={'timeout_s': 0.0009})
