@@ -201,6 +201,7 @@ def _repoint(cmd, pkg_dir):
     return f'"{sys.executable}" {tail}' if tail != out.strip() else out
 
 
+@_c.edits_settings
 def repair_commands(cfgdirs=None, moved=None, failed=None):
     """Fix hook and statusLine commands whose script path no longer exists.
 

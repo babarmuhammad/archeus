@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from claude_sessions import automode, ccsettings, hooks, statusline
+from claude_sessions import automode, ccsettings, config, statusline
 
 
 def _writer_waits_for_lock(lock, fn):
@@ -33,19 +33,16 @@ def _writer_waits_for_lock(lock, fn):
     return waited
 
 
-@pytest.mark.xfail(strict=True, reason="fyq234 Q282: ccsettings.write does not take the settings lock yet")
 def test_ccsettings_write_waits_for_the_settings_lock(tmp_path):
-    assert _writer_waits_for_lock(hooks._SETTINGS_EDIT,
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: ccsettings.write('fileCheckpointingEnabled', True, str(tmp_path)))
 
 
-@pytest.mark.xfail(strict=True, reason="fyq234 Q282: automode.set_environment does not take the settings lock yet")
 def test_automode_set_environment_waits_for_the_settings_lock(tmp_path):
-    assert _writer_waits_for_lock(hooks._SETTINGS_EDIT,
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: automode.set_environment(['trusted repo'], str(tmp_path)))
 
 
-@pytest.mark.xfail(strict=True, reason="fyq234 Q282: statusline.install does not take the settings lock yet")
 def test_statusline_install_waits_for_the_settings_lock(tmp_path):
-    assert _writer_waits_for_lock(hooks._SETTINGS_EDIT,
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: statusline.install(str(tmp_path)))

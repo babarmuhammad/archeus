@@ -1,5 +1,6 @@
 import os
 import json
+import functools
 import secrets
 import threading
 import time
@@ -807,6 +808,20 @@ def _ensure_dir(d):
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue
 _REPLACE_LOCK = threading.Lock()
+
+# ponytail: one lock for every account's settings.json, per file if writes ever queue
+SETTINGS_EDIT = threading.RLock()
+
+
+def edits_settings(fn):
+    """Run *fn* under SETTINGS_EDIT. A settings.json edit reads, changes and
+    writes back; os.replace makes each write whole but cannot stop two edits
+    from reading the same file, so the later save erased the earlier addition."""
+    @functools.wraps(fn)
+    def run(*a, **kw):
+        with SETTINGS_EDIT:
+            return fn(*a, **kw)
+    return run
 
 
 # A count of retries cannot tell a reader that is slow from one that never lets go,

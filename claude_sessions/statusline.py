@@ -570,6 +570,7 @@ def by_account():
     return [(n, d, is_installed(d), blockers(d)) for n, d in hooks.account_dirs()]
 
 
+@_c.edits_settings
 def install(cfgdir=None):
     """Point ONE account's settings.json at us. Returns (ok, message).
 
@@ -591,6 +592,7 @@ def install(cfgdir=None):
             else (False, 'Write failed'))
 
 
+@_c.edits_settings
 def remove(cfgdir=None):
     from . import hooks
     s = hooks._load(cfgdir)

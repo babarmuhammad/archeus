@@ -1780,6 +1780,7 @@ def _template_installed(hooks, d, tpl):
                for e in ((d.get(key) or {}).get(tpl['event']) or []))
 
 
+@_c.edits_settings
 def api_hooks_template(q, body):
     from . import hooks
     t = hooks.TEMPLATES.get(body['key'])
@@ -1851,6 +1852,7 @@ def api_hooks_remove(q, body):
     return {'ok': ok, 'error': '' if ok else 'not found'}
 
 
+@_c.edits_settings
 def api_hooks_purge(q, body):
     from . import hooks
     removed = 0

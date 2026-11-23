@@ -153,10 +153,10 @@ def test_f6_settings_writers_hold_the_settings_lock():
     fns = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
 
     def locked(fn):
-        if any(isinstance(d, ast.Name) and d.id == '_edits_settings' for d in fn.decorator_list):
+        if any(isinstance(d, ast.Attribute) and d.attr == 'edits_settings' for d in fn.decorator_list):
             return True
         return any(isinstance(w, ast.With) and any(
-            isinstance(i.context_expr, ast.Name) and i.context_expr.id == '_SETTINGS_EDIT'
+            isinstance(i.context_expr, ast.Attribute) and i.context_expr.attr == 'SETTINGS_EDIT'
             for i in w.items) for w in ast.walk(fn))
 
     unlocked = [name for name in ('_ai_hook', '_purge_legacy') if not locked(fns[name])]

@@ -31,6 +31,7 @@ import json
 import os
 import time
 
+from . import config as _c
 from . import hooks
 from . import proc
 
@@ -103,6 +104,7 @@ def environment(cfgdir=None):
     return [str(e) for e in env] if isinstance(env, list) else []
 
 
+@_c.edits_settings
 def set_environment(entries, cfgdir=None):
     """Replace `autoMode.environment`, keeping "$defaults" at the front.
 
