@@ -347,14 +347,10 @@ def test_one_shared_column_zero_only_columns_drop_and_silent_accounts_are_named(
 def test_nan_inf_and_garbage_percents_cannot_fabricate_a_window():
     """usage.py:320-324 (norm's float()/clamp legs) + 333-335.
 
-    Pins first what the source gets RIGHT: 'inf'/'1e999' clamp DOWN to 100.0 (a
-    huge number never reads as more empty than full, and never as a crash),
-    '-inf' clamps UP to 0.0, and 'abc'/missing percent return None and drop the
-    row (ValueError/TypeError legs at 323-324). Finite negatives were already
-    pinned by tests/test_regressions.py::test_usage_clamp_and_zero — those are
-    not re-asserted. Then the NaN leg: NaN is not a number, so the function's
-    own contract says None (drop), not an observed 0.0. That assertion fails on
-    today's source — kept strict-xfail per the card rather than weakening it."""
+    Owner decision 343 (commit 2c6df5f5): a non-finite utilization drops the
+    window instead of clamping it, so 'inf', '1e999', '-inf', 'abc', a missing
+    percent and NaN all drop their rows; nothing is fabricated. Finite negatives
+    are pinned by tests/test_regressions.py::test_usage_clamp_and_zero."""
     w = u._extract_windows({'limits': [
         {'kind': 'session', 'percent': 'inf'},
         {'kind': 'weekly_all', 'percent': '1e999'},
@@ -362,7 +358,7 @@ def test_nan_inf_and_garbage_percents_cannot_fabricate_a_window():
         {'kind': 'other_b', 'percent': 'abc'},
         {'kind': 'other_c'},
     ]})
-    assert _wdict(w) == {'session': 100.0, 'weekly': 100.0, 'other_a': 0.0}
+    assert _wdict(w) == {}
     # the NaN leg (expected failure on the current source):
     assert u._extract_windows({'limits': [{'kind': 'session', 'percent': 'NaN'}]}) == []
     assert u._extract_windows({'five_hour': {'utilization': float('nan')}}) == []
