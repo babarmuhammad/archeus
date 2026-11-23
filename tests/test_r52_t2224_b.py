@@ -51,7 +51,6 @@ def test_charge_ignores_a_non_numeric_cost():
     assert mem.get('cost_usd_total', 0) == 0
 
 
-@pytest.mark.xfail(strict=True, reason='write_agent_raw sends a project-scoped agent with no path to the user agents dir (pinned by test_gaps3_claude_sessions_agents_a)')
 def test_project_scope_without_a_path_does_not_write_the_user_dir(tmp_path, monkeypatch):
     user = tmp_path / 'home' / 'agents'
     monkeypatch.setattr(agents, 'user_agents_dir', lambda *a, **k: str(user))

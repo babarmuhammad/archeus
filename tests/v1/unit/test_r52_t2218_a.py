@@ -21,9 +21,6 @@ def sentinel(tmp_path, monkeypatch):
     return tmp_path / 'stop.json'
 
 
-@pytest.mark.xfail(strict=True, reason='F4: the re-arm clears the e-stop sentinel after a '
-                   'concurrent e-stop engaged it and committed last, so the sentinel is '
-                   'clear while the record says stopped')
 def test_a_rearm_that_overlaps_an_estop_leaves_the_sentinel_engaged(sentinel, monkeypatch):
     monkeypatch.setattr(routes, '_with_step_up', lambda req, step_up, fn: fn(None))
     estop_req = SimpleNamespace(

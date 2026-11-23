@@ -108,10 +108,6 @@ def test_a_write_atomic_fsyncs_before_rename(tmp_path, monkeypatch):
 
 # ── 5. owner decision: settings save accepts a null/wrong-typed interval ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER DECISION (see owner-question text): _api_settings stores any JSON '
-    'type for a generic key; auto_memory_interval null persists and makes '
-    'GET /api/memory/state answer 500 (int(None) in api_memory_state)'))
 def test_a_settings_refuses_a_null_auto_memory_interval(server):
     code, _ = _post(server, '/api/settings', b'{"auto_memory_interval": null}')
     assert 400 <= code < 500
