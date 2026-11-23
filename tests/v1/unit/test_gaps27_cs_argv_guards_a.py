@@ -47,6 +47,8 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(config_mod, 'account_env', lambda d: {})
     monkeypatch.setattr(harnesses, 'instances',
                         lambda: [('acct', str(cfg), harnesses.DEFAULT)])
+    # the account is a home archeus knows: gui_api._cfgdir_ok checks _homes(), not instances()
+    monkeypatch.setattr(harnesses, '_homes', lambda: [(harnesses.DEFAULT, str(cfg))])
     monkeypatch.setattr(harnesses, 'of', lambda cfgdir=None: {'id': harnesses.DEFAULT})
     monkeypatch.setattr(sessions_mod, 'read_extra_paths', lambda folder: [])
     monkeypatch.setattr(sessions_mod, 'load_add_dirs', lambda folder: list(add_dirs))
