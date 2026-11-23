@@ -23,8 +23,6 @@ def _jsonl(tmp_path, *lines):
     return str(path)
 
 
-@pytest.mark.xfail(strict=True, reason="now() formats the attention count with %d, so a "
-                   "non-int count raises TypeError in the Now screen")
 def test_now_with_a_non_int_attention_count_still_draws():
     app, _core = make_app({endpoints.list_missions(): {'missions': []},
                            endpoints.attention_items(): {'count': 'x', 'items': []}})
