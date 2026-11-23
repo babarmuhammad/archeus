@@ -71,11 +71,11 @@ def test_a_400_digit_token_count_is_kept_exact():
     assert sessions._tok(big) == big
 
 
-def test_infinite_window_percent_is_clamped_into_0_to_100():
+def test_infinite_window_percent_is_dropped():
     data = {'limits': [{'kind': 'session', 'percent': float('inf')},
                        {'kind': 'weekly', 'percent': float('-inf')}]}
     got = dict((lbl, pct) for lbl, pct, _r in usage._extract_windows(data))
-    assert got == {'session': 100.0, 'weekly': 0.0}
+    assert got == {}
 
 
 def test_spend_block_that_is_disabled_or_absent_is_none():

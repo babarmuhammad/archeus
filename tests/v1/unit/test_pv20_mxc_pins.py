@@ -455,4 +455,5 @@ def test_an_unresolvable_ref_and_a_ref_loop_do_not_conform():
 def test_boolean_schemas_and_an_unknown_type_name():
     assert mxc_schema.validator({'properties': {'a': False}})({'a': 1}) is False
     assert mxc_schema.validator({'properties': {'a': True}})({'a': 1}) is True
-    assert mxc_schema.validator({'type': 'weird'})(1) is False
+    with pytest.raises(mxc_schema.SchemaError):
+        mxc_schema.validator({'type': 'weird'})
