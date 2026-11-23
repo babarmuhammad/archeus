@@ -14,6 +14,8 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
+from archeus.core.domain.instants import instant
+
 from . import config as _c
 from . import netsafe
 from . import render
@@ -279,10 +281,10 @@ def windows_snapshot(cfgdir=None, *, poll=False):
 
 def _fmt_reset(iso):
     """ISO timestamp → short local time ('14:30' today, else 'Tue 09:00')."""
-    try:
-        dt = datetime.fromisoformat(str(iso).replace('Z', '+00:00')).astimezone()
-    except Exception:
+    at = instant(str(iso))
+    if at is None:
         return '?'
+    dt = at.astimezone()
     now = datetime.now(dt.tzinfo)
     if dt.date() == now.date():
         return dt.strftime('%H:%M')

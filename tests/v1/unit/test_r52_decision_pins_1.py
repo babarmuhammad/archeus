@@ -127,10 +127,6 @@ def test_r51_a_relation_listing_skips_the_unreadable_row_on_the_incoming_side(db
     assert bad.id in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason='resources.py:879 _decision_homes reads every route decision '
-                   'with rows.where to build the home defaults, so one unreadable decision makes every '
-                   'route_decisions listing raise (a 500); owner question: skipping it may reduce home '
-                   'scrub coverage')
 def test_r51_a_route_decision_listing_skips_the_unreadable_row_and_logs_its_id(db, caplog):
     """Decision 13 on the route decisions listing."""
     purpose = entities.RouteDecision._CHOICES['purpose'][0]

@@ -26,8 +26,9 @@ import functools
 import hashlib
 import json
 import os
+import re
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 
 from ...infra import paths
 from ...infra.db import rows
@@ -35,9 +36,13 @@ from ...infra.eventlog import outbox
 from ..domain import actions, entities, guards, ids
 from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
+from ..domain.instants import instant
 from ..domain.values import Ref
 from ..policy import rules as R
 from . import lifecycle
+
+#: the zone an expiry must name: `Z` or a numeric offset (instant() alone reads a naive one as UTC)
+_ZONE = re.compile(r'(Z|[+-]\d{2}:?\d{2})$')
 
 #: How long a request may wait for its decision (domain-model §9.3, D8).
 TTL = {'plan': timedelta(hours=24), 'task': timedelta(hours=24),
@@ -72,7 +77,10 @@ def _iso(dt):
 
 
 def _parse(ts):
-    return datetime.fromisoformat(ts.replace('Z', '+00:00'))
+    at = instant(ts)
+    if at is None:
+        raise ValueError('not an ISO timestamp: %r' % (ts,))
+    return at
 
 
 def _plus(now, delta):
@@ -85,7 +93,7 @@ def _expiry(ts):
         return None
     try:
         at = _parse(ts)
-        if at.tzinfo is None:
+        if not _ZONE.search(ts):
             raise ValueError('no timezone')
         return _iso(at.astimezone(timezone.utc))      # OverflowError: UTC is past the calendar
     except (AttributeError, ValueError, OverflowError):
