@@ -69,12 +69,16 @@ def test_a_non_mapping_usage_entry_does_not_crash_the_cost_estimate():
     assert cost == 0.0
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    'F6: stats._provider_tokens calls sum(mu.values()) on every usage entry, so a '
-    'non-mapping entry from the disk stats cache raises AttributeError'))
-def test_f6_the_provider_token_count_survives_a_non_mapping_entry():
+def test_f6_the_provider_token_count_survives_a_non_mapping_entry(tmp_path, monkeypatch):
+    from claude_sessions import sessions
     from claude_sessions.stats import _provider_tokens
-    assert _provider_tokens({'qwen-x': 0}) == 0
+    p = tmp_path / 's.jsonl'
+    p.write_text('', encoding='utf-8')
+    cached = {**sessions._EMPTY_STATS, 'models': [], 'usage_by_model': {
+        'qwen-x': 0, 'qwen-y': {'in': 'x', 'out': 4}}}
+    monkeypatch.setattr(sessions, '_disk_cache_hit', lambda path, key: (True, cached))
+    ubm = sessions._parse_session(str(p))['usage_by_model']
+    assert _provider_tokens(ubm) == 4
 
 
 def test_a_zero_limit_page_still_moves_the_offset(tmp_path):

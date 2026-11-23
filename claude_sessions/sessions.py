@@ -192,6 +192,7 @@ def _parse_session(jsonl_path):
         return cached[1]
     hit, s = _disk_cache_hit(jsonl_path, key)
     if hit:
+        s['usage_by_model'] = _sane_ubm(s.get('usage_by_model'))
         _info_cache[jsonl_path] = (key, s)
         return s
 
@@ -220,6 +221,16 @@ def _tok(v):
     if isinstance(v, float) and not math.isfinite(v):
         return 0
     return max(0, v) if isinstance(v, (int, float)) else 0
+
+
+def _sane_ubm(ubm):
+    """usage_by_model read back from the disk cache: a model whose entry is not a
+    mapping is dropped, and a count that is not a number counts as zero. Once here,
+    so the stats consumers never see the wrong shape."""
+    if not isinstance(ubm, dict):
+        return {}
+    return {m: {k: _tok(u.get(k)) for k in ('in', 'out', 'cache_read', 'cache_create')}
+            for m, u in ubm.items() if isinstance(u, dict)}
 
 
 def _fold_claude(obj, s, repeat=False):

@@ -427,9 +427,23 @@ def render_tokens_py(t):
             + 'SHELL = %s\n' % _py(shell))
 
 
+def tokens_problems(t):
+    """Numbers the CSS renderer formats with %d: checked before any renderer runs,
+    so a bad entry is a report, not a TypeError."""
+    bad = []
+    for name, vals in (('space', t['space']), ('radius', list(t['radius'].values()))):
+        for i, v in enumerate(vals):
+            if isinstance(v, bool) or not isinstance(v, int):
+                bad.append('%s[%d] is not a whole number: %r' % (name, i, v))
+    return bad
+
+
 def outputs():
     t, p = load(TOKENS), load(PRESENTATION)
     n, i, mo, w = load(NAVIGATION), load(INVALIDATION), load(MOTION), load(EDGES)
+    bad = tokens_problems(t)
+    if bad:
+        return {}, bad
     return {CSS_OUT: render_css(t), TOKENS_TS: render_tokens_ts(t),
             PRES_TS: render_presentation_ts(p), NAV_TS: render_nav_ts(n),
             RULES_TS: render_rules_ts(i), TABLES_PY: render_tables_py(p, n, i, w),
