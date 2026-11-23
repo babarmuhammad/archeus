@@ -45,10 +45,9 @@ def test_pin_convention_does_not_revert_the_live_working_graph(tmp_path, monkeyp
     assert any(e.get('name') == 'live fact' for e in live['entities'])
 
 
-def test_charge_ignores_a_non_numeric_cost(monkeypatch):
-    monkeypatch.setattr(memory, 'last_call_cost', '0.0021')
+def test_charge_ignores_a_non_numeric_cost():
     mem = {}
-    assert memory.charge(mem) == 0
+    assert memory.charge(mem, '0.0021') == 0
     assert mem.get('cost_usd_total', 0) == 0
 
 

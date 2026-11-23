@@ -183,7 +183,7 @@ def test_scan_without_sids_takes_work_from_pending_sids(monkeypatch):
     saved = []
     monkeypatch.setattr(memory, 'load_memory', lambda p, f: graph)
     monkeypatch.setattr(memory, 'save_memory', lambda p, f, m: saved.append(1))
-    monkeypatch.setattr(memory, 'charge', lambda m: None)
+    monkeypatch.setattr(memory, 'charge', lambda m, cost: None)
     monkeypatch.setattr(memory, '_report_progress', lambda *a, **k: None)
     monkeypatch.setattr(conventions, 'sync_to_global', lambda *a, **k: None)
     monkeypatch.setattr(lessons, 'pending_sids', lambda proj, mem: ['p1', 'p2'])

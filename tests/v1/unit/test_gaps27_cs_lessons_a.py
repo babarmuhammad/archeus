@@ -40,7 +40,7 @@ def _isolated(monkeypatch):
     monkeypatch.setattr(config, 'load_settings', lambda: {})
     monkeypatch.setattr(events, 'record', lambda *a, **k: None)
     monkeypatch.setattr(conventions, 'sync_to_global', lambda: None)
-    monkeypatch.setattr(memory, 'charge', lambda mem: None)
+    monkeypatch.setattr(memory, 'charge', lambda mem, cost: None)
     monkeypatch.setattr(memory, '_report_progress', lambda *a, **k: None)
     monkeypatch.setattr(memory, '_iso', lambda: NOW)
     monkeypatch.setattr(jsonstore, 'last_corruption', {})

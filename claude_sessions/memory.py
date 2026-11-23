@@ -632,10 +632,13 @@ def why_failed(default='No output from Claude'):
     return last_call_error or default
 
 
-#: last `total_cost_usd` reported by a _claude_json envelope, or None. The JSON
-#: output format carries the real figure, which is strictly better than the
-#: COST_PER_MTOK estimate archeus otherwise has to make about its own calls.
-last_call_cost = None
+def last_call_cost():
+    """`total_cost_usd` of the last _claude_json envelope on THIS thread, or None.
+    Thread-local, so a background thread's call cannot overwrite the figure a
+    caller on another thread is about to book. The JSON output format carries
+    the real figure, which is strictly better than the COST_PER_MTOK estimate
+    archeus otherwise has to make about its own calls."""
+    return getattr(_tls, 'last_call_cost', None)
 
 
 def _claude_json(prompt, cwd, schema, **kw):
@@ -652,8 +655,7 @@ def _claude_json(prompt, cwd, schema, **kw):
     unstructured text, so an older CLI lands on exactly the old behaviour rather
     than on nothing.
     """
-    global last_call_cost
-    last_call_cost = None
+    _tls.last_call_cost = None
     from .harnesses import DEFAULT
     if headless_harness() != DEFAULT:
         # no schema flag outside Claude Code: ask for the shape in words and
@@ -667,7 +669,7 @@ def _claude_json(prompt, cwd, schema, **kw):
         '--output-format', 'json', '--json-schema', json.dumps(schema)), **kw)
     if not raw:
         return None
-    parsed, last_call_cost = unwrap_structured(raw)
+    parsed, _tls.last_call_cost = unwrap_structured(raw)
     return parsed
 
 
@@ -961,8 +963,9 @@ def dirty_count(project_path):
 COST_HISTORY = 24
 
 
-def charge(mem):
-    """Fold the cost of the Claude call that just returned into the graph's
+def charge(mem, cost):
+    """Fold *cost* (the figure of the Claude call that just returned, passed by
+    the caller from `last_call_cost()` on the same thread) into the graph's
     running total, and return it.
 
     `last_cost_usd` only ever held the MOST RECENT cycle, so what memory has
@@ -971,7 +974,7 @@ def charge(mem):
     memory call is paid for; `ask_memory` deliberately does not call it, because
     a query is not memory being built.
     """
-    c = last_call_cost
+    c = cost
     if not c or not isinstance(c, (int, float)) or not math.isfinite(c):
         return 0.0
     prev = mem.get('cost_usd_total')
@@ -1254,7 +1257,7 @@ def _refresh_locked(project_path, proj_folder, project_name, auto_cap=None):
         # the real figure from the headless JSON envelope, which was recorded
         # and then read by nothing outside the tests — so what a cycle costs
         # has never been visible anywhere in the product
-        spent += charge(mem)
+        spent += charge(mem, last_call_cost())
         if ex is None:
             # the call failed: keep the old facts, do NOT record these hashes,
             # and count the unit so the next cycle picks it up again
