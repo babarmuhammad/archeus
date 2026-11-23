@@ -46,7 +46,7 @@ def presence_label(p):
     n = p['connections']
     return {'connected': 'connected (%d %s)' % (n, 'stream' if n == 1 else 'streams'),
             'recent': 'seen in the last minute', 'absent': 'not connected',
-            'revoked': 'revoked'}[p['state']]
+            'revoked': 'revoked'}.get(p['state'], p['state'])
 
 
 def _str(v):

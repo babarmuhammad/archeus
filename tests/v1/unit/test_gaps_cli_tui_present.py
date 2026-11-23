@@ -186,8 +186,6 @@ def test_resource_line_shows_non_string_and_empty_fields_as_missing():
                    {'key': 'account', 'label': 'Account', 'value': '—'}]
 
 
-def test_presence_label_refuses_an_unknown_state():
-    # present.py:45's dict[...] lookup: an unknown presence state raises
-    # instead of guessing a label — a transport observation is never invented.
-    with pytest.raises(KeyError):
-        P.presence_label({'state': 'weird', 'connections': 0})
+def test_presence_label_shows_an_unknown_state_as_itself():
+    # owner decision (Q202): an unknown presence state is shown as the raw word
+    assert P.presence_label({'state': 'weird', 'connections': 0}) == 'weird'

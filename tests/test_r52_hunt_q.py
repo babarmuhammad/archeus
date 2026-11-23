@@ -77,15 +77,27 @@ def test_plan_launch_still_takes_a_known_account(monkeypatch, tmp_path, started)
     assert started
 
 
-@pytest.mark.xfail(strict=True, reason="accounts/add registers any directory as an account, "
-                   "and _cfgdir_ok trusts every registered home, so the cfgdir check does not "
-                   "contain a traversal to a directory added this way (owner question 287)")
 def test_accounts_add_does_not_make_an_outside_directory_a_trusted_home(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     # the sandbox patches all_config_dirs to its one home; the add goes through the
     # real enumeration, which reads the settings file the add writes
     monkeypatch.setattr(_config, 'all_config_dirs', _REAL_ALL_CONFIG_DIRS)
+    # the profile is one directory down, so the outside directory is not under it
+    monkeypatch.setattr(_config, '_USERPROFILE', str(tmp_path / 'profile'))
     outside = tmp_path / 'elsewhere'
-    gui_api.call(gui_api.api_accounts_post, None,
-                 {'action': 'add', 'name': 'probe', 'dir': str(outside)})
+    r = gui_api.call(gui_api.api_accounts_post, None,
+                     {'action': 'add', 'name': 'probe', 'dir': str(outside)})
+    assert r == {'ok': False, 'error': 'the home must be under your user profile'}
+    assert not outside.exists()
     assert not gui_api._cfgdir_ok(str(outside))
+
+
+def test_harness_home_name_must_be_a_plain_name(monkeypatch, tmp_path):
+    Sandbox(monkeypatch, tmp_path)
+    monkeypatch.setattr(_config, '_USERPROFILE', str(tmp_path / 'profile'))
+    bad = '..' + chr(92) + 'escape'
+    r = gui_api.call(gui_api.api_accounts_post, None,
+                     {'hid': 'codex', 'action': 'add', 'name': bad})
+    assert r['ok'] is False
+    assert not (tmp_path / 'escape').exists()
+    assert not (tmp_path / 'profile').exists()
