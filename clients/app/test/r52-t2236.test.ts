@@ -163,7 +163,7 @@ function advance(ms: number) {
   }
 }
 
-test('F9 two approvals announced in one tick each stay visible for the 30 ms write window', { todo: 'F9 a11y/announce.ts:44-48 a second assertive write clears and overwrites the first within the same tick; screen-reader delivery is UNVERIFIABLE here' }, () => {
+test('F9 two approvals announced in one tick each stay visible for the 30 ms write window', () => {
   const regions: Record<string, Region> = { 'live-polite': new Region(), 'live-assertive': new Region() };
   const savedDocument = g.document;
   g.document = { getElementById: (id: string) => regions[id] ?? null };
