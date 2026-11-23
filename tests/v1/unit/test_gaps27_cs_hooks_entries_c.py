@@ -96,7 +96,7 @@ def test_the_listing_shows_a_valid_hook_beside_a_malformed_entry(acct, monkeypat
 
 def test_purge_keeps_the_malformed_entry_and_the_user_keys(acct):
     from claude_sessions import gui_api
-    broken = {'hooks': [{'type': 'command', 'command': 'prettier --write x'}]}
+    broken = {'hooks': [{'type': 'command', 'command': 'prettier --write .'}]}
     malformed = {'hooks': 5}
     _seed(acct, {'hooks': {'Stop': [malformed, broken, {'hooks': 'junk', 'matcher': 'Bash'}]},
                  'permissions': {'allow': ['keep-me']}})
