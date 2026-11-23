@@ -1,5 +1,6 @@
 import os
 import json
+import itertools
 import math
 import time
 import re
@@ -531,10 +532,7 @@ def is_internal_session(jsonl_path):
     not user conversations — exclude them from the browser and lesson scans."""
     try:
         with open(jsonl_path, 'r', encoding='utf-8-sig', errors='replace') as f:
-            for _ in range(5):
-                line = f.readline()
-                if not line:
-                    break
+            for line in itertools.islice(_t.capped_lines(f), 5):
                 if '"sdk-cli"' in line:
                     try:
                         if json.loads(line).get('entrypoint') == 'sdk-cli':

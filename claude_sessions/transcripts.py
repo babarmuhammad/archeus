@@ -17,6 +17,24 @@ import os
 
 __all__ = ['iter_json', 'iso_to_epoch', 'session_files']
 
+# ponytail: a character cap per physical line; a line past it is dropped whole,
+# so one huge line cannot be read into memory. Raise it if real lines ever exceed it.
+MAX_LINE = 8 * 1024 * 1024
+
+
+def capped_lines(fh):
+    """The lines of *fh*, each read at most MAX_LINE characters; a longer line is
+    skipped to its end."""
+    while True:
+        line = fh.readline(MAX_LINE)
+        if not line:
+            return
+        if line.endswith('\n') or len(line) < MAX_LINE:
+            yield line
+            continue
+        while line and not line.endswith('\n'):
+            line = fh.readline(MAX_LINE)
+
 
 def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
     """Yield each line of *path* decoded as JSON, skipping blanks and garbage.
@@ -38,7 +56,7 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
     except (OSError, ValueError):
         return
     with fh:
-        for line in fh:
+        for line in capped_lines(fh):
             if max_bytes is not None:
                 read += len(line.encode('utf-8'))
                 if read > max_bytes:

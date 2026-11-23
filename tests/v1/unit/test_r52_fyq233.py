@@ -29,16 +29,12 @@ def test_now_with_a_non_int_attention_count_still_draws():
     assert 'Nothing needs you.' in said(render(app, SC.now))
 
 
-@pytest.mark.xfail(strict=True, reason="iter_json reads a physical line of any length whole, "
-                   "so a 9 MB line is yielded")
 def test_iter_json_skips_a_line_over_the_cap(tmp_path):
     big = json.dumps({'type': 'huge', 'pad': 'x' * OVER_CAP}) + '\n'
     path = _jsonl(tmp_path, big, json.dumps({'type': 'small'}) + '\n')
     assert [o['type'] for o in transcripts.iter_json(path)] == ['small']
 
 
-@pytest.mark.xfail(strict=True, reason="is_internal_session reads its first lines with no cap, "
-                   "so a 9 MB sdk-cli line is read and counted")
 def test_is_internal_session_skips_a_line_over_the_cap(tmp_path):
     big = json.dumps({'entrypoint': 'sdk-cli', 'pad': 'x' * OVER_CAP}) + '\n'
     path = _jsonl(tmp_path, big, json.dumps({'entrypoint': 'cli'}) + '\n')
