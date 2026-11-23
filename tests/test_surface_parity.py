@@ -188,7 +188,8 @@ def test_the_gui_setting_keys_are_derived_from_the_registry():
     falls behind it — `claude_config_dir` was missing from exactly such a copy
     while three others were accepted and had no control."""
     assert set(gui._SETTING_KEYS) == (set(config._DEFAULT_SETTINGS)
-                                      - config.INTERNAL_SETTINGS)
+                                      - config.INTERNAL_SETTINGS
+                                      - set(gui._TUI_ONLY_SETTINGS))
     # and every excluded key really does have another owner. Most are sanitized
     # inside _api_settings itself; `providers` has its own endpoint, because it
     # carries two credentials and a base URL a detached daemon connects to.
@@ -202,9 +203,9 @@ def test_the_gui_setting_keys_are_derived_from_the_registry():
 
 
 def test_every_tui_setting_reaches_the_gui():
-    """The four that did not — editor, claude.exe, config dir, budget cap — are
-    the gap this file was written for."""
-    ids = _tui_setting_ids() & set(config._DEFAULT_SETTINGS)
+    """The settings the GUI must show: config dir and budget cap were the gap this
+    file was written for. The editor and the *_exe paths are TUI only (Q220)."""
+    ids = (_tui_setting_ids() & set(config._DEFAULT_SETTINGS)) - set(gui._TUI_ONLY_SETTINGS)
     assert ids <= set(gui._SETTING_KEYS) | config.INTERNAL_SETTINGS
     payload = gui.state_payload()
     missing = [k for k in ids if k not in payload
@@ -217,10 +218,12 @@ def test_the_settings_the_gui_saves_are_the_settings_it_renders():
     """False-positive guard included: a profile's base_url reaches post()
     through a variable, and must stay green."""
     js = _js()
-    for key in ('default_model', 'editor', 'claude_exe', 'claude_config_dir',
-                'headless_budget_usd', 'base_url'):
+    for key in ('default_model', 'claude_config_dir', 'headless_budget_usd', 'base_url'):
         assert re.search(r'\b%s\s*:' % key, js), (
             '%s is a setting the GUI never sends back' % key)
+    for key in gui._TUI_ONLY_SETTINGS:
+        assert not re.search(r'\b%s\s*:' % key, js), (
+            '%s is TUI only (Q220) and must not be sent by the GUI' % key)
 
 
 # ── the main menu ──────────────────────────────────────────────────────────

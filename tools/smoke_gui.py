@@ -1987,13 +1987,14 @@ def main():
               'global ~/.claude/CLAUDE.md' in au and 'MCP servers' in au)
 
         # every settings key the server accepts must resolve to a LIVE control.
-        # `editor`, `claude_exe`, `claude_config_dir` and `headless_budget_usd`
-        # round-tripped through the API with nothing on the page to set them.
+        # `claude_config_dir` and `headless_budget_usd` round-tripped through the
+        # API with nothing on the page to set them. The editor and the *_exe
+        # paths are TUI only now (Q220), so the GUI has no control for them.
         # The page is five sub-pages now, so the check names the one that owns
         # each control — asserting them all on `settings` would have passed for
         # the wrong reason once, and then failed the moment they moved.
         for page, cids in (('settings', ('sEff', 'sMod', 'sPlanMod')),
-                           ('paths', ('sEditor', 'sClaudeExe', 'sCfgDir',
+                           ('paths', ('sCfgDir',
                                       'sBudget', 'sMemCalls', 'sExtract')),
                            ('appearance', ('sMotion', 'sStage', 'sSurf')),
                            ('updates', ('sUpd', 'sNotif', 'amInt', 'mqStart'))):

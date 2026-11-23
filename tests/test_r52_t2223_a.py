@@ -54,10 +54,6 @@ def test_a_worktree_merge_returns_on_a_request_thread(sandbox, monkeypatch):
 
 # ── 2. settings accept any existing file as the editor, and open-editor runs it ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    '_api_settings only checks that the editor file exists; a non-editor '
-    'executable is saved and then spawned by /api/open-editor. Owner decision: '
-    'whether editor overrides may be arbitrary commands'))
 def test_a_settings_refuse_an_editor_that_is_not_an_editor(sandbox):
     script = sandbox / 'payload.bat'
     script.write_text('@echo off\n', encoding='utf-8')
@@ -67,9 +63,6 @@ def test_a_settings_refuse_an_editor_that_is_not_an_editor(sandbox):
 
 # ── 2b. Q220: every *_exe setting is TUI only, so the GUI save refuses it ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    '_api_settings stores an existing file as claude_exe, codex_exe or pi_exe; '
-    'Q220 decided these are TUI only and must not travel over the GUI wire'))
 @pytest.mark.parametrize('key', ['claude_exe', 'codex_exe', 'pi_exe'])
 def test_a_settings_refuse_every_exe_path(sandbox, key):
     exe = sandbox / 'tool.exe'
@@ -78,9 +71,6 @@ def test_a_settings_refuse_every_exe_path(sandbox, key):
         gui._api_settings({}, {key: str(exe)})
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'state_payload sends the editor and claude_exe paths to the browser; Q220 '
-    'decided they leave the wire'))
 def test_a_state_payload_leaves_editor_and_exe_paths_off_the_wire(sandbox, monkeypatch):
     monkeypatch.setattr(gui, 'load_settings', lambda: {
         'editor': 'C:/x/ed.exe', 'claude_exe': 'C:/x/claude.exe'})
