@@ -173,12 +173,18 @@ class Tx:
             'created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             (token_hash, kind, principal_id, json.dumps(list(scopes)), self.now, actor.id,
              expires_at))
+        self.mutated = True
 
     def revoke_tokens(self, principal_id):
-        """Revoke every live credential of a principal; returns how many."""
-        return self.conn.execute(
+        """Revoke every live credential of a principal; returns how many. Credential
+        rows fall under the one-event rule like entities: a command that changed one
+        must also append an event."""
+        n = self.conn.execute(
             'UPDATE tokens SET revoked_at = ? WHERE principal_id = ? AND revoked_at IS NULL',
             (self.now, principal_id)).rowcount
+        if n > 0:
+            self.mutated = True
+        return n
 
     def get(self, cls, entity_id):
         return rows.get(self.conn, cls, entity_id)

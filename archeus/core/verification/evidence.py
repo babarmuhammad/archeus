@@ -27,13 +27,15 @@ _STREAM_READ = 4 * 1024 * 1024
 
 def commands(conn, project_id, root):
     """(test_commands, build_commands) of the latest COMPLETED inspection of
-    the project's repository at *root* (P4); ((), ()) when there is none."""
+    the project's repository at *root* (P4); ((), ()) when there is none. With no
+    repository at *root*, only a project with exactly one repository falls back to it:
+    another checkout's commands never decide the verdict (owner answer 132)."""
     if project_id is None or root is None:
         return (), ()
     repos = [r.entity for r in rows.where(conn, entities.Repository, project_id=project_id)]
     key = os.path.normcase(os.path.abspath(root))
     repo = next((r for r in repos if os.path.normcase(os.path.abspath(r.path)) == key),
-                repos[0] if repos else None)
+                repos[0] if len(repos) == 1 else None)
     if repo is None:
         return (), ()
     done = [r.entity for r in rows.where(conn, entities.RepositoryInspection,

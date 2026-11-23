@@ -107,9 +107,11 @@ def test_argv_and_paths_members_are_canonicalised_to_strings():
     """actions.py:72: `str(a) for a in ...` — argv=[1] and argv=['1'] must
     canonicalise to the SAME bytes, or an argv built as ints hashes apart from
     the judged argv and the approval binds to one spelling only."""
-    a = _action(action_class='exec', target='git', argv=['git', 1, 2.5])
-    b = _action(action_class='exec', target='git', argv=('git', '1', '2.5'))
-    assert a.argv == b.argv == ('git', '1', '2.5') and a.canonical() == b.canonical()
+    a = _action(action_class='exec', target='git', argv=['git', 1, True])
+    b = _action(action_class='exec', target='git', argv=('git', '1', 'True'))
+    assert a.argv == b.argv == ('git', '1', 'True') and a.canonical() == b.canonical()
+    with pytest.raises(ValueError):
+        _action(action_class='exec', target='git', argv=['git', 2.5])
     assert _action(paths=[1, 'src/**']).paths == ('1', 'src/**')
 
 

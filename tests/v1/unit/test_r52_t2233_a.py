@@ -46,9 +46,8 @@ def test_f10_a_control_only_turn_never_reaches_the_model(make):
     assert r.calls.specs == []
 
 
-# F7 (rationale part): matches() stores the raw payload value in the run's rationale,
-# where a placeholder value is capped at MAX_VALUE. Owner question: the rationale shape.
-@pytest.mark.xfail(strict=True, reason="F7: the rationale stores the raw payload value, uncapped")
+# F7 (rationale part): matches() caps a string payload value in the run's rationale at
+# MAX_VALUE, as a substituted value is capped (owner answer 313).
 def test_f7_a_rationale_value_is_capped_like_a_substituted_value():
     fired, why = M.matches({'type': 'e', 'where': {'p': {'glob': '*'}}}, 'e',
                            {'p': 'x' * 5000})

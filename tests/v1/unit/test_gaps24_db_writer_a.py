@@ -28,8 +28,9 @@ Probes, highest risk first (file:line are the source lines probed):
 
 Not probed: `committed` counts a replayed keyed command as committed (writer.py:441, a
 counter no code reads; intent unclear, so not pinned here). `insert_token` and
-`revoke_tokens` do not set `Tx.mutated`, so a command that only moves credentials
-commits with no event (writer.py:149-162; tokens are not entities, so left alone).
+`revoke_tokens` set `Tx.mutated` (owner answer 309: the one-event rule covers credential
+rows), so a command that only mints or revokes a credential is refused with no event
+(test_r52_t2239_a::test_a_command_that_only_mints_a_token_is_refused).
 
 The writer is real and so is SQLite; nothing is faked, no OS call, no network, no real
 home dir (tests/v1/conftest.py sets ARCHEUS_HOME per test). Every thread is joined or
@@ -43,7 +44,7 @@ import time
 import pytest
 
 from archeus.core.application import commands
-from archeus.core.domain import entities, ids, states
+from archeus.core.domain import entities, events, ids, states
 from archeus.core.domain.values import Ref
 from archeus.infra.db import connection, migrate, writer
 from archeus.infra.db.writer import InvalidTransition, WriterClosed
@@ -149,6 +150,7 @@ def test_p2_a_shutdown_answers_every_queued_future_even_a_cancelled_one(tmp_path
 def _mint(tx, *, principal_id, actor):
     tx.insert_token(token_hash='a' * 64, kind='device', principal_id=principal_id,
                     scopes=['read'], actor=actor)
+    tx.append(events.new_event('mission.created', Ref('mission', ids.new_id('mission')), actor))
 
 
 def test_p3_control_insert_token_by_a_principal_is_stored(tmp_path):

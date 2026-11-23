@@ -155,7 +155,7 @@ def matches(trigger, event_type, payload):
         got = payload.get(k)
         if not _test(want, got):
             return False, None
-        seen[k] = {'test': want, 'value': got}
+        seen[k] = {'test': want, 'value': got[:MAX_VALUE] if isinstance(got, str) else got}
     return True, {'type': event_type, 'where': seen}
 
 

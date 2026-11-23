@@ -171,9 +171,8 @@ def test_the_matching_repository_and_the_last_completed_inspection_answer(
         db, tmp_path):
     # evidence.py:32-33 and 41: with two repositories the one whose real,
     # case-folded path matches answers — not the first row — so the commands
-    # of an unrelated checkout are never run here; with no match the fallback
-    # is the first repository (documented behaviour pinned here so a change is
-    # a decision, not an accident). `done[-1]`: the newest COMPLETED inspection
+    # of an unrelated checkout are never run here; with no match and two
+    # repositories there is no fallback (owner answer 132). `done[-1]`: the newest COMPLETED inspection
     # answers, and a newer inspection that failed does not erase it.
     proj = ids.new_id('project')
     root = str(tmp_path / 'here')
@@ -187,11 +186,9 @@ def test_the_matching_repository_and_the_last_completed_inspection_answer(
            *rows_a, *rows_b, project=proj)
     assert _read(db, lambda c: evidence.commands(c, proj, root)) == (('right --b',),
                                                                      ('buildb',))
-    # no match at all: the first repository answers, which is why the matching
-    # row must win when one exists (the case-folded identity is the platform's
-    # own `normcase`, so nothing here depends on case)
+    # no match at all and two repositories: no commands (owner answer 132)
     assert _read(db, lambda c: evidence.commands(c, proj, str(tmp_path / 'none'))) == \
-        (('stale --a',), ())
+        ((), ())
 
 
 # ── project_root(): no root is better than a guessed one ────────────────────
