@@ -21,10 +21,12 @@ def _no_updated_at():
 
 @pytest.mark.parametrize('row', [lambda: dict(mission_row('m1'), updated_at=None),
                                  _no_updated_at], ids=['null', 'absent'])
-def test_work_draws_a_mission_with_no_updated_at_instead_of_crashing(row):
+def test_work_skips_a_mission_with_no_updated_at_and_says_so(row):
+    # owner decision (Q199): the row is skipped and counted, the screen does not crash
     app, _core = make_app({endpoints.list_missions(): {'missions': [row(), mission_row('m2')]}})
     doc = render(app, SC.work)
-    assert len(open_rows(doc, 'mission')) == 2
+    assert len(open_rows(doc, 'mission')) == 1
+    assert any('1 rows could not be shown' in ln['text'] for ln in doc.lines)
 
 
 @pytest.mark.xfail(strict=True, reason='F7: one SSE frame of many data: lines has no byte cap, '
@@ -39,8 +41,6 @@ def test_a_frame_far_over_the_line_cap_is_dropped_and_the_next_frame_arrives(mon
     assert [f['event'] for f in frames] == ['y']
 
 
-@pytest.mark.xfail(strict=True, reason='F8: Doc.changed indexes g["ref"]["kind"] blind; a digest '
-                   'group without a ref raises KeyError in every screen that links an object')
 def test_a_digest_group_with_no_ref_is_skipped_not_a_crash():
     app, _core = make_app({endpoints.digest(): {'groups': [{'headline': 'completed'}]}})
     assert SC.Doc(app, 100).changed() == set()

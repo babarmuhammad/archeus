@@ -85,6 +85,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Stats count an API error once per response.** A response split over several transcript blocks used to count its error flag once per block; the flag now counts once, like the usage.
 - **Planner prompts scrub home paths and secrets from the world context.** Before, knowledge text and
   repository and project paths reached the planner prompt raw, and a home path cut by the 400-character
   limit kept its readable start. The mission's own requirement and constraint lines are still sent as typed.

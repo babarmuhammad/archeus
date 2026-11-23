@@ -78,7 +78,8 @@ class Doc:
         """The objects Core's digest names: changed since the user last looked."""
         if self._changed is None:
             d = self.app.read(endpoints.digest())['data'] or {}
-            self._changed = {(g['ref']['kind'], g['ref']['id']) for g in d.get('groups') or ()}
+            self._changed = {(g['ref']['kind'], g['ref']['id']) for g in d.get('groups') or ()
+                             if isinstance(g.get('ref'), dict)}
         return self._changed
 
     def h(self, title):
@@ -462,8 +463,16 @@ def work(app, doc):
     if ml is not None:
         if not ml['missions']:
             doc.empty('No missions yet. Tell Archeus what you want on Now.')
+        # a row Core's schema marks required, missing, is skipped and counted, not drawn
+        shown = [m for m in ml['missions']
+                 if isinstance(m.get('id'), str) and isinstance(m.get('updated_at'), str)]
+        if len(shown) < len(ml['missions']):
+            import logging
+            logging.getLogger(__name__).warning(
+                'mission rows skipped: %s', [m.get('id') for m in ml['missions'] if m not in shown])
+            doc.hint('%d rows could not be shown' % (len(ml['missions']) - len(shown)))
         for gid, title, _cs in WORK_GROUPS:
-            ms = sorted((m for m in ml['missions'] if group_of(m, waiting) == gid),
+            ms = sorted((m for m in shown if group_of(m, waiting) == gid),
                         key=lambda m: m.get('updated_at') or '', reverse=True)
             if not ms:
                 continue

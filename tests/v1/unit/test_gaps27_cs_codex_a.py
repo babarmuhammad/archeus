@@ -511,7 +511,7 @@ def test_mcp_list_drops_env_values_and_keeps_keys(monkeypatch, home):
     out = codex.mcp_list(home)
     assert calls == [['codex-fake', 'mcp', 'list', '--json']]
     assert out == [{'name': 'ctx', 'enabled': True, 'why': '', 'kind': 'stdio',
-                    'command': 'npx', 'args': ['-y', 'x'], 'env_keys': ['A', 'API_KEY']}]
+                    'command': 'npx', 'arg_count': 2, 'env_keys': ['A', 'API_KEY']}]
     assert 'sekrit-value' not in repr(out)
 
 
@@ -545,7 +545,7 @@ def test_mcp_list_string_args_stay_one_argument(monkeypatch, home):
     would run."""
     _fake_codex(monkeypatch, stdout=json.dumps([
         {'name': 'a', 'transport': {'type': 'stdio', 'command': 'c', 'args': 'abc'}}]))
-    assert codex.mcp_list(home)[0]['args'] == ['abc']
+    assert codex.mcp_list(home)[0]['arg_count'] == 1
 
 
 def test_mcp_remove_refuses_option_and_separator_names(monkeypatch, home):

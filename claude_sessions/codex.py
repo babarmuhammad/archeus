@@ -624,7 +624,7 @@ def _no_userinfo(url):
 
 
 def mcp_list(home=None):
-    """[{name, enabled, command, args, env_keys, why}] — Codex's MCP servers.
+    """[{name, enabled, command, arg_count, env_keys, why}] — Codex's MCP servers.
 
     `codex mcp list --json` is the source and it needs no login, which is what
     makes this a real surface rather than a config.toml parse: the CLI resolves
@@ -670,7 +670,7 @@ def mcp_list(home=None):
             'why': row.get('disabled_reason') or '',
             'kind': t.get('type') or '',
             'command': t.get('command') or (_no_userinfo(url) if isinstance(url, str) else ''),
-            'args': a,
+            'arg_count': len(a),
             'env_keys': sorted(env),
         })
     return out
