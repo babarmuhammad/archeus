@@ -30,10 +30,6 @@ def test_a_non_finite_value_is_refused_and_the_old_file_is_kept(tmp_path, bad):
     assert [f.name for f in tmp_path.iterdir()] == ['settings.json']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus/cli/main.py:848 automation show prints json.dumps(redact_json(out)) with the "
-    "default allow_nan, so a NaN number reaches stdout and the command exits 0; owner "
-    "question 123"))
 def test_a_non_finite_number_in_shown_json_is_not_printed_as_a_nan_token(monkeypatch, capsys):
     monkeypatch.setattr(main, '_running', lambda: {'port': 9})
     monkeypatch.setattr(main, '_get', lambda info, method, path, body=None, **kw: {
