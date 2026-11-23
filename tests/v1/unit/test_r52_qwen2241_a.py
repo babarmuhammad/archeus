@@ -59,8 +59,6 @@ def test_f1_scan_lock_claimed_when_hardlinks_refused(tmp_path, monkeypatch):
 
 
 # F2: a base_url that already carries /v1 doubles the path, so it is refused at save time
-@pytest.mark.xfail(strict=True, reason="F2 (Q344): a provider base_url ending /v1 is saved "
-                   "without a refusal, and failover then forwards /v1/v1/messages")
 def test_f2_base_url_ending_v1_is_refused_at_save():
     from claude_sessions import gui
     from claude_sessions.gui_api import BadRequest
@@ -70,8 +68,6 @@ def test_f2_base_url_ending_v1_is_refused_at_save():
 
 # Q344 residual: a profile saved before the save-time refusal still forwards /v1/v1/...
 # so _open refuses it before any connection is made
-@pytest.mark.xfail(strict=True, reason="F2 (Q344 residual): failover._open opens a connection "
-                   "to a base_url ending /v1 and forwards /v1/v1/messages")
 def test_f2_open_refuses_a_v1_base_url_before_connecting(monkeypatch):
     seen = []
 

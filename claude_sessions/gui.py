@@ -222,10 +222,14 @@ def _clean_profile(body, prev=None):
         context_tokens = max(0, min(10_000_000, int(body.get('context_tokens') or 0)))
     except (TypeError, ValueError):
         raise BadRequest('context_tokens must be a number')
+    base = _url(body.get('base_url'), 'Base URL')
+    if base.lower().endswith('/v1'):
+        # the client adds /v1 itself; a base ending in it forwards /v1/v1/...
+        raise BadRequest('Base URL must be the host root, without the trailing /v1')
     prof = _c.new_profile(
         id=str(prev.get('id') or body.get('id') or ''),
         name=name, kind=kind,
-        base_url=_url(body.get('base_url'), 'Base URL'),
+        base_url=base,
         model=str(body.get('model') or '').strip()[:120],
         context_tokens=context_tokens,
         tool_search=bool(body.get('tool_search')),
