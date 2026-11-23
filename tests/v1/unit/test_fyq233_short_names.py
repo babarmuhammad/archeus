@@ -37,6 +37,11 @@ def test_a_deny_on_an_env_file_also_covers_its_8dot3_short_name():
     assert E.evaluate_item(action, ctx)['decision'] == 'DENY'
 
 
+def test_a_nan_stored_budget_is_not_shown_as_off():
+    from claude_sessions import ui
+    assert ui._budget_label({'headless_budget_usd': float('nan')}) != 'off'
+
+
 def test_long_name_helper_is_silent_for_a_missing_path():
     assert R._long_name(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                      'no-such-file-fyq233.txt')) is None
