@@ -2264,10 +2264,14 @@ def api_skill_remove(q, body):
 
 
 def api_skill_create(q, body):
-    from .skills import write_skill, _slug
+    from .skills import write_skill, skill_md, _slug
     if not isinstance(body['name'], str):
         raise BadRequest('name must be a string')
     skill_dir = os.path.join(_skill_dest(body), _slug(body['name']))
+    # a request cannot ask the user, so an existing skill is refused until the
+    # client has confirmed the overwrite and sends overwrite=true
+    if os.path.isfile(skill_md(skill_dir)) and not body.get('overwrite'):
+        return {'ok': False, 'exists': True, 'dir': skill_dir}
     meta = {'name': _slug(body['name']), 'description': body.get('description', '')}
     if body.get('tools'):
         meta['allowed-tools'] = body['tools']
@@ -3712,6 +3716,7 @@ def api_job_start(q, body):
         # it; the fields arrive as real body parameters now, which also fixes the
         # description having been fed in as the agent's NAME.
         from .agents import generate_agent_ai
+        from .claude_md import _pager_confirm
         name = (body.get('name') or '').strip()
         if not name:
             raise BadRequest('name is required')
@@ -3719,7 +3724,9 @@ def api_job_start(q, body):
         jid = start_job(f'Generating agent {name}',
                         lambda: generate_agent_ai(
                             name, body.get('description', ''), scope,
-                            path or None, body.get('category', '')))
+                            path or None, body.get('category', ''),
+                            approve=lambda md: _pager_confirm(
+                                f'AGENT  /  {name}  — approve to write', md)))
     elif kind == 'hook_ai':
         # cfgdir is forwarded: the hooks page has an account selector, and
         # without it every AI-generated hook landed on the active account no
@@ -3794,6 +3801,11 @@ def api_job_start(q, body):
         role = body.get('description', '') or sk_name
         proj = path or None
         def _skill():
+            from .ui import confirm
+            slug = skills._slug(sk_name)
+            if os.path.isfile(skills.skill_md(os.path.join(_skill_dest(body), slug))) \
+                    and not confirm(f"'{slug}' exists — overwrite?", danger=True):
+                return {'ok': False, 'rejected': True, 'exists': True}
             prompt = skills.build_ai_prompt(sk_name, role, proj)
             content = (memory._claude_stdin(prompt, cwd=path or '.') or '').strip()
             if not content:

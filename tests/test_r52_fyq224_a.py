@@ -91,9 +91,6 @@ def test_fyq224_folder_refuses_a_cfgdir_that_is_not_a_known_home(sandbox):
 
 # ── 265: the GUI agent job writes generated markdown with no approval ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'the GUI agent_ai job calls agents.generate_agent_ai, which writes into '
-    'the agents dir without asking the user; the TUI path asks first'))
 def test_fyq224_gui_agent_job_writes_only_after_approval(sandbox, monkeypatch):
     from claude_sessions import agents
     asked = []
@@ -121,9 +118,6 @@ def _project_with_skill(sandbox):
     return proj, skill / 'SKILL.md'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'the GUI skill_ai job writes over an existing SKILL.md after the content '
-    'approval and never asks about the existing file; the TUI asks to overwrite'))
 def test_fyq224_skill_ai_job_asks_before_replacing_an_existing_skill(sandbox, monkeypatch):
     proj, md = _project_with_skill(sandbox)
     started = []
@@ -133,6 +127,7 @@ def test_fyq224_skill_ai_job_asks_before_replacing_an_existing_skill(sandbox, mo
                         lambda *a, **k: '---\nname: changelog\ndescription: x\n---\nNEW\n')
     monkeypatch.setattr(claude_md, '_pager_confirm', lambda title, content: True)
     monkeypatch.setattr(ui, 'confirm', lambda *a, **k: False)
+    monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
     gui_api.api_job_start(None, {'kind': 'skill_ai', 'name': 'changelog',
                                  'description': 'x', 'scope': 'project',
                                  'path': str(proj)})
@@ -140,11 +135,9 @@ def test_fyq224_skill_ai_job_asks_before_replacing_an_existing_skill(sandbox, mo
     assert md.read_text(encoding='utf-8') == 'OLD\n'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_skill_create overwrites an existing SKILL.md with no check and no '
-    'confirmation; the TUI manual flow asks before it replaces a skill'))
-def test_fyq224_skill_create_does_not_replace_an_existing_skill(sandbox):
+def test_fyq224_skill_create_does_not_replace_an_existing_skill(sandbox, monkeypatch):
     proj, md = _project_with_skill(sandbox)
+    monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
     gui_api.api_skill_create({}, {'name': 'changelog', 'scope': 'project',
                                   'path': str(proj), 'description': 'x',
                                   'body': 'NEW\n'})
