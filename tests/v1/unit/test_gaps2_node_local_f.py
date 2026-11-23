@@ -204,14 +204,15 @@ def test_undecodable_bytes_are_denied_before_any_parse(tmp_path, monkeypatch, bo
 
 
 def test_a_nan_nonce_does_not_answer_a_different_nonce():
-    """local.py:1697. Fail closed the other way: json.dumps makes NaN equal its twin,
-    it must not make NaN equal *anything else*. The existing NaN test
-    (test_execution_units.py:1154) only proves NaN answers its own echo, so an
-    equality that said yes too often - NaN vs 0 or the string 'NaN' - passed unseen."""
+    """local.py:1697. Owner decision Q400 (23 Nov): a non-finite nonce reads as null on
+    both sides (8dc3343f), so it answers only a null or non-finite echo, never a
+    different finite nonce. json.dumps must not make NaN equal a finite value such as
+    0 or the string 'NaN'."""
     nan = float('nan')
+    assert local._same(nan, None) is True
+    assert local._same(nan, float('inf')) is True
     assert local._same(nan, 0.0) is False
     assert local._same(nan, 'NaN') is False
-    assert local._same(nan, None) is False
     assert local._same([nan], ['NaN']) is False
     assert local._same({'k': [nan]}, 0) is False
 
