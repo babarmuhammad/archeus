@@ -97,26 +97,26 @@ def test_main_exit_codes(mod, monkeypatch, capsys):
     ]
     for out, code, line in results:
         monkeypatch.setattr(mod, 'check', lambda home=None, out=out: out)
-        assert mod.main([]) == code
+        assert mod.main(['--home', 'home']) == code
         assert capsys.readouterr().out.strip() == line
 
 
 def test_main_json_output(mod, monkeypatch, capsys):
     out = {'version': '2.1.0', 'drift': [], 'observed': {'m1': ['A']}}
     monkeypatch.setattr(mod, 'check', lambda home=None: out)
-    assert mod.main(['--json']) == 0
+    assert mod.main(['--json', '--home', 'home']) == 0
     assert json.loads(capsys.readouterr().out) == out
 
 
 def test_check_observed_drops_mcp(mod, installed):
-    out = mod.check()
+    out = mod.check('home')
     assert out['drift'] == []
     assert out['observed'] == {'m1': ['A'], 'm1+slash': ['A'], 'mapped': ['A', 'Skill']}
 
 
 def test_version_drift_line(mod, installed, monkeypatch):
     monkeypatch.setattr(mod.subprocess, 'run', lambda args, **kw: SimpleNamespace(stdout='2.2.0 (Claude Code)\n'))
-    assert mod.check()['drift'] == ['version 2.2.0, snapshot 2.1.0']
+    assert mod.check('home')['drift'] == ['version 2.2.0, snapshot 2.1.0']
 
 
 def test_missing_init_is_error_exit_2(mod, installed, monkeypatch):
@@ -126,9 +126,9 @@ def test_missing_init_is_error_exit_2(mod, installed, monkeypatch):
         return {'tools': ['A']}
 
     monkeypatch.setattr(mod, '_init', fake_init)
-    out = mod.check()
+    out = mod.check('home')
     assert out == {'version': '2.1.0', 'error': "no init event from claude for ['m1']"}
-    assert mod.main([]) == 2
+    assert mod.main(['--home', 'home']) == 2
 
 
 def test_defect_missing_exe_exit_2(mod, installed, monkeypatch):
@@ -138,12 +138,12 @@ def test_defect_missing_exe_exit_2(mod, installed, monkeypatch):
 
     monkeypatch.setattr(mod.config, 'get_claude_exe', lambda: None)
     monkeypatch.setattr(mod.subprocess, 'run', run_like_popen)
-    assert mod.main([]) == 2
+    assert mod.main(['--home', 'home']) == 2
 
 
 def test_defect_empty_version_output_exit_2(mod, installed, monkeypatch):
     monkeypatch.setattr(mod.subprocess, 'run', lambda args, **kw: SimpleNamespace(stdout=''))
-    assert mod.main([]) == 2
+    assert mod.main(['--home', 'home']) == 2
 
 
 def test_init_timeout_returns_none(mod, monkeypatch):

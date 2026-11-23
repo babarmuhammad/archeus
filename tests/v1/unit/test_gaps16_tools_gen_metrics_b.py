@@ -158,17 +158,17 @@ def test_none_values_render_as_dashes_and_sections_stay_in_order(metrics):
     assert positions == sorted(positions)
 
 
-def test_badge_count_is_rewritten_and_written_with_lf(monkeypatch, metrics, tmp_path, capsys):
+def test_badge_count_is_rewritten_and_keeps_crlf_endings(monkeypatch, metrics, tmp_path, capsys):
     """Branch gen_metrics.py:243-248: `badge/tests-<digits>` takes the new count and the
-    README is written with a bare LF."""
+    README keeps its CRLF line endings (Q250)."""
     readme = tmp_path / 'README.md'
-    text = '[![tests](https://img.shields.io/badge/tests-1706-green)](x)\nmore\n'
+    text = '[![tests](https://img.shields.io/badge/tests-1706-green)](x)\r\nmore\r\n'
     monkeypatch.setattr(metrics, 'README', str(readme))
     monkeypatch.setattr(metrics, '_read', lambda rel: text)
     metrics.write_badge(1800)
     data = readme.read_bytes()
     assert data == text.replace('tests-1706', 'tests-1800').encode('utf-8')
-    assert b'\r\n' not in data
+    assert b'\r\n' in data
     assert '1800' in capsys.readouterr().out
 
 

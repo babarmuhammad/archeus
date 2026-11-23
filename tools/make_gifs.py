@@ -6,14 +6,14 @@ small example structure (archeus's own module names; no user data).
 
     py tools/make_gifs.py
 
-Requires Pillow. Writes docs/graph.gif.
+Requires Pillow. Writes build/graph.gif (gitignored).
 
 **Nothing published links it.** `tools/capture_graph_gif.py` captures the real
 graph and is what both sites show; this hand-drawn version was superseded and its
 output was deleted, because a 1.5 MB file inside `docs_dir` ships on every deploy
 whether or not a page names it — and `tests/test_image_budget.py` now fails on a
 published GIF of any size. The script stays as the fallback for a machine with no
-Chromium; if you run it, the output needs a home outside `docs/`.
+Chromium; its output goes to the gitignored `build/` folder, never to `docs/`.
 """
 
 import itertools
@@ -22,7 +22,7 @@ import os
 
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs')
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build')
 W, H = 720, 400
 FRAMES = 44
 BG_TOP = (10, 16, 30)

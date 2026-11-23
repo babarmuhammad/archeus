@@ -146,8 +146,9 @@ def repo_facts():
 
 def _read(rel):
     # join returns an absolute second argument unchanged, so a caller may pass
-    # either a repo-relative name or a full path out of os.walk.
-    with open(os.path.join(ROOT, rel), encoding='utf-8-sig', errors='ignore') as f:
+    # either a repo-relative name or a full path out of os.walk. newline='' keeps CRLF
+    # and surrogateescape keeps invalid bytes (Q250); a leading BOM is still dropped for the readers.
+    with open(os.path.join(ROOT, rel), encoding='utf-8-sig', errors='surrogateescape', newline='') as f:
         return f.read()
 
 
@@ -250,7 +251,7 @@ def write_badge(tests):
     new = re.sub(r'(badge/tests-)\d+', r'\g<1>%d' % tests, text)
     if new == text:
         return
-    with open(README, 'w', encoding='utf-8', newline='\n') as f:
+    with open(README, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
         f.write(new)
     print('wrote', README, '(tests badge: %d)' % tests)
 

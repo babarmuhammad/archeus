@@ -83,6 +83,8 @@ FLAGS = ('PAUSE', 'STOP', 'HANDOFF')
 CORE_GIT_NAME, CORE_GIT_EMAIL = 'Archeus', 'archeus@localhost'
 #: the tail of a check's output kept as evidence (p13-design-gate §8.2)
 CHECK_OUTPUT_KEEP = 256 * 1024
+#: the most a check may write to disk before it is stopped and recorded as truncated (Q186)
+CHECK_OUTPUT_CAP = 64 * 1024 * 1024
 
 # PV-20 K1 (T-046 and its correction C-1013-T046): Core's own Git store, run by one
 # pinned runner. The pins remove Git's configured execution points; they do not
@@ -1435,6 +1437,16 @@ class LocalNode:
                 return {'exit_code': None, 'duration_ms': 0, 'error': 'could not run: %s' % e,
                         'output': b'', 'output_bytes': 0, 'truncated': False}
             error = None
+            done, capped = threading.Event(), threading.Event()
+
+            def watch():
+                # the file size alone: the output is never read back in full, only bounded
+                while not done.wait(0.1):
+                    if os.path.getsize(out_path) > CHECK_OUTPUT_CAP:
+                        capped.set()
+                        proc.kill_tree(child)
+                        return
+            threading.Thread(target=watch, daemon=True).start()
             try:
                 child.wait(timeout)
             except subprocess.TimeoutExpired:
@@ -1444,13 +1456,18 @@ class LocalNode:
                 except subprocess.TimeoutExpired:
                     pass            # unkillable: reported as the timeout, not a Core crash
                 error = 'timed out after %ds' % timeout
+            finally:
+                done.set()
+            if capped.is_set():
+                error = 'output passed %d bytes and the check was stopped' % CHECK_OUTPUT_CAP
         size = os.path.getsize(out_path)
         with open(out_path, 'rb') as f:
             f.seek(max(0, size - keep))
             tail = f.read()
         return {'exit_code': None if error else child.returncode,
                 'duration_ms': int((time.monotonic() - t0) * 1000), 'error': error,
-                'output': tail, 'output_bytes': size, 'truncated': size > keep}
+                'output': tail, 'output_bytes': size,
+                'truncated': capped.is_set() or size > keep}
 
     def run_confined_check(self, verification_id, attempt, argv, *, toolchain, timeout,
                            record, project_id, revision, workdirs, keep=CHECK_OUTPUT_KEEP):

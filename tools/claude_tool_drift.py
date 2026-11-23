@@ -1,10 +1,10 @@
 """Compare the installed Claude Code's tools with the checked-in snapshot
 (ADR-0052 §6's drift test, against the installed CLI; p20-design-gate slice F).
 
-    py tools/claude_tool_drift.py [--home <account config dir>] [--json]
+    py tools/claude_tool_drift.py --home <config dir> [--json]
 
-Without --home the start-up runs on an empty temporary config dir, so no account state is
-read; --home names the account config dir to run on, on request only.
+--home is required: the start-up runs on that config dir and no account home is ever
+picked for you (Q272).
 
 Record-only and makes no model call: Claude Code is started on the account,
 with every HTTPS connection refused (a proxy on a port that is bound and never
@@ -25,7 +25,6 @@ import queue
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -82,7 +81,7 @@ def expected(model, *, slash=False):
     return got | _norm(snap['with_slash_commands']) if slash else got
 
 
-def check(exe=None, home=None):
+def check(home, exe=None):
     """{version, drift: [...], observed: {...}}; drift empty when none."""
     exe = exe or config.get_claude_exe()
     if not exe:
@@ -96,21 +95,19 @@ def check(exe=None, home=None):
         return {'version': '', 'error': '%s printed no version' % exe}
     version = printed[0]
     mapped = [t for ts in tools.TOOLS.values() for t in ts]
-    with tempfile.TemporaryDirectory() as scratch:   # empty: the account home is read only with --home
-        home = home or scratch
-        dead = socket.socket()
-        try:
-            dead.bind(('127.0.0.1', 0))             # bound, never listening: refused
-            port = dead.getsockname()[1]
-            runs, want = {}, {}
-            for m in tools.SNAPSHOT['models']:
-                runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port)
-                runs[m + '+slash'] = _init(exe, home, ['--model', m], port)
-                want[m], want[m + '+slash'] = expected(m), expected(m, slash=True)
-            runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port)
-            want['mapped'] = (set(mapped) & tools.offered()) | {tools.SKILL}
-        finally:
-            dead.close()
+    dead = socket.socket()
+    try:
+        dead.bind(('127.0.0.1', 0))             # bound, never listening: refused
+        port = dead.getsockname()[1]
+        runs, want = {}, {}
+        for m in tools.SNAPSHOT['models']:
+            runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port)
+            runs[m + '+slash'] = _init(exe, home, ['--model', m], port)
+            want[m], want[m + '+slash'] = expected(m), expected(m, slash=True)
+        runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port)
+        want['mapped'] = (set(mapped) & tools.offered()) | {tools.SKILL}
+    finally:
+        dead.close()
     if not all(runs.values()):
         return {'version': version, 'error': 'no init event from %s for %s' % (
             exe, [k for k, v in runs.items() if not v])}
@@ -133,10 +130,10 @@ def check(exe=None, home=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--home')
+    ap.add_argument('--home', required=True, help='the Claude config dir the start-up runs on')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
-    out = check(home=a.home)
+    out = check(a.home)
     if a.json:
         print(json.dumps(out, indent=1))
     elif out.get('error'):
