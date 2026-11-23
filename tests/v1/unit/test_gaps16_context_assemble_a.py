@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from archeus.core.context import assemble
+from archeus.core.context import assemble, notes
 from archeus.core.domain import entities, ids
 
 HELD = '2026-10-30T09:00:00.000Z'
@@ -39,7 +39,7 @@ def meetings(monkeypatch):
         return value
 
     monkeypatch.setattr(assemble.rows, 'where', where)
-    monkeypatch.setattr(assemble.artifacts, 'get', get)
+    monkeypatch.setattr(notes, 'artifacts', SimpleNamespace(get=get))
     return state
 
 

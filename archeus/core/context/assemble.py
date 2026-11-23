@@ -17,7 +17,6 @@ import json
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 
-from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
@@ -29,6 +28,7 @@ from ..domain import entities, events, ids, states
 from ..homes import scrub_text
 from ..redact import redact
 from . import levels as P
+from .notes import read_notes
 from claude_sessions.lexical import tokens_estimate
 
 _KNOWLEDGE_LEVEL = {'LESSON': 'L3', 'PREFERENCE': 'L4'}       # every other project type: L1
@@ -139,10 +139,7 @@ def _meetings(conn, workspace_id, project_id, out):
             continue
         notes = ''
         if m.notes_artifact_id:
-            try:
-                notes = artifacts.get(m.notes_artifact_id).decode('utf-8', 'replace')
-            except OSError:
-                notes = ''
+            notes = read_notes(m.notes_artifact_id, m.id)
         held = 'held %s' % m.held_at[:10] if m.held_at else 'undated'
         out.append(_cand({'kind': 'meeting', 'id': m.id, 'version': r.version}, 'L2', 'state',
                          'MEETING', 'meeting', m.id, m.held_at or r.created_at,
