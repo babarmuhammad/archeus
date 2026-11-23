@@ -30,8 +30,6 @@ def _stub_scan(monkeypatch, tmp_path, primary_cfgdir):
     monkeypatch.setattr(events, 'record', lambda *a, **k: None)
 
 
-@pytest.mark.xfail(strict=True, reason='scheduled memory pass drops the project\'s primary_cfgdir, so '
-               'the refresh spends the active account instead of the owning one')
 def test_a7_scheduled_pass_refreshes_under_the_owning_account(monkeypatch, tmp_path):
     _stub_scan(monkeypatch, tmp_path, 'ACCOUNT-B')
     seen = []
