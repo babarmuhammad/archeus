@@ -484,21 +484,19 @@ def test_only_the_exact_project_scope_reaches_the_project_tree(
     assert all(str(w).startswith(str(tmp_path)) for w in fake.writes), fake.writes
 
 
-def test_project_scope_with_no_project_path_reports_the_dir_it_used(
+def test_project_scope_with_no_project_path_is_refused(
         monkeypatch, tmp_path):
     """agents.py:281-282 — ``scope='project'`` and no path is the half-request;
-    it may not write a half-path, may not create the project folder, and the
-    dict it returns must name the directory it ACTUALLY wrote to."""
+    it is refused, and nothing is written to the user agents dir."""
     sb = Sandbox(monkeypatch, tmp_path)
     _pin_model_seam(monkeypatch)
 
     r = agents.write_agent_raw(MD, 'ok', scope='project', project_path='')
 
-    assert r['ok'] is True and r['error'] == ''
-    assert os.path.dirname(r['path']) == os.path.join(str(sb.cfg), 'agents')
+    assert r['ok'] is False and r['error']
+    assert r['path'] == ''
+    assert not os.path.isdir(os.path.join(str(sb.cfg), 'agents'))
     assert not os.path.isdir(str(sb.cfg / '.claude'))
-    assert '.claude' not in r['path'], r['path']
-    assert os.path.isfile(r['path'])
 
 
 # ── 10 + extras: error paths ─────────────────────────────────

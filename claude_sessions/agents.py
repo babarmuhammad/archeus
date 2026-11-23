@@ -314,9 +314,12 @@ def write_agent_raw(md, name, scope='user', project_path=None, category=''):
     if not md:
         return {'ok': False, 'error': 'nothing to write', 'path': '', 'name': name,
                 'warnings': []}
+    if scope == 'project' and not project_path:
+        # a project-only agent in the user dir would be visible to every project
+        return {'ok': False, 'error': 'project scope needs a project path', 'path': '',
+                'name': name, 'warnings': []}
     warnings = lint_warnings(md)
-    d = (project_agents_dir(project_path) if scope == 'project' and project_path
-         else user_agents_dir())
+    d = project_agents_dir(project_path) if scope == 'project' else user_agents_dir()
     path = os.path.join(d, f'{_slug(name)}.md')
     text = md
     cat = ' '.join(category.split())
