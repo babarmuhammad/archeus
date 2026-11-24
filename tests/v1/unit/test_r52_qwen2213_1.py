@@ -40,10 +40,17 @@ def test_qwen2213_f8_an_iterator_argv_keeps_its_members():
     assert got.argv == ('rm', 'f')
 
 
-@pytest.mark.xfail(strict=True, reason='entities.py:601 Relation._check checks only source_kind; a '
-                   'relation whose src_id is an id of another kind is stored, and kind_of disagrees with '
-                   'the row. Owner question: refuse mismatched ends of existing rows?')
 def test_qwen2213_f6_a_relation_end_id_of_another_kind_is_refused():
     with pytest.raises(ValueError):
         entities.Relation(id=ids.new_id('relation'), src_kind='mission', src_id=ids.new_id('user'),
                           rel='owns', dst_kind='knowledge_item', dst_id=ids.new_id('knowledge_item'))
+
+
+def test_r53_105_a_stored_relation_with_a_mixed_end_still_loads():
+    token = entities.STORED.set(True)
+    try:
+        r = entities.Relation(id=ids.new_id('relation'), src_kind='mission', src_id=ids.new_id('user'),
+                              rel='owns', dst_kind='knowledge_item', dst_id=ids.new_id('knowledge_item'))
+    finally:
+        entities.STORED.reset(token)
+    assert r.src_kind == 'mission'

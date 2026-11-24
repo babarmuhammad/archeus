@@ -622,6 +622,13 @@ class Relation(Entity):
     def _check(self):
         if self.source_kind is not None and self.source_kind not in SOURCE_KINDS:
             raise ValueError('Relation.source_kind must be one of %s' % (SOURCE_KINDS,))
+        if STORED.get():
+            return                  # a stored mixed-kind end stays readable (no migration)
+        for end, eid in (('src', self.src_id), ('dst', self.dst_id)):
+            kind = getattr(self, end + '_kind')
+            if ids.kind_of(eid) not in (None, kind):
+                raise ValueError('Relation.%s_id %r is an id of another kind, not %s'
+                                 % (end, eid, kind))
 
 
 # ── conversation and intent (domain-model §6) ───────────────────────────────
