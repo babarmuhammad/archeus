@@ -17,6 +17,7 @@ it (plan P6) — the outcome is on the pass's RouteDecision, and nothing else.
 """
 
 import json
+import logging
 import os
 import unicodedata
 
@@ -32,6 +33,8 @@ from ..context.notes import read_notes_strict
 from ..domain import entities
 from ..homes import scrub_text
 from ..redact import redact
+
+log = logging.getLogger('archeus.core')
 
 #: What the passes accept from a model: sizes bound what one answer can add.
 _TEXT = {'type': 'string', 'maxLength': 1500}
@@ -269,9 +272,14 @@ class Passes:
         m = self._read(lambda c: rows.get(c, entities.Meeting, meeting_id)).entity
         try:                 # read before anything is recorded: a Hold must not repeat writes
             notes = read_notes_strict(m.notes_artifact_id)
-        except (OSError, ValueError):
-            # the notes blob is not readable: the event comes round again (owner Q128)
+        except OSError:
+            # a missing blob: the event comes round again (owner Q128)
             raise consumers.Hold from None
+        except ValueError as err:
+            # a corrupt blob never reads back: name only, and the event is done (owner 399)
+            log.warning('meeting %s notes blob %s corrupt, decisions on the name only: %s',
+                        m.id, m.notes_artifact_id, err)
+            notes = ''
         pkg_id = None
         if m.project_id is not None:
             pkg_id = self._do(commands.record_context_package, subject_kind='project',

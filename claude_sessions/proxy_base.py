@@ -302,11 +302,13 @@ def pid_alive(pid):
 
 def _pid_reused(data):
     """True when the lock's pid is a live process other than the one that wrote the lock.
-    A lock without a creation time cannot be told apart, so it is not reused."""
+    A lock without a creation time cannot be told apart, so it is not reused. A start
+    claim without one is reused once it is a day old: no spawn lasts that long, and
+    a claim that never got its creation time must not block stop and claim_spawn forever."""
     from . import proc
     ctime = data.get('ctime')
     if ctime is None:
-        return False
+        return bool(data.get('claim')) and time.time() - _started_at(data) > 86400
     now = proc.process_create_time(data.get('pid'))
     return now is not None and now != ctime
 
