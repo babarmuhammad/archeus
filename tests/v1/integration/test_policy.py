@@ -496,7 +496,7 @@ def test_I_A12_the_same_identity_asked_twice_is_one_approval(r):
         m = lifecycle.load(tx, entities.Mission, mid).entity
         p = lifecycle.load(tx, entities.Plan, a.plan_id).entity
         got, new = authorization.request(
-            tx, actor=actor, kind='plan', mission=m, plan=p, items=[], h=a.action_hash,
+            tx, actor=actor, kind='plan', mission=m, plan=p, items=[{'step_up': a.step_up}], h=a.action_hash,
             decision_id=a.policy_decision_id, why=[], ctx={'policy_version': a.policy_version})
         return {'id': got.id, 'new': new}
     assert r.do(again) == {'id': a.id, 'new': False}

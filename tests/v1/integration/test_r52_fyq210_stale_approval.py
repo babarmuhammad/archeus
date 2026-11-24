@@ -36,3 +36,15 @@ def test_a_live_approval_asked_under_an_older_policy_is_superseded(
         old = rows.get(r, entities.Approval, first['id']).entity.state
     assert second['new'] is True and second['id'] != first['id']
     assert old == 'SUPERSEDED'
+
+
+def test_a_live_approval_with_a_step_up_the_new_ask_drops_is_superseded(
+        world, db, monkeypatch):  # noqa: F811
+    w = world
+    _judged_with(monkeypatch, step_up=True, version='pv-same')
+    first = db.writer.execute(_ask, {'actor': w.actor, 'kind': 'task', 'w': w})
+    _judged_with(monkeypatch, step_up=False, version='pv-same')
+    second = db.writer.execute(_ask, {'actor': w.actor, 'kind': 'task', 'w': w})
+    with db.read() as r:
+        old = rows.get(r, entities.Approval, first['id']).entity.state
+    assert second['new'] is True and old == 'SUPERSEDED'
