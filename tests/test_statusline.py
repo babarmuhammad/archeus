@@ -263,9 +263,9 @@ def test_the_glyphs_survive_a_pipe(tmp_path):
 def test_the_statusline_does_not_import_the_tui_stack():
     """It runs on every turn. `main.py` pulls the whole TUI plus `usage`, which
     drags in urllib/ssl/http.client for an OAuth poll this must never make —
-    48ms of import that the dispatch in __main__ exists to skip."""
+    48ms of import that the dispatch in cli.py exists to skip."""
     src = open(os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), 'claude_sessions', '__main__.py'),
+        os.path.abspath(__file__))), 'claude_sessions', 'cli.py'),
         encoding='utf-8').read()
     assert src.index("== 'statusline'") < src.index('from .main import run')
 
