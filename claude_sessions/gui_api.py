@@ -1863,10 +1863,22 @@ def api_hooks_purge(q, body):
                 if not hooks._holds(d, event, key):
                     continue
                 block = d[key][event]
-                keep = [e for e in block
-                        if not any(hooks._is_broken(c) and hooks._archeus_wrote({'command': c})
-                                   for c in hooks._entry_commands(e))]
-                removed += len(block) - len(keep)
+                keep = []
+                for entry in block:
+                    hs_all = entry.get('hooks') if isinstance(entry, dict) else None
+                    if not isinstance(hs_all, list):
+                        keep.append(entry)
+                        continue
+                    hs = [h for h in hs_all
+                          if not (isinstance(h, dict) and hooks._is_broken(h.get('command'))
+                                  and hooks._archeus_wrote(h))]
+                    if len(hs) == len(hs_all):
+                        keep.append(entry)
+                        continue
+                    removed += 1
+                    if hs:
+                        entry['hooks'] = hs
+                        keep.append(entry)
                 if keep:
                     d[key][event] = keep
                 else:
