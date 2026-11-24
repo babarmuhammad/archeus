@@ -27,6 +27,7 @@ failure is the one fault this orchestration does not swallow.
 """
 
 import time
+from inspect import signature
 
 from .attest import _finite
 
@@ -51,6 +52,15 @@ def _owned_ids(answer):
         if all(isinstance(item, str) and item for item in answer):
             return tuple(answer)
     return None
+
+
+def accepts_deadline(effect):
+    """True only for a callable with a parameter literally named `deadline`; a bare
+    **kwargs does not count, so no reader is handed an argument it never asked for."""
+    try:
+        return 'deadline' in signature(effect).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 def _recorded(record, execution, faults):
@@ -103,8 +113,16 @@ def cancel(execution, revoke_admission, end_job, wait_quiescent, read_back_resou
     owned, read_back = None, None
     order.append('read_back_resources')
     try:
-        ids = _owned_ids(read_back_resources(execution))
-        if ids is None:
+        # The deadline is cooperative: a read_back that ignores it can still overrun, and
+        # the clock check below then reports the read as timed out all the same.
+        if accepts_deadline(read_back_resources):
+            answer = read_back_resources(execution, deadline=deadline)
+        else:
+            answer = read_back_resources(execution)
+        ids = _owned_ids(answer)
+        if ids is None and clock() >= deadline:
+            faults['read_back'] = read_back = 'timed_out'
+        elif ids is None:
             faults['read_back'] = read_back = 'unknown_ownership'
         elif ids:
             faults['read_back'] = read_back = 'still_owned'

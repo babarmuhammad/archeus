@@ -169,8 +169,8 @@ class NoSuchRevision(StoreError):
 MXC_QUIESCENCE_WAIT_S = 5.0
 MXC_QUIESCENCE_POLL_S = 0.05
 #: how long past the quiescence bound the whole ending may take before its read-back
-#: is no longer trusted (mxc_cancel reports it timed out)
-MXC_READBACK_WAIT_S = 30.0
+#: is no longer trusted (mxc_cancel reports it timed out); owner answer 404
+MXC_READBACK_WAIT_S = 5.0
 #: the one tier the launcher is admitted at (mxc.effective_identity)
 _MXC_TIER = 'base-container'
 #: launches that have passed their resource record and not ended: two of them on one
@@ -665,11 +665,12 @@ class MxcLaunch:
             raise OSError(self._quiet_why)
         return now
 
-    def _read_back_step(self, execution):
+    def _read_back_step(self, execution, deadline=None):
         """True only when the injected reader verified every owned resource absent: it
         receives the returned ownership, never the planned grants. An empty Job is not
         disposal verified: with no reader, or any answer but True or a list of what is
-        still owned, this end is not clean."""
+        still owned, this end is not clean. Past `deadline` the reader is not called
+        (the read is incomplete); a reader that takes `deadline` gets it."""
         if self.ledger is None:
             return None
         owner = self._owner()
@@ -677,7 +678,12 @@ class MxcLaunch:
             self.disposal(owner)
         if self.resource_reader is None:
             return None
-        answer = self.resource_reader(self.journal, owner)
+        if deadline is not None and self.clock() >= deadline:
+            return None
+        if mxc_cancel.accepts_deadline(self.resource_reader):
+            answer = self.resource_reader(self.journal, owner, deadline=deadline)
+        else:
+            answer = self.resource_reader(self.journal, owner)
         if answer is True or (isinstance(answer, (list, tuple)) and answer):
             return answer
         return None
