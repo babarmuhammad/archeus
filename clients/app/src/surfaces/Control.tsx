@@ -296,18 +296,22 @@ function ResourcesSection() {
                   <li key={x.id} data-account={x.id} {...thread(changed('account', x.id))}>
                     <Changed on={changed('account', x.id)} />
                     <StateBadge machine="account_health" state={x.health} /> <strong>{x.label}</strong> · harness <span className="mono">{x.harness_id}</span> · {x.auth_kind}
-                    <KV
-                      rows={[
-                        ['Priority', String(x.resource_policy.priority)],
-                        ['Allocation ceiling', `${x.resource_policy.allocation_pct}% (reserve ${x.resource_policy.reserve_pct}%, own-call reserve ${x.resource_policy.brain_reserve_pct}%)`],
-                        ['Fallback to it', x.resource_policy.fallback],
-                        ['Latest usage', usageText(x.usage as Parameters<typeof usageText>[0])],
-                        ['Running now', consumersText(x.consumers)],
-                        ['Today (UTC)', consumptionText(x.ledger)],
-                      ]}
-                    />
+                    {x.resource_policy ? (
+                      <KV
+                        rows={[
+                          ['Priority', String(x.resource_policy.priority)],
+                          ['Allocation ceiling', `${x.resource_policy.allocation_pct}% (reserve ${x.resource_policy.reserve_pct}%, own-call reserve ${x.resource_policy.brain_reserve_pct}%)`],
+                          ['Fallback to it', x.resource_policy.fallback],
+                          ['Latest usage', usageText(x.usage as Parameters<typeof usageText>[0])],
+                          ['Running now', consumersText(x.consumers)],
+                          ['Today (UTC)', consumptionText(x.ledger)],
+                        ]}
+                      />
+                    ) : (
+                      <p className="muted">No resource policy: this account stays out of routing until one is written (why_not: policy_missing).</p>
+                    )}
                     <Details rows={[['Account id', x.id]]} />
-                    <PolicyForm a={x} />
+                    {x.resource_policy ? <PolicyForm a={x} /> : null}
                   </li>
                 ))}
               </ul>
@@ -383,7 +387,7 @@ function ResourcesSection() {
  * projects it may or may not serve. Admin scope. A ceiling, never a quota
  * Archeus must spend. P22 adds the rest of ADR-0041's fields. */
 function PolicyForm({ a }: { a: Account }) {
-  const p = a.resource_policy as Account['resource_policy'] & { project_allow?: string[]; project_deny?: string[] };
+  const p = a.resource_policy as NonNullable<Account['resource_policy']> & { project_allow?: string[]; project_deny?: string[] };
   const budgets = (p.budgets ?? {}) as Record<string, number>;
   const projects = useRead<ProjectList>(paths.listProjects());
   const start = (): PolicyDraft => ({

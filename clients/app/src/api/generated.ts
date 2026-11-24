@@ -15,7 +15,7 @@ export interface Account {
   label: string;
   auth_kind: 'subscription_oauth' | 'api_key' | 'provider_proxy';
   health: 'AVAILABLE' | 'CONSTRAINED' | 'DEGRADED' | 'DISABLED' | 'LIMITED' | 'OPEN' | 'UNAUTHENTICATED' | 'UNVERIFIED';
-  resource_policy: ResourcePolicy;
+  resource_policy: ResourcePolicy | null;
   usage: Record<string, unknown> | null;
   version: number;
   policy: Record<string, unknown>;
