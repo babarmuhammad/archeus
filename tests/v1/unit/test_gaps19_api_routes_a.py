@@ -50,7 +50,7 @@ def _req(log, step_up, proven=False):
     def run(fn, kwargs, **kw):
         log.append(('run', fn, kwargs, kw.get('keyed', True)))
     sse = SimpleNamespace(close_device=lambda device_id: log.append(('close', device_id)))
-    return SimpleNamespace(principal={'device_id': 'dvc_u', 'origin': 'paired'},
+    return SimpleNamespace(principal={'principal_id': 'prn_u', 'device_id': 'dvc_u', 'origin': 'paired'},
                            api=SimpleNamespace(step_up=step_up, sse=sse, db=SimpleNamespace(read=lambda: nullcontext(None))),
                            proven=proven, run=run)
 

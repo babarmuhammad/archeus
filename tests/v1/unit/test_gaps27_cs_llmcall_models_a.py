@@ -313,8 +313,8 @@ def test_corrupt_cache_is_moved_aside_not_overwritten_in_place(guard):
     guard.cache.write_bytes(b'{"models": [ truncated')
     out = m.fetch(refresh=True)
     assert out['models'] == [] and 'not logged in' in out['error']
-    assert not guard.cache.exists()
-    moved = [p for p in guard.cache.parent.iterdir() if '.corrupt-' in p.name]
+    assert json.loads(guard.cache.read_bytes())['models'] == []     # the failure note, a fresh file
+    moved =[p for p in guard.cache.parent.iterdir() if '.corrupt-' in p.name]
     assert len(moved) == 1 and moved[0].read_bytes() == b'{"models": [ truncated'
 
 

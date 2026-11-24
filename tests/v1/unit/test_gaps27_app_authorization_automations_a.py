@@ -107,8 +107,11 @@ def _patch_rows(monkeypatch, store):
     def where(conn, cls, **eq):
         return [r for r in store if type(r.entity) is cls
                 and all(getattr(r.entity, k) == v for k, v in eq.items())]
+    def listed(conn, cls, *, after_rowid=None, **eq):
+        return where(conn, cls, **eq)
     monkeypatch.setattr(rows, 'get', get)
     monkeypatch.setattr(rows, 'where', where)
+    monkeypatch.setattr(rows, 'listed', listed)
 
 
 def _no_stop(monkeypatch, tmp_path):
