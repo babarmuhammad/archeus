@@ -71,3 +71,23 @@ def test_claim_spawn_keeps_a_fresh_claim_whose_pid_is_the_genuine_claimant():
     d = _daemon()
     _write_claim(d, started=time.time(), ctime=proc.process_create_time(os.getpid()))
     assert d.claim_spawn(PORT) is False
+
+
+def test_r53_stop_clears_a_claim_with_no_creation_time_older_than_a_day():
+    d = _daemon()
+    _write_claim(d, started=0, ctime=None)
+    assert d.stop() == (True, 'no mine recorded')
+    assert not os.path.exists(d.lock_path())
+
+
+def test_r53_claim_spawn_takes_over_a_claim_with_no_creation_time_older_than_a_day():
+    d = _daemon()
+    _write_claim(d, started=0, ctime=None)
+    assert d.claim_spawn(PORT) is True
+
+
+def test_r53_stop_keeps_a_young_claim_with_no_creation_time():
+    d = _daemon()
+    _write_claim(d, started=time.time(), ctime=None)
+    assert d.stop() == (False, 'mine is still starting')
+    assert os.path.exists(d.lock_path())

@@ -80,3 +80,18 @@ def test_f5_a_corrupt_notes_blob_still_gathers_the_meeting_name(tmp_path, monkey
     out = []
     assemble._meetings(None, WS, None, out)
     assert [c['text'] for c in out] == ['Sync\n']
+
+
+def test_r53_a_corrupt_notes_blob_runs_the_decisions_pass_name_only_and_logs_once(
+        db, actor, monkeypatch, tmp_path, caplog):
+    # owner answer 399: a permanently corrupt blob is name-only, one log line, cursor moves on
+    sha = store.put(b'Decide the fix', home=str(tmp_path))
+    with open(store.path_for(sha, home=str(tmp_path)), 'wb') as f:
+        f.write(b'tampered')
+    monkeypatch.setattr(notes, 'artifacts', type('A', (), {
+        'get': staticmethod(lambda s: store.get(s, home=str(tmp_path)))}))
+    mid = _meeting_with_notes(db, actor, sha)
+    p = passes.Passes(db, actor=actor, calls=_Calls())
+    with caplog.at_level('WARNING', logger='archeus.core'), pytest.raises(_Reached):
+        p.decisions(mid)
+    assert len([r for r in caplog.records if mid in r.getMessage()]) == 1
