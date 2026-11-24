@@ -55,6 +55,12 @@ FROZEN_ALL = ('*',)
 STORED = contextvars.ContextVar('stored_row', default=False)
 #: Autonomy profiles, loosest last (p9-design-gate §5, D5)
 AUTONOMY_PROFILES = ('careful', 'standard', 'autonomous')
+#: the value kinds `Entity._TYPED` names (owner Q106)
+_KIND_OK = {'str': lambda v: isinstance(v, str),
+            'int': lambda v: isinstance(v, int) and not isinstance(v, bool),
+            'bool': lambda v: isinstance(v, bool),
+            'dict': lambda v: isinstance(v, dict),
+            'list': lambda v: isinstance(v, (list, tuple))}
 
 
 class Entity:
@@ -74,6 +80,8 @@ class Entity:
               `fields` refuse them (FROZEN_ALL: every field but the state)
     _MACHINES {machine: field} for a second lifecycle held on the row (P13 D22,
               Task.integration_state): None until started, moved only by its edges
+    _TYPED    {field: str|int|bool|dict|list} security-bearing fields whose type is refused on a
+              new write and on a stored row (refuse_wrong_types); None passes when the default is None
     None passes every check when it is the field's default (optional field).
     """
     _ID: ClassVar = None
@@ -88,6 +96,7 @@ class Entity:
     _MIN1: ClassVar = ()
     _FROZEN: ClassVar = ()
     _MACHINES: ClassVar = {}
+    _TYPED: ClassVar = {}
 
     @classmethod
     def machine_field(cls, machine=None):
@@ -122,6 +131,9 @@ class Entity:
                     self._set(f.name, Action(**v))
                 except TypeError:
                     raise ValueError('%s.%s is not an Action: %r' % (name, f.name, v)) from None
+
+        if not STORED.get():
+            type(self).refuse_wrong_types({f: getattr(self, f) for f in self._TYPED})
 
         def bad(field, why):
             raise ValueError('%s.%s %s: %r' % (name, field, why, getattr(self, field)))
@@ -179,6 +191,17 @@ class Entity:
                 bad(field, 'must be an integer >= %d' % low)
         self._check()
 
+    @classmethod
+    def refuse_wrong_types(cls, values):
+        """ValueError for a `_TYPED` field given a value of the wrong kind."""
+        defaults = {f.name: f.default for f in fields(cls)}
+        for field, value in values.items():
+            kind = cls._TYPED.get(field)
+            if kind is None or (value is None and defaults.get(field) is None):
+                continue
+            if not _KIND_OK[kind](value):
+                raise ValueError('%s.%s is a %s: %r' % (cls.__name__, field, kind, value))
+
     def _check(self):
         """Per-entity invariants beyond the declarative ones."""
 
@@ -207,6 +230,7 @@ def entity(cls):
 def rebuilt(stored, **changes):
     """dataclasses.replace of a stored entity. A _WRITE_CAP field the change does not
     name keeps its stored length (owner Q148), so an old row stays updatable."""
+    type(stored).refuse_wrong_types(changes)
     if set(changes) & set(type(stored)._WRITE_CAP):
         return dataclasses.replace(stored, **changes)
     token = STORED.set(True)
@@ -912,6 +936,7 @@ class Plan(Entity):
              'route_decision_id': 'route_decision', 'context_package_id': 'context_package',
              'edited_by': 'principal'}
     _CHOICES = {'estimated_cost': COST_BANDS}
+    _TYPED = {'summary': 'str', 'rollback': 'str'}
     _MIN1 = ('plan_version',)
     _FROZEN = FROZEN_ALL
     id: str
@@ -1092,6 +1117,9 @@ class Execution(Entity):
                 'stop_reason': STOP_REASONS, 'failure': FAILURES,
                 'served_level': PROVENANCE_LEVELS}
     _NONNEG = ('process_seq', 'hook_seq', 'stream_offset')
+    _TYPED = {'charged': 'bool', 'pid': 'int', 'exit_code': 'int', 'hook_token_hash': 'str',
+              'broker_token_hash': 'str', 'plan_digest': 'str', 'started_at': 'str',
+              'ended_at': 'str'}
     id: str
     task_id: str
     mission_id: str
@@ -1862,6 +1890,7 @@ class PolicyRule(Entity):
                 'decision': DECISIONS, 'outside': ('ASK', 'DENY'), 'source': RULE_SOURCES}
     _REFS = {'supersedes_rule_id': 'policy_rule'}
     _MIN1 = ('revision',)
+    _TYPED = {'locked': 'bool', 'note': 'str', 'scope_ref': 'str', 'retired_at': 'str'}
     _FROZEN = ('scope_level', 'action_class', 'decision', 'scope_ref', 'locked', 'match',
                'boundary', 'outside', 'expires_at', 'source', 'note', 'revision',
                'supersedes_rule_id')
@@ -1968,6 +1997,8 @@ class Approval(Entity):
              'decided_policy_decision_id': 'policy_decision'}
     _CHOICES = {'kind': APPROVAL_KINDS,
                 'decision': ('approve', 'reject', 'request_changes')}
+    _TYPED = {'step_up': 'bool', 'plan_version': 'int', 'policy_version': 'str',
+              'expires_at': 'str', 'presented': 'dict'}
     _FROZEN = ('kind', 'subject', 'action_hash', 'requested_by', 'step_up', 'mission_id',
                'plan_id', 'plan_version', 'plan_digest', 'task_id', 'execution_id',
                'presented', 'items', 'expires_at', 'policy_decision_id', 'policy_version')

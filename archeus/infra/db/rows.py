@@ -117,6 +117,7 @@ def decode(cls, record):
             isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p)):
         log.warning('execution row %s has a non-finite pressure, read as unknown', record['id'])
         data['pressure'] = None
+    cls.refuse_wrong_types({k: data[k] for k in cls._TYPED if k in data})
     token = entities.STORED.set(True)
     try:
         entity = cls.from_dict(data)
