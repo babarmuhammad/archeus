@@ -804,3 +804,15 @@ def test_screens_survive_odd_terminal_widths(width):
         doc = render(app, fn, width=width)
         assert doc.lines
         assert all(isinstance(ln['text'], str) for ln in doc.lines)
+
+
+def test_approval_card_step_up_with_no_known_capability_denies_the_approve():
+    # default-deny: a missing or unknown step_up capability is not a PIN, so the
+    # Approve is disabled with the no-PIN reason and no PIN field is offered
+    a = approval_row(kind='action', step_up=True)
+    sync = sync_view()
+    sync['client']['capabilities'] = {}
+    app, core = make_app({endpoints.get_approval('ap1'): a, endpoints.sync(): sync})
+    doc = render(app, SC.approval_card, 'ap1')
+    assert act(doc, 'A')['disabled'] == ('This client has no PIN: it cannot satisfy '
+                                         'a step-up.')
