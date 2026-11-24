@@ -343,6 +343,7 @@ class MxcLaunch:
         self.watchdog = watchdog
         self.seed_stage, self.seed_recheck = seed_stage, seed_recheck
         self.verdict = self.facts = self._quiet_why = None
+        self._quiescent = False
         #: why the owner of the drain stopped it: the drain's own end records it
         self.stop_reason = None
         self.pins = staging.mxc_sdk_pins() if pins is None else dict(pins)
@@ -595,6 +596,7 @@ class MxcLaunch:
                 return self.end_state
             self._ended = True
             self._quiet_why = self.verdict = self.facts = None
+            self._quiescent = False
             fatal = None
             try:
                 self.verdict = mxc_cancel.cancel(
@@ -637,6 +639,7 @@ class MxcLaunch:
         boundary that cannot answer leaves the end unverified, it never proves
         cleanliness."""
         self._quiet_why = None
+        self._quiescent = False
         if self.boundary is None or self.job is None:
             self._quiet_why = 'no boundary Job was held to read'
             raise OSError(self._quiet_why)
@@ -652,6 +655,7 @@ class MxcLaunch:
                 self._quiet_why = 'the Job count failed: %s' % type(err).__name__
                 raise
             if type(n) is int and n == 0:
+                self._quiescent = True
                 return True
             if self._now() >= limit:
                 self._quiet_why = 'the Job answered %r, not zero members' % (n,)
@@ -670,11 +674,12 @@ class MxcLaunch:
         receives the returned ownership, never the planned grants. An empty Job is not
         disposal verified: with no reader, or any answer but True or a list of what is
         still owned, this end is not clean. Past `deadline` the reader is not called
-        (the read is incomplete); a reader that takes `deadline` gets it."""
+        (the read is incomplete); a reader that takes `deadline` gets it. Disposal runs
+        only once _wait_step proved the Job quiescent; the reader runs either way."""
         if self.ledger is None:
             return None
         owner = self._owner()
-        if self.disposal is not None:
+        if self.disposal is not None and self._quiescent:
             self.disposal(owner)
         if self.resource_reader is None:
             return None
