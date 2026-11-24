@@ -98,6 +98,14 @@ def test_the_enumeration_still_finds_the_dispatch(monkeypatch):
     assert {'workspace status', 'recall', 'review', '--help', '--loop-run'} <= found, found
 
 
+def test_main_verbs_are_exactly_the_non_flag_commands_the_walk_finds():
+    """cli.MAIN_VERBS is what dispatch lets through to main.run. If run() gains or
+    loses a verb without the list changing, an unknown-verb error or a silent
+    fall-through would follow, so the two must stay equal."""
+    walked = {c.split()[0] for c in _dispatched() if not c.startswith('-')}
+    assert set(cli_mod.MAIN_VERBS) == walked, (cli_mod.MAIN_VERBS, walked)
+
+
 def test_version_prints_a_version(monkeypatch, capsys):
     out = _run(monkeypatch, capsys, ['--version'])
     assert out.strip(), 'no version printed'
