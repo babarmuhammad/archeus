@@ -346,3 +346,27 @@ def test_a_refusal_in_get_is_said_in_cores_own_words_and_is_none(monkeypatch, ca
     assert main._get({'port': 9}, 'POST', '/v1/anything', {}) is None
     err = capsys.readouterr().err
     assert 'The policy denies it: locked' in err         # explain()'s words for this code
+
+
+def test_an_unreadable_local_token_with_core_up_is_reported_as_a_stop_not_sent(monkeypatch,
+                                                                               capsys):
+    """Triage F5 (r53): Core is up but read_local_token returns None, so the stop is
+    never posted to Core. The command must say the stop was NOT sent (naming the
+    token), still run the local kill, and exit 2. The 'without Core' and 'disarmed'
+    wording is for a Core that is really down, never for this case."""
+    from archeus.cli.tui import client
+    from archeus.infra import discovery
+    from archeus.node.local import LocalNode
+
+    sent, killed = [], []
+    monkeypatch.setattr(main, '_core_or_say', lambda: {'port': 9})
+    monkeypatch.setattr(discovery, 'read_local_token', lambda: None)
+    monkeypatch.setattr(client.Core, 'post', lambda self, path, body: sent.append(path))
+    monkeypatch.setattr(LocalNode, 'estop_without_core',
+                        staticmethod(lambda: (killed.append(1) or (['p1'], None))))
+    assert main.estop() == 2
+    cap = capsys.readouterr()
+    assert sent == [] and killed == [1]
+    assert 'NOT sent to Core' in cap.err and 'token' in cap.err
+    assert 'without Core' not in cap.out + cap.err
+    assert 'disarmed' not in cap.out + cap.err
