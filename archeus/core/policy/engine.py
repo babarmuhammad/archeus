@@ -74,7 +74,7 @@ def _one(action, cls, ctx):
     chain, now = ctx.get('chain') or {}, ctx.get('now')
     applicable = [
         r for r in candidate_rules(ctx)
-        if r['action_class'] == cls and _on_chain(r, chain) and R.matches(r, action)
+        if r['action_class'] == cls and _on_chain(r, chain) and R.matches(r, action, ctx.get('workdir'))
         # no clock: an expiring ALLOW cannot be shown live, so it is dropped, not granted
         and not (r.get('expires_at') and (r['expires_at'] <= now if now
                                           else r['decision'] == 'ALLOW'))]

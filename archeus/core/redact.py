@@ -125,22 +125,30 @@ def _scoped(m):
     return _mask(m)
 
 
+_DASHES = frozenset('‐‑‒–—―−')
+
+
 def _folded(text):
-    """(the NFKC copy of *text*, the index in *text* of the character each copy character
-    came from), or None when NFKC changes nothing: a full-width equals sign is then matched as `=`."""
-    if text.isascii() or unicodedata.normalize('NFKC', text) == text:
+    """(the NFKC copy of *text* with dash look-alikes as '-', the index in *text* of the
+    character each copy character came from), or None when the copy would equal *text*: a
+    full-width equals sign is then matched as `=`, an en dash as `-`."""
+    if text.isascii():
         return None
-    parts = [unicodedata.normalize('NFKC', c) for c in text]
+    parts = ['-' if c in _DASHES else unicodedata.normalize('NFKC', c) for c in text]
+    if ''.join(parts) == text:
+        return None
     return ''.join(parts), [i for i, p in enumerate(parts) for _ in p]
 
 
-def _splice(text, norm, at):
-    """SECRET over *norm*, the folded copy of *text*. Each match is written from the original
+def _splice(text, norm, at, rx=SECRET):
+    """*rx* over *norm*, the folded copy of *text*. Each match is written from the original
     characters it covers, its kept name too, and the rest of *text* stays as it was."""
     def orig(i):
         return at[i] if i < len(at) else len(text)
     out, last = [], 0
-    for m in SECRET.finditer(norm):
+    for m in rx.finditer(norm):
+        if rx is _SCOPED and m.start() and _WORD.match(norm, m.start() - 1):
+            continue
         g = m.lastgroup
         if g is not None and g[0] == 'v':
             kept = m.start(g)
@@ -155,12 +163,22 @@ def _splice(text, norm, at):
     return ''.join(out)
 
 
+def _scoped_pass(text):
+    # every scoped rule needs one of these, and a scan per string is a fifth of the time per MB;
+    # the gate reads the folded copy, so a full-width or en-dash `-p` still passes it
+    folded = _folded(text)
+    norm = text if folded is None else folded[0]
+    if not any(g in norm for g in (' -p', ' -a', '\t-', 'configure', '-stdin')):
+        return text
+    if folded is None:
+        return _SCOPED.sub(_scoped, text)
+    return _splice(text, *folded, rx=_SCOPED)
+
+
 def redact(text):
     if not isinstance(text, str):
         raise TypeError('redact takes text, not %s' % type(text).__name__)
-    # every scoped rule needs one of these, and a scan per string is a fifth of the time per MB
-    if ' -p' in text or ' -a' in text or '\t-' in text or 'configure' in text or '-stdin' in text:
-        text = _SCOPED.sub(_scoped, text)
+    text = _scoped_pass(text)
     folded = _folded(text)
     if folded is None:
         return SECRET.sub(_mask, text)

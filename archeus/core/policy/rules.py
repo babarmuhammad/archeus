@@ -136,11 +136,14 @@ def _without_streams(p):
                     for s in p.split('/'))
 
 
-def _long_name(p):
-    """*p* with each 8.3 short segment (`ENV~1`) spelt as its long name, or None.
-    Windows only, and only for a path that exists: a short name is a file on
-    disk, so anything else has nothing to expand."""
-    if os.name != 'nt' or not os.path.exists(p):
+def _long_name(p, workdir):
+    """*p* (workspace-relative) with each 8.3 short segment (`ENV~1`) spelt as its long
+    name, or None. Windows only, resolved against the action's workdir, and only for a
+    path that exists: a short name is a file on disk, so anything else has nothing to expand."""
+    if os.name != 'nt' or not workdir:
+        return None
+    p = os.path.join(workdir, p)
+    if not os.path.exists(p):
         return None
     import ctypes
     buf = ctypes.create_unicode_buffer(32768)
@@ -233,7 +236,7 @@ def _values(action, key):
     return None     # cost band: never an action's (a plan's band is judged at the gate)
 
 
-def matches(r, action):
+def matches(r, action, workdir=None):
     """Does rule *r* apply to *action*? A key the action says nothing about
     matches a restrictive rule and never a permissive one (D3). A restrictive rule
     reads its patterns loosely (`*` crosses segments, case folds); a permissive one
@@ -253,7 +256,7 @@ def matches(r, action):
             if loose and key == 'path_glob':
                 # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)
                 # and the long name of an 8.3 short one (`ENV~1` is `.env`)
-                found = [x for x in (_long_name(v) for v in vals) if x]
+                found = [x for x in (_long_name(v, workdir) for v in vals) if x]
                 vals = vals + [_without_streams(v) for v in vals + found]
             wants = (list(wants) + [_without_streams(w) for w in wants]
                      if loose and key == 'path_glob' else wants)
