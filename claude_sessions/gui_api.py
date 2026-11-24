@@ -884,6 +884,25 @@ class BadRequest(ValueError):
     """A request the caller got wrong. 400, never 500."""
 
 
+class Conflict(ValueError):
+    """The request would overwrite something the caller has not confirmed. 409;
+    `body` is the JSON the client reads (it names what already exists)."""
+
+    def __init__(self, body):
+        super().__init__(body['error'])
+        self.body = body
+
+
+def _refuse_skill_overwrite(body, skill_dir):
+    """A skill folder that already holds a SKILL.md is replaced only when the
+    request says overwrite=true, which the client sends after asking the person."""
+    from .skills import skill_md
+    if not body.get('overwrite') and os.path.isfile(skill_md(skill_dir)):
+        raise Conflict({'ok': False, 'exists': True, 'dir': skill_dir,
+                        'error': f"skill already exists at {skill_dir}; send "
+                                 "overwrite=true to replace it"})
+
+
 def _cfgdir_ok(v):
     """A HOME archeus actually knows about — any harness's, not only Claude's.
 
@@ -995,15 +1014,18 @@ def _known_repo(raw):
 
 
 def _skill_source_ok(v):
-    """A skill folder archeus may read or copy: one in a managed tree (a home, or a
-    project's .claude / .agents) or a starter shipped in the package."""
-    from .skills import bundled_templates_dir
+    """A skill folder archeus may read or copy: under the skills directory of an
+    account, or under a known project's own skill folders (owner, round 53: any
+    other source, including a package starter, is refused). Any `.claude` folder
+    elsewhere on the disk is not a source."""
     if not isinstance(v, str) or not v:
         return False
-    if _managed_path_ok(v):
-        return True
-    p = os.path.normcase(os.path.abspath(v))
-    return p.startswith(os.path.normcase(os.path.abspath(bundled_templates_dir())) + os.sep)
+    p = os.path.normcase(os.path.realpath(v))
+    roots = [d for _n, d in _harnesses.skill_roots()]
+    for _mt, actual, _enc, _home in _store.all_projects():
+        roots += _harnesses.project_skill_roots(actual)
+    return any(p == r or p.startswith(r + os.sep)
+               for r in (os.path.normcase(os.path.realpath(d)) for d in roots))
 
 
 #: checked by NAME, wherever they appear. These reach the filesystem; `path` is
@@ -2284,14 +2306,11 @@ def api_skill_remove(q, body):
 
 
 def api_skill_create(q, body):
-    from .skills import write_skill, skill_md, _slug
+    from .skills import write_skill, _slug
     if not isinstance(body['name'], str):
         raise BadRequest('name must be a string')
     skill_dir = os.path.join(_skill_dest(body), _slug(body['name']))
-    # a request cannot ask the user, so an existing skill is refused until the
-    # client has confirmed the overwrite and sends overwrite=true
-    if os.path.isfile(skill_md(skill_dir)) and not body.get('overwrite'):
-        return {'ok': False, 'exists': True, 'dir': skill_dir}
+    _refuse_skill_overwrite(body, skill_dir)
     meta = {'name': _slug(body['name']), 'description': body.get('description', '')}
     if body.get('tools'):
         meta['allowed-tools'] = body['tools']
@@ -3839,12 +3858,16 @@ def api_job_start(q, body):
         from . import skills, memory
         from .claude_md import _pager_confirm
         sk_name = body.get('name', '')
+        if not isinstance(sk_name, str):
+            raise BadRequest('name must be a string')
+        _refuse_skill_overwrite(body, os.path.join(_skill_dest(body), skills._slug(sk_name)))
         role = body.get('description', '') or sk_name
         proj = path or None
         def _skill():
             from .ui import confirm
             slug = skills._slug(sk_name)
             if os.path.isfile(skills.skill_md(os.path.join(_skill_dest(body), slug))) \
+                    and not body.get('overwrite') \
                     and not confirm(f"'{slug}' exists — overwrite?", danger=True):
                 return {'ok': False, 'rejected': True, 'exists': True}
             prompt = skills.build_ai_prompt(sk_name, role, proj)

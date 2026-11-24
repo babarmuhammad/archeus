@@ -553,6 +553,8 @@ function viewKey(){return PAGE_+'/'+(PAGE_==='project'?(CUR?CUR.encoded:'')+'/'+
 async function jobStart(kind,params,o){
   o=o||{};
   const r=await post('/api/job',{kind,...params});
+  // 409 exists: the server replaces a skill only with overwrite=true, sent after the person agrees
+  if(!r.ok&&r.exists&&o.onExists&&await o.onExists())return jobStart(kind,{...params,overwrite:true},o);
   if(!r.ok){toast(r.error||'Could not start','err');return null;}
   const J={jid:r.job,kind,label:o.label||'Working…',status:'running',msgs:[],
     elapsed:0,sub:'',err:'',host:o.host||null,sel:o.sel||'',onDone:o.onDone||null,
@@ -5868,7 +5870,8 @@ async function skAI(){
   const P=projCtx();
   inlineJob('#jban','skill_ai',{path:P?P.path:'',name:v[0],
       description:sc?v[2]:v[1],scope:sc?v[1]:'personal',cfgdir:SKACCT||undefined},
-    {label:'Generating skill',redraw:()=>drawPage('skills')});
+    {label:'Generating skill',redraw:()=>drawPage('skills'),
+     onExists:()=>confirmBox(`Replace the skill ${v[0]}?`,'A skill with this name already exists and its SKILL.md will be overwritten.')});
 }
 
 /* which account's hooks are on screen. '' = the active one. An install still
