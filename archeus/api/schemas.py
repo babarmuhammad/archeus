@@ -641,7 +641,7 @@ TYPES = {
         'id': {'type': 'string'}, 'harness_id': {'type': 'string'}, 'label': {'type': 'string'},
         'auth_kind': {'type': 'string', 'enum': list(entities.AUTH_KINDS)},
         'health': {'type': 'string', 'enum': sorted(states.states('account_health'))},
-        'resource_policy': {'ref': 'ResourcePolicy'},
+        'resource_policy': {'ref': 'ResourcePolicy', 'nullable': True},
         'usage': {'type': 'object', 'nullable': True}, 'version': {'type': 'integer'},
         # ADR-0043 §3, §4 (P21): its consumption and effective policy, as the router reads them
         'policy': {'type': 'object'}, 'ledger': {'ref': 'Ledger'},
