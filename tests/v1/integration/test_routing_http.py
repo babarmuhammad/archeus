@@ -251,3 +251,17 @@ def test_H09_the_status_read_with_a_live_own_call_names_no_home_field(own_core, 
     assert 'account_ref' not in item
     assert not {'home_ref', 'home_key', 'account_ref'} & set(_keys(body))
     assert not any(home in v for v in _strings(body))
+
+
+def test_fyq261_latest_lookup_keeps_the_purpose_filter(core):
+    """`latest=1` must answer for the purpose it was asked for, not for any purpose."""
+    mid = _post(core, '/v1/missions', {'title': 'Latest', 'objective': 'o'}).json()['id']
+    _wait(lambda: core.http('GET', '/v1/missions/%s' % mid).json()['state'] == 'COMPLETED',
+          'mission completed')
+    got = core.http('GET', '/v1/route-decisions?source=%s' % mid).json()['route_decisions']
+    (rd,) = [d for d in got if d['subject']['kind'] == 'task']
+    other = [p for p in entities.RouteDecision._CHOICES['purpose'] if p != rd['purpose']][0]
+    base = '/v1/route-decisions?source=%s&latest=1' % mid
+    assert core.http('GET', base + '&purpose=%s' % other).json()['route_decisions'] == []
+    same = core.http('GET', '/v1/route-decisions?source=%s&purpose=%s' % (mid, rd['purpose'])).json()['route_decisions']
+    assert core.http('GET', base + '&purpose=%s' % rd['purpose']).json()['route_decisions'] == same[-1:]

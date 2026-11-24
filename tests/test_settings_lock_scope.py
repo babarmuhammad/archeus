@@ -46,3 +46,12 @@ def test_automode_set_environment_waits_for_the_settings_lock(tmp_path):
 def test_statusline_install_waits_for_the_settings_lock(tmp_path):
     assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: statusline.install(str(tmp_path)))
+
+
+def test_hook_label_rekey_waits_for_the_settings_lock(monkeypatch):
+    from claude_sessions import hooks
+    monkeypatch.setattr(config, 'load_settings', lambda: {'hook_labels': {}})
+    monkeypatch.setattr(config, 'save_settings', lambda s: True)
+    monkeypatch.setattr(hooks, 'label_of', lambda event, cmds: {'name': 'x'})
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
+                                  lambda: hooks.rekey_label('Stop', ['/a.js'], ['/b.js']))

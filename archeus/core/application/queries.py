@@ -305,10 +305,12 @@ def route_decisions(conn, source_id=None, purpose=None, *, homes=None):
     return [_public_decision(view(r), homes) for r in got]
 
 
-def latest_route_decision(conn, source_id, *, homes=None):
-    """The newest route decision about *source_id*, or None. A "latest" lookup reads
-    strictly: an unreadable decision raises rather than an older one standing in for it."""
-    for rec in conn.execute('SELECT * FROM route_decisions ORDER BY rowid DESC'):
+def latest_route_decision(conn, source_id, *, purpose=None, homes=None):
+    """The newest route decision about *source_id* (of *purpose* when given), or None.
+    A "latest" lookup reads strictly: an unreadable decision raises rather than an
+    older one standing in for it."""
+    where, params = ('WHERE purpose = ? ', (purpose,)) if purpose is not None else ('', ())
+    for rec in conn.execute('SELECT * FROM route_decisions %sORDER BY rowid DESC' % where, params):
         r = rows.decode(entities.RouteDecision, rec)
         if source_id in (r.entity.subject.id, r.entity.source and r.entity.source.id):
             return _public_decision(view(r), _homes(conn, homes))

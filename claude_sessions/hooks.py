@@ -903,6 +903,7 @@ def set_label(event, cmds, name=None, cat=None):
     return _c.save_settings(s)
 
 
+@_c.edits_settings
 def rekey_label(event, old_cmds, new_cmds):
     """Follow a hook whose command was rewritten.
 
