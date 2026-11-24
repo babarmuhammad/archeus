@@ -458,6 +458,8 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
     import time as _t
 
     def _one(mid, per):
+        # a request may not outlive the budget: a hung endpoint would block the batch
+        per = max(1, min(per, budget - (_t.time() - t0)))
         ok, served, msg = test_live(base_url, mid, api_key, timeout=per)
         return {'id': mid, 'ok': bool(ok), 'served': served or '',
                 'detail': msg or '',
