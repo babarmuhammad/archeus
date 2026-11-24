@@ -123,10 +123,14 @@ def test_the_trace_lists_the_lessons_learned_from_the_mission_as_they_stand_now(
     mine, other = _mission(db, actor, 'mine'), _mission(db, actor, 'other')
 
     def relation(**kw):
-        r = entities.Relation(**dict(
-            id=ids.new_id('relation'), src_kind='knowledge_item',
-            src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
-            dst_id=mine) | kw)
+        token = entities.STORED.set(True)       # a decoy may be a mixed-kind row stored earlier
+        try:
+            r = entities.Relation(**dict(
+                id=ids.new_id('relation'), src_kind='knowledge_item',
+                src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
+                dst_id=mine) | kw)
+        finally:
+            entities.STORED.reset(token)
         _tx(db, lambda tx: tx.insert(r, actor=actor))
         return r.src_id
 
@@ -158,10 +162,17 @@ def test_trace_lessons_are_capped_after_excluding_expired_and_foreign_relations(
         for extra in ({'dst_id': other}, {'valid_until': '2026-01-01T00:00:00Z'},
                       {'dst_kind': 'project'}, {'rel': 'relates_to'}, {'src_kind': 'meeting'},
                       {'src_id': kept[0]}):
-            tx.insert(entities.Relation(**dict(
-                id=ids.new_id('relation'), src_kind='knowledge_item',
-                src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
-                dst_id=mine) | extra), actor=actor)
+            # the decoys are rows as stored before the mixed-kind refusal (the 'project' one
+            # names a mission id): they are not migrated, so they are seeded as stored
+            token = entities.STORED.set(True)
+            try:
+                row = entities.Relation(**dict(
+                    id=ids.new_id('relation'), src_kind='knowledge_item',
+                    src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
+                    dst_id=mine) | extra)
+            finally:
+                entities.STORED.reset(token)
+            tx.insert(row, actor=actor)
 
     _tx(db, seed)
     with db.read() as conn:

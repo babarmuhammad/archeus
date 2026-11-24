@@ -44,9 +44,14 @@ def _seed_relations(db, who, rows):
     def run(tx, **_):
         for src_kind, src_id, rel, dst_kind, dst_id, body in rows:
             rid = ids.new_id('relation')
-            tx.insert(entities.Relation(id=rid, src_kind=src_kind, src_id=src_id,
-                                        rel=rel, dst_kind=dst_kind, dst_id=dst_id),
-                      actor=who)
+            # seeded as stored rows: some wrong-end rows here are the pre-refusal shape
+            token = entities.STORED.set(True)
+            try:
+                row = entities.Relation(id=rid, src_kind=src_kind, src_id=src_id,
+                                        rel=rel, dst_kind=dst_kind, dst_id=dst_id)
+            finally:
+                entities.STORED.reset(token)
+            tx.insert(row, actor=who)
             tx.execute('UPDATE relations SET body = ? WHERE id = ?', (body, rid))
         tx.append(_witness(who))
     db.writer.execute(run, {})
