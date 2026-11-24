@@ -375,11 +375,18 @@ def _presented(tx, kind, mission, plan, task, items, why, step_up):
 def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, task=None,
             execution_id=None):
     """The live approval of identity *h*, or a new PENDING one (§19: the
-    same thing asked twice finds the same row)."""
+    same thing asked twice finds the same row). The action hash covers neither
+    step-up nor the policy version (D7), so a live row asked under an older policy
+    is superseded here, not returned: a step-up now needed, or a moved version."""
+    step_up = any(i.get('step_up') for i in items)
     got = live_approval(tx.conn, h)
+    if got is not None and (got.entity.policy_version != ctx.get('policy_version')
+                            or (step_up and not got.entity.step_up)):
+        lifecycle.fire(tx, entities.Approval, got.entity.id, 'plan_replaced', actor=actor,
+                       reason='asked again under the current policy (step-up or version changed)')
+        got = None
     if got is not None:
         return got.entity, False
-    step_up = any(i.get('step_up') for i in items)
     a = entities.Approval(
         id=ids.new_id('approval'), kind=kind,
         subject=Ref({'action': 'execution', 'start': 'mission'}.get(kind, kind),
