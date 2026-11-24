@@ -54,3 +54,12 @@ def test_hook_label_rename_waits_for_the_settings_lock(monkeypatch):
     monkeypatch.setattr(config, 'save_settings', lambda s: saved.append(s) or True)
     assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: hooks.set_label('Stop', ['/opt/x/run.js'], name='rename'))
+
+
+def test_hook_label_rekey_waits_for_the_settings_lock(monkeypatch):
+    from claude_sessions import hooks
+    monkeypatch.setattr(config, 'load_settings', lambda: {'hook_labels': {}})
+    monkeypatch.setattr(config, 'save_settings', lambda s: True)
+    monkeypatch.setattr(hooks, 'label_of', lambda event, cmds: {'name': 'x'})
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
+                                  lambda: hooks.rekey_label('Stop', ['/a.js'], ['/b.js']))
