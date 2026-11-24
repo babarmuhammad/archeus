@@ -177,9 +177,6 @@ def test_resume_prompt_is_one_argv_element(tmp_path):
     assert args[1:3] == ['resume', 'sid-1']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'codex.py:325-326 appends the prompt with no -- terminator, so a resume '
-    'prompt beginning with a dash is read by codex as a flag'))
 def test_resume_prompt_follows_a_terminator(tmp_path):
     prompt = '--dangerously-bypass-approvals-and-sandbox'
     args = _launch('resume:sid-1', prompt=prompt)
@@ -190,13 +187,10 @@ def test_resume_prompt_follows_a_terminator(tmp_path):
 def test_fork_prompt_that_looks_like_a_model_flag_is_data(tmp_path):
     args = _launch('fork:sid-2', prompt='-m evil')
 
-    assert args == ['codex', 'fork', 'sid-2', '-m evil'], args
+    assert args == ['codex', 'fork', 'sid-2', '--', '-m evil'], args
     assert '-m' not in args
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'codex.py:325-326 appends the prompt with no -- terminator, so a fork '
-    'prompt beginning with a dash is read by codex as a flag'))
 def test_fork_prompt_follows_a_terminator(tmp_path):
     args = _launch('fork:sid-2', prompt='-m evil')
 

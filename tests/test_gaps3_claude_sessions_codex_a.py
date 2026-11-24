@@ -158,10 +158,6 @@ def test_an_unknown_permission_never_reaches_the_approval_flag():
 
 # ── 3 · the prompt is the prompt, never a flag ──────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="source defect: launch_argv appends opts['prompt'] "
-                                       "as a bare trailing argument with no '--' option "
-                                       "terminator (claude_sessions/codex.py:319-320), so a "
-                                       "prompt beginning with '-' reaches codex as a flag")
 def test_an_option_like_prompt_cannot_take_the_slot_of_a_flag():
     argv = codex.launch_argv('codex.exe', 'new', {'prompt': 'do a thing'}, '')
     assert argv[-1] == 'do a thing' and argv.count('do a thing') == 1
