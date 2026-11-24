@@ -94,8 +94,6 @@ def test_a_zero_subauthority_integrity_sid_has_no_integrity_level(monkeypatch):
     assert iso.WindowsBoundary()._token_integrity(None) is None
 
 
-@pytest.mark.xfail(strict=True, reason='F6: _settle gates A4 on switches.a4 and calls '
-                   'a4_eligibility while A4_ENFORCED is False, which a4_enforced() forbids')
 def test_a4_is_not_asked_on_the_dispatch_path_while_it_is_not_enforced(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location(
         'gaps5_helpers', os.path.join(os.path.dirname(__file__), 'test_gaps5_node_isolation_a.py'))

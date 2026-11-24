@@ -1,6 +1,7 @@
 import json
 import os
 import zlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -317,6 +318,8 @@ class TestAnAdmittedAttemptIsAdmittedOnce:
 class TestTheProductionGateSkipsTheVerifier:
     def test_an_open_a4_gate_refuses_an_execution_and_never_asks_about_an_attempt(
             self, tmp_path, monkeypatch):
+        # the gate is enforced: A4_ENFORCED is the switch that makes the owner's switch count
+        monkeypatch.setattr(iso, 'A4_ENFORCED', True)
         switches = Pv20Switches(*[True] * 10)
         a, b, _req, node = authority(tmp_path, switches=switches)
         asked = []
@@ -350,6 +353,20 @@ class TestTheProductionGateSkipsTheVerifier:
         assert a.held_job(eid) is None and a.held_job(key) == {'job': key}
         assert _noted(node, 'isolation_failed') == [('isolation_failed', 'a4_unmet')]
         assert _ledger_ops() == []
+
+
+class TestTheSwitchAloneDoesNotEnforceA4:
+    def test_an_open_switch_without_enforcement_refuses_nothing(self, tmp_path):
+        a, _b, _req, _node = authority(tmp_path, switches=Pv20Switches(*[True] * 10))
+        # A4_ENFORCED is False: the owner switch is ignored, so the adapter check and the
+        # authorization refusal of the enforced path do not run
+        assert a.requested(new_execution_id(), SimpleNamespace(id='codex')) is False
+
+    def test_the_same_switch_refuses_once_a4_is_enforced(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(iso, 'A4_ENFORCED', True)
+        a, _b, _req, _node = authority(tmp_path, switches=Pv20Switches(*[True] * 10))
+        with pytest.raises(iso.IsolationUnavailable, match='unsupported_harness'):
+            a.requested(new_execution_id(), SimpleNamespace(id='codex'))
 
 
 class TestOwnershipOutOfNothing:

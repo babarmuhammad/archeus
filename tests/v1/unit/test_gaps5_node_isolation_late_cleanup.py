@@ -905,6 +905,7 @@ def test_a_verifier_never_asks_a4_yet_never_skips_the_invariant(tmp_path, monkey
     execution request; it never points a `kind == 'verify'` request at an A4-enforcing
     authority, never counts the `a4_eligibility` calls, and never asks whether a verify
     request that fails the invariant is still failed for its condition."""
+    monkeypatch.setattr(iso, 'A4_ENFORCED', True)     # the A4 gate only counts once enforced
     rig = Rig(tmp_path, monkeypatch, executions=2, switches=ALL_OPEN)
     a, b, s = rig.a, rig.b, rig.spies
     first_key = _verify_key()
