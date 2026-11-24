@@ -760,11 +760,12 @@ def test_the_worker_resolves_its_after_steps_before_the_install():
 def test_main_dispatches_the_worker_before_importing_the_package(monkeypatch):
     """The whole point of putting --self-update in __main__ is that pip is about
     to replace every file in this package, so the worker must not be holding a
-    lazy import of one. Guarding the source keeps that true."""
+    lazy import of one. Guarding the source keeps that true. The dispatch lives
+    in cli.dispatch, which __main__ now calls."""
     src = io.open(os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), 'claude_sessions', '__main__.py'),
+        os.path.abspath(__file__))), 'claude_sessions', 'cli.py'),
         encoding='utf-8').read()
-    assert src.index('--self-update') < src.index('from .main import run')
+    assert src.index("argv[1] == '--self-update'") < src.index('from .main import run as _run')
 
 
 # ── the screen ───────────────────────────────────────────────
