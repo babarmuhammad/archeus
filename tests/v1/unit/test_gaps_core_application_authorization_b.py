@@ -375,8 +375,9 @@ def test_an_approval_corrupted_to_drop_its_step_up_never_covers(rig):
     tamper(rig.db, 'approvals', a.id, step_up=False)     # the record no longer says step-up
     out = rig.do(rig.authz.evaluate_action, execution_id=eid, action=DEPLOY)
     assert out['decision'] == 'ASK'                      # not covered: asked again...
-    assert out['approval_id'] == a.id                    # ...for the very same identity
-    assert rig.one(entities.Approval, id=a.id).state == 'APPROVED'   # never consumed
+    assert out['approval_id'] != a.id                    # ...as a fresh row (owner Q98)
+    assert rig.one(entities.Approval, id=a.id).state == 'SUPERSEDED'  # never consumed
+    assert rig.one(entities.Approval, id=out['approval_id']).state == 'PENDING'
     assert not [e for e in rig.events('approval.state_changed')
                 if e['subject']['id'] == a.id and e['payload']['to'] == 'CONSUMED']
     assert not [d for d in rig.all(entities.PolicyDecision)

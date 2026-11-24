@@ -2,7 +2,7 @@
 (PENDING or APPROVED) of the same hash unchanged, even when it was asked under an older
 policy. The probe asks once, then asks again after the policy changed: a step-up is now
 needed, or the policy version moved. The old row must end SUPERSEDED (plan_replaced) and
-a fresh row must be asked. Strict xfail: fails under --runxfail for the reason in its marker.
+a fresh row must be asked.
 """
 
 import pytest
@@ -25,12 +25,8 @@ def _judged_with(monkeypatch, *, step_up, version):
 
 
 @pytest.mark.parametrize('step_up, version', [(True, 'pv-after'), (False, 'pv-after')])
-@pytest.mark.xfail(strict=True, reason='authorization.request returns a live approval asked '
-                   'under an older policy unchanged (request ~367-374): the old row stays '
-                   'PENDING and no fresh row is asked, although step_up or policy_version '
-                   'differs from the current ask')
 def test_a_live_approval_asked_under_an_older_policy_is_superseded(
-        world, db, monkeypatch, step_up, version):
+        world, db, monkeypatch, step_up, version):  # noqa: F811
     w = world
     first = db.writer.execute(_ask, {'actor': w.actor, 'kind': 'task', 'w': w})
     assert first['new'] is True
