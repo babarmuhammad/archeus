@@ -417,8 +417,11 @@ def test_I_A09_a_task_approval_covers_its_task_only(r):
     _dispatchable(r, mid)
     # the policy turns: install is now asked at a narrower level than the plan saw
     r.rule('MISSION', 'install', 'ASK', scope_ref=mid, locked=True, note='re-ask')
-    r.run_task(mid)                         # t1 is covered: its item was presented
-    assert r.m(mid).state == 'EXECUTING'
+    # owner 98: the plan grant was asked under the older policy version, so it is no longer
+    # usable and t1 is asked again (it used to be covered by the stale plan approval)
+    out = r.run_task(mid)
+    assert out['authorization']['outcome'] == 'asked'
+    assert r.m(mid).state == 'BLOCKED'
 
 
 def test_I_A10_a_stale_plan_is_never_approved_but_can_be_refused(r):
@@ -496,7 +499,7 @@ def test_I_A12_the_same_identity_asked_twice_is_one_approval(r):
         m = lifecycle.load(tx, entities.Mission, mid).entity
         p = lifecycle.load(tx, entities.Plan, a.plan_id).entity
         got, new = authorization.request(
-            tx, actor=actor, kind='plan', mission=m, plan=p, items=[], h=a.action_hash,
+            tx, actor=actor, kind='plan', mission=m, plan=p, items=[{'step_up': a.step_up}], h=a.action_hash,
             decision_id=a.policy_decision_id, why=[], ctx={'policy_version': a.policy_version})
         return {'id': got.id, 'new': new}
     assert r.do(again) == {'id': a.id, 'new': False}

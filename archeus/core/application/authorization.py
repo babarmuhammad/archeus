@@ -377,11 +377,11 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
     """The live approval of identity *h*, or a new PENDING one (§19: the
     same thing asked twice finds the same row). The action hash covers neither
     step-up nor the policy version (D7), so a live row asked under an older policy
-    is superseded here, not returned: a step-up now needed, or a moved version."""
+    is superseded here, not returned: a step-up that differs, or a moved version."""
     step_up = any(i.get('step_up') for i in items)
     got = live_approval(tx.conn, h)
     if got is not None and (got.entity.policy_version != ctx.get('policy_version')
-                            or (step_up and not got.entity.step_up)):
+                            or got.entity.step_up != step_up):
         lifecycle.fire(tx, entities.Approval, got.entity.id, 'plan_replaced', actor=actor,
                        reason='asked again under the current policy (step-up or version changed)')
         got = None
@@ -511,12 +511,17 @@ def _covers(a, item, step_up):
     return want in [dict(x) for x in a.items] and (a.step_up or not step_up)
 
 
-def _usable(conn, h, now):
+def _usable(conn, h, now, policy_version, step_up=None):
+    """The APPROVED live approval of *h* that may be used now. One asked under another
+    policy version (a NULL one included) or, when *step_up* is given, another step-up is
+    not usable: the caller asks again and `request` supersedes it (owner decision 98)."""
     got = live_approval(conn, h)
     if got is None or got.entity.state != 'APPROVED':
         return None
     a = got.entity
     if a.kind == 'action' and a.expires_at <= now:
+        return None
+    if a.policy_version != policy_version or (step_up is not None and a.step_up != step_up):
         return None
     return a
 
@@ -537,9 +542,14 @@ def check_dispatch(tx, *, actor, policy, missions, mission, plan, task):
                 action=Action(**_action_kwargs(i['action']))), task.key)
     th = task_hash(plan, task)
     whole = intact(tx.conn, plan)
-    plan_ok = whole and plan.state == 'APPROVED'
-    grants = [a for a in (_usable(tx.conn, plan_hash(tx.conn, plan), tx.now) if whole else None,
-                          _usable(tx.conn, th, tx.now) if whole else None) if a is not None]
+    pv = ctx['policy_version']
+    ph = plan_hash(tx.conn, plan) if whole else None
+    plan_row = live_approval(tx.conn, ph) if whole else None
+    plan_grant = _usable(tx.conn, ph, tx.now, pv) if whole else None
+    grants = [a for a in (plan_grant, _usable(tx.conn, th, tx.now, pv) if whole else None)
+              if a is not None]
+    # an auto-approved plan has no approval row; a row that is no longer usable revokes it
+    plan_ok = whole and plan.state == 'APPROVED' and (plan_row is None or plan_grant is not None)
     uncovered = []
     for i in items:
         if i['decision'] == 'ASK':
@@ -955,8 +965,8 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
                    reason='plan v%d is not in force or not intact' % plan.plan_version, **kw)
         return {'decision': 'DENY', 'policy_decision_id': d.id}
     if item['decision'] == 'ASK':
-        a = _usable(tx.conn, h, tx.now)
-        if a is not None and (a.step_up or not item.get('step_up')):
+        a = _usable(tx.conn, h, tx.now, ctx['policy_version'], bool(item.get('step_up')))
+        if a is not None:
             lifecycle.fire(tx, entities.Approval, a.id, 'action_executed', actor=actor,
                            reason='used once by execution %s' % execution_id)
             item['covered_by'] = a.id

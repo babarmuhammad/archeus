@@ -59,11 +59,14 @@ def _setup(tx, *, mission, plan, task, user, rules, approvals, actor):
     for row in (user, mission, plan, task, *rules):
         if row is not None:
             tx.insert(row, actor=actor)
+    pv = authorization.policy_version(authorization.user_rules(tx.conn))
     for a in approvals:
         if a.action_hash == '0' * 64:      # the placeholder gets the real identity
             h = (authorization.plan_hash(tx.conn, plan) if a.kind == 'plan'
                  else authorization.task_hash(plan, task))
             a = replace(a, action_hash=h)
+        if a.policy_version is None:       # asked under the policy in force (owner 98)
+            a = replace(a, policy_version=pv)
         tx.insert(a, actor=actor)
     tx.append(new_event('mission.updated', Ref('mission', mission.id), actor, payload={},
                         workspace=mission.workspace_id))
@@ -310,7 +313,8 @@ def test_only_a_live_unexpired_approval_is_usable(case):
         h = authorization.task_hash(plan, task)
         with db.read() as r:
             live = authorization.live_approval(r, h)
-            usable = authorization._usable(r, h, NOW)
+            usable = authorization._usable(
+                r, h, NOW, authorization.policy_version(authorization.user_rules(r)))
         if case == 'pending':
             assert usable is None                       # live but not APPROVED
             assert live.entity.state == 'PENDING'
