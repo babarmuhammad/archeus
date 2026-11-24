@@ -371,7 +371,8 @@ def test_store_fetch_uses_explicit_switch(candidate):
         local.LocalNode.store_fetch(*args, workdirs=())
 
 
-def test_a4_requires_admission_and_invariant(candidate, tmp_path):
+def test_a4_requires_admission_and_invariant(candidate, tmp_path, monkeypatch):
+    monkeypatch.setattr(isolation, 'A4_ENFORCED', True)     # the A4 gate only counts once enforced
     core = candidate.activate()
     authority = core.pv20.node.isolation
     request = make_satisfying_request(new_execution_id(), str(tmp_path / 'layout'))
@@ -384,7 +385,8 @@ def test_a4_requires_admission_and_invariant(candidate, tmp_path):
     authority.teardown(request.execution_id, reason='test ended')
 
 
-def test_authorization_refusal_has_no_ordinary_fallback(candidate):
+def test_authorization_refusal_has_no_ordinary_fallback(candidate, monkeypatch):
+    monkeypatch.setattr(isolation, 'A4_ENFORCED', True)     # refusal only once enforced
     core = candidate.activate(authorize=lambda eid, adapter: False)
     with pytest.raises(isolation.IsolationUnavailable, match='authorization_refused'):
         core.pv20.node.isolation.requested(new_execution_id(), SimpleNamespace(id='claude_code'))
@@ -428,7 +430,8 @@ def test_concurrent_activation_has_one_winner(candidate):
     assert candidate.events == ['host_started']
 
 
-def test_unsupported_harness_refuses(candidate):
+def test_unsupported_harness_refuses(candidate, monkeypatch):
+    monkeypatch.setattr(isolation, 'A4_ENFORCED', True)     # refusal only once enforced
     core = candidate.activate()
     with pytest.raises(isolation.IsolationUnavailable, match='unsupported_harness'):
         core.pv20.node.isolation.requested(new_execution_id(), SimpleNamespace(id='codex'))

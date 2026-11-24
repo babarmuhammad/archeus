@@ -730,7 +730,7 @@ class Isolation:
         isolated — its resumes reuse its identity (R7). Otherwise it is isolated only
         where Core authorized it, and never for a real harness while production
         dispatch is E's (§3.8, ADR-0053 §3.4)."""
-        enforcing = self.switches is not None and self.switches.a4
+        enforcing = self.switches is not None and self.switches.a4 and a4_enforced()
         if enforcing and getattr(adapter, 'id', None) != 'claude_code':
             raise IsolationUnavailable('unsupported_harness')
         if self.record(execution_id) is not None:
@@ -1016,7 +1016,8 @@ class Isolation:
         if unmet:
             return self._fail(rec, 'condition_unmet:' + ','.join(unmet),
                               '; '.join('%s: %s' % (n, conditions[n][1]) for n in unmet), paths)
-        if self.switches is not None and self.switches.a4 and request.kind != 'verify':
+        if self.switches is not None and self.switches.a4 and a4_enforced() \
+                and request.kind != 'verify':
             ok, unmet = a4_eligibility(
                 harness_id='claude_code' if request.execution_id in self._dispatch else None,
                 isolated_launch=True, job_held=request.execution_id in self._jobs,
