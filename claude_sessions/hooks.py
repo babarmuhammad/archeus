@@ -883,6 +883,7 @@ def label_of(event, cmds):
     return dict(got) if isinstance(got, dict) else {}
 
 
+@_c.edits_settings
 def set_label(event, cmds, name=None, cat=None):
     """Name and/or file one hook. Either field empty clears it; a row with
     nothing left in it is dropped rather than kept as an empty dict."""

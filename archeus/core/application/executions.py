@@ -423,7 +423,7 @@ def record_progress(tx, *, actor, execution_id, offset, events=0, lines=(), usag
     if _usage(usage):          # a report with no usable figure keeps the stored usage
         got['usage'] = _usage(usage)
     if pressure is not None:
-        if isinstance(pressure, bool) or not finite_number(float(pressure)):
+        if not finite_number(pressure):
             raise ValueError('pressure is a finite number, got %r' % (pressure,))
         got['pressure'] = round(float(pressure), 4)
     if context is not None:

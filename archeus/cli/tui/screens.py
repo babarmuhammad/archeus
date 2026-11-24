@@ -909,6 +909,10 @@ def resources_section(app, doc):
             doc.add('  ' + app.st.badge('account_health', x['health']) + '  '
                     + T(app, x['label'], bold=True) + app.st.paint(' · harness ')
                     + T(app, x['harness_id']) + app.st.paint(' · ') + T(app, x['auth_kind']))
+            if rp is None:            # no policy row: Core keeps it out of routing
+                doc.kv([('Policy', T(app, 'none set, so not routed (%s)'
+                                     % x.get('why_not', 'policy_missing')))], indent=4)
+                continue
             doc.kv([('Priority', T(app, str(rp['priority']))),
                     ('Allocation ceiling', T(app, '%s%% (reserve %s%%, own-call reserve %s%%)'
                                              % (rp['allocation_pct'], rp['reserve_pct'],
