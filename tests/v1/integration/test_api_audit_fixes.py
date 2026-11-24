@@ -85,6 +85,19 @@ def test_r7_a_revoke_landing_just_before_the_commit_still_refuses_the_redeem(tc,
     assert len(tc.http('GET', '/v1/devices').json()['devices']) == before
 
 
+@pytest.mark.core(remote_hosts=(TUNNEL,))
+def test_fyq254_a_paired_device_with_its_correct_pin_passes_step_up(tc):
+    """The route hands pin_verdict the device id; the PIN belongs to the principal."""
+    pin = '482913'
+    code = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe', 'control']})
+    r = request(tc.base_url, 'POST', '/v1/devices/pair/redeem',
+                body={'code': code.json()['code'], 'platform': 'android', 'pin': pin})
+    token = r.json()['token']
+    r = request(tc.base_url, 'POST', '/v1/rearm', token=token, headers={'Host': TUNNEL},
+                body=dict(_key(), step_up=pin))
+    assert r.json().get('error') != 'guard_failed', r.body
+
+
 # ── F8: the step-up attempt limit holds against concurrent requests ──
 
 @pytest.mark.core(remote_hosts=(TUNNEL,))
