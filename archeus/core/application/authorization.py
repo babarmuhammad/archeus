@@ -603,6 +603,9 @@ def pin_verdict(conn, actor, proof):
     is queued (Q140): the PBKDF2 per paired device must not run in the writer. False
     when the actor has no paired device, since a proof then has nothing to match."""
     from .commands import pin_matches
+    device = rows.get(conn, entities.Device, actor.id)     # the HTTP route passes its device
+    if device is not None:
+        actor = Ref('principal', device.entity.principal_id)
     paired = _paired_devices(conn, actor)
     return bool(paired) and all(pin_matches(d.pin_hash, proof) for d in paired)
 
