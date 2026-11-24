@@ -30,6 +30,12 @@ def test_a_non_finite_value_is_refused_and_the_old_file_is_kept(tmp_path, bad):
     assert [f.name for f in tmp_path.iterdir()] == ['settings.json']
 
 
+def test_the_refusal_names_the_key_that_holds_the_non_finite_number(tmp_path):
+    with pytest.raises(ValueError, match=r'\$\.hooks\[1\]\.cost'):
+        _c.write_json_atomic(str(tmp_path / 's.json'),
+                             {'hooks': [{'cost': 1.0}, {'cost': float('nan')}]})
+
+
 def test_a_non_finite_number_in_shown_json_is_not_printed_as_a_nan_token(monkeypatch, capsys):
     monkeypatch.setattr(main, '_running', lambda: {'port': 9})
     monkeypatch.setattr(main, '_get', lambda info, method, path, body=None, **kw: {
