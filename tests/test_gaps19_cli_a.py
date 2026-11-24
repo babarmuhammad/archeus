@@ -155,3 +155,36 @@ def test_fallthrough_keeps_gui_flag(monkeypatch):
     monkeypatch.setattr(main_mod, 'run', fake_run)
     cli_mod.run()
     assert seen['argv'] == ['archeus', '--gui']
+
+
+def test_unknown_verb_exits_2_and_names_it(monkeypatch, targets, capsys):
+    """Owner decision 288 (c): a first argument that is neither a flag nor a known
+    verb is an error, not a fall-through into the TUI."""
+    _argv(monkeypatch, 'frobnicate')
+    with pytest.raises(SystemExit) as exc:
+        cli_mod.run()
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert 'frobnicate' in err and '--help' in err
+    assert '\n' not in err.strip()
+    assert targets == []
+
+
+@pytest.mark.parametrize('verb, target', (
+    [(v, 'v1') for v in cli_mod.V1_VERBS]
+    + [('workspace', 'run'), ('recall', 'run'), ('review', 'run'),
+       ('sync-accounts', 'run'), ('statusline', 'statusline'), ('help', 'help')]))
+def test_every_known_verb_reaches_its_target(monkeypatch, targets, verb, target):
+    _argv(monkeypatch, verb, 'x')
+    try:
+        cli_mod.run()
+    except SystemExit:
+        pass
+    assert [name for name, _ in targets] == [target]
+
+
+def test_unknown_flag_still_opens_the_tui(monkeypatch, targets):
+    """Only verbs are checked: an unknown flag keeps today's behaviour."""
+    _argv(monkeypatch, '--bogus')
+    cli_mod.run()
+    assert [name for name, _ in targets] == ['run']

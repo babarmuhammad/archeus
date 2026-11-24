@@ -66,12 +66,20 @@ def test_no_arguments_opens_the_ui(monkeypatch, seen):
     assert calls == [('run', [])]
 
 
-@pytest.mark.parametrize('word', ['', 'frobnicate', 'CORE', 'Help', '--HELP',
-                                  'Statusline', '--Version', 'core ', ' core'])
-def test_unknown_or_miscased_words_fall_through_to_the_ui_with_argv_intact(monkeypatch, seen, word):
+@pytest.mark.parametrize('word', ['', 'frobnicate', 'CORE', 'Help', 'Statusline', 'core ', ' core'])
+def test_unknown_or_miscased_words_are_an_error_exit_2(monkeypatch, seen, word):
+    """Owner decision 288 (c): a non-flag first word that is no known verb exits 2
+    before any UI starts. Matching is case-sensitive, so 'CORE' is unknown."""
     calls, _ = seen
-    invoke(monkeypatch, word, 'x')
-    assert calls == [('run', [word, 'x'])]
+    assert invoke(monkeypatch, word, 'x') == ('exit', 2)
+    assert calls == []
+
+
+@pytest.mark.parametrize('flag', ['--HELP', '--Version'])
+def test_unknown_flags_still_fall_through_to_the_ui_with_argv_intact(monkeypatch, seen, flag):
+    calls, _ = seen
+    invoke(monkeypatch, flag, 'x')
+    assert calls == [('run', [flag, 'x'])]
 
 
 @pytest.mark.parametrize('args', [['recall', '--help'], ['workspace', '--help'],
@@ -119,8 +127,8 @@ def test_surrogate_escaped_argv_passes_through_without_crashing(monkeypatch, see
     raw = 'caf\udce9'
     assert invoke(monkeypatch, 'statusline', raw) == ('exit', 0)
     assert calls == [('statusline', [raw])]
-    assert invoke(monkeypatch, raw) == ('return', None)
-    assert calls[-1] == ('run', [raw])
+    assert invoke(monkeypatch, raw) == ('exit', 2)
+    assert calls == [('statusline', [raw])]
 
 
 @pytest.mark.parametrize('code', [0, 1, 2, 3])

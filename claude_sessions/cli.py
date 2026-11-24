@@ -123,6 +123,11 @@ V1_VERBS = ('core', 'status', 'terms', 'approve', 'pause', 'route', 'estop', 'pa
             'sessions', 'resume', 'handoff', 'verify', 'decide', 'automation', 'devices',
             'tui', 'gui', 'executions', 'doctor', 'wait', 'top', 'memory')
 
+#: The verbs that main.run answers (plus `help` and `statusline`, which dispatch
+#: answers itself). test_cli_help.py walks main.run and keeps this list equal to
+#: what it finds, so a new verb cannot be added to one side only.
+MAIN_VERBS = ('workspace', 'recall', 'sync-accounts', 'review', 'statusline', 'help')
+
 
 def loop_run(argv):
     """`archeus --loop-run <path> [--cfgdir X]`: one headless tick, no TUI. A
@@ -198,5 +203,9 @@ def dispatch(argv):
     if len(argv) >= 2 and argv[1] in ('--version', '-V'):
         print_version()
         return
+    if len(argv) >= 2 and not argv[1].startswith('-') and argv[1] not in MAIN_VERBS:
+        print("archeus: unknown command '%s' (see archeus --help)" % argv[1],
+              file=sys.stderr)
+        raise SystemExit(2)
     from .main import run as _run
     _run()
