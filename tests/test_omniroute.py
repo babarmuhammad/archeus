@@ -501,3 +501,14 @@ def test_context_warning_counts_claude_codes_own_system_prompt():
     assert omniroute.context_warning({'context_tokens': 4096}, 0) == ''
     # a big window swallows the same payload
     assert omniroute.context_warning({'context_tokens': 200000}, 4000) == ''
+
+
+def test_probe_request_timeout_is_clamped_to_remaining_budget(monkeypatch):
+    seen = []
+
+    def fake_live(base, model=None, api_key='', timeout=30):
+        seen.append(timeout)
+        return False, '', 'timed out'
+    monkeypatch.setattr(omniroute, 'test_live', fake_live)
+    omniroute.probe_models('http://x', ['hung'], timeout=600, budget=3, workers=1, skip={})
+    assert seen and all(0 < t <= 3 for t in seen)   # first try and the retry both clamped

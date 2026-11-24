@@ -212,6 +212,7 @@ def current(project_path=None, cfgdir=None):
     return _load(_settings_path(None, cfgdir)).get('outputStyle') or 'default'
 
 
+@_c.edits_settings
 def select(name, project_path=None, cfgdir=None):
     """Write `outputStyle` into the right settings.json, preserving the rest.
 

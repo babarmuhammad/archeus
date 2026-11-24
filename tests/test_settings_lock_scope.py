@@ -63,3 +63,11 @@ def test_hook_label_rekey_waits_for_the_settings_lock(monkeypatch):
     monkeypatch.setattr(hooks, 'label_of', lambda event, cmds: {'name': 'x'})
     assert _writer_waits_for_lock(config.SETTINGS_EDIT,
                                   lambda: hooks.rekey_label('Stop', ['/a.js'], ['/b.js']))
+
+
+def test_outputstyles_select_waits_for_the_settings_lock(tmp_path):
+    from claude_sessions import outputstyles
+    (tmp_path / '.claude').mkdir()
+    (tmp_path / '.claude' / 'settings.json').write_text('{}', encoding='utf-8')
+    assert _writer_waits_for_lock(config.SETTINGS_EDIT,
+                                  lambda: outputstyles.select('Explanatory', str(tmp_path)))
