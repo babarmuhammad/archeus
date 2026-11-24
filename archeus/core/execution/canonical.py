@@ -16,6 +16,7 @@ removal (execution-architecture §2) is the guarantee.
 import fnmatch
 import glob
 import hashlib
+import itertools
 import os
 import posixpath
 import re
@@ -440,13 +441,27 @@ def openable(path):
     return s
 
 
+_GLOB_CAP = 2000
+
+
+def _leaves(pattern):
+    """A glob pattern that can name a place outside its base: rooted, a drive, `~` or a `..` part."""
+    s = pattern.replace('\\', '/')
+    return s.startswith('/') or bool(re.match(r'[A-Za-z]:', s)) or '~' in s or '..' in s.split('/')
+
+
 def _glob_outside(base, pattern, workdir):
     """The matches of a Glob that resolve outside the workspace (a link out of it), as
     workspace_path writes them: absolute, so P9 judges them as outside. The base alone
-    does not show them. ponytail: walks every match, per call; a cap if a big tree shows it."""
+    does not show them. A base or pattern that leaves the workspace raises ValueError
+    (the action is unclassified) instead of globbing the filesystem; the walk stops at
+    _GLOB_CAP matches."""
     if not workdir or not isinstance(pattern, str) or not pattern:
         return ()
-    found = glob.glob(os.path.join(workdir, os.path.expanduser(base), pattern), recursive=True)
+    if _leaves(pattern) or os.path.isabs(workspace_path(base, workdir)):
+        raise ValueError('a glob that leaves the workspace')
+    found = itertools.islice(glob.iglob(os.path.join(workdir, base, pattern), recursive=True),
+                             _GLOB_CAP)
     shown = (workspace_path(m, workdir) for m in found)
     return tuple(p for p in shown if os.path.isabs(p))
 
