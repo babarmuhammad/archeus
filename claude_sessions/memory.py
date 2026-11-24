@@ -638,7 +638,9 @@ def last_call_cost():
     caller on another thread is about to book. The JSON output format carries
     the real figure, which is strictly better than the COST_PER_MTOK estimate
     archeus otherwise has to make about its own calls."""
-    return getattr(_tls, 'last_call_cost', None)
+    cost = getattr(_tls, 'last_call_cost', None)
+    _tls.last_call_cost = None      # booked once: a caller that made no call books nothing
+    return cost
 
 
 def _claude_json(prompt, cwd, schema, **kw):
