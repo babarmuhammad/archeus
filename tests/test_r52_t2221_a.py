@@ -11,6 +11,11 @@ import pytest
 from claude_sessions import accounts, config, failover, omniroute, rotate, usage
 
 
+@pytest.fixture(autouse=True)
+def _no_cooldown(monkeypatch):
+    monkeypatch.setattr(failover, '_cooling', {}, raising=False)
+
+
 def _handler():
     h = object.__new__(failover._Handler)
     h.command, h.path = 'POST', '/v1/messages'

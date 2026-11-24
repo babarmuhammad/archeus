@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import threading
+import time as _time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +29,7 @@ def _isolate_state(monkeypatch, tmp_path):
     """lock_path()/log_path() hang off settings_file — without this the suite
     writes into the user's real ~/.claude/failover.log and failover.lock."""
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
+    monkeypatch.setattr(failover, '_cooling', {}, raising=False)
 
 
 # ── fake upstream ────────────────────────────────────────────
@@ -178,6 +180,47 @@ def test_retries_next_candidate_on_401(monkeypatch):
         assert headers.get('X-Archeus-Model') == 'live'
         assert headers.get('X-Archeus-Attempts') == '2'
         assert [m for _p, m in up.seen] == ['dead', 'live']
+    finally:
+        px.close()
+        up.close()
+
+
+class _Clock:
+    """Replaces failover's `time` name only; monotonic is the one call moved by hand."""
+
+    def __init__(self, monkeypatch):
+        self.t = 1000.0
+        monkeypatch.setattr(failover, 'time', self)
+
+    def monotonic(self):
+        return self.t
+
+    def __getattr__(self, name):
+        return getattr(_time, name)
+
+
+@pytest.mark.parametrize('status,headers,skipped_at,free_at', [
+    (401, {}, 59, 60),
+    (403, {}, 59, 60),
+    (429, {'Retry-After': '120'}, 119, 120),
+    (429, {'Retry-After': '99999'}, 899, 900),
+    (429, {'Retry-After': 'soon'}, 59, 60),
+    (429, {}, 59, 60),
+])
+def test_refused_account_is_skipped_for_its_cooldown(monkeypatch, status, headers, skipped_at, free_at):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', headers),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
+        clock.t += skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 2
+        clock.t += free_at - skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
+        assert len(up.seen) == 4
     finally:
         px.close()
         up.close()

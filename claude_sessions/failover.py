@@ -48,7 +48,21 @@ _IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long e
 _CHUNK = 65536
 # a key refused or a quota spent says nothing about the model, so it is never learned
 _NOT_A_MODEL_VERDICT = (401, 403, 429)
+# an account that refused us is skipped by routing for this long; a 429 names its own window
+_COOL_REFUSED = 60
+_COOL_CAP = 900
+_cooling = {}              # profile id -> time.monotonic() deadline
 _LOG_MAX = 1 << 20
+
+
+def _cooldown(status, retry_after):
+    if status != 429:
+        return _COOL_REFUSED
+    try:
+        secs = int(retry_after)
+    except (TypeError, ValueError):
+        return _COOL_REFUSED
+    return _COOL_REFUSED if secs < 0 else min(secs, _COOL_CAP)
 
 #: lock file, readiness marker, spawn/stop — shared with gateway.py, which is a
 #: SIBLING and not a mode of this module: it re-serializes response bodies and
@@ -426,6 +440,13 @@ class _Handler(BaseHTTPRequestHandler):
         if len(cands) <= 1:
             self._passthrough(body)
             return
+        if _cooling.get(_SERVING, 0) > time.monotonic():
+            self._note('-', 0, 'ACCOUNT COOLING DOWN after a refusal')
+            self._json(502, {'type': 'error', 'error': {
+                'type': 'failover_exhausted',
+                'message': 'archeus failover: the account is cooling down after a refusal',
+                'attempts': [{'model': m, 'error': 'skipped: account cooling down'} for m in cands]}})
+            return
 
         t0 = time.monotonic()
         tried = []
@@ -446,6 +467,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._note(model, took, '%s -> next' % (why or 'ERROR'))
                 tried.append({'model': model, 'error': why})
                 continue
+            if resp.status in _NOT_A_MODEL_VERDICT:
+                _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
             if resp.status >= 400 and not last:
                 detail = b''
                 try:
