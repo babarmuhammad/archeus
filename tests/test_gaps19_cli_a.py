@@ -90,6 +90,26 @@ def test_help_flag_only_as_first_argument(monkeypatch, targets):
     assert targets == [('run', None)]
 
 
+@pytest.mark.parametrize('args', [['core'], ['status', '--json'], ['--gui'], ['statusline', 'x'], ['-V']])
+def test_python_m_claude_sessions_dispatches_like_the_console_script(monkeypatch, targets, args):
+    """`python -m claude_sessions` and the `archeus` script share cli.dispatch: a
+    V1 verb reaches the V1 CLI from both, not only from the console script."""
+    import runpy
+    _argv(monkeypatch, *args)
+    try:
+        cli_mod.run()
+    except SystemExit:
+        pass
+    via_script = list(targets)
+    targets.clear()
+    _argv(monkeypatch, *args)
+    try:
+        runpy.run_module('claude_sessions.__main__', run_name='__main__', alter_sys=True)
+    except SystemExit:
+        pass
+    assert targets == via_script and via_script
+
+
 def test_version_failure_degrades_to_unknown(monkeypatch, capsys):
     def boom():
         raise RuntimeError('no install record')

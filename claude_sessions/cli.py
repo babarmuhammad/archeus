@@ -174,20 +174,28 @@ def self_update(argv):
 
 
 def run():
-    if len(sys.argv) >= 3 and sys.argv[1] == '--loop-run':
-        loop_run(sys.argv)
-    if len(sys.argv) >= 4 and sys.argv[1] == '--self-update':
-        self_update(sys.argv)
-    if len(sys.argv) >= 2 and sys.argv[1] == 'statusline':
+    dispatch(sys.argv)
+
+
+def dispatch(argv):
+    """The one command-line dispatch: the `archeus` console script (run) and
+    `python -m claude_sessions` (__main__) both call it. Order matters: the
+    scheduled and self-upgrade entries come before anything that imports the
+    package, and the TUI stack is the fall-through."""
+    if len(argv) >= 3 and argv[1] == '--loop-run':
+        loop_run(argv)
+    if len(argv) >= 4 and argv[1] == '--self-update':
+        self_update(argv)
+    if len(argv) >= 2 and argv[1] == 'statusline':
         from .statusline import main
-        raise SystemExit(main(sys.argv[2:]))
-    if len(sys.argv) >= 2 and sys.argv[1] in V1_VERBS:
+        raise SystemExit(main(argv[2:]))
+    if len(argv) >= 2 and argv[1] in V1_VERBS:
         from archeus.cli.main import main as v1
-        raise SystemExit(v1(sys.argv[1:]))
-    if len(sys.argv) >= 2 and sys.argv[1] in ('--help', '-h', 'help'):
+        raise SystemExit(v1(argv[1:]))
+    if len(argv) >= 2 and argv[1] in ('--help', '-h', 'help'):
         print_help()
         return
-    if len(sys.argv) >= 2 and sys.argv[1] in ('--version', '-V'):
+    if len(argv) >= 2 and argv[1] in ('--version', '-V'):
         print_version()
         return
     from .main import run as _run

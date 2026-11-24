@@ -25,42 +25,47 @@ from claude_sessions import cli as cli_mod, main as main_mod
 #: dispatches a user never types — archeus spawns these at itself. They stay
 #: out of the help text on purpose; naming them here is what makes that a
 #: decision instead of an omission.
-INTERNAL = {'--bg-scan', '--failover-serve', '--gateway-serve', '--self-update',
-            'statusline'}
+INTERNAL = {'--bg-scan', '--failover-serve', '--gateway-serve', '--loop-run',
+            '--self-update', 'statusline'}
 
 
 def _is_argv(node):
-    """`sys.argv[...]` — the only left-hand side a dispatch can have."""
-    return (isinstance(node, ast.Subscript)
-            and isinstance(node.value, ast.Attribute)
-            and node.value.attr == 'argv')
+    """`sys.argv[...]` or the `argv[...]` parameter of cli.dispatch: the only
+    left-hand sides a dispatch can have."""
+    if not isinstance(node, ast.Subscript):
+        return False
+    if isinstance(node.value, ast.Attribute):
+        return node.value.attr == 'argv'
+    return isinstance(node.value, ast.Name) and node.value.id == 'argv'
 
 
 def _dispatched():
-    """Every command run() dispatches on: `sys.argv[1] == 'x'`,
-    `sys.argv[1] in ('a','b')` and the `sys.argv[1:3] == ['workspace','status']`
-    pair. Read off the source so the help text cannot fall behind it."""
-    src = io.open(main_mod.__file__, encoding='utf-8').read()
-    fn = next(n for n in ast.walk(ast.parse(src))
-              if isinstance(n, ast.FunctionDef) and n.name == 'run')
+    """Every command the dispatch handles: `argv[1] == 'x'`, `argv[1] in ('a','b')`
+    and the `argv[1:3] == ['workspace','status']` pair. Read off the source of
+    cli.dispatch (the shared entry point) and of main.run (the verbs it answers
+    itself), so the help text cannot fall behind either."""
     found = set()
-    for node in ast.walk(fn):
-        if not isinstance(node, ast.Compare) or not _is_argv(node.left):
-            continue
-        right = node.comparators[0]
-        if isinstance(right, ast.Constant) and isinstance(right.value, str):
-            found.add(right.value)
-        elif isinstance(right, (ast.List, ast.Tuple, ast.Set)):
-            parts = [e.value for e in right.elts
-                     if isinstance(e, ast.Constant) and isinstance(e.value, str)]
-            if not parts:
+    for module, name in ((cli_mod, 'dispatch'), (main_mod, 'run')):
+        src = io.open(module.__file__, encoding='utf-8').read()
+        fn = next(n for n in ast.walk(ast.parse(src))
+                  if isinstance(n, ast.FunctionDef) and n.name == name)
+        for node in ast.walk(fn):
+            if not isinstance(node, ast.Compare) or not _is_argv(node.left):
                 continue
-            # `== ['workspace','status']` is ONE command spelled in two words;
-            # `in ('--help','-h')` is several spellings of one.
-            if isinstance(node.ops[0], ast.In):
-                found.update(parts)
-            else:
-                found.add(' '.join(parts))
+            right = node.comparators[0]
+            if isinstance(right, ast.Constant) and isinstance(right.value, str):
+                found.add(right.value)
+            elif isinstance(right, (ast.List, ast.Tuple, ast.Set)):
+                parts = [e.value for e in right.elts
+                         if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+                if not parts:
+                    continue
+                # `== ['workspace','status']` is ONE command spelled in two words;
+                # `in ('--help','-h')` is several spellings of one.
+                if isinstance(node.ops[0], ast.In):
+                    found.update(parts)
+                else:
+                    found.add(' '.join(parts))
     return found
 
 
@@ -90,7 +95,7 @@ def test_every_user_facing_subcommand_is_in_the_help(monkeypatch, capsys):
 def test_the_enumeration_still_finds_the_dispatch(monkeypatch):
     """The gate above is worthless if the walk stops matching the source shape."""
     found = _dispatched()
-    assert {'workspace status', 'recall', 'review', '--help'} <= found, found
+    assert {'workspace status', 'recall', 'review', '--help', '--loop-run'} <= found, found
 
 
 def test_version_prints_a_version(monkeypatch, capsys):
