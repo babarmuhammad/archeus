@@ -592,6 +592,24 @@ def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypat
                             (WORKER_MODULE.CONSUMER,)).fetchone()[0] == seq
 
 
+def test_a_round_that_succeeds_clears_its_earlier_fault_count(rig, monkeypatch):
+    """worker.py _handle(): a success forgets the faults that came before it, so
+    the failures table keeps only events that are still failing."""
+    mid, seq = started(rig)
+    outcomes = iter(['fail', 'ok'])
+
+    def flaky(mission_id, round_seq, why):
+        if next(outcomes) == 'fail':
+            raise ValueError('rig: a blip')
+        return 'planned'
+
+    monkeypatch.setattr(rig.worker, 'plan', flaky)
+    rig.worker.pass_once()
+    rig.worker.pass_once()
+    assert rig.effect(seq) == 'planned'
+    assert seq not in rig.worker.failures
+
+
 def test_a_state_change_without_a_reason_still_starts_one_round(rig, monkeypatch):
     """worker.py _handle(): `(e.payload or {}).get('reason') or 'the mission
     changed'` — a reasonless trigger plans exactly one round, with the default

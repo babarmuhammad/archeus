@@ -1461,8 +1461,9 @@ class LocalNode:
                 # the file size alone: the output is never read back in full, only bounded
                 while not done.wait(0.1):
                     if os.path.getsize(out_path) > CHECK_OUTPUT_CAP:
-                        capped.set()
-                        proc.kill_tree(child)
+                        if child.poll() is None:      # a child that already exited keeps its code
+                            capped.set()
+                            proc.kill_tree(child)
                         return
             threading.Thread(target=watch, daemon=True).start()
             try:

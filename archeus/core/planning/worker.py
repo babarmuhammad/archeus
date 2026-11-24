@@ -85,15 +85,7 @@ class Planner:
 
     def _handle(self, e):
         try:
-            if _starts_round(e):
-                why = (e.payload or {}).get('reason') or 'the mission changed'
-                return self.plan(e.subject.id, e.seq, why)
-            if e.type == 'provider_terms.decided':
-                return ';'.join(self._retry_gated(e.seq)) or 'no round waits on the terms'
-            if e.type in ('policy_rule.created', 'policy_rule.retired', 'user.updated'):
-                return (';'.join(self._retry_gated(e.seq, kind='policy'))
-                        or 'no round waits on the policy')
-            return ''
+            out = self._route(e)
         except Exception as x:          # this event's failure, never the worker's death
             log.exception('planning for event %d failed', e.seq)
             why = redact('%s: %s' % (type(x).__name__, x))
@@ -103,6 +95,19 @@ class Planner:
                 raise consumers.Hold        # the batch stops here; the event comes round again
             self.failures.pop(e.seq, None)
             return 'quarantined: %s' % why
+        self.failures.pop(e.seq, None)
+        return out
+
+    def _route(self, e):
+        if _starts_round(e):
+            why = (e.payload or {}).get('reason') or 'the mission changed'
+            return self.plan(e.subject.id, e.seq, why)
+        if e.type == 'provider_terms.decided':
+            return ';'.join(self._retry_gated(e.seq)) or 'no round waits on the terms'
+        if e.type in ('policy_rule.created', 'policy_rule.retired', 'user.updated'):
+            return (';'.join(self._retry_gated(e.seq, kind='policy'))
+                    or 'no round waits on the policy')
+        return ''
 
     def _retry_gated(self, seq, kind='call'):
         """Plan again every mission waiting in a planning state on *kind*: a
