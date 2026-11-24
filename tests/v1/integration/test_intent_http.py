@@ -5,10 +5,12 @@ clarification's answer, undated notes only on opt-in, and a refused request is
 a 400 or 404, never a 500."""
 
 import time
+from pathlib import Path
 
 from archeus.core import ports, runtime
 from archeus.harnesses.fake import FakeCaller
 from v1.judge.http import TempCore
+from v1.judge.support import FixtureRepo
 
 CONFLICT = {'kind': 'new_work', 'title': 'Query SQLite', 'objective': 'the core queries it',
             'conflicts': [{'ref': 'k1', 'why': 'the notes decided otherwise'}]}
@@ -52,15 +54,23 @@ def test_h01_a_posted_message_returns_its_id_and_the_reply_arrives_as_a_message(
         tc.stop()
 
 
+def _project(tc, tmp_path, name):
+    """A project whose root is a fixture repository; returns the notes folder."""
+    root = Path(FixtureRepo.create('layered-python', str(tmp_path)).path)
+    assert tc.http('POST', '/v1/projects', body={'name': 'p', 'root_paths': [str(root)],
+                                                'idempotency_key': 'p0'}).status == 200
+    return root / name
+
+
 def test_h02_undated_notes_need_the_opt_in_and_then_archeus_asks(archeus_home, tmp_path):
-    notes = tmp_path / 'review.md'
-    notes.write_text('# Review\nDECISION: the core never talks to the database.\n',
-                     encoding='utf-8')
     fake = FakeCaller('fake', replies={'knowledge_extraction': [{'parsed': {'decisions': [
         {'statement': 'The core never talks to the database'}]}}],
         'brain': [{'parsed': CONFLICT}]})
     tc = _core(archeus_home, [fake])
     try:
+        notes = _project(tc, tmp_path, 'review.md')
+        notes.write_text('# Review\nDECISION: the core never talks to the database.\n',
+                         encoding='utf-8')
         assert tc.http('POST', '/v1/meetings/import', body={
             'path': str(notes), 'idempotency_key': 'm1'}).status == 400           # N31 holds
         ok = tc.http('POST', '/v1/meetings/import', body={
@@ -78,14 +88,14 @@ def test_h02_undated_notes_need_the_opt_in_and_then_archeus_asks(archeus_home, t
 
 
 def test_h03_a_challenge_is_answered_by_its_choice_route(archeus_home, tmp_path):
-    notes = tmp_path / 'review-2026-09-20.md'
-    notes.write_text('# Review\nDECISION: the core never talks to the database.\n',
-                     encoding='utf-8')
     fake = FakeCaller('fake', replies={'knowledge_extraction': [{'parsed': {'decisions': [
         {'statement': 'The core never talks to the database'}]}}],
         'brain': [{'parsed': CONFLICT}]})
     tc = _core(archeus_home, [fake])
     try:
+        notes = _project(tc, tmp_path, 'review-2026-09-20.md')
+        notes.write_text('# Review\nDECISION: the core never talks to the database.\n',
+                         encoding='utf-8')
         tc.http('POST', '/v1/meetings/import', body={'path': str(notes),
                                                       'idempotency_key': 'm1'})
         a = tc.http('POST', '/v1/conversations/primary/messages', body={

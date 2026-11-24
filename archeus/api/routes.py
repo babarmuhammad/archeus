@@ -517,6 +517,10 @@ def record_feedback(req):
 def import_meeting(req):
     _loopback(req)
     b = req.body
+    with req.api.db.read() as conn:
+        roots = world_status.project_roots(conn)
+    if not ingest.under_roots(b['path'], roots):
+        raise ValueError('the notes file is outside every project root')
     n = ingest.read_notes(b['path'], b.get('held_at'),
                           allow_undated=b.get('allow_undated') is True)
     return 200, req.run(knowledge.import_meeting, {

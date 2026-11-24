@@ -146,7 +146,8 @@ def test_a_message_with_both_a_decision_and_a_confirmation_is_a_400_before_any_r
 
 # ── POST /v1/knowledge/*, /v1/meetings/import, /v1/feedback ──
 
-def test_a_refused_meeting_path_does_not_echo_its_text_into_the_error_body(tmp_path):
+def test_a_refused_meeting_path_does_not_echo_its_text_into_the_error_body(tmp_path, monkeypatch):
+    monkeypatch.setattr(routes.world_status, 'project_roots', lambda conn: [str(tmp_path)])
     path = str(tmp_path / (SECRETISH + '.md'))          # a missing file: read_notes refuses it
     with pytest.raises(ValueError) as e:
         routes.import_meeting(req(body={'path': path, 'idempotency_key': 'k',
@@ -155,7 +156,8 @@ def test_a_refused_meeting_path_does_not_echo_its_text_into_the_error_body(tmp_p
     assert SECRETISH not in str(detail)
 
 
-def test_a_meeting_path_that_is_a_directory_is_a_400_not_an_os_error(tmp_path):
+def test_a_meeting_path_that_is_a_directory_is_a_400_not_an_os_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(routes.world_status, 'project_roots', lambda conn: [str(tmp_path)])
     with pytest.raises(ValueError, match='not a file'):
         routes.import_meeting(req(body={'path': str(tmp_path), 'idempotency_key': 'k',
                                         'held_at': '2026-01-02'}))
