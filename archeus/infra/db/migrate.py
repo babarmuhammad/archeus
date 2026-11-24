@@ -9,14 +9,37 @@
   the version already moved and applies nothing twice.
 - Forward only. A database newer than this code is refused, never downgraded,
   and a failed migration is reported, never answered by recreating the file.
+- A version may also run a Python step (`PY_STEPS`) in the same transaction,
+  after its SQL, for a backfill that SQL cannot express.
 """
 
+import json
 import os
 import re
 import sqlite3
 
+from ...core.domain.values import Ref
+from . import writer
+
 MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'migrations')
 _NAME = re.compile(r'(\d{4})_[a-z0-9_]+\.sql')
+
+
+def _route_decision_source(conn):
+    """0019: fill source_kind/source_id from each stored body. A body that does not
+    decode keeps NULL there; it does not fail the migration."""
+    for rid, body in conn.execute('SELECT id, body FROM route_decisions').fetchall():
+        try:
+            source = json.loads(body).get('source')
+            ref = Ref.from_wire(source) if source is not None else None
+        except (ValueError, TypeError, AttributeError, RecursionError):
+            continue
+        if ref is not None:
+            writer.set_route_source(conn, rid, ref.kind, ref.id)
+
+
+#: version -> Python step, run inside that version's transaction right after its SQL
+PY_STEPS = {19: _route_decision_source}
 
 
 class MigrationError(RuntimeError):
@@ -84,6 +107,8 @@ def migrate(conn, *, directory=None, before=None):
                 continue
             for stmt in stmts:
                 conn.execute(stmt)
+            if target in PY_STEPS:
+                PY_STEPS[target](conn)
             conn.execute('PRAGMA user_version = %d' % target)
             conn.execute('COMMIT')
         except sqlite3.Error as e:

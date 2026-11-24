@@ -939,9 +939,10 @@ def _why(tx, target, bare=False):
         if row is None:
             return 'There is no execution %s.' % target['id'], None
         return explain(tx.conn, row.entity), row.entity.route_decision_id
-    got = [r.entity for r in tx.where(entities.RouteDecision)
-           if r.entity.id == target['id']
-           or (r.entity.source is not None and r.entity.source.id == target['id'])]
+    own = tx.get(entities.RouteDecision, target['id'])
+    if own is not None:
+        return own.entity.explanation, own.entity.id
+    got = [r.entity for r in tx.where(entities.RouteDecision, source_id=target['id'])]
     if not got:
         return 'No resource was chosen for %s, so there is nothing to explain yet.' % (
             target['id'],), None
