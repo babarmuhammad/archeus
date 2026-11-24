@@ -149,3 +149,13 @@ def test_api_hooks_purge_keeps_a_broken_hook_the_user_wrote(acct):
     assert gui_api.api_hooks_purge(None, {'cfgdir': acct}) == {'ok': True, 'removed': 0}
     assert _json(acct) == {'hooks': {'Stop': [{'matcher': 'Bash', 'hooks': [
         {'type': 'command', 'command': 'prettier --write x'}]}]}}
+
+
+def test_api_hooks_purge_removes_only_the_archeus_hook_beside_a_user_hook(acct):
+    from claude_sessions import gui_api
+    _seed(acct, {'hooks': {'Stop': [{'matcher': 'Bash', 'hooks': [
+        {'type': 'command', 'command': 'prettier --write .'},
+        {'type': 'command', 'command': 'echo my-own-hook'}]}]}})
+    assert gui_api.api_hooks_purge(None, {'cfgdir': acct}) == {'ok': True, 'removed': 1}
+    assert _json(acct) == {'hooks': {'Stop': [{'matcher': 'Bash', 'hooks': [
+        {'type': 'command', 'command': 'echo my-own-hook'}]}]}}
