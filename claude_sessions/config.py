@@ -899,7 +899,25 @@ def write_atomic(path, text, mode=None):
 def write_json_atomic(path, obj, indent=2, mode=None):
     # allow_nan=False: a bare NaN/Infinity token is not JSON, and Claude Code cannot
     # parse the settings file it lands in. Raised before any temp file exists.
-    return write_atomic(path, json.dumps(obj, indent=indent, allow_nan=False), mode=mode)
+    try:
+        text = json.dumps(obj, indent=indent, allow_nan=False)
+    except ValueError:
+        raise ValueError('refusing to write a non-finite number at %s' % (
+            _non_finite_at(obj) or 'an unnamed key')) from None
+    return write_atomic(path, text, mode=mode)
+
+
+def _non_finite_at(v, at='$'):
+    """The path of the first NaN or infinity inside *v*, e.g. `$.hooks[2].cost`."""
+    if isinstance(v, float) and v - v != 0:
+        return at
+    kids = (v.items() if isinstance(v, dict) else
+            ((i, x) for i, x in enumerate(v)) if isinstance(v, (list, tuple)) else ())
+    for k, x in kids:
+        got = _non_finite_at(x, '%s.%s' % (at, k) if isinstance(v, dict) else '%s[%d]' % (at, k))
+        if got:
+            return got
+    return None
 
 
 def save_settings(s):
