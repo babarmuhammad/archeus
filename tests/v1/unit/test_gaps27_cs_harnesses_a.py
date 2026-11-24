@@ -327,11 +327,6 @@ def test_codex_resume_and_fork_put_the_id_in_its_own_slot(profile):
     assert impl('codex.exe', 'continue', {}, '') == ['codex.exe', 'resume', '--last']
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='defect: codex.py:357-358 appends the prompt with no "--" before it, so a prompt '
-           'that starts with "-" is read by Codex as a flag. pi.py:304-305 separates its prompt '
-           'with "--" for exactly this reason.')
 def test_codex_prompt_that_starts_with_a_dash_is_not_read_as_a_flag(profile):
     """The prompt is free text, so a leading dash must not turn it into an option. The
     argv should end with `--` then the prompt, the way pi's does."""

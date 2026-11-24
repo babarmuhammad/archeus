@@ -415,7 +415,7 @@ def test_launch_argv_shapes_and_permission_translation():
         'sandbox': 'workspace-write', 'add_dirs': ['d1'], 'prompt': 'hi'},
         'C:\\w')
     assert full[1:] == ['-m', 'm', '-c', 'model_reasoning_effort=high', '-a', 'never',
-                        '-s', 'workspace-write', '--add-dir', 'd1', '-C', 'C:\\w', 'hi']
+                        '-s', 'workspace-write', '--add-dir', 'd1', '-C', 'C:\\w', '--', 'hi']
     assert '-a' not in codex.launch_argv('codex', 'new', {'perm': 'plan'}, None)
     assert codex.launch_argv('codex', 'new', {'perm': 'untrusted'}, None)[1:] == [
         '-a', 'untrusted']

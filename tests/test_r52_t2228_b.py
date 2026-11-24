@@ -54,9 +54,6 @@ def test_run_capped_never_hands_a_bare_name_to_popen(monkeypatch, tmp_path):
     assert os.path.normcase(os.path.dirname(seen[0])) == os.path.normcase(str(bin_dir))
 
 
-@pytest.mark.xfail(strict=True, reason="source defect: codex.launch_argv appends the prompt "
-                   "positionally with no '--' terminator, so a prompt starting with '-' "
-                   "is parsed by codex as an option")
 def test_codex_prompt_sits_behind_an_option_terminator():
     argv = codex.launch_argv('codex.exe', 'new', {'prompt': '-' + '-sandbox'}, '')
     assert '--' in argv, 'no option terminator before the prompt: %r' % (argv,)

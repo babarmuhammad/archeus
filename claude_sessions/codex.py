@@ -375,7 +375,8 @@ def launch_argv(exe, choice, opts, cwd):
     if cwd:
         args += ['-C', cwd]
     if opts.get('prompt'):
-        args += [str(opts['prompt'])]
+        # '--' ends option parsing, so a prompt starting with '-' is text, not a flag
+        args += ['--', str(opts['prompt'])]
     return args
 
 
