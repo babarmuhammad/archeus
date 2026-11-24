@@ -39,6 +39,7 @@ from claude_sessions import failover
 @pytest.fixture(autouse=True)
 def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'archeus.json'))
+    monkeypatch.setattr(failover, '_cooling', {}, raising=False)
 
 
 class _Conn:
@@ -57,6 +58,9 @@ class _Resp:
     def read(self, n=-1):
         data, self._body = self._body, b''
         return data
+
+    def getheader(self, name, default=None):
+        return default
 
 
 def _handler(headers=None, note=False):

@@ -31,6 +31,11 @@ import pytest
 from claude_sessions import config, diffview, failover, jsonstore, omniroute, render, ui
 
 
+@pytest.fixture(autouse=True)
+def _no_cooldown(monkeypatch):
+    monkeypatch.setattr(failover, '_cooling', {}, raising=False)
+
+
 class _Resp:
     def __init__(self, status, body=b''):
         self.status = status
