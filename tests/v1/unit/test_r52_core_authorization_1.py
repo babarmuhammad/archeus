@@ -17,7 +17,7 @@ NOW = '2026-06-01T00:00:00.000Z'
 def _approval(**over):
     base = dict(id='apr_1', kind='action', state='APPROVED', expires_at='2026-12-01T00:00:00.000Z',
                 step_up=False, items=({'task': 'tsk_1', 'action': {'action_class': 'exec'}},),
-                action_hash='h_1')
+                action_hash='h_1', policy_version='pv')
     base.update(over)
     return SimpleNamespace(**base)
 
@@ -42,16 +42,16 @@ def test_an_approval_covers_exactly_its_item_and_a_step_up_must_have_been_given(
 def test_an_action_approval_past_its_expiry_is_not_usable_and_a_live_one_is(monkeypatch):
     expired = _approval(expires_at=NOW)
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=expired))
-    assert A._usable(None, 'h_1', NOW) is None
+    assert A._usable(None, 'h_1', NOW, 'pv') is None
     live = _approval()
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=live))
-    assert A._usable(None, 'h_1', NOW) is live
+    assert A._usable(None, 'h_1', NOW, 'pv') is live
 
 
 def test_an_approved_plan_approval_stays_usable_past_its_expiry_by_design(monkeypatch):
     plan = _approval(kind='plan', expires_at='2026-01-01T00:00:00.000Z')
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=plan))
-    assert A._usable(None, 'h_plan', NOW) is plan
+    assert A._usable(None, 'h_plan', NOW, 'pv') is plan
 
 
 def test_the_expiry_sweep_ends_pending_and_approved_action_approvals_and_keeps_approved_plans(

@@ -417,8 +417,11 @@ def test_I_A09_a_task_approval_covers_its_task_only(r):
     _dispatchable(r, mid)
     # the policy turns: install is now asked at a narrower level than the plan saw
     r.rule('MISSION', 'install', 'ASK', scope_ref=mid, locked=True, note='re-ask')
-    r.run_task(mid)                         # t1 is covered: its item was presented
-    assert r.m(mid).state == 'EXECUTING'
+    # owner 98: the plan grant was asked under the older policy version, so it is no longer
+    # usable and t1 is asked again (it used to be covered by the stale plan approval)
+    out = r.run_task(mid)
+    assert out['authorization']['outcome'] == 'asked'
+    assert r.m(mid).state == 'BLOCKED'
 
 
 def test_I_A10_a_stale_plan_is_never_approved_but_can_be_refused(r):

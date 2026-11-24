@@ -370,9 +370,14 @@ action_hash = sha256(canonical_json({'v': 1, 'kind': 'plan'|'task'|'action',
 plan_version)`), domain-model §9.3 and plan §27 bind approvals to the policy version. P9 keeps the
 binding but moves it: every PolicyDecision and Approval stores `policy_version` (a sha256 over the
 active rule set, `PROFILES_VERSION` and the engine version), and **every use re-evaluates the
-current policy** (§8.4). A policy change that turns an item into a DENY is refused at use; one that
-newly requires step-up invalidates an approval given without it; one that loosens needs no
-approval. Hashing the version instead would silently invalidate every pending approval on any
+current policy** (§8.4). **Owner decision 98 (round 52):** a live approval whose `step_up` or
+`policy_version` differs from the current ask is superseded (`plan_replaced`) and asked again, at
+request and at use. `request` does it for the same identity; `_usable` (authorization.py) returns
+an APPROVED row only when its `policy_version` (and, for an action grant, its `step_up`) matches
+the current judgement, so `evaluate_action` never consumes and `check_dispatch` never reuses a
+plan or task grant from an older version. A NULL `policy_version` on an old row is a version
+change. A policy change that turns an item into a DENY is refused at use; an item that is ALLOW
+under the new policy needs no approval. Hashing the version instead would silently invalidate every pending approval on any
 unrelated rule edit, with no mechanism in the frozen machines to re-ask — an approval stuck at
 PENDING that can never be approved. This is the one place P9 departs from a frozen P1 *document*
 rather than extending it, so it is decision **D7** with the alternative spelled out there.
