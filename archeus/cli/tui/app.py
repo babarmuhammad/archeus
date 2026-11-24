@@ -76,6 +76,10 @@ class App:
         return scope in (me.get('scopes') or [])
 
     def signal(self, sig):
+        if sig in ('unauthorized', 'self_revoked'):
+            for e in self.cache.values():
+                e['data'] = None
+            self.dirty = True
         before = self.conn
         self.conn = S.next_state(self.conn, sig, self.now_ms())
         if self.conn is not before:
