@@ -818,3 +818,17 @@ def _world(db):
     _own_rows(db, mid, plan=pid)
     _emit_events(db, [('task.state_changed', ('task', ts[0].id))] * 6)
     return mid
+
+
+def test_a_drifted_repository_reason_is_scrubbed_under_a_bound_home(db, homes):
+    """attention.py drift item: its reason is the repository path, so under a
+    registered home it must come back scrubbed like the other system strings."""
+    proj = _project(db)
+    _insert(db, entities.Repository(id=ids.new_id('repository'), workspace_id=WS,
+                                    project_id=proj, path=HOME + '/proj',
+                                    path_key=(HOME + '/proj').lower(),
+                                    architecture_state='DRIFTED'))
+    with db.read() as conn:
+        out = attention.attention(conn, now=NOW, homes=homes)
+    (item,) = [i for i in out['items'] if i['kind'] == 'drift']
+    assert HOME not in item['reason']
