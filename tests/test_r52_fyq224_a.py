@@ -128,17 +128,21 @@ def test_fyq224_skill_ai_job_asks_before_replacing_an_existing_skill(sandbox, mo
     monkeypatch.setattr(claude_md, '_pager_confirm', lambda title, content: True)
     monkeypatch.setattr(ui, 'confirm', lambda *a, **k: False)
     monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
-    gui_api.api_job_start(None, {'kind': 'skill_ai', 'name': 'changelog',
-                                 'description': 'x', 'scope': 'project',
-                                 'path': str(proj)})
-    started[0]()
+    # round 53 (owner 400): the route refuses an existing skill until overwrite=true
+    with pytest.raises(gui_api.Conflict):
+        gui_api.api_job_start(None, {'kind': 'skill_ai', 'name': 'changelog',
+                                     'description': 'x', 'scope': 'project',
+                                     'path': str(proj)})
+    assert started == []
     assert md.read_text(encoding='utf-8') == 'OLD\n'
 
 
 def test_fyq224_skill_create_does_not_replace_an_existing_skill(sandbox, monkeypatch):
     proj, md = _project_with_skill(sandbox)
     monkeypatch.setattr(gui_api, 'known_project_dir', lambda p: p)
-    gui_api.api_skill_create({}, {'name': 'changelog', 'scope': 'project',
-                                  'path': str(proj), 'description': 'x',
-                                  'body': 'NEW\n'})
+    # round 53 (owner 400): refused with Conflict (409), not a silent ok=False
+    with pytest.raises(gui_api.Conflict):
+        gui_api.api_skill_create({}, {'name': 'changelog', 'scope': 'project',
+                                      'path': str(proj), 'description': 'x',
+                                      'body': 'NEW\n'})
     assert md.read_text(encoding='utf-8') == 'OLD\n'

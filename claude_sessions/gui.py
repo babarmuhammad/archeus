@@ -732,6 +732,9 @@ class _Handler(BaseHTTPRequestHandler):
         except gui_api.BadRequest as e:
             self._send(400, {'error': str(e)})
             return
+        except gui_api.Conflict as e:
+            self._send(409, e.body)
+            return
         except ValueError as e:
             # store.project_folder rejecting a name that could not have come
             # from the encoder is the caller's fault, not ours
