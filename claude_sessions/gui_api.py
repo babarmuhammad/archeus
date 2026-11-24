@@ -1015,13 +1015,14 @@ def _known_repo(raw):
 
 def _skill_source_ok(v):
     """A skill folder archeus may read or copy: under the skills directory of an
-    account, or under a known project's own skill folders (owner, round 53: any
-    other source, including a package starter, is refused). Any `.claude` folder
-    elsewhere on the disk is not a source."""
+    account, under a known project's own skill folders, or the starters shipped
+    in the package (owner, round 53: any other source is refused). Any `.claude`
+    folder elsewhere on the disk is not a source."""
     if not isinstance(v, str) or not v:
         return False
+    from . import skills
     p = os.path.normcase(os.path.realpath(v))
-    roots = [d for _n, d in _harnesses.skill_roots()]
+    roots = [d for _n, d in _harnesses.skill_roots()] + [skills.bundled_templates_dir()]
     for _mt, actual, _enc, _home in _store.all_projects():
         roots += _harnesses.project_skill_roots(actual)
     return any(p == r or p.startswith(r + os.sep)
