@@ -154,11 +154,13 @@ def main(argv):
         return _main(argv)
     except _NoToken:
         return 2
-    except (AttributeError, IndexError, KeyError, TypeError):
+    except (AttributeError, IndexError, KeyError, TypeError) as e:
         if (not _asked or (argv[:1] or [''])[0] in _NOT_CORE_ANSWER
                 or argv[1:] == ['all', '--now']):
             raise
-        print('Core did not answer', file=sys.stderr)
+        from .tui.view import clean
+        print('Core did not answer: %s while reading %s: %s'
+              % (type(e).__name__, clean(_asked[-1]), clean(str(e))), file=sys.stderr)
         return 2
 
 
@@ -324,9 +326,9 @@ def devices(revoke_id=None):
         out = _get(info, 'POST', endpoints.revoke_device(revoke_id),
                    {'idempotency_key': os.urandom(16).hex()})
         if out is None:
-            print('Core refused to revoke %s' % revoke_id, file=sys.stderr)
+            print('Core refused to revoke %s' % clean(revoke_id), file=sys.stderr)
             return 2
-        print('%s: %s' % (revoke_id, clean(out['state'])))
+        print('%s: %s' % (clean(revoke_id), clean(out['state'])))
         return 0
     out = _get(info, 'GET', endpoints.list_devices())
     if out is None:
@@ -358,21 +360,25 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
         print('Core did not answer: no local token could be read, so nothing was sent to it',
               file=sys.stderr)
         raise _NoToken()
-    _asked.append(path)
     core = client.Core(info['port'], token)
     try:
         if method == 'GET' and within is None:
-            return core.get(path)[0]
-        if method == 'GET':
-            return core.get(path, min(client.TIMEOUT_S, within), deadline=deadline, clock=clock)[0]
-        return core.post(path, body or {})
+            out = core.get(path)[0]
+        elif method == 'GET':
+            out = core.get(path, min(client.TIMEOUT_S, within), deadline=deadline, clock=clock)[0]
+        else:
+            out = core.post(path, body or {})
     except client.CoreError as e:
+        if e.status:
+            _asked.append(path)
         if refusal is not None:
             refusal.update(e.refusal())
         from ..core.redact import redact
         from .tui.view import clean
         print(clean(redact(sync.explain(e.refusal()))), file=sys.stderr)
         return None
+    _asked.append(path)
+    return out
 
 
 def _launch_code(info, slot=None):
@@ -451,8 +457,9 @@ def route_why(ref):
             print('Core did not answer', file=sys.stderr)
             return 2
         d = got['route_decisions'][-1] if got and got['route_decisions'] else None
+    from .tui.view import clean
     if d is None:
-        print('no route decision for %s' % ref, file=sys.stderr)
+        print('no route decision for %s' % clean(ref), file=sys.stderr)
         return 2
     from .tui.view import clean
     print('%s (%s): %s' % (clean(d['id']), clean(d.get('result') or 'selected'),
@@ -886,11 +893,12 @@ def opt_ins(what, owner=None, kind=None, name=None, digest=None):
         **({'digest': digest} if digest else {}), 'idempotency_key': os.urandom(16).hex()})
     if out is None:
         return 2
+    from .tui.view import clean
     x = out['opt_in']
     if not out['changed']:
-        print('%s %s %s: no change' % (owner, kind, name))
+        print('%s %s %s: no change' % (clean(owner), clean(kind), clean(name)))
     else:
-        print('%s %s %s: opted %s (version %d)' % (owner, kind, name,
+        print('%s %s %s: opted %s (version %d)' % (clean(owner), clean(kind), clean(name),
                                                    'in' if x['opted_in'] else 'out',
                                                    x['version']))
     return 0
