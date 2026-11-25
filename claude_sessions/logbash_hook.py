@@ -69,7 +69,7 @@ def main(argv=None):
                    or data.get('reason') or ''))
         return 0
     cmd = str((data.get('tool_input') or {}).get('command', '')).strip()
-    if not cmd:
+    if not cmd or not os.path.isdir(cwd):    # store.workdir would create the folder
         return 0
     try:
         from archeus.core.redact import redact

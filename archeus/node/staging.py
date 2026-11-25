@@ -267,11 +267,11 @@ AGENT_EXE = 'claude.exe'
 
 
 def _ancestors(path):
-    path = os.path.abspath(path)
-    parent = os.path.dirname(path)
-    if parent != path:
-        _ancestors(parent)
-    _entry(path)
+    chain = [os.path.abspath(path)]
+    while os.path.dirname(chain[-1]) != chain[-1]:
+        chain.append(os.path.dirname(chain[-1]))
+    for step in reversed(chain):
+        _entry(step)
 
 
 def scan_grants(grants):

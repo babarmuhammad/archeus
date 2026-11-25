@@ -224,7 +224,7 @@ TEMPLATES = {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
         'entry': {'matcher': 'Read',
-                  'hooks': [{'type': 'command', 'command': _guard('file_path', '\\.env', 'refusing to read .env')}]},
+                  'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
     'protect-secret-write': {
@@ -232,7 +232,7 @@ TEMPLATES = {
         'event': 'PreToolUse',
         'entry': {'matcher': 'Write|Edit|MultiEdit',
                   'hooks': [{'type': 'command',
-                             'command': _guard('file_path', '\\.env|credentials|id_rsa|\\.pem',
+                             'command': _guard('file_path', '(?i)\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b',
                                                'refusing to write to a secret file')}]},
         'desc': 'Block writing to .env / credential files',
     },

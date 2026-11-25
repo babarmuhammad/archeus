@@ -1177,7 +1177,8 @@ class LocalNode:
             parts = line.split()
             if len(parts) >= 2:
                 url = parts[1]
-                host = host_of(url) if '://' in url else url.split('@')[-1].split(':')[0]
+                # scp-style `[user@]host:path`: git takes the host before the first colon
+                host = host_of(url) if '://' in url else url.split(':')[0].split('@')[-1]
                 out.setdefault(parts[0], host or None)
         return out
 

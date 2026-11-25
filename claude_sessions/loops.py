@@ -264,7 +264,10 @@ def stop(loop_id, cfgdir=None):
         pid = int(row.get('pid') or 0)
         if not pid:
             return False, 'archeus has no process handle for that loop'
-        if proc.pid_alive(pid) is False:
+        alive = proc.pid_alive(pid)
+        if alive is None:      # unknown is not alive: a kill on it could hit a reused pid
+            return False, 'archeus cannot tell whether that session is still running'
+        if alive is False:
             row['stopped'] = time.time()
             _save(rows, cfgdir)
             return True, 'That session had already ended'
@@ -450,6 +453,14 @@ def run_once(loop_id, cfgdir=None):
         row['last_error'] = 'expired'
         _save(rows, cfgdir)
         return 0
+    # the registry is a file another same-account process can write: only the modes
+    # the picker offers may reach --permission-mode (bypassPermissions is not one)
+    if (row.get('perm') or 'auto') not in {p for p, _ in PERMS}:
+        unschedule(loop_id)
+        row['stopped'] = time.time()
+        row['last_error'] = 'refused: permission mode is not one the picker offers'
+        _save(rows, cfgdir)
+        return 2
 
     started = time.time()
     out, err, code = _run_claude(row)

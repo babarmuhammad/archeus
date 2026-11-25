@@ -119,7 +119,7 @@ def render_rule(repo, module, summary, entities, relations):
     ]
     for e in entities:
         s = _one_line(e.get('summary'))
-        lines.append(f"- {e.get('name')} ({e.get('type', '')})" + (f" — {s}" if s else ''))
+        lines.append(f"- {_one_line(e.get('name'))} ({e.get('type', '')})" + (f" — {s}" if s else ''))
     names = {e.get('name') for e in entities}
     rels = [f"{r['source']} {r.get('rel', 'relates')} {r['target']}"
             for r in relations if r.get('source') in names and r.get('target') in names]

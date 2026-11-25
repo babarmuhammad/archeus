@@ -62,6 +62,8 @@ def record(cwd, path):
     try:
         if any(c in path for c in '\r\n\x00'):    # a line break would fake a second entry
             return 0
+        if '..' in path.replace('\\', '/').split('/'):    # a climb out of the project
+            return 0
         os.makedirs(os.path.dirname(p), exist_ok=True)
         if os.path.isfile(p) and os.path.getsize(p) > MAX_LINES * 260:
             return 0                       # the sweep will catch up instead
