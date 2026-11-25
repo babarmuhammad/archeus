@@ -369,7 +369,7 @@ MUTATIONS = [
      'return { edge: d.id, from: from === d.a ? d.b : d.a, to: from };')],
      [MARKER_E2E]),
     ('N56', 'a marker for an event that is not about an execution', [(MODEL,
-     "  if (!subject || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;\n  const x",
+     "  if (!subject || typeof subject.id !== 'string' || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;\n  const x",
      '  if (!subject) return null;\n  const x')],
      [MARKER]),
     ('N57', 'a marker on an edge that is not live', [(MODEL,
