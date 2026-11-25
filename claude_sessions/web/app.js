@@ -5810,6 +5810,7 @@ function skGitInstall(){
 }
 async function skView(dir){
   const d=await api('/api/skills/read?dir='+encodeURIComponent(dir));
+  if(d.error){toast(d.error,'err');return;}
   $('#dTitle').textContent=d.meta&&d.meta.name||'Skill';
   $('#dBody').innerHTML=`<div class="card"><div class="kv">
     <span class="k">Tools</span><span>${esc(d.meta['allowed-tools']||'(all)')}</span></div></div>

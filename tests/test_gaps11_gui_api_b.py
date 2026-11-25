@@ -96,13 +96,20 @@ def test_skill_install_project_returns_first_dir_and_list(monkeypatch):
 
 # 2085-2088 — read needs 'dir'; meta and body come back unchanged
 def test_skill_read_missing_dir_is_bad_request_and_passes_through(monkeypatch):
-    with pytest.raises(gui_api.BadRequest, match='missing parameter: dir'):
+    with pytest.raises(gui_api.BadRequest, match='not a skill directory'):
         gui_api.call(gui_api.api_skill_read, {}, None)
 
     monkeypatch.setattr(gui_api, '_skill_source_ok', lambda v: True)
     monkeypatch.setattr(skills, 'parse_skill', lambda d: ({'name': 'n'}, 'text'))
     out = gui_api.call(gui_api.api_skill_read, {'dir': '/s'}, None)
     assert out == {'meta': {'name': 'n'}, 'body': 'text'}
+
+
+def test_skill_read_without_dir_is_refused_without_the_call_wrapper():
+    """Owner, round 53: a read with no dir is a refusal (BadRequest), not a
+    KeyError, even when the handler runs outside call()."""
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_skill_read({}, None)
 
 
 # 2135 — an empty slug becomes the 'skill' subdirectory, never the destination root
