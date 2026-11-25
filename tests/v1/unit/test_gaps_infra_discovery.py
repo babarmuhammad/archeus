@@ -418,6 +418,24 @@ def test_ensure_run_dir_tightens_an_owned_run_dir_that_is_group_readable(monkeyp
 
 
 @POSIX_ONLY
+def test_ensure_run_dir_tightens_an_owned_home_that_is_group_readable(monkeypatch):
+    monkeypatch.setattr(discovery, 'WINDOWS', False)
+    discovery.ensure_run_dir()
+    os.chmod(paths.archeus_home(), 0o755)
+    discovery.ensure_run_dir()
+    assert os.stat(paths.archeus_home()).st_mode & 0o777 == 0o700
+
+
+@POSIX_ONLY
+def test_core_refuses_to_start_when_the_home_is_group_writable(monkeypatch):
+    monkeypatch.setattr(discovery, 'WINDOWS', False)
+    discovery.ensure_run_dir()
+    os.chmod(paths.archeus_home(), 0o775)
+    ok, msg = discovery.token_protection()
+    assert ok is False and paths.archeus_home() in msg and 'chmod 700' in msg
+
+
+@POSIX_ONLY
 def test_core_refuses_to_start_when_the_public_account_secret_is_world_readable(monkeypatch):
     monkeypatch.setattr(discovery, 'WINDOWS', False)
     discovery.public_account_secret()
