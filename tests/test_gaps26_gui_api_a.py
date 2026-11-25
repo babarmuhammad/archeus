@@ -39,6 +39,8 @@ def home(monkeypatch, tmp_path):
     proj = tmp_path / 'proj'
     (proj / '.claude' / 'output-styles').mkdir(parents=True)
     monkeypatch.setattr(harnesses, '_homes', lambda: [('claude', str(cfg))])
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj), 'enc', None)])
     return cfg, proj
 
 
