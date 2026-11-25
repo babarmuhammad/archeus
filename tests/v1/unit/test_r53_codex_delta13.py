@@ -21,3 +21,16 @@ def test_a_manifest_that_grew_after_the_size_check_is_not_read_whole(tmp_path, m
     monkeypatch.setattr(inspection.os.path, 'getsize', lambda p: 10)
     with pytest.raises(OSError, match='larger than'):
         inspection._read(str(path), limit=100)
+
+
+def test_a_folded_glob_is_enumerated_from_the_original_base_and_pattern(tmp_path, monkeypatch):
+    """`src/*/../*/secret` is classified on its folded base, but the outside-link scan must
+    walk the pattern the tool will walk, from the base the caller gave (Codex design-r53-sessions #2)."""
+    import os
+
+    from archeus.core.execution import canonical
+    seen = []
+    monkeypatch.setattr(canonical.glob, 'iglob', lambda p, **kw: seen.append(p) or iter(()))
+    canonical.canonicalise('Glob', {'path': '.', 'pattern': 'src/*/../*/secret'},
+                           {'workdir': str(tmp_path)})
+    assert seen == [os.path.join(str(tmp_path), '.', 'src/*/../*/secret')]
