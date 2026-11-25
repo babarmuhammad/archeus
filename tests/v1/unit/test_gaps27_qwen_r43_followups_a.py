@@ -136,6 +136,8 @@ def test_open_editor_refuses_an_empty_file_name(monkeypatch, name):
 def test_open_editor_passes_a_real_file_name_through(monkeypatch, tmp_path):
     opened = []
     monkeypatch.setattr(config, 'open_in_editor', lambda p: opened.append(p) or True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path), 'tmp-root', None)])
     target = str(tmp_path / 'notes.md')
     assert gui_api.api_open_editor(None, {'file': target}) == {'ok': True}
     assert opened == [os.path.abspath(target)]

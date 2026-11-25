@@ -30,9 +30,11 @@ from claude_sessions import gui_api, sessions  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _fake_homes_accepted(monkeypatch):
+def _fake_homes_accepted(monkeypatch, tmp_path):
     # these accounts are temp dirs, not harness homes; the home guard has its own probe
     monkeypatch.setattr(gui_api, '_cfgdir_ok', lambda v: True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path), 'tmp-root', None)])
 
 
 ENC = 'proj-a'
