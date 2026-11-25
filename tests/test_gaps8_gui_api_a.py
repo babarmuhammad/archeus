@@ -59,11 +59,16 @@ def test_managed_path_refuses_sibling_sharing_home_name_prefix(homes):
 
 # 914 — outside every home and without a managed name: refused; under a managed
 # name it is accepted
-def test_managed_path_refuses_outside_path_and_accepts_managed_name(homes, tmp_path):
+def test_managed_path_refuses_outside_path_and_accepts_managed_name(homes, tmp_path, monkeypatch):
+    proj = tmp_path / 'elsewhere' / 'proj'
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj), 'enc', None)])
     outside = tmp_path / 'elsewhere' / 'notes'
     assert gui_api._managed_path_ok(str(outside)) is False
-    project_skill = tmp_path / 'elsewhere' / 'proj' / '.agents' / 'skills' / 'x'
+    project_skill = proj / '.agents' / 'skills' / 'x'
     assert gui_api._managed_path_ok(str(project_skill)) is True
+    unknown_skill = outside / '.agents' / 'skills' / 'x'
+    assert gui_api._managed_path_ok(str(unknown_skill)) is False
 
 
 # 890-892 — equality, not prefix: a child of an enumerated home is refused

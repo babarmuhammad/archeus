@@ -952,6 +952,11 @@ def _api_launch(q, body):
         from .gui_api import BadRequest
         raise BadRequest('opts must be an object')
     opts.update({k: str(v) for k, v in raw_opts.items() if k in opts})
+    from .gui_api import BadRequest, _cfgdir_ok
+    if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
+        raise BadRequest('not a known home folder')
+    if opts['perm'] not in _c.PERMS or opts['effort'] not in _c.EFFORTS:
+        raise BadRequest('unknown perm or effort')
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),
                              body.get('choice', 'new'), opts)
     if not ok:
