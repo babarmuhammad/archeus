@@ -123,14 +123,14 @@ def test_the_trace_lists_the_lessons_learned_from_the_mission_as_they_stand_now(
     mine, other = _mission(db, actor, 'mine'), _mission(db, actor, 'other')
 
     def relation(**kw):
-        token = entities.STORED.set(True)       # a decoy may be a mixed-kind row stored earlier
+        token = entities.DECODED.set(True)       # a decoy may be a mixed-kind row stored earlier
         try:
             r = entities.Relation(**dict(
                 id=ids.new_id('relation'), src_kind='knowledge_item',
                 src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
                 dst_id=mine) | kw)
         finally:
-            entities.STORED.reset(token)
+            entities.DECODED.reset(token)
         _tx(db, lambda tx: tx.insert(r, actor=actor))
         return r.src_id
 
@@ -164,14 +164,14 @@ def test_trace_lessons_are_capped_after_excluding_expired_and_foreign_relations(
                       {'src_id': kept[0]}):
             # the decoys are rows as stored before the mixed-kind refusal (the 'project' one
             # names a mission id): they are not migrated, so they are seeded as stored
-            token = entities.STORED.set(True)
+            token = entities.DECODED.set(True)
             try:
                 row = entities.Relation(**dict(
                     id=ids.new_id('relation'), src_kind='knowledge_item',
                     src_id=ids.new_id('knowledge_item'), rel='learned_from', dst_kind='mission',
                     dst_id=mine) | extra)
             finally:
-                entities.STORED.reset(token)
+                entities.DECODED.reset(token)
             tx.insert(row, actor=actor)
 
     _tx(db, seed)

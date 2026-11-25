@@ -120,9 +120,11 @@ def decode(cls, record):
             data[k] = data[k][:most]
     cls.refuse_wrong_types({k: data[k] for k in cls._TYPED if k in data})
     token = entities.STORED.set(True)
+    decoded = entities.DECODED.set(True)
     try:
         entity = cls.from_dict(data)
     finally:
+        entities.DECODED.reset(decoded)
         entities.STORED.reset(token)
     return Row(entity, *(record[m] for m in META))
 

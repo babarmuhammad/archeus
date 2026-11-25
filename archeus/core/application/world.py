@@ -70,8 +70,14 @@ def completed_inspection(conn, repository_id, revision):
 
 # ── projects and repositories ──────────────────────────────────────────────
 
+#: discovery walks every root inside the writer transaction, so the list is bounded
+MAX_ROOTS = 64
+
+
 def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKSPACE):
     root_paths = tuple(root_paths)
+    if len(root_paths) > MAX_ROOTS:
+        raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:

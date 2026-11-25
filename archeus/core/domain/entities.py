@@ -53,6 +53,9 @@ FROZEN_ALL = ('*',)
 #: True while rows.decode builds an entity from a stored row: a `_WRITE_CAP` length is not
 #: checked then, so a row written before the cap still loads (owner Q148)
 STORED = contextvars.ContextVar('stored_row', default=False)
+#: True only while rows.decode builds an entity: a stored Relation may keep a mixed-kind
+#: end. rebuilt() sets STORED too, but a rebuilt change is a new write and must be checked.
+DECODED = contextvars.ContextVar('decoded_row', default=False)
 #: Autonomy profiles, loosest last (p9-design-gate §5, D5)
 AUTONOMY_PROFILES = ('careful', 'standard', 'autonomous')
 #: the value kinds `Entity._TYPED` names (owner Q106)
@@ -646,11 +649,12 @@ class Relation(Entity):
     def _check(self):
         if self.source_kind is not None and self.source_kind not in SOURCE_KINDS:
             raise ValueError('Relation.source_kind must be one of %s' % (SOURCE_KINDS,))
-        if STORED.get():
+        if DECODED.get():
             return                  # a stored mixed-kind end stays readable (no migration)
         for end, eid in (('src', self.src_id), ('dst', self.dst_id)):
             kind = getattr(self, end + '_kind')
-            if ids.kind_of(eid) not in (None, kind):
+            found = ids.kind_of(eid)
+            if found != kind and (kind in ids.PREFIXES or found is not None):
                 raise ValueError('Relation.%s_id %r is an id of another kind, not %s'
                                  % (end, eid, kind))
 

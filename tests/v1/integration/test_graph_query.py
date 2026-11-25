@@ -92,7 +92,7 @@ def world(db, actor):
         E.Relation(id=ids.new_id('relation'), src_kind='knowledge_item', src_id=k2,
                    rel='relates_to', dst_kind='knowledge_item', dst_id=k1,
                    confidence_tier='AMBIGUOUS'),
-        E.Relation(id=ids.new_id('relation'), src_kind='decision', src_id='dec_nothere',
+        E.Relation(id=ids.new_id('relation'), src_kind='decision', src_id=ids.new_id('decision'),
                    rel='motivated', dst_kind='knowledge_item', dst_id=k1),
         E.Relation(id=ids.new_id('relation'), src_kind='knowledge_item', src_id=k1,
                    rel='mentions', dst_kind='repository', dst_id=ids.new_id('repository')))

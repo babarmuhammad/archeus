@@ -23,6 +23,8 @@ TEMPLATE_KEYS = ('title', 'objective', 'success_criteria')
 FORBIDDEN_PREFIXES = ('automation.', 'automation_run.')
 #: a value substituted from an event is data: one line, this long at most
 MAX_VALUE = 200
+#: a glob with more wildcards backtracks too long in fnmatch on the writer thread
+MAX_STARS = 8
 MAX_OBJECTIVE = 10_000      # the Mission objective cap (entities.Mission._MAX_LEN)
 #: three escalations or three rate-limited runs in the window suspend (§10)
 SUSPEND_AFTER = 3
@@ -76,8 +78,11 @@ def validate_trigger(trigger, types):
             if len(v) != 1 or next(iter(v)) not in ('glob', 'not_glob') \
                     or not isinstance(next(iter(v.values())), str):
                 raise Invalid("a where test is a value, {glob: p} or {not_glob: p}: %r" % (v,))
-            if len(next(iter(v.values()))) > MAX_VALUE:
+            pattern = next(iter(v.values()))
+            if len(pattern) > MAX_VALUE:
                 raise Invalid('a glob pattern is at most %d characters' % MAX_VALUE)
+            if pattern.count('*') > MAX_STARS:
+                raise Invalid('a glob pattern has at most %d wildcards' % MAX_STARS)
         elif not isinstance(v, _SCALARS):
             raise Invalid('a where value is a string, number, boolean or null: %r' % (v,))
     return {'kind': 'event', 'type': t, 'where': dict(where)}
@@ -142,7 +147,7 @@ def validate_template(template):
 def _test(want, got):
     if isinstance(want, dict):
         (op, pattern), = want.items()
-        hit = isinstance(got, str) and fnmatch.fnmatchcase(got, pattern)
+        hit = isinstance(got, str) and fnmatch.fnmatchcase(got[:MAX_VALUE], pattern)
         return hit if op == 'glob' else not hit
     return type(want) is type(got) and want == got
 

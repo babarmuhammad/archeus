@@ -902,19 +902,26 @@ def write_json_atomic(path, obj, indent=2, mode=None):
     try:
         text = json.dumps(obj, indent=indent, allow_nan=False)
     except ValueError:
-        raise ValueError('refusing to write a non-finite number at %s' % (
-            _non_finite_at(obj) or 'an unnamed key')) from None
+        at = _non_finite_at(obj)
+        if at is None:
+            raise
+        raise ValueError('refusing to write a non-finite number at %s' % at) from None
     return write_atomic(path, text, mode=mode)
 
 
-def _non_finite_at(v, at='$'):
+def _non_finite_at(v, at='$', seen=None):
     """The path of the first NaN or infinity inside *v*, e.g. `$.hooks[2].cost`."""
     if isinstance(v, float) and v - v != 0:
         return at
-    kids = (v.items() if isinstance(v, dict) else
-            ((i, x) for i, x in enumerate(v)) if isinstance(v, (list, tuple)) else ())
+    if not isinstance(v, (dict, list, tuple)):
+        return None
+    seen = set() if seen is None else seen
+    if id(v) in seen:
+        return None
+    seen.add(id(v))
+    kids = v.items() if isinstance(v, dict) else enumerate(v)
     for k, x in kids:
-        got = _non_finite_at(x, '%s.%s' % (at, k) if isinstance(v, dict) else '%s[%d]' % (at, k))
+        got = _non_finite_at(x, '%s.%s' % (at, k) if isinstance(v, dict) else '%s[%d]' % (at, k), seen)
         if got:
             return got
     return None

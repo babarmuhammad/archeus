@@ -182,6 +182,14 @@ def run():
     dispatch(sys.argv)
 
 
+def _refuse(message):
+    """A usage error on stderr and exit 2. The text goes through the stderr codec with
+    backslashreplace, so a non-ASCII verb on an ASCII console prints as an escape."""
+    enc = getattr(sys.stderr, 'encoding', None) or 'ascii'
+    print(message.encode(enc, 'backslashreplace').decode(enc), file=sys.stderr)
+    raise SystemExit(2)
+
+
 def dispatch(argv):
     """The one command-line dispatch: the `archeus` console script (run) and
     `python -m claude_sessions` (__main__) both call it. Order matters: the
@@ -203,9 +211,9 @@ def dispatch(argv):
     if len(argv) >= 2 and argv[1] in ('--version', '-V'):
         print_version()
         return
+    if len(argv) >= 2 and argv[1] == 'workspace' and argv[2:3] not in (['status'], ['--help'], ['-h']):
+        _refuse("archeus: 'workspace' needs 'status' (see archeus --help)")
     if len(argv) >= 2 and not argv[1].startswith('-') and argv[1] not in MAIN_VERBS:
-        print("archeus: unknown command '%s' (see archeus --help)" % argv[1],
-              file=sys.stderr)
-        raise SystemExit(2)
+        _refuse("archeus: unknown command '%s' (see archeus --help)" % argv[1])
     from .main import run as _run
     _run()

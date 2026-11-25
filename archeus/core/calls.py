@@ -181,4 +181,7 @@ def _problems(parsed, schema, check):
             shapes.validate(parsed, schema)
         except shapes.Invalid as e:
             return [str(e)]
-    return list(check(parsed) or ())
+    try:
+        return list(check(parsed) or ())
+    except Exception as e:      # a caller's check bug is a problem, so the call ends invalid
+        return ['check raised %s' % type(e).__name__]

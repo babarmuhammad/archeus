@@ -172,10 +172,10 @@ def test_unknown_verb_exits_2_and_names_it(monkeypatch, targets, capsys):
 
 @pytest.mark.parametrize('verb, target', (
     [(v, 'v1') for v in cli_mod.V1_VERBS]
-    + [('workspace', 'run'), ('recall', 'run'), ('review', 'run'),
+    + [('workspace status', 'run'), ('recall', 'run'), ('review', 'run'),
        ('sync-accounts', 'run'), ('statusline', 'statusline'), ('help', 'help')]))
 def test_every_known_verb_reaches_its_target(monkeypatch, targets, verb, target):
-    _argv(monkeypatch, verb, 'x')
+    _argv(monkeypatch, *(verb.split() if ' ' in verb else [verb, 'x']))
     try:
         cli_mod.run()
     except SystemExit:
