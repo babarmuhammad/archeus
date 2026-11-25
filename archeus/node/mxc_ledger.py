@@ -2,17 +2,34 @@ import hashlib
 import json
 import os
 import re
+import time
 
 from claude_sessions import config
 
 from ..infra import jsonstrict
 from ..infra.paths import VERIFY_KEY, verify_key_parts
+from .mxc_cancel import accepts_deadline
 
 
 DEAD_CLEAN = 'DEAD_CLEAN'
 DEAD_UNVERIFIED = 'DEAD_UNVERIFIED'
 STILL_RUNNING = 'STILL_RUNNING'
 UNKNOWN_OWNER = 'UNKNOWN_OWNER'
+TIMED_OUT = 'timed_out'
+
+
+class _Expired(Exception):
+    pass
+
+
+def _read(reader, args, deadline):
+    if deadline is None:
+        return reader(*args)
+    if time.monotonic() >= deadline:
+        raise _Expired
+    if accepts_deadline(reader):
+        return reader(*args, deadline=deadline)
+    return reader(*args)
 
 
 def journal_name(key, process_seq):
@@ -130,11 +147,12 @@ def read_records(data, execution_id, anchor=None):
     return records, invalid
 
 
-def reconcile(journals, process_reader, resource_reader):
+def reconcile(journals, process_reader, resource_reader, *, deadline=None):
     """Readers return PID creation time (None if absent), and explicit resource absence.
 
     Resource reader receives execution ID and returned ownership, never planned grants.
     No reader may mutate or terminate processes. Missing ownership cannot prove death.
+    A reader is not called once `deadline` (time.monotonic) has passed; its entry is TIMED_OUT.
     """
     results = {}
     for execution_id, data in journals.items():
@@ -156,9 +174,9 @@ def reconcile(journals, process_reader, resource_reader):
                     pid, created = owner['pid'], owner['create_time']
                     if type(pid) is not int or pid <= 0 or type(created) is not int or created <= 0:
                         raise ValueError('invalid launcher identity')
-                    current = process_reader(pid)
+                    current = _read(process_reader, (pid,), deadline)
                     if current is None:
-                        if resource_reader(execution_id, owner) is True:
+                        if _read(resource_reader, (execution_id, owner), deadline) is True:
                             state = DEAD_CLEAN
                     elif type(current) is not int or current <= 0:
                         raise ValueError('invalid process observation')
@@ -166,6 +184,8 @@ def reconcile(journals, process_reader, resource_reader):
                         state = UNKNOWN_OWNER
                     else:
                         state = STILL_RUNNING
+        except _Expired:
+            state = TIMED_OUT
         except Exception:
             state = DEAD_UNVERIFIED
         results[execution_id] = state
@@ -296,11 +316,12 @@ class Ledger:
     def complete(self, execution_id, outcome):
         self.append(execution_id, 'completion', outcome=outcome)
 
-    def reconcile(self, process_reader, resource_reader, *, skip=()):
+    def reconcile(self, process_reader, resource_reader, *, skip=(), deadline=None):
         journals = {name: data for name, data in self.journals().items() if name not in skip}
-        results = reconcile(journals, process_reader, resource_reader)
+        results = reconcile(journals, process_reader, resource_reader, deadline=deadline)
         for execution_id, state in results.items():
             records, _ = read_records(journals[execution_id], execution_id)
-            if state == DEAD_UNVERIFIED and not any(r['op'] == 'quarantine' for r in records):
+            if state in (DEAD_UNVERIFIED, TIMED_OUT) and not any(
+                    r['op'] == 'quarantine' for r in records):
                 self.append(execution_id, 'quarantine', reason='restart_unverified')
         return results
