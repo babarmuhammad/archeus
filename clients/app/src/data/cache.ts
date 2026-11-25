@@ -67,6 +67,9 @@ class Store {
   signal(sig: Signal) {
     const before = this.conn;
     this.conn = next(this.conn, sig);
+    // a signed-out or revoked client shows no rows it read before (fyq292)
+    if (sig === 'unauthorized' || sig === 'self_revoked')
+      for (const [path, e] of this.entries) if (e.snap.data !== undefined) this.set(path, { ...e.snap, data: undefined });
     if (this.conn !== before) {
       this.connListeners.forEach((l) => l());
       if (this.conn.gen !== before.gen) this.invalidateAll();
