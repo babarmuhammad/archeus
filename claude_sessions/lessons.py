@@ -167,11 +167,11 @@ def _jaccard(a, b):
 def merge_lessons(mem, new, sid):
     """Append new lessons as pending entities; near-duplicates merge into the
     existing lesson (keep higher confidence, bump last_used). High-confidence
-    lessons auto-approve (memory_lessons_autoapprove) to cut manual review.
-    Returns #added."""
+    lessons auto-approve (memory_lessons_autoapprove, off by default); a
+    preference lesson never does. Returns #added."""
     from .config import load_settings
     try:
-        auto = float(load_settings().get('memory_lessons_autoapprove', 0.8) or 0)
+        auto = float(load_settings().get('memory_lessons_autoapprove', 0) or 0)
     except (TypeError, ValueError):
         auto = 0
     existing = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
@@ -186,7 +186,8 @@ def merge_lessons(mem, new, sid):
             dup['last_used'] = counter
             dup.setdefault('sids', []).append(sid)
             continue
-        status = 'approved' if (auto and l['confidence'] >= auto) else 'pending'
+        status = ('approved' if auto and l['confidence'] >= auto and l['kind'] != 'preference'
+                  else 'pending')
         lid, n = f'lesson:{sid}:{i}', i
         while lid in taken:
             n += 1

@@ -177,7 +177,8 @@ def test_disjoint_lessons_are_not_merged():
 
 
 @pytest.mark.parametrize('conf, status', [(0.8, 'approved'), (0.79, 'pending')])
-def test_autoapprove_threshold_is_inclusive(conf, status):
+def test_autoapprove_threshold_is_inclusive(conf, status, monkeypatch):
+    monkeypatch.setattr(config, 'load_settings', lambda: {'memory_lessons_autoapprove': 0.8})
     mem = {'entities': [], 'session_counter': 0}
     lessons.merge_lessons(mem, [{'title': 'A', 'summary': 'x y z', 'kind': 'decision',
                                  'confidence': conf, 'files': []}], 's')

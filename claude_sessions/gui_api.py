@@ -2271,9 +2271,10 @@ def api_skills_get(q, body):
 
 def api_skill_read(q, body):
     from .skills import parse_skill
-    if not _skill_source_ok(q['dir']):
+    d = q.get('dir')
+    if not _skill_source_ok(d):
         raise BadRequest('not a skill directory archeus manages')
-    meta, body_txt = parse_skill(q['dir'])
+    meta, body_txt = parse_skill(d)
     return {'meta': meta, 'body': body_txt}
 
 

@@ -119,16 +119,34 @@ def test_jaccard_empty_and_identical():
 @pytest.mark.parametrize('settings, expected', [
     ({'memory_lessons_autoapprove': None}, 'pending'),
     ({'memory_lessons_autoapprove': 0}, 'pending'),
-    ({}, 'approved'),
+    ({}, 'pending'),
+    ({'memory_lessons_autoapprove': 0.8}, 'approved'),
 ])
 def test_autoapprove_none_disables_auto_approve(seams, settings, expected):
-    """An explicit None or 0 turns auto-approve off, while a missing key uses the
-    0.8 default. Catches: 'or 0' at lessons.py:160 and the default argument."""
+    """An explicit None or 0 turns auto-approve off, and a missing key is off too
+    (default 0). Catches: 'or 0' at lessons.py:174 and the default argument."""
     seams['settings'] = settings
     mem = {'entities': [], 'session_counter': 3}
     lessons.merge_lessons(mem, [{'title': 'L', 'summary': 'lone fact', 'kind': 'decision',
                                  'confidence': 0.95, 'files': []}], 'sid1')
     assert mem['entities'][0]['status'] == expected
+
+
+@pytest.mark.parametrize('settings', [{}, {'memory_lessons_autoapprove': 0.8}])
+def test_preference_lesson_never_auto_approves(seams, settings):
+    """Owner, round 53: a preference lesson stays pending at confidence 1.0, with
+    the switch off or on. Catches: a missing kind check in merge_lessons."""
+    seams['settings'] = settings
+    mem = {'entities': [], 'session_counter': 3}
+    lessons.merge_lessons(mem, [{'title': 'P', 'summary': 'always use tabs',
+                                 'kind': 'preference', 'confidence': 1.0,
+                                 'files': []}], 'sid1')
+    assert mem['entities'][0]['status'] == 'pending'
+
+
+def test_autoapprove_default_is_off():
+    """Owner, round 53: memory_lessons_autoapprove ships as 0 (off)."""
+    assert config._DEFAULT_SETTINGS['memory_lessons_autoapprove'] == 0
 
 
 def _lesson_entity(summary, confidence=0.5):
