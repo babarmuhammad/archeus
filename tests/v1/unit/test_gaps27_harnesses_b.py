@@ -32,6 +32,7 @@ def _spec(tmp_path, **kw):
     kw.setdefault('account', base.AccountRef('claude_code:test', str(home)))
     kw.setdefault('task_contract', {'action_classes': [], 'estimate': 3})
     kw.setdefault('prompt', 'do the thing')
+    kw.setdefault('hook_settings', ('hook-cmd',))
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), workdir=str(tmp_path), **kw)
 
 

@@ -151,10 +151,10 @@ def write(spec):
         return
     if os.path.isabs(path) or os.path.splitdrive(path)[0]:
         return
-    cwd = os.getcwd()
-    full = os.path.normpath(os.path.join(cwd, path))
-    if not full.startswith(os.path.join(cwd, '')):
-        return
+    # a relative path is the cwd's, `..` and all (owner decision 205): the fake confines
+    # nothing, as a real agent's Write does not, which is why P13 reads the workspace
+    # and never the event.
+    full = os.path.join(os.getcwd(), path)
     os.makedirs(os.path.dirname(full) or '.', exist_ok=True)
     with open(full, 'w', encoding='utf-8', newline='\n') as f:
         f.write(content)

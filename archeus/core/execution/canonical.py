@@ -397,13 +397,14 @@ def _canonicalise(tool, tool_input, ctx):
         if given and not _text(given[0]) or not given and tool not in OPTIONAL_PATH:
             return [_unclassified(str(tool))], True
         base = given[0] if given else '.'
+        given_base = base
         if tool == 'Glob':
             base = _glob_base(base, tool_input.get('pattern'))
         rel = workspace_path(base, ctx.get('workdir'))
         cls = 'read' if tool in READ_TOOLS else 'write_repo'
         outside = ()
         if tool == 'Glob':
-            outside = _glob_outside(base, tool_input.get('pattern'), ctx.get('workdir'))
+            outside = _glob_outside(given_base, tool_input.get('pattern'), ctx.get('workdir'))
         return [Action(action_class=cls, target=rel, paths=(rel, *outside))], False
     if tool == 'WebFetch':
         url = tool_input.get('url')

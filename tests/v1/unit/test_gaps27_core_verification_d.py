@@ -60,6 +60,24 @@ def test_a_windows_program_path_keeps_its_backslashes(tmp_path, monkeypatch):
         ['scripts\\run.bat', 'test']
 
 
+def test_a_program_with_an_absolute_path_outside_the_workspace_is_refused(tmp_path):
+    ws = tmp_path / 'ws'
+    ws.mkdir()
+    outside = str(tmp_path / 'elsewhere' / 'run.bat')
+    assert evidence.argv_of(outside + ' test', str(ws)) is None
+
+
+def test_a_program_that_climbs_out_of_the_workspace_is_refused(tmp_path):
+    ws = tmp_path / 'ws'
+    ws.mkdir()
+    assert evidence.argv_of('../run.bat test', str(ws)) is None
+    assert evidence.argv_of('scripts/../../run.bat test', str(ws)) is None
+
+
+def test_a_program_with_a_directory_and_no_workspace_is_refused():
+    assert evidence.argv_of('scripts/run.sh test', None) is None
+
+
 # ── evidence.check_of ────────────────────────────────────────────────────────
 
 def test_a_string_exit_code_is_a_fail_never_a_pass():

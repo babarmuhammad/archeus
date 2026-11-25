@@ -95,8 +95,9 @@ def command_name(command):
 #: seconds. A repeat that differs only here is a replay - it is answered from the
 #: row and runs nothing, so no proof is weighed and no attempt is spent on it.
 PROOF_ARGS = frozenset({'step_up'})
-#: the longest idempotency key a caller may send; a key is stored and compared per row
-MAX_KEY_CHARS = 128
+#: the longest idempotency key the writer stores; a key is stored and compared per row. The API
+#: schema caps what a caller sends at 128, and the server prefixes the actor (`<actor id>:`).
+MAX_KEY_CHARS = 192
 
 
 def request_hash(name, kwargs):

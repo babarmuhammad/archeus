@@ -70,14 +70,14 @@ def test_an_image_over_the_pixel_cap_is_refused_from_its_header(tmp_path, monkey
         optimize_images._optimized_png(str(path))
 
 
-def test_a_fake_write_outside_the_workdir_is_refused(tmp_path, monkeypatch):
+def test_a_fake_write_keeps_a_relative_parent_path(tmp_path, monkeypatch):
     from archeus.harnesses import fake_agent
     work = tmp_path / 'work'
     work.mkdir()
     monkeypatch.chdir(work)
     fake_agent.write({'file_path': '../escape.txt', 'content': 'x'})
     fake_agent.write({'file_path': 'sub/../inside.txt', 'content': 'y'})
-    assert not (tmp_path / 'escape.txt').exists()
+    assert (tmp_path / 'escape.txt').read_text(encoding='utf-8') == 'x'
     assert (work / 'inside.txt').read_text(encoding='utf-8') == 'y'
 
 

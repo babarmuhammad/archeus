@@ -40,8 +40,9 @@ def doctor(now=None):
     if not os.path.isfile(path):
         finding(DOCTOR_DB, 'no database at %s (Core has never run here)' % path)
     else:
-        conn = connection.inspect(path)
+        conn = None
         try:
+            conn = connection.inspect(path)
             check = [r[0] for r in conn.execute('PRAGMA integrity_check')]
             if check == ['ok']:
                 print('database: integrity ok (%s)' % _plain(path))
@@ -69,7 +70,8 @@ def doctor(now=None):
         except sqlite3.DatabaseError as e:     # a malformed or torn file: the case doctor is for
             finding(DOCTOR_DB, 'database %s cannot be read: %s' % (path, redact.redact(str(e))))
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
     try:
         with open(manager.HOOK, encoding='utf-8') as f:
             compile(f.read(), manager.HOOK, 'exec')

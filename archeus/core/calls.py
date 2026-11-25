@@ -170,7 +170,8 @@ def _add(have, got, *, first):
         return nums
     if not nums:
         return have                 # an attempt with no figures erases nothing
-    return {k: have[k] + nums[k] for k in set(have) & set(nums)}
+    total = {k: have[k] + nums[k] for k in set(have) & set(nums)}
+    return {k: v for k, v in total.items() if v < math.inf}      # a sum can overflow what each part did not
 
 
 def _problems(parsed, schema, check):

@@ -62,11 +62,21 @@ def _split(command):
             for t in shlex.split(command, posix=False)]
 
 
+def _inside(path, workspace):
+    root = os.path.abspath(workspace)
+    try:
+        return os.path.commonpath([root, os.path.abspath(os.path.join(root, path))]) == root
+    except ValueError:
+        return False
+
+
 def argv_of(command, workspace=None):
     """A command line as argv, a bare program resolved on PATH (so `npm` finds
     `npm.cmd` on Windows) outside the current directory and *workspace*; None
     when it cannot be parsed or the program is not found there. A program named
-    with a directory is the project's own script and is kept as written."""
+    with a directory is the project's own script and is kept as written, but only
+    when it resolves inside *workspace*: an absolute path or a `..` that leaves it
+    is refused, and so is any such program when no workspace is given."""
     try:
         argv = _split(command)
     except ValueError:
@@ -74,7 +84,7 @@ def argv_of(command, workspace=None):
     if not argv:
         return None
     if os.path.dirname(argv[0]):
-        return argv
+        return argv if workspace and _inside(argv[0], workspace) else None
     found = proc.which(argv[0], avoid=[workspace])
     return [found] + argv[1:] if found else None
 

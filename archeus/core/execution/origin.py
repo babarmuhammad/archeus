@@ -1,6 +1,7 @@
 """Advisory origin of the files an isolated execution changed. Record only: nothing
 here decides a verdict, a merge or a state (design T-1066, owner answer 122)."""
 
+import posixpath
 from fnmatch import fnmatchcase
 
 from ..redact import redact
@@ -9,13 +10,13 @@ from ..redact import redact
 #: and IDE automation, MCP servers, venv. Denylist, lower-case, `/` separators.
 AUTOMATION = ('.git/hooks/*', '*/.git/hooks/*', '.git/config', '.gitattributes', '.husky/*',
               '.claude/settings*.json', '.claude/hooks/*', '.claude/rules/*', 'claude.md',
-              '.mcp.json', '.vscode/tasks.json', '.vscode/settings.json', '.envrc', '*/.envrc',
-              '*pyvenv.cfg')
+              '.mcp.json', '.github/workflows/*', '*/.github/workflows/*', '.vscode/tasks.json',
+              '.vscode/settings.json', '.envrc', '*/.envrc', '*pyvenv.cfg')
 MAX_PATHS = 30
 
 
 def automation(path):
-    p = path.replace('\\', '/').lower()
+    p = posixpath.normpath(path.replace('\\', '/')).lower()
     return any(fnmatchcase(p, pat) for pat in AUTOMATION)
 
 
