@@ -48,3 +48,12 @@ def test_pi_locate_refuses_a_path_ref(tmp_path, monkeypatch):
                         lambda folder, ref: os.path.join(folder, ref))
     home = str(tmp_path / 'pi-home')
     assert sess.PiSessions().locate('../../x', home, str(tmp_path)) is None
+
+
+def test_pi_locate_refuses_a_transcript_outside_its_folder(tmp_path, monkeypatch):
+    from claude_sessions import pi
+    outside = tmp_path / 'elsewhere.jsonl'
+    outside.write_text('', encoding='utf-8')
+    monkeypatch.setattr(pi, 'transcript_path', lambda folder, ref: str(outside))
+    home = str(tmp_path / 'pi-home')
+    assert sess.PiSessions().locate('abc', home, str(tmp_path)) is None
