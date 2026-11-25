@@ -7,7 +7,9 @@ import os
 import pytest
 
 from archeus.core.domain import entities, ids
+from archeus.core.application import sessions as S
 from archeus.core.sessions import service as SV
+from archeus.infra.artifacts import store as artifacts
 
 from .test_gaps_core_sessions_service import USER, Rig
 
@@ -65,3 +67,29 @@ def test_a_cwd_outside_the_projects_roots_is_refused(rig, tmp_path):
         with pytest.raises(ValueError, match='outside the project'):
             rig.service.register(USER, harness_id='fake_a', cwd=str(bad), project_id=pid)
     assert rig.names() == ['open_session'] * 2
+
+
+def test_a_session_whose_project_is_gone_is_not_launched(rig):
+    """The cwd is checked again at launch: a project that no longer holds it launches nothing."""
+    pid = _project(rig, rig.cwd)
+    s = rig.session(project_id=pid, launch_seq=1)
+    rig.answer(S.launched, {'launch_error': 'project is unknown'})
+    rig.rows.table[entities.Project] = {}
+    out = rig.service._launch(s.id, None)
+    assert out['launched'] is False and rig.term.opened == []
+
+
+def test_a_delivery_dir_that_resolves_outside_the_workdir_is_refused(rig, monkeypatch):
+    """`.archeus/sessions` resolving outside `.archeus` (a link): no copy, no launch.
+    realpath is faked because this host cannot create symlinks."""
+    pid = _project(rig, rig.cwd)
+    s = rig.session(project_id=pid, launch_seq=1)
+    link = os.path.normpath(os.path.join(rig.cwd, '.archeus', 'sessions'))
+    outside = os.path.join(os.path.dirname(rig.cwd), 'outside')
+    real = os.path.realpath
+    monkeypatch.setattr(os.path, 'realpath', lambda p: outside
+                        if os.path.normpath(p) == link else real(p))
+    rig.answer(S.launched, {'launch_error': 'delivery refused'})
+    out = rig.service._launch(s.id, artifacts.put(b'BRIEF'), 'the context')
+    assert out['launched'] is False and rig.term.opened == []
+    assert not os.path.exists(outside)
