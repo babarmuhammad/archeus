@@ -51,7 +51,7 @@ def test_a_committed_change_to_a_quoted_name_is_listed_unquoted(monkeypatch):
 
 
 def test_a_rename_from_a_name_with_a_literal_arrow_keeps_it_whole(monkeypatch):
-    monkeypatch.setattr(w, '_git', lambda *a, **kw: 'R  x -> y.txt -> z.txt\n')
+    monkeypatch.setattr(w, '_git', lambda *a, **kw: 'R  z.txt\0x -> y.txt\0')
     assert w._dirty_files('tree') == ['x -> y.txt', 'z.txt']
 
 

@@ -519,12 +519,7 @@ def test_a_kind_folder_that_fails_midway_is_not_reported_as_partial_content(tmp_
     assert plugins.contents(str(install)) == {'skill': ['real']}
 
 
-# DEFECT PROBE (not one of the ten): plugins.py:499 walks with os.walk's default onerror=None.
-@pytest.mark.xfail(strict=True, reason='claude_sessions/plugins.py:499 walks with os.walk root '
-                   'and no onerror, so CPython silently drops a subdirectory it cannot scandir '
-                   'while still advertising it in dirnames; review_plugin then hands the '
-                   'surviving files to review_gate as if the whole bundle had been enumerated '
-                   'and returns that verdict, so an unlisted subtree is blessed as inspected')
+# DEFECT PROBE (not one of the ten): plugins.py:499 walks with os.walk root.
 def test_a_subtree_the_walker_could_not_read_is_never_blessed_as_inspected(review, monkeypatch):
     """plugins.py:499-509. `os.walk(root)` is called with the default onerror=None: "By default
     errors from the os.scandir() call are ignored" (Lib/os.py), and the directory that failed to

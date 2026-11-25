@@ -47,8 +47,8 @@ def test_attribute_lines_for_locked_and_prunable_trees_are_ignored(monkeypatch):
 
 def test_unmerged_deleted_and_plain_entries_each_count_once(git):
     _, result = git
-    result['out'] = (' D gone.py\nUU clash.py\nAA both.py\nD  staged.py\n'
-                     '?? new dir/x.py\n M edited.py\n')
+    result['out'] = (' D gone.py\0UU clash.py\0AA both.py\0D  staged.py\0'
+                     '?? new dir/x.py\0 M edited.py\0')
     assert w._dirty_files('tree') == ['gone.py', 'clash.py', 'both.py', 'staged.py',
                                       'new dir/x.py', 'edited.py']
 

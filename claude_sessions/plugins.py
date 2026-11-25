@@ -496,7 +496,8 @@ def review_plugin(name, marketplace, cfg_dir=None):
                 'source you would give your shell to.',
             'Install without review?'))
     plan = []
-    for base, dirs, files in os.walk(root):
+    walk_errors = []
+    for base, dirs, files in os.walk(root, onerror=walk_errors.append):
         for fn in dirs + files:
             full = os.path.join(base, fn)
             if not skillscan._contained(full, root):
@@ -506,4 +507,6 @@ def review_plugin(name, marketplace, cfg_dir=None):
             rel = os.path.relpath(full, root).replace('\\', '/')
             kind = 'agent' if rel.startswith('agents/') else 'skill'
             plan.append((rel, f'(plugin {name}@{marketplace}) {rel}', kind))
+    if walk_errors:
+        return False    # a subtree was never listed: refuse rather than bless a partial bundle
     return skillscan.review_gate(root, plan, source=f'{name}@{marketplace}')
