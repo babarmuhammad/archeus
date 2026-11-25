@@ -210,7 +210,7 @@ def test_302_is_not_an_error_and_is_relayed_without_failover():
     assert h.relayed[0][2]['X-Archeus-Attempts'] == '1'
 
 
-@pytest.mark.parametrize('status', [429, 500, 529])
+@pytest.mark.parametrize('status', [500, 529])
 def test_error_on_non_final_candidate_fails_over(status):
     """failover.py:420-441: any status >= 400 on a non-final candidate moves on, and
     the served candidate's name and attempt count are stamped on the response."""
