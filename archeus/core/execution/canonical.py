@@ -447,7 +447,13 @@ _GLOB_CAP = 2000
 def _leaves(pattern):
     """A glob pattern that can name a place outside its base: rooted, a drive, `~` or a `..` part."""
     s = pattern.replace('\\', '/')
-    return s.startswith('/') or bool(re.match(r'[A-Za-z]:', s)) or '~' in s or '..' in s.split('/')
+    if s.startswith('/') or re.match(r'[A-Za-z]:', s) or '~' in s:
+        return True
+    parts = s.split('/')
+    if '..' not in parts:
+        return False
+    # a `..` that folds back inside the base (`src/*/../x`) stays; one after `**` or past the base leaves
+    return '**' in parts[:parts.index('..')] or posixpath.normpath(s).split('/')[0] == '..'
 
 
 def _glob_outside(base, pattern, workdir):
