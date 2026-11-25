@@ -34,3 +34,10 @@ def test_a_folded_glob_is_enumerated_from_the_original_base_and_pattern(tmp_path
     canonical.canonicalise('Glob', {'path': '.', 'pattern': 'src/*/../*/secret'},
                            {'workdir': str(tmp_path)})
     assert seen == [os.path.join(str(tmp_path), '.', 'src/*/../*/secret')]
+
+
+@pytest.mark.parametrize('path', ['./.git/config', 'a/../.git/config', '.git//config',
+                                  '.github/workflows/ci.yml', 'sub/.github/workflows/ci.yml'])
+def test_an_automation_path_is_judged_after_it_is_normalised(path):
+    from archeus.core.execution import origin
+    assert origin.automation(path)
