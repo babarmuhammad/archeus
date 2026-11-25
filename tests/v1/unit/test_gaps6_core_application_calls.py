@@ -260,3 +260,173 @@ def test_a_decision_for_one_harness_does_not_touch_another():
     assert tx.store[(entities.ProviderTerms, 'b')].entity.headless == 'refused'
     assert tx.ops().count('update') == 1
     assert tx.store[(entities.ProviderTerms, 'b')].version == 1
+
+
+ACC_ID = 'acc_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+
+WS_ID = 'ws_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+
+PRJ_ID = 'prj_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+
+TSK_ID = 'tsk_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+
+@pytest.mark.parametrize('state', ('gated', 'unavailable'))
+def test_a_never_run_call_with_no_usage_writes_no_ledger_row(state):
+    """calls.py:44-46 — NOT_RUN with usage=None is nothing consumed: outcome
+    written, event appended, no row. Catches dropping the NOT_RUN test (an
+    invented row) or the usage-is-None test."""
+    tx = FakeTx_r53((entities.RouteDecision, Row(_decision_r53())))
+    C.end_call(tx, actor=SYS, route_decision_id=RD_ID, outcome={'state': state}, usage=None)
+    assert tx.inserted() == []
+    assert tx.ops() == ['get', 'update', 'append']
+
+
+@pytest.mark.parametrize('state', ('gated', 'unavailable'))
+def test_an_explicit_empty_usage_on_a_never_run_call_records_basis_none(state):
+    """calls.py:44-49 — usage={} says the adapter answered empty even though the
+    end names a not-run state: a row must exist with basis none, so no
+    consumption hides behind a missing row. Catches reading the state alone."""
+    tx = FakeTx_r53((entities.RouteDecision, Row(_decision_r53())))
+    C.end_call(tx, actor=SYS, route_decision_id=RD_ID, outcome={'state': state}, usage={})
+    (ledger,) = tx.inserted()
+    assert isinstance(ledger, entities.UsageLedger)
+    assert ledger.basis == 'none'
+    assert ledger.route_decision_id == RD_ID
+    assert ledger.account_id == ACC_ID
+
+
+def test_a_ran_decision_of_another_subject_is_never_ledgered_as_an_own_call():
+    """calls.py:46 — a task's decision ran, but only an archeus_call's usage is
+    ledgered here (ADR-0022): outcome and event are written, no row. Catches
+    dropping the subject-kind conjunct from the ran test."""
+    tx = FakeTx_r53((entities.RouteDecision, Row(_decision_r53(subject=Ref('task', TSK_ID)))))
+    C.end_call(tx, actor=SYS, route_decision_id=RD_ID, outcome={'state': 'ok'},
+               usage={'tokens_in': 5})
+    assert tx.inserted() == []
+    assert tx.ops() == ['get', 'update', 'append']
+
+
+def test_the_ledger_accounts_to_the_outcome_account_ref_when_it_names_one():
+    """calls.py:52-54 — the outcome's account_ref wins only when it names one;
+    otherwise the decision's stands. Catches dropping the fallback or always
+    preferring the row (the reporting account would be misattributed)."""
+    tx = FakeTx_r53((entities.RouteDecision, Row(_decision_r53())))
+    C.end_call(tx, actor=SYS, route_decision_id=RD_ID,
+               outcome={'state': 'ok', 'account_ref': 'pi:second'}, usage={'tokens_in': 1})
+    tx2 = FakeTx_r53((entities.RouteDecision, Row(_decision_r53())))
+    C.end_call(tx2, actor=SYS, route_decision_id=RD_ID, outcome={'state': 'ok'},
+               usage={'tokens_in': 1})
+    assert tx.inserted()[0].account_ref == 'pi:second'
+    assert tx2.inserted()[0].account_ref == 'pi:default'
+
+
+def test_invalid_rotation_on_existing_terms_leaves_the_row_unchanged():
+    """calls.py:82 — rotation is validated exactly like headless on the update
+    path; the row keeps its prior answer. Catches validating only headless."""
+    before = _terms(headless='permitted', rotation='refused', note='kept')
+    tx = FakeTx_r53((entities.ProviderTerms, Row(before)))
+    with pytest.raises(ValueError):
+        C.decide_provider_terms(tx, actor=USER, harness_id='pi', headless='permitted',
+                                rotation='sideways')
+    assert tx.ops() == ['get']
+    assert tx.store[(entities.ProviderTerms, 'pi')].entity == before
+
+
+def test_a_falsy_rotation_value_is_validated_and_rejected_not_dropped():
+    """calls.py:75 — `if rotation is not None`, not `if rotation`: a falsy
+    non-None rotation (False) must reach the validator and be refused, never
+    silently treated as 'keep the prior answer'. The card's 'explicit False
+    clears it' probe, corrected to what TERMS allows."""
+    before = _terms(rotation='permitted')
+    tx = FakeTx_r53((entities.ProviderTerms, Row(before)))
+    with pytest.raises(ValueError):
+        C.decide_provider_terms(tx, actor=USER, harness_id='pi', headless='permitted',
+                                rotation=False)
+    assert tx.ops() == ['get']
+    assert tx.store[(entities.ProviderTerms, 'pi')].entity == before
+
+
+def test_the_update_forwards_its_expected_version():
+    """calls.py:83-84 — optimistic concurrency is real on the update path: the
+    caller's expected_version reaches tx.update (the fake checks it like the
+    writer). Catches dropping the kwarg, which silently loses the conflict."""
+    tx = FakeTx_r53((entities.ProviderTerms, Row(_terms())))
+    C.decide_provider_terms(tx, actor=USER, harness_id='pi', headless='refused',
+                            expected_version=1)
+    assert ('update', 'ProviderTerms', 1) in tx.log
+    with pytest.raises(lifecycle.VersionConflict):
+        C.decide_provider_terms(tx, actor=USER, harness_id='pi', headless='permitted',
+                                expected_version=1)
+
+
+def test_an_expected_version_on_a_missing_terms_row_refuses_the_create():
+    """calls.py:78 — expected_version against a row that is not there is a
+    conflict raised before tx.insert: a stale create cannot mint an answer the
+    caller thought existed. Catches deleting the create-path check_expected."""
+    tx = FakeTx_r53()
+    with pytest.raises(lifecycle.VersionConflict):
+        C.decide_provider_terms(tx, actor=USER, harness_id='pi', headless='permitted',
+                                expected_version=1)
+    assert tx.ops() == ['get']
+    assert tx.inserted() == []
+
+
+class FakeTx_r53:
+    """The writer Tx's four seams: get/update/insert/append, each recorded in
+    the order it ran, so refusals can be pinned to name the writes that never
+    happened. update mirrors the real check_expected so forwarding is visible."""
+
+    def __init__(self, *rows, fail_insert=None):
+        self.store = {}
+        self.log = []
+        self.fail_insert = fail_insert
+        self.conn = None
+        for cls, row in rows:
+            self.store[(cls, row.entity.id)] = row
+
+    def get(self, cls, entity_id):
+        self.log.append(('get', cls.__name__))
+        return self.store.get((cls, entity_id))
+
+    def update(self, cls, entity_id, fields, *, actor, expected_version=None):
+        self.log.append(('update', cls.__name__, expected_version))
+        old = self.store.get((cls, entity_id))
+        if old is None:
+            raise lifecycle.NotFound(entity_id)
+        lifecycle.check_expected(entity_id, expected_version, old.version)
+        new = dataclasses.replace(old.entity, **fields)
+        self.store[(cls, entity_id)] = Row(new, old.version + 1)
+        return self.store[(cls, entity_id)]
+
+    def insert(self, entity, *, actor):
+        self.log.append(('insert', type(entity).__name__, entity))
+        if self.fail_insert is not None:
+            raise self.fail_insert
+        self.store[(type(entity), entity.id)] = Row(entity)
+        return self.store[(type(entity), entity.id)]
+
+    def append(self, event):
+        self.log.append(('append', event.type, event))
+        return event
+
+    def ops(self):
+        return [entry[0] for entry in self.log]
+
+    def inserted(self):
+        return [entry[2] for entry in self.log if entry[0] == 'insert']
+
+    def events(self):
+        return [entry[2] for entry in self.log if entry[0] == 'append']
+
+
+def _decision_r53(**kw):
+    """A real RouteDecision (real validation): an archeus_call under way."""
+    fields = dict(id=RD_ID, subject=Ref('archeus_call', RD_ID), outcome=None,
+                  purpose='knowledge_extraction', account_id=ACC_ID,
+                  account_ref='pi:default', workspace_id=WS_ID, project_id=PRJ_ID)
+    fields.update(kw)
+    return entities.RouteDecision(**fields)

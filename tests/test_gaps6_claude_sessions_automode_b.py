@@ -152,7 +152,9 @@ def test_denials_skip_nondicts_limit_valid_records_once(audit, monkeypatch):
 
     def records(path):
         calls.append(path)
-        return iter([{'tool': 'old'}, [], None, 'bad', {'tool': 'new'}])
+        # trailing non-dicts too: the newest records must be the filtered dicts,
+        # so dropping the isinstance guard cannot hide behind the limit
+        return iter([{'tool': 'old'}, [], None, 'bad', {'tool': 'new'}, 7.5, 'tail'])
 
     monkeypatch.setattr(transcripts, 'iter_json', records)
     assert a.denials('project', limit=1) == [{'tool': 'new'}]

@@ -151,3 +151,93 @@ def test_add_dirs_exact_comments_blank_and_no_creation(tmp_path):
     p.write_bytes(raw)
     assert s.load_add_dirs(str(tmp_path)) == ['first', 'second']
     assert p.read_bytes() == raw
+
+
+@pytest.mark.parametrize('sid', [
+    '../outside', '..\\outside', '../a/b', 'sub/../x', 'a/b',
+    '.hidden', '-dash', '_lead', 'x.y', '',
+])
+def test_traversal_sid_refused_before_any_sidecar_touch(monkeypatch, tmp_path, sid):
+    opened, removed = [], []
+    monkeypatch.setattr(s, 'open',
+                        lambda p, *a, **k: opened.append(p) or io.StringIO(),
+                        raising=False)
+    monkeypatch.setattr(s.os, 'remove', lambda p: removed.append(p))
+    folder = str(tmp_path)
+    for name in ('x', ''):  # write branch and delete branch both refuse first
+        with pytest.raises(ValueError, match='plain session id'):
+            s.save_name(folder, sid, name)
+    assert opened == [] and removed == []
+    assert [p.name for p in tmp_path.iterdir()] == []
+
+
+def test_empty_name_removes_selected_sidecar_only(monkeypatch, tmp_path):
+    selected = tmp_path / 'one.name'
+    sibling = tmp_path / 'two.name'
+    third = tmp_path / 'three.name'
+    for p, v in ((selected, 'one'), (sibling, 'two'), (third, 'three')):
+        p.write_text(v, encoding='utf-8')
+    removed = []
+    real_remove = s.os.remove
+
+    def remove(path):
+        removed.append(path)
+        real_remove(path)
+
+    monkeypatch.setattr(s.os, 'remove', remove)
+    s.save_name(str(tmp_path), 'one', '')   # present -> removed once
+    s.save_name(str(tmp_path), 'one', '')   # absent   -> no remove call
+    assert removed == [str(selected)]
+    assert not selected.exists()
+    assert sibling.read_text(encoding='utf-8') == 'two'
+    assert third.read_text(encoding='utf-8') == 'three'
+
+
+@pytest.mark.parametrize('payload', ['[]', 'null', '"value"', '42', '{broken'])
+@pytest.mark.parametrize('filename, reader', [
+    ('tags.json', s.load_tags),
+    ('session-agents.json', s.load_session_agents),
+    ('session-providers.json', s.load_session_providers),
+])
+def test_bad_metadata_reads_return_empty_never_write(monkeypatch, tmp_path,
+                                                     filename, reader, payload):
+    monkeypatch.setattr(s._c, 'write_json_atomic',
+                        lambda *a: pytest.fail('reader wrote'))
+    p = tmp_path / filename
+    p.write_text(payload, encoding='utf-8')
+    assert reader(str(tmp_path)) == {}
+    assert p.read_text(encoding='utf-8') == payload   # malformed file untouched
+
+
+@pytest.mark.parametrize('filename, update', [
+    ('session-agents.json', lambda d: s.save_session_agents(d, 'new', ['ref'])),
+    ('session-providers.json', lambda d: s.save_session_provider(d, 'new', 'p')),
+])
+def test_corrupt_metadata_update_refuses_sibling_loss(monkeypatch, tmp_path,
+                                                      filename, update):
+    p = tmp_path / filename
+    old = b'{"sibling": "keep-me", "broken":'
+    p.write_bytes(old)
+    writes = []
+    monkeypatch.setattr(s._c, 'write_json_atomic',
+                        lambda *a: writes.append(a) or True)
+    assert update(str(tmp_path)) is False   # _load_record None -> refuse, not {}
+    assert writes == [] and p.read_bytes() == old
+
+
+@pytest.mark.parametrize('filename, save, initial', [
+    ('extra-paths.txt', s.save_extra_paths, b'# keep\nold-dir\n'),
+    ('add-dirs.txt', s.save_add_dirs, b'old-dir\n'),
+])
+def test_interrupted_plain_text_save_preserves_prior_state(monkeypatch, tmp_path,
+                                                            filename, save, initial):
+    p = tmp_path / filename
+    p.write_bytes(initial)
+
+    def interrupted(src, dst):
+        raise OSError('replace interrupted')
+
+    monkeypatch.setattr(s._c.os, 'replace', interrupted)
+    assert save(str(tmp_path), ['new-dir']) is False
+    assert p.read_bytes() == initial          # atomic preservation contract
+    assert [x.name for x in tmp_path.iterdir()] == [filename]  # temp unlinked

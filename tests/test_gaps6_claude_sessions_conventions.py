@@ -217,3 +217,108 @@ def test_pin_does_not_count_when_save_fails(monkeypatch):
                         lambda: [('k1', g, '/w/a', '/f/a')])
     monkeypatch.setattr(memory, 'save_memory', lambda p, f, g: False)
     assert conventions.pin_convention(TEXT) == 0
+
+
+def _write(path, text):
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+
+
+def _fs_watch(monkeypatch, tmp_path):
+    """Record every isfile/makedirs call made on a sandbox path during the
+    window between install and the assertions."""
+    seen = []
+    root = str(tmp_path)
+    real_isfile = os.path.isfile
+    real_makedirs = os.makedirs
+
+    def isfile(p):
+        s = os.path.abspath(str(p))
+        if s.startswith(root):
+            seen.append(('isfile', s))
+        return real_isfile(p)
+
+    def makedirs(name, *a, **k):
+        s = os.path.abspath(str(name))
+        if s.startswith(root):
+            seen.append(('makedirs', s))
+        return real_makedirs(name, *a, **k)
+
+    monkeypatch.setattr(os.path, 'isfile', isfile)
+    monkeypatch.setattr(os, 'makedirs', makedirs)
+    return seen
+
+
+def test_reversed_markers_are_refused_and_kept(monkeypatch, tmp_path, caplog):
+    """conventions.py:265-269 (card 233): END before START is well_formed()
+    False (the check is on ORDER, not presence), so the sync refuses rather
+    than splice or append; the file keeps its exact bytes and the reason is
+    logged. A presence-only check would pass [END, START] through and rewrite."""
+    old = 'HEAD\n' + END + '\nMIDDLE MUST SURVIVE\n' + START + '\nstale\n'
+    target, writes = _arrange_r53(monkeypatch, tmp_path, old=old, body='- rule')
+    with caplog.at_level(logging.WARNING):
+        assert conventions.sync_to_global() is False
+    assert _read(target) == old            # refusal is byte-exact
+    assert writes == []
+    assert 'stray CONVENTIONS markers' in caplog.text
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason='defect: conventions.py:274 rstrips the WHOLE spliced '
+                          'text to its final newline, so the two manual blank '
+                          'lines at EOF are destroyed when the empty body '
+                          'strips the owned block; the strip contract is '
+                          'block-local but this line rewrites file tail bytes')
+def test_empty_body_keeps_manual_trailing_blank_lines(monkeypatch, tmp_path):
+    """conventions.py:270-274 (card 238): removing the block must not reach
+    past the newline the block owns. The manual trailing blank lines after the
+    block are the user's; splice_block honours that, but line 274 then
+    rstrips the whole file to a single final newline."""
+    old = 'PRE PROSE\n' + OTHER_BLOCK + '\n' + START + '\nold rule\n' + END + '\nPOST PROSE\n\n\n'
+    target, _writes = _arrange_r53(monkeypatch, tmp_path, old=old, body='')
+    assert conventions.sync_to_global() is True
+    out = _read(target)
+    assert out == 'PRE PROSE\n' + OTHER_BLOCK + '\nPOST PROSE\n\n\n'
+
+
+def test_missing_owned_block_appends_without_erasing_manual_text(monkeypatch, tmp_path):
+    """conventions.py:282-285 (card 246): with no markers at all in a non-empty
+    file the section is APPENDED after the manual text — the manual bytes are
+    a prefix of the result, byte-for-byte, with one blank line between."""
+    old = '# My notes\n\nhand written rule: always run make lint\n'
+    target, writes = _arrange_r53(monkeypatch, tmp_path, old=old, body='- pytest preferred')
+    assert conventions.sync_to_global() is True
+    expected = ('# My notes\n\nhand written rule: always run make lint\n\n'
+                + START + '\nNOTE\n- pytest preferred\n' + END + '\n')
+    assert writes == [expected]
+    assert _read(target) == expected
+
+
+UNRELATED = 'unrelated preference about tabs'
+
+
+def _arrange_r53(monkeypatch, tmp_path, old=None, body='- rule', fail=False,
+             gate=True):
+    target = tmp_path / 'acct' / 'CLAUDE.md'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if old is not None:
+        _write(target, old)
+    writes = []
+
+    def fake_write(path, text, mode=None):
+        writes.append(text)
+        if fail:
+            return False
+        _write(path, text)
+        return True
+
+    # events.path() writes beside settings_file; keep the whole event log in
+    # the sandbox so a WARNING/ERROR emitted by a probe cannot reach a home.
+    monkeypatch.setattr(config, 'settings_file', str(tmp_path / 'archeus.json'))
+    monkeypatch.setattr(config, 'load_settings',
+                        lambda: {'conventions_to_global': gate})
+    monkeypatch.setattr(config, 'global_claude_md_for', lambda cfgdir=None: str(target))
+    monkeypatch.setattr(config, 'generated_note', lambda source, how: 'NOTE')
+    monkeypatch.setattr(conventions, 'build_block', lambda: body)
+    monkeypatch.setattr(config, 'write_atomic', fake_write)
+    return str(target), writes
