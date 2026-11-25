@@ -6,6 +6,7 @@ and the cancel is then reported unconfirmed. No thread, no preemption."""
 from types import SimpleNamespace
 
 from archeus.node import mxc_cancel as cancel_mod
+from archeus.node import mxc_ledger
 
 from .test_mxc_wire import args, native_parts, wire  # noqa: F401
 
@@ -93,6 +94,7 @@ def test_the_local_read_back_skips_the_reader_once_the_disposal_ran_past_the_dea
 
     h.launch.disposal, h.launch.resource_reader = disposal, reader
     h.launch.clock = lambda: now[0]
+    h.launch._quiescent = True
     assert h.launch._read_back_step(h.launch.execution_id, 5.0) is None
     assert seen == ['disposal']
 
@@ -110,3 +112,26 @@ def test_the_local_read_back_hands_the_deadline_to_a_reader_that_takes_it(wire):
     h.launch.clock = lambda: 0.0
     assert h.launch._read_back_step(h.launch.execution_id, 5.0) is True
     assert got == [5.0]
+
+
+def test_disposal_never_runs_when_the_job_is_not_proven_quiescent(wire):
+    """Disposal may touch resources a live process still holds: it runs only after
+    proven quiescence. The read-only reader still runs, and the end stays unclean."""
+    seen = []
+    h = wire(counts=[3], disposal=lambda owner: seen.append('disposal'),
+             reader=lambda execution_id, owner: seen.append('reader') or True)
+    h.launch.start(job=h.job)
+    assert h.launch.wait() == 0
+    assert seen == ['reader']
+    assert h.launch.end_state['state'] == mxc_ledger.DEAD_UNVERIFIED
+    assert 'not zero' in h.launch.end_state['quiescence']
+
+
+def test_disposal_runs_before_the_reader_once_the_job_is_proven_quiescent(wire):
+    seen = []
+    h = wire(counts=[0], disposal=lambda owner: seen.append('disposal'),
+             reader=lambda execution_id, owner: seen.append('reader') or True)
+    h.launch.start(job=h.job)
+    assert h.launch.wait() == 0
+    assert seen == ['disposal', 'reader']
+    assert h.launch.end_state['state'] == mxc_ledger.DEAD_CLEAN
