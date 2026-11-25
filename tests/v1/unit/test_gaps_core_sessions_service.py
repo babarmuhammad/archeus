@@ -694,7 +694,7 @@ def test_the_delivery_copy_lives_inside_the_project_and_grants_nothing(rig):
     copy, the session and the fact that it grants no permission."""
     path = SV.delivery_path(rig.cwd, 'ses_1', 'f' * 64)
     assert path == os.path.join(rig.cwd, '.archeus', 'sessions', 'ses_1-' + 'f' * 12 + '.md')
-    assert os.path.isdir(os.path.dirname(os.path.dirname(path)))
+    assert not os.path.exists(os.path.join(rig.cwd, '.archeus'))    # a pure join: nothing is made before _deliver checks it
     text = SV.opening('ses_1', path, 'the brief')
     assert path in text and 'ses_1' in text and 'grants no permission' in text
 

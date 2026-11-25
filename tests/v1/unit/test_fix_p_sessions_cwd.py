@@ -93,3 +93,25 @@ def test_a_delivery_dir_that_resolves_outside_the_workdir_is_refused(rig, monkey
     out = rig.service._launch(s.id, artifacts.put(b'BRIEF'), 'the context')
     assert out['launched'] is False and rig.term.opened == []
     assert not os.path.exists(outside)
+
+
+def test_a_workdir_that_is_itself_a_link_out_of_the_cwd_is_refused_before_anything_is_made(
+        rig, monkeypatch):
+    """`<cwd>/.archeus` resolving outside the cwd: root and delivery folder would both resolve
+    outside and agree, so the namespace itself is checked first, before any helper creates
+    it. realpath is faked because this host cannot create symlinks."""
+    pid = _project(rig, rig.cwd)
+    s = rig.session(project_id=pid, launch_seq=1)
+    ns = os.path.normpath(os.path.join(rig.cwd, '.archeus'))
+    outside = os.path.join(os.path.dirname(rig.cwd), 'outside')
+    real = os.path.realpath
+
+    def fake(p):
+        n = os.path.normpath(p)
+        return outside + n[len(ns):] if n == ns or n.startswith(ns + os.sep) else real(p)
+
+    monkeypatch.setattr(os.path, 'realpath', fake)
+    rig.answer(S.launched, {'launch_error': 'delivery refused'})
+    out = rig.service._launch(s.id, artifacts.put(b'BRIEF'), 'the context')
+    assert out['launched'] is False and rig.term.opened == []
+    assert not os.path.exists(os.path.join(rig.cwd, '.archeus'))

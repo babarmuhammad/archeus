@@ -39,8 +39,7 @@ def delivery_path(cwd, session_id, artifact_sha):
     is not pointed at a stale one. Never overwritten, never read back, inside the `.archeus/`
     directory whose `.gitignore` is `*`."""
     from claude_sessions import store
-    return os.path.join(store.workdir(cwd), 'sessions',
-                        '%s-%s.md' % (session_id, artifact_sha[:12]))
+    return store.workfile(cwd, 'sessions', '%s-%s.md' % (session_id, artifact_sha[:12]))
 
 
 def opening(session_id, path, what):
@@ -258,8 +257,12 @@ class SessionService:
 def _deliver(cwd, path, data):
     """Write the delivery copy through write_atomic (unique O_EXCL temp, then replace),
     but only when its folder really resolves inside `<cwd>/.archeus`: a link at
-    `sessions` must not carry the write elsewhere."""
+    `sessions` must not carry the write elsewhere. `.archeus` itself must resolve inside the
+    cwd, and that is checked before workdir() creates anything (it writes a .gitignore)."""
     from claude_sessions import config, store
+    here = os.path.realpath(cwd)
+    if os.path.commonpath([here, os.path.realpath(store.workfile(cwd))]) != here:
+        raise ValueError('%r is a link out of %r' % (store.workfile(cwd), cwd))
     root = os.path.realpath(store.workdir(cwd))
     folder = os.path.realpath(os.path.dirname(path))
     if os.path.commonpath([root, folder]) != root:
