@@ -510,9 +510,8 @@ def test_FA22_an_allowed_write_lands_in_the_workdir_with_the_bytes_it_said(tmp_p
     assert r.returncode == 0 and _kinds(evs) == ['started', 'tool', 'tool', 'exit']
     made = work / 'deep' / 'nested' / 'report.txt'
     assert made.parent.is_dir() and made.read_bytes() == b'a\nb\r\nc\n'
-    # a `..` path that leaves the cwd is refused (fake_agent.write, card fyq308): the
-    # write lands nowhere, and the one inside the workdir is still made
-    assert not (tmp_path / 'outside' / 'up.txt').exists()
+    # a relative path is the cwd's, `..` and all (owner decision 205)
+    assert (tmp_path / 'outside' / 'up.txt').read_bytes() == b'up'
 
 
 def test_FA23_a_prompt_that_is_not_text_is_still_read_whole_and_digested(tmp_path):
