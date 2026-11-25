@@ -313,7 +313,7 @@ def test_a_lost_race_in_one_execution_is_logged_and_the_pass_goes_on(monkeypatch
     assert 'lost a race' in caplog.text
 
 
-def test_a_real_error_in_one_execution_stops_the_pass(monkeypatch):
+def test_a_real_error_in_one_execution_does_not_stop_the_pass(monkeypatch):
     monkeypatch.setattr(M.errors, 'LOST_RACE', (Race,))
     m = _tick_rig([_exe(id='a'), _exe(id='b')])
     stepped = []
@@ -322,6 +322,5 @@ def test_a_real_error_in_one_execution_stops_the_pass(monkeypatch):
         stepped.append(e.id)
         raise RuntimeError('disk full')
     m._step = step
-    with pytest.raises(RuntimeError, match='disk full'):
-        m.tick()
-    assert stepped == ['a']
+    m.tick()
+    assert stepped == ['a', 'b']

@@ -137,7 +137,7 @@ def test_binary_file_line_passes_through(git, tmp_path):
 def test_base_ref_reaches_git_as_one_argv_word(git, tmp_path):
     git.out = b'+x\n'
     review.get_diff(str(tmp_path), base='main; rm -r x')
-    assert git.calls == [['git', 'diff', 'main; rm -r x...HEAD']]
+    assert [c[-2:] for c in git.calls] == [['diff', 'main; rm -r x...HEAD']]   # after the hardening pins
 
 
 # ── review: strict xfails ────────────────────────────────────

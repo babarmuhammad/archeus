@@ -47,7 +47,7 @@ def _paths(monkeypatch, tmp_path):
 def _spec(tmp_path, **kw):
     spec = dict(execution_id='exe_1', task_contract={'estimate': 3, 'action_classes': ('read',)},
                 inventory=None, workdir=str(tmp_path), account=None, isolation=None,
-                resume_ref=None, model=None, effort=None, hook_settings=(), broker=None,
+                resume_ref=None, model=None, effort=None, hook_settings=('hook-cmd',), broker=None,
                 env={}, opt_ins=(), opt_pins=None, prompt='p')
     spec.update(kw)
     return SimpleNamespace(**spec)

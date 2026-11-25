@@ -487,7 +487,7 @@ def test_a_refused_client_that_floods_past_the_drain_cap_is_closed_at_it(monkeyp
 
 # ── 8. same-name duplicate forwarded headers: the defined behaviour, not an accident ──
 
-def test_a_repeated_forwarded_header_reaches_the_upstream_once_with_its_last_value():
+def test_a_repeated_forwarded_header_reaches_the_upstream_once_with_every_value_joined():
     b, calls = broker()
     _, token, _ = issued(b, limits=B.BrokerLimits(max_requests=4))
     _, row = serve(b, request(token=token, extra=('anthropic-beta: tools-1',
@@ -495,8 +495,7 @@ def test_a_repeated_forwarded_header_reaches_the_upstream_once_with_its_last_val
     assert row['status'] == 200 and len(calls) == 1
     (_, _, _, _, headers, _), = calls
     low = {k.lower(): v for k, v in headers.items()}
-    assert low['anthropic-beta'] == 'slow-wink'                    # the dict build: last wins
-    assert not any('tools-1' in v for v in low.values())           # the first is gone, defined
+    assert low['anthropic-beta'] == 'tools-1, slow-wink'           # every value, joined in order sent (T-9012.6)
     # and both occurrences entered the credential check: neither alone is a credential
     # word, the two joined are a subscription token, so nothing is sent
     _, row = serve(b, request(token=token, extra=('anthropic-beta: sk-an',
@@ -573,4 +572,4 @@ def test_case_variants_of_a_forwarded_header_reach_the_upstream_once():
                                                   'anthropic-beta: slow-wink')))
     assert row['status'] == 200
     (_, _, _, _, headers, _), = calls
-    assert [v for k, v in headers.items() if k.lower() == 'anthropic-beta'] == ['slow-wink']
+    assert [v for k, v in headers.items() if k.lower() == 'anthropic-beta'] == ['tools-1, slow-wink']
