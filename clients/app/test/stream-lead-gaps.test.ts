@@ -4,7 +4,8 @@
 // a script. Mock timers drive every backoff sleep; no real time passes.
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { subscribe, LOST, OPENED, RESYNC, UNAUTHENTICATED, type Frame } from '../src/api/stream.ts';
+import { subscribe, HEARTBEAT, LOST, OPENED, RESYNC, UNAUTHENTICATED, type Frame } from '../src/api/stream.ts';
+import { paths } from '../src/api/generated.ts';
 
 const g = globalThis as Record<string, unknown>;
 const enc = new TextEncoder();
@@ -19,6 +20,8 @@ let got: Frame[];
 let posted: Frame[];
 let channels: { onmessage: ((m: { data: Frame }) => void) | null; closed: boolean }[];
 let lockSignal: AbortSignal | undefined;
+let head: number; // head_seq the /v1/sync anchor answers
+let order: string[]; // 'sync' or 'stream', in the order the requests were sent
 
 // lets the reads, the lock and the subscribe promise chain run to the end
 async function settle() {
@@ -40,7 +43,6 @@ const status = (code: number) => Promise.resolve(new Response('', { status: code
 const sse = (parts: string[], init: RequestInit, end = true) =>
   Promise.resolve(new Response(body(parts, end, init.signal), { status: 200 }));
 
-// the first frame of every subscription is the lock callback's RESYNC
 const kinds = () => got.map((f) => f.event);
 
 beforeEach(() => {
@@ -79,7 +81,14 @@ beforeEach(() => {
       this.closed = true;
     }
   };
-  g.fetch = (_path: string, init: RequestInit) => {
+  head = 5;
+  order = [];
+  g.fetch = (path: string, init: RequestInit) => {
+    if (path === paths.sync()) {
+      order.push('sync');
+      return Promise.resolve(new Response(JSON.stringify({ head_seq: head }), { status: 200 }));
+    }
+    order.push('stream');
     sent.push({ ...(init.headers as Record<string, string>) });
     return answer(sent.length, init);
   };
@@ -101,18 +110,19 @@ test('a 401 emits UNAUTHENTICATED once and the loop never retries', async () => 
   await settle();
   stop();
   assert.equal(sent.length, 1);
-  assert.deepEqual(got, [{ event: RESYNC }, { event: UNAUTHENTICATED }]);
+  assert.deepEqual(got, [{ event: UNAUTHENTICATED }]);
 });
 
-test('a 410 emits RESYNC then LOST and the next request carries no Last-Event-ID', async () => {
+test('a 410 emits LOST, then the next request is anchored again and carries the new head', async () => {
   answer = (n) => (n === 1 ? status(410) : status(401));
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.deepEqual(kinds(), [RESYNC, RESYNC, LOST, UNAUTHENTICATED]);
-  assert.equal(sent[1]?.['Last-Event-ID'], undefined);
+  assert.deepEqual(kinds(), [LOST, UNAUTHENTICATED]);
+  assert.deepEqual(order, ['sync', 'stream', 'sync', 'stream']);
+  assert.equal(sent[1]?.['Last-Event-ID'], '5');
 });
 
 test('a reconnect resumes after the highest frame id delivered', async () => {
@@ -122,11 +132,11 @@ test('a reconnect resumes after the highest frame id delivered', async () => {
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.equal(sent[0]?.['Last-Event-ID'], undefined);
+  assert.equal(sent[0]?.['Last-Event-ID'], '5');
   assert.equal(sent[1]?.['Last-Event-ID'], '4');
   assert.deepEqual(got, [
-    { event: RESYNC },
     { event: OPENED },
+    { event: RESYNC },
     { event: 'a', id: '3', data: {} },
     { event: 'b', id: '4', data: {} },
     { event: LOST },
@@ -141,8 +151,8 @@ test('an in-stream cursor_expired is not forwarded: it resyncs and clears the cu
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.deepEqual(kinds(), [RESYNC, OPENED, 'x', RESYNC, LOST, UNAUTHENTICATED]);
-  assert.equal(sent[1]?.['Last-Event-ID'], undefined);
+  assert.deepEqual(kinds(), [OPENED, RESYNC, 'x', LOST, UNAUTHENTICATED]);
+  assert.equal(sent[1]?.['Last-Event-ID'], '5'); // the cursor 9 is dropped: anchored on the head
 });
 
 test('a shutdown frame is swallowed and leaves the cursor where it was', async () => {
@@ -152,7 +162,7 @@ test('a shutdown frame is swallowed and leaves the cursor where it was', async (
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.deepEqual(kinds(), [RESYNC, OPENED, 'x', LOST, UNAUTHENTICATED]);
+  assert.deepEqual(kinds(), [OPENED, RESYNC, 'x', LOST, UNAUTHENTICATED]);
   assert.equal(sent[1]?.['Last-Event-ID'], '2');
 });
 
@@ -218,7 +228,7 @@ test('a network error is LOST and retried, never UNAUTHENTICATED', async () => {
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.deepEqual(kinds(), [RESYNC, LOST, UNAUTHENTICATED]);
+  assert.deepEqual(kinds(), [LOST, UNAUTHENTICATED]);
   assert.equal(sent.length, 2);
 });
 
@@ -226,11 +236,11 @@ test('a 500 emits LOST without OPENED and backs off', async () => {
   answer = (n) => (n === 1 ? status(500) : status(401));
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
-  assert.deepEqual(kinds(), [RESYNC, LOST]);
+  assert.deepEqual(kinds(), [LOST]);
   mock.timers.tick(250);
   await settle();
   stop();
-  assert.deepEqual(kinds(), [RESYNC, LOST, UNAUTHENTICATED]);
+  assert.deepEqual(kinds(), [LOST, UNAUTHENTICATED]);
 });
 
 test('cleanup stops the loop; the lead frames are posted and a HELLO is answered with OPENED', async () => {
@@ -238,7 +248,7 @@ test('cleanup stops the loop; the lead frames are posted and a HELLO is answered
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
   // the leader posts its frames to the other tabs: HELLO on subscribe, then OPENED and x
-  assert.deepEqual(posted, [{ event: 'hello' }, { event: OPENED }, { event: 'x', id: '1', data: {} }]);
+  assert.deepEqual(posted, [{ event: 'hello' }, { event: OPENED }, { event: RESYNC }, { event: 'x', id: '1', data: {} }]);
   // another tab says hello while this stream is open: the leader answers OPENED
   const channel = channels[0];
   channel?.onmessage?.({ data: { event: 'hello' } });
@@ -251,5 +261,72 @@ test('cleanup stops the loop; the lead frames are posted and a HELLO is answered
   mock.timers.tick(60000);
   await settle();
   assert.equal(sent.length, 1);
-  assert.deepEqual(kinds(), [RESYNC, OPENED, 'x']);
+  assert.deepEqual(kinds(), [OPENED, RESYNC, 'x']);
+});
+
+test('a takeover anchors first: the stream opens from the head before RESYNC is emitted', async () => {
+  answer = (n, init) => (n === 1 ? sse(['id: 6\nevent: x\ndata: {}\n\n'], init, false) : status(401));
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  stop();
+  assert.deepEqual(order, ['sync', 'stream']);
+  assert.equal(sent[0]?.['Last-Event-ID'], '5');
+  assert.deepEqual(kinds(), [OPENED, RESYNC, 'x']);
+});
+
+test('the takeover RESYNC is broadcast to the other tabs after the stream opens', async () => {
+  answer = (n, init) => (n === 1 ? sse(['id: 6\nevent: x\ndata: {}\n\n'], init, false) : status(401));
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  stop();
+  assert.deepEqual(
+    posted.map((f) => f.event),
+    ['hello', OPENED, RESYNC, 'x'],
+  );
+});
+
+test('a 410 re-anchors before reconnecting and RESYNC waits for the new stream to open', async () => {
+  answer = (n, init) => (n === 1 ? status(410) : n === 2 ? sse(['id: 13\nevent: x\ndata: {}\n\n'], init, false) : status(401));
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  mock.timers.tick(250);
+  await settle();
+  stop();
+  assert.deepEqual(order, ['sync', 'stream', 'sync', 'stream']);
+  assert.equal(sent[1]?.['Last-Event-ID'], '5');
+  assert.deepEqual(kinds(), [LOST, OPENED, RESYNC, 'x']);
+});
+
+test('a stream silent for 30 s with no frame or heartbeat is LOST and reconnects', async () => {
+  let push!: ReadableStreamDefaultController<Uint8Array>;
+  answer = (n) =>
+    n === 1
+      ? Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(c) {
+                push = c;
+                c.enqueue(enc.encode('id: 1\nevent: x\ndata: {}\n\n'));
+              },
+            }),
+            { status: 200 },
+          ),
+        )
+      : status(401);
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  mock.timers.tick(20000);
+  push.enqueue(enc.encode(': hb\n\n')); // a heartbeat restarts the 30 s
+  await settle();
+  mock.timers.tick(29999);
+  await settle();
+  assert.equal(kinds().includes(LOST), false);
+  mock.timers.tick(1);
+  await settle();
+  assert.equal(kinds().at(-1), LOST);
+  mock.timers.tick(250);
+  await settle();
+  stop();
+  assert.equal(sent.length, 2);
+  assert.deepEqual(kinds(), [OPENED, RESYNC, 'x', HEARTBEAT, LOST, UNAUTHENTICATED]);
 });

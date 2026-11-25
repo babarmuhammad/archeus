@@ -7,7 +7,7 @@
 // P16 adds the connection's own signals as synthetic frames (§13.1): the
 // stream opened, it was lost, and a heartbeat — so every tab, leader or not,
 // knows whether what it shows is current.
-import { STREAM_PATH } from './generated.ts';
+import { paths, STREAM_PATH } from './generated.ts';
 
 export interface Frame {
   id?: string; // decimal digits as sent: Number() would round ids above 2^53
@@ -25,6 +25,9 @@ export const OPENED = 'stream-open';
 export const LOST = 'stream-lost';
 export const HEARTBEAT = 'heartbeat';
 const HELLO = 'hello';
+
+// p15 §13.4: a heartbeat within 30 s keeps the stream current; silence longer is a dead stream
+const FRESH_MS = 30000;
 
 // a block whose data is not JSON: its id still counts for the reconnect, nothing is emitted
 const DROPPED = 'dropped';
@@ -60,20 +63,36 @@ function parse(block: string): Frame | null {
   return seen ? f : comment ? { event: HEARTBEAT } : null;
 }
 
-async function read(body: ReadableStream<Uint8Array>, emit: (f: Frame) => void) {
+// emit returns false to end the stream here (the caller reconnects)
+async function read(body: ReadableStream<Uint8Array>, emit: (f: Frame) => boolean) {
   const reader = body.getReader();
   const text = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
-    buf += text.decode(value, { stream: true });
-    let cut: number;
-    while ((cut = buf.indexOf('\n\n')) >= 0) {
-      const f = parse(buf.slice(0, cut));
-      buf = buf.slice(cut + 2);
-      if (f) emit(f);
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => void reader.cancel().catch(() => undefined), FRESH_MS);
+  };
+  arm();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buf += text.decode(value, { stream: true });
+      let cut: number;
+      while ((cut = buf.indexOf('\n\n')) >= 0) {
+        const f = parse(buf.slice(0, cut));
+        buf = buf.slice(cut + 2);
+        if (!f) continue;
+        arm();
+        if (!emit(f)) {
+          await reader.cancel();
+          return;
+        }
+      }
     }
+  } finally {
+    clearTimeout(idle);
   }
 }
 
@@ -81,34 +100,52 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) {
   let last: string | undefined;
+  let resync = true; // a new leader, a 410 or cursor_expired: re-read everything once the stream is open
   let delay = 250;
   while (!stop.aborted) {
     try {
       const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-      if (last !== undefined) headers['Last-Event-ID'] = last;
+      if (last === undefined) {
+        // p15 §13.3: anchor on the head first, so a commit made before the stream opens is replayed, not lost
+        const a = await fetch(paths.sync(), { headers, signal: stop, cache: 'no-store' });
+        if (a.status === 401) {
+          emit({ event: UNAUTHENTICATED });
+          return;
+        }
+        if (!a.ok) throw new Error(`sync ${a.status}`);
+        last = String(((await a.json()) as { head_seq: number }).head_seq);
+      }
+      headers['Last-Event-ID'] = last;
       const r = await fetch(STREAM_PATH, { headers, signal: stop, cache: 'no-store' });
       if (r.status === 401) {
         emit({ event: UNAUTHENTICATED });
         return;
       }
       if (r.status === 410) {
-        last = undefined; // the cursor is gone: re-query, then live from the head
-        emit({ event: RESYNC });
+        last = undefined; // the cursor is gone: anchor again, then re-read once live
+        resync = true;
       } else if (r.ok && r.body) {
         emit({ event: OPENED });
+        if (resync) {
+          resync = false;
+          emit({ event: RESYNC });
+        }
         await read(r.body, (f) => {
           if (f.event === DROPPED) {
             if (f.id !== undefined) last = f.id;
-            return;
+            return true;
           }
           delay = 250; // only a delivered frame proves the stream works
           if (f.event === 'cursor_expired') {
             last = undefined;
-            emit({ event: RESYNC });
-          } else if (f.event !== 'shutdown') {
+            resync = true;
+            return false;
+          }
+          if (f.event !== 'shutdown') {
             if (f.id !== undefined) last = f.id;
             emit(f);
           }
+          return true;
         });
       }
     } catch {
@@ -138,7 +175,6 @@ export function subscribe(token: string, onFrame: (f: Frame) => void): () => voi
   const stop = new AbortController();
   navigator.locks
     .request(LOCK, { signal: stop.signal }, async () => {
-      onFrame({ event: RESYNC }); // a new leader may have missed frames between leaders
       await lead(token, (f) => {
         if (f.event === OPENED) open = true;
         else if (f.event === LOST || f.event === UNAUTHENTICATED) open = false;
