@@ -7,6 +7,7 @@ route, a session or a verdict.
 """
 
 import json
+import logging
 import time
 
 from .._api import endpoints
@@ -78,8 +79,7 @@ class Doc:
         """The objects Core's digest names: changed since the user last looked."""
         if self._changed is None:
             d = self.app.read(endpoints.digest())['data'] or {}
-            self._changed = {(g['ref']['kind'], g['ref']['id']) for g in d.get('groups') or ()
-                             if isinstance(g.get('ref'), dict)}
+            self._changed = {o for o in map(_digest_obj, d.get('groups') or ()) if o}
         return self._changed
 
     def h(self, title):
@@ -162,6 +162,11 @@ def ago(app, iso):
     return P.ago(iso, app.now_ms())
 
 
+def ref_text(app, kind, id_, name, fallback):
+    lead = (LETTER[kind] + ' ') if kind in LETTER else kind.replace('_', ' ') + ' '
+    return T(app, lead, 'text-2') + T(app, name or fallback)
+
+
 def ref_label(app, kind, id_):
     """An object as a person would name it: its title from its own row, else its
     kind and a short id."""
@@ -171,8 +176,15 @@ def ref_label(app, kind, id_):
         e = app.read(n[0](id_))
         if e['data'] is not None:
             name = n[1](e['data'])
-    lead = (LETTER[kind] + ' ') if kind in LETTER else kind.replace('_', ' ') + ' '
-    return T(app, lead, 'text-2') + (T(app, name) if name else T(app, id_[:12] + '…'))
+    return ref_text(app, kind, id_, name, id_[:12] + '…')
+
+
+def _digest_obj(x):
+    """The (kind, id) a digest group names, or None when Core's row has no usable ref (owner 199)."""
+    r = x.get('ref')
+    if isinstance(r, dict) and isinstance(r.get('kind'), str) and isinstance(r.get('id'), str):
+        return r['kind'], r['id']
+    return None
 
 
 def resources(app, r):
@@ -208,10 +220,13 @@ def relations(app, doc, kind, id_):
     groups = {}
     for e in edges:
         groups.setdefault(e['rel'], []).append(e)
+    names = {(n['kind'], n['id']): n.get('label') for n in g.get('nodes') or () if isinstance(n, dict)}
     for rel, es in groups.items():
         doc.add('  ' + T(app, rel, 'text', bold=True))
         for e in es:
-            bits = ['    ' + ref_label(app, e['to']['kind'], e['to']['id'])]
+            to = e['to']
+            bits = ['    ' + ref_text(app, to['kind'], to['id'], names.get((to['kind'], to['id'])),
+                                     to['id'])]
             if e.get('tier'):
                 bits.append(T(app, e['tier'].lower(), 'text-2'))
             if e.get('inactive'):
@@ -260,15 +275,23 @@ def now(app, doc):
                 reread=[endpoints.digest()])
         if g.get('truncated'):
             doc.hint('Some older events are no longer kept; this is what remains.')
+        skipped = 0
         for x in g['groups']:
             if x['headline'] == 'new_messages':          # R13-03: one row, no raw ids
                 doc.add('  ' + T(app, '%d new %s' % (x['count'], 'message' if x['count'] == 1
                                                      else 'messages')), target=go(view='now'))
                 continue
-            doc.add('  ' + ref_label(app, x['ref']['kind'], x['ref']['id']) + '  '
+            o = _digest_obj(x)
+            if o is None:          # owner 199: a group without a usable ref is skipped, counted, logged
+                skipped += 1
+                continue
+            doc.add('  ' + ref_label(app, *o) + '  '
                     + T(app, HEADLINE.get(x['headline'], x['headline'])) + ' · %d %s'
                     % (x['count'], 'event' if x['count'] == 1 else 'events'),
-                    target=open_(x['ref']['kind'], x['ref']['id']))
+                    target=open_(*o))
+        if skipped:
+            logging.getLogger(__name__).warning('digest groups skipped (no ref): %d', skipped)
+            doc.hint('%d rows could not be shown' % skipped)
     doc.h('Happening now' + fresh(app, endpoints.list_missions()))
     if doc.load(endpoints.list_missions(), 'the missions') is not None:
         if active:

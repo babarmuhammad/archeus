@@ -5,8 +5,10 @@ the stream only says what to read again; a command is sent, then read back,
 never assumed.
 """
 
+import contextlib
 import queue
 import shutil
+import signal
 import sys
 import time
 
@@ -522,6 +524,24 @@ def show(lines, live):
         sys.stdout.flush()
 
 
+@contextlib.contextmanager
+def _sigterm_quits(sig=signal):
+    """p17 §10.7: during the interactive TUI, SIGTERM raises SystemExit in the loop,
+    so the same finally cleanup restores the terminal modes. POSIX only; Windows
+    keeps its default handling."""
+    if sys.platform == 'win32' or not hasattr(sig, 'SIGTERM'):
+        yield
+        return
+
+    def quit_(signum, frame):
+        raise SystemExit(128 + signum)
+    previous = sig.signal(sig.SIGTERM, quit_)
+    try:
+        yield
+    finally:
+        sig.signal(sig.SIGTERM, sig.SIG_DFL if previous is None else previous)
+
+
 def run(app, *, live, once=False):
     """The loop: redraw when something changed, read one key when one is there.
     The terminal is restored on every way out."""
@@ -538,21 +558,22 @@ def run(app, *, live, once=False):
             time.sleep(0.05)
     size = app.size()
     try:
-        while not app.quit:
-            now = app.size()
-            if now != size:
-                size, app.dirty = now, True
-            if app.pump():
-                app.dirty = False
-                show(app.frame(), live)
-            if once:
-                return
-            if term.kbhit():
-                ev = term.key_event()           # None: a key this client ignores
-                if ev:
-                    app.handle(ev)
-            else:
-                time.sleep(0.03)
+        with _sigterm_quits():
+            while not app.quit:
+                now = app.size()
+                if now != size:
+                    size, app.dirty = now, True
+                if app.pump():
+                    app.dirty = False
+                    show(app.frame(), live)
+                if once:
+                    return
+                if term.kbhit():
+                    ev = term.key_event()           # None: a key this client ignores
+                    if ev:
+                        app.handle(ev)
+                else:
+                    time.sleep(0.03)
     finally:
         if app.stream is not None:
             app.stream.stop()

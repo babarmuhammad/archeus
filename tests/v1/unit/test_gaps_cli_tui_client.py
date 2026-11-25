@@ -4,7 +4,7 @@ reconnecting instead of hammering the port, the local token is read only for a
 Core that discovery says is running (never for `not_running`, never for
 `unreadable`, and no Core at all when the token file is gone), a frame Core never
 finished writing is never handed to the TUI, a `shutdown` frame is dropped, a
-malformed frame is a lost stream and not a frame, and a transport failure that is
+malformed frame is dropped with its id advanced (owner 173), and a transport failure that is
 neither a URLError nor an OSError still has to arrive as the (0, `network`)
 refusal every caller catches (xfail: it does not). Then boundaries — the event
 head is a number or nothing (`0` is a real head, an absent head is None, a
@@ -599,15 +599,16 @@ def test_a_halt_while_frames_are_arriving_ends_without_a_lost_signal():
     assert core.cursors == [None]
 
 
-def test_a_malformed_frame_is_a_lost_stream_and_is_never_handed_over(opener):
-    """client.py:123-124 with 172 — a `data:` line that is not JSON kills the read
-    inside the frame loop; the caller must see a lost stream and reconnect, not a
-    traceback (and not a half-built frame)."""
-    answer = _Answer(lines=[b'id: 3\n', b'event: x\n', b'data: {oops\n', b'\n'])
-    opener(answer)
-    out, s = _run(C.Core(PORT, TOKEN), max_waits=1)
-    assert _frames(out) == []
-    assert answer.exited is True                                    # (108) closed anyway
+def test_a_malformed_frame_is_dropped_with_its_id_and_the_stream_goes_on(opener):
+    """Owner 173 and p17 §7: a `data:` line that is not JSON is dropped, its id is
+    advanced, and the stream continues. Resuming on the old cursor would replay the
+    same bad frame on every reconnect and block every later event."""
+    bad = [b'id: 3\n', b'event: x\n', b'data: {oops\n', b'\n']
+    good = [b'id: 4\n', b'event: y\n', b'data: {"ok": 1}\n', b'\n']
+    o = opener(_Answer(lines=bad + good), _Answer(lines=[]))
+    out, _s = _run(C.Core(PORT, TOKEN), max_waits=2)
+    assert _frames(out) == [{'id': 4, 'event': 'y', 'data': {'ok': 1}}]
+    assert o.calls[1]['headers']['last-event-id'] == '4', 'the reconnect must resume past the bad frame'
 
 
 # ── the local Core, and who may read the token (client.py:63-76) ──
