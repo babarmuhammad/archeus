@@ -19,6 +19,11 @@ test('each problem is said in words before anything is sent', () => {
   assert.equal(policyProblem({ ...ok, concurrency: '-2' }), 'A budget is a number of 0 or more, or blank for none.');
 });
 
+test('a budget that is not a finite number is refused, never sent (it would serialise to null)', () => {
+  assert.ok(policyProblem({ ...ok, tokens_per_day: '1e999' }));
+  assert.ok(policyProblem({ ...ok, cost_per_day: 'Infinity' }));
+});
+
 test('only filled budgets are set; a blank one is removed', () => {
   assert.deepEqual(draftBudgets(ok), { concurrency: 2 });
   assert.deepEqual(draftBudgets({ ...ok, concurrency: ' ' }), {});

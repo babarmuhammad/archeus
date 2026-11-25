@@ -36,8 +36,8 @@ test('offline and back', () => {
 });
 
 test('commands are sent only on a live connection', () => {
-  assert.ok(canCommand('live') && canCommand('resynced'));
-  for (const c of ['connecting', 'reconnecting', 'offline', 'unauthenticated', 'revoked'] as const) assert.ok(!canCommand(c), c);
+  assert.ok(canCommand('live'));
+  for (const c of ['connecting', 'reconnecting', 'resynced', 'offline', 'unauthenticated', 'revoked'] as const) assert.ok(!canCommand(c), c);
 });
 
 test('freshness: current only when read in this generation on a live connection (M07)', () => {

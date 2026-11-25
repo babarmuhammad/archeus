@@ -17,7 +17,7 @@ export function policyProblem(d: PolicyDraft): string | null {
   for (const k of ['allocation_pct', 'reserve_pct', 'brain_reserve_pct'] as const) if (!whole(d[k])) return 'A share is a whole number from 0 to 100.';
   if (Number(d.allocation_pct) > 100) return 'The allocation ceiling is at most 100%.';
   if (Number(d.reserve_pct) + Number(d.brain_reserve_pct) > Number(d.allocation_pct)) return 'The two reserves together cannot exceed the allocation ceiling.';
-  for (const [k] of BUDGETS) if (d[k].trim() && !(Number(d[k]) >= 0)) return 'A budget is a number of 0 or more, or blank for none.';
+  for (const [k] of BUDGETS) if (d[k].trim() && !(Number.isFinite(Number(d[k])) && Number(d[k]) >= 0)) return 'A budget is a number of 0 or more, or blank for none.';
   return null;
 }
 

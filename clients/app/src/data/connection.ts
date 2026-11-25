@@ -62,8 +62,8 @@ export function next(s: ConnState, sig: Signal, now = Date.now()): ConnState {
   }
 }
 
-/** Commands are sent only on a live connection (§13.3). */
-export const canCommand = (c: Conn) => c === 'live' || c === 'resynced';
+/** Commands are sent only on a live connection (§13.3): not while resynced, when reads are still stale. */
+export const canCommand = (c: Conn) => c === 'live';
 
 export type Freshness = 'current' | 'stale' | 'reconnecting' | 'unavailable';
 

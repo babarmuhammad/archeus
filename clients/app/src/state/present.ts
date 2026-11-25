@@ -304,10 +304,10 @@ export function mentions(text: string): Piece[] {
 /** A field name as words: `as_of_seq` → `As of seq`. */
 export const words = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
-/** Fields that hold an identifier, a digest or a git revision: they belong in
+/** Fields that hold an identifier, a digest, a git revision or a filesystem path: they belong in
  * Details, never in the default view. Read by NAME, so a value that merely
  * looks like an id is not guessed at. */
-const TECH = /(^|_)(id|ids|digest|hash|sha|sha256)$|^(revision|last_revision|evaluated_against|policy_version|instance|home_ref|integration_branch|integration_head)$/;
+const TECH = /(^|_)(id|ids|digest|hash|sha|sha256)$|^(revision|last_revision|evaluated_against|policy_version|instance|home_ref|integration_branch|integration_head|path|paths|root_paths|cwd)$/;
 
 const scalar = (v: unknown) => v === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof v);
 
@@ -443,12 +443,15 @@ export type Outcome =
   | { ok: false; kind: 'refused' | 'failed' | 'network'; why: string };
 
 /** Why a step-up Core will ask for cannot be answered from here yet (P9's
- * approvals, D10's re-arm): this client has no PIN, or fewer than its six
- * digits are typed. An empty proof is a wrong one and counts toward the
- * revocation (T-098). */
+ * approvals, D10's re-arm): this client has no PIN, or its PIN is not 6 to 12
+ * digits (the server's rule, api/auth.py). A capability Core did not name
+ * blocks too: it never fails open. A local client needs no PIN. An empty proof
+ * is a wrong one and counts toward the revocation (T-098). */
 export function stepUpBlocked(capability: string | undefined, pin: string): string | null {
   if (capability === 'none') return 'This client has no PIN: it cannot satisfy a step-up.';
-  return capability === 'pin' && pin.length < 6 ? 'Enter this client’s PIN first.' : null;
+  if (capability === 'local') return null;
+  if (capability !== 'pin') return 'Core has not said how this client answers a step-up yet.';
+  return /^[0-9]{6,12}$/.test(pin) ? null : 'Enter this client’s PIN first (6 to 12 digits).';
 }
 
 /** Core's armed state in words; *armed* undefined is "Core cannot be reached",
