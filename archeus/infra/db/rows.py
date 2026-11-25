@@ -109,6 +109,7 @@ def decode(cls, record):
     for k, most in cls._MAX_LEN.items():
         if k not in cls._WRITE_CAP and isinstance(data.get(k), str) and len(data[k]) > most:
             data[k] = data[k][:most]
+    cls.refuse_wrong_types({k: data[k] for k in cls._TYPED if k in data})
     token = entities.STORED.set(True)
     try:
         entity = cls.from_dict(data)

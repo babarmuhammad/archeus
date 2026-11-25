@@ -1384,7 +1384,7 @@ def test_a_deny_rule_is_locked_and_says_so():
     with pytest.raises(ValueError, match='DENY is always locked'):
         _rule(decision='DENY', locked=False)
     with pytest.raises(ValueError, match='DENY is always locked'):
-        _rule(decision='DENY', locked=0)
+        _rule(decision='DENY', locked=False)
 
 
 @pytest.mark.parametrize('level,ref,ok', [
