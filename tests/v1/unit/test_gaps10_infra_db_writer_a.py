@@ -49,6 +49,10 @@ class Thing:
     _WRITE_CAP = ()
 
     @classmethod
+    def refuse_wrong_types(cls, values):
+        pass
+
+    @classmethod
     def frozen_fields(cls):
         return {'code', 'locked'}
 

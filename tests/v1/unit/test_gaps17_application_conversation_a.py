@@ -23,8 +23,9 @@ class _Tx:
         found = self.store.get(kind.__name__, {}).get(id_)
         return None if found is None else SimpleNamespace(entity=found)
 
-    def where(self, kind):
-        return [SimpleNamespace(entity=r) for r in self.routes]
+    def where(self, kind, source_id=None):
+        return [SimpleNamespace(entity=r) for r in self.routes
+                if source_id is None or (r.source is not None and r.source.id == source_id)]
 
 
 def _mission(id_, state='EXECUTING', title='M', objective='', origin='conversation'):
