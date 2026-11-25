@@ -145,12 +145,27 @@ def test_plugin_sources_sorted_and_only_known(plan, tmp_path):
 
 
 def test_malformed_snapshot_fails_without_mutation(plan, monkeypatch, tmp_path):
+    """Slice 110-166 (tip 6bbd3b44): diff() with a malformed account snapshot
+    (plugins=None) must raise, not fall back to writing. Traps every privileged
+    verb apply() owns — _save, copy, install, directory creation — so a diff()
+    that started to write fails here instead of only losing an assertion."""
+    import shutil
+
+    from claude_sessions import plugins, skills, statusline
+
     def forbidden(*args, **kwargs):
         pytest.fail('diff attempted a write')
 
     monkeypatch.setattr(p, '_c', SimpleNamespace(write_json_atomic=forbidden))
     monkeypatch.setattr(p, 'os', SimpleNamespace(makedirs=forbidden))
     monkeypatch.setattr(p, 'apply', forbidden)
+    monkeypatch.setattr(hooks, '_save', forbidden)
+    monkeypatch.setattr(shutil, 'copyfile', forbidden)
+    monkeypatch.setattr(shutil, 'copytree', forbidden)
+    monkeypatch.setattr(plugins, 'install_plugin', forbidden)
+    monkeypatch.setattr(plugins, 'add_marketplace', forbidden)
+    monkeypatch.setattr(statusline, 'install', forbidden)
+    monkeypatch.setattr(skills, 'install_skill', forbidden)
     a = account(tmp_path, 'a', plugins=None)
     original = copy.deepcopy(a)
     with pytest.raises(TypeError):

@@ -5,7 +5,8 @@ first, then boundaries, then error paths:
 
 1. 97  target picker Cancel returns (None, None) with no context write or launch
    -> test_target_cancel_returns_none_and_writes_nothing
-2. 93  current account sorted first by normalised path, not display name
+2. 93  current account sorted first by normalised path, not display name; an
+   aliased spelling matches only through normalisation (faked Windows normcase)
    -> test_current_account_is_first_by_path_not_by_name
 3. 89  zero or one installed home returns the current account without a menu
    -> test_zero_or_one_home_returns_the_current_account_without_a_menu
@@ -15,7 +16,8 @@ first, then boundaries, then error paths:
    -> test_manual_name_beats_the_ai_title_and_both_absent_is_empty
 6. 49  mixed-account rows sorted by mtime descending, ties keep scan order
    -> test_mixed_account_rows_sort_by_mtime_and_ties_keep_scan_order
-7. 26  account name is the normalised match, or the basename when unknown
+7. 26  account name is the abspath/normcase-resolved match (instance name may
+   differ from the basename), or the plain basename when the home is unknown
    -> test_account_name_is_the_normalised_match_or_the_basename
 8. 58  the writer reads exactly the selected source transcript
    -> test_context_writer_reads_only_the_selected_source_transcript
@@ -30,7 +32,11 @@ by test_pick_target_account_single_account_no_prompt; 4 and 6 by
 test_find_sessions_across_accounts_reads_title (one account only); 5 and 8 have
 no direct test; 7 by test_account_name_for_matches_default (default only);
 9 by test_write_context_file_contains_transcript (one plain message, no
-attribution or fence text); 10 has none.
+attribution or fence text); 10 has none. tests/test_gaps21_context_inject_a.py
+and tests/v1/unit/test_gaps27_context_inject_a.py pin the writer's id/stats
+title fallbacks, ctx-file naming and text passthrough; they do not order the
+picker, alias an account spelling or force the write path, so probes 1-3,
+7 and 10 stay unclaimed there.
 
 Seams faked: sessions.account_folders_for, scan_sessions, load_name,
 get_session_title; harnesses.instances and of; ui.menu; store.transcript_path;
@@ -93,12 +99,29 @@ def test_current_account_is_first_by_path_not_by_name(monkeypatch, tmp_path):
     cfg, proj, enc, folders = _homes(monkeypatch, tmp_path)
     monkeypatch.setattr(harnesses, 'instances',
                         lambda: [('aaa', cfg['tgt'], 'claude'), ('zzz', cfg['src'], 'claude')])
-    shown = _menus(monkeypatch, [None])
+    shown = _menus(monkeypatch, [None, None])
     ci._pick_target_account(folders['src'])
     _title, items = shown[0]
-    assert items[0][1] == ('zzz', cfg['src'])
+    assert items[0][1] == ('zzz', cfg['src'])      # 'zzz' sorts last by name, first by path
     assert items[1][1] == ('aaa', cfg['tgt'])
     assert items[-1][1] is None
+    # the same account registered under an ALIASED spelling: only the
+    # normcase-resolved comparison matches it, so the current account must
+    # still come first. Linux normcase is the identity; fake the Windows one
+    # for paths under tmp_path so the normalisation branch is load-bearing.
+    base = str(tmp_path)
+    real_normcase = os.path.normcase
+    monkeypatch.setattr(
+        os.path, 'normcase',
+        lambda p: p.lower() if p.lower().startswith(base) else real_normcase(p))
+    alias = cfg['src'].upper()
+    monkeypatch.setattr(harnesses, 'instances',
+                        lambda: [('aaa', cfg['tgt'], 'claude'), ('zzz', alias, 'claude')])
+    ci._pick_target_account(folders['src'])
+    _title2, items2 = shown[1]
+    assert items2[0][1] == ('zzz', alias)           # matched only via normalisation
+    assert items2[1][1] == ('aaa', cfg['tgt'])
+    assert items2[-1][1] is None
 
 
 def test_zero_or_one_home_returns_the_current_account_without_a_menu(monkeypatch, tmp_path):
@@ -157,9 +180,14 @@ def test_mixed_account_rows_sort_by_mtime_and_ties_keep_scan_order(monkeypatch, 
 
 def test_account_name_is_the_normalised_match_or_the_basename(monkeypatch, tmp_path):
     work = str(tmp_path / 'work')
-    monkeypatch.setattr(harnesses, 'instances', lambda: [('work', work, 'claude')])
-    assert ci._account_name_for(work + os.sep) == 'work'
+    # instance name deliberately differs from the basename: only the
+    # abspath/normcase-resolved match can return 'Workstation'; a lookup that
+    # compares raw strings falls through to the basename 'work' instead
+    monkeypatch.setattr(harnesses, 'instances', lambda: [('Workstation', work, 'claude')])
+    assert ci._account_name_for(work + os.sep) == 'Workstation'
+    assert ci._account_name_for(work + os.sep + '..' + os.sep + 'work') == 'Workstation'
     other = str(tmp_path / 'other-home')
+    # unknown home: the plain basename, a bare string, no synthetic metadata
     assert ci._account_name_for(other) == 'other-home'
 
 

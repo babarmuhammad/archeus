@@ -1,11 +1,11 @@
 """T-1272: claude_sessions/store.py:121-185 at 6bbd3b44 (account session confinement and scratch exclusion).
 
 Selected probes, denial first, then boundaries, then error paths:
-183 session_file refuses invalid sid before project_folder (test_session_file_refuses_bad_sid_before_project_folder)
+183 session_file refuses invalid sid before project_folder, and malformed enc before any path build (test_session_file_refuses_bad_sid_before_project_folder)
 185 session_file resolves inside the named account only (test_session_file_resolves_in_named_account_only)
 137 filesystem-root temp disables the filter (test_filesystem_root_temp_disables_filter)
-139 user-profile temp disables the filter (test_user_profile_temp_disables_filter_but_real_temp_does_not)
-135 gettempdir failure returns no filter, no fallback (test_gettempdir_failure_returns_no_filter_without_fallback)
+139 user-profile temp disables the filter, never hiding profile projects (test_user_profile_temp_disables_filter_but_real_temp_does_not)
+135 gettempdir failure returns no filter, no temp/profile fallback (test_gettempdir_failure_returns_no_filter_without_fallback)
 156 sibling-prefix path stays visible (test_sibling_prefix_is_not_scratch)
 153 empty path or disabled root is never scratch (test_empty_path_and_disabled_root_are_never_scratch)
 173 scratch projects filtered before sort (test_scratch_projects_are_filtered_before_sort)
@@ -26,10 +26,23 @@ def test_session_file_refuses_bad_sid_before_project_folder(monkeypatch, tmp_pat
     def refuse(*_a, **_k):
         raise AssertionError('project_folder reached')
 
+    def no_build(*_a, **_k):
+        raise AssertionError('projects_root reached')
+
+    real_folder = store.project_folder
     monkeypatch.setattr(store, 'project_folder', refuse)
     for bad in ['', '..', 'a/b', 'x y', 'é']:
         with pytest.raises(ValueError):
             store.session_file(str(tmp_path), 'C-work-a', bad)
+    # malformed enc with a VALID sid is refused the same way: purely on shape,
+    # before projects_root builds anything and before any file lookup.
+    monkeypatch.setattr(store, 'project_folder', real_folder)
+    monkeypatch.setattr(store, 'projects_root', no_build)
+    missing = str(tmp_path / 'no-such-account')
+    for bad_enc in ['..', 'a/b', '', 'nul', 'x\ty']:
+        with pytest.raises(ValueError):
+            store.session_file(missing, bad_enc, 's1')
+    assert not os.path.exists(missing)
 
 
 def test_session_file_resolves_in_named_account_only(monkeypatch, tmp_path):
@@ -56,6 +69,9 @@ def test_user_profile_temp_disables_filter_but_real_temp_does_not(monkeypatch, t
     monkeypatch.setattr(_c, '_USERPROFILE', str(profile))
     monkeypatch.setattr(tempfile, 'gettempdir', lambda: str(profile))
     assert store.temp_root() == ''
+    # the observable half: a refused profile filter must never hide the
+    # user's own projects living under that very directory
+    assert store.under_temp(os.path.join(str(profile), 'real-project')) is False
     monkeypatch.setattr(tempfile, 'gettempdir', lambda: str(scratch))
     assert store.temp_root() == os.path.abspath(str(scratch))
 
@@ -70,6 +86,7 @@ def test_gettempdir_failure_returns_no_filter_without_fallback(monkeypatch, tmp_
     monkeypatch.setattr(_c, '_USERPROFILE', str(tmp_path / 'profile'))
     assert store.temp_root() == ''
     assert store.under_temp(os.path.join(fallback, 'x')) is False
+    assert store.under_temp(os.path.join(str(tmp_path / 'profile'), 'x')) is False
 
 
 def test_sibling_prefix_is_not_scratch(monkeypatch, tmp_path):
