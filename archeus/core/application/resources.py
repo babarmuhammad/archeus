@@ -754,7 +754,8 @@ def request_route(tx, *, actor, mission, plan, task, route):
     key = route.account_id or route.account_ref
     items = [{'task': task.key, 'resource': {'harness': route.harness_id, 'account': key}}]
     h = actions.action_hash('route', A.bind(plan, task), items)
-    got = A.live_approval(tx.conn, h)
+    pv = A.policy_version(A.user_rules(tx.conn))
+    got = A.live_or_supersede(tx, actor, h, pv, False)
     if got is not None:
         return got.entity, False
     a = entities.Approval(
@@ -773,7 +774,7 @@ def request_route(tx, *, actor, mission, plan, task, route):
                                               'cancel'},
                    'reusable': 'task-lifetime'},
         items=tuple(items), expires_at=A._plus(tx.now, ROUTE_TTL),
-        policy_decision_id=route.policy_decision_id)
+        policy_decision_id=route.policy_decision_id, policy_version=pv)
     tx.insert(a, actor=actor)
     tx.append(new_event('approval.requested', Ref('approval', a.id), actor, payload={
         'kind': 'route', 'mission_id': mission.id, 'plan_id': plan.id, 'task_id': task.id,

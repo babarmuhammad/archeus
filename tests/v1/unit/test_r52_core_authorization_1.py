@@ -42,16 +42,16 @@ def test_an_approval_covers_exactly_its_item_and_a_step_up_must_have_been_given(
 def test_an_action_approval_past_its_expiry_is_not_usable_and_a_live_one_is(monkeypatch):
     expired = _approval(expires_at=NOW)
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=expired))
-    assert A._usable(None, 'h_1', NOW, 'pv') is None
+    assert A._usable(None, 'h_1', NOW, 'pv', False) is None
     live = _approval()
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=live))
-    assert A._usable(None, 'h_1', NOW, 'pv') is live
+    assert A._usable(None, 'h_1', NOW, 'pv', False) is live
 
 
 def test_an_approved_plan_approval_stays_usable_past_its_expiry_by_design(monkeypatch):
     plan = _approval(kind='plan', expires_at='2026-01-01T00:00:00.000Z')
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: SimpleNamespace(entity=plan))
-    assert A._usable(None, 'h_plan', NOW, 'pv') is plan
+    assert A._usable(None, 'h_plan', NOW, 'pv', False) is plan
 
 
 def test_the_expiry_sweep_ends_pending_and_approved_action_approvals_and_keeps_approved_plans(
