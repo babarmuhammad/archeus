@@ -381,10 +381,11 @@ def test_a_brokered_claude_code_process_skips_the_preflight_fetch():
     from archeus.harnesses.claude_code.adapter import ClaudeCodeAdapter
     a = ClaudeCodeAdapter(exe='claude')
     eid = ids.new_id('execution')
-    spec = base.ExecutionSpec(execution_id=eid, prompt='p', workdir='.')
+    gate = ('python', 'hook.py')          # a hook-enforced spawn always carries its gate (fyq321)
+    spec = base.ExecutionSpec(execution_id=eid, prompt='p', workdir='.', hook_settings=gate)
     plain = json.load(open(a._settings(spec), encoding='utf-8'))
     brokered = json.load(open(a._settings(base.ExecutionSpec(
-        execution_id=eid, prompt='p', workdir='.',
+        execution_id=eid, prompt='p', workdir='.', hook_settings=gate,
         broker=base.BrokerLaunch(4321, 'brk_tok'))), encoding='utf-8'))
     assert 'skipWebFetchPreflight' not in plain and brokered['skipWebFetchPreflight'] is True
 

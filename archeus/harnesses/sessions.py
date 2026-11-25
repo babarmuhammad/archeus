@@ -228,7 +228,7 @@ class PiSessions:
 
     def locate(self, ref, home, cwd):
         from claude_sessions import pi
-        p = pi.transcript_path(self._folder(home, cwd), ref) if ref else ''
+        p = pi.transcript_path(self._folder(home, cwd), ref) if _plain_ref(ref) else ''
         return Located(p) if p else None
 
     def launch_argv(self, spec):

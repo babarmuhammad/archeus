@@ -9,6 +9,7 @@ once: in its column or in `body`, never both, so the two cannot disagree.
 
 import json
 import logging
+import re
 from dataclasses import dataclass, fields
 
 from ...core.domain import entities
@@ -81,8 +82,16 @@ def table(cls):
         raise LookupError('%s has no table in the current schema' % cls.__name__) from None
 
 
+_IDENT = re.compile(r'[A-Za-z0-9_]+')
+
+
 def columns(conn, name):
-    return tuple(r[1] for r in conn.execute('PRAGMA table_info(%s)' % name))
+    """The column names of table *name*. A name read from the file goes into SQL
+    unquoted, so one that is not a plain identifier is refused, never interpolated."""
+    found = tuple(r[1] for r in conn.execute('PRAGMA table_info(%s)' % name))
+    if not all(_IDENT.fullmatch(c) for c in found):
+        raise ValueError('table %s has a column name that is not a plain identifier' % name)
+    return found
 
 
 def _indexed(entity):

@@ -95,6 +95,8 @@ def command_name(command):
 #: seconds. A repeat that differs only here is a replay - it is answered from the
 #: row and runs nothing, so no proof is weighed and no attempt is spent on it.
 PROOF_ARGS = frozenset({'step_up'})
+#: the longest idempotency key a caller may send; a key is stored and compared per row
+MAX_KEY_CHARS = 128
 
 
 def request_hash(name, kwargs):
@@ -382,6 +384,8 @@ class Writer:
     def submit(self, command, kwargs=None, *, idempotency_key=None):
         kwargs = dict(kwargs or {})
         name = command_name(command)
+        if idempotency_key is not None and len(idempotency_key) > MAX_KEY_CHARS:
+            raise ValueError('an idempotency key is at most %d characters' % MAX_KEY_CHARS)
         # a keyed command's arguments must be JSON (they are what a retry is
         # compared by), and that is checked here, on the caller's thread
         rhash = None if idempotency_key is None else request_hash(name, kwargs)

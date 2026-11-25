@@ -56,13 +56,15 @@ def backup(source, dest, *, replace=True):
     """Snapshot the database open on *source* (a sqlite3 connection) to *dest*.
     replace=False never overwrites: an existing *dest* raises FileExistsError,
     atomically (a hard link cannot land on a taken name)."""
-    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), mode=0o700, exist_ok=True)
     if not replace and os.path.exists(dest):
         raise FileExistsError(dest)
     stale = dest + '.tmp'                  # debris a killed writer left under the old name
     with contextlib.suppress(OSError):      # debris that cannot be removed must not stop the backup
         os.remove(stale)
     tmp = '%s.%d.%s.tmp' % (dest, os.getpid(), secrets.token_hex(8))
+    # created private before sqlite opens it: the umask never decides who reads a snapshot
+    os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     try:
         target = sqlite3.connect(tmp)
         try:

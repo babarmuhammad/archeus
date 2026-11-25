@@ -95,6 +95,7 @@ def _spec(tmp_path, **kw):
     kw.setdefault('account', base.AccountRef('claude_code:test', home))
     kw.setdefault('task_contract', {'action_classes': [], 'estimate': 3})
     kw.setdefault('prompt', PROMPT)
+    kw.setdefault('hook_settings', ('python', 'hook.py'))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'),
                               workdir=str(tmp_path), **kw)
 

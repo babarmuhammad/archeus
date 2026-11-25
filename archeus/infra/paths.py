@@ -111,7 +111,7 @@ def archeus_home(environ=None, platform=None):
 
 _LEAF = re.compile(r'[A-Za-z0-9_.-]+')
 _UNSAFE = re.compile(r'[\\:<>"|?*\x00-\x1f\x7f]')
-_DEVICE = re.compile(r'(?i)(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])')
+_DEVICE = re.compile(r'(?i)(con|prn|aux|nul|conin\$|conout\$|clock\$|(com|lpt)[0-9¹²³])')
 
 
 def device_name(name):

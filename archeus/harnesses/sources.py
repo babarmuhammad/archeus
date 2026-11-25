@@ -62,11 +62,17 @@ SOURCES = ('user', 'project', 'local')
 #: login: they are loaded and only recorded (ADR-0049 §2's fallback). Empty
 #: until an observed run says otherwise; never filled by inference.
 RECORDED_ONLY = ()
-#: Where Claude Code reads managed (enterprise) settings, per platform [DOC]
-MANAGED = {'win32': os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'),
-                                 'ClaudeCode', 'managed-settings.json'),
-           'darwin': '/Library/Application Support/ClaudeCode/managed-settings.json'}.get(
-    sys.platform, '/etc/claude-code/managed-settings.json')
+#: the managed-settings path to read instead of the platform's (tests); None: the platform's
+MANAGED = None
+
+
+def managed_path():
+    """Where Claude Code reads managed (enterprise) settings, per platform [DOC]. Read when
+    an inventory is taken, so ProgramFiles is the value of that run, not of the import."""
+    return {'win32': os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'),
+                                  'ClaudeCode', 'managed-settings.json'),
+            'darwin': '/Library/Application Support/ClaudeCode/managed-settings.json'}.get(
+        sys.platform, '/etc/claude-code/managed-settings.json')
 #: the most items one inventory records (an unbounded settings file must not
 #: make an unbounded record); a cut is said, never silent
 MAX_ITEMS = 500
@@ -266,7 +272,8 @@ def take(home, workdir, opt_ins, *, recorded_only=None, managed=None, isolated=F
     loads only while its .mcp.json is the file approved. *isolated* is Core's
     isolation decision for it, never the execution's."""
     recorded_only = tuple(RECORDED_ONLY if recorded_only is None else recorded_only)
-    managed = MANAGED if managed is None else managed
+    if managed is None:
+        managed = managed_path() if MANAGED is None else MANAGED
     opted_sources = {n for _o, k, n in opt_ins if k == 'source'}
     opted_plugins = sorted({n for _o, k, n in opt_ins if k == 'plugin'})
     opted_mcp = sorted({(o, n) for o, k, n in opt_ins if k == 'mcp'})
