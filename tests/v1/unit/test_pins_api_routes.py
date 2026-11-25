@@ -499,11 +499,12 @@ def test_a_repository_graph_asks_the_artifact_store_and_never_the_filesystem(mon
 @pytest.mark.parametrize('asked', [None, 'true', 'yes', 1, [], {}, 'True', 'False'],
                          ids=['null', 'true-string', 'yes', 'one', 'list', 'dict',
                               'capitalised', 'false-string'])
-def test_only_a_real_true_allows_an_undated_meeting(monkeypatch, asked):
+def test_only_a_real_true_allows_an_undated_meeting(monkeypatch, tmp_path, asked):
     """routes.py:487-490 (`allow_undated=b.get('allow_undated') is True`). Read
     as plain truthiness, `'true'`, `1` and even `[]` smuggle an undated note into
     knowledge — the one thing ADR-0024's date rule refuses."""
     seen = []
+    note = str(tmp_path / 'notes' / 'standup.md')
 
     def read_notes(path, held_at, allow_undated=False):
         seen.append(allow_undated)
@@ -511,12 +512,14 @@ def test_only_a_real_true_allows_an_undated_meeting(monkeypatch, asked):
                 'path': path}
 
     monkeypatch.setattr(routes.ingest, 'read_notes', read_notes)
-    routes.import_meeting(Req(body={'path': 'notes/standup.md', 'allow_undated': asked}))
+    monkeypatch.setattr(routes.world_status, 'project_roots', lambda conn: [str(tmp_path)])
+    routes.import_meeting(Req(body={'path': note, 'allow_undated': asked}))
     assert seen == [False], asked
 
 
-def test_a_real_true_is_passed_on_as_a_true_bool(monkeypatch):
+def test_a_real_true_is_passed_on_as_a_true_bool(monkeypatch, tmp_path):
     seen = []
+    note = str(tmp_path / 'notes' / 'standup.md')
 
     def read_notes(path, held_at, allow_undated=False):
         seen.append(allow_undated)
@@ -524,12 +527,13 @@ def test_a_real_true_is_passed_on_as_a_true_bool(monkeypatch):
                 'path': path}
 
     monkeypatch.setattr(routes.ingest, 'read_notes', read_notes)
-    req = Req(body={'path': 'notes/standup.md', 'allow_undated': True, 'project_id': None})
+    monkeypatch.setattr(routes.world_status, 'project_roots', lambda conn: [str(tmp_path)])
+    req = Req(body={'path': note, 'allow_undated': True, 'project_id': None})
     status, _ = routes.import_meeting(req)
     assert status == 200 and seen == [True]
     assert req.runs.last.fn is routes.knowledge.import_meeting
     assert req.runs.last.kwargs == {'name': 'Standup', 'held_at': None, 'notes_sha256': 'a' * 64,
-                                    'notes_size': 3, 'imported_from': 'notes/standup.md',
+                                    'notes_size': 3, 'imported_from': note,
                                     'project_id': None}
 
 

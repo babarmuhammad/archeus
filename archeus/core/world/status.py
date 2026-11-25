@@ -114,6 +114,11 @@ def projects(conn):
     return [project(conn, r.entity.id) for r in rows.where(conn, entities.Project)]
 
 
+def project_roots(conn):
+    """Every root path of every project: the places a meeting's notes may be read from."""
+    return [root for r in rows.where(conn, entities.Project) for root in r.entity.root_paths]
+
+
 def inspections(conn, repository_id, limit=50):
     """A repository's inspections, newest first (rows, never payloads)."""
     if rows.get(conn, entities.Repository, repository_id) is None:

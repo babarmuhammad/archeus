@@ -3,6 +3,8 @@ one application command or one query — so this checks only what the HTTP layer
 adds: shapes, scopes, the default dry run, and that a refused request is a
 400 or 404, never a 500."""
 
+from pathlib import Path
+
 from archeus.core import ports, runtime
 from archeus.harnesses.fake import FakeCaller
 from v1.judge.http import TempCore
@@ -32,12 +34,15 @@ def test_n30_the_terms_answer_is_admin_and_starts_unknown(archeus_home):
 def test_n31_meeting_import_refuses_what_is_not_a_dated_file(archeus_home, tmp_path):
     tc = _core(archeus_home)
     try:
-        undated = tmp_path / 'notes.md'
+        root = Path(FixtureRepo.create('layered-python', str(tmp_path)).path)
+        assert tc.http('POST', '/v1/projects', body={'name': 'p', 'root_paths': [str(root)],
+                                                    'idempotency_key': 'p0'}).status == 200
+        undated = root / 'notes.md'
         undated.write_text('# Sync\n', encoding='utf-8')
         assert tc.http('POST', '/v1/meetings/import', body={
             'path': str(undated), 'idempotency_key': 'm1'}).status == 400
         assert tc.http('POST', '/v1/meetings/import', body={
-            'path': str(tmp_path / 'missing.md'), 'idempotency_key': 'm2'}).status == 400
+            'path': str(root / 'missing.md'), 'idempotency_key': 'm2'}).status == 400
         ok = tc.http('POST', '/v1/meetings/import', body={
             'path': str(undated), 'held_at': '2026-09-01', 'idempotency_key': 'm3'})
         assert ok.status == 200 and ok.json()['meeting']['held_at'] == '2026-09-01'

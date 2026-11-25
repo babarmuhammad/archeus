@@ -16,6 +16,7 @@ from datetime import date
 from ...infra.artifacts import store as artifacts
 from ..application import knowledge as K
 from ..sessions.render import _CONTROL
+from ..world import inspection
 
 #: the largest notes file imported (the API's own body cap)
 MAX_NOTES_BYTES = 1 << 20
@@ -28,6 +29,15 @@ def _real(m):
     except ValueError:
         return False
     return True
+
+
+def under_roots(path, roots):
+    """Is *path* one of *roots* or inside one? Links and '..' are resolved first."""
+    if not isinstance(path, str):
+        return False
+    key = inspection.path_key(path)
+    return any(key == k or key.startswith(k.rstrip(os.sep) + os.sep)
+               for k in map(inspection.path_key, roots))
 
 
 def read_notes(path, held_at=None, *, allow_undated=False):
