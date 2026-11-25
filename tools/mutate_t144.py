@@ -682,7 +682,7 @@ MUTATIONS = [
      "    return ' '.join(parts)")],
      [I5 + 'test_execution_why_and_handoff_reason_project_recorded_reasons_with_the_read_homes']),
     ('Z618', 'the knowledge pass reason is read raw', [(WS,
-     "                'reason': o.get('reason') if homes is None else scrub_text(o.get('reason'), homes)}",
+     "                'reason': _scrubbed(o.get('reason'), homes)}",
      "                'reason': o.get('reason')}")],
      [I5 + 'test_status_knowledge_pass_reason_is_projected_with_the_read_homes']),
     ('Z619', 'the status route reads without the read homes', [(ROUTES,

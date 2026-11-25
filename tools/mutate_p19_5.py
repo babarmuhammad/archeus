@@ -1168,7 +1168,7 @@ MUTATIONS = [
      "    if (offers('mission', m.state, 'pause'))", "    if (m.state)")],
      [PAL_TS]),
     ('N286', 'a retried message gets a new key', [(CMDBAR,
-     "      tellKey.current = keyAfter(tellKey.current, outcome);", "      tellKey.current = keyAfter(tellKey.current, outcome === 'network' ? 'ok' : outcome);")],
+     "tellKey.current = outcome === 'network' ? { key, text: sent } : null;", "tellKey.current = null;")],
      [PAL_E2E]),
     ('N287', 'an action is sent though it cannot be', [(CMDBAR,
      "    } else if (!why) void act(h);", "    } else void act(h);")],

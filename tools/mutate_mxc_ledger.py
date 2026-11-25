@@ -59,7 +59,7 @@ MUTATIONS = [
      "            if invalid or 'quarantine' in ops:", '            if invalid:')],
      [TEST + 'test_quarantine_second_restart']),
     ('L09', 'resource absence accepted without verification', [(LEDGER,
-     '                        if resource_reader(execution_id, owner) is True:',
+     '                        if _read(resource_reader, (execution_id, owner), deadline) is True:',
      '                        if True:')],
      [TEST + 'test_restart_states']),
     ('L10', 'disposal readback ignored', [(LEDGER,
