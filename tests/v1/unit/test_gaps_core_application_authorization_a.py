@@ -314,7 +314,7 @@ def test_only_a_live_unexpired_approval_is_usable(case):
         with db.read() as r:
             live = authorization.live_approval(r, h)
             usable = authorization._usable(
-                r, h, NOW, authorization.policy_version(authorization.user_rules(r)))
+                r, h, NOW, authorization.policy_version(authorization.user_rules(r)), False)
         if case == 'pending':
             assert usable is None                       # live but not APPROVED
             assert live.entity.state == 'PENDING'

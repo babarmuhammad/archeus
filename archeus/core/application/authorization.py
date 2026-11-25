@@ -372,6 +372,23 @@ def _presented(tx, kind, mission, plan, task, items, why, step_up):
                      'action': 'single-use'}[kind]}
 
 
+def _stale(a, policy_version, step_up):
+    """An approval asked under another policy version or another step-up is stale
+    (owner decision 98): never reused, never consumed. `request` and `_usable` share it."""
+    return a.policy_version != policy_version or a.step_up != step_up
+
+
+def live_or_supersede(tx, actor, h, policy_version, step_up):
+    """The live approval of *h* unless it is stale: a stale one is superseded
+    (plan_replaced) and None is returned, so the caller asks again."""
+    got = live_approval(tx.conn, h)
+    if got is not None and _stale(got.entity, policy_version, step_up):
+        lifecycle.fire(tx, entities.Approval, got.entity.id, 'plan_replaced', actor=actor,
+                       reason='asked again under the current policy (step-up or version changed)')
+        return None
+    return got
+
+
 def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, task=None,
             execution_id=None):
     """The live approval of identity *h*, or a new PENDING one (§19: the
@@ -379,12 +396,7 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
     step-up nor the policy version (D7), so a live row asked under an older policy
     is superseded here, not returned: a step-up that differs, or a moved version."""
     step_up = any(i.get('step_up') for i in items)
-    got = live_approval(tx.conn, h)
-    if got is not None and (got.entity.policy_version != ctx.get('policy_version')
-                            or got.entity.step_up != step_up):
-        lifecycle.fire(tx, entities.Approval, got.entity.id, 'plan_replaced', actor=actor,
-                       reason='asked again under the current policy (step-up or version changed)')
-        got = None
+    got = live_or_supersede(tx, actor, h, ctx.get('policy_version'), step_up)
     if got is not None:
         return got.entity, False
     a = entities.Approval(
@@ -511,19 +523,17 @@ def _covers(a, item, step_up):
     return want in [dict(x) for x in a.items] and (a.step_up or not step_up)
 
 
-def _usable(conn, h, now, policy_version, step_up=None):
+def _usable(conn, h, now, policy_version, step_up):
     """The APPROVED live approval of *h* that may be used now. One asked under another
-    policy version (a NULL one included) or, when *step_up* is given, another step-up is
-    not usable: the caller asks again and `request` supersedes it (owner decision 98)."""
+    policy version (a NULL one included) or another step-up is not usable: the caller
+    asks again and `request` supersedes it (owner decision 98)."""
     got = live_approval(conn, h)
     if got is None or got.entity.state != 'APPROVED':
         return None
     a = got.entity
     if a.kind == 'action' and a.expires_at <= now:
         return None
-    if a.policy_version != policy_version or (step_up is not None and a.step_up != step_up):
-        return None
-    return a
+    return None if _stale(a, policy_version, step_up) else a
 
 
 def check_dispatch(tx, *, actor, policy, missions, mission, plan, task):
@@ -545,8 +555,12 @@ def check_dispatch(tx, *, actor, policy, missions, mission, plan, task):
     pv = ctx['policy_version']
     ph = plan_hash(tx.conn, plan) if whole else None
     plan_row = live_approval(tx.conn, ph) if whole else None
-    plan_grant = _usable(tx.conn, ph, tx.now, pv) if whole else None
-    grants = [a for a in (plan_grant, _usable(tx.conn, th, tx.now, pv) if whole else None)
+    # the plan's step-up was fixed when it was asked: only the policy version can stale it
+    plan_grant = (_usable(tx.conn, ph, tx.now, pv, plan_row.entity.step_up)
+                  if plan_row is not None else None)
+    task_step_up = any(i.get('step_up') for i in items)
+    grants = [a for a in (plan_grant,
+                          _usable(tx.conn, th, tx.now, pv, task_step_up) if whole else None)
               if a is not None]
     # an auto-approved plan has no approval row; a row that is no longer usable revokes it
     plan_ok = whole and plan.state == 'APPROVED' and (plan_row is None or plan_grant is not None)
@@ -620,9 +634,6 @@ def pin_verdict(conn, actor, proof):
     is queued (Q140): the PBKDF2 per paired device must not run in the writer. False
     when the actor has no paired device, since a proof then has nothing to match."""
     from .commands import pin_matches
-    device = rows.get(conn, entities.Device, actor.id)     # the HTTP route passes its device
-    if device is not None:
-        actor = Ref('principal', device.entity.principal_id)
     paired = _paired_devices(conn, actor)
     return bool(paired) and all(pin_matches(d.pin_hash, proof) for d in paired)
 

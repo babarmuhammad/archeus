@@ -52,6 +52,7 @@ def _world(account_id='acc-1', account_ref=None):
 
 def _seams(monkeypatch, live=None):
     monkeypatch.setattr(A, 'bind', lambda plan, task: 'BIND-%s' % task.id)
+    monkeypatch.setattr(A, 'user_rules', lambda conn: [])
     monkeypatch.setattr(A, 'live_approval', lambda conn, h: live)
     hashed = []
 
@@ -64,13 +65,15 @@ def _seams(monkeypatch, live=None):
 
 def test_a_live_approval_with_the_same_action_hash_is_returned_and_nothing_is_written(
         monkeypatch):
-    """resources.py:681-683: a live approval for the same action hash is returned as
-    (entity, False), with no insert and no event."""
-    _seams(monkeypatch, live=SimpleNamespace(entity='EXISTING'))
+    """resources.py:681-683: a live approval for the same action hash, asked under the
+    current policy version, is returned as (entity, False), with no insert and no event.
+    The fake row carries the policy version and step-up a current ask writes (fyq310)."""
+    existing = SimpleNamespace(policy_version=A.policy_version([]), step_up=False)
+    _seams(monkeypatch, live=SimpleNamespace(entity=existing))
     plan, task, mission, route = _world()
     tx = _Tx()
     assert R.request_route(tx, actor=ACTOR, mission=mission, plan=plan, task=task,
-                           route=route) == ('EXISTING', False)
+                           route=route) == (existing, False)
     assert tx.inserted == [] and tx.events == []
 
 
