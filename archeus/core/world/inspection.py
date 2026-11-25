@@ -26,6 +26,8 @@ EXTRACTOR_VERSION = 1
 #: a file that appears at one of these is a new model or schema: the world
 #: worker emits `repository.model_added` for it (P14, p14-design-gate D16)
 MODEL_GLOBS = ('models/*', '*/models/*', '*models.py', '*.prisma', 'schema.*', '*/schema.*')
+#: a dependency manifest larger than this is skipped with a note, never read whole
+MANIFEST_MAX_BYTES = 4 * 1024 * 1024
 
 
 def models_added(previous, payload):
@@ -53,12 +55,18 @@ def path_key(path):
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
-def _read(path, encoding='utf-8'):
+def _read(path, encoding='utf-8', limit=None):
+    if limit is not None and os.path.getsize(path) > limit:
+        raise OSError('larger than %d bytes' % limit)
     try:
         with open(path, encoding=encoding, errors='replace') as f:
             return f.read()
     except ValueError as e:
         raise OSError(str(e)) from e
+
+
+def _manifest(path, encoding='utf-8'):
+    return _read(path, encoding, MANIFEST_MAX_BYTES)
 
 
 def _within(child, parent):
@@ -203,18 +211,18 @@ def _dependencies(root, notes):
             continue
         try:
             if name == 'pyproject.toml':
-                deps += _pyproject(_read(p, 'utf-8-sig'))
+                deps += _pyproject(_manifest(p, 'utf-8-sig'))
             elif re.fullmatch(r'requirements.*\.txt', name):
                 deps += [d for d in (_requirement(ln, name)
-                                     for ln in _read(p, 'utf-8-sig').splitlines()) if d]
+                                     for ln in _manifest(p, 'utf-8-sig').splitlines()) if d]
             elif name == 'package.json':
-                data = json.loads(_read(p))
+                data = json.loads(_manifest(p))
                 for key in ('dependencies', 'devDependencies'):
                     for dep, spec in sorted((data.get(key) or {}).items()):
                         deps.append({'name': norm_package(dep), 'spec': redact(str(spec)),
                                      'manifest': 'package.json'})
             elif name == 'Cargo.toml':
-                text = _read(p, 'utf-8-sig')
+                text = _manifest(p, 'utf-8-sig')
                 sect = re.search(r'^\[dependencies\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
                 for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
                                             sect.group(1) if sect else '', re.M):
@@ -230,7 +238,7 @@ def _dependencies(root, notes):
                                  'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
             elif name == 'go.mod':
                 for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
-                                           _read(p, 'utf-8-sig'), re.M):
+                                           _manifest(p, 'utf-8-sig'), re.M):
                     deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})
         except (OSError, ValueError, AttributeError, RecursionError) as e:
             notes.append('%s could not be read: %s' % (name, e))
@@ -240,7 +248,7 @@ def _dependencies(root, notes):
 def _commands(root, deps):
     tests, builds = [], []
     try:
-        scripts = json.loads(_read(os.path.join(root, 'package.json'))).get('scripts') or {}
+        scripts = json.loads(_manifest(os.path.join(root, 'package.json'))).get('scripts') or {}
     except (OSError, ValueError, AttributeError, RecursionError):
         scripts = {}
     if not isinstance(scripts, dict):

@@ -27,7 +27,7 @@ def _env(home, harness):
     # (HOME locates run/, the hook names carry credentials) and nothing of a pytest
     # running Core; the prefixes run_check drops (archeus/node/local.py)
     return {k: v for k, v in config.account_env(home, harness).items()
-            if not k.startswith(('PYTEST_', 'ARCHEUS_'))}
+            if not k.startswith(base.CORE_ENV_PREFIXES)}
 
 _MODEL_REFUSED = re.compile(r'model', re.I)
 _MODEL_WHY = re.compile(r'not found|does not exist|invalid|ambiguous|unknown|not available', re.I)
