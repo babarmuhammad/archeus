@@ -32,7 +32,7 @@ export function noteOf(i: AttentionItem): Note {
     .join('')
     .trim();
   return {
-    key: `${i.kind}:${i.ref.id}`,
+    key: `${i.kind}:${i.ref?.id ?? ''}`,
     title: attentionLabel(i),
     body: text.length > BODY_MAX ? `${text.slice(0, BODY_MAX - 1)}…` : text,
   };

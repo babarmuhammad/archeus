@@ -28,7 +28,7 @@ import { paths } from '../api/generated.ts';
 /** Where a graph view lives (A4): every step is a URL. */
 export function graphHref(focus: Ref | null, modules?: string): string {
   if (!focus) return '#/world/graph';
-  const base = `#/world/graph/${focus.kind}/${encodeURIComponent(focus.id)}`;
+  const base = `#/world/graph/${encodeURIComponent(focus.kind)}/${encodeURIComponent(focus.id)}`;
   return modules === undefined ? base : `${base}/modules${modules ? '/' + encodeURIComponent(modules) : ''}`;
 }
 

@@ -13,7 +13,7 @@
 // the layer like pulses: two paths per frame, whatever the number of markers.
 import { ALPHA } from '../state/tokens.ts';
 import { attrsText, colourVar, countsText, dashOf, lookOf, radiusOf, tracePath, widthOf } from './encoding.ts';
-import { ancestors, travelOf, type Drawn, type Model } from './model.ts';
+import { ancestors, travelOf, type Drawn, type Model, type Travel } from './model.ts';
 import { tierOf } from './relations.ts';
 import type { Point } from './layout.ts';
 import type { LegendRow } from './legend.ts';
@@ -308,7 +308,12 @@ function drawMarkers(ctx: CanvasRenderingContext2D, s: Scene) {
   const heads: [number, number][] = [];
   const tails: [number, number, number, number][] = [];
   for (const [target, p] of s.marker) {
-    const t = travelOf(target);
+    let t: Travel;
+    try {
+      t = travelOf(target);
+    } catch {
+      continue; // a target this view did not write: not drawn, and the loop goes on
+    }
     const d = index.get(t.edge);
     const a = s.pos.get(t.from);
     const b = s.pos.get(t.to);

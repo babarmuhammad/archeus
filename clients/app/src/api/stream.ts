@@ -166,8 +166,9 @@ export function subscribe(token: string, onFrame: (f: Frame) => void): () => voi
     // otherwise wait for the next heartbeat to know)
     if (m.data.event === HELLO) {
       if (open) channel.postMessage({ event: OPENED });
-    } else if (m.data.event !== UNAUTHENTICATED) {
-      // a refusal is about the leader's credential only; a follower signs out on its own 401
+    } else if (m.data.event !== UNAUTHENTICATED && (m.data.id === undefined || /^\d{1,18}$/.test(m.data.id))) {
+      // a refusal is about the leader's credential only; a follower signs out on its own 401.
+      // An id is Core's seq (digits, as the leader's parser admits); anything else would set a replay mark to NaN
       onFrame(m.data);
     }
   };

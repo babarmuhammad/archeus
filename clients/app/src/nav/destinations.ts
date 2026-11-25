@@ -2,7 +2,7 @@
 // sidebar, the rail, the phone tab bar, the shortcuts, the command bar, the
 // TUI and the tests all read it. Its rows are clients/app/tokens/navigation.json,
 // generated into ./table.ts (p17-design-gate A1); this file adds the routes. Pure.
-import { DESTINATIONS, type Destination } from './table.ts';
+import { CONTROL_SECTIONS, DESTINATIONS, type Destination } from './table.ts';
 
 export { CONTROL_SECTIONS, DESTINATIONS, INSPECTOR_TABS, TAB_LABEL, type Destination } from './table.ts';
 
@@ -35,7 +35,7 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
     return e === 'modules' ? { view: 'world', graph: { kind: c, id: d }, modules: f ?? '' } : { view: 'world', graph: { kind: c, id: d } };
   }
   if ((a === 'world' || a === 'work') && b) return { view: a, project: b };
-  if (a === 'control') return { view: 'control', section: b || 'autonomy' };
+  if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy' };
   const known = DESTINATIONS.find((x) => x.id === a);
   return known ? { view: known.id } : { view: 'now' };
 }
@@ -48,7 +48,7 @@ export function href(r: Route): string {
     return r.modules === undefined ? base : `${base}/modules${r.modules ? '/' + encodeURIComponent(r.modules) : ''}`;
   }
   if ((r.view === 'world' || r.view === 'work') && r.project) return `#/${r.view}/${encodeURIComponent(r.project)}`;
-  if (r.view === 'control') return `#/control/${r.section ?? 'autonomy'}`;
+  if (r.view === 'control') return `#/control/${encodeURIComponent(r.section ?? 'autonomy')}`;
   return `#/${r.view}`;
 }
 
