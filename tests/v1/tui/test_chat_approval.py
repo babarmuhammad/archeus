@@ -57,3 +57,7 @@ def test_a_pin_step_up_is_given_in_attention_not_here():
     acts = _acts(_app(step_up=True, capability='pin'))
     assert 'Attention' in acts['Approve']['disabled'] and acts['Reject']['disabled']
     assert _acts(_app(step_up=True, capability='local'))['Approve']['disabled'] is None
+
+
+def test_a_step_up_with_an_unknown_capability_disables_approve():
+    assert _acts(_app(step_up=True, capability='weird'))['Approve']['disabled'] is not None

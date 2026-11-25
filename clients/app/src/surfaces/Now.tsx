@@ -593,10 +593,12 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
         <div className="row">
           <ActionButton label="Save preferences" scope="admin" run={(key) => api.setMissionResources(send(), card.command.id, { ...body, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
         </div>
-      ) : (
+      ) : card.command.name === 'setResourcePolicy' ? (
         <div className="row">
           <ActionButton label="Save policy" scope="admin" run={(key) => api.setResourcePolicy(send(), card.command.id, { ...body, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
         </div>
+      ) : (
+        <p className="hint">This change cannot be saved here: its command is unknown.</p>
       )}
     </article>
   );

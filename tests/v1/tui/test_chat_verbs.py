@@ -120,3 +120,27 @@ def test_a_missions_change_card_closes_once_its_resources_were_set_again():
     (act,) = [a for x in app._doc.lines for a in x['acts']
               if a['label'] == 'Set routing preferences']
     assert 'set again' in act['disabled']
+
+
+def test_a_change_card_with_an_unknown_command_offers_no_save_and_posts_nothing():
+    msgs = {'messages': [{'id': 'msg_9', 'author': 'archeus', 'text': 'Confirm it on the card.',
+                          'created_at': '2026-10-03T12:00:03Z', 'links': [], 'cards': [
+        {'type': 'change', 'ref': {'kind': 'account', 'id': 'acc_2'}, 'scope': 'standing',
+         'says': 'Do something unknown.',
+         'command': {'name': 'bogus', 'id': 'acc_2', 'body': {'consumption': 'explicit_only'}},
+         'based_on': None}]}]}
+    app = _StubApp({
+        endpoints.get_mission(MID): {'id': MID, 'title': 'Ship', 'state': 'EXECUTING',
+                                     'objective': 'o', 'version': 2},
+        endpoints.get_mission_plan(MID): {'versions': [], 'plan': {'tasks': []}},
+        endpoints.list_messages(MID): msgs,
+        endpoints.attention_items(): {'items': [], 'count': 0}, endpoints.digest(): {'groups': []},
+        endpoints.sync(): {'client': {'scopes': ['observe', 'control', 'approve', 'admin'],
+                                      'capabilities': {'step_up': 'local'}}}})
+    app.open('mission', MID, 'now')
+    app.frame()
+    sent = []
+    app.core.post = lambda path, b: sent.append((path, b)) or {}
+    labels = [a['label'] for x in app._doc.lines for a in x['acts']]
+    assert 'Save policy' not in labels and 'Set routing preferences' not in labels
+    assert sent == []

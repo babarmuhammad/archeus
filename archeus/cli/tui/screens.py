@@ -384,11 +384,15 @@ def card(app, doc, m, i, c, cid='primary'):
                       reread=reread + [endpoints.get_mission(cmd['id'])], ident=ident + ':p',
                       disabled='The mission’s resources were set again since.' if stale
                       else None)
-        else:
+        elif cmd['name'] == 'setResourcePolicy':
             act = Act('P', 'Save policy', 'admin',
                       lambda key, v: app.core.post(endpoints.set_resource_policy(cmd['id']),
                                                    dict(cmd['body'], idempotency_key=key)),
                       reread=reread + [endpoints.list_accounts()], ident=ident + ':p')
+        else:
+            doc.add('    ' + T(app, '[change] ', 'state.attention') + T(app, c['says']))
+            doc.hint('This change cannot be saved here: its command is unknown.')
+            return
         doc.add('    ' + T(app, '[change] ', 'state.attention') + T(app, c['says']), acts=[act])
         return
     if type_ == 'route_explanation' and kind == 'route_decision':
@@ -421,7 +425,7 @@ def chat_approval(app, doc, aid, ident, cid):
     step_up = (None if not a.get('step_up') else
                'It needs this client’s PIN, which Attention asks for.' if capability == 'pin'
                else 'This client has no PIN: it cannot satisfy a step-up.'
-               if capability == 'none' else None)
+               if capability not in ('local', 'pin') else None)
     closed = ('This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING'
               else 'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given')
               if not a.get('eligible') else step_up)
@@ -649,7 +653,7 @@ def approval_card(app, doc, aid, head=None):
     capability = ((sync.get('client') or {}).get('capabilities') or {}).get('step_up')
     needs_pin = step_up and capability == 'pin'
     cannot = ('This client has no PIN: it cannot satisfy a step-up.'
-              if step_up and capability == 'none' else None)
+              if step_up and capability not in ('local', 'pin') else None)
     not_eligible = ('This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING'
                     else None if a.get('eligible') else
                     'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given'))
