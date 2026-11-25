@@ -1,32 +1,40 @@
-"""T-1263: the ten highest-risk uncovered branches of archeus/core/application/world.py,
-source lines 174-301 (complete_inspection, fail_inspection, record_assessment,
-sweep_inspections, owner, ack_digest) at worktree d429bf96.
+"""T-1263: the ten highest-risk uncovered branches of archeus/core/application/world.py.
 
-Selected branches and the test that catches each one:
-- 228-229 record_assessment: a changed constraint token refuses before the inspection is
+The card cites lines 174-301 at tip 6bbd3b44; in this checkout that exact slice is
+lines 184-311 (complete_inspection through ack_digest: the container's file carries
+ten lines more above the slice than the card's snapshot). Every line number below is
+this checkout's, verified against the source text; branch ownership stays inside the
+slice.
+
+Selected branches (denial/fail-closed first, then boundaries, then error paths) and
+the test that catches each one:
+- 238-239 record_assessment: a changed constraint token refuses before the inspection is
   loaded, transitioned or written.
-- 184-185 complete_inspection: a second COMPLETED inspection of the revision is refused
+- 193-195 complete_inspection: a second COMPLETED inspection of the revision is refused
   before the Artifact insert and any event.
-- 181-182 complete_inspection: a repeated completion returns the first row unchanged.
-- 234-239 record_assessment: the same inspection and token is a no-op; a different
-  inspection of the same revision refuses until the repository is STALE.
-- 242-245 record_assessment: an assessment after a rollback fires revision_moved, then the
-  STALE trigger, with facts of the inspection it rests on.
-- 186-193 complete_inspection: an existing artifact is not inserted twice, and supplied
-  fields override hostile observation keys.
-- 209-210 fail_inspection: an UNCOUNTED prefix before the colon keeps the attempt count;
+- 246-249 record_assessment: a different inspection of the same revision refuses until
+  the repository is STALE (a current assessment is only replaced after STALE).
+- 294-298 ack_digest: bool, negative, float and string cursors refuse before the head is
+  read or anything written; a future cursor refuses before an owner row is written.
+- 190-192 complete_inspection: a repeated completion returns the first row unchanged
+  despite a different observation/hash/models, with no duplicate artifact or event.
+- 244-245 record_assessment: the same inspection and constraint token yields changed
+  False with no write and no event.
+- 196-203 complete_inspection: an existing artifact is not inserted twice, and the
+  supplied digest/time/failure=None fields override hostile observation keys.
+- 299-311 ack_digest: equal or older acks change nothing and emit no event; the first
+  (zero) ack creates the owner row; forward acks persist before the one scoped event,
+  never past the head.
+- 219-220 fail_inspection: an UNCOUNTED prefix before the colon keeps the attempt count;
   near-matches and ordinary errors count exactly once.
-- 264-268 sweep_inspections: only RUNNING inspections fail, with core_restarted, without
+- 274-279 sweep_inspections: only RUNNING inspections fail, with core_restarted, without
   charging the attempt cap.
-- 284-288 ack_digest: bool, negative, float, string and ahead-of-head cursors refuse
-  before any write.
-- 294-301 ack_digest: equal or older acks change nothing; the first ack creates the owner
-  row; forward acks persist with one scoped event.
 
-Seams: lifecycle.load and lifecycle.fire, the transaction, rows.where, drift.token and
-drift.violated, outbox.head and queries.view are replaced by one recorder. The domain
-entities that the code constructs (Artifact, User) and guards.ArchitectureFacts are real.
-Nothing touches a database, git or the filesystem.
+Seams: lifecycle.load and lifecycle.fire, the transaction, rows.where, outbox.head and
+queries.view are replaced by one explicit call recorder; drift.token and drift.violated
+are fixed under the same recorder. The domain entities the code constructs (Artifact,
+User) and guards.ArchitectureFacts are real. Nothing touches a database, git or the
+filesystem; no thread, sleep, socket or Windows-native call is made.
 """
 
 import dataclasses
@@ -209,6 +217,8 @@ def test_the_same_inspection_and_token_is_a_noop_and_another_inspection_of_the_r
 
 
 def test_an_assessment_after_a_rollback_marks_the_repository_stale_and_then_replaces_it(env):
+    # 246-258: last_revision != the inspection's revision moves the repository through
+    # revision_moved first, then the STALE trigger, with facts of the inspection
     env.put('Repository', repo(last_inspection_id='ins-2', last_revision='rev-B'))
     env.put('RepositoryInspection', insp('ins-1', state='COMPLETED', rev='rev-A'))
     out = world.record_assessment(Tx(env), actor=ACTOR, repository_id='repo-1', inspection_id='ins-1',
@@ -296,6 +306,7 @@ def test_the_first_ack_creates_the_owner_row_and_a_forward_ack_persists_with_one
     created = [e for (n, _), e in env.data.items() if n == 'User']
     assert len(created) == 1 and created[0].last_ack_event_seq == 0
     assert env.events() == [('event', 'user.digest_acked', {'up_to_seq': 0})]
+    assert [x[0] for x in env.log] == ['head', 'insert', 'event']    # cursor before news
 
     env.log.clear()
     out = world.ack_digest(Tx(env), actor=ACTOR, up_to_seq=4)
@@ -304,3 +315,4 @@ def test_the_first_ack_creates_the_owner_row_and_a_forward_ack_persists_with_one
         ('update', 'User', created[0].id, {'last_ack_event_seq': 4})]
     assert env.data[('User', created[0].id)].last_ack_event_seq == 4
     assert env.events() == [('event', 'user.digest_acked', {'up_to_seq': 4})]
+    assert [x[0] for x in env.log] == ['head', 'update', 'event']    # cursor before news
