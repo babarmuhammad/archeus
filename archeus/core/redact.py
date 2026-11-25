@@ -69,9 +69,14 @@ _PARTS = (
 # characters and then a class of second ones, so most positions cost two set tests: as
 # alternatives of their own the rules took the time per MB up by half.
 _SEP = _QUOTE + r'[ \t]*[=:][ \t]*' + _QUOTE
-# a value its separator opened with a quote runs to the closing quote, spaces included
-_VALUE = (r'''(?!\[redacted)(?:(?<=")[^"\\\r\n]+|(?<=')[^'\\\r\n]+'''
-          r'''|(?![\-=:<>|&;])[^\s"'\\]+)''')
+# a value its separator opened with a quote runs to the closing quote, spaces and escaped
+# quotes included; a value after `=` or `:` may start with any punctuation but `-` (the PEM
+# rule's dashes), so `password=;x` and `token=<x>` are masked. A flag's value after a space
+# keeps the stricter start: `--with-token < t.txt` is a redirect, not a token
+_VALUE = (r'''(?!\[redacted)(?:(?<=")(?:\\.|[^"\\\r\n])+|(?<=')(?:\\.|[^'\\\r\n])+'''
+          r'''|(?!-)[^\s"'\\]+)''')
+_FLAG_VALUE = (r'''(?!\[redacted)(?:(?<=")[^"\\\r\n]+|(?<=')[^'\\\r\n]+'''
+               r'''|(?![\-=:<>|&;])[^\s"'\\]+)''')
 _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
 # (first character, second character, the rest of the name, the value)
@@ -83,7 +88,7 @@ _KEYED = (
     ('[Aa]', '[Pp]', r'(?i:i)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[Aa]', '[Cc]', r'(?i:cess)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[_.\\-]', '[Pp]', r'(?i:ass|wd)' + _SEP, _VALUE),
-    ('-', '-', r'(?<!\S--)[A-Za-z0-9\-]*?(?i:pass(?:word|wd|phrase)?|token|secret|api-?key)[ \t]+', _VALUE),
+    ('-', '-', r'(?<!\S--)[A-Za-z0-9\-]*?(?i:pass(?:word|wd|phrase)?|token|secret|api-?key)[ \t]+', _FLAG_VALUE),
     ('[Aa]', '[Uu]', r'(?i:thorization)' + _HEADER, _HEADER_VALUE),
     ('[Cc]', '[Oo]', r'(?i:okie)' + _HEADER, _HEADER_VALUE),
     # a URL query's `key` only: a bare key is a field name in JSON and task data

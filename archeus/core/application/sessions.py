@@ -21,6 +21,7 @@ from ..domain import entities, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
 from ..homes import scrub_text
+from ..redact import redact
 from ..sessions import continuity, render
 from . import authorization, lifecycle
 
@@ -205,6 +206,9 @@ def launched(tx, *, actor, session_id, launch_seq, provider_session_ref=None, er
     s = lifecycle.load(tx, entities.Session, session_id).entity
     if launch_seq != s.launch_seq or s.launched_seq >= launch_seq:
         return view_of(s)
+    if error:
+        from . import resources
+        error = resources.cut_bound(tx, scrub_text(redact(error), _live_homes(tx)), 300)
     got = {'launched_seq': launch_seq, 'launch_error': error}
     if provider_session_ref and not s.provider_session_ref:
         got['provider_session_ref'] = provider_session_ref
