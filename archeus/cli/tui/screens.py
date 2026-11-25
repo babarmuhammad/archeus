@@ -704,7 +704,7 @@ def approval_card(app, doc, aid, head=None):
             ('If you reject', T(app, cons.get('reject') or '—')),
             ('Expires', T(app, '%s (%s)' % (a['expires_at'], ago(app, a['expires_at'])))),
             ('Covers', T(app, p.get('reusable') or '—')),
-            ('Action hash', T(app, a['action_hash'][:16] + '…'))], indent=4)
+            ('Action hash', T(app, a['action_hash']))], indent=4)
     plan = against.get('plan') or {}
     if plan.get('summary'):
         doc.add('    ' + T(app, 'Plan summary, %s: ' % (plan.get('summary_by')

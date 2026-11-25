@@ -22,6 +22,9 @@ STATUS_S = 4                    # a status-line message lasts 4 s (design system
 SETTLE_MS = 4000                # "Back — read again" stays up this long (as the SPA)
 MIN_WIDTH = 60
 ONCE_WAIT_S = 3
+# a step-up PIN is typed as bullets and never kept in App.keys (the field is
+# declared in screens.approval_card; the name is the only marker it carries)
+SECRET_FIELDS = frozenset({'step_up'})
 
 
 class App:
@@ -227,9 +230,10 @@ class App:
         if m['kind'] == 'prompt':
             name, label, required = m['act']['fields'][m['i']]
             # a field label may name Core's values (the harness ids), so it is cleaned
+            typed = '•' * len(m['buf']) if name in SECRET_FIELDS else clean(m['buf'])
             box = [self.st.paint(m['act']['label'], 'text', bold=True),
                    self.st.t(label + ('' if required else ' (optional)'), 'text-2'),
-                   '> ' + clean(m['buf']),
+                   '> ' + typed,
                    self.st.paint('⏎ next  Esc cancel', 'text-2')]
         elif m['kind'] == 'confirm':
             from .view import wrap
@@ -478,8 +482,9 @@ class App:
         why = self.why_not(act)         # the connection may have changed since it was pressed
         if why:
             return self.say(why, error=True)
+        kept = {k: v for k, v in values.items() if k not in SECRET_FIELDS}
         last = self.keys.get(act['ident'])
-        key = last[1] if last and last[0] == values else S.new_key()
+        key = last[1] if last and last[0] == kept else S.new_key()
         outcome = 'ok'
         try:
             try:
@@ -495,7 +500,7 @@ class App:
             outcome = 'network' if e.code == 'network' else 'refused'
             self.say(S.explain(e.refusal()), error=True)
         finally:
-            self.keys[act['ident']] = (values, S.key_after(key, outcome))
+            self.keys[act['ident']] = (kept, S.key_after(key, outcome))
             for p in act['reread']:
                 self.invalidate(lambda x, p=p: x == p or x.startswith(p + '/')
                                 or x.startswith(p + '?'))
