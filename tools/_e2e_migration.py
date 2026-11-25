@@ -8,14 +8,17 @@ and is only handled because the migration matches a prefix rather than a list.
 Nothing here touches anything live. `USERPROFILE` is redirected at a copy —
 the same lever `config.py` reads at import — and the project-path resolver is
 stubbed out, because the copied transcripts still name the real directories
-they were recorded in.
+they were recorded in. The old-config-dir list is stubbed to the copy too:
+the copied settings still name the real account dirs, and a run would rename
+them.
 
-Credentials are deliberately NOT copied: a stand-in directory with the same
-name exercises the rename without duplicating secrets into a temp folder.
+Only the settings file is copied. Every other `claudectl*` entry (credentials,
+tokens, anything added later) is replaced by a stand-in with the same name.
 
 Run:  py tools/_e2e_migration.py
 """
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -26,8 +29,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REAL = os.path.join(os.environ.get('USERPROFILE') or os.path.expanduser('~'),
                     '.claude')
 
-#: copied by name, never by content
-SECRET = 'claudectl-account-creds'
+#: the only claudectl* entry copied as it is; everything else is a stand-in
+ALLOWED = {'claudectl.json'}
+PLACEHOLDER = 'not the real thing'
 
 PROBE = r'''
 import json, os, sys
@@ -40,45 +44,54 @@ from claude_sessions import migrate, config as _c, paths
 # branch is what tests/test_migration.py covers, and what this run is for is
 # the config-dir shapes nobody thought to invent.
 paths.find_actual_path = lambda *a, **k: None
+migrate._old_config_dirs = lambda: [os.path.dirname(_c.settings_file)]
 
-print('settings_file  =', _c.settings_file)
-print('pending        =', migrate.pending())
+before = bool(migrate.pending())
 moved, failed = migrate.run()
-print('moved          =', len(moved))
-print('failed         =', failed[:3])
-print('pending after  =', migrate.pending())
+after = bool(migrate.pending())
 leftovers = sorted(n for n in os.listdir(os.path.dirname(_c.settings_file))
                    if n.startswith('claudectl'))
-print('leftovers      =', leftovers)
 s = _c.load_settings()
-print('migrated_from  =', s.get('migrated_from'))
-print('accounts kept  =', len(s.get('accounts') or []))
-print('theme kept     =', s.get('theme'))
+print(json.dumps(dict(pending=before, moved=len(moved), failed=[str(f) for f in failed[:3]],
+                      pending_after=after, leftovers=leftovers,
+                      migrated_from=s.get('migrated_from'),
+                      accounts=len(s.get('accounts') or []), theme=s.get('theme'))))
 '''
+
+
+def _stand_in(src, dst):
+    if os.path.isdir(src):
+        os.makedirs(dst)
+        with io.open(os.path.join(dst, 'placeholder'), 'w') as f:
+            f.write(PLACEHOLDER)
+    else:
+        with io.open(dst, 'w') as f:
+            f.write(PLACEHOLDER)
+
+
+def _verdict(stdout):
+    lines = stdout.strip().splitlines()
+    return json.loads(lines[-1]) if lines else None
 
 
 def main():
     if not os.path.isdir(REAL):
         print('no real profile at %s — nothing to check' % REAL)
-        return 0
+        return 1
     tmp = tempfile.mkdtemp(prefix='archeus-e2e-')
     home = os.path.join(tmp, '.claude')
     os.makedirs(home)
     copied = []
     try:
         for name in os.listdir(REAL):
+            if not name.startswith('claudectl'):
+                continue
             src = os.path.join(REAL, name)
             dst = os.path.join(home, name)
-            if name == SECRET:
-                os.makedirs(dst, exist_ok=True)
-                with io.open(os.path.join(dst, 'placeholder'), 'w') as f:
-                    f.write('not the real thing')
-            elif not name.startswith('claudectl'):
-                continue
-            elif os.path.isdir(src):
-                shutil.copytree(src, dst)
-            else:
+            if name in ALLOWED:
                 shutil.copy2(src, dst)
+            else:
+                _stand_in(src, dst)
             copied.append(name)
         # two real project folders, transcripts and all
         pr_src, pr_dst = os.path.join(REAL, 'projects'), os.path.join(home, 'projects')
@@ -92,21 +105,30 @@ def main():
         env.pop('CLAUDE_CONFIG_DIR', None)   # the copy is the default account here
         r = subprocess.run([sys.executable, '-c', PROBE % ROOT],
                            capture_output=True, text=True, env=env, cwd=tmp)
-        print(r.stdout or '', end='')
         if r.returncode:
             print(r.stderr[-2000:])
             return 1
-        bad = [ln for ln in r.stdout.splitlines()
-               if ln.startswith('leftovers') and ln.strip() != 'leftovers      = []']
-        bad += [ln for ln in r.stdout.splitlines()
-                if ln.startswith('failed') and ln.strip() != 'failed         = []']
+        v = _verdict(r.stdout)
+        if v is None:
+            print('no verdict from the probe:\n' + r.stdout)
+            return 1
+        print(json.dumps(v, indent=1))
+        bad = []
+        if v['leftovers']:
+            bad.append('leftovers: %s' % v['leftovers'])
+        if v['failed']:
+            bad.append('failed: %s' % v['failed'])
+        if v['pending'] and v['moved'] == 0:
+            bad.append('pending, but nothing was moved: the check checked nothing')
+        if v['pending_after']:
+            bad.append('still pending after the run')
         if bad:
             print('\nFAILED:\n  ' + '\n  '.join(bad))
             return 1
         print('\nOK — nothing left under the old name, settings intact')
         return 0
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(tmp)
 
 
 if __name__ == '__main__':

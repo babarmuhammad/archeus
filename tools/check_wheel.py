@@ -9,6 +9,7 @@ can prove anything: a package-data glob that matches nothing is silent, and
 this repository has shipped an empty directory that way before.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -36,13 +37,14 @@ try:
     status, headers, body = get('/')
     assert status == 200 and b'not built' not in body, 'the installed Core has no SPA'
     assert "script-src 'self'" in headers['Content-Security-Policy']
-    for name in json.loads(sys.argv[1]):
+    expect = json.loads(sys.argv[1])
+    for name, digest in expect.items():
         status, headers, data = get('/assets/' + name)
         assert status == 200 and data, name
+        assert hashlib.sha256(data).hexdigest() == digest, 'served bytes differ from the wheel: ' + name
         if name.endswith('.js'):
             assert headers['Content-Type'].startswith('text/javascript'), headers
-    print('the installed Core serves the SPA without Node:', len(json.loads(sys.argv[1])),
-          'assets')
+    print('the installed Core serves the SPA without Node:', len(expect), 'assets')
 finally:
     core.stop()
 '''
@@ -51,6 +53,9 @@ finally:
 def check_archive(path):
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
+        unsafe = [n for n in names if n.startswith('/') or ':' in n
+                  or '..' in n.replace('\\', '/').split('/')]
+        assert not unsafe, 'unsafe member names in the wheel: %s' % unsafe[:5]
         bad = [n for n in names if n.endswith(('.map', '.ts', '.tsx', '/.gitignore'))
                or 'node_modules' in n or n.startswith('clients/')]
         assert not bad, 'the wheel ships sources, maps or node_modules: %s' % bad[:5]
@@ -84,7 +89,10 @@ def main(argv):
     refs = check_archive(wheel)
     if '--python' in argv:
         py = os.path.abspath(argv[argv.index('--python') + 1])    # it runs from elsewhere
-        r =subprocess.run([py, '-c', RUN, json.dumps(refs)], cwd=tempfile.gettempdir(),
+        with zipfile.ZipFile(wheel) as z:
+            digests = {r: hashlib.sha256(z.read(STATIC + 'assets/' + r)).hexdigest()
+                       for r in refs}
+        r = subprocess.run([py, '-c', RUN, json.dumps(digests)], cwd=tempfile.gettempdir(),
                            env=without_node(os.environ), capture_output=True, text=True,
                            timeout=120)
         sys.stdout.write(r.stdout)

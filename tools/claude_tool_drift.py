@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import queue
+import re
 import socket
 import subprocess
 import sys
@@ -34,18 +35,23 @@ from archeus.harnesses.claude_code import tools  # noqa: E402
 from claude_sessions import config, proc  # noqa: E402
 
 NARROW = ['--setting-sources', '', '--strict-mcp-config']
+#: the child gets these and nothing else: no API keys, cloud credentials or tokens
+ENV_KEEP = {'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'WINDIR', 'HOME',
+            'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL',
+            'LC_CTYPE'}
+NETWORK_HINT = re.compile(r'ENOTFOUND|EAI_AGAIN|getaddrinfo|ENETUNREACH|ETIMEDOUT', re.I)
 
 
 def _init(exe, home, extra, port):
-    env = {k: v for k, v in os.environ.items()
-           if not (k.startswith(('ANTHROPIC_', 'CLAUDE_CODE')) or k in (
-               'CLAUDECODE', 'NO_PROXY', 'no_proxy', 'ENABLE_TOOL_SEARCH'))}
+    env = {k: v for k, v in os.environ.items() if k.upper() in ENV_KEEP}
     env.update(CLAUDE_CONFIG_DIR=home, HTTPS_PROXY='http://127.0.0.1:%d' % port,
                HTTP_PROXY='http://127.0.0.1:%d' % port, DISABLE_AUTOUPDATER='1')
     p = subprocess.Popen([exe, '-p', '--output-format', 'stream-json', '--verbose',
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL, cwd=ROOT, env=env)
+                         stderr=subprocess.PIPE, cwd=ROOT, env=env)
+    err = []
+    threading.Thread(target=lambda: err.extend(p.stderr), daemon=True).start()
     try:
         p.stdin.write(b'tool drift check')
         p.stdin.close()
@@ -55,20 +61,28 @@ def _init(exe, home, extra, port):
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(x) for x in p.stdout] + [q.put(None)],
                      daemon=True).start()
+    init = None
     try:
         while True:
             line = q.get(timeout=60)
             if line is None:
-                return None
+                break
             if b'"subtype":"init"' in line:
                 try:
-                    return json.loads(line)
+                    init = json.loads(line)
                 except ValueError:
-                    return None
+                    init = None
+                break
     except queue.Empty:
-        return None
+        pass
     finally:
         proc.kill_tree(p)
+    hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
+    if hits:
+        sys.stderr.write('network-looking output from the CLI, run refused: %s\n'
+                         % hits[0].decode('utf-8', 'replace').strip()[:200])
+        return None
+    return init
 
 
 def _norm(names):
