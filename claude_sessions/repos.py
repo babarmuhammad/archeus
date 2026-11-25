@@ -73,7 +73,25 @@ def _gitdir(path):
     if not text.startswith('gitdir:'):
         return ''
     p = text[7:].strip()
-    return p if os.path.isabs(p) else os.path.normpath(os.path.join(path, p))
+    gd = p if os.path.isabs(p) else os.path.normpath(os.path.join(path, p))
+    return os.path.realpath(gd) if _git_dir_contained(path, gd) else ''
+
+
+def _git_dir_contained(path, gd):
+    """A `.git` file may name a directory inside the working tree (a submodule's
+    or worktree's own store under the tree) or a git store under a `.git/modules/`
+    or `.git/worktrees/` of some repository. Anything else is refused: a planted
+    `.git` file must not point archeus at an arbitrary directory's HEAD and refs."""
+    real = os.path.normcase(os.path.realpath(gd))
+    root = os.path.normcase(os.path.realpath(path))
+    try:
+        if os.path.commonpath([root, real]) == root:
+            return True
+    except ValueError:
+        pass
+    parts = real.replace('\\', '/').split('/')
+    return any(parts[i] == '.git' and parts[i + 1] in ('modules', 'worktrees')
+               for i in range(len(parts) - 1))
 
 
 def classify(path):

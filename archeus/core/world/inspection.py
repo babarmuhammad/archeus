@@ -61,6 +61,25 @@ def _read(path, encoding='utf-8'):
         raise OSError(str(e)) from e
 
 
+def _within(child, parent):
+    try:
+        return os.path.commonpath([os.path.normcase(child), os.path.normcase(parent)]) == \
+            os.path.normcase(parent)
+    except ValueError:
+        return False
+
+
+def _git_store(gd):
+    """The `.git` directory a linked worktree's gitdir sits in, or the gitdir itself."""
+    p = gd
+    while os.path.basename(p) != '.git':
+        parent = os.path.dirname(p)
+        if parent == p:
+            return gd
+        p = parent
+    return p
+
+
 def head_revision(path):
     """HEAD's commit SHA, from `.git` alone: HEAD, then the ref in the gitdir,
     the common dir (a linked worktree keeps its refs there) and packed-refs;
@@ -81,9 +100,11 @@ def head_revision(path):
             {'', '..'} & set(ref.split('/')[1:])):
         common = gd
         try:
-            common = os.path.normpath(os.path.join(gd, _read(os.path.join(gd, 'commondir')).strip()))
+            common = os.path.realpath(os.path.join(gd, _read(os.path.join(gd, 'commondir')).strip()))
         except OSError:
             pass
+        if not _within(common, _git_store(gd)):
+            common = gd
         for base in dict.fromkeys((gd, common)):
             try:
                 sha = _read(os.path.join(base, *ref.split('/'))).strip()
