@@ -89,6 +89,9 @@ test('F3 a non-numeric SSE id is not sent back as Last-Event-ID on reconnect', a
   };
   const sent: (string | undefined)[] = [];
   g.fetch = (_u: string, init: { headers: Record<string, string> }) => {
+    if (init.headers['Last-Event-ID'] === undefined) {
+      return Promise.resolve(new Response('{"head_seq":0}', { status: 200 }));
+    }
     sent.push(init.headers['Last-Event-ID']);
     if (sent.length > 1) return Promise.resolve(new Response(null, { status: 401 }));
     const body = new ReadableStream<Uint8Array>({
