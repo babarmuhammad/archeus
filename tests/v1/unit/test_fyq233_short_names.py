@@ -42,6 +42,3 @@ def test_a_nan_stored_budget_is_not_shown_as_off():
     assert ui._budget_label({'headless_budget_usd': float('nan')}) != 'off'
 
 
-def test_long_name_helper_is_silent_for_a_missing_path():
-    assert R._long_name('no-such-file-fyq233.txt',
-                        os.path.dirname(os.path.abspath(__file__))) is None

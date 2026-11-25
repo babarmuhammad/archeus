@@ -453,15 +453,17 @@ def _leaves(pattern):
 def _glob_outside(base, pattern, workdir):
     """The matches of a Glob that resolve outside the workspace (a link out of it), as
     workspace_path writes them: absolute, so P9 judges them as outside. The base alone
-    does not show them. A base or pattern that leaves the workspace raises ValueError
-    (the action is unclassified) instead of globbing the filesystem; the walk stops at
-    _GLOB_CAP matches."""
+    does not show them. A base or pattern that leaves the workspace, or a glob with more
+    than _GLOB_CAP matches (the rest could hide an outside link), raises ValueError: the
+    action is unclassified instead of judged on a partial list."""
     if not workdir or not isinstance(pattern, str) or not pattern:
         return ()
     if _leaves(pattern) or os.path.isabs(workspace_path(base, workdir)):
         raise ValueError('a glob that leaves the workspace')
-    found = itertools.islice(glob.iglob(os.path.join(workdir, base, pattern), recursive=True),
-                             _GLOB_CAP)
+    found = list(itertools.islice(
+        glob.iglob(os.path.join(workdir, base, pattern), recursive=True), _GLOB_CAP + 1))
+    if len(found) > _GLOB_CAP:
+        raise ValueError('a glob with more than %d matches' % _GLOB_CAP)
     shown = (workspace_path(m, workdir) for m in found)
     return tuple(p for p in shown if os.path.isabs(p))
 

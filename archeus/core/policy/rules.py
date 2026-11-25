@@ -136,21 +136,6 @@ def _without_streams(p):
                     for s in p.split('/'))
 
 
-def _long_name(p, workdir):
-    """*p* (workspace-relative) with each 8.3 short segment (`ENV~1`) spelt as its long
-    name, or None. Windows only, resolved against the action's workdir, and only for a
-    path that exists: a short name is a file on disk, so anything else has nothing to expand."""
-    if os.name != 'nt' or not workdir:
-        return None
-    p = os.path.join(workdir, p)
-    if not os.path.exists(p):
-        return None
-    import ctypes
-    buf = ctypes.create_unicode_buffer(32768)
-    n = ctypes.windll.kernel32.GetLongPathNameW(p, buf, 32768)
-    return _norm(buf.value) if 0 < n < 32768 else None
-
-
 def _regex(pattern, loose, fold):
     out, i, p = [], 0, _norm(pattern)
     while i < len(p):
@@ -236,11 +221,12 @@ def _values(action, key):
     return None     # cost band: never an action's (a plan's band is judged at the gate)
 
 
-def matches(r, action, workdir=None):
+def matches(r, action):
     """Does rule *r* apply to *action*? A key the action says nothing about
     matches a restrictive rule and never a permissive one (D3). A restrictive rule
     reads its patterns loosely (`*` crosses segments, case folds); a permissive one
-    reads them exactly, so an allow never widens with the filesystem."""
+    reads them exactly, so an allow never widens with the filesystem. Pure: no disk
+    read; an 8.3 short name is spelt long by canonicalise before it gets here."""
     loose = r['decision'] in RESTRICTIVE
     for key, want in (r.get('match') or {}).items():
         vals = _values(action, key)
@@ -255,9 +241,7 @@ def matches(r, action, workdir=None):
         else:
             if loose and key == 'path_glob':
                 # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)
-                # and the long name of an 8.3 short one (`ENV~1` is `.env`)
-                found = [x for x in (_long_name(v, workdir) for v in vals) if x]
-                vals = vals + [_without_streams(v) for v in vals + found]
+                vals = vals + [_without_streams(v) for v in vals]
             wants = (list(wants) + [_without_streams(w) for w in wants]
                      if loose and key == 'path_glob' else wants)
             hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
