@@ -35,6 +35,10 @@ from ..infra.paths import (MCP_CONFIG, REQUEST_DIR, ExecPaths, _plain_dir, arche
 
 log = logging.getLogger('archeus.harnesses')
 
+#: names of Core's own process (its tests, its hook names and execution credentials)
+#: that no child process inherits: the own calls, the project checks and unconfined spawns
+CORE_ENV_PREFIXES = ('PYTEST_', 'ARCHEUS_')
+
 #: the environment every execution runs in (execution-architecture §2): it can
 #: commit locally, it cannot push with the user's credentials
 CAPABILITY_ENV = {'GIT_TERMINAL_PROMPT': '0', 'GIT_ASKPASS': '', 'SSH_AUTH_SOCK': None,
@@ -438,7 +442,7 @@ def _start(spec, argv, paths, seq):
         child, err = spec.isolation.launch(list(argv), cwd=spec.workdir, env=env,
                                            paths=paths)
     else:
-        env = dict(os.environ)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(CORE_ENV_PREFIXES)}
         for k, v in spec.env.items():
             if v is None:
                 env.pop(k, None)

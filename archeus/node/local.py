@@ -1462,7 +1462,7 @@ class LocalNode:
         # credentials. K-O2 interim, not R4b: the user's identity still reads
         # run/ at its default location.
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(('PYTEST_', 'ARCHEUS_'))}
+               if not k.startswith(base.CORE_ENV_PREFIXES)}
         env.update(PYTHONDONTWRITEBYTECODE='1', GIT_TERMINAL_PROMPT='0')
         t0 = time.monotonic()
         with open(out_path, 'wb') as out:
