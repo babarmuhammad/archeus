@@ -957,7 +957,10 @@ def _managed_path_ok(v):
         return False
     if any(p.startswith(root + os.sep) for root in roots):
         return True
-    return bool(set(p.split(os.sep)) & _harnesses.managed_dir_names())
+    parts = p.split(os.sep)
+    return any(parts[i] in _harnesses.managed_dir_names()
+               and _under_known_project(os.sep.join(parts[:i]))
+               for i in range(1, len(parts)))
 
 
 def _under_known_project(d):
@@ -1985,11 +1988,7 @@ def api_agent_create(q, body):
     if not isinstance(name, str) or not name.strip():
         raise BadRequest('name must be a non-empty string')
     if body.get('scope') == 'project':
-        from .paths import resolve_dir
-        rp = resolve_dir(body.get('path'))
-        if not rp:
-            raise BadRequest('scope=project needs an existing project directory')
-        d = project_agents_dir(rp)
+        d = project_agents_dir(_known_project(body.get('path')))
     else:
         d = user_agents_dir()
     os.makedirs(d, exist_ok=True)
@@ -2352,6 +2351,8 @@ def api_skills_library(q, body):
     """Copy a template, project or plugin skill into the PERSONAL scope of every
     account — `<cfgdir>/skills`, which Claude Code loads in every project."""
     from .skills import install_personal
+    if not _skill_source_ok(body.get('dir')):
+        raise BadRequest('not a skill directory archeus manages')
     done = install_personal(body['dir'])
     return {'ok': bool(done), 'dir': done[0][1] if done else '',
             'accounts': [n for n, _d in done],
@@ -2575,7 +2576,8 @@ def api_accounts_terminal(q, body):
         return {'ok': False,
                 'error': '%s not found' % _harnesses.descriptor(hid)['label']}
     name = body.get('name') or _harnesses.descriptor(hid)['label']
-    p, err = _proc.spawn_terminal(argv, env=_env_for(body.get('dir', ''), hid),
+    d = body.get('dir', '')
+    p, err = _proc.spawn_terminal(argv, env=_env_for(d if _cfgdir_ok(d) else '', hid),
                                   title='%s [%s]' % (hid, name))
     return {'ok': bool(p), 'error': err} if err else {'ok': True}
 
@@ -3108,14 +3110,16 @@ def api_claude_md_save(q, body):
     their own prose cannot be used to erase archeus's. Same path as the GET for
     the same reason `/api/global-claude-md` is: one name for one file."""
     from .claude_md import set_manual_prose
-    ok, err = set_manual_prose(body['path'], _folder(body.get('cfgdir'), body['enc']),
+    path = _known_project(body['path'])
+    ok, err = set_manual_prose(path, _folder(body.get('cfgdir'), body['enc']),
                                body['text'])
     return {'ok': ok, 'error': err}
 
 
 def api_claude_md_scaffold(q, body):
     from .claude_md import scaffold_claude_md
-    scaffold_claude_md(body['path'], _folder(body.get('cfgdir'), body['enc']))
+    path = _known_project(body['path'])
+    scaffold_claude_md(path, _folder(body.get('cfgdir'), body['enc']))
     return {'ok': True}
 
 
@@ -3231,11 +3235,7 @@ def _loop_md_path(scope, path, cfgdir):
     <project>/.claude/loop.md, the user one at <account>/loop.md."""
     if scope == 'user':
         return os.path.join(cfgdir or _c.config_dir, 'loop.md')
-    from .paths import resolve_dir
-    d = resolve_dir(path)
-    if not d:
-        raise BadRequest('not a directory: %s' % (path or '(empty)'))
-    return os.path.join(d, '.claude', 'loop.md')
+    return os.path.join(_known_project(path), '.claude', 'loop.md')
 
 
 def api_loop_md_get(q, body):
@@ -3826,6 +3826,8 @@ def api_job_start(q, body):
         from .claude_md import _pager_confirm
         scope = body.get('scope', 'project')
         goal = body.get('description', '')
+        if path:
+            _known_project(path)
         md_path = _loop_md_path(scope, path, body.get('cfgdir'))
 
         def _loopmd():
@@ -3861,6 +3863,8 @@ def api_job_start(q, body):
         sk_name = body.get('name', '')
         if not isinstance(sk_name, str):
             raise BadRequest('name must be a string')
+        if path:
+            _known_project(path)
         _refuse_skill_overwrite(body, os.path.join(_skill_dest(body), skills._slug(sk_name)))
         role = body.get('description', '') or sk_name
         proj = path or None
