@@ -504,6 +504,10 @@ def estop():
         print('emergency stop failed: the STOP file could not be written (%s)' % e,
               file=sys.stderr)
         return 2
+    if info is not None and not core_asked:
+        print('emergency stop NOT sent to Core: its local token could not be read; '
+              '%d process(es) killed here' % len(killed), file=sys.stderr)
+        return 2
     print('emergency stop without Core: %d process(es) killed; Core starts disarmed and runs '
           'nothing until re-armed' % len(killed))
     if core_asked:
