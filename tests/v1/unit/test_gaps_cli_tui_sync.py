@@ -103,16 +103,18 @@ def test_the_first_state_is_connecting_and_may_not_send():
     assert S.can_command(S.initial(7)['conn']) is False
 
 
-SENDABLE = [('live', True), ('resynced', True), ('connecting', False),
+SENDABLE = [('live', True), ('resynced', False), ('connecting', False),
             ('reconnecting', False), ('offline', False), ('unauthenticated', False),
             ('revoked', False), ('', False), ('live ', False), ('Live', False)]
 
 
 @pytest.mark.parametrize('conn,allowed', SENDABLE,
                          ids=[c.replace(' ', '-') or 'empty' for c, _ in SENDABLE])
-def test_commands_are_allowed_only_on_live_or_resynced(conn, allowed):
+def test_commands_are_allowed_only_on_live(conn, allowed):
     """sync.py:59: the send gate is an allowlist. Widening it to e.g. offline
-    or unauthenticated posts commands that cannot land, or that must not."""
+    or unauthenticated posts commands that cannot land, or that must not.
+    resynced is out too: p16 §13.3 sends commands on live only, while reads
+    from before the resync are still stale (round 53, fyq306)."""
     assert S.can_command(conn) is allowed
 
 

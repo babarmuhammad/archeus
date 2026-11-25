@@ -55,8 +55,8 @@ def next_state(s, sig, now):
 
 
 def can_command(conn):
-    """Commands are sent only on a live connection."""
-    return conn in ('live', 'resynced')
+    """Commands are sent only on a live connection (p16 §13.3), not while resynced."""
+    return conn == 'live'
 
 
 def freshness(c, entry):

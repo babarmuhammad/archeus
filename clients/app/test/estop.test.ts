@@ -54,9 +54,13 @@ test('a re-arm is said only from Core’s answer (F8)', () => {
 
 test('a step-up is sent only when it can be answered (T-098)', () => {
   assert.equal(stepUpBlocked('local', ''), null);
-  assert.equal(stepUpBlocked(undefined, ''), null);
+  assert.ok(stepUpBlocked(undefined, ''), 'an unknown capability blocks, it does not fail open');
+  assert.ok(stepUpBlocked('other', '482913'), 'an unknown capability blocks even with a PIN typed');
   assert.equal(stepUpBlocked('none', '482913'), 'This client has no PIN: it cannot satisfy a step-up.');
-  assert.equal(stepUpBlocked('pin', ''), 'Enter this client’s PIN first.');
-  assert.equal(stepUpBlocked('pin', '48291'), 'Enter this client’s PIN first.');
+  assert.ok(stepUpBlocked('pin', ''));
+  assert.ok(stepUpBlocked('pin', '48291'), 'five digits are too few: the server takes 6 to 12 (auth.py PIN)');
+  assert.ok(stepUpBlocked('pin', '4829134829134'), 'thirteen digits are too many');
+  assert.ok(stepUpBlocked('pin', '48291a'), 'a PIN is digits only');
   assert.equal(stepUpBlocked('pin', '482913'), null);
+  assert.equal(stepUpBlocked('pin', '482913482913'), null);
 });

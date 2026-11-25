@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { paths, api, type KnowledgeList, type MissionList, type ProjectList, type SearchResult, type Status } from '../api/generated.ts';
 import { store, useConn, useRead } from '../data/cache.ts';
 import { CoreError } from '../api/transport.ts';
-import { explain, keyAfter, newKey, retryable } from '../data/commands.ts';
+import { explain, newKey, retryable } from '../data/commands.ts';
 import { canCommand } from '../data/connection.ts';
 import { send } from '../data/core.ts';
 import { DESTINATIONS, href } from '../nav/destinations.ts';
@@ -23,7 +23,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
-  const tellKey = useRef(newKey()); // one key per message the user means, reused on a retry
+  const tellKey = useRef<{ key: string; text: string } | null>(null); // the key a network failure left for this text
   const conn = useConn();
   const { can } = useMe();
   useEffect(() => {
@@ -78,8 +78,10 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
   async function tell() {
     let outcome: 'ok' | 'refused' | 'network' = 'ok';
     const sent = q;
+    // a retry of the same text reuses the key a network failure left; other text, or a new send, gets a fresh key
+    const key = tellKey.current?.text === sent ? tellKey.current.key : newKey();
     try {
-      await api.postMessage(send(), 'primary', { text: sent, idempotency_key: tellKey.current });
+      await api.postMessage(send(), 'primary', { text: sent, idempotency_key: key });
       setMsg('Sent to Archeus — its reply appears on Now.');
       setQ((cur) => (cur === sent ? '' : cur));
       store.invalidate((p) => p.startsWith(paths.listMessages('primary')));
@@ -88,7 +90,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
       outcome = ce.code === 'network' ? 'network' : 'refused';
       setMsg(explain(ce));
     } finally {
-      tellKey.current = keyAfter(tellKey.current, outcome);
+      tellKey.current = outcome === 'network' ? { key, text: sent } : null;
     }
   }
 

@@ -583,11 +583,17 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
   const m = useRead<Mission>(card.scope === 'mission' ? paths.getMission(card.ref.id) : null);
   const since = ((m.data?.resource_preferences ?? {}) as { since?: string }).since ?? null;
   const stale = card.scope === 'mission' && m.data && since !== card.based_on;
+  const unread = card.scope === 'mission' && !m.data;
+  const otherMission = card.scope === 'mission' && card.command.id !== card.ref.id;
   const body = card.command.body;
   return (
     <article className="card" aria-label="change" data-scope={card.scope}>
       <p>{card.says}</p>
-      {stale ? (
+      {otherMission ? (
+        <p className="hint">This change names another mission than the one it was proposed for, so it cannot be saved here.</p>
+      ) : unread ? (
+        <p className="hint">This mission cannot be read now, so its resources cannot be checked against this change.</p>
+      ) : stale ? (
         <p className="hint">This mission’s resources were set again since; say it again to get a new proposal.</p>
       ) : card.command.name === 'setMissionResources' ? (
         <div className="row">

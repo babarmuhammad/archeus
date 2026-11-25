@@ -1587,7 +1587,7 @@
    "args": [
     "resynced"
    ],
-   "out": true
+   "out": false
   },
   {
    "fn": "canCommand",
