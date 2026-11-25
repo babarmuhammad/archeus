@@ -30,9 +30,9 @@ def test_the_opening_names_the_file_and_grants_nothing():
 
 
 def test_a_delivery_replaces_the_copy_and_leaves_no_temporary_file(tmp_path):
-    path = str(tmp_path / 'sessions' / 'ses_1.md')
-    service._deliver(path, b'first')
-    service._deliver(path, b'second')
+    path = str(tmp_path / '.archeus' / 'sessions' / 'ses_1.md')
+    service._deliver(str(tmp_path), path, b'first')
+    service._deliver(str(tmp_path), path, b'second')
     with open(path, 'rb') as f:
         assert f.read() == b'second'
     assert sorted(os.listdir(os.path.dirname(path))) == ['ses_1.md']

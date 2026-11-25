@@ -36,10 +36,12 @@ def test_a_second_brief_replaces_the_delivered_copy(tmp_path, monkeypatch):
     svc.node = _Node()
     svc.adapters = {'fake': _Adapter()}
     svc._do = do
-    session = SimpleNamespace(id='ses_1', cwd=str(tmp_path), harness_id='fake', mode='user',
+    session = SimpleNamespace(id='ses_1', cwd=str(tmp_path), project_id=None, harness_id='fake',
+                              mode='user',
                               model='m', effort='e', provider_session_ref=None,
                               last_request=None, launch_seq=1)
     svc._session = lambda sid: (session, str(tmp_path))
+    svc._checked_cwd = lambda cwd, project_id: None
 
     svc._launch('ses_1', 'sha-1', 'the brief')
     session.launch_seq = 2

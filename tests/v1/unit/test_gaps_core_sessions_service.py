@@ -107,7 +107,7 @@ class FakeRows:
     """The `rows` module as the service sees it: the entities it reads, in memory."""
 
     def __init__(self):
-        self.table = {entities.Session: {}, entities.Account: {}}
+        self.table = {entities.Session: {}, entities.Account: {}, entities.Project: {}}
 
     def put(self, entity):
         self.table[type(entity)][entity.id] = entity
@@ -178,6 +178,9 @@ class Rig:
     def __init__(self, cwd):
         self.cwd = str(cwd)
         self.rows, self.writes = FakeRows(), Recorder()
+        self.project = self.rows.put(entities.Project(id=ids.new_id('project'),
+                                                      workspace_id=ids.GLOBAL_WORKSPACE,
+                                                      name='p', root_paths=(self.cwd,)))
         self.db = FakeDb(self.writes)
         self.term = Terminal()
         self.fa = StubSessions('fake_a')
@@ -187,7 +190,7 @@ class Rig:
 
     # ── what the service reads ──
     def session(self, **kw):
-        base = dict(id=ids.new_id('session'), harness_id='fake_a',
+        base = dict(id=ids.new_id('session'), harness_id='fake_a', project_id=self.project.id,
                     workspace_id=ids.GLOBAL_WORKSPACE, cwd=self.cwd, mode='manual',
                     state='OPEN', provider_session_ref='ref-1', started_at=STARTED,
                     last_active_at=STARTED)
@@ -253,7 +256,7 @@ def test_a_registered_session_writes_one_row_and_launches_nothing(rig):
     s = rig.session()
     rig.fa.caps = base.Capabilities(frozenset(), 'none')      # declares nothing at all
     rig.answer(S.open_session, {'id': s.id})
-    out = rig.service.register(USER, harness_id='fake_a', cwd=rig.cwd)
+    out = rig.service.register(USER, harness_id='fake_a', cwd=rig.cwd, project_id=rig.project.id)
     assert out == {'id': s.id}                                # the command's own answer
     (call,) = rig.calls(S.open_session)
     assert call.data['mode'] == 'manual' and call.data['actor'] == USER
@@ -269,7 +272,7 @@ def test_a_harness_that_is_not_installed_refuses_before_anything_is_written(rig)
     for harness in ('no_such_harness', 'fake_a', 'gone_a'):
         rig.writes.calls[:] = []
         with pytest.raises(SV.Refused, match='%s is not installed' % harness) as got:
-            rig.service.register(USER, harness_id=harness, cwd=rig.cwd)
+            rig.service.register(USER, harness_id=harness, cwd=rig.cwd, project_id=rig.project.id)
         assert isinstance(got.value, Conflict)                # the 409 mapping
         assert rig.writes.calls == []                         # nothing written, fail-closed
         assert rig.fa.asked == [] and rig.fb.asked == []      # not even asked of the world
@@ -285,7 +288,7 @@ def test_a_harness_that_does_not_declare_resume_cannot_be_resumed(rig):
         rig.service.resume(USER, session_id=s.id, request_id='r1')
     assert rig.names() == [] and rig.term.opened == [] and rig.fa.launched == []
     rig.answer(S.open_session, {'id': s.id})
-    assert rig.service.register(USER, harness_id='fake_a', cwd=rig.cwd) == {'id': s.id}
+    assert rig.service.register(USER, harness_id='fake_a', cwd=rig.cwd, project_id=rig.project.id) == {'id': s.id}
 
 
 def test_the_models_a_launch_may_use_are_this_account_s_and_nobody_else_s(rig):
@@ -300,7 +303,7 @@ def test_the_models_a_launch_may_use_are_this_account_s_and_nobody_else_s(rig):
                                     (base.ModelInfo('mine-large'), 'mine-small'),
                                     efforts=('low',))
     rig.answer(S.open_session, {'id': s.id})
-    out = rig.service.launch(USER, harness_id='fake_a', cwd=rig.cwd, account_id=acct.id)
+    out = rig.service.launch(USER, harness_id='fake_a', cwd=rig.cwd, account_id=acct.id, project_id=rig.project.id)
     assert out['launch']['launched']
     (call,) = rig.calls(S.open_session)
     assert call.data['models'] == ['mine-large', 'mine-small'] and call.data['efforts'] == ['low']
@@ -315,10 +318,10 @@ def test_a_launch_with_no_account_asks_the_harness_for_its_own_defaults(rig):
     account is launched on the harness's own home, never on some account's."""
     s = rig.session(mode='interactive_attached', launch_seq=1)
     rig.answer(S.open_session, {'id': s.id})
-    rig.service.launch(USER, harness_id='fake_a', cwd=rig.cwd)
-    reads_after_launch = rig.db.reads                        # one read: the launcher's session
+    rig.service.launch(USER, harness_id='fake_a', cwd=rig.cwd, project_id=rig.project.id)
+    reads_after_launch = rig.db.reads     # project of the launch, session, project of the re-check
     assert rig.fb.accounts_asked == [] and rig.fa.accounts_asked == [None]
-    assert reads_after_launch == 1
+    assert reads_after_launch == 3
     assert rig.fa.launched[-1].home is None
 
 
@@ -328,7 +331,7 @@ def test_the_idempotency_key_of_a_launch_reaches_the_writer(rig):
     request open two terminals."""
     s = rig.session(mode='interactive_attached', launch_seq=1)
     rig.answer(S.open_session, {'id': s.id})
-    rig.service.launch(USER, key='k1', harness_id='fake_a', cwd=rig.cwd)
+    rig.service.launch(USER, key='k1', harness_id='fake_a', cwd=rig.cwd, project_id=rig.project.id)
     assert [c.idempotency_key for c in rig.writes.calls] == ['k1', None, None]
     assert rig.calls(S.claim_launch)[0].data['actor'] == SYSTEM   # Core signs its own records
 

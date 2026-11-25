@@ -112,8 +112,9 @@ class SessionService:
     # ── operations ──
 
     def _checked_cwd(self, cwd, project_id):
-        """The cwd is an existing absolute directory, inside a root of the
-        project when the session names one; a session resumed later launches there."""
+        """The cwd is an existing absolute directory, inside a root of the project
+        when the session names one; a session resumed later launches there, so this
+        runs at every launch too."""
         if not (isinstance(cwd, str) and is_absolute(cwd)):
             raise ValueError('cwd %r is not absolute' % (cwd,))
         if not os.path.isdir(cwd):
@@ -203,11 +204,12 @@ class SessionService:
             return {'launched': False, 'reason': 'nothing to launch'}
         a = self.adapters[s.harness_id]
         try:
+            self._checked_cwd(s.cwd, s.project_id)
             first = None
             if artifact_sha:
                 path = delivery_path(s.cwd, s.id, artifact_sha)
                 if not os.path.exists(path):
-                    _deliver(path, artifacts.get(artifact_sha))
+                    _deliver(s.cwd, path, artifacts.get(artifact_sha))
                 first = opening(s.id, path, what)
             # a session is launched new exactly once, when it is created; every later
             # launch follows a resume, which is what `last_request` records
@@ -253,12 +255,18 @@ class SessionService:
         return {'expired': expired, 'moved': moved}
 
 
-def _deliver(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + '.tmp'
-    with open(tmp, 'wb') as f:
-        f.write(data)
-    os.replace(tmp, path)
+def _deliver(cwd, path, data):
+    """Write the delivery copy through write_atomic (unique O_EXCL temp, then replace),
+    but only when its folder really resolves inside `<cwd>/.archeus`: a link at
+    `sessions` must not carry the write elsewhere."""
+    from claude_sessions import config, store
+    root = os.path.realpath(store.workdir(cwd))
+    folder = os.path.realpath(os.path.dirname(path))
+    if os.path.commonpath([root, folder]) != root:
+        raise ValueError('delivery folder %r is outside %r' % (folder, root))
+    os.makedirs(folder, exist_ok=True)
+    if not config.write_atomic(path, data.decode('utf-8')):
+        raise OSError('could not write the delivery copy %s' % path)
 
 
 def _epoch(iso):
