@@ -60,9 +60,12 @@ def _read(path, encoding='utf-8', limit=None):
         raise OSError('larger than %d bytes' % limit)
     try:
         with open(path, encoding=encoding, errors='replace') as f:
-            return f.read()
+            text = f.read() if limit is None else f.read(limit + 1)
     except ValueError as e:
         raise OSError(str(e)) from e
+    if limit is not None and len(text) > limit:
+        raise OSError('larger than %d bytes' % limit)
+    return text
 
 
 def _manifest(path, encoding='utf-8'):

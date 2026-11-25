@@ -57,6 +57,7 @@ POLL_S = 0.05
 #: does not recognise: the hook halts at once instead of waiting out WAIT_S for that answer
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
 #: how often a reservation may lose the race for a number before the hook halts
+RESERVE_MAX_ENTRIES = 10_000
 RESERVE_ATTEMPTS = 100
 #: and how long it may keep trying, so a slow listing of a big mailbox cannot stall the hook
 RESERVE_WAIT_S = 5.0
@@ -154,8 +155,14 @@ def _reserve(box, body):
     for _ in range(RESERVE_ATTEMPTS):
         if time.monotonic() > deadline:
             break
-        heads = (n.split('.')[0] for n in os.listdir(box))
-        taken = [int(h) for h in heads if h.isascii() and h.isdigit()]   # '²'.isdigit()
+        taken = []
+        with os.scandir(box) as entries:       # the execution can fill the box: bound the listing too
+            for i, e in enumerate(entries):
+                if i >= RESERVE_MAX_ENTRIES or time.monotonic() > deadline:
+                    raise OSError('the request mailbox is too large; halted (fail closed)')
+                h = e.name.split('.')[0]
+                if h.isascii() and h.isdigit():   # '²'.isdigit()
+                    taken.append(int(h))
         seq = max(taken, default=0) + 1
         try:
             os.close(os.open(os.path.join(box, '%d.lock' % seq),
