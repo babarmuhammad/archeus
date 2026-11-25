@@ -458,8 +458,13 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
     import time as _t
 
     def _one(mid, per):
-        # a request may not outlive the budget: a hung endpoint would block the batch
-        per = max(1, min(per, budget - (_t.time() - t0)))
+        # a request may not outlive the budget: a hung endpoint would block the batch.
+        # The 1 s floor must fit inside what is left, or the probe is not sent.
+        left = budget - (_t.time() - t0)
+        if left < 1:
+            return {'id': mid, 'ok': False, 'served': '', 'detail': 'not probed — time budget',
+                    'status': 'skipped'}
+        per = max(1, min(per, left))
         ok, served, msg = test_live(base_url, mid, api_key, timeout=per)
         return {'id': mid, 'ok': bool(ok), 'served': served or '',
                 'detail': msg or '',

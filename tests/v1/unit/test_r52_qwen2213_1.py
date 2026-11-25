@@ -47,10 +47,10 @@ def test_qwen2213_f6_a_relation_end_id_of_another_kind_is_refused():
 
 
 def test_r53_105_a_stored_relation_with_a_mixed_end_still_loads():
-    token = entities.STORED.set(True)
+    token = entities.DECODED.set(True)
     try:
         r = entities.Relation(id=ids.new_id('relation'), src_kind='mission', src_id=ids.new_id('user'),
                               rel='owns', dst_kind='knowledge_item', dst_id=ids.new_id('knowledge_item'))
     finally:
-        entities.STORED.reset(token)
+        entities.DECODED.reset(token)
     assert r.src_kind == 'mission'

@@ -164,6 +164,8 @@ class ExecutionManager:
                 log.info('execution %s: lost a race: %s', e.id, err)
             except errors.WriterClosed:
                 raise
+            except Exception as err:        # one execution's bad event must not stop the pass
+                log.warning('execution %s: pass failed: %s', e.id, err)
         did += self._spend_caps(missions)
         did += self._orphans({e.id for e in live}, disarmed)
         if self.broker is not None:
@@ -611,7 +613,7 @@ class ExecutionManager:
         for ev in snap.events:
             if ev.get('type') == 'model':
                 # provenance, not output: no progress line (ADR-0031 §6)
-                p['served'] = {'level': 'SERVED', 'model': ev['model']}
+                p['served'] = {'level': 'SERVED', 'model': ev.get('model')}
                 continue
             if ev.get('billed'):
                 p['served'] = _billed(p.get('served'), ev['billed']) or p.get('served')
@@ -685,12 +687,12 @@ class ExecutionManager:
                 continue
             workdir = e.workdir or ExecPaths(e.id).work
             cwd = req.get('cwd')
-            cwd_ok = cwd is None or _inside(cwd, workdir)
             git = e.branch and not known
             branch_now = self.node.git_branch(workdir) if git else None
             ctx = {'workdir': workdir, 'branch': branch_now,
                    'remotes': self.node.git_remotes(workdir) if git else {}}
             try:
+                cwd_ok = cwd is None or _inside(cwd, workdir)
                 ctx['cwd'] = cwd or workdir
                 command_context = (self.node.command_context(e.id, workdir, ctx['cwd'])
                                    if req.get('tool') == 'Bash' and cwd_ok else None)
@@ -1333,7 +1335,7 @@ def _inside(path, root):
         a, b = (os.path.realpath(canonical.openable(p)) for p in (path, root))
         return os.path.commonpath([os.path.normcase(a), os.path.normcase(b)]) == \
             os.path.normcase(b)
-    except ValueError:
+    except (ValueError, OSError):
         return False
 
 
