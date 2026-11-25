@@ -20,7 +20,10 @@ class _Tx:
         self.routes = list(routes)
 
     def get(self, kind, id_):
-        found = self.store.get(kind.__name__, {}).get(id_)
+        if kind.__name__ == 'RouteDecision':
+            found = next((r for r in self.routes if r.id == id_), None)
+        else:
+            found = self.store.get(kind.__name__, {}).get(id_)
         return None if found is None else SimpleNamespace(entity=found)
 
     def where(self, kind, source_id=None):
