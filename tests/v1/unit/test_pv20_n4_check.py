@@ -813,16 +813,16 @@ def test_step_hostile_accepts_a_core_that_refuses_the_import(tmp_path, monkeypat
 
 def test_naive_git_is_labelled_and_reports_when_there_is_no_absolute_git(tmp_path, monkeypatch):
     h = FakeHarness(tmp_path)
-    monkeypatch.setattr(n4.shutil, 'which', lambda name: None)
+    monkeypatch.setattr(n4, 'host_git', lambda: None)
     assert n4.naive_git(h, str(tmp_path)) == 'no absolute git on PATH'
-    monkeypatch.setattr(n4.shutil, 'which', lambda name: 'git')
+    monkeypatch.setattr(n4, 'host_git', lambda: 'git')
     assert n4.naive_git(h, str(tmp_path)) == 'no absolute git on PATH'
 
 
 def test_naive_git_runs_only_the_three_labelled_commands_in_the_given_folder_with_a_bare_environment(tmp_path, monkeypatch):
     h = FakeHarness(tmp_path)
     exe = str(tmp_path / 'bin' / 'git.exe')
-    monkeypatch.setattr(n4.shutil, 'which', lambda name: exe)
+    monkeypatch.setattr(n4, 'host_git', lambda: exe)
     calls = []
 
     def run(argv, **kw):
@@ -1197,7 +1197,7 @@ def test_the_only_subprocess_call_is_the_labelled_host_control():
     assert where == {'naive_git'}
     shutil_use = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
                   and isinstance(n.value, ast.Name) and n.value.id == 'shutil'}
-    assert shutil_use == {'copytree', 'which'}
+    assert shutil_use == {'copytree'}
 
 
 def test_destructive_calls_are_confined_to_the_functions_that_own_them():
@@ -1222,7 +1222,7 @@ def test_the_only_environment_reads_are_systemroot_and_the_import_window():
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute) and n.attr in ('environ', 'getenv'):
             reads.append(set(_function_of(tree, n)) - {'Harness'})
-    assert reads and all(r <= {'prepare', 'main'} for r in reads)
+    assert reads and all(r <= {'prepare', 'main', 'host_git'} for r in reads)
     sysroot = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                and n.func.attr == 'get' and n.args and isinstance(n.args[0], ast.Constant)
                and n.args[0].value == 'SystemRoot']

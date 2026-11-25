@@ -100,12 +100,33 @@ def _repo_root():
     return os.path.normpath(os.path.join(here, '..', '..', '..'))
 
 
+def _system_dir():
+    """The Windows system folder as the OS reports it, never from an environment variable."""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, 260)
+    if not n or n >= 260:
+        raise OSError('GetSystemDirectoryW failed')
+    return buf.value
+
+
+def system32_tool(*parts):
+    """Absolute path of a host tool in the system folder: a host run never resolves a bare
+    name, because Windows searches the current directory before PATH."""
+    return os.path.join(_system_dir(), *parts)
+
+
 def _is_link_or_junction(path):
-    """Symlink or Windows reparse point (junction), decided without following."""
+    """Symlink or Windows reparse point (junction), decided without following. An entry
+    whose attributes cannot be read is unknown, and unknown is refused, not read as a
+    plain file that may be a junction."""
     try:
         info = os.lstat(path)
-    except OSError:
+    except FileNotFoundError:
         return False
+    except OSError as err:
+        raise ValueError('cannot inspect %s (%s): refusing to treat it as a plain entry'
+                         % (path, err.strerror or type(err).__name__)) from err
     if stat.S_ISLNK(info.st_mode):
         return True
     return bool(getattr(info, 'st_file_attributes', 0) & 0x400)
@@ -348,6 +369,7 @@ class Children:
     def __init__(self):
         self._own = []
         self._procs = []  # open handles keep each pid from being recycled while we hold it
+        self.refused = 0
 
     def start(self, argv, **popen_kwargs):
         if isinstance(argv, str):
@@ -366,7 +388,8 @@ class Children:
         owned, self._own = self._own, []
         for pid, when in owned:
             if when is None:
-                continue  # identity unverifiable: refuse the kill
+                self.refused += 1  # identity unverifiable: refuse the kill, callers must FAIL
+                continue
             if _process_creation_time(pid) == when:
                 if _terminate_process(pid):
                     killed += 1

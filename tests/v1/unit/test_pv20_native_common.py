@@ -592,3 +592,34 @@ def test_redact_short_login_only_as_a_whole_path_component(monkeypatch):
     monkeypatch.setattr(common, '_machine_name', lambda: '')
     assert redact('C:\\Users\\Q\\x Quick Q question') == \
         'C:\\Users\\[REDACTED-USER]\\x Quick Q question'
+
+
+def test_kill_own_refuses_a_launcher_whose_identity_is_unknown_and_counts_it(monkeypatch):
+    killed = []
+    monkeypatch.setattr(common, '_popen', lambda argv, **kw: SimpleNamespace(pid=77))
+    monkeypatch.setattr(common, '_process_creation_time', lambda pid: None)
+    monkeypatch.setattr(common, '_terminate_process', lambda pid: killed.append(pid) or True)
+    kids = Children()
+    kids.start(['x'])
+    assert kids.kill_own() == 0
+    assert killed == [] and kids.refused == 1
+
+
+def test_an_entry_whose_lstat_fails_raises_and_deletes_nothing_outside(parent, tmp_path, monkeypatch):
+    root = safe_root(parent)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / 'keep.txt').write_text('kept', encoding='utf-8')
+    link = os.path.join(root, 'j')
+    _dir_link(link, str(outside))
+    real_lstat = os.lstat
+
+    def failing_lstat(path, *args, **kwargs):
+        if os.path.abspath(path) == os.path.abspath(link):
+            raise OSError('lstat refused (AV lock)')
+        return real_lstat(path, *args, **kwargs)
+
+    monkeypatch.setattr(common.os, 'lstat', failing_lstat)
+    with pytest.raises(ValueError):
+        remove_fixture(root)
+    assert (outside / 'keep.txt').read_text(encoding='utf-8') == 'kept'
