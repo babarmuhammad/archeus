@@ -81,6 +81,17 @@ export function explain(r: Refusal): string {
 export const keyAfter = (prev: string, outcome: 'ok' | 'refused' | 'network', fresh = newKey) =>
   outcome === 'network' ? prev : fresh();
 
+/** In-flight gate: a call while one run is pending is dropped, so a double press cannot send twice under two keys. */
+export async function once(busy: { current: boolean }, run: () => Promise<void>): Promise<void> {
+  if (busy.current) return;
+  busy.current = true;
+  try {
+    await run();
+  } finally {
+    busy.current = false;
+  }
+}
+
 /** Retry once, with the same key, only when Core asked for it. */
 export const retryable = (r: Refusal) => r.code === 'busy' || r.code === 'core_starting';
 
