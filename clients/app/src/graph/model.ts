@@ -70,7 +70,7 @@ export function keyOf(r: Ref): string {
 export function build(d: GraphData): Model {
   // what the cap cut becomes one "+N" stub per (parent, kind): drawn, listed,
   // and opened by re-focusing on the parent (A6) — never a node of the domain
-  const stubs: GNode[] = (d.hidden ?? []).map((h) => ({
+  const stubs: GNode[] = (d.hidden ?? []).filter((h) => typeof h.kind === 'string' && Number.isFinite(h.count)).map((h) => ({
     kind: 'more',
     id: `${keyOf(h.parent)}:${h.kind}`,
     label: `+${h.count} more ${h.kind.replace(/_/g, ' ')}`,
@@ -373,7 +373,7 @@ export function pulseFor(
   reduced: boolean,
 ): Drawn | null {
   const subject = (f.data as { subject?: Ref } | undefined)?.subject;
-  if (reduced || !subject || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;
+  if (reduced || !subject || typeof subject.id !== 'string' || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;
   const d = pulseEdge(drawn, keyOf(subject));
   if (!d || !live.has(d.id)) return null;
   return now - (last.get(d.id) ?? -Infinity) < PULSE_EVERY_MS ? null : d;
@@ -402,7 +402,7 @@ export function markerFor(
   live: ReadonlySet<string>,
 ): Travel | null {
   const subject = (f.data as { subject?: Ref } | undefined)?.subject;
-  if (!subject || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;
+  if (!subject || typeof subject.id !== 'string' || subject.kind !== 'execution' || !f.event.startsWith('execution.')) return null;
   const x = keyOf(subject);
   const d = pulseEdge(drawn, x);
   if (!d || !live.has(d.id)) return null;

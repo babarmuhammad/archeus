@@ -7,6 +7,9 @@
 // the view carries out. Pure: the view keeps the state, this decides the next.
 import { around, type Drawn } from './model.ts';
 
+/** The crossings kept for ← : a one-way cycle walked for long must not grow the state. */
+export const MAX_TRAIL = 200;
+
 export interface Walk {
   at: string; // the focused node
   sel: number; // index into around(at); -1 when nothing is selected
@@ -30,7 +33,7 @@ export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string
     case 'ArrowRight': {
       const e = edges[w.sel];
       if (!e) return { walk: w, command: null };
-      return { walk: { at: e.other, sel: 0, trail: [...w.trail, w.at] }, command: null };
+      return { walk: { at: e.other, sel: 0, trail: [...w.trail, w.at].slice(-MAX_TRAIL) }, command: null };
     }
     case 'ArrowLeft': {
       if (!w.trail.length) return { walk: w, command: null };

@@ -14,7 +14,7 @@ import { MAP_MIN_WIDTH, useWide } from '../graph/wide.ts';
 import { objectHref } from '../nav/destinations.ts';
 import { activeMissions, automationLine, mapSeeds, recentDecisions, scheduled, stateSentence, upcoming } from '../state/now.ts';
 import { attemptIds } from '../state/orbit.ts';
-import { ago, attentionLabel, headerLine } from '../state/present.ts';
+import { ago, attentionLabel, headerLine, stepUpBlocked } from '../state/present.ts';
 import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } from '../state/thread.ts';
 import { timeline } from '../state/timeline.ts';
 import { ActionButton, Changed, Empty, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui.tsx';
@@ -38,7 +38,7 @@ store.onFrame((f) => {
 function rowOf(r: Ref, scope: string): Element | null {
   const main = document.querySelector(scope);
   const all = (q: string) => (main ? [...main.querySelectorAll(q)] : []);
-  const rows = [...(r.kind === 'mission' ? all(`li[data-mission="${r.id}"]`) : []), ...all(`[data-ref="${r.kind}:${r.id}"]`)];
+  const rows = [...(r.kind === 'mission' ? all(`li[data-mission="${CSS.escape(r.id)}"]`) : []), ...all(`[data-ref="${CSS.escape(`${r.kind}:${r.id}`)}"]`)];
   return rows.find((e) => {
     if (e.closest('.conversation')) return false; // a message's own card is not a row
     const b = e.getBoundingClientRect();
@@ -393,7 +393,7 @@ function ThreadLine({ from, to, scope, onEnd }: { from: string; to: Ref; scope: 
     // placed again whenever the page moves under it (a re-read adding a row
     // above the target): its place is set, never animated
     const place = () => {
-      const a = document.querySelector(`[data-message="${from}"]`);
+      const a = document.querySelector(`[data-message="${CSS.escape(from)}"]`);
       const b = rowOf(to, scope);
       if (!a || !b || !el.current) return false;
       const l = lineBetween(a.getBoundingClientRect(), b.getBoundingClientRect());
@@ -494,7 +494,8 @@ function ChatApproval({ id, conversation }: { id: string; conversation: string }
   if (!a) return <RefLabel kind="approval" id={id} />;
   // a local client's step-up is being local; a PIN is asked for in Attention
   const capability = me.data?.client.capabilities.step_up;
-  const stepUp = !a.step_up ? null : capability === 'pin' ? 'It needs this client’s PIN, which Attention asks for.' : capability === 'none' ? 'This client has no PIN: it cannot satisfy a step-up.' : null;
+  // an unread or unknown capability blocks the press, with the same words as Attention (stepUpBlocked)
+  const stepUp = !a.step_up ? null : capability === 'pin' ? 'It needs this client’s PIN, which Attention asks for.' : stepUpBlocked(capability, '');
   const scope = typeof a.presented.scope === 'string' ? a.presented.scope : a.kind;
   const closed =
     a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !a.eligible ? `Not decidable now: ${a.eligible_why ?? 'no reason given'}.` : stepUp;

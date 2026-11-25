@@ -34,7 +34,7 @@ export class Timeline {
    * (so switching reduced motion off later replays nothing). */
   start(motion: MotionId, target: string, seq: number | undefined, now: number, reduced: boolean): boolean {
     // ponytail: a Core whose event log restarts lower than the mark shows no motion until a reload; add a Core epoch to the mark if that happens
-    if (seq === undefined || seq <= (this.seen.get(motion) ?? -Infinity)) return false;
+    if (seq === undefined || !Number.isSafeInteger(seq) || seq <= (this.seen.get(motion) ?? -Infinity)) return false;
     this.seen.set(motion, seq);
     const ms = duration(motion);
     if (reduced || ms === null) return false;

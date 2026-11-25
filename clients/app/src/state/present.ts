@@ -140,8 +140,11 @@ export interface StatusInputs {
   tasks?: { key: string; title: string; state: string }[];
 }
 
+// Core's planning questions are text; anything else in that field is not a question
+const questionsOf = (q: unknown): string[] => (Array.isArray(q) ? q.filter((x): x is string => typeof x === 'string') : []);
+
 export function statusLine(m: StatusInputs): string {
-  const tasks = m.tasks ?? [];
+  const tasks = Array.isArray(m.tasks) ? m.tasks : [];
   if (m.state === 'APPROVAL_REQUIRED' && m.pending_approval) {
     return m.pending_approval.kind === 'plan'
       ? `Waiting: approve plan v${m.plan_version ?? '?'}`
@@ -149,7 +152,7 @@ export function statusLine(m: StatusInputs): string {
   }
   const pb = m.planning_blocked;
   if (pb && typeof pb === 'object') {
-    const qs = (pb.questions as string[] | undefined) ?? [];
+    const qs = questionsOf(pb.questions);
     if (pb.kind === 'policy') return 'Blocked: the policy denies this plan';
     if (qs.length) return `Waiting: ${qs[0]}`;
     return `Waiting: planning needs your answer (${String(pb.kind)})`;
@@ -187,7 +190,7 @@ export function explainState(x: {
   if (x.mission.state === 'CANCELLED') return [{ text: 'Cancelled.', source: 'mission.state' }];
   const pb = x.mission.planning_blocked;
   if (pb) {
-    const qs = (pb.questions as string[] | undefined) ?? [];
+    const qs = questionsOf(pb.questions);
     out.push({
       text: pb.kind === 'policy' ? 'The policy denies this plan.' : qs.length ? `Planning asks: ${qs.join('; ')}` : `Planning is blocked (${String(pb.kind)}).`,
       source: 'mission.planning_blocked',

@@ -36,6 +36,7 @@ export class RowPulses {
   private shown = new Map<string, number>(); // mission → rows of it on screen
   private last = new Map<string, number>(); // mission → presentation time of its last pulse
   private seqs = new Map<string, number>(); // mission → seq of its newest pulse
+  private heard = -Infinity; // the newest execution frame seq handled: a repeat is not read again
   private listeners = new Set<() => void>();
   private queue: Promise<void> = Promise.resolve();
   private timeline: Timeline;
@@ -56,15 +57,17 @@ export class RowPulses {
   private async handle(f: PulseFrame) {
     const x = pulseSubject(f);
     if (!x || !this.shown.size) return;
+    const seq = Number(f.id);
+    if (seq <= this.heard) return; // a repeat is not read again
+    this.heard = seq;
     if (this.quiet()) {
-      this.timeline.start('row-pulse', '', Number(f.id), this.host.now(), true);
+      this.timeline.start('row-pulse', '', seq, this.host.now(), true);
       return;
     }
     const e = await this.host.read(x);
     if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();
     if (now - (this.last.get(e.mission_id) ?? -Infinity) < ROW_PULSE_EVERY_MS) return;
-    const seq = Number(f.id);
     if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, seq, now, this.quiet())) return;
     this.last.set(e.mission_id, now);
     this.seqs.set(e.mission_id, seq);

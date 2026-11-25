@@ -12,6 +12,7 @@ import { KnowledgeInspector } from './World.tsx';
 import { Relations } from '../components/Relations.tsx';
 import { Details, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, useMe } from '../components/ui.tsx';
 import { firedText, inline, technical, words } from '../state/present.ts';
+import { own } from '../state/own.ts';
 import { paths } from '../api/generated.ts';
 
 const PATH: Record<string, (id: string) => string> = {
@@ -51,23 +52,23 @@ export function Inspector({ kind, id, tab, onTab }: { kind: string; id: string; 
 function RowInspector({ kind, id, tab, onTab }: { kind: string; id: string; tab?: string; onTab: (t: string) => void }) {
   const snap = useRead<Record<string, unknown>>(PATH[kind](id));
   const { me } = useMe();
-  const tabs = INSPECTOR_TABS[kind] ?? ['detail'];
+  const tabs = own(INSPECTOR_TABS, kind) ?? ['detail'];
   const current = tab && tabs.includes(tab) ? tab : tabs[0];
   return (
     <Loadable snap={snap} what={`the ${kind.replace('_', ' ')}`}>
       {(row) => (
         <div className="inspector-body">
           <header className="insp-head">
-            <h1 tabIndex={-1}>{TITLE[kind] ?? words(kind)}</h1>
+            <h1 tabIndex={-1}>{own(TITLE, kind) ?? words(kind)}</h1>
             <div className="meta">
-              {typeof row.state === 'string' && MACHINE[kind] ? <StateBadge machine={MACHINE[kind]} state={row.state} /> : null}
+              {typeof row.state === 'string' && own(MACHINE, kind) ? <StateBadge machine={own(MACHINE, kind)!} state={row.state} /> : null}
               <Fresh snap={snap} />
             </div>
-            <Details rows={[[`${TITLE[kind] ?? words(kind)} id`, id], ...(DETAIL[kind] ? IDS[kind]?.(row) ?? [] : technical(row)[1].filter(([k]) => k !== 'Id'))]} />
+            <Details rows={[[`${own(TITLE, kind) ?? words(kind)} id`, id], ...(own(DETAIL, kind) ? own(IDS, kind)?.(row) ?? [] : technical(row)[1].filter(([k]) => k !== 'Id'))]} />
           </header>
           {tabs.length > 1 ? <Tabs label={kind} current={current} onSelect={onTab} tabs={tabs.map((t) => ({ id: t, label: TAB_LABEL[t] }))} /> : null}
           <div role="tabpanel" id={`panel-${current}`} aria-labelledby={tabs.length > 1 ? `tab-${current}` : undefined} className="panel">
-            {current === 'relations' ? <Relations of={{ kind, id }} /> : DETAIL[kind]?.(row, me?.principal_id) ?? <Fields row={row} />}
+            {current === 'relations' ? <Relations of={{ kind, id }} /> : own(DETAIL, kind)?.(row, me?.principal_id) ?? <Fields row={row} />}
           </div>
         </div>
       )}

@@ -28,8 +28,11 @@ export const ENDED: readonly string[] = ['COMPLETED', 'CANCELLED', 'FAILED'];
 /** What is kept of a read: the missions that have not ended — the ones Now
  * shows working, and the ones that wait on you (an approval, a pause, a block),
  * whose titles name what Needs you and the digest point at (R13-02). */
-export const keptData = (path: string, data: unknown): unknown =>
-  path === paths.listMissions() ? { missions: (data as MissionList).missions.filter((m) => !ENDED.includes(m.state)) } : data;
+export const keptData = (path: string, data: unknown): unknown => {
+  if (path !== paths.listMissions()) return data;
+  const missions = (data as Partial<MissionList> | null)?.missions;
+  return { missions: Array.isArray(missions) ? missions.filter((m) => !ENDED.includes(m.state)) : [] };
+};
 
 /** When the oldest kept read was taken: what the whole snapshot is "as of". */
 export const asOf = (kept: readonly Kept[]): string => kept.map((k) => k.at).sort()[0];

@@ -105,7 +105,10 @@ class Store {
     return () => {
       e.listeners.delete(l);
       // a search is typed, one path per query: keep it only while someone shows it
-      if (e.listeners.size === 0 && path.startsWith(paths.searchTitles())) this.entries.delete(path);
+      if (e.listeners.size === 0 && path.startsWith(paths.searchTitles())) {
+        this.entries.delete(path);
+        this.seqs.delete(path);
+      }
     };
   }
 
@@ -164,7 +167,10 @@ class Store {
           if (!preds.some((p) => p(path))) continue;
           if (e.listeners.size) void this.fetch(path);
           else if (e.inflight) e.again = true; // the answer in flight predates this frame: read once more
-          else this.entries.delete(path); // read again when next shown
+          else {
+            this.entries.delete(path); // read again when next shown
+            this.seqs.delete(path);
+          }
         }
       }, 50);
   }

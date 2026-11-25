@@ -10,10 +10,12 @@ export interface Refusal {
   detail: Record<string, unknown>;
 }
 
-export const newKey = () =>
-  (typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : String(Math.random()).slice(2) + Date.now().toString(36));
+// randomUUID exists only in secure contexts (https, localhost); getRandomValues is
+// available on the plain-http LAN origins too, so the fallback is still random
+export const newKey = () => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+};
 
 /** An action with its own key: `send` may be called again (a network retry,
  * a `503 busy`) and carries the same key every time. */
