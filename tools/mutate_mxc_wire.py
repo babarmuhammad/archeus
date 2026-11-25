@@ -92,8 +92,8 @@ MUTATIONS = [
      "                return True")],
      [W + 'test_a_boundary_that_cannot_answer_leaves_the_end_unverified']),
     ('W10', 'whatever the Job answers is read as no members', [(LOCAL,
-     "            if type(n) is int and n == 0:\n                return True",
-     "            if True:\n                return True")],
+     "            if type(n) is int and n == 0:\n                self._quiescent = True\n                return True",
+     "            if True:\n                self._quiescent = True\n                return True")],
      [W + 'test_the_quiescence_wait_is_bounded_and_honest']),
     ('W11', 'the owned-resource read-back is not required to be verified', [(LOCAL,
      "        if answer is True or (isinstance(answer, (list, tuple)) and answer):\n"

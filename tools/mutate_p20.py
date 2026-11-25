@@ -156,8 +156,8 @@ MUTATIONS = [
      "            if True:\n")],
      [D + 'test_A03_a_core_that_does_not_answer_is_stopped_without_it']),
     ('Q08', 'an unwritable sentinel reads as a stop', [(MAIN,
-     "              file=sys.stderr)\n        return 2\n    print('emergency stop without Core",
-     "              file=sys.stderr)\n        return 0\n    print('emergency stop without Core")],
+     "              file=sys.stderr)\n        return 2\n    if info is not None and not core_asked:",
+     "              file=sys.stderr)\n        return 0\n    if info is not None and not core_asked:")],
      [D + 'test_A05_a_sentinel_that_cannot_be_written_is_a_failure_not_a_stop']),
     # Slice B, F7 and F8: Control → About's emergency stop (D3, D4)
     ('Q09', 'an unreachable Core is shown in its last-read state', [(CTRL,
