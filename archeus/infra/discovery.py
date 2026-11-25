@@ -48,6 +48,10 @@ def local_token_path():
 def ensure_run_dir():
     run = paths.run_dir()
     os.makedirs(run, mode=0o700, exist_ok=True)
+    st = os.stat(run)
+    # mode is only set on create: tighten an existing run/ this user owns
+    if hasattr(os, 'getuid') and st.st_uid == os.getuid() and st.st_mode & 0o077:
+        os.chmod(run, 0o700)
     return run
 
 
@@ -198,14 +202,16 @@ def token_protection():
     path = local_token_path()
     if WINDOWS:
         return True, _home_warning(paths.archeus_home(), path)
-    for p in (paths.run_dir(), path):
+    secret = os.path.join(paths.run_dir(), 'public-account-secret')
+    for p in (paths.run_dir(), path, secret):
         try:
             mode = os.stat(p).st_mode
         except FileNotFoundError:
             continue
         if mode & 0o077:
-            return False, ('%s is readable by other users (mode %o); run: chmod 700 %s && '
-                           'chmod 600 %s' % (p, mode & 0o777, paths.run_dir(), path))
+            fix = 'chmod 700 %s' % p if p == paths.run_dir() else 'chmod 600 %s' % p
+            return False, ('%s is readable by other users (mode %o); run: %s'
+                           % (p, mode & 0o777, fix))
     return True, None
 
 
