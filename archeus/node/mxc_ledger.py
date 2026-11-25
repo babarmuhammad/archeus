@@ -27,9 +27,10 @@ def _read(reader, args, deadline):
         return reader(*args)
     if time.monotonic() >= deadline:
         raise _Expired
-    if accepts_deadline(reader):
-        return reader(*args, deadline=deadline)
-    return reader(*args)
+    answer = reader(*args, deadline=deadline) if accepts_deadline(reader) else reader(*args)
+    if time.monotonic() >= deadline:
+        raise _Expired             # the reader overran: its answer is not a clean read
+    return answer
 
 
 def journal_name(key, process_seq):

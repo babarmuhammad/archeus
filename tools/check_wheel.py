@@ -22,7 +22,7 @@ STATIC = 'archeus/api/static/'
 REFS = re.compile(r'''(?:src|href)=["']/assets/([^"']+)["']''')
 
 RUN = r'''
-import json, os, shutil, socket, sys, tempfile, urllib.request
+import hashlib, json, os, shutil, socket, sys, tempfile, urllib.request
 os.environ['ARCHEUS_HOME'] = os.path.join(tempfile.mkdtemp(), 'home')
 assert shutil.which('node') is None, 'node is on PATH: the check must run without it'
 from archeus.api import server

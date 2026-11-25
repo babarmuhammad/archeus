@@ -71,3 +71,48 @@ def test_no_deadline_calls_readers_without_the_argument(journal):
     assert ledger.reconcile(journal.journals(), process_reader,
                             lambda eid, owner: True) == {'e1': ledger.DEAD_CLEAN}
     assert seen == ['unset']
+
+
+def test_a_reader_that_overruns_the_deadline_leaves_the_entry_timed_out(journal):
+    """A resource reader that returns True after the deadline is not a clean read: the
+    entry is TIMED_OUT, never DEAD_CLEAN (owner decision 404, revised)."""
+    import time
+    create(journal)
+
+    def slow_resource_reader(execution_id, owner, deadline=None):
+        time.sleep(0.2)
+        return True
+
+    assert ledger.reconcile(journal.journals(), lambda pid: None, slow_resource_reader,
+                            deadline=time.monotonic() + 0.05) == {'e1': ledger.TIMED_OUT}
+
+
+def test_a_process_reader_that_overruns_the_deadline_leaves_the_entry_timed_out(journal):
+    import time
+    create(journal)
+
+    def slow_process_reader(pid):
+        time.sleep(0.2)
+        return None
+
+    assert ledger.reconcile(journal.journals(), slow_process_reader,
+                            lambda eid, owner: pytest.fail('resource read after overrun'),
+                            deadline=time.monotonic() + 0.05) == {'e1': ledger.TIMED_OUT}
+
+
+def test_production_reconcile_gives_the_readers_a_budget_deadline(tmp_path):
+    """local.mxc_reconcile is the production caller: with no deadline passed it supplies
+    the same budget as the cancel read-back (MXC_READBACK_WAIT_S), so readers get one."""
+    from archeus.node import local
+    journal_dir = tmp_path / 'ledger'
+    create(ledger.Ledger(journal_dir))
+    seen = []
+
+    def process_reader(pid, deadline='unset'):
+        seen.append(deadline)
+        return None
+
+    assert local.mxc_reconcile(ledger.Ledger(journal_dir), process_reader,
+                               lambda eid, owner: True) == {'e1': ledger.DEAD_CLEAN}
+    assert seen and seen[0] not in ('unset', None)
+    assert seen[0] > 0

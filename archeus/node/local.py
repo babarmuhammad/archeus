@@ -204,12 +204,16 @@ def mxc_busy(ledger):
                    if launch.end_state is None and launch._ledger_key() == key})
 
 
-def mxc_reconcile(ledger, process_reader, resource_reader):
+def mxc_reconcile(ledger, process_reader, resource_reader, *, deadline=None):
     """`Ledger.reconcile` over the journals no launch of this Core is starting or running.
     No launch can claim an id while the sweep holds the claims lock, so a journal the sweep
-    reads without a claim is one nobody is writing."""
+    reads without a claim is one nobody is writing. Without a *deadline* (time.monotonic)
+    the sweep gets the same budget as the cancel read-back, MXC_READBACK_WAIT_S."""
+    if deadline is None:
+        deadline = time.monotonic() + MXC_READBACK_WAIT_S
     with _MXC_CLAIMS_LOCK:
-        return ledger.reconcile(process_reader, resource_reader, skip=mxc_busy(ledger))
+        return ledger.reconcile(process_reader, resource_reader, skip=mxc_busy(ledger),
+                                deadline=deadline)
 
 
 #: the variables of an isolated environment that name the execution's own folders

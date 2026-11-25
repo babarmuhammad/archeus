@@ -65,3 +65,16 @@ def test_node_is_taken_off_path(tmp_path):
     (bin_ / ('node.exe' if os.name == 'nt' else 'node')).write_text('')
     env = check_wheel.without_node({'PATH': os.pathsep.join([str(bin_), str(tmp_path)])})
     assert env['PATH'] == str(tmp_path)
+
+
+def test_the_installed_run_program_imports_every_module_it_uses():
+    """The --python program runs in a separate interpreter: a module it uses (hashlib
+    for the served-bytes digest) must be imported inside it, not only in this file."""
+    import ast
+    tree = ast.parse(check_wheel.RUN)
+    imported = {a.name.split('.')[0] for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom))
+                for a in node.names} | {'json'}
+    loaded = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    stdlib_here = {'hashlib', 'json', 'os', 'shutil', 'socket', 'sys', 'tempfile', 'urllib'}
+    assert (loaded & stdlib_here) <= imported, sorted((loaded & stdlib_here) - imported)
