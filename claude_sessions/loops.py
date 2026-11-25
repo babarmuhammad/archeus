@@ -406,10 +406,13 @@ def _cron_write(loop_id, mins, argv):
     Read-modify-write of a file that belongs to the user, so every line that is
     not ours is carried through untouched — the same discipline as settings.json.
     """
-    r = proc.run(['crontab', '-l'], timeout=15)
+    # LC_ALL=C keeps cron's message in English, so the "no crontab" test below can read it
+    r = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
     if r is None:
         return False, 'cron is not available on this machine'
-    if r.returncode and 'no crontab' not in (r.stderr or '').lower():
+    # cron exits 1 and says "no crontab for <user>" (macOS prefixes "crontab: ") when there
+    # is none; any other failure refuses the write, even one that only mentions it
+    if r.returncode and not re.match(r'(crontab: )?no crontab', (r.stderr or '').strip().lower()):
         return False, (r.stderr or 'crontab -l failed').strip()[:200]
     lines = [ln for ln in (r.stdout or '').splitlines() if not _ours(ln, loop_id)]
     if argv is not None:

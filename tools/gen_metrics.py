@@ -82,7 +82,10 @@ def _day(stamp):
     """ISO-8601 from either API, or a git date, down to the day."""
     if not stamp:
         return '—'
-    return stamp[:10]
+    day = re.match(r'\d{4}-\d{2}-\d{2}', stamp)
+    if not day:
+        raise ValueError('%r is not a date; the page is not written' % stamp[:40])
+    return day.group(0)
 
 
 def _collected_tests():
@@ -165,7 +168,10 @@ def remote_facts():
     # a failure, so it is the one fetch allowed to come back empty.
     try:
         pypi = _get('https://pypi.org/pypi/%s/json' % PKG)
-        out['pypi_version'] = pypi['info']['version']
+        version = pypi['info']['version']
+        if not re.fullmatch(r'[0-9][0-9A-Za-z.+!-]{0,31}', version):
+            raise ValueError('PyPI version %r is not a version; the page is not written' % version)
+        out['pypi_version'] = version
         out['releases'] = len(pypi.get('releases') or {})
         files = pypi.get('urls') or []
         out['released'] = _day(files[0]['upload_time_iso_8601']) if files else '—'

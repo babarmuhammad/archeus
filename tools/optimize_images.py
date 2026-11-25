@@ -108,6 +108,11 @@ RMSE_MAX = 4.0
 #: left alone, which is what makes `--check` stable across runs.
 MIN_GAIN = 0.05
 
+#: A screenshot is about 2 M pixels. Pillow's default cap (about 89 M) lets a committed
+#: PNG cost gigabytes of CI memory before anything refuses it, so the header is checked first.
+MAX_PIXELS = 25_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+
 
 def _rmse(a, b):
     """Root-mean-square difference between two images, over every band they have.
@@ -134,9 +139,18 @@ def _has_alpha(im):
     return 'A' in im.getbands() or 'transparency' in im.info
 
 
+def _open(path):
+    """The image at *path*, refused from its header when over MAX_PIXELS (decode costs memory)."""
+    im = Image.open(path)
+    if im.width * im.height > MAX_PIXELS:
+        raise ValueError('%s is %d x %d pixels, over the %d-pixel cap'
+                         % (path, im.width, im.height, MAX_PIXELS))
+    return im
+
+
 def _optimized_png(path):
     """The smallest honest PNG for this file, or None if it cannot be improved."""
-    original = Image.open(path)
+    original = _open(path)
     alpha = _has_alpha(original)
     src = original.convert('RGBA' if alpha else 'RGB')
     # MAXCOVERAGE picks the palette from the whole colour cube rather than from
@@ -157,7 +171,7 @@ def _optimized_png(path):
 
 def _webp_sibling(path):
     """The screenshot as WebP, or None if the PNG beside it is already smaller."""
-    src = Image.open(path)
+    src = _open(path)
     im = src.convert('RGBA' if _has_alpha(src) else 'RGB')
     buf = io.BytesIO()
     im.save(buf, 'WEBP', quality=WEBP_QUALITY, method=6)

@@ -12,8 +12,10 @@ whatever happens. A mutation the tests do not catch ("survived") fails the run.
 It edits sources: run it with nothing else running against the tree.
 """
 
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 
@@ -298,15 +300,114 @@ def _drop_pyc(path):
         pass
 
 
+LOCK = '.mutation-run.lock'
+TIMED_OUT = 'timed out'
+
+
+@contextlib.contextmanager
+def tree_lock():
+    """One mutation run per tree: a second one would restore the first one's mutant as the
+    original."""
+    lock = os.path.join(ROOT, LOCK)
+    try:
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        raise SystemExit('another mutation run holds the tree (%s); wait for it, or delete '
+                         'the file if no run is alive' % lock)
+    try:
+        yield
+    finally:
+        os.remove(lock)
+
+
+def pick(mutations, selected):
+    """The mutants named in *selected* (all when none is named). An unknown id stops the
+    run before anything runs: a typo must never pass with nothing tested."""
+    ids = [m[0] for m in mutations]
+    unknown = [s for s in selected if s not in ids]
+    if unknown:
+        raise SystemExit('no such mutant: %s (this suite runs %s to %s)'
+                         % (', '.join(unknown), ids[0], ids[-1]))
+    chosen = [m for m in mutations if not selected or m[0] in selected]
+    if not chosen:
+        raise SystemExit('no mutant selected')
+    return chosen
+
+
+def kill_tree(p):
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def run_guard(cmd, timeout=TIMEOUT_S, **kw):
+    """subprocess.run that, on timeout, kills the whole process tree (the servers and
+    browsers a mutant's tests start too) and then raises TimeoutExpired."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         start_new_session=os.name != 'nt', **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(p)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+def pytest_guard(tests, fail_fast=True, timeout=TIMEOUT_S):
+    """(returncode, output) of pytest on *tests*; (None, TIMED_OUT) past *timeout* seconds."""
+    try:
+        r = run_guard([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
+                       *(['-x'] if fail_fast else []), *sorted(set(tests))], timeout=timeout,
+                      cwd=ROOT, env=_ENV, encoding='utf-8', errors='replace')
+    except subprocess.TimeoutExpired:
+        return None, TIMED_OUT
+    return r.returncode, r.stdout[-3000:]
+
+
 def _baseline(tests):
     """A mutant "killed" by a test that already fails proves nothing: every
     guarding test must pass on the unmutated tree first."""
-    r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                        *sorted(set(tests))], cwd=ROOT, capture_output=True, text=True,
-                       env=_ENV)
-    if r.returncode != 0:
+    code, out = pytest_guard(tests, fail_fast=False, timeout=None)  # no cap, as before
+    if code:
         raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
-                         % r.stdout[-3000:])
+                         % out)
+
+
+def run_mutants(chosen, guard):
+    """Each (mid, what, edits, tests) of *chosen* in turn: its snippets applied, guard(tests)
+    run on the mutant (-> (code, output), code None = hung), the files restored whatever
+    happens. A hang is verdict TIMEOUT, and a run with one fails."""
+    for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
+        _apply(edits)
+    survived, killed, timeouts = [], [], []
+    for mid, what, edits, tests in chosen:
+        files = _apply(edits)
+        try:
+            for path, (_src, mutated) in files.items():
+                with open(path, 'w', encoding='utf-8', newline='') as f:
+                    f.write(mutated)
+            code, _out = guard(tests)
+        finally:
+            for path, (src, _mutated) in files.items():
+                with open(path, 'w', encoding='utf-8', newline='') as f:
+                    f.write(src)
+                _drop_pyc(path)
+        if code is None:
+            timeouts.append(mid)
+            verdict = 'TIMEOUT'
+        else:
+            (killed if code else survived).append(mid)
+            verdict = 'killed' if code else 'SURVIVED'
+        print('%-5s %-8s %s' % (mid, verdict, what), flush=True)
+    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived) + len(timeouts)))
+    if timeouts:
+        print('%d timed out: not a kill, the run fails' % len(timeouts))
+    return 1 if survived or timeouts else 0
 
 
 _TS_CHECK = os.path.join(ROOT, 'tools', 'mutant_tscheck.cjs')
@@ -378,34 +479,10 @@ def _apply(edits):
 
 
 def run(selected=()):
-    chosen = [m for m in MUTATIONS if not selected or m[0] in selected]
-    for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
-        _apply(edits)
-    _baseline([t for m in chosen for t in m[3]])
-    survived, killed = [], []
-    for mid, what, edits, tests in chosen:
-        files = _apply(edits)
-        try:
-            for path, (_src, mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(mutated)
-            try:
-                r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-x', '-p',
-                                    'no:cacheprovider', *tests], cwd=ROOT, capture_output=True,
-                                   text=True, timeout=TIMEOUT_S, env=_ENV)
-                caught, how = r.returncode != 0, ''
-            except subprocess.TimeoutExpired:
-                caught, how = True, ' (timed out)'
-        finally:
-            for path, (src, _mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(src)
-                _drop_pyc(path)
-        (killed if caught else survived).append(mid)
-        print('%-5s %-8s %s%s' % (mid, 'killed' if caught else 'SURVIVED', what, how),
-              flush=True)
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived)))
-    return 1 if survived else 0
+    with tree_lock():
+        chosen = pick(MUTATIONS, selected)
+        _baseline([t for m in chosen for t in m[3]])
+        return run_mutants(chosen, pytest_guard)
 
 
 if __name__ == '__main__':

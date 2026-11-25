@@ -260,18 +260,24 @@ def extract_archive(archive, into):
     return str(into)
 
 
+def baseline_root(rev, output):
+    """The tree of the pinned commit *rev*, cut from this repository by git archive, so
+    the baseline is the commit itself and never an archive an operator supplied."""
+    archive = Path(output) / (rev + '.tar')
+    subprocess.run(['git', '-C', REPO, 'archive', '--format=tar', '--output=' + str(archive), rev],
+                   check=True)
+    return extract_archive(archive, Path(output) / rev)
+
+
 def main(argv):
     parser = argparse.ArgumentParser()
-    parser.add_argument('--baseline', nargs=2, action='append', required=True, metavar=('REV', 'ARCHIVE'))
     parser.add_argument('--review', required=True)
     parser.add_argument('--output', required=True)
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args(argv[1:])
-    if sorted(rev for rev, _ in args.baseline) != sorted(BASELINES):
-        parser.error('supply exactly f483f87 and 61dc68f archives')
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    roots = {rev: extract_archive(archive, output / rev) for rev, archive in args.baseline}
+    roots = {rev: baseline_root(rev, output) for rev in BASELINES}
     sys.path.insert(0, REPO)
     shapes = freeze([REPO, *roots.values()], args.review)
     fixture = output / 'workspace'

@@ -157,7 +157,7 @@ MUTATIONS = [
      [X + 'test_graph_page_keeps_a_node_named_like_a_placeholder']),
     # ── loops._cron_write: a failed crontab listing refuses the write ──
     ('I21', 'a failed crontab -l is read as an empty crontab and overwritten (loops._cron_write)', [(LOOPS,
-     "    if r.returncode and 'no crontab' not in (r.stderr or '').lower():",
+     "    if r.returncode and not re.match(r'(crontab: )?no crontab', (r.stderr or '').strip().lower()):",
      "    if False:")],
      [W + 'test_a_failed_crontab_listing_is_refused_and_nothing_is_written']),
     # ── review.render_lines and transcript.metadata_lines: fields pass render.clean ──
