@@ -132,7 +132,20 @@ def _write(text):
         f.write(text)
 
 
+def _dirty():
+    """The git status of TARGET: a file already changed is the author's work, and a run
+    that is killed before its restore would leave a mutant that git then calls the source."""
+    r = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', TARGET],
+                       capture_output=True, text=True, check=True)
+    return r.stdout.strip()
+
+
 def main():
+    dirty = _dirty()
+    if dirty:
+        print('%s has uncommitted changes (%s); restore it from git, then run again'
+              % (TARGET, dirty))
+        return 1
     src = io.open(TARGET, encoding='utf-8', newline='').read()
     bad = []
     try:

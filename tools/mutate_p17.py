@@ -12,7 +12,6 @@ else running against the tree.
 """
 
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -169,41 +168,14 @@ MUTATIONS = [
 ]
 
 
-def _run(tests, fail_fast=True):
-    try:
-        r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                            *(['-x'] if fail_fast else []), *sorted(set(tests))], cwd=ROOT,
-                           capture_output=True, encoding='utf-8', errors='replace',
-                           timeout=mutate_p11.TIMEOUT_S, env=mutate_p11._ENV)
-    except subprocess.TimeoutExpired:
-        return 1, 'timed out'
-    return r.returncode, r.stdout[-3000:]
-
-
 def run(selected=()):
-    chosen = [m for m in MUTATIONS if not selected or m[0] in selected]
-    for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
-        mutate_p11._apply(edits)
-    code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
-    if code:
-        raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s' % out)
-    survived, killed = [], []
-    for mid, what, edits, tests in chosen:
-        files = mutate_p11._apply(edits)
-        try:
-            for path, (_src, mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(mutated)
-            caught = _run(tests)[0] != 0
-        finally:
-            for path, (src, _mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(src)
-                mutate_p11._drop_pyc(path)
-        (killed if caught else survived).append(mid)
-        print('%-5s %-8s %s' % (mid, 'killed' if caught else 'SURVIVED', what), flush=True)
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived)))
-    return 1 if survived else 0
+    with mutate_p11.tree_lock():
+        chosen = mutate_p11.pick(MUTATIONS, selected)
+        code, out = mutate_p11.pytest_guard([t for m in chosen for t in m[3]], fail_fast=False)
+        if code != 0:
+            raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
+                             % out)
+        return mutate_p11.run_mutants(chosen, mutate_p11.pytest_guard)
 
 
 if __name__ == '__main__':

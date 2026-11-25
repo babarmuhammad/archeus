@@ -15,6 +15,7 @@ running against the tree.
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -330,13 +331,15 @@ MUTATIONS = [
 
 
 def _build():
-    r = subprocess.run(['npm', 'run', 'build'], cwd=APP, capture_output=True, text=True,
-                       timeout=mutate_p11.TIMEOUT_S, shell=os.name == 'nt')
+    npm = shutil.which('npm')
+    if npm is None:
+        raise SystemExit('npm is not on PATH; the SPA cannot be built')
+    r = subprocess.run([npm, 'run', 'build'], cwd=APP, capture_output=True, text=True,
+                       timeout=mutate_p11.TIMEOUT_S)
     if r.returncode:
         raise SystemExit('the SPA does not build:\n' + r.stdout[-2000:] + r.stderr[-2000:])
 
 
-LOCK = '.mutation-run.lock'
 TIMED_OUT = 'timed out'
 
 
@@ -357,7 +360,7 @@ def _run(tests, fail_fast=True):
             r = subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '--test', '--test-reporter=tap',
                                 *sorted(set(node))], cwd=APP, capture_output=True, text=True,
                                encoding='utf-8', errors='replace',
-                               timeout=mutate_p11.TIMEOUT_S, shell=os.name == 'nt')
+                               timeout=mutate_p11.TIMEOUT_S)
             out, code = out + r.stdout, code or r.returncode
     except subprocess.TimeoutExpired:
         return 1, TIMED_OUT
@@ -369,17 +372,8 @@ def _needs_build(tests):
 
 
 def run(selected=()):
-    # one run per tree: a second one would restore the first one's mutant as the "original"
-    lock = os.path.join(mutate_p11.ROOT, LOCK)
-    try:
-        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-    except FileExistsError:
-        raise SystemExit('another mutation run holds the tree (%s); wait for it, or delete the file '
-                         'if no run is alive' % lock)
-    try:
+    with mutate_p11.tree_lock():
         return _suite(selected)
-    finally:
-        os.remove(lock)
 
 
 def _suite(selected):

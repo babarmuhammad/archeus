@@ -46,7 +46,7 @@ def test_no_tests_collected_is_not_a_caught_mutant(monkeypatch, tmp_path):
     monkeypatch.setattr(mod, 'TARGET', str(target))
     monkeypatch.setattr(mod, 'MUTANTS', [('the old name', "OLD = 'claudectl'", "OLD = 'x'")])
     monkeypatch.setattr(mod.subprocess, 'run',
-                        lambda *a, **k: types.SimpleNamespace(returncode=5))
+                        lambda *a, **k: types.SimpleNamespace(returncode=5, stdout=''))
     assert mod.main() == 1
 
 

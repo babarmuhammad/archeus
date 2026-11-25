@@ -33,6 +33,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 KEY = '216da8f491c6498c86010c5bc9089a25'
@@ -48,9 +49,10 @@ def _get(url):
 
 
 def urls_for(host):
-    """Every URL in that host's sitemap, in the order it lists them."""
-    return re.findall(r'<loc>\s*([^<\s]+)\s*</loc>',
-                      _get('https://%s/sitemap.xml' % host))
+    """Every URL in that host's sitemap, in the order it lists them; a <loc> on
+    another host is left out, so the key file never vouches for a foreign URL."""
+    locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', _get('https://%s/sitemap.xml' % host))
+    return [u for u in locs if urllib.parse.urlparse(u).netloc == host]
 
 
 def key_is_served(host):

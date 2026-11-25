@@ -164,51 +164,34 @@ MUTATIONS = [
 
 
 def _run(tests, fail_fast=True):
-    """(returncode, output) of the guarding tests: pytest ids and node test files."""
+    """(returncode, output) of the guarding tests: pytest ids and node test files;
+    (None, TIMED_OUT) when they hang."""
     node = [t[5:] for t in tests if t.startswith('node:')]
     py = [t for t in tests if not t.startswith('node:')]
     out, code = '', 0
-    try:
-        if py:
-            r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                                *(['-x'] if fail_fast else []), *sorted(set(py))], cwd=ROOT,
-                               capture_output=True, text=True, timeout=mutate_p11.TIMEOUT_S,
-                               env=mutate_p11._ENV)
-            out, code = out + r.stdout[-3000:], code or r.returncode
-        if node and not (fail_fast and code):
-            r = subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '--test',
-                                *sorted(set(node))], cwd=APP, capture_output=True, text=True,
-                               timeout=mutate_p11.TIMEOUT_S, shell=os.name == 'nt')
-            out, code = out + r.stdout[-3000:], code or r.returncode
-    except subprocess.TimeoutExpired:
-        return 1, 'timed out'
+    if py:
+        code, out = mutate_p11.pytest_guard(py, fail_fast)
+        if code is None:
+            return None, out
+    if node and not (fail_fast and code):
+        try:
+            r = mutate_p11.run_guard(['node', '--experimental-strip-types', '--no-warnings',
+                                      '--test', *sorted(set(node))], cwd=APP,
+                                     encoding='utf-8', errors='replace')
+        except subprocess.TimeoutExpired:
+            return None, mutate_p11.TIMED_OUT
+        out, code = out + r.stdout[-3000:], code or r.returncode
     return code, out
 
 
 def run(selected=()):
-    chosen = [m for m in MUTATIONS if not selected or m[0] in selected]
-    for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
-        mutate_p11._apply(edits)
-    code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
-    if code:
-        raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s' % out)
-    survived, killed = [], []
-    for mid, what, edits, tests in chosen:
-        files = mutate_p11._apply(edits)
-        try:
-            for path, (_src, mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(mutated)
-            caught = _run(tests)[0] != 0
-        finally:
-            for path, (src, _mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(src)
-                mutate_p11._drop_pyc(path)
-        (killed if caught else survived).append(mid)
-        print('%-5s %-8s %s' % (mid, 'killed' if caught else 'SURVIVED', what), flush=True)
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived)))
-    return 1 if survived else 0
+    with mutate_p11.tree_lock():
+        chosen = mutate_p11.pick(MUTATIONS, selected)
+        code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
+        if code != 0:
+            raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
+                             % out)
+        return mutate_p11.run_mutants(chosen, _run)
 
 
 if __name__ == '__main__':

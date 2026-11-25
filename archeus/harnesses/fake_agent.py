@@ -151,7 +151,10 @@ def write(spec):
         return
     if os.path.isabs(path) or os.path.splitdrive(path)[0]:
         return
-    full = os.path.join(os.getcwd(), path)
+    cwd = os.getcwd()
+    full = os.path.normpath(os.path.join(cwd, path))
+    if not full.startswith(os.path.join(cwd, '')):
+        return
     os.makedirs(os.path.dirname(full) or '.', exist_ok=True)
     with open(full, 'w', encoding='utf-8', newline='\n') as f:
         f.write(content)

@@ -11,10 +11,9 @@ running against the tree.
 """
 
 import os
-import subprocess
 import sys
 
-from mutate_p11 import as_file
+from mutate_p11 import _baseline, pick, pytest_guard, run_mutants, tree_lock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 U = 'tests/v1/unit/test_policy_units.py'
@@ -201,59 +200,12 @@ MUTATIONS = [
 ]
 
 
-#: Mutant runs write no bytecode, and a restored file's cached bytecode is
-#: dropped: a mutant the same size as the original line, restored within the
-#: same second, otherwise leaves its compiled code live (a .pyc is checked by
-#: source size and whole-second mtime) and every later test runs the mutant.
-_ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
-
-
-def _drop_pyc(path):
-    import importlib.util
-    try:
-        os.remove(importlib.util.cache_from_source(path))
-    except OSError:
-        pass
-
-
-def _baseline(tests):
-    """A mutant "killed" by a test that already fails proves nothing: every
-    guarding test must pass on the unmutated tree first."""
-    r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                        *sorted(set(tests))], cwd=ROOT, capture_output=True, text=True,
-                       env=_ENV)
-    if r.returncode != 0:
-        raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
-                         % r.stdout[-3000:])
-
-
 def run(selected=()):
-    _baseline([t for m in MUTATIONS if not selected or m[0] in selected
-               for t in m[-1]])
-    survived, killed = [], []
-    for mid, what, rel, old, new, tests in MUTATIONS:
-        if selected and mid not in selected:
-            continue
-        path = os.path.join(ROOT, rel)
-        with open(path, encoding='utf-8', newline='') as f:
-            src = f.read()
-        old, new = as_file(src, old), as_file(src, new)
-        if src.count(old) != 1:
-            raise SystemExit('%s: the snippet occurs %d times in %s' % (mid, src.count(old), rel))
-        try:
-            with open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(src.replace(old, new))
-            r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-x', '-p',
-                                'no:cacheprovider', *tests], cwd=ROOT, capture_output=True,
-                               text=True, env=_ENV)
-        finally:
-            with open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(src)
-            _drop_pyc(path)
-        (killed if r.returncode != 0 else survived).append(mid)
-        print('%-5s %-8s %s' % (mid, 'killed' if r.returncode else 'SURVIVED', what))
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived)))
-    return 1 if survived else 0
+    with tree_lock():
+        chosen = [(mid, what, [(rel, old, new)], tests)
+                  for mid, what, rel, old, new, tests in pick(MUTATIONS, selected)]
+        _baseline([t for m in chosen for t in m[3]])
+        return run_mutants(chosen, pytest_guard)
 
 
 if __name__ == '__main__':
