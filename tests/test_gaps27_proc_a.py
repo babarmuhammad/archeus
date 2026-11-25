@@ -59,6 +59,15 @@ class _Kernel32:
         return 1
 
 
+@pytest.mark.parametrize('url', [
+    'http://h/r', 'http://x.example/r.git', 'git://h/r', 'git://h/r.git',
+])
+def test_cleartext_and_unauthenticated_remotes_are_refused(url):
+    """T-9019.F10 / T-9021.F8: marketplace and skill installs take https and
+    ssh only; http:// and git:// are refused before any clone."""
+    assert not proc.remote_url_ok(url)
+
+
 def test_remote_url_limit_is_2048_characters_and_whitespace_is_trimmed():
     prefix = 'https://h/'
     assert proc.remote_url_ok(prefix + 'a' * (2047 - len(prefix)))

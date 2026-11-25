@@ -60,6 +60,42 @@ def test_agents_of_missing_dir_and_extension_case(monkeypatch, tmp_path):
     assert provision._agents_of('cfg') == {'a.md': os.path.join(str(d), 'a.md')}
 
 
+@pytest.mark.parametrize('mode', ['link', 'outside'])
+def test_agents_of_refuses_a_symlink_or_a_realpath_outside_the_dir(monkeypatch, tmp_path, mode):
+    """T-9019.F4: an agent entry that is a symlink, or whose realpath is outside
+    the agents dir, is not an agent: its bytes would be copied into every
+    account. Patched seams, not real symlinks, so it runs without privilege."""
+    d = tmp_path / 'agents'
+    d.mkdir()
+    entry = d / 'keys.md'
+    entry.write_text('not an agent', encoding='utf-8')
+    secret = str(tmp_path / 'id_key')
+    real_islink, real_realpath = os.path.islink, os.path.realpath
+    if mode == 'link':
+        monkeypatch.setattr(os.path, 'islink', lambda p: str(p) == str(entry) or real_islink(p))
+    else:
+        monkeypatch.setattr(os.path, 'realpath',
+                            lambda p: secret if str(p) == str(entry) else real_realpath(p))
+    monkeypatch.setattr(agents, 'user_agents_dir', lambda *_a: str(d))
+    assert provision._agents_of('cfg') == {}
+
+
+def test_skills_of_refuses_a_skill_whose_realpath_is_outside_the_dir(monkeypatch, tmp_path):
+    """T-9019.F4: a skill folder whose real location is outside the skills dir
+    is refused, the same as an agent file symlink."""
+    d = tmp_path / 'skills'
+    folder = d / 'skill-x'
+    folder.mkdir(parents=True)
+    outside = str(tmp_path / 'elsewhere' / 'skill-x')
+    real_realpath = os.path.realpath
+    monkeypatch.setattr(os.path, 'realpath',
+                        lambda p: outside if str(p) == str(folder) else real_realpath(p))
+    monkeypatch.setattr(skills, 'personal_dir', lambda *_a: str(d))
+    monkeypatch.setattr(skills, 'list_skills',
+                        lambda root: [('skill-x', 'desc', str(folder))])
+    assert provision._skills_of('cfg') == {}
+
+
 def test_skills_of_empty_or_missing_dir(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(skills, 'personal_dir', lambda cfg: str(tmp_path / cfg))

@@ -54,6 +54,14 @@ def test_report_of_a_clean_state_is_the_table_and_one_line():
     assert not any('to add' in line for line in lines)
 
 
+def test_report_prints_every_hook_command_in_full():
+    """T-9019.F2: --yes applies hooks right after this report, so the report
+    must show each hook's whole command text, not a 40-character cut."""
+    cmd = 'python -m tool --flag ' + 'x' * 200 + ' END'
+    lines = p.report(_diff(_row('work', hooks=['Stop ' + cmd])))
+    assert cmd in '\n'.join(lines)
+
+
 def test_report_lists_only_accounts_with_work_and_names_each_kind():
     lines = p.report(_diff(
         _row('default'),

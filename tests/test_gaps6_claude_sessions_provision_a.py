@@ -85,7 +85,9 @@ def test_hook_identity_uses_event_and_full_command(plan, tmp_path):
     a = account(tmp_path, 'a', hooks=dict.fromkeys(keys, {}), n_hooks=3)
     b = account(tmp_path, 'b', hooks={keys[0]: {}}, n_hooks=1)
     missing = plan(a, b)['accounts'][1]['missing']['hooks']
-    assert missing == ['Start ' + 'x' * 40, 'Stop ' + 'x' * 40]
+    # T-9019.F2: the full command text, not a 40-character cut, so the approver
+    # sees the whole hook before --yes applies it.
+    assert missing == ['Start ' + prefix + 'a', 'Stop ' + prefix + 'b']
 
 
 def test_union_conflict_follows_last_account_order(plan, monkeypatch, tmp_path):

@@ -182,8 +182,10 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     return r
 
 #: schemes a remote may use. Deliberately an allowlist, not a denylist of the
-#: dangerous ones — git keeps adding transports.
-_REMOTE_RE = _re.compile(r'^(?:https?://|ssh://|git://|git@(?!-)[\w.-]+:)[\w.@:/~%-]')
+#: dangerous ones — git keeps adding transports. https and ssh only: http:// and
+#: git:// are cleartext or unauthenticated, and their content becomes hooks and
+#: skills (T-9019.F10, T-9021.F8).
+_REMOTE_RE = _re.compile(r'^(?:https://|ssh://|git@(?!-)[\w.-]+:)[\w.@:/~%-]')
 
 
 def remote_url_ok(url):
