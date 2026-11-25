@@ -680,8 +680,9 @@ stateDiagram-v2
 
 - `confirm`: explicit user action, or automatic when `origin = explicit`, or for a LESSON corroborated by two distinct missions (as built, `CORROBORATION = 2` in `core/application/knowledge.py`; the `autoconfirm_threshold` rule below is not built), or when
   `confidence ≥ autoconfirm_threshold` and the type is FACT/ENTITY from an EXTRACTED source
-  (today's `memory_lessons_autoapprove` generalised). PREFERENCE and STANDARD never
-  auto-confirm from inferred sources.
+  (today's `memory_lessons_autoapprove`, generalised; the switch defaults to 0 = off).
+  PREFERENCE never auto-confirms, even with the switch on; STANDARD never auto-confirms
+  from inferred sources.
 - `superseded`: a newer CONFIRMED item with `supersedes_id = this` → sets `valid_until`,
   `superseded_by_id`. Superseded items are excluded from context by default and shown as history.
 - Staleness is a flag (`stale = now > stale_after` or anchor revision moved), not a state; stale

@@ -184,7 +184,7 @@ _DEFAULT_SETTINGS = {
     'agents_auto': 'suggest',   # agent suggestions: 'off' | 'suggest' | 'auto'
     'memory_max_entities': 500, # cap on stored entities (consolidation evicts by rank)
     'memory_auto_refresh': 'open',  # 'off' | 'open' (auto-refresh on project open) | 'hub'
-    'memory_lessons_autoapprove': 0.8,  # lessons with confidence >= this auto-approve (0 = off)
+    'memory_lessons_autoapprove': 0,  # lessons with confidence >= this auto-approve (0 = off; preferences never)
     'conventions_to_global': True,  # promote cross-project conventions to ~/.claude/CLAUDE.md
     'plan_model': 'claude-opus-5',     # Plan→Execute: model that writes the plan
     'plan_timeout_sec': 900,           # cap on one headless plan-generation call
