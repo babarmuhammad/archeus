@@ -228,8 +228,13 @@ class PiSessions:
 
     def locate(self, ref, home, cwd):
         from claude_sessions import pi
-        p = pi.transcript_path(self._folder(home, cwd), ref) if _plain_ref(ref) else ''
-        return Located(p) if p else None
+        if not _plain_ref(ref):
+            return None
+        folder = self._folder(home, cwd)
+        p = pi.transcript_path(folder, ref)
+        if not p or not base._inside(p, [folder]):
+            return None
+        return Located(p)
 
     def launch_argv(self, spec):
         from claude_sessions import paths
