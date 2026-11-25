@@ -44,16 +44,21 @@ def _project(conn, project_id):
     return row
 
 
+def carries_constraint(item):
+    """A knowledge item that drift checks: every ARCHITECTURE item (a prose one is
+    reported as uncheckable) and every DECISION that carries a constraint."""
+    return item.type == 'ARCHITECTURE' or (item.type == 'DECISION'
+                                           and item.constraint is not None)
+
+
 def constraints(conn, project_id):
-    """The project's CONFIRMED architecture constraints, as drift reads them:
-    every ARCHITECTURE item (a prose one is reported as uncheckable) and every
-    DECISION that carries a constraint."""
+    """The project's CONFIRMED constraint items, as drift reads them."""
     out = []
     for r in rows.where(conn, entities.KnowledgeItem, project_id=project_id):
         k = r.entity
         if k.state != 'CONFIRMED':
             continue
-        if k.type == 'ARCHITECTURE' or (k.type == 'DECISION' and k.constraint is not None):
+        if carries_constraint(k):
             out.append({'id': k.id, 'version': r.version, 'statement': k.title,
                         'constraint': k.constraint})
     return out
