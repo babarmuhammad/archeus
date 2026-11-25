@@ -58,6 +58,8 @@ POLL_S = 0.05
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
 #: how often a reservation may lose the race for a number before the hook halts
 RESERVE_ATTEMPTS = 100
+#: and how long it may keep trying, so a slow listing of a big mailbox cannot stall the hook
+RESERVE_WAIT_S = 5.0
 _ID = re.compile(r'exe_[0-7][0-9A-HJKMNP-TV-Z]{25}\Z')      # ids.is_ulid's shape
 #: archeus.infra.paths' class directories, mirrored: this file imports no package
 REQUEST_DIR, RESPONSE_DIR, SENTINEL_DIR = 'req', 'res', 'ctl'
@@ -148,7 +150,10 @@ def _reserve(box, body):
     number is taken by creating `<seq>.lock` exclusively, and the lock is never
     removed, so two hooks can never hold one number."""
     _mailbox(box)
+    deadline = time.monotonic() + RESERVE_WAIT_S
     for _ in range(RESERVE_ATTEMPTS):
+        if time.monotonic() > deadline:
+            break
         heads = (n.split('.')[0] for n in os.listdir(box))
         taken = [int(h) for h in heads if h.isascii() and h.isdigit()]   # '²'.isdigit()
         seq = max(taken, default=0) + 1

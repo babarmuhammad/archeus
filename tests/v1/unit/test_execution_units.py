@@ -795,6 +795,22 @@ def test_concurrent_hooks_take_distinct_sequence_numbers(tmp_path):
     assert sorted(seqs) == list(range(1, 9))
 
 
+def test_reserve_gives_up_at_its_deadline_not_only_at_its_attempt_cap(tmp_path, monkeypatch):
+    calls = []
+
+    def always_taken(path, *a, **kw):
+        calls.append(path)
+        raise FileExistsError(path)
+
+    clock = iter(range(10 ** 6))
+    monkeypatch.setattr(hook, 'RESERVE_ATTEMPTS', 10 ** 4)
+    monkeypatch.setattr(hook.time, 'monotonic', lambda: float(next(clock)))
+    monkeypatch.setattr(hook.os, 'open', always_taken)
+    with pytest.raises(OSError, match='stayed contended'):
+        hook._reserve(str(tmp_path), {'x': 1})
+    assert len(calls) < 100
+
+
 # ── PV-20 §7.5: one directory per resource class (S2-L) ──────────────────────
 
 def _hook_env(tmp_path, eid):
