@@ -102,6 +102,10 @@ EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 STORE_HEAD = 'ref: refs/archeus/none\n'
 #: the plumbing `store_read` may run in a trusted store
 STORE_READS = ('rev-parse', 'cat-file', 'ls-tree', 'merge-base', 'diff')
+#: the only flags a caller of `store_read` may pass; `diff --output`, `--ext-diff`, `--textconv`
+#: and `--git-dir` are not among them
+STORE_READ_FLAGS = ('-l', '-p', '-q', '-r', '-t', '-z', '--verify', '--full-tree',
+                    '--name-only', '--stat', '--numstat')
 #: per mode, the only subcommands the runner starts
 _STORE_ARGS = {'version': ('version',), 'init': ('init',), 'seal': ('symbolic-ref', 'mktree'),
                'trusted': STORE_READS + ('fetch', 'update-ref'), 'base': ('rev-parse',),
@@ -1629,6 +1633,10 @@ class LocalNode:
         args = list(args)
         if not args or args[0] not in STORE_READS:
             raise StoreError('git %s is not a store read' % args[:1])
+        # every flag is checked, not only the subcommand: `diff --output=<path>` writes a file
+        for arg in args[1:]:
+            if arg.startswith('-') and arg not in STORE_READ_FLAGS:
+                raise StoreError('git %s: %s is not a read-only flag' % (args[0], arg))
         store = LocalNode.store_open(project_id, workdirs=workdirs)
         if args[0] == 'diff':
             args[1:1] = ['--no-ext-diff', '--no-textconv']
