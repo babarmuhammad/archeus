@@ -25,6 +25,7 @@ from ...infra.db import rows
 from ...infra.eventlog import retention
 from ..application import errors, world
 from ..domain import entities
+from ..redact import redact
 from . import drift, inspection
 
 log = logging.getLogger('archeus.core')
@@ -154,7 +155,7 @@ class World:
         except Exception as e:           # an extractor bug fails this inspection, not Core
             log.exception('inspection of %s failed', repo.path)
             self._run(world.fail_inspection, inspection_id=iid,
-                      failure='error: %s: %s' % (type(e).__name__, e))
+                      failure=redact('error: %s: %s' % (type(e).__name__, e)))
             return
         try:
             after = inspection.head_revision(repo.path)

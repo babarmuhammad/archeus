@@ -21,9 +21,10 @@ def rig(tmp_path, monkeypatch):
 
 def test_a_brief_that_cannot_be_read_is_a_reported_launch_and_leaves_no_empty_file(rig):
     s = rig.session(launch_seq=1)
+    rig.answer(S.launched, {'launch_error': 'the brief cannot be read'})
     out = rig.service._launch(s.id, 'f' * 64, 'the context')
-    assert out['launched'] is False and out['error']
-    assert rig.data(S.launched)['error'] == out['error']
+    assert out['launched'] is False and out['error'] == 'the brief cannot be read'
+    assert rig.data(S.launched)['error']
     assert not os.path.exists(rig.delivery(s.id, 'f' * 64)) and rig.term.opened == []
 
 

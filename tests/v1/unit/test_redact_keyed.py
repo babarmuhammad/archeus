@@ -174,5 +174,13 @@ def test_every_keyed_rule_is_linear_on_its_worst_input(i):
     assert time.perf_counter() - t < 0.5, _WORST[i][:40]
 
 
+@pytest.mark.parametrize('text', [
+    'password=;' + S, 'token=<' + S + '>', 'password=>' + S,
+    'password="abc\\' + S + '"', "password='abc\\" + S + "'",
+])
+def test_a_value_that_starts_with_punctuation_or_has_an_escape_is_masked(text):
+    assert S not in redact(text)
+
+
 def test_a_quoted_basic_header_is_still_masked_whole_by_its_own_rule():
     assert redact('{"Authorization": "Basic dXNlcjpwYXNzd29yZA=="}') == '{"[redacted]"}'

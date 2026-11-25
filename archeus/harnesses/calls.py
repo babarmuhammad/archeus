@@ -93,7 +93,7 @@ class ClaudeCodeCaller:
         """Cheap, no inference: the home holds a Claude login."""
         from claude_sessions import usage
         ok = bool(usage._creds(account.home_ref))
-        return base.AuthStatus(ok, '' if ok else 'no Claude login in %s' % account.home_ref)
+        return base.AuthStatus(ok, '' if ok else 'no Claude login for %s' % account.account_id)
 
     def default_account(self):
         """The active Claude config dir, fixed: no election here, because choosing
@@ -168,7 +168,7 @@ class PiCaller:
     def authenticate(self, account):
         import os
         ok = bool(account.home_ref) and os.path.isdir(account.home_ref)
-        return base.AuthStatus(ok, '' if ok else 'no pi home at %s' % account.home_ref)
+        return base.AuthStatus(ok, '' if ok else 'no pi home for %s' % account.account_id)
 
     def default_account(self):
         from claude_sessions import harnesses

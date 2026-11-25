@@ -315,12 +315,12 @@ def test_g14_pi_is_authed_only_at_a_directory_that_exists(tmp_path):
     assert calls.PiCaller().authenticate(base.AccountRef('a', str(home))) == (
         base.AuthStatus(True, ''))
     away = calls.PiCaller().authenticate(base.AccountRef('a', str(tmp_path / 'nowhere')))
-    assert away.ok is False and away.detail == 'no pi home at %s' % str(tmp_path / 'nowhere')
+    assert away.ok is False and away.detail == 'no pi home for a' and str(tmp_path) not in away.detail
     a_file = tmp_path / 'pi-home-file'
     a_file.write_bytes(b'{}')
     assert calls.PiCaller().authenticate(base.AccountRef('a', str(a_file))).ok is False
     none = calls.PiCaller().authenticate(base.AccountRef('a', None))
-    assert none.ok is False and none.detail == 'no pi home at None'
+    assert none.ok is False and none.detail == 'no pi home for a'
 
 
 def test_g15_a_claude_account_is_authed_only_on_a_stored_login(monkeypatch, tmp_path):
@@ -332,7 +332,7 @@ def test_g15_a_claude_account_is_authed_only_on_a_stored_login(monkeypatch, tmp_
     monkeypatch.setattr(usage, '_creds', lambda cfgdir=None: (seen.append(cfgdir), {})[1])
     home = str(tmp_path / 'claude-home')
     got = calls.ClaudeCodeCaller().authenticate(base.AccountRef('a', home))
-    assert (got.ok, got.detail) == (False, 'no Claude login in %s' % home)
+    assert (got.ok, got.detail) == (False, 'no Claude login for a')
     assert seen == [home]
     monkeypatch.setattr(usage, '_creds', lambda cfgdir=None: {'accessToken': 'x'})
     assert calls.ClaudeCodeCaller().authenticate(base.AccountRef('a', home)) == (

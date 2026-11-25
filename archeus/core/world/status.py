@@ -11,7 +11,8 @@ from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
 from ..application.queries import view
 from ..domain import entities, states
-from ..homes import scrub_text
+from ..homes import Homes, scrub_text
+from ..redact import redact
 
 _SETTLED = states.terminal('mission')
 
@@ -78,6 +79,12 @@ def status(conn, project_id=None, homes=None):
                 if m['project_id'] is not None and m['project_id'] not in known)}
 
 
+def _scrubbed(text, homes):
+    if not text:
+        return text
+    return scrub_text(redact(text), Homes() if homes is None else homes)
+
+
 def knowledge_pass(conn, project_id, homes=None):
     """The project's initial knowledge pass (P6, K3), derived from the rows:
     `queued` once a repository has a COMPLETED inspection and no pass has
@@ -93,7 +100,7 @@ def knowledge_pass(conn, project_id, homes=None):
         o = d.outcome or {}
         return {'state': o.get('state', 'running'), 'route_decision_id': d.id,
                 'items': o.get('items', 0),
-                'reason': o.get('reason') if homes is None else scrub_text(o.get('reason'), homes)}
+                'reason': _scrubbed(o.get('reason'), homes)}
     for r in rows.where(conn, entities.Repository, project_id=project_id):
         if any(i.entity.state == 'COMPLETED' for i in rows.where(
                 conn, entities.RepositoryInspection, repository_id=r.entity.id)):

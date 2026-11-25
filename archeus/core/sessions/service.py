@@ -219,8 +219,9 @@ class SessionService:
                                                  title='Archeus session %s' % s.id)
         except Exception as e:                  # a launch is reported, never raised past here
             got, err = None, '%s: %s' % (type(e).__name__, e)
-        self._do(S.launched, self.system, session_id=s.id, launch_seq=s.launch_seq,
-                 provider_session_ref=got.ref if got else None, error=err or None)
+        settled = self._do(S.launched, self.system, session_id=s.id, launch_seq=s.launch_seq,
+                           provider_session_ref=got.ref if got else None, error=err or None)
+        err = settled.get('launch_error') if err else None
         return {'launched': not err, 'error': err or None, 'launch_seq': s.launch_seq}
 
     # ── boot ──

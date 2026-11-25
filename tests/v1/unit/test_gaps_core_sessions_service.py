@@ -627,6 +627,7 @@ def test_a_terminal_that_raises_is_reported_as_a_launch_and_never_raised(rig):
     the error text and no provider ref, and the caller is told it did not launch."""
     s = rig.session(launch_seq=2)
     rig.term.raises = OSError('no terminal for you')
+    rig.answer(S.launched, {'launch_error': 'OSError: no terminal for you'})
     out = rig.service._launch(s.id)
     assert out == {'launched': False, 'error': 'OSError: no terminal for you', 'launch_seq': 2}
     assert rig.data(S.launched) == {'actor': SYSTEM, 'session_id': s.id, 'launch_seq': 2,
@@ -642,6 +643,7 @@ def test_a_node_that_reports_a_failure_settles_the_launch_without_raising(rig):
     rig.provider(rig.fa, 'ref-1')
     s = rig.session(last_request='r1', launch_seq=4)
     rig.term.fail = 'the terminal would not open'
+    rig.answer(S.launched, {'launch_error': 'the terminal would not open'})
     out = rig.service._launch(s.id)
     assert out == {'launched': False, 'error': 'the terminal would not open', 'launch_seq': 4}
     assert rig.data(S.launched) == {'actor': SYSTEM, 'session_id': s.id, 'launch_seq': 4,
@@ -656,6 +658,7 @@ def test_an_adapter_that_cannot_build_the_command_is_reported_the_same_way(rig):
     settles the launch rather than leaving it claimed and unanswered."""
     s = rig.session(launch_seq=1)
     rig.fa.failed = ValueError('no argv for that model')
+    rig.answer(S.launched, {'launch_error': 'ValueError: no argv for that model'})
     out = rig.service._launch(s.id)
     assert out['error'] == 'ValueError: no argv for that model' and not out['launched']
     assert rig.data(S.launched)['error'] == 'ValueError: no argv for that model'
