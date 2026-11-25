@@ -126,7 +126,7 @@ def _record_lock(path):
 def _stored_record(path, execution_id, api):
     try:
         with open(path, encoding='utf-8') as f:
-            d = json.load(f)
+            d = json.load(f, object_pairs_hook=jsonstrict.no_repeated_keys)
     except FileNotFoundError:
         return {}
     except (OSError, ValueError, RecursionError):
@@ -263,7 +263,7 @@ def _admit(key):
     if os.path.lexists(isolation_state(key)):
         raise IsolationUnavailable('attempt_consumed', key)
     try:
-        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        os.makedirs(os.path.dirname(marker), mode=0o700, exist_ok=True)
         with open(marker, 'x', encoding='utf-8') as f:
             f.write(key + '\n')
     except FileExistsError:
@@ -796,7 +796,7 @@ class Isolation:
         rec.updated = time.time()
         rec.at = rec.at or rec.updated
         path = isolation_state(rec.execution_id)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         with _record_lock(path):
             stored = _stored_record(path, rec.execution_id, self.boundary)
             # a write from a read that predates the stored write is refused, ownership included
@@ -1345,7 +1345,7 @@ class Isolation:
         entry = {'op': 'quarantine', 'execution_id': rec.execution_id,
                  'profile': profile_name(rec.execution_id), 'sid': rec.sid,
                  'planned': _row_dicts(rec.planned), 'reason': reason, 'at': time.time()}
-        os.makedirs(isolation_dir(), exist_ok=True)
+        os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
         with open(quarantine_log(), 'a', encoding='utf-8') as f:
             f.write(json.dumps(entry, sort_keys=True) + '\n')
         self._note({'op': 'quarantine', 'execution_id': rec.execution_id,
@@ -1378,7 +1378,7 @@ class Isolation:
         return out
 
     def release(self, execution_id):
-        os.makedirs(isolation_dir(), exist_ok=True)
+        os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
         with open(quarantine_log(), 'a', encoding='utf-8') as f:
             f.write(json.dumps({'op': 'released', 'execution_id': execution_id,
                                 'at': time.time()}, sort_keys=True) + '\n')

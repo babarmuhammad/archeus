@@ -154,6 +154,17 @@ def new_token():
     return '%s_%s' % (PREFIX, secrets.token_urlsafe(32))
 
 
+def forwarded_headers(pairs):
+    """The client's forwardable headers by lower-case name; a name sent more than once
+    keeps every value, joined in the order sent."""
+    out = {}
+    for k, v in pairs:
+        if wire.forwarded(k):
+            name = k.lower()
+            out[name] = '%s, %s' % (out[name], v) if name in out else v
+    return out
+
+
 def digest(token):
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
@@ -557,7 +568,7 @@ class Broker:
         flat = ''.join(re.sub(r'[\s,;:"\']', '', v) for v in fwd)     # split across headers too
         if any(_foreign_credential(v) for v in fwd + [flat]):
             raise Refused(403, 'a forwarded header carries a credential that is not an API key')
-        headers = {k.lower(): v for k, v in req.headers if wire.forwarded(k)}
+        headers = forwarded_headers(req.headers)
         headers['x-api-key'] = key
         headers['Content-Length'] = str(len(req.body))
         try:

@@ -1,6 +1,9 @@
 import os
 import stat
 
+#: the most entries one scan walks; a tree past it is refused, not walked to the end
+MAX_ENTRIES = 200_000
+
 
 def multi_linked_files(root):
     root = os.path.abspath(root)
@@ -13,10 +16,14 @@ def multi_linked_files(root):
         raise ValueError('scan root must be a directory without aliases')
     found = []
     pending = [root]
+    walked = 0
     while pending:
         directory = pending.pop()
         with os.scandir(directory) as entries:
             for entry in entries:
+                walked += 1
+                if walked > MAX_ENTRIES:
+                    raise OSError('the tree holds more than %d entries; not scanned' % MAX_ENTRIES)
                 info = os.lstat(entry.path)
                 if (stat.S_ISLNK(info.st_mode)
                         or getattr(info, 'st_file_attributes', 0) & 0x400):

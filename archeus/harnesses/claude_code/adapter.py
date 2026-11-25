@@ -175,6 +175,9 @@ class ClaudeCodeAdapter:
         # never writable by it (PV-20 §7.5, A2)
         path = os.path.join(base.ExecPaths(spec.execution_id).res, 'settings.json')
         hooks = {}
+        if not spec.hook_settings:
+            # the gate is what 'hook' enforcement reports: no command, no spawn
+            raise base.SpawnFailed('no hook command for a hook-enforced spawn')
         if spec.hook_settings and (isinstance(spec.hook_settings, str) or not all(
                 isinstance(a, str) for a in spec.hook_settings)):
             raise base.SpawnFailed('hook command must be a list of text parts')

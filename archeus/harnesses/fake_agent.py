@@ -115,10 +115,10 @@ def hook(cmd, event):
     call = {'hook_event_name': 'PreToolUse', 'tool_name': event.get('name'),
             'tool_input': event.get('input'), 'cwd': os.getcwd(),
             'session_id': os.environ.get('ARCHEUS_EXECUTION_ID')}
+    timeout = float(os.environ.get('ARCHEUS_HOOK_TIMEOUT', '120'))   # a bad value halts the fake
     try:
         r = subprocess.run(cmd, input=json.dumps(call), capture_output=True, text=True,
-                           encoding='utf-8', errors='replace',
-                           timeout=float(os.environ.get('ARCHEUS_HOOK_TIMEOUT', '120')))
+                           encoding='utf-8', errors='replace', timeout=timeout)
     except Exception as e:                          # incl. a timeout: non-blocking
         return 'proceed', 'the hook did not answer: %s' % type(e).__name__
     if r.returncode == 2:

@@ -56,6 +56,8 @@ POLL_S = 0.05
 #: a request file past this is not parsed by Core, which then answers it with a nonce the hook
 #: does not recognise: the hook halts at once instead of waiting out WAIT_S for that answer
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
+#: how often a reservation may lose the race for a number before the hook halts
+RESERVE_ATTEMPTS = 100
 _ID = re.compile(r'exe_[0-7][0-9A-HJKMNP-TV-Z]{25}\Z')      # ids.is_ulid's shape
 #: archeus.infra.paths' class directories, mirrored: this file imports no package
 REQUEST_DIR, RESPONSE_DIR, SENTINEL_DIR = 'req', 'res', 'ctl'
@@ -146,7 +148,7 @@ def _reserve(box, body):
     number is taken by creating `<seq>.lock` exclusively, and the lock is never
     removed, so two hooks can never hold one number."""
     _mailbox(box)
-    while True:
+    for _ in range(RESERVE_ATTEMPTS):
         heads = (n.split('.')[0] for n in os.listdir(box))
         taken = [int(h) for h in heads if h.isascii() and h.isdigit()]   # '²'.isdigit()
         seq = max(taken, default=0) + 1
@@ -160,6 +162,7 @@ def _reserve(box, body):
             json.dump(dict(body, seq=seq), f)
         os.replace(part, os.path.join(box, '%d.req.json' % seq))
         return seq
+    raise OSError('the request mailbox stayed contended; halted (fail closed)')
 
 
 def run(payload, environ):
@@ -206,7 +209,12 @@ def run(payload, environ):
         why = 'the tool call is too large for Archeus to judge; halted (fail closed)'
         _halted(box, None, why)
         return 'halt', why
-    seq = _reserve(box, body)
+    try:
+        seq = _reserve(box, body)
+    except OSError as e:
+        why = str(e)
+        _halted(box, None, why)
+        return 'halt', why
     digest = request_digest(dict(body, seq=seq))
     res = os.path.join(exec_dir, RESPONSE_DIR, '%d.res.json' % seq)
     deadline = time.monotonic() + WAIT_S
