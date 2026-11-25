@@ -20,6 +20,8 @@ from .._api import STREAM_PATH
 LOOPBACK = '127.0.0.1'
 #: a marker `events()` yields when the stream answers, never a frame Core sends
 OPENED = ' opened'
+#: a marker `events()` yields for a frame whose data is not JSON: dropped, its id still advances
+MALFORMED = ' malformed'
 TIMEOUT_S = 10
 #: longer than Core's heartbeat (15 s), so a quiet stream is not a lost one
 STREAM_TIMEOUT_S = 45
@@ -269,11 +271,17 @@ class Core:
                 if skip:
                     skip = False
                     continue
+                bad = False
                 if any(data):
-                    frame['data'] = json.loads('\n'.join(data))
+                    try:
+                        frame['data'] = json.loads('\n'.join(data))
+                    except ValueError:
+                        bad = True
                 elif data:
                     seen = False
-                if seen:
+                if bad:
+                    yield {'event': MALFORMED, **({'id': frame['id']} if 'id' in frame else {})}
+                elif seen:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
@@ -309,6 +317,9 @@ class Stream(threading.Thread):
                     elif f['event'] == 'cursor_expired':
                         last = None
                         self.out.put(('signal', 'resync'))
+                    elif f['event'] == MALFORMED:
+                        if f.get('id') is not None:
+                            last = f['id']
                     elif f['event'] != 'shutdown':
                         if f.get('id') is not None:
                             last = f['id']
