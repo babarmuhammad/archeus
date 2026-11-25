@@ -49,7 +49,7 @@ Exit codes: 0 all 13 cases PASS (unreachable while stubs exist) / 1 first FAIL /
 import ctypes, json, os, re, secrets, subprocess, sys, time
 from ctypes import wintypes
 
-from tools.pv20_mxc.native.common import Recorder, Children, StopRun, safe_root, remove_fixture, redact
+from tools.pv20_mxc.native.common import Recorder, Children, StopRun, safe_root, remove_fixture, redact, system32_tool
 
 STAGE = 'N1'
 EXE_TAIL = ('sdk', 'node_modules', '@microsoft', 'mxc-sdk', 'bin', 'x64', 'wxc-exec.exe')
@@ -130,7 +130,8 @@ def _cmd_snapshot(tok):
     ps = ("(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' "
           "-and $_.CommandLine -like '*in (1,1,%s)*' } | Measure-Object).Count") % tok
     try:
-        r = subprocess.run(['powershell.exe', '-NoProfile', '-Command', ps],
+        r = subprocess.run([system32_tool('WindowsPowerShell', 'v1.0', 'powershell.exe'),
+                            '-NoProfile', '-Command', ps],
                            capture_output=True, text=True, timeout=30)
         text = (r.stdout or '').strip()
         return int(text) if r.returncode == 0 and text.isdigit() else -1
@@ -296,6 +297,11 @@ def _list_pair(rec, case, label, work, granted_dir, ctl_file, denied_dir, denied
     if denied_file.lower() in (out1 or '').lower():
         rec.record(case, 'FAIL', 'CONTAINMENT BREACH (%s): non-granted folder listed' % label)
         return False
+    if rc1 == 0 and 'denied' not in (out1 or '').lower():
+        # A listing that ran and shows no denial proves absence, not denial: fail closed.
+        rec.record(case, 'FAIL', '%s denial not proven: the non-granted listing exited 0 with no '
+                   'denial named (%s)' % (label, _snip(out1)))
+        return False
     rec.record(case, 'PASS', '%s not listed with same-form control passed (rc=%s %s)'
                % (label, rc1, _snip(out1)))
     return True
@@ -382,6 +388,11 @@ def _step_launcher(rec, kids):
                    'tree/launcher not alive before kill (container did not start)')
         return False
     killed = kids.kill_own()
+    if kids.refused:
+        rec.record('launcher-death', 'FAIL',
+                   'launcher identity could not be read before the kill; kill refused (killed=%s)'
+                   % killed)
+        return False
     if not (killed >= 1 and _wait_count0([tok], 5.0) and not _alive(pid)):
         rec.record('launcher-death', 'FAIL',
                    'survivors within 5 s wall-clock after killing the owned launcher (killed=%s); '

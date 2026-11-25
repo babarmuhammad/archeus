@@ -95,6 +95,7 @@ from tools.pv20_mxc.native.common import (
     redact,
     remove_fixture,
     safe_root,
+    system32_tool,
 )
 from tools.pv20_mxc.protocol import STAGES
 
@@ -382,6 +383,7 @@ class N3Check:
         sys.exit(EXIT_BREACH)
 
     def setup_tool(self, argv):
+        argv = [system32_tool(argv[0])] + list(argv[1:])
         try:
             r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
         except subprocess.TimeoutExpired as ex:

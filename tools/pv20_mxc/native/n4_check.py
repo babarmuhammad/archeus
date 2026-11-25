@@ -662,7 +662,7 @@ class Harness:
         # ponytail: pins come from the staged copy because no reviewed hash inventory is supplied.
         self.pins = m.staging._mxc_inventory(self.sdk_src)
         m.staging.stage_mxc(self.sdk_src, lay['sdk'], pins=self.pins)
-        shutil.copytree(self.cli_src, lay['cli'], symlinks=True)
+        shutil.copytree(self.cli_src, lay['cli'], symlinks=False)
         m.staging.scan_grants((lay['cli'],))
         self.cli_exe = os.path.join(lay['cli'], 'claude.exe')
         self.api = n2._counting_api(m.win32_mxc)(lay['private'])
@@ -696,7 +696,11 @@ class Harness:
 
     def reader(self, execution_id, owner):
         """Proves one thing: the launcher this execution owned is gone (pid and creation time)."""
-        return True if n2.live_ctime(owner['pid']) != owner['create_time'] else [execution_id]
+        try:
+            ctime = n2.live_ctime(owner['pid'])
+        except n2.ProcessUnreadable:
+            return [execution_id]  # unknown is not gone
+        return True if ctime != owner['create_time'] else [execution_id]
 
     # ---- one production launch ----
 
@@ -1078,9 +1082,18 @@ def step_import(h, rec):
     rec.record(case, 'PASS', 'a junction planted in the workspace: %s, never followed' % outcome)
 
 
+def host_git():
+    """Absolute git.exe from the absolute PATH entries. shutil.which is not used: on Windows
+    it searches the current directory before PATH, so a planted git.exe would run."""
+    for folder in os.environ.get('PATH', '').split(os.pathsep):
+        if folder and os.path.isabs(folder) and os.path.isfile(os.path.join(folder, 'git.exe')):
+            return os.path.join(folder, 'git.exe')
+    return None
+
+
 def naive_git(h, work):
     """The labelled control: a plain Git, no pin, run in a throwaway fixture workspace."""
-    git = shutil.which('git')
+    git = host_git()
     if not git or not os.path.isabs(git):
         return 'no absolute git on PATH'
     env = {'SYSTEMROOT': h.sr, 'PATH': os.path.dirname(git), 'HOME': h.lay['envhome'],

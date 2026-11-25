@@ -550,7 +550,15 @@ def _system_ok(root_env):
     return systemroot_ok(root_env) and os.path.isfile(ntpath.join(root_env, 'System32', 'cmd.exe'))
 
 
+class ProcessUnreadable(Exception):
+    """The process state could not be read: unknown, which is never read as gone."""
+
+
+ERROR_INVALID_PARAMETER = 87  # OpenProcess on a pid that no longer exists
+
+
 def _exit_code(pid):
+    """Exit code of pid, None when no such process exists; ProcessUnreadable otherwise."""
     import ctypes
     from ctypes import wintypes
     k = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -560,16 +568,22 @@ def _exit_code(pid):
     k.CloseHandle.argtypes = [wintypes.HANDLE]
     h = k.OpenProcess(0x1000, False, int(pid))
     if not h:
-        return None
+        err = ctypes.get_last_error()
+        if err == ERROR_INVALID_PARAMETER:
+            return None
+        raise ProcessUnreadable('OpenProcess(%d) failed err=%d' % (pid, err))
     try:
         code = wintypes.DWORD(0)
-        return code.value if k.GetExitCodeProcess(h, ctypes.byref(code)) else None
+        if not k.GetExitCodeProcess(h, ctypes.byref(code)):
+            raise ProcessUnreadable('GetExitCodeProcess(%d) failed' % pid)
+        return code.value
     finally:
         k.CloseHandle(h)
 
 
 def live_ctime(pid):
-    """Creation time of pid while it is alive, else None (gone, exited or unreadable)."""
+    """Creation time of pid while it is alive, None when it is gone or has exited;
+    ProcessUnreadable when its state cannot be read."""
     if _exit_code(pid) != STILL_ACTIVE:
         return None
     return common._process_creation_time(pid)
@@ -654,7 +668,11 @@ class Harness:
     def reader(self, execution_id, owner):
         """Fixture resource reader. It proves one thing: the launcher this execution owned
         is gone (pid and creation time). MXC's own resources cannot be read back."""
-        return True if live_ctime(owner['pid']) != owner['create_time'] else [execution_id]
+        try:
+            ctime = live_ctime(owner['pid'])
+        except ProcessUnreadable:
+            return [execution_id]  # unknown is not gone
+        return True if ctime != owner['create_time'] else [execution_id]
 
     def eid(self, tag):
         self.seq += 1

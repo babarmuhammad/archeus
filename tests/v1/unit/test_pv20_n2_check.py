@@ -1485,3 +1485,33 @@ def test_stage_refuses_a_copy_whose_hash_differs():
     assert n2.verify_copy(b'abc', b'abc') == n2.verify_copy(b'abc', b'abc')
     with pytest.raises(n2.SetupError):
         n2.verify_copy(b'abc', b'abd')
+
+
+# ---------------------------------------------------------------- F3: unknown is not gone
+
+def _fake_kernel(monkeypatch, open_ok, last_error):
+    """A kernel32 whose OpenProcess fails with last_error (or succeeds with open_ok)."""
+    import ctypes
+
+    class FakeKernel:
+        def __init__(self, *args, **kwargs):
+            self.OpenProcess = lambda *a: 7 if open_ok else 0
+            self.GetExitCodeProcess = lambda h, p: 1
+            self.CloseHandle = lambda h: 1
+
+    monkeypatch.setattr(ctypes, 'WinDLL', FakeKernel, raising=False)
+    monkeypatch.setattr(ctypes, 'get_last_error', lambda: last_error)
+
+
+def test_open_failure_that_is_not_a_missing_pid_is_unknown_and_never_gone(monkeypatch):
+    _fake_kernel(monkeypatch, open_ok=False, last_error=5)     # ERROR_ACCESS_DENIED
+    h = n2.Harness.__new__(n2.Harness)
+    owner = {'pid': 9, 'create_time': 500}
+    with pytest.raises(n2.ProcessUnreadable):
+        n2.live_ctime(9)
+    assert h.reader('e1', owner) == ['e1']
+
+
+def test_open_failure_on_a_missing_pid_is_gone(monkeypatch):
+    _fake_kernel(monkeypatch, open_ok=False, last_error=87)    # ERROR_INVALID_PARAMETER
+    assert n2.live_ctime(9) is None
