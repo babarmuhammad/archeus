@@ -205,3 +205,22 @@ def test_only_the_actors_paired_devices_are_asked_for_a_proof(monkeypatch):
     assert [d.id for d in got] == ['dv_1', 'dv_3']
     assert seen['cls'] is entities.Device
     assert seen['kw'] == {'principal_id': 'pr_1'}
+
+
+def test_pin_verdict_maps_a_paired_device_id_to_its_principal(monkeypatch):
+    """authorization.pin_verdict (owner answer 410): the API actor may be a device id;
+    the device is mapped to its principal before the paired devices are listed, so the
+    PIN of the device's own principal is the one checked."""
+    from archeus.core.application import commands
+    dev = SimpleNamespace(id='dv_1', principal_id='pr_1', origin='paired', platform='web',
+                          pin_hash='H')
+    seen = {}
+    monkeypatch.setattr(authorization.rows, 'get',
+                        lambda conn, cls, key: SimpleNamespace(entity=dev)
+                        if cls is entities.Device and key == 'dv_1' else None)
+    monkeypatch.setattr(authorization.rows, 'where',
+                        lambda conn, cls, **kw: seen.update(kw=kw)
+                        or [SimpleNamespace(entity=dev)])
+    monkeypatch.setattr(commands, 'pin_matches', lambda h, proof: (h, proof) == ('H', 'P'))
+    assert authorization.pin_verdict(None, SimpleNamespace(id='dv_1'), 'P') is True
+    assert seen['kw'] == {'principal_id': 'pr_1'}
