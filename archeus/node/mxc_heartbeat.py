@@ -11,6 +11,7 @@ Both ends are closed by `HEARTBEAT_ENABLED`; nothing in production sets it.
 
 import json
 import os
+import re
 import threading
 
 from claude_sessions import config
@@ -169,8 +170,10 @@ class WatchdogProxy:
         elif self.last not in refused:
             refused = []
         if refused:
+            # the host wrote this reason: a control character would forge a line of the report
+            why = re.sub(r'[\x00-\x1f\x7f]', ' ', str(status['rejected'][refused[0]]))
             return {'state': mxc_watchdog.UNCERTAIN, 'recorded': status['recorded'],
-                    'reason': 'the host refused %s: %s' % (refused[0], status['rejected'][refused[0]])}
+                    'reason': 'the host refused %s: %s' % (refused[0], why)}
         if status['state'] == 'IDLE':
             return {'state': mxc_watchdog.UNCERTAIN, 'reason': 'the host holds no watch yet',
                     'recorded': status['recorded']}
