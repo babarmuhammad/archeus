@@ -81,8 +81,9 @@ def list_worktrees(project_path):
             continue
         key, _, val = line.partition(' ')
         if key == 'worktree':
+            # an empty value is no tree: normpath('') is '.', so the entry is dropped here
             cur = {'path': os.path.normpath(val), 'branch': '', 'head': '',
-                   'detached': False, 'bare': False}
+                   'detached': False, 'bare': False} if val else {}
         elif key == 'HEAD':
             cur['head'] = val[:8]
         elif key == 'branch':
@@ -102,17 +103,22 @@ def list_worktrees(project_path):
 def _dirty_files(path):
     """Paths with uncommitted work, or None. Untracked directories are listed file by
     file and a rename counts as both its paths."""
-    out = _git(_PLAIN + ['status', '--porcelain', '-uall'], path)
+    out = _git(_PLAIN + ['status', '--porcelain', '-z', '-uall'], path)
     if out is None:
         return None
-    paths = []
-    for l in out.replace('\r\n', '\n').split('\n'):
-        if not l.strip():
+    # -z: each record is "XY path" then NUL; an index rename/copy is "XY new" NUL "old" NUL,
+    # and names are never C-quoted, so a name holding ' -> ' or '"' is taken as is
+    paths, recs, i = [], out.split('\0'), 0
+    while i < len(recs):
+        rec = recs[i]
+        i += 1
+        if not rec.strip():
             continue
-        # only an index rename/copy carries ' -> '; a literal arrow in a name does not
-        # ponytail: non-z status, so a new name holding ' -> ' still splits; -z if that matters
-        names = l[3:].rsplit(' -> ', 1) if l[0] in 'RC' else [l[3:]]
-        paths.extend(_unquote(p) for p in names)
+        if rec[0] in 'RC' and i < len(recs):
+            paths.extend([recs[i], rec[3:]])
+            i += 1
+        else:
+            paths.append(rec[3:])
     return paths
 
 

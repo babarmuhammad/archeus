@@ -59,7 +59,7 @@ def test_status_unknown_distinct_from_successful_empty(monkeypatch):
     monkeypatch.setattr(w, '_git', git)
     assert w._dirty_files('tree') is None
     assert w._dirty_files('tree') == []
-    assert calls == [(w._PLAIN + ['status', '--porcelain', '-uall'], 'tree')] * 2
+    assert calls == [(w._PLAIN + ['status', '--porcelain', '-z', '-uall'], 'tree')] * 2
 
 
 def test_changed_files_unknown_matrix_and_known_empty(monkeypatch):
@@ -82,8 +82,8 @@ def test_unknown_member_excluded_from_casefolded_overlap(monkeypatch):
 
 
 def test_quoted_arrow_filename_stays_one_dirty_path(monkeypatch):
-    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M "literal -> file.txt"\n')
-    assert w._dirty_files('tree') == ['literal -> file.txt']
+    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M "literal -> file.txt"\0')
+    assert w._dirty_files('tree') == ['"literal -> file.txt"']
 
 
 def test_main_without_head_skips_diff_full_head_uses_exact_range(monkeypatch):
@@ -176,7 +176,7 @@ def test_dirty_keeps_git_failure_unknown_and_never_calls_it_a_clean_tree(monkeyp
     assert w.dirty('tree') == (0, 0)
     out['text'] = '  \n\n'
     assert w.dirty('tree') == (0, 0)
-    assert calls == [(w._PLAIN + ['status', '--porcelain', '-uall'], 'tree')] * 3
+    assert calls == [(w._PLAIN + ['status', '--porcelain', '-z', '-uall'], 'tree')] * 3
 
 
 def test_main_tree_with_unknown_dirty_state_claims_no_changed_files(monkeypatch):
@@ -212,29 +212,24 @@ def test_unknown_tree_is_never_named_in_an_overlap_claim_or_called_disjoint(monk
 
 
 @pytest.mark.parametrize('line,expected', [
-    ('R  dir/old name.py -> dir/new name.py\n', ['dir/old name.py', 'dir/new name.py']),
-    ('C  a.py -> b.py\n', ['a.py', 'b.py']),
-    ('R  "weird -> name.py" -> ok.py\n', ['weird -> name.py', 'ok.py']),
+    ('R  dir/new name.py\0dir/old name.py\0', ['dir/old name.py', 'dir/new name.py']),
+    ('C  b.py\0a.py\0', ['a.py', 'b.py']),
+    ('R  ok -> new.py\0old -> name.py\0', ['old -> name.py', 'ok -> new.py']),
 ])
 def test_rename_and_copy_records_are_recorded_as_both_their_paths(monkeypatch, line, expected):
-    """worktrees.py:114, the `l[0] in 'RC'` split.
+    """worktrees.py `_dirty_files`, the -z rename/copy record (new path, NUL, old path).
 
     Catches: the rename branch removed (only the new path survives, so an
     overlap through the old path is missed), 'C' left out of 'RC', or the
-    unquote step dropped so a quoted name reaches the board still quoted."""
+    source record not consumed (it would then show up as a path of its own)."""
     monkeypatch.setattr(w, '_git', lambda *a, **k: line)
     assert w._dirty_files('tree') == expected
 
 
-@pytest.mark.xfail(strict=True, reason="worktrees.py:114 rsplits on the LAST ' -> ', so a "
-                                       "renamed target holding a literal ' -> ' is cut in two: "
-                                       "'R  old.py -> arrow -> new.py' records 'old.py -> arrow' "
-                                       "and 'new.py' instead of the two real paths (the source "
-                                       "comment at worktrees.py:113 admits this needs -z)")
 def test_arrow_inside_a_renamed_target_stays_part_of_one_path(monkeypatch):
-    """worktrees.py:114. The ambiguity is real: git quotes a name only for `"`, `
-    or a control character, so an arrow in a name reaches the parser bare."""
-    monkeypatch.setattr(w, '_git', lambda *a, **k: 'R  old.py -> arrow -> new.py\n')
+    """worktrees.py `_dirty_files`. Porcelain -z gives the new name and the old name as
+    separate NUL records, so an arrow inside a name cannot split it."""
+    monkeypatch.setattr(w, '_git', lambda *a, **k: 'R  arrow -> new.py\0old.py\0')
     assert w._dirty_files('tree') == ['old.py', 'arrow -> new.py']
 
 
@@ -294,10 +289,6 @@ def test_fields_before_any_worktree_line_cannot_become_a_worktree(monkeypatch, t
     assert rows[0]['main'] is True
 
 
-@pytest.mark.xfail(strict=True, reason="an empty `worktree` value is kept as a real tree: "
-                                       "os.path.normpath('') is '.', so the empty-path guard at "
-                                       "worktrees.py:78 never fires and worktrees.py:84 publishes "
-                                       "a row for a tree git never listed")
 def test_worktree_line_without_a_path_is_refused(monkeypatch):
     """worktrees.py:83-85 with the :78 guard. A record git listed without a path
     is malformed; inventing one hands the board a tree nothing backs."""
@@ -389,7 +380,7 @@ def test_the_slice_observes_through_the_git_seam_only_and_writes_nothing(monkeyp
         if args[:2] == ['worktree', 'list']:
             return f'worktree {tmp_path / "tree"}\nHEAD abcdef1234\nbranch refs/heads/x\n\n'
         if 'status' in args:
-            return ' M dirty file.py\n'
+            return ' M dirty file.py\0'
         if 'diff' in args:
             return 'committed file.py\n'
         return '2 3\n'

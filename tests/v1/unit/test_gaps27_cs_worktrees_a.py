@@ -128,27 +128,27 @@ def test_line_separator_inside_a_worktree_path_stays_in_the_path(monkeypatch, tm
 
 def test_blank_and_whitespace_status_lines_are_skipped(monkeypatch):
     """worktrees.py:97-99 — blank and whitespace-only lines of `status --porcelain` add nothing."""
-    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M a.py\n\n   \n M b.py\n')
+    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M a.py\0\0   \0 M b.py\0')
     assert w._dirty_files('tree') == ['a.py', 'b.py']
 
 
 def test_renames_and_copies_with_spaces_yield_both_real_names(monkeypatch):
-    """worktrees.py:100-102 — only RC entries split on ' -> '; quoted and unquoted spaces are stripped."""
-    out = 'R  old one.py -> new one.py\nC  "p q.py" -> r.py\n'
+    """worktrees.py `_dirty_files` -z records: new name, NUL, old name; spaces kept as they are."""
+    out = 'R  new one.py\0old one.py\0C  r.py\0p q.py\0'
     monkeypatch.setattr(w, '_git', lambda *a, **kw: out)
     assert w._dirty_files('tree') == ['old one.py', 'new one.py', 'p q.py', 'r.py']
 
 
-def test_escaped_double_quote_in_a_dirty_name_is_unescaped(monkeypatch):
-    """worktrees.py:102 — git quotes `"` as `\\"` inside the quoted name even with core.quotepath=off."""
-    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M "quo\\"te.py"\n')
+def test_double_quote_in_a_dirty_name_is_kept_raw(monkeypatch):
+    """worktrees.py `_dirty_files` -z: git does not C-quote a name under -z, so `"` stays as is."""
+    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M quo"te.py\0')
     assert w._dirty_files('tree') == ['quo"te.py']
 
 
 def test_line_separator_inside_a_dirty_name_stays_one_entry(monkeypatch):
     """worktrees.py:97 splitlines() — core.quotepath=off leaves non-ASCII raw, U+2028 included."""
-    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M dir/a b.py\n')
-    assert w._dirty_files('tree') == ['dir/a b.py']
+    monkeypatch.setattr(w, '_git', lambda *a, **kw: ' M dir/a\u2028b.py\0')
+    assert w._dirty_files('tree') == ['dir/a\u2028b.py']
 
 
 @pytest.mark.parametrize('path', ['', '.', 'wt', os.path.join('..', 'sibling')])

@@ -442,7 +442,7 @@ def test_two_worktrees_that_changed_the_same_file_are_flagged(monkeypatch):
     agents are still running. Committed and dirty files both count."""
     _two_trees_git(monkeypatch,
                    diffs={'/wt-a': 'src/x.py\nsrc/only_a.py\n'},
-                   status={'/wt-b': ' M src/x.py\n?? notes.txt\n'})
+                   status={'/wt-b': ' M src/x.py\0?? notes.txt\0'})
     b = worktrees.board('/repo')
     [o] = b['overlaps']
     assert (o['count'], o['files']) == (1, ['src/x.py'])
@@ -454,7 +454,7 @@ def test_the_main_trees_own_dirty_files_count_but_it_has_no_base(monkeypatch):
     """Main is compared by its uncommitted files only: a diff of main against
     main would be empty, so the call is not made."""
     calls = []
-    _two_trees_git(monkeypatch, diffs={'/wt-a': 'a.py\n'}, status={'/repo': ' M a.py\n'},
+    _two_trees_git(monkeypatch, diffs={'/wt-a': 'a.py\n'}, status={'/repo': ' M a.py\0'},
                    calls=calls)
     b = worktrees.board('/repo')
     assert len(_pair(b, 'repo', 'wt-a')) == 1
@@ -463,16 +463,16 @@ def test_the_main_trees_own_dirty_files_count_but_it_has_no_base(monkeypatch):
 
 def test_a_rename_counts_as_both_its_paths(monkeypatch):
     _two_trees_git(monkeypatch, diffs={'/wt-a': 'new.py\n'},
-                   status={'/wt-b': 'R  old.py -> new.py\n'})
+                   status={'/wt-b': 'R  new.py\0old.py\0'})
     assert worktrees.board('/repo')['overlaps'][0]['files'] == ['new.py']
     _two_trees_git(monkeypatch, diffs={'/wt-a': 'old.py\n'},
-                   status={'/wt-b': 'R  old.py -> new.py\n'})
+                   status={'/wt-b': 'R  new.py\0old.py\0'})
     assert worktrees.board('/repo')['overlaps'][0]['files'] == ['old.py']
 
 
 def test_the_diff_base_is_the_full_sha_not_the_listings_abbreviation(monkeypatch):
     """An 8 character prefix can be ambiguous in a big repo, and git then fails."""
-    _two_trees_git(monkeypatch, diffs={'/wt-a': 'x.py\n'}, status={'/wt-b': ' M x.py\n'})
+    _two_trees_git(monkeypatch, diffs={'/wt-a': 'x.py\n'}, status={'/wt-b': ' M x.py\0'})
     real = worktrees._git
     monkeypatch.setattr(worktrees, '_git', lambda args, cwd, **k:
                         None if args[-1].endswith('...HEAD') and len(args[-1]) < 47
@@ -483,7 +483,7 @@ def test_the_diff_base_is_the_full_sha_not_the_listings_abbreviation(monkeypatch
 def test_a_main_tree_git_cannot_name_leaves_the_committed_diff_out_not_the_board(monkeypatch):
     calls = []
     _two_trees_git(monkeypatch, diffs={}, calls=calls,
-                   status={'/wt-a': ' M x.py\n', '/wt-b': ' M x.py\n'})
+                   status={'/wt-a': ' M x.py\0', '/wt-b': ' M x.py\0'})
     real = worktrees._git
     monkeypatch.setattr(worktrees, '_git', lambda args, cwd, **k:
                         None if 'rev-parse' in args else real(args, cwd))
@@ -508,7 +508,7 @@ def test_shared_files_are_compared_case_insensitively_on_windows(monkeypatch):
 
 def test_a_worktree_git_cannot_read_is_left_out_not_reported_clean_or_clashing(monkeypatch):
     _two_trees_git(monkeypatch, diffs={'/wt-a': 'x.py\n', '/wt-b': None},
-                   status={'/wt-b': ' M x.py\n'})
+                   status={'/wt-b': ' M x.py\0'})
     assert worktrees.board('/repo')['overlaps'] == []
 
 
