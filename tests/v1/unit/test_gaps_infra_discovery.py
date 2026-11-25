@@ -408,6 +408,24 @@ def test_ensure_run_dir_creates_run_private_to_the_user():
     assert os.stat(paths.run_dir()).st_mode & 0o777 == 0o700
 
 
+@POSIX_ONLY
+def test_ensure_run_dir_tightens_an_owned_run_dir_that_is_group_readable(monkeypatch):
+    monkeypatch.setattr(discovery, 'WINDOWS', False)
+    discovery.ensure_run_dir()
+    os.chmod(paths.run_dir(), 0o755)
+    discovery.ensure_run_dir()
+    assert os.stat(paths.run_dir()).st_mode & 0o777 == 0o700
+
+
+@POSIX_ONLY
+def test_core_refuses_to_start_when_the_public_account_secret_is_world_readable(monkeypatch):
+    monkeypatch.setattr(discovery, 'WINDOWS', False)
+    discovery.public_account_secret()
+    os.chmod(_secret_path(), 0o644)
+    ok, msg = discovery.token_protection()
+    assert ok is False and _secret_path() in msg and 'chmod 600' in msg
+
+
 # ── public_account_secret: one id per install, minted once ──
 
 def _secret_path():
