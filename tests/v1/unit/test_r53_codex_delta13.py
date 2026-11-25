@@ -41,3 +41,12 @@ def test_a_folded_glob_is_enumerated_from_the_original_base_and_pattern(tmp_path
 def test_an_automation_path_is_judged_after_it_is_normalised(path):
     from archeus.core.execution import origin
     assert origin.automation(path)
+
+
+@pytest.mark.parametrize('op, hits', [('glob', True), ('not_glob', False)])
+def test_a_glob_is_judged_on_the_whole_event_value_not_its_first_200_characters(op, hits):
+    from archeus.core.automation import matcher
+    value = 'x' * 300 + 'failed'
+    fired, _ = matcher.matches({'kind': 'event', 'type': 'e', 'where': {'k': {op: '*failed'}}},
+                               'e', {'k': value})
+    assert fired is hits
