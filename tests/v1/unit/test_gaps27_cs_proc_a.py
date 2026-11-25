@@ -531,7 +531,7 @@ def test_git_is_stdout_on_success_and_none_on_failure_or_absence(monkeypatch):
     answers = [SimpleNamespace(returncode=0, stdout='abc\n'),
                SimpleNamespace(returncode=1, stdout='x'),
                None]
-    monkeypatch.setattr(proc, 'run', lambda argv, cwd, timeout=15: answers.pop(0))
+    monkeypatch.setattr(proc, 'run', lambda argv, cwd, env=None, timeout=15: answers.pop(0))
     assert proc.git(['rev-parse', 'HEAD'], '/w') == 'abc\n'
     assert proc.git(['status'], '/w') is None
     assert proc.git(['status'], '/w') is None

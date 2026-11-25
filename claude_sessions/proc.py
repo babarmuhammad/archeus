@@ -115,8 +115,14 @@ def _close_pipes(p):
 
 
 def git(args, cwd, timeout=15):
-    """git stdout, or None when the command failed or git is absent."""
-    r = run(['git'] + list(args), cwd=cwd, timeout=timeout)
+    """git stdout, or None when the command failed or git is absent. The project's
+    own config may name a fsmonitor or hooks program that would run on the first
+    status, so those are switched off, with no index lock and no prompt."""
+    argv = ['git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=' + os.devnull,
+            '--no-optional-locks', *args]
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=os.devnull)
+    r = run(argv, cwd=cwd, env=env, timeout=timeout)
     if r is None or r.returncode:
         return None
     return r.stdout
