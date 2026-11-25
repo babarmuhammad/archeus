@@ -99,7 +99,8 @@ def attention(conn, now=None, *, homes=None):
                            r.entity.title, project_id=r.entity.project_id))
     for r in rows.where(conn, entities.Repository,
                         **{'architecture_state': 'DRIFTED'}):
-        items.append(_item('drift', 'repository', r, 'DRIFTED', 'drifted', r.entity.path,
+        items.append(_item('drift', 'repository', r, 'DRIFTED', 'drifted',
+                           system_value(r.entity.path, homes),
                            project_id=r.entity.project_id))
     for r in rows.where(conn, entities.Automation, **{'state': 'SUSPENDED'}):
         items.append(_item('automation', 'automation', r, 'SUSPENDED', 'suspended',

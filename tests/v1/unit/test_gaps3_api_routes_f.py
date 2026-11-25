@@ -395,7 +395,7 @@ def test_the_batch_the_single_and_the_read_of_one_name_run_what_they_must(monkey
     monkeypatch.setattr(routes.queries, 'get_mission',
                         lambda conn, id, homes: seen.append(('read', id)) or {'mission': id})
     monkeypatch.setattr(routes.queries, 'get_knowledge',
-                        lambda conn, id: seen.append(('know', id)) or {'knowledge': id})
+                        lambda conn, id, homes: seen.append(('know', id)) or {'knowledge': id})
 
     # POST /v1/missions/pause-all: the batch command, keyed, with no mission id at all
     row, req, out = _drive('POST', '/v1/missions/pause-all', {'idempotency_key': 'key-1'})

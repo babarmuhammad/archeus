@@ -199,15 +199,17 @@ def events(conn, after_seq=0, *, limit=None, homes=None):
 
 # ── knowledge and own calls (P6) ────────────────────────────────────────────
 
-def list_knowledge(conn, project_id=None, state=None, type=None):
-    """Knowledge items, oldest first; filtered by project, state and type."""
+def list_knowledge(conn, project_id=None, state=None, type=None, *, homes=None):
+    """Knowledge items, oldest first; filtered by project, state and type. Each
+    item is scrubbed under the homes, as the mission reads are."""
     if state is not None and state not in states.states('knowledge_item'):
         raise ValueError('%r is not a knowledge state' % (state,))
     if type is not None and type not in entities.KNOWLEDGE_TYPES:
         raise ValueError('%r is not a knowledge type' % (type,))
     eq = {k: v for k, v in (('project_id', project_id), ('state', state), ('type', type))
           if v is not None}
-    return [view(r) for r in rows.listed(conn, entities.KnowledgeItem, **eq)]
+    h = _homes(conn, homes)
+    return [system_value(view(r), h) for r in rows.listed(conn, entities.KnowledgeItem, **eq)]
 
 
 #: how many hits of each kind one search answers
@@ -229,7 +231,7 @@ def search(conn, needle, limit=SEARCH_LIMIT):
             'knowledge': hits(entities.KnowledgeItem, 'title', ('id', 'title'))}
 
 
-def get_knowledge(conn, knowledge_item_id):
+def get_knowledge(conn, knowledge_item_id, *, homes=None):
     """One item with its supersession chain (oldest first) and its relations."""
     row = rows.get(conn, entities.KnowledgeItem, knowledge_item_id)
     if row is None:
@@ -256,7 +258,8 @@ def get_knowledge(conn, knowledge_item_id):
                                          src_id=knowledge_item_id)]
     rels += [view(r) for r in rows.listed(conn, entities.Relation, dst_kind='knowledge_item',
                                          dst_id=knowledge_item_id)]
-    return dict(view(row), chain=chain + [knowledge_item_id] + after, relations=rels)
+    return system_value(dict(view(row), chain=chain + [knowledge_item_id] + after, relations=rels),
+                        _homes(conn, homes))
 
 
 def _drop(d, *keys):

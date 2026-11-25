@@ -447,7 +447,8 @@ def preview_context(req):
 def list_knowledge(req):
     with req.api.db.read() as conn:
         return 200, {'knowledge': queries.list_knowledge(
-            conn, _one(req.query, 'project'), _one(req.query, 'state'), _one(req.query, 'type'))}
+            conn, _one(req.query, 'project'), _one(req.query, 'state'), _one(req.query, 'type'),
+            homes=_read_homes(req, conn))}
 
 
 def search_titles(req):
@@ -462,7 +463,7 @@ def search_titles(req):
 
 def get_knowledge(req):
     with req.api.db.read() as conn:
-        return 200, queries.get_knowledge(conn, req.params['id'])
+        return 200, queries.get_knowledge(conn, req.params['id'], homes=_read_homes(req, conn))
 
 
 def _move(req):
