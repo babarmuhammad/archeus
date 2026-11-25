@@ -1043,6 +1043,10 @@ def launch_from_choice():
     except Exception:
         pass
     path, enc, choice, opts = parse_choice_line(line)
+    # the file is in %TEMP%: a cfgdir must be a known home, as the GUI requires
+    from .gui_api import _cfgdir_ok
+    if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
+        return
     _direct_launch(path, enc, choice, opts)
 
 

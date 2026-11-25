@@ -740,9 +740,9 @@ class _Handler(BaseHTTPRequestHandler):
             # from the encoder is the caller's fault, not ours
             self._send(400, {'error': str(e)})
             return
-        except Exception as e:
+        except Exception:
             _c.log.exception('gui api %s %s failed', verb, path)
-            self._send(500, {'error': str(e)})
+            self._send(500, {'error': 'internal error (see archeus log)'})
             return
         dt = time.time() - t0
         if dt > 0.5:
@@ -816,8 +816,9 @@ class _Handler(BaseHTTPRequestHandler):
                        ctype='text/html')
         except ValueError as e:
             self._send(400, {'error': str(e)})
-        except Exception as e:
-            self._send(500, {'error': str(e)})
+        except Exception:
+            _c.log.exception('gui /graph failed')
+            self._send(500, {'error': 'internal error (see archeus log)'})
 
     def _serve_flow(self, q):
         """One session as a flow graph.
@@ -862,9 +863,9 @@ class _Handler(BaseHTTPRequestHandler):
                        .encode('utf-8'), ctype='text/html')
         except ValueError as e:
             self._send(400, {'error': str(e)})
-        except Exception as e:
+        except Exception:
             _c.log.exception('gui /flow failed')
-            self._send(500, {'error': str(e)})
+            self._send(500, {'error': 'internal error (see archeus log)'})
 
     def do_POST(self):
         if not self._guard():
