@@ -1013,6 +1013,26 @@ def _known_repo(raw):
     return d
 
 
+def _under_known_home(d):
+    want = os.path.normcase(d)
+    for _hid, home in _harnesses._homes():
+        root = os.path.normcase(os.path.abspath(home))
+        if want == root or want.startswith(root + os.sep):
+            return True
+    return False
+
+
+def _known_file(raw):
+    """An absolute path to a file under a known project or a known home. The
+    containment test follows symlinks, so a link out of a project is refused."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise BadRequest('invalid file')
+    real = os.path.realpath(raw)
+    if not (_under_known_project(real) or _under_known_home(real)):
+        raise BadRequest('not a file under a known project or home')
+    return os.path.abspath(raw)
+
+
 def _skill_source_ok(v):
     """A skill folder archeus may read or copy: under the skills directory of an
     account, under a known project's own skill folders, or the starters shipped
@@ -3029,7 +3049,7 @@ def api_workspace_status(q, body):
     read-only structured call; `_status_lines` stays for `status_screen`."""
     from . import workspace
     m, _live, checks, score, safe = workspace.compute_status(
-        q['path'], _folder(q.get('cfgdir'), q['enc']))
+        _known_repo(q['path']), _folder(q.get('cfgdir'), q['enc']))
     return {'checks': [dict(c, weight=workspace._WEIGHTS.get(c['name'], 0))
                        for c in checks],
             'score': score, 'safe': safe,
@@ -3128,10 +3148,7 @@ def api_memory_map(q, body):
 
 def api_open_editor(q, body):
     from .config import open_in_editor
-    f = body['file']
-    if not isinstance(f, str) or not f.strip():
-        raise BadRequest('invalid file')
-    return {'ok': bool(open_in_editor(os.path.abspath(f)))}
+    return {'ok': bool(open_in_editor(_known_file(body['file'])))}
 
 
 def api_cc_settings_get(q, body):
@@ -3492,16 +3509,13 @@ def api_inject_launch(q, body):
     from .context_inject import _write_context_file
     from .config import get_claude_exe, launch_defaults
     from .sessions import load_add_dirs, read_extra_paths
-    from .paths import encode_component, resolve_dir
+    from .paths import encode_component
 
     # the label goes into the launched session's pointer text: no line breaks in it
     acct_label = body.get('account') or 'default'
     if not isinstance(acct_label, str) or any(ord(c) < 32 for c in acct_label):
         raise BadRequest('invalid account')
-    raw = body['path']
-    path = resolve_dir(raw)         # becomes a subprocess cwd below
-    if not path:
-        return {'ok': False, 'error': 'not a directory: %s' % (raw or '(empty)')}
+    path = _known_repo(body['path'])         # becomes a subprocess cwd below
     src_folder = _folder(body.get('cfgdir'), body['enc'])
     target_dir = body.get('target_cfgdir') or _c.config_dir
     encoded = encode_component(path)
@@ -3963,6 +3977,7 @@ def api_job_start(q, body):
             return {'plan': plan, 'plan_path': plan_path}
         jid = start_job(f'Writing plan ({model}){" + council" if council else ""}', _make)
     elif kind == 'plan_launch':
+        path = _known_repo(path)
         from .plan_execute import build_exec_launch, write_plan_file
         # waiver: compared against the account picked for execution, to decide
         # whether a cfgdir override is needed. The ACTIVE account is the right
@@ -4003,9 +4018,6 @@ def api_job_start(q, body):
                 prov_env.update(_pv_env)
                 if _warn:
                     ui.flash(_warn, ok=False, secs=3)
-            from .paths import resolve_dir
-            if not resolve_dir(path):   # becomes a subprocess cwd below
-                raise RuntimeError('not a directory: %s' % (path or '(empty)'))
             args, env = build_exec_launch(path, exec_folder, task, model, prov_env, cfgdir)
             if not args:
                 raise RuntimeError('claude.exe not found')

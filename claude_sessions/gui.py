@@ -495,12 +495,12 @@ def launch_session(path, encoded, choice, opts, want_pid=False):
     and stopping it from outside means ending that process tree. The default
     shape is unchanged so the two existing callers stay as they are."""
     from .main import build_launch_command
-    from .paths import resolve_dir
+    from .gui_api import known_repo_dir
     # `path` arrives in a request body and becomes a subprocess cwd; validate
     # before spawning, not after.
     def _out(ok, err, pid=0):
         return (ok, err, pid) if want_pid else (ok, err)
-    resolved = resolve_dir(path)
+    resolved = known_repo_dir(path)
     if not resolved:
         return _out(False, 'not a directory: %s' % (path or '(empty)'))
     path = resolved

@@ -71,6 +71,8 @@ def test_plan_launch_still_takes_a_known_account(monkeypatch, tmp_path, started)
     sb = Sandbox(monkeypatch, tmp_path)
     proj = tmp_path / 'proj'
     proj.mkdir()
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj), 'enc', None)])
     body = {'kind': 'plan_launch', 'path': str(proj), 'enc': encode_component(str(proj)),
             'account': str(sb.cfg), 'task': 't'}
     gui_api.call(gui_api.api_job_start, None, body)

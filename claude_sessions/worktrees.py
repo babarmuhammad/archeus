@@ -386,6 +386,9 @@ def remove(path, force=False):
         return False, 'could not read the worktree state — nothing removed'
     if n_dirty and not force:
         return False, f'{n_dirty} uncommitted change(s) — nothing removed'
+    linked = [t['path'] for t in list_worktrees(path) if not t['main']]
+    if os.path.normcase(path) not in {os.path.normcase(p) for p in linked}:
+        return False, 'not a linked worktree git lists — nothing removed'
     args = ['worktree', 'remove']
     if force:
         args.append('--force')

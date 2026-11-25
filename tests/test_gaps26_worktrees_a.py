@@ -57,12 +57,15 @@ def test_trailing_separator_runs_git_from_the_parent_not_the_tree(git, monkeypat
     calls, _ = git
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
     target = str(tmp_path / 'wt')
+    monkeypatch.setattr(w, 'list_worktrees', lambda p: [{'path': target, 'main': False}])
     assert w.remove(target + os.sep)[0] is True
     assert calls[-1][1] == str(tmp_path)
 
 
 def test_trailing_separator_success_message_names_the_tree(git, monkeypatch, tmp_path):
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
+    monkeypatch.setattr(w, 'list_worktrees',
+                        lambda p: [{'path': str(tmp_path / 'wt'), 'main': False}])
     assert w.remove(str(tmp_path / 'wt') + os.sep) == (True, 'Removed wt')
 
 
