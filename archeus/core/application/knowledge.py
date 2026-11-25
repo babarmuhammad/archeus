@@ -124,11 +124,11 @@ def reject(tx, *, actor, knowledge_item_id, reason='rejected by the user',
 
 
 def _constraints_moved(tx, actor, item, reason):
-    """A constraint (ARCHITECTURE item) entering or leaving the active set moves the
-    project's assessed repositories to STALE, as declare_constraint does."""
-    if item.type == 'ARCHITECTURE':
-        # not at module top: world pulls git inspection and subprocess into the plan engine's imports
-        from . import world
+    """A constraint (an item world.carries_constraint) entering or leaving the active set
+    moves the project's assessed repositories to STALE, as declare_constraint does."""
+    # not at module top: world pulls git inspection and subprocess into the plan engine's imports
+    from . import world
+    if world.carries_constraint(item):
         world.constraints_moved(tx, actor=actor, project_id=item.project_id, reason=reason)
 
 
