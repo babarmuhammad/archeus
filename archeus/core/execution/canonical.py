@@ -986,8 +986,10 @@ def _git_actions(sub, rest, argv, ctx):
     if sub == 'commit':
         return [Action(action_class='git_commit', target=branch or 'HEAD', argv=argv,
                        branch=branch)]
-    if (sub == 'reset' and '--hard' in rest) or (sub == 'clean' and any(
-            a.startswith('-') and 'f' in a for a in rest)) or (
+    if sub == 'clean' and any(a.startswith('-') and 'f' in a for a in rest):
+        return [Action(action_class='destructive', target='git clean', argv=argv, branch=branch,
+                       paths=_clean_paths(rest, ctx))]
+    if (sub == 'reset' and '--hard' in rest) or (
             sub == 'branch' and (_branch_long(rest, ('--delete',)) or any(
                 re.fullmatch(r'-[a-zA-Z]*[dD][a-zA-Z]*', a) for a in rest))):
         return [Action(action_class='destructive', target='git ' + sub, argv=argv,
@@ -1012,8 +1014,9 @@ def _git_actions(sub, rest, argv, ctx):
     if sub in GIT_READ:
         return [Action(action_class='read', target='git ' + sub, argv=argv, branch=branch)]
     if sub in GIT_WRITE:
+        paths = _git_operands(sub, rest, ctx) if sub in _GIT_PATH_SUBS else ('.',)
         return [Action(action_class='write_repo', target='git ' + sub, argv=argv,
-                       branch=branch, paths=('.',))]
+                       branch=branch, paths=paths)]
     return None
 
 
@@ -1066,6 +1069,34 @@ def _clean_paths(args, ctx):
     else:
         spec = [a for a in args if not a.startswith('-')]
     return tuple(workspace_path(a, ctx.get('workdir')) for a in spec) or None
+
+
+#: the git subcommands whose operands are paths; a checkout or restore may also name a revision
+_GIT_PATH_SUBS = ('add', 'checkout', 'restore', 'rm', 'mv')
+#: the options that take the next word as their value (a branch or a revision), checkout and restore
+_GIT_OPT_VALUE = ('-b', '-B', '--orphan', '-s', '--source', '--conflict', '-U', '--unified')
+#: a word shaped like a revision (HEAD, HEAD~1, HEAD^2, HEAD@{1}, @, @{-1}); a branch name has no
+#: such shape, so it is read as a path too
+_REV_SHAPE = re.compile(r'HEAD(?:[~^@].*)?|@(?:\{.*\})?')
+
+
+def _git_operands(sub, rest, ctx):
+    """The paths of a git add, checkout, restore, rm or mv, as the policy judges them. After `--` every
+    word is a path. Before it, an option's value (`-b x`, `-s HEAD`) and a revision-shaped word are
+    not; any other word is, a checkout's bare word included (it may be a branch or a path, so both
+    readings count and no path the policy guards is missed). None named: the workspace, as before."""
+    cut = rest.index('--') if '--' in rest else len(rest)
+    checkout = sub in ('checkout', 'restore')
+    words, skip = [], False
+    for a in rest[:cut]:
+        if skip:
+            skip = False
+        elif checkout and a in _GIT_OPT_VALUE:
+            skip = True
+        elif not a.startswith('-') and not (checkout and _REV_SHAPE.fullmatch(a)):
+            words.append(a)
+    words += rest[cut + 1:]
+    return tuple(workspace_path(a, ctx.get('workdir')) for a in words) or ('.',)
 
 
 def _find(args, tv, ctx):
