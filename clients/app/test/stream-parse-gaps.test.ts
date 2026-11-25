@@ -6,6 +6,7 @@
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { subscribe, HEARTBEAT, LOST, OPENED, RESYNC, type Frame } from '../src/api/stream.ts';
+import { paths } from '../src/api/generated.ts';
 
 const g = globalThis as Record<string, unknown>;
 const enc = new TextEncoder();
@@ -28,8 +29,11 @@ function respond(parts: Uint8Array[]) {
       c.close();
     },
   });
-  g.fetch = () => Promise.resolve(new Response(body, { status: 200 }));
+  g.fetch = (path: string) => (path === paths.sync() ? anchor() : Promise.resolve(new Response(body, { status: 200 })));
 }
+
+// the /v1/sync anchor a lead takes before it opens a stream (head_seq 0)
+const anchor = () => Promise.resolve(new Response('{"head_seq":0}', { status: 200 }));
 
 // the frames a body produces, without the lead's own RESYNC, OPENED and LOST
 async function parsed(parts: Uint8Array[]): Promise<Frame[]> {
@@ -124,30 +128,33 @@ test('a non-numeric id is dropped and the frame keeps its event', async () => {
 
 // Q173: a non-JSON data line is dropped; the stream stays up and its id is kept
 test('a non-JSON data line is dropped without LOST and the stream keeps reading', async () => {
-  g.fetch = () =>
-    Promise.resolve(
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(c) {
-            c.enqueue(bytes('id: 5\nevent: x\ndata: {bad\n\nid: 6\nevent: y\ndata: {}\n\n'));
-          },
-        }),
-        { status: 200 },
-      ),
-    );
+  g.fetch = (path: string) =>
+    path === paths.sync()
+      ? anchor()
+      : Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(c) {
+                c.enqueue(bytes('id: 5\nevent: x\ndata: {bad\n\nid: 6\nevent: y\ndata: {}\n\n'));
+              },
+            }),
+            { status: 200 },
+          ),
+        );
   const got: Frame[] = [];
   const stop = subscribe('tok', (f) => got.push(f));
   await settle();
   stop();
   assert.deepEqual(
     got.map((f) => f.event),
-    [RESYNC, OPENED, 'y'],
+    [OPENED, RESYNC, 'y'],
   );
 });
 
 test('a dropped non-JSON data line still advances the Last-Event-ID of the reconnect', async () => {
   const sent: (string | undefined)[] = [];
-  g.fetch = (_u: string, init: { headers: Record<string, string> }) => {
+  g.fetch = (path: string, init: { headers: Record<string, string> }) => {
+    if (path === paths.sync()) return anchor();
     sent.push(init.headers['Last-Event-ID']);
     if (sent.length > 1) return Promise.resolve(new Response(null, { status: 401 }));
     return Promise.resolve(new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(bytes('id: 5\nevent: x\ndata: {bad\n\n')); c.close(); } }), { status: 200 }));
