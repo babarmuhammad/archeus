@@ -63,6 +63,9 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(_c, 'config_dir', str(root))
     monkeypatch.setattr(_c, 'settings_file', str(root / 'archeus.json'))
     monkeypatch.setattr(context_inject, 'CTX_FILE', str(tmp_path / 'ctx.md'))
+    # the test tree is one known project (round 53: request paths must be known)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path), 'enc', None)])
     return root
 
 
@@ -164,9 +167,9 @@ def test_open_editor_without_a_body_file_is_bad_request():
         gui_api.call(gui_api.api_open_editor, body={})
 
 
-def test_open_editor_without_an_installed_editor_returns_false(monkeypatch, spawned):
+def test_open_editor_without_an_installed_editor_returns_false(monkeypatch, spawned, tmp_path):
     monkeypatch.setattr(_c, 'find_editor', lambda: None)
-    assert gui_api.api_open_editor({}, {'file': 'a.md'}) == {'ok': False}
+    assert gui_api.api_open_editor({}, {'file': str(tmp_path / 'a.md')}) == {'ok': False}
     assert _popen_calls(spawned) == []
 
 
@@ -178,10 +181,10 @@ def test_open_editor_hands_the_file_to_the_editor_unshown_in_front(monkeypatch, 
     assert _popen_calls(spawned) == [('popen', ['C:/fake/editor.exe', target])]
 
 
-def test_open_editor_option_shaped_file_must_not_reach_editor_argv(monkeypatch, spawned):
+def test_open_editor_option_shaped_file_must_not_reach_editor_argv(monkeypatch, spawned, tmp_path):
     monkeypatch.setattr(_c, '_spawn_editor', _REAL_SPAWN_EDITOR)
     monkeypatch.setattr(_c, 'find_editor', lambda: 'C:/fake/code.exe')
-    gui_api.api_open_editor({}, {'file': '--extensionDevelopmentPath=C:/evil'})
+    gui_api.api_open_editor({}, {'file': str(tmp_path / '--extensionDevelopmentPath=C-evil')})
     argv = _popen_calls(spawned)[0][1]
     assert not argv[1].startswith('-')
 
@@ -196,10 +199,11 @@ def test_inject_without_a_body_path_is_bad_request(tmp_path):
 def test_inject_nonexistent_or_dotdot_cwd_is_refused_before_spawn(monkeypatch, spawned, tmp_path):
     monkeypatch.setattr(proc, 'spawn_terminal', lambda *a, **k: pytest.fail('spawned'))
     gone = str(tmp_path / 'gone')
-    r = gui_api.api_inject_launch({}, {'path': gone, 'enc': 'x', 'sid': 's',
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_inject_launch({}, {'path': gone, 'enc': 'x', 'sid': 's',
                                        'cfgdir': str(tmp_path)})
-    assert r['ok'] is False and 'not a directory' in r['error']
-    assert gui_api.api_inject_launch({}, {'path': '', 'enc': 'x', 'sid': 's'})['ok'] is False
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_inject_launch({}, {'path': '', 'enc': 'x', 'sid': 's'})
 
 
 def test_inject_bad_session_id_is_bad_request_before_any_work(tmp_path):

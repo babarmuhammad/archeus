@@ -648,6 +648,8 @@ def test_a_hand_off_to_pi_launches_pi_with_the_pointer(monkeypatch, tmp_path):
     sid = 'aaaa0000-0000-0000-0000-000000000000'
     make_jsonl(os.path.join(folder, sid + '.jsonl'), title='Fix the bug')
     monkeypatch.setattr(config, 'get_claude_exe', lambda: None)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', actual, enc, None)])
     spawned = []
     monkeypatch.setattr(proc, 'spawn_terminal',
                         lambda args, **k: (spawned.append((args, k)), (object(), ''))[1])

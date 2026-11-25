@@ -42,6 +42,8 @@ def world(monkeypatch, tmp_path):
     spawned = []
 
     monkeypatch.setattr(ci, 'CTX_FILE', str(ctx_file))
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(project), enc, None)])
     monkeypatch.setattr(config_mod, 'load_settings', lambda: dict(settings))
     monkeypatch.setattr(config_mod, 'get_claude_exe', lambda: EXE)
     monkeypatch.setattr(config_mod, 'account_env', lambda d: {})

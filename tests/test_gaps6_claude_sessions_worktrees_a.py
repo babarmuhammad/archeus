@@ -33,6 +33,10 @@ def git(monkeypatch):
     return calls, result
 
 
+def _listed(path):
+    return lambda p: [{'path': path, 'main': False}]
+
+
 @pytest.mark.parametrize('branch', ['', '-branch', '--help'])
 def test_invalid_branch_refuses_before_git(git, tmp_path, branch):
     calls, _ = git
@@ -64,6 +68,7 @@ def test_merge_none_empty_and_long_stdout(git, tmp_path):
 def test_dirty_refusal_has_no_removal_side_effect(git, monkeypatch, tmp_path):
     calls, _ = git
     monkeypatch.setattr(w, 'dirty', lambda p: (2, 9))
+    monkeypatch.setattr(w, 'list_worktrees', _listed(str(tmp_path / 'tree')))
     ok, message = w.remove(str(tmp_path / 'tree'))
     assert ok is False and '2 uncommitted' in message
     assert calls == []
@@ -95,6 +100,7 @@ def test_remove_force_flag_exactly_matches_explicit_choice(git, monkeypatch, tmp
     calls, _ = git
     path = str(tmp_path / 'tree')
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
+    monkeypatch.setattr(w, 'list_worktrees', _listed(path))
     assert w.remove(path, force=force)[0] is True
     expected = ['worktree', 'remove'] + (['--force'] if force else []) + [path]
     assert calls == [(expected, str(tmp_path), {'timeout': 30})]
@@ -104,6 +110,7 @@ def test_remove_none_reports_failure_empty_stdout_success(git, monkeypatch, tmp_
     calls, result = git
     monkeypatch.setattr(w, 'dirty', lambda p: (0, 0))
     path = str(tmp_path / 'tree')
+    monkeypatch.setattr(w, 'list_worktrees', _listed(path))
     result['out'] = None
     assert w.remove(path) == (False, 'git refused to remove that worktree')
     result['out'] = ''
