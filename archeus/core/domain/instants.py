@@ -6,10 +6,14 @@ it: `at`, the instant as written (the text a decision carries, offset kept), and
 `key`, the same instant in UTC (ms, Z). The router sorts and compares by `key`
 only, so readings in different zones order by instant. P11 parses a stored limit
 with `instant`. Naive values are UTC, never local time (T-106 r4), and nothing goes
-through timestamp() (OSError on Windows outside 1970-2038, T-106 r2).
+through timestamp() (OSError on Windows outside 1970-2038, T-106 r2). A stamp whose
+UTC instant is outside 1970 to 3000 is not a time (`instant` is None) on every platform.
 """
 
 from datetime import datetime, timezone
+
+_FIRST = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_LAST = datetime(3000, 12, 31, 23, 59, 59, 999999, tzinfo=timezone.utc)
 
 
 def _micro(iso):
@@ -32,10 +36,11 @@ def instant(iso):
         return None
     at = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
     try:
-        at.astimezone()  # the platform's local time: OSError outside its range (Windows)
-    except (OSError, OverflowError):
+        utc = at.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
         return None
-    return at
+    # the range Windows converts to local time (Q337, owner 403), explicit so every platform agrees
+    return at if _FIRST <= utc <= _LAST else None
 
 
 def _ms(at):

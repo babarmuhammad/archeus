@@ -76,7 +76,7 @@ class Walk:
     asked to walk is recorded, and an answer can be set per path."""
 
     def __init__(self, monkeypatch):
-        self.real, self.seen, self.side = inspection.inspect, [], {}
+        self.real, self.seen, self.side, self.extra = inspection.inspect, [], {}, []
 
         def fake(path):
             self.seen.append(path)
@@ -87,7 +87,7 @@ class Walk:
         monkeypatch.setattr(inspection, 'inspect', fake)
 
     def answer(self, path):
-        files = ['app/a.py', 'app/models.py']
+        files = ['app/a.py', 'app/models.py'] + self.extra
         payload = {'extractor_version': inspection.EXTRACTOR_VERSION, 'files': files,
                    'edges': [['app/a.py', 'app/models.py']], 'dependencies': [],
                    'truncated': False}
@@ -353,6 +353,9 @@ def test_a_corrupt_previous_payload_completes_nothing(rig):
     (first,) = rig.inspections(r.id)
     original = rig.corrupt(first.payload_sha256)
     rig.set_head(r, SHA_B)
+    # a new payload, not only a new HEAD: an identical one would be put again at the
+    # same address, and store.put repairs a corrupt blob it is given (73c58b3c)
+    rig.walk.extra = ['app/c.py']
     with pytest.raises(ValueError) as e:
         rig.worker.pass_once()
     assert 'corrupt' in str(e.value)

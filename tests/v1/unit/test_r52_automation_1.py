@@ -24,9 +24,6 @@ def test_an_objective_longer_than_the_mission_limit_is_refused_at_write():
         matcher.validate_template(template)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "automation/matcher.py render adds placeholder values to the objective with no cut, so a "
-    "rendered objective can exceed the Mission limit and fail the mission (owner question 126)"))
 def test_a_rendered_objective_fits_the_mission_limit():
     template = {'title': 'Nightly', 'objective': 'o' * 9_990 + ' {payload.x}'}
     rendered = matcher.render(template, 'mission.created', 1, ('mission', 'm1'),

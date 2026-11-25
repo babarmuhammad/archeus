@@ -13,6 +13,15 @@ KEY = 'h:' + HOME.lower()
 OLD_KEY = 'h:' + OLD.lower()
 
 
+def _stored(monkeypatch, decisions=(), accounts=()):
+    """The stored rows resources.homes reads: Accounts with rows.where, RouteDecisions with
+    rows.listed (f7d00a36), so a fake conn is never touched."""
+    monkeypatch.setattr(resources.rows, 'where',
+                        lambda conn, cls: list(accounts) if cls is entities.Account else [])
+    monkeypatch.setattr(resources.rows, 'listed',
+                        lambda conn, cls, **kw: list(decisions) if cls is entities.RouteDecision else [])
+
+
 @pytest.fixture
 def homes():
     return Homes([HOME], [('h', KEY, HOME), ('h', OLD_KEY, OLD)],
@@ -190,8 +199,7 @@ def test_builder_maps_all_historical_snapshots_without_home_probes(monkeypatch):
     snapshots = [SimpleNamespace(entity=SimpleNamespace(input_snapshot={'accounts': [
         {'harness': 'h', 'registered': False, 'ref': k, 'home_ref': h}]}))
         for k, h in ((KEY, HOME), (OLD_KEY, OLD))]
-    monkeypatch.setattr(resources.rows, 'where',
-                        lambda conn, cls: snapshots if cls is entities.RouteDecision else [])
+    _stored(monkeypatch, decisions=snapshots)
 
     def forbidden(_):
         pytest.fail('historical mapping probed a home')
@@ -206,8 +214,7 @@ def test_builder_maps_all_historical_snapshots_without_home_probes(monkeypatch):
 
 def test_builder_current_adapter_failure_is_soft_and_shorts_are_injected(monkeypatch):
     row = SimpleNamespace(entity=SimpleNamespace(home_ref=HOME))
-    monkeypatch.setattr(resources.rows, 'where',
-                        lambda conn, cls: [row] if cls is entities.Account else [])
+    _stored(monkeypatch, accounts=[row])
     probes = []
 
     class Broken:
@@ -223,8 +230,7 @@ def test_builder_keeps_first_nonempty_home_in_snapshot_order(monkeypatch, order)
     snapshots = [SimpleNamespace(entity=SimpleNamespace(input_snapshot={'accounts': [
         {'harness': 'h', 'registered': False, 'ref': KEY, 'home_ref': home}]}))
         for home in order]
-    monkeypatch.setattr(resources.rows, 'where',
-                        lambda conn, cls: snapshots if cls is entities.RouteDecision else [])
+    _stored(monkeypatch, decisions=snapshots)
     got = resources.homes(None, None, (), shorts=lambda _: None)
     assert got.keys[KEY] == public_account_id(KEY)
     assert queries._public_decision({'outcome': {'reason': 'stderr ' + HOME}}, got)[
@@ -234,7 +240,7 @@ def test_builder_keeps_first_nonempty_home_in_snapshot_order(monkeypatch, order)
 
 
 def test_builder_includes_current_registry_and_callers_without_probing_defaults(monkeypatch):
-    monkeypatch.setattr(resources.rows, 'where', lambda conn, cls: [])
+    _stored(monkeypatch)
 
     class Adapter:
         id = 'h'
@@ -256,8 +262,7 @@ def test_builder_includes_current_registry_and_callers_without_probing_defaults(
 def test_builder_scrubs_retired_registered_homes_without_probing_them(monkeypatch):
     row = SimpleNamespace(entity=SimpleNamespace(input_snapshot={'accounts': [
         {'registered': True, 'id': 'acc_registered', 'ref': OLD, 'home_ref': OLD}]}))
-    monkeypatch.setattr(resources.rows, 'where',
-                        lambda conn, cls: [row] if cls is entities.RouteDecision else [])
+    _stored(monkeypatch, decisions=[row])
 
     def forbidden(_):
         pytest.fail('historical registered home was probed')

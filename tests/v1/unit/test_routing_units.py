@@ -634,8 +634,8 @@ def test_T106r4_a_naive_reset_is_an_aware_instant_on_every_platform():
     """Platform-independent: no timestamp() on a naive value (OSError on Windows
     outside 1970-2038), and the value that leaves the router is aware."""
     now = datetime(2026, 9, 26, 10, tzinfo=timezone.utc)
-    assert instants.instant('9999-12-31T23:59:59').tzinfo is not None
-    assert instants.ahead('9999-12-31T23:59:59', now)['at'] == '9999-12-31T23:59:59.000Z'
+    assert instants.instant('3000-12-31T23:59:59').tzinfo is not None
+    assert instants.ahead('3000-12-31T23:59:59', now)['at'] == '3000-12-31T23:59:59.000Z'
     assert instants.ahead('1960-01-01T00:00:00', now) is None
 
 
