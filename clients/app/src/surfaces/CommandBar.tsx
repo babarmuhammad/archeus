@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { paths, api, type KnowledgeList, type MissionList, type ProjectList, type SearchResult, type Status } from '../api/generated.ts';
 import { store, useConn, useRead } from '../data/cache.ts';
 import { CoreError } from '../api/transport.ts';
-import { explain, newKey, retryable } from '../data/commands.ts';
+import { explain, newKey, once, retryable } from '../data/commands.ts';
 import { canCommand } from '../data/connection.ts';
 import { send } from '../data/core.ts';
 import { DESTINATIONS, href } from '../nav/destinations.ts';
@@ -24,6 +24,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
   const [active, setActive] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const tellKey = useRef<{ key: string; text: string } | null>(null); // the key a network failure left for this text
+  const tellBusy = useRef(false); // set before the first await: a second press while a send is pending is dropped
   const conn = useConn();
   const { can } = useMe();
   useEffect(() => {
@@ -161,7 +162,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
         ))}
       </ul>
       {needle ? (
-        <button type="button" className="btn primary" disabled={!live} title={live ? undefined : 'Not connected'} onClick={() => void tell()}>
+        <button type="button" className="btn primary" disabled={!live} title={live ? undefined : 'Not connected'} onClick={() => void once(tellBusy, tell)}>
           Tell Archeus: “{q}”
         </button>
       ) : null}
