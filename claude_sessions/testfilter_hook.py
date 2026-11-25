@@ -55,9 +55,10 @@ def main():
     if hash_ and (body.count('"') % 2 or body.count("'") % 2):
         return 0                                      # ' #' sits inside a quote, not a comment
     new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{hash_}{comment}  # {MARKER}'
+    # Only the rewrite, no permissionDecision: a rewrite is not consent, and
+    # `go test -exec <prog>` runs <prog>. The normal rules decide (T-9021.F1).
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
-        "permissionDecision": "allow",
         "updatedInput": {"command": new_cmd}}}))
     return 0
 

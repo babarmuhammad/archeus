@@ -148,13 +148,12 @@ class _FileTime:
 
 @pytest.mark.parametrize('url', [
     'https://github.com/o/r.git',
-    'http://h/r',
     'ssh://git@h/r',
-    'git://h/r',
     'git@h:o/r.git',
 ])
 def test_plain_remotes_in_the_allowlist_pass(url):
-    """Lines 134 and 150-151: each allowed scheme or scp form passes."""
+    """Lines 134 and 150-151: each allowed scheme or scp form passes (T-9021.F8:
+    http:// and git:// are no longer in the allowlist)."""
     assert proc.remote_url_ok(url)
 
 

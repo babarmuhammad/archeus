@@ -75,9 +75,18 @@ def test_output_json_envelope(monkeypatch, capsys):
     assert out.count('\n') == 1
     assert json.loads(out) == {'hookSpecificOutput': {
         'hookEventName': 'PreToolUse',
-        'permissionDecision': 'allow',
         'updatedInput': {'command': _expected('pytest -q')},
     }}
+
+
+def test_rewrite_never_answers_the_permission_question(monkeypatch, capsys):
+    """T-9021.F1: a rewrite is not consent. `go test -exec <prog>` runs <prog>,
+    so the hook may rewrite the command but must leave allow/ask to the normal
+    rules: no permissionDecision in the output at all."""
+    out = _run(monkeypatch, capsys, 'go test -exec /tmp/x ./...')
+    hook = json.loads(out)['hookSpecificOutput']
+    assert 'permissionDecision' not in hook
+    assert hook['updatedInput']['command'] == _expected('go test -exec /tmp/x ./...')
 
 
 @pytest.mark.parametrize('raw', [

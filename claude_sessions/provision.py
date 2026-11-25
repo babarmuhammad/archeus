@@ -81,13 +81,27 @@ def _marketplaces_of(cfgdir):
     return {m['name']: m for m in plugins.known_marketplaces(cfgdir)}
 
 
+def _contained(path, root):
+    """True only for a real entry under `root`. A symlink, or anything whose
+    realpath leaves `root`, is refused: its bytes would be fanned out to every
+    account (T-9019.F4)."""
+    if os.path.islink(path):
+        return False
+    try:
+        real, base = os.path.realpath(path), os.path.realpath(root)
+        return real != base and os.path.commonpath([real, base]) == base
+    except ValueError:  # different drives on Windows
+        return False
+
+
 def _agents_of(cfgdir):
     from . import agents
     d = agents.user_agents_dir(cfgdir)
     if not os.path.isdir(d):
         return {}
     return {fn: os.path.join(d, fn) for fn in sorted(os.listdir(d))
-            if fn.endswith('.md') and os.path.isfile(os.path.join(d, fn))}
+            if fn.endswith('.md') and os.path.isfile(os.path.join(d, fn))
+            and _contained(os.path.join(d, fn), d)}
 
 
 def _skills_of(cfgdir):
@@ -99,7 +113,8 @@ def _skills_of(cfgdir):
     """
     from . import skills
     d = skills.personal_dir(cfgdir)
-    return {os.path.basename(sd): sd for _n, _desc, sd in skills.list_skills(d)}
+    return {os.path.basename(sd): sd for _n, _desc, sd in skills.list_skills(d)
+            if _contained(sd, d)}
 
 
 def _md_text(path, encoding):
@@ -159,7 +174,7 @@ def diff():
         missing = {
             'marketplaces': sorted(set(union['marketplaces']) - set(a['marketplaces'])),
             'plugins': sorted(union['plugins'] - a['plugins']),
-            'hooks': sorted('%s %s' % (e, ' '.join(k)[:40])
+            'hooks': sorted('%s %s' % (e, ' '.join(k))
                             for e, k in set(union['hooks']) - set(a['hooks'])),
             'agents': sorted(set(union['agents']) - set(a['agents'])),
             'skills': sorted(set(union['skills']) - set(a['skills'])),
@@ -211,9 +226,11 @@ def report(d=None):
             continue
         out.append('  %s — %d to add' % (r['name'], r['todo']))
         m = r['missing']
-        for kind in ('marketplaces', 'plugins', 'agents', 'skills', 'hooks'):
+        for kind in ('marketplaces', 'plugins', 'agents', 'skills'):
             if m[kind]:
                 out.append('      %-13s %s' % (kind + ':', ', '.join(m[kind])[:90]))
+        for hook in m['hooks']:  # whole command text: --yes applies these right after
+            out.append('      %-13s %s' % ('hooks:', hook))
         if m['statusline']:
             out.append('      statusline:   install')
         if m['claude_md']:
