@@ -308,7 +308,15 @@ def _pid_reused(data):
     from . import proc
     ctime = data.get('ctime')
     if ctime is None:
-        return bool(data.get('claim')) and time.time() - _started_at(data) > 86400
+        if not data.get('claim'):
+            return False
+        try:
+            raw = float(data.get('started') or 0)
+        except (TypeError, ValueError, OverflowError):
+            raw = 0.0
+        if math.isfinite(raw) and raw > time.time():
+            return False    # a start past the clock is a clock step back, not an old claim (13e0bf87)
+        return time.time() - _started_at(data) > 86400
     now = proc.process_create_time(data.get('pid'))
     return now is not None and now != ctime
 

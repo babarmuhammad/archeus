@@ -20,10 +20,6 @@ BIDI = chr(0x202E)
 MODEL = 'repository.model_added'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'defect: automation/matcher.py:172-177 render sub() scrubs only substituted values; '
-    'validate_template (matcher.py:113-138) keeps literal control and bidi characters, so '
-    'they reach the mission title and objective'))
 def test_F7_literal_template_control_characters_do_not_reach_the_mission():
     t = M.validate_template({'title': 'Nightly' + ESC + '[2J', 'objective': 'Check' + BIDI + 'done'})
     out = M.render(t, MODEL, 1, ('repository', 'r1'), {})

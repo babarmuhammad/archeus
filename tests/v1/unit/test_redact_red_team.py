@@ -67,14 +67,17 @@ def test_pem_marker_variants(marker):
     gone(redact(marker + '\n' + S))
 
 
-@pytest.mark.xfail(strict=True, reason='deliberate obfuscation: no regex sees a zero-width '
-                   'character, a Unicode hyphen or a spelled-out escape (an agent that wants a key '
-                   'out can also base64 it)')
+XFAIL_OBFUSCATION = pytest.mark.xfail(strict=True, reason='deliberate obfuscation: no regex sees '
+                                      'a zero-width character or a spelled-out escape (an agent '
+                                      'that wants a key out can also base64 it)')
+
+
 @pytest.mark.parametrize('marker', [
-    '-----BEGIN​ PRIVATE KEY-----',
-    '-----BEGIN PRIVATE​ KEY-----',
-    '‐' * 5 + 'BEGIN PRIVATE KEY' + '‐' * 5,
-    BS + 'u002d' * 5 + 'BEGIN PRIVATE KEY-----',
+    pytest.param('-----BEGIN​ PRIVATE KEY-----', marks=XFAIL_OBFUSCATION, id='zwsp-1'),
+    pytest.param('-----BEGIN PRIVATE​ KEY-----', marks=XFAIL_OBFUSCATION, id='zwsp-2'),
+    '‐' * 5 + 'BEGIN PRIVATE KEY' + '‐' * 5,      # redact folds Unicode hyphens now
+    pytest.param(BS + 'u002d' * 5 + 'BEGIN PRIVATE KEY-----', marks=XFAIL_OBFUSCATION,
+                 id='escaped-u002d'),
 ], ids=['zwsp-1', 'zwsp-2', 'unicode-hyphen', 'escaped-u002d'])
 def test_pem_marker_obfuscation_unfixable_by_regex(marker):
     gone(redact(marker + '\n' + S))

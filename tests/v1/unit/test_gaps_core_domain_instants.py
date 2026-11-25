@@ -336,11 +336,11 @@ def test_the_calendar_edges_are_read_without_the_platform():
     assert instants.ahead('1960-01-01T00:00:00', EPOCH) is None           # judged at the epoch
     assert instants.ahead('1970-01-01T00:00:00.001', EPOCH) == {
         'at': '1970-01-01T00:00:00.001Z', 'key': '1970-01-01T00:00:00.001Z'}    # 1 ms after it
-    assert instants.instant('1960-01-01T00:00:00') == datetime(1960, 1, 1, tzinfo=UTC)
-    assert instants.ahead('0001-01-01T00:00:01', MIN) == {
-        'at': '0001-01-01T00:00:01.000Z', 'key': '0001-01-01T00:00:01.000Z'}
-    assert instants.ahead('9999-12-31T23:59:59.999999', NOW) == {
-        'at': '9999-12-31T23:59:59.999Z', 'key': '9999-12-31T23:59:59.999Z'}
+    assert instants.instant('1960-01-01T00:00:00') is None     # outside 1970-3000 UTC (owner 403)
+    assert instants.ahead('0001-01-01T00:00:01', MIN) is None
+    assert instants.ahead('9999-12-31T23:59:59.999999', NOW) is None
+    assert instants.ahead('3000-12-31T23:59:59.999999', NOW) == {
+        'at': '3000-12-31T23:59:59.999Z', 'key': '3000-12-31T23:59:59.999Z'}   # the last ms in range
 
 
 def test_a_naive_reset_is_utc_itself_and_not_the_machines_zone():
