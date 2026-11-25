@@ -2,6 +2,8 @@
 new message does not reuse the key of an earlier failed one, and the command
 bar echoes its text cleaned."""
 
+import pytest
+
 from archeus.cli.tui import app as A, client as C
 from archeus.cli.tui.view import Style
 from claude_sessions import render
@@ -96,3 +98,41 @@ def test_the_command_bar_echoes_its_text_cleaned():
     app.mode = {'kind': 'picker', 'q': 'a\x9d0;owned\x9cb', 'hits': [], 'i': 0}
     shown = '\n'.join(render.strip_ansi(x) for x in app.overlay([], 80, 20))
     assert '\x9d' not in shown and '\x9c' not in shown
+
+
+class RowsCore(FakeCore):
+    refuse = None
+
+    def get(self, path):
+        if self.refuse is not None:
+            raise self.refuse
+        if path == '/v1/missions':
+            return {'rows': [1]}, 1
+        return super().get(path)
+
+
+@pytest.mark.parametrize('sig', ['unauthorized', 'self_revoked'])
+def test_a_signed_out_or_revoked_client_drops_the_rows_on_screen(sig):
+    app = app_on(RowsCore())
+    assert app.read('/v1/missions')['data'] == {'rows': [1]}
+    app.signal(sig)
+    assert app.read('/v1/missions')['data'] is None
+
+
+def test_a_401_on_a_re_read_drops_the_rows_on_screen():
+    core = RowsCore()
+    app = app_on(core)
+    app.read('/v1/missions')
+    core.refuse = C.CoreError(401, 'unauthorized')
+    app.invalidate(lambda p: True)
+    assert app.read('/v1/missions')['data'] is None
+
+
+def test_a_network_failure_keeps_the_rows_on_screen_as_stale():
+    core = RowsCore()
+    app = app_on(core)
+    app.read('/v1/missions')
+    core.refuse = C.CoreError(0, 'network')
+    app.invalidate(lambda p: True)
+    e = app.read('/v1/missions')
+    assert e['data'] == {'rows': [1]} and e['error'].code == 'network'
