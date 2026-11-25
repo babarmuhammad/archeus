@@ -85,6 +85,14 @@ def columns(conn, name):
     return tuple(r[1] for r in conn.execute('PRAGMA table_info(%s)' % name))
 
 
+def _indexed(entity):
+    """Index columns that repeat part of a field's value, not fields of their own."""
+    if isinstance(entity, entities.RouteDecision):
+        src = entity.source
+        return {'source_kind': src.kind if src else None, 'source_id': src.id if src else None}
+    return {}
+
+
 def encode(entity, cols):
     """(promoted {column: value}, body JSON) for an entity."""
     data = entity.to_dict()
@@ -93,6 +101,7 @@ def encode(entity, cols):
         raise ValueError('%s fields collide with row metadata: %s'
                          % (type(entity).__name__, sorted(clash)))
     promoted = {c: data.pop(c) for c in cols if c in data}
+    promoted.update((c, v) for c, v in _indexed(entity).items() if c in cols)
     return promoted, json.dumps(data, sort_keys=True, allow_nan=False)
 
 

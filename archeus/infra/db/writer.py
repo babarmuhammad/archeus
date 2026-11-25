@@ -140,6 +140,12 @@ def _commit(conn):
     conn.execute('COMMIT')
 
 
+def set_route_source(conn, route_decision_id, kind, source_id):
+    """The index columns of one route decision, for the 0019 backfill. The body is untouched."""
+    conn.execute('UPDATE route_decisions SET source_kind = ?, source_id = ? WHERE id = ?',
+                 (kind, source_id, route_decision_id))
+
+
 class Tx:
     """One command's transaction. Made only by the writer thread.
 

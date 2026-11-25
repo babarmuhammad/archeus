@@ -25,7 +25,6 @@ class _Tx:
         return []
 
 
-@pytest.mark.xfail(strict=True, reason='F6: _why reads every RouteDecision (where with no filter)')
 def test_F6_why_reads_route_decisions_through_a_filter():
     tx = _Tx()
     C._why(tx, {'kind': 'task', 'id': 'task_t3'})
