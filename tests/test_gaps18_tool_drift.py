@@ -165,7 +165,7 @@ def test_init_timeout_returns_none(mod, monkeypatch):
             pass
 
     killed = []
-    fake_proc = SimpleNamespace(stdin=FakeStdin(), stdout=[])
+    fake_proc = SimpleNamespace(stdin=FakeStdin(), stdout=[], stderr=[])
     monkeypatch.setattr(mod, 'queue', SimpleNamespace(Queue=EmptyQueue, Empty=queue.Empty))
     monkeypatch.setattr(mod.subprocess, 'Popen', lambda *a, **kw: fake_proc)
     monkeypatch.setattr(mod.proc, 'kill_tree', lambda p: killed.append(p))

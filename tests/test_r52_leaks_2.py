@@ -10,6 +10,7 @@ tools/check_wheel.py:34 (inside an embedded child-process script that exits).
 
 import importlib.util
 import os
+import shutil
 import socket
 import subprocess
 import time
@@ -201,6 +202,7 @@ def www(tmp_path, monkeypatch):
     (tmp_path / '.next').mkdir()
     monkeypatch.setattr(audit, 'WWW', str(tmp_path))
     monkeypatch.setattr(subprocess, 'Popen', _Proc)
+    monkeypatch.setattr(shutil, 'which', lambda name: '/usr/bin/' + name)
     monkeypatch.setattr(socket, 'socket', _Sock)
     monkeypatch.setattr(time, 'sleep', lambda s: None)
     return audit

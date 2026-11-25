@@ -27,6 +27,7 @@ Requires playwright + chromium (the same ones tools/smoke_gui.py uses):
 
 import http.server
 import os
+import shutil
 import socketserver
 import sys
 import threading
@@ -230,9 +231,12 @@ def _serve_www():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
-    proc = subprocess.Popen(['npx', 'next', 'start', '-p', str(port)], cwd=WWW,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            shell=os.name == 'nt')
+    npx = shutil.which('npx')
+    if not npx:
+        print('npx is not on PATH')
+        return None, ''
+    proc = subprocess.Popen([npx, 'next', 'start', '-p', str(port)], cwd=WWW,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = 'http://127.0.0.1:%d' % port
     for _ in range(120):
         try:
