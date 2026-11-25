@@ -48,6 +48,8 @@ _IDLE_TIMEOUT = 300        # after the commit point: upstream silent this long e
 _CHUNK = 65536
 # a key refused or a quota spent says nothing about the model, so it is never learned
 _NOT_A_MODEL_VERDICT = (401, 403, 429)
+# the account itself refused (forbidden, quota): no other candidate is sent with this key
+_ACCOUNT_REFUSED = (403, 429)
 # an account that refused us is skipped by routing for this long; a 429 names its own window
 _COOL_REFUSED = 60
 _COOL_CAP = 900
@@ -380,6 +382,8 @@ class _Handler(BaseHTTPRequestHandler):
                 'type': 'api_error',
                 'message': 'archeus failover: upstream unreachable: %s' % redact(str(e))}})
             return
+        if resp.status in _ACCOUNT_REFUSED:
+            _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
         self._relay(resp, conn, {})
 
     def _learn(self, model, ok, detail):
@@ -469,7 +473,7 @@ class _Handler(BaseHTTPRequestHandler):
                 continue
             if resp.status in _NOT_A_MODEL_VERDICT:
                 _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
-            if resp.status >= 400 and not last:
+            if resp.status >= 400 and not last and resp.status not in _ACCOUNT_REFUSED:
                 detail = b''
                 try:
                     detail = resp.read(4096)     # error bodies are small JSON, never SSE

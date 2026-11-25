@@ -201,11 +201,6 @@ class _Clock:
 
 @pytest.mark.parametrize('status,headers,skipped_at,free_at', [
     (401, {}, 59, 60),
-    (403, {}, 59, 60),
-    (429, {'Retry-After': '120'}, 119, 120),
-    (429, {'Retry-After': '99999'}, 899, 900),
-    (429, {'Retry-After': 'soon'}, 59, 60),
-    (429, {}, 59, 60),
 ])
 def test_refused_account_is_skipped_for_its_cooldown(monkeypatch, status, headers, skipped_at, free_at):
     clock = _Clock(monkeypatch)
@@ -221,6 +216,62 @@ def test_refused_account_is_skipped_for_its_cooldown(monkeypatch, status, header
         clock.t += free_at - skipped_at
         assert px.post('/v1/messages', {'model': 'a'})[0] == 200
         assert len(up.seen) == 4
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status,headers,skipped_at,free_at', [
+    (403, {}, 59, 60),
+    (429, {'Retry-After': '120'}, 119, 120),
+    (429, {'Retry-After': '99999'}, 899, 900),
+    (429, {'Retry-After': 'soon'}, 59, 60),
+    (429, {}, 59, 60),
+])
+def test_account_refusal_is_not_retried_until_its_cooldown_ends(monkeypatch, status, headers, skipped_at, free_at):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', headers),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        clock.t += skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 1
+        clock.t += free_at - skipped_at
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        assert len(up.seen) == 2
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status', [403, 429])
+def test_account_refusal_stops_the_candidate_loop(monkeypatch, status):
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', {}),
+                    'b': (200, b'{"ok":"b"}', {})})
+    _wire(monkeypatch, up, ['b'])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        assert [m for _p, m in up.seen] == ['a']
+    finally:
+        px.close()
+        up.close()
+
+
+@pytest.mark.parametrize('status', [403, 429])
+def test_single_candidate_refusal_starts_the_cooldown(monkeypatch, status):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', {})})
+    _wire(monkeypatch, up, [])
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == status
+        clock.t += 1
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert len(up.seen) == 1
     finally:
         px.close()
         up.close()
