@@ -269,6 +269,23 @@ def test_single_candidate_is_plain_passthrough(monkeypatch):
         up.close()
 
 
+def test_single_candidate_request_waits_out_a_cooldown(monkeypatch):
+    clock = _Clock(monkeypatch)
+    up = _Upstream({'a': (200, b'{"ok":"a"}', {})})
+    _wire(monkeypatch, up, [])
+    failover._cooling['p1'] = clock.t + 60
+    px = _Proxy()
+    try:
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 502
+        assert up.seen == []
+        clock.t += 60
+        assert px.post('/v1/messages', {'model': 'a'})[0] == 200
+        assert len(up.seen) == 1
+    finally:
+        px.close()
+        up.close()
+
+
 def test_body_without_model_skips_failover(monkeypatch):
     up = _Upstream({None: (200, b'{"ok":1}', {})})
     _wire(monkeypatch, up, ['b', 'c'])

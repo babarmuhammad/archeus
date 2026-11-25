@@ -437,15 +437,15 @@ class _Handler(BaseHTTPRequestHandler):
             return
 
         cands = candidates(parsed['model'], prof)
-        if len(cands) <= 1:
-            self._passthrough(body)
-            return
         if _cooling.get(_SERVING, 0) > time.monotonic():
             self._note('-', 0, 'ACCOUNT COOLING DOWN after a refusal')
             self._json(502, {'type': 'error', 'error': {
                 'type': 'failover_exhausted',
                 'message': 'archeus failover: the account is cooling down after a refusal',
                 'attempts': [{'model': m, 'error': 'skipped: account cooling down'} for m in cands]}})
+            return
+        if len(cands) <= 1:
+            self._passthrough(body)
             return
 
         t0 = time.monotonic()
