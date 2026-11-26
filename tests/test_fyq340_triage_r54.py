@@ -6,6 +6,8 @@ FileNotFoundError for an entry the workload removed; nothing runs outside tmp_pa
 
 import os
 import sys
+from types import SimpleNamespace
+
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -56,3 +58,26 @@ def test_a_queued_directory_removed_before_its_turn_is_skipped(tmp_path, monkeyp
         return real(p, *a, **kw)
     monkeypatch.setattr(os, 'lstat', lstat)
     assert iso._tree_bytes([str(root)]) == 300
+
+
+# ── T-9050 row 6: a refused listener connection is drained before it is closed ──
+
+class _FakeConn:
+    def getsockname(self):
+        return ('127.0.0.1', 1)
+
+    def getpeername(self):
+        return ('127.0.0.1', 2)
+
+
+def test_a_refused_listener_connection_is_drained_before_close(monkeypatch):
+    from archeus.node import broker_listener as BL
+    order = []
+    monkeypatch.setattr(BL.wire, '_drain', lambda sock: order.append('drain'))
+    monkeypatch.setattr(BL, '_close', lambda sock: order.append('close'))
+    backend = SimpleNamespace(attest=lambda ctx: 'evidence', release=lambda ctx, ev: None)
+    listener = BL._Listener(None, 0, backend, None, None)
+    listener._admit = lambda ctx, evidence: (None, 'origin_user')
+    listener._refused = lambda why: order.append('refused')
+    listener.handle(_FakeConn())
+    assert order == ['refused', 'drain', 'close']
