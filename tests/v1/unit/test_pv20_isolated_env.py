@@ -275,7 +275,10 @@ def test_an_ordinary_launch_environment_is_unchanged(world, monkeypatch):
     spec = _spec(world, isolation=None, env={'GIT_ASKPASS': '', 'SSH_AUTH_SOCK': None,
                                              'EXTRA': 'kept'})
     base.spawn(spec, ['claude'])
-    want = dict(os.environ, GIT_ASKPASS='', EXTRA='kept', ARCHEUS_EXECUTION_ID=spec.execution_id,
+    # Core's own PYTEST_ and ARCHEUS_ names are not inherited (a22d7651); the two
+    # ARCHEUS_ names the spawn sets itself come back on top of that
+    want = {k: v for k, v in os.environ.items() if not k.startswith(base.CORE_ENV_PREFIXES)}
+    want.update(GIT_ASKPASS='', EXTRA='kept', ARCHEUS_EXECUTION_ID=spec.execution_id,
                 ARCHEUS_HOME=base.archeus_home())
     want.pop('SSH_AUTH_SOCK')
     assert seen == want
