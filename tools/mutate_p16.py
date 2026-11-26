@@ -188,6 +188,8 @@ def run(selected=()):
     with mutate_p11.tree_lock():
         chosen = mutate_p11.pick(MUTATIONS, selected)
         code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
+        if code is None:
+            raise SystemExit('the guarding tests timed out on the unmutated tree; fix or speed them up first')
         if code != 0:
             raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
                              % out)
