@@ -757,9 +757,10 @@ def hidden_projects(s=None):
 
 
 def set_project_hidden(enc, hidden=True):
-    s = load_settings()
-    s.setdefault('project_defaults', {}).setdefault(enc, {})['hidden'] = bool(hidden)
-    return save_settings(s)
+    with SETTINGS_EDIT:
+        s = load_settings()
+        s.setdefault('project_defaults', {}).setdefault(enc, {})['hidden'] = bool(hidden)
+        return save_settings(s)
 
 
 def perm_note(perm, model='', routed=''):
