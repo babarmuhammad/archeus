@@ -394,7 +394,10 @@ def _stage_pinned(source_root, destination, pins, verify_tree):
     verify_tree(source_root, pins=pins)
     destination = os.path.abspath(destination)
     _ancestors(os.path.dirname(destination))
-    os.mkdir(destination)
+    try:
+        os.mkdir(destination)
+    except FileExistsError as err:
+        raise StageError('destination exists: %s' % destination) from err
     for rel, digest in sorted(pins.items()):
         src = os.path.join(source_root, *rel.split('/'))
         dst = os.path.join(destination, *rel.split('/'))

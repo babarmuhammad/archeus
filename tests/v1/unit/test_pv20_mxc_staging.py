@@ -34,7 +34,7 @@ def test_offline_copy_verified_and_fresh_only(sdk, tmp_path):
     assert staging.stage_mxc(root, dest, pins=pins) == str(dest)
     assert staging.verify_mxc(dest, pins=pins) == str(dest / staging.MXC_EXE)
     assert os.stat(root / staging.MXC_EXE).st_ino != os.stat(dest / staging.MXC_EXE).st_ino
-    with pytest.raises(FileExistsError):
+    with pytest.raises(staging.StageError, match='destination exists'):
         staging.stage_mxc(root, dest, pins=pins)
 
 

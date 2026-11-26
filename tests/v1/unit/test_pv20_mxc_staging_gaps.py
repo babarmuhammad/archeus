@@ -234,7 +234,7 @@ def test_a_failed_copy_is_left_for_inspection_and_never_replaced(sdk, tmp_path, 
     assert not (dest / 'package.json').exists()          # exactly what got that far
     with pytest.raises(staging.StageError, match='differ from reviewed hashes'):
         staging.verify_mxc(dest, pins=pins)               # cannot publish
-    with pytest.raises(FileExistsError):                  # nothing was cleaned up
+    with pytest.raises(staging.StageError, match='destination exists'):   # nothing was cleaned up
         staging.stage_mxc(root, dest, pins=pins)
     with pytest.raises(FileExistsError):                  # and no name is replaced
         staging._write(dest / 'bin' / 'x64' / 'runtime.dll', [b'replaced'])

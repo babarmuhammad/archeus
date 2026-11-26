@@ -130,6 +130,6 @@ def test_stage_agent_refuses_a_destination_that_is_a_file_and_leaves_it(tmp_path
     (source / 'claude.exe').write_bytes(exe)
     destination = tmp_path / 'taken'
     destination.write_bytes(b'keep')
-    with pytest.raises(FileExistsError):
+    with pytest.raises(st.StageError, match='destination exists'):
         st.stage_agent(str(source), str(destination), pins={'claude.exe': _sha(exe)})
     assert destination.read_bytes() == b'keep'

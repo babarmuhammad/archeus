@@ -159,3 +159,13 @@ def test_removing_an_isolation_record_removes_its_lock_file(tmp_path, monkeypatc
     I.Isolation._remove_record(SimpleNamespace(boundary=None), 'e1', 'g1')
     assert not rec.exists()
     assert not (tmp_path / 'e1.json.lock').exists()
+
+
+# ── T-9052 row 3: a pinned stage whose destination exists is a StageError ──
+
+def test_a_pinned_stage_onto_an_existing_destination_raises_stage_error(tmp_path):
+    from archeus.node import staging as S
+    dest = tmp_path / 'sdk'
+    dest.mkdir()
+    with pytest.raises(S.StageError, match='exists'):
+        S._stage_pinned(str(tmp_path), str(dest), {}, lambda root, pins=None: None)
