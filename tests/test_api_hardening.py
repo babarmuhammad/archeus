@@ -101,7 +101,7 @@ def test_the_hardcoded_routes_answer_json_when_they_fail(server, monkeypatch):
                         lambda: (_ for _ in ()).throw(RuntimeError('boom')))
     code, d = _req(server + '/api/state')
     assert code == 500
-    assert d.get('error') == 'boom', d
+    assert d.get('error') == 'internal error (see archeus log)', d      # fyq320: no exception text on the wire
 
 
 def test_launch_reports_a_bad_path_as_400(server):

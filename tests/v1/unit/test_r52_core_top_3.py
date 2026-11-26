@@ -221,9 +221,6 @@ def test_a_working_directory_that_cannot_be_made_fails_the_call_before_spawning(
     assert db.writer.ends[-1]['spawned'] is False
 
 
-@pytest.mark.xfail(strict=True, reason="archeus/core/calls.py:OwnCalls.run, a caller's own "
-                   'check that raises escapes run() and leaves the route decision open, '
-                   'although an adapter error is recorded as a failed call')
 def test_a_caller_check_that_raises_still_ends_the_call(world):
     def check(parsed):
         raise RuntimeError('a bug in the check')
