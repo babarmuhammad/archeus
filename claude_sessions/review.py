@@ -52,10 +52,10 @@ def get_diff(project_path, staged=False, base=None):
         return _diff(project_path, ['diff', f'{base}...HEAD'])
     if staged:
         return _diff(project_path, ['diff', '--staged'])
-    d = _diff(project_path, ['diff', 'HEAD'])
-    if d and d.strip():
-        return d
-    return _diff(project_path, ['diff'])    # no commits yet (or no HEAD diff) → all changes
+    from . import proc
+    if proc.git(['rev-parse', '--verify', 'HEAD'], project_path) is None:
+        return _diff(project_path, ['diff'])    # no commits yet → all changes
+    return _diff(project_path, ['diff', 'HEAD'])
 
 
 # ── guidance (CLAUDE.md rules + learned lessons) ─────────────

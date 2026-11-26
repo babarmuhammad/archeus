@@ -1092,6 +1092,8 @@ MAX_DRAIN = 8 * 1024 * 1024
 #: ThreadingHTTPServer starts one thread per connection with no ceiling. The
 #: SPA opens a handful; anything past this is a client that has gone wrong.
 MAX_CONNECTIONS = 32
+#: Connections waiting up to 5 s for a slot; past this they are dropped at once.
+MAX_WAITERS = 64
 
 
 #: How to close the window, registered by whichever shell owns it and read by
@@ -1111,6 +1113,7 @@ class _Server(ThreadingHTTPServer):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._waiters = threading.BoundedSemaphore(MAX_WAITERS)
 
     def server_close(self):
         # The two background loops outlive the server otherwise: closing the
@@ -1135,12 +1138,18 @@ class _Server(ThreadingHTTPServer):
         # connection to a waiter thread that keeps the old 5 s queue.
         if self._slots.acquire(blocking=False):
             self._start_request(request, client_address)
-        else:
+        elif self._waiters.acquire(blocking=False):
             threading.Thread(target=self._queue_request,
                              args=(request, client_address), daemon=True).start()
+        else:
+            self.shutdown_request(request)      # past the waiter queue a connection is dropped, not given a thread
 
     def _queue_request(self, request, client_address):
-        if not self._slots.acquire(timeout=5):
+        try:
+            got = self._slots.acquire(timeout=5)
+        finally:
+            self._waiters.release()
+        if not got:
             self.shutdown_request(request)
             return
         self._start_request(request, client_address)

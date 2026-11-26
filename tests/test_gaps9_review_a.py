@@ -42,6 +42,9 @@ import claude_sessions.proc as proc
 import claude_sessions.review as review
 
 
+HEAD_CHECK = ['rev-parse', '--verify', 'HEAD']
+
+
 class GitRecorder:
     def __init__(self, reply):
         self.reply = reply
@@ -78,25 +81,25 @@ def test_get_diff_staged_runs_only_diff_staged(monkeypatch, tmp_path):
     assert rec.calls == [['diff', '--staged']]
 
 
-def test_get_diff_default_falls_back_to_plain_diff_only_when_head_empty(monkeypatch, tmp_path):
+def test_get_diff_default_uses_plain_diff_only_when_there_is_no_head(monkeypatch, tmp_path):
     def reply(args):
-        return '   \n' if args == ['diff', 'HEAD'] else 'plain diff'
+        return None if args[0] == 'rev-parse' else 'plain diff'
 
     rec = _install_git(monkeypatch, reply)
     assert review.get_diff(str(tmp_path)) == 'plain diff'
-    assert rec.calls == [['diff', 'HEAD'], ['diff']]
+    assert rec.calls == [HEAD_CHECK, ['diff']]
 
 
 def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, '+changed line')
     assert review.get_diff(str(tmp_path)) == '+changed line'
-    assert rec.calls == [['diff', 'HEAD']]
+    assert rec.calls == [HEAD_CHECK, ['diff', 'HEAD']]
 
 
 def test_get_diff_reports_failed_git_as_none_not_empty_text(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, None)
     assert review.get_diff(str(tmp_path)) is None
-    assert rec.calls == [['diff', 'HEAD'], ['diff']]
+    assert rec.calls == [HEAD_CHECK, ['diff']]
     assert review.get_diff(str(tmp_path), base='main') is None
     assert review.get_diff(str(tmp_path), staged=True) is None
 
@@ -165,5 +168,5 @@ def test_gather_guidance_survives_load_memory_failure(monkeypatch, tmp_path):
 def test_get_diff_empty_base_is_treated_as_no_base(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, '')
     review.get_diff(str(tmp_path), base='')
-    assert rec.calls == [['diff', 'HEAD'], ['diff']]
+    assert rec.calls == [HEAD_CHECK, ['diff', 'HEAD']]
     assert not any('...HEAD' in a for call in rec.calls for a in call)
