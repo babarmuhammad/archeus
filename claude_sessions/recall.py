@@ -11,6 +11,7 @@ UserPromptSubmit hook where latency matters.
 import os
 import re
 import json
+import uuid
 
 from . import memory
 from archeus.core.redact import redact
@@ -395,9 +396,10 @@ def fold_hits(project_path, proj_folder, mem):
     if not p or not os.path.isfile(p):
         return False
     # renamed away before it is read: a hit another session appends from now on goes to a
-    # fresh sidecar and is not deleted with this fold. ponytail: a fold that dies between
-    # the rename and the remove leaves `.fold` behind, which the next fold overwrites
-    folding = p + '.fold'
+    # fresh sidecar and is not deleted with this fold. A unique name per fold, so two folds
+    # that overlap never overwrite each other's renamed file. ponytail: a fold that dies
+    # between the rename and the remove leaves its `.fold.*` file behind, never collected
+    folding = '%s.fold.%s' % (p, uuid.uuid4().hex)
     try:
         os.replace(p, folding)
     except OSError:

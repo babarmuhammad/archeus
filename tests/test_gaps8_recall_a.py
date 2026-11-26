@@ -46,7 +46,7 @@ def test_fold_keeps_an_unreadable_sidecar_and_the_graph(sidecar, monkeypatch):
     real_open = builtins.open
 
     def unreadable(path, *args, **kwargs):
-        if os.fspath(path) == sidecar + '.fold':      # the fold reads the renamed sidecar
+        if os.fspath(path).startswith(sidecar + '.fold'):      # the fold reads the renamed sidecar
             raise OSError('unreadable')
         return real_open(path, *args, **kwargs)
 
@@ -63,6 +63,29 @@ def test_fold_without_a_sidecar_changes_nothing(sidecar):
     assert recall.fold_hits('', '', mem) is False
     assert mem == before
     assert not os.path.exists(sidecar)
+
+
+def test_two_folds_do_not_overwrite_each_others_renamed_sidecar(sidecar, monkeypatch):
+    """A second fold that starts while the first holds its renamed sidecar must not
+    replace that file: each fold reads only the hits it renamed away."""
+    recall._log_hits('', '', ['Parser'])
+    real_replace = os.replace
+    nested = []
+
+    def replace(src, dst):
+        real_replace(src, dst)
+        if not nested and os.fspath(dst).startswith(sidecar + '.fold'):
+            nested.append(True)
+            recall._log_hits('', '', ['Lexer'])
+            mem_b = _mem(_entity('Lexer'))
+            recall.fold_hits('', '', mem_b)
+            nested.append(mem_b['entities'][0]['hits'])
+
+    monkeypatch.setattr(recall.os, 'replace', replace)
+    mem_a = _mem(_entity('Parser'))
+    assert recall.fold_hits('', '', mem_a) is True
+    assert mem_a['entities'][0]['hits'] == 1
+    assert nested[1:] == [1]
 
 
 def test_hits_pending_is_zero_without_a_sidecar(sidecar):
