@@ -88,7 +88,7 @@ export class Toasts {
     const x = endedSubject(f);
     // no replay: an end at or below the newest one heard is never toasted
     const seq = Number(f.id);
-    if (!x || seq <= this.seen) return;
+    if (!x || !Number.isFinite(seq) || seq <= this.seen) return;
     this.seen = seq;
     const e = await this.timed(this.host.read(x));
     if (!e || !deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
