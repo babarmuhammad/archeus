@@ -82,7 +82,12 @@ def main(argv):
     bad = 0
     for host in HOSTS:
         served = key_is_served(host)
-        urls = urls_for(host)
+        try:
+            urls = urls_for(host)
+        except OSError as e:          # this host's sitemap fails; the next host still runs
+            print('%s: sitemap FAILED: %s' % (host, e))
+            bad += 1
+            continue
         print('%s: %d URLs, key served: %s' % (host, len(urls), served))
         if served is not True:
             print('  the key is not readable on this host; '

@@ -215,3 +215,16 @@ def test_a_git_call_that_times_out_gives_an_empty_answer(monkeypatch):
         raise subprocess.TimeoutExpired(a[0], k.get('timeout'))
     monkeypatch.setattr(subprocess, 'run', hang)
     assert mod._git('rev-parse', 'HEAD') == ''
+
+
+def test_a_sitemap_failure_on_one_host_does_not_stop_the_other(monkeypatch, capsys):
+    mod = load_tool('indexnow')
+    monkeypatch.setattr(mod, 'key_is_served', lambda host: True)
+
+    def fake_get(url):
+        if url.startswith('https://claudectl.space/'):
+            raise urllib.error.URLError('sitemap down')
+        return '<urlset><url><loc>https://docs.claudectl.space/a</loc></url></urlset>'
+    monkeypatch.setattr(mod, '_get', fake_get)
+    assert mod.main([]) == 1
+    assert 'docs.claudectl.space: 1 URLs' in capsys.readouterr().out
