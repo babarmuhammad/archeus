@@ -116,7 +116,9 @@ def record(src, msg, *, level='error', detail='', proj=''):
                            'proj': redact(str(proj or ''))[:80]}, ensure_ascii=False)
         p = path()
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with _exclusive(p):
+        with _exclusive(p) as locked:
+            if not locked:              # never append unlocked: a rotation may be running
+                return False
             torn = False
             if os.path.isfile(p) and os.path.getsize(p):
                 with open(p, 'rb') as f:
@@ -215,8 +217,7 @@ def _exclusive(p):
     server, scheduler and proxy all write this file, and a rotation that reads
     the tail and then replaces the file drops any append made in between."""
     with open(p + '.lock', 'a+b') as f:
-        term.lock_file(f)
-        yield
+        yield term.lock_file(f)
 
 
 # ── TUI screen ───────────────────────────────────────────────

@@ -17,6 +17,7 @@ Linux is to exercise the screens, not to re-script every test.
 
 import os
 import sys
+import time
 
 WINDOWS = os.name == 'nt'
 BACKEND = 'windows' if WINDOWS else 'posix'
@@ -252,17 +253,27 @@ def clear():
         sys.stdout.flush()
 
 
+#: Seconds lock_file waits for a holder before it gives up. A holder that is
+#: stuck (or a dead one on Windows) must not pin the caller's thread forever.
+LOCK_WAIT = 5
+
+
 def lock_file(f):
-    """Block until this process holds an exclusive lock on the open file `f`.
-    The lock goes when `f` is closed."""
+    """Hold an exclusive lock on the open file `f`, waiting at most LOCK_WAIT
+    seconds. Returns False when the lock was not got. The lock goes when `f`
+    is closed."""
+    deadline = time.monotonic() + LOCK_WAIT
     if WINDOWS:
         f.seek(0)
-        while True:
-            try:
-                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
-                break
-            except OSError:      # LK_LOCK gives up after ~10 tries; keep trying
-                continue
-    else:
-        import fcntl
-        fcntl.flock(f, fcntl.LOCK_EX)
+    while True:
+        try:
+            if WINDOWS:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.05)

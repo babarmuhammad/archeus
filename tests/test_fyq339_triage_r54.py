@@ -118,6 +118,54 @@ def test_a_poll_during_a_refresh_gets_the_previous_payload_at_once(monkeypatch):
         t.join(5)
 
 
+# ── row 8: a stuck log lock is bounded, and the record is skipped ──
+
+def test_lock_file_gives_up_after_its_deadline_on_posix(monkeypatch, tmp_path):
+    import types
+    from claude_sessions import term
+
+    def busy(fd, how):
+        raise BlockingIOError(11, 'held')
+
+    fake_fcntl = types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=busy)
+    monkeypatch.setitem(sys.modules, 'fcntl', fake_fcntl)
+    monkeypatch.setattr(term, 'WINDOWS', False)
+    monkeypatch.setattr(term, 'LOCK_WAIT', 0.2)
+    with open(tmp_path / 'x.lock', 'a+b') as f:
+        t0 = time.monotonic()
+        assert term.lock_file(f) is False
+        assert time.monotonic() - t0 < 2
+
+
+def test_lock_file_gives_up_after_its_deadline_on_windows(monkeypatch, tmp_path):
+    from claude_sessions import term
+
+    class FakeMsvcrt:
+        LK_NBLCK = 2
+
+        @staticmethod
+        def locking(fd, mode, n):
+            raise OSError(36, 'busy')
+
+    monkeypatch.setattr(term, 'WINDOWS', True)
+    monkeypatch.setattr(term, 'msvcrt', FakeMsvcrt, raising=False)
+    monkeypatch.setattr(term, 'LOCK_WAIT', 0.2)
+    with open(tmp_path / 'x.lock', 'a+b') as f:
+        t0 = time.monotonic()
+        assert term.lock_file(f) is False
+        assert time.monotonic() - t0 < 2
+
+
+def test_record_is_skipped_not_written_unlocked_when_the_lock_is_stuck(monkeypatch, tmp_path):
+    from claude_sessions import events, term
+
+    target = tmp_path / 'events.jsonl'
+    monkeypatch.setattr(events, 'path', lambda: str(target))
+    monkeypatch.setattr(term, 'lock_file', lambda f: False)
+    assert events.record('test-src', 'lock stuck, skip the append') is False
+    assert not target.exists() or target.read_text(encoding='utf-8') == ''
+
+
 # ── row 4: a second disk gc while one runs is refused ──
 
 def test_a_second_disk_gc_is_refused_while_the_first_is_running(monkeypatch):
