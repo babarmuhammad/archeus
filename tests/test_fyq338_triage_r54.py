@@ -79,3 +79,29 @@ def test_run_closes_stdin_stdout_and_stderr_when_the_pump_is_abandoned(monkeypat
     p = made[0]
     for f in (p.stdin, p.stdout, p.stderr):
         assert f.closed.wait(10), 'a pipe of an abandoned run stayed open'
+
+
+# ── row 4: quota latch read-modify-write is serialised ──
+
+def test_concurrent_note_limit_calls_keep_both_accounts_latches(monkeypatch, tmp_path):
+    from claude_sessions import quota
+    monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'settings.json'))
+    real_write = _c.write_json_atomic
+
+    def slow_write(path, data, *a, **k):
+        time.sleep(0.3)     # the second caller reads the latch file while this write is pending
+        return real_write(path, data, *a, **k)
+
+    monkeypatch.setattr(_c, 'write_json_atomic', slow_write)
+    accounts = [str(tmp_path / 'acct-a'), str(tmp_path / 'acct-b')]
+    threads = [threading.Thread(target=quota.note_limit, args=(accounts[0],))]
+    threads.append(threading.Thread(target=quota.note_limit, args=(accounts[1],)))
+    threads[0].start()
+    time.sleep(0.1)
+    threads[1].start()
+    for t in threads:
+        t.join(10)
+    with open(quota.latch_file(), encoding='utf-8') as fh:
+        latches = json.load(fh)
+    for cfg in accounts:
+        assert quota._key(cfg) in latches, 'a concurrent latch write erased %s' % cfg

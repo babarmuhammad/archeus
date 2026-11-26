@@ -24,6 +24,7 @@ call of a burst still gets through, and its error text latches the account so th
 rest of the burst skips with the real reason instead of repeating the failure.
 """
 
+import contextlib
 import math
 import os
 import re
@@ -142,6 +143,45 @@ def _latch_read():
     return _latch[1]
 
 
+_LATCH_LOCK_WAIT = 5.0      # also the age past which a lock file is a dead holder's
+
+
+@contextlib.contextmanager
+def _latch_lock():
+    """Serialise the latch file's read-modify-write across processes. The hook
+    subprocess and the GUI are separate processes, and os.replace makes each write
+    whole but not the read before it, so two writers each kept only their own latch.
+    O_EXCL on a sibling lock file; after the wait, go ahead unlocked rather than
+    hang the hook."""
+    lock = latch_file() + '.lock'
+    held = False
+    deadline = time.time() + _LATCH_LOCK_WAIT
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            held = True
+            break
+        except FileExistsError:
+            if time.time() > deadline:
+                break
+            try:
+                if time.time() - os.path.getmtime(lock) > _LATCH_LOCK_WAIT:
+                    os.remove(lock)
+            except OSError:
+                pass
+            time.sleep(0.02)
+        except OSError:
+            break           # no lock file possible (no directory yet): write as before
+    try:
+        yield
+    finally:
+        if held:
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+
+
 def _latch_get(key):
     """(until_ts, was_a_window_limit) for one account, (0, False) when clean."""
     e = _latch_read().get(key)
@@ -211,20 +251,21 @@ def note_limit(cfgdir=None, window=True, ttl=None):
         _window_observed[key] = until
     try:
         from . import jsonstore
-        _latch = (0.0, {})          # another process may have written since our cached read
-        d = dict(_latch_read())
-        # a locked latch read as {}: writing now would erase the other accounts' latches
-        if os.path.abspath(latch_file()) in jsonstore.unreadable:
-            return False
-        # expired entries are dropped on the way past rather than by a sweep:
-        # this file is written only when an account is refused, so a pass here
-        # is the only pass it will ever get.
-        now = time.time()
-        d = {k: v for k, v in d.items()
-             if isinstance(v, dict) and now < (v.get('until') or 0) <= now + _MAX_LATCH}
-        d[key] = {'until': until, 'window': bool(window)}
-        _c.write_json_atomic(latch_file(), d)
-        _latch = (0.0, {})          # our own next read must see the write
+        with _latch_lock():
+            _latch = (0.0, {})          # another process may have written since our cached read
+            d = dict(_latch_read())
+            # a locked latch read as {}: writing now would erase the other accounts' latches
+            if os.path.abspath(latch_file()) in jsonstore.unreadable:
+                return False
+            # expired entries are dropped on the way past rather than by a sweep:
+            # this file is written only when an account is refused, so a pass here
+            # is the only pass it will ever get.
+            now = time.time()
+            d = {k: v for k, v in d.items()
+                 if isinstance(v, dict) and now < (v.get('until') or 0) <= now + _MAX_LATCH}
+            d[key] = {'until': until, 'window': bool(window)}
+            _c.write_json_atomic(latch_file(), d)
+            _latch = (0.0, {})          # our own next read must see the write
         return True
     except Exception:
         return False
@@ -424,10 +465,11 @@ def forget(cfgdir=None):
     _decided.pop(k, None)
     _window_observed.pop(k, None)
     try:
-        d = dict(_latch_read())
-        if d.pop(k, None) is not None:
-            _c.write_json_atomic(latch_file(), d)
-        _latch = (0.0, {})
+        with _latch_lock():
+            d = dict(_latch_read())
+            if d.pop(k, None) is not None:
+                _c.write_json_atomic(latch_file(), d)
+            _latch = (0.0, {})
     except Exception:
         pass
 
