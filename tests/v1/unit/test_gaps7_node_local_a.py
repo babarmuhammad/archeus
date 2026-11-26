@@ -31,6 +31,23 @@ Ten selected branches, ranked by risk:
 Closest existing tests: tests/v1/unit/test_repo_config_freeze.py (Windows-only real
 freeze, sharing modes) and tests/v1/unit/test_repo_store.py::test_the_guarded_project_git_call_carries_the_whole_pin
 (complete argv under the pass-through, no refusal branch).
+
+Round-ten additions (this run). The card numbers above are tip 51f4af3f; in this checkout
+(tip 70040fae) `_project_git` is local.py:1946-2013 and `_frozen_config` is 2032-2080, and
+the three probes below close what the ten above and the existing files still left open in
+that slice. No Git binary exists in the container this file was extended in
+(`shutil.which('git')` is false), so every child stays a fake through the
+`local.proc.which` / `local.subprocess.run` / `local.proc.run_capped` seams, and the
+repository is a synthetic `.git` directory under tmp_path rather than a real `git init`.
+
+11. local.py:1984 + 1991 (version probe, then the freeze) — the one launch the real freeze
+    allows is `git version`, asked in the pin's own empty directory (never `cwd=root`, no
+    `-c` pin, no metadata pin), and that directory is gone once the freeze has refused.
+12. local.py:2010 (`except Exception: return None`) — the boundary is Exception-only: a
+    BaseException raised by the freeze reaches the caller, an OSError still becomes None.
+13. local.py:1991 + 2039 (`with _frozen_config(...)`, the platform check) — under the marker
+    the freeze in force is the source function (`_seam` absent, `__module__` is
+    `archeus.node.local`), it refuses before any request and before Win32Api is built.
 """
 
 import contextlib
@@ -226,3 +243,114 @@ def test_the_real_config_freeze_marker_is_registered_for_strict_marker_runs(pyte
     accept it, which needs the registration in tests/conftest.py."""
     lines = pytestconfig.getini('markers')
     assert any(line.split(':', 1)[0].strip() == 'real_config_freeze' for line in lines)
+
+
+# ── round-ten additions · this run only, nothing above this line was changed ─
+
+def _recorder(monkeypatch):
+    """Record `local.subprocess.run` from the moment it is installed: call it only after
+    the repository exists, so no setup step can be counted as a launch of the runner."""
+    recorded = []
+
+    def run(argv, **kw):
+        recorded.append((list(argv), kw))
+        out = FLOOR_OK if argv[-1] == 'version' else b'OUT\n'
+        return subprocess.CompletedProcess(argv, 0, out, b'')
+    monkeypatch.setattr(local.subprocess, 'run', run)
+    return recorded
+
+
+def _no_win32(monkeypatch):
+    built = []
+
+    def construct(*a, **k):
+        built.append(a)
+        raise AssertionError('Win32Api was constructed off Windows')
+    monkeypatch.setattr(local, 'Win32Api', construct)
+    return built
+
+
+class _FreezeDied(BaseException):
+    """Deliberately not an Exception: only `except BaseException` would catch it."""
+
+
+#: the freeze as the module defines it, read before any fixture can replace it
+_SOURCE_FREEZE = local._frozen_config
+
+
+# ── 11 · the version probe runs outside the repository, the pin dir is cleaned ─
+
+@pytest.mark.real_config_freeze
+def test_the_only_launch_before_the_real_refusal_is_the_version_outside_the_repository(
+        tmp_path, linux_platform, monkeypatch):
+    """local.py:1984 (the version run) and 1991 (`with _frozen_config(...)`). With the real
+    freeze in force (the marker) and its own platform check seeing Linux (`linux_platform`,
+    the same fixture the probes above use, so this holds on every OS) it leaves exactly one
+    child, `git version`, asked with the pin's empty directory as cwd and with no repository
+    pin on its argv; when it refuses, that directory is removed with the temporary
+    directory. Inverting the cwd of the probe to *root*, pinning the version call, or
+    leaking the pin directory is caught here."""
+    root = _root(tmp_path)
+    recorded = _recorder(monkeypatch)                  # recording starts after setup
+    assert local._project_git(root, ['status', '--porcelain']) is None
+    assert [a[-1] for a, _ in recorded] == ['version']
+    argv, kw = recorded[0]
+    assert '-c' not in argv and not any(str(a).startswith(('--git-dir', '--work-tree'))
+                                       for a in argv)
+    assert kw['cwd'] != root and os.path.abspath(kw['cwd']) != os.path.abspath(root)
+    assert not os.path.exists(kw['cwd']), 'the pin directory survived the refusal'
+    assert kw['env']['HOME'] == kw['cwd'] and kw['env']['GIT_CONFIG_NOSYSTEM'] == '1'
+
+
+# ── 12 · the caller refuses only Exception, never BaseException (local.py:2010) ──
+
+def test_a_base_exception_from_the_freeze_is_not_swallowed_into_a_refusal(tmp_path, monkeypatch):
+    """local.py:2010 — `except Exception: return None`. The refusal net is Exception-only:
+    a BaseException out of the freeze (an interrupt-like exit) must reach the caller, while
+    an ordinary OSError still becomes the same None. Widening the clause to
+    `except BaseException` would turn an abort into a quiet refusal, and narrowing it to a
+    list of types would leak the OSError."""
+    root = _root(tmp_path)
+    recorded = _recorder(monkeypatch)                  # recording starts after setup
+
+    @contextlib.contextmanager
+    def aborting(root, argv, env, run, empty):
+        raise _FreezeDied('the freeze aborted')
+        yield argv                                     # pragma: no cover
+
+    monkeypatch.setattr(local, '_frozen_config', aborting)
+    with pytest.raises(_FreezeDied):
+        local._project_git(root, ['status', '--porcelain'])
+    assert [a[-1] for a, _ in recorded] == ['version'], 'only the version probe ran first'
+    assert local._VERSION == {_exe(tmp_path): 'git version 2.49.0'}
+
+    @contextlib.contextmanager
+    def failing(root, argv, env, run, empty):
+        raise OSError('the freeze failed')
+        yield argv                                     # pragma: no cover
+
+    monkeypatch.setattr(local, '_frozen_config', failing)
+    assert local._project_git(root, ['status', '--porcelain']) is None
+    assert [a[-1] for a, _ in recorded] == ['version'], 'the cached version was re-asked'
+
+
+# ── 13 · the marked freeze is the source freeze, unseamed (local.py:1991, 2039) ──
+
+@pytest.mark.real_config_freeze
+def test_a_marked_call_keeps_the_source_freeze_unseamed_and_builds_no_win32_api(
+        tmp_path, linux_platform, monkeypatch):
+    """local.py:1991 and 2039 — the marker keeps the real freeze in force: the callable is
+    the object the module imported (`_SOURCE_FREEZE`, identity, not a look-alike), it is the
+    one defined in `archeus.node.local`, it carries no `_seam`, and its refusal happens
+    before the supplied runner and before any Win32 object is built. A marker that failed to
+    opt out (the pass-through left installed) would let `status` through and build nothing,
+    and a seam that leaked from an unmarked test would answer instead of refusing."""
+    root = _root(tmp_path)
+    built = _no_win32(monkeypatch)
+    recorded = _recorder(monkeypatch)                  # recording starts after setup
+    assert local._frozen_config is _SOURCE_FREEZE
+    assert getattr(local._frozen_config, '_seam', False) is False
+    assert local._frozen_config.__module__ == 'archeus.node.local'
+    assert local._project_git(root, ['status', '--porcelain']) is None
+    assert [a[-1] for a, _ in recorded] == ['version']
+    assert built == [], 'the freeze reached Win32Api off Windows'
