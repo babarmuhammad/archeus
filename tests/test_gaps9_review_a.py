@@ -47,7 +47,7 @@ class GitRecorder:
         self.reply = reply
         self.calls = []
 
-    def __call__(self, args, cwd, timeout=15):
+    def __call__(self, args, cwd, timeout=15, max_bytes=None):
         self.calls.append(list(args))
         if callable(self.reply):
             return self.reply(list(args))
@@ -93,12 +93,12 @@ def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
     assert rec.calls == [['diff', 'HEAD']]
 
 
-def test_get_diff_treats_failed_git_as_empty_text(monkeypatch, tmp_path):
+def test_get_diff_reports_failed_git_as_none_not_empty_text(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, None)
-    assert review.get_diff(str(tmp_path)) == ''
+    assert review.get_diff(str(tmp_path)) is None
     assert rec.calls == [['diff', 'HEAD'], ['diff']]
-    assert review.get_diff(str(tmp_path), base='main') == ''
-    assert review.get_diff(str(tmp_path), staged=True) == ''
+    assert review.get_diff(str(tmp_path), base='main') is None
+    assert review.get_diff(str(tmp_path), staged=True) is None
 
 
 def test_get_diff_truncates_to_max_diff_chars(monkeypatch, tmp_path):

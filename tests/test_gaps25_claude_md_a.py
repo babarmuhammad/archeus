@@ -29,6 +29,7 @@ rest pin branches no test covers.
 
 import json
 import os
+import threading
 import time
 import types
 
@@ -206,3 +207,110 @@ def test_an_lf_gui_save_is_a_fixed_point_after_one_save(tmp_path):
     _gui_save(d)
     second = _gui_save(d)
     assert _gui_save(d) == second
+
+
+def _ai_run(tmp_path, monkeypatch, proc_cls, frame=None):
+    model_out = "# P\n\n## Project context\n" + PAD + "\n## Tech stack\nPython.\n"
+
+    class _Stream:
+        def __init__(self, lines):
+            self._lines = list(lines)
+
+        def readline(self):
+            return self._lines.pop(0) if self._lines else ''
+
+    class _Real(proc_cls):
+        def __init__(self, argv, **kwargs):
+            proc_cls.__init__(self, argv, **kwargs)
+            self.stdout = _Stream([json.dumps({'type': 'result', 'result': model_out}) + '\n'])
+            self.stderr = _Stream([])
+            self.returncode = 0
+
+    monkeypatch.setattr(cm, 'subprocess', types.SimpleNamespace(
+        Popen=_Real, PIPE=-1, TimeoutExpired=Exception))
+    monkeypatch.setattr(cm, 'get_claude_exe', lambda: 'claude')
+    monkeypatch.setattr(quota, 'preflight', lambda argv, env: (None, None))
+    monkeypatch.setattr(memory, 'extract_model', lambda: None)
+    monkeypatch.setattr(cm, '_on_job_thread', lambda: True)
+    monkeypatch.setattr(cm, 'text_input', lambda *a, **k: '')
+    monkeypatch.setattr(render, 'render_frame', frame or (lambda f: None))
+    monkeypatch.setattr(cm, 'time', types.SimpleNamespace(
+        time=time.time, monotonic=time.monotonic, sleep=lambda s: None))
+    d = _proj(tmp_path, f"# P\n\n{PAD}")
+    cm.ai_scaffold_claude_md(d, None)
+
+
+def test_stdin_is_closed_when_writing_the_prompt_raises(tmp_path, monkeypatch):
+    """claude_md.py:1232-1238: a write that raises skipped the close, so the child
+    waited for EOF until its 900 s ceiling."""
+    closed = threading.Event()
+
+    class _Stdin:
+        def write(self, s):
+            raise OSError('broken pipe')
+
+        def close(self):
+            closed.set()
+
+    class _Proc:
+        def __init__(self, argv, **kwargs):
+            self.stdin = _Stdin()
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            return 0
+
+        def terminate(self):
+            pass
+
+    _ai_run(tmp_path, monkeypatch, _Proc)
+    assert closed.wait(5)
+
+
+def test_a_claude_child_still_running_is_terminated_when_the_loop_raises(tmp_path, monkeypatch):
+    """claude_md.py:1368-1372: the outer except scaffolded and returned without
+    stopping the child, which could run to the 900 s ceiling."""
+    terminated = []
+
+    class _Proc:
+        def __init__(self, argv, **kwargs):
+            self.stdin = types.SimpleNamespace(write=lambda s: None, close=lambda: None)
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            return 0
+
+        def terminate(self):
+            terminated.append(True)
+
+    def boom(frame):
+        raise RuntimeError('frame')
+
+    _ai_run(tmp_path, monkeypatch, _Proc, frame=boom)
+    assert terminated == [True]
+
+
+def test_the_child_is_waited_on_with_a_timeout(tmp_path, monkeypatch):
+    """claude_md.py:1366: a bare proc.wait() after the loop could hang forever."""
+    waits = []
+
+    class _Proc:
+        def __init__(self, argv, **kwargs):
+            self.stdin = types.SimpleNamespace(write=lambda s: None, close=lambda: None)
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            waits.append(timeout)
+            return 0
+
+        def terminate(self):
+            pass
+
+    _ai_run(tmp_path, monkeypatch, _Proc)
+    assert waits and all(t is not None for t in waits)

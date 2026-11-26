@@ -1198,6 +1198,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     cancelled = False
     ai_content = ''
     start_t = time.monotonic()
+    proc = None
 
 
     try:
@@ -1232,9 +1233,13 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         def _write_stdin():
             try:
                 proc.stdin.write(prompt)
-                proc.stdin.close()
             except Exception:
                 pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
         threading.Thread(target=_write_stdin, daemon=True).start()
 
         # Reader thread feeds raw stdout lines into a queue
@@ -1363,7 +1368,10 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                         done = True
                         break
 
-        proc.wait()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
 
     except Exception as e:
         print(f"\n\n  Error: {e}")
@@ -1371,6 +1379,13 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         time.sleep(2)
         scaffold_claude_md(project_path, proj_folder)
         return
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
     if cancelled:
         from .gui_api import _JOBCTX, JobCancelled

@@ -167,8 +167,9 @@ def test_reinforcement_credits_only_what_was_injected():
     candidate list — including entities the budget had cut."""
     index = recall.build_index(GRAPH)
     scored = recall.score_entities(GRAPH, index, 'app/store transcripts')
-    text, _toks = recall.render_context(scored, GRAPH, 40)
-    injected = set(recall.render_context.last_included)
+    inc = []
+    text, _toks = recall.render_context(scored, GRAPH, 40, included_out=inc)
+    injected = set(inc)
     assert injected, 'nothing was rendered'
     assert len(injected) <= len(scored)
     for name in injected:

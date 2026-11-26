@@ -11,6 +11,7 @@ UserPromptSubmit hook where latency matters.
 import os
 import re
 import json
+import uuid
 
 from . import memory
 from archeus.core.redact import redact
@@ -253,9 +254,10 @@ def expand_relations(mem, index, seeds, hops=1, decay=0.5):
 _HEADER = "PROJECT MEMORY (archeus) — task-relevant subset:"
 
 
-def render_context(scored, mem, budget_tokens, episodes=()):
+def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     """Compact context string cut to budget. Relations only among included
-    entities; approved lessons and past sessions under their own headers."""
+    entities; approved lessons and past sessions under their own headers.
+    The names actually emitted are appended to `included_out` when given."""
     if not scored and not episodes:
         return '', 0
     lines = [_HEADER]
@@ -337,7 +339,8 @@ def render_context(scored, mem, budget_tokens, episodes=()):
     text = '\n'.join(lines)
     # what was ACTUALLY emitted, so the caller credits reinforcement to the
     # entities Claude saw rather than to everything that merely ranked
-    render_context.last_included = list(included)
+    if included_out is not None:
+        included_out.extend(included)
     return text, tokens_estimate(text)
 
 
@@ -395,9 +398,10 @@ def fold_hits(project_path, proj_folder, mem):
     if not p or not os.path.isfile(p):
         return False
     # renamed away before it is read: a hit another session appends from now on goes to a
-    # fresh sidecar and is not deleted with this fold. ponytail: a fold that dies between
-    # the rename and the remove leaves `.fold` behind, which the next fold overwrites
-    folding = p + '.fold'
+    # fresh sidecar and is not deleted with this fold. A unique name per fold, so two folds
+    # that overlap never overwrite each other's renamed file. ponytail: a fold that dies
+    # between the rename and the remove leaves its `.fold.*` file behind, never collected
+    folding = '%s.fold.%s' % (p, uuid.uuid4().hex)
     try:
         os.replace(p, folding)
     except OSError:
@@ -470,7 +474,8 @@ def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
         eps = score_episodes(worklog.load_worklog(project_path), index, query)
     except Exception:
         eps = []
-    text, toks = render_context(ranked, mem, budget_tokens, episodes=eps)
+    included = []
+    text, toks = render_context(ranked, mem, budget_tokens, episodes=eps, included_out=included)
     # Reinforcement: which entities got injected, appended to a sidecar and
     # folded into the graph on the next build.
     #
@@ -484,7 +489,6 @@ def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
     # whole candidate list and render_context emits only what fits the budget,
     # so every prompt inflated `hits` for entities Claude never saw — and
     # `hits*2` is a term in the eviction score.
-    included = getattr(render_context, 'last_included', None) or []
     if text == _HEADER:
         text, toks = '', 0
     if log and text and included:

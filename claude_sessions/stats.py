@@ -607,7 +607,7 @@ def today_tokens(hid=None):
     if hid:
         from .harnesses import of_path as _of_path
         of_path = _of_path
-    for path, rec in _load_disk_cache().items():
+    for path, rec in list(_load_disk_cache().items()):
         try:
             stats = rec.get('stats') or {}
             ts = stats.get('last_ts')
