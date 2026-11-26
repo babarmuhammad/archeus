@@ -190,3 +190,19 @@ def test_a_tour_that_raises_still_shuts_the_stub_server(capture_tour, monkeypatc
     with pytest.raises(RuntimeError, match='tour broke'):
         capture_tour.main()
     assert srv.shut and srv.closed
+
+
+def test_a_probe_that_hangs_stops_the_migration_check_with_a_message(tmp_path, monkeypatch,
+                                                                     capsys):
+    mod = load_tool('_e2e_migration')
+    real = tmp_path / 'real'
+    real.mkdir()
+    (real / 'claudectl.json').write_text('{}', encoding='utf-8')
+    (real / 'projects').mkdir()
+    monkeypatch.setattr(mod, 'REAL', str(real))
+
+    def hang(*a, **k):
+        raise subprocess.TimeoutExpired(a[0], k.get('timeout'))
+    monkeypatch.setattr(subprocess, 'run', hang)
+    assert mod.main() == 1
+    assert 'did not finish' in capsys.readouterr().out
