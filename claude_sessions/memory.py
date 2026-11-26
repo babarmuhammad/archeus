@@ -838,7 +838,7 @@ def _unit_corpus(root, files):
     parts, total = [], 0
     for f in files:
         rel = _rel(root, f)
-        piece = f"### FILE: {rel}\n{_read(f)[:PER_FILE_CHARS]}"
+        piece = f"### FILE: {rel}\n{_read(f, PER_FILE_CHARS)}"
         if total + len(piece) > PER_BATCH_CHARS:
             break
         parts.append(piece)
@@ -846,10 +846,10 @@ def _unit_corpus(root, files):
     return '\n\n'.join(parts)
 
 
-def _read(f):
+def _read(f, limit=-1):
     try:
         with open(f, encoding='utf-8', errors='ignore') as fh:
-            return fh.read()
+            return fh.read(limit)
     except Exception:
         return ''
 

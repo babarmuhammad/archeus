@@ -27,3 +27,30 @@ def test_projects_skips_a_directory_whose_session_file_vanished(monkeypatch):
     monkeypatch.setattr(pi, '_files', fake_files)
     monkeypatch.setattr(pi, 'header', lambda p: {'cwd': '/work/proj'})
     assert pi.projects('home') == []
+
+
+# ── row 2: memory unit corpus reads at most PER_FILE_CHARS from a file ──
+
+class _SpyFile:
+    def __init__(self, text):
+        self.text = text
+        self.sizes = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, n=-1):
+        self.sizes.append(n)
+        return self.text[:n] if n >= 0 else self.text
+
+
+def test_unit_corpus_reads_only_the_capped_prefix_of_a_huge_file(monkeypatch, tmp_path):
+    from claude_sessions import memory
+    spy = _SpyFile('x' * (memory.PER_FILE_CHARS * 1000))
+    monkeypatch.setattr(memory, 'open', lambda *a, **k: spy, raising=False)
+    corpus = memory._unit_corpus(str(tmp_path), [str(tmp_path / 'big.md')])
+    assert spy.sizes and all(0 < n <= memory.PER_FILE_CHARS for n in spy.sizes)
+    assert len(corpus) < memory.PER_FILE_CHARS + 100
