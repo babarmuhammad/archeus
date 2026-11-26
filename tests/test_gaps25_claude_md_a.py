@@ -269,6 +269,31 @@ def test_stdin_is_closed_when_writing_the_prompt_raises(tmp_path, monkeypatch):
     assert closed.wait(5)
 
 
+def test_a_claude_child_still_running_is_terminated_when_the_loop_raises(tmp_path, monkeypatch):
+    """claude_md.py:1368-1372: the outer except scaffolded and returned without
+    stopping the child, which could run to the 900 s ceiling."""
+    terminated = []
+
+    class _Proc:
+        def __init__(self, argv, **kwargs):
+            self.stdin = types.SimpleNamespace(write=lambda s: None, close=lambda: None)
+
+        def poll(self):
+            return None
+
+        def wait(self, timeout=None):
+            return 0
+
+        def terminate(self):
+            terminated.append(True)
+
+    def boom(frame):
+        raise RuntimeError('frame')
+
+    _ai_run(tmp_path, monkeypatch, _Proc, frame=boom)
+    assert terminated == [True]
+
+
 def test_the_child_is_waited_on_with_a_timeout(tmp_path, monkeypatch):
     """claude_md.py:1366: a bare proc.wait() after the loop could hang forever."""
     waits = []

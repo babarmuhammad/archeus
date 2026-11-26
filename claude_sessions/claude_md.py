@@ -1198,6 +1198,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     cancelled = False
     ai_content = ''
     start_t = time.monotonic()
+    proc = None
 
 
     try:
@@ -1378,6 +1379,13 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         time.sleep(2)
         scaffold_claude_md(project_path, proj_folder)
         return
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
     if cancelled:
         from .gui_api import _JOBCTX, JobCancelled
