@@ -45,6 +45,7 @@ import os
 import re
 import shlex
 import sys
+import threading
 import time
 import uuid
 
@@ -282,6 +283,10 @@ def stop(loop_id, cfgdir=None):
             def kill(self):
                 pass
         proc.kill_tree(_P(pid))
+        # _P.kill is a no-op, so the kill is only real when the group/taskkill path took it:
+        # stamp stopped only once the pid is confirmed gone
+        if proc.pid_alive(pid) is not False:
+            return False, 'archeus could not confirm that the session ended; the loop is still running'
         row['stopped'] = time.time()
         _save(rows, cfgdir)
         return True, 'Session ended'
@@ -381,6 +386,10 @@ def unschedule(loop_id):
                      timeout=30)
         if r is None:
             return False, 'schtasks not available'
+        # a delete that fails on a task still there leaves it firing; one that fails
+        # because the task is already gone is the outcome the caller asked for
+        if r.returncode and is_scheduled(loop_id):
+            return False, (r.stderr or 'schtasks delete failed').strip()[:200]
         return True, 'Removed from Task Scheduler'
     return _cron_write(loop_id, 0, None)
 
@@ -392,6 +401,10 @@ def is_scheduled(loop_id):
     r = proc.run(['crontab', '-l'], timeout=15)
     return bool(r and r.returncode == 0 and any(
         _ours(ln, loop_id) for ln in (r.stdout or '').splitlines()))
+
+
+# ponytail: one lock per process; two archeus processes can still interleave, the re-read catches a lost line
+_CRON_LOCK = threading.Lock()
 
 
 def _cron_tag(loop_id):
@@ -409,25 +422,30 @@ def _cron_write(loop_id, mins, argv):
     Read-modify-write of a file that belongs to the user, so every line that is
     not ours is carried through untouched — the same discipline as settings.json.
     """
-    # LC_ALL=C keeps cron's message in English, so the "no crontab" test below can read it
-    r = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
-    if r is None:
-        return False, 'cron is not available on this machine'
-    # cron exits 1 and says "no crontab for <user>" (macOS prefixes "crontab: ") when there
-    # is none; any other failure refuses the write, even one that only mentions it
-    if r.returncode and not re.match(r'(crontab: )?no crontab', (r.stderr or '').strip().lower()):
-        return False, (r.stderr or 'crontab -l failed').strip()[:200]
-    lines = [ln for ln in (r.stdout or '').splitlines() if not _ours(ln, loop_id)]
-    if argv is not None:
-        spec = ('*/%d * * * *' % mins if mins < 60 else
-                ('0 */%d * * *' % (mins // 60) if mins < 1440 else
-                 '0 3 */%d * *' % (mins // 1440)))
-        lines.append('%s %s %s' % (spec, ' '.join(shlex.quote(a) for a in argv), _cron_tag(loop_id)))
-    text = '\n'.join(lines).strip() + '\n'
-    w = proc.run(['crontab', '-'], stdin=text, timeout=15)
-    if w is None or w.returncode:
-        return False, (getattr(w, 'stderr', '') or 'crontab failed').strip()[:200]
-    return True, ('Scheduled every %d min' % mins) if argv is not None else 'Removed from cron'
+    with _CRON_LOCK:
+        # LC_ALL=C keeps cron's message in English, so the "no crontab" test below can read it
+        r = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
+        if r is None:
+            return False, 'cron is not available on this machine'
+        # cron exits 1 and says "no crontab for <user>" (macOS prefixes "crontab: ") when there
+        # is none; any other failure refuses the write, even one that only mentions it
+        if r.returncode and not re.match(r'(crontab: )?no crontab', (r.stderr or '').strip().lower()):
+            return False, (r.stderr or 'crontab -l failed').strip()[:200]
+        lines = [ln for ln in (r.stdout or '').splitlines() if not _ours(ln, loop_id)]
+        if argv is not None:
+            spec = ('*/%d * * * *' % mins if mins < 60 else
+                    ('0 */%d * * *' % (mins // 60) if mins < 1440 else
+                     '0 3 */%d * *' % (mins // 1440)))
+            lines.append('%s %s %s' % (spec, ' '.join(shlex.quote(a) for a in argv), _cron_tag(loop_id)))
+        text = '\n'.join(lines).strip() + '\n'
+        w = proc.run(['crontab', '-'], stdin=text, timeout=15)
+        if w is None or w.returncode:
+            return False, (getattr(w, 'stderr', '') or 'crontab failed').strip()[:200]
+        if argv is not None:
+            back = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
+            if back is None or not any(_ours(ln, loop_id) for ln in (back.stdout or '').splitlines()):
+                return False, 'crontab did not keep the line for this loop'
+        return True, ('Scheduled every %d min' % mins) if argv is not None else 'Removed from cron'
 
 
 # ── one scheduled run ────────────────────────────────────────

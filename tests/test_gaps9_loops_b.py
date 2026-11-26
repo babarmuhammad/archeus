@@ -68,6 +68,8 @@ class _Tab:
             return self.listing if self.listing is not None else _R(0, self.text)
         if argv == ['crontab', '-']:
             self.writes.append(kw.get('stdin'))
+            if self.write_result is not None and self.write_result.returncode == 0:
+                self.text = kw.get('stdin')
             return self.write_result
         raise AssertionError('unexpected call: %r' % (argv,))
 
