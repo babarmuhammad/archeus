@@ -123,3 +123,14 @@ def test_claim_spawn_reports_a_lost_claim_when_the_winner_payload_is_not_readabl
     monkeypatch.setattr(d, 'read_lock', lambda: None)    # its payload is not readable yet
     monkeypatch.setattr(d, 'clear_lock', lambda: None)
     assert d.claim_spawn(12345) is False
+
+
+# ── row 9: output-style files are read up to a cap ──
+
+def test_parse_reads_only_a_capped_prefix_of_a_large_style_file(tmp_path):
+    from claude_sessions import outputstyles
+    path = tmp_path / 'huge.md'
+    path.write_text('---\nname: huge\n---\n' + 'x' * (5 * 1024 * 1024), encoding='utf-8')
+    style = outputstyles._parse(str(path))
+    assert style['name'] == 'huge'
+    assert len(style['body']) <= 256 * 1024
