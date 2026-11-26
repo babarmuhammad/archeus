@@ -333,6 +333,8 @@ def state(repo, max_age=STATE_TTL, refresh=True):
         f = _fields(repo)
         if f is not None:
             hit = dict(f, at=time.time(), idx=stamp)
+            # re-read: another process may have saved other repos while git ran
+            cache = _load_cache()
             cache.setdefault('repos', {})[key] = hit
             _save_cache(cache)
             fresh = True
