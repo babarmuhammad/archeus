@@ -166,6 +166,34 @@ def test_record_is_skipped_not_written_unlocked_when_the_lock_is_stuck(monkeypat
     assert not target.exists() or target.read_text(encoding='utf-8') == ''
 
 
+# ── row 9: two snapshot writers in one second keep both index entries ──
+
+def test_two_snapshots_in_the_same_second_keep_two_versions_and_two_entries(monkeypatch, tmp_path):
+    from claude_sessions import diffview
+
+    snap = str(tmp_path / 'snap')
+    monkeypatch.setattr(diffview, '_candidate_dirs', lambda pp, pf: [snap])
+    monkeypatch.setattr(diffview.time, 'time', lambda: 1000.0)
+    real_read = diffview._read_index
+
+    def slow_read(d, quarantine=True):
+        time.sleep(0.1)            # widen the check-then-act window
+        return real_read(d, quarantine)
+
+    monkeypatch.setattr(diffview, '_read_index', slow_read)
+    threads = [threading.Thread(target=diffview.record,
+                                args=('', '', 'k.txt', 'old %d' % i, 'new %d' % i))
+               for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    entries = [e for e in real_read(snap) if e.get('key') == 'k.txt']
+    assert len(entries) == 2
+    assert len({e['ts'] for e in entries}) == 2
+    assert len(diffview._version_files(snap, 'k.txt')) == 2
+
+
 # ── row 4: a second disk gc while one runs is refused ──
 
 def test_a_second_disk_gc_is_refused_while_the_first_is_running(monkeypatch):
