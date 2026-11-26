@@ -28,7 +28,7 @@ type Live = { kind?: string; state: string | null };
 export const running = <T extends Live>(live: T[]): T[] => live.filter((x) => x.kind !== 'own_call' && present('execution', x.state ?? '').cls === 'active');
 
 /** The strip's "running": missions, Archeus's unit, with an attempt running now. */
-export const runningMissions = (live: (Live & { mission_id: string | null })[]): number => new Set(running(live).map((x) => x.mission_id)).size;
+export const runningMissions = (live: (Live & { mission_id: string | null })[]): number => new Set(running(live).map((x) => x.mission_id).filter((m): m is string => !!m)).size;
 
 /** The ids the live map lights: attempts only. An own call is never a map node (G8). */
 export const attemptIds = <T extends Live & { id: string }>(live: T[] | undefined): string[] => (live ?? []).filter((x) => x.kind !== 'own_call').map((x) => x.id);

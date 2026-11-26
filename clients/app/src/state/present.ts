@@ -403,7 +403,7 @@ export function usageText(u: { windows?: Record<string, number | null>; resets_a
     const at = u.resets_at?.[k];
     return `${words(k).toLowerCase()} ${pct === null || pct === undefined ? 'unknown' : `${pct}%`}${at ? ` (resets ${ago(at, now)})` : ''}`;
   });
-  const seen = typeof u.observed_at === 'number' ? `, observed ${ago(new Date(u.observed_at * 1000).toISOString(), now)}` : '';
+  const seen = typeof u.observed_at === 'number' && Number.isFinite(u.observed_at) ? `, observed ${ago(new Date(u.observed_at * 1000).toISOString(), now)}` : '';
   return `${w.join(' · ') || 'no window reported'}${seen}${u.source ? ` from ${u.source}` : ''}`;
 }
 

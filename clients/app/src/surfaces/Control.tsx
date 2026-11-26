@@ -924,6 +924,9 @@ function Notifications() {
       setPermission(p);
       setNotifyWanted(browserStorage(), p === 'granted');
       setWanted(p === 'granted');
+    }).catch(() => {
+      setPermission('denied');
+      setWanted(false);
     });
   };
   return (

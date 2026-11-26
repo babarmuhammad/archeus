@@ -883,7 +883,8 @@ function Replay({ events, truncated }: { events: TraceT['events']; truncated: bo
       return;
     }
     const gap = Date.parse(events[at + 1].at) - Date.parse(events[at].at);
-    const timer = setTimeout(() => setPos(at + 1), Math.min(1500, Math.max(50, gap / speed)));
+    const raw = gap / speed;
+    const timer = setTimeout(() => setPos(at + 1), Number.isFinite(raw) ? Math.min(1500, Math.max(50, raw)) : 1500);
     return () => clearTimeout(timer);
   }, [playing, at, speed, events]);
   if (!events.length) return <Empty>No events yet.</Empty>;
