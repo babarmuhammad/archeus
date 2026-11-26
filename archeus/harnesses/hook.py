@@ -56,8 +56,10 @@ POLL_S = 0.05
 #: a request file past this is not parsed by Core, which then answers it with a nonce the hook
 #: does not recognise: the hook halts at once instead of waiting out WAIT_S for that answer
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
+#: the mailbox entries a reservation lists before the hook halts: every judged call leaves a
+#: `.lock` and a `.req.json`, never removed, so this is about 50 000 calls per execution
+RESERVE_MAX_ENTRIES = 100_000
 #: how often a reservation may lose the race for a number before the hook halts
-RESERVE_MAX_ENTRIES = 10_000
 RESERVE_ATTEMPTS = 100
 #: and how long it may keep trying, so a slow listing of a big mailbox cannot stall the hook
 RESERVE_WAIT_S = 5.0

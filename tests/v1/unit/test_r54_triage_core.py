@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 from archeus.core.verification import evidence
 
 
@@ -20,3 +22,18 @@ def test_a_workspace_link_out_of_the_workspace_does_not_make_a_program_inside(tm
 
     monkeypatch.setattr(os.path, 'realpath', fake)
     assert evidence.argv_of('scripts/run.sh test', str(ws)) is None
+
+
+def test_a_workdir_that_is_a_link_even_inside_the_cwd_is_refused_by_deliver(tmp_path, monkeypatch):
+    from archeus.core.sessions import service
+    ns = os.path.join(str(tmp_path), '.archeus')
+    real = os.path.islink
+    monkeypatch.setattr(os.path, 'islink', lambda p: True if os.path.normpath(p) == ns else real(p))
+    with pytest.raises(ValueError, match='link'):
+        service._deliver(str(tmp_path), service.delivery_path(str(tmp_path), 's', 'a' * 64), b'x')
+    assert not os.path.exists(ns)
+
+
+def test_a_float_sum_that_overflows_is_dropped_not_raised():
+    from archeus.core import calls as OC
+    assert OC._add({'tokens_in': 10 ** 400}, {'tokens_in': 1.5}, first=False) == {}

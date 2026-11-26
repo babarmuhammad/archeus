@@ -170,7 +170,12 @@ def _add(have, got, *, first):
         return nums
     if not nums:
         return have                 # an attempt with no figures erases nothing
-    total = {k: have[k] + nums[k] for k in set(have) & set(nums)}
+    total = {}
+    for k in set(have) & set(nums):
+        try:
+            total[k] = have[k] + nums[k]
+        except OverflowError:       # an int too big for the float it is added to
+            continue
     return {k: v for k, v in total.items() if v < math.inf}      # a sum can overflow what each part did not
 
 

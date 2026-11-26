@@ -260,9 +260,9 @@ def _deliver(cwd, path, data):
     `sessions` must not carry the write elsewhere. `.archeus` itself must resolve inside the
     cwd, and that is checked before workdir() creates anything (it writes a .gitignore)."""
     from claude_sessions import config, store
-    here = os.path.realpath(cwd)
-    if os.path.commonpath([here, os.path.realpath(store.workfile(cwd))]) != here:
-        raise ValueError('%r is a link out of %r' % (store.workfile(cwd), cwd))
+    ns, here = store.workfile(cwd), os.path.realpath(cwd)
+    if os.path.islink(ns) or os.path.commonpath([here, os.path.realpath(ns)]) != here:
+        raise ValueError('%r is a link out of %r' % (ns, cwd))
     root = os.path.realpath(store.workdir(cwd))
     folder = os.path.realpath(os.path.dirname(path))
     if os.path.commonpath([root, folder]) != root:
