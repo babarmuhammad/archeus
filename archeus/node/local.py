@@ -399,7 +399,7 @@ class MxcLaunch:
         return claim
 
     def _start_claimed(self, job):
-        if self.ledger is not None and self.journal in self.ledger.journals():
+        if self.ledger is not None and self.ledger.journal(self.journal) is not None:
             # a journal means this execution id already ran, or half-ran: reconciled at
             # restart, never re-adopted by starting it a second time
             raise staging.StageError('MXC execution id already has a ledger journal')
@@ -703,7 +703,7 @@ class MxcLaunch:
 
     def _owner(self):
         rows, invalid = mxc_ledger.read_records(
-            self.ledger.journals().get(self.journal, b''), self.journal)
+            self.ledger.journal(self.journal) or b'', self.journal)
         if invalid or [row['op'] for row in rows] != ['intent', 'ownership']:
             raise ValueError('verified ownership required')
         return rows[-1]
@@ -775,7 +775,7 @@ class MxcLaunch:
         if self.ledger is None:
             return True
         rows, _ = mxc_ledger.read_records(
-            self.ledger.journals().get(self.journal, b''), self.journal)
+            self.ledger.journal(self.journal) or b'', self.journal)
         return any(row['op'] == 'quarantine' for row in rows)
 
 

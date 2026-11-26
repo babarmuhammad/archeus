@@ -240,6 +240,15 @@ class Ledger:
                     result[execution_id] = b'invalid\n'
         return result
 
+    def journal(self, execution_id):
+        try:
+            with open(self._path(execution_id), 'rb') as stream:
+                return self._anchored(execution_id, stream.read())
+        except FileNotFoundError:
+            return None
+        except Exception:
+            return b'invalid\n'
+
     def append(self, execution_id, op, **facts):
         path = self._path(execution_id)
         # NTFS holds one file for two names that differ only by case, so they are one name
