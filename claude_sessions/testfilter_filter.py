@@ -4,8 +4,10 @@ and the final summary; suppresses pass noise. Never errors; exit 0 always so
 the test command's own exit code (via pipefail) is what Claude sees.
 """
 
+import io
 import re
 import sys
+from collections import deque
 
 TAIL_KEEP = 10          # always keep the last N lines (summary)
 MAX_LINES = 400         # hard cap on kept body lines
@@ -26,23 +28,30 @@ def main():
         sys.stdout.reconfigure(encoding='utf-8')
     except (AttributeError, ValueError, OSError):
         pass
-    raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
-    enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-    lines = raw.decode(enc, errors='replace').splitlines()
-    kept, in_fail_section = [], False
-    for ln in lines[:-TAIL_KEEP] if len(lines) > TAIL_KEEP else []:
-        if _SECTION.search(ln):
-            in_fail_section = True
-        if _FAIL.search(ln):
-            kept.append(ln)                          # failures always kept
-        elif in_fail_section:
-            if not _RESULT.search(ln):               # a traceback body; a result line is not
-                kept.append(ln)
-        elif _PASS.search(ln):
-            continue                                 # drop pass/progress noise anywhere
-    kept = kept[:MAX_LINES]
-    tail = lines[-TAIL_KEEP:] if len(lines) > TAIL_KEEP else lines
-    suppressed = len(lines) - len(kept) - len(tail)
+    buf = sys.stdin.buffer
+    head = buf.peek(2)[:2]
+    enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+    text = io.TextIOWrapper(buf, encoding=enc, errors='replace')
+    kept, in_fail_section, total = [], False, 0
+    tail = deque(maxlen=TAIL_KEEP)
+    for ln in text:                                  # streamed: a whole run is never held at once
+        ln = ln.rstrip('\r\n')
+        total += 1
+        if len(tail) == TAIL_KEEP:
+            body = tail[0]
+            if _SECTION.search(body):
+                in_fail_section = True
+            if _FAIL.search(body):
+                if len(kept) < MAX_LINES:
+                    kept.append(body)                # failures always kept
+            elif in_fail_section:
+                if not _RESULT.search(body) and len(kept) < MAX_LINES:
+                    kept.append(body)                # a traceback body; a result line is not
+            elif _PASS.search(body):
+                pass                                 # drop pass/progress noise anywhere
+        tail.append(ln)
+    tail = list(tail)
+    suppressed = total - len(kept) - len(tail)
     out = kept + tail
     if suppressed > 0:
         out.append(f'[archeus testfilter: {suppressed} lines suppressed]')
