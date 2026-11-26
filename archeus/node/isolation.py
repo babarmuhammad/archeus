@@ -1313,6 +1313,10 @@ class Isolation:
                 os.remove(path)
             except OSError:
                 pass
+        try:
+            os.remove(path + '.lock')      # after the lock is released: Windows holds it open
+        except OSError:
+            pass
 
     def _release_best_effort(self, rec):
         """An establishment failure must not leave the identity standing: its profile

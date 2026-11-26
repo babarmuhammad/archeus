@@ -146,3 +146,16 @@ def test_a_child_that_cannot_be_watched_is_killed_when_the_watcher_fails_to_star
     with pytest.raises(RuntimeError):
         L.LocalNode.run_check(str(tmp_path), ['tool'], timeout=30, out_path=str(tmp_path / 'o'))
     assert len(killed) == 1
+
+
+# ── T-9050 row 10: removing an isolation record removes its lock file too ──
+
+def test_removing_an_isolation_record_removes_its_lock_file(tmp_path, monkeypatch):
+    from archeus.node import isolation as I
+    rec = tmp_path / 'e1.json'
+    rec.write_text('{}', encoding='utf-8')
+    monkeypatch.setattr(I, 'isolation_state', lambda eid: str(rec))
+    monkeypatch.setattr(I, '_stored_record', lambda path, eid, api: {'gen': 'g1'})
+    I.Isolation._remove_record(SimpleNamespace(boundary=None), 'e1', 'g1')
+    assert not rec.exists()
+    assert not (tmp_path / 'e1.json.lock').exists()
