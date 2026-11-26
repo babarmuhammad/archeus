@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 from . import config as _c
 from . import llmcall as _llmcall
@@ -247,7 +248,7 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
     return result
 
 
-def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
+def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=None):
     """One-shot headless call to `model` -- same plain-subprocess pattern
     _plan() uses for the silent/background path, minus the progress bar
     (council voices run back-to-back, not worth a renderer each).
@@ -307,7 +308,7 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None):
     from .gui_api import _run_cancellable, JobCancelled
     try:
         return _run_cancellable(args, input_text=prompt, cwd=cwd, env=env,
-                                timeout=_plan_timeout())
+                                timeout=_plan_timeout() if timeout is None else timeout)
     except JobCancelled:
         raise                # a user cancel ends the job as cancelled, not as a plan without council
     except Exception:
@@ -351,9 +352,13 @@ def optimize_plan_council(task, plan, cwd, models=None, prov_env=None, cfgdir=''
         "points only, no restated plan, no code.\n\n"
         f"TASK:\n{task}\n\nDRAFT PLAN:\n{plan}"
     )
+    end = time.monotonic() + _plan_timeout()
     critiques = []
     for m in roster:
-        out = _headless(m, critique_prompt, cwd, prov_env, cfgdir, prof)
+        left = end - time.monotonic()
+        if left <= 0:
+            break
+        out = _headless(m, critique_prompt, cwd, prov_env, cfgdir, prof, timeout=left)
         if out:
             critiques.append((m, out))
     if not critiques:
@@ -368,7 +373,9 @@ def optimize_plan_council(task, plan, cwd, models=None, prov_env=None, cfgdir=''
         f"\n\nTASK:\n{task}\n\nDRAFT PLAN:\n{plan}\n\n"
         + "\n\n".join(f"CRITIQUE ({m}):\n{c}" for m, c in critiques)
     )
-    merged = _headless(roster[0], synth_prompt, cwd, prov_env, cfgdir, prof)
+    left = end - time.monotonic()
+    merged = (_headless(roster[0], synth_prompt, cwd, prov_env, cfgdir, prof, timeout=left)
+              if left > 0 else '')
     return merged or plan
 
 
