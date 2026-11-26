@@ -27,7 +27,8 @@ def classify(changed, seeded):
     origin = {'repo': seeded, 'agent_added': 0, 'agent_modified': 0, 'agent_deleted': 0}
     kinds = {'A': 'agent_added', 'M': 'agent_modified', 'D': 'agent_deleted'}
     for line in changed:
-        origin[kinds[line[0]]] += 1
+        if line[0] in kinds:            # a git rename or copy line (R, C) is none of the three
+            origin[kinds[line[0]]] += 1
     origin['repo'] = seeded - origin['agent_modified'] - origin['agent_deleted']
     touched = [redact(line[2:]) for line in changed if automation(line[2:])][:MAX_PATHS]
     return {'origin': origin, 'automation_touched': touched}

@@ -19,11 +19,9 @@ def _bare_manager():
     return object.__new__(ExecutionManager)
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason='origin.py:29 classify indexes the kinds '
-                   'table with the first letter of every import line; a git rename R is not in it, '
-                   'so one line aborts the whole tick (T-2210 F1)')
 def test_a_rename_line_in_the_import_does_not_raise():
-    origin.classify(['R  old.py -> new.py'], 1)
+    got = origin.classify(['R  old.py -> new.py', 'M  a.py'], 2)
+    assert got['origin']['agent_modified'] == 1
 
 
 @pytest.mark.xfail(strict=True, raises=KeyError, reason='manager.py:613 _tail reads ev[\'model\'] '

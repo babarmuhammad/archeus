@@ -79,9 +79,10 @@ def export(project_id, out):
         print('no Archeus database here (Core has never run); nothing was written',
               file=sys.stderr)
         return 1
-    conn = connection.inspect(path)
-    conn.row_factory = sqlite3.Row
+    conn = None
     try:
+        conn = connection.inspect(path)
+        conn.row_factory = sqlite3.Row
         project = rows.get(conn, entities.Project, project_id)
         if project is None:
             print('no project %s; nothing was written' % project_id, file=sys.stderr)
@@ -92,7 +93,8 @@ def export(project_id, out):
         print('not a readable Archeus database; nothing was written', file=sys.stderr)
         return 1
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
     try:
         _write(out, text)
     except OSError as e:

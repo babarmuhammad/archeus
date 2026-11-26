@@ -39,7 +39,9 @@ def main():
         return 0
     if not isinstance(data, dict):
         return 0
-    val = str((data.get('tool_input') or {}).get(field, ''))
+    given = data.get('tool_input') or {}
+    # an input that is not an object has no field to read: scan it whole, never wave it through
+    val = str(given.get(field, '')) if isinstance(given, dict) else str(given)
     try:
         hit = re.search(pattern, val)
     except re.error:
