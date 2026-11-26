@@ -194,6 +194,40 @@ def test_two_snapshots_in_the_same_second_keep_two_versions_and_two_entries(monk
     assert len(diffview._version_files(snap, 'k.txt')) == 2
 
 
+# ── row 10: a failed Qt window setup closes the server it started ──
+
+def test_a_failed_qt_setup_shuts_the_server_down(monkeypatch):
+    from unittest import mock
+    from claude_sessions import gui_qt
+
+    class FakeServer:
+        server_address = ('127.0.0.1', 9)
+        shut = closed = False
+
+        def serve_forever(self):
+            pass
+
+        def shutdown(self):
+            self.shut = True
+
+        def server_close(self):
+            self.closed = True
+
+    srv = FakeServer()
+    for name in ('PyQt6', 'PyQt6.QtWidgets', 'PyQt6.QtWebEngineWidgets',
+                 'PyQt6.QtGui', 'PyQt6.QtCore'):
+        monkeypatch.setitem(sys.modules, name, mock.MagicMock())
+    sys.modules['PyQt6.QtWidgets'].QApplication = mock.MagicMock(
+        side_effect=RuntimeError('no display'))
+    monkeypatch.setattr(gui_qt, '_icon_path', lambda: None, raising=False)
+    from claude_sessions import gui
+    monkeypatch.setattr(gui, 'make_server', lambda *a, **kw: srv)
+
+    with pytest.raises(RuntimeError):
+        gui_qt.run_desktop()
+    assert srv.shut and srv.closed
+
+
 # ── row 4: a second disk gc while one runs is refused ──
 
 def test_a_second_disk_gc_is_refused_while_the_first_is_running(monkeypatch):
