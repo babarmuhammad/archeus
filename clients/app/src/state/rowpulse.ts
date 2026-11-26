@@ -23,7 +23,11 @@ export interface PulseHost {
   reduced: () => boolean;
   degraded: () => boolean; // frames run slow (Loop.degraded)
   read: (execution: string) => Promise<{ mission_id: string; state: string }>;
+  readMs?: number;
 }
+
+/** A read Core does not answer in this long drops its pulse, not the queue behind it. */
+const READ_MS = 2000;
 
 /** The execution a frame names, when the frame could pulse a row. */
 export function pulseSubject(f: PulseFrame): string | null {
@@ -64,8 +68,8 @@ export class RowPulses {
       this.timeline.start('row-pulse', '', seq, this.host.now(), true);
       return;
     }
-    const e = await this.host.read(x);
-    if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
+    const e = await this.read(x);
+    if (!e || !this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();
     if (now - (this.last.get(e.mission_id) ?? -Infinity) < ROW_PULSE_EVERY_MS) return;
     if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, seq, now, this.quiet())) return;
@@ -76,6 +80,19 @@ export class RowPulses {
 
   private quiet() {
     return this.host.reduced() || this.host.degraded();
+  }
+
+  /** A read that Core does not answer in time yields null. */
+  private async read(x: string) {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((r) => {
+      t = setTimeout(() => r(null), this.host.readMs ?? READ_MS);
+    });
+    try {
+      return await Promise.race([this.host.read(x).catch(() => null), late]);
+    } finally {
+      clearTimeout(t);
+    }
   }
 
   /** A row of *mission* came on screen; the returned function takes it off. */
