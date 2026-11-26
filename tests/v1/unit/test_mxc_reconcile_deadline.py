@@ -26,15 +26,14 @@ def test_past_deadline_skips_the_process_reader_and_records_timed_out(journal):
                             deadline=-math.inf) == {'e1': 'timed_out'}
 
 
-def test_past_deadline_quarantines_the_entry_on_restart(journal):
+def test_past_deadline_does_not_quarantine_the_entry_on_restart(journal):
     create(journal)
     assert journal.reconcile(lambda pid: pytest.fail('polled'),
                              lambda *args: pytest.fail('resource read'),
                              deadline=-math.inf) == {'e1': 'timed_out'}
     result, invalid = ledger.read_records(journal.journals()['e1'], 'e1')
     assert not invalid
-    assert result[-1]['op'] == 'quarantine'
-    assert result[-1]['reason'] == 'restart_unverified'
+    assert [r['op'] for r in result] == ['intent', 'ownership']
 
 
 def test_reader_that_takes_deadline_receives_it(journal):

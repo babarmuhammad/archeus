@@ -322,7 +322,7 @@ class Ledger:
         results = reconcile(journals, process_reader, resource_reader, deadline=deadline)
         for execution_id, state in results.items():
             records, _ = read_records(journals[execution_id], execution_id)
-            if state in (DEAD_UNVERIFIED, TIMED_OUT) and not any(
+            if state == DEAD_UNVERIFIED and not any(
                     r['op'] == 'quarantine' for r in records):
                 self.append(execution_id, 'quarantine', reason='restart_unverified')
         return results
