@@ -191,8 +191,8 @@ def summarize_transcript(transcript_path, root=''):
                     tail_error = bad
                     if bad:
                         tool_errors += 1
-                        last_error = redact(_err_text(block.get('content')))[:120]
-    summary = redact(' '.join(clean(title or first_user or '').split()))
+                        last_error = redact(_err_text(block.get('content'))[:4000])[:120]
+    summary = redact(' '.join(clean((title or first_user or '')[:4000]).split()))
     if len(summary) > 120:
         summary = summary[:117] + '…'
     return summary, sorted(files)[:20], {
