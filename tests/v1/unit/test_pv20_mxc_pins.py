@@ -275,7 +275,7 @@ def test_stage_agent_copies_fresh_and_refuses_an_existing_destination(reviewed, 
     assert staging.verify_agent(dest)
     assert os.stat(root / staging.AGENT_EXE).st_ino != os.stat(
         os.path.join(dest, staging.AGENT_EXE)).st_ino
-    with pytest.raises(FileExistsError):
+    with pytest.raises(StageError, match='destination exists'):
         staging.stage_agent(root, tmp_path / 'stage')
 
 

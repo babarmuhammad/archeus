@@ -166,6 +166,7 @@ class _Listener:
                     pass
             with self._lock:
                 self._conns.discard(conn)
+            wire._drain(conn)
             _close(conn)
 
     def _admit(self, ctx, evidence):

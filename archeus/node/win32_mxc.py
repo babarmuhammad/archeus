@@ -176,9 +176,11 @@ class Win32Api:
     def remove_policy(self, path, handle):
         try:
             self.close_handle(handle.file)
-            self._call('DeleteFileW', path)
         finally:
-            self._close_all(reversed(handle.directories))
+            try:
+                self._call('DeleteFileW', path)
+            finally:
+                self._close_all(reversed(handle.directories))
 
     def _close_all(self, handles):
         # one refused close must not leak the rest; the first error still surfaces
