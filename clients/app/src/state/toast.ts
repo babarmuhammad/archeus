@@ -34,7 +34,11 @@ export interface ToastHost {
   read: (execution: string) => Promise<Ended>;
   title: (mission: string) => Promise<string | null>;
   onScreen: (mission: string, execution: string) => boolean;
+  readMs?: number;
 }
+
+/** A read Core does not answer in this long gives no toast, and does not hold the queue. */
+const READ_MS = 2000;
 
 export interface Toast {
   seq: number;
@@ -86,13 +90,27 @@ export class Toasts {
     const seq = Number(f.id);
     if (!x || seq <= this.seen) return;
     this.seen = seq;
-    const e = await this.host.read(x);
-    if (!deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
+    const e = await this.timed(this.host.read(x));
+    if (!e || !deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
     // the fade is the registered motion; under reduced motion the timeline
     // refuses it and the toast appears and leaves at once
     const fade = this.timeline.start('toast', 'shell', seq, this.host.now(), this.host.reduced());
-    this.current = { seq, mission: e.mission_id, attempt: e.attempt, title: await this.host.title(e.mission_id), still: !fade };
+    const title = await this.timed(this.host.title(e.mission_id));
+    this.current = { seq, mission: e.mission_id, attempt: e.attempt, title: title ?? null, still: !fade };
     this.listeners.forEach((l) => l());
+  }
+
+  /** A host answer that does not come in time, or fails, yields null. */
+  private async timed<T>(p: Promise<T>): Promise<T | null> {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((r) => {
+      t = setTimeout(() => r(null), this.host.readMs ?? READ_MS);
+    });
+    try {
+      return await Promise.race([p.catch(() => null), late]);
+    } finally {
+      clearTimeout(t);
+    }
   }
 
   /** The toast showing, if any. */
