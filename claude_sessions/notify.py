@@ -92,8 +92,9 @@ def command(title, message):
         return ['osascript', '-e', 'display notification "%s" with title "%s"'
                 % (esc(message), esc(title))]
     import shutil
-    if shutil.which('notify-send'):
-        return ['notify-send', '-a', APP_NAME, '--', str(title), str(message)]
+    path = shutil.which('notify-send')
+    if path:
+        return [path, '-a', APP_NAME, '--', str(title), str(message)]
     return None
 
 

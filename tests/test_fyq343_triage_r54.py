@@ -105,3 +105,16 @@ def test_forget_pass_refuses_while_another_thread_holds_the_scan_lock(tmp_path):
     t.join()
     memory.clear_scan_lock(proj)
     assert refused
+
+
+# ── row 6: notify-send is spawned by the path the lookup resolved ──
+
+def test_notify_send_is_spawned_by_its_resolved_path(monkeypatch):
+    import shutil
+    from claude_sessions import notify, proc
+    monkeypatch.setattr(proc, 'WINDOWS', False)
+    monkeypatch.setattr(notify.sys, 'platform', 'linux')
+    monkeypatch.setattr(shutil, 'which',
+                        lambda name: '/usr/bin/notify-send' if name == 'notify-send' else None)
+    argv = notify.command('title', 'message')
+    assert argv[0] == '/usr/bin/notify-send'
