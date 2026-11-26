@@ -54,3 +54,17 @@ def test_unit_corpus_reads_only_the_capped_prefix_of_a_huge_file(monkeypatch, tm
     corpus = memory._unit_corpus(str(tmp_path), [str(tmp_path / 'big.md')])
     assert spy.sizes and all(0 < n <= memory.PER_FILE_CHARS for n in spy.sizes)
     assert len(corpus) < memory.PER_FILE_CHARS + 100
+
+
+# ── row 3: statusline graph cache keeps a bounded number of projects ──
+
+def test_statusline_graph_cache_is_bounded_across_many_projects(monkeypatch, tmp_path):
+    from claude_sessions import memory, statusline
+    monkeypatch.setattr(memory, 'load_memory', lambda p, *a, **k: {'entities': []})
+    monkeypatch.setattr(statusline, '_graph_cache', {})
+    for i in range(100):
+        graph = tmp_path / f'p{i}' / memory.MEM_SUBDIR / memory.GRAPH_NAME
+        graph.parent.mkdir(parents=True)
+        graph.write_text('{}', encoding='utf-8')
+        statusline._load(str(tmp_path / f'p{i}'))
+    assert len(statusline._graph_cache) <= 64
