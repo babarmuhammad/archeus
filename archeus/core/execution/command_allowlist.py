@@ -8,7 +8,7 @@ _ALWAYS_FORBIDDEN = frozenset('$`\\{}*?[]~%!')
 _OPERATORS = frozenset('|;&<>()#')
 _PATH_CHARS = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./ ')
 _LITERAL_CHARS = _PATH_CHARS - frozenset('/')
-_DEVICE_NAMES = frozenset(('CON', 'PRN', 'AUX', 'NUL',
+_DEVICE_NAMES = frozenset(('CON', 'PRN', 'AUX', 'NUL', 'CLOCK$', 'CONIN$', 'CONOUT$',
                            *(f'COM{i}' for i in range(1, 10)),
                            *(f'LPT{i}' for i in range(1, 10))))
 
