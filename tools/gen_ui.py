@@ -457,16 +457,32 @@ def main(argv):
     if bad:
         print('\n'.join(bad), file=sys.stderr)
         return 1
-    stale = []
+    stale, pending = [], {}
     for path, text in files.items():
-        cur = open(path, encoding='utf-8').read() if os.path.exists(path) else None
+        cur = None
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as f:
+                cur = f.read()
         if '--check' in argv:
             if cur != text:
                 stale.append(os.path.relpath(path, ROOT))
         elif cur != text:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, 'w', encoding='utf-8', newline='\n') as f:
-                f.write(text)
+            pending[path] = text
+    if pending:
+        try:
+            for path, text in pending.items():
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
+                    f.write(text)
+        except OSError as e:
+            for path in pending:
+                if os.path.exists(path + '.tmp'):
+                    os.remove(path + '.tmp')
+            print('nothing written, a generated file could not be staged: %s' % e,
+                  file=sys.stderr)
+            return 1
+        for path in pending:
+            os.replace(path + '.tmp', path)
             print('wrote %s' % os.path.relpath(path, ROOT))
     if stale:
         print('stale (run py tools/gen_ui.py): %s' % ', '.join(stale), file=sys.stderr)

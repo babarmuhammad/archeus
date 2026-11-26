@@ -69,14 +69,26 @@ def render():
 def main(argv):
     body = render()
     check = '--check' in argv
-    have = io.open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
+    if os.path.exists(OUT):
+        with io.open(OUT, encoding='utf-8') as f:
+            have = f.read()
+    else:
+        have = ''
     if have == body:
         print('www/lib/tour.ts is current')
         return 0
     if check:
         print('www/lib/tour.ts is STALE — run: py -3 tools/gen_tour.py')
         return 1
-    io.open(OUT, 'w', encoding='utf-8', newline='\n').write(body)
+    tmp = OUT + '.tmp'
+    try:
+        with io.open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(body)
+        os.replace(tmp, OUT)
+    except Exception:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     print('wrote', OUT)
     return 0
 

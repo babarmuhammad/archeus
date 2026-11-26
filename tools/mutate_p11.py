@@ -378,36 +378,61 @@ def _baseline(tests):
                          % out)
 
 
+def _write(path, text):
+    """Replace *path* with *text* through a temp file, so a failed write never leaves it
+    half-written."""
+    tmp = path + '.mutant-tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 def run_mutants(chosen, guard):
     """Each (mid, what, edits, tests) of *chosen* in turn: its snippets applied, guard(tests)
     run on the mutant (-> (code, output), code None = hung), the files restored whatever
-    happens. A hang is verdict TIMEOUT, and a run with one fails."""
+    happens. Only pytest exit 1 is a kill; a hang is TIMEOUT and any other exit is ERROR
+    (the tests did not run), and either one fails the run."""
     for _mid, _what, edits, _tests in chosen:          # every snippet checked before any run
         _apply(edits)
-    survived, killed, timeouts = [], [], []
+    survived, killed, timeouts, errors = [], [], [], []
     for mid, what, edits, tests in chosen:
         files = _apply(edits)
         try:
             for path, (_src, mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(mutated)
+                _write(path, mutated)
             code, _out = guard(tests)
         finally:
+            unrestored = []
             for path, (src, _mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(src)
+                try:
+                    _write(path, src)
+                except OSError:
+                    unrestored.append(path)
                 _drop_pyc(path)
+            if unrestored:
+                raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s'
+                                 % ', '.join(os.path.relpath(p, ROOT) for p in unrestored))
         if code is None:
             timeouts.append(mid)
             verdict = 'TIMEOUT'
+        elif code == 0:
+            survived.append(mid)
+            verdict = 'SURVIVED'
+        elif code == 1:
+            killed.append(mid)
+            verdict = 'killed'
         else:
-            (killed if code else survived).append(mid)
-            verdict = 'killed' if code else 'SURVIVED'
+            errors.append(mid)
+            verdict = 'ERROR'
         print('%-5s %-8s %s' % (mid, verdict, what), flush=True)
-    print('\n%d/%d killed' % (len(killed), len(killed) + len(survived) + len(timeouts)))
+    total = len(killed) + len(survived) + len(timeouts) + len(errors)
+    print('\n%d/%d killed' % (len(killed), total))
     if timeouts:
         print('%d timed out: not a kill, the run fails' % len(timeouts))
-    return 1 if survived or timeouts else 0
+    if errors:
+        print('%d errored (pytest exit other than 0 or 1): not a kill, the run fails'
+              % len(errors))
+    return 1 if survived or timeouts or errors else 0
 
 
 _TS_CHECK = os.path.join(ROOT, 'tools', 'mutant_tscheck.cjs')
@@ -417,10 +442,14 @@ def ts_errors(items):
     """For [(path, text)] of mutated TypeScript: why each does not parse or, for an
     SPA source, does not type-check as the build would (None when clean). One node
     process for the batch; nothing is written."""
-    r = subprocess.run(['node', _TS_CHECK], capture_output=True, text=True, encoding='utf-8',
-                       input=json.dumps({'app': os.path.join(ROOT, 'clients', 'app'),
-                                         'items': [{'path': os.path.join(ROOT, p), 'text': t}
-                                                   for p, t in items]}))
+    try:
+        r = subprocess.run(['node', _TS_CHECK], capture_output=True, text=True,
+                           encoding='utf-8', timeout=TIMEOUT_S,
+                           input=json.dumps({'app': os.path.join(ROOT, 'clients', 'app'),
+                                             'items': [{'path': os.path.join(ROOT, p), 'text': t}
+                                                       for p, t in items]}))
+    except subprocess.TimeoutExpired:
+        raise SystemExit('TypeScript mutants timed out after %d s (node check)' % TIMEOUT_S)
     if r.returncode:
         raise SystemExit('cannot check TypeScript mutants (node and clients/app/node_modules '
                          'are needed):\n%s' % r.stderr[-1000:])
