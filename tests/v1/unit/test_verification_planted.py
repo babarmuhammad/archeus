@@ -178,13 +178,16 @@ def _bare_git_calls(monkeypatch, ws):
 
     class _Recorded:
         # proc.run (the bare-name helpers: git_branch, end_state) starts its child with Popen
-        pid, returncode, stdout, stderr = 0, 0, None, None
+        pid, returncode, stdin, stdout, stderr = 0, 0, None, None, None
 
         def __init__(self, argv, *, cwd=None, **kw):
             calls.append(SimpleNamespace(argv=list(argv), cwd=cwd))
 
         def communicate(self, stdin=None):
             return 'a' * 40 + '\n', ''
+
+        def poll(self):
+            return self.returncode
     monkeypatch.setattr(local.proc.subprocess, 'Popen', _Recorded)
 
     def run(argv, *, cwd=None, **kw):

@@ -2,6 +2,7 @@
 session given only what Core renders (p12-design-gate §10.2–§10.5, §12, §17,
 §18, D10, D11)."""
 
+import glob
 import json
 import os
 
@@ -20,9 +21,14 @@ def _source(client, rig, tmp_path, turns=None):
                                    provider_session_ref=ref, model='fake-model')
 
 
+def _delivered_path(tmp_path, session_id):
+    # the delivery copy is keyed by the brief's sha (service.delivery_path): one per brief
+    (path,) = glob.glob(os.path.join(str(tmp_path), '.archeus', 'sessions', '%s-*.md' % session_id))
+    return path
+
+
 def _delivered(tmp_path, session_id):
-    with open(os.path.join(str(tmp_path), '.archeus', 'sessions', '%s.md' % session_id),
-              encoding='utf-8') as f:
+    with open(_delivered_path(tmp_path, session_id), encoding='utf-8') as f:
         return f.read()
 
 

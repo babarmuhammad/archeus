@@ -7,6 +7,7 @@ never another harness's. H1: a hand-off to the other harness is a new Session
 with `handoff_from_session_id`, the artifact reaches the target through its
 adapter, the source is unchanged, `session.handed_off` is recorded."""
 
+import glob
 import os
 
 import pytest
@@ -41,7 +42,7 @@ def test_H1_a_session_hands_off_to_the_other_harness(client, rig, tmp_path, src,
     before = {k: v for k, v in client.get_session(s['id']).items() if k != 'targets'}
     t = client.handoff_session(s['id'], request_id='h1', harness_id=dst)
     assert (t['harness_id'], t['handoff_from_session_id'], t['model']) == (dst, s['id'], None)
-    path = os.path.join(str(tmp_path), '.archeus', 'sessions', '%s.md' % t['id'])
+    (path,) = glob.glob(os.path.join(str(tmp_path), '.archeus', 'sessions', '%s-*.md' % t['id']))
     assert 'three tables: a, b, c' in open(path, encoding='utf-8').read()
     assert path in rig.launches()[-1]['argv'][-1]            # the opening message points at it
     assert {k: v for k, v in client.get_session(s['id']).items() if k != 'targets'} == before

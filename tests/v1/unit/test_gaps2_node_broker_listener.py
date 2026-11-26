@@ -103,6 +103,9 @@ class Conn:
         self.opened += 1
         return io.BytesIO(self.data)
 
+    def recv(self, size):
+        return b''
+
     def sendall(self, data):
         self.out.append(data)
 

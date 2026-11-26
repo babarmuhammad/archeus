@@ -437,16 +437,24 @@ def test_H10c_a_hostile_name_in_the_mailbox_never_becomes_an_allow(tmp_path, fas
     execution)."""
     d = _dirs(tmp_path, 'req')
     box = os.path.join(d, 'req')
-    real_listdir = os.listdir
+    real_scandir = os.scandir
     seen = []
 
-    def poisoned(path, *a, **kw):
+    class _Entries(list):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def poisoned(path='.'):
         if os.fspath(path) == box:
             seen.append(1)
-            return ['\u00b2.req.json']                  # isdigit() True, int() a ValueError
-        return real_listdir(path, *a, **kw)
+            # isdigit() True, int() a ValueError
+            return _Entries([type('E', (), {'name': '\u00b2.req.json'})()])
+        return real_scandir(path)
 
-    monkeypatch.setattr(os, 'listdir', poisoned)
+    monkeypatch.setattr(os, 'scandir', poisoned)
     code, out, err = _main(monkeypatch, _env(tmp_path), '{"tool_name": "Read"}')
     assert seen and code == 0
     assert os.path.exists(os.path.join(box, '1.req.json'))          # the superscript took no number
