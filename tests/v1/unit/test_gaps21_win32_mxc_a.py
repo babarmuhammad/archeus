@@ -23,8 +23,8 @@ def bare_api(monkeypatch):
     return api
 
 
-# probe 1: win32_mxc.py:177-183 (a failed file close skips the delete, still frees directories)
-def test_a_failed_policy_file_close_skips_the_delete_and_still_frees_the_directories(monkeypatch):
+# probe 1: win32_mxc.py:176-183 (a failed file close still tries the delete and frees directories)
+def test_a_failed_policy_file_close_still_deletes_and_frees_the_directories(monkeypatch):
     api = bare_api(monkeypatch)
     calls = []
     api.functions['CloseHandle'] = lambda handle: calls.append(('close', handle)) or (
@@ -33,7 +33,7 @@ def test_a_failed_policy_file_close_skips_the_delete_and_still_frees_the_directo
     api.errors[0] = 6
     with pytest.raises(w.Win32Error, match='CloseHandle: 6'):
         api.remove_policy('C:\\private\\p.json', w.PolicyLease(5, [11, 12, 13]))
-    assert ('delete', 'C:\\private\\p.json') not in calls
+    assert ('delete', 'C:\\private\\p.json') in calls
     assert [call for call in calls if call[0] == 'close'] == [('close', 5), ('close', 13),
                                                               ('close', 12), ('close', 11)]
 

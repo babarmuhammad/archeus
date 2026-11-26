@@ -43,6 +43,9 @@ class _Conn:
     def shutdown(self, how):
         self.closed = True
 
+    def recv(self, size):
+        return b''
+
     def close(self):
         self.closed = True
 

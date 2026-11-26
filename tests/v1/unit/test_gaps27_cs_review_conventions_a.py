@@ -51,7 +51,12 @@ def git(monkeypatch):
         fake.calls.append(list(args))
         return _Done(fake.out.decode('utf-8', 'ignore'))
 
+    def run_capped(args, **kw):     # review.get_diff reads the diff capped
+        fake.calls.append(list(args))
+        return types.SimpleNamespace(stdout=fake.out, returncode=0, cut=False)
+
     monkeypatch.setattr(proc, 'run', run)
+    monkeypatch.setattr(proc, 'run_capped', run_capped)
     return fake
 
 

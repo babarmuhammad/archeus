@@ -75,9 +75,11 @@ class Conn:
         self.local = local or ('127.0.0.1', port)
         self.remote, self.data, self.on_open = remote, data, on_open
         self.out, self.closed, self.shut, self.opened = [], False, False, 0
+        self.timeouts = []
 
     def settimeout(self, seconds):
         self.timeout = seconds
+        self.timeouts.append(seconds)
 
     def getsockname(self):
         return self.local
@@ -96,6 +98,9 @@ class Conn:
 
     def shutdown(self, how):
         self.shut = True
+
+    def recv(self, size):
+        return b''
 
     def close(self):
         self.closed = True
@@ -302,7 +307,7 @@ def test_an_attested_execution_with_its_token_is_served():
     conn = rig.get(g)
     assert status(conn) == 200 and len(rig.sent) == 1
     assert rig.sent[0][3] == BODY and rig.sent[0][2]['x-api-key'] == KEY
-    assert conn.closed and conn.timeout == L.wire.IDLE_S
+    assert conn.closed and conn.timeouts[0] == L.wire.IDLE_S    # the drain sets its own timeouts after
 
 
 def test_the_connection_is_attested_before_a_byte_of_it_is_read():

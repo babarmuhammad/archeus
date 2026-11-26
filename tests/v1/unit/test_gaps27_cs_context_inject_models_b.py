@@ -81,11 +81,16 @@ def _run_as_script(monkeypatch, argv, raw):
     b'{"tool_input":',
     b'\xef\xbb\xbf',
     b'[]',
-    b'{"tool_input": "' + RM_RF.encode('utf-8') + b'"}',
 ])
 def test_bad_stdin_exits_zero_with_no_output(monkeypatch, raw):
     code, out, err = _run_as_script(monkeypatch, ['command', 'rm\\s+-rf'], raw)
     assert (code, out, err) == (0, '', '')
+
+
+def test_a_tool_input_that_is_not_an_object_is_scanned_whole_and_blocked(monkeypatch):
+    raw = b'{"tool_input": "' + RM_RF.encode('utf-8') + b'"}'
+    code, out, err = _run_as_script(monkeypatch, ['command', 'rm\\s+-rf'], raw)
+    assert (code, out) == (2, '')
 
 
 def test_block_exits_two_and_writes_only_the_message_to_stderr(monkeypatch):
