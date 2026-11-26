@@ -118,7 +118,7 @@ def test_failed_write_falls_through_to_next_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(diffview._c, 'write_atomic', write)
     assert diffview.record(str(proj), str(folder), 'k', 'old', 'new') is True
     assert not os.path.exists(os.path.join(dir_a, INDEX))
-    assert _names(dir_a) == []
+    assert [n for n in _names(dir_a) if n != INDEX + '.lock'] == []
     assert os.path.exists(os.path.join(dir_b, INDEX))
 
 

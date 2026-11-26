@@ -7,6 +7,7 @@ can be reviewed later from the workspace screen. All helpers are best-effort —
 a diff/snapshot failure never blocks the operation that triggered it.
 """
 
+import contextlib
 import os
 import json
 import time
@@ -16,6 +17,7 @@ from . import config as _c
 from . import jsonstore
 from . import render
 from . import store
+from . import term
 
 _SNAP_SUBDIR = os.path.join(store.WORKDIR, 'snapshots')
 _INDEX = 'index.json'
@@ -191,20 +193,32 @@ def record(project_path, proj_folder, key, old, new):
     for d in _candidate_dirs(project_path, proj_folder):
         try:
             os.makedirs(d, exist_ok=True)
-            ts = now
-            while os.path.exists(os.path.join(d, f'{key}.{ts}.prev')):
-                ts += 1
-            if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
-                    and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
-                continue
-            idx = _read_index(d)
-            idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
-            _c.write_json_atomic(os.path.join(d, _INDEX), idx[-40:])
-            _trim_versions(d, key)
-            return True
+            with _index_lock(d):
+                ts = now
+                while os.path.exists(os.path.join(d, f'{key}.{ts}.prev')):
+                    ts += 1
+                if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
+                        and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
+                    continue
+                idx = _read_index(d)
+                idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
+                _c.write_json_atomic(os.path.join(d, _INDEX), idx[-40:])
+                _trim_versions(d, key)
+                return True
         except Exception:
             continue
     return False
+
+
+@contextlib.contextmanager
+def _index_lock(d):
+    """Cross-process lock on index.json.lock in `d`, held while a snapshot picks
+    its timestamp and rewrites the index: two writers in one second must not
+    share a ts or drop each other's entry. Same scheme as events._exclusive."""
+    with open(os.path.join(d, _INDEX + '.lock'), 'a+b') as f:
+        if not term.lock_file(f):
+            raise OSError('index.json.lock busy')
+        yield
 
 
 def _version_files(d, key):
