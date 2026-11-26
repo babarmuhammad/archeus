@@ -15,6 +15,7 @@ fifteen minutes for a week.
 import json
 import os
 import sys
+import threading
 import time
 
 import pytest
@@ -417,3 +418,42 @@ def test_a_kill_not_confirmed_keeps_the_row_running(monkeypatch, tmp_path, alive
     ok, msg = loops.stop(row['id'], str(sb.cfg))
     assert ok is False and 'confirm' in msg.lower(), msg
     assert not loops._load(str(sb.cfg))[0].get('stopped')
+
+
+def _crontab(monkeypatch, read_delay=0.0, persist=True):
+    """A user's crontab kept in memory; `crontab -l` is slow so two writers overlap."""
+    state = {'text': ''}
+
+    def run(argv, **kw):
+        if argv == ['crontab', '-l']:
+            snapshot = state['text']
+            time.sleep(read_delay)
+            return _Ok(stdout=snapshot)
+        if argv == ['crontab', '-']:
+            if persist:
+                state['text'] = kw['stdin']
+            return _Ok()
+        raise AssertionError(argv)
+    monkeypatch.setattr(proc, 'WINDOWS', False)
+    monkeypatch.setattr(proc, 'run', run)
+    return state
+
+
+def test_overlapping_cron_writes_keep_both_loops_lines(monkeypatch):
+    """F8: two read-modify-writes that overlap must not drop one loop's line."""
+    state = _crontab(monkeypatch, read_delay=0.2)
+    results = []
+    workers = [threading.Thread(target=lambda i=i: results.append(
+        loops._cron_write(i, 15, ['run', i]))) for i in ('aaa111', 'bbb222')]
+    for t in workers:
+        t.start()
+    for t in workers:
+        t.join()
+    assert all(ok for ok, _ in results), results
+    assert '# archeus-loop-aaa111' in state['text'] and '# archeus-loop-bbb222' in state['text'], state['text']
+
+
+def test_a_cron_write_the_crontab_does_not_keep_is_reported_failed(monkeypatch):
+    _crontab(monkeypatch, persist=False)
+    ok, msg = loops.schedule('abc123', '15m', '')
+    assert ok is False and msg

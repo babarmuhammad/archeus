@@ -26,11 +26,13 @@ class _Result:
 
 def _posix_crontab(monkeypatch, listing):
     calls = []
+    written = []
 
     def fake_run(argv, **kw):
         calls.append(list(argv))
         if argv == ['crontab', '-l']:
-            return listing
+            return _Result(0, written[-1]) if written else listing
+        written.append(kw.get('stdin'))
         return _Result(0)
 
     monkeypatch.setattr(loops.proc, 'run', fake_run)
