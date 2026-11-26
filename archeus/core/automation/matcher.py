@@ -147,7 +147,7 @@ def validate_template(template):
 def _test(want, got):
     if isinstance(want, dict):
         (op, pattern), = want.items()
-        hit = isinstance(got, str) and fnmatch.fnmatchcase(got[:MAX_VALUE], pattern)
+        hit = isinstance(got, str) and fnmatch.fnmatchcase(got, pattern)
         return hit if op == 'glob' else not hit
     return type(want) is type(got) and want == got
 
