@@ -94,6 +94,8 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
         # this join is bounded too: the pipes stay with the thread that owns them
         kill_group(p)
         t.join(3)
+        if t.is_alive() and not WINDOWS:
+            kill_group(p, 9)
         # close from a daemon thread: a close can block on the pump still reading the pipe
         threading.Thread(target=_close_pipes, args=(p,), daemon=True).start()
         p.poll()
@@ -654,9 +656,10 @@ def kill_tree(proc):
     kill_group(proc)
 
 
-def kill_group(proc):
+def kill_group(proc, sig=15):
     """kill_tree without the has-exited shortcut: a direct child that already exited
-    can still have a grandchild holding its stdout pipe, and that one must die too."""
+    can still have a grandchild holding its stdout pipe, and that one must die too.
+    sig is the POSIX signal sent to a group leader (15 TERM, 9 KILL)."""
     try:
         if WINDOWS:
             r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
@@ -667,7 +670,7 @@ def kill_group(proc):
         elif os.getpgid(proc.pid) == proc.pid:
             # Only when the child leads its own group. Otherwise its group is
             # OURS, and killpg would take down archeus along with it.
-            os.killpg(proc.pid, 15)
+            os.killpg(proc.pid, sig)
         else:
             proc.kill()
     except Exception:
