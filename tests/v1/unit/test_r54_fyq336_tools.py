@@ -206,3 +206,12 @@ def test_a_probe_that_hangs_stops_the_migration_check_with_a_message(tmp_path, m
     monkeypatch.setattr(subprocess, 'run', hang)
     assert mod.main() == 1
     assert 'did not finish' in capsys.readouterr().out
+
+
+def test_a_git_call_that_times_out_gives_an_empty_answer(monkeypatch):
+    mod = load_tool('gen_metrics')
+
+    def hang(*a, **k):
+        raise subprocess.TimeoutExpired(a[0], k.get('timeout'))
+    monkeypatch.setattr(subprocess, 'run', hang)
+    assert mod._git('rev-parse', 'HEAD') == ''
