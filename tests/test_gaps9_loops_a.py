@@ -39,6 +39,45 @@ still present would need a query after the delete, which the source never makes.
 
 Seams: loops.proc.run (recorder), loops.proc.WINDOWS, sys.executable pointed at
 tmp_path. No schtasks, no crontab, no subprocess.
+
+ROUND 12 (this run, T-1350 re-run on the checkout as delivered)
+---------------------------------------------------------------
+Line numbers above are the card's; in THIS checkout the block the card names
+(task_name / _interval_minutes / _runner_argv / _quote_win / schedule /
+unschedule) is claude_sessions/loops.py:315-382, 31 lines lower than the card's
+284-344. The ten tests above (they came with this card's earlier round and are
+kept untouched) cover the card's candidates 2-10; card candidate 1 is confirmed
+by the source at loops.py:379, so it is a plain test here, not an xfail.
+
+The ten tests appended below are the ten highest-risk branches inside
+loops.py:315-382 that no existing assertion in this repo covers - denial and
+fail-closed first, then boundaries, then error paths. Each docstring names the
+source branch whose removal or inversion it catches, and the closest existing
+assertion that stays green without it:
+
+ 11. 379-381 - a non-zero `schtasks /delete` is still (True, 'Removed from
+     Task Scheduler'): only `r is None` is looked at (card candidate 1).
+ 12. 365-366 - no option that stores a password reaches `schtasks /create`:
+     not just /ru (test_loops.py:195) but /rp, /np, /rl and any literal
+     password are absent.
+ 13. 365-366 - the create call is bounded: proc.run gets timeout=30.
+ 14. 377-378 - the delete call is bounded: proc.run gets timeout=30.
+ 15. 355/370 - once WINDOWS is set, no crontab call is made at all and no
+     file is written: one scheduler, not two.
+ 16. 337 - `sys.executable or 'python'`: a cleared sys.executable still
+     produces a runnable argv[0], never ''.
+ 17. 329 - the seconds floor is whole minutes at the boundary: 119 s -> 1,
+     120 s -> 2, 179 s -> 2, always an int.
+ 18. 330/369 - the number the user is told is the clamped one: '999d' says
+     'Scheduled every 10080 min' next to /sc daily /mo 7.
+ 19. 365-366 - the create argv is exact and ordered: /tn immediately after
+     /create carrying task_name(loop_id), /tr next, /f before /sc.
+ 20. 326-327/361-362 - a blank interval ('', '   ', '\t') schedules hourly
+     through the argv, not only at the minutes level.
+
+Same seams as above, plus loops.os.path.isfile faked where a pythonw.exe must
+be absent. No schtasks, no crontab, no subprocess, nothing written outside
+tmp_path.
 """
 
 import os
@@ -178,3 +217,165 @@ def test_a_cfgdir_with_a_space_is_quoted_inside_the_task_command(schtasks):
     tr = calls[0][calls[0].index('/tr') + 1]
     assert tr.endswith('--loop-run abc123 --cfgdir "C:/My Accounts/work"'), tr
     assert '/f' in calls[0] and '/ru' not in calls[0]
+
+
+# ── round 12: the ten probes no existing assertion covers ─────
+#
+# recorder of argv AND keyword arguments: every earlier recorder throws **kw
+# away, which is exactly how a dropped timeout=30 would stay invisible.
+
+
+@pytest.fixture
+def scheduler_calls(monkeypatch):
+    calls, answer = [], {'r': _R(0)}
+
+    def fake(argv, **kw):
+        calls.append((list(argv), dict(kw)))
+        return answer['r']
+    monkeypatch.setattr(loops.proc, 'WINDOWS', True)
+    monkeypatch.setattr(loops.proc, 'run', fake)
+    return calls, answer
+
+
+def test_a_failing_delete_is_still_reported_as_removed_on_windows(scheduler_calls):
+    """loops.py:379-381. Only `r is None` is checked, so a `schtasks /delete`
+    that exits non-zero - the already-gone case the docstring pins on purpose -
+    is still (True, 'Removed from Task Scheduler'). Closest existing assertion:
+    tests/v1/unit/test_gaps27_cs_loops_a.py:541 feeds returncode 0, so adding
+    `or r.returncode` to line 379, or returning the stderr instead, is invisible
+    there. Catches: inverting/extending the 379 guard, or a retry after a failed
+    delete. The source asks schtasks /query once after the failed delete
+    (is_scheduled); with the task gone that query fails too, so the answer is still
+    removed. The call list is that delete then that one query, nothing more."""
+    calls, answer = scheduler_calls
+    answer['r'] = _R(1, stderr='ERROR: The task name "archeus-loop-abc123"'
+                              ' cannot be found.')
+    assert loops.unschedule('abc123') == (True, 'Removed from Task Scheduler')
+    assert [a for a, _kw in calls] == [
+        ['schtasks', '/delete', '/tn', 'archeus-loop-abc123', '/f'],
+        ['schtasks', '/query', '/tn', 'archeus-loop-abc123']]
+
+
+def test_a_scheduled_task_option_carries_no_stored_password(scheduler_calls):
+    """loops.py:365-366. tests/test_loops.py:195 asserts only `'/ru' not in
+    argv`, and /rp is the option that really stores a password, so registering a
+    task that runs as another account with its password on the command line (or
+    an /xml blob, or the password echoed into the argv the UI shows) passes
+    there. Catches: adding /ru, /rp, /np, /rl or any password to the create
+    argv."""
+    calls, _ = scheduler_calls
+    assert loops.schedule('abc123', '15m', 'C:/My Accounts/work')[0] is True
+    argv = calls[0][0]
+    assert argv[:3] == ['schtasks', '/create', '/tn']
+    for banned in ('/ru', '/rp', '/np', '/rl', '/xml', '/ru:SINGLE'):
+        assert banned not in argv, '%s stores credentials' % banned
+    joined = ' '.join(argv).lower()
+    assert 'password' not in joined and '/rp' not in joined
+
+
+def test_the_create_call_is_bounded_by_a_timeout(scheduler_calls):
+    """loops.py:365-366 passes timeout=30. Every earlier recorder keeps argv
+    only, so deleting that keyword - leaving the UI blocked on a hung schtasks -
+    changes nothing they assert. Catches: dropping or zeroing the timeout, and
+    any extra scheduler call (scheduling must be one call, no retries)."""
+    calls, _ = scheduler_calls
+    loops.schedule('abc123', '15m', '')
+    assert len(calls) == 1, 'scheduling made %d scheduler calls' % len(calls)
+    argv, kw = calls[0]
+    assert argv[:2] == ['schtasks', '/create']
+    assert kw.get('timeout') == 30, kw
+
+
+def test_the_delete_call_is_bounded_by_a_timeout(scheduler_calls):
+    """loops.py:377-378 passes timeout=30 to the delete. Closest:
+    tests/v1/unit/test_gaps27_cs_loops_a.py:541 records args only, so an
+    unbounded delete reads identical there. Catches: dropping the timeout, and
+    unschedule reaching for a second scheduler call (query/verify/change)."""
+    calls, _ = scheduler_calls
+    loops.unschedule('abc123')
+    assert len(calls) == 1, 'unschedule made %d scheduler calls' % len(calls)
+    argv, kw = calls[0]
+    assert argv[:2] == ['schtasks', '/delete']
+    assert kw.get('timeout') == 30, kw
+
+
+def test_scheduling_on_windows_never_touches_the_crontab(scheduler_calls, tmp_path):
+    """loops.py:355 and 370. The platform branch decides who owns the loop; no
+    earlier test states that the Windows path makes zero crontab calls, so
+    dropping the 355 check would register the loop TWICE (schtasks and cron,
+    double runs and double spend) and every existing assertion would still
+    hold, because they only look at the recorded schtasks argv. Catches: the
+    355 inversion/omission, and any stray write next to a Windows schedule."""
+    calls, _ = scheduler_calls
+    loops.schedule('abc123', '15m', '')
+    assert calls and all(argv[0] == 'schtasks' for argv, _kw in calls), calls
+    assert calls[0][0][1] == '/create'
+    written = sorted(p.name for p in tmp_path.rglob('*') if p.is_file())
+    assert written == ['python.exe'], written          # only the fake interpreter
+
+
+def test_a_missing_interpreter_name_falls_back_to_python(monkeypatch):
+    """loops.py:337 `exe = sys.executable or 'python'`. The tests above always
+    point sys.executable at a real file, so `exe = sys.executable` - a task
+    whose command line starts with an empty argument that fires every interval
+    and does nothing - would keep them all green. Catches: dropping the `or
+    'python'` fallback, and using pythonw when isfile says it is absent."""
+    monkeypatch.setattr(sys, 'executable', '')
+    monkeypatch.setattr(loops.os.path, 'isfile', lambda p: False)
+    monkeypatch.setattr(loops.proc, 'WINDOWS', True)
+    assert loops._runner_argv('abc123', 'C:/acct') == [
+        'python', '-m', 'claude_sessions', '--loop-run', 'abc123', '--cfgdir', 'C:/acct']
+
+
+def test_the_seconds_floor_is_a_whole_minute_at_the_boundary():
+    """loops.py:329 `max(1, n // 60)`. The closest assertions
+    (tests/v1/unit/test_gaps27_cs_loops_a.py:227) feed '90s' and '3600s', which
+    neither straddle the 60 s boundary nor pin the type, so `n / 60` with
+    rounding, or an off-by-one in the divisor, survives them. Catches: a
+    non-floor seconds conversion, and losing the int at 329-330."""
+    for text, want in (('119s', 1), ('120s', 2), ('179s', 2), ('180s', 3), ('0s', 1)):
+        got = loops._interval_minutes(text)
+        assert got == want, text
+        assert isinstance(got, int), text
+
+
+def test_the_reported_interval_is_the_clamped_one(scheduler_calls):
+    """loops.py:330 clamps and loops.py:369 reports. The existing cap tests read
+    only /sc and /mo (tests/test_gaps9_loops_a.py
+    test_zero_and_sub_minute_intervals_floor_to_one_minute_and_the_cap_holds),
+    and the only message assertion lives on the cron path
+    (tests/test_gaps9_loops_b.py:164), so a Windows '999d' that scheduled 7 days
+    while telling the user 'Scheduled every 1438560 min' - the text a person
+    uses to judge what they agreed to - stayed untested. Catches: reporting
+    `mins` from before the clamp at 369."""
+    calls, _ = scheduler_calls
+    assert loops.schedule('abc123', '999d', '') == (True, 'Scheduled every 10080 min')
+    assert calls[0][0][calls[0][0].index('/sc'):] == ['/sc', 'daily', '/mo', '7']
+
+
+def test_the_create_argv_is_exact_and_in_the_documented_order(scheduler_calls):
+    """loops.py:365-366. test_loops.py:192 checks membership with `in argv`, so
+    /tn losing its adjacency to task_name(loop_id), /f ending up after /sc, or
+    the schedule flags landing before /tr are all invisible there - but argv IS
+    the contract schtasks consumes. Catches: reordering the create argv, and
+    building /tn from anything other than task_name(loop_id)."""
+    calls, _ = scheduler_calls
+    loops.schedule('abc123', '90m', '')
+    assert calls[0][0] == ['schtasks', '/create', '/tn', loops.task_name('abc123'),
+                           '/tr', calls[0][0][5], '/f',
+                           '/sc', 'minute', '/mo', '90']
+
+
+def test_a_blank_interval_is_scheduled_hourly_through_the_argv(scheduler_calls):
+    """loops.py:326-327 with 361-362. tests/test_loops.py:177 checks
+    `_interval_minutes('') == 60` at the minutes level only, and the probe above
+    feeds 'soon' and None, never '' or a blank, so a source that let a blank
+    through to 0 minutes - a task firing every minute, the exact runaway-spend
+    shape the module docstring warns about - would pass everywhere else. Catches:
+    the 326 `if not m` guard failing to catch a blank, and the 361 hourly branch
+    taking the wrong /mo."""
+    calls, _ = scheduler_calls
+    for blank in ('', '   ', '\t'):
+        assert loops.schedule('abc123', blank, '') == (True, 'Scheduled every 60 min')
+    assert [a[a.index('/sc'):] for a, _kw in calls] == [
+        ['/sc', 'hourly', '/mo', '1']] * 3

@@ -27,6 +27,21 @@ Seams: proc.subprocess.Popen is a recorder, shutil.which is a set lookup,
 proc.sys is replaced so the platform is chosen by the test, os.getcwd is fixed,
 and TERMINAL and SHELL are set through monkeypatch. No real terminal, no real
 process, no claude, codex or pi.
+
+Round-12 additions (this worktree; the same function is claude_sessions/proc.py
+762-794 here, the card's 690-722 numbering at tip 10d688c0). Five extra probes
+for compositions none of the tests above pins, all inside the same slice:
+
+ 11. 767 (card 693-696) — the keep_open wrapper's own `SHELL or /bin/sh` fallback,
+     a second branch beside the argv-None one at 765.
+ 12. 768 + 771 (card 696 + 699-706) — keep_open *and* darwin together: the `; exec
+     <shell>` wrapper survives into the applescript as ONE quoted word.
+ 13. 792 (card 716-722) — the no-terminal detach runs the keep_open-wrapped inner
+     command, not the bare argv.
+ 14. 781 (card 708-710) — an empty TERMINAL is refused BEFORE shutil.which is
+     consulted (`not name` short-circuits).
+ 15. 770-778 (card 699-706) — darwin returns before the candidate loop, so a
+     configured/present TERMINAL is never spawned there.
 """
 
 import os
@@ -177,3 +192,102 @@ def test_no_argv_runs_the_shell_from_the_environment(rig, monkeypatch, shell, ex
     monkeypatch.setenv('SHELL', shell)
     _spawn(None)
     assert rig.spawned[0][0] == [expected]
+
+
+# ── round-12 additions: compositions the ten probes above do not pin ────
+
+def _applescript_payload(arg):
+    """Reverse proc._applescript_str (claude_sessions/proc.py:802-803) for one
+    recorded `do script` argument, so the test asserts on the shell text."""
+    prefix = 'tell application "Terminal" to do script '
+    assert arg.startswith(prefix), arg
+    body = arg[len(prefix):]
+    assert body.startswith('"') and body.endswith('"') and len(body) >= 2, body
+    body = body[1:-1]
+    out, i = [], 0
+    while i < len(body):
+        if body[i] == '\\' and i + 1 < len(body) and body[i + 1] in '\\"':
+            out.append(body[i + 1])
+            i += 2
+        else:
+            out.append(body[i])
+            i += 1
+    return ''.join(out)
+
+
+@pytest.mark.parametrize('shell', [None, ''])
+def test_keep_open_with_a_command_falls_back_to_bin_sh_when_the_shell_env_is_gone(
+        rig, monkeypatch, shell):
+    """proc.py:767 (card 693-696): the keep_open wrapper resolves its own
+    `SHELL or /bin/sh`, a separate branch from the argv-None fallback at :765.
+    Catches an inverted `or` / a get with a default, which would hand Popen an
+    empty program word instead of /bin/sh."""
+    if shell is None:
+        monkeypatch.delenv('SHELL', raising=False)
+    else:
+        monkeypatch.setenv('SHELL', shell)
+    rig.present = {'xterm'}
+    assert _spawn(['claude'], keep_open=True) == ('child', '')
+    argv, kw = rig.spawned[0]
+    assert argv == ['xterm', '-e', '/bin/sh', '-c', 'claude; exec /bin/sh']
+    assert kw == {'cwd': '/synthetic/work', 'env': None, 'start_new_session': True}
+
+
+def test_keep_open_on_darwin_keeps_the_exec_wrapper_inside_one_quoted_word(rig, monkeypatch):
+    """proc.py:768 + :771 (card 696 with 699-706): on darwin the keep_open inner
+    command is _quote'd again for the applescript, so the whole
+    `claude 'a b'; exec /synthetic/sh` stays one word and cwd stays one word.
+    Catches dropping _quote at either site (word splitting -> command injection
+    into the user's Terminal)."""
+    rig.sys.platform = 'darwin'
+    monkeypatch.setenv('SHELL', '/synthetic/sh')
+    assert _spawn(['claude', 'a b'], cwd='/synthetic/my dir', keep_open=True) == ('child', '')
+    argv, kw = rig.spawned[0]
+    assert argv[0] == 'osascript' and argv[1] == '-e'
+    assert len(rig.spawned) == 1
+    assert kw == {'env': None}
+    assert shlex.split(_applescript_payload(argv[2])) == [
+        'cd', '/synthetic/my dir', '&&', '/synthetic/sh', '-c',
+        "claude 'a b'; exec /synthetic/sh"]
+
+
+def test_no_terminal_and_keep_open_still_detaches_the_exec_wrapped_command(rig, monkeypatch):
+    """proc.py:792 (card 716-722): the headless fallback detaches `inner`, which on
+    keep_open is the wrapper built at :768, not the bare argv the caller passed.
+    Catches a fallback that re-spawns list(argv) and silently loses keep_open."""
+    monkeypatch.setenv('SHELL', '/synthetic/sh')
+    rig.present = set()
+    assert _spawn(['claude'], keep_open=True) == ('child', '')
+    assert rig.spawned == [(['/synthetic/sh', '-c', 'claude; exec /synthetic/sh'],
+                            {'cwd': '/synthetic/work', 'env': None,
+                             'start_new_session': True})]
+
+
+def test_an_empty_terminal_name_is_refused_before_path_is_searched(rig, monkeypatch):
+    """proc.py:781 (card 708-710): `if not name or not shutil.which(name)`
+    short-circuits, so an empty TERMINAL never reaches PATH resolution at all.
+    Catches dropping the `not name` guard, which would ask PATH for '' (and on
+    some systems resolve it to a relative './' program)."""
+    monkeypatch.setenv('TERMINAL', '')
+    asked = []
+
+    def recording_which(name, *a, **k):
+        asked.append(name)
+        return name if name in rig.present else None
+    monkeypatch.setattr(shutil, 'which', recording_which)
+    rig.present = {'xterm'}
+    assert _spawn(['claude']) == ('child', '')
+    assert '' not in asked
+    assert rig.spawned[0][0] == ['xterm', '-e', 'claude']
+
+
+def test_darwin_never_spawns_a_configured_or_listed_terminal(rig, monkeypatch):
+    """proc.py:770-778 (card 699-706): the darwin branch returns from the osascript
+    spawn before the candidate loop at :780, so $TERMINAL and every
+    _POSIX_TERMINALS entry stay untouched there. Catches the darwin block being
+    moved after the loop (a GUI app would then be launched through a terminal)."""
+    rig.sys.platform = 'darwin'
+    monkeypatch.setenv('TERMINAL', 'alpha-term')
+    rig.present = {'alpha-term', 'xterm', 'konsole', 'osascript'}
+    assert _spawn(['claude']) == ('child', '')
+    assert [argv[0] for argv, _ in rig.spawned] == ['osascript']
