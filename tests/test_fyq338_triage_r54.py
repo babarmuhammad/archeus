@@ -134,3 +134,38 @@ def test_parse_reads_only_a_capped_prefix_of_a_large_style_file(tmp_path):
     style = outputstyles._parse(str(path))
     assert style['name'] == 'huge'
     assert len(style['body']) <= 256 * 1024
+
+
+# ── row 10: concurrent agent copies use distinct temp files ──
+
+def test_overlapping_agent_provisions_do_not_share_one_temp_file(monkeypatch, tmp_path):
+    import shutil
+    from claude_sessions import hooks as h
+    from claude_sessions import provision
+    src = tmp_path / 'src' / 'reviewer.md'
+    src.parent.mkdir()
+    src.write_text('agent body', encoding='utf-8')
+    cfgdir = str(tmp_path / 'acct-b')
+    monkeypatch.setattr(h, 'account_dirs', lambda: [('acct-b', cfgdir)])
+    monkeypatch.setattr(provision, '_state', lambda name, cdir, quarantine=True: {
+        'marketplaces': {}, 'hooks': {}, 'agents': {'reviewer.md': str(src)}, 'skills': {}})
+    row = {'name': 'acct-b', 'dir': cfgdir, 'have': {'claude_md': False},
+           'missing': {'agents': ['reviewer.md']}}
+    real_copy = shutil.copyfile
+    temps = []
+
+    def slow_copy(s, dst, *a, **k):
+        temps.append(dst)
+        time.sleep(0.2)     # the second provision starts its copy while this one is pending
+        return real_copy(s, dst, *a, **k)
+
+    monkeypatch.setattr(shutil, 'copyfile', slow_copy)
+    threads = [threading.Thread(target=provision.apply,
+                                kwargs={'d': {'accounts': [row]}, 'kinds': ('agents',)})
+               for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert len(temps) == 2
+    assert len(set(temps)) == 2, 'two provisions wrote the same temp file: %r' % temps

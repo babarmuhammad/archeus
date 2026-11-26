@@ -29,6 +29,7 @@ No TUI import: the GUI must not drag `ui` in to install a plugin.
 """
 
 import os
+import tempfile
 
 from . import config as _c
 
@@ -317,14 +318,16 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             if os.path.lexists(dest):
                 step(name, 'agents', '%s (already exists, left as is)' % fn, False)
                 continue
-            tmp = dest + '.tmp'
+            tmp = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
+                fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=fn + '.', suffix='.tmp')
+                os.close(fd)
                 shutil.copyfile(u_agents[fn], tmp)
                 os.replace(tmp, dest)
                 step(name, 'agents', fn, True)
             except OSError as e:
-                if os.path.lexists(tmp):
+                if tmp and os.path.lexists(tmp):
                     os.remove(tmp)
                 step(name, 'agents', '%s: %s' % (fn, e), False)
 
