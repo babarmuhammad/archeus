@@ -39,9 +39,9 @@ def test_stop_does_not_kill_a_pid_whose_liveness_is_unknown(monkeypatch, registr
 
 def test_stop_still_kills_a_pid_confirmed_alive(monkeypatch, registry):
     _loop(registry)
-    killed = []
-    monkeypatch.setattr(proc, 'pid_alive', lambda pid: True)
-    monkeypatch.setattr(proc, 'kill_tree', lambda p: killed.append(p.pid))
+    killed, dead = [], []
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: pid not in dead)
+    monkeypatch.setattr(proc, 'kill_tree', lambda p: (killed.append(p.pid), dead.append(p.pid)))
     assert loops.stop('L1', registry)[0] is True
     assert killed == [4242]
 

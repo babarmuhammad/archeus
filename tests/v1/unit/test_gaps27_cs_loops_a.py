@@ -448,7 +448,7 @@ def test_stopping_a_session_twice_is_quiet_the_second_time(tmp_path, clock, monk
     alive = [True]
     monkeypatch.setattr(proc, 'pid_alive', lambda pid: alive[0] if pid == 4242 else False)
     killed = []
-    monkeypatch.setattr(proc, 'kill_tree', lambda p: killed.append(p.pid))
+    monkeypatch.setattr(proc, 'kill_tree', lambda p: (killed.append(p.pid), alive.__setitem__(0, False)))
     cfg = str(tmp_path)
     row = loops.record(cfg, 'enc', cfg, '', 'x', 4242)
     assert loops.stop(row['id'], cfg) == (True, 'Session ended')

@@ -17,6 +17,8 @@ import os
 import sys
 import time
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Sandbox
@@ -117,9 +119,9 @@ def test_stopping_ends_the_session_and_says_so(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, enc, _f, _s = sb.add_project('alpha', n_sessions=1)
     row = loops.record(actual, enc, str(sb.cfg), '', '', 4242)
-    killed = []
-    monkeypatch.setattr(proc, 'pid_alive', lambda pid: True)
-    monkeypatch.setattr(proc, 'kill_tree', lambda p: killed.append(p.pid))
+    killed, dead = [], []
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: pid not in dead)
+    monkeypatch.setattr(proc, 'kill_tree', lambda p: (killed.append(p.pid), dead.append(p.pid)))
     ok, msg = loops.stop(row['id'], str(sb.cfg))
     assert ok and killed == [4242] and 'ended' in msg.lower()
     assert loops.listing(str(sb.cfg))[0]['running'] is False
@@ -397,3 +399,21 @@ def test_deleting_a_task_already_gone_is_still_success(monkeypatch):
     _fake_schtasks(monkeypatch, 1, 'ERROR: The system cannot find the file specified.',
                    task_exists=False)
     assert loops.unschedule('abc123') == (True, 'Removed from Task Scheduler')
+
+
+@pytest.mark.parametrize('alive_after_kill', [True, None])
+def test_a_kill_not_confirmed_keeps_the_row_running(monkeypatch, tmp_path, alive_after_kill):
+    """F1: a kill that did not take (no-op handle, unknown liveness) must not stamp the row stopped."""
+    sb = Sandbox(monkeypatch, tmp_path)
+    actual, enc, _f, _s = sb.add_project('alpha', n_sessions=1)
+    row = loops.record(actual, enc, str(sb.cfg), '', '', 4242)
+    seen = []
+
+    def alive(pid):
+        seen.append(pid)
+        return True if len(seen) == 1 else alive_after_kill
+    monkeypatch.setattr(proc, 'pid_alive', alive)
+    monkeypatch.setattr(proc, 'kill_tree', lambda p: None)
+    ok, msg = loops.stop(row['id'], str(sb.cfg))
+    assert ok is False and 'confirm' in msg.lower(), msg
+    assert not loops._load(str(sb.cfg))[0].get('stopped')

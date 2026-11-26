@@ -282,6 +282,10 @@ def stop(loop_id, cfgdir=None):
             def kill(self):
                 pass
         proc.kill_tree(_P(pid))
+        # _P.kill is a no-op, so the kill is only real when the group/taskkill path took it:
+        # stamp stopped only once the pid is confirmed gone
+        if proc.pid_alive(pid) is not False:
+            return False, 'archeus could not confirm that the session ended; the loop is still running'
         row['stopped'] = time.time()
         _save(rows, cfgdir)
         return True, 'Session ended'
