@@ -1680,14 +1680,21 @@ def _tree_bytes(roots):
         # a root, or a directory queued as plain and replaced before its turn, is read
         # again without following: an alias is never entered. The interval between this
         # read and the scan itself stays open (a same-user race), narrowed not closed
-        if not _plain_dir(os.lstat(path)):
+        try:
+            st_dir = os.lstat(path)
+        except FileNotFoundError:
+            continue                # removed by the workload after it was queued
+        if not _plain_dir(st_dir):
             raise OSError('not a plain directory when scanned: %s' % path)
         with os.scandir(path) as entries:
             for e in entries:
                 seen += 1
                 if seen > CONFINED_WALK_MAX:
                     raise OSError('more than %d entries' % CONFINED_WALK_MAX)
-                st = e.stat(follow_symlinks=False)
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue            # removed by the workload during the walk
                 reparse = getattr(st, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
                 if _plain_dir(st):
                     todo.append(e.path)
