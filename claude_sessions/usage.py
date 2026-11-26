@@ -220,8 +220,10 @@ def _background():
         for name, d in _targets():
             if _stop.is_set():
                 return
-            any_ok = _poll_account(name, d, active) or any_ok
-            _stop.wait(1)            # small gap between accounts (avoid a burst)
+            with _refresh_lock:      # one fetch in flight, whoever started it
+                ok = _poll_account(name, d, active)
+            any_ok = ok or any_ok
+            _stop.wait(1)           # small gap between accounts (avoid a burst)
         if any_ok:
             fails = 0
             sleep = _REFRESH_SEC

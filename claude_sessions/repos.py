@@ -113,9 +113,31 @@ def _linked_back(path, gd):
     for line in text.splitlines():
         key, sep, val = line.partition('=')
         if sep and key.strip() == 'worktree' and os.path.realpath(
-                os.path.join(gd, val.strip())) == root:
+                os.path.join(gd, _cfg_value(val))) == root:
             return True
     return False
+
+
+_ESCAPES = {'n': '\n', 't': '\t', 'b': '\b'}
+
+
+def _cfg_value(val):
+    """A git config value as git reads it: a double-quoted run keeps `#` and `;`,
+    with `\\` and `\\"` escapes; outside quotes an unescaped `#` or `;` starts a comment."""
+    out, quoted, esc = [], False, False
+    for ch in val.strip():
+        if esc:
+            out.append(_ESCAPES.get(ch, ch))
+            esc = False
+        elif ch == '\\':
+            esc = True
+        elif ch == '"':
+            quoted = not quoted
+        elif ch in '#;' and not quoted:
+            break
+        else:
+            out.append(ch)
+    return ''.join(out).strip()
 
 
 def classify(path):

@@ -37,6 +37,8 @@ from .transcripts import iter_json, iso_to_epoch
 
 _TAIL_MEMO = {}
 _TAIL_MEMO_CAP = 4
+#: a bigger file is streamed per poll, not kept whole: these files reach 100 MB
+_TAIL_MEMO_MAX_BYTES = 2 * 1024 * 1024
 
 __all__ = ['build_events', 'tail_events', 'session_meta', 'render_flow_html',
            'harness_of', 'EVENT_COLORS', 'SUPPORTS']
@@ -498,6 +500,8 @@ def _events_memo(path, harness):
         st = os.stat(path)
     except OSError:
         return list(build_events(path, harness=harness))
+    if st.st_size > _TAIL_MEMO_MAX_BYTES:
+        return build_events(path, harness=harness)
     key = (os.path.abspath(path), harness)
     sig = (st.st_size, st.st_mtime_ns)
     hit = _TAIL_MEMO.get(key)
