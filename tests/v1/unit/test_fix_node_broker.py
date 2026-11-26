@@ -384,3 +384,27 @@ def test_a_creation_that_fails_after_binding_closes_its_socket():
     with pytest.raises(OSError):
         t.create('pipe', 'p')
     assert sock.closed
+
+
+class _LockFailsOnExit:
+    """The broker's lock, whose exit raises once a request has been counted in."""
+
+    def __init__(self, inner, b):
+        self._inner, self._b = inner, b
+
+    def __enter__(self):
+        return self._inner.__enter__()
+
+    def __exit__(self, *exc):
+        self._inner.__exit__(*exc)
+        if not exc[0] and self._b._in_flight:
+            raise RuntimeError('lock exit failed (synthetic)')
+
+
+def test_a_request_counted_in_is_released_even_when_the_lock_exit_fails():
+    b, _ = broker()
+    _bd, token, _d = issued(b)
+    b._lock = _LockFailsOnExit(b._lock, b)
+    out, row = serve(b, request(token=token))
+    assert row['status'] == 500
+    assert b._in_flight == 0 and all(g['active'] == 0 for g in b._grants.values())

@@ -517,7 +517,7 @@ class Broker:
                 g['requests'] += 1
                 g['active'] += 1
                 self._in_flight += 1
-            held['active'] = True
+                held['active'] = True
             return b.limits.max_body
 
         try:
