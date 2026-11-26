@@ -115,7 +115,7 @@ def projects(home):
         # leaves one behind for a `--no-session` run, and there is nothing in
         # it that says which project it stood for
         cwd, files = _cwd_of(d), _files(d)
-        if not cwd:
+        if not cwd or not files:
             continue
         enc = _paths.encode_component(cwd)
         cur = best.get(enc)
