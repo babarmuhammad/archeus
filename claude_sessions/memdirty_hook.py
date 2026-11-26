@@ -62,7 +62,12 @@ def record(cwd, path):
     try:
         if any(c in path for c in '\r\n\x00'):    # a line break would fake a second entry
             return 0
-        if '..' in path.replace('\\', '/').split('/'):    # a climb out of the project
+        # Claude Code sends absolute file_paths, so containment is the test, not
+        # shape: a path that resolves outside the project (`..`, `/etc`, a sibling
+        # sharing the name prefix) is refused, and so is a symlink out of it
+        root = os.path.normcase(os.path.realpath(cwd))
+        target = os.path.normcase(os.path.realpath(os.path.join(cwd, path)))
+        if os.path.commonpath([root, target]) != root:
             return 0
         os.makedirs(os.path.dirname(p), exist_ok=True)
         if os.path.isfile(p) and os.path.getsize(p) > MAX_LINES * 260:

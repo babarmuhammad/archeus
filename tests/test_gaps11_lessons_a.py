@@ -149,6 +149,27 @@ def test_autoapprove_default_is_off():
     assert config._DEFAULT_SETTINGS['memory_lessons_autoapprove'] == 0
 
 
+@pytest.mark.parametrize('saved', [-1, 7, float('nan')])
+def test_autoapprove_out_of_range_saved_value_is_off(seams, saved):
+    """A saved value outside (0, 1] means off: a negative one used to approve every
+    non-preference lesson, since every confidence is >= -1."""
+    seams['settings'] = {'memory_lessons_autoapprove': saved}
+    mem = {'entities': [], 'session_counter': 3}
+    lessons.merge_lessons(mem, [{'title': 'L', 'summary': 'lone fact', 'kind': 'decision',
+                                 'confidence': 0.1, 'files': []}], 'sid1')
+    assert mem['entities'][0]['status'] == 'pending'
+
+
+def test_migrate_settings_turns_a_saved_0_8_off_once():
+    """0.8 was the shipped default before round 53. The migration turns a saved 0.8
+    off one time; a 0.8 the owner sets afterwards is kept."""
+    s, changed = config.migrate_settings({'memory_lessons_autoapprove': 0.8})
+    assert changed and s['memory_lessons_autoapprove'] == 0
+    s['memory_lessons_autoapprove'] = 0.8
+    s, _ = config.migrate_settings(s)
+    assert s['memory_lessons_autoapprove'] == 0.8
+
+
 def _lesson_entity(summary, confidence=0.5):
     return {'id': 'lesson:old:0', 'name': 'Old', 'type': 'lesson', 'summary': summary,
             'kind': 'decision', 'confidence': confidence, 'status': 'approved',

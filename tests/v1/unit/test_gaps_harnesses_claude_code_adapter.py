@@ -129,6 +129,7 @@ def _spec(tmp_path, **kw):
     kw.setdefault('account', base.AccountRef('claude_code:test', home))
     kw.setdefault('task_contract', {'action_classes': [], 'estimate': 3})
     kw.setdefault('prompt', 'do the thing')
+    kw.setdefault('hook_settings', HOOK)    # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'),
                               workdir=str(tmp_path), **kw)
 
@@ -423,11 +424,13 @@ def test_g11_no_hook_asked_for_means_no_hook_installed_and_no_preflight_switch_w
     Code fail open on every call. And `skipWebFetchPreflight` belongs to a
     brokered process only: written without one it silently changes what an
     unbrokered CLI fetches."""
+    # a hook-enforced spawn without a hook command is refused before it starts
+    with pytest.raises(base.SpawnFailed, match='no hook command'):
+        _settings(_spec(tmp_path, hook_settings=None))
     doc = _settings(_spec(tmp_path))
-    assert doc == {'hooks': {}}
     assert 'skipWebFetchPreflight' not in doc
     doc = _settings(_spec(tmp_path, broker=base.BrokerLaunch(54321, 'brk_a1b2')))
-    assert doc == {'hooks': {}, 'skipWebFetchPreflight': True}
+    assert doc['skipWebFetchPreflight'] is True
 
 
 def test_g12_the_hook_is_installed_for_both_events_with_its_own_argv_and_both_timeouts(
@@ -890,7 +893,8 @@ def test_g32_it_never_claims_a_login_it_cannot_find(tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(usage, '_creds', lambda cfgdir=None: (asked.append(cfgdir), {})[1])
     st = _adapter().authenticate(base.AccountRef('claude_code:test', home))
-    assert st.ok is False and 'no Claude login' in st.detail and home in st.detail
+    assert st.ok is False and 'no Claude login' in st.detail
+    assert 'claude_code:test' in st.detail and home not in st.detail
     assert asked == [home]                       # the home it was named, not the ambient one
     for creds in ({'claudeAiOauth': {'accessToken': 't'}}, {'anything': 1}):
         del asked[:]

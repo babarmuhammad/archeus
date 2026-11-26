@@ -73,6 +73,17 @@ def test_record_appends_absolute_line(log, tmp_path):
         assert f.read() == os.path.abspath(p1) + '\n' + os.path.abspath(p2) + '\n'
 
 
+def test_record_refuses_absolute_path_outside_the_project(log, tmp_path):
+    assert md.record(str(tmp_path), '/etc/hosts') == 0
+    assert not log.exists()
+
+
+def test_record_refuses_sibling_sharing_the_project_name_prefix(log, tmp_path):
+    sibling = os.path.join(str(tmp_path) + 'x', 'a.py')
+    assert md.record(str(tmp_path), sibling) == 0
+    assert not log.exists()
+
+
 def test_record_oserror_swallowed(log, tmp_path):
     log.mkdir(parents=True)
     assert md.record(str(tmp_path), os.path.join(str(tmp_path), 'a.py')) == 0

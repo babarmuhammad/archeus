@@ -252,10 +252,26 @@ def test_launch_from_choice_reads_a_utf8_choice_file_and_removes_it(monkeypatch,
     line = main_mod.build_choice_line('P', 'E', 'new', dict(OPTS, name='\u00f1'))
     (home / 'choice.txt').write_bytes(line.encode('utf-8'))
     got = []
+    monkeypatch.setattr('claude_sessions.gui_api.known_repo_dir', lambda raw: raw)
     monkeypatch.setattr(main_mod, '_direct_launch', lambda *a: got.append(a))
     main_mod.launch_from_choice()
     assert got[0][0] == 'P' and got[0][3]['name'] == '\u00f1'
     assert not (home / 'choice.txt').exists()
+
+
+def test_launch_from_choice_refuses_a_path_outside_known_projects(monkeypatch, home, tmp_path, capsys):
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    line = main_mod.build_choice_line(str(outside), 'E', 'new', dict(OPTS))
+    (home / 'choice.txt').write_bytes(line.encode('utf-8'))
+    got, shown = [], []
+    monkeypatch.setattr(main_mod, '_direct_launch', lambda *a: got.append(a))
+    monkeypatch.setattr(main_mod, 'pause', lambda *a, **k: shown.append(a))
+    main_mod.launch_from_choice()
+    assert got == []
+    assert not (home / 'choice.txt').exists()
+    assert 'not a known project' in capsys.readouterr().out
+    assert shown
 
 
 def test_launch_from_choice_with_no_file_launches_nothing(monkeypatch, home):

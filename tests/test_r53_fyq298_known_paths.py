@@ -102,6 +102,16 @@ def test_loop_ai_job_refuses_a_path_outside_known_projects(layout, monkeypatch):
     assert started == []
 
 
+@pytest.mark.parametrize('kind', ['ai_scaffold', 'memory_build', 'rules_sync'])
+def test_job_start_refuses_a_project_kind_path_outside_known_projects(layout, monkeypatch, kind):
+    _tmp, _proj, outside, _home = layout
+    started = []
+    monkeypatch.setattr(gui_api, 'start_job', lambda *a, **k: started.append(a) or 'j')
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_job_start({}, {'kind': kind, 'path': str(outside)})
+    assert started == []
+
+
 def test_accounts_terminal_ignores_a_config_dir_that_is_not_a_known_home(layout, monkeypatch):
     _tmp, _proj, outside, _home = layout
     seen = {}
@@ -131,6 +141,18 @@ def test_launch_refuses_a_permission_mode_outside_the_curated_list(layout, monke
         gui._api_launch({}, {'path': '', 'enc': '', 'choice': 'new',
                              'opts': {'perm': '--dangerously-skip'}})
     assert called == []
+
+
+def test_launch_accepts_a_codex_permission_mode_for_a_codex_home(layout, monkeypatch):
+    _tmp, _proj, _outside, home = layout
+    monkeypatch.setattr(gui_api._harnesses, '_homes', lambda: [('codex', str(home))])
+    called = []
+    monkeypatch.setattr(gui, 'launch_session',
+                        lambda *a, **k: called.append(a) or (True, ''))
+    got = gui._api_launch({}, {'path': '', 'enc': '', 'choice': 'new',
+                               'opts': {'cfgdir': str(home), 'perm': 'never'}})
+    assert got == {'ok': True, 'error': ''}
+    assert len(called) == 1
 
 
 def test_launch_refuses_an_effort_outside_the_curated_list(layout, monkeypatch):

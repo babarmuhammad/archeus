@@ -160,3 +160,20 @@ def test_skill_remove_refuses_a_home_but_removes_a_skill_inside_it(homes, monkey
 
     assert gui_api.api_skill_remove({}, {'dir': str(skill)}) == {'ok': True, 'accounts': []}
     assert deleted == [str(skill)]
+
+
+# A managed-name directory that is a symlink out of the project is not inside it:
+# containment is computed from the real path on both sides
+def test_managed_path_refuses_symlink_out_of_known_project(homes, tmp_path, monkeypatch):
+    proj = tmp_path / 'elsewhere' / 'proj'
+    proj.mkdir(parents=True)
+    outside = tmp_path / 'outside-config'
+    (outside / 'skills' / 'x').mkdir(parents=True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj), 'enc', None)])
+    link = proj / '.agents'
+    try:
+        os.symlink(str(outside), str(link), target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip('symlinks need privilege on this platform')
+    assert gui_api._managed_path_ok(str(link / 'skills' / 'x')) is False
