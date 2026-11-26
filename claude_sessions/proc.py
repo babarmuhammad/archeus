@@ -114,18 +114,28 @@ def _close_pipes(p):
                 pass
 
 
-def git(args, cwd, timeout=15):
+def git(args, cwd, timeout=15, max_bytes=None):
     """git stdout, or None when the command failed or git is absent. The project's
     own config may name a fsmonitor or hooks program that would run on the first
-    status, so those are switched off, with no index lock and no prompt."""
+    status, so those are switched off, with no index lock and no prompt.
+    With *max_bytes* the stdout is read capped (run_capped): a longer output comes
+    back cut to that size, and a timeout still reads as None, never as empty."""
     argv = ['git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=' + os.devnull,
             '--no-optional-locks', *args]
     env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
                GIT_CONFIG_GLOBAL=os.devnull)
-    r = run(argv, cwd=cwd, env=env, timeout=timeout)
-    if r is None or r.returncode:
+    if max_bytes is None:
+        r = run(argv, cwd=cwd, env=env, timeout=timeout)
+        if r is None or r.returncode:
+            return None
+        return r.stdout
+    try:
+        r = run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=max_bytes)
+    except OSError:
         return None
-    return r.stdout
+    if r.returncode and not r.cut:
+        return None
+    return r.stdout.decode('utf-8', 'replace')
 
 
 def _resolve_program(args, cwd):

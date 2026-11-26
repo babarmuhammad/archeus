@@ -34,20 +34,28 @@ def _git(cwd, args, timeout=15):
     return proc.git(args, cwd, timeout) or ''
 
 
+def _diff(project_path, args):
+    """git diff text capped at MAX_DIFF_CHARS bytes, or None when git failed or
+    timed out: a failed run must not read as an empty diff."""
+    from . import proc
+    d = proc.git(args, project_path, max_bytes=MAX_DIFF_CHARS)
+    return None if d is None else d[:MAX_DIFF_CHARS]
+
+
 def get_diff(project_path, staged=False, base=None):
     """The changes to review. base → `git diff base...HEAD`; staged → index vs
-    HEAD; default → working tree vs HEAD (staged + unstaged). Truncated."""
+    HEAD; default → working tree vs HEAD (staged + unstaged). Truncated. None when
+    git failed or timed out."""
     if base:
         if base.startswith('-'):            # `--output=<path>` would make git write a file
             return ''
-        d = _git(project_path, ['diff', f'{base}...HEAD'])
-    elif staged:
-        d = _git(project_path, ['diff', '--staged'])
-    else:
-        d = _git(project_path, ['diff', 'HEAD'])
-        if not d.strip():                       # no commits yet → all changes
-            d = _git(project_path, ['diff'])
-    return d[:MAX_DIFF_CHARS]
+        return _diff(project_path, ['diff', f'{base}...HEAD'])
+    if staged:
+        return _diff(project_path, ['diff', '--staged'])
+    d = _diff(project_path, ['diff', 'HEAD'])
+    if d and d.strip():
+        return d
+    return _diff(project_path, ['diff'])    # no commits yet (or no HEAD diff) → all changes
 
 
 # ── guidance (CLAUDE.md rules + learned lessons) ─────────────
@@ -174,6 +182,9 @@ def run_review(project_path, proj_folder=None, staged=False, base=None,
     model = model or s.get('review_model') or s.get('exec_model') or ''
 
     diff = get_diff(project_path, staged=staged, base=base)
+    if diff is None:
+        return {'findings': [], 'empty': False, 'failed': True, 'raw_count': 0,
+                'min': min_confidence}
     if not diff.strip():
         return {'findings': [], 'empty': True, 'raw_count': 0, 'min': min_confidence}
 
