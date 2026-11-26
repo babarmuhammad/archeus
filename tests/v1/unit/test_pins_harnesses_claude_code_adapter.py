@@ -20,6 +20,7 @@ from archeus.harnesses.claude_code import adapter as cc
 def _spec(tmp_path, **kw):
     home = kw.pop('home', str(tmp_path / 'account-home'))
     os.makedirs(home, exist_ok=True)
+    kw.setdefault('hook_settings', ('python', 'hook.py'))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='go',
                               workdir=str(tmp_path / 'work'),
                               account=base.AccountRef('claude-code:t', home), **kw)

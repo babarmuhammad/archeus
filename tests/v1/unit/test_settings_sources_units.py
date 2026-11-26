@@ -491,6 +491,7 @@ def test_E24_every_claude_md_follows_its_setting_source_ancestors_too(world, tmp
 
 def _spec(**kw):
     from archeus.harnesses import base
+    kw.setdefault('hook_settings', ('python', 'hook.py'))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='p',
                               workdir=kw.pop('workdir', '.'), **kw)
 

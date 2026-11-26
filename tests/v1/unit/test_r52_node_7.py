@@ -38,6 +38,9 @@ class FakeConn:
     def makefile(self, mode, buffering=None):
         return self.data
 
+    def recv(self, size):
+        return b''
+
     def sendall(self, data):
         pass
 

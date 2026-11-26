@@ -31,6 +31,7 @@ OFFERED = [t for t in MAPPED if t not in ('LS', 'MultiEdit')]
 
 
 def _spec(classes, **kw):
+    kw.setdefault('hook_settings', ('python', 'hook.py'))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='p',
                               workdir=kw.pop('workdir', '.'),
                               task_contract={'action_classes': list(classes)}, **kw)
