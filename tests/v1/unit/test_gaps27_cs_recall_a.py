@@ -186,10 +186,12 @@ def test_an_entity_fits_at_exactly_its_cost_and_not_one_token_below():
     mem = _graph(e)
     line = 'app/Cache (function): keeps the cache warm'
     fit = tokens_estimate(recall._HEADER) + tokens_estimate(line) + 1
-    text, _t = recall.render_context([(1.0, e)], mem, fit)
-    assert recall.render_context.last_included == ['Cache']
-    text, _t = recall.render_context([(1.0, e)], mem, fit - 1)
-    assert recall.render_context.last_included == []
+    inc = []
+    text, _t = recall.render_context([(1.0, e)], mem, fit, included_out=inc)
+    assert inc == ['Cache']
+    inc = []
+    text, _t = recall.render_context([(1.0, e)], mem, fit - 1, included_out=inc)
+    assert inc == []
     assert text == recall._HEADER
 
 
