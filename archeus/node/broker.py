@@ -88,6 +88,8 @@ POOL = 8
 #: inside the native pipe is the transport's to bound)
 READ_DEADLINE_S = 30.0
 RESOLVE_TIMEOUT_S = 10.0
+# ponytail: two lookups at once; a hung resolver keeps its slot, so later https upstreams get 502 until it returns
+RESOLVE_SLOTS = threading.BoundedSemaphore(2)
 #: an upstream error body is relayed at most this long, and only if it holds no key, or not at all
 ERROR_BODY_MAX = 64 * 1024
 #: the only upstream credential the broker sends: an API key (PV20-08b, owner allow-list,
@@ -216,6 +218,10 @@ def check_destination(up, resolve=None):
             found.append(resolve(u.hostname, port or 443))
         except Exception:
             pass
+        finally:
+            RESOLVE_SLOTS.release()
+    if not RESOLVE_SLOTS.acquire(blocking=False):
+        raise Refused(502, 'the upstream does not resolve')
     lookup = threading.Thread(target=look, daemon=True)
     lookup.start()
     lookup.join(RESOLVE_TIMEOUT_S)
