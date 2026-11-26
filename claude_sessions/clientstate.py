@@ -24,6 +24,7 @@ disagree, so nothing may be built on the documented one.
 import math
 import os
 import re
+import threading
 import time
 
 from . import config as _c
@@ -128,7 +129,16 @@ def _activity_cache(cfgdir=None):
     return _path('archeus-activity.json', cfgdir)
 
 
+# ponytail: one lock for the whole walk, per cfgdir if two accounts ever poll at once
+_ACTIVITY_WALK = threading.Lock()
+
+
 def hook_activity(cfgdir=None, limit=ACTIVITY_SESSIONS, refresh=False):
+    with _ACTIVITY_WALK:
+        return _hook_activity(cfgdir, limit, refresh)
+
+
+def _hook_activity(cfgdir, limit, refresh):
     """{'sessions': N, 'hits': {token: {'sessions': n, 'last_days': d}}}.
 
     `token` is a lowercased word out of the hook's name or command path, which
