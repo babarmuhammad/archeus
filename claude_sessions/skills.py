@@ -545,6 +545,10 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                     continue
                 if not skillscan._contained(os.path.join(agents_src, fn), tmp):
                     return False, _outside_msg(os.path.join(agents_src, fn), tmp)
+                # the size cap is checked before the read: the review scan refuses anything larger
+                if os.path.getsize(os.path.join(agents_src, fn)) > skillscan._MAX_BYTES:
+                    return False, (f'agent {fn} is larger than {skillscan._MAX_BYTES} bytes, '
+                                   'so nothing was installed')
                 try:
                     with open(os.path.join(agents_src, fn), encoding='utf-8') as f:
                         f.read()

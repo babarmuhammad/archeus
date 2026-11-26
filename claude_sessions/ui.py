@@ -236,6 +236,9 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     if proc.returncode:
         _note_failure(args, env, proc.returncode, errs, chunks)
         return None, False
+    if reader.is_alive():
+        # stdout still open (a grandchild holds it): no result, not an empty one
+        return None, False
     return (chunks[0] if chunks else ''), False
 
 

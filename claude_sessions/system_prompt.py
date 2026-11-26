@@ -26,6 +26,19 @@ def merged_system_prompt(sp_file, pointer, out_path):
     return out_path
 
 
+def _read_claude_md(project_path):
+    """The first 3000 characters of the project's CLAUDE.md, read without
+    loading the rest of a large file into memory. '' when there is none."""
+    md_path = os.path.join(project_path, 'CLAUDE.md')
+    if not os.path.exists(md_path):
+        return ''
+    try:
+        with open(md_path, encoding='utf-8', errors='ignore') as f:
+            return f.read(3000)
+    except Exception:
+        return ''
+
+
 def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
     """Use Claude --print to generate a system prompt for this project."""
     claude_exe = get_claude_exe()
@@ -35,14 +48,7 @@ def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
         pause("  Press Enter...")
         return
 
-    # Read existing CLAUDE.md for context
-    md_path = os.path.join(project_path, 'CLAUDE.md')
-    claude_md = ''
-    if os.path.exists(md_path):
-        try:
-            claude_md = open(md_path, encoding='utf-8', errors='ignore').read()[:3000]
-        except Exception:
-            pass
+    claude_md = _read_claude_md(project_path)
 
     # Optional extra instructions
     _cls()

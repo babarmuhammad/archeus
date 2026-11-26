@@ -43,6 +43,7 @@ STATUS_TEXT = {
 }
 
 _lock       = threading.Lock()
+_refresh_lock = threading.Lock()
 _started    = False
 _ready      = False
 _data       = None   # active account's usage (back-compat: single-account + stats)
@@ -249,13 +250,19 @@ def stop_background():
 
 def refresh_now():
     """One synchronous fetch pass over every account (GUI refresh button) —
-    ignores the per-account backoff, the user asked explicitly."""
-    _ensure_started()
-    active = os.path.normcase(os.path.abspath(_c.config_dir))
-    for name, d in _targets():
-        with _lock:
-            _acct_state.setdefault(d, {}).pop('retry_at', None)
-        _poll_account(name, d, active)
+    ignores the per-account backoff, the user asked explicitly. A second click
+    while a pass is running returns at once: the cache is what it reads."""
+    if not _refresh_lock.acquire(blocking=False):
+        return
+    try:
+        _ensure_started()
+        active = os.path.normcase(os.path.abspath(_c.config_dir))
+        for name, d in _targets():
+            with _lock:
+                _acct_state.setdefault(d, {}).pop('retry_at', None)
+            _poll_account(name, d, active)
+    finally:
+        _refresh_lock.release()
 
 
 def windows_snapshot(cfgdir=None, *, poll=False):

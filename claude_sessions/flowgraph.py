@@ -35,6 +35,9 @@ from itertools import islice
 
 from .transcripts import iter_json, iso_to_epoch
 
+_TAIL_MEMO = {}
+_TAIL_MEMO_CAP = 4
+
 __all__ = ['build_events', 'tail_events', 'session_meta', 'render_flow_html',
            'harness_of', 'EVENT_COLORS', 'SUPPORTS']
 
@@ -489,16 +492,34 @@ def build_events(path, *, harness='claude', limit=None, offset=0):
     yield from islice(fn(path, offset), limit)
 
 
+def _events_memo(path, harness):
+    # ponytail: whole event list kept for the last few files; per-offset parse if memory bites
+    try:
+        st = os.stat(path)
+    except OSError:
+        return list(build_events(path, harness=harness))
+    key = (os.path.abspath(path), harness)
+    sig = (st.st_size, st.st_mtime_ns)
+    hit = _TAIL_MEMO.get(key)
+    if hit and hit[0] == sig:
+        return hit[1]
+    events = list(build_events(path, harness=harness))
+    if len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
+        _TAIL_MEMO.clear()
+    _TAIL_MEMO[key] = (sig, events)
+    return events
+
+
 def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     """(new events, next offset) — what a follow poll asks for.
 
-    Re-READS the file from the start: a result after the offset pairs with a call
-    before it, and only a full pass holds that call's state. Events at or before
-    the offset are dropped. A batch ends on an object boundary, so the next offset
-    never splits one object's events between two polls.
+    A result after the offset pairs with a call before it, so the whole file is
+    parsed once and kept per (path, size, mtime) rather than re-read per poll.
+    Events at or before the offset are dropped. A batch ends on an object
+    boundary, so the next offset never splits one object's events between polls.
     """
     out = []
-    for e in build_events(path, harness=harness):
+    for e in _events_memo(path, harness):
         if e['o'] <= offset:
             continue
         if out and len(out) >= limit and e['o'] != out[-1]['o']:
