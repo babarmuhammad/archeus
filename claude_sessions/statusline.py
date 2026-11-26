@@ -104,7 +104,10 @@ def _load(project_path):
         return hit[1]
     mem = memory.load_memory(project_path)
     if mtime is not None:
+        _graph_cache.pop(project_path, None)
         _graph_cache[project_path] = (mtime, mem)
+        while len(_graph_cache) > 64:
+            del _graph_cache[next(iter(_graph_cache))]
     return mem
 
 
