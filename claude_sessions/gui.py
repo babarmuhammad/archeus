@@ -1131,9 +1131,21 @@ class _Server(ThreadingHTTPServer):
             self._slots.release()
 
     def process_request(self, request, client_address):
+        # Runs on the accept thread: never wait here. A full house hands the
+        # connection to a waiter thread that keeps the old 5 s queue.
+        if self._slots.acquire(blocking=False):
+            self._start_request(request, client_address)
+        else:
+            threading.Thread(target=self._queue_request,
+                             args=(request, client_address), daemon=True).start()
+
+    def _queue_request(self, request, client_address):
         if not self._slots.acquire(timeout=5):
             self.shutdown_request(request)
             return
+        self._start_request(request, client_address)
+
+    def _start_request(self, request, client_address):
         try:
             super().process_request(request, client_address)
         except BaseException:
