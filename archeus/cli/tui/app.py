@@ -463,6 +463,8 @@ class App:
     def why_not(self, act):
         if not self.can(act['scope']):
             return 'This client does not hold the “%s” scope.' % act['scope']
+        if self.conn['conn'] == 'resynced':
+            return 'Catching up after a reconnect — nothing is sent until the state is read again.'
         if not S.can_command(self.conn['conn']):
             return 'Not connected — nothing is sent while reconnecting.'
         return act['disabled']
