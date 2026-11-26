@@ -17,6 +17,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from claude_sessions import config as _c
+from claude_sessions import proc
 from claude_sessions import proxy_base
 
 
@@ -38,3 +39,43 @@ def test_proxy_handlers_get_a_read_timeout_so_an_idle_connection_cannot_pin_a_th
         assert 0 < srv.RequestHandlerClass.timeout <= 60
     finally:
         srv.server_close()
+
+
+# ── row 3: proc.run closes all three pipes when it abandons the pump ──
+
+class _Pipe:
+    def __init__(self):
+        self.closed = threading.Event()
+
+    def close(self):
+        self.closed.set()
+
+
+class _HangingPopen:
+    """communicate() never returns, as when a grandchild holds the pipes."""
+
+    def __init__(self, args, **kw):
+        self.pid = 4242
+        self.returncode = None
+        self.stdin, self.stdout, self.stderr = _Pipe(), _Pipe(), _Pipe()
+
+    def communicate(self, inp=None, timeout=None):
+        threading.Event().wait()
+
+    def poll(self):
+        return None
+
+
+def test_run_closes_stdin_stdout_and_stderr_when_the_pump_is_abandoned(monkeypatch):
+    made = []
+
+    def fake_popen(args, **kw):
+        made.append(_HangingPopen(args, **kw))
+        return made[-1]
+
+    monkeypatch.setattr(proc.subprocess, 'Popen', fake_popen)
+    monkeypatch.setattr(proc, 'kill_group', lambda p: None)
+    assert proc.run([sys.executable], timeout=0.05, stdin='x') is None
+    p = made[0]
+    for f in (p.stdin, p.stdout, p.stderr):
+        assert f.closed.wait(10), 'a pipe of an abandoned run stayed open'

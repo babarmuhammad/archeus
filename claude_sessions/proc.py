@@ -94,8 +94,8 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
         # this join is bounded too: the pipes stay with the thread that owns them
         kill_group(p)
         t.join(3)
-        if not t.is_alive():
-            _close_pipes(p)
+        # close from a daemon thread: a close can block on the pump still reading the pipe
+        threading.Thread(target=_close_pipes, args=(p,), daemon=True).start()
         p.poll()
         return None
     _close_pipes(p)
@@ -106,7 +106,7 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
 
 
 def _close_pipes(p):
-    for f in (p.stdout, p.stderr):
+    for f in (p.stdin, p.stdout, p.stderr):
         if f is not None:
             try:
                 f.close()
