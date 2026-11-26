@@ -62,3 +62,33 @@ def test_queued_connection_is_served_once_a_slot_frees(monkeypatch):
         for _ in range(gui.MAX_CONNECTIONS - 1):
             srv._slots.release()
         srv.server_close()
+
+
+# ── row 4: a second disk gc while one runs is refused ──
+
+def test_a_second_disk_gc_is_refused_while_the_first_is_running(monkeypatch):
+    from claude_sessions import diskgc, gui_api
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def slow_run(**kw):
+        calls.append(kw)
+        started.set()
+        release.wait(5)
+        return {'applied': False}
+
+    monkeypatch.setattr(diskgc, 'run', slow_run)
+    first = threading.Thread(target=gui_api.call,
+                             args=(gui_api.api_disk_gc, {}, {'days': 1}))
+    first.start()
+    try:
+        assert started.wait(3)
+        with pytest.raises(gui_api.Conflict) as refused:
+            gui_api.call(gui_api.api_disk_gc, {}, {'days': 1})
+        assert 'already running' in refused.value.body['error']
+        assert len(calls) == 1
+    finally:
+        release.set()
+        first.join(5)
+    gui_api.call(gui_api.api_disk_gc, {}, {'days': 1})
+    assert len(calls) == 2

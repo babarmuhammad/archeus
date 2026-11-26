@@ -2186,11 +2186,21 @@ def api_disk(q, body):
     return clientstate.disk_report()
 
 
+_GC_LOCK = threading.Lock()
+
+
 def api_disk_gc(q, body):
     from . import diskgc
-    return diskgc.run(days=int(body.get('days') or 0),
-                      apply=body.get('apply') is True,
-                      cfgdir=body.get('cfgdir') or None)
+    # apply=true deletes files: two sweeps at once would race on the same
+    # tree, so a second request is refused rather than queued.
+    if not _GC_LOCK.acquire(blocking=False):
+        raise Conflict({'ok': False, 'busy': True, 'error': 'gc already running'})
+    try:
+        return diskgc.run(days=int(body.get('days') or 0),
+                          apply=body.get('apply') is True,
+                          cfgdir=body.get('cfgdir') or None)
+    finally:
+        _GC_LOCK.release()
 
 
 def api_worklog_get(q, body):
