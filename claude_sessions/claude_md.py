@@ -1367,7 +1367,10 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                         done = True
                         break
 
-        proc.wait()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
 
     except Exception as e:
         print(f"\n\n  Error: {e}")

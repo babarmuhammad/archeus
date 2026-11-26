@@ -267,3 +267,25 @@ def test_stdin_is_closed_when_writing_the_prompt_raises(tmp_path, monkeypatch):
 
     _ai_run(tmp_path, monkeypatch, _Proc)
     assert closed.wait(5)
+
+
+def test_the_child_is_waited_on_with_a_timeout(tmp_path, monkeypatch):
+    """claude_md.py:1366: a bare proc.wait() after the loop could hang forever."""
+    waits = []
+
+    class _Proc:
+        def __init__(self, argv, **kwargs):
+            self.stdin = types.SimpleNamespace(write=lambda s: None, close=lambda: None)
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            waits.append(timeout)
+            return 0
+
+        def terminate(self):
+            pass
+
+    _ai_run(tmp_path, monkeypatch, _Proc)
+    assert waits and all(t is not None for t in waits)
