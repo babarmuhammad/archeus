@@ -152,7 +152,7 @@ class Daemon:
             finally:
                 os.close(fd)
             return True
-        return True
+        return False        # both attempts lost to a claim whose payload is not readable yet
 
     # ── readiness ──
 

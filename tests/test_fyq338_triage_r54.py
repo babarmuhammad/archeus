@@ -105,3 +105,21 @@ def test_concurrent_note_limit_calls_keep_both_accounts_latches(monkeypatch, tmp
         latches = json.load(fh)
     for cfg in accounts:
         assert quota._key(cfg) in latches, 'a concurrent latch write erased %s' % cfg
+
+
+# ── row 5: claim_spawn reports a lost claim as a loss ──
+
+def test_claim_spawn_reports_a_lost_claim_when_the_winner_payload_is_not_readable(monkeypatch, tmp_path):
+    monkeypatch.setattr(_c, 'settings_file', str(tmp_path / 'settings.json'))
+    d = proxy_base.Daemon('mine', '--mine')
+    real_open = os.open
+
+    def contended_open(path, flags, *a, **k):
+        if flags & os.O_EXCL:
+            raise FileExistsError(path)      # another spawner holds the claim
+        return real_open(path, flags, *a, **k)
+
+    monkeypatch.setattr(proxy_base.os, 'open', contended_open)
+    monkeypatch.setattr(d, 'read_lock', lambda: None)    # its payload is not readable yet
+    monkeypatch.setattr(d, 'clear_lock', lambda: None)
+    assert d.claim_spawn(12345) is False
