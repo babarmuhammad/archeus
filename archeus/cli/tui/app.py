@@ -546,19 +546,19 @@ def run(app, *, live, once=False):
     """The loop: redraw when something changed, read one key when one is there.
     The terminal is restored on every way out."""
     from claude_sessions import render, term
-    if live:
-        render.screen_init()
-    if app.stream is not None:
-        app.stream.start()
-    if once:
-        # one screen, read on a connection that is actually open, not a pretended one
-        deadline = time.monotonic() + ONCE_WAIT_S
-        while app.conn['conn'] == 'connecting' and time.monotonic() < deadline:
-            app.pump()
-            time.sleep(0.05)
-    size = app.size()
-    try:
-        with _sigterm_quits():
+    with _sigterm_quits():
+        try:
+            if live:
+                render.screen_init()
+            if app.stream is not None:
+                app.stream.start()
+            if once:
+                # one screen, read on a connection that is actually open, not a pretended one
+                deadline = time.monotonic() + ONCE_WAIT_S
+                while app.conn['conn'] == 'connecting' and time.monotonic() < deadline:
+                    app.pump()
+                    time.sleep(0.05)
+            size = app.size()
             while not app.quit:
                 now = app.size()
                 if now != size:
@@ -574,12 +574,12 @@ def run(app, *, live, once=False):
                         app.handle(ev)
                 else:
                     time.sleep(0.03)
-    finally:
-        if app.stream is not None:
-            app.stream.stop()
-        if live:
-            render.screen_restore()
-        term.restore()
+        finally:
+            if app.stream is not None:
+                app.stream.stop()
+            if live:
+                render.screen_restore()
+            term.restore()
 
 
 NO_CORE = {
