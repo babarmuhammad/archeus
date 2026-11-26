@@ -381,6 +381,10 @@ def unschedule(loop_id):
                      timeout=30)
         if r is None:
             return False, 'schtasks not available'
+        # a delete that fails on a task still there leaves it firing; one that fails
+        # because the task is already gone is the outcome the caller asked for
+        if r.returncode and is_scheduled(loop_id):
+            return False, (r.stderr or 'schtasks delete failed').strip()[:200]
         return True, 'Removed from Task Scheduler'
     return _cron_write(loop_id, 0, None)
 

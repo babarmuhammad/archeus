@@ -374,3 +374,26 @@ def test_start_without_a_project_is_a_bad_request(monkeypatch, tmp_path):
     except gui_api.BadRequest:
         return
     raise AssertionError('a loop with no project must be a 400')
+
+
+def _fake_schtasks(monkeypatch, delete_rc, delete_stderr, task_exists):
+    """Windows scheduler: `/delete` answers `delete_rc`; `/query` answers 0 while the task exists."""
+    monkeypatch.setattr(proc, 'WINDOWS', True)
+
+    def run(argv, **kw):
+        if '/delete' in argv:
+            return _Ok(stderr=delete_stderr, returncode=delete_rc)
+        return _Ok(returncode=0 if task_exists else 1)
+    monkeypatch.setattr(proc, 'run', run)
+
+
+def test_a_refused_schtasks_delete_leaves_the_task_and_says_so(monkeypatch):
+    _fake_schtasks(monkeypatch, 1, 'Access is denied.', task_exists=True)
+    ok, msg = loops.unschedule('abc123')
+    assert ok is False and 'Access is denied' in msg
+
+
+def test_deleting_a_task_already_gone_is_still_success(monkeypatch):
+    _fake_schtasks(monkeypatch, 1, 'ERROR: The system cannot find the file specified.',
+                   task_exists=False)
+    assert loops.unschedule('abc123') == (True, 'Removed from Task Scheduler')
