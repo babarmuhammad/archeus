@@ -85,9 +85,9 @@ def _day(stamp):
     """ISO-8601 from either API, or a git date, down to the day."""
     if not stamp:
         return '—'
-    day = re.match(r'\d{4}-\d{2}-\d{2}', stamp)
+    day = re.match(r'\d{4}-\d{2}-\d{2}', str(stamp))
     if not day:
-        raise ValueError('%r is not a date; the page is not written' % stamp[:40])
+        raise ValueError('%r is not a date; the page is not written' % str(stamp)[:40])
     return day.group(0)
 
 
