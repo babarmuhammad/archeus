@@ -10,6 +10,8 @@ this shipped backend authorizes nothing. A peer in no Core Job, with no launcher
 ancestor, in Core's session, on the direct loopback path, is attested USER by
 exclusion; the Core path registry (`origin.CorePathRegistry`) still has to approve it.
 """
+import threading
+
 from ..api import origin
 from ..api.origin import OriginClass, OriginEvidence, PathClass
 from . import attest as _attest
@@ -25,6 +27,7 @@ class WindowsOriginBackend:
         # accept generation -> (first binding, current binding, last attempt); None once
         # a re-attestation failed. Each connection's handler thread is its only writer.
         self._rebound = {}
+        self._guard = threading.Lock()
 
     def attest(self, context):
         if self.readers is None:
@@ -86,11 +89,15 @@ class WindowsOriginBackend:
                 bound.pid, bound.creation_time, bound.core_job_at_accept) != (
                 first.pid, first.creation_time, first.core_job_at_accept):
             return False
-        self._rebound[key] = (first, bound, now)
+        with self._guard:
+            if self._rebound.get(key, 'released') is not None:
+                return False
+            self._rebound[key] = (first, bound, now)
         return True
 
     def release(self, context, evidence):
-        self._rebound.pop(context.accept_generation, None)
+        with self._guard:
+            self._rebound.pop(context.accept_generation, None)
 
 
 def _remote_port(context):

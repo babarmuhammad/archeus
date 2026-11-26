@@ -1253,7 +1253,10 @@ class Isolation:
         which every caller closes first, and are not looked at one by one."""
         child = self._live.get(rec.execution_id)
         if child is not None:
-            return 'alive' if child.wait(wait) is None else 'gone'
+            ended = child.wait(wait) is not None
+            if ended and getattr(child, 'fault', None) is not None:
+                return 'unknown'                # a pump fault reports exit 1 without an end
+            return 'gone' if ended else 'alive'
         if rec.pid is None:
             return 'gone'                       # no process was ever recorded
         deadline = time.monotonic() + wait

@@ -1011,6 +1011,7 @@ def _check_setting_type(k, v):
 _PATH_SETTINGS = {'claude_config_dir': 'dir'}
 
 
+@_c.edits_settings
 def _api_settings(q, body):
     from .gui_api import BadRequest
     for k in _TUI_ONLY_SETTINGS:
