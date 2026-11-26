@@ -83,3 +83,25 @@ def test_session_stats_cache_is_bounded_across_many_sessions(monkeypatch, tmp_pa
         f.write_text('', encoding='utf-8')
         sessions._parse_session(str(f))
     assert len(sessions._info_cache) <= 256
+
+
+# ── row 5: forget_pass takes the project's scan lock before it writes ──
+
+def test_forget_pass_refuses_while_another_thread_holds_the_scan_lock(tmp_path):
+    import threading
+    from claude_sessions import memory
+    proj = str(tmp_path)
+    assert memory.acquire_scan_lock(proj) is True
+    refused = []
+
+    def run():
+        try:
+            memory.forget_pass(proj)
+        except memory.MemoryBusy as e:
+            refused.append(e)
+
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    memory.clear_scan_lock(proj)
+    assert refused

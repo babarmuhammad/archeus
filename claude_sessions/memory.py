@@ -1425,6 +1425,11 @@ def _age_days(iso):
 
 
 def forget_pass(project_path, proj_folder=None):
+    with scan_guard(project_path):
+        return _forget_locked(project_path, proj_folder)
+
+
+def _forget_locked(project_path, proj_folder=None):
     """Expire, supersede and flag — the three forgetting operations, on a
     project that did NOT change. Returns a small report.
 
