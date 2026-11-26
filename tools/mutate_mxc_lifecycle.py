@@ -99,7 +99,7 @@ MUTATIONS = [
      "            child.cancel('fenced')", '            pass')],
      [L + 'test_the_fence_ends_a_child_that_is_still_running_before_it_closes_the_job']),
     ('ML21', 'boot reads the journals of the launches this Core is running', [(LOCAL,
-     'resource_reader, skip=mxc_busy(ledger))', 'resource_reader, skip=())')], [NEVER]),
+     'resource_reader, skip=mxc_busy(ledger),', 'resource_reader, skip=(),')], [NEVER]),
     ('ML22', 'a journal already noted is noted again on every sweep', [(ISO,
      '                   if self._reconciled.get(journal) != state}', '                   if True}')],
      [L + 'test_boot_quarantines_a_journal_no_core_ended_and_notes_it_once']),

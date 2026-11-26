@@ -67,7 +67,7 @@ MUTATIONS = [
      "**self._seam())\n            self._record_intent()")],
      [W + 'test_the_create_intent_is_durable_before_the_create']),
     ('W05', 'an execution id that already has a journal starts again', [(LOCAL,
-     "        if self.ledger is not None and self.journal in self.ledger.journals():",
+     "        if self.ledger is not None and self.ledger.journal(self.journal) is not None:",
      "        if False:")],
      [W + 'test_a_second_launch_of_the_same_execution_id_is_refused',
       W + 'test_a_launch_that_failed_to_journal_is_not_started_again']),

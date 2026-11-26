@@ -119,10 +119,12 @@ MUTATIONS = [
     ('M15', 'a resolver error other than OSError kills the lookup thread with a traceback', [(BRK,
      r"""        except Exception:
             pass
-    lookup = threading.Thread""",
+        finally:
+            RESOLVE_SLOTS.release()""",
      r"""        except OSError:
             pass
-    lookup = threading.Thread""")],
+        finally:
+            RESOLVE_SLOTS.release()""")],
      ['tests/v1/unit/test_r52_t2217_b.py::test_a_resolver_bug_is_a_502_with_no_thread_traceback']),
     ('M16', 'the duplicate policy path leaks its new protected handle', [(MXC,
      r"""            self.api.close_handle(handle)

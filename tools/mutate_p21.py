@@ -216,7 +216,7 @@ MUTATIONS = [
      "    if billed:")],
      [XU + '::test_a_provenance_level_is_never_lowered_and_names_a_revision_only_from_its_source']),
     ('Z27', "the transcript's model is ignored", [(MGR,
-     "                p['served'] = {'level': 'SERVED', 'model': ev['model']}",
+     "                p['served'] = {'level': 'SERVED', 'model': ev.get('model')}",
      "                pass")],
      [E + '::test_E33b_the_served_model_is_recorded_at_the_level_its_source_supports']),
     # ── slice A: the producer record (D5) and ADR-0047 clause 5 (ii) ──
