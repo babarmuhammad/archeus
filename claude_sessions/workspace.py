@@ -444,7 +444,8 @@ def _gather_live(project_path, proj_folder):
         for _name, d in _global_md_paths():
             try:
                 if os.path.isfile(d):
-                    texts.append(open(d, encoding='utf-8', errors='ignore').read())
+                    with open(d, encoding='utf-8', errors='ignore') as f:
+                        texts.append(f.read())
             except Exception:
                 continue
         for n, s in cur:
@@ -821,7 +822,8 @@ def workspace_status_screen(project_path, proj_folder=None):
              }.get(key, '')
         if p and os.path.isfile(p):
             try:
-                return open(p, encoding='utf-8', errors='ignore').read()
+                with open(p, encoding='utf-8', errors='ignore') as f:
+                    return f.read()
             except Exception:
                 return ''
         return ''
