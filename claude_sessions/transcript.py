@@ -233,14 +233,9 @@ def export_transcript(proj_folder, sid, project_path):
     name  = load_name(proj_folder, sid)
 
     title =render.strip_ansi(name or stats.get('title') or sid[:8])
-    out = [f"# Claude session — {title}", '']
-    out += ['- ' + render.strip_ansi(l) for l in metadata_lines(stats, name, sid, plain=True)]
-    out += ['', '---', '']
-    for m in msgs:
-        out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
-        out.append('')
-        out.append(render.clean_block(redact(m['text'])))
-        out.append('')
+    header = [f"# Claude session — {title}", '']
+    header += ['- ' + render.strip_ansi(l) for l in metadata_lines(stats, name, sid, plain=True)]
+    header += ['', '---', '']
 
     target_dir = project_path if (project_path and os.path.isdir(project_path)
                                   and os.access(project_path, os.W_OK)) else proj_folder
@@ -256,7 +251,11 @@ def export_transcript(proj_folder, sid, project_path):
             return False, f"Export failed: {e}"
         try:
             with f:
-                f.write('\n'.join(out) + '\n')
+                f.write('\n'.join(header) + '\n')
+                for m in msgs:                       # each message goes to disk as it is read
+                    f.write('\n'.join([
+                        f"### {'User' if m['role'] == 'user' else 'Assistant'}", '',
+                        render.clean_block(redact(m['text'])), '']) + '\n')
         except Exception as e:
             os.remove(fpath)
             return False, f"Export failed: {e}"
