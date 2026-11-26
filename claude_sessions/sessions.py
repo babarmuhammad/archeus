@@ -175,6 +175,13 @@ def _response_id(obj):
     return mid if obj.get('type') == 'assistant' and isinstance(mid, str) else ''
 
 
+def _remember(jsonl_path, key, s):
+    _info_cache.pop(jsonl_path, None)
+    _info_cache[jsonl_path] = (key, s)
+    while len(_info_cache) > 256:
+        del _info_cache[next(iter(_info_cache))]
+
+
 def _parse_session(jsonl_path):
     """Single-pass parse, cached by (mtime, size): memory → disk → parse.
     Returns a stats dict: preview, count, title, usage_by_model, models,
@@ -185,16 +192,13 @@ def _parse_session(jsonl_path):
     except OSError:
         return {**_EMPTY_STATS, 'usage_by_model': {}, 'models': []}
     key = (st.st_mtime_ns, st.st_size, _STATS_SCHEMA)
-    # ponytail: _info_cache is unbounded — every stats dict for every session
-    # ever viewed, held for the life of the process. Bound it if a long-running
-    # GUI's RSS matters; the disk-cache hit below is what stops it filling fast.
     cached = _info_cache.get(jsonl_path)
     if cached and cached[0] == key:
         return cached[1]
     hit, s = _disk_cache_hit(jsonl_path, key)
     if hit:
         s['usage_by_model'] = _sane_ubm(s.get('usage_by_model'))
-        _info_cache[jsonl_path] = (key, s)
+        _remember(jsonl_path, key, s)
         return s
 
     s = dict(_EMPTY_STATS)
@@ -213,7 +217,7 @@ def _parse_session(jsonl_path):
         else:
             fold(obj, s)
 
-    _info_cache[jsonl_path] = (key, s)
+    _remember(jsonl_path, key, s)
     _disk_cache_store(jsonl_path, key, s)
     return s
 

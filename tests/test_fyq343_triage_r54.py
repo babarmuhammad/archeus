@@ -68,3 +68,18 @@ def test_statusline_graph_cache_is_bounded_across_many_projects(monkeypatch, tmp
         graph.write_text('{}', encoding='utf-8')
         statusline._load(str(tmp_path / f'p{i}'))
     assert len(statusline._graph_cache) <= 64
+
+
+# ── row 4: session stats cache keeps a bounded number of files ──
+
+def test_session_stats_cache_is_bounded_across_many_sessions(monkeypatch, tmp_path):
+    from claude_sessions import sessions
+    monkeypatch.setattr(sessions, '_info_cache', {})
+    monkeypatch.setattr(sessions, '_disk_cache_hit', lambda p, k: (False, None))
+    monkeypatch.setattr(sessions, '_disk_cache_store', lambda *a: None)
+    monkeypatch.setattr(sessions._t, 'iter_json', lambda p: iter(()))
+    for i in range(300):
+        f = tmp_path / f's{i}.jsonl'
+        f.write_text('', encoding='utf-8')
+        sessions._parse_session(str(f))
+    assert len(sessions._info_cache) <= 256
