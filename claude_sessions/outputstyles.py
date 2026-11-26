@@ -114,10 +114,13 @@ def _dirs(project_path=None, cfgdir=None):
     return out
 
 
+_MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read only up to here
+
+
 def _parse(path):
     try:
         with open(path, encoding='utf-8-sig', errors='replace') as fh:
-            text = fh.read()
+            text = fh.read(_MAX_STYLE_CHARS)      # the project controls this file; no whole-file read
     except OSError:
         return None
     m = _FM.match(text)

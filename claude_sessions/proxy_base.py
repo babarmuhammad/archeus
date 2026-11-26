@@ -45,13 +45,19 @@ class Server(ThreadingHTTPServer):
     """
 
     label = 'proxy'
+    daemon_threads = True       # an idle keep-alive handler must not hold the process open
+    block_on_close = False      # server_close() must not join those handler threads
 
     def handle_error(self, request, client_address):
         _c.log_request_error(self.label, client_address)
 
 
+HANDLER_TIMEOUT = 30    # seconds an idle keep-alive connection may hold its handler thread
+
+
 def make_server(port, handler, label):
     """Bind 127.0.0.1:<port> (0 = ephemeral, used by tests)."""
+    handler = type(handler.__name__, (handler,), {'timeout': HANDLER_TIMEOUT})
     srv = Server(('127.0.0.1', port), handler)
     srv.label = label
     return srv
@@ -146,7 +152,7 @@ class Daemon:
             finally:
                 os.close(fd)
             return True
-        return True
+        return False        # both attempts lost to a claim whose payload is not readable yet
 
     # ── readiness ──
 
@@ -373,7 +379,7 @@ def deny(handler, label, why):
     if len(lengths) > 1:
         handler.close_connection = True     # conflicting framing: no length to drain, as read_body
     cl = lengths.pop() if len(lengths) == 1 else ''
-    n = int(cl) if cl.isascii() and cl.isdigit() else 0
+    n = int(cl) if cl.isascii() and cl.isdigit() and len(cl) <= 12 else 0    # no int() on an unbounded digit run
     if 'chunked' in ' '.join(handler.headers.get_all('Transfer-Encoding') or []).lower():
         handler.close_connection = True     # no length to drain: do not reuse the socket
     if cl not in ('', '0') and not 0 < n <= 1 << 20:
