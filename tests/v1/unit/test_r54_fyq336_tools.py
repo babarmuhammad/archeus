@@ -28,6 +28,9 @@ class FakeServer:
         self.shut = False
         self.closed = False
 
+    def serve_forever(self):
+        pass
+
     def shutdown(self):
         self.shut = True
 
@@ -117,3 +120,73 @@ def test_a_www_server_killed_on_timeout_is_reaped(audit_site, tmp_path, monkeypa
     monkeypatch.setattr(urllib.request, 'urlopen', refuse)
     assert audit_site._serve_www() == (None, '')
     assert events == ['kill', 'wait']
+
+
+class _FakeTourPage:
+    def __init__(self, tour_result):
+        self.tour_result = tour_result
+
+    def goto(self, *a, **k):
+        pass
+
+    def wait_for_timeout(self, ms):
+        pass
+
+    def evaluate(self, js, *a):
+        if 'TOUR.start' in js:
+            if isinstance(self.tour_result, BaseException):
+                raise self.tour_result
+            return self.tour_result
+        return None
+
+
+class _FakeTourPlaywright:
+    def __init__(self, tour_result):
+        self.page = _FakeTourPage(tour_result)
+        self.chromium = self
+
+    def launch(self, **k):
+        return self
+
+    def new_page(self, **k):
+        return self.page
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _capture_site(capture_tour, monkeypatch, tour_result):
+    srv = FakeServer()
+    monkeypatch.setattr(capture_tour, 'ThreadingHTTPServer', lambda addr, h: srv)
+    pkg = types.ModuleType('playwright')
+    sync_api = types.ModuleType('playwright.sync_api')
+    sync_api.sync_playwright = lambda: _FakeTourPlaywright(tour_result)
+    pkg.sync_api = sync_api
+    monkeypatch.setitem(sys.modules, 'playwright', pkg)
+    monkeypatch.setitem(sys.modules, 'playwright.sync_api', sync_api)
+    monkeypatch.setattr(sys, 'argv', ['capture_tour.py', '--out', os.devnull])
+    return srv
+
+
+@pytest.fixture
+def capture_tour():
+    return load_tool('capture_tour')
+
+
+def test_a_tour_with_no_steps_still_shuts_the_stub_server(capture_tour, monkeypatch):
+    srv = _capture_site(capture_tour, monkeypatch, 0)
+    assert capture_tour.main() == 1
+    assert srv.shut and srv.closed
+
+
+def test_a_tour_that_raises_still_shuts_the_stub_server(capture_tour, monkeypatch):
+    srv = _capture_site(capture_tour, monkeypatch, RuntimeError('tour broke'))
+    with pytest.raises(RuntimeError, match='tour broke'):
+        capture_tour.main()
+    assert srv.shut and srv.closed

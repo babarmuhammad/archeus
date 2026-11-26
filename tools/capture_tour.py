@@ -79,60 +79,63 @@ def main():
 
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), sg.H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    with sync_playwright() as pw:
-        # SwiftShader, so the background stage is actually in the frames rather
-        # than the static fallback — the same flags shot_gui and smoke_gui use.
-        br = pw.chromium.launch(args=[
-            '--use-gl=angle', '--use-angle=swiftshader',
-            '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        pg = br.new_page(viewport={'width': args.width, 'height': args.height})
-        pg.goto('http://127.0.0.1:%d/?k=%s' % (PORT, sg.gui.TOKEN))
-        pg.wait_for_timeout(2500)
-        # the world the published captures wear
-        try:
-            pg.evaluate("ST.world='graph';applyTheme(ST.theme)")
-            pg.wait_for_timeout(600)
-        except Exception:
-            pass
-        # a project open, so the tour's project-tab steps have tabs to ring
-        try:
-            pg.evaluate("openProject(ST.projects[0])")
-            pg.wait_for_timeout(600)
-        except Exception:
-            pass
-        # STILL by default, and it is a size decision rather than a taste one:
-        # WebP compresses BETWEEN frames, so a background scene that moves makes
-        # every frame of a step unique and the file is what a real screen
-        # recording costs. Frozen, the frames inside one step are identical and
-        # the encoder throws them away — measured here, 860 KB -> a fraction of
-        # it, for a recording of a step tour in which nothing but the step is
-        # supposed to be moving anyway.
-        if not args.live_motion:
+    try:
+        with sync_playwright() as pw:
+            # SwiftShader, so the background stage is actually in the frames rather
+            # than the static fallback — the same flags shot_gui and smoke_gui use.
+            br = pw.chromium.launch(args=[
+                '--use-gl=angle', '--use-angle=swiftshader',
+                '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+            pg = br.new_page(viewport={'width': args.width, 'height': args.height})
+            pg.goto('http://127.0.0.1:%d/?k=%s' % (PORT, sg.gui.TOKEN))
+            pg.wait_for_timeout(2500)
+            # the world the published captures wear
             try:
-                pg.evaluate("document.documentElement.classList.add('mo-off');"
-                            "if(window.STAGE&&STAGE.blur)STAGE.blur(true);"
-                            "if(window.MO&&MO.stop)MO.stop();")
-                pg.wait_for_timeout(400)
+                pg.evaluate("ST.world='graph';applyTheme(ST.theme)")
+                pg.wait_for_timeout(600)
             except Exception:
                 pass
+            # a project open, so the tour's project-tab steps have tabs to ring
+            try:
+                pg.evaluate("openProject(ST.projects[0])")
+                pg.wait_for_timeout(600)
+            except Exception:
+                pass
+            # STILL by default, and it is a size decision rather than a taste one:
+            # WebP compresses BETWEEN frames, so a background scene that moves makes
+            # every frame of a step unique and the file is what a real screen
+            # recording costs. Frozen, the frames inside one step are identical and
+            # the encoder throws them away — measured here, 860 KB -> a fraction of
+            # it, for a recording of a step tour in which nothing but the step is
+            # supposed to be moving anyway.
+            if not args.live_motion:
+                try:
+                    pg.evaluate("document.documentElement.classList.add('mo-off');"
+                                "if(window.STAGE&&STAGE.blur)STAGE.blur(true);"
+                                "if(window.MO&&MO.stop)MO.stop();")
+                    pg.wait_for_timeout(400)
+                except Exception:
+                    pass
 
-        n = pg.evaluate("(async()=>{await TOUR.start('%s');return TOUR.steps.length;})()"
-                        % args.which)
-        if not n:
-            print('the tour returned no steps — is /api/tour served?')
+            n = pg.evaluate("(async()=>{await TOUR.start('%s');return TOUR.steps.length;})()"
+                            % args.which)
+            if not n:
+                print('the tour returned no steps — is /api/tour served?')
+                br.close()
+                return 1
+            print('recording %d steps of the %s tour at %d fps, %.1fs each'
+                  % (n, args.which, args.fps, args.hold))
+            for i in range(n):
+                pg.wait_for_timeout(500)          # the step's own navigation lands
+                for _ in range(per_step):
+                    frames.append(Image.open(io.BytesIO(pg.screenshot())).convert('RGB'))
+                    pg.wait_for_timeout(interval)
+                if i + 1 < n:
+                    pg.evaluate('TOUR.next()')
             br.close()
-            return 1
-        print('recording %d steps of the %s tour at %d fps, %.1fs each'
-              % (n, args.which, args.fps, args.hold))
-        for i in range(n):
-            pg.wait_for_timeout(500)          # the step's own navigation lands
-            for _ in range(per_step):
-                frames.append(Image.open(io.BytesIO(pg.screenshot())).convert('RGB'))
-                pg.wait_for_timeout(interval)
-            if i + 1 < n:
-                pg.evaluate('TOUR.next()')
-        br.close()
-    srv.shutdown()
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
     if not frames:
         print('no frames captured')
