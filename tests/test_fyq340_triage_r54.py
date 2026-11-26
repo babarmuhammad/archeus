@@ -169,3 +169,20 @@ def test_a_pinned_stage_onto_an_existing_destination_raises_stage_error(tmp_path
     dest.mkdir()
     with pytest.raises(S.StageError, match='exists'):
         S._stage_pinned(str(tmp_path), str(dest), {}, lambda root, pins=None: None)
+
+
+# ── T-9052 row 4: a policy file is deleted even when its handle will not close ──
+
+def test_a_policy_file_is_deleted_even_when_its_handle_refuses_to_close():
+    from archeus.node import win32_mxc as W
+    api = W.Win32Api.__new__(W.Win32Api)
+    calls = []
+
+    def close_handle(handle):
+        if handle == 'file':
+            raise W.Win32Error('CloseHandle', 6)
+    api.close_handle = close_handle
+    api._call = lambda name, *args: calls.append((name, args))
+    with pytest.raises(W.Win32Error):
+        api.remove_policy('policy.bin', W.PolicyLease('file', []))
+    assert ('DeleteFileW', ('policy.bin',)) in calls
