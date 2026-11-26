@@ -61,9 +61,13 @@ def handle(data):
         return
     os.makedirs(d, exist_ok=True)
     tmp = os.path.join(d, f'{sid}.{os.getpid()}.tmp')
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'state': state, 'ts': time.time()}, f)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'state': state, 'ts': time.time()}, f)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
+            os.remove(tmp)
 
 
 def read_all(cfgdir):
