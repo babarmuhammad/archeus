@@ -1387,6 +1387,7 @@ _DASH_TTL = 10
 _DASH_DAYS = 30          # one scan feeds every chart range the UI offers (7/14/30)
 _dash_cache = None
 _dash_cached_at = 0.0
+_DASH_LOCK = threading.Lock()
 
 
 def _wiring():
@@ -1441,14 +1442,33 @@ def _last_message(st):
     return (last.get('text', '') if isinstance(last, dict) else str(last))[:160]
 
 
+def _dash_fresh():
+    return _dash_cache is not None and time.monotonic() - _dash_cached_at < _DASH_TTL
+
+
 def api_dashboard(q, body):
     """Home-screen aggregate: today/week usage, live jobs, MCP status,
     cross-account recent sessions, failover proxy state. Cached _DASH_TTL
-    seconds so MCP status (subprocess-spawning) isn't recomputed every poll."""
-    global _dash_cache, _dash_cached_at
-    now = time.monotonic()
-    if _dash_cache is not None and now - _dash_cached_at < _DASH_TTL:
+    seconds so MCP status (subprocess-spawning) isn't recomputed every poll.
+
+    Single-flight: one poll recomputes; a poll that arrives meanwhile gets the
+    previous payload, or waits for the first compute when there is none yet."""
+    if _dash_fresh():
         return _dash_cache
+    if not _DASH_LOCK.acquire(blocking=False):
+        if _dash_cache is not None:
+            return _dash_cache
+        _DASH_LOCK.acquire()
+    try:
+        if _dash_fresh():
+            return _dash_cache
+        return _compute_dashboard()
+    finally:
+        _DASH_LOCK.release()
+
+
+def _compute_dashboard():
+    global _dash_cache, _dash_cached_at
     from datetime import datetime
     from .stats import assemble_breakdown
     from .sessions import load_name, format_age

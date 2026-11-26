@@ -64,6 +64,60 @@ def test_queued_connection_is_served_once_a_slot_frees(monkeypatch):
         srv.server_close()
 
 
+# ── row 7: dashboard cache recomputes once, not once per poll ──
+
+def _dash_fake(monkeypatch, started, release, calls):
+    from claude_sessions import gui_api
+
+    monkeypatch.setattr(gui_api, '_dash_cache', None)
+    monkeypatch.setattr(gui_api, '_dash_cached_at', 0.0)
+
+    def fake_compute():
+        calls.append(1)
+        started.set()
+        release.wait(5)
+        gui_api._dash_cache = {'n': len(calls)}
+        gui_api._dash_cached_at = time.monotonic()
+        return gui_api._dash_cache
+
+    monkeypatch.setattr(gui_api, '_compute_dashboard', fake_compute)
+    return gui_api
+
+
+def test_concurrent_dashboard_polls_compute_the_payload_once(monkeypatch):
+    started, release, calls = threading.Event(), threading.Event(), []
+    gui_api = _dash_fake(monkeypatch, started, release, calls)
+    out = []
+    first = threading.Thread(target=lambda: out.append(gui_api.api_dashboard({}, None)))
+    second = threading.Thread(target=lambda: out.append(gui_api.api_dashboard({}, None)))
+    first.start()
+    assert started.wait(3)
+    second.start()
+    time.sleep(0.1)
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert calls == [1]
+    assert out == [{'n': 1}, {'n': 1}]
+
+
+def test_a_poll_during_a_refresh_gets_the_previous_payload_at_once(monkeypatch):
+    started, release, calls = threading.Event(), threading.Event(), []
+    gui_api = _dash_fake(monkeypatch, started, release, calls)
+    monkeypatch.setattr(gui_api, '_dash_cache', {'old': 1})
+    t = threading.Thread(target=gui_api.api_dashboard, args=({}, None))
+    t.start()
+    try:
+        assert started.wait(3)
+        t0 = time.monotonic()
+        assert gui_api.api_dashboard({}, None) == {'old': 1}
+        assert time.monotonic() - t0 < 1
+        assert calls == [1]
+    finally:
+        release.set()
+        t.join(5)
+
+
 # ── row 4: a second disk gc while one runs is refused ──
 
 def test_a_second_disk_gc_is_refused_while_the_first_is_running(monkeypatch):
