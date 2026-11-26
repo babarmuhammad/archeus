@@ -1051,9 +1051,10 @@ class TestVerifierPrincipal:
         assert sorted(a.stale(live_execution_ids=[key])) == [req.execution_id]
         assert set(a.reclaim(live_execution_ids=[])) == {req.execution_id, key}
         assert rec.profile in b.deleted and iso.profile_name(req.execution_id) in b.deleted
-        # the junk is left as found, and the reclaimed attempt keeps only its marker
+        # the junk is left as found, and the reclaimed attempt keeps only its marker: its
+        # record lock goes with the record (1cc89db8 removes <record>.lock after the record)
         assert sorted(os.listdir(junk)) == sorted(
-            ['junk.json', _EID + '.0.json', _VID + '.01.json', _VID + '.2.json.lock',
+            ['junk.json', _EID + '.0.json', _VID + '.01.json',
              os.path.basename(verify_consumed(key))])
         assert {v for k, v in a.invalid.items() if k.startswith('verify/')} == {
             'not_a_verifier_key'}
@@ -2515,6 +2516,16 @@ def test_posix_never_reads_a_dacl(monkeypatch, tmp_path):
     class Never:
         def broad_writer(self, path):
             raise AssertionError('read a DACL off Windows')
+    # the POSIX branch reads the home's st_mode (257d20da); on Windows that mode is 0o777,
+    # so the home is stubbed as owner-only. Only the DACL read is what this test forbids.
+    from types import SimpleNamespace
+    real_stat = os.stat
+
+    def owner_only(p, *a, **k):
+        if os.path.normcase(str(p)) == os.path.normcase(str(tmp_path)):
+            return SimpleNamespace(st_mode=0o40700)
+        return real_stat(p, *a, **k)
+    monkeypatch.setattr(discovery.os, 'stat', owner_only)
     monkeypatch.setattr(discovery, 'WINDOWS', False)
     monkeypatch.setattr(discovery, '_home_dacl', Never)
     monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path))

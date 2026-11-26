@@ -335,8 +335,9 @@ def test_an_equal_generation_removal_deletes_only_the_record_while_holding_the_l
                                                                                      seams):
     """Selected branch 5 (isolation.py:1293-1294): stored gen equals the caller
     gen, so exactly the isolation_state path goes, and it goes while the lock is
-    held. Catches deleting outside the lock, deleting the lock file too, or
-    deleting anything beyond that one path (a second record stands as witness)."""
+    held. Catches deleting outside the lock, unlinking the lock file while it is
+    still held, or deleting anything beyond the record and its own lock file (a
+    second record stands as witness)."""
     a, _b, req, _node = authority(tmp_path)
     eid = req.execution_id
     _save_pending(a, eid)
@@ -345,10 +346,10 @@ def test_an_equal_generation_removal_deletes_only_the_record_while_holding_the_l
     caller = a.record(eid)                             # the gen this decision comes from
     seams.locks.reset()
     assert a._remove_record(eid, caller.gen) is None
-    assert seams.remove.removed == [isolation_state(eid)]
-    assert seams.remove.held_at_remove == [True]       # deleted under the held lock
+    assert seams.remove.removed == [isolation_state(eid), isolation_state(eid) + '.lock']
+    assert seams.remove.held_at_remove == [True, False]   # record under the lock, lock file after release
     assert not os.path.lexists(isolation_state(eid))
-    assert os.path.lexists(isolation_state(eid) + '.lock')   # the lock file is retained
+    assert not os.path.lexists(isolation_state(eid) + '.lock')   # the lock file goes too (1cc89db8)
     assert os.path.lexists(isolation_state(other_eid))       # nothing else went
     assert len(seams.locks.released) == 1
 
@@ -435,7 +436,7 @@ def test_a_refused_record_removal_keeps_the_bytes_and_a_later_removal_succeeds(t
         a._remove_record(eid, caller.gen)
     except PermissionError:
         pass
-    assert seams.remove.removed == [isolation_state(eid)]
+    assert seams.remove.removed == [isolation_state(eid), isolation_state(eid) + '.lock']
     assert _read_bytes(eid) == before                  # the bytes are the evidence, kept
     assert len(seams.locks.released) == 1 and not seams.locks.held
     seams.remove.on_remove = None                      # the refusal clears
@@ -514,6 +515,6 @@ def test_an_already_provenance_unknown_record_is_idempotent_until_an_explicit_ab
     assert node.registry == []                         # the registry heard nothing new
     b.profiles.discard(name)                           # a later pass: explicitly absent
     assert a._unowned(caller) == 'torn_down'           # the very same gen now removes it
-    assert seams.remove.removed == [isolation_state(eid)]
+    assert seams.remove.removed == [isolation_state(eid), isolation_state(eid) + '.lock']
     assert log == [] and node.registry == []           # finishing off notes nothing
     assert b.deleted == []                             # still never a boundary delete

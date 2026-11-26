@@ -11,11 +11,12 @@ nothing reaches a host other than the configured one.
 """
 
 import socket
+import threading
 
 import pytest
 
 from claude_sessions import config as _c
-from claude_sessions import failover
+from claude_sessions import failover, proxy_base
 
 from test_failover import _Proxy, _Upstream  # noqa: E402  (shared harness)
 
@@ -188,15 +189,25 @@ def test_the_proxy_handler_bounds_how_long_a_stalled_request_can_wait():
 
 
 def test_a_stalled_body_is_closed_once_the_handler_timeout_passes(rig, monkeypatch):
-    """Same stall, with a short handler timeout: the mechanism that bounds it works."""
-    proxy, _upstream = rig
-    monkeypatch.setattr(failover._Handler, 'timeout', 1)
-    host = GOOD_HOST % proxy.port
+    """Same stall, with a short handler timeout: the mechanism that bounds it works.
+    make_server subclasses the handler with proxy_base.HANDLER_TIMEOUT (d980679c), which
+    overrides a timeout set on failover._Handler itself, so the short timeout goes in
+    through HANDLER_TIMEOUT and a fresh server is built after it."""
+    _proxy, _upstream = rig
+    monkeypatch.setattr(proxy_base, 'HANDLER_TIMEOUT', 1)
+    srv = failover.make_server(0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    host = GOOD_HOST % port
     head = _req('POST /v1/messages HTTP/1.1', [host, AUTH, 'Content-Length: 100'])
-    s = socket.create_connection(('127.0.0.1', proxy.port), timeout=5)
     try:
-        s.sendall(head + b'x' * 10)
-        closed = s.recv(1) == b''
+        s = socket.create_connection(('127.0.0.1', port), timeout=5)
+        try:
+            s.sendall(head + b'x' * 10)
+            closed = s.recv(1) == b''
+        finally:
+            s.close()
     finally:
-        s.close()
+        srv.shutdown()
+        srv.server_close()
     assert closed, 'proxy kept a stalled request open past its handler timeout'
