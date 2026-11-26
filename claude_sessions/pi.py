@@ -508,7 +508,7 @@ def configured(home=None):
     if not exe:
         return {'ok': False, 'models': [], 'why': 'pi is not installed'}
     if not home or not os.path.isdir(home):
-        return {'ok': False, 'models': [], 'why': 'no pi home at %s' % home}
+        return {'ok': False, 'models': [], 'why': 'no pi home found'}
     where = os.path.normcase(os.path.abspath(home))
     key = (exe, _version(exe), _stamp(exe)) + tuple(
         _stamp(os.path.join(home, f)) for f in _CONFIG_FILES)

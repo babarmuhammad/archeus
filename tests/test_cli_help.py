@@ -158,3 +158,21 @@ def test_a_locally_refused_v1_verb_imports_only_its_dispatcher():
     assert 'archeus approve <approval-id> allow|deny --hash H' in r.stderr
     assert r.stderr.strip().splitlines()[-1] == (
         "['archeus', 'archeus.cli', 'archeus.cli._api', 'archeus.cli.main']")
+
+
+def test_workspace_help_prints_help_and_does_not_start_the_ui(monkeypatch):
+    started, printed = [], []
+    monkeypatch.setattr(main_mod, 'run', lambda: started.append(1))
+    monkeypatch.setattr(cli_mod, 'print_help', lambda: printed.append(1))
+    for flag in ('--help', '-h'):
+        cli_mod.dispatch(['archeus', 'workspace', flag])
+    assert printed == [1, 1] and started == []
+
+
+def test_refuse_survives_a_stderr_codec_it_does_not_know(monkeypatch):
+    class Stderr(io.StringIO):
+        encoding = 'no-such-codec'
+    monkeypatch.setattr(sys, 'stderr', Stderr())
+    with pytest.raises(SystemExit) as exit_info:
+        cli_mod._refuse("archeus: unknown command 'x'")
+    assert exit_info.value.code == 2

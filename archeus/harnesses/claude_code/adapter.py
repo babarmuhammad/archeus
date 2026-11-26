@@ -168,7 +168,7 @@ class ClaudeCodeAdapter:
     def authenticate(self, account):
         from claude_sessions import usage
         ok = bool(usage._creds(account.home_ref))
-        return base.AuthStatus(ok, '' if ok else 'no Claude login in %s' % account.home_ref)
+        return base.AuthStatus(ok, '' if ok else 'no Claude login for %s' % account.account_id)
 
     def _settings(self, spec):
         # Core-authored spawn configuration: class 2, readable by the execution and

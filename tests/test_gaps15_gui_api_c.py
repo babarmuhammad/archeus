@@ -20,6 +20,7 @@ def started(monkeypatch, tmp_path):
         return 'jid'
     monkeypatch.setattr(gui_api, 'start_job', record)
     monkeypatch.setattr(gui_api, '_folder', lambda cfgdir, enc: 'F:%s:%s' % (cfgdir, enc))
+    monkeypatch.setattr(gui_api, 'known_repo_dir', lambda raw: raw)
     return calls
 
 

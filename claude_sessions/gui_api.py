@@ -951,8 +951,8 @@ def _managed_path_ok(v):
     """
     if not isinstance(v, str):
         return False
-    p = os.path.normcase(os.path.abspath(v))
-    roots = [os.path.normcase(os.path.abspath(d)) for _hid, d in _harnesses._homes()]
+    p = os.path.normcase(os.path.realpath(v))
+    roots = [os.path.normcase(os.path.realpath(d)) for _hid, d in _harnesses._homes()]
     if p in roots:
         return False
     if any(p.startswith(root + os.sep) for root in roots):
@@ -964,9 +964,9 @@ def _managed_path_ok(v):
 
 
 def _under_known_project(d):
-    want = os.path.normcase(d)
+    want = os.path.normcase(os.path.realpath(d))
     for _mt, actual, _enc, _home in _store.all_projects():
-        root = os.path.normcase(os.path.abspath(actual))
+        root = os.path.normcase(os.path.realpath(actual))
         if want == root or want.startswith(root + os.sep):
             return True
     return False
@@ -3762,6 +3762,12 @@ def _whole_count(body, name, default):
     return n
 
 
+_JOB_PATH_REQUIRED = frozenset({
+    'memory_build', 'memory_ask', 'lessons_scan', 'rules_sync', 'ai_scaffold',
+    'ai_compress', 'work_scan', 'project_setup', 'review', 'plan_make',
+    'plan_launch', 'plan_replan'})
+
+
 def api_job_start(q, body):
     kind = body.get('kind', '')
     # plan_make, plan_launch and plan_replan hand `account` to a spawned claude as
@@ -3770,6 +3776,8 @@ def api_job_start(q, body):
         if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
             raise BadRequest('invalid account')
     path = body.get('path', '')
+    if path or kind in _JOB_PATH_REQUIRED:
+        path = _known_repo(path)
     enc = body.get('enc', '')
     folder = _folder(body.get('cfgdir'), enc) if enc else None
     name = os.path.basename(path) or path

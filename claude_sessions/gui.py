@@ -956,7 +956,9 @@ def _api_launch(q, body):
     from .gui_api import BadRequest, _cfgdir_ok
     if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
         raise BadRequest('not a known home folder')
-    if opts['perm'] not in _c.PERMS or opts['effort'] not in _c.EFFORTS:
+    from . import harnesses as _h
+    vocab = _h.of(opts['cfgdir'] or None)
+    if opts['perm'] not in (vocab['perms'] or _c.PERMS) or opts['effort'] not in vocab['efforts']:
         raise BadRequest('unknown perm or effort')
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),
                              body.get('choice', 'new'), opts)

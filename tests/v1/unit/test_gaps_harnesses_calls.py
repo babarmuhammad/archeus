@@ -416,3 +416,12 @@ def test_g20_the_default_callers_are_exactly_the_two_clis_that_declare_headless(
     assert [type(c).__name__ for c in calls.real_callers()] == ['ClaudeCodeCaller',
                                                                 'PiCaller']
     assert [c.id for c in calls.real_callers()] == ['claude_code', 'pi']
+
+
+def test_pi_configured_names_no_home_path_when_home_is_missing(monkeypatch, tmp_path):
+    from claude_sessions import pi
+    monkeypatch.setattr(harnesses, 'exe', lambda hid=None: 'pi')
+    missing = str(tmp_path / 'no-such-pi-home')
+    got = pi.configured(missing)
+    assert got['ok'] is False and got['models'] == []
+    assert 'no pi home' in got['why'] and missing not in got['why']

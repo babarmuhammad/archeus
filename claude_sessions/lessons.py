@@ -174,6 +174,8 @@ def merge_lessons(mem, new, sid):
         auto = float(load_settings().get('memory_lessons_autoapprove', 0) or 0)
     except (TypeError, ValueError):
         auto = 0
+    if not 0 < auto <= 1:    # a negative or NaN saved value would approve everything
+        auto = 0
     existing = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     taken = {e.get('id') for e in mem.get('entities', [])}
     counter = mem.get('session_counter', 0)

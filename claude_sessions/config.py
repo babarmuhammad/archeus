@@ -263,6 +263,7 @@ _DEFAULT_SETTINGS = {
     'notifications': True,
     #: one-time move of the pre-1.8 private skill library into <account>/skills
     'skills_migrated': False,
+    'lessons_autoapprove_migrated': False,  # one-time 0.8 -> 0 flip, see migrate_settings
     # ── GUI appearance ──
     # These MUST be declared here, not just accepted by the POST handler.
     # load_settings() drops any key it does not know, and /api/settings does
@@ -415,6 +416,7 @@ INTERNAL_SETTINGS = frozenset({
     'headless_budget_usd',                        # float clamp
     'memory_budget',                 # owned by /api/memory/toggles
     'skills_migrated',               # a migration marker, not a preference
+    'lessons_autoapprove_migrated',  # the same
     'brand_migrated', 'brand_sweep', 'migrated_from', 'migrated_at',  # the same
 })
 
@@ -522,6 +524,11 @@ def migrate_settings(s):
                 if isinstance(v, dict) and not (v.get('permission') or ''):
                     v['permission'] = 'auto'
         s['perm_default_migrated'] = True
+        changed = True
+    if not s.get('lessons_autoapprove_migrated'):
+        if s.get('memory_lessons_autoapprove') == 0.8:
+            s['memory_lessons_autoapprove'] = 0
+        s['lessons_autoapprove_migrated'] = True
         changed = True
     return s, changed
 
