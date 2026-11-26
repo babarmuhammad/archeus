@@ -91,7 +91,31 @@ def _git_dir_contained(path, gd):
         pass
     parts = real.replace('\\', '/').split('/')
     return any(parts[i] == '.git' and parts[i + 1] in ('modules', 'worktrees')
-               for i in range(len(parts) - 1))
+               for i in range(len(parts) - 1)) and _linked_back(path, real)
+
+
+def _linked_back(path, gd):
+    """git links a store back to its tree: a worktree's store names the tree's `.git`
+    in `gitdir`, a submodule's store names its tree in `core.worktree`. A `.git` file
+    pointing at someone else's store has no such link, so it is refused."""
+    root = os.path.realpath(path)
+    try:
+        with open(os.path.join(gd, 'gitdir'), encoding='utf-8', errors='ignore') as f:
+            if os.path.realpath(f.read(4096).strip()) == os.path.realpath(os.path.join(root, '.git')):
+                return True
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(gd, 'config'), encoding='utf-8', errors='ignore') as f:
+            text = f.read(65536)
+    except OSError:
+        return False
+    for line in text.splitlines():
+        key, sep, val = line.partition('=')
+        if sep and key.strip() == 'worktree' and os.path.realpath(
+                os.path.join(gd, val.strip())) == root:
+            return True
+    return False
 
 
 def classify(path):

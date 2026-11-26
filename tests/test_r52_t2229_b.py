@@ -135,6 +135,9 @@ def test_gitfile_with_byte_order_mark_resolves_its_gitdir(tmp_path):
     wt = tmp_path / 'wt'
     wt.mkdir()
     (wt / '.git').write_bytes(b'\xef\xbb\xbfgitdir: ../main/.git/worktrees/wt\n')
+    store = tmp_path / 'main' / '.git' / 'worktrees' / 'wt'
+    store.mkdir(parents=True)
+    (store / 'gitdir').write_text(str(wt / '.git') + '\n', encoding='utf-8')
     assert repos._gitdir(str(wt)) == os.path.normpath(
         str(tmp_path / 'main' / '.git' / 'worktrees' / 'wt'))
 

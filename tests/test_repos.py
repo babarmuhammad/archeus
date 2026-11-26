@@ -33,6 +33,28 @@ def _gitfile(path, target):
     return path
 
 
+def _submodule(tmp, name):
+    """Laid out as git does: the store under the superproject's .git/modules, linked back
+    to its tree by core.worktree."""
+    store = os.path.join(tmp, '.git', 'modules', name)
+    os.makedirs(store, exist_ok=True)
+    with open(os.path.join(store, 'config'), 'w', encoding='utf-8') as f:
+        f.write('[core]\n\tworktree = ../../../%s\n' % name)
+    return _gitfile(os.path.join(tmp, name), '../.git/modules/%s' % name)
+
+
+def _worktree(tmp, name, repo):
+    """Laid out as git does: the store under the repo's .git/worktrees, linked back to the
+    tree's .git file by its gitdir."""
+    tree = os.path.join(tmp, name)
+    store = os.path.join(repo, '.git', 'worktrees', name)
+    os.makedirs(store, exist_ok=True)
+    _gitfile(tree, store.replace('\\', '/'))
+    with open(os.path.join(store, 'gitdir'), 'w', encoding='utf-8') as f:
+        f.write(os.path.join(tree, '.git') + '\n')
+    return tree
+
+
 def _isolate(monkeypatch, tmp_path):
     """Never touch the real cache in ~/.claude."""
     monkeypatch.setattr(cfg, 'config_dir', str(tmp_path / 'cfg'))
@@ -44,7 +66,7 @@ def _isolate(monkeypatch, tmp_path):
 def test_a_dot_git_file_is_a_repo_not_a_directory(tmp_path):
     """The headline defect. A submodule stores `.git` as a FILE, so an
     `isdir` test made all 7 of IKM.Workspace's submodules invisible."""
-    sub = _gitfile(str(tmp_path / 'sub'), '../.git/modules/sub')
+    sub = _submodule(str(tmp_path), 'sub')
     assert repos.classify(sub) == 'submodule'
     assert sub in repos.find_git_repos(str(tmp_path))
 
@@ -53,7 +75,7 @@ def test_a_linked_worktree_is_not_counted_as_a_repo(tmp_path):
     """D:/Claude keeps ten of them under .claude/worktrees. Counting them as
     repos would triple that project's repo list with copies of itself —
     worktrees come from `git worktree list`, never from the walk."""
-    wt = _gitfile(str(tmp_path / 'wt'), 'D:/proj/.git/worktrees/wt')
+    wt = _worktree(str(tmp_path), 'wt', str(tmp_path / 'proj'))
     assert repos.classify(wt) == 'worktree'
     assert wt not in repos.find_git_repos(str(tmp_path))
 
@@ -62,17 +84,17 @@ def test_the_two_are_told_apart_without_running_git(tmp_path, monkeypatch):
     """One line of the `.git` file decides it: .git/modules vs .git/worktrees."""
     monkeypatch.setattr(repos, '_git', lambda *a, **k: (_ for _ in ()).throw(
         AssertionError('classification must not shell out')))
-    _gitfile(str(tmp_path / 'a'), '../.git/modules/a')
-    _gitfile(str(tmp_path / 'b'), 'X:/p/.git/worktrees/b')
-    assert repos.classify(str(tmp_path / 'a')) == 'submodule'
-    assert repos.classify(str(tmp_path / 'b')) == 'worktree'
+    sub = _submodule(str(tmp_path), 'a')
+    wt = _worktree(str(tmp_path / 'w'), 'b', str(tmp_path / 'p'))
+    assert repos.classify(sub) == 'submodule'
+    assert repos.classify(wt) == 'worktree'
 
 
 def test_discovery_keeps_descending_into_a_repo(tmp_path):
     """The second defect: `elif max_depth > 1` meant a child that WAS a repo
     was never opened, so its submodules could not be reached."""
     parent = _repo(str(tmp_path / 'parent'))
-    child = _gitfile(str(tmp_path / 'parent' / 'child'), '../.git/modules/child')
+    child = _submodule(parent, 'child')
     found = repos.find_git_repos(str(tmp_path))
     assert parent in found and child in found, found
 
@@ -115,11 +137,10 @@ def test_the_branch_is_read_from_disk_not_from_git(tmp_path, monkeypatch):
 
 def test_a_submodules_branch_resolves_through_its_gitdir(tmp_path):
     """`.git` is a file, so HEAD lives somewhere else entirely."""
-    real = str(tmp_path / 'parent' / '.git' / 'modules' / 'sub')
-    os.makedirs(real, exist_ok=True)
-    with open(os.path.join(real, 'HEAD'), 'w', encoding='utf-8') as f:
+    sub = _submodule(str(tmp_path / 'parent'), 'sub')
+    with open(os.path.join(tmp_path, 'parent', '.git', 'modules', 'sub', 'HEAD'), 'w',
+              encoding='utf-8') as f:
         f.write('ref: refs/heads/develop\n')
-    sub = _gitfile(str(tmp_path / 'parent' / 'sub'), '../.git/modules/sub')
     assert repos.head_branch(sub) == 'develop'
 
 
