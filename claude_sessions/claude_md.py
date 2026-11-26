@@ -1232,9 +1232,13 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         def _write_stdin():
             try:
                 proc.stdin.write(prompt)
-                proc.stdin.close()
             except Exception:
                 pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
         threading.Thread(target=_write_stdin, daemon=True).start()
 
         # Reader thread feeds raw stdout lines into a queue
