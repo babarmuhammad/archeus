@@ -5,9 +5,13 @@ FileNotFoundError for an entry the workload removed; nothing runs outside tmp_pa
 """
 
 import os
+import subprocess
 import sys
+import threading
+import time
 from types import SimpleNamespace
 
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -81,3 +85,64 @@ def test_a_refused_listener_connection_is_drained_before_close(monkeypatch):
     listener._refused = lambda why: order.append('refused')
     listener.handle(_FakeConn())
     assert order == ['refused', 'drain', 'close']
+
+
+# ── T-9050 row 7: the run_check cap watcher and the child's life ──
+
+class _Child:
+    """A child that runs until it is killed; its output file is left as the test made it."""
+
+    def __init__(self, argv, cwd=None, env=None, stdout=None, **kw):
+        self.returncode = None
+        self.pid = 4343
+        self.killed = threading.Event()
+
+    def poll(self):
+        return -9 if self.killed.is_set() else None
+
+    def wait(self, timeout=None):
+        if not self.killed.wait(timeout):
+            raise subprocess.TimeoutExpired('child', timeout)
+        return -9
+
+
+def test_a_getsize_error_in_the_cap_watcher_stops_the_child_as_over_the_cap(tmp_path, monkeypatch):
+    from archeus.node import local as L
+    killed, real, calls = [], os.path.getsize, []
+
+    def kill_tree(child):
+        killed.append(child)
+        child.killed.set()
+
+    def getsize(p):
+        calls.append(p)
+        if len(calls) == 1:
+            raise OSError('unreadable (synthetic)')
+        return real(p)
+    monkeypatch.setattr(L.proc, 'kill_tree', kill_tree)
+    monkeypatch.setattr(subprocess, 'Popen', _Child)
+    monkeypatch.setattr(os.path, 'getsize', getsize)
+    t0 = time.monotonic()
+    r = L.LocalNode.run_check(str(tmp_path), ['tool'], timeout=30, out_path=str(tmp_path / 'o'))
+    assert time.monotonic() - t0 < 10, 'the watcher died and the child ran to the timeout'
+    assert len(killed) == 1
+    assert r['error'] and r['error'].startswith('output passed')
+
+
+def test_a_child_that_cannot_be_watched_is_killed_when_the_watcher_fails_to_start(tmp_path,
+                                                                                  monkeypatch):
+    from archeus.node import local as L
+    killed = []
+
+    def kill_tree(child):
+        killed.append(child)
+        child.killed.set()
+
+    def no_thread(*a, **kw):
+        raise RuntimeError('cannot start a thread (synthetic)')
+    monkeypatch.setattr(L.proc, 'kill_tree', kill_tree)
+    monkeypatch.setattr(subprocess, 'Popen', _Child)
+    monkeypatch.setattr(L.threading.Thread, 'start', no_thread)
+    with pytest.raises(RuntimeError):
+        L.LocalNode.run_check(str(tmp_path), ['tool'], timeout=30, out_path=str(tmp_path / 'o'))
+    assert len(killed) == 1

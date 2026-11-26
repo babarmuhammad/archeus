@@ -1480,13 +1480,17 @@ class LocalNode:
             def watch():
                 # the file size alone: the output is never read back in full, only bounded
                 while not done.wait(0.1):
-                    if os.path.getsize(out_path) > CHECK_OUTPUT_CAP:
+                    try:
+                        over = os.path.getsize(out_path) > CHECK_OUTPUT_CAP
+                    except OSError:
+                        over = True         # output that cannot be measured is not trusted
+                    if over:
                         if child.poll() is None:      # a child that already exited keeps its code
                             capped.set()
                             proc.kill_tree(child)
                         return
-            threading.Thread(target=watch, daemon=True).start()
             try:
+                threading.Thread(target=watch, daemon=True).start()
                 child.wait(timeout)
             except subprocess.TimeoutExpired:
                 proc.kill_tree(child)
@@ -1495,6 +1499,10 @@ class LocalNode:
                 except subprocess.TimeoutExpired:
                     pass            # unkillable: reported as the timeout, not a Core crash
                 error = 'timed out after %ds' % timeout
+            except BaseException:
+                if child.poll() is None:      # no watcher, no wait: the child must not outlive us
+                    proc.kill_tree(child)
+                raise
             finally:
                 done.set()
             if capped.is_set():
