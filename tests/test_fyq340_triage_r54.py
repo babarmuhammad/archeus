@@ -186,3 +186,17 @@ def test_a_policy_file_is_deleted_even_when_its_handle_refuses_to_close():
     with pytest.raises(W.Win32Error):
         api.remove_policy('policy.bin', W.PolicyLease('file', []))
     assert ('DeleteFileW', ('policy.bin',)) in calls
+
+
+# ── T-9052 row 9: a seeded copy is flushed to disk before it is read back ──
+
+def test_a_seed_copy_is_fsynced_before_it_is_read_back(tmp_path, monkeypatch):
+    from archeus.node import seed as SD
+    src, dst = tmp_path / 'src.bin', tmp_path / 'dst.bin'
+    src.write_bytes(b'z' * 100)
+    order = []
+    real_fsync, real_sha = os.fsync, SD._sha
+    monkeypatch.setattr(os, 'fsync', lambda fd: order.append('fsync') or real_fsync(fd))
+    monkeypatch.setattr(SD, '_sha', lambda p: order.append('sha') or real_sha(p))
+    SD._copy(str(src), str(dst), 'src.bin')
+    assert order == ['fsync', 'sha']

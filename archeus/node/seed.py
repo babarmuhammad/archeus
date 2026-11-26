@@ -138,6 +138,8 @@ def _copy(src, dst, rel):
         for chunk in _read(src):
             h.update(chunk)
             out.write(chunk)
+        out.flush()
+        os.fsync(out.fileno())
     try:
         written = _sha(dst)
     except OSError as err:
