@@ -64,9 +64,18 @@ def facts(source):
     return strings, names, imports, opens
 
 
+def _excl_lock(call):
+    """`os.open(<path>, ... O_EXCL ...)` that never names credentials: the sibling lock
+    quota._latch_lock takes around its latch file (23f21659). Not a credentials file."""
+    text = ast.unparse(call)
+    return text.startswith('os.open(') and 'O_EXCL' in text and 'credential' not in text.lower()
+
+
 def credential_file_use(source):
-    """Rule (a): no `open` call and no code string naming a credentials file."""
+    """Rule (a): no `open` call and no code string naming a credentials file, except the
+    O_EXCL sibling-lock open above."""
     strings, _, _, opens = facts(source)
+    opens = [c for c in opens if not _excl_lock(c)]
     return ['open call'] * len(opens) + [s for s in strings if 'credentials' in s]
 
 
