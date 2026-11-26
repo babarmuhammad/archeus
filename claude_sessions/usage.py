@@ -236,8 +236,8 @@ def _ensure_started():
         if _started:
             return
         _started = True
-    _stop.clear()
-    threading.Thread(target=_background, daemon=True).start()
+        _stop.clear()
+        threading.Thread(target=_background, daemon=True).start()
 
 
 def stop_background():
