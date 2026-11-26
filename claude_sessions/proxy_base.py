@@ -373,7 +373,7 @@ def deny(handler, label, why):
     if len(lengths) > 1:
         handler.close_connection = True     # conflicting framing: no length to drain, as read_body
     cl = lengths.pop() if len(lengths) == 1 else ''
-    n = int(cl) if cl.isascii() and cl.isdigit() else 0
+    n = int(cl) if cl.isascii() and cl.isdigit() and len(cl) <= 12 else 0    # no int() on an unbounded digit run
     if 'chunked' in ' '.join(handler.headers.get_all('Transfer-Encoding') or []).lower():
         handler.close_connection = True     # no length to drain: do not reuse the socket
     if cl not in ('', '0') and not 0 < n <= 1 << 20:

@@ -343,3 +343,20 @@ def test_deny_and_write_json_still_reply_when_a_socket_read_or_write_fails():
     assert h3.code == 403                    # the refusal was still composed
     assert h3.sent_headers.get('content-type') == 'application/json'
     assert bytes(h3.out) == b''              # and nothing claimed to go out
+
+
+def test_deny_refuses_an_unbounded_digit_run_in_content_length_without_raising(monkeypatch):
+    """proxy_base.deny calls int() on Content-Length before any bound check, so a
+    digit run past Python's int-conversion limit (4300 digits on 3.11+ and on
+    patched 3.10) raised ValueError and dropped the 403. read_body bounds the run
+    first; deny must too. 3.10.6 has no limit, so the limit is modelled here."""
+    def limited_int(s, *a):
+        if len(s) > 4300:
+            raise ValueError('Exceeds the limit (4300 digits) for integer string conversion')
+        return int(s, *a)
+    monkeypatch.setattr(proxy_base, 'int', limited_int, raising=False)
+    h = FakeHandler({'Content-Length': '9' * 5000})
+    assert proxy_base.deny(h, LABEL, 'bad host') is False
+    assert h.code == 403
+    assert [t for t in h.log if t[0] == 'read'] == []
+    _assert_denied(h, 'bad host')
