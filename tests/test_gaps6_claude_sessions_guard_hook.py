@@ -646,38 +646,31 @@ def test_09_a_pipe_takes_the_raw_bytes_branch_and_a_bom_still_blocks_in_order(gu
 
 # ── 10: what escapes main(), and what the wrapper does about it ─────────────
 
-def test_10_a_malformed_tool_input_crashes_main_and_the_wrapper_allows_it(guard, privileged_calls):
-    """:42 plus the :60-64 contract. A truthy non-dict ``tool_input`` makes ``main()``
-    itself raise AttributeError - it does NOT return 0 - so the payload shape (a list
-    where a dict is expected) bypasses a deny rule, and the wrapper hides that crash as
-    exit 0. Pinned as it is: crash escapes main, dangerous text never reaches the
-    matcher, nothing is written, the process ends 0. If main() is ever fixed to allow
-    these shapes deliberately, this test and the wrapper half below move with it."""
+def test_10_a_malformed_tool_input_is_scanned_as_text_and_blocked_when_it_matches(
+        guard, privileged_calls):
+    """:42 plus the :60-64 contract (r54, Qwen T-9054 #1). A truthy non-dict ``tool_input``
+    used to make ``main()`` raise AttributeError, which the wrapper hid as exit 0: a list
+    where a dict is expected bypassed a deny rule. It is now scanned whole as text, so
+    the dangerous shapes are blocked (2) and the harmless ones allowed (0)."""
     guard.set_argv('guard_hook.py', 'command', DANGER)
-    search_calls = guard.use_re()
     guard.use_json()
 
     # raw payload texts, not python objects: the shape is what the guard must survive
-    for shape in ('[' + json.dumps(DANGER) + ']',        # a list where a dict is expected
-                  '[' + json.dumps(['a', 'b']) + ']',     # list of harmless items
-                  '7',                                   # a number
-                  '0.5',
-                  json.dumps(DANGER),                    # the dangerous text as a bare string
-                  'true'):
+    for shape, want in (('[' + json.dumps(DANGER) + ']', 2),   # a list where a dict is expected
+                        ('[' + json.dumps(['a', 'b']) + ']', 0),
+                        ('7', 0),
+                        ('0.5', 0),
+                        (json.dumps(DANGER), 2),               # the dangerous text as a bare string
+                        ('true', 0)):
         guard.feed_text('{"tool_input": ' + shape + '}')
-        with pytest.raises(AttributeError):
-            guard.run()
-    assert search_calls.calls == []
-    guard.assert_silent()
+        assert guard.run() == want
     assert privileged_calls == []
 
     code, fake_sys = run_module_body(
         ['guard_hook.py', 'command', DANGER],
         StdinSeam(text=json.dumps({'tool_input': [DANGER]})))
-    assert code == 0
-    fake_sys.exit.assert_called_once_with(0)
-    assert fake_sys.stdout.getvalue() == ''
-    assert fake_sys.stderr.getvalue() == ''
+    assert code == 2
+    fake_sys.exit.assert_called_once_with(2)
 
 
 def test_10_an_unexpected_matcher_failure_is_converted_to_an_allow_by_the_wrapper(guard,

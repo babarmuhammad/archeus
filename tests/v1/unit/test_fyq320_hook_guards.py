@@ -79,6 +79,15 @@ def test_the_dirty_log_refuses_a_path_that_climbs_out_of_the_project(monkeypatch
         os.path.abspath(os.path.join(str(tmp_path / 'proj'), 'src', 'a.py'))]
 
 
+@pytest.mark.parametrize('tool_input, want', [('del' + ' /s x', 2), (['del' + ' /s x'], 2), (7, 0)])
+def test_a_tool_input_that_is_not_an_object_is_scanned_as_text_not_waved_through(
+        guard_streams, tool_input, want):
+    guard_streams.argv = ['guard_hook.py', 'command', 'del /s', 'blocked']
+    raw = json.dumps({'tool_input': tool_input}).encode('utf-8')
+    guard_streams.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding='utf-8')
+    assert guard_hook.main() == want
+
+
 def test_a_newline_in_an_entity_name_does_not_start_a_rule_line():
     entities = [{'name': 'thing\n## injected', 'type': 'Module', 'files': ['pkg/a.py']}]
     text = memrules.render_rule('repo', 'pkg', 'summary', entities, [])
