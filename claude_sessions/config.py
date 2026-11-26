@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import functools
 import secrets
@@ -6,6 +7,7 @@ import threading
 import time
 import shutil
 import logging
+from time import time as _wall_time
 
 from . import themes as _themes
 
@@ -829,6 +831,29 @@ def edits_settings(fn):
 _REPLACE_BUDGET = 2.0
 
 
+_STALE_TEMP_AGE_S = 3600
+
+
+def _prune_stale_temps(path):
+    """Remove `<name>.<pid>.<tid>.<hex>.tmp` siblings left by a writer killed
+    before its except clause ran. An hour old means no live writer owns it."""
+    d, base = os.path.split(path)
+    pat = re.compile(re.escape(base) + r'\.\d+\.\d+\.[0-9a-f]{8}\.tmp\Z')
+    cutoff = _wall_time() - _STALE_TEMP_AGE_S
+    try:
+        it = os.scandir(d or '.')
+    except OSError:
+        return
+    with it:
+        for e in it:
+            if pat.match(e.name):
+                try:
+                    if e.stat().st_mtime < cutoff:
+                        os.unlink(e.path)
+                except OSError:
+                    pass
+
+
 def write_atomic(path, text, mode=None):
     """Temp file in the same directory, then os.replace. Returns True on success.
 
@@ -884,6 +909,7 @@ def write_atomic(path, text, mode=None):
                         raise
                     time.sleep(wait)
                     wait = min(wait * 2, 0.1)
+        _prune_stale_temps(path)
         return True
     except BaseException as e:
         if created:
