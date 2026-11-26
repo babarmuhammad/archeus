@@ -37,3 +37,20 @@ def test_a_workdir_that_is_a_link_even_inside_the_cwd_is_refused_by_deliver(tmp_
 def test_a_float_sum_that_overflows_is_dropped_not_raised():
     from archeus.core import calls as OC
     assert OC._add({'tokens_in': 10 ** 400}, {'tokens_in': 1.5}, first=False) == {}
+
+
+def test_memory_export_of_a_database_that_cannot_be_opened_exits_one(tmp_path, monkeypatch, capsys):
+    import sqlite3
+
+    from archeus.core import memory_export
+    from archeus.infra.db import connection
+    db = tmp_path / 'archeus.db'
+    db.write_bytes(b'x')
+    monkeypatch.setattr(connection, 'db_path', lambda: str(db))
+
+    def refuse(path):
+        raise sqlite3.OperationalError('unable to open database file')
+
+    monkeypatch.setattr(connection, 'inspect', refuse)
+    assert memory_export.export('prj_x', str(tmp_path / 'out.md')) == 1
+    assert 'not a readable Archeus database' in capsys.readouterr().err
