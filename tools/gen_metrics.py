@@ -68,8 +68,11 @@ def _get(url, tries=3):
 
 
 def _git(*args):
-    r = subprocess.run(('git',) + args, cwd=ROOT, capture_output=True, text=True,
-                       encoding='utf-8', errors='ignore', timeout=60)
+    try:
+        r = subprocess.run(('git',) + args, cwd=ROOT, capture_output=True, text=True,
+                           encoding='utf-8', errors='ignore', timeout=60)
+    except subprocess.TimeoutExpired:
+        return ''
     return r.stdout.strip() if r.returncode == 0 else ''
 
 

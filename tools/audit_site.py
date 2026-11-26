@@ -251,6 +251,7 @@ def _serve_www():
                 return None, ''
             time.sleep(0.5)
     proc.kill()
+    proc.wait(timeout=10)
     print('next start did not come up in 60s')
     return None, ''
 
@@ -299,13 +300,12 @@ def main(argv):
     www_paths = _www_paths() if want_www else []
     httpd, base = _serve(SITE)
     www_proc = www_base = None
-    if www_paths:
-        www_proc, www_base = _serve_www()
-        if not www_base:
-            return 1
-
     problems = []
     try:
+        if www_paths:
+            www_proc, www_base = _serve_www()
+            if not www_base:
+                return 1
         with sync_playwright() as p:
             browser = p.chromium.launch(args=['--use-angle=swiftshader',
                                               '--enable-unsafe-swiftshader'])
@@ -325,8 +325,10 @@ def main(argv):
             browser.close()
     finally:
         httpd.shutdown()
+        httpd.server_close()
         if www_proc:
             www_proc.kill()
+            www_proc.wait(timeout=10)
 
     total = len(paths) + len(www_paths)
     print('checked %d pages at %dx%d and %dx%d, and %d paragraphs at %dpx'

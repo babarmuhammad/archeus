@@ -103,8 +103,13 @@ def main():
 
         env = dict(os.environ, USERPROFILE=tmp)
         env.pop('CLAUDE_CONFIG_DIR', None)   # the copy is the default account here
-        r = subprocess.run([sys.executable, '-c', PROBE % ROOT],
-                           capture_output=True, text=True, env=env, cwd=tmp)
+        try:
+            r = subprocess.run([sys.executable, '-c', PROBE % ROOT],
+                               capture_output=True, text=True, env=env, cwd=tmp,
+                               timeout=120)
+        except subprocess.TimeoutExpired:
+            print('the probe did not finish in 120 s')
+            return 1
         if r.returncode:
             print(r.stderr[-2000:])
             return 1
