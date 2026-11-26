@@ -44,14 +44,16 @@ NETWORK_HINT = re.compile(r'ENOTFOUND|EAI_AGAIN|getaddrinfo|ENETUNREACH|ETIMEDOU
 
 def _init(exe, home, extra, port):
     env = {k: v for k, v in os.environ.items() if k.upper() in ENV_KEEP}
-    env.update(CLAUDE_CONFIG_DIR=home, HTTPS_PROXY='http://127.0.0.1:%d' % port,
+    env.update(CLAUDE_CONFIG_DIR=home, HOME=home, USERPROFILE=home,
+               HTTPS_PROXY='http://127.0.0.1:%d' % port,
                HTTP_PROXY='http://127.0.0.1:%d' % port, DISABLE_AUTOUPDATER='1')
     p = subprocess.Popen([exe, '-p', '--output-format', 'stream-json', '--verbose',
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, cwd=ROOT, env=env)
     err = []
-    threading.Thread(target=lambda: err.extend(p.stderr), daemon=True).start()
+    reader = threading.Thread(target=lambda: err.extend(p.stderr), daemon=True)
+    reader.start()
     try:
         p.stdin.write(b'tool drift check')
         p.stdin.close()
@@ -77,6 +79,7 @@ def _init(exe, home, extra, port):
         pass
     finally:
         proc.kill_tree(p)
+    reader.join(5)
     hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
     if hits:
         sys.stderr.write('network-looking output from the CLI, run refused: %s\n'

@@ -172,9 +172,16 @@ def _reserve(box, body):
         except FileExistsError:
             continue                    # a concurrent hook took it: try the next
         part = os.path.join(box, '%d.req.part' % seq)
-        with open(part, 'w', encoding='utf-8') as f:
-            json.dump(dict(body, seq=seq), f)
-        os.replace(part, os.path.join(box, '%d.req.json' % seq))
+        try:
+            with open(part, 'w', encoding='utf-8') as f:
+                json.dump(dict(body, seq=seq), f)
+            os.replace(part, os.path.join(box, '%d.req.json' % seq))
+        except Exception:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            raise
         return seq
     raise OSError('the request mailbox stayed contended; halted (fail closed)')
 

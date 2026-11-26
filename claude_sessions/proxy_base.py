@@ -320,9 +320,11 @@ def _pid_reused(data):
             raw = float(data.get('started') or 0)
         except (TypeError, ValueError, OverflowError):
             raw = 0.0
-        if math.isfinite(raw) and raw > time.time():
-            return False    # a start past the clock is a clock step back, not an old claim (13e0bf87)
-        return time.time() - _started_at(data) > 86400
+        # a start a day or more off the clock either way is garbage or long gone: released. A start
+        # slightly ahead is a clock step back (13e0bf87) and is released a day after it, not never
+        if not math.isfinite(raw):
+            raw = 0.0
+        return abs(time.time() - raw) > 86400
     now = proc.process_create_time(data.get('pid'))
     return now is not None and now != ctime
 

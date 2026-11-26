@@ -508,7 +508,7 @@ def probe_models(base_url, ids, api_key='', timeout=20, workers=5,
         if _t.time() - t0 > budget or (want and n_ok >= want):
             break
         again = _one(r['id'], timeout * 2)
-        if again['ok'] or again['status'] != 'timeout':
+        if again['ok'] or again['status'] not in ('timeout', 'skipped'):
             again['detail'] = (again['detail'] or '') + ' (on retry)'
             results[results.index(r)] = again
             if again['ok']:

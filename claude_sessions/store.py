@@ -54,7 +54,7 @@ def workfile(project_path, *parts):
     return os.path.join(project_path, WORKDIR, *parts)
 
 
-_DEVICE_NAMES = frozenset({'CON', 'PRN', 'AUX', 'NUL'} | {f'{p}{i}' for p in ('COM', 'LPT') for i in range(1, 10)})
+_DEVICE_NAMES = frozenset({'CON', 'PRN', 'AUX', 'NUL', 'CLOCK$', 'CONIN$', 'CONOUT$'} | {f'{p}{i}' for p in ('COM', 'LPT') for i in range(1, 10)})
 
 
 def is_encoded(enc):

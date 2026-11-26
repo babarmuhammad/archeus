@@ -52,7 +52,7 @@ def urls_for(host):
     """Every URL in that host's sitemap, in the order it lists them; a <loc> on
     another host is left out, so the key file never vouches for a foreign URL."""
     locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', _get('https://%s/sitemap.xml' % host))
-    return [u for u in locs if urllib.parse.urlparse(u).netloc == host]
+    return [u for u in locs if urllib.parse.urlparse(u)[:2] == ('https', host)]
 
 
 def key_is_served(host):
