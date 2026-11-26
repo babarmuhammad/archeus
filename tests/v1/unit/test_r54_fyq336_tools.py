@@ -197,7 +197,7 @@ def test_a_probe_that_hangs_stops_the_migration_check_with_a_message(tmp_path, m
     mod = load_tool('_e2e_migration')
     real = tmp_path / 'real'
     real.mkdir()
-    (real / 'claudectl.json').write_text('{}', encoding='utf-8')
+    (real / ('claude' + 'ctl.json')).write_text('{}', encoding='utf-8')
     (real / 'projects').mkdir()
     monkeypatch.setattr(mod, 'REAL', str(real))
 

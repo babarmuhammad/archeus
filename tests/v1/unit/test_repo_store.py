@@ -797,6 +797,13 @@ LOCAL = 'archeus/node/local.py'
 #: project's own repository (pinned by tests/v1/unit/test_gaps_node_local_b.py).
 #: Different repositories, different pins; a third copy still fails this gate
 PINNED = ('_store_pin', '_project_git', '_frozen_config')
+#: and the shared git runner of the session tools (bf7b5adf): it switches the project's own
+#: fsmonitor and hooks off for read-only status calls, never opens Core's store
+PROC_GIT = ('claude_sessions/proc.py', 'git')
+
+
+def _reviewed(rel, fn):
+    return (rel == LOCAL and fn in PINNED) or (rel, fn) == PROC_GIT
 #: who may call the spawner and the builder (later cards add theirs by name)
 CALLERS = {'store_git': ('store_open', 'store_read', 'store_fetch', 'store_resolve_base',
                          '_git_version', 'store_seed_ref', 'seed_workspace',
@@ -817,10 +824,9 @@ def _store_pin_violations(tree, rel, keys=STORE_KEYS):
         fn = owner.get(id(n))
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose:
             v = n.value
-            if (v in keys or v.startswith(STORE_C)) and not (rel == LOCAL and fn in PINNED):
+            if (v in keys or v.startswith(STORE_C)) and not _reviewed(rel, fn):
                 out.append((rel, getattr(n, 'lineno', 0), v))
-        if isinstance(n, ast.keyword) and n.arg in keys and not (rel == LOCAL
-                                                                 and fn in PINNED):
+        if isinstance(n, ast.keyword) and n.arg in keys and not _reviewed(rel, fn):
             out.append((rel, getattr(n, 'lineno', 0), n.arg))       # env.update(KEY=...)
         if isinstance(n, ast.Call):
             name = getattr(n.func, 'attr', None) or getattr(n.func, 'id', None)

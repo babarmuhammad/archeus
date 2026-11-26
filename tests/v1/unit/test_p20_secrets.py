@@ -172,6 +172,9 @@ _LOG_METHODS = {'debug', 'info', 'warning', 'warn', 'error', 'exception', 'criti
 _COPIES = {'shutil.copy', 'shutil.copyfile', 'shutil.copy2', 'os.link'}
 _MODE_CHANGES = {'chmod', 'fchmod', 'lchmod', 'copymode', 'copystat'}
 _MODE_COPIES = {'shutil.copy', 'shutil.copy2'}           # these copy the mode bits too
+#: the one reviewed mode change: ensure_run_dir tightens a home or run/ the user owns and that
+#: is group or other accessible, POSIX only (owner answer 25 Nov: audit ARCHEUS_HOME like run/)
+_MODE_ALLOWED = {('archeus/infra/discovery.py', 'os.chmod')}
 
 
 def _modules():
@@ -342,7 +345,8 @@ def test_no_code_in_archeus_changes_a_files_mode():
         for n in ast.walk(tree):
             if isinstance(n, ast.Call):
                 callee = _name(n.func, aliases) or ''
-                if callee.rpartition('.')[2] in _MODE_CHANGES or callee in _MODE_COPIES:
+                if (callee.rpartition('.')[2] in _MODE_CHANGES or callee in _MODE_COPIES) \
+                        and (rel, callee) not in _MODE_ALLOWED:
                     found.append((rel, n.lineno, callee))
     assert found == []
 
