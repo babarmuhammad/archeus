@@ -63,10 +63,11 @@ def _split(command):
 
 
 def _inside(path, workspace):
-    root = os.path.abspath(workspace)
     try:
-        return os.path.commonpath([root, os.path.abspath(os.path.join(root, path))]) == root
-    except ValueError:
+        root = os.path.realpath(workspace)
+        here = os.path.realpath(os.path.join(root, path))
+        return os.path.commonpath([os.path.normcase(root), os.path.normcase(here)]) == os.path.normcase(root)
+    except (ValueError, OSError):
         return False
 
 

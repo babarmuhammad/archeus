@@ -62,8 +62,8 @@ def test_an_unbalanced_or_empty_command_has_no_argv():
     assert evidence.argv_of('   ') is None
 
 
-def test_a_directory_named_program_is_kept_as_written():
-    assert evidence.argv_of('./scripts/check.sh --fast') == ['./scripts/check.sh', '--fast']
+def test_a_directory_named_program_is_kept_as_written(tmp_path):
+    assert evidence.argv_of('./scripts/check.sh --fast', str(tmp_path)) == ['./scripts/check.sh', '--fast']
 
 
 @pytest.mark.parametrize('line,want', [
