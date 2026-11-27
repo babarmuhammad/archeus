@@ -211,12 +211,15 @@ def _remove(path, cfgdir):
         # Windows refuses to delete a read-only file: clear the flag and try once more
         if os.name != 'nt' or not isinstance(err, PermissionError):
             return False
-        mode = stat.S_IMODE(os.stat(path).st_mode)
         try:
+            mode = stat.S_IMODE(os.stat(path).st_mode)
             os.chmod(path, stat.S_IWRITE)
             os.remove(path)
         except OSError:
-            os.chmod(path, mode)
+            try:
+                os.chmod(path, mode)
+            except (OSError, UnboundLocalError):
+                pass
             return False
     return True
 

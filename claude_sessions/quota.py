@@ -198,8 +198,9 @@ def _latch_lock():
             # a holder displaced by a stale takeover finds someone else's token here
             try:
                 with open(lock) as f:
-                    if f.read() == token:
-                        os.remove(lock)
+                    mine = f.read() == token
+                if mine:
+                    os.remove(lock)
             except OSError:
                 pass
 
