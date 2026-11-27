@@ -40,7 +40,10 @@ class _Api:
     def tcp_rows(self):
         return []
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         return self.table.get(pid)
 
     def core_pid(self):

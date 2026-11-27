@@ -154,8 +154,11 @@ class KernelApi:
     def tcp_rows(self):
         return list(self.rows) if self.rows is not None else self.api.tcp_rows()
 
-    def process(self, pid, jobs):
-        return self.api.process(pid, jobs)
+    def snapshot(self):
+        return self.api.snapshot()
+
+    def process(self, pid, jobs, *, rows=None):
+        return self.api.process(pid, jobs, rows=rows)
 
     def core_pid(self):
         return CORE_PID
@@ -224,12 +227,12 @@ def test_a_failed_snapshot_raises_instead_of_answering_no_parent(sentinel):
 
 # ── 4. the snapshot walk matches only the requested pid (recycled ancestry) ──
 
-def test_the_snapshot_walk_skips_entries_until_the_pid_matches_and_closes_the_snapshot():
+def test_the_snapshot_walk_reads_every_entry_and_keeps_the_matching_one():
     hit = ScriptKernel(entries=[(7, 1, 'other.exe'), (4124, 300, 'CU.EXE')])
     proc = _win32(hit).process(4124, (JOB,))
     assert (proc.parent_pid, proc.name) == (300, 'CU.EXE')   # the *matching* entry only
     assert [n for n, *_ in hit.calls] == ['open', 'wait', 'times', 'injob', 'snapshot',
-                                          'first', 'next', 'session']
+                                          'first', 'next', 'next', 'session']
     assert hit.closed == [hit.snapshot, hit.handle]
     miss_kernel = ScriptKernel(entries=[(7, 1, 'other.exe'), (8, 2, 'second.exe')])
     miss = _win32(miss_kernel).process(4124, (JOB,))

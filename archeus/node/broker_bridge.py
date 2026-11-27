@@ -25,6 +25,9 @@ CONCURRENT = 2
 #: is cut, so an idle client cannot hold a slot (PV20-08 §1; round 2 review S1)
 IDLE_S = 10.0
 DEADLINE_S = 30.0
+#: the relay to Core has no overall bound (a long streamed turn is legitimate), but a pipe
+#: that stays silent this long between two chunks is cut with the client (owner answer 228)
+RELAY_IDLE_S = 300.0
 #: after a busy refusal sent before the request was read: how much the client may still
 #: send, and for how long in all (not per read), before the bridge closes (PV20-09 review
 #: S-2, E2)
@@ -206,6 +209,11 @@ def _cut(sock):
         pass
 
 
+def _cut_both(sock, pipe):
+    _cut(sock)
+    _cut(pipe)
+
+
 def _drain(sock):
     """After a refusal sent before the request was read: stop sending, then read what the
     client still sends, bounded in total time and size, so the close is a FIN and not a
@@ -229,18 +237,19 @@ def _drain(sock):
 
 class Bridge:
     """The execution-local listener. *connect* opens one connection to Core's pipe and
-    returns an object with `sendall`, `recv` and `close` (the native backend's; a test
-    passes a fake). The listener is bound when the bridge is made, and it keeps that
+    returns an object with `sendall`, `recv`, `shutdown` and `close` (the native backend's;
+    a test passes a fake). The listener is bound when the bridge is made, and it keeps that
     port until `close`: there is no gap between readiness and the CLI's start in which
     another process could take it."""
 
     def __init__(self, connect, *, host='127.0.0.1', concurrent=CONCURRENT, idle_s=IDLE_S,
-                 deadline_s=DEADLINE_S, timer=threading.Timer):
-        if concurrent < 1 or idle_s <= 0 or deadline_s <= 0:
+                 deadline_s=DEADLINE_S, relay_idle_s=RELAY_IDLE_S, timer=threading.Timer):
+        if concurrent < 1 or idle_s <= 0 or deadline_s <= 0 or relay_idle_s <= 0:
             raise ValueError('a bridge needs a positive slot count, idle bound and deadline')
         self._connect = connect
         self._slots = threading.BoundedSemaphore(concurrent)
         self._idle, self._deadline, self._timer = idle_s, deadline_s, timer
+        self._relay_idle = relay_idle_s
         bridge = self
 
         class _Handler(socketserver.BaseRequestHandler):
@@ -314,7 +323,13 @@ class Bridge:
             try:
                 pipe.sendall(frame(replace(req, headers=keep)))
                 while True:
-                    chunk = pipe.recv(65536)
+                    # ponytail: one Timer thread per chunk; a reusable watchdog if chunk rate matters
+                    idle = self._timer(self._relay_idle, _cut_both, (sock, pipe))
+                    idle.start()
+                    try:
+                        chunk = pipe.recv(65536)
+                    finally:
+                        idle.cancel()
                     if not chunk:
                         break
                     sock.sendall(chunk)

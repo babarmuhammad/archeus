@@ -274,7 +274,10 @@ class FakeApi:
     def __init__(self, procs, rows=(), core=10):
         self.procs, self.rows, self.core = procs, list(rows), core
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         return self.procs.get(pid)
 
     def tcp_rows(self):
@@ -325,19 +328,19 @@ def test_a_chain_of_older_parents_that_reaches_core_is_read_as_a_core_descendant
     procs = {30: _proc(30, 300, 20), 20: _proc(20, 200, 10, name='wxc-exec.exe'),
              10: _proc(10, 100, 0, name='archeus.exe')}
     api = FakeApi(procs, core=10)
-    names, under_core, complete = origin_native._ancestry(api, procs[30], 10)
+    names, under_core, complete = origin_native._ancestry(api, procs[30], 10, {})
     assert names == ('wxc-exec',) and under_core is True and complete is True
 
 
 def test_a_parent_that_is_not_older_than_its_child_is_a_recycled_pid_and_proves_nothing():
     procs = {30: _proc(30, 300, 20), 20: _proc(20, 400, 10), 10: _proc(10, 100, 0)}
-    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10)
+    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10, {})
     assert under_core is False and complete is False
 
 
 def test_a_dead_parent_cuts_the_walk_and_is_never_read_as_outside_core():
     procs = {30: _proc(30, 300, 20), 20: _proc(20, 200, 10, alive=False)}
-    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10)
+    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10, {})
     assert under_core is False and complete is False
 
 
@@ -345,7 +348,7 @@ def test_a_walk_cut_by_the_depth_cap_is_not_complete(monkeypatch):
     monkeypatch.setattr(origin_native, 'MAX_ANCESTORS', 2)
     procs = {30: _proc(30, 300, 25), 25: _proc(25, 250, 24), 24: _proc(24, 240, 23),
              23: _proc(23, 230, 0)}
-    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10)
+    names, under_core, complete = origin_native._ancestry(FakeApi(procs, core=10), procs[30], 10, {})
     assert under_core is False and complete is False
 
 

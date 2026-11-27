@@ -140,7 +140,10 @@ class OriginApi:
     def __init__(self, table):
         self.table = table
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         return self.table.get(pid)
 
     def core_pid(self):
