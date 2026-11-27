@@ -532,14 +532,14 @@ def _sigterm_quits(sig=signal):
     so the same finally cleanup restores the terminal modes. POSIX only; Windows
     keeps its default handling."""
     if sys.platform == 'win32' or not hasattr(sig, 'SIGTERM'):
-        yield
+        yield lambda: None
         return
 
     def quit_(signum, frame):
         raise SystemExit(128 + signum)
     previous = sig.signal(sig.SIGTERM, quit_)
     try:
-        yield
+        yield lambda: sig.signal(sig.SIGTERM, sig.SIG_IGN)
     finally:
         sig.signal(sig.SIGTERM, sig.SIG_DFL if previous is None else previous)
 
@@ -548,7 +548,7 @@ def run(app, *, live, once=False):
     """The loop: redraw when something changed, read one key when one is there.
     The terminal is restored on every way out."""
     from claude_sessions import render, term
-    with _sigterm_quits():
+    with _sigterm_quits() as quiet:
         try:
             if live:
                 render.screen_init()
@@ -577,6 +577,7 @@ def run(app, *, live, once=False):
                 else:
                     time.sleep(0.03)
         finally:
+            quiet()     # from here a SIGTERM is ignored, so none can cut the restore short
             if app.stream is not None:
                 app.stream.stop()
             if live:

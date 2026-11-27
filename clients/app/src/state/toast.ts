@@ -9,6 +9,7 @@
 // presented. Under reduced motion the toast still appears, without its fade.
 import { MOTIONS } from './motion.ts';
 import type { Timeline } from './timeline.ts';
+import { seqOf } from '../api/stream.ts';
 
 export const TOAST_AFTER_MS = 10_000;
 export const TOAST_TTL_MS = MOTIONS.toast.ttl_ms ?? 4000;
@@ -87,11 +88,13 @@ export class Toasts {
   private async handle(f: ToastFrame) {
     const x = endedSubject(f);
     // no replay: an end at or below the newest one heard is never toasted
-    const seq = Number(f.id);
-    if (!x || !Number.isFinite(seq) || seq <= this.seen) return;
-    this.seen = seq;
+    const seq = seqOf(f.id);
+    if (!x || seq === null || seq <= this.seen) return;
     const e = await this.timed(this.host.read(x));
-    if (!e || !deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
+    // a read that did not come back leaves the end unheard, so Core's replay still toasts
+    if (!e) return;
+    this.seen = seq;
+    if (!deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;
     // the fade is the registered motion; under reduced motion the timeline
     // refuses it and the toast appears and leaves at once
     const fade = this.timeline.start('toast', 'shell', seq, this.host.now(), this.host.reduced());

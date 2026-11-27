@@ -157,6 +157,12 @@ async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) 
   }
 }
 
+/** A frame id as an exact seq, or null: above 2^53 Number() rounds, so two ids would compare equal. */
+export function seqOf(id: string | undefined): number | null {
+  const n = id === undefined ? NaN : Number(id);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 /** Receive every frame, from our own stream or the leader tab's. */
 export function subscribe(token: string, onFrame: (f: Frame) => void): () => void {
   const channel = new BroadcastChannel(CHANNEL);
