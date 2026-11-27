@@ -18,6 +18,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EX = 'archeus/core/application/executions.py'
@@ -301,6 +302,7 @@ def _drop_pyc(path):
 
 
 LOCK = '.mutation-run.lock'
+EMPTY_LOCK_GRACE_S = 5
 TIMED_OUT = 'timed out'
 
 
@@ -327,15 +329,16 @@ def _pid_alive(pid):
 
 
 def _lock_is_stale(lock):
-    """A lock holding a live PID is held; an empty one (a run killed before it wrote its PID,
-    or a lock from before PIDs were written) is stale; anything else is not ours to remove."""
+    """A lock holding a live PID is held; an empty one is held while young (another run has
+    just created it and is about to write its PID) and stale once old (a run killed before it
+    wrote its PID, or a lock from before PIDs were written); anything else is not ours to remove."""
     try:
         with open(lock, encoding='ascii', errors='replace') as f:
             text = f.read().strip()
+        if not text:
+            return time.time() - os.path.getmtime(lock) > EMPTY_LOCK_GRACE_S
     except OSError:
         return False
-    if not text:
-        return True
     try:
         pid = int(text)
     except ValueError:
@@ -361,7 +364,10 @@ def tree_lock():
     try:
         yield
     finally:
-        os.remove(lock)
+        with open(lock, encoding='ascii', errors='replace') as f:
+            owned = f.read().strip() == str(os.getpid())
+        if owned:
+            os.remove(lock)
 
 
 def pick(mutations, selected):
