@@ -263,31 +263,46 @@ def safe_root(parent):
     root = _join(parent, uuid.uuid4().hex)
     os.mkdir(root)
     marker = _join(root, MARKER)
-    fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
-        os.write(fd, b'pv20-mxc fixture marker\n')
-    finally:
-        os.close(fd)
+        fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, b'pv20-mxc fixture marker\n')
+        finally:
+            os.close(fd)
+    except OSError:
+        if os.path.exists(marker):
+            os.remove(marker)
+        os.rmdir(root)  # an unmarked directory is one remove_fixture refuses: never leave it
+        raise
     return os.path.abspath(root)
 
 
 def _delete_no_follow(path):
-    """Delete path without ever descending into a link or junction."""
-    for entry in os.scandir(path):
-        if _is_link_or_junction(entry.path):
-            try:
-                os.unlink(entry.path)
-            except OSError:
-                os.rmdir(entry.path)  # junction: removes the link, not the target
-        elif entry.is_dir(follow_symlinks=False):
-            _delete_no_follow(entry.path)
-        else:
-            try:
-                os.unlink(entry.path)
-            except PermissionError:
-                os.chmod(entry.path, stat.S_IWRITE)  # Windows refuses to unlink read-only files
-                os.unlink(entry.path)
-    os.rmdir(path)
+    """Delete path without ever descending into a link or junction. Iterative: the depth
+    is bounded by the filesystem, not by the interpreter's recursion limit."""
+    pending = [(path, False)]
+    while pending:
+        current, emptied = pending.pop()
+        if emptied:
+            os.rmdir(current)
+            continue
+        pending.append((current, True))
+        with os.scandir(current) as it:
+            entries = list(it)
+        for entry in entries:
+            if _is_link_or_junction(entry.path):
+                try:
+                    os.unlink(entry.path)
+                except OSError:
+                    os.rmdir(entry.path)  # junction: removes the link, not the target
+            elif entry.is_dir(follow_symlinks=False):
+                pending.append((entry.path, False))
+            else:
+                try:
+                    os.unlink(entry.path)
+                except PermissionError:
+                    os.chmod(entry.path, stat.S_IWRITE)  # Windows refuses to unlink read-only files
+                    os.unlink(entry.path)
 
 
 def remove_fixture(root):
@@ -384,15 +399,18 @@ class Children:
         return pid
 
     def kill_own(self):
-        killed = 0
-        owned, self._own = self._own, []
-        for pid, when in owned:
+        killed, kept = 0, []
+        for pid, when in self._own:
             if when is None:
                 self.refused += 1  # identity unverifiable: refuse the kill, callers must FAIL
-                continue
-            if _process_creation_time(pid) == when:
-                if _terminate_process(pid):
-                    killed += 1
+                kept.append((pid, when))
+            elif _process_creation_time(pid) != when:
+                continue  # gone, or its pid was recycled: nothing of ours left to kill
+            elif _terminate_process(pid):
+                killed += 1
+            else:
+                kept.append((pid, when))  # failed kill stays on the record for the next call
+        self._own = kept
         return killed
 
 

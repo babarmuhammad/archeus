@@ -29,6 +29,14 @@ from claude_sessions import config as _TH_CFG    # noqa: E402
 from claude_sessions import harnesses as _TH_H   # noqa: E402
 
 PORT = 8793
+ERR_CAP = 200
+
+
+def keep_err(errs, item):
+    """The first ERR_CAP page errors: a page that throws on every frame must not grow the
+    list, and the first ones are the ones that started it."""
+    if len(errs) < ERR_CAP:
+        errs.append(item)
 
 STATE = {
     'projects': [{'name': 'acme-api', 'path': '/demo/acme-api', 'encoded': 'demo-acme-api',
@@ -965,11 +973,11 @@ def main():
             '--use-gl=angle', '--use-angle=swiftshader',
             '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = br.new_page(viewport={'width': 1600, 'height': 1000})
-        pg.on('console', lambda m: errs.append((m.type, m.text)) if m.type == 'error' else None)
+        pg.on('console', lambda m: keep_err(errs, (m.type, m.text)) if m.type == 'error' else None)
 
         # keep the stack: 'Cannot set properties of null' with no frame behind it
         # is a scavenger hunt across 3000 lines
-        pg.on('pageerror', lambda e: errs.append(('pageerror', str(e) + '\n' + (e.stack or ''))))
+        pg.on('pageerror', lambda e: keep_err(errs, ('pageerror', str(e) + '\n' + (e.stack or ''))))
         pg.goto(f'http://127.0.0.1:{PORT}/?k={gui.TOKEN}')   # / is token-gated
         pg.wait_for_timeout(1800)
 

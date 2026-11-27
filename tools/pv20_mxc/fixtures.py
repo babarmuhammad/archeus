@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 from uuid import UUID
 
@@ -47,8 +48,17 @@ def create_root(parent, fixture_uuid):
     if str(UUID(fixture_uuid)) != fixture_uuid:
         raise Refused('Canonical UUID required')
     root = parent / fixture_uuid
-    root.mkdir(exist_ok=False)
-    write_json(root / '.pv20-created', {'fixture_uuid': fixture_uuid})
+    marker = {'fixture_uuid': fixture_uuid}
+    if root.exists():
+        if _read_marker(root) != marker:
+            raise Refused('Fixture root exists and is not a complete fixture of this UUID')
+    else:
+        root.mkdir()
+        try:
+            write_json(root / '.pv20-created', marker)
+        except BaseException:
+            shutil.rmtree(root, ignore_errors=True)
+            raise
     for name in ('runtime', 'p/workspace', 'p/config', 'p/temp', 'p/requests',
                  'q/workspace', 'q/config', 'q/temp', 'q/requests', 'responses',
                  'sentinels', 'spawn-config', 'verifier', 'core-private',
@@ -63,8 +73,26 @@ def write_json(path, data):
     encoded = json.dumps(data, sort_keys=True, allow_nan=False).encode('utf-8')
     if len(encoded) > 262144:
         raise Refused('JSON exceeds evidence limit')
-    with path.open('xb') as stream:
-        stream.write(encoded)
+    if os.path.lexists(path):
+        raise FileExistsError(str(path))
+    tmp = path.with_name(path.name + '.pv20-tmp')
+    try:
+        with tmp.open('xb') as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _read_marker(root):
+    try:
+        with (root / '.pv20-created').open(encoding='utf-8') as stream:
+            return json.load(stream)
+    except (OSError, ValueError):
+        return None
 
 
 def policy(root, *, command_line, systemroot, timeout_ms=10000, ui=False,

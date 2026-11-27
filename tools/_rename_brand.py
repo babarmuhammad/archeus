@@ -20,10 +20,12 @@ Run from the repo root:  py tools/_rename_brand.py
 """
 import io
 import os
+import shutil
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GIT_TIMEOUT_S = 60
 
 #: Files that legitimately keep the old name, and are therefore never rewritten.
 #:
@@ -105,8 +107,12 @@ SUBS = (('claudectl', 'archeus'),
 
 
 def tracked_text_files():
-    out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
-                         text=True, encoding='utf-8', check=True).stdout
+    try:
+        out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
+                             text=True, encoding='utf-8', check=True,
+                             timeout=GIT_TIMEOUT_S).stdout
+    except subprocess.TimeoutExpired:
+        raise SystemExit('git ls-files timed out; nothing was rewritten')
     for rel in out.splitlines():
         if rel in SKIP or rel.endswith(('.ico', '.png', '.gif', '.jpg', '.woff',
                                         '.woff2', '.ttf', '.zip', '.gz', '.pdf')):
@@ -127,6 +133,23 @@ def substitute(src):
     return txt
 
 
+def _put(path, text):
+    """Replace *path* through a temp file, keeping its mode: an interrupted rewrite
+    leaves the tracked file whole, never truncated."""
+    tmp = path + '.tmp'
+    try:
+        with io.open(tmp, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def main():
     changed = []
     for rel in tracked_text_files():
@@ -144,8 +167,7 @@ def main():
             continue
         txt = substitute(src)
         if txt != src:
-            with io.open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(txt)
+            _put(path, txt)
             changed.append(rel)
     print('%d files rewritten' % len(changed))
     for rel in changed:

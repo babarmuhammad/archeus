@@ -206,15 +206,19 @@ def tcp_owner(cport, sport):
 def proc_snapshot():
     """pid -> (parent pid, exe name) (mxc_f9.py:51-61)."""
     snap = k32.CreateToolhelp32Snapshot(2, 0)
-    pe = ProcEntry32()
-    pe.size = ctypes.sizeof(pe)
-    out = {}
-    ok = k32.Process32First(snap, ctypes.byref(pe))
-    while ok:
-        out[pe.pid] = (pe.ppid, pe.exe.decode(errors="replace"))
-        ok = k32.Process32Next(snap, ctypes.byref(pe))
-    k32.CloseHandle(snap)
-    return out
+    if snap in (None, 0, -1, 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):  # INVALID_HANDLE_VALUE
+        raise RuntimeError('CreateToolhelp32Snapshot failed (error %d)' % ctypes.get_last_error())
+    try:
+        pe = ProcEntry32()
+        pe.size = ctypes.sizeof(pe)
+        out = {}
+        ok = k32.Process32First(snap, ctypes.byref(pe))
+        while ok:
+            out[pe.pid] = (pe.ppid, pe.exe.decode(errors="replace"))
+            ok = k32.Process32Next(snap, ctypes.byref(pe))
+        return out
+    finally:
+        k32.CloseHandle(snap)
 
 
 def in_job(pid, job):

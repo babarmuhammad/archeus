@@ -799,15 +799,22 @@ class Harness:
         return SimpleNamespace(eid=eid, paths=paths, work=work)
 
     def wind_down(self):
-        """Close every Job (the kill), stop the listeners, check no launcher this script made lives."""
+        """Close every Job (the kill), stop the listeners, check no launcher this script made lives.
+        A close that raises counts as left and never skips the rest of the wind-down."""
+        left = 0
         for ref in self.jobs:
-            ref.close()
+            try:
+                ref.close()
+            except Exception:
+                left += 1
         for listener in (self.up, self.fb):
             if listener is not None:
-                listener.close()
+                try:
+                    listener.close()
+                except Exception:
+                    left += 1
         if self.m is not None:
             self.m.mxc.NATIVE_RUN_ENABLED = False
-        left = 0
         for pid, ctime in list(getattr(getattr(self, 'api', None), 'created', None) or ()):
             if not self.wait_dead(pid, ctime, 5.0):
                 left += 1
@@ -1391,30 +1398,33 @@ def main(argv=None):
         return 3
     rec, root, h, code = _Rec(STAGE), None, None, 3
     try:
-        root = safe_root(parent)
-        rec.journal = os.path.join(root, JOURNAL)
-        h = Harness(root, src, cli, root_env, n2.Budget(BUDGET_S))
-        run(h, rec)
-        code = rec.exit_code()
-    except StopRun:
-        code = rec.exit_code() or 1
-        print(redact('STOP at first FAIL; root preserved at %s' % root), flush=True)
-    except SetupError as ex:
-        print(redact('SETUP ERROR: %s; root preserved at %s' % (ex, root)), flush=True)
-    except KeyboardInterrupt:
-        print(redact('INTERRUPTED; Jobs closed, root preserved at %s' % root), flush=True)
-    except Exception as ex:
-        print(redact('UNEXPECTED ERROR: %s %s; root preserved at %s'
-                     % (type(ex).__name__, n2._snip(str(ex)), root)), flush=True)
-    left = h.wind_down() if h is not None else 0
-    if left:
-        print(redact('%d launcher(s) outlived the Job close; root preserved' % left), flush=True)
-        code = 3
+        try:
+            root = safe_root(parent)
+            rec.journal = os.path.join(root, JOURNAL)
+            h = Harness(root, src, cli, root_env, n2.Budget(BUDGET_S))
+            run(h, rec)
+            code = rec.exit_code()
+        except StopRun:
+            code = rec.exit_code() or 1
+            print(redact('STOP at first FAIL; root preserved at %s' % root), flush=True)
+        except SetupError as ex:
+            print(redact('SETUP ERROR: %s; root preserved at %s' % (ex, root)), flush=True)
+        except KeyboardInterrupt:
+            print(redact('INTERRUPTED; Jobs closed, root preserved at %s' % root), flush=True)
+        except Exception as ex:
+            print(redact('UNEXPECTED ERROR: %s %s; root preserved at %s'
+                         % (type(ex).__name__, n2._snip(str(ex)), root)), flush=True)
+    finally:
+        left = h.wind_down() if h is not None else 0
+        if left:
+            print(redact('%d launcher(s) or Job(s) outlived the wind-down; root preserved' % left),
+                  flush=True)
+            code = 3
     if root is None or code == 3:
         return code
     try:
         return n2.finish(code, root, remove_fixture)
-    except ValueError as ex:
+    except (ValueError, OSError) as ex:
         print(redact('SETUP ERROR: fixture not removed: %s' % n2._snip(str(ex))), flush=True)
         return 3
 

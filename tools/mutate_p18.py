@@ -334,8 +334,8 @@ def _build():
     npm = shutil.which('npm')
     if npm is None:
         raise SystemExit('npm is not on PATH; the SPA cannot be built')
-    r = subprocess.run([npm, 'run', 'build'], cwd=APP, capture_output=True, text=True,
-                       timeout=mutate_p11.TIMEOUT_S)
+    r = mutate_p11.run_guard([npm, 'run', 'build'], cwd=APP, timeout=mutate_p11.TIMEOUT_S,
+                             encoding='utf-8', errors='replace')
     if r.returncode:
         raise SystemExit('the SPA does not build:\n' + r.stdout[-2000:] + r.stderr[-2000:])
 
@@ -351,16 +351,16 @@ def _run(tests, fail_fast=True):
     env = dict(mutate_p11._ENV, ARCHEUS_E2E='1')
     try:
         if py:
-            r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                                *(['-x'] if fail_fast else []), *sorted(set(py))], cwd=ROOT,
-                               capture_output=True, text=True, encoding='utf-8', errors='replace',
-                               timeout=mutate_p11.TIMEOUT_S, env=env)
+            r = mutate_p11.run_guard([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
+                                      *(['-x'] if fail_fast else []), *sorted(set(py))], cwd=ROOT,
+                                     encoding='utf-8', errors='replace',
+                                     timeout=mutate_p11.TIMEOUT_S, env=env)
             out, code = out + r.stdout, code or r.returncode
         if node and not (fail_fast and code):
-            r = subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '--test', '--test-reporter=tap',
-                                *sorted(set(node))], cwd=APP, capture_output=True, text=True,
-                               encoding='utf-8', errors='replace',
-                               timeout=mutate_p11.TIMEOUT_S)
+            r = mutate_p11.run_guard(['node', '--experimental-strip-types', '--no-warnings', '--test',
+                                      '--test-reporter=tap', *sorted(set(node))], cwd=APP,
+                                     encoding='utf-8', errors='replace',
+                                     timeout=mutate_p11.TIMEOUT_S)
             out, code = out + r.stdout, code or r.returncode
     except subprocess.TimeoutExpired:
         return 1, TIMED_OUT
@@ -403,8 +403,7 @@ def _suite(selected):
         build = _needs_build(tests)
         try:
             for path, (_src, mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(mutated)
+                mutate_p11._write(path, mutated)
             if build:
                 _build()
             code, out = _run(tests)
@@ -417,8 +416,7 @@ def _suite(selected):
             how = ' <- ' + (own or fails)[0] if caught and fails else ''
         finally:
             for path, (src, _mutated) in files.items():
-                with open(path, 'w', encoding='utf-8', newline='') as f:
-                    f.write(src)
+                mutate_p11._write(path, src)
                 mutate_p11._drop_pyc(path)
             if build:
                 _build()
