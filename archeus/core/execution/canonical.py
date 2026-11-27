@@ -14,9 +14,7 @@ removal (execution-architecture §2) is the guarantee.
 """
 
 import fnmatch
-import glob
 import hashlib
-import itertools
 import os
 import posixpath
 import re
@@ -462,22 +460,40 @@ def _leaves(pattern):
     return '**' in parts[:parts.index('..')] or posixpath.normpath(s).split('/')[0] == '..'
 
 
+def _scan_error(err):
+    if not isinstance(err, FileNotFoundError):
+        raise err
+
+
 def _glob_outside(base, pattern, workdir):
-    """The matches of a Glob that resolve outside the workspace (a link out of it), as
-    workspace_path writes them: absolute, so P9 judges them as outside. The base alone
-    does not show them. A base or pattern that leaves the workspace, or a glob with more
-    than _GLOB_CAP matches (the rest could hide an outside link), raises ValueError: the
-    action is unclassified instead of judged on a partial list."""
+    """The entries under the Glob's base that resolve outside the workspace (a link out of
+    it), as workspace_path writes them: absolute, so P9 judges them as outside. The base alone
+    does not show them. A base or pattern that leaves the workspace, a scan that cannot
+    read a directory, or more than _GLOB_CAP entries raises ValueError: the action is
+    unclassified instead of judged on a partial list."""
     if not workdir or not isinstance(pattern, str) or not pattern:
         return ()
     if _leaves(pattern) or os.path.isabs(workspace_path(base, workdir)):
         raise ValueError('a glob that leaves the workspace')
-    found = list(itertools.islice(
-        glob.iglob(os.path.join(workdir, base, pattern), recursive=True), _GLOB_CAP + 1))
-    if len(found) > _GLOB_CAP:
-        raise ValueError('a glob with more than %d matches' % _GLOB_CAP)
-    shown = (workspace_path(m, workdir) for m in found)
-    return tuple(p for p in shown if os.path.isabs(p))
+    top = os.path.join(workdir, base)
+    levels = None if '**' in pattern else _fold(pattern).count('/') + 1
+    found, seen = [], 0
+    # ponytail: reports every outside entry in reach, not only pattern matches (fail-closed);
+    # match them with the pattern if a Glob on a large tree is held too often.
+    for dirpath, dirs, files in os.walk(top, onerror=_scan_error):
+        seen += len(dirs) + len(files)
+        if seen > _GLOB_CAP:
+            raise ValueError('a glob over more than %d entries' % _GLOB_CAP)
+        deeper = levels is None or dirpath[len(top):].count(os.sep) + 1 < levels
+        keep = []
+        for name in dirs + files:
+            p = workspace_path(os.path.join(dirpath, name), workdir)
+            if os.path.isabs(p):
+                found.append(p)
+            elif name in dirs and deeper:
+                keep.append(name)
+        dirs[:] = keep
+    return tuple(found)
 
 
 def _glob_base(base, pattern):
