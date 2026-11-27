@@ -53,6 +53,7 @@ resume already took. A local-only route checks the Host as well as the peer,
 because a tunnel forwards from loopback (§8.3).
 """
 
+import logging
 import re
 import time
 from collections import namedtuple
@@ -75,7 +76,9 @@ from ..infra.eventlog import outbox
 from . import auth, presence, schemas
 from .schemas import Invalid
 
-Route = namedtuple('Route', 'method path handler scope idempotent request_schema '
+log = logging.getLogger('archeus.core')
+
+Route =namedtuple('Route', 'method path handler scope idempotent request_schema '
                             'response_schema')
 
 
@@ -991,8 +994,9 @@ def _with_step_up(req, proof, call):
         if req.api.step_up.locked(device):
             try:
                 _revoke_locked_out(req)         # the revoke that did not land is retried, never a guess
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning('step-up lockout: revoke for %s failed, retried on the next request: %s',
+                            device, exc)
         raise Refused(429, 'step_up_locked', headers={'Retry-After': '1'})
     try:
         try:
