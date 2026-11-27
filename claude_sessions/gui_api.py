@@ -2124,7 +2124,8 @@ def api_brief(q, body):
                                    refresh=q.get('refresh') in ('1', 'true'))
     from . import memory as _mem
     return {'suggestions': [{'tag': t, 'text': x}
-                            for t, x in brief.work_suggestions(q['path'], folder)],
+                            for t, x in brief.work_suggestions(
+                                q['path'], folder, refresh=q.get('refresh') in ('1', 'true'))],
             # so the card can say how old the AI half of the advice is rather
             # than presenting a month-old finding as current
             'scan_at': brief.scan_age(_mem.load_memory(q['path'], folder)),

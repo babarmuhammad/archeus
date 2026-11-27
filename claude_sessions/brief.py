@@ -28,8 +28,27 @@ SCAN_KEY = 'work_scan'
 SCAN_KINDS = ('bug', 'vuln', 'perf', 'idea')
 
 
-def work_suggestions(project_path, proj_folder):
+_suggestions_cache = {}
+
+
+def _suggestions_key(project_path, proj_folder):
+    return (os.path.abspath(project_path), proj_folder or '')
+
+
+def work_suggestions(project_path, proj_folder, refresh=False):
     """[(priority_str, text)] ranked next-steps. Pure local."""
+    # cached like session_diff_rows: the git greps and the tree walk ran on every render
+    import time
+    key = _suggestions_key(project_path, proj_folder)
+    hit = _suggestions_cache.get(key)
+    if not refresh and hit and hit[0] > time.time():
+        return hit[1]
+    out = _work_suggestions(project_path, proj_folder)
+    _suggestions_cache[key] = (time.time() + _DIFF_TTL, out)
+    return out
+
+
+def _work_suggestions(project_path, proj_folder):
     out = []
     mem = memory.load_memory(project_path, proj_folder)
     ents = [e for e in mem.get('entities', []) if isinstance(e, dict)]
@@ -298,6 +317,7 @@ def save_scan(project_path, proj_folder, items):
         'dismissed': list(prev.get('dismissed') or []),
     }
     memory.save_memory(project_path, proj_folder, mem)
+    _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return mem[SCAN_KEY]
 
 
@@ -310,6 +330,7 @@ def dismiss_scan_item(project_path, proj_folder, text):
     rec['dismissed'] = d[-200:]
     mem[SCAN_KEY] = rec
     memory.save_memory(project_path, proj_folder, mem)
+    _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return len(d)
 
 

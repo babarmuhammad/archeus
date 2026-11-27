@@ -13,7 +13,6 @@ Selected probes, not measured coverage; closest test_automode.py assertions:
 190 bad timestamps/ties/sample bounds; :103 checks counts and sample cap only.
 """
 
-import builtins
 import io
 import json
 import os
@@ -88,26 +87,24 @@ def test_rotation_exact_threshold_and_bounded_seek(monkeypatch, tmp_path):
             calls.append(('read', self.tell()))
             return super().read(*args)
 
-    class Output(io.BytesIO):
-        def close(self):
-            calls.append(('written', self.getvalue()))
-            super().close()
-
     def open_log(path, mode):
         calls.append(('open', mode))
-        return Tail(b'x' * 30 + b'\n{}\n') if mode == 'rb' else Output()
+        return Tail(b'x' * 30 + b'\n{}\n')
+
+    class Sized(SimpleNamespace):
+        def __getattr__(self, name):
+            return getattr(os, name)
 
     monkeypatch.setattr(a, '_MAX_BYTES', 20)
     monkeypatch.setattr(a, '_KEEP_BYTES', 5)
-    monkeypatch.setattr(a, 'os', SimpleNamespace(SEEK_END=os.SEEK_END,
-                        path=SimpleNamespace(getsize=lambda p: size[0])))
+    monkeypatch.setattr(a, 'os', Sized(path=SimpleNamespace(getsize=lambda p: size[0])))
     monkeypatch.setattr(a, 'open', open_log, raising=False)
     a._rotate(path)
     assert calls == []
     size[0] = 21
     a._rotate(path)
-    assert calls == [('open', 'rb'), ('seek', -5, os.SEEK_END), ('read', 29),
-                     ('open', 'wb'), ('written', b'{}\n')]
+    assert calls == [('open', 'rb'), ('seek', -5, os.SEEK_END), ('read', 29)]
+    assert open(path, 'rb').read() == b'{}\n'
 
 
 def test_rotation_drops_mid_multibyte_record_preserves_complete_bytes(audit, monkeypatch):
@@ -127,22 +124,28 @@ def test_interrupted_rotation_preserves_previous_denials(audit, monkeypatch):
     monkeypatch.setattr(a, '_KEEP_BYTES', len(old) - 1)
 
     class Interrupted:
-        def __init__(self, path):
-            self.path = path
+        def __init__(self, fd):
+            self.fd = fd
 
         def __enter__(self):
-            self.fh = builtins.open(self.path, 'wb')
             return self
 
         def write(self, data):
             raise OSError('rotation write fault')
 
         def __exit__(self, *args):
-            self.fh.close()
+            os.close(self.fd)
 
-    monkeypatch.setattr(a, 'open', lambda path, mode: Interrupted(path) if mode == 'wb'
-                        else builtins.open(path, mode), raising=False)
+    class Faulty(SimpleNamespace):
+        def __getattr__(self, name):
+            return getattr(os, name)
+
+        def fdopen(self, fd, mode):
+            return Interrupted(fd)
+
+    monkeypatch.setattr(a, 'os', Faulty())
     a._rotate(str(audit))
+    assert not [n for n in os.listdir(audit.parent) if n.endswith('.tmp')]
     assert audit.read_bytes() == old
 
 

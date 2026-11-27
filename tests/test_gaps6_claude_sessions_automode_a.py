@@ -197,8 +197,8 @@ def test_nonzero_result_falls_back_to_bounded_text_and_none_is_refused(runs):
     assert msg == 'e' * 400
 
     runs.reply['value'] = None
-    assert automode.config_json('acct') == (False, 'auto-mode config did not complete')
-    assert automode.reset('acct') == (False, 'auto-mode reset did not complete')
+    assert automode.config_json('acct') == (False, 'auto-mode config is not answering')
+    assert automode.reset('acct') == (False, 'auto-mode reset is not answering')
 
 
 # ── boundaries ───────────────────────────────────────────────────────────────
@@ -250,7 +250,7 @@ def test_argv_cfgdir_and_timeout_are_fixed(runs):
     call = runs.calls[0]
     assert call['args'] == ['/fake/claude', 'auto-mode', 'config']
     assert call['env']['CLAUDE_CONFIG_DIR'] == 'explicit-acct'
-    assert call['timeout'] == automode._TIMEOUT == 25
+    assert call['timeout'] == automode._TIMEOUT == 5
 
 
 @pytest.mark.xfail(strict=True,
