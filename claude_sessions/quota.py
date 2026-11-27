@@ -158,7 +158,11 @@ def _take_stale_latch_lock(lock):
         if time.time() - os.path.getmtime(claim) > _LATCH_LOCK_WAIT:
             os.remove(claim)
         else:
-            os.replace(claim, lock)
+            # link fails if another holder took the lock meanwhile: never overwrite it
+            try:
+                os.link(claim, lock)
+            finally:
+                os.remove(claim)
     except OSError:
         pass
 

@@ -36,7 +36,7 @@ def test_delta18_2_stop_of_a_loop_without_create_time_is_confirmed(tmp_path, mon
     loops._save([{'id': 'L1', 'kind': 'session', 'pid': 4242}], cfg)
     killed = []
 
-    def kill_group(p, sig=15):
+    def kill_group(p, sig=15, group=None):
         killed.append(p.pid)
         alive[0] = False
     alive = [True]

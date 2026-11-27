@@ -20,12 +20,16 @@ def test_run_with_progress_reports_no_result_when_stdout_is_still_open(monkeypat
 
     class _Proc:
         returncode = 0
+        pid = 999999
 
         def __init__(self, *a, **k):
             self.stdout = _Pipe(True)
             self.stderr = _Pipe(False)
 
         def poll(self):
+            return 0
+
+        def wait(self, *a, **k):
             return 0
 
     monkeypatch.setattr(subprocess, 'Popen', _Proc)
