@@ -10,6 +10,7 @@ import { MOTIONS } from './motion.ts';
 import { present } from './present.ts';
 import type { Timeline } from './timeline.ts';
 import { pulseSubject, type PulseFrame } from './rowpulse.ts';
+import { seqOf } from '../api/stream.ts';
 
 export type Presence = 'idle' | 'active' | 'attention' | 'disconnected';
 
@@ -52,9 +53,10 @@ export class Orbit {
     if (!pulseSubject(f)) return;
     const now = this.host.now();
     if (now - this.last < ORBIT_EVERY_MS) return;
-    if (!this.timeline.start('presence-orbit', 'shell', f.id === undefined ? undefined : Number(f.id), now, this.host.reduced())) return;
+    const seq = seqOf(f.id);
+    if (seq === null || !this.timeline.start('presence-orbit', 'shell', seq, now, this.host.reduced())) return;
     this.last = now;
-    this.seq = Number(f.id);
+    this.seq = seq;
     this.listeners.forEach((l) => l());
   }
 

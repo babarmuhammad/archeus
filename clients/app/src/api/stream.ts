@@ -157,9 +157,10 @@ async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) 
   }
 }
 
-/** A frame id as an exact seq, or null: above 2^53 Number() rounds, so two ids would compare equal. */
+/** A frame id as an exact seq, or null: Number() also takes '', ' 12 ', '0x10' and '1e5', and rounds ids above 2^53. */
 export function seqOf(id: string | undefined): number | null {
-  const n = id === undefined ? NaN : Number(id);
+  if (id === undefined || !/^(0|[1-9]\d*)$/.test(id)) return null;
+  const n = Number(id);
   return Number.isSafeInteger(n) ? n : null;
 }
 

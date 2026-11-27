@@ -9,6 +9,7 @@
 import { MOTIONS } from './motion.ts';
 import { present } from './present.ts';
 import type { Timeline } from './timeline.ts';
+import { seqOf } from '../api/stream.ts';
 
 export const ROW_PULSE_EVERY_MS = MOTIONS['row-pulse'].min_interval_ms;
 
@@ -61,8 +62,8 @@ export class RowPulses {
   private async handle(f: PulseFrame) {
     const x = pulseSubject(f);
     if (!x || !this.shown.size) return;
-    const seq = Number(f.id);
-    if (!Number.isFinite(seq) || seq <= this.heard) return; // a repeat is not read again
+    const seq = seqOf(f.id);
+    if (seq === null || seq <= this.heard) return; // a repeat is not read again
     if (this.quiet()) {
       this.heard = seq;
       this.timeline.start('row-pulse', '', seq, this.host.now(), true);

@@ -31,12 +31,17 @@ class _SlowStderr:
         pass
 
 
+class _Lines(list):
+    def close(self):
+        pass
+
+
 class FakePopen:
     last = None
 
     def __init__(self, args, stdin=None, stdout=None, stderr=None, cwd=None, env=None):
         self.stdin = _Stdin()
-        self.stdout = iter([])
+        self.stdout = _Lines()
         self.stderr = _SlowStderr()
         self.env = env
         self.pid = 1

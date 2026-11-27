@@ -188,9 +188,13 @@ def test_drift_child_env_is_an_allowlist_and_stderr_is_piped(monkeypatch):
 def test_drift_network_looking_stderr_fails_the_run(monkeypatch, capsys):
     mod = _load('drift_fyq307b', ('tools', 'claude_tool_drift.py'))
 
+    class Lines(list):
+        def close(self):
+            pass
+
     def fake_popen(args, **kw):
-        return SimpleNamespace(stdin=_Stdin(), stdout=[b'{"subtype":"init"}\n'],
-                               stderr=[b'getaddrinfo ENOTFOUND api.invalid\n'])
+        return SimpleNamespace(stdin=_Stdin(), stdout=Lines([b'{"subtype":"init"}\n']),
+                               stderr=Lines([b'getaddrinfo ENOTFOUND api.invalid\n']))
 
     monkeypatch.setattr(mod.subprocess, 'Popen', fake_popen)
     monkeypatch.setattr(mod.proc, 'kill_tree', lambda p: None)

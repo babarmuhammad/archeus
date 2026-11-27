@@ -37,20 +37,20 @@ from claude_sessions import config, proc  # noqa: E402
 NARROW = ['--setting-sources', '', '--strict-mcp-config']
 #: the child gets these and nothing else: no API keys, cloud credentials or tokens.
 #: The home variables are not kept: they come only from --home, in _env.
-ENV_KEEP = {'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'WINDIR', 'TEMP', 'TMP',
-            'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE'}
+ENV_KEEP = {'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'WINDIR', 'LANG', 'LC_ALL',
+            'LC_CTYPE'}
 NETWORK_HINT = re.compile(r'ENOTFOUND|EAI_AGAIN|getaddrinfo|ENETUNREACH|ETIMEDOUT', re.I)
 
 
 def _env(home, port):
     env = {k: v for k, v in os.environ.items() if k.upper() in ENV_KEEP}
-    env.update(CLAUDE_CONFIG_DIR=home, HOME=home, USERPROFILE=home,
+    env.update(CLAUDE_CONFIG_DIR=home, HOME=home, USERPROFILE=home, TEMP=home, TMP=home, TMPDIR=home,
                HTTPS_PROXY='http://127.0.0.1:%d' % port,
                HTTP_PROXY='http://127.0.0.1:%d' % port, DISABLE_AUTOUPDATER='1')
     return env
 
 
-def _init(exe, home, extra, port):
+def _init(exe, home, extra, port, refusals=None):
     env = _env(home, port)
     p = subprocess.Popen([exe, '-p', '--output-format', 'stream-json', '--verbose',
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
@@ -86,14 +86,19 @@ def _init(exe, home, extra, port):
         proc.kill_tree(p)
     reader.join(5)
     if reader.is_alive():
-        sys.stderr.write('the CLI stderr did not close, so it cannot be checked: run refused\n')
-        return None
-    hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
-    if hits:
-        sys.stderr.write('network-looking output from the CLI, run refused: %s\n'
-                         % hits[0].decode('utf-8', 'replace').strip()[:200])
-        return None
-    return init
+        why = 'the CLI stderr did not close, so it cannot be checked: run refused'
+    else:
+        hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
+        why = ('network-looking output from the CLI, run refused: %s'
+               % hits[0].decode('utf-8', 'replace').strip()[:200]) if hits else None
+    if why is None:
+        return init
+    p.stdout.close()
+    p.stderr.close()
+    sys.stderr.write(why + '\n')
+    if refusals is not None:
+        refusals.append(why)
+    return None
 
 
 def _norm(names):
@@ -125,16 +130,18 @@ def check(home, exe=None):
     try:
         dead.bind(('127.0.0.1', 0))             # bound, never listening: refused
         port = dead.getsockname()[1]
-        runs, want = {}, {}
+        runs, want, refusals = {}, {}, []
         for m in tools.SNAPSHOT['models']:
-            runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port)
-            runs[m + '+slash'] = _init(exe, home, ['--model', m], port)
+            runs[m] = _init(exe, home, ['--model', m, '--disable-slash-commands'], port, refusals)
+            runs[m + '+slash'] = _init(exe, home, ['--model', m], port, refusals)
             want[m], want[m + '+slash'] = expected(m), expected(m, slash=True)
-        runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port)
+        runs['mapped'] = _init(exe, home, ['--tools', ','.join(mapped + [tools.SKILL])], port, refusals)
         want['mapped'] = (set(mapped) & tools.offered()) | {tools.SKILL}
     finally:
         dead.close()
     if not all(runs.values()):
+        if refusals:
+            return {'version': version, 'error': refusals[0]}
         return {'version': version, 'error': 'no init event from %s for %s' % (
             exe, [k for k, v in runs.items() if not v])}
     got = {k: _norm(v.get('tools') or ()) for k, v in runs.items()}
