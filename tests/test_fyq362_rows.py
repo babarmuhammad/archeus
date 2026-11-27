@@ -117,12 +117,14 @@ def test_an_unborn_repo_still_reviews_everything(monkeypatch):
     calls = []
 
     def git(args, cwd, timeout=15, max_bytes=None):
+        if args[0] == 'mktree':
+            return '4b825dc642cb6eb9a060e54bf8d69288fbee4904\n'
         return '' if args[0] == 'for-each-ref' else None
 
     monkeypatch.setattr(proc, 'git', git)
     monkeypatch.setattr(review, '_diff', lambda project, args: calls.append(args) or 'DIFF')
     assert review.get_diff('/repo') == 'DIFF'
-    assert calls == [['diff']]
+    assert calls == [['diff', '4b825dc642cb6eb9a060e54bf8d69288fbee4904']]
 
 
 def test_workspace_help_prints_help_instead_of_refusing(monkeypatch):

@@ -60,7 +60,10 @@ def get_diff(project_path, staged=False, base=None):
         unborn = bool(ref) and proc.git(['for-each-ref', '--count=1', ref], project_path) == ''
         if not unborn and proc.git(['for-each-ref', '--count=1', 'refs/heads'], project_path) != '':
             return None
-        return _diff(project_path, ['diff'])    # no commits yet → all changes
+        # no commits yet → all changes, staged too: git diff against the empty tree
+        # (mktree with no input prints its hash, sha1 or sha256 by repo format)
+        empty = (proc.git(['mktree'], project_path) or '').strip()
+        return _diff(project_path, ['diff', empty]) if empty else None
     return _diff(project_path, ['diff', 'HEAD'])
 
 

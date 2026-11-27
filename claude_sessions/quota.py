@@ -175,11 +175,13 @@ def _latch_lock():
     O_EXCL on a sibling lock file; after the wait, go ahead unlocked rather than
     hang the hook."""
     lock = latch_file() + '.lock'
+    token = uuid.uuid4().hex
     held = False
     deadline = time.time() + _LATCH_LOCK_WAIT
     while True:
         try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            with os.fdopen(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY), 'w') as f:
+                f.write(token)
             held = True
             break
         except FileExistsError:
@@ -193,8 +195,11 @@ def _latch_lock():
         yield
     finally:
         if held:
+            # a holder displaced by a stale takeover finds someone else's token here
             try:
-                os.remove(lock)
+                with open(lock) as f:
+                    if f.read() == token:
+                        os.remove(lock)
             except OSError:
                 pass
 

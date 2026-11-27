@@ -166,12 +166,14 @@ def test_t2319_f1_orphan_head_with_other_branches_reviews_everything(monkeypatch
             return 'refs/heads/orphan\n'
         if args[0] == 'for-each-ref':
             return '' if 'refs/heads/orphan' in args else 'refs/heads/main'
+        if args[0] == 'mktree':
+            return '4b825dc642cb6eb9a060e54bf8d69288fbee4904\n'
         return None
     calls = []
     monkeypatch.setattr(proc, 'git', git)
     monkeypatch.setattr(review, '_diff', lambda project, args: calls.append(args) or 'DIFF')
     assert review.get_diff('/repo') == 'DIFF'
-    assert calls == [['diff']]
+    assert calls == [['diff', '4b825dc642cb6eb9a060e54bf8d69288fbee4904']]
 
 
 # ── T-2319 F10: a failed stat keeps the cached graph for the next render ──
