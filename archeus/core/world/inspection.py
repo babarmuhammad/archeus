@@ -219,7 +219,7 @@ def _dependencies(root, notes):
                 deps += [d for d in (_requirement(ln, name)
                                      for ln in _manifest(p, 'utf-8-sig').splitlines()) if d]
             elif name == 'package.json':
-                data = json.loads(_manifest(p))
+                data = json.loads(_manifest(p, 'utf-8-sig'))
                 for key in ('dependencies', 'devDependencies'):
                     for dep, spec in sorted((data.get(key) or {}).items()):
                         deps.append({'name': norm_package(dep), 'spec': redact(str(spec)),
@@ -251,7 +251,7 @@ def _dependencies(root, notes):
 def _commands(root, deps):
     tests, builds = [], []
     try:
-        scripts = json.loads(_manifest(os.path.join(root, 'package.json'))).get('scripts') or {}
+        scripts = json.loads(_manifest(os.path.join(root, 'package.json'), 'utf-8-sig')).get('scripts') or {}
     except (OSError, ValueError, AttributeError, RecursionError):
         scripts = {}
     if not isinstance(scripts, dict):

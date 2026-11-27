@@ -148,7 +148,8 @@ def record(path, encoded, cfgdir, interval, prompt, pid, name='',
            'started': time.time(), 'expires': time.time() + (ttl or DEFAULT_TTL),
            'runs': 0, 'last_run': 0.0, 'last_cost': 0.0, 'last_result': '',
            'last_error': '', 'journal': [],
-           'pid': int(pid or 0), 'stopped': 0.0}
+           'pid': int(pid or 0), 'create_time': proc.process_create_time(pid),
+           'stopped': 0.0}
     rows = _load(cfgdir)
     rows.append(row)
     _save(rows, cfgdir)
@@ -273,17 +274,20 @@ def stop(loop_id, cfgdir=None):
             _save(rows, cfgdir)
             return True, 'That session had already ended'
 
-        class _P:                      # kill_tree wants a Popen-shaped thing
-            def __init__(self, pid):
-                self.pid = pid
+        if row.get('create_time') is not None:
+            proc.kill_pid_tree(pid, row['create_time'])
+        else:                          # a row recorded before create times were kept
+            class _P:                  # kill_tree wants a Popen-shaped thing
+                def __init__(self, pid):
+                    self.pid = pid
 
-            def poll(self):
-                return None
+                def poll(self):
+                    return None
 
-            def kill(self):
-                pass
-        proc.kill_tree(_P(pid))
-        # _P.kill is a no-op, so the kill is only real when the group/taskkill path took it:
+                def kill(self):
+                    pass
+            proc.kill_tree(_P(pid))
+        # the old-row path has a no-op _P.kill, so its kill is only real when the group/taskkill path took it:
         # a dying process needs a moment, so poll for a bounded 3 s; only a proven exit stamps stopped
         gone = None
         for _ in range(30):
