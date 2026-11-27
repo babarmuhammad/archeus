@@ -445,9 +445,14 @@ def openable(path):
 _GLOB_CAP = 2000
 
 
+def _fold(p):
+    """Windows reads `\\` as a separator; on POSIX it is an ordinary name character."""
+    return p.replace('\\', '/') if os.name == 'nt' else p
+
+
 def _leaves(pattern):
     """A glob pattern that can name a place outside its base: rooted, a drive, `~` or a `..` part."""
-    s = pattern.replace('\\', '/')
+    s = _fold(pattern)
     if s.startswith('/') or re.match(r'[A-Za-z]:', s) or '~' in s:
         return True
     parts = s.split('/')
@@ -480,7 +485,7 @@ def _glob_base(base, pattern):
     where its literal prefix points, so that prefix is the target, not the base."""
     if not isinstance(pattern, str) or not pattern:
         return base
-    parts = pattern.replace('\\', '/').split('/')
+    parts = _fold(pattern).split('/')
     rooted = pattern[0] in '/\\~' or bool(re.match(r'[A-Za-z]:', pattern))
     if not (rooted or '..' in parts):
         return base
@@ -507,16 +512,16 @@ def workspace_path(path, workdir):
     no OS can open raises ValueError: canonicalise makes it one unclassified exec."""
     given = os.path.expanduser(str(path))
     if not workdir or str(path).startswith('~'):
-        return posixpath.normpath(openable(given).replace('\\', '/'))
+        return posixpath.normpath(_fold(openable(given)))
     full = os.path.realpath(openable(os.path.join(workdir, given)))
     root = os.path.realpath(openable(workdir))
     try:
         rel = os.path.relpath(full, root)
     except ValueError:                  # another drive (Windows)
-        return full.replace('\\', '/')
+        return _fold(full)
     if rel == os.pardir or rel.startswith(os.pardir + os.sep) or os.path.isabs(rel):
-        return full.replace('\\', '/')
-    return rel.replace('\\', '/')
+        return _fold(full)
+    return _fold(rel)
 
 
 def host_of(url):

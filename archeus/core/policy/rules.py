@@ -122,16 +122,22 @@ def _norm(s):
 
 def _clean(s):
     """The one spelling of a path that containment and globbing both read: one
-    separator, no leading './', and no trailing dot in a segment (Windows drops it)."""
+    separator, no leading './', and on Windows no trailing dot in a segment (Windows
+    drops it; on POSIX `docs.` is another directory)."""
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
-    return re.sub(r'(?<=[^./])\.+(?=/|$)', '', p)      # a '..' segment stays visible
+    if os.name != 'nt':
+        return p
+    return re.sub(r'(?<=[^./])\.+(?=/|\Z)', '', p)      # a '..' segment stays visible
 
 
 def _without_streams(p):
-    """*p* with each segment's NTFS stream name cut: `src/a.py:x` names `src/a.py`. A drive
-    letter is not a stream name, so `C:/a` keeps its drive."""
+    """*p* with each segment's NTFS stream name cut on Windows: `src/a.py:x` names
+    `src/a.py`. A drive letter is not a stream name, so `C:/a` keeps its drive. On POSIX
+    a colon is an ordinary name character."""
+    if os.name != 'nt':
+        return p
     return '/'.join(s if re.fullmatch(r'[A-Za-z]:', s) else s.split(':', 1)[0]
                     for s in p.split('/'))
 
@@ -187,7 +193,7 @@ def _relative(path):
 def inside(path, pattern):
     """Conservative containment of a path (or glob) in `base/**`, or in the
     workspace: provable or not inside, never guessed (§6.2)."""
-    if any(_device_segment(s) for s in _norm(path).split('/')):
+    if os.name == 'nt' and any(_device_segment(s) for s in _norm(path).split('/')):
         return False            # Windows reads CON, NUL, COM1 ... as the device, whatever the extension
     if not _relative(path):
         return False

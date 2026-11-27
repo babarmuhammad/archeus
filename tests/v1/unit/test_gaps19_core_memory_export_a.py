@@ -47,13 +47,17 @@ def test_a_non_text_anchor_is_a_type_error():
         M.render(PROJECT, [item(id='ki_a', anchors=[5])], HOMES)
 
 
-def test_a_failed_write_leaves_the_target_as_it_was(tmp_path):
+def test_a_failed_write_leaves_the_target_as_it_was(tmp_path, monkeypatch):
     target = tmp_path / 'memory.md'
     target.write_text('old\n', encoding='utf-8')
-    (tmp_path / 'memory.md.tmp').mkdir()
+
+    def refuse(src, dst):
+        raise PermissionError('held open')
+    monkeypatch.setattr(M.os, 'replace', refuse)
     with pytest.raises(OSError):
         M._write(str(target), 'new\n')
     assert target.read_text(encoding='utf-8') == 'old\n'
+    assert list(tmp_path.glob('memory.md.*.tmp')) == []
 
 
 def test_an_unknown_project_exits_two_writes_nothing_and_closes_the_connection(

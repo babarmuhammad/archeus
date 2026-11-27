@@ -113,13 +113,15 @@ class SessionService:
     def _checked_cwd(self, cwd, project_id):
         """The cwd is an existing absolute directory, inside a root of the project
         when the session names one; a session resumed later launches there, so this
-        runs at every launch too."""
+        runs at every launch too. Returns the cwd without a trailing separator, the
+        spelling the session stores and the sweep later locates by."""
         if not (isinstance(cwd, str) and is_absolute(cwd)):
             raise ValueError('cwd %r is not absolute' % (cwd,))
+        cwd = os.path.normpath(cwd)
         if not os.path.isdir(cwd):
             raise ValueError('cwd %r is not a directory' % cwd)
         if project_id is None:
-            return
+            return cwd
         with self.db.read() as r:
             p = rows.get(r, entities.Project, project_id)
         here = path_key(cwd)
@@ -128,15 +130,16 @@ class SessionService:
         if not any(here == k or here.startswith(k.rstrip(os.sep) + os.sep)
                    for k in map(path_key, p.entity.root_paths)):
             raise ValueError('cwd %r is outside the project' % cwd)
+        return cwd
 
     def register(self, actor, key=None, **kw):
-        self._checked_cwd(kw['cwd'], kw.get('project_id'))
+        kw['cwd'] = self._checked_cwd(kw['cwd'], kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], need=())
         return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts, **kw)
 
     def launch(self, actor, key=None, **kw):
         """A new interactive session in a terminal."""
-        self._checked_cwd(kw['cwd'], kw.get('project_id'))
+        kw['cwd'] = self._checked_cwd(kw['cwd'], kw.get('project_id'))
         a, models, efforts = self.adapter(kw['harness_id'], account_id=kw.get('account_id'))
         out = self._do(S.open_session, actor, key, mode='interactive_attached', launch=True,
                        models=models, efforts=efforts, **kw)

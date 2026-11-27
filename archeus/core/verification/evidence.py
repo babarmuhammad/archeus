@@ -56,7 +56,7 @@ def project_root(conn, project_id):
 
 
 def _split(command):
-    if '\\' not in command:
+    if os.name != 'nt':
         return shlex.split(command, posix=True)
     return [t[1:-1] if len(t) > 1 and t[0] == t[-1] and t[0] in '"\'' else t
             for t in shlex.split(command, posix=False)]
@@ -94,7 +94,7 @@ def confined_argv(command, toolchain):
     """*command* as argv with its program found in the Core-staged *toolchain* and
     nowhere else (owner T-054 Q1 A), or None: it cannot run confined."""
     try:
-        argv = shlex.split(command, posix=True)
+        argv = _split(command)
     except ValueError:
         return None
     if not argv:

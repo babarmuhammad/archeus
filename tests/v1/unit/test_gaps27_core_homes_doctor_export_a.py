@@ -222,7 +222,7 @@ def test_a_failed_write_leaves_no_tmp_file_behind(tmp_path):
     target.mkdir()
     with pytest.raises(OSError):
         M._write(str(target), 'x\n')
-    assert not (tmp_path / 'memory.md.tmp').exists()
+    assert list(tmp_path.glob('memory.md.*.tmp')) == []
 
 
 def _item_with_source(ref_id):
