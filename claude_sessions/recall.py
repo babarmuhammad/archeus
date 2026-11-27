@@ -415,9 +415,13 @@ def fold_hits(project_path, proj_folder, mem):
     mine = '%s.fold.%s' % (p, uuid.uuid4().hex)
     try:
         os.replace(p, mine)
-        os.utime(mine)
     except OSError:
         mine = None
+    else:
+        try:
+            os.utime(mine)
+        except OSError:
+            pass
     # a fold file older than FOLD_ORPHAN_AGE is a fold that died; a younger one may be another
     # fold still reading it, so it is left alone
     cutoff = time.time() - FOLD_ORPHAN_AGE
@@ -437,6 +441,11 @@ def fold_hits(project_path, proj_folder, mem):
                         name = _hit_name(raw)
                         part[name] = part.get(name, 0) + 1
         except OSError:
+            if path == mine:
+                try:
+                    os.utime(mine, (0, 0))
+                except OSError:
+                    pass
             continue
         for name, n in part.items():
             counts[name] = counts.get(name, 0) + n

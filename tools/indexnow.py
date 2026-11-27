@@ -52,7 +52,8 @@ def urls_for(host):
     """Every URL in that host's sitemap, in the order it lists them; a <loc> on
     another host is left out, so the key file never vouches for a foreign URL."""
     locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', _get('https://%s/sitemap.xml' % host))
-    kept = [u for u in locs if urllib.parse.urlparse(u)[:2] == ('https', host)]
+    kept = [u for u in locs if urllib.parse.urlparse(u).scheme == 'https'
+            and urllib.parse.urlparse(u).hostname == host]
     if len(kept) < len(locs):
         print('%s: %d <loc> left out (not an https URL on this host)' % (host, len(locs) - len(kept)),
               file=sys.stderr)
@@ -96,6 +97,10 @@ def main(argv):
         if served is not True:
             print('  the key is not readable on this host; '
                   'deploy it before submitting')
+            bad += 1
+            continue
+        if not urls:
+            print('  no URL on this host to submit')
             bad += 1
             continue
         if not go:

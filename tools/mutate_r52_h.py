@@ -90,8 +90,8 @@ MUTATIONS = [
      [O + 'test_r52_hunt_o_c_a_list_as_the_world_does_not_fail_the_boot_payload']),
     # ── claude_md: only a string result is the final answer (test_r52_t2224_c.py) ──
     ('H09', 'a non-string claude -p result is taken as the final answer (claude_md.ai_scaffold_claude_md)', [(CLAUDE_MD,
-     "if etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:",
-     "if etype == 'result' and ev.get('result'):")],
+     "elif etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:",
+     "elif etype == 'result' and ev.get('result'):")],
      [T2224C + 'test_a_non_string_result_falls_back_to_the_scaffold']),
     # ── usage ledger: an execution with a row takes no second usage fallback ──
     ('H10', 'a stopped execution that already has a ledger row writes its fallback usage again (executions._ledger)', [(EXECUTIONS,
