@@ -83,15 +83,18 @@ def test_get_diff_staged_runs_only_diff_staged(monkeypatch, tmp_path):
     assert rec.calls == [['diff', '--staged']]
 
 
-def test_get_diff_default_uses_plain_diff_only_when_there_is_no_head(monkeypatch, tmp_path):
+def test_get_diff_default_diffs_the_empty_tree_only_when_there_is_no_head(monkeypatch, tmp_path):
     def reply(args):
         if args[0] in ('rev-parse', 'symbolic-ref'):
             return None
+        if args[0] == 'mktree':
+            return '4b825dc642cb6eb9a060e54bf8d69288fbee4904\n'
         return '' if args[0] == 'for-each-ref' else 'plain diff'
 
     rec = _install_git(monkeypatch, reply)
     assert review.get_diff(str(tmp_path)) == 'plain diff'
-    assert rec.calls == [HEAD_CHECK, SYMREF_CHECK, REFS_CHECK, ['diff']]
+    assert rec.calls == [HEAD_CHECK, SYMREF_CHECK, REFS_CHECK, ['mktree'],
+                         ['diff', '4b825dc642cb6eb9a060e54bf8d69288fbee4904']]
 
 
 def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
