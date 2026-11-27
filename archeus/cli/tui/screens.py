@@ -8,6 +8,7 @@ route, a session or a verdict.
 
 import json
 import logging
+import os
 import time
 
 from .._api import endpoints
@@ -548,7 +549,7 @@ def world(app, doc):
                     target=go(view='world', project=x['id']))
     doc.act('N', 'New project', 'admin',
             lambda key, v: app.core.post(endpoints.create_project(), {'name': v['name'],
-                                                         'root_paths': [v['path']],
+                                                         'root_paths': [os.path.expanduser(v['path'])],
                                                          'idempotency_key': key}),
             fields=[('name', 'Name', True),
                     ('path', 'Root path on the computer running Archeus', True)],
