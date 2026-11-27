@@ -484,7 +484,12 @@ def main(argv):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.tmp')
                 staged.append(tmp)
-                with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
+                try:
+                    f = os.fdopen(fd, 'w', encoding='utf-8', newline='\n')
+                except BaseException:
+                    os.close(fd)
+                    raise
+                with f:
                     f.write(text)
         except (OSError, UnicodeEncodeError) as e:
             _discard(staged)

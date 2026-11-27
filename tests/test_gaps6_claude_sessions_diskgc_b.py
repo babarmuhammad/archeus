@@ -235,14 +235,15 @@ def test_a_failed_removal_is_swallowed_and_the_report_counts_only_removed_files(
     put(proj / 'bbbb.jsonl', days=40)
     attempts = []
 
-    def refuse_the_first(p):
+    def refuse_aaaa(p):
         attempts.append(os.path.basename(p))
-        if len(attempts) == 1:
+        if os.path.basename(p) == 'aaaa.jsonl':
             raise PermissionError(13, 'denied')
 
-    monkeypatch.setattr(diskgc.os, 'remove', refuse_the_first)
+    monkeypatch.setattr(diskgc.os, 'remove', refuse_aaaa)
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
-    assert sorted(attempts) == ['aaaa.jsonl', 'bbbb.jsonl']
+    # aaaa is tried twice: once, then again after the read-only flag is cleared
+    assert sorted(attempts) == ['aaaa.jsonl', 'aaaa.jsonl', 'bbbb.jsonl']
     assert r['files'] == 1
 
 

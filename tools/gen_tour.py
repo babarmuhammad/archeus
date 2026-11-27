@@ -14,6 +14,7 @@ Same shape, and the same reason, as `tools/gen_cluster_spec.py`.
 import io
 import json
 import os
+import stat
 import sys
 import tempfile
 
@@ -83,11 +84,18 @@ def main(argv):
         return 1
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), suffix='.tmp')
     try:
-        with io.open(fd, 'w', encoding='utf-8', newline='\n') as f:
+        try:
+            f = io.open(fd, 'w', encoding='utf-8', newline='\n')
+        except BaseException:
+            os.close(fd)
+            raise
+        with f:
             f.write(body)
+        if os.path.exists(OUT):
+            os.chmod(tmp, stat.S_IMODE(os.stat(OUT).st_mode))
         os.replace(tmp, OUT)
     except BaseException:
-        if os.path.exists(tmp):
+        if os.path.lexists(tmp):
             os.remove(tmp)
         raise
     print('wrote', OUT)
