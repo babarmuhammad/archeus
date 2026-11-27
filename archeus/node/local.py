@@ -1056,7 +1056,7 @@ class LocalNode:
 
     @staticmethod
     def disarmed():
-        return os.path.exists(stop_sentinel())
+        return os.path.lexists(stop_sentinel())
 
     @staticmethod
     def engage_estop():

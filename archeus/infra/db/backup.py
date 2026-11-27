@@ -22,7 +22,6 @@ migration  `migration-archeus-vA-to-vB-YYYYMMDD-HHMMSS[-N].db`, taken before a
 
 import contextlib
 import os
-import pathlib
 import re
 import secrets
 import sqlite3
@@ -30,6 +29,7 @@ import time
 from datetime import datetime, timezone
 
 from .. import paths
+from .connection import read_only_uri
 
 KEEP = 7
 PATTERN = re.compile(r'archeus-(\d{8})\.db')
@@ -112,19 +112,12 @@ def before_migration(source, directory, from_version, to_version, *, now=None):
     raise FileExistsError('no free migration backup name for %s' % stem)
 
 
-def _read_only_uri(path):
-    uri = pathlib.Path(os.path.abspath(path)).as_uri()
-    if not uri.startswith('file:///'):      # UNC: SQLite refuses file://server as an authority
-        uri = 'file:////' + uri[len('file://'):]
-    return uri + '?mode=ro'
-
-
 def restore(backup_path, dest):
     """Materialise a backup as a new database file at *dest*. Refuses to
     overwrite anything: restoring over a live database is not a primitive."""
     if os.path.exists(dest):
         raise FileExistsError('refusing to restore over an existing file: %s' % dest)
-    source = sqlite3.connect(_read_only_uri(backup_path), uri=True)
+    source = sqlite3.connect(read_only_uri(backup_path), uri=True)
     try:
         return backup(source, dest, replace=False)
     finally:

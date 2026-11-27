@@ -111,8 +111,8 @@ MUTATIONS = [
      "    return max(got) if got else ''")],
      [T2228B + 'test_db_path_picks_the_highest_version_not_the_last_name']),
     ('B02', 'the codex home path handed to sqlite URI unquoted (codex._rows)', [(CODEX,
-     "        con = sqlite3.connect('file:%s?mode=ro' % quote(p.replace(os.sep, '/'), safe='/:'),\n",
-     "        con = sqlite3.connect('file:%s?mode=ro' % p.replace(os.sep, '/'),\n")],
+     "        con = sqlite3.connect(read_only_uri(p), uri=True, timeout=_TIMEOUT)\n",
+     "        con = sqlite3.connect('file:%s?mode=ro' % p.replace(os.sep, '/'), uri=True, timeout=_TIMEOUT)\n")],
      [T2228B + 'test_a_codex_home_with_uri_metacharacters_is_still_read']),
     ('B03', 'a session id that is not plain read as a name file (sessions.load_name)', [(SESSIONS,
      "def load_name(proj_folder, sid):\n    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', str(sid)):\n"

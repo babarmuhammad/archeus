@@ -25,7 +25,9 @@ import math
 import os
 import re
 import sqlite3
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
+
+from archeus.infra.db.connection import read_only_uri
 
 from . import paths as _paths
 from . import transcripts as _t
@@ -65,10 +67,7 @@ def _rows(home, where='', args=()):
     if not p:
         return []
     try:
-        # quoted: sqlite parses the URI, so a '#', '?' or '%' in the home path
-        # would otherwise truncate it or fail to decode
-        con = sqlite3.connect('file:%s?mode=ro' % quote(p.replace(os.sep, '/'), safe='/:'),
-                              uri=True, timeout=_TIMEOUT)
+        con = sqlite3.connect(read_only_uri(p), uri=True, timeout=_TIMEOUT)
         try:
             cur = con.execute(
                 'SELECT %s FROM threads %s' % (', '.join(_COLS), where), args)

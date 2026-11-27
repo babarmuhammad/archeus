@@ -84,9 +84,8 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
     root_paths = tuple(root_paths)
     if len(root_paths) > MAX_ROOTS:
         raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
-    if not all(isinstance(p, str) and os.path.isabs(os.path.expanduser(p)) for p in root_paths):
+    if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
         raise ValueError('a project root is not absolute')
-    root_paths = tuple(os.path.expanduser(p) for p in root_paths)
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:
