@@ -143,9 +143,10 @@ def _discover_repos(root, proj_folder):
 def _cluster_of(path, root, rsorted):
     """Project key for a path: owning git repo, else top-level dir, else 'root'."""
     if path:
-        ap = os.path.abspath(path)
+        ap = os.path.normcase(os.path.abspath(path))
         for rp in rsorted:
-            if ap == rp or ap.startswith(rp + os.sep):
+            nrp = os.path.normcase(rp)
+            if ap == nrp or ap.startswith(nrp + os.sep):
                 return os.path.basename(rp) or rp
     rel = _rel(root, path) if path else ''
     parts = rel.split('/')
