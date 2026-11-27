@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 
 import pytest
 
@@ -36,6 +37,7 @@ def ledger(tmp_path, monkeypatch):
     obj._report_invalid = lambda key, problem: obj.invalid.setdefault(key, problem)
     obj._boundary = object()
     obj._ledger_pos, obj._ledger_lines, obj._ledger_seen = 0, 0, {}
+    obj._ledger_file, obj._ledger_lock = None, threading.RLock()
     return obj, log
 
 
@@ -60,7 +62,7 @@ def test_the_ledger_parses_only_the_lines_appended_since_the_last_pass(ledger, m
     assert obj._ledger()[second][0] == 2          # the absolute line number survives
 
 
-def test_a_newer_line_for_a_released_execution_drops_its_released_memo(ledger):
+def test_an_untrusted_newer_line_keeps_the_released_memo(ledger):
     obj, log = ledger
     eid = 'exe_' + '2' * 26
     log.write_text(_released(eid), encoding='utf-8')
@@ -70,7 +72,7 @@ def test_a_newer_line_for_a_released_execution_drops_its_released_memo(ledger):
     with open(log, 'a', encoding='utf-8') as f:
         f.write(json.dumps({'op': 'mxc_reconcile', 'execution_id': eid}) + '\n')
     obj._ledger()
-    assert eid not in obj._released
+    assert eid in obj._released                   # an untrusted line revokes nothing (T2313-F8)
 
 
 def test_a_root_that_vanished_before_the_walk_is_not_counted_as_empty(tmp_path):

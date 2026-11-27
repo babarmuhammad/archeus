@@ -50,7 +50,7 @@ def _deny_read(monkeypatch, path):
 
     def fake_open(file, *args, **kwargs):
         mode = args[0] if args else kwargs.get('mode', 'r')
-        if mode == 'r' and isinstance(file, (str, os.PathLike)) \
+        if mode.startswith('r') and isinstance(file, (str, os.PathLike)) \
                 and os.path.abspath(os.fspath(file)) == target:
             raise PermissionError('denied for this test')
         return real_open(file, *args, **kwargs)

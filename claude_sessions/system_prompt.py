@@ -1,3 +1,4 @@
+import io
 import os
 import subprocess
 import time
@@ -16,9 +17,9 @@ def merged_system_prompt(sp_file, pointer, out_path):
     base = ''
     if sp_file and os.path.isfile(sp_file):
         with open(sp_file, 'rb') as f:
-            head = f.read(2)
-        enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-        base = open(sp_file, encoding=enc, errors='ignore').read().strip()
+            raw = f.read()
+        enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+        base = io.TextIOWrapper(io.BytesIO(raw), encoding=enc, errors='ignore').read().strip()
     text = (base + '\n\n' if base else '') + pointer
     os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
     with open(out_path, 'w', encoding='utf-8') as f:
