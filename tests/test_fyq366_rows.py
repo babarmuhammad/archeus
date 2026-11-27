@@ -74,7 +74,7 @@ def test_2301_6_a_base_exception_kills_the_group_even_when_the_child_exited(tmp_
     child = _GoneWithGrandchild()
     killed = []
     monkeypatch.setattr(subprocess, 'Popen', lambda *a, **k: child)
-    monkeypatch.setattr(proc, 'kill_group', lambda p, sig=15: killed.append(p))
+    monkeypatch.setattr(proc, 'kill_group', lambda p, sig=15, group=None: killed.append(p))
     with pytest.raises(KeyboardInterrupt):
         L.LocalNode.run_check(str(tmp_path), ['unused'], timeout=20,
                               out_path=str(tmp_path / 'o.out'))
@@ -114,7 +114,7 @@ def test_2307_4_kill_tree_escalates_to_kill_when_the_leader_ignores_term(monkeyp
 
         def wait(self, timeout=None):
             raise subprocess.TimeoutExpired('stubborn', timeout)
-    monkeypatch.setattr(proc, 'kill_group', lambda p, sig=15: sent.append(sig))
+    monkeypatch.setattr(proc, 'kill_group', lambda p, sig=15, group=None: sent.append(sig))
     proc.kill_tree(Stubborn())
     assert sent == [15, 9]
 

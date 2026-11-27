@@ -200,6 +200,7 @@ class _Pipe:
 
 class _Child:
     returncode = 0
+    pid = 4242
 
     def __init__(self, gate):
         self.stdout = _Pipe(b'partial', gate)
@@ -216,12 +217,12 @@ def _progress_rig(monkeypatch):
     gate = threading.Event()
     killed = []
 
-    def kill_tree(child):
+    def terminate_tree(child, group=None):
         killed.append(child)
         gate.set()
 
     monkeypatch.setattr(subprocess, 'Popen', lambda *a, **k: _Child(gate))
-    monkeypatch.setattr(proc_mod, 'kill_tree', kill_tree)
+    monkeypatch.setattr(proc_mod, 'terminate_tree', terminate_tree)
     monkeypatch.setattr(quota, 'preflight', lambda args, env=None: (env, None))
     monkeypatch.setattr(ui, 'flush_input', lambda: None)
     monkeypatch.setattr(ui, 'poll_event', lambda: None)

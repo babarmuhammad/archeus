@@ -62,11 +62,9 @@ def make_server(port, handler, label):
     return srv
 
 
-def _older_than(path, seconds):
-    try:
-        return time.time() - os.path.getmtime(path) >= seconds
-    except OSError:
-        return False
+def _same_file(path, st):
+    now = os.stat(path)
+    return now.st_ino == st.st_ino and now.st_mtime_ns == st.st_mtime_ns
 
 
 def _started_at(data):
@@ -148,8 +146,23 @@ class Daemon:
                 fresh = data and time.time() - _started_at(data) < READY_TIMEOUT
                 if fresh or (data and pid_alive(data.get('pid')) is True and not _pid_reused(data)):
                     return False        # someone else is on it; go wait
-                if data is None and _older_than(p, READY_TIMEOUT):
-                    return True         # unreadable for longer than any claim takes to write: not a live claim
+                if data is None:
+                    try:
+                        judged = os.stat(p)
+                    except OSError:
+                        continue
+                    if time.time() - judged.st_mtime >= READY_TIMEOUT:
+                        # unreadable for longer than any claim takes to write: stale. Remove
+                        # it only while it is still the file judged, so a claim written
+                        # since is kept; the exclusive create below then retries.
+                        try:
+                            if _same_file(p, judged):
+                                os.remove(p)
+                        except FileNotFoundError:
+                            pass
+                        except OSError:
+                            return True     # cannot remove it: spawn anyway, as before
+                        continue
                 if self.read_lock() == data:     # a claim written since our read is not ours
                     self.clear_lock()            # stale claim from a dead run — retry once
                 continue
