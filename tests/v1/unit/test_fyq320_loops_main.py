@@ -71,5 +71,7 @@ def test_a_choice_file_cfgdir_outside_the_known_homes_is_not_launched(monkeypatc
     launched = []
     monkeypatch.setattr(main, 'choice_file', str(choice))
     monkeypatch.setattr(main, '_direct_launch', lambda *a, **k: launched.append(a))
+    monkeypatch.setattr('claude_sessions.gui_api.known_repo_dir', lambda p: True)
+    monkeypatch.setattr(main, 'pause', lambda *a, **k: None)
     main.launch_from_choice()
     assert launched == []
