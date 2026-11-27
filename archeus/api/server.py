@@ -117,15 +117,17 @@ class Static:
     def asset(self, name):
         assets = os.path.join(self.dir, 'assets')
         # membership in the directory listing, not path arithmetic: a name with
-        # a separator or `..` is simply not in it
+        # a separator or `..` is simply not in it. Matched by normcase, because NTFS
+        # is case-insensitive, and the stored spelling is the one opened.
         try:
-            present = name in os.listdir(assets)
+            listed = {os.path.normcase(n): n for n in os.listdir(assets)}
         except OSError:
-            present = False
-        path = os.path.join(assets, name)
-        if not present or not os.path.isfile(path):
+            listed = {}
+        stored = listed.get(os.path.normcase(name))
+        path = os.path.join(assets, stored or name)
+        if stored is None or not os.path.isfile(path):
             raise Refused(404, 'not_found')
-        kind = TYPES.get(os.path.splitext(name)[1].lower(), 'application/octet-stream')
+        kind = TYPES.get(os.path.splitext(stored)[1].lower(), 'application/octet-stream')
         with open(path, 'rb') as f:
             return 200, Raw(f.read(), kind, cache='public, max-age=31536000, immutable')
 
@@ -383,8 +385,12 @@ class Handler(BaseHTTPRequestHandler):
         self._status = 200
 
     def write(self, data):
-        self.wfile.write(data)
-        self.wfile.flush()
+        try:
+            self.wfile.write(data)
+            self.wfile.flush()
+        except socket.timeout as e:
+            # a stalled client, the same as one that went away; not a command timeout
+            raise ConnectionError('stream write stalled') from e
 
     # ── plumbing ──
 

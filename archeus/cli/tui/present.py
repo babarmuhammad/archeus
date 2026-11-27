@@ -8,6 +8,7 @@ cases in `clients/app/test/fixtures/parity.json` run against both sides.
 import datetime
 import math
 
+from ...core.domain.instants import instant
 from ._tables import CLASSES, EDGE_WORDS, LABELS, PRESENTATION, TRIGGERS
 
 
@@ -169,13 +170,8 @@ def _fmt(s):
 
 
 def _ms(iso):
-    try:
-        t = datetime.datetime.fromisoformat(iso.replace('Z', '+00:00'))
-    except (AttributeError, ValueError):
-        return None
-    if t.tzinfo is None:
-        t = t.replace(tzinfo=datetime.timezone.utc)
-    return t.timestamp() * 1000
+    t = instant(iso)
+    return None if t is None else t.timestamp() * 1000
 
 
 def ago(iso, now_ms):
