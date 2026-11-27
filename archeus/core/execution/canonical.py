@@ -19,6 +19,7 @@ import os
 import posixpath
 import re
 import shlex
+import stat
 from urllib.parse import urlsplit
 
 from ..domain.actions import Action
@@ -440,7 +441,22 @@ def openable(path):
     return s
 
 
-_GLOB_CAP = 2000
+# ponytail: _GLOB_CAP entries is the walk's work ceiling (~170k entries/s on this host, so ~1 s);
+# a huge node_modules or vendor tree still holds, raise it if that is held too often.
+_GLOB_CAP = 200000
+_GLOB_MATCH_CAP = 2000
+
+
+def _is_junction(p):
+    isjunction = getattr(os.path, 'isjunction', None)
+    if isjunction is not None:
+        return isjunction(p)
+    if os.path.islink(p):
+        return False
+    try:
+        return bool(os.lstat(p).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except (AttributeError, OSError):
+        return False
 
 
 def _fold(p):
@@ -487,12 +503,18 @@ def _glob_outside(base, pattern, workdir):
         deeper = levels is None or dirpath[len(top):].count(os.sep) + 1 < levels
         keep = []
         for name in dirs + files:
-            p = workspace_path(os.path.join(dirpath, name), workdir)
-            if os.path.isabs(p):
-                found.append(p)
+            p = os.path.join(dirpath, name)
+            if _is_junction(p):          # os.walk would descend it; it is reported, not walked
+                found.append(os.path.abspath(p))
+            elif os.path.islink(p):
+                q = workspace_path(p, workdir)
+                if os.path.isabs(q):
+                    found.append(q)
             elif name in dirs and deeper:
                 keep.append(name)
         dirs[:] = keep
+        if len(found) > _GLOB_MATCH_CAP:
+            raise ValueError('a glob with more than %d outside matches' % _GLOB_MATCH_CAP)
     return tuple(found)
 
 
