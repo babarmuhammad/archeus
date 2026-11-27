@@ -274,14 +274,14 @@ def test_state_is_stale_when_git_fails_and_nothing_is_cached(tmp_path, cfg, git)
     assert (st['dirty'], st['stale']) == (0, True)
 
 
-def test_corrupt_cache_file_is_replaced_by_a_valid_one(tmp_path, cfg):
-    (cfg / 'archeus-repostate.json').write_bytes(b'{"repos": {"torn')
+def test_corrupt_cache_file_is_left_as_it_is(tmp_path, cfg):
+    corrupt = b'{"repos": {"torn'
+    (cfg / 'archeus-repostate.json').write_bytes(corrupt)
     repo = make_repo(tmp_path / 'repo')
 
     repos.remember({str(repo): {'dirty': 1, 'ahead': 0, 'behind': 0, 'head': 'x'}})
 
-    saved = json.loads((cfg / 'archeus-repostate.json').read_text(encoding='utf-8'))
-    assert saved['repos'][os.path.normcase(os.path.abspath(str(repo)))]['dirty'] == 1
+    assert (cfg / 'archeus-repostate.json').read_bytes() == corrupt
 
 
 def test_hand_edited_cache_entries_are_treated_as_misses(tmp_path, cfg, git):
