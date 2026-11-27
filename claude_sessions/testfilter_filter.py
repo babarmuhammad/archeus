@@ -23,15 +23,37 @@ _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])
 _RESULT = re.compile(r'^\s*(PASSED|SKIPPED|xfail)\b|\s(PASSED|SKIPPED|xfail)\s*$', re.I)
 
 
+class _Joined(io.RawIOBase):
+    """The bytes read for the BOM, then the rest of stdin, unchanged."""
+
+    def __init__(self, head, rest):
+        self._head, self._rest = head, rest
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        if self._head:
+            n = min(len(b), len(self._head))
+            b[:n] = self._head[:n]
+            self._head = self._head[n:]
+            return n
+        data = self._rest.read(len(b))
+        b[:len(data)] = data
+        return len(data)
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8')
     except (AttributeError, ValueError, OSError):
         pass
     buf = sys.stdin.buffer
-    head = buf.peek(2)[:2]
+    # read(2) blocks until two bytes or EOF; peek(2) returns whatever one pipe read gave,
+    # so a slow pipe that hands over a UTF-16 BOM one byte at a time was decoded as UTF-8
+    head = buf.read(2)
     enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-    text = io.TextIOWrapper(buf, encoding=enc, errors='replace')
+    text = io.TextIOWrapper(io.BufferedReader(_Joined(head, buf)), encoding=enc, errors='replace')
     kept, in_fail_section, total = [], False, 0
     tail = deque(maxlen=TAIL_KEEP)
     for ln in text:                                  # streamed: a whole run is never held at once

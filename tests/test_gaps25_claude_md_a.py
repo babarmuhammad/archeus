@@ -290,6 +290,8 @@ def test_a_claude_child_still_running_is_terminated_when_the_loop_raises(tmp_pat
     def boom(frame):
         raise RuntimeError('frame')
 
+    from claude_sessions import proc as _proc
+    monkeypatch.setattr(_proc, 'kill_group', lambda p, sig=15: p.terminate())
     _ai_run(tmp_path, monkeypatch, _Proc, frame=boom)
     assert terminated == [True]
 

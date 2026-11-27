@@ -386,7 +386,8 @@ def _fake_schtasks(monkeypatch, delete_rc, delete_stderr, task_exists):
     def run(argv, **kw):
         if '/delete' in argv:
             return _Ok(stderr=delete_stderr, returncode=delete_rc)
-        return _Ok(returncode=0 if task_exists else 1)
+        return _Ok(returncode=0 if task_exists else 1,
+                   stderr='' if task_exists else 'ERROR: The system cannot find the file specified.')
     monkeypatch.setattr(proc, 'run', run)
 
 

@@ -526,10 +526,15 @@ def migrate_settings(s):
         s['perm_default_migrated'] = True
         changed = True
     if not s.get('lessons_autoapprove_migrated'):
-        if s.get('memory_lessons_autoapprove') == 0.8:
-            s['memory_lessons_autoapprove'] = 0
-        s['lessons_autoapprove_migrated'] = True
-        changed = True
+        raw = s.get('memory_lessons_autoapprove')
+        try:
+            if raw is not None and float(raw) == 0.8:      # a string "0.8" is the same saved value
+                s['memory_lessons_autoapprove'] = 0
+        except (TypeError, ValueError):
+            pass            # unreadable value: no marker, so a later load can try again
+        else:
+            s['lessons_autoapprove_migrated'] = True
+            changed = True
     return s, changed
 
 
@@ -846,20 +851,25 @@ def _prune_stale_temps(path):
     """Remove `<name>.<pid>.<tid>.<hex>.tmp` siblings left by a writer killed
     before its except clause ran. An hour old means no live writer owns it."""
     d, base = os.path.split(path)
-    pat = re.compile(re.escape(base) + r'\.\d+\.\d+\.[0-9a-f]{8}\.tmp\Z')
+    pat = re.compile(re.escape(base) + r'\.(\d+)\.\d+\.[0-9a-f]{8}\.tmp\Z')
     cutoff = _wall_time() - _STALE_TEMP_AGE_S
     try:
         it = os.scandir(d or '.')
     except OSError:
         return
+    from . import proc
     with it:
         for e in it:
-            if pat.match(e.name):
-                try:
-                    if e.stat().st_mtime < cutoff:
-                        os.unlink(e.path)
-                except OSError:
-                    pass
+            m = pat.match(e.name)
+            if not m:
+                continue
+            # the clock alone is not proof: a forward jump makes a live temp look an hour old,
+            # so the writer's pid must also be gone (None, unknown, keeps the file)
+            try:
+                if e.stat().st_mtime < cutoff and proc.pid_alive(int(m.group(1))) is False:
+                    os.unlink(e.path)
+            except OSError:
+                pass
 
 
 def write_atomic(path, text, mode=None):

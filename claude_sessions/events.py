@@ -30,6 +30,7 @@ import contextlib
 import json
 import os
 import re
+import sys
 import time
 
 from archeus.core.redact import redact
@@ -118,6 +119,8 @@ def record(src, msg, *, level='error', detail='', proj=''):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with _exclusive(p) as locked:
             if not locked:              # never append unlocked: a rotation may be running
+                # record() returns False for dedupe too, so a lost event is named on stderr
+                sys.stderr.write('archeus events: lock busy, dropped one event from %s\n' % src[:40])
                 return False
             torn = False
             if os.path.isfile(p) and os.path.getsize(p):
