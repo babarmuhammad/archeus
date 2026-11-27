@@ -1119,6 +1119,12 @@ class _Server(ThreadingHTTPServer):
         super().__init__(*a, **kw)
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self._waiters = threading.BoundedSemaphore(MAX_WAITERS)
+        self._parked = 0
+        self._parked_lock = threading.Lock()
+
+    def _park(self, delta):
+        with self._parked_lock:
+            self._parked += delta
 
     def server_close(self):
         # The two background loops outlive the server otherwise: closing the
@@ -1140,14 +1146,17 @@ class _Server(ThreadingHTTPServer):
 
     def process_request(self, request, client_address):
         # Runs on the accept thread: never wait here. A full house hands the
-        # connection to a waiter thread that keeps the old 5 s queue.
-        if self._slots.acquire(blocking=False):
+        # connection to a waiter thread that keeps the old 5 s queue. A freed
+        # slot goes to a parked waiter first, or new arrivals starve it.
+        if not self._parked and self._slots.acquire(blocking=False):
             self._start_request(request, client_address)
         elif self._waiters.acquire(blocking=False):
+            self._park(1)
             try:
                 threading.Thread(target=self._queue_request,
                                  args=(request, client_address), daemon=True).start()
             except BaseException:
+                self._park(-1)
                 self._waiters.release()     # no waiter thread, so its finally never releases
                 self.shutdown_request(request)
                 raise
@@ -1158,6 +1167,7 @@ class _Server(ThreadingHTTPServer):
         try:
             got = self._slots.acquire(timeout=5)
         finally:
+            self._park(-1)
             self._waiters.release()
         if not got:
             self.shutdown_request(request)
@@ -1168,6 +1178,7 @@ class _Server(ThreadingHTTPServer):
         try:
             super().process_request(request, client_address)
         except BaseException:
+            self.shutdown_request(request)
             self._slots.release()   # no thread started, so its finally never releases
             raise
 

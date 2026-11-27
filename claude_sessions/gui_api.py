@@ -713,7 +713,10 @@ def _auto_scan_pass():
                 # which is exactly backwards: facts go stale BECAUSE nothing
                 # happened. This pass spends no tokens, so it runs on every
                 # opted-in project whether or not there is anything to extract.
-                memory.forget_pass(path, folder)
+                try:
+                    memory.forget_pass(path, folder)
+                except memory.MemoryBusy:
+                    owed = True                           # a scan holds the lock: next pass
                 continue
             _refresh_project(path, folder, auto_cap=6, cfgdir=cfgdir)    # blocking, sequential
             refreshed += 1
@@ -925,8 +928,8 @@ def _cfgdir_ok(v):
     `output_styles` and `client_state` are already off for Codex. Per-handler
     `_claude_only()` guards if one of them ever writes something that matters.
     """
-    want = os.path.normcase(os.path.abspath(v))
-    return any(os.path.normcase(os.path.abspath(d)) == want
+    want = os.path.normcase(os.path.realpath(v))
+    return any(os.path.normcase(os.path.realpath(d)) == want
                for _hid, d in _harnesses._homes())
 
 
@@ -1388,6 +1391,9 @@ _DASH_DAYS = 30          # one scan feeds every chart range the UI offers (7/14/
 _dash_cache = None
 _dash_cached_at = 0.0
 _DASH_LOCK = threading.Lock()
+#: a cold poll waits this long for the first compute; past it the reply is None
+#: and the page keeps what it has, instead of holding a server slot for good.
+_DASH_WAIT = 5
 
 
 def _wiring():
@@ -1458,7 +1464,8 @@ def api_dashboard(q, body):
     if not _DASH_LOCK.acquire(blocking=False):
         if _dash_cache is not None:
             return _dash_cache
-        _DASH_LOCK.acquire()
+        if not _DASH_LOCK.acquire(timeout=_DASH_WAIT):
+            return None
     try:
         if _dash_fresh():
             return _dash_cache
@@ -2213,7 +2220,8 @@ _GC_LOCK = threading.Lock()
 def api_disk_gc(q, body):
     from . import diskgc
     # apply=true deletes files: two sweeps at once would race on the same
-    # tree, so a second request is refused rather than queued.
+    # tree, so a second request is refused rather than queued. This lock only
+    # covers one GUI process; a CLI sweep in another process is not blocked by it.
     if not _GC_LOCK.acquire(blocking=False):
         raise Conflict({'ok': False, 'busy': True, 'error': 'gc already running'})
     try:
@@ -3769,6 +3777,17 @@ _JOB_PATH_REQUIRED = frozenset({
     'plan_launch', 'plan_replan'})
 
 
+def _registered_name(path):
+    """The label a job shows: the name a project is registered under. A project
+    reached through a link is listed under the link's name, not the target's."""
+    if path:
+        want = os.path.normcase(os.path.realpath(path))
+        for _mt, actual, _enc, _home in _store.all_projects():
+            if os.path.normcase(os.path.realpath(actual)) == want:
+                return os.path.basename(os.path.normpath(actual))
+    return os.path.basename(path) or path
+
+
 def api_job_start(q, body):
     kind = body.get('kind', '')
     # plan_make, plan_launch and plan_replan hand `account` to a spawned claude as
@@ -3777,11 +3796,13 @@ def api_job_start(q, body):
         if not (isinstance(body['account'], str) and _cfgdir_ok(body['account'])):
             raise BadRequest('invalid account')
     path = body.get('path', '')
+    if kind == 'skill_git_install' and body.get('scope') == 'project' and not path:
+        raise BadRequest('scope=project needs a path')
     if path or kind in _JOB_PATH_REQUIRED:
         path = _known_repo(path)
     enc = body.get('enc', '')
     folder = _folder(body.get('cfgdir'), enc) if enc else None
-    name = os.path.basename(path) or path
+    name = _registered_name(path)
 
     if kind == 'memory_build':
         from .memory import refresh_memory
