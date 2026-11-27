@@ -228,16 +228,17 @@ class Ledger:
             return data
         return data if read_records(data, execution_id)[1] else b'invalid\n'
 
-    def journals(self):
+    def journal_names(self):
+        return [name[:-6] for name in os.listdir(self.root) if name.endswith('.jsonl')]
+
+    def journals(self, names=None):
         result = {}
-        for name in os.listdir(self.root):
-            if name.endswith('.jsonl'):
-                execution_id = name[:-6]
-                try:
-                    with open(self._path(execution_id), 'rb') as stream:
-                        result[execution_id] = self._anchored(execution_id, stream.read())
-                except Exception:
-                    result[execution_id] = b'invalid\n'
+        for execution_id in self.journal_names() if names is None else names:
+            try:
+                with open(self._path(execution_id), 'rb') as stream:
+                    result[execution_id] = self._anchored(execution_id, stream.read())
+            except Exception:
+                result[execution_id] = b'invalid\n'
         return result
 
     def _collides(self, execution_id):
