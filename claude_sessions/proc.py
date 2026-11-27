@@ -112,21 +112,35 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
     return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
+def _claim_is_dead(path, stale):
+    # Age alone never frees a claim: a holder may work longer than `stale`.
+    # Old and unreadable means the writer died before its pid landed.
+    try:
+        if time.time() - os.path.getmtime(path) <= stale:
+            return False
+    except OSError:
+        return False
+    try:
+        with open(path, encoding='utf-8') as f:
+            pid = int(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return True
+    return pid_alive(pid) is False
+
+
 @contextlib.contextmanager
 def file_lock(path, wait=10.0, stale=30.0):
     # Windows answers PermissionError, not FileExistsError, while another worker
-    # is removing its claim; a claim older than `stale` belongs to a dead worker.
+    # is removing its claim. The random token tells our claim from a successor's,
+    # so release never removes a claim that was reclaimed and rewritten meanwhile.
     deadline = time.monotonic() + wait
+    token = '%d %.3f %s' % (os.getpid(), time.time(), os.urandom(8).hex())
     while True:
         try:
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             break
         except (FileExistsError, PermissionError):
-            try:
-                expired = time.time() - os.path.getmtime(path) > stale
-            except OSError:
-                expired = False
-            if expired:
+            if _claim_is_dead(path, stale):
                 try:
                     os.remove(path)
                     continue
@@ -136,12 +150,15 @@ def file_lock(path, wait=10.0, stale=30.0):
                 raise TimeoutError(path)
             time.sleep(0.02)
     with os.fdopen(fd, 'w') as f:
-        f.write('%d %.3f' % (os.getpid(), time.time()))
+        f.write(token)
     try:
         yield
     finally:
         try:
-            os.remove(path)
+            with open(path, encoding='utf-8') as f:
+                held = f.read()
+            if held == token:
+                os.remove(path)
         except OSError:
             pass
 
