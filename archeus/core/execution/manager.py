@@ -288,6 +288,10 @@ class ExecutionManager:
                      reason='the isolation decision could not be taken: %s'
                      % type(err).__name__)
             return True
+        if isolated and not sys.platform.startswith('win'):
+            self._do(X.refuse, execution_id=e.id, stop_reason='spawn',
+                     reason='isolation needs Windows; this host is %s' % sys.platform)
+            return True
         hook = (sys.executable, HOOK)
         if isolated:
             # C4b (T-034): the isolated hook runs from Core's verified copy of the real

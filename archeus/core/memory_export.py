@@ -9,6 +9,7 @@ scrub that every other outbound text uses.
 
 import contextlib
 import os
+import secrets
 import sqlite3
 import sys
 
@@ -62,9 +63,9 @@ def render(project, items, homes):
 
 def _write(path, text):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = path + '.tmp'
+    tmp = '%s.%s.tmp' % (path, secrets.token_hex(8))
     try:
-        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        with open(tmp, 'x', encoding='utf-8', newline='\n') as f:
             f.write(text)
         os.replace(tmp, path)
     except OSError:

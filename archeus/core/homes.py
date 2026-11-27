@@ -13,6 +13,7 @@ not matched in contained text. `norm_path` does handle dot segments in a whole
 value.
 """
 
+import functools
 import hashlib
 import hmac
 import os
@@ -77,13 +78,21 @@ def _win_short(path):
     return _win_name(path, 'GetShortPathNameW')
 
 
-def _win_name(path, api):
-    if sys.platform != 'win32':
-        return None
+@functools.lru_cache(maxsize=None)
+def _win_api(api):
     import ctypes
     from ctypes import wintypes
     f = getattr(ctypes.WinDLL('kernel32'), api)
     f.argtypes, f.restype = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD], wintypes.DWORD
+    return f
+
+
+@functools.lru_cache(maxsize=4096)
+def _win_name(path, api):
+    if sys.platform != 'win32':
+        return None
+    import ctypes
+    f = _win_api(api)
     buf = ctypes.create_unicode_buffer(32768)
     n = f(path.replace('/', '\\'), buf, 32768)
     return buf.value if 0 < n < 32768 else None
@@ -124,6 +133,8 @@ class Homes:
         registered_homes = [h for h in registered_homes if isinstance(h, str) and h.strip()]
         default_homes = [a[2] for a in default_accounts if isinstance(a[2], str) and a[2].strip()]
         homes = registered_homes + default_homes
+        if self.path_flavour is None and any(_windows_style(h.strip()) for h in homes):
+            self.path_flavour = 'windows'       # an MSYS spelling of a Windows home is still that home
         sources = sorted([(h, True) for h in registered_homes] + [(h, False) for h in default_homes],
                          key=lambda s: -len(s[0].strip()))
         self.patterns = [re.compile(_LEFT + '(?:%s)' % '|'.join(alts) + _RIGHT)
@@ -176,7 +187,7 @@ class Homes:
                 prefixes = [r'[\\/]{2}%s%s%s' % (srv, _SEP, shr), r'file:/{2}%s%s%s' % (srv, _SEP, shr),
                             r'[\\/]{2}[?.][\\/]UNC[\\/]%s%s%s' % (srv, _SEP, shr)]
             else:
-                rest, anchor, head, prefixes = c[1:], '', None, ['', r'file:(?://localhost)?']
+                rest, anchor, head, prefixes = c[1:], '', None, ['', r'(?i:file:(?://localhost)?)']
             comps = [x for x in rest.split('/') if x]
             if not comps:
                 sep = _SEP if m or unc else '/+'

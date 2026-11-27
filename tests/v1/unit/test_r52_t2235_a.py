@@ -102,9 +102,7 @@ def test_F8_export_to_a_directory_prints_and_returns_one(tmp_path, monkeypatch, 
     assert capsys.readouterr().err
 
 
-# F8 (owner question, pinned by test_a_failed_write_leaves_the_target_as_it_was): the temp file
-# has a fixed name, so a user's file there is truncated, and the failure path deletes it.
-@pytest.mark.xfail(strict=True, reason="F8 owner question: a foreign file at the fixed name memory.md.tmp is overwritten and removed")
+# F8 (fyq371 9082-7): the temp file has a unique name, so a user's memory.md.tmp survives.
 def test_F8_a_foreign_file_at_the_tmp_name_survives_a_failed_write(tmp_path):
     target = tmp_path / 'memory.md'
     target.mkdir()
