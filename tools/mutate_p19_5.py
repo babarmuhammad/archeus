@@ -88,6 +88,7 @@ APP = 'clients/app/src/App.tsx'
 ORBIT = 'clients/app/src/state/orbit.ts'
 RULES_TS = 'clients/app/src/data/rules.ts'
 ORBIT_TS = 'node:test/orbit.test.ts'
+FINITE_TS = 'node:test/finite-guards-fyq335.test.ts'
 STRIP_E2E = 'tests/v1/e2e/test_spa_strip.py::'
 STRIP = STRIP_E2E + 'test_the_mark_the_strip_and_the_favicon_follow_what_archeus_is_doing'
 STRIP_RM = STRIP_E2E + 'test_reduced_motion_turns_nothing_and_shows_the_colour'
@@ -1225,6 +1226,9 @@ MUTATIONS = [
      "  animation: attention-arrival var(--dur-pulse) var(--ease) 1;\n",
      "  animation: attention-arrival var(--dur-pulse) var(--ease) infinite;\n")],
      [ARRIVAL_TS, DG + 'test_transitions_move_only_transform_and_opacity_and_nothing_loops']),
+    ('N303', 'a null mission id counts as a mission in the strip', [(ORBIT,
+     '.filter((m): m is string => !!m)', '.filter((m): m is string => true)')],
+     [ORBIT_TS, FINITE_TS]),
 ]
 
 if __name__ == '__main__':

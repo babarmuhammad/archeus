@@ -240,7 +240,7 @@ class Event:
             problems.append('payload is a JSON object')
         else:
             try:
-                json.dumps(self.payload, allow_nan=False)
+                json.dumps(self.payload, allow_nan=False, ensure_ascii=False).encode('utf-8')
             except (TypeError, ValueError):
                 problems.append('payload is not JSON-serialisable')
             else:

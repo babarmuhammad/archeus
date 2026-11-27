@@ -1453,6 +1453,10 @@ MUTATIONS += [
      "                            mission_id=m.id, result=c.parsed, reviewed=bool(found))",
      "                            mission_id=m.id, result=c.parsed)")],
      [RRU + 'test_a_reviews_findings_reach_the_lessons_prompt_redacted_capped_and_labelled']),
+    ('Q289', 'a client header sent twice keeps only its last value', [(BRK,
+     "'%s, %s' % (out[name], v) if name in out else v",
+     'v')],
+     ['tests/v1/unit/test_fyq321_broker_headers.py::test_repeated_forwarded_header_keeps_every_value']),
 ]
 
 if __name__ == '__main__':

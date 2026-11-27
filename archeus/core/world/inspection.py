@@ -213,12 +213,13 @@ def _dependencies(root, notes):
         if not os.path.isfile(p):
             continue
         try:
-            if name == 'pyproject.toml':
+            low = name.lower()
+            if low == 'pyproject.toml':
                 deps += _pyproject(_manifest(p, 'utf-8-sig'))
-            elif re.fullmatch(r'requirements.*\.txt', name):
+            elif re.fullmatch(r'requirements.*\.txt', low):
                 deps += [d for d in (_requirement(ln, name)
                                      for ln in _manifest(p, 'utf-8-sig').splitlines()) if d]
-            elif name == 'package.json':
+            elif low == 'package.json':
                 data = json.loads(_manifest(p, 'utf-8-sig'))
                 for key in ('dependencies', 'devDependencies'):
                     for dep, spec in sorted((data.get(key) or {}).items()):
@@ -318,7 +319,8 @@ def inspect(path):
         'frameworks': sorted({d['name'] for d in deps if d['name'] in _FRAMEWORKS}),
         'docs': [n for n in top if re.match(r'readme', n, re.I)]
                 + (['docs/'] if os.path.isdir(os.path.join(root, 'docs')) else []),
-        'agent_config': [n for n in ('CLAUDE.md', 'AGENTS.md', '.claude') if n in top],
+        'agent_config': [n for w in ('CLAUDE.md', 'AGENTS.md', '.claude') for n in top
+                         if n.lower() == w.lower()],
         'test_commands': tests, 'build_commands': builds,
         'dirty': status is None or bool(status.strip()),
         'complete': not truncated,

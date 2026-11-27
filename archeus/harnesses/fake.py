@@ -17,7 +17,6 @@ domain change (testing-strategy §6).
 
 import json
 import os
-import sys
 from dataclasses import replace
 
 from claude_sessions import llmcall, proc
@@ -69,7 +68,7 @@ class FakeHarness:
         self._stopped = set()
 
     def discover(self):
-        return base.HarnessInfo(self.id, True, '1', sys.executable)
+        return base.HarnessInfo(self.id, True, '1', proc.python_exe())
 
     def capabilities(self, account):
         return base.Capabilities(self._caps, self._enforcement, self._models,
@@ -98,7 +97,7 @@ class FakeHarness:
         # a step marked `attempt: n` runs only in the task's n-th attempt (P13:
         # a first attempt that fails and a second that is right)
         steps = [x for x in steps if x.get('attempt') in (None, spec.attempt)]
-        argv = [sys.executable, AGENT, json.dumps(steps), str(int(spec.resume_ref or 0))]
+        argv = [proc.python_exe(), AGENT, json.dumps(steps), str(int(spec.resume_ref or 0))]
         if self._sources:
             argv += sources.flag_argv((spec.inventory or {}).get('flags') or
                                       sources.DEFAULT_FLAGS,
@@ -220,7 +219,7 @@ class FakeCaller:
         self.sent = []
 
     def discover(self):
-        return base.HarnessInfo(self.id, self.installed, '1', sys.executable)
+        return base.HarnessInfo(self.id, self.installed, '1', proc.python_exe())
 
     def capabilities(self, account=None):
         caps = {'headless', 'structured_output'} if self.headless else {'interactive'}
