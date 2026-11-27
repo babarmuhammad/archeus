@@ -8,11 +8,13 @@ tools, model) followed by the system-prompt body.
 import hashlib
 import os
 import re
+import tempfile
 
 from .config import W, get_claude_exe, open_in_editor
 from .ui import (menu, text_input, flash, pause, confirm, multiselect,
                  pager, _cls)
 from . import config as _c
+from . import proc
 from . import render
 from . import skillscan
 from .store import _DEVICE_NAMES
@@ -652,6 +654,16 @@ def _managed_name(fn):
             and not any(c in fn for c in '/\\:') and fn == os.path.basename(fn))
 
 
+_SYNC_LOCK_WAIT_S = 10.0
+_SYNC_LOCK_STALE_S = 30.0
+
+
+def _sync_lock_path(project_path):
+    real = os.path.normcase(os.path.realpath(project_path))
+    key = hashlib.sha256(real.encode('utf-8')).hexdigest()[:32]
+    return os.path.join(tempfile.gettempdir(), 'archeus-agents-%s.lock' % key)
+
+
 def sync_project_agents(project_path, refs, routed=None):
     """Make <project>/.claude/agents/ contain exactly the selected library
     agents. Claude auto-discovers them at launch — no command-line size limit.
@@ -674,9 +686,18 @@ def sync_project_agents(project_path, refs, routed=None):
         from .config import load_settings
         from .config import active_provider
         routed = bool(active_provider())
-    import json, re
     if not project_path:
         return 0
+    try:
+        with proc.file_lock(_sync_lock_path(project_path), wait=_SYNC_LOCK_WAIT_S,
+                            stale=_SYNC_LOCK_STALE_S):
+            return _sync_locked(project_path, refs, routed)
+    except TimeoutError:
+        return 0
+
+
+def _sync_locked(project_path, refs, routed):
+    import json, re
     dest = os.path.join(project_path, '.claude', 'agents')
     manifest_path = os.path.join(dest, _MANIFEST)
     try:

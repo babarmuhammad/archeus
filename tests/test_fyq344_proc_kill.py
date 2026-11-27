@@ -1,3 +1,4 @@
+import subprocess
 import threading
 
 from claude_sessions import proc
@@ -18,6 +19,11 @@ class _StubbornPopen:
 
     def poll(self):
         return None
+
+    def wait(self, timeout=None):
+        if self.dead.wait(timeout):
+            return -9
+        raise subprocess.TimeoutExpired('sleeper', timeout)
 
 
 def test_timeout_escalates_to_sigkill_when_sigterm_is_ignored(monkeypatch):

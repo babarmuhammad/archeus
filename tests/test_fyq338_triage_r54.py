@@ -7,6 +7,7 @@ tmp_path. The only socket is 127.0.0.1 port 0.
 
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -64,6 +65,9 @@ class _HangingPopen:
 
     def poll(self):
         return None
+
+    def wait(self, timeout=None):
+        raise subprocess.TimeoutExpired('hanging', timeout)
 
 
 def test_run_closes_stdin_stdout_and_stderr_when_the_pump_is_abandoned(monkeypatch):
