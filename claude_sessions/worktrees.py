@@ -361,6 +361,18 @@ def diff(path, staged=False):
     return _git(args, path) or ''
 
 
+def _enclosing_gitdir(path):
+    """The git directory git itself uses from *path*: the nearest `.git` walking up,
+    so a project folder inside a repo finds that repo's MERGE_HEAD."""
+    p = os.path.abspath(path)
+    while not os.path.exists(os.path.join(p, '.git')):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return ''
+        p = parent
+    return _gitdir(p)
+
+
 def merge_into_main(project_path, branch):
     """Merge a worktree's branch into the current branch of the main tree.
 
@@ -376,7 +388,7 @@ def merge_into_main(project_path, branch):
         return False, 'not a branch name'
     # sampled before the merge: a merge already in progress makes ours fail too, and
     # aborting that would throw away the user's own conflict resolution
-    gitdir = _gitdir(project_path)
+    gitdir = _enclosing_gitdir(project_path)
     merge_head = os.path.join(gitdir, 'MERGE_HEAD') if gitdir else None
     was_merging = bool(merge_head) and os.path.exists(merge_head)
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],

@@ -45,6 +45,7 @@ STATUS_TEXT = {
 _lock       = threading.Lock()
 _refresh_lock = threading.Lock()
 _started    = False
+_gen = 0          # bumped per start: a poller of an older generation exits
 _ready      = False
 _data       = None   # active account's usage (back-compat: single-account + stats)
 _acct_state = {}     # cfgdir -> {'name','email','data','status',...} per account
@@ -210,15 +211,22 @@ def _poll_account(name, d, active):
 _stop = threading.Event()
 
 
-def _background():
+def _background(gen=None):
     """Poll every configured account until told to stop, recording each one's
-    health."""
+    health. A poller from an earlier start exits even after _ensure_started has
+    cleared _stop, so a restart never leaves two pollers running."""
+    if gen is None:
+        gen = _gen
+
+    def current():
+        return gen == _gen and not _stop.is_set()
+
     fails = 0
-    while not _stop.is_set():
+    while current():
         active = os.path.normcase(os.path.abspath(_c.config_dir))
         any_ok = False
         for name, d in _targets():
-            if _stop.is_set():
+            if not current():
                 return
             with _refresh_lock:      # one fetch in flight, whoever started it
                 ok = _poll_account(name, d, active)
@@ -234,13 +242,15 @@ def _background():
 
 
 def _ensure_started():
-    global _started
+    global _started, _gen
     with _lock:
         if _started:
             return
         _started = True
+        _gen += 1
         _stop.clear()
-        threading.Thread(target=_background, daemon=True).start()
+        gen = _gen
+        threading.Thread(target=lambda: _background(gen), daemon=True).start()
 
 
 def stop_background():

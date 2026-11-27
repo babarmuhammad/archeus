@@ -488,6 +488,9 @@ _WORKLOG_EVENTS = ('SessionStart', 'SessionEnd')
 def install_worklog_hook(cfgdir=None):
     """Idempotently install (or repair) the recent-work hook on SessionStart +
     SessionEnd in user-scope settings.json. Returns True when present after."""
+    stale = [e for e in _worklog_events(_load(cfgdir)) if e not in _WORKLOG_EVENTS]
+    if stale:
+        _remove_ours(cfgdir, 'worklog_hook.py', stale, HOOK_STATE_KEYS)
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
     if not isinstance(hooks, dict):
@@ -518,6 +521,7 @@ def _worklog_events(s):
     return sorted(e for e in events if any(True for _ in _ours_pairs(s, e, 'worklog_hook.py')))
 
 
+@_c.edits_settings
 def uninstall_worklog_hook(cfgdir=None):
     return _remove_ours(cfgdir, 'worklog_hook.py', _worklog_events(_load(cfgdir)), HOOK_STATE_KEYS)
 
