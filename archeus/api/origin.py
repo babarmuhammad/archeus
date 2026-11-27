@@ -8,10 +8,12 @@ really returns, so a stuck native probe cannot take more than that many threads.
 from dataclasses import dataclass
 from enum import Enum
 import ipaddress
+import logging
 import re
 import threading
 from typing import Callable, Protocol
 
+log = logging.getLogger('archeus.api.origin')
 ORIGIN_ENFORCEMENT_ENABLED = False
 
 #: seconds one backend call may take before it counts as a timeout (undetermined)
@@ -24,6 +26,7 @@ _slots = threading.BoundedSemaphore(MAX_HUNG_CALLS)
 def bounded(call, *args):
     """call(*args) in a daemon thread, or TimeoutError once the deadline passes."""
     if not _slots.acquire(blocking=False):
+        log.warning('origin backend saturated: %d calls still hung', MAX_HUNG_CALLS)
         raise TimeoutError('origin backend saturated')
     done, box = threading.Event(), []
 
