@@ -8,6 +8,7 @@ _ALWAYS_FORBIDDEN = frozenset('$`\\{}*?[]~%!')
 _OPERATORS = frozenset('|;&<>()#')
 _PATH_CHARS = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./ ')
 _LITERAL_CHARS = _PATH_CHARS - frozenset('/')
+# the $ names match store._DEVICE_NAMES; _scan refuses '$' first, so they never reach _path
 _DEVICE_NAMES = frozenset(('CON', 'PRN', 'AUX', 'NUL', 'CLOCK$', 'CONIN$', 'CONOUT$',
                            *(f'COM{i}' for i in range(1, 10)),
                            *(f'LPT{i}' for i in range(1, 10))))

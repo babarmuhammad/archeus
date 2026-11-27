@@ -223,7 +223,11 @@ def check_destination(up, resolve=None):
     if not RESOLVE_SLOTS.acquire(blocking=False):
         raise Refused(502, 'the upstream does not resolve')
     lookup = threading.Thread(target=look, daemon=True)
-    lookup.start()
+    try:
+        lookup.start()
+    except BaseException:
+        RESOLVE_SLOTS.release()         # the thread that would release it never ran
+        raise
     lookup.join(RESOLVE_TIMEOUT_S)
     if not found:
         raise Refused(502, 'the upstream does not resolve')

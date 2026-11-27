@@ -165,7 +165,7 @@ def test_terminate_wait_timeoutexpired_falls_through_to_kill(monkeypatch):
     r = proc.run_capped(['fake'], timeout=5, max_bytes=3)
 
     assert fake_p.killed is True
-    assert fake_p.wait_calls == [0.5, None]
+    assert fake_p.wait_calls == [2, 0.5, None]
     assert r.cut is True
     assert r.stdout == b'xxx'
     assert timers[0].cancelled is True
@@ -180,17 +180,14 @@ def test_popen_raises_filenotfound_no_timer_started(monkeypatch):
     assert timers == []
 
 
-def test_max_bytes_zero_one_byte_returns_empty_cut_true(monkeypatch):
+def test_max_bytes_zero_is_refused_before_the_child_starts(monkeypatch):
     fake_p = FakeProcess([b'x'], returncode=-15)
     timers = _patch(monkeypatch, fake_p)
 
-    r = proc.run_capped(['fake'], timeout=5, max_bytes=0)
+    with pytest.raises(ValueError):
+        proc.run_capped(['fake'], timeout=5, max_bytes=0)
 
-    assert r.cut is True
-    assert r.stdout == b''
-    assert r.stderr == b''
-    assert fake_p.killed is True
-    assert timers[0].cancelled is True
+    assert timers == []
 
 
 def test_stdout_closed_child_still_alive_wait_reaps_not_cut(monkeypatch):

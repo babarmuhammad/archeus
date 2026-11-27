@@ -612,8 +612,10 @@ class ExecutionManager:
         p['offset'] = snap.offset
         for ev in snap.events:
             if ev.get('type') == 'model':
-                # provenance, not output: no progress line (ADR-0031 §6)
-                p['served'] = {'level': 'SERVED', 'model': ev.get('model')}
+                # provenance, not output: no progress line (ADR-0031 §6); a nameless report
+                # keeps the model already known
+                if isinstance(ev.get('model'), str) and ev['model']:
+                    p['served'] = {'level': 'SERVED', 'model': ev['model']}
                 continue
             if ev.get('billed'):
                 p['served'] = _billed(p.get('served'), ev['billed']) or p.get('served')
