@@ -236,7 +236,7 @@ def _read_scan_lock(project_path):
     if isinstance(data, dict):
         alive = _pid_alive(data.get('pid'))
         try:
-            fresh = abs(time.time() - data.get('updated', 0)) < SCAN_LOCK_STALE_SEC
+            fresh = time.time() - data.get('updated', 0) < SCAN_LOCK_STALE_SEC
         except (TypeError, OverflowError):
             fresh = False
         stale = (alive is False) or not fresh

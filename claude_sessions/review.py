@@ -266,6 +266,8 @@ def review_screen(project_path, proj_folder, project_name):
 # ── CLI: `archeus review [--staged|--branch BASE] [--min-confidence N] [path]` ──
 
 def review_cli(argv):
+    from .cli import _utf8_stdout
+    _utf8_stdout()
     staged = '--staged' in argv
     base = None
     min_conf = None

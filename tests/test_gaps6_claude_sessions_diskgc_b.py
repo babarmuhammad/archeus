@@ -228,7 +228,7 @@ def test_the_tree_scan_counts_nested_old_files_and_removes_nothing(acct, clock, 
     assert removed == []
 
 
-def test_a_failed_removal_is_swallowed_and_the_report_counts_candidates(
+def test_a_failed_removal_is_swallowed_and_the_report_counts_only_removed_files(
         acct, clock, monkeypatch):
     proj = acct / 'projects' / 'D--x'
     put(proj / 'aaaa.jsonl', days=40)
@@ -243,7 +243,7 @@ def test_a_failed_removal_is_swallowed_and_the_report_counts_candidates(
     monkeypatch.setattr(diskgc.os, 'remove', refuse_the_first)
     r = diskgc.run(days=30, apply=True, cfgdir=str(acct))
     assert sorted(attempts) == ['aaaa.jsonl', 'bbbb.jsonl']
-    assert r['files'] == 2
+    assert r['files'] == 1
 
 
 def test_a_stat_race_skips_the_file_and_the_walk_never_removes_a_directory(

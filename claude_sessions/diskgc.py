@@ -160,10 +160,10 @@ def _prune_tree(path, cutoff, apply, cfgdir, referenced):
                 if apply:
                     _remove(p, cfgdir)
                 continue
+            if apply and not _remove(p, cfgdir):
+                continue
             size += st.st_size
             files += 1
-            if apply:
-                _remove(p, cfgdir)
     return size, files
 
 
@@ -191,23 +191,25 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 continue
             if not stat.S_ISREG(st.st_mode):
                 continue
+            if apply and not _remove(p, cfgdir):
+                continue
             size += st.st_size
             files += 1
-            if apply:
-                _remove(p, cfgdir)
     return size, files, kept
 
 
 def _remove(path, cfgdir):
-    """Delete, but only from inside the account directory this sweep is for."""
+    """Delete, but only from inside the account directory this sweep is for.
+    True only when the file is gone, so the caller counts what was really freed."""
     root = os.path.normcase(os.path.realpath(cfgdir)) + os.sep
     if not os.path.normcase(os.path.realpath(path)).startswith(root):
         _c.log.error('diskgc: refusing to delete outside %s: %s', cfgdir, path)
-        return
+        return False
     try:
         os.remove(path)
+        return True
     except OSError:
-        pass
+        return False
 
 
 def _stat(p):

@@ -107,7 +107,7 @@ def real_cwd(cwd):
     must encode to the same folder either way, or a project appears twice."""
     c = (cwd or '').strip()
     for pre in ('\\\\?\\UNC\\', '\\\\?\\'):
-        if c.startswith(pre):
+        if c.upper().startswith(pre):
             c = ('\\\\' + c[len(pre):]) if pre.endswith('UNC\\') else c[len(pre):]
             break
     return c

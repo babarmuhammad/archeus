@@ -260,6 +260,7 @@ def sync_to_global(cfgdir=None):
             with open(global_claude_md, encoding='utf-8', newline='') as f:
                 old = f.read()
         except Exception:
+            _c.log.warning('conventions: CLAUDE.md is not UTF-8; not rewritten')
             return False   # its text is unknown: not ours to replace
     span = block_span(old, _CONV_START, _CONV_END)
     if not well_formed(old, _CONV_START, _CONV_END):

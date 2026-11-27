@@ -1111,7 +1111,8 @@ def open_graph(path):
             os.startfile(path)          # Windows default browser
         else:
             import webbrowser
-            webbrowser.open('file://' + os.path.abspath(path))
+            from pathlib import Path
+            webbrowser.open(Path(path).absolute().as_uri())
         return True, ''
     except Exception as e:
         _c.log.exception('connections: open_graph failed')
