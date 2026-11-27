@@ -176,13 +176,11 @@ def view_transcript(proj_folder, sid, project_name, project_path):
     for m in msgs:
         ts = ''
         if m['ts']:
-            ep = None
             try:
                 ep = datetime.fromisoformat(m['ts'].replace('Z', '+00:00')).timestamp()
+                ts = f"  {C_DIM}{datetime.fromtimestamp(ep).strftime('%H:%M')}{C_RESET}"
             except Exception:
                 pass
-            if ep is not None:
-                ts = f"  {C_DIM}{datetime.fromtimestamp(ep).strftime('%H:%M')}{C_RESET}"
         marks.append(len(lines))
         if m['role'] == 'user':
             lines.append(f"{C_ACCENT}▸ You{C_RESET}{ts}")

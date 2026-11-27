@@ -1479,15 +1479,14 @@ class LocalNode:
                 return {'exit_code': None, 'duration_ms': 0, 'error': 'could not run: %s' % e,
                         'output': b'', 'output_bytes': 0, 'truncated': False}
             error = None
-            done, capped, unmeasured = threading.Event(), threading.Event(), threading.Event()
+            done, capped = threading.Event(), threading.Event()
 
             def watch():
-                # the file size alone: the output is never read back in full, only bounded
+                # the open file's size: a name the child unlinks must not switch the cap off
                 while not done.wait(0.1):
                     try:
-                        over = os.path.getsize(out_path) > CHECK_OUTPUT_CAP
-                    except OSError:
-                        unmeasured.set()    # not a cap: the timeout still bounds the child
+                        over = os.fstat(out.fileno()).st_size > CHECK_OUTPUT_CAP
+                    except ValueError:      # closed after `done` was set: the check has ended
                         return
                     if over:
                         if child.poll() is None:      # a child that already exited keeps its code
@@ -1513,8 +1512,6 @@ class LocalNode:
                 done.set()
             if capped.is_set():
                 error = 'output passed %d bytes and the check was stopped' % CHECK_OUTPUT_CAP
-            elif unmeasured.is_set() and error is None:
-                error = 'output unmeasurable: its size could not be read'
         try:
             size = os.path.getsize(out_path)
             with open(out_path, 'rb') as f:
