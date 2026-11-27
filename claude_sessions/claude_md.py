@@ -1414,7 +1414,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         ai_content = result_content            # final result event wins
 
     # a child this function killed after a complete result is kept; any other failed exit is not
-    if api_error or not ai_content or (proc.returncode != 0 and not killed):
+    if (api_error or not ai_content or (killed and not result_content)
+            or (proc.returncode != 0 and not killed)):
         msg = ''.join(stderr_lines).strip()[:200] if stderr_lines else 'no output'
         print(f"\n\n  AI analysis failed: {msg}")
         print(f"  Falling back to standard scaffold...")

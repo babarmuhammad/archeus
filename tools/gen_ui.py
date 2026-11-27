@@ -484,8 +484,8 @@ def main(argv):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.tmp')
                 staged.append(tmp)
-                os.chmod(tmp, 0o644)     # mkstemp makes 0600, and os.replace keeps it
                 try:
+                    os.chmod(tmp, 0o644)     # mkstemp makes 0600, and os.replace keeps it
                     f = os.fdopen(fd, 'w', encoding='utf-8', newline='\n')
                 except BaseException:
                     os.close(fd)
