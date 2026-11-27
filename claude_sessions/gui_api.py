@@ -3548,7 +3548,7 @@ def api_inject_launch(q, body):
     """
     from .context_inject import _write_context_file
     from .config import get_claude_exe, launch_defaults
-    from .sessions import load_add_dirs, read_extra_paths
+    from .sessions import load_add_dirs, prepend_path, read_extra_paths
     from .paths import encode_component
 
     # the label goes into the launched session's pointer text: no line breaks in it
@@ -3582,7 +3582,7 @@ def api_inject_launch(q, body):
     env['CLAUDE_CONFIG_DIR'] = target_dir
     extra = read_extra_paths(target_folder)
     if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
     # `resume` is the ROTATION hand-off, and the two triggers want genuinely
     # different things. You hand off because the CONTEXT filled — and then a
     # fresh session reading a written-out file is the point, because resuming

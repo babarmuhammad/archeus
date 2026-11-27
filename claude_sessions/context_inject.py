@@ -116,7 +116,7 @@ def run(project_path, proj_folder, project_name):
     transcript. Returns True if a session was launched, False if cancelled."""
     from .ui import menu, flash, _cls
     from .config import get_claude_exe, launch_defaults, account_env
-    from .sessions import load_add_dirs, read_extra_paths
+    from .sessions import load_add_dirs, prepend_path, read_extra_paths
 
     candidates = find_sessions_across_accounts(project_path)
     if not candidates:
@@ -177,7 +177,7 @@ def run(project_path, proj_folder, project_name):
     env = account_env(target_dir)
     extra = read_extra_paths(target_folder)
     if extra:
-        env['PATH'] = ';'.join(extra) + ';' + env.get('PATH', '')
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
 
     model, perm = launch_defaults(encoded)
 

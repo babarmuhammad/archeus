@@ -26,6 +26,8 @@ WORKING, NEEDS_INPUT, IDLE = 'working', 'needs_input', 'idle'
 
 #: a session killed mid-turn never writes its Stop, so a state this old is a ghost
 TTL = 6 * 3600
+#: a staged `.tmp` lives for one write; anything older is a killed hook's debris
+TMP_TTL = 3600
 
 _STATE_OF = {'UserPromptSubmit': WORKING, 'Stop': IDLE}
 _SID = re.compile(r'[\w-]+')
@@ -85,7 +87,8 @@ def read_all(cfgdir):
     for n in names:
         if n.endswith('.tmp'):
             with contextlib.suppress(OSError):
-                if now - os.path.getmtime(os.path.join(d, n)) > TTL:
+                age = now - os.path.getmtime(os.path.join(d, n))
+                if age > TMP_TTL or age < -60:     # a future stamp is debris too
                     os.remove(os.path.join(d, n))
             continue
         if not n.endswith('.json'):

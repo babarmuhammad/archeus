@@ -393,7 +393,10 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 rows.append((f"  {C_DIM}RESUME  ({len(active)}){C_RESET}", None))
         for i, (mtime, sid, preview, count, s_folder, acct_name) in enumerate(active, 1):
             age  = format_age(mtime).strip()
-            date = datetime.fromtimestamp(mtime).strftime('%d %b %Y')
+            try:
+                date = datetime.fromtimestamp(mtime).strftime('%d %b %Y')
+            except (OSError, OverflowError, ValueError):
+                date = '?'
             name = _name_of(s_folder, sid)
             badge = f"{C_DIM}[{count}]{C_RESET} " if count else ''
             if name:

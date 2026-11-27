@@ -597,6 +597,12 @@ def _scan_claude(folder):
     return sessions
 
 
+def prepend_path(extra, base):
+    """The child PATH with the project's extra entries first. An empty base PATH
+    gets no trailing separator, since an empty entry means the current directory."""
+    return os.pathsep.join(list(extra) + ([base] if base else []))
+
+
 def read_extra_paths(proj_folder):
     """Return list of extra PATH entries from extra-paths.txt, skipping blanks/comments."""
     if not proj_folder:

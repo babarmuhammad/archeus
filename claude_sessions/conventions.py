@@ -257,7 +257,7 @@ def sync_to_global(cfgdir=None):
     old = ''
     if os.path.isfile(global_claude_md):
         try:
-            with open(global_claude_md, encoding='utf-8', newline='') as f:
+            with open(global_claude_md, encoding='utf-8-sig', newline='') as f:
                 old = f.read()
         except Exception:
             _c.log.warning('conventions: CLAUDE.md is not UTF-8; not rewritten')
