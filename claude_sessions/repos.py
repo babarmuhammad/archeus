@@ -38,6 +38,7 @@ and writing into `D:/repos/SV3/.archeus/` would show up in that repo's own
 
 import json
 import os
+import re
 import time
 
 from . import config as _c
@@ -114,8 +115,9 @@ def _linked_back(path, gd):
     section = ''
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith('[') and line.endswith(']'):
-            section = line[1:-1].strip().lower()
+        header = _SECTION.match(line)
+        if header:
+            section = header.group(1).strip().lower()
             continue
         key, sep, val = line.partition('=')
         # git reads section and variable names case-insensitively, and only [core] sets the tree
@@ -126,6 +128,7 @@ def _linked_back(path, gd):
 
 
 _ESCAPES = {'n': '\n', 't': '\t', 'b': '\b'}
+_SECTION = re.compile(r'\[([^\]]*)\]\s*(?:[#;].*)?$')
 
 
 def _cfg_value(val):

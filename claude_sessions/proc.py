@@ -721,18 +721,20 @@ def kill_tree(proc):
     terminate_tree(proc)
 
 
-def terminate_tree(proc):
+def terminate_tree(proc, group=None):
     """kill_tree without the has-exited shortcut: a direct child that already exited
     can still have a grandchild holding its stdout pipe, and that one must die too.
-    TERM first; KILL when the leader is still up after a bounded wait."""
-    kill_group(proc, 15)
+    TERM first; KILL when the leader is still up after a bounded wait. *group* is the
+    process-group id taken while the leader was alive, since a reaped leader has none
+    to ask for."""
+    kill_group(proc, 15, group)
     try:
         proc.wait(2)
     except subprocess.TimeoutExpired:
-        kill_group(proc, 9)
+        kill_group(proc, 9, group)
 
 
-def kill_group(proc, sig=15):
+def kill_group(proc, sig=15, group=None):
     """Signal the process group of *proc*. sig is the POSIX signal sent when *proc*
     leads its own group (15 TERM, 9 KILL). On Windows the tree is killed with taskkill
     /F, whatever sig, and a child that does not lead its group is killed outright."""
@@ -743,7 +745,7 @@ def kill_group(proc, sig=15):
                                creationflags=no_window_flags)
             if r.returncode:      # no such pid, or access denied — try direct
                 proc.kill()
-        elif os.getpgid(proc.pid) == proc.pid:
+        elif (group if group is not None else os.getpgid(proc.pid)) == proc.pid:
             # Only when the child leads its own group. Otherwise its group is
             # OURS, and killpg would take down archeus along with it.
             os.killpg(proc.pid, sig)

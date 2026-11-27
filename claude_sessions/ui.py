@@ -239,8 +239,8 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     if reader.is_alive():
         # stdout still open (a grandchild holds it): no result, not an empty one,
         # and the grandchild must not outlive the run
-        from .proc import kill_tree
-        kill_tree(proc)
+        from .proc import terminate_tree
+        terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         return None, False
     return (chunks[0] if chunks else ''), False
@@ -251,8 +251,8 @@ def _cancel_child(proc, *readers):
     for its pipe readers. Popen.kill reaches only the direct child, and a
     grandchild holding the inherited stdout kept the readers blocked."""
     import subprocess
-    from .proc import kill_tree
-    kill_tree(proc)
+    from .proc import terminate_tree
+    terminate_tree(proc, proc.pid)
     render.render_frame(['', '  stopping...'])
     deadline = time.monotonic() + 3
     try:
@@ -368,8 +368,8 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         _note_failure(args, env, proc.returncode, errs, chunks)
         return None, False
     if reader.is_alive():
-        from .proc import kill_tree
-        kill_tree(proc)
+        from .proc import terminate_tree
+        terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         return None, False
     return (chunks[0] if chunks else ''), False
