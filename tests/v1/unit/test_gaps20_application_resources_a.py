@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from archeus.core.application import commands, resources
+from archeus.core.application import authorization, commands, resources
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
@@ -73,10 +73,12 @@ def _failed(rig, *, task_id, plan_id):
 
 def _approval(rig, *, kind, state, plan_id, mission_id, task_id, account):
     digest = hashlib.sha256(ids.new_id('approval').encode()).hexdigest()
+    with rig.db.read() as c:
+        pv = authorization.policy_version(authorization.user_rules(c))
     a = entities.Approval(
         id=ids.new_id('approval'), kind=kind, subject=Ref('task', task_id),
         action_hash=digest, requested_by=rig.user.id, mission_id=mission_id,
-        plan_id=plan_id, task_id=task_id, state=state, expires_at=FUTURE,
+        plan_id=plan_id, task_id=task_id, state=state, expires_at=FUTURE, policy_version=pv,
         items=({'task': 't1', 'resource': {'harness': 'fake', 'account': account}},))
 
     def run(tx, actor):

@@ -792,9 +792,20 @@ def _decided(tx, actor, decision, note, decision_id=None):
             'decision_note': note, 'decided_policy_decision_id': decision_id}
 
 
+def _superseded_if_stale(tx, actor, row, pv, step_up):
+    if not _stale(row.entity, pv, step_up):
+        return None
+    row, _ = lifecycle.fire(tx, entities.Approval, row.entity.id, 'plan_replaced', actor=actor,
+                            reason='asked under another policy; asked again')
+    return _answer(tx, row, changed=False)
+
+
 def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note, given):
     a = row.entity
     if a.kind == 'route':
+        stale = _superseded_if_stale(tx, actor, row, policy_version(user_rules(tx.conn)), False)
+        if stale is not None:
+            return stale
         return _approve_route(tx, actor, missions, row, mission, task, proof, note, given)
     items = []
     if a.kind == 'start':                   # the start, judged again
@@ -823,6 +834,10 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
                    reason='a DENY is never approvable: %s' % denied[0]['reason'])
         return dict(_answer(tx, row, changed=False), denied={
             'policy_decision_id': d.id, 'reason': d.reason})
+    stale = _superseded_if_stale(tx, actor, row, ctx['policy_version'],
+                                 any(i.get('step_up') for i in items))
+    if stale is not None:
+        return stale
     f = guards.ApprovalFacts(actor.kind, tuple(rows.get(tx.conn, entities.Principal,
                                                         actor.id).entity.scopes),
                              given, step_up_valid=_step_up_valid(tx, actor, proof))
@@ -917,7 +932,8 @@ def gate_start(tx, *, actor, policy, missions, mission_id, by_request=False):
     h = start_hash(m)
     if _declined(tx.conn, h) and not by_request and live_approval(tx.conn, h) is None:
         return {'started': False, 'waiting': 'declined'}
-    if live_approval(tx.conn, h) is None:
+    step_up = any(i.get('step_up') for i in items)
+    if live_or_supersede(tx, actor, h, ctx['policy_version'], step_up) is None:
         d = record(tx, actor=actor, stage='start', mission=m, decision='ASK', outcome='asked',
                    items=items, h=h, ctx=ctx, reason=items[0]['reason'])
         request(tx, actor=actor, kind='start', mission=m, plan=None, items=items, h=h,

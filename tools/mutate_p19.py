@@ -288,7 +288,8 @@ MUTATIONS = [
      "                           reason='Archeus starts on the mission') or {'started': True}\n")],
      [SC_ + 'test_under_careful_the_mission_waits_in_created_for_its_start_approval']),
     ('P43', 'a waiting start asks again on every pass', [(AUTHZ,
-     "    if live_approval(tx.conn, h) is None:\n        d = record(tx, actor=actor, stage='start',",
+     "    if live_or_supersede(tx, actor, h, ctx['policy_version'], step_up) is None:\n"
+     "        d = record(tx, actor=actor, stage='start',",
      "    if True:\n        d = record(tx, actor=actor, stage='start',")],
      [SC_ + 'test_under_careful_the_mission_waits_in_created_for_its_start_approval']),
     ('P44', 'approving a start does not start the mission', [(AUTHZ,

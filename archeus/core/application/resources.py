@@ -568,10 +568,11 @@ def _escalation(conn, task):
 
 
 def _approved_fallbacks(conn, task, plan):
+    pv = A.policy_version(A.user_rules(conn))
     return sorted({a.entity.items[0]['resource']['account']
                    for a in rows.where(conn, entities.Approval, task_id=task.id)
                    if a.entity.kind == 'route' and a.entity.state == 'APPROVED'
-                   and a.entity.plan_id == plan.id})
+                   and a.entity.plan_id == plan.id and a.entity.policy_version == pv})
 
 
 def breaker(conn, harness_id, now):
