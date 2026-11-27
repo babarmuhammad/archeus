@@ -2,7 +2,7 @@
 a project's CONFIRMED knowledge as one markdown file, for a person or git to read.
 
 It reads the database at the file (`connection.inspect`, as `archeus doctor` does)
-and writes only FILE. Two exports of the same rows are byte-identical: no clock,
+and writes only FILE. Two exports of the same rows are byte-identical per host and per $HOME value: no clock,
 no path, a fixed order. Every text goes through the redaction and the home-path
 scrub that every other outbound text uses.
 """
