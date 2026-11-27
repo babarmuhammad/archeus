@@ -55,7 +55,8 @@ def _init(exe, home, extra, port, refusals=None):
     p = subprocess.Popen([exe, '-p', '--output-format', 'stream-json', '--verbose',
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, cwd=ROOT, env=env)
+                         stderr=subprocess.PIPE, cwd=ROOT, env=env,
+                         start_new_session=os.name != 'nt')
     err = []
     reader = threading.Thread(target=lambda: err.extend(p.stderr), daemon=True)
     reader.start()
@@ -86,6 +87,10 @@ def _init(exe, home, extra, port, refusals=None):
         proc.kill_tree(p)
     reader.join(5)
     if reader.is_alive():
+        # the CLI exited but a descendant still holds its stderr: kill the group (POSIX only)
+        proc.terminate_tree(p, p.pid)
+        reader.join(2)
+    if reader.is_alive():
         why = 'the CLI stderr did not close, so it cannot be checked: run refused'
     else:
         hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
@@ -93,8 +98,11 @@ def _init(exe, home, extra, port, refusals=None):
                % hits[0].decode('utf-8', 'replace').strip()[:200]) if hits else None
     if why is None:
         return init
-    p.stdout.close()
-    p.stderr.close()
+    # a close on a pipe whose reader is still inside it blocks: give it a moment, then leave it
+    for stream in (p.stdout, p.stderr):
+        closer = threading.Thread(target=stream.close, daemon=True)
+        closer.start()
+        closer.join(1)
     sys.stderr.write(why + '\n')
     if refusals is not None:
         refusals.append(why)

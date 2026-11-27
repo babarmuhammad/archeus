@@ -179,6 +179,7 @@ class Process:
         self._handles = [process, thread, *pipes]
         self.stdin, self.stdout, self.stderr = Input(), io.BytesIO(), io.BytesIO()
         self.launcher_exit = None
+        self.incomplete = ()    # the streams abandoned before EOF once the launcher exited
         self._cancelled = False
         self._policy_lease, self.timeout = policy_lease, timeout
         self._sink, self._stdin_reader = self._buffer, None
@@ -282,6 +283,7 @@ class Process:
                     raise MxcUnavailable('launcher cancelled during drain')
                 if self.transport.clock() >= deadline:
                     raise TimeoutError('launcher I/O deadline')
+                seen = sum(self._seen.values())
                 for index, name in ((1, 'stdout'), (2, 'stderr')):
                     if index in eof:
                         continue
@@ -310,10 +312,14 @@ class Process:
                             raise MxcUnavailable('launcher stdin write count out of range')
                         offset += sent
                 self.launcher_exit = self._use(self.api.poll, self.process_handle)
-                if self.launcher_exit is not None and exit_grace is None:
+                # the grace only runs while the pipes are idle: a slow sink must not cut off queued output
+                if self.launcher_exit is not None and (exit_grace is None
+                                                       or sum(self._seen.values()) != seen):
                     exit_grace = self.transport.clock() + EXIT_GRACE_S
                 if self.launcher_exit is not None and (len(eof) == 2
                                                        or self.transport.clock() >= exit_grace):
+                    self.incomplete = tuple(name for index, name in ((1, 'stdout'), (2, 'stderr'))
+                                            if index not in eof)
                     self.close()
                     self.stdout.seek(0)
                     self.stderr.seek(0)
