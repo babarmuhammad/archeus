@@ -95,5 +95,9 @@ def inspect(path):
     require_sqlite()
     conn = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + '?mode=ro', uri=True,
                            isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
-    conn.execute('PRAGMA query_only = ON')
+    try:
+        conn.execute('PRAGMA query_only = ON')
+    except BaseException:
+        conn.close()
+        raise
     return conn

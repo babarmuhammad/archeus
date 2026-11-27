@@ -190,11 +190,10 @@ def test_the_proxy_handler_bounds_how_long_a_stalled_request_can_wait():
 
 def test_a_stalled_body_is_closed_once_the_handler_timeout_passes(rig, monkeypatch):
     """Same stall, with a short handler timeout: the mechanism that bounds it works.
-    make_server subclasses the handler with proxy_base.HANDLER_TIMEOUT (d980679c), which
-    overrides a timeout set on failover._Handler itself, so the short timeout goes in
-    through HANDLER_TIMEOUT and a fresh server is built after it."""
+    make_server keeps a timeout the handler sets itself, so the short timeout goes on
+    failover._Handler and a fresh server is built after it."""
     _proxy, _upstream = rig
-    monkeypatch.setattr(proxy_base, 'HANDLER_TIMEOUT', 1)
+    monkeypatch.setattr(failover._Handler, 'timeout', 1)
     srv = failover.make_server(0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
@@ -204,10 +203,11 @@ def test_a_stalled_body_is_closed_once_the_handler_timeout_passes(rig, monkeypat
         s = socket.create_connection(('127.0.0.1', port), timeout=5)
         try:
             s.sendall(head + b'x' * 10)
-            closed = s.recv(1) == b''
+            reply = s.recv(4096)
+            closed = reply.startswith(b'HTTP/1.1 408') and s.recv(1) == b''
         finally:
             s.close()
     finally:
         srv.shutdown()
         srv.server_close()
-    assert closed, 'proxy kept a stalled request open past its handler timeout'
+    assert closed, 'proxy kept a stalled request open past its handler timeout, or sent no 408'

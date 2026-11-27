@@ -237,7 +237,11 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
         _note_failure(args, env, proc.returncode, errs, chunks)
         return None, False
     if reader.is_alive():
-        # stdout still open (a grandchild holds it): no result, not an empty one
+        # stdout still open (a grandchild holds it): no result, not an empty one,
+        # and the grandchild must not outlive the run
+        from .proc import kill_tree
+        kill_tree(proc)
+        reader.join(timeout=5)
         return None, False
     return (chunks[0] if chunks else ''), False
 
@@ -362,6 +366,11 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     errdr.join(timeout=5)
     if proc.returncode:
         _note_failure(args, env, proc.returncode, errs, chunks)
+        return None, False
+    if reader.is_alive():
+        from .proc import kill_tree
+        kill_tree(proc)
+        reader.join(timeout=5)
         return None, False
     return (chunks[0] if chunks else ''), False
 

@@ -98,10 +98,11 @@ def _linked_back(path, gd):
     """git links a store back to its tree: a worktree's store names the tree's `.git`
     in `gitdir`, a submodule's store names its tree in `core.worktree`. A `.git` file
     pointing at someone else's store has no such link, so it is refused."""
-    root = os.path.realpath(path)
+    root = os.path.normcase(os.path.realpath(path))
     try:
         with open(os.path.join(gd, 'gitdir'), encoding='utf-8', errors='ignore') as f:
-            if os.path.realpath(f.read(4096).strip()) == os.path.realpath(os.path.join(root, '.git')):
+            if os.path.normcase(os.path.realpath(f.read(4096).strip())) == \
+                    os.path.normcase(os.path.realpath(os.path.join(root, '.git'))):
                 return True
     except OSError:
         pass
@@ -110,10 +111,16 @@ def _linked_back(path, gd):
             text = f.read(65536)
     except OSError:
         return False
-    for line in text.splitlines():
+    section = ''
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1].strip().lower()
+            continue
         key, sep, val = line.partition('=')
-        if sep and key.strip() == 'worktree' and os.path.realpath(
-                os.path.join(gd, _cfg_value(val))) == root:
+        # git reads section and variable names case-insensitively, and only [core] sets the tree
+        if sep and section == 'core' and key.strip().lower() == 'worktree' and os.path.normcase(
+                os.path.realpath(os.path.join(gd, _cfg_value(val)))) == root:
             return True
     return False
 

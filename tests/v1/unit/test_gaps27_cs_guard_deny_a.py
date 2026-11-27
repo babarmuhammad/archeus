@@ -64,10 +64,16 @@ def test_empty_or_non_json_stdin_allows_without_searching(guard, monkeypatch):
     assert guard.sys.stderr.getvalue() == ''
 
 
-@pytest.mark.parametrize('text', ['[]', '["rm -rf"]', 'null', '"rm -rf"', '42', 'true'])
+@pytest.mark.parametrize('text', ['[]', 'null', '42', 'true'])
 def test_non_object_payload_allows(guard, text):
     assert block(guard, io.StringIO(text)) == 0
     assert guard.sys.stderr.getvalue() == ''
+
+
+@pytest.mark.parametrize('text', ['["rm -rf"]', '"rm -rf"'])
+def test_non_object_payload_is_scanned_whole(guard, text):
+    assert block(guard, io.StringIO(text)) == 2
+    assert guard.sys.stderr.getvalue() == 'archeus: blocked by archeus\n'
 
 
 def test_non_string_command_is_searched_as_its_text(guard):

@@ -578,11 +578,11 @@ def test_08_falsy_or_missing_input_shapes_allow_with_no_output_on_either_stream(
         ({}, ''),
         ({'tool_input': None}, ''),
         ({'tool_input': {}}, ''),
-        ({'tool_input': 0}, ''),
+        ({'tool_input': 0}, '0'),
         ({'tool_input': ''}, ''),
         ({'tool_input': {'other': DANGER}}, ''),
         ({'tool_input': {'command': ''}}, ''),
-        ({'tool_input': {'command': None}}, 'None'),
+        ({'tool_input': {'command': None}}, ''),
         ({'command': DANGER}, ''),
     ]
     for data, expected_value in cases:
@@ -673,32 +673,24 @@ def test_10_a_malformed_tool_input_is_scanned_as_text_and_blocked_when_it_matche
     fake_sys.exit.assert_called_once_with(2)
 
 
-def test_10_an_unexpected_matcher_failure_is_converted_to_an_allow_by_the_wrapper(guard,
-                                                                                  privileged_calls):
-    """:43-44 plus the :60-64 contract. Only ``re.error`` is handled inside ``main()``;
-    any other exception out of the matcher escapes and the wrapper exits 0. That is the
-    documented top-level contract, and it is also the shape of every fail-open this file
-    warns about, so it is pinned from the inside: the same fake ``re`` raises
-    RuntimeError straight out of ``main()``, and the exec'd module body with a fake
-    ``__import__`` seam exits 0 with both streams untouched and the dangerous text never
-    matched. No subprocess, no runpy over real streams, no Windows dependency."""
+def test_10_an_unexpected_matcher_failure_blocks(guard, privileged_calls):
+    """:43-44. Any exception out of the matcher is a fail-closed block (2) with the
+    explanation on stderr, not an escape to the wrapper's exit 0 (a silent allow)."""
     boom = RuntimeError('synthetic matcher failure')
     guard.set_argv('guard_hook.py', 'command', DANGER)
     guard.feed({'tool_input': {'command': DANGER}})
     guard.use_json()
     guard.use_re(raise_from_search=boom)
 
-    with pytest.raises(RuntimeError) as escaped:
-        guard.run()
-    assert escaped.value is boom
-    assert guard.out() == '' and guard.err() == ''
+    assert guard.run() == 2
+    assert 'archeus: invalid guard pattern' in guard.err()
     assert privileged_calls == []
 
     code, fake_sys = run_module_body(
         ['guard_hook.py', 'command', DANGER],
         StdinSeam(text=json.dumps({'tool_input': {'command': DANGER}})),
         re_seam=ReSeam(raise_from_search=boom))
-    assert code == 0
-    fake_sys.exit.assert_called_once_with(0)
+    assert code == 2
+    fake_sys.exit.assert_called_once_with(2)
     assert fake_sys.stdout.getvalue() == ''
-    assert fake_sys.stderr.getvalue() == ''
+    assert 'archeus: invalid guard pattern' in fake_sys.stderr.getvalue()

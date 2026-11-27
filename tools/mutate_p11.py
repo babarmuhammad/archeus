@@ -382,9 +382,14 @@ def _write(path, text):
     """Replace *path* with *text* through a temp file, so a failed write never leaves it
     half-written."""
     tmp = path + '.mutant-tmp'
-    with open(tmp, 'w', encoding='utf-8', newline='') as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def run_mutants(chosen, guard):
