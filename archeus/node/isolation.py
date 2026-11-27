@@ -703,6 +703,7 @@ class Isolation:
         self.faults = {}
         #: executions whose `released` line this Core has seen confirmed: profile absent
         self._released = set()
+        self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
         #: verifier attempts this Core is running now: live whatever a caller says (A6-3)
         self._confined = set()
         self._admitted = set()        # verifier keys this Core admitted, not yet established
@@ -1367,22 +1368,34 @@ class Isolation:
         that is not a valid entry for the identity its execution id derives is reported
         and skipped."""
         try:
-            with open(quarantine_log(), encoding='utf-8', errors='replace') as f:
-                raw = f.read().splitlines()
+            with open(quarantine_log(), 'rb') as f:
+                # ponytail: a shrink is the only rewrite seen; a same-or-larger rewrite by hand is not
+                if os.fstat(f.fileno()).st_size < self._ledger_pos:
+                    self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
+                f.seek(self._ledger_pos)
+                data = f.read()
         except FileNotFoundError:
+            self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
             return {}
-        out = {}
-        for n, line in enumerate(raw, 1):
+        end = data.rfind(b'\n') + 1
+        for raw in data[:end].split(b'\n')[:-1]:
+            self._ledger_lines += 1
+            n = self._ledger_lines
             try:
-                e = json.loads(line, object_pairs_hook=jsonstrict.no_repeated_keys)
+                e = json.loads(raw.decode('utf-8', errors='replace'),
+                               object_pairs_hook=jsonstrict.no_repeated_keys)
             except (ValueError, RecursionError):        # RecursionError: nested too deep
                 e = None
+            eid = e.get('execution_id') if isinstance(e, dict) else None
+            if isinstance(eid, str) and e.get('op') != 'released':
+                self._released.discard(eid)
             problem = _ledger_problem(e, self.boundary)
             if problem:
                 self._report_invalid('quarantine.jsonl:%d' % n, problem)
             else:
-                out[e['execution_id']] = (n, e)
-        return out
+                self._ledger_seen[e['execution_id']] = (n, e)
+        self._ledger_pos += end
+        return self._ledger_seen
 
     def release(self, execution_id):
         os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
@@ -1455,6 +1468,7 @@ class Isolation:
             presence = self._presence(execution_id)
             if presence == 'absent':
                 self._released.add(execution_id)
+                self._ledger_seen.pop(execution_id, None)   # settled: no longer re-listed
                 return False
             # the line says the profile went, and it has not been seen gone: the line is
             # kept as written and reported, and the profile — nothing here says Core made
@@ -1690,6 +1704,8 @@ def _tree_bytes(roots):
         try:
             st_dir = os.lstat(path)
         except FileNotFoundError:
+            if path in roots:
+                raise               # a root that vanished is unmeasured, not empty
             continue                # removed by the workload after it was queued
         if not _plain_dir(st_dir):
             raise OSError('not a plain directory when scanned: %s' % path)
