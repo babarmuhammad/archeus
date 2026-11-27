@@ -92,7 +92,8 @@ def daily(source, directory, *, today=None, keep=KEEP):
     path = backup(source, os.path.join(directory, 'archeus-%s.db' % day))
     names = sorted(f for f in os.listdir(directory) if PATTERN.fullmatch(f))
     for old in names[:-keep]:
-        os.remove(os.path.join(directory, old))
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(directory, old))
     return path
 
 

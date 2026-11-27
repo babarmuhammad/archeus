@@ -186,7 +186,7 @@ class ClaudeCodeAdapter:
             # three: a part that double quotes cannot carry intact is refused, never mangled
             # into a hook that does not run (a PreToolUse gate that fails open)
             bad = [a for a in spec.hook_settings
-                   if re.search(r'["`$%\r\n\x00]', a) or a.endswith('\\')]
+                   if re.search(r'["`$%!\r\n\x00]', a) or a.endswith('\\')]
             if bad:
                 raise base.SpawnFailed('hook command part cannot be quoted safely: %r' % bad[0])
             cmd = ' '.join('"%s"' % a for a in spec.hook_settings)
