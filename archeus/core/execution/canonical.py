@@ -485,7 +485,8 @@ def _glob_outside(base, pattern, workdir):
     """The entries under the Glob's base that resolve outside the workspace (a link out of
     it), as workspace_path writes them: absolute, so P9 judges them as outside. The base alone
     does not show them. A base or pattern that leaves the workspace, a scan that cannot
-    read a directory, or more than _GLOB_CAP entries raises ValueError: the action is
+    read a directory, a directory link inside the workspace that the pattern reaches, or more
+    than _GLOB_CAP entries raises ValueError: the action is
     unclassified instead of judged on a partial list."""
     if not workdir or not isinstance(pattern, str) or not pattern:
         return ()
@@ -510,6 +511,9 @@ def _glob_outside(base, pattern, workdir):
                 q = workspace_path(p, workdir)
                 if os.path.isabs(q):
                     found.append(q)
+                elif name in dirs and deeper:
+                    # ponytail: an inside directory link is held, not followed; follow it with a realpath seen-set if held too often
+                    raise ValueError('a glob through a directory link inside the workspace')
             elif name in dirs and deeper:
                 keep.append(name)
         dirs[:] = keep
