@@ -56,26 +56,27 @@ class Channel:
         """The messages appended since the last read. A last line with no newline yet is
         still being written and waits; a shorter file than was read, or a line that is not
         a well-formed message, raises, so the reader never guesses past damage."""
-        try:
-            with open(self.path, 'rb') as stream:
-                stream.seek(0, os.SEEK_END)
-                if stream.tell() < self.offset:
-                    raise ValueError('the channel shrank')
-                stream.seek(self.offset)
-                data = stream.read()
-        except FileNotFoundError:
-            if self.offset:
-                raise ValueError('the channel vanished') from None
-            return []
-        data = data[:data.rfind(b'\n') + 1]
-        messages = []
-        for line in data.splitlines():
-            message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
-            if not isinstance(message, dict) or not _well_formed(message):
-                raise ValueError('malformed channel message')
-            messages.append(message)
-        self.offset += len(data)
-        return messages
+        with self._lock:
+            try:
+                with open(self.path, 'rb') as stream:
+                    stream.seek(0, os.SEEK_END)
+                    if stream.tell() < self.offset:
+                        raise ValueError('the channel shrank')
+                    stream.seek(self.offset)
+                    data = stream.read()
+            except FileNotFoundError:
+                if self.offset:
+                    raise ValueError('the channel vanished') from None
+                return []
+            data = data[:data.rfind(b'\n') + 1]
+            messages = []
+            for line in data.splitlines():
+                message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
+                if not isinstance(message, dict) or not _well_formed(message):
+                    raise ValueError('malformed channel message')
+                messages.append(message)
+            self.offset += len(data)
+            return messages
 
     def write_status(self, status):
         text = json.dumps(status, sort_keys=True, allow_nan=False)

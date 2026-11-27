@@ -49,8 +49,8 @@ MUTATIONS = [
      [OPEN, A + 'test_a_resume_is_refused_while_the_process_before_it_never_ended_with_a_'
       'completion']),
     ('MB06', 'the registration residue is never written', [(BOUNDARY,
-     "                f.write(json.dumps(line, sort_keys=True) + '\\n')",
-     "                f.write('')")], [RESIDUE]),
+     "                f.write(json.dumps(line, sort_keys=True).encode('ascii') + b'\\n')",
+     "                f.write(b'')")], [RESIDUE]),
     ('MB07', 'a deleted profile still holds its name', [(BOUNDARY,
      '        self._reserved.pop(key, None)', '        pass')],
      [RESIDUE, A + 'test_two_fresh_verifiers_get_two_executions_of_their_own']),

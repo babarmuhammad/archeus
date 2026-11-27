@@ -47,7 +47,7 @@ def _text(value, label):
     # Separation and match messages quote these values, so a control character in
     # one of them could forge a line that a reviewer (or a log reader) parses apart.
     if (not isinstance(value, str) or not value or value != value.strip()
-            or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value)):
+            or any(ch.isspace() and ch != ' ' or ord(ch) < 32 or ord(ch) == 127 for ch in value)):
         raise ResourceRecordError('invalid %s' % label)
     return value
 

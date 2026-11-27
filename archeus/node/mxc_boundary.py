@@ -139,8 +139,8 @@ class MxcBoundary:
                 'reason': 'MXC-R10: an MXC registration may remain, Core neither lists '
                           'nor removes it', 'at': self.clock()}
         try:
-            with open(os.path.join(self.ledger.root, RESIDUE), 'a', encoding='utf-8') as f:
-                f.write(json.dumps(line, sort_keys=True) + '\n')
+            with open(os.path.join(self.ledger.root, RESIDUE), 'ab') as f:
+                f.write(json.dumps(line, sort_keys=True).encode('ascii') + b'\n')
         except OSError as err:
             raise IsolationUnavailable('residue_unrecorded', str(err)) from err
         self._reserved.pop(key, None)
