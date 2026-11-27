@@ -898,7 +898,8 @@ def _decision_homes(conn):
             elif a.get('registered') and isinstance(a.get('home_ref'), str):
                 historical[a['home_ref']] = None
     if built is None or len(historical) != known:
-        built = Homes(list(historical), shorts=lambda _: None, platform=sys.platform)
+        built = Homes(list(historical), shorts=lambda _: None, platform=sys.platform,
+                      path_flavour='windows')
     if cache is not None:
         cache['decisions'] = {'key': key, 'defaults': defaults, 'historical': historical,
                               'homes': built}
@@ -918,7 +919,8 @@ def homes(conn, registry, callers, *, shorts=None):
             continue
         if ref.account_id not in defaults or not defaults[ref.account_id][2] and ref.home_ref:
             defaults[ref.account_id] = (a.id, ref.account_id, ref.home_ref)
-    out = Homes(registered, defaults.values(), shorts=shorts, platform=sys.platform)
+    out = Homes(registered, defaults.values(), shorts=shorts, platform=sys.platform,
+                path_flavour='windows')
     out.patterns += historical.patterns
     out.norms |= historical.norms
     return out
