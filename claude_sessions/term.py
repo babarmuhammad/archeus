@@ -59,7 +59,10 @@ def getch():
         return _pushed.pop(0)
     if msvcrt is not None:
         return msvcrt.getch()
-    b = os.read(sys.stdin.fileno(), 1)
+    try:
+        b = os.read(sys.stdin.fileno(), 1)
+    except OSError:
+        b = b''
     if not b:
         _eof = True
     return b
@@ -92,9 +95,9 @@ def _getch_timeout(seconds):
     try:
         if not select.select([sys.stdin], [], [], seconds)[0]:
             return b''
+        return os.read(sys.stdin.fileno(), 1)
     except Exception:
         return b''
-    return os.read(sys.stdin.fileno(), 1)
 
 
 # ── decoding ─────────────────────────────────────────────────

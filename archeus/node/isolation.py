@@ -638,6 +638,19 @@ def _record_problem(d, execution_id, api):
     return _identity_problem(execution_id, d, api, d['state'] in SIDLESS_STATES)
 
 
+def _append_ledger(line):
+    """Append one record to the quarantine log. A torn last line left by a crash gets
+    its newline first, so the record starts on its own line and is not fused with it."""
+    os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
+    with open(quarantine_log(), 'a+b') as f:
+        f.seek(0, os.SEEK_END)
+        if f.tell():
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b'\n':
+                line = '\n' + line
+        f.write(line.encode('utf-8'))
+
+
 def _ledger_problem(e, api):
     """Why quarantine-ledger line *e* cannot be trusted, or ''."""
     problem = _shape_problem(e, _LEDGER_TYPES)
@@ -704,6 +717,8 @@ class Isolation:
         #: executions whose `released` line this Core has seen confirmed: profile absent
         self._released = set()
         self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
+        self._ledger_file = None        # (st_dev, st_ino) of the file the cursor reads
+        self._ledger_lock = threading.RLock()   # guards the cursor above, read by several passes
         #: verifier attempts this Core is running now: live whatever a caller says (A6-3)
         self._confined = set()
         self._admitted = set()        # verifier keys this Core admitted, not yet established
@@ -1353,9 +1368,7 @@ class Isolation:
         entry = {'op': 'quarantine', 'execution_id': rec.execution_id,
                  'profile': profile_name(rec.execution_id), 'sid': rec.sid,
                  'planned': _row_dicts(rec.planned), 'reason': reason, 'at': time.time()}
-        os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
-        with open(quarantine_log(), 'a', encoding='utf-8') as f:
-            f.write(json.dumps(entry, sort_keys=True) + '\n')
+        _append_ledger(json.dumps(entry, sort_keys=True) + '\n')
         self._note({'op': 'quarantine', 'execution_id': rec.execution_id,
                     'profile': rec.profile, 'reason': reason})
 
@@ -1367,41 +1380,42 @@ class Isolation:
         """The newest valid ledger line of each execution, with its line number. A line
         that is not a valid entry for the identity its execution id derives is reported
         and skipped."""
-        try:
-            with open(quarantine_log(), 'rb') as f:
-                # ponytail: a shrink is the only rewrite seen; a same-or-larger rewrite by hand is not
-                if os.fstat(f.fileno()).st_size < self._ledger_pos:
-                    self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
-                f.seek(self._ledger_pos)
-                data = f.read()
-        except FileNotFoundError:
-            self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
-            return {}
-        end = data.rfind(b'\n') + 1
-        for raw in data[:end].split(b'\n')[:-1]:
-            self._ledger_lines += 1
-            n = self._ledger_lines
+        with self._ledger_lock:
             try:
-                e = json.loads(raw.decode('utf-8', errors='replace'),
-                               object_pairs_hook=jsonstrict.no_repeated_keys)
-            except (ValueError, RecursionError):        # RecursionError: nested too deep
-                e = None
-            eid = e.get('execution_id') if isinstance(e, dict) else None
-            if isinstance(eid, str) and e.get('op') != 'released':
-                self._released.discard(eid)
-            problem = _ledger_problem(e, self.boundary)
-            if problem:
-                self._report_invalid('quarantine.jsonl:%d' % n, problem)
-            else:
-                self._ledger_seen[e['execution_id']] = (n, e)
-        self._ledger_pos += end
-        return self._ledger_seen
+                with open(quarantine_log(), 'rb') as f:
+                    st = os.fstat(f.fileno())
+                    # a replaced file (new identity) or a shrunk one is read from its start
+                    if (st.st_dev, st.st_ino) != self._ledger_file or st.st_size < self._ledger_pos:
+                        self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
+                    self._ledger_file = (st.st_dev, st.st_ino)
+                    f.seek(self._ledger_pos)
+                    data = f.read()
+            except FileNotFoundError:
+                self._ledger_pos, self._ledger_lines, self._ledger_seen = 0, 0, {}
+                self._ledger_file = None
+                return {}
+            end = data.rfind(b'\n') + 1
+            for raw in data[:end].split(b'\n')[:-1]:
+                self._ledger_lines += 1
+                n = self._ledger_lines
+                try:
+                    e = json.loads(raw.decode('utf-8', errors='replace'),
+                                   object_pairs_hook=jsonstrict.no_repeated_keys)
+                except (ValueError, RecursionError):        # RecursionError: nested too deep
+                    e = None
+                problem = _ledger_problem(e, self.boundary)
+                if problem:
+                    self._report_invalid('quarantine.jsonl:%d' % n, problem)
+                else:
+                    if e['op'] != 'released':
+                        self._released.discard(e['execution_id'])
+                    self._ledger_seen[e['execution_id']] = (n, e)
+            self._ledger_pos += end
+            return dict(self._ledger_seen)
 
     def release(self, execution_id):
-        os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
-        with open(quarantine_log(), 'a', encoding='utf-8') as f:
-            f.write(json.dumps({'op': 'released', 'execution_id': execution_id,
-                                'at': time.time()}, sort_keys=True) + '\n')
+        _append_ledger(json.dumps({'op': 'released', 'execution_id': execution_id,
+                                   'at': time.time()}, sort_keys=True) + '\n')
 
     def reconcile_ledger(self):
         """The MXC ledger's journals read for ends no Core verified, those of launches

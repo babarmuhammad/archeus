@@ -42,6 +42,8 @@ __all__ = ['config_json', 'defaults_json', 'reset', 'environment',
 
 #: `claude auto-mode <sub>` is a local read; it should never hang a UI thread
 _TIMEOUT = 5
+#: `reset` rewrites settings.json, so it is cut off later than a read would be
+_RESET_TIMEOUT = 25
 
 
 def _claude():
@@ -49,7 +51,7 @@ def _claude():
     return get_claude_exe()
 
 
-def _run(sub, cfgdir=None, extra=()):
+def _run(sub, cfgdir=None, extra=(), timeout=_TIMEOUT):
     """`claude auto-mode <sub>` → (ok, parsed_json_or_error_string)."""
     exe = _claude()
     if not exe:
@@ -57,7 +59,7 @@ def _run(sub, cfgdir=None, extra=()):
     env = os.environ.copy()
     if cfgdir:
         env['CLAUDE_CONFIG_DIR'] = cfgdir
-    r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=_TIMEOUT)
+    r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=timeout)
     if r is None:
         return False, 'auto-mode %s is not answering' % sub
     out = (getattr(r, 'stdout', '') or '').strip().lstrip('\ufeff')
@@ -87,7 +89,7 @@ def reset(cfgdir=None):
     """Remove the `autoMode` section from this account's settings.json, via the
     CLI's own subcommand so its notion of "reset" stays authoritative. Rules
     from managed settings are unaffected — the CLI says so, and so do we."""
-    return _run('reset', cfgdir, extra=('--yes',))
+    return _run('reset', cfgdir, extra=('--yes',), timeout=_RESET_TIMEOUT)
 
 
 # ── the settings block ───────────────────────────────────────
@@ -219,16 +221,12 @@ def record(project_path, tool, command, reason):
                            'command': redact(command or '')[:500],
                            'reason': redact(reason or '')[:300]}, ensure_ascii=False)
         p = os.path.join(d, 'denied.jsonl')
-        def _append():
+        # a lock timeout raises into the except below: an unlocked append could be
+        # dropped by a rotation that is already running, so it is never made
+        with proc.file_lock(p + '.lock', wait=1.0):
             with open(p, 'a', encoding='utf-8') as f:
                 f.write(line + '\n')
-        try:
-            with proc.file_lock(p + '.lock', wait=1.0):
-                _append()
-                _rotate(p)
-        except TimeoutError:
-            # a busy rotator is trusted to finish; the denial still lands
-            _append()
+            _rotate(p)
         return True
     except Exception:
         return False
@@ -257,11 +255,21 @@ def _rotate(path):
         try:
             with os.fdopen(fd, 'wb') as f:
                 f.write(tail)
+                f.flush()
+                os.fsync(f.fileno())
+            # Windows refuses a replace while another process has the log open, for a moment
+            for _ in range(2):
+                try:
+                    os.replace(tmp, path)
+                    return
+                except PermissionError:
+                    time.sleep(0.05)
             os.replace(tmp, path)
-        finally:
+        except BaseException:
             try:
                 os.remove(tmp)
             except OSError:
                 pass
-    except Exception:
-        pass
+            raise
+    except Exception as err:
+        _c.log.warning('denied log not rotated: %s', err)

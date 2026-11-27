@@ -793,12 +793,12 @@ def test_spawn_hands_the_backend_it_was_built_with(monkeypatch, win32):
 # ── the line numbers this file and the report quote ───────────────────────────
 
 @pytest.mark.parametrize('method,line', [
-    ('_sid_str', 2165), ('available', 2178), ('create_profile', 2186),
-    ('create_job', 2209), ('job_facts', 2236), ('job_active_processes', 2245),
-    ('assign_job', 2255), ('close_job', 2267), ('close_handle', 2272),
-    ('job_handles_of', 2304), ('_handle_flags', 2341), ('token', 2382),
-    ('read_identity', 2400), ('_token_buffer', 2457), ('capability_grants', 2470),
-    ('open_inherited', 2532), ('launch', 2542), ('spawn', 2546),
+    ('_sid_str', 2195), ('available', 2208), ('create_profile', 2216),
+    ('create_job', 2239), ('job_facts', 2266), ('job_active_processes', 2275),
+    ('assign_job', 2285), ('close_job', 2297), ('close_handle', 2302),
+    ('job_handles_of', 2334), ('_handle_flags', 2371), ('token', 2412),
+    ('read_identity', 2430), ('_token_buffer', 2487), ('capability_grants', 2500),
+    ('open_inherited', 2562), ('launch', 2572), ('spawn', 2576),
 ])
 def test_the_branches_quoted_here_are_where_this_file_says_they_are(method, line):
     assert _definition_line(method) == line

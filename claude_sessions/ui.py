@@ -479,6 +479,8 @@ def path_completions(text):
     only. Empty text → drive roots. Pure (no UI) for testability."""
     raw = os.path.expandvars(os.path.expanduser(text.strip()))
     if not raw:
+        if os.name != 'nt':
+            return '', '', ['/']
         drives = [f"{d}:\\" for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
                   if os.path.isdir(f"{d}:\\")]
         return '', '', drives
@@ -520,7 +522,7 @@ def path_input(prompt, default=''):
         ]
         for i, n in enumerate(sugg):
             shown = render.clean(n)
-            disp = shown if shown.endswith(('\\', '/')) else shown + '\\'
+            disp = shown if shown.endswith(('\\', '/')) else shown + os.sep
             if i == sel:
                 frame.append(f"  {_c.C_ACCENT}▸ {render.trunc(disp, cw - 6)}{C_RESET}")
             else:

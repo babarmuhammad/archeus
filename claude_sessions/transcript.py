@@ -181,7 +181,7 @@ def view_transcript(proj_folder, sid, project_name, project_path):
                 ep = datetime.fromisoformat(m['ts'].replace('Z', '+00:00')).timestamp()
             except Exception:
                 pass
-            if ep:
+            if ep is not None:
                 ts = f"  {C_DIM}{datetime.fromtimestamp(ep).strftime('%H:%M')}{C_RESET}"
         marks.append(len(lines))
         if m['role'] == 'user':

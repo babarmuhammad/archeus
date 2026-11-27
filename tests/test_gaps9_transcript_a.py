@@ -261,13 +261,14 @@ def test_viewer_key_loop_toggles_info_exports_then_returns_on_other_key(monkeypa
     assert editor == [str(work / 'claude-session-Plan.md')]
 
 
-def test_viewer_zero_epoch_or_bad_timestamp_shows_no_time(monkeypatch, tmp_path):
+def test_viewer_epoch_zero_shows_its_time_and_bad_timestamp_shows_no_time(monkeypatch, tmp_path):
     msgs = [_msg('user', 'a', '1970-01-01T00:00:00Z'), _msg('assistant', 'b', 'not-a-time')]
     proj, work, editor = _seed(monkeypatch, tmp_path, msgs=msgs)
     calls, _ = _pager_script(monkeypatch, ['z'])
     transcript.view_transcript(str(proj), SID, 'proj', str(work))
     lines, marks = calls[0]['lines'], calls[0]['marks']
-    assert lines[marks[0]] == f"{C_ACCENT}▸ You{C_RESET}"
+    epoch = _dt.datetime.fromtimestamp(0).strftime('%H:%M')
+    assert lines[marks[0]] == f"{C_ACCENT}▸ You{C_RESET}  {C_DIM}{epoch}{C_RESET}"   # T9097-F4
     assert lines[marks[1]] == f"{C_OK}▸ Claude{C_RESET}"
 
 
