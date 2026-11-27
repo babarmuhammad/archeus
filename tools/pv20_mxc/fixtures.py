@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 class Refused(ValueError):
@@ -49,7 +49,8 @@ def create_root(parent, fixture_uuid):
         raise Refused('Canonical UUID required')
     root = parent / fixture_uuid
     marker = {'fixture_uuid': fixture_uuid}
-    if root.exists():
+    if os.path.lexists(root):
+        scan(root)
         if _read_marker(root) != marker:
             raise Refused('Fixture root exists and is not a complete fixture of this UUID')
     else:
@@ -75,9 +76,10 @@ def write_json(path, data):
         raise Refused('JSON exceeds evidence limit')
     if os.path.lexists(path):
         raise FileExistsError(str(path))
-    tmp = path.with_name(path.name + '.pv20-tmp')
+    tmp = path.with_name(f'{path.name}.{uuid4().hex}.pv20-tmp')
+    stream = tmp.open('xb')
     try:
-        with tmp.open('xb') as stream:
+        with stream:
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
