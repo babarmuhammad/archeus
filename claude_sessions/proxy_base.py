@@ -23,6 +23,7 @@ import hmac
 import json
 import math
 import os
+import threading
 import time
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -33,6 +34,10 @@ from . import netsafe
 netsafe.install()
 
 READY_TIMEOUT = 15
+
+#: ThreadingHTTPServer starts one thread per connection with no ceiling; past
+#: this a connection is refused at once, never queued on the accept thread.
+MAX_CONNECTIONS = 32
 
 
 class Server(ThreadingHTTPServer):
@@ -46,8 +51,28 @@ class Server(ThreadingHTTPServer):
 
     label = 'proxy'
 
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
     def handle_error(self, request, client_address):
         _c.log_request_error(self.label, client_address)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()   # no thread started, so its finally never releases
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 HANDLER_TIMEOUT = 30    # seconds an idle keep-alive connection may hold its handler thread
