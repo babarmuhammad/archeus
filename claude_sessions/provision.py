@@ -321,15 +321,21 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             tmp = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=fn + '.', suffix='.tmp')
-                os.close(fd)
-                shutil.copyfile(u_agents[fn], tmp)
+                # written through the fd mkstemp returned: reopening the name would follow a symlink
+                # planted in the window, and a long agent file name would overflow the temp name
+                fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix='.archeus-agent-', suffix='.tmp')
+                with os.fdopen(fd, 'wb') as out, open(u_agents[fn], 'rb') as src:
+                    shutil.copyfileobj(src, out)
                 os.replace(tmp, dest)
                 step(name, 'agents', fn, True)
             except OSError as e:
-                if tmp and os.path.lexists(tmp):
-                    os.remove(tmp)
                 step(name, 'agents', '%s: %s' % (fn, e), False)
+            finally:
+                if tmp and os.path.lexists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        pass
 
         for sk in (m['skills'] if 'skills' in want else []):
             from . import skills as skills_mod

@@ -1381,11 +1381,13 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         return
     finally:
         if proc is not None and proc.poll() is None:
-            proc.terminate()
+            # the whole tree, not the direct child: a grandchild holding the pipes keeps them open
+            from . import proc as _proc
+            _proc.kill_group(proc)
             try:
                 proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            except (subprocess.TimeoutExpired, OSError):
+                pass
 
     if cancelled:
         from .gui_api import _JOBCTX, JobCancelled
@@ -1400,7 +1402,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     if result_content:
         ai_content = result_content            # final result event wins
 
-    if not ai_content or proc.returncode != 0:
+    # a complete result event is kept even when the wedged child had to be killed after it
+    if not ai_content or (proc.returncode != 0 and not result_content):
         msg = ''.join(stderr_lines).strip()[:200] if stderr_lines else 'no output'
         print(f"\n\n  AI analysis failed: {msg}")
         print(f"  Falling back to standard scaffold...")

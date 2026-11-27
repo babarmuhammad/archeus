@@ -18,6 +18,7 @@ result), 281 (claude_md write guard, xfail), 283 (target path and write result).
 """
 
 import copy
+import io
 import os
 import shutil
 from types import SimpleNamespace
@@ -58,12 +59,17 @@ def world(monkeypatch, tmp_path):
         w.skills.append((src_dir, dest_root))
         return os.path.join(dest_root, os.path.basename(src_dir)) if w.skill_ok else ''
 
-    def copyfile(src, dst):
-        w.copies.append((src, dst))
-        if os.path.basename(src) in w.copy_fail:
-            raise OSError('synthetic-denied')
-        with open(dst, 'wb') as f:
-            f.write(b'agent')
+    real_open = open
+
+    def agent_source_open(path, mode='r', *args, **kwargs):
+        # the agent copy reads its source through open(), into the temp file's own descriptor
+        if isinstance(path, str) and path.startswith('/'):
+            w.copies.append((path, None))
+            if os.path.basename(path) in w.copy_fail:
+                raise OSError('synthetic-denied')
+            return io.BytesIO(b'agent')
+        return real_open(path, mode, *args, **kwargs)
+    monkeypatch.setattr(p, 'open', agent_source_open, raising=False)
 
     def write_atomic(path, text, mode=None):
         w.md_writes.append((path, text))
@@ -83,7 +89,6 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(plugins, 'install_plugin', install_plugin)
     monkeypatch.setattr(statusline, 'install', install_statusline)
     monkeypatch.setattr(skills, 'install_skill', install_skill)
-    monkeypatch.setattr(shutil, 'copyfile', copyfile)
     monkeypatch.setattr(shutil, 'copytree', lambda *a, **k: w.copytrees.append(a))
     monkeypatch.setattr(_c, 'write_atomic', write_atomic)
     monkeypatch.setattr(_c, 'config_dir', str(tmp_path / 'default-home'))

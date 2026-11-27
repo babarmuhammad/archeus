@@ -284,8 +284,14 @@ def stop(loop_id, cfgdir=None):
                 pass
         proc.kill_tree(_P(pid))
         # _P.kill is a no-op, so the kill is only real when the group/taskkill path took it:
-        # stamp stopped only once the pid is confirmed gone
-        if proc.pid_alive(pid) is not False:
+        # a dying process needs a moment, so poll for a bounded 3 s; only a proven exit stamps stopped
+        gone = None
+        for _ in range(30):
+            gone = proc.pid_alive(pid)
+            if gone is False:
+                break
+            time.sleep(0.1)
+        if gone is not False:
             return False, 'archeus could not confirm that the session ended; the loop is still running'
         row['stopped'] = time.time()
         _save(rows, cfgdir)
@@ -388,19 +394,37 @@ def unschedule(loop_id):
             return False, 'schtasks not available'
         # a delete that fails on a task still there leaves it firing; one that fails
         # because the task is already gone is the outcome the caller asked for
-        if r.returncode and is_scheduled(loop_id):
+        if r.returncode and _scheduled_state(loop_id) is not False:
             return False, (r.stderr or 'schtasks delete failed').strip()[:200]
         return True, 'Removed from Task Scheduler'
     return _cron_write(loop_id, 0, None)
 
 
 def is_scheduled(loop_id):
+    return bool(_scheduled_state(loop_id))
+
+
+def _scheduled_state(loop_id):
+    """True or False when the scheduler answers; None when the query itself failed.
+    Only a proven absence is False, so a failed query never reads as gone."""
     if proc.WINDOWS:
         r = proc.run(['schtasks', '/query', '/tn', task_name(loop_id)], timeout=30)
-        return bool(r is not None and r.returncode == 0)
-    r = proc.run(['crontab', '-l'], timeout=15)
-    return bool(r and r.returncode == 0 and any(
-        _ours(ln, loop_id) for ln in (r.stdout or '').splitlines()))
+        if r is None:
+            return None
+        if r.returncode == 0:
+            return True
+        text = ((r.stderr or '') + (r.stdout or '')).lower()
+        return False if re.search(r'cannot (find|be found)|does not exist', text) else None
+    r = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
+    if r is None:
+        return None
+    if r.returncode:
+        return False if _no_crontab(r) else None
+    return any(_ours(ln, loop_id) for ln in (r.stdout or '').splitlines())
+
+
+def _no_crontab(r):
+    return bool(re.match(r'(crontab: )?no crontab', (r.stderr or '').strip().lower()))
 
 
 # ponytail: one lock per process; two archeus processes can still interleave, the re-read catches a lost line
@@ -441,10 +465,18 @@ def _cron_write(loop_id, mins, argv):
         w = proc.run(['crontab', '-'], stdin=text, timeout=15)
         if w is None or w.returncode:
             return False, (getattr(w, 'stderr', '') or 'crontab failed').strip()[:200]
-        if argv is not None:
-            back = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
-            if back is None or not any(_ours(ln, loop_id) for ln in (back.stdout or '').splitlines()):
-                return False, 'crontab did not keep the line for this loop'
+        # confirm the write: a line that should be there is missing, or one that should be gone stays
+        back = proc.run(['crontab', '-l'], timeout=15, env=dict(os.environ, LC_ALL='C'))
+        if back is None or (back.returncode and not _no_crontab(back)):
+            # the read failed, so nothing is proven: an add keeps its row (the line may well be
+            # there); a remove fails closed, because the row would be marked stopped while cron may still fire
+            if argv is None:
+                return False, 'could not re-read crontab to confirm the line was removed'
+            return True, 'Scheduled, but crontab could not be re-read to confirm the line'
+        present = any(_ours(ln, loop_id) for ln in (back.stdout or '').splitlines())
+        if present != (argv is not None):
+            return False, ('crontab did not keep the line for this loop' if argv is not None
+                           else 'crontab still holds the line for this loop')
         return True, ('Scheduled every %d min' % mins) if argv is not None else 'Removed from cron'
 
 

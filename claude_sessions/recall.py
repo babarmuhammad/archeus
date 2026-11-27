@@ -8,9 +8,11 @@ IMPORTANT: no ui/render imports at module level — this runs in the
 UserPromptSubmit hook where latency matters.
 """
 
+import glob
 import os
 import re
 import json
+import time
 import uuid
 
 from . import memory
@@ -390,36 +392,55 @@ def _log_hits(project_path, proj_folder, names):
         pass
 
 
+FOLD_ORPHAN_AGE = 3600
+
+
+def _older_than(path, cutoff):
+    try:
+        return os.path.getmtime(path) < cutoff
+    except OSError:
+        return False
+
+
 def fold_hits(project_path, proj_folder, mem):
     """Apply the sidecar's counts to *mem* and clear it. Called by the memory
     build, which is already rewriting the graph — so the reinforcement costs
     nothing extra, instead of two atomic writes per prompt."""
     p = hits_log_path(project_path, proj_folder)
-    if not p or not os.path.isfile(p):
+    if not p:
         return False
-    # renamed away before it is read: a hit another session appends from now on goes to a
-    # fresh sidecar and is not deleted with this fold. A unique name per fold, so two folds
-    # that overlap never overwrite each other's renamed file. ponytail: a fold that dies
-    # between the rename and the remove leaves its `.fold.*` file behind, never collected
-    folding = '%s.fold.%s' % (p, uuid.uuid4().hex)
+    # the live sidecar is renamed away before it is read, so a hit appended from now on goes to
+    # a fresh sidecar and is not lost with this fold. Each fold file is removed only after it is
+    # read and applied: a file that fails to read stays, and the next fold collects it
+    mine = '%s.fold.%s' % (p, uuid.uuid4().hex)
     try:
-        os.replace(p, folding)
+        os.replace(p, mine)
+        os.utime(mine)
     except OSError:
-        return False
+        mine = None
+    # a fold file older than FOLD_ORPHAN_AGE is a fold that died; a younger one may be another
+    # fold still reading it, so it is left alone
+    cutoff = time.time() - FOLD_ORPHAN_AGE
+    paths = [mine] if mine else []
+    for path in glob.glob(glob.escape(p) + '.fold.*'):
+        if path != mine and _older_than(path, cutoff):
+            paths.append(path)
     counts = {}
-    try:
-        with open(folding, encoding='utf-8-sig', errors='replace') as f:
-            for line in f:
-                raw = line.rstrip('\n')
-                if raw.strip():
-                    name = _hit_name(raw)
-                    counts[name] = counts.get(name, 0) + 1
-    except OSError:
+    done = []
+    for path in paths:
+        part = {}
         try:
-            os.replace(folding, p)
+            with open(path, encoding='utf-8-sig', errors='replace') as f:
+                for line in f:
+                    raw = line.rstrip('\n')
+                    if raw.strip():
+                        name = _hit_name(raw)
+                        part[name] = part.get(name, 0) + 1
         except OSError:
-            pass
-        return False
+            continue
+        for name, n in part.items():
+            counts[name] = counts.get(name, 0) + n
+        done.append(path)
     for e in mem.get('entities', []):
         name = e.get('name')
         n = counts.get(name) if isinstance(name, str) else None
@@ -427,10 +448,11 @@ def fold_hits(project_path, proj_folder, mem):
             e['hits'] = e.get('hits', 0) + n
             if e.get('type') == 'lesson':
                 e['last_used'] = mem.get('session_counter', 0)
-    try:
-        os.remove(folding)
-    except OSError:
-        pass
+    for path in done:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
     return bool(counts)
 
 

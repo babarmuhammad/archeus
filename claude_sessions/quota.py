@@ -489,16 +489,18 @@ def reset():
     _window_observed.clear()
     _latch = (0.0, {})
     try:
-        os.remove(latch_file())
+        # under the latch lock: a writer holding it may have read the file before this clear
+        # and would write its old latches back over an unlocked remove
+        with _latch_lock():
+            try:
+                os.remove(latch_file())
+            except FileNotFoundError:
+                pass
+            except OSError:
+                _c.write_json_atomic(latch_file(), {})
         return True
-    except FileNotFoundError:
-        return True
-    except OSError:
-        try:
-            _c.write_json_atomic(latch_file(), {})
-            return True
-        except Exception:
-            pass
+    except Exception:
+        pass
     try:
         from . import events
         events.record('quota', 'could not clear the account limit latch on disk',

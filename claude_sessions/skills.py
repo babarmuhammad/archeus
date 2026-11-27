@@ -535,6 +535,10 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                             return False, _outside_msg(os.path.join(base, x), tmp)
                     for fn in sorted(files):
                         full = os.path.join(base, fn)
+                        # the review scan reads only the first cap bytes, so a bigger file is refused, not passed
+                        if os.path.isfile(full) and os.path.getsize(full) > skillscan._MAX_BYTES:
+                            return False, (f'{fn} is larger than {skillscan._MAX_BYTES} bytes, '
+                                           'so nothing was installed')
                         rel = os.path.relpath(full, tmp).replace('\\', '/')
                         sub = os.path.relpath(full, d)
                         for root in roots:
@@ -546,6 +550,8 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                 if not skillscan._contained(os.path.join(agents_src, fn), tmp):
                     return False, _outside_msg(os.path.join(agents_src, fn), tmp)
                 # the size cap is checked before the read: the review scan refuses anything larger
+                if not os.path.isfile(os.path.join(agents_src, fn)):
+                    return False, f'agent {fn} is not a regular file, so nothing was installed'
                 if os.path.getsize(os.path.join(agents_src, fn)) > skillscan._MAX_BYTES:
                     return False, (f'agent {fn} is larger than {skillscan._MAX_BYTES} bytes, '
                                    'so nothing was installed')

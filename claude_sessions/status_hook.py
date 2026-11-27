@@ -9,6 +9,7 @@ Installed by archeus (hooks.install_status_hook), opt-in from the hooks menu.
 """
 
 import contextlib
+import glob
 import json
 import os
 import re
@@ -56,8 +57,10 @@ def handle(data):
     d = os.path.join(_cfgdir(data), DIRNAME)
     path = os.path.join(d, f'{sid}.json')
     if ended:
-        with contextlib.suppress(OSError):
-            os.remove(path)
+        # a killed hook leaves its `<sid>.<pid>.tmp` behind, so the end sweeps those too
+        for stale in [path, *glob.glob(os.path.join(glob.escape(d), sid + '.*.tmp'))]:
+            with contextlib.suppress(OSError):
+                os.remove(stale)
         return
     os.makedirs(d, exist_ok=True)
     tmp = os.path.join(d, f'{sid}.{os.getpid()}.tmp')
@@ -80,6 +83,11 @@ def read_all(cfgdir):
         return out
     now = time.time()
     for n in names:
+        if n.endswith('.tmp'):
+            with contextlib.suppress(OSError):
+                if now - os.path.getmtime(os.path.join(d, n)) > TTL:
+                    os.remove(os.path.join(d, n))
+            continue
         if not n.endswith('.json'):
             continue
         try:

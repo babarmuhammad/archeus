@@ -120,9 +120,11 @@ _MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read onl
 def _parse(path):
     try:
         with open(path, encoding='utf-8-sig', errors='replace') as fh:
-            text = fh.read(_MAX_STYLE_CHARS)      # the project controls this file; no whole-file read
+            text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
     except OSError:
         return None
+    truncated = len(text) > _MAX_STYLE_CHARS
+    text = text[:_MAX_STYLE_CHARS]
     m = _FM.match(text)
     meta, body = {}, text
     if m:
@@ -136,7 +138,8 @@ def _parse(path):
             'description': meta.get('description', ''),
             'file': path,
             'body': body.strip(),
-            'lines': body.count('\n') + 1}
+            'lines': body.count('\n') + 1,
+            'truncated': truncated}
 
 
 def _custom(project_path=None, cfgdir=None):
@@ -317,7 +320,11 @@ def save(name, description, body, project_path=None, cfgdir=None):
         return False, f'{name} is a built-in style: pick another name'
     scope_dir = _dirs(project_path, cfgdir)[-1 if project_path else 0][1]
     path = os.path.join(scope_dir, f'{slug}.md')
-    text = (f'---\nname: {_one_line(name)}\ndescription: {_one_line(description)}\n---\n\n'
+    existing = _parse(path) if os.path.isfile(path) else None
+    if existing and existing['truncated']:
+        # the body shown for this file was cut at the read cap; writing it back would drop the tail
+        return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS} bytes: edit it by hand'
+    text =(f'---\nname: {_one_line(name)}\ndescription: {_one_line(description)}\n---\n\n'
             f'{body.strip()}\n')
     if not _c.write_atomic(path, text):
         return False, f'Could not write {path}'
