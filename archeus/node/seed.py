@@ -138,8 +138,11 @@ def _copy(src, dst, rel):
         for chunk in _read(src):
             h.update(chunk)
             out.write(chunk)
-        out.flush()
-        os.fsync(out.fileno())
+        try:
+            out.flush()
+            os.fsync(out.fileno())
+        except OSError as err:
+            raise SeedError('the copy cannot be flushed: %s' % rel) from err
     try:
         written = _sha(dst)
     except OSError as err:

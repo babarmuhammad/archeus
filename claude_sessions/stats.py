@@ -617,7 +617,7 @@ def today_tokens(hid=None):
                 continue
             u = _sum_usage(stats)
             total += u['in'] + u['out']
-        except Exception:
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
     return total
 

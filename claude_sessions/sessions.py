@@ -4,6 +4,7 @@ import itertools
 import math
 import time
 import re
+from copy import deepcopy
 
 # waiver: session DISCOVERY walks all_config_dirs (see account_folders_for);
 # these two are the active account, which is what the last-session and
@@ -149,7 +150,7 @@ def _disk_cache_hit(jsonl_path, key):
                 and isinstance(entry.get('stats'), dict) \
                 and entry['stats'].keys() == _EMPTY_STATS.keys() \
                 and _cached_types_ok(entry['stats']):
-            return True, entry['stats']
+            return True, deepcopy(entry['stats'])
     except Exception:
         pass
     return False, None
@@ -157,7 +158,6 @@ def _disk_cache_hit(jsonl_path, key):
 
 def _disk_cache_store(jsonl_path, key, s):
     try:
-        from copy import deepcopy
         from . import stats
         stats._load_disk_cache()[jsonl_path] = {'key': list(key), 'stats': deepcopy(s)}
         stats._cache_dirty = True

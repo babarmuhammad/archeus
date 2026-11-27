@@ -68,11 +68,9 @@ def _get(url, tries=3):
 
 
 def _git(*args):
-    try:
-        r = subprocess.run(('git',) + args, cwd=ROOT, capture_output=True, text=True,
-                           encoding='utf-8', errors='ignore', timeout=60)
-    except subprocess.TimeoutExpired:
-        return ''
+    # a timeout propagates: main then writes nothing rather than zero commits
+    r = subprocess.run(('git',) + args, cwd=ROOT, capture_output=True, text=True,
+                       encoding='utf-8', errors='ignore', timeout=60)
     return r.stdout.strip() if r.returncode == 0 else ''
 
 

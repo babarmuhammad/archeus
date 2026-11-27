@@ -310,6 +310,7 @@ def _load_cache():
         jsonstore.unreadable.add(key)
         return {}
     except Exception:
+        jsonstore.unreadable.add(key)
         return {}
     jsonstore.unreadable.discard(key)
     if not isinstance(c, dict):
