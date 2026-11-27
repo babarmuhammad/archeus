@@ -60,7 +60,9 @@ class WindowsOriginBackend:
         if getattr(binding, 'remote_port', None) != _remote_port(context):
             return False
         key = context.accept_generation
-        state = self._rebound.get(key, (binding, binding, None))
+        with self._guard:
+            known = key in self._rebound
+            state = self._rebound.get(key, (binding, binding, None))
         if state is None or state[0] != binding:
             return False
         result = _attest.binding_valid(state[1], **self.readers.recheck_kwargs())
@@ -69,7 +71,12 @@ class WindowsOriginBackend:
         if self.readers.reattest is not True or result.failures != (_attest.EXPIRED,):
             return False
         with self._guard:
-            state = self._rebound.setdefault(key, state)
+            if key in self._rebound:
+                state = self._rebound[key]
+            elif known:
+                return False        # released while the check ran: no entry back
+            else:
+                self._rebound[key] = state
         return state is not None and self._reattest(key, state)
 
     def _reattest(self, key, state):

@@ -29,6 +29,7 @@ import math
 import os
 import re
 import time
+import uuid
 
 from . import config as _c
 
@@ -146,6 +147,22 @@ def _latch_read():
 _LATCH_LOCK_WAIT = 5.0      # also the age past which a lock file is a dead holder's
 
 
+def _take_stale_latch_lock(lock):
+    # Moved away before the delete: a holder that re-created the lock after our stale
+    # check must not lose it. A fresh file caught by the move is put back.
+    try:
+        if time.time() - os.path.getmtime(lock) <= _LATCH_LOCK_WAIT:
+            return
+        claim = '%s.%s' % (lock, uuid.uuid4().hex)
+        os.replace(lock, claim)
+        if time.time() - os.path.getmtime(claim) > _LATCH_LOCK_WAIT:
+            os.remove(claim)
+        else:
+            os.replace(claim, lock)
+    except OSError:
+        pass
+
+
 @contextlib.contextmanager
 def _latch_lock():
     """Serialise the latch file's read-modify-write across processes. The hook
@@ -164,11 +181,7 @@ def _latch_lock():
         except FileExistsError:
             if time.time() > deadline:
                 break
-            try:
-                if time.time() - os.path.getmtime(lock) > _LATCH_LOCK_WAIT:
-                    os.remove(lock)
-            except OSError:
-                pass
+            _take_stale_latch_lock(lock)
             time.sleep(0.02)
         except OSError:
             break           # no lock file possible (no directory yet): write as before

@@ -5,6 +5,7 @@ the test command's own exit code (via pipefail) is what Claude sees.
 """
 
 import io
+import locale
 import re
 import sys
 from collections import deque
@@ -21,6 +22,15 @@ _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])
 # inside a failure section only a per-test result line is noise; a traceback line
 # that happens to say "ok" or "pass" is part of the failure
 _RESULT = re.compile(r'^\s*(PASSED|SKIPPED|xfail)\b|\s(PASSED|SKIPPED|xfail)\s*$', re.I)
+
+
+def _decode_line(raw):
+    # a runner that does not write UTF-8 (cp1252, cp936) hands over a line that is not
+    # valid UTF-8: that whole line is decoded in the console codepage instead
+    try:
+        return raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return raw.decode(locale.getpreferredencoding(False), 'replace')
 
 
 class _Joined(io.RawIOBase):
@@ -52,8 +62,14 @@ def main():
     # read(2) blocks until two bytes or EOF; peek(2) returns whatever one pipe read gave,
     # so a slow pipe that hands over a UTF-16 BOM one byte at a time was decoded as UTF-8
     head = buf.read(2)
-    enc = 'utf-16' if head in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-    text = io.TextIOWrapper(io.BufferedReader(_Joined(head, buf)), encoding=enc, errors='replace')
+    raw = io.BufferedReader(_Joined(head, buf))
+    if head in (b'\xff\xfe', b'\xfe\xff'):
+        text = io.TextIOWrapper(raw, encoding='utf-16', errors='replace')
+    else:
+        # latin-1 maps every byte to one character, so the lines keep their bytes and
+        # newlines; each line is then decoded on its own
+        text = (_decode_line(ln.encode('latin-1'))
+                for ln in io.TextIOWrapper(raw, encoding='latin-1'))
     kept, in_fail_section, total = [], False, 0
     tail = deque(maxlen=TAIL_KEEP)
     for ln in text:                                  # streamed: a whole run is never held at once

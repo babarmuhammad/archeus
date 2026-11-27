@@ -40,5 +40,7 @@ def classify(changed, seeded):
         log.warning('origin: %d changed line(s) with a blank or unknown status left out of '
                     'the counts, still checked for automation paths', skipped)
     origin['repo'] = seeded - origin['agent_modified'] - origin['agent_deleted']
-    touched = [redact(line[2:]) for line in changed if automation(line[2:])][:MAX_PATHS]
+    paths = [p for line in changed
+             for p in (line[2:].split(' -> ') if line[:1] in ('R', 'C') else [line[2:]])]
+    touched = [redact(p) for p in paths if automation(p)][:MAX_PATHS]
     return {'origin': origin, 'automation_touched': touched}

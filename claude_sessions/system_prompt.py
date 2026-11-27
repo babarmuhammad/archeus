@@ -61,7 +61,8 @@ def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
     existing = ''
     if os.path.exists(sp_path):
         try:
-            existing = open(sp_path, encoding='utf-8-sig', errors='ignore').read().strip()
+            with open(sp_path, encoding='utf-8-sig', errors='ignore') as f:
+                existing = f.read().strip()
         except Exception:
             pass
 

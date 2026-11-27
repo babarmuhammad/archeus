@@ -73,12 +73,15 @@ def main(argv=None):
         return 0
     try:
         from archeus.core.redact import redact
-        from claude_sessions import store
+        from claude_sessions import store, proc
         d = store.workdir(cwd)
         p = os.path.join(d, 'bash-log.txt')
-        with open(p, 'a', encoding='utf-8') as f:
-            f.write(redact(cmd.translate(_CTRL)) + '\n')
-        _rotate(p)
+        # a lock timeout raises into the except below: an unlocked append could be
+        # lost to a rotation that is already running
+        with proc.file_lock(p + '.lock', wait=1.0):
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(redact(cmd.translate(_CTRL)) + '\n')
+            _rotate(p)
     except Exception:
         pass
     return 0
