@@ -91,7 +91,8 @@ def test_fyq382_1_terminate_tree_uses_the_retained_group_after_the_leader_is_rea
     monkeypatch.setattr(os, 'getpgid', getpgid, raising=False)
     monkeypatch.setattr(os, 'killpg', lambda pgid, sig: killed.append((pgid, sig)), raising=False)
     proc.terminate_tree(_ExitedLeader(threading.Event()), 4242)
-    assert killed == [(4242, 15)]
+    assert killed[0] == (4242, 15)
+    assert killed[-1] == (4242, 9)
 
 
 # ── 2: an unreadable stale claim grants one spawn, not one per caller ──
