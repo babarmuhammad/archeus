@@ -933,18 +933,24 @@ class ExecutionManager:
         for aid in accounts:
             with self.db.read() as r:
                 a = rows.get(r, entities.Account, aid).entity
-                (pol,) = rows.where(r, entities.ResourcePolicy, account_id=aid)
+                pols = rows.where(r, entities.ResourcePolicy, account_id=aid)
+            if not pols:
+                self._stop_account(aid, 'policy_missing', 'no resource policy to check the usage by')
+                did += 1
+                continue
             got = self.usage.read({'id': a.id, 'harness_id': a.harness_id,
                                    'home_ref': a.home_ref})
-            if not got:
+            # NaN compares false, so a NaN window would hide a breached one; inf is a breach
+            windows = [v for v in ((got or {}).get('windows') or {}).values() if not math.isnan(v)]
+            if not windows:
+                self._stop_account(aid, 'usage_unreadable', 'no readable usage window')
+                did += 1
                 continue
             self._do(resources.observe, readings={aid: got})
-            # NaN compares false, so a NaN window would hide a breached one; inf is a breach
-            windows = [v for v in (got.get('windows') or {}).values() if not math.isnan(v)]
-            worst = max(windows) if windows else None
-            if worst is not None and worst >= pol.entity.allocation_pct:
+            worst, allocation = max(windows), pols[0].entity.allocation_pct
+            if worst >= allocation:
                 self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
-                                   % (worst, pol.entity.allocation_pct))
+                                   % (worst, allocation))
                 did += 1
         return did
 
