@@ -115,7 +115,7 @@ def test_linux_uses_notify_send_when_present(monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', False)
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setattr(shutil, 'which', lambda n: '/usr/bin/notify-send')
-    assert notify.command('a', 'b')[0] == 'notify-send'
+    assert notify.command('a', 'b')[0] == '/usr/bin/notify-send'
     monkeypatch.setattr(shutil, 'which', lambda n: None)
     assert notify.command('a', 'b') is None       # no notifier: silence, not a crash
 

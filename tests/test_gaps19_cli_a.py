@@ -51,7 +51,7 @@ def _argv(monkeypatch, *args):
     (['--gui'], 'run'),
     (['--tui'], 'run'),
     ([], 'run'),
-    (['workspace', '--help'], 'run'),
+    (['workspace', '--help'], 'help'),
     (['--help'], 'help'),
     (['-V'], 'version'),
 ])
@@ -84,10 +84,10 @@ def test_v1_verb_keeps_verb_in_argv(monkeypatch, targets):
     assert targets == [('v1', ['status', '--json'])]
 
 
-def test_help_flag_only_as_first_argument(monkeypatch, targets):
+def test_workspace_help_prints_help(monkeypatch, targets):
     _argv(monkeypatch, 'workspace', '--help')
     cli_mod.run()
-    assert targets == [('run', None)]
+    assert targets == [('help', None)]
 
 
 @pytest.mark.parametrize('args', [['core'], ['status', '--json'], ['--gui'], ['statusline', 'x'], ['-V']])

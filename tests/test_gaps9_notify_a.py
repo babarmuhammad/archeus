@@ -106,7 +106,7 @@ def test_notify_send_gets_title_and_message_as_their_own_arguments(monkeypatch):
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setattr(shutil, 'which', lambda n: '/usr/bin/notify-send')
     assert notify.command('a; rm -rf x', '$(id)') == [
-        'notify-send', '-a', notify.APP_NAME, '--', 'a; rm -rf x', '$(id)']
+        '/usr/bin/notify-send', '-a', notify.APP_NAME, '--', 'a; rm -rf x', '$(id)']
 
 
 def test_a_spawn_is_detached_with_its_output_sent_to_devnull(toast):

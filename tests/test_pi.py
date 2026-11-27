@@ -671,6 +671,8 @@ def test_project_setup_reports_a_count_not_a_crash(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     from claude_sessions import gui_api, memory, claude_md
     monkeypatch.setattr(claude_md, 'scaffold_claude_md', lambda p, f: True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path), 'enc', None)])
     monkeypatch.setattr(memory, 'refresh_memory',
                         lambda p, f, n: {'entities': [{'name': 'a'}, {'name': 'b'}]})
     ran = {}

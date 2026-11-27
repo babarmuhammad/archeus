@@ -82,8 +82,8 @@ def test_unknown_flags_still_fall_through_to_the_ui_with_argv_intact(monkeypatch
     assert calls == [('run', [flag, 'x'])]
 
 
-@pytest.mark.parametrize('args', [['recall', '--help'], ['workspace', '--help'],
-                                  ['review', '-h'], ['sync-accounts', '--yes']])
+@pytest.mark.parametrize('args', [['recall', '--help'], ['review', '-h'],
+                                  ['sync-accounts', '--yes']])
 def test_option_shaped_second_word_never_triggers_help_or_version(monkeypatch, seen, args):
     calls, _ = seen
     assert invoke(monkeypatch, *args) == ('return', None)
