@@ -71,9 +71,10 @@ def test_a_stderr_that_never_closes_names_stderr_in_the_reason(drift, monkeypatc
     release = threading.Event()
     init = b'{"type":"system","subtype":"init","tools":[]}\n'
     stdout, stderr = Pipe([init]), Pipe(release=release)
-    fake = SimpleNamespace(stdin=io.BytesIO(), stdout=stdout, stderr=stderr)
+    fake = SimpleNamespace(pid=4321, stdin=io.BytesIO(), stdout=stdout, stderr=stderr)
     monkeypatch.setattr(drift.subprocess, 'Popen', lambda *a, **kw: fake)
     monkeypatch.setattr(drift.proc, 'kill_tree', lambda p: None)
+    monkeypatch.setattr(drift.proc, 'terminate_tree', lambda p, group=None: None)
     refusals = []
     try:
         assert drift._init('claude', 'home', [], 1, refusals) is None

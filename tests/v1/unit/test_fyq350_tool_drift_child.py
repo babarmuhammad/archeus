@@ -39,7 +39,8 @@ class _Lines(list):
 class FakePopen:
     last = None
 
-    def __init__(self, args, stdin=None, stdout=None, stderr=None, cwd=None, env=None):
+    def __init__(self, args, stdin=None, stdout=None, stderr=None, cwd=None, env=None,
+                 start_new_session=False):
         self.stdin = _Stdin()
         self.stdout = _Lines()
         self.stderr = _SlowStderr()
