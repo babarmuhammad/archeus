@@ -30,6 +30,9 @@ export const running = <T extends Live>(live: T[]): T[] => live.filter((x) => x.
 /** The strip's "running": missions, Archeus's unit, with an attempt running now. */
 export const runningMissions = (live: (Live & { mission_id: string | null })[]): number => new Set(running(live).map((x) => x.mission_id).filter((m): m is string => !!m)).size;
 
+/** The strip's count when an attempt runs with no mission: the attempts themselves, so it never reads 0 beside an active halo. */
+export const runningUnits = (live: (Live & { mission_id: string | null })[]): number => runningMissions(live) || running(live).length;
+
 /** The ids the live map lights: attempts only. An own call is never a map node (G8). */
 export const attemptIds = <T extends Live & { id: string }>(live: T[] | undefined): string[] => (live ?? []).filter((x) => x.kind !== 'own_call').map((x) => x.id);
 

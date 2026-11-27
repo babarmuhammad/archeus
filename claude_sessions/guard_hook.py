@@ -25,6 +25,15 @@ except (AttributeError, ValueError, OSError):
     pass
 
 
+def _flat(value):
+    # str(list) puts ", " between items, so a multi-token pattern never matched it
+    if isinstance(value, dict):
+        return ' '.join(_flat(v) for v in value.values())
+    if isinstance(value, list):
+        return ' '.join(_flat(v) for v in value)
+    return '' if value is None else str(value)
+
+
 def main():
     if len(sys.argv) < 3:
         return 0
@@ -37,14 +46,12 @@ def main():
         data = json.loads(raw.decode('utf-8-sig'))
     except Exception:
         return 0
-    if not isinstance(data, dict):
-        return 0
-    given = data.get('tool_input') or {}
     # an input that is not an object has no field to read: scan it whole, never wave it through
-    val = str(given.get(field, '')) if isinstance(given, dict) else str(given)
+    given = data if not isinstance(data, dict) else data.get('tool_input', {})
+    val = _flat(given.get(field, '')) if isinstance(given, dict) else _flat(given)
     try:
         hit = re.search(pattern, val)
-    except re.error:
+    except Exception:
         # a broken block rule must not silently allow what it was written to stop;
         # the explanation is best effort, its failure must not undo the block
         try:

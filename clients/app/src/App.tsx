@@ -26,7 +26,7 @@ import { ActionButton, Fresh, useMe } from './components/ui.tsx';
 import { NOW_READS, clearSnapshot, keep, loadSnapshot, mayKeep, type Kept } from './data/snapshot.ts';
 import { Arrival, needsYou, tabTitle } from './state/arrival.ts';
 import { Notifier, browserStorage, mayNotify, notifyWanted } from './state/notify.ts';
-import { MARK, Orbit, favicon, presence, runningMissions, type Presence } from './state/orbit.ts';
+import { MARK, Orbit, favicon, presence, runningUnits, type Presence } from './state/orbit.ts';
 import { timeline } from './state/timeline.ts';
 import { TOAST_TTL_MS, Toasts, type Ended } from './state/toast.ts';
 import { INSPECTOR_MAX, INSPECTOR_MIN, clampWidth, keyWidth, loadWidth, saveWidth } from './state/inspector.ts';
@@ -581,7 +581,7 @@ const STRIP_SAYS_EVERY_MS = 30_000;
  * 30 s and only when they change. */
 function OperationsStrip({ status, count }: { status: Snapshot<Status>; count: number | undefined }) {
   const devices = useRead<DeviceList>(paths.listDevices());
-  const running = status.data ? runningMissions(status.data.live) : undefined;
+  const running = status.data ? runningUnits(status.data.live) : undefined;
   const clients = devices.data?.devices.filter((d) => d.presence.state === 'connected').length;
   const facts = [
     running === undefined ? null : `${running} running`,

@@ -59,6 +59,16 @@ def make_repo(path, head='ref: refs/heads/main\n'):
     return path
 
 
+def link_back(store, tree_git, worktree=None):
+    """The store git writes for a linked tree: a worktree's store names the tree's
+    `.git` in `gitdir`, a submodule's store names the tree in `core.worktree`."""
+    store.mkdir(parents=True, exist_ok=True)
+    if worktree is None:
+        (store / 'gitdir').write_text(str(tree_git) + '\n', encoding='utf-8')
+    else:
+        (store / 'config').write_text(f'[core]\n\tworktree = {worktree}\n', encoding='utf-8')
+
+
 # ── repos: classification and paths ──────────────────────────
 
 def test_classify_repo_worktree_submodule_and_non_repos(tmp_path):
@@ -66,10 +76,12 @@ def test_classify_repo_worktree_submodule_and_non_repos(tmp_path):
     wt = tmp_path / 'wt'
     wt.mkdir()
     (wt / '.git').write_text(f'gitdir: {main / ".git" / "worktrees" / "wt"}\n', encoding='utf-8')
+    link_back(main / '.git' / 'worktrees' / 'wt', wt / '.git')
     parent = tmp_path / 'parent'
     sub = parent / 'vendor' / 'sub'
     sub.mkdir(parents=True)
     (sub / '.git').write_text('gitdir: ../../.git/modules/sub\n', encoding='utf-8')
+    link_back(parent / '.git' / 'modules' / 'sub', sub, '../../../vendor/sub')
     garbage = tmp_path / 'garbage'
     garbage.mkdir()
     (garbage / '.git').write_text('not a gitfile\n', encoding='utf-8')
@@ -85,10 +97,10 @@ def test_classify_repo_worktree_submodule_and_non_repos(tmp_path):
 
 def test_gitfile_with_crlf_is_read(tmp_path):
     real = tmp_path / 'real'
-    (real / '.git' / 'modules' / 'x').mkdir(parents=True)
     link = tmp_path / 'link'
     link.mkdir()
     (link / '.git').write_bytes(b'gitdir: ../real/.git/modules/x\r\n')
+    link_back(real / '.git' / 'modules' / 'x', link, '../../../../link')
 
     assert repos.classify(str(link)) == 'submodule'
 
@@ -114,9 +126,11 @@ def test_find_git_repos_keeps_submodules_and_drops_worktrees_and_skipped_dirs(tm
     sub = root / 'a' / 'vendor' / 'sub'
     sub.mkdir(parents=True)
     (sub / '.git').write_text('gitdir: ../../.git/modules/sub\n', encoding='utf-8')
+    link_back(a / '.git' / 'modules' / 'sub', sub, '../../../vendor/sub')
     wt = root / 'wt'
     wt.mkdir()
     (wt / '.git').write_text(f'gitdir: {a / ".git" / "worktrees" / "wt"}\n', encoding='utf-8')
+    link_back(a / '.git' / 'worktrees' / 'wt', wt / '.git')
     make_repo(root / 'node_modules' / 'x')
     make_repo(root / '.hidden' / 'y')
     deep = make_repo(root / 'd1' / 'd2' / 'd3' / 'd4')

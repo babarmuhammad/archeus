@@ -62,14 +62,16 @@ export class RowPulses {
     const x = pulseSubject(f);
     if (!x || !this.shown.size) return;
     const seq = Number(f.id);
-    if (seq <= this.heard) return; // a repeat is not read again
-    this.heard = seq;
+    if (!Number.isFinite(seq) || seq <= this.heard) return; // a repeat is not read again
     if (this.quiet()) {
+      this.heard = seq;
       this.timeline.start('row-pulse', '', seq, this.host.now(), true);
       return;
     }
     const e = await this.read(x);
-    if (!e || !this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
+    if (!e) return; // not answered in time: not heard, so a repeat of this frame is read again
+    this.heard = seq;
+    if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();
     if (now - (this.last.get(e.mission_id) ?? -Infinity) < ROW_PULSE_EVERY_MS) return;
     if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, seq, now, this.quiet())) return;
@@ -86,7 +88,8 @@ export class RowPulses {
   private async read(x: string) {
     let t: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<null>((r) => {
-      t = setTimeout(() => r(null), this.host.readMs ?? READ_MS);
+      const ms = this.host.readMs;
+      t = setTimeout(() => r(null), ms !== undefined && Number.isFinite(ms) && ms > 0 ? ms : READ_MS);
     });
     try {
       return await Promise.race([this.host.read(x).catch(() => null), late]);

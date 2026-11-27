@@ -29,9 +29,8 @@ class _Idle(BaseHTTPRequestHandler):
 
 # ── row 2: proxy server threads and handler timeout ──
 
-def test_proxy_server_threads_are_daemons_that_do_not_block_close():
+def test_proxy_server_threads_are_daemons():
     assert proxy_base.Server.daemon_threads is True
-    assert proxy_base.Server.block_on_close is False
 
 
 def test_proxy_handlers_get_a_read_timeout_so_an_idle_connection_cannot_pin_a_thread():

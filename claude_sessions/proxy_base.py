@@ -45,8 +45,6 @@ class Server(ThreadingHTTPServer):
     """
 
     label = 'proxy'
-    daemon_threads = True       # an idle keep-alive handler must not hold the process open
-    block_on_close = False      # server_close() must not join those handler threads
 
     def handle_error(self, request, client_address):
         _c.log_request_error(self.label, client_address)
@@ -57,10 +55,18 @@ HANDLER_TIMEOUT = 30    # seconds an idle keep-alive connection may hold its han
 
 def make_server(port, handler, label):
     """Bind 127.0.0.1:<port> (0 = ephemeral, used by tests)."""
-    handler = type(handler.__name__, (handler,), {'timeout': HANDLER_TIMEOUT})
+    if getattr(handler, 'timeout', None) is None:
+        handler = type(handler.__name__, (handler,), {'timeout': HANDLER_TIMEOUT})
     srv = Server(('127.0.0.1', port), handler)
     srv.label = label
     return srv
+
+
+def _older_than(path, seconds):
+    try:
+        return time.time() - os.path.getmtime(path) >= seconds
+    except OSError:
+        return False
 
 
 def _started_at(data):
@@ -142,6 +148,8 @@ class Daemon:
                 fresh = data and time.time() - _started_at(data) < READY_TIMEOUT
                 if fresh or (data and pid_alive(data.get('pid')) is True and not _pid_reused(data)):
                     return False        # someone else is on it; go wait
+                if data is None and _older_than(p, READY_TIMEOUT):
+                    return True         # unreadable for longer than any claim takes to write: not a live claim
                 if self.read_lock() == data:     # a claim written since our read is not ours
                     self.clear_lock()            # stale claim from a dead run — retry once
                 continue
@@ -421,7 +429,14 @@ def read_body(handler, label):
             'type': 'request_too_large',
             'message': 'archeus %s: request body over %d bytes' % (label, MAX_BODY)}})
         return None
-    body = handler.rfile.read(n) if n else b''
+    try:
+        body = handler.rfile.read(n) if n else b''
+    except TimeoutError:
+        handler.close_connection = True
+        write_json(handler, 408, {'type': 'error', 'error': {
+            'type': 'request_timeout',
+            'message': 'archeus %s: request body not received in time' % label}})
+        return None
     if len(body) != n:
         handler.close_connection = True
         write_json(handler, 400, {'type': 'error', 'error': {
