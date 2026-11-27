@@ -46,6 +46,7 @@ def _no_real_process(monkeypatch):
 def _spec(tmp_path, isolation=None, **kw):
     home = tmp_path / 'account-home'
     home.mkdir(exist_ok=True)
+    kw.setdefault('hook_settings', ('hook-cmd',))     # a hook-enforced spawn carries its gate
     return base.ExecutionSpec(execution_id=ids.new_id('execution'), prompt='go',
                               workdir=str(tmp_path), isolation=isolation,
                               account=base.AccountRef('claude-code:test', str(home)), **kw)

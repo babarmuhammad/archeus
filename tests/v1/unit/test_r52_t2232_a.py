@@ -54,7 +54,7 @@ def test_a_timed_out_mutant_run_is_not_reported_as_killed(tmp_path, monkeypatch,
             return subprocess.CompletedProcess(cmd, 0, '', '')
         raise subprocess.TimeoutExpired(cmd, 1)
 
-    monkeypatch.setattr(subprocess, 'run', fake_run)
+    monkeypatch.setattr(mutate_p11, 'run_guard', fake_run)
     mutate_p18.run([MID])
     out = capsys.readouterr().out
     assert re.search(r'^%s\s+killed' % MID, out, re.M) is None, out
