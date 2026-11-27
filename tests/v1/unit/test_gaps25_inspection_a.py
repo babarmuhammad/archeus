@@ -7,7 +7,7 @@ Probes, highest risk first (file:line are in archeus/core/world/inspection.py):
  4. test_a_url_requirement_is_not_a_dependency_named_after_its_scheme   :132, :145-152  strict xfail ("https" and "git" become dependencies)
  5. test_a_project_header_with_a_comment_still_holds_the_dependencies   :159  strict xfail (TOML allows a comment after a table header)
  6. test_a_cargo_dependency_written_as_its_own_table_is_a_dependency    :189-195  strict xfail (the [dependencies.NAME] form is dropped)
- 7. test_a_bom_package_json_is_a_note_and_the_other_manifests_count     :184-185, :200-201  pass (non-crash, note, survivors)
+ 7. test_a_bom_package_json_counts_as_a_manifest_and_the_other_manifests_count :184-185, :200-201  pass (BOM package.json parses, survivors kept)
  8. test_a_binary_manifest_is_read_with_replacement_and_keeps_its_text  :56, :180-182  pass (binary read whole, no crash)
  9. test_inspect_counts_only_this_repositorys_files_and_edges          :247-263, :268, :278  pass (nested files, edges, upper-case extension, truncation)
 10. test_crlf_manifests_parse_like_lf_ones                             :145, :159-168, :181  pass (Windows line endings)
@@ -101,13 +101,14 @@ def test_a_cargo_dependency_written_as_its_own_table_is_a_dependency(tmp_path):
     assert _deps(tmp_path) == [{'name': 'serde', 'spec': '1.0', 'manifest': 'Cargo.toml'}]
 
 
-def test_a_bom_package_json_is_a_note_and_the_other_manifests_count(tmp_path):
+def test_a_bom_package_json_counts_as_a_manifest_and_the_other_manifests_count(tmp_path):
     _bytes(tmp_path, 'package.json', b'\xef\xbb\xbf{"dependencies": {"react": "18.3.1"}}')
     _bytes(tmp_path, 'requirements.txt', b'click>=8\n')
     notes = []
     deps = inspection._dependencies(str(tmp_path), notes)
-    assert deps == [{'name': 'click', 'spec': '>=8', 'manifest': 'requirements.txt'}]
-    assert any(n.startswith('package.json could not be read') for n in notes)
+    assert deps == [{'name': 'react', 'spec': '18.3.1', 'manifest': 'package.json'},
+                    {'name': 'click', 'spec': '>=8', 'manifest': 'requirements.txt'}]
+    assert notes == []
 
 
 def test_a_binary_manifest_is_read_with_replacement_and_keeps_its_text(tmp_path):

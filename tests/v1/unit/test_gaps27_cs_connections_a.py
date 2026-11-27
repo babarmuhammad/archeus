@@ -37,6 +37,7 @@ subprocess, no network.
 import json
 import os
 import webbrowser
+from pathlib import Path
 
 import pytest
 
@@ -180,7 +181,7 @@ def test_open_graph_falls_back_to_webbrowser_when_startfile_is_missing(proj, mon
     monkeypatch.delattr(os, 'startfile', raising=False)
     monkeypatch.setattr(webbrowser, 'open', lambda url: opened.append(url) or True)
     assert connections.open_graph(path) == (True, '')
-    assert opened == ['file://' + os.path.abspath(path)]
+    assert opened == [Path(path).absolute().as_uri()]
 
 
 def test_open_graph_returns_the_error_text_when_the_opener_raises(proj, monkeypatch):
