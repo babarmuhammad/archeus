@@ -1,6 +1,6 @@
 """Claude Code hook — recent-work memory. Two events, one script:
 
-  - Stop / SessionEnd : capture the just-finished session (heuristic, token-free)
+  - SessionEnd        : capture the just-finished session (heuristic, token-free)
                         into <cwd>/.archeus/memory/worklog.json.
   - SessionStart      : inject a compact 'Recent work' digest as additionalContext
                         so the new session knows what the last few did.
@@ -84,7 +84,7 @@ def main():
     if not _enabled_for(cwd):
         return 0
     event = data.get('hook_event_name', '')
-    if event in ('Stop', 'SessionEnd'):
+    if event == 'SessionEnd':
         return _capture(cwd, data)
     if event == 'SessionStart':
         return _inject(cwd)

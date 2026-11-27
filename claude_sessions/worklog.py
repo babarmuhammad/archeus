@@ -183,6 +183,9 @@ def summarize_transcript(transcript_path, root=''):
                     if fp:
                         edits += 1
                         files.add(clean(_rel(str(fp), root)))
+                        if len(files) > 400:
+                            # keep the 200 smallest: the 20 returned are the 20 smallest overall
+                            files = set(sorted(files)[:200])
                 # what FAILED, in the same pass. An episode that does not say
                 # what went wrong cannot stop the next session walking into it,
                 # which is the one thing this log exists to do.

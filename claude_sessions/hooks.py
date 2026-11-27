@@ -469,7 +469,7 @@ def memory_hook_installed(cfgdir=None):
     return any(True for _ in _ours_pairs(_load(cfgdir), 'UserPromptSubmit', 'recall_hook.py'))
 
 
-# ── recent-work (worklog) hook: SessionStart inject + Stop capture ──
+# ── recent-work (worklog) hook: SessionStart inject + SessionEnd capture ──
 
 def _worklog_hook_command():
     import sys
@@ -487,7 +487,7 @@ _WORKLOG_EVENTS = ('SessionStart', 'SessionEnd')
 @_c.edits_settings
 def install_worklog_hook(cfgdir=None):
     """Idempotently install (or repair) the recent-work hook on SessionStart +
-    Stop in user-scope settings.json. Returns True when present after."""
+    SessionEnd in user-scope settings.json. Returns True when present after."""
     s = _load(cfgdir)
     hooks = s.setdefault('hooks', {})
     if not isinstance(hooks, dict):
@@ -510,14 +510,20 @@ def install_worklog_hook(cfgdir=None):
     return _save(s, cfgdir) if changed else True
 
 
+def _worklog_events(s):
+    """Every event holding our worklog hook, enabled or disabled. A Stop entry an
+    older build left behind is still ours, so the sweep and the installed check
+    cannot stop at the events the installer writes today."""
+    events = {e for k in HOOK_STATE_KEYS if isinstance(s.get(k), dict) for e in s[k]}
+    return sorted(e for e in events if any(True for _ in _ours_pairs(s, e, 'worklog_hook.py')))
+
+
 def uninstall_worklog_hook(cfgdir=None):
-    return _remove_ours(cfgdir, 'worklog_hook.py', _WORKLOG_EVENTS)
+    return _remove_ours(cfgdir, 'worklog_hook.py', _worklog_events(_load(cfgdir)), HOOK_STATE_KEYS)
 
 
 def worklog_hook_installed(cfgdir=None):
-    s = _load(cfgdir)
-    return any(True for event in _WORKLOG_EVENTS
-               for _ in _ours_pairs(s, event, 'worklog_hook.py'))
+    return bool(_worklog_events(_load(cfgdir)))
 
 
 # ── session status: working / needs input / idle ─────────────
