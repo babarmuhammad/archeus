@@ -84,7 +84,7 @@ def _parse(ts):
 
 
 def _plus(now, delta):
-    return _iso(_parse(now) + delta)
+    return _iso((_parse(now) + delta).astimezone(timezone.utc))
 
 
 def _expiry(ts):

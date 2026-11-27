@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from ...infra.db import rows
 from ...infra.eventlog import outbox
 from ..automation import matcher
-from ..domain import entities, events as ev, ids
+from ..domain import entities, events as ev, ids, instants
 from ..domain.events import new_event
 from ..domain.values import Ref
 from . import authorization, commands, lifecycle
@@ -216,8 +216,10 @@ def react(tx, *, actor, seq):
 
 def due(conn, now):
     """The ENABLED schedule automations whose time has come (P21 D9)."""
+    now_at = instants.instant(now)
     return [a for a in enabled(conn) if a.trigger.get('kind') == 'schedule'
-            and a.next_run_at and a.next_run_at <= now]
+            and a.next_run_at and (at := instants.instant(a.next_run_at)) is not None
+            and at <= now_at]
 
 
 def fire_due(tx, *, actor, automation_id):

@@ -15,7 +15,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from . import ids
+from . import ids, instants
 from .values import PRINCIPAL_SCOPES, Ref
 
 TYPES = (
@@ -211,6 +211,8 @@ class Event:
         problems = []
         if not ids.is_ulid(self.id):
             problems.append('id is not a ULID')
+        if instants.instant(self.at) is None:
+            problems.append('at is not an instant')
         if self.subject.kind != row[1]:
             problems.append('%s is about a %s, not a %s' % (self.type, row[1], self.subject.kind))
         if self.subject.kind in ids.PREFIXES and not ids.is_id(self.subject.id, self.subject.kind):

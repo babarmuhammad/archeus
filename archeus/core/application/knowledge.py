@@ -10,11 +10,9 @@ distinct missions. Nothing is deleted: supersession keeps the old item as
 history, retraction keeps the row, and purge keeps a tombstone.
 """
 
-import re
 import unicodedata
-from datetime import datetime
 
-from ..domain import entities, ids
+from ..domain import entities, ids, instants
 from ..domain.events import new_event
 from ..domain.values import Ref
 from . import authorization as A
@@ -288,13 +286,8 @@ def import_meeting(tx, *, actor, name, held_at, notes_sha256, notes_size, import
     `held_at` None is notes that carry no date, imported only when the import
     path opted in (P7 D2): the meeting stays undated and Archeus asks for the
     date in the primary conversation, in this transaction."""
-    if held_at is not None:
-        try:
-            if re.search(r'[T ]24:?00', held_at):    # 3.14 reads 24:00 as next day's midnight
-                raise ValueError(held_at)
-            datetime.fromisoformat(held_at.replace('Z', '+00:00'))
-        except (AttributeError, TypeError, ValueError):
-            raise ValueError('held_at is an ISO date or time: %r' % (held_at,)) from None
+    if held_at is not None and instants.instant(held_at) is None:
+        raise ValueError('held_at is an ISO date or time: %r' % (held_at,))
     workspace = ids.GLOBAL_WORKSPACE
     if project_id is not None:
         workspace = lifecycle.load(tx, entities.Project, project_id).entity.workspace_id
