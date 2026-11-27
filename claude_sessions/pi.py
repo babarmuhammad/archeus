@@ -111,9 +111,9 @@ def projects(home):
     from . import paths as _paths
     best = {}
     for d in _dirs(home):
-        # an empty directory answers '' here, which is the same rejection: pi
-        # leaves one behind for a `--no-session` run, and there is nothing in
-        # it that says which project it stood for
+        # a directory with no transcript, or none that names a cwd, is skipped:
+        # pi leaves such directories behind for a `--no-session` run, and
+        # nothing in them says which project they stood for
         cwd, files = _cwd_of(d), _files(d)
         if not cwd or not files:
             continue

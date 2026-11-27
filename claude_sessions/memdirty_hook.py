@@ -60,8 +60,6 @@ def record(cwd, path):
         return 0
     p = dirty_log_path(cwd)
     try:
-        if any(c in path for c in '\r\n\x00'):    # a line break would fake a second entry
-            return 0
         # Claude Code sends absolute file_paths, so containment is the test, not
         # shape: a path that resolves outside the project (`..`, `/etc`, a sibling
         # sharing the name prefix) is refused, and so is a symlink out of it
@@ -69,11 +67,14 @@ def record(cwd, path):
         target = os.path.normcase(os.path.realpath(os.path.join(cwd, path)))
         if os.path.commonpath([root, target]) != root:
             return 0
+        line = os.path.abspath(os.path.join(cwd, path))
+        if any(c in line for c in '\r\n\x00'):    # a line break in cwd or path would fake a second entry
+            return 0
         os.makedirs(os.path.dirname(p), exist_ok=True)
         if os.path.isfile(p) and os.path.getsize(p) > MAX_LINES * 260:
             return 0                       # the sweep will catch up instead
         with open(p, 'a', encoding='utf-8') as f:
-            f.write(os.path.abspath(os.path.join(cwd, path)) + '\n')
+            f.write(line + '\n')
     except Exception:
         pass
     return 0

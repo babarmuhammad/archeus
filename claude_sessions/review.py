@@ -54,6 +54,9 @@ def get_diff(project_path, staged=False, base=None):
         return _diff(project_path, ['diff', '--staged'])
     from . import proc
     if proc.git(['rev-parse', '--verify', 'HEAD'], project_path) is None:
+        # no HEAD: an unborn repo has no refs at all; anything else is a failed git call
+        if proc.git(['for-each-ref', '--count=1', 'refs/heads'], project_path) != '':
+            return None
         return _diff(project_path, ['diff'])    # no commits yet → all changes
     return _diff(project_path, ['diff', 'HEAD'])
 
