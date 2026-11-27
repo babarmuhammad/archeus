@@ -106,7 +106,9 @@ _RULES = [
     ('med', 'network access',
      re.compile(r'(?i)(?:\b(curl|wget|fetch\(|requests\.(get|post)|urllib|httpx'
                 r'|axios|nc\s+-|Invoke-WebRequest)\b'
-                r'|\.Download(?:File|String)\s*\(|\bcertutil(?:\.exe)?\s+-urlcache\b)'),
+                r'|\.Download(?:File|String)\s*\(|\bcertutil(?:\.exe)?\s+-urlcache\b'
+                r'|\bbitsadmin(?:\.exe)?\s+/(?:transfer|create|addfile)\b|\bStart-BitsTransfer\b'
+                r'|\bmshta(?:\.exe)?\b|\bregsvr32(?:\.exe)?\b)'),
      'reaches the network'),
     ('med', 'encoded blob',
      re.compile(r'(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{160,}={0,2}(?![A-Za-z0-9+/])'),

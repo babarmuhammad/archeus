@@ -393,13 +393,11 @@ def save_dead(results, clear=False):
         try:
             with open(p, encoding='utf-8-sig') as f:
                 cur = json.load(f)
-        except OSError as e:
+        except (OSError, ValueError) as e:      # ValueError covers JSON and UTF-8 decode errors
             from . import events
             events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
                           level='warn', detail=str(e))
             return
-        except Exception:
-            cur = {}
         if not isinstance(cur, dict):
             cur = {}
     for r in results or []:

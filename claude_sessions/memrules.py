@@ -163,7 +163,7 @@ def sync_rules(project_path, proj_folder, mem):
             if name.casefold() in taken:
                 name = name[:-3] + '.' + _digest(repo, module) + '.md'
             taken.add(name.casefold())
-            keep.add(name)
+            keep.add(name.casefold())
             try:
                 summary = (mem.get('summaries') or {}).get(f"{repo}/{module}", '')
                 body = render_rule(repo, module, summary, ents, mem.get('relations') or [])
@@ -184,7 +184,7 @@ def sync_rules(project_path, proj_folder, mem):
         # prune ONLY our own stale files, and only when every write landed
         if not failed:
             for nm in os.listdir(rules_dir):
-                if nm.startswith(RULE_PREFIX) and nm not in keep:
+                if nm.startswith(RULE_PREFIX) and nm.casefold() not in keep:
                     try:
                         os.remove(os.path.join(rules_dir, nm))
                     except OSError:

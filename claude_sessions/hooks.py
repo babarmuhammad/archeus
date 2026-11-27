@@ -447,14 +447,17 @@ def install_memory_hook(cfgdir=None):
     if not isinstance(entries, list):
         return False
     cmd = _memory_hook_command()
-    for _e, h in _ours_pairs(s, 'UserPromptSubmit', 'recall_hook.py'):
-        if h.get('command') != cmd:      # stale python/repo path → repair
+    pairs = list(_ours_pairs(s, 'UserPromptSubmit', 'recall_hook.py'))
+    if not pairs:
+        entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
+        return _save(s, cfgdir)
+    changed = False
+    for _e, h in pairs:
+        if h.get('command') != cmd:      # stale python/repo path → repair every copy
             h['command'] = cmd
             h['timeout'] = 5
-            return _save(s, cfgdir)
-        return True
-    entries.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 5}]})
-    return _save(s, cfgdir)
+            changed = True
+    return _save(s, cfgdir) if changed else True
 
 
 def uninstall_memory_hook(cfgdir=None):
@@ -611,7 +614,9 @@ def install_limit_hook(cfgdir=None):
     if not isinstance(entries, list):
         return False
     cmd = _limit_hook_command()
-    for entry, h in _ours_pairs(s, 'StopFailure', 'limit_hook.py'):
+    pairs = list(_ours_pairs(s, 'StopFailure', 'limit_hook.py'))
+    changed = False
+    for entry, h in pairs:
         # a stale interpreter or checkout path is a repair, not a second entry.
         # The matcher is repaired only when our hook is alone in its entry: a
         # foreign hook sharing the entry keeps the matcher it was written with.
@@ -621,8 +626,9 @@ def install_limit_hook(cfgdir=None):
             h['timeout'] = 20
             if sole:
                 entry['matcher'] = _LIMIT_MATCHER
-            return _save(s, cfgdir)
-        return True
+            changed = True
+    if pairs:
+        return _save(s, cfgdir) if changed else True
     entries.append({'matcher': _LIMIT_MATCHER,
                     # 20s, not the 5 the recall hook takes: in `auto` this spawns
                     # a terminal, and a hook killed half way through that is a
@@ -782,9 +788,9 @@ _SCRIPT_LABELS = {
 #: spelling. What identifies a hook is the script and its arguments, not which
 #: interpreter happens to launch it.
 _PYEXE = re.compile(
-    r'^(?:"(?:[^"]*[\\/])?pythonw?3?(?:\.exe)?"'
-    r'|[a-z]:[\\/][^"]*?[\\/]pythonw?3?\.exe'
-    r'|(?:[^\s"]*[\\/])?pythonw?3?(?:\.exe)?)\s+', re.I)
+    r'^(?:"(?:[^"]*[\\/])?pythonw?3?(?:\.\d+)?(?:\.exe)?"'
+    r'|[a-z]:[\\/][^"]*?[\\/]pythonw?3?(?:\.\d+)?\.exe'
+    r'|(?:[^\s"]*[\\/])?pythonw?3?(?:\.\d+)?(?:\.exe)?)\s+', re.I)
 
 
 def _cmd_keys(entry):

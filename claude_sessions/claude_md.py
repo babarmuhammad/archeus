@@ -1332,7 +1332,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     '',
                     (f"  {C_DIM}{preview}{C_RESET}" if preview else ''),
                     '',
-                    render.hint_keys([('ESC', 'cancel (falls back to standard scaffold)')]),
+                    render.hint_keys([('ESC', 'cancel')]),
                 ])
                 spin_i += 1
                 time.sleep(0.1)
@@ -1350,8 +1350,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                 from .gui_api import _JOBCTX, JobCancelled
                 _j = getattr(_JOBCTX, 'job', None)
                 if _j and _j.get('cancel_event', threading.Event()).is_set():
-                    try: proc.terminate()
-                    except Exception: pass
+                    from . import proc as _proc
+                    _proc.kill_group(proc)
                     cancelled = True
                     done = True
                     break
@@ -1363,10 +1363,11 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     if not ev:
                         break
                     if ev[0] == 'esc':
-                        proc.terminate()
-                        cancelled = True
-                        done = True
-                        break
+                        # no scaffold on ESC: the group dies here and the file is left as it was
+                        from . import proc as _proc
+                        _proc.kill_group(proc)
+                        print("\n\n  Cancelled.")
+                        return
 
         try:
             proc.wait(timeout=10)
