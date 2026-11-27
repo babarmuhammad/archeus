@@ -321,8 +321,9 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
             tmp = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                # written through the fd mkstemp returned: reopening the name would follow a symlink
-                # planted in the window, and a long agent file name would overflow the temp name
+                # the bytes go through the fd mkstemp returned, so no reopen of the name can follow a
+                # symlink; the rename below is by name, so a same-user writer can still swap the temp
+                # in the gap before it (not closed here). A long agent file name would overflow the temp name
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix='.archeus-agent-', suffix='.tmp')
                 with os.fdopen(fd, 'wb') as out, open(u_agents[fn], 'rb') as src:
                     shutil.copyfileobj(src, out)

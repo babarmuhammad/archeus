@@ -56,7 +56,7 @@ def dirty_log_path(cwd):
 
 def record(cwd, path):
     """Append one edited path, relative to the payload cwd. Best-effort, append-only."""
-    if not path:
+    if not path or any(c in path for c in '\r\n\x00'):
         return 0
     p = dirty_log_path(cwd)
     try:
