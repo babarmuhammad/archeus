@@ -57,8 +57,8 @@ def test_a_restart_sweep_never_writes_over_a_running_launch(wire):
     never writing over it."""
     h = wire(**OK)
     h.launch.start(job=h.job)
-    h.journal.journal.append('e9-p1', 'intent', requested_policy_digest='0' * 64,
-                             planned=[], applied=[], observed={})
+    h.journal.inner.append('e9-p1', 'intent', requested_policy_digest='0' * 64,
+                           planned=[], applied=[], observed={})
     results = local.mxc_reconcile(h.journal, lambda pid: None,
                                   lambda execution_id, owner: True)
     assert results == {'e9-p1': ledger_mod.DEAD_UNVERIFIED}    # the live journal is not read
@@ -89,7 +89,7 @@ def test_a_held_claim_is_busy_under_every_spelling_of_one_root(wire, tmp_path):
     spellings = (h.journal,
                  SimpleNamespace(root=os.path.join(root, os.pardir, 'ledger')),
                  SimpleNamespace(root=os.path.join(root, os.curdir)))
-    real = h.journal.journal.append
+    real = h.journal.inner.append
     seen = []
 
     def append(execution_id, op, **facts):
@@ -97,7 +97,7 @@ def test_a_held_claim_is_busy_under_every_spelling_of_one_root(wire, tmp_path):
             seen.append([local.mxc_busy(ledger) for ledger in spellings])
         return real(execution_id, op, **facts)
 
-    h.journal.journal.append = append
+    h.journal.inner.append = append
     h.launch.start(job=h.job)
     assert seen == [[{'e1-p1'}, {'e1-p1'}, {'e1-p1'}]]
     assert h.launch.wait() == 0
@@ -114,8 +114,8 @@ def test_busy_names_exactly_the_running_launches_of_one_ledger(wire, tmp_path):
     live = wire(execution_id='e2', **OK)
     live.launch.start(job=live.job)
     elsewhere = wire(execution_id='e3', **OK)
-    elsewhere.journal.journal.root = str(tmp_path / 'elsewhere')
-    elsewhere.journal.journal.__init__(elsewhere.journal.journal.root)
+    elsewhere.journal.inner.root = str(tmp_path / 'elsewhere')
+    elsewhere.journal.inner.__init__(elsewhere.journal.inner.root)
     elsewhere.launch.start(job=elsewhere.job)
     assert local.mxc_busy(live.journal) == {'e2-p1'}
     live.launch.process.terminate()
@@ -158,7 +158,7 @@ def test_a_pending_earlier_generation_does_not_claim_the_next_one(wire):
     A claim keyed on the execution id would answer 'already being started'."""
     first, second = wire(**OK), wire(process_seq=2, **OK)
     writing, release = threading.Event(), threading.Event()
-    real = first.journal.journal.append
+    real = first.journal.inner.append
 
     def append(execution_id, op, **facts):
         if op == 'intent':
@@ -166,7 +166,7 @@ def test_a_pending_earlier_generation_does_not_claim_the_next_one(wire):
             release.wait(5)
         return real(execution_id, op, **facts)
 
-    first.journal.journal.append = append
+    first.journal.inner.append = append
     outcomes = []
     thread = threading.Thread(target=run, args=(first.launch, first.job, outcomes))
     thread.start()

@@ -158,10 +158,6 @@ def test_cache_with_matching_signature_but_no_counts_is_not_served(proj):
     assert 'counts' in served['meta']
 
 
-@pytest.mark.xfail(strict=True, reason="connections.py:1109 open_graph non-startfile branch builds "
-                   "'file://' + raw path; a '#' in the directory starts a URL fragment and the "
-                   "browser opens the wrong file (POSIX/macOS only). Kept: the passing test "
-                   "tests/v1/unit/test_gaps27_cs_connections_a.py:183 pins the exact raw-path URL")
 def test_open_graph_posix_url_keeps_the_whole_path(tmp_path, monkeypatch):
     monkeypatch.delattr(os, 'startfile', raising=False)
     d = tmp_path / 'p#1'

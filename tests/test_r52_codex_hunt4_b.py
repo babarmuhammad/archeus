@@ -70,10 +70,10 @@ class _FakeProc:
 def test_esc_cancel_kills_the_tree_and_reaps_the_child(runner, monkeypatch):
     fake = _FakeProc()
 
-    def tree_kill(p):
-        p.calls.append('kill_tree')
+    def tree_kill(p, group=None):
+        p.calls.append('terminate_tree')
         p.alive = False
-    monkeypatch.setattr(_proc, 'kill_tree', tree_kill)
+    monkeypatch.setattr(_proc, 'terminate_tree', tree_kill)
     monkeypatch.setattr(memory._tls, 'silent', False, raising=False)
     monkeypatch.setattr(quota, 'preflight', lambda args, env: (env, False))
     monkeypatch.setattr(ui, 'flush_input', lambda: None)
@@ -87,6 +87,6 @@ def test_esc_cancel_kills_the_tree_and_reaps_the_child(runner, monkeypatch):
     out, cancelled = call(*args)
 
     assert (out, cancelled) == (None, True)
-    assert 'kill_tree' in fake.calls, fake.calls
+    assert 'terminate_tree' in fake.calls, fake.calls
     assert 'kill' not in fake.calls, fake.calls
     assert 'wait' in fake.calls, fake.calls

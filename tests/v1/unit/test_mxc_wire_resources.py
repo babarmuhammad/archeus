@@ -137,8 +137,8 @@ def test_an_ended_launch_releases_its_process(wire):
 
 def test_launches_on_other_ledgers_are_not_compared(wire, tmp_path):
     first, second = wire(), wire(execution_id='e2')
-    second.journal.journal.root = str(tmp_path / 'elsewhere')
-    second.journal.journal.__init__(second.journal.journal.root)
+    second.journal.inner.root = str(tmp_path / 'elsewhere')
+    second.journal.inner.__init__(second.journal.inner.root)
     first.launch.start(job=first.job)
     second.launch.start(job=second.job)
     assert second.api.events.count('resume') == 1

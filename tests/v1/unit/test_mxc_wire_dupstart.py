@@ -57,7 +57,7 @@ def test_two_threads_starting_one_id_let_exactly_one_proceed(wire):
 def test_a_start_is_refused_while_another_is_still_writing_its_intent(wire):
     first, second = wire(**OK), wire(**OK)
     writing, release = threading.Event(), threading.Event()
-    real = first.journal.journal.append
+    real = first.journal.inner.append
 
     def append(execution_id, op, **facts):
         if op == 'intent':
@@ -65,7 +65,7 @@ def test_a_start_is_refused_while_another_is_still_writing_its_intent(wire):
             release.wait(5)
         return real(execution_id, op, **facts)
 
-    first.journal.journal.append = append
+    first.journal.inner.append = append
     outcomes = []
     thread = threading.Thread(target=run, args=(first.launch, first.job, outcomes))
     thread.start()
@@ -95,10 +95,10 @@ def test_a_failing_intent_write_leaves_no_journal_and_frees_the_id(wire, monkeyp
 def test_a_start_that_cannot_read_the_ledger_frees_the_id(wire):
     first, second = wire(**OK), wire(**OK)
 
-    def journals():
+    def collides(execution_id):
         raise OSError('ledger unreadable')
 
-    first.journal.journals = journals
+    first.journal.inner._collides = collides
     with pytest.raises(OSError, match='unreadable'):
         first.launch.start(job=first.job)
     second.launch.start(job=second.job)
@@ -108,7 +108,7 @@ def test_a_start_that_cannot_read_the_ledger_frees_the_id(wire):
 @pytest.mark.parametrize('torn', [b'', b'{"length": 9, "sha256": "ab'])
 def test_a_half_written_intent_is_refused_and_reconciled_at_restart(wire, torn):
     h = wire(**OK)
-    with open(h.journal.journal._path('e1-p1'), 'wb') as stream:
+    with open(h.journal.inner._path('e1-p1'), 'wb') as stream:
         stream.write(torn)
     with pytest.raises(staging.StageError, match='ledger journal'):
         h.launch.start(job=h.job)
