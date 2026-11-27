@@ -458,9 +458,10 @@ def _served(e, served):
     wins (the harness changed model mid-run). SERVED and BILLED name the exact
     revision; REQUESTED and ROUTED never claim one."""
     levels = entities.PROVENANCE_LEVELS
-    if not served or not served.get('model') or served.get('level') not in levels:
+    if (not served or not isinstance(served.get('model'), str) or not served['model']
+            or served.get('level') not in levels):
         return {}
-    level, model = served['level'], str(served['model'])[:200]
+    level, model = served['level'], served['model'][:200]
     old = levels.index(e.served_level) if e.served_level else -1
     if levels.index(level) < old or (levels.index(level) == old and model == e.served_model):
         return {}

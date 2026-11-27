@@ -210,14 +210,15 @@ def mxc_busy(ledger):
 
 def mxc_reconcile(ledger, process_reader, resource_reader, *, deadline=None):
     """`Ledger.reconcile` over the journals no launch of this Core is starting or running.
-    No launch can claim an id while the sweep holds the claims lock, so a journal the sweep
-    reads without a claim is one nobody is writing. Without a *deadline* (time.monotonic)
+    The journals are read before the busy check and without the claims lock, which only
+    the busy check takes: a launch claims an id only when no journal exists for it, so a
+    journal read here cannot gain a claim later. Without a *deadline* (time.monotonic)
     the sweep gets the same budget as the cancel read-back, MXC_READBACK_WAIT_S."""
     if deadline is None:
         deadline = time.monotonic() + MXC_READBACK_WAIT_S
-    with _MXC_CLAIMS_LOCK:
-        return ledger.reconcile(process_reader, resource_reader, skip=mxc_busy(ledger),
-                                deadline=deadline)
+    journals = ledger.journals()
+    return ledger.reconcile(process_reader, resource_reader, skip=mxc_busy(ledger),
+                            deadline=deadline, journals=journals)
 
 
 #: the variables of an isolated environment that name the execution's own folders
@@ -1475,7 +1476,7 @@ class LocalNode:
                 return {'exit_code': None, 'duration_ms': 0, 'error': 'could not run: %s' % e,
                         'output': b'', 'output_bytes': 0, 'truncated': False}
             error = None
-            done, capped = threading.Event(), threading.Event()
+            done, capped, unmeasured = threading.Event(), threading.Event(), threading.Event()
 
             def watch():
                 # the file size alone: the output is never read back in full, only bounded
@@ -1483,7 +1484,8 @@ class LocalNode:
                     try:
                         over = os.path.getsize(out_path) > CHECK_OUTPUT_CAP
                     except OSError:
-                        over = True         # output that cannot be measured is not trusted
+                        unmeasured.set()    # not a cap: the timeout still bounds the child
+                        return
                     if over:
                         if child.poll() is None:      # a child that already exited keeps its code
                             capped.set()
@@ -1500,17 +1502,24 @@ class LocalNode:
                     pass            # unkillable: reported as the timeout, not a Core crash
                 error = 'timed out after %ds' % timeout
             except BaseException:
-                if child.poll() is None:      # no watcher, no wait: the child must not outlive us
-                    proc.kill_tree(child)
+                # no watcher, no wait: the child and its grandchildren must not outlive us,
+                # even when the child itself has already exited
+                proc.terminate_tree(child)
                 raise
             finally:
                 done.set()
             if capped.is_set():
                 error = 'output passed %d bytes and the check was stopped' % CHECK_OUTPUT_CAP
-        size = os.path.getsize(out_path)
-        with open(out_path, 'rb') as f:
-            f.seek(max(0, size - keep))
-            tail = f.read()
+            elif unmeasured.is_set() and error is None:
+                error = 'output unmeasurable: its size could not be read'
+        try:
+            size = os.path.getsize(out_path)
+            with open(out_path, 'rb') as f:
+                f.seek(max(0, size - keep))
+                tail = f.read()
+        except OSError:
+            size, tail = 0, b''
+            error = error or 'output unmeasurable: its size could not be read'
         return {'exit_code': None if error else child.returncode,
                 'duration_ms': int((time.monotonic() - t0) * 1000), 'error': error,
                 'output': tail, 'output_bytes': size,

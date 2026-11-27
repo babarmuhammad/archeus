@@ -240,7 +240,15 @@ class Ledger:
                     result[execution_id] = b'invalid\n'
         return result
 
+    def _collides(self, execution_id):
+        # NTFS holds one file for two names that differ only by case, so they are one name
+        return any(
+            name[:-6] != execution_id and name[:-6].casefold() == execution_id.casefold()
+            for name in os.listdir(self.root) if name.endswith('.jsonl'))
+
     def journal(self, execution_id):
+        if self._collides(execution_id):
+            raise ValueError('journal name collides with another by case')
         try:
             with open(self._path(execution_id), 'rb') as stream:
                 return self._anchored(execution_id, stream.read())
@@ -251,10 +259,7 @@ class Ledger:
 
     def append(self, execution_id, op, **facts):
         path = self._path(execution_id)
-        # NTFS holds one file for two names that differ only by case, so they are one name
-        if any(
-                name[:-6] != execution_id and name[:-6].casefold() == execution_id.casefold()
-                for name in os.listdir(self.root) if name.endswith('.jsonl')):
+        if self._collides(execution_id):
             raise ValueError('journal name collides with another by case')
         fresh = not os.path.exists(path)
         if fresh:
@@ -326,8 +331,10 @@ class Ledger:
     def complete(self, execution_id, outcome):
         self.append(execution_id, 'completion', outcome=outcome)
 
-    def reconcile(self, process_reader, resource_reader, *, skip=(), deadline=None):
-        journals = {name: data for name, data in self.journals().items() if name not in skip}
+    def reconcile(self, process_reader, resource_reader, *, skip=(), deadline=None, journals=None):
+        if journals is None:
+            journals = self.journals()
+        journals = {name: data for name, data in journals.items() if name not in skip}
         results = reconcile(journals, process_reader, resource_reader, deadline=deadline)
         for execution_id, state in results.items():
             records, _ = read_records(journals[execution_id], execution_id)

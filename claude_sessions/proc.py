@@ -174,7 +174,7 @@ def git(args, cwd, timeout=15, max_bytes=None):
         r = run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=max_bytes)
     except OSError:
         return None
-    if r.returncode and not r.cut:
+    if r.returncode:
         return None
     return r.stdout.decode('utf-8', 'replace')
 
@@ -200,7 +200,9 @@ def run_capped(args, *, cwd=None, env=None, timeout=30, max_bytes):
     stderr is discarded, not piped, for the same reason. It raises FileNotFoundError
     when the program is not found (a bare name PATH does not hold outside *cwd*
     counts as not found) and what Popen raises otherwise; a timeout kills the child
-    and its return code says so."""
+    and its return code says so. *max_bytes* must be a positive int."""
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise ValueError('max_bytes must be a positive int, not %r' % (max_bytes,))
     resolved = _resolve_program(args, cwd)
     if resolved is None:
         raise FileNotFoundError("%r is not on PATH outside the working directory" % args[0])
@@ -692,13 +694,24 @@ def kill_tree(proc):
     thing the user actually wanted stopped still running."""
     if proc is None or proc.poll() is not None:
         return
-    kill_group(proc)
+    terminate_tree(proc)
+
+
+def terminate_tree(proc):
+    """kill_tree without the has-exited shortcut: a direct child that already exited
+    can still have a grandchild holding its stdout pipe, and that one must die too.
+    TERM first; KILL when the leader is still up after a bounded wait."""
+    kill_group(proc, 15)
+    try:
+        proc.wait(2)
+    except subprocess.TimeoutExpired:
+        kill_group(proc, 9)
 
 
 def kill_group(proc, sig=15):
-    """kill_tree without the has-exited shortcut: a direct child that already exited
-    can still have a grandchild holding its stdout pipe, and that one must die too.
-    sig is the POSIX signal sent to a group leader (15 TERM, 9 KILL)."""
+    """Signal the process group of *proc*. sig is the POSIX signal sent when *proc*
+    leads its own group (15 TERM, 9 KILL). On Windows the tree is killed with taskkill
+    /F, whatever sig, and a child that does not lead its group is killed outright."""
     try:
         if WINDOWS:
             r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
