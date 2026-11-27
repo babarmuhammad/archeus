@@ -37,8 +37,10 @@ and writing into `D:/repos/SV3/.archeus/` would show up in that repo's own
 """
 
 import json
+import math
 import os
 import re
+import threading
 import time
 
 from . import config as _c
@@ -294,6 +296,8 @@ def _usable(part, v):
     list that does not hold only paths."""
     if not isinstance(v, dict) or not isinstance(v.get('at'), (int, float)):
         return False
+    if isinstance(v['at'], float) and not math.isfinite(v['at']):
+        return False
     return part == 'repos' or (isinstance(v.get('list'), list)
                                and all(isinstance(p, str) for p in v['list']))
 
@@ -328,16 +332,31 @@ def _fresh_stamp(at, now, window):
         return False
 
 
+#: the board's workers call state() at once (worktrees.project_board), and each
+#: save is read-merge-write of one file, so the three steps run under one lock
+_CACHE_LOCK = threading.Lock()
+
+
 def _save_cache(c):
     """Temp + os.replace. Claude Code CANCELS an in-flight statusline when a new
-    update arrives, so a plain write would leave a torn file behind."""
+    update arrives, so a plain write would leave a torn file behind.
+
+    Merges into the file as it is now, not into the caller's snapshot: a key
+    another writer added since the caller loaded survives, and per key the
+    newer `at` wins."""
     if os.path.abspath(_cache_file()) in jsonstore.unreadable:
         return
     now = time.time()
-    for part in ('repos', 'roots'):
-        c[part] = {k: v for k, v in (c.get(part) or {}).items()
-                   if _fresh_stamp(v.get('at'), now, 604800)}
-    _c.write_json_atomic(_cache_file(), c, indent=None)
+    with _CACHE_LOCK:
+        current = _load_cache()
+        for part in ('repos', 'roots'):
+            merged = dict(current.get(part) or {})
+            for k, v in (c.get(part) or {}).items():
+                if (v.get('at') or 0) >= (merged.get(k, {}).get('at') or 0):
+                    merged[k] = v
+            c[part] = {k: v for k, v in merged.items()
+                       if _fresh_stamp(v.get('at'), now, 604800)}
+        _c.write_json_atomic(_cache_file(), c, indent=None)
 
 
 def _index_stamp(repo):
