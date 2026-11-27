@@ -428,7 +428,7 @@ def test_a_restart_after_a_cancelled_run_finds_it_already_quarantined_and_refuse
     reclaim(long_agent)                                  # the next Core's first sweep
     assert journal(long_agent)[0][-1] == 'quarantine'
     assert 'estop' in json.dumps(journal(long_agent)[1][-1])        # not overwritten
-    with pytest.raises(base.SpawnFailed, match='generation_unresolved'):
+    with pytest.raises(base.SpawnFailed, match='record_unsettled'):
         long_agent.node.spawn(long_agent.agent,
                               dataclasses.replace(long_agent.spec, process_seq=2),
                               isolated=True, resume_state={'session': 'one'})
