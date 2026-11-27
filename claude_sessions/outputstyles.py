@@ -321,10 +321,12 @@ def save(name, description, body, project_path=None, cfgdir=None):
     scope_dir = _dirs(project_path, cfgdir)[-1 if project_path else 0][1]
     path = os.path.join(scope_dir, f'{slug}.md')
     existing = _parse(path) if os.path.isfile(path) else None
+    if os.path.isfile(path) and existing is None:
+        return False, f'{slug}.md exists but cannot be read: not overwriting it'
     if existing and existing['truncated']:
         # the body shown for this file was cut at the read cap; writing it back would drop the tail
-        return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS} bytes: edit it by hand'
-    text =(f'---\nname: {_one_line(name)}\ndescription: {_one_line(description)}\n---\n\n'
+        return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS // 1024} KiB of text: edit it by hand'
+    text = (f'---\nname: {_one_line(name)}\ndescription: {_one_line(description)}\n---\n\n'
             f'{body.strip()}\n')
     if not _c.write_atomic(path, text):
         return False, f'Could not write {path}'

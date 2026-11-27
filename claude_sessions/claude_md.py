@@ -1199,6 +1199,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     ai_content = ''
     start_t = time.monotonic()
     proc = None
+    killed = False
 
 
     try:
@@ -1225,7 +1226,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
             argv,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding='utf-8', errors='ignore',
-            cwd=project_path, env=env, creationflags=no_window_flags
+            cwd=project_path, env=env, creationflags=no_window_flags,
+            start_new_session=os.name != 'nt'
         )
 
         # Writer thread: feed the prompt and close stdin. Threaded so a prompt
@@ -1257,6 +1259,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
 
         printed_len = 0
         result_content = ''
+        api_error = False
         spin_i = 0
         done = False
 
@@ -1301,7 +1304,9 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     # The `result` event carries the final answer — it wins
                     # outright (streamed assistant text can include tool chatter
                     # or commentary that previously leaked into the file).
-                    if etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:
+                    if etype == 'result' and ev.get('is_error'):
+                        api_error = True
+                    elif etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:
                         result_content = ev['result']
                     elif etype in ('assistant', 'text', 'content_block_delta', 'message'):
                         if len(text) > printed_len:
@@ -1382,13 +1387,18 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         return
     finally:
         if proc is not None and proc.poll() is None:
+            killed = True
             # the whole tree, not the direct child: a grandchild holding the pipes keeps them open
             from . import proc as _proc
             _proc.kill_group(proc)
             try:
                 proc.wait(timeout=5)
             except (subprocess.TimeoutExpired, OSError):
-                pass
+                try:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                except (subprocess.TimeoutExpired, OSError):
+                    pass
 
     if cancelled:
         from .gui_api import _JOBCTX, JobCancelled
@@ -1403,8 +1413,8 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
     if result_content:
         ai_content = result_content            # final result event wins
 
-    # a complete result event is kept even when the wedged child had to be killed after it
-    if not ai_content or (proc.returncode != 0 and not result_content):
+    # a child this function killed after a complete result is kept; any other failed exit is not
+    if api_error or not ai_content or (proc.returncode != 0 and not killed):
         msg = ''.join(stderr_lines).strip()[:200] if stderr_lines else 'no output'
         print(f"\n\n  AI analysis failed: {msg}")
         print(f"  Falling back to standard scaffold...")

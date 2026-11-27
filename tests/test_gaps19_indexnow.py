@@ -17,8 +17,9 @@ _spec = importlib.util.spec_from_file_location('indexnow', ROOT / 'tools' / 'ind
 ix = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ix)
 
-SITEMAP = ('<urlset><url><loc>https://claudectl.space/a</loc></url>'
-           '<url><loc>https://claudectl.space/b</loc></url></urlset>')
+def _sitemap(host):
+    return ('<urlset><url><loc>https://%s/a</loc></url>'
+            '<url><loc>https://%s/b</loc></url></urlset>' % (host, host))
 
 
 def _http_error(code, body=b''):
@@ -39,7 +40,7 @@ def _fake_get(unserved=()):
             if host in unserved:
                 raise _http_error(404)
             return ix.KEY
-        return SITEMAP
+        return _sitemap(url.split('/')[2])
     return get
 
 
