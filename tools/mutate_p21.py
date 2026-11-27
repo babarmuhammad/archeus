@@ -655,7 +655,8 @@ MUTATIONS = [
      [TT + '::test_the_digest_folds_messages_into_their_mission_or_one_new_messages_row']),
     # ── P21 slice H: schedule triggers and next_run_at (D9, claim-and-advance) ──
     ('Z100', 'a schedule fires before its time', [(AUT,
-     "            and a.next_run_at and a.next_run_at <= now]",
+     "            and a.next_run_at and (at := instants.instant(a.next_run_at)) is not None\n"
+     "            and at <= now_at]",
      "            and a.next_run_at]")],
      [H01]),
     ('Z101', 'claiming a time does not move it on', [(AUT,

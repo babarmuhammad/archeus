@@ -26,6 +26,7 @@ import hmac
 import json
 import re
 import time
+from datetime import datetime, timezone
 
 from ...infra.db import rows
 from ..domain import entities, ids, instants, states
@@ -63,7 +64,7 @@ def token_hash(token):
 
 
 def _now_iso():
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    return datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
 def _event(tx, type_, e, actor, payload, mission=None):
@@ -1096,7 +1097,7 @@ def _label(a):
     if a.target in ('shell', 'command'):      # the canonicaliser's fixed words
         return a.target
     name = re.split(r'[\\/]', a.argv[0])[-1].lower()
-    name = name[:-4] if name.endswith('.exe') else name
+    name = re.sub(r'\.(exe|cmd|bat|com)$', '', name)
     if name not in _TOOLS:
         return 'a program'
     verb = a.argv[1].lower() if len(a.argv) > 1 else ''

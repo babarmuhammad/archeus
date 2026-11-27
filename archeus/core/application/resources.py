@@ -67,7 +67,10 @@ def _probe_reason(tx, auth):
 
 
 def _epoch(iso):
-    return datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp()
+    at = instants.instant(iso)
+    if at is None:
+        raise ValueError('not an ISO timestamp: %r' % (iso,))
+    return at.timestamp()
 
 
 def _iso(epoch):
@@ -192,7 +195,10 @@ def observe(tx, *, actor, readings):
         if not rd:
             continue
         have = latest_usage(tx.conn, account_id) or {'windows': {}}
-        at = _iso(rd['observed_at'])
+        try:
+            at = _iso(rd['observed_at'])
+        except (OverflowError, OSError, ValueError):
+            continue                                    # a feed value that is not epoch seconds
         # the same value, observed again within the staleness window, is not news
         fresh = have.get('observed_at') is not None and (
             rd['observed_at'] - have['observed_at'] <= R.STALE_S)

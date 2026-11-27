@@ -16,6 +16,13 @@ _FIRST = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _LAST = datetime(3000, 12, 31, 23, 59, 59, 999999, tzinfo=timezone.utc)
 
 
+def _shaped(iso):
+    """The layout 3.10 and 3.11+ agree on: extended date, an optional `T` or space time,
+    no comma fraction, and no 24 hour (3.14 reads 24:00 as next day's midnight)."""
+    return ((iso[4:5], iso[7:8]) == ('-', '-') and iso[10:11] in ('', 'T', ' ')
+            and iso[11:13] != '24' and ',' not in iso)
+
+
 def _micro(iso):
     """RFC 3339 fractions as the six digits 3.10 reads: cut past six (T-2141), padded
     with zeros below it (`.5` is 500000 microseconds, not a refused time)."""
@@ -30,9 +37,11 @@ def _micro(iso):
 
 def instant(iso):
     """The aware instant of a reset or breaker time, or None when it is not a time."""
+    if not isinstance(iso, str) or not _shaped(iso):
+        return None
     try:
         at = datetime.fromisoformat(_micro(iso.replace('Z', '+00:00')))
-    except (AttributeError, TypeError, ValueError):
+    except ValueError:
         return None
     at = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
     try:
