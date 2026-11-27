@@ -29,6 +29,8 @@ def doctor(now=None):
     database with `connection.inspect` (the file cannot be written; SQLite may
     leave its empty -wal/-shm sidecars beside it), never starts Core, never reads
     a credential and prints only ids, counts and paths."""
+    if now is not None and now.tzinfo is None:
+        raise ValueError('doctor needs an aware now, not %r' % (now,))
     code = 0
 
     def finding(bit, msg):
@@ -52,22 +54,33 @@ def doctor(now=None):
             if have != latest:
                 finding(DOCTOR_SCHEMA, 'schema %d, this Archeus expects %d%s' % (
                     have, latest, ' (Core migrates it when it starts)' if have < latest else ''))
-            head = conn.execute('SELECT COALESCE(MAX(seq), 0) FROM events').fetchone()[0]
-            for name, last in conn.execute('SELECT name, last_seq FROM consumer_cursors '
-                                           'ORDER BY name'):
-                if head - last > LAG_WARN:
-                    finding(DOCTOR_LAG, 'consumer %s is %d events behind' % (name, head - last))
-            print('consumers: checked against event %d' % head)
+            try:
+                head = conn.execute('SELECT COALESCE(MAX(seq), 0) FROM events').fetchone()[0]
+                for name, last in conn.execute('SELECT name, last_seq FROM consumer_cursors '
+                                               'ORDER BY name'):
+                    if head - last > LAG_WARN:
+                        finding(DOCTOR_LAG, 'consumer %s is %d events behind' % (name, head - last))
+                print('consumers: checked against event %d' % head)
+            except sqlite3.OperationalError as e:      # a schema without these: not corruption
+                if 'no such' not in str(e):
+                    raise
+                finding(DOCTOR_SCHEMA, 'consumers not checked: %s' % redact.redact(str(e)))
             now = now or dt.datetime.now(dt.timezone.utc)
-            cutoff = (now - dt.timedelta(seconds=STUCK_S)).isoformat(
+            cutoff = (now.astimezone(dt.timezone.utc) - dt.timedelta(seconds=STUCK_S)).isoformat(
                 timespec='milliseconds').replace('+00:00', 'Z')
             ended = tuple(states.terminal('execution'))
-            for xid, state, at in conn.execute(
-                    'SELECT id, state, updated_at FROM executions WHERE state NOT IN (%s) '
-                    'AND updated_at < ? ORDER BY updated_at' % ','.join('?' * len(ended)),
-                    ended + (cutoff,)):
-                finding(DOCTOR_STUCK, 'execution %s %s since %s' % (xid, state, at))
-        except sqlite3.DatabaseError as e:     # a malformed or torn file: the case doctor is for
+            guard = 'state NOT IN (%s) AND ' % ','.join('?' * len(ended)) if ended else ''
+            try:
+                for xid, state, at in conn.execute(
+                        'SELECT id, state, updated_at FROM executions WHERE %supdated_at < ? '
+                        'ORDER BY updated_at' % guard, ended + (cutoff,)):
+                    finding(DOCTOR_STUCK, 'execution %s %s since %s' % (xid, state, at))
+            except sqlite3.OperationalError as e:
+                if 'no such' not in str(e):
+                    raise
+                finding(DOCTOR_SCHEMA, 'executions not checked: %s' % redact.redact(str(e)))
+        # a malformed or torn file, or one the connection cannot open: the case doctor is for
+        except (sqlite3.DatabaseError, OSError, ValueError) as e:
             finding(DOCTOR_DB, 'database %s cannot be read: %s' % (path, redact.redact(str(e))))
         finally:
             if conn is not None:

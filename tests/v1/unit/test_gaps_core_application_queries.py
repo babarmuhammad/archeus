@@ -236,16 +236,13 @@ def test_a_verification_of_another_mission_or_task_is_never_listed(homes, monkey
 
 def test_evidence_is_available_only_for_a_hash_whose_file_is_actually_there(
         homes, monkeypatch, tmp_path):
-    present = tmp_path / 'present.bin'
-    present.write_bytes(b'pass\n')
-    absent = tmp_path / 'absent.bin'
     probed = []
 
-    def path_for(sha, home=None):
+    def intact(sha, home=None):
         probed.append(sha)
-        return str(present) if sha == SHA_A else str(absent)
+        return sha == SHA_A
 
-    monkeypatch.setattr(store, 'path_for', path_for)
+    monkeypatch.setattr(store, 'intact', intact)
     FakeRows(Verification=[row(VER_ID, subject=_subject('mission', MID), checks=[
         {'name': 'tests', 'output_sha256': SHA_A},
         {'name': 'lint', 'output_sha256': SHA_B},

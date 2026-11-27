@@ -120,7 +120,7 @@ def policy_version(rules):
 
 
 def estop_armed():
-    return os.path.exists(paths.stop_sentinel())
+    return os.path.lexists(paths.stop_sentinel())
 
 
 def context(conn, mission, *, stage, now, task=None, actor=None, plan=None,

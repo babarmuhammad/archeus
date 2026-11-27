@@ -89,7 +89,8 @@ def os_and_ports(monkeypatch):
     stays the P1 stub. The database is the real one, under `ARCHEUS_HOME`."""
     s = Seams()
     monkeypatch.setattr(authorization, 'os',
-                        SimpleNamespace(path=SimpleNamespace(exists=s.exists)))
+                        SimpleNamespace(path=SimpleNamespace(exists=s.exists,
+                                                             lexists=s.exists)))
     calls = []
     real = ports.FixedCandidateRouter.route
     monkeypatch.setattr(ports.FixedCandidateRouter, 'route',

@@ -155,19 +155,17 @@ def test_a_purely_dated_stem_stays_the_name_instead_of_becoming_empty(store, tmp
 
 # ── 10 hostile documents: undecodable bytes, a BOM hiding the heading, byte-size ──
 
-def test_undecodable_bytes_are_replaced_and_the_raw_bytes_are_the_artifact(store, tmp_path):
+def test_undecodable_bytes_are_refused_and_never_replaced(store, tmp_path):
     data = b'\xff\xfe\x00\x81junk\xff\n\x00\n'
     p = make_file(tmp_path, 'sync-2026-05-04.md', data)
-    n = ingest.read_notes(p)
-    assert store.seen == [data]                            # bytes went to the store as read
-    assert (n['sha256'], n['size'], n['name']) == (hashlib.sha256(data).hexdigest(),
-                                                   len(data), 'sync')
+    with pytest.raises(ValueError):
+        ingest.read_notes(p)
 
 
-def test_a_bom_hides_the_heading_so_the_name_comes_from_the_stem(store, tmp_path):
-    data = b'\xef\xbb\xbf# Title\nnotes\n'                 # BOM + a heading: startswith fails
+def test_a_bom_is_stripped_so_the_heading_names_the_meeting(store, tmp_path):
+    data = b'\xef\xbb\xbf# Title\nnotes\n'                 # BOM + a heading
     p = make_file(tmp_path, 'sync-2026-05-04.md', data)
-    assert ingest.read_notes(p)['name'] == 'sync'
+    assert ingest.read_notes(p)['name'] == 'Title'
 
 
 def test_size_counts_bytes_not_characters(store, tmp_path):
