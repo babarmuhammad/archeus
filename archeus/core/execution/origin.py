@@ -1,10 +1,13 @@
 """Advisory origin of the files an isolated execution changed. Record only: nothing
 here decides a verdict, a merge or a state (design T-1066, owner answer 122)."""
 
+import logging
 import posixpath
 from fnmatch import fnmatchcase
 
 from ..redact import redact
+
+log = logging.getLogger('archeus.execution')
 
 #: Paths that can run on the host later without a sandbox: git hooks and config, agent
 #: and IDE automation, MCP servers, venv. Denylist, lower-case, `/` separators.
@@ -27,9 +30,14 @@ def classify(changed, seeded):
     origin = {'repo': seeded, 'agent_added': 0, 'agent_modified': 0, 'agent_deleted': 0}
     kinds = {'A': 'agent_added', 'R': 'agent_added', 'C': 'agent_added',
              'M': 'agent_modified', 'T': 'agent_modified', 'D': 'agent_deleted'}
+    skipped = 0
     for line in changed:
-        if line[:1] in kinds:           # a blank or unknown status line counts as nothing
+        if line[:1] in kinds:
             origin[kinds[line[0]]] += 1
+        else:
+            skipped += 1
+    if skipped:
+        log.warning('origin: %d changed line(s) with a blank or unknown status skipped', skipped)
     origin['repo'] = seeded - origin['agent_modified'] - origin['agent_deleted']
     touched = [redact(line[2:]) for line in changed if automation(line[2:])][:MAX_PATHS]
     return {'origin': origin, 'automation_touched': touched}

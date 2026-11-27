@@ -68,9 +68,12 @@ class WindowsOriginBackend:
             return True
         if self.readers.reattest is not True or result.failures != (_attest.EXPIRED,):
             return False
-        return self._reattest(key, binding, state[2])
+        with self._guard:
+            state = self._rebound.setdefault(key, state)
+        return state is not None and self._reattest(key, state)
 
-    def _reattest(self, key, first, last):
+    def _reattest(self, key, state):
+        first, _, last = state
         kwargs = self.readers.attest_kwargs(first.remote_port)
         try:
             now = kwargs['clock']()
@@ -79,7 +82,10 @@ class WindowsOriginBackend:
         if not _attest._finite(now) or (last is not None
                                       and now - last < origin.REATTEST_INTERVAL_S):
             return False
-        self._rebound[key] = None
+        with self._guard:
+            if self._rebound.get(key) is not state:
+                return False
+            self._rebound[key] = None
         try:
             result = _attest.attest_peer(**kwargs)
         except Exception:

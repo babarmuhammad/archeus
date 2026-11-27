@@ -124,11 +124,12 @@ _ESCAPES = {'n': '\n', 't': '\t', 'b': '\b'}
 def _cfg_value(val):
     """A git config value as git reads it: a double-quoted run keeps `#` and `;`,
     with `\\` and `\\"` escapes; outside quotes an unescaped `#` or `;` starts a comment."""
-    out, quoted, esc = [], False, False
-    for ch in val.strip():
+    out, quoted, esc, keep = [], False, False, 0
+    for ch in val.lstrip():
         if esc:
             out.append(_ESCAPES.get(ch, ch))
             esc = False
+            keep = len(out)
         elif ch == '\\':
             esc = True
         elif ch == '"':
@@ -137,7 +138,9 @@ def _cfg_value(val):
             break
         else:
             out.append(ch)
-    return ''.join(out).strip()
+            if quoted or not ch.isspace():
+                keep = len(out)
+    return ''.join(out[:keep])
 
 
 def classify(path):
