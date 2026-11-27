@@ -32,7 +32,14 @@ _suggestions_cache = {}
 
 
 def _suggestions_key(project_path, proj_folder):
-    return (os.path.abspath(project_path), proj_folder or '')
+    return (os.path.normcase(os.path.realpath(project_path)), proj_folder or '')
+
+
+def _graph_sig(project_path, proj_folder):
+    """The memory graph's (mtime, size) in each place it may be read from: a memory edit
+    from any path (CLI, GUI, a learned lesson) changes it, so the cached answer goes."""
+    return [memory._file_sig(os.path.join(d, memory.GRAPH_NAME))
+            for d in memory._mem_dirs(project_path, proj_folder)]
 
 
 def work_suggestions(project_path, proj_folder, refresh=False):
@@ -40,15 +47,21 @@ def work_suggestions(project_path, proj_folder, refresh=False):
     # cached like session_diff_rows: the git greps and the tree walk ran on every render
     import time
     key = _suggestions_key(project_path, proj_folder)
+    sig = _graph_sig(project_path, proj_folder)
     hit = _suggestions_cache.get(key)
-    if not refresh and hit and hit[0] > time.time():
-        return hit[1]
-    out = _work_suggestions(project_path, proj_folder)
-    _suggestions_cache[key] = (time.time() + _DIFF_TTL, out)
+    if not refresh and hit and hit[0] > time.time() and hit[1] == sig:
+        return hit[2]
+    failed = []
+    out = _work_suggestions(project_path, proj_folder, failed)
+    now = time.time()
+    for k in [k for k, v in _suggestions_cache.items() if v[0] <= now]:
+        del _suggestions_cache[k]
+    if not failed:
+        _suggestions_cache[key] = (now + _DIFF_TTL, sig, out)
     return out
 
 
-def _work_suggestions(project_path, proj_folder):
+def _work_suggestions(project_path, proj_folder, failed):
     out = []
     mem = memory.load_memory(project_path, proj_folder)
     ents = [e for e in mem.get('entities', []) if isinstance(e, dict)]
@@ -67,7 +80,7 @@ def _work_suggestions(project_path, proj_folder):
         if pend:
             out.append(('learn', f"{len(pend)} session(s) not yet learned — press L"))
     except Exception:
-        pass
+        failed.append(1)
 
     # 3. most-connected modules (graph rank) → the project's backbone
     mods = {}
@@ -89,12 +102,12 @@ def _work_suggestions(project_path, proj_folder):
             if sev == 'warn':
                 out.append(('health', msg))
     except Exception:
-        pass
+        failed.append(1)
 
     # 5. context the model is being given, and how far it has drifted. The
     #    freshness score was a number on a screen nobody acted on; here it is a
     #    line in the list you already read, with the key that clears it.
-    for tag, text in _stale_items(project_path, proj_folder):
+    for tag, text in _stale_items(project_path, proj_folder, failed):
         out.append((tag, text))
 
     # 6-8. signals that are already in the repo and cost nothing to read
@@ -102,7 +115,7 @@ def _work_suggestions(project_path, proj_folder):
         try:
             out += fn(project_path)
         except Exception:
-            pass
+            failed.append(1)
 
     # 9. whatever the last AI work-scan found, if one has been run
     out += [(s.get('kind', 'idea'), s.get('text', ''))
@@ -136,13 +149,14 @@ def _dedupe(items):
     return uniq[:MAX_SUGGESTIONS]
 
 
-def _stale_items(project_path, proj_folder):
+def _stale_items(project_path, proj_folder, failed):
     """Freshness checks that are genuinely failing, with their remedy."""
     try:
         from . import workspace
         _m, _live, checks, _score, _safe = workspace.compute_status(project_path,
                                                                     proj_folder)
     except Exception:
+        failed.append(1)
         return []
     out = []
     for c in checks:
