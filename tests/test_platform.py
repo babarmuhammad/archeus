@@ -208,6 +208,7 @@ def test_kill_tree_never_signals_our_own_process_group(monkeypatch):
         pid = 4242
         def poll(self): return None
         def kill(self): killed.append('direct')
+        def wait(self, timeout): return 0
 
     monkeypatch.setattr(proc, 'WINDOWS', False)
     monkeypatch.setattr(proc.os, 'getpgid', lambda pid: 1, raising=False)

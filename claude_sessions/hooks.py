@@ -797,10 +797,12 @@ _SCRIPT_LABELS = {
 #: never went "installed" because the running process had generated the other
 #: spelling. What identifies a hook is the script and its arguments, not which
 #: interpreter happens to launch it.
+_PY_CORE = r'pythonw?3?(?:\.\d+)?(?:_?[td])?'
+_INTERP = r'(?:' + _PY_CORE + r'|pyw?)(?:\.exe)?'
 _PYEXE = re.compile(
-    r'^(?:"(?:[^"]*[\\/])?pythonw?3?(?:\.\d+)?(?:\.exe)?"'
-    r'|[a-z]:[\\/][^"]*?[\\/]pythonw?3?(?:\.\d+)?\.exe'
-    r'|(?:[^\s"]*[\\/])?pythonw?3?(?:\.\d+)?(?:\.exe)?)\s+', re.I)
+    r'^(?:"(?:[^"]*[\\/])?' + _INTERP + r'"'
+    r'|[a-z]:[\\/][^"]*?[\\/]' + _PY_CORE + r'\.exe'
+    r'|(?:[^\s"]*[\\/])?' + _INTERP + r')(?:\s+-3(?:\.\d+)?)?\s+', re.I)
 
 
 def _cmd_keys(entry):
