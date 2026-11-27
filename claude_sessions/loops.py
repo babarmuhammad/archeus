@@ -44,6 +44,7 @@ import math
 import os
 import re
 import shlex
+import subprocess
 import sys
 import threading
 import time
@@ -286,6 +287,13 @@ def stop(loop_id, cfgdir=None):
 
                 def kill(self):
                     pass
+
+                def wait(self, timeout):
+                    for _ in range(int(timeout * 10)):
+                        if proc.pid_alive(self.pid) is False:
+                            return
+                        time.sleep(0.1)
+                    raise subprocess.TimeoutExpired(str(self.pid), timeout)
             proc.kill_tree(_P(pid))
         # the old-row path has a no-op _P.kill, so its kill is only real when the group/taskkill path took it:
         # a dying process needs a moment, so poll for a bounded 3 s; only a proven exit stamps stopped

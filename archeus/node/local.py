@@ -210,14 +210,17 @@ def mxc_busy(ledger):
 
 def mxc_reconcile(ledger, process_reader, resource_reader, *, deadline=None):
     """`Ledger.reconcile` over the journals no launch of this Core is starting or running.
-    The journals are read before the busy check and without the claims lock, which only
-    the busy check takes: a launch claims an id only when no journal exists for it, so a
-    journal read here cannot gain a claim later. Without a *deadline* (time.monotonic)
+    The busy set and the journal names are taken together under the claims lock, so a
+    launch that ends after that point cannot leave a stale snapshot behind; only the
+    unclaimed journals are read, outside the lock. Without a *deadline* (time.monotonic)
     the sweep gets the same budget as the cancel read-back, MXC_READBACK_WAIT_S."""
     if deadline is None:
         deadline = time.monotonic() + MXC_READBACK_WAIT_S
-    journals = ledger.journals()
-    return ledger.reconcile(process_reader, resource_reader, skip=mxc_busy(ledger),
+    with _MXC_CLAIMS_LOCK:
+        busy = mxc_busy(ledger)
+        names = ledger.journal_names()
+    journals = ledger.journals([name for name in names if name not in busy])
+    return ledger.reconcile(process_reader, resource_reader, skip=busy,
                             deadline=deadline, journals=journals)
 
 

@@ -155,7 +155,10 @@ def test_2312_9_the_sweep_reads_journals_without_holding_the_claims_lock(tmp_pat
     class SlowLedger:
         root = str(tmp_path)
 
-        def journals(self):
+        def journal_names(self):
+            return ['e1']
+
+        def journals(self, names=None):
             entered.set()
             release.wait(5)
             return {}
