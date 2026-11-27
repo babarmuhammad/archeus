@@ -68,8 +68,10 @@ MANAGED = None
 
 def managed_path():
     """Where Claude Code reads managed (enterprise) settings, per platform [DOC]. Read when
-    an inventory is taken, so ProgramFiles is the value of that run, not of the import."""
-    return {'win32': os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'),
+    an inventory is taken, so ProgramFiles is the value of that run, not of the import.
+    ProgramW6432 is the native Program Files: a 32-bit Python sees ProgramFiles as (x86)."""
+    return {'win32': os.path.join(os.environ.get('ProgramW6432')
+                                  or os.environ.get('ProgramFiles', r'C:\Program Files'),
                                   'ClaudeCode', 'managed-settings.json'),
             'darwin': '/Library/Application Support/ClaudeCode/managed-settings.json'}.get(
         sys.platform, '/etc/claude-code/managed-settings.json')

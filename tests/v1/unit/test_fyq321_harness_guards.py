@@ -37,6 +37,7 @@ def test_claude_code_spawn_without_hook_command_is_refused(tmp_path):
 
 def test_managed_path_is_resolved_at_call_time(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, 'platform', 'win32')
+    monkeypatch.delenv('ProgramW6432', raising=False)
     monkeypatch.setenv('ProgramFiles', str(tmp_path / 'PF-new'))
     assert sources.managed_path() == os.path.join(
         str(tmp_path / 'PF-new'), 'ClaudeCode', 'managed-settings.json')

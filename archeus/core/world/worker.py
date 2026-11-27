@@ -18,13 +18,12 @@ Invariants kept here, and re-checked by the commands:
 import json
 import logging
 import time
-from datetime import datetime
 
 from ...infra.artifacts import store as artifacts
 from ...infra.db import rows
 from ...infra.eventlog import retention
 from ..application import errors, world
-from ..domain import entities
+from ..domain import entities, instants
 from ..redact import redact
 from . import drift, inspection
 
@@ -42,7 +41,8 @@ def backoff(attempts):
 
 
 def _epoch(stamp):
-    return datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp()
+    at = instants.instant(stamp)
+    return None if at is None else at.timestamp()
 
 
 class World:
@@ -60,7 +60,10 @@ class World:
             return False
         if (f.failure or '').split(':', 1)[0] in world.UNCOUNTED:
             return True
-        return self.clock() >= _epoch(f.failed_at) + backoff(f.attempts)
+        at = _epoch(f.failed_at)
+        if at is None:
+            return True
+        return self.clock() >= at + backoff(f.attempts)
 
     def plan(self, conn):
         """[(action, repository row, detail)] — the work due now."""
