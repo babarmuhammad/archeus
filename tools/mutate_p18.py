@@ -397,7 +397,7 @@ def _suite(selected):
     code, out = _run([t for m in chosen for t in m[3]], fail_fast=False)
     if code:
         raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s' % out[-6000:])
-    survived, killed, timeouts = [], [], []
+    survived, killed, timeouts, broken = [], [], [], []
     for mid, what, edits, tests in chosen:
         files = mutate_p11._apply(edits)
         build = _needs_build(tests)
@@ -423,15 +423,23 @@ def _suite(selected):
         if out == TIMED_OUT:
             verdict = 'TIMEOUT'
             timeouts.append(mid)
+        elif code == 0:
+            verdict = 'SURVIVED'
+            survived.append(mid)
+        elif code == 1:
+            verdict = 'killed'
+            killed.append(mid)
         else:
-            verdict = 'killed' if caught else 'SURVIVED'
-            (killed if caught else survived).append(mid)
+            verdict = 'BROKEN'
+            broken.append(mid)
         print('%-5s %-8s %s%s' % (mid, verdict, what, how), flush=True)
-    total = len(killed) + len(survived) + len(timeouts)
+    total = len(killed) + len(survived) + len(timeouts) + len(broken)
     print('\n%d/%d killed' % (len(killed), total))
     if timeouts:
         print('%d timed out: not a kill, the run fails' % len(timeouts))
-    return 1 if survived or timeouts else 0
+    if broken:
+        print('%d broken (pytest exit other than 0 or 1): not a kill, the run fails' % len(broken))
+    return 1 if survived or timeouts or broken else 0
 
 
 if __name__ == '__main__':

@@ -31,11 +31,13 @@ import html as _html
 import math
 import os
 import re
+import threading
 from itertools import islice
 
 from .transcripts import iter_json, iso_to_epoch
 
 _TAIL_MEMO = {}
+_TAIL_MEMO_LOCK = threading.Lock()
 _TAIL_MEMO_CAP = 4
 #: a bigger file is streamed per poll, not kept whole: these files reach 100 MB
 _TAIL_MEMO_MAX_BYTES = 2 * 1024 * 1024
@@ -508,9 +510,10 @@ def _events_memo(path, harness):
     if hit and hit[0] == sig:
         return hit[1]
     events = list(build_events(path, harness=harness))
-    if key not in _TAIL_MEMO and len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
-        del _TAIL_MEMO[next(iter(_TAIL_MEMO))]
-    _TAIL_MEMO[key] = (sig, events)
+    with _TAIL_MEMO_LOCK:
+        if key not in _TAIL_MEMO and len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
+            del _TAIL_MEMO[next(iter(_TAIL_MEMO))]
+        _TAIL_MEMO[key] = (sig, events)
     return events
 
 
