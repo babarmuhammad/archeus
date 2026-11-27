@@ -50,7 +50,7 @@ def test_stale_items_filters_and_formats(monkeypatch):
     monkeypatch.setattr(workspace, '_WEIGHTS',
                         {'docs': 10, 'map': 5, 'fresh': 3})
     monkeypatch.setattr(workspace, '_FIXES', {'docs': 'run the doc refresh'})
-    assert brief._stale_items('proj', None) == [
+    assert brief._stale_items('proj', None, []) == [
         ('stale', 'Docs are old — run the doc refresh (+10% freshness)'),
         ('stale', 'Map is old (+5% freshness)')]
 
@@ -59,7 +59,7 @@ def test_stale_items_when_status_raises(monkeypatch):
     def boom(project_path, proj_folder=None):
         raise OSError('workspace unreadable')
     monkeypatch.setattr(workspace, 'compute_status', boom)
-    assert brief._stale_items('proj', None) == []
+    assert brief._stale_items('proj', None, []) == []
 
 
 @pytest.mark.parametrize('out', [None, ''])

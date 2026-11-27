@@ -214,6 +214,13 @@ def _cut_both(sock, pipe):
     _cut(pipe)
 
 
+def _idle_cut(sock, pipe, guard, got):
+    # the lock: a watchdog that fires as the chunk lands must not cut the client mid-send
+    with guard:
+        if not got.is_set():
+            _cut_both(sock, pipe)
+
+
 def _drain(sock):
     """After a refusal sent before the request was read: stop sending, then read what the
     client still sends, bounded in total time and size, so the close is a FIN and not a
@@ -245,7 +252,8 @@ class Bridge:
     def __init__(self, connect, *, host='127.0.0.1', concurrent=CONCURRENT, idle_s=IDLE_S,
                  deadline_s=DEADLINE_S, relay_idle_s=RELAY_IDLE_S, timer=threading.Timer):
         if concurrent < 1 or idle_s <= 0 or deadline_s <= 0 or relay_idle_s <= 0:
-            raise ValueError('a bridge needs a positive slot count, idle bound and deadline')
+            raise ValueError('a bridge needs a positive slot count, idle bound, relay idle '
+                             'bound and deadline')
         self._connect = connect
         self._slots = threading.BoundedSemaphore(concurrent)
         self._idle, self._deadline, self._timer = idle_s, deadline_s, timer
@@ -324,11 +332,14 @@ class Bridge:
                 pipe.sendall(frame(replace(req, headers=keep)))
                 while True:
                     # ponytail: one Timer thread per chunk; a reusable watchdog if chunk rate matters
-                    idle = self._timer(self._relay_idle, _cut_both, (sock, pipe))
+                    got, guard = threading.Event(), threading.Lock()
+                    idle = self._timer(self._relay_idle, _idle_cut, (sock, pipe, guard, got))
                     idle.start()
                     try:
                         chunk = pipe.recv(65536)
                     finally:
+                        with guard:
+                            got.set()
                         idle.cancel()
                     if not chunk:
                         break
