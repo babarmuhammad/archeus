@@ -142,9 +142,9 @@ def run_commands(node, workspace, cmds, *, verification_id, timeout_s, verifier_
         try:
             r = node.run_check(workspace, argv, timeout=timeout_s,
                                out_path=os.path.join(base, '%d.log' % i))
-        except OSError:
+        except OSError as e:
             checks.append({'name': name, 'kind': 'command', 'result': 'error',
-                           'detail': 'the check could not start: its output directory is unusable'})
+                           'detail': 'the check output could not be written: %s' % e})
             continue
         checks.append(check_of(kind, command, argv, r))
     return checks
