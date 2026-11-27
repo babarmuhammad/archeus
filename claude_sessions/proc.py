@@ -7,6 +7,7 @@ eight places to write each platform branch, which is why this module has to
 exist before the POSIX port rather than after it.
 """
 
+import contextlib
 import os
 import re as _re
 import subprocess
@@ -16,7 +17,8 @@ import time
 
 __all__ = ['run', 'run_capped', 'git', 'pid_alive', 'kill_tree', 'spawn_terminal',
            'spawn_detached', 'wait_and_run', 'python_exe', 'new_console_flags',
-           'no_window_flags', 'which', 'WINDOWS', 'process_create_time', 'kill_pid_tree']
+           'no_window_flags', 'which', 'WINDOWS', 'process_create_time', 'kill_pid_tree',
+           'file_lock']
 
 WINDOWS = os.name == 'nt'
 
@@ -98,13 +100,50 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
             kill_group(p, 9)
         # close from a daemon thread: a close can block on the pump still reading the pipe
         threading.Thread(target=_close_pipes, args=(p,), daemon=True).start()
-        p.poll()
+        try:
+            p.wait(1)
+        except subprocess.TimeoutExpired:
+            pass
         return None
     _close_pipes(p)
     if not box or (check and p.returncode):
         return None
     out, err = box[0]
     return subprocess.CompletedProcess(args, p.returncode, out, err)
+
+
+@contextlib.contextmanager
+def file_lock(path, wait=10.0, stale=30.0):
+    # Windows answers PermissionError, not FileExistsError, while another worker
+    # is removing its claim; a claim older than `stale` belongs to a dead worker.
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            break
+        except (FileExistsError, PermissionError):
+            try:
+                expired = time.time() - os.path.getmtime(path) > stale
+            except OSError:
+                expired = False
+            if expired:
+                try:
+                    os.remove(path)
+                    continue
+                except OSError:
+                    pass
+            if time.monotonic() >= deadline:
+                raise TimeoutError(path)
+            time.sleep(0.02)
+    with os.fdopen(fd, 'w') as f:
+        f.write('%d %.3f' % (os.getpid(), time.time()))
+    try:
+        yield
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def _close_pipes(p):

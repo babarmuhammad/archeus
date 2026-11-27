@@ -17,6 +17,7 @@ Selected branches (source line, probe):
 
 import builtins
 import copy
+import glob
 import os
 
 import pytest
@@ -54,7 +55,8 @@ def test_fold_keeps_an_unreadable_sidecar_and_the_graph(sidecar, monkeypatch):
     mem = _mem(_entity('Parser'))
     assert recall.fold_hits('', '', mem) is False
     assert mem['entities'][0]['hits'] == 0
-    assert os.path.isfile(sidecar)
+    assert not os.path.isfile(sidecar)
+    assert len(glob.glob(sidecar + '.fold.*')) == 1
 
 
 def test_fold_without_a_sidecar_changes_nothing(sidecar):

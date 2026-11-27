@@ -367,9 +367,7 @@ def launch_argv(exe, choice, opts, cwd):
     # not. Claude Code folds both into the permission mode, which is why this
     # has no counterpart there.
     if opts.get('sandbox'):
-        if not isinstance(opts['sandbox'], str):
-            raise RuntimeError('sandbox %r is not a plain string; session not started' % (opts['sandbox'],))
-        args += ['-s', opts['sandbox']]
+        args += ['-s', _value('sandbox', opts['sandbox'])]
     for extra in (opts.get('add_dirs') or []):
         args += ['--add-dir', extra]
     if cwd:

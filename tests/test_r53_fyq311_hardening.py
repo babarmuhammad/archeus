@@ -107,10 +107,11 @@ def test_a_glob_with_too_many_wildcards_is_refused_at_validation():
         matcher.validate_trigger(trig, {'file.changed'})
 
 
-def test_a_long_payload_value_is_matched_on_its_first_200_characters():
+def test_a_long_payload_value_is_matched_on_its_whole_length():
     from archeus.core.automation import matcher
     trig = {'kind': 'event', 'type': 't', 'where': {'x': {'glob': 'a' * 200}}}
-    assert matcher.matches(trig, 't', {'x': 'a' * 300})[0] is True
+    assert matcher.matches(trig, 't', {'x': 'a' * 200})[0] is True
+    assert matcher.matches(trig, 't', {'x': 'a' * 300})[0] is False
 
 
 def test_create_project_refuses_an_unbounded_root_list_before_discovery(tmp_path, monkeypatch):

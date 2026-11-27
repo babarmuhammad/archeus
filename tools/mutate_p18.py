@@ -408,7 +408,7 @@ def _suite(selected):
             if build:
                 _build()
             code, out = _run(tests)
-            caught = code != 0 and out != TIMED_OUT
+            caught = code == 1 and out != TIMED_OUT
             # the failing test that names this mutant, else the first: a kill is
             # auditable by name (a mutant that does not parse never gets here)
             fails = [f.strip() for f in re.findall(

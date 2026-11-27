@@ -37,7 +37,10 @@ class Api:
     def core_session(self):
         return 2
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         return self.table.get(pid)
 
 
@@ -124,7 +127,7 @@ def test_a_pid_missing_from_the_snapshot_reads_as_parent_zero_with_no_name():
 
 def test_an_api_failure_during_a_process_read_propagates_and_yields_no_process_info():
     class Failing(Api):
-        def process(self, pid, jobs):
+        def process(self, pid, jobs, *, rows=None):
             raise OSError('OpenProcess denied')
 
     readers = native_readers(Failing({}), core_port=CORE, jobs=lambda: ())

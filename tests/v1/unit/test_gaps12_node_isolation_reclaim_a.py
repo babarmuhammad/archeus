@@ -50,6 +50,7 @@ RESULT = {'verdict': 'pass'}
 def iso(tmp_path, monkeypatch):
     obj = object.__new__(isolation.Isolation)
     obj.faults, obj._released, obj._confined = {}, set(), set()
+    obj._ledger_seen = {}
     obj.notes, obj.reports = [], []
     obj._note = obj.notes.append
     obj._report_invalid = lambda key, problem: obj.reports.append((key, problem))

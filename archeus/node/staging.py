@@ -30,6 +30,7 @@ SKIP = frozenset(('site-packages', 'test', 'idlelib', 'ensurepip', 'venv', 'tkin
                   'turtledemo', 'lib2to3', '__pycache__', 'pyvenv.cfg'))
 MANIFEST = 'MANIFEST.json'
 HOOK = 'hook.py'
+MAX_LEFTOVER_ATTEMPTS = 3
 
 
 class StageError(OSError):
@@ -229,8 +230,12 @@ def stage(source_root, hook_path, version=sys.version_info[:2]):
     final = os.path.join(runtime, digest)
     if _present(final):
         return verify(final)
-    tmp = os.path.join(runtime, '.tmp-%s-%d-%s' % (digest, os.getpid(), os.urandom(8).hex()))
     _plain()
+    leftovers = sum(1 for n in os.listdir(runtime) if n.startswith('.tmp-%s-' % digest))
+    if leftovers > MAX_LEFTOVER_ATTEMPTS:
+        raise StageError('%d failed attempts to stage this runtime are left in %s; '
+                         'remove them by hand' % (leftovers, runtime))
+    tmp = os.path.join(runtime, '.tmp-%s-%d-%s' % (digest, os.getpid(), os.urandom(8).hex()))
     os.mkdir(tmp)
     made = set()
     for rel, src, size, sha, sig in rows:

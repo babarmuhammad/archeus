@@ -48,7 +48,11 @@ class FakeApi:
     def core_pid(self):
         return CORE_PID
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        self.calls.append('snapshot')
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         self.calls.append(('process', pid, jobs))
         found = self.table.get(pid)
         if found is None:
@@ -611,8 +615,11 @@ class _Win32Rows:
     def tcp_rows(self):
         return [TcpRow('127.0.0.1', PEER, '127.0.0.1', CORE, ESTABLISHED, 1234)]
 
-    def process(self, pid, jobs):
-        return self.api.process(pid, jobs)
+    def snapshot(self):
+        return self.api.snapshot()
+
+    def process(self, pid, jobs, *, rows=None):
+        return self.api.process(pid, jobs, rows=rows)
 
     def core_session(self):
         return SESSION

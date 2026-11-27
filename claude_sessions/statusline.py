@@ -37,6 +37,7 @@ import math
 import os
 import re
 import sys
+import threading
 
 from archeus.core.domain.instants import instant
 
@@ -88,6 +89,7 @@ def _age(seconds):
 #: once, but the GUI and the TUI both call render() in a loop, and a mature
 #: graph.json is hundreds of KB to re-parse for two numbers.
 _graph_cache = {}
+_graph_lock = threading.Lock()
 
 
 def _load(project_path):
@@ -99,15 +101,18 @@ def _load(project_path):
         mtime = os.stat(p).st_mtime_ns
     except OSError:
         mtime = None
-    hit = _graph_cache.get(project_path)
-    if hit and mtime is not None and hit[0] == mtime:
-        return hit[1]
+    with _graph_lock:
+        hit = _graph_cache.pop(project_path, None)
+        if hit and mtime is not None and hit[0] == mtime:
+            _graph_cache[project_path] = hit        # re-inserted last: a hit is most recently used
+            return hit[1]
     mem = memory.load_memory(project_path)
     if mtime is not None:
-        _graph_cache.pop(project_path, None)
-        _graph_cache[project_path] = (mtime, mem)
-        while len(_graph_cache) > 64:
-            del _graph_cache[next(iter(_graph_cache))]
+        with _graph_lock:
+            _graph_cache.pop(project_path, None)
+            _graph_cache[project_path] = (mtime, mem)
+            while len(_graph_cache) > 64:
+                _graph_cache.pop(next(iter(_graph_cache)), None)
     return mem
 
 

@@ -29,6 +29,7 @@ Three constraints shape this module:
 
 import json
 import os
+import secrets
 import time
 
 from . import config as _c
@@ -40,7 +41,7 @@ __all__ = ['config_json', 'defaults_json', 'reset', 'environment',
            'denials', 'denials_path', 'summarise']
 
 #: `claude auto-mode <sub>` is a local read; it should never hang a UI thread
-_TIMEOUT = 25
+_TIMEOUT = 5
 
 
 def _claude():
@@ -58,7 +59,7 @@ def _run(sub, cfgdir=None, extra=()):
         env['CLAUDE_CONFIG_DIR'] = cfgdir
     r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=_TIMEOUT)
     if r is None:
-        return False, 'auto-mode %s did not complete' % sub
+        return False, 'auto-mode %s is not answering' % sub
     out = (getattr(r, 'stdout', '') or '').strip().lstrip('\ufeff')
     if getattr(r, 'returncode', 1) != 0:
         err = (getattr(r, 'stderr', '') or '').strip() or out
@@ -218,9 +219,16 @@ def record(project_path, tool, command, reason):
                            'command': redact(command or '')[:500],
                            'reason': redact(reason or '')[:300]}, ensure_ascii=False)
         p = os.path.join(d, 'denied.jsonl')
-        with open(p, 'a', encoding='utf-8') as f:
-            f.write(line + '\n')
-        _rotate(p)
+        def _append():
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(line + '\n')
+        try:
+            with proc.file_lock(p + '.lock', wait=1.0):
+                _append()
+                _rotate(p)
+        except TimeoutError:
+            # a busy rotator is trusted to finish; the denial still lands
+            _append()
         return True
     except Exception:
         return False
@@ -243,9 +251,17 @@ def _rotate(path):
             f.seek(-_KEEP_BYTES, os.SEEK_END)
             tail = f.read()
         tail = tail.split(b'\n', 1)[1] if b'\n' in tail else tail
-        tmp = path + '.tmp'
-        with open(tmp, 'wb') as f:
-            f.write(tail)
-        os.replace(tmp, path)
+        tmp = '%s.%d.%s.tmp' % (path, os.getpid(), secrets.token_hex(4))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
+                     0o600)
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(tail)
+            os.replace(tmp, path)
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
     except Exception:
         pass

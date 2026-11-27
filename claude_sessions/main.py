@@ -1038,14 +1038,17 @@ def launch_from_choice():
             line = f.read()
     except Exception:
         return
-    path, enc, choice, opts = parse_choice_line(line)
-    # the file is in %TEMP%: a path and a cfgdir must be ones archeus knows, as the GUI requires
-    from .gui_api import _cfgdir_ok, known_repo_dir
-    refused = bool(path) and not known_repo_dir(path)
     try:
         os.remove(choice_file)
     except Exception:
         pass
+    try:
+        path, enc, choice, opts = parse_choice_line(line)
+    except Exception:
+        return
+    # the file is in %TEMP%: a path and a cfgdir must be ones archeus knows, as the GUI requires
+    from .gui_api import _cfgdir_ok, known_repo_dir
+    refused = bool(path) and not known_repo_dir(path)
     if refused:
         _cls()
         print("\n  ✘ not a known project, repo or worktree — cannot launch.")

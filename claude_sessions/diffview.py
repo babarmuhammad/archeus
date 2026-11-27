@@ -205,9 +205,26 @@ def record(project_path, proj_folder, key, old, new):
                 _c.write_json_atomic(os.path.join(d, _INDEX), idx[-40:])
                 _trim_versions(d, key)
                 return True
+        except _IndexBusy:
+            # contention is not a missing directory: the second dir would split the history
+            _note_busy()
+            return False
         except Exception:
             continue
     return False
+
+
+class _IndexBusy(OSError):
+    pass
+
+
+def _note_busy():
+    try:
+        from . import events
+        events.record('diffview', 'snapshot index lock busy, this change was not kept in history',
+                      level='warn')
+    except Exception:
+        pass
 
 
 @contextlib.contextmanager
@@ -217,7 +234,7 @@ def _index_lock(d):
     share a ts or drop each other's entry. Same scheme as events._exclusive."""
     with open(os.path.join(d, _INDEX + '.lock'), 'a+b') as f:
         if not term.lock_file(f):
-            raise OSError('index.json.lock busy')
+            raise _IndexBusy('index.json.lock busy')
         yield
 
 

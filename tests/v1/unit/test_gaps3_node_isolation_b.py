@@ -332,17 +332,18 @@ def test_two_confined_checks_stopped_together_keep_their_own_reclaimable_profile
     # is that fault, its exit code is never read back from the child, and the Job is
     # closed only after that child ended its own launch
     ('drain-fault', 'launcher_failed: the transport died (synthetic)', 1, False),
-    # the same child with a drain that came back clean (`fault` still the empty string
-    # it is born as): the `or` chain moves past it, the run is a pass, and its code is
-    # read exactly once, with a zero timeout
-    ('drain-clear', '', 0, True),
+    # the same child with a drain that came back clean (`fault` None, as ConfinedChild
+    # is born): the `or` chain moves past it, the run is a pass, and its code is read
+    # exactly once, with a zero timeout
+    ('drain-clear', None, 0, True),
 ], ids=['drain-fault', 'drain-clear'])
 def test_a_faulted_drain_is_never_the_verdict_of_a_clean_run(run, label, fault, code,
                                                              reads_code):
     """isolation.py:1396 with 1424 — `getattr(child, 'fault', None)` sits in the `or`
     chain before the deadline: a faulted drain ends the loop with its own reason, so no
     quiescence is asked and no exit code is read (a faulted `ConfinedChild.wait` answers
-    1, mxc_verifier.py:78) while the profile is still released. Ignoring `fault`, or
+    1, mxc_verifier.py:78) and the profile is kept for quarantine, never deleted as gone
+    (a fault reads as 'unknown', fyq342). Ignoring `fault`, or
     reading the code after the error, gives this run an `exit_code` it never earned."""
     b = Boundary()
     child = DrainChild(step=lambda c: setattr(c, 'returncode', code), fault=fault,
@@ -354,7 +355,8 @@ def test_a_faulted_drain_is_never_the_verdict_of_a_clean_run(run, label, fault, 
     assert result['error'] == (fault or None)
     assert result['exit_code'] == (None if fault else 0)
     assert child.cancelled == [fault or 'the verifier run ended']
-    assert recorded == [result] and 'record' in b.events and 'delete' in b.events
+    assert recorded == [result] and 'record' in b.events
+    assert ('delete' in b.events) is (fault is None)
     assert a.held_job(req.execution_id) is None
     if fault:
         assert b.events[:2] == ['cancel', 'close']   # the loop ended on the fault, so ...

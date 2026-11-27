@@ -43,6 +43,7 @@ import claude_sessions.review as review
 
 
 HEAD_CHECK = ['rev-parse', '--verify', 'HEAD']
+REFS_CHECK = ['for-each-ref', '--count=1', 'refs/heads']
 
 
 class GitRecorder:
@@ -83,11 +84,13 @@ def test_get_diff_staged_runs_only_diff_staged(monkeypatch, tmp_path):
 
 def test_get_diff_default_uses_plain_diff_only_when_there_is_no_head(monkeypatch, tmp_path):
     def reply(args):
-        return None if args[0] == 'rev-parse' else 'plain diff'
+        if args[0] == 'rev-parse':
+            return None
+        return '' if args[0] == 'for-each-ref' else 'plain diff'
 
     rec = _install_git(monkeypatch, reply)
     assert review.get_diff(str(tmp_path)) == 'plain diff'
-    assert rec.calls == [HEAD_CHECK, ['diff']]
+    assert rec.calls == [HEAD_CHECK, REFS_CHECK, ['diff']]
 
 
 def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
@@ -99,7 +102,7 @@ def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
 def test_get_diff_reports_failed_git_as_none_not_empty_text(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, None)
     assert review.get_diff(str(tmp_path)) is None
-    assert rec.calls == [HEAD_CHECK, ['diff']]
+    assert rec.calls == [HEAD_CHECK, REFS_CHECK]
     assert review.get_diff(str(tmp_path), base='main') is None
     assert review.get_diff(str(tmp_path), staged=True) is None
 

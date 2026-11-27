@@ -44,7 +44,9 @@ def test_a_failed_head_diff_is_not_replaced_by_the_unstaged_diff(monkeypatch, tm
 
 def test_with_no_commit_the_unstaged_diff_is_used(monkeypatch, tmp_path):
     def git(args, cwd, timeout=15, max_bytes=None):
-        return None if args[0] == 'rev-parse' else 'diff text'
+        if args[0] == 'rev-parse':
+            return None
+        return '' if args[0] == 'for-each-ref' else 'diff text'
 
     monkeypatch.setattr(proc, 'git', git)
     assert review.get_diff(str(tmp_path)) == 'diff text'

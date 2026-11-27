@@ -35,18 +35,23 @@ from archeus.harnesses.claude_code import tools  # noqa: E402
 from claude_sessions import config, proc  # noqa: E402
 
 NARROW = ['--setting-sources', '', '--strict-mcp-config']
-#: the child gets these and nothing else: no API keys, cloud credentials or tokens
-ENV_KEEP = {'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'WINDIR', 'HOME',
-            'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL',
-            'LC_CTYPE'}
+#: the child gets these and nothing else: no API keys, cloud credentials or tokens.
+#: The home variables are not kept: they come only from --home, in _env.
+ENV_KEEP = {'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'WINDIR', 'TEMP', 'TMP',
+            'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE'}
 NETWORK_HINT = re.compile(r'ENOTFOUND|EAI_AGAIN|getaddrinfo|ENETUNREACH|ETIMEDOUT', re.I)
 
 
-def _init(exe, home, extra, port):
+def _env(home, port):
     env = {k: v for k, v in os.environ.items() if k.upper() in ENV_KEEP}
     env.update(CLAUDE_CONFIG_DIR=home, HOME=home, USERPROFILE=home,
                HTTPS_PROXY='http://127.0.0.1:%d' % port,
                HTTP_PROXY='http://127.0.0.1:%d' % port, DISABLE_AUTOUPDATER='1')
+    return env
+
+
+def _init(exe, home, extra, port):
+    env = _env(home, port)
     p = subprocess.Popen([exe, '-p', '--output-format', 'stream-json', '--verbose',
                           '--max-turns', '1', '--no-session-persistence'] + NARROW + extra,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -80,6 +85,9 @@ def _init(exe, home, extra, port):
     finally:
         proc.kill_tree(p)
     reader.join(5)
+    if reader.is_alive():
+        sys.stderr.write('the CLI stderr did not close, so it cannot be checked: run refused\n')
+        return None
     hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
     if hits:
         sys.stderr.write('network-looking output from the CLI, run refused: %s\n'
@@ -100,6 +108,7 @@ def expected(model, *, slash=False):
 
 def check(home, exe=None):
     """{version, drift: [...], observed: {...}}; drift empty when none."""
+    home = os.path.abspath(os.path.expanduser(home))
     exe = exe or config.get_claude_exe()
     if not exe:
         return {'version': '', 'error': 'no Claude Code executable found'}

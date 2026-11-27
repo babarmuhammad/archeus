@@ -153,7 +153,7 @@ MUTATIONS = [
      "            for m in ms[:PAGE]:",
      "            for m in ms:")],
      [ACC + '::test_T15_a_thousand_missions_render_in_budget_with_one_read_per_list']),
-    ('M28', 'the terminal left raw after an exception', [(APP,
+    ('M28', 'the terminal not given back on any way out of the loop', [(APP,
      "            if live:\n                render.screen_restore()\n            term.restore()",
      "            if live:\n                render.screen_restore()")],
      [BND + '::test_the_terminal_is_given_back_on_every_way_out']),

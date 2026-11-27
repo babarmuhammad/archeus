@@ -15,6 +15,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -80,12 +81,12 @@ def main(argv):
     if check:
         print('www/lib/tour.ts is STALE — run: py -3 tools/gen_tour.py')
         return 1
-    tmp = OUT + '.tmp'
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), suffix='.tmp')
     try:
-        with io.open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        with io.open(fd, 'w', encoding='utf-8', newline='\n') as f:
             f.write(body)
         os.replace(tmp, OUT)
-    except Exception:
+    except BaseException:
         if os.path.exists(tmp):
             os.remove(tmp)
         raise

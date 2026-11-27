@@ -164,16 +164,16 @@ class TracedLedger:
     and fsynced, and every read below goes through the file."""
 
     def __init__(self, root, api=None):
-        self.journal, self.api = ledger_mod.Ledger(root), api
+        self.inner, self.api = ledger_mod.Ledger(root), api
 
     def append(self, execution_id, op, **facts):
-        record = self.journal.append(execution_id, op, **facts)
+        record = self.inner.append(execution_id, op, **facts)
         if self.api is not None:
             self.api.events.append(op)
         return record
 
     def __getattr__(self, name):
-        return getattr(self.journal, name)
+        return getattr(self.inner, name)
 
 
 def journal_ops(journal, execution_id='e1-p1'):
@@ -193,16 +193,16 @@ def journal_records(journal, execution_id='e1-p1'):
 
 def fail_op(journal, op):
     """Make exactly one ledger write fail, the way a disk does: by raising."""
-    real = journal.journal.append
+    real = journal.inner.append
 
     def append(execution_id, name, **facts):
         if name == op:
-            with open(journal.journal._path(execution_id), 'ab'):    # as append() does
+            with open(journal.inner._path(execution_id), 'ab'):    # as append() does
                 pass
             raise OSError('%s write failed' % op)
         return real(execution_id, name, **facts)
 
-    journal.journal.append = append
+    journal.inner.append = append
 
 
 @pytest.fixture
@@ -648,7 +648,7 @@ def test_cancel_reports_the_first_ending_and_ends_nothing_twice(wire):
 def test_a_torn_journal_still_gets_its_quarantine_line(wire):
     h = wire(outcome=lambda process: None)
     h.launch.start(job=h.job)
-    with open(h.journal.journal._path('e1-p1'), 'ab') as stream:
+    with open(h.journal.inner._path('e1-p1'), 'ab') as stream:
         stream.write(b'{"length": 9, "record": {"op": "compl')       # the write that tore
     with pytest.raises(staging.StageError, match='outcome is unavailable'):
         h.launch.wait()

@@ -23,6 +23,7 @@ import json
 import os
 import pprint
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -452,6 +453,14 @@ def outputs():
             APPEARANCE_JS: render_appearance_js(t)},         problems(p, t) + nav_problems(n) + motion_problems(mo, t)
 
 
+def _discard(paths):
+    for p in paths:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
 def main(argv):
     files, bad = outputs()
     if bad:
@@ -469,21 +478,30 @@ def main(argv):
         elif cur != text:
             pending[path] = text
     if pending:
+        staged = []
         try:
             for path, text in pending.items():
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + '.tmp', 'w', encoding='utf-8', newline='\n') as f:
+                fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.tmp')
+                staged.append(tmp)
+                with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
                     f.write(text)
-        except OSError as e:
-            for path in pending:
-                if os.path.exists(path + '.tmp'):
-                    os.remove(path + '.tmp')
+        except (OSError, UnicodeEncodeError) as e:
+            _discard(staged)
             print('nothing written, a generated file could not be staged: %s' % e,
                   file=sys.stderr)
             return 1
-        for path in pending:
-            os.replace(path + '.tmp', path)
-            print('wrote %s' % os.path.relpath(path, ROOT))
+        replaced = []
+        try:
+            for (path, _), tmp in zip(pending.items(), staged):
+                os.replace(tmp, path)
+                replaced.append(path)
+                print('wrote %s' % os.path.relpath(path, ROOT))
+        except OSError as e:
+            _discard(staged[len(replaced):])
+            print('a generated file could not be replaced, the tree may be mixed: %s' % e,
+                  file=sys.stderr)
+            return 1
     if stale:
         print('stale (run py tools/gen_ui.py): %s' % ', '.join(stale), file=sys.stderr)
         return 1
