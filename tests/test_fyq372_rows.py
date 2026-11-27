@@ -216,8 +216,13 @@ def test_run_stage_writes_summary_when_the_cleanup_journal_fails(tmp_path, monke
     manifest = {'stage': 'N1', 'cases': list(STAGES['N1'].cases), 'sdk_version': '1.0.1',
                 'schema_version_mxc': '1.0.0', 'fixture_uuid': 'x', 'fixture_parent': 'p',
                 'policy': {}}
+    ticks = [0.0]
+
+    def clock():
+        ticks[0] += 1.0  # each read moves time on, so the cleanup deadline is reached in ~300 calls
+        return ticks[0]
     summary = controller.run_stage(manifest, token_file='unused', native=True,
-                                   backend=_Backend(), pause=lambda s: None)
+                                   backend=_Backend(), clock=clock, pause=lambda s: None)
     assert summary['status'] == 'INCONCLUSIVE'
     assert (root / 'evidence' / 'summary.json').exists()
 
