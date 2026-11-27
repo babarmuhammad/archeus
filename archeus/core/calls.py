@@ -112,7 +112,7 @@ class OwnCalls:
             self._end(rd, state, reason=why)
             return Called(rd, state, None, None, why, 0, None)
         adapter = next(a for a in self.callers if a.id == d['harness_id'])
-        if os.path.exists(stop_sentinel()):             # disarmed (P11 §13): nothing runs
+        if os.path.lexists(stop_sentinel()):            # disarmed (P11 §13): nothing runs
             self._end(rd, 'unavailable', reason='emergency stop')
             return Called(rd, 'unavailable', None, None, 'emergency stop', 0, None)
         if not is_fake_caller(adapter):

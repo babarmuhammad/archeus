@@ -61,12 +61,20 @@ def db_path(home=None):
                         DB_NAME)
 
 
+def read_only_uri(path):
+    """The SQLite URI that opens *path* read-only, for every read-only opener."""
+    uri = pathlib.Path(os.path.abspath(path)).as_uri()
+    if not uri.startswith('file:///'):      # UNC: SQLite refuses file://server as an authority
+        uri = 'file:////' + uri[len('file://'):]
+    return uri + '?mode=ro'
+
+
 def connect(path, *, readonly=False):
     """A connection with the architectural pragmas. Read connections are
     `query_only` and may be shared across threads by the pool that owns them
     (one thread at a time); the write connection belongs to the writer thread."""
     require_sqlite()
-    target = pathlib.Path(path).absolute().as_uri() + '?mode=ro' if readonly else path
+    target = read_only_uri(path) if readonly else path
     conn = sqlite3.connect(target, uri=readonly, isolation_level=None,
                            check_same_thread=not readonly, timeout=BUSY_TIMEOUT_MS / 1000,
                            factory=Connection)
@@ -93,7 +101,7 @@ def inspect(path):
     when it is the last to close, which would rewrite a database Core crashed
     out of; this one leaves recovery to Core."""
     require_sqlite()
-    conn = sqlite3.connect(pathlib.Path(path).absolute().as_uri() + '?mode=ro', uri=True,
+    conn = sqlite3.connect(read_only_uri(path), uri=True,
                            isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
     try:
         conn.execute('PRAGMA query_only = ON')

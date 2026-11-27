@@ -556,7 +556,7 @@ def path_input(prompt, default=''):
                 if text.strip() else ''
             if cand and os.path.isdir(cand):
                 return cand
-            if len(sugg) == 1:
+            if text.strip() and len(sugg) == 1:
                 buf = list(_join_path(base, sugg[0]) + os.sep)
             else:
                 flash("Not a folder — pick a suggestion or type a valid path",

@@ -228,7 +228,8 @@ def record(project_path, tool, command, reason):
                 f.write(line + '\n')
             _rotate(p)
         return True
-    except Exception:
+    except Exception as e:
+        _c.log.warning('denial not recorded: %s', e)
         return False
 
 
