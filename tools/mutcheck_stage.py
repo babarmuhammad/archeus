@@ -1,5 +1,6 @@
 """Mutation-verify the Phase 4 stage gates. Each mutation must turn the named
 test red; a gate that survives its own mutation is testing the bug."""
+import os
 import shutil
 import subprocess
 import sys
@@ -32,32 +33,65 @@ MUTS = [
 ]
 
 
+TIMEOUT_S = 900
+
+
 def run(test):
-    r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header',
-                        f'tests/test_stage.py::{test}'],
-                       capture_output=True, text=True, encoding='utf-8',
-                       errors='replace')
+    try:
+        r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header',
+                            f'tests/test_stage.py::{test}'],
+                           capture_output=True, text=True, encoding='utf-8',
+                           errors='replace', timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return None
     return r.returncode
 
 
-shutil.copy2(SRC, BAK)
-bad = []
-try:
-    for old, new, test in MUTS:
-        src = open(BAK, encoding='utf-8').read()
-        assert old in src, f'mutation target gone: {old}'
-        open(SRC, 'w', encoding='utf-8').write(src.replace(old, new))
-        rc = run(test)
-        print(('RED  ' if rc else 'GREEN') + f'  {test}  <- {old[:44]}')
-        if rc == 0:
-            bad.append(test)
-finally:
-    shutil.copy2(BAK, SRC)
-    import os
-    os.remove(BAK)
+def _dirty(path):
+    r = subprocess.run(['git', 'status', '--porcelain', '--', path], capture_output=True,
+                       text=True, check=True)
+    return r.stdout.strip()
 
-print()
-if bad:
-    print('NOT A GATE:', *bad, sep='\n  ')
-    sys.exit(1)
-print(f'all {len(MUTS)} mutations caught')
+
+def main():
+    if os.path.exists(BAK):
+        print('%s exists: a run was killed before its restore, and the mutant in %s is '
+              'not the original; restore %s from git, delete %s, then run again'
+              % (BAK, SRC, SRC, BAK))
+        return 1
+    dirty = _dirty(SRC)
+    if dirty:
+        print('%s has uncommitted changes (%s); restore it from git, then run again'
+              % (SRC, dirty))
+        return 1
+    shutil.copy2(SRC, BAK)
+    bad = []
+    try:
+        for old, new, test in MUTS:
+            with open(BAK, encoding='utf-8') as f:
+                src = f.read()
+            assert old in src, f'mutation target gone: {old}'
+            with open(SRC, 'w', encoding='utf-8') as f:
+                f.write(src.replace(old, new))
+            rc = run(test)
+            if rc is None:
+                bad.append(test + ' (timed out)')
+                print(f'TIMEOUT  {test}  <- {old[:44]}')
+                continue
+            print(('RED  ' if rc else 'GREEN') + f'  {test}  <- {old[:44]}')
+            if rc == 0:
+                bad.append(test)
+    finally:
+        shutil.copy2(BAK, SRC)
+        os.remove(BAK)
+
+    print()
+    if bad:
+        print('NOT A GATE:', *bad, sep='\n  ')
+        return 1
+    print(f'all {len(MUTS)} mutations caught')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

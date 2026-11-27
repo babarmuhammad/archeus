@@ -557,19 +557,17 @@ def main(argv=None):
         F = safe_root(parent)
         run(rec, kids)
     except StopRun:  # Recorder raised after printing the first FAIL
-        kids.kill_own()
         print(redact('STOP at first FAIL; root preserved at %s' % F), flush=True)
         return rec.exit_code() or 1
     except SetupError as ex:
-        kids.kill_own()
         print(redact('SETUP ERROR: %s; root preserved at %s' % (ex, F)), flush=True)
         return 3
     except Exception as ex:  # any unexpected error: preserve everything, kill only owned
-        kids.kill_own()
         print(redact('UNEXPECTED ERROR: %s; root preserved at %s'
                      % (type(ex).__name__, F)), flush=True)
         return 3
-    kids.kill_own()
+    finally:
+        kids.kill_own()  # also on Ctrl+C or a BaseException, not only the handled arms
     code = rec.exit_code()
     if code == 0:
         remove_fixture(F)

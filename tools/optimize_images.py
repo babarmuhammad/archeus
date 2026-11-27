@@ -141,11 +141,28 @@ def _has_alpha(im):
 
 def _open(path):
     """The image at *path*, refused from its header when over MAX_PIXELS (decode costs memory)."""
-    im = Image.open(path)
-    if im.width * im.height > MAX_PIXELS:
-        raise ValueError('%s is %d x %d pixels, over the %d-pixel cap'
-                         % (path, im.width, im.height, MAX_PIXELS))
-    return im
+    with Image.open(path) as im:
+        if im.width * im.height > MAX_PIXELS:
+            raise ValueError('%s is %d x %d pixels, over the %d-pixel cap'
+                             % (path, im.width, im.height, MAX_PIXELS))
+        im.load()
+        return im.copy()
+
+
+def _put(path, data):
+    """Replace *path* with *data* through a temp file: an interrupted write leaves the
+    old bytes in place, never a truncated master."""
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'wb') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def _optimized_png(path):
@@ -223,8 +240,7 @@ def _write(out_rel, src_rel, data, stale, check, note):
     before = os.path.getsize(os.path.join(ROOT, src_rel))
     stale.append(out_rel)
     if not check:
-        with open(out, 'wb') as f:
-            f.write(data)
+        _put(out, data)
         print('%-34s %6d -> %6d KB  (%s)'
               % (out_rel, before // 1024, len(data) // 1024, note))
     return max(0, before - len(data))
@@ -243,8 +259,7 @@ def main(check=False):
             stale.append(rel)
             saved += before - len(data)
             if not check:
-                with open(path, 'wb') as f:
-                    f.write(data)
+                _put(path, data)
                 print('%-34s %6d -> %6d KB' % (rel, before // 1024, len(data) // 1024))
         elif kind == 'webp':
             saved += _write(rel[:-4] + '.webp', rel, _webp_sibling(path),

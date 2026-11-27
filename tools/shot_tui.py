@@ -15,6 +15,7 @@ Writes docs/img/tui-*.png.
 import io
 import os
 import re
+import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -321,6 +322,7 @@ def record_tour(which='short', hold=2.6, out=''):
             frames.append(render_image(rows, cols=100))
         finally:
             mp.undo()
+            shutil.rmtree(tmp, ignore_errors=True)
     if not frames:
         print('no frames')
         return 1
@@ -406,6 +408,7 @@ def main():
             total += 1
         finally:
             mp.undo()
+            shutil.rmtree(tmp, ignore_errors=True)
     print('wrote %d frames to %s' % (total, OUT))
     return 0
 

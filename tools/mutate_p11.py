@@ -304,16 +304,60 @@ LOCK = '.mutation-run.lock'
 TIMED_OUT = 'timed out'
 
 
+def _pid_alive(pid):
+    if os.name != 'nt':
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+    import ctypes
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    h = k32.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5           # access denied: the process exists
+    try:
+        code = ctypes.c_ulong()
+        k32.GetExitCodeProcess(h, ctypes.byref(code))
+        return code.value == 259                      # STILL_ACTIVE
+    finally:
+        k32.CloseHandle(h)
+
+
+def _lock_is_stale(lock):
+    """A lock holding a live PID is held; an empty one (a run killed before it wrote its PID,
+    or a lock from before PIDs were written) is stale; anything else is not ours to remove."""
+    try:
+        with open(lock, encoding='ascii', errors='replace') as f:
+            text = f.read().strip()
+    except OSError:
+        return False
+    if not text:
+        return True
+    try:
+        pid = int(text)
+    except ValueError:
+        return False
+    return pid <= 0 or not _pid_alive(pid)
+
+
 @contextlib.contextmanager
 def tree_lock():
     """One mutation run per tree: a second one would restore the first one's mutant as the
-    original."""
+    original. A lock left by a killed run (its PID is gone) is replaced, not honoured."""
     lock = os.path.join(ROOT, LOCK)
     try:
-        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
-        raise SystemExit('another mutation run holds the tree (%s); wait for it, or delete '
-                         'the file if no run is alive' % lock)
+        if not _lock_is_stale(lock):
+            raise SystemExit('another mutation run holds the tree (%s); wait for it, or delete '
+                             'the file if no run is alive' % lock)
+        os.remove(lock)
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, 'w', encoding='ascii') as f:
+        f.write(str(os.getpid()))
     try:
         yield
     finally:

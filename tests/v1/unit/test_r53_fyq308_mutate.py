@@ -97,10 +97,10 @@ def test_the_build_resolves_npm_by_path_and_runs_no_shell(monkeypatch):
     seen = {}
     monkeypatch.setattr(shutil, 'which', lambda name: '/fake/bin/npm')
 
-    def fake_run(cmd, **kw):
+    def fake_guard(cmd, **kw):
         seen.update(cmd=cmd, kw=kw)
         return subprocess.CompletedProcess(cmd, 0, '', '')
-    monkeypatch.setattr(subprocess, 'run', fake_run)
+    monkeypatch.setattr(mutate_p11, 'run_guard', fake_guard)
     mutate_p18._build()
     assert seen['cmd'][0] == '/fake/bin/npm'
     assert not seen['kw'].get('shell')

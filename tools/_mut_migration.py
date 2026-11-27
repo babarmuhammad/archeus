@@ -12,6 +12,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET = os.path.join(ROOT, 'claude_sessions', 'migrate.py')
+TIMEOUT_S = 900
 
 #: label -> (find, replace). Each removes exactly one behaviour.
 MUTANTS = [
@@ -154,9 +155,15 @@ def main():
                 bad.append('%s: anchor not found (migrate.py moved?)' % label)
                 continue
             _write(src.replace(find, repl, 1))
-            r = subprocess.run([sys.executable, '-m', 'pytest', '-q',
-                                'tests/test_migration.py'],
-                               cwd=ROOT, capture_output=True, text=True)
+            try:
+                r = subprocess.run([sys.executable, '-m', 'pytest', '-q',
+                                    'tests/test_migration.py'],
+                                   cwd=ROOT, capture_output=True, text=True,
+                                   timeout=TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                bad.append('%s: timed out' % label)
+                print('%-8s %s' % ('TIMEOUT', label))
+                continue
             caught = r.returncode == 1
             if not caught:
                 bad.append(label)

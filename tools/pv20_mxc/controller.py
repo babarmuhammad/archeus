@@ -6,6 +6,7 @@ owned disposal must be reviewed together before one can be admitted.
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import time
 
@@ -20,9 +21,11 @@ def digest(value):
 
 def read_json(path):
     path = ancestors(path)
-    if path.stat().st_size > 262144:
+    with path.open('rb') as stream:
+        data = stream.read(262145)
+    if len(data) > 262144:
         raise Refused('JSON exceeds input limit')
-    return json.loads(path.read_text(encoding='utf-8'))
+    return json.loads(data.decode('utf-8'))
 
 
 def authorize(manifest, token_file, *, native):
@@ -110,6 +113,7 @@ class Evidence:
         with self.path.open('ab') as stream:
             stream.write(encoded)
             stream.flush()
+            os.fsync(stream.fileno())
         self.sequence += 1
 
     def finish(self):
@@ -247,8 +251,12 @@ def run_stage(manifest, *, token_file, native=False, backend=None, clock=time.mo
         except Exception:
             summary.update(status='INCONCLUSIVE', stop_reason='cleanup-error')
         summary['elapsed_ms'] = int((clock() - started) * 1000)
-        evidence.journal('cleanup-completion', stage_id)
-        evidence.finish()
+        try:
+            evidence.journal('cleanup-completion', stage_id)
+        except Exception:
+            summary.update(status='INCONCLUSIVE', stop_reason='journal-error')
+        finally:
+            evidence.finish()
     return summary
 
 
