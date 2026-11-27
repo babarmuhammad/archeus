@@ -63,6 +63,8 @@ RESERVE_MAX_ENTRIES = 100_000
 RESERVE_ATTEMPTS = 100
 #: and how long it may keep trying, so a slow listing of a big mailbox cannot stall the hook
 RESERVE_WAIT_S = 5.0
+#: a `.req.part` older than this was left by a hook that was killed mid-write
+PART_STALE_S = 60.0
 _ID = re.compile(r'exe_[0-7][0-9A-HJKMNP-TV-Z]{25}\Z')      # ids.is_ulid's shape
 #: archeus.infra.paths' class directories, mirrored: this file imports no package
 REQUEST_DIR, RESPONSE_DIR, SENTINEL_DIR = 'req', 'res', 'ctl'
@@ -115,13 +117,32 @@ def _mailbox(box):
         os.makedirs(box, exist_ok=True)
 
 
+def _write_json(box, name, obj):
+    tmp = os.path.join(box, '%s.%d.tmp' % (name, os.getpid()))
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+        os.replace(tmp, os.path.join(box, name))
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _reap_part(path):
+    try:
+        if time.time() - os.path.getmtime(path) > PART_STALE_S:
+            os.remove(path)
+    except OSError:
+        pass
+
+
 def _halted(box, seq, reason):
     try:
         _mailbox(box)
-        tmp = os.path.join(box, 'halted.json.%d.tmp' % os.getpid())
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump({'seq': seq, 'reason': reason, 'at': time.time()}, f)
-        os.replace(tmp, os.path.join(box, 'halted.json'))
+        _write_json(box, 'halted.json', {'seq': seq, 'reason': reason, 'at': time.time()})
     except OSError:
         pass
 
@@ -162,6 +183,8 @@ def _reserve(box, body):
             for i, e in enumerate(entries):
                 if i >= RESERVE_MAX_ENTRIES or time.monotonic() > deadline:
                     raise OSError('the request mailbox is too large; halted (fail closed)')
+                if e.name.endswith('.req.part'):
+                    _reap_part(os.path.join(box, e.name))
                 h = e.name.split('.')[0]
                 if h.isascii() and h.isdigit():   # '²'.isdigit()
                     taken.append(int(h))
@@ -200,10 +223,8 @@ def run(payload, environ):
         # Core, never asked of it; compaction itself goes ahead
         try:
             _mailbox(box)
-            tmp = os.path.join(box, 'precompact.json.%d.tmp' % os.getpid())
-            with open(tmp, 'w', encoding='utf-8') as f:
-                json.dump({'at': time.time(), 'trigger': payload.get('trigger')}, f)
-            os.replace(tmp, os.path.join(box, 'precompact.json'))
+            _write_json(box, 'precompact.json',
+                        {'at': time.time(), 'trigger': payload.get('trigger')})
         except OSError:
             pass
         return 'continue', ''

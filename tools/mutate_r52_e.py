@@ -81,10 +81,10 @@ MUTATIONS = [
      "False))")],
      [PINS + 'test_a_cut_keeps_a_not_excludable_item_over_an_unloaded_one']),
     ('E12', 'precompact.json written in place, not through a tmp file (T-2220 F7)', [(HOOK,
-     "tmp = os.path.join(box, 'precompact.json.%d.tmp' % os.getpid())",
-     "tmp = os.path.join(box, 'precompact.json')"),
+     "tmp = os.path.join(box, '%s.%d.tmp' % (name, os.getpid()))",
+     "tmp = os.path.join(box, name)"),
      (HOOK,
-      "os.replace(tmp, os.path.join(box, 'precompact.json'))",
+      "os.replace(tmp, os.path.join(box, name))",
       "pass")],
      [T20 + 'test_r52_t2220_a_precompact_record_survives_a_torn_write']),
 ]

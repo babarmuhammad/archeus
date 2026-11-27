@@ -14,6 +14,7 @@ complete. Nothing here deletes anything, its own leftovers included: removal is
 a separate, separately authorized card.
 """
 
+import errno
 import hashlib
 import json
 import os
@@ -402,15 +403,18 @@ def _stage_pinned(source_root, destination, pins, verify_tree):
     try:
         os.mkdir(destination)
     except FileExistsError as err:
-        raise StageError('destination exists: %s' % destination) from err
+        raise StageError(errno.EEXIST, 'destination exists: %s' % destination) from err
     for rel, digest in sorted(pins.items()):
         src = os.path.join(source_root, *rel.split('/'))
         dst = os.path.join(destination, *rel.split('/'))
         scan_grants((src,))
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        _ancestors(os.path.dirname(dst))
-        with open(src, 'rb') as f:
-            got = _write(dst, iter(lambda: f.read(1 << 20), b''))
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            _ancestors(os.path.dirname(dst))
+            with open(src, 'rb') as f:
+                got = _write(dst, iter(lambda: f.read(1 << 20), b''))
+        except FileExistsError as err:
+            raise StageError(errno.EEXIST, 'destination exists: %s' % rel) from err
         if got != digest:
             raise StageError('artifact changed during copy: %s' % rel)
     verify_tree(destination, pins=pins)
