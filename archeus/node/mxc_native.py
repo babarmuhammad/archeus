@@ -14,6 +14,8 @@ from .mxc import MxcUnavailable
 CREATE_SUSPENDED = 0x4
 EXTENDED_STARTUPINFO_PRESENT = 0x80000
 CREATE_UNICODE_ENVIRONMENT = 0x400
+# a grandchild that inherited a pipe keeps it open: the launcher's exit is reported after this
+EXIT_GRACE_S = 0.1
 
 
 class Win32(Protocol):
@@ -58,7 +60,8 @@ class Transport:
 
     def stage_policy(self, raw):
         path, handle = self.api.protected_policy(
-            json.dumps(raw, ensure_ascii=False, allow_nan=False).encode('utf-8'))
+            json.dumps(raw, sort_keys=True, separators=(',', ':'), ensure_ascii=True,
+                       allow_nan=False).encode('ascii'))
         if not isinstance(path, str) or not ntpath.isabs(path) or not ntpath.splitdrive(path)[0]:
             self.api.remove_policy(path, handle)
             raise MxcUnavailable('absolute protected policy path required')
@@ -272,7 +275,7 @@ class Process:
         self._draining = True
         deadline = self.transport.clock() + max(0, self.timeout if timeout is None else timeout)
         read_input = self._stdin_reader or io.BytesIO(self.stdin.payload()).read
-        pending, offset, eof = b'', 0, set()
+        pending, offset, eof, exit_grace = b'', 0, set(), None
         try:
             while True:
                 if self._stop or cancelled():
@@ -307,7 +310,10 @@ class Process:
                             raise MxcUnavailable('launcher stdin write count out of range')
                         offset += sent
                 self.launcher_exit = self._use(self.api.poll, self.process_handle)
-                if self.launcher_exit is not None and len(eof) == 2:
+                if self.launcher_exit is not None and exit_grace is None:
+                    exit_grace = self.transport.clock() + EXIT_GRACE_S
+                if self.launcher_exit is not None and (len(eof) == 2
+                                                       or self.transport.clock() >= exit_grace):
                     self.close()
                     self.stdout.seek(0)
                     self.stderr.seek(0)
