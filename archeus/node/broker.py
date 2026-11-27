@@ -347,6 +347,9 @@ class Broker:
         if not (all(type(v) is int and v > 0 for v in (limits.max_body, limits.concurrent))
                 and _attest._finite(limits.deadline_s) and limits.deadline_s > 0):
             raise Refused(403, 'a non-positive body, concurrency or deadline limit')
+        if any(getattr(limits, f) > getattr(self.limits, f)
+               for f in ('max_requests', 'max_body', 'concurrent', 'deadline_s')):
+            raise Refused(403, 'a binding ceiling above Core policy: the grant is refused')
         if not all(isinstance(v, str) and v for v in (
                 binding.principal, binding.execution_id, binding.account_id,
                 binding.harness_id, binding.model)):
@@ -581,6 +584,8 @@ class Broker:
         headers = forwarded_headers(req.headers)
         headers['x-api-key'] = key
         headers['Content-Length'] = str(len(req.body))
+        if d not in self._grants or not self._live(b, d):
+            raise Refused(401, 'the grant is no longer the live generation')
         try:
             resp = self._send(b.upstream, addrs, req.method, req.target, headers, req.body,
                               b.limits.idle_s)

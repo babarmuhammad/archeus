@@ -152,7 +152,7 @@ def test_a_stream_ends_when_its_grant_does(upstream):
 
     def live(bd, d):
         state['n'] += 1
-        return state['n'] <= 2              # authorize, then one chunk
+        return state['n'] <= 3              # authorize, the send recheck, then one chunk
     b, token = make(upstream.port, live)
     out, row = run(b, req(token))
     body = out.split(b'\r\n\r\n', 1)[1]

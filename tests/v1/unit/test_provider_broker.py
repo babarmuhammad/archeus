@@ -72,7 +72,7 @@ def broker(live=True, send=None, transport=None, **kw):
         calls.append((up, addrs, method, path, dict(headers), body))
         return Resp(headers=[('content-type', 'application/json'), ('Set-Cookie', 'a=b'),
                              ('Connection', 'keep-alive'), ('request-id', 'r1')])
-    kw.setdefault('limits', B.BrokerLimits(max_requests=3))
+    kw.setdefault('limits', B.BrokerLimits(max_requests=100, concurrent=B.POOL))
     b = B.Broker(core_instance='core1',
                  live=live if callable(live) else (lambda bd, d: live),
                  credentials=lambda bd: {'x-api-key': UPSTREAM_KEY},
@@ -401,7 +401,7 @@ def test_an_upstream_failure_is_never_retried():
 
 def test_a_stream_stops_when_the_grant_ends_mid_stream():
     checks = []
-    b, _ = broker(live=lambda bd, d: checks.append(1) or len(checks) <= 2,
+    b, _ = broker(live=lambda bd, d: checks.append(1) or len(checks) <= 3,
                   send=lambda *a: Resp(chunks=[b'one', b'two', b'three']))
     _, token, _ = issued(b)
     out, _ = serve(b, request(token=token))
@@ -704,7 +704,7 @@ def test_an_error_body_that_trickles_past_the_deadline_or_the_grant_end_is_not_r
 
     calls = []
     b, _ = broker(send=lambda *a: Resp(status=529, chunks=[b'overloaded']),
-                  live=lambda bd, d: calls.append(1) or len(calls) == 1)
+                  live=lambda bd, d: calls.append(1) or len(calls) <= 2)
     _, token, _ = issued(b)
     out, row = serve(b, request(token=token))
     assert row['status'] == 529 and b'Content-Length: 0' in out and b'overloaded' not in out

@@ -39,9 +39,6 @@ def _broker(limits):
                     resolve=lambda host, port: ['93.184.216.34'], send=lambda *a, **k: None)
 
 
-@pytest.mark.xfail(strict=True, reason='F1: issue() checks only that Core policy and the '
-                   'binding each name a request ceiling; a binding limit above Core policy '
-                   '(max_requests 10**9 against 3) is issued')
 def test_a_binding_limit_above_core_policy_is_refused_at_issue():
     b = _broker(B.BrokerLimits(max_requests=3))
     bd = B.BrokerBinding(
