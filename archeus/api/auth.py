@@ -181,11 +181,14 @@ class LaunchCodes:
         self._codes = {}
         self._lock = threading.Lock()
 
+    def _sweep(self, now):
+        self._codes = {h: v for h, v in self._codes.items() if v[0] > now}
+
     def _mint(self, payload, nbytes=32):
         code = secrets.token_urlsafe(nbytes)
         now = self.clock()
         with self._lock:
-            self._codes = {h: v for h, v in self._codes.items() if v[0] > now}
+            self._sweep(now)
             self._codes[token_hash(code)] = (now + self.ttl, payload)
         return code
 
@@ -193,6 +196,7 @@ class LaunchCodes:
         if not isinstance(code, str) or not code:
             return None
         with self._lock:
+            self._sweep(self.clock())
             hit = self._codes.pop(token_hash(code), None)
         if hit is None or self.clock() > hit[0]:
             return None
