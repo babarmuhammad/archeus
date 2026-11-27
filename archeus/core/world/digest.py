@@ -87,7 +87,7 @@ def digest(conn, *, since=None, project_id=None, mission_id=None):
             if e.payload.get('from') == 'DRIFTED':
                 left_drift.add(e.subject.id)       # remembered: a fix is news
             continue
-        if e.seq <= start:
+        if e.seq <= cursor:
             continue
         kind, eid = e.subject.kind, e.subject.id
         if kind == 'message':

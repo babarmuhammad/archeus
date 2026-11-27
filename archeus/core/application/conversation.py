@@ -76,7 +76,7 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
     return m, e
 
 
-_BLANK_FILLERS = frozenset('ᅟᅠㅤﾠ⠀')
+_BLANK_FILLERS = frozenset(map(chr, (0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)))
 
 
 def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None):

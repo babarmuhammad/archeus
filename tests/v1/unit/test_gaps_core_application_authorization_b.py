@@ -137,8 +137,7 @@ class Rig:
     def decide(self, a, decision='approve', who=None, key=None, h=None, **kw):
         who = who or self.user
         if kw.get('step_up') is not None:          # a PIN: checked as the HTTP route checks it (Q140)
-            with self.db.read() as r:
-                kw['step_up'] = authorization.pin_verdict(r, who, kw['step_up'])
+            kw['step_up'] = authorization.pin_verdict(self.db, who, kw['step_up'])
         return self.do(self.authz.decide, who=who, key=key, approval_id=a.id,
                        decision=decision, action_hash=h or a.action_hash, **kw)
 

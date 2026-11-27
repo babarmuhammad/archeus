@@ -71,9 +71,8 @@ class Action:
             v = getattr(self, k)
             if v is None:
                 continue
-            if isinstance(v, (str, bytes)):
-                raise ValueError('Action.%s is a list of strings, not a string' % k)
-            v = list(v)                  # an iterator is read once: the check and the store see the same members
+            if not isinstance(v, (list, tuple)):
+                raise ValueError('Action.%s is a list of strings' % k)
             if any(a is None or isinstance(a, (bytes, float)) for a in v):
                 raise ValueError('Action.%s members are text, int or bool' % k)
             object.__setattr__(self, k, tuple(str(a) for a in v))

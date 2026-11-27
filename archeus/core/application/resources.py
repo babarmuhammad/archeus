@@ -74,8 +74,21 @@ def _epoch(iso):
 
 
 def _iso(epoch):
-    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(
-        timespec='milliseconds').replace('+00:00', 'Z')
+    try:
+        at = datetime.fromtimestamp(epoch, timezone.utc)
+    except (OverflowError, OSError, ValueError) as err:
+        raise ValueError('not epoch seconds: %r' % (epoch,)) from err
+    if not 1970 <= at.year <= 3000:          # the instant range of instants.instant
+        raise ValueError('not epoch seconds: %r' % (epoch,))
+    return at.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+
+def _feed_time_ok(reading):
+    try:
+        _iso(reading['observed_at'])
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 # ── accounts and policies (resource-router §2) ─────────────────────────────
@@ -407,6 +420,8 @@ def _registered(conn, harness_ids, feed, now):
                         'policy': None, 'usage': None, 'ledger': None})
             continue
         fed = feed.read({'id': a.id, 'harness_id': a.harness_id, 'home_ref': a.home_ref})
+        if fed and not _feed_time_ok(fed):
+            fed = None
         if fed:
             readings[a.id] = fed
         rd = fed or latest_usage(conn, a.id)

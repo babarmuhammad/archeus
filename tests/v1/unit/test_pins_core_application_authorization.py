@@ -15,6 +15,7 @@ read-side probes. No process, no network, no OS call, no sleep, no clock, no loc
 every value compared here is one the test wrote itself.
 """
 
+import contextlib
 from types import SimpleNamespace
 
 import pytest
@@ -222,5 +223,6 @@ def test_pin_verdict_maps_a_paired_device_id_to_its_principal(monkeypatch):
                         lambda conn, cls, **kw: seen.update(kw=kw)
                         or [SimpleNamespace(entity=dev)])
     monkeypatch.setattr(commands, 'pin_matches', lambda h, proof: (h, proof) == ('H', 'P'))
-    assert authorization.pin_verdict(None, SimpleNamespace(id='dv_1'), 'P') is True
+    db = SimpleNamespace(read=lambda: contextlib.nullcontext(None))
+    assert authorization.pin_verdict(db, SimpleNamespace(id='dv_1'), 'P') is True
     assert seen['kw'] == {'principal_id': 'pr_1'}

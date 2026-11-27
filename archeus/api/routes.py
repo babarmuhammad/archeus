@@ -998,8 +998,7 @@ def _with_step_up(req, proof, call):
         try:
             verdict = None
             if proof is not None:
-                with req.api.db.read() as conn:
-                    verdict = authorization.pin_verdict(conn, _device(req), proof)
+                verdict = authorization.pin_verdict(req.api.db, _device(req), proof)
             out = call(verdict)
         except errors.GuardFailed as e:
             if counted and 'step-up' in e.result.reason:

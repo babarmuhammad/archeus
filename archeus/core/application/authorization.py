@@ -628,17 +628,23 @@ def _paired_devices(conn, actor):
             if is_paired(d.entity)]
 
 
-def pin_verdict(conn, actor, proof):
-    """Whether the PIN *proof* is the one every paired device of *actor* was made
-    with (P15 D16; p15-design-gate §6.6). The HTTP thread runs it before the command
-    is queued (Q140): the PBKDF2 per paired device must not run in the writer. False
-    when the actor has no paired device, since a proof then has nothing to match."""
-    from .commands import pin_matches
+def paired_pin_hashes(conn, actor):
     device = rows.get(conn, entities.Device, actor.id)     # the HTTP route passes its device
     if device is not None:
         actor = Ref('principal', device.entity.principal_id)
-    paired = _paired_devices(conn, actor)
-    return bool(paired) and all(pin_matches(d.pin_hash, proof) for d in paired)
+    return [d.pin_hash for d in _paired_devices(conn, actor)]
+
+
+def pin_verdict(db, actor, proof):
+    """Whether the PIN *proof* is the one every paired device of *actor* was made
+    with (P15 D16; p15-design-gate §6.6). The HTTP thread runs it before the command
+    is queued (Q140): the PBKDF2 per paired device must not run in the writer, nor
+    while a read connection is held. False when the actor has no paired device,
+    since a proof then has nothing to match."""
+    from .commands import pin_matches
+    with db.read() as conn:
+        hashes = paired_pin_hashes(conn, actor)
+    return bool(hashes) and all(pin_matches(h, proof) for h in hashes)
 
 
 def _step_up_valid(tx, actor, verdict):
