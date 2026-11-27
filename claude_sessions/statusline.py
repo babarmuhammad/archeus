@@ -499,7 +499,7 @@ def _interpreter():
     if os.name != 'nt':
         return exe
     w = os.path.join(os.path.dirname(exe),
-                     os.path.basename(exe).replace('python.exe', 'pythonw.exe'))
+                     re.sub(r'python\.exe', 'pythonw.exe', os.path.basename(exe), flags=re.IGNORECASE))
     return w if w != exe and os.path.isfile(w) else exe
 
 

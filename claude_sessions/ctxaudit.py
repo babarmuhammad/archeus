@@ -61,10 +61,11 @@ def protect_section(md_path, needle):
     end = start + 1
     while end < len(lines) and not lines[end].lstrip().startswith('#'):
         end += 1
+    eol = '\r\n' if '\r\n' in text else '\n'
     if not lines[end - 1].endswith('\n'):
-        lines[end - 1] += '\n'
-    out = (lines[:start] + [_c._KEEP_START + '\n'] + lines[start:end]
-           + [_c._KEEP_END + '\n'] + lines[end:])
+        lines[end - 1] += eol
+    out = (lines[:start] + [_c._KEEP_START + eol] + lines[start:end]
+           + [_c._KEEP_END + eol] + lines[end:])
     return bool(_c.write_atomic(md_path, ''.join(out)))
 
 
