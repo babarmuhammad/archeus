@@ -732,6 +732,19 @@ def terminate_tree(proc, group=None):
         proc.wait(2)
     except subprocess.TimeoutExpired:
         kill_group(proc, 9, group)
+        return
+    if group is None or WINDOWS:
+        return
+    # a leader that exited on TERM can leave grandchildren that ignore it: give the
+    # group the same bounded grace, then KILL whatever still answers signal 0
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    kill_group(proc, 9, group)
 
 
 def kill_group(proc, sig=15, group=None):
