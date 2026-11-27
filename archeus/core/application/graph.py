@@ -95,7 +95,8 @@ def _label(kind, e):
     if kind in ('meeting', 'automation', 'project'):
         return e.name
     if kind == 'repository':
-        return posixpath.basename(e.path.replace('\\', '/').rstrip('/')) or e.path
+        p = e.path.replace('\\', '/') if e.path[1:3] == ':\\' or e.path.startswith('\\\\') else e.path
+        return posixpath.basename(p.rstrip('/')) or e.path
     if kind == 'automation_run':
         return 'Run at event %s' % e.triggering_event_seq
     return kind

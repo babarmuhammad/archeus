@@ -14,7 +14,7 @@ log = logging.getLogger('archeus.core')
 
 def read_notes_strict(artifact_id):
     """The notes text; OSError or ValueError when the blob cannot be read."""
-    return artifacts.get(artifact_id).decode('utf-8', 'replace')
+    return artifacts.get(artifact_id).decode('utf-8-sig')
 
 
 def read_notes(artifact_id, meeting_id):

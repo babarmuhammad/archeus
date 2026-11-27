@@ -56,20 +56,16 @@ def _workspace(v):
     return got[0]
 
 
-def test_an_unknown_dirty_status_escapes_the_pass_and_leaves_the_task_waiting(rig):
+def test_an_unknown_dirty_status_is_a_persons_and_the_pass_goes_on(rig):
     node = _Node(git_head=_script(REV), git_dirty=_script(None),
                  branch_exists=_script(False), git_merge_base=_script(BASE),
                  git_snapshot=lambda *_a: pytest.fail('snapshotted an unknown status'),
                  run_check=lambda *_a, **_k: pytest.fail('a command ran after an unknown'))
     r = rig(workdir='ws', branch='task', node=node)
-    seen = r.spy()
-    with pytest.raises(OSError, match='git status could not read the task workspace'):
-        r.worker.pass_once()
-    assert seen == []
-    assert r.rows() == []
-    assert r.task().state == 'VERIFYING'
-    assert r.missions.fired == []
-    assert r.plan() == [('verify_task', r.tid, r.eid)]
+    assert r.worker.pass_once() == {'changed': True, 'did': 'verify_task'}
+    v = r.one()
+    assert (v.verifier, v.state) == ('generic_human', 'AWAITING_HUMAN')
+    assert [(m, t) for m, t, _w in r.missions.fired] == [(r.mid, 'block')]
     assert 'git_snapshot' not in _names(node) and 'run_check' not in _names(node)
 
 

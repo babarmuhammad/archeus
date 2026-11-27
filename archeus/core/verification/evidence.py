@@ -15,6 +15,7 @@ from ...infra.db import rows
 from ...infra.paths import ExecPaths, run_dir
 from ..application.verification import CONFINED_VERIFIER
 from ..domain import entities
+from ..world import inspection
 from ..redact import redact
 
 #: how long one command may run (p13-design-gate §18); a test sets it lower
@@ -33,8 +34,8 @@ def commands(conn, project_id, root):
     if project_id is None or root is None:
         return (), ()
     repos = [r.entity for r in rows.where(conn, entities.Repository, project_id=project_id)]
-    key = os.path.normcase(os.path.abspath(root))
-    repo = next((r for r in repos if os.path.normcase(os.path.abspath(r.path)) == key),
+    key = inspection.path_key(root)
+    repo = next((r for r in repos if inspection.path_key(r.path) == key),
                 repos[0] if len(repos) == 1 else None)
     if repo is None:
         return (), ()
@@ -138,8 +139,13 @@ def run_commands(node, workspace, cmds, *, verification_id, timeout_s, verifier_
                            'detail': 'the command line cannot be parsed or its program is '
                                      'not on PATH outside the workspace'})
             continue
-        r = node.run_check(workspace, argv, timeout=timeout_s,
-                           out_path=os.path.join(base, '%d.log' % i))
+        try:
+            r = node.run_check(workspace, argv, timeout=timeout_s,
+                               out_path=os.path.join(base, '%d.log' % i))
+        except OSError:
+            checks.append({'name': name, 'kind': 'command', 'result': 'error',
+                           'detail': 'the check could not start: its output directory is unusable'})
+            continue
         checks.append(check_of(kind, command, argv, r))
     return checks
 

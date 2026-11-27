@@ -1,7 +1,6 @@
 """Queries: read-only views over one snapshot (`Database.read()`)."""
 
 import json
-import os
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
@@ -100,10 +99,7 @@ def get_verification(conn, verification_id, *, homes=None):
     out = view(row)
 
     def available(sha):
-        try:
-            return sha is not None and os.path.exists(store.path_for(sha))
-        except ValueError:                  # not a sha256 this store could hold: unavailable
-            return False
+        return sha is not None and store.intact(sha)
 
     out['evidence'] = [{'check': c['name'], 'output_sha256': c.get('output_sha256'),
                         'available': available(c.get('output_sha256'))}

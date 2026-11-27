@@ -103,6 +103,8 @@ class VerifyWorker:
             except (V.Refused,) + errors.LOST_RACE as e:
                 log.info('verification: %s %s lost a race: %s', item[0], item[1:], e)
                 return {'changed': True, 'did': 'lost_race'}
+            except OSError as e:
+                log.warning('verification: %s %s could not run: %s', item[0], item[1:], e)
         return {'changed': False}
 
     # ── what is due (§18) ──
@@ -208,6 +210,7 @@ class VerifyWorker:
         return root, workspace, head, base, evidence.commands(conn, m.project_id, root)
 
     def _verify_task(self, task_id, execution_id):
+        unreadable = None
         with self.db.read() as conn:
             t = rows.get(conn, entities.Task, task_id).entity
             m = rows.get(conn, entities.Mission, t.mission_id).entity
@@ -218,7 +221,12 @@ class VerifyWorker:
                 # legacy None is read as before (owner G1), its commands still withheld
                 root, ws, revision, base, (tests, builds) = None, None, None, None, ((), ())
             else:
-                root, ws, revision, base, (tests, builds) = self._workspace_of(conn, m, t, e)
+                try:
+                    root, ws, revision, base, (tests, builds) = self._workspace_of(conn, m, t, e)
+                except OSError as err:
+                    unreadable = err
+        if unreadable is not None:
+            return self._unreadable(t, e, unreadable)
         indexed = [dict(c, index=i) for i, c in enumerate(t.acceptance)]
         auto = [c for c in indexed if c['check'] == 'automatic']
         prov = evidence.provenance(e)
@@ -245,6 +253,15 @@ class VerifyWorker:
                        criteria=[dict(c, result='unknown') for c in auto])
         self._run_and_record(out['verification_id'], m, t, root, ws, revision, base, cmds,
                              out['verifier_version'])
+        return True
+
+    def _unreadable(self, t, e, err):
+        log.warning('verification: task %s workspace could not be read: %s', t.id, err)
+        self._do(V.start, missions=self.missions, subject=Ref('task', t.id),
+                 verifier=_HUMAN, execution_id=e.id, revision=None, base_revision=None,
+                 workspace=None, provenance=evidence.provenance(e),
+                 criteria=[dict(c, index=i, result='unknown')
+                           for i, c in enumerate(t.acceptance)])
         return True
 
     # ── confined (A6-4, T-054 C-1013 §4) ──

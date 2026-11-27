@@ -49,7 +49,7 @@ def read_notes(path, held_at=None, *, allow_undated=False):
         raise ValueError('notes over %d bytes' % MAX_NOTES_BYTES)
     with open(path, 'rb') as f:
         data = f.read()
-    text = data.decode('utf-8', 'replace')
+    text = data.decode('utf-8-sig')
     stem = os.path.splitext(os.path.basename(path))[0]
     heading = next((_CONTROL.sub('', ln[2:]).strip() for ln in text.splitlines()
                     if ln.startswith('# ')), '')

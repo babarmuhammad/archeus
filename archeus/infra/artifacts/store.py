@@ -38,6 +38,13 @@ def _intact(path, sha):
         return False
 
 
+def intact(sha, home=None):
+    try:
+        return _intact(path_for(sha, home), sha)
+    except ValueError:
+        return False
+
+
 def put(data, home=None):
     """Store *data* (bytes); returns its sha256. A blob already at the address
     is kept only while its bytes still hash to it, else the same bytes replace it."""

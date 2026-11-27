@@ -777,7 +777,8 @@ def test_a_repository_label_is_the_last_part_of_its_path(db, actor):
         return G._label('repository', a_repository(ids.new_id('project'), **over))
     assert label(path='repo/Atlas') == 'Atlas'
     assert label(path='repo/Atlas/') == 'Atlas'
-    assert label(path='libs\\sub\\core') == 'core'
+    assert label(path='libs\\sub\\core') == 'libs\\sub\\core'     # a POSIX name may hold one
+    assert label(path='C:\\libs\\sub\\core') == 'core'
     assert label(path='single') == 'single'
     assert label(path='///') == '///'                          # nothing left: the path itself
     assert label(path='repo/atlas.git') == 'atlas.git'
