@@ -253,19 +253,27 @@ class _Entry:
 
 
 def _aliased_entries(monkeypatch, aliases):
-    """`os.scandir` answers with entries whose own metadata is *aliases*[name]."""
+    """`os.scandir` answers with entries whose own metadata is *aliases*[name]. Both
+    forms of use are kept: `with os.scandir(p) as entries` and a bare `for e in
+    os.scandir(p)` (config._prune_stale_temps iterates it that way)."""
     real = os.scandir
 
     class Listing:
         def __init__(self, path):
-            self._it = real(path)
+            self._path = path
+
+        def _entries(self):
+            with real(self._path) as it:
+                return [_Entry(e, aliases[e.name]) if e.name in aliases else e for e in it]
 
         def __enter__(self):
-            return [_Entry(e, aliases[e.name]) if e.name in aliases else e
-                    for e in self._it.__enter__()]
+            return self._entries()
 
         def __exit__(self, *exc):
-            return self._it.__exit__(*exc)
+            return False
+
+        def __iter__(self):
+            return iter(self._entries())
     monkeypatch.setattr(os, 'scandir', Listing)
 
 
