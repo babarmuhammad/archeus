@@ -65,7 +65,7 @@ def installed(mod, monkeypatch, no_socket, snapshot):
     monkeypatch.setattr(mod.config, 'resolve_config_dir', lambda cfgdir=None: 'home')
     monkeypatch.setattr(mod.subprocess, 'run', lambda args, **kw: SimpleNamespace(stdout='2.1.0 (Claude Code)\n'))
 
-    def fake_init(exe, home, extra, port):
+    def fake_init(exe, home, extra, port, refusals=None):
         if '--tools' in extra:
             return {'tools': ['A', 'Skill', 'mcp__s__t']}
         return {'tools': ['A', 'mcp__s__t']}
@@ -120,7 +120,7 @@ def test_version_drift_line(mod, installed, monkeypatch):
 
 
 def test_missing_init_is_error_exit_2(mod, installed, monkeypatch):
-    def fake_init(exe, home, extra, port):
+    def fake_init(exe, home, extra, port, refusals=None):
         if '--disable-slash-commands' in extra and extra[extra.index('--model') + 1] == 'm1':
             return None
         return {'tools': ['A']}

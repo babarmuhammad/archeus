@@ -13,6 +13,7 @@
 // and leaves without its fade.
 import { MOTIONS } from './motion.ts';
 import type { Timeline } from './timeline.ts';
+import { seqOf } from '../api/stream.ts';
 import { ownText } from './text.ts';
 
 const M = MOTIONS['activity-chip'];
@@ -125,8 +126,8 @@ export class Chips {
 
   private async handle(f: ChipFrame) {
     const x = hookSubject(f);
-    const seq = Number(f.id);
-    if (!x || !Number.isFinite(seq) || seq <= this.heard) return;
+    const seq = seqOf(f.id);
+    if (!x || seq === null || seq <= this.heard) return;
     this.heard = seq;
     if (!this.shown.size) return;
     const e = await this.read(x);

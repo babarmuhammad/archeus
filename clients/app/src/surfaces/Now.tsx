@@ -14,6 +14,7 @@ import { MAP_MIN_WIDTH, useWide } from '../graph/wide.ts';
 import { objectHref } from '../nav/destinations.ts';
 import { activeMissions, automationLine, mapSeeds, recentDecisions, scheduled, stateSentence, upcoming } from '../state/now.ts';
 import { attemptIds } from '../state/orbit.ts';
+import { seqOf } from '../api/stream.ts';
 import { ago, attentionLabel, headerLine, stepUpBlocked } from '../state/present.ts';
 import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } from '../state/thread.ts';
 import { timeline } from '../state/timeline.ts';
@@ -29,7 +30,8 @@ const heard = new Map<string, number>();
 const handled = new Set<string>();
 store.onFrame((f) => {
   const id = messageHeard(f);
-  if (id && !handled.has(id)) heard.set(id, Number(f.id));
+  const seq = seqOf(f.id);
+  if (id && seq !== null && !handled.has(id)) heard.set(id, seq);
 });
 
 /** A linked object's row in *scope* (Now's main column, or a mission's Now

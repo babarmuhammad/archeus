@@ -91,7 +91,7 @@ export class Toasts {
     const seq = seqOf(f.id);
     if (!x || seq === null || seq <= this.seen) return;
     const e = await this.timed(this.host.read(x));
-    // a read that did not come back leaves the end unheard, so Core's replay still toasts
+    // a read that did not come back leaves the end unheard: a later frame for it is read again
     if (!e) return;
     this.seen = seq;
     if (!deserves(e) || this.host.onScreen(e.mission_id, e.id)) return;

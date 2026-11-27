@@ -82,6 +82,6 @@ test('one travel at a time, never twice for one message, never under reduced mot
 
 test('Now handles each message once and draws only for an Archeus message with links', () => {
   const now = readFileSync(new URL('../src/surfaces/Now.tsx', import.meta.url), 'utf8');
-  assert.match(now, /if \(id && !handled\.has\(id\)\) heard\.set\(id, Number\(f\.id\)\);/);
+  assert.match(now, /if \(id && seq !== null && !handled\.has\(id\)\) heard\.set\(id, seq\);/);
   assert.match(now, /const links = m\.author === 'archeus' \? linksOf\(m\.links\) : \[\];/);
 });

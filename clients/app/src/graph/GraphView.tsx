@@ -11,6 +11,7 @@ import { MOTIONS } from '../state/motion.ts';
 import { liveMap, MAP_PATH, mapRead } from '../state/now.ts';
 import { present } from '../state/present.ts';
 import { timeline } from '../state/timeline.ts';
+import { seqOf } from '../api/stream.ts';
 import { Empty, Fresh, Loadable, StateBadge } from '../components/ui.tsx';
 import { Inspector } from '../surfaces/Inspector.tsx';
 import { lookOf } from './encoding.ts';
@@ -335,7 +336,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       // recorded edge. Under reduced motion the timeline still records the
       // event (it never plays later) and the 2 px static live edge says it.
       const t = markerFor(f, modelRef.current, visRef.current, drawnRef.current, liveRef.current);
-      const seq = f.id === undefined ? undefined : Number(f.id);
+      const seq = seqOf(f.id) ?? undefined;
       if (t && timeline.start('travelling-marker', markerTarget(t, seq), seq, now, host.reduced()) && loop!.animate('travelling-marker'))
         setMarkerCount((n) => n + 1);
       const d = pulseFor(f, drawnRef.current, liveRef.current, lastPulse.current, now, host.reduced());

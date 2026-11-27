@@ -126,7 +126,7 @@ def test_child_env_does_not_inherit_a_lowercase_or_drive_home(monkeypatch):
     assert env['HOME'] == '/sandbox' and env['USERPROFILE'] == '/sandbox'
     assert 'home' not in env
     assert 'HOMEDRIVE' not in env and 'HOMEPATH' not in env
-    assert env['PATH'] == '/bin' and env['TMP'] == '/tmp'
+    assert env['PATH'] == '/bin' and env['TMP'] == '/sandbox'
 
 
 def test_a_stderr_that_never_closes_refuses_the_run(monkeypatch):
@@ -137,8 +137,15 @@ def test_a_stderr_that_never_closes_refuses_the_run(monkeypatch):
             release.wait(10)
             return iter(())
 
+        def close(self):
+            pass
+
+    class Stdout(list):
+        def close(self):
+            pass
+
     init = b'{"type":"system","subtype":"init","tools":[]}\n'
-    fake = SimpleNamespace(stdin=io.BytesIO(), stdout=[init], stderr=Stderr())
+    fake = SimpleNamespace(stdin=io.BytesIO(), stdout=Stdout([init]), stderr=Stderr())
     monkeypatch.setattr(drift.subprocess, 'Popen', lambda *a, **kw: fake)
     monkeypatch.setattr(drift.proc, 'kill_tree', lambda p: None)
     try:
@@ -152,7 +159,7 @@ def test_a_relative_home_reaches_the_child_as_an_absolute_path(monkeypatch, tmp_
     seen = []
     monkeypatch.setattr(drift.subprocess, 'run',
                         lambda *a, **kw: SimpleNamespace(stdout='2.0.1 (Claude Code)\n'))
-    monkeypatch.setattr(drift, '_init', lambda exe, home, extra, port: seen.append(home))
+    monkeypatch.setattr(drift, '_init', lambda exe, home, extra, port, refusals=None: seen.append(home))
     drift.check('cfg', exe='claude')
     assert seen and set(seen) == {os.path.abspath(str(tmp_path / 'cfg'))}
 
