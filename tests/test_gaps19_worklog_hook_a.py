@@ -65,7 +65,7 @@ def test_execution_env_stands_down(tmp_path, monkeypatch):
     monkeypatch.setenv('ARCHEUS_EXECUTION_ID', 'exe_TEST')
     calls = []
     monkeypatch.setattr(worklog, 'capture_session', lambda *a: calls.append(a))
-    _stdin(monkeypatch, {'hook_event_name': 'Stop', 'cwd': str(tmp_path),
+    _stdin(monkeypatch, {'hook_event_name': 'SessionEnd', 'cwd': str(tmp_path),
                          'session_id': 's1', 'transcript_path': _transcript(tmp_path)})
     assert wh.main() == 0
     assert calls == []
@@ -77,7 +77,7 @@ def test_opted_out_project_captures_nothing(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(worklog, 'capture_session', lambda *a: calls.append(a))
     monkeypatch.setattr(worklog, 'render_digest', lambda *a: calls.append(a) or 'x')
-    _stdin(monkeypatch, {'hook_event_name': 'Stop', 'cwd': str(tmp_path),
+    _stdin(monkeypatch, {'hook_event_name': 'SessionEnd', 'cwd': str(tmp_path),
                          'session_id': 's1', 'transcript_path': _transcript(tmp_path)})
     assert wh.main() == 0
     _stdin(monkeypatch, {'hook_event_name': 'SessionStart', 'cwd': str(tmp_path)})
@@ -129,10 +129,10 @@ def test_event_routing(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(wh, '_capture', lambda cwd, data: calls.append(('capture', cwd)) or 0)
     monkeypatch.setattr(wh, '_inject', lambda cwd: calls.append(('inject', cwd)) or 0)
-    for event in ('Stop', 'SessionEnd', 'SessionStart', 'PreToolUse'):
+    for event in ('SessionEnd', 'SessionStart', 'PreToolUse'):
         _stdin(monkeypatch, {'hook_event_name': event, 'cwd': str(tmp_path)})
         assert wh.main() == 0
-    assert calls == [('capture', str(tmp_path)), ('capture', str(tmp_path)), ('inject', str(tmp_path))]
+    assert calls == [('capture', str(tmp_path)), ('inject', str(tmp_path))]
 
 
 @pytest.mark.parametrize('text', ['[1]', '"Stop"', 'not json'])
@@ -151,7 +151,7 @@ def test_capture_failure_never_fails_the_hook(tmp_path, monkeypatch, capsys):
     def broken(*a):
         raise RuntimeError('capture failed')
     monkeypatch.setattr(worklog, 'capture_session', broken)
-    _stdin(monkeypatch, {'hook_event_name': 'Stop', 'cwd': str(tmp_path),
+    _stdin(monkeypatch, {'hook_event_name': 'SessionEnd', 'cwd': str(tmp_path),
                          'session_id': 's1', 'transcript_path': _transcript(tmp_path)})
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(HOOK, run_name='__main__')

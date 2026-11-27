@@ -376,7 +376,7 @@ def test_worklog_stop_with_the_toggle_off_writes_no_episode(tmp_path, monkeypatc
     monkeypatch.setattr(worklog, 'worklog_path', lambda p: str(store))
     monkeypatch.setattr(config, 'load_settings', lambda: {'project_defaults': {
         _enc(root): {'worklog': False}}})
-    _stdin(monkeypatch, _payload({'hook_event_name': 'Stop', 'cwd': str(root),
+    _stdin(monkeypatch, _payload({'hook_event_name': 'SessionEnd', 'cwd': str(root),
                                   'session_id': 's1', 'transcript_path': str(tmp_path / 'x')}))
     assert worklog_hook.main() == 0
     assert not store.exists()

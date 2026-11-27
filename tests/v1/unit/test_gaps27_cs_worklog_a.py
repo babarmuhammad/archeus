@@ -119,13 +119,13 @@ def test_stop_without_transcript_path_is_not_captured(proj, monkeypatch):
     seen = []
     monkeypatch.setattr(worklog, 'capture_session', lambda *a: seen.append(a))
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(
-        {'hook_event_name': 'Stop', 'cwd': str(proj)})))
+        {'hook_event_name': 'SessionEnd', 'cwd': str(proj)})))
     assert wh.main() == 0
     assert seen == []
 
 
 def test_stop_with_missing_transcript_file_writes_nothing(proj, monkeypatch, tmp_path):
-    payload = {'hook_event_name': 'Stop', 'cwd': str(proj),
+    payload = {'hook_event_name': 'SessionEnd', 'cwd': str(proj),
                'transcript_path': str(tmp_path / 'gone.jsonl')}
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(payload)))
     assert wh.main() == 0
@@ -145,7 +145,7 @@ def test_execution_env_stands_down_without_reading_stdin(proj, monkeypatch):
 # ── hook stdin: defects ──
 
 def test_bom_prefixed_stop_event_is_still_captured(proj, monkeypatch):
-    payload = '﻿' + json.dumps({'hook_event_name': 'Stop', 'cwd': str(proj),
+    payload = '﻿' + json.dumps({'hook_event_name': 'SessionEnd', 'cwd': str(proj),
                                      'transcript_path': 'x.jsonl', 'session_id': 's1'})
     stream = io.TextIOWrapper(io.BytesIO(payload.encode('utf-8')), encoding='utf-8')
     calls = _run_hook(monkeypatch, stream)
@@ -167,7 +167,7 @@ def test_non_ascii_cwd_on_cp1252_stdin_arrives_intact(proj, monkeypatch, tmp_pat
 
 def test_non_str_transcript_path_still_exits_zero(proj, monkeypatch):
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps(
-        {'hook_event_name': 'Stop', 'cwd': str(proj), 'transcript_path': ['x.jsonl']})))
+        {'hook_event_name': 'SessionEnd', 'cwd': str(proj), 'transcript_path': ['x.jsonl']})))
     assert wh.main() == 0
 
 
