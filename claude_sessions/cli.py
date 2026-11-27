@@ -215,7 +215,7 @@ def dispatch(argv):
     if len(argv) >= 2 and argv[1] in ('--version', '-V'):
         print_version()
         return
-    if len(argv) >= 3 and argv[1] == 'workspace' and argv[2] in ('--help', '-h'):
+    if len(argv) >= 3 and argv[1] == 'workspace' and argv[2] in ('--help', '-h', 'help'):
         print_help()
         return
     if len(argv) >= 2 and argv[1] == 'workspace' and argv[2:3] not in (['status'],):

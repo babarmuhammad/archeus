@@ -18,6 +18,7 @@ from . import store as _store
 # ── session parsing ──────────────────────────────────────────
 
 _info_cache = {}   # jsonl_path -> ((mtime_ns, size), (preview, count, title))
+_INFO_CACHE_MAX = 256
 
 
 def _extract_texts(obj):
@@ -156,8 +157,9 @@ def _disk_cache_hit(jsonl_path, key):
 
 def _disk_cache_store(jsonl_path, key, s):
     try:
+        from copy import deepcopy
         from . import stats
-        stats._load_disk_cache()[jsonl_path] = {'key': list(key), 'stats': s}
+        stats._load_disk_cache()[jsonl_path] = {'key': list(key), 'stats': deepcopy(s)}
         stats._cache_dirty = True
     except Exception:
         pass
@@ -178,7 +180,7 @@ def _response_id(obj):
 def _remember(jsonl_path, key, s):
     _info_cache.pop(jsonl_path, None)
     _info_cache[jsonl_path] = (key, s)
-    while len(_info_cache) > 256:
+    while len(_info_cache) > _INFO_CACHE_MAX:
         del _info_cache[next(iter(_info_cache))]
 
 
@@ -194,6 +196,7 @@ def _parse_session(jsonl_path):
     key = (st.st_mtime_ns, st.st_size, _STATS_SCHEMA)
     cached = _info_cache.get(jsonl_path)
     if cached and cached[0] == key:
+        _remember(jsonl_path, key, cached[1])     # a hit is recent: move it to the back of the FIFO
         return cached[1]
     hit, s = _disk_cache_hit(jsonl_path, key)
     if hit:

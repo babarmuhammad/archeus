@@ -960,6 +960,8 @@ def _api_launch(q, body):
     vocab = _h.of(opts['cfgdir'] or None)
     if opts['perm'] not in (vocab['perms'] or _c.PERMS) or opts['effort'] not in vocab['efforts']:
         raise BadRequest('unknown perm or effort')
+    if opts['sandbox'] and opts['sandbox'] not in vocab['sandboxes']:
+        raise BadRequest('unknown sandbox')
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),
                              body.get('choice', 'new'), opts)
     if not ok:
@@ -1142,8 +1144,13 @@ class _Server(ThreadingHTTPServer):
         if self._slots.acquire(blocking=False):
             self._start_request(request, client_address)
         elif self._waiters.acquire(blocking=False):
-            threading.Thread(target=self._queue_request,
-                             args=(request, client_address), daemon=True).start()
+            try:
+                threading.Thread(target=self._queue_request,
+                                 args=(request, client_address), daemon=True).start()
+            except BaseException:
+                self._waiters.release()     # no waiter thread, so its finally never releases
+                self.shutdown_request(request)
+                raise
         else:
             self.shutdown_request(request)      # past the waiter queue a connection is dropped, not given a thread
 

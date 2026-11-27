@@ -696,7 +696,7 @@ def _clone_head(root):
     try:
         with open(os.path.join(root, '.git', 'HEAD'), encoding='utf-8-sig') as f:
             head = f.read().strip()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return ''
     if not head.startswith('ref:'):
         return head[:12]
@@ -708,7 +708,7 @@ def _clone_head(root):
     try:
         with open(path, encoding='utf-8-sig') as f:
             return f.read().strip()[:12]
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
     try:
         with open(os.path.join(root, '.git', 'packed-refs'), encoding='utf-8-sig') as f:

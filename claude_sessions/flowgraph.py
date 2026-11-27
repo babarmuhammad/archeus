@@ -508,8 +508,8 @@ def _events_memo(path, harness):
     if hit and hit[0] == sig:
         return hit[1]
     events = list(build_events(path, harness=harness))
-    if len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
-        _TAIL_MEMO.clear()
+    if key not in _TAIL_MEMO and len(_TAIL_MEMO) >= _TAIL_MEMO_CAP:
+        del _TAIL_MEMO[next(iter(_TAIL_MEMO))]
     _TAIL_MEMO[key] = (sig, events)
     return events
 
@@ -517,10 +517,11 @@ def _events_memo(path, harness):
 def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     """(new events, next offset) — what a follow poll asks for.
 
-    A result after the offset pairs with a call before it, so the whole file is
-    parsed once and kept per (path, size, mtime) rather than re-read per poll.
-    Events at or before the offset are dropped. A batch ends on an object
-    boundary, so the next offset never splits one object's events between polls.
+    A file up to the memo size limit is parsed once and kept per (path, size,
+    mtime) rather than re-read per poll; a bigger, growing or unstat-able file is
+    parsed again on each call. Events at or before the offset are dropped. A batch
+    ends on an object boundary, so the next offset never splits one object's
+    events between polls.
     """
     out = []
     for e in _events_memo(path, harness):
@@ -528,7 +529,7 @@ def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
             continue
         if out and len(out) >= limit and e['o'] != out[-1]['o']:
             break
-        out.append(e)
+        out.append(dict(e))
     return out, (out[-1]['o'] if out else offset)
 
 
