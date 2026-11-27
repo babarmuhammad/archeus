@@ -36,6 +36,7 @@ import time
 from . import config as _c
 from . import store
 from .repos import _git      # module-level name so tests can still monkeypatch it
+from .repos import _gitdir
 
 #: a session whose transcript moved inside this window is "live" in its worktree
 LIVE_WINDOW = 600
@@ -373,9 +374,20 @@ def merge_into_main(project_path, branch):
     # a request body
     if not isinstance(branch, str) or not branch or branch.startswith('-'):
         return False, 'not a branch name'
+    # sampled before the merge: a merge already in progress makes ours fail too, and
+    # aborting that would throw away the user's own conflict resolution
+    gitdir = _gitdir(project_path)
+    merge_head = os.path.join(gitdir, 'MERGE_HEAD') if gitdir else None
+    was_merging = bool(merge_head) and os.path.exists(merge_head)
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],
                project_path, timeout=60)
     if out is None:
+        if merge_head and not was_merging and os.path.exists(merge_head):
+            if _git(['merge', '--abort'], project_path, timeout=30) is None:
+                return False, (f'merge of {branch} failed and the rollback failed too: the '
+                               f'tree may still be mid-merge — run git merge --abort in '
+                               f'{project_path}')
+            return False, f'merge of {branch} failed (conflicts) — rolled back'
         return False, f'merge of {branch} failed (conflicts, or not a repo)'
     return True, out.strip()[:400] or f'Merged {branch}'
 
