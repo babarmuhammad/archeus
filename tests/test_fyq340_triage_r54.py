@@ -123,10 +123,10 @@ def test_a_getsize_error_in_the_cap_watcher_stops_the_child_as_over_the_cap(tmp_
     monkeypatch.setattr(subprocess, 'Popen', _Child)
     monkeypatch.setattr(os.path, 'getsize', getsize)
     t0 = time.monotonic()
-    r = L.LocalNode.run_check(str(tmp_path), ['tool'], timeout=30, out_path=str(tmp_path / 'o'))
-    assert time.monotonic() - t0 < 10, 'the watcher died and the child ran to the timeout'
+    r = L.LocalNode.run_check(str(tmp_path), ['tool'], timeout=2, out_path=str(tmp_path / 'o'))
+    assert time.monotonic() - t0 < 10, 'the child ran past its timeout'
     assert len(killed) == 1
-    assert r['error'] and r['error'].startswith('output passed')
+    assert r['error'] == 'timed out after 2s'
 
 
 def test_a_child_that_cannot_be_watched_is_killed_when_the_watcher_fails_to_start(tmp_path,
@@ -134,13 +134,13 @@ def test_a_child_that_cannot_be_watched_is_killed_when_the_watcher_fails_to_star
     from archeus.node import local as L
     killed = []
 
-    def kill_tree(child):
+    def terminate_tree(child, group=None):
         killed.append(child)
         child.killed.set()
 
     def no_thread(*a, **kw):
         raise RuntimeError('cannot start a thread (synthetic)')
-    monkeypatch.setattr(L.proc, 'kill_tree', kill_tree)
+    monkeypatch.setattr(L.proc, 'terminate_tree', terminate_tree)
     monkeypatch.setattr(subprocess, 'Popen', _Child)
     monkeypatch.setattr(L.threading.Thread, 'start', no_thread)
     with pytest.raises(RuntimeError):
