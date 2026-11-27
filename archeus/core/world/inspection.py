@@ -225,7 +225,7 @@ def _dependencies(root, notes):
                     for dep, spec in sorted((data.get(key) or {}).items()):
                         deps.append({'name': norm_package(dep), 'spec': redact(str(spec)),
                                      'manifest': 'package.json'})
-            elif name == 'Cargo.toml':
+            elif low == 'cargo.toml':
                 text = _manifest(p, 'utf-8-sig')
                 sect = re.search(r'^\[dependencies\]\s*(?:#[^\n]*)?$(.*?)(?=^\[|\Z)', text, re.M | re.S)
                 for dep, rest in re.findall(r'^([A-Za-z0-9_-]+)\s*=\s*(.+)$',
@@ -240,7 +240,7 @@ def _dependencies(root, notes):
                     v = re.search(r'^\s*version\s*=\s*"([^"]+)"', body, re.M)
                     deps.append({'name': norm_package(dep),
                                  'spec': redact(v.group(1)) if v else '', 'manifest': 'Cargo.toml'})
-            elif name == 'go.mod':
+            elif low == 'go.mod':
                 for dep, ver in re.findall(r'^\s*(?:require\s+)?([\w./-]+\.[\w./-]+)\s+(v[\w.+-]+)',
                                            _manifest(p, 'utf-8-sig'), re.M):
                     deps.append({'name': dep.lower(), 'spec': ver, 'manifest': 'go.mod'})

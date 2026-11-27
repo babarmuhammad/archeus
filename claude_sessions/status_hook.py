@@ -18,7 +18,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from archeus.infra.paths import refused_component
+from archeus.infra.paths import is_absolute, refused_component
 from claude_sessions.hookrules import read_stdin_json
 
 DIRNAME = 'archeus-status'
@@ -35,7 +35,7 @@ _SID = re.compile(r'[\w-]+')
 
 def _cfgdir(data):
     tp = data.get('transcript_path')
-    if isinstance(tp, str) and os.path.isabs(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))) == 'projects':
+    if isinstance(tp, str) and is_absolute(tp) and os.path.basename(os.path.dirname(os.path.dirname(tp))) == 'projects':
         return os.path.dirname(os.path.dirname(os.path.dirname(tp)))
     return os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
 

@@ -412,7 +412,7 @@ def _text(s):
 
 
 def _norm(path):
-    return os.path.normcase(os.path.abspath(path)) if path else ''
+    return os.path.normcase(os.path.realpath(path)) if path else ''
 
 
 def _within(a, b):
