@@ -313,7 +313,7 @@ def test_a_relay_longer_than_the_deadline_is_not_cut():
         def recv(self, n):
             if not self.started:
                 self.started = True
-                timers.fire_all()           # the deadline passes while the reply is relayed
+                timers.made[0].fire()       # the request's deadline: already cancelled once read
             return super().recv(n)
     b = W.Bridge(Slow, deadline_s=0.5, timer=timers)
     try:

@@ -638,7 +638,10 @@ class Api:
     def core_pid(self):
         return 1
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         found = self.table.get(pid)
         if found is None:
             return None

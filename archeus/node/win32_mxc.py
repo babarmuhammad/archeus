@@ -1,3 +1,4 @@
+import contextlib
 import ctypes as c
 import ntpath
 import os
@@ -166,8 +167,10 @@ class Win32Api:
             return path, PolicyLease(handle, directories)
         except BaseException:
             if handle is not None:
-                self.close_handle(handle)
-                self._call('DeleteFileW', path)
+                with contextlib.suppress(Win32Error):
+                    self.close_handle(handle)
+                with contextlib.suppress(Win32Error):
+                    self._call('DeleteFileW', path)
             raise
         finally:
             if not leased:

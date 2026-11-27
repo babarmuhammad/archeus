@@ -53,7 +53,10 @@ class OriginApi:
     def tcp_rows(self):
         return [origin_native.TcpRow('127.0.0.1', 50000, '127.0.0.1', 7337, 5, 42)]
 
-    def process(self, pid, jobs):
+    def snapshot(self):
+        return {}
+
+    def process(self, pid, jobs, *, rows=None):
         tree = {42: (100, 43, 'user.exe'), 43: (50, 0, 'explorer.exe')}
         if pid not in tree:
             return None

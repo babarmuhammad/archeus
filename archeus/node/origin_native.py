@@ -57,12 +57,13 @@ def native_readers(api, *, core_port, jobs, clock=time.monotonic, launcher=DEFAU
         return PeerOwner(pid=pids.pop() if len(pids) == 1 else None)
 
     def read_process(pid):
-        process = api.process(pid, tuple(jobs()))
+        rows = api.snapshot()
+        process = api.process(pid, tuple(jobs()), rows=rows)
         if process is None:
             return ProcessInfo(alive=False, creation_time=None, ancestors=(),
                                in_core_job=False)
         core_pid = api.core_pid()
-        ancestors, under_core, complete = _ancestry(api, process, core_pid)
+        ancestors, under_core, complete = _ancestry(api, process, core_pid, rows)
         return ProcessInfo(alive=process.alive, creation_time=process.creation_time,
                            ancestors=ancestors,
                            in_core_job=process.in_jobs,
@@ -74,14 +75,14 @@ def native_readers(api, *, core_port, jobs, clock=time.monotonic, launcher=DEFAU
                               reattest=reattest)
 
 
-def _ancestry(api, process, core_pid):
+def _ancestry(api, process, core_pid, rows):
     """Ancestor names; whether Core itself is among them (a process Core spawned); and
     whether the walk reached the top. A walk cut short (dead or recycled parent, depth
     cap) proves nothing about Core, so it is never read as outside Core."""
     names = []
     child, parent_pid = process, process.parent_pid
     while parent_pid and len(names) < MAX_ANCESTORS:
-        parent = api.process(parent_pid, ())
+        parent = api.process(parent_pid, (), rows=rows)
         if (parent is None or not parent.alive or parent.creation_time is None
                 or not parent.name or child.creation_time is None
                 or parent.creation_time >= child.creation_time):
@@ -177,7 +178,7 @@ class Win32OriginApi:
             raise OSError('ProcessIdToSessionId failed')
         return session.value
 
-    def process(self, pid, jobs):
+    def process(self, pid, jobs, *, rows=None):
         handle = self.kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, False, pid)
         if not handle:
             return None
@@ -196,23 +197,23 @@ class Win32OriginApi:
                     raise OSError('IsProcessInJob failed')
                 if inside.value:
                     in_jobs = True
-            parent, name = self._entry(pid)
+            parent, name = (self.snapshot() if rows is None else rows).get(pid, (0, ''))
             return RawProcess(alive, created, parent, name, self._session(pid), in_jobs)
         finally:
             self.kernel.CloseHandle(handle)
 
-    def _entry(self, pid):
+    def snapshot(self):
         snapshot = self.kernel.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
         if snapshot in (None, c.c_void_p(-1).value):
             raise OSError('CreateToolhelp32Snapshot failed')
         try:
+            rows = {}
             entry = ProcessEntry()
             entry.size = c.sizeof(entry)
             more = self.kernel.Process32FirstW(snapshot, c.byref(entry))
             while more:
-                if entry.pid == pid:
-                    return entry.parent, entry.exe
+                rows[entry.pid] = (entry.parent, entry.exe)
                 more = self.kernel.Process32NextW(snapshot, c.byref(entry))
-            return 0, ''
+            return rows
         finally:
             self.kernel.CloseHandle(snapshot)

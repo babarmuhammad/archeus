@@ -36,6 +36,9 @@ class StalledPipe:
         self.released.wait()
         return b''
 
+    def shutdown(self, how):
+        self.released.set()
+
     def close(self):
         self.released.set()
 
@@ -58,12 +61,11 @@ class FakeTimer:
             self.fn(*self.args)
 
 
-@pytest.mark.xfail(strict=True, reason='F8: the relay to Core has no deadline, so a stalled '
-                   'pipe holds the only slot after the request is read')
-def test_a_request_relayed_to_a_stalled_core_pipe_is_cut_at_the_deadline():
+def test_a_request_relayed_to_a_stalled_core_pipe_is_cut_when_idle():
     FakeTimer.made = []
     pipe = StalledPipe()
-    bridge = W.Bridge(lambda: pipe, concurrent=1, idle_s=5.0, deadline_s=1.0, timer=FakeTimer)
+    bridge = W.Bridge(lambda: pipe, concurrent=1, idle_s=5.0, deadline_s=1.0,
+                      relay_idle_s=1.0, timer=FakeTimer)
     client, server = socket.socketpair()
     done = threading.Event()
     try:
@@ -75,9 +77,11 @@ def test_a_request_relayed_to_a_stalled_core_pipe_is_cut_at_the_deadline():
         while not pipe.sent and time.monotonic() - start < 3:
             time.sleep(0.01)
         assert pipe.sent, 'the request never reached the pipe'
-        for timer in FakeTimer.made:
-            timer.fire()
-        assert done.wait(1.0), 'the relay outlived its deadline and still holds the slot'
+        while not done.is_set() and time.monotonic() - start < 3:
+            for timer in list(FakeTimer.made):
+                timer.fire()
+            time.sleep(0.01)
+        assert done.is_set(), 'the relay to a silent pipe outlived its idle bound'
     finally:
         pipe.released.set()
         client.close()
