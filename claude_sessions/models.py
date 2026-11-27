@@ -32,6 +32,7 @@ import json
 import math
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -286,6 +287,7 @@ def notices():
 
 
 _bg_started = False
+_bg_lock = threading.Lock()
 
 
 def refresh_in_background():
@@ -297,10 +299,10 @@ def refresh_in_background():
     one because neither module should have to import the other to start.
     """
     global _bg_started
-    import threading
-    if _bg_started:
-        return
-    _bg_started = True
+    with _bg_lock:  # check and set in one step, so two launches never both fetch
+        if _bg_started:
+            return
+        _bg_started = True
 
     def _work():
         try:

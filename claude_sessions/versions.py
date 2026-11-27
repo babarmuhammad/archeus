@@ -45,6 +45,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 
 from . import config as _c
@@ -448,6 +449,7 @@ def update_notice():
 
 
 _bg_started = False
+_bg_lock = threading.Lock()
 
 
 def start_background_check():
@@ -459,12 +461,12 @@ def start_background_check():
     is a no-op on every launch inside the day.
     """
     global _bg_started
-    import threading
     if (_c.load_settings().get('auto_update') or 'notify') == 'off':
         return
-    if _bg_started:
-        return
-    _bg_started = True
+    with _bg_lock:  # check and set in one step, so two launches never both fetch
+        if _bg_started:
+            return
+        _bg_started = True
 
     def _work():
         try:

@@ -245,8 +245,8 @@ def _ensure_started():
 
 def stop_background():
     global _started
-    _stop.set()
-    with _lock:
+    with _lock:  # an unlocked set can be erased by a concurrent _ensure_started clear
+        _stop.set()
         _started = False
 
 
