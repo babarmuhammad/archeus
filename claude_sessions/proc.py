@@ -139,7 +139,9 @@ def file_lock(path, wait=10.0, stale=30.0):
         try:
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             break
-        except (FileExistsError, PermissionError):
+        except (FileExistsError, PermissionError) as e:
+            if isinstance(e, PermissionError) and not WINDOWS and not os.path.exists(path):
+                raise
             if _claim_is_dead(path, stale):
                 try:
                     os.remove(path)
@@ -149,8 +151,13 @@ def file_lock(path, wait=10.0, stale=30.0):
             if time.monotonic() >= deadline:
                 raise TimeoutError(path)
             time.sleep(0.02)
-    with os.fdopen(fd, 'w') as f:
-        f.write(token)
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(token)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        raise
     try:
         yield
     finally:
