@@ -93,6 +93,7 @@ def test_a_linked_worktree_gitdir_inside_the_main_repository_is_still_read(tmp_p
     wt_gd.mkdir(parents=True)
     (wt_gd / 'HEAD').write_text(SHA + '\n')
     wt = _repo_with_gitdir_file(tmp_path, str(wt_gd))
+    (wt_gd / 'gitdir').write_text(str(wt / '.git') + '\n')
     assert inspection.head_revision(str(wt)) == SHA
 
 

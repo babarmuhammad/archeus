@@ -12,16 +12,16 @@ from .test_mxc_wire_dupstart import OK, run
 
 def test_a_start_that_begins_during_a_sweep_waits_for_it_and_is_not_quarantined(wire):
     h = wire(**OK)
-    real, outcomes, starter = h.journal.journal.journals, [], []
+    real, outcomes, starter = h.journal.journals, [], []
 
-    def journals():
+    def journals(names=None):
         if not starter:             # the launch begins right after the sweep took its busy set
             starter.append(threading.Thread(target=run, args=(h.launch, h.job, outcomes)))
             starter[0].start()
             starter[0].join(0.5)
-        return real()
+        return real(names)
 
-    h.journal.journal.journals = journals
+    h.journal.journals = journals
     local.mxc_reconcile(h.journal, lambda pid: None, lambda execution_id, owner: None)
     starter[0].join(10)
     assert outcomes == ['started']

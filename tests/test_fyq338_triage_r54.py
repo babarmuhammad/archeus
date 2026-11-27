@@ -142,7 +142,7 @@ def test_parse_reads_only_a_capped_prefix_of_a_large_style_file(tmp_path):
 # ── row 10: concurrent agent copies use distinct temp files ──
 
 def test_overlapping_agent_provisions_do_not_share_one_temp_file(monkeypatch, tmp_path):
-    import shutil
+    import tempfile
     from claude_sessions import hooks as h
     from claude_sessions import provision
     src = tmp_path / 'src' / 'reviewer.md'
@@ -154,15 +154,16 @@ def test_overlapping_agent_provisions_do_not_share_one_temp_file(monkeypatch, tm
         'marketplaces': {}, 'hooks': {}, 'agents': {'reviewer.md': str(src)}, 'skills': {}})
     row = {'name': 'acct-b', 'dir': cfgdir, 'have': {'claude_md': False},
            'missing': {'agents': ['reviewer.md']}}
-    real_copy = shutil.copyfile
+    real_mkstemp = tempfile.mkstemp
     temps = []
 
-    def slow_copy(s, dst, *a, **k):
-        temps.append(dst)
-        time.sleep(0.2)     # the second provision starts its copy while this one is pending
-        return real_copy(s, dst, *a, **k)
+    def slow_mkstemp(*a, **k):
+        fd, path = real_mkstemp(*a, **k)
+        temps.append(path)
+        time.sleep(0.2)     # the second provision makes its temp file while this one is pending
+        return fd, path
 
-    monkeypatch.setattr(shutil, 'copyfile', slow_copy)
+    monkeypatch.setattr(tempfile, 'mkstemp', slow_mkstemp)
     threads = [threading.Thread(target=provision.apply,
                                 kwargs={'d': {'accounts': [row]}, 'kinds': ('agents',)})
                for _ in range(2)]

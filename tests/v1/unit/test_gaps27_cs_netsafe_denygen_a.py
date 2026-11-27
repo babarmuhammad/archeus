@@ -289,5 +289,6 @@ def test_a_linked_worktree_with_a_relative_gitdir_is_classified_and_reads_its_br
     wt = tmp_path / 'wt'
     wt.mkdir()
     (wt / '.git').write_text('gitdir: ../real/.git/worktrees/wt\n', encoding='utf-8')
+    (real / 'gitdir').write_text(str(wt / '.git') + '\n', encoding='utf-8')
     assert repos.classify(str(wt)) == 'worktree'
     assert repos.head_branch(str(wt)) == 'feature/x'
