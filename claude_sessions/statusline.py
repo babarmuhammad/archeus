@@ -102,9 +102,9 @@ def _load(project_path):
     except OSError:
         mtime = None
     with _graph_lock:
-        hit = _graph_cache.pop(project_path, None)
+        hit = _graph_cache.get(project_path)
         if hit and mtime is not None and hit[0] == mtime:
-            _graph_cache[project_path] = hit        # re-inserted last: a hit is most recently used
+            _graph_cache[project_path] = _graph_cache.pop(project_path)  # a hit is most recently used
             return hit[1]
     mem = memory.load_memory(project_path)
     if mtime is not None:

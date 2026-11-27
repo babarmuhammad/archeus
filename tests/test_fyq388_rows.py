@@ -18,7 +18,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from claude_sessions import (codex, connections, conventions, ctxaudit,  # noqa: E402
-                             diskgc, harnesses, memory, migrate, review, statusline)
+                             diskgc, harnesses, memory, migrate, proc, review, statusline)
 
 
 def _link_dir(target, link):
@@ -156,3 +156,62 @@ def test_9096_6_interpreter_swap_ignores_extension_case(tmp_path, monkeypatch):
     monkeypatch.setattr(statusline.os, 'name', 'nt')
     monkeypatch.setattr(sys, 'executable', str(exe))
     assert statusline._interpreter() == str(w)
+
+
+# ── T-2319 F1: an orphan HEAD (unborn branch) reviews the working tree ──
+
+def test_t2319_f1_orphan_head_with_other_branches_reviews_everything(monkeypatch):
+    def git(args, cwd, timeout=15, max_bytes=None):
+        if args[0] == 'symbolic-ref':
+            return 'refs/heads/orphan\n'
+        if args[0] == 'for-each-ref':
+            return '' if 'refs/heads/orphan' in args else 'refs/heads/main'
+        return None
+    calls = []
+    monkeypatch.setattr(proc, 'git', git)
+    monkeypatch.setattr(review, '_diff', lambda project, args: calls.append(args) or 'DIFF')
+    assert review.get_diff('/repo') == 'DIFF'
+    assert calls == [['diff']]
+
+
+# ── T-2319 F10: a failed stat keeps the cached graph for the next render ──
+
+def test_t2319_f10_stat_failure_keeps_the_cached_graph(tmp_path, monkeypatch):
+    from claude_sessions import memory, statusline
+    proj = str(tmp_path)
+    graph = os.path.join(proj, memory.MEM_SUBDIR, memory.GRAPH_NAME)
+    os.makedirs(os.path.dirname(graph))
+    Path(graph).write_text('{}', encoding='utf-8')
+    calls = []
+    monkeypatch.setattr(memory, 'load_memory', lambda p: calls.append(p) or {'n': len(calls)})
+    statusline._graph_cache.pop(proj, None)
+    statusline._load(proj)
+    real_stat = os.stat
+
+    def flaky(path, *a, **k):
+        if str(path) == graph:
+            raise OSError('stat failed')
+        return real_stat(path, *a, **k)
+    monkeypatch.setattr(statusline.os, 'stat', flaky)
+    statusline._load(proj)
+    monkeypatch.setattr(statusline.os, 'stat', real_stat)
+    before = len(calls)
+    statusline._load(proj)
+    assert len(calls) == before
+
+
+# ── T-2319 F4: a busy lock names a dropped event on stderr at most once a minute ──
+
+def test_t2319_f4_busy_lock_writes_at_most_one_stderr_line(tmp_path, monkeypatch, capsys):
+    from contextlib import contextmanager
+    from claude_sessions import events
+    monkeypatch.setattr(events, 'path', lambda: str(tmp_path / 'events.jsonl'))
+    monkeypatch.setattr(events, '_busy_warned_at', 0.0)
+
+    @contextmanager
+    def busy(p):
+        yield False
+    monkeypatch.setattr(events, '_exclusive', busy)
+    for name in ('alpha', 'bravo', 'charlie', 'delta', 'echo'):
+        assert events.record(name, 'failure in ' + name) is False
+    assert capsys.readouterr().err.count('\n') <= 1

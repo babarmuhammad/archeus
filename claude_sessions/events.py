@@ -20,7 +20,8 @@ Two rules keep it cheap enough to leave on:
   costs.
 * **`record()` never raises and never logs.** It sits on the error path; a
   writer that can fail is a second bug on top of the one being reported, and a
-  writer that logs would recurse through the handler that called it.
+  writer that logs would recurse through the handler that called it. The one
+  stderr line is a busy-lock drop, at most once a minute (`_busy_warned_at`).
 
 Reading is `transcripts.iter_json` — the one streaming reader for this format,
 exactly as `automode.denials` already does for `denied.jsonl`.
@@ -55,6 +56,7 @@ LEVELS = ('error', 'warn', 'info')
 # ponytail: in-process dedupe loses the repeat count; carry an `n` if it matters
 _DEDUPE_SEC = 60
 _recent = {}
+_busy_warned_at = 0.0
 
 #: DECIMALS only. Collapsing integers too was over-broad: `failover` logs
 #: 'HTTP %s' so a 429 and a 500 became one event, `gui_api` logs '... failed
@@ -99,6 +101,7 @@ def record(src, msg, *, level='error', detail='', proj=''):
     Truncation happens HERE rather than at the call sites: a caller reporting a
     failure should not also have to remember the budget.
     """
+    global _busy_warned_at
     try:
         msg = redact(str(msg or '')).strip()
         if not msg:
@@ -119,8 +122,11 @@ def record(src, msg, *, level='error', detail='', proj=''):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with _exclusive(p) as locked:
             if not locked:              # never append unlocked: a rotation may be running
-                # record() returns False for dedupe too, so a lost event is named on stderr
-                sys.stderr.write('archeus events: lock busy, dropped one event from %s\n' % src[:40])
+                # record() returns False for dedupe too, so a lost event is named on
+                # stderr, but at most once a minute: a busy lock under load must not flood it
+                if now - _busy_warned_at >= 60:
+                    _busy_warned_at = now
+                    sys.stderr.write('archeus events: lock busy, dropped one event from %s\n' % src[:40])
                 return False
             torn = False
             if os.path.isfile(p) and os.path.getsize(p):
