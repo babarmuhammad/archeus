@@ -989,7 +989,7 @@ MUTATIONS = [
      "  if (h) return false;")],
      [TOAST_LONG]),
     ('N237', 'an end heard again is toasted again', [(TOAST,
-     "    if (!x || !Number.isFinite(seq) || seq <= this.seen) return;", "    if (!x || !Number.isFinite(seq) || seq < this.seen) return;")],
+     "    if (!x || seq === null || seq <= this.seen) return;", "    if (!x || seq === null || seq < this.seen) return;")],
      [TOAST_TS, TOAST_LONG]),
     ('N238', 'the toast never leaves', [(APP,
      "    timer = setTimeout(up, TOAST_TTL_MS);\n    return () => clearTimeout(timer);",

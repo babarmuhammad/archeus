@@ -2,7 +2,6 @@
 file. Every changed file goes to a temp file first and is replaced only when all temps
 are written. The targets are temp files and the failure is injected."""
 
-import builtins
 import os
 import sys
 
@@ -21,13 +20,15 @@ def test_a_failed_ui_write_replaces_no_generated_file(tmp_path, monkeypatch, cap
     two.write_text('old two\n', encoding='utf-8')
     monkeypatch.setattr(gen_ui, 'outputs', lambda: ({str(one): 'new one\n',
                                                      str(two): 'new two\n'}, []))
-    real_open = builtins.open
+    real_mkstemp = gen_ui.tempfile.mkstemp
+    calls = []
 
-    def flaky(file, mode='r', *args, **kwargs):
-        if 'w' in mode and bad in str(file):
+    def flaky(*args, **kwargs):
+        calls.append(kwargs.get('dir'))
+        if len(calls) == ['one.ts', 'two.ts'].index(bad) + 1:
             raise OSError('disk full')
-        return real_open(file, mode, *args, **kwargs)
-    monkeypatch.setattr(builtins, 'open', flaky)
+        return real_mkstemp(*args, **kwargs)
+    monkeypatch.setattr(gen_ui.tempfile, 'mkstemp', flaky)
 
     assert gen_ui.main([]) == 1
     assert one.read_text(encoding='utf-8') == 'old one\n'
