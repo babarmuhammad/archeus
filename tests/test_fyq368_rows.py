@@ -16,7 +16,7 @@ import pytest
 
 from claude_sessions import hooks, loops, memrules, omniroute, skillscan
 from archeus.core.world import inspection
-from archeus.infra.db import backup
+from archeus.infra.db import connection
 
 
 # ── 9085-F3 package.json with a UTF-8 BOM keeps its deps and scripts ─────────
@@ -35,7 +35,7 @@ def test_9085_f3_package_json_with_bom_keeps_deps_and_test_script(tmp_path):
 @pytest.mark.skipif(sys.platform != 'win32', reason='UNC paths exist on Windows only')
 def test_9086_f2_unc_backup_path_becomes_a_uri_without_authority():
     unc = '\\\\' + 'nohost-probe' + '\\share\\backup.db'
-    assert backup._read_only_uri(unc) == 'file:////nohost-probe/share/backup.db?mode=ro'
+    assert connection.read_only_uri(unc) == 'file:////nohost-probe/share/backup.db?mode=ro'
 
 
 # ── 9090-2 claude_md: cancel and ESC kill the whole group; ESC does not scaffold ─
