@@ -41,11 +41,11 @@ def _iso(dt):
 
 
 def _ago(now, seconds):
-    return _iso(datetime.fromisoformat(now.replace('Z', '+00:00')) - timedelta(seconds=seconds))
+    return _iso(instants.instant(now) - timedelta(seconds=seconds))
 
 
 def _epoch(iso):
-    return datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp()
+    return instants.instant(iso).timestamp()
 
 
 def _at(epoch):
