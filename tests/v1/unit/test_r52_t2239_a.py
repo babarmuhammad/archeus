@@ -84,8 +84,6 @@ def test_two_backups_to_one_destination_both_succeed(tmp_path):
     assert errors == []
 
 
-@pytest.mark.xfail(strict=True, reason="store.py:42 a failed os.replace re-raises and leaves the "
-                   ".tmp copy in the artifact tree")
 def test_a_failed_publish_leaves_no_temp_file(tmp_path, monkeypatch):
     home = str(tmp_path)
 
@@ -126,8 +124,6 @@ def test_where_not_refuses_a_none_exclusion(tmp_path):
         d.close()
 
 
-@pytest.mark.xfail(strict=True, reason="connection.py:69 a UNC home becomes file://server/..., "
-                   "which SQLite rejects as an authority")
 def test_a_unc_shaped_home_is_not_read_as_a_uri_authority():
     with pytest.raises(sqlite3.OperationalError) as err:
         connection.connect(r'\\nonlocal\share\archeus.db', readonly=True)

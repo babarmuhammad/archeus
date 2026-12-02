@@ -27,6 +27,7 @@ class FakeServer:
     def __init__(self):
         self.shut = False
         self.closed = False
+        self.server_address = ('127.0.0.1', 8803)
 
     def serve_forever(self):
         pass

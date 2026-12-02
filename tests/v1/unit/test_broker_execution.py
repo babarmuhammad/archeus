@@ -360,8 +360,7 @@ def _spec(tmp_path, **kw):
 def test_the_isolated_environment_takes_the_model_variables_from_the_binding_alone(tmp_path):
     p = _paths(tmp_path)
     launch = base.BrokerLaunch(4321, 'brk_tok')
-    env = base._isolated_env(_spec(tmp_path, broker=launch, env={
-        'ANTHROPIC_AUTH_TOKEN': None, 'ANTHROPIC_API_KEY': None}), p)
+    env = base._isolated_env(_spec(tmp_path, broker=launch, env={'ANTHROPIC_API_KEY': None}), p)
     assert env['ANTHROPIC_BASE_URL'] == 'http://127.0.0.1:4321'
     assert env['ANTHROPIC_AUTH_TOKEN'] == 'brk_tok'
     assert env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] == '1'

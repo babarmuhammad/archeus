@@ -274,9 +274,9 @@ def test_a_served_connection_is_registered_for_the_close_and_dropped_after():
     real = rig.broker.serve
     during = []
 
-    def spying_serve(rfile, write, principal, endpoint=None):
+    def spying_serve(rfile, write, principal, endpoint=None, abort=None):
         during.append((conn in g.ep._conns, g.ep._closed))
-        return real(rfile, write, principal, endpoint)
+        return real(rfile, write, principal, endpoint, abort=abort)
 
     conn = Conn(g.port, http(g.token))
     rig.broker.serve = spying_serve
