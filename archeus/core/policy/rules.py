@@ -221,6 +221,11 @@ def inside(path, pattern):
     return p == base or p.startswith(base + '/')
 
 
+#: the match keys `_values` can answer (cost band is judged at the gate, never by an action)
+ANSWERABLE_KEYS = ('environment', 'environments', 'path_glob', 'paths', 'command_glob',
+                   'branch_glob', 'branches', 'host_glob', 'hosts')
+
+
 def _values(action, key):
     """What an action says about an attribute; None when it does not say."""
     if key in ('environment', 'environments'):
@@ -243,7 +248,10 @@ def matches(r, action):
     reads them exactly, so an allow never widens with the filesystem. Pure: no disk
     read; an 8.3 short name is spelt long by canonicalise before it gets here."""
     loose = r['decision'] in RESTRICTIVE
-    for key, want in (r.get('match') or {}).items():
+    keys = r.get('match') or {}
+    if keys and not any(k in ANSWERABLE_KEYS for k in keys):
+        return False        # no key an action can answer: the rule has nothing to judge it on
+    for key, want in keys.items():
         vals = _values(action, key)
         wants = want if isinstance(want, (list, tuple)) else [want]
         if not vals or not wants or not all(isinstance(w, str) for w in wants):

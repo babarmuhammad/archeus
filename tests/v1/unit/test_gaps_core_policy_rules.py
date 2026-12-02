@@ -143,8 +143,8 @@ def test_a_cost_band_or_unknown_match_key_never_reaches_a_permissive_rule():
     assert R.matches(rule(decision='ALLOW', match={'min_cost_band': 'low'}),
                      act('exec')) is False
     assert R.matches(rule(decision='ASK', match={'min_cost_band': 'low'}),
-                     act('exec')) is True
-    assert R.matches(rule(decision='DENY', match={'nonsense': 'x'}), act('exec')) is True
+                     act('exec')) is False     # fyq460: no answerable key, matches nothing
+    assert R.matches(rule(decision='DENY', match={'nonsense': 'x'}), act('exec')) is False
     # a malformed rule dict: no usable match at all still matches (engine reads
     # `r.get('match') or {}`, rules.py:188) — the class/level still gate it
     assert R.matches({'decision': 'DENY'}, act('exec')) is True

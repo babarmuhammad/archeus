@@ -986,7 +986,7 @@ def expire_due(tx, *, actor):
 
 
 def next_expiry(conn):
-    due = [r.entity.expires_at for r in rows.where(conn, entities.Approval)
+    due = [r.entity.expires_at for r in rows.where_not(conn, entities.Approval, 'state', SETTLED)
            if r.entity.state == 'PENDING' or (r.entity.state == 'APPROVED'
                                               and r.entity.kind == 'action')]
     return min(due, default=None)
