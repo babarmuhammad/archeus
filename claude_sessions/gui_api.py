@@ -5169,7 +5169,7 @@ POST_ROUTES = {
     '/api/plugins/marketplace/remove': api_plugin_marketplace_remove,
     '/api/plugins/remove': api_plugin_remove,
     '/api/plugins/install': api_plugin_install,
-    '/api/worktree/merge': api_worktree_merge,
+    '/api/worktree/merge': api_worktree_merge,  # the SPA queues the same merge as a job (job/start)
     '/api/statusline': api_statusline_set,
     '/api/output-style/select': api_output_style_select,
     '/api/output-style/save': api_output_style_save,
