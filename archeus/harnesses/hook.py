@@ -320,10 +320,10 @@ def _signalled(signum, frame):
 def guarded(fn=main):
     """*fn*'s exit code, or the deny's when anything at all escapes it (even the
     write of a halt): never a code Claude Code would let the call through on."""
-    for name in ('SIGTERM', 'SIGHUP', 'SIGINT'):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), _signalled)
     try:
+        for name in ('SIGTERM', 'SIGHUP', 'SIGINT'):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), _signalled)
         code = fn()
     except BaseException:               # noqa: B036 — nothing may leave but an answer
         code = None
