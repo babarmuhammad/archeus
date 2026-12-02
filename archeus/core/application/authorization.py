@@ -25,7 +25,6 @@ valid merely because it exists.
 import functools
 import hashlib
 import json
-import os
 import re
 from dataclasses import replace
 from datetime import timedelta, timezone
@@ -120,7 +119,7 @@ def policy_version(rules):
 
 
 def estop_armed():
-    return os.path.lexists(paths.stop_sentinel())
+    return paths.sentinel_present(paths.stop_sentinel())
 
 
 def context(conn, mission, *, stage, now, task=None, actor=None, plan=None,

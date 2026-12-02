@@ -213,6 +213,20 @@ def stop_sentinel():
     return os.path.join(run_dir(), 'STOP')
 
 
+def sentinel_present(path):
+    """Whether the e-stop sentinel at *path* exists. os.path.lexists reads a denied
+    lookup as absent, so a lookup error other than a missing name fails closed here."""
+    if os.path.lexists(path):
+        return True
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return False
+
+
 def processes_registry():
     """`<ARCHEUS_HOME>/run/processes.jsonl` — every spawned process, for e-stop
     and boot reconciliation without the database."""

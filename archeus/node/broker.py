@@ -348,7 +348,8 @@ class Broker:
                 and _attest._finite(limits.deadline_s) and limits.deadline_s > 0):
             raise Refused(403, 'a non-positive body, concurrency or deadline limit')
         if any(getattr(limits, f) > getattr(self.limits, f)
-               for f in ('max_requests', 'max_body', 'concurrent', 'deadline_s')):
+               for f in ('max_requests', 'max_body', 'max_headers', 'max_header_bytes',
+                         'concurrent', 'max_response', 'idle_s', 'deadline_s')):
             raise Refused(403, 'a binding ceiling above Core policy: the grant is refused')
         if not all(isinstance(v, str) and v for v in (
                 binding.principal, binding.execution_id, binding.account_id,

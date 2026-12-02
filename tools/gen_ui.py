@@ -497,6 +497,9 @@ def main(argv):
             print('nothing written, a generated file could not be staged: %s' % e,
                   file=sys.stderr)
             return 1
+        except BaseException:
+            _discard(staged)
+            raise
         replaced = []
         try:
             for (path, _), tmp in zip(pending.items(), staged):
