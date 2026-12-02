@@ -32,7 +32,8 @@ def test_run_returns_the_exit_code_when_the_teardown_raises(monkeypatch):
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch, tmp_path):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'archeus-home'))
     from archeus.infra.db import Database
     monkeypatch.setattr('archeus.core.homes._win_short', lambda path: None)
     d = Database.open()
