@@ -439,6 +439,7 @@ decision.
   - **(a)** a V1 nullable column now: no later migration; a field without a writer;
   - **(b)** with A1: one small migration then.
 - **Recommendation (not a decision):** (b).
+- **Design note:** [2026-12-pv3-message-modality-design-note.md](../research/2026-12-pv3-message-modality-design-note.md) (PV-3; owner questions O1-O8).
 - **Phase:** V1 or A1 · **Blocks:** A1 · **Safe to stay open:** yes.
 
 **XR-8 — what "interrupt" means for streamed or spoken output** — OPEN
@@ -521,7 +522,7 @@ resolved by XR-10.
 |---|---|---|---|---|---|---|---|---|---|
 | PV-1 | Windows STT/VAD benchmark (§3.1) | F-25…F-29, F-34, F-36 | research | V2-A0a | — | no | R | dated report covering every §3.1 dimension on the hardware matrix | researched 2026-12-02 (`docs/research/2026-12-v2-a0a-stt-vad-survey.md`); the benchmark itself is still to run |
 | PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4, XR-9 | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision |
-| PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 (or V1 per XR-7) | XR-7 | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | blocked-decision |
+| PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 (or V1 per XR-7) | XR-7 | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | blocked-decision · design note: [2026-12-pv3-message-modality-design-note.md](../research/2026-12-pv3-message-modality-design-note.md) |
 | PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8, XR-9 | no | V2 | §2 A2 acceptance | parked |
 | PV-5 | Tray and push-to-talk hotkey | F-29, F-48 | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked |
 | PV-6 | Desktop-control capability harness | F-8, F-51 | harnesses, policy | V2-A5 | XR-6, XR-9, PV-20, ADR-0037 | **yes** (desktop capability ADR) | V2 | §2 A5 acceptance | blocked-decision |
