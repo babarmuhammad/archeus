@@ -22,7 +22,7 @@ from ...core.domain.values import Ref
 from . import writer
 
 MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'migrations')
-_NAME = re.compile(r'(\d{4})_[a-z0-9_]+\.sql')
+_NAME = re.compile(r'(\d{4})_[a-z0-9_]+\.sql', re.I)
 
 
 def _route_decision_source(conn):

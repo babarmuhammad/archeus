@@ -415,12 +415,14 @@ def spawn_background_worker(project_path, proj_folder):
         os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
     flags = (getattr(subprocess, 'DETACHED_PROCESS', 0)
              | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    from . import proc
     try:
         return subprocess.Popen(
             [sys.executable, '-m', 'claude_sessions', '--bg-scan',
              root, proj_folder or ''],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, creationflags=flags, cwd=root, env=env)
+            stderr=subprocess.DEVNULL, creationflags=flags, cwd=root, env=env,
+            start_new_session=not proc.WINDOWS)
     except Exception:
         _c.log.exception('memory: bg worker spawn failed')
         return None

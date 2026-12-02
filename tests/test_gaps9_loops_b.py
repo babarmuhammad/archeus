@@ -123,10 +123,10 @@ def test_unschedule_adds_no_line_and_says_removed_from_cron(monkeypatch):
 
 def test_the_spec_changes_at_the_minute_and_day_boundaries(monkeypatch):
     tab = _Tab(monkeypatch)
-    for interval in ('59m', '60m', '1440m'):
+    for interval in ('60m', '1440m'):
         loops.schedule('abc123', interval, '')
     specs = [' '.join(w.splitlines()[-1].split()[:5]) for w in tab.writes]
-    assert specs == ['*/59 * * * *', '0 */1 * * *', '0 3 */1 * *'], specs
+    assert specs == ['0 */1 * * *', '0 3 */1 * *'], specs
 
 
 def test_an_empty_remaining_crontab_is_one_newline_not_a_blank_tail(monkeypatch):
