@@ -184,13 +184,15 @@ def _poll_account(name, d, active):
     except Exception:
         _c.log.exception('usage fetch failed')
         status, data, retry_after = 'error', None, 0
+    meta = account_meta(d)              # credential file reads stay outside _lock
+    email = '' if _acct_state.get(d, {}).get('email') else _account_email(d)
     with _lock:
         st = _acct_state.setdefault(d, {})
         st['name'] = name
         st['status'] = status
-        st.update(account_meta(d))
+        st.update(meta)
         if not st.get('email'):
-            st['email'] = _account_email(d)
+            st['email'] = email
         if status == 'ok':
             st['data'] = data                      # never clobbered by a failure
             st['spend'] = _spend_of(data)
