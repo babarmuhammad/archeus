@@ -61,12 +61,12 @@ def test_workspace_scope_keeps_workspace_and_global_projectless_meetings(meeting
     assert [c['ref']['id'] for c in _run(None)] == ['a', 'b']
 
 
-def test_notes_are_empty_when_missing_or_unreadable_and_decoded_with_replace(meetings):
+def test_notes_are_empty_when_missing_or_unreadable_or_not_utf8(meetings):
     meetings.notes = {'bad-os': OSError('gone'), 'bytes': b'ok\xff'}
     meetings.rows = [_meeting('none'), _meeting('os', notes='bad-os'),
                      _meeting('bytes', notes='bytes')]
     texts = {c['ref']['id']: c['text'] for c in _run(None)}
-    assert texts == {'none': 'Kickoff\n', 'os': 'Kickoff\n', 'bytes': 'Kickoff\nok�'}
+    assert texts == {'none': 'Kickoff\n', 'os': 'Kickoff\n', 'bytes': 'Kickoff\n'}
 
 
 def test_held_date_is_first_ten_chars_or_undated(meetings):

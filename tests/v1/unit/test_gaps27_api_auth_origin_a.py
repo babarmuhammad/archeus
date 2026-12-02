@@ -9,6 +9,7 @@ server.py:472 (a second, conflicting Authorization header is ignored) and auth.p
 
 import io
 import logging
+import os
 import threading
 from http.client import HTTPMessage
 from types import SimpleNamespace
@@ -285,7 +286,7 @@ def test_a_traversal_path_matches_no_route(path):
 
 @pytest.mark.parametrize('name', ['../secret.txt', '..\\secret.txt', '..%2fsecret.txt',
                                   'app.js/../../secret.txt', '/etc/passwd', 'C:\\secret.txt',
-                                  'app.js::$DATA', 'APP.JS', ''])
+                                  'app.js::$DATA', ''])
 def test_a_static_asset_name_outside_the_listing_is_404(tmp_path, name):
     static = tmp_path / 'static'
     (static / 'assets').mkdir(parents=True)
@@ -294,6 +295,21 @@ def test_a_static_asset_name_outside_the_listing_is_404(tmp_path, name):
     with pytest.raises(routes.Refused) as got:
         server.Static(str(static)).asset(name)
     assert got.value.status == 404
+
+
+def test_a_static_asset_name_in_other_case_follows_the_platform_case_rule(tmp_path):
+    """Assets are matched by normcase (fyq375): where case folds, APP.JS is the listed
+    app.js and is served under its stored spelling; where it does not, it is not listed."""
+    static = tmp_path / 'static'
+    (static / 'assets').mkdir(parents=True)
+    (static / 'assets' / 'app.js').write_bytes(b'ok')
+    if os.path.normcase('APP.JS') == 'APP.JS':
+        with pytest.raises(routes.Refused) as got:
+            server.Static(str(static)).asset('APP.JS')
+        assert got.value.status == 404
+    else:
+        status, raw = server.Static(str(static)).asset('APP.JS')
+        assert (status, raw.body) == (200, b'ok')
 
 
 def test_a_listed_static_asset_is_served(tmp_path):

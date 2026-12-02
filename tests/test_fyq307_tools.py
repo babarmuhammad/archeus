@@ -165,6 +165,11 @@ class _Stdin:
         pass
 
 
+class _Pipe(list):
+    def close(self):
+        pass
+
+
 def test_drift_child_env_is_an_allowlist_and_stderr_is_piped(monkeypatch):
     mod = _load('drift_fyq307', ('tools', 'claude_tool_drift.py'))
     monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'AKIA' + 'x' * 16)
@@ -173,8 +178,8 @@ def test_drift_child_env_is_an_allowlist_and_stderr_is_piped(monkeypatch):
 
     def fake_popen(args, **kw):
         seen.update(kw)
-        return SimpleNamespace(stdin=_Stdin(), stdout=[b'{"subtype":"init","tools":[]}\n'],
-                               stderr=[])
+        return SimpleNamespace(stdin=_Stdin(), stdout=_Pipe([b'{"subtype":"init","tools":[]}\n']),
+                               stderr=_Pipe())
 
     monkeypatch.setattr(mod.subprocess, 'Popen', fake_popen)
     monkeypatch.setattr(mod.proc, 'kill_tree', lambda p: None)
