@@ -233,7 +233,7 @@ def test_a_utf8_test_run_read_through_a_cp1252_pipe_keeps_its_failure(monkeypatc
 
 def test_a_failure_line_with_a_non_cp1252_character_still_prints(monkeypatch):
     body = 'FAILED tests/x.py::t - expected → got 1\n' + 'ok\n' * 15
-    monkeypatch.setattr(sys, 'stdin', io.StringIO(body))
+    monkeypatch.setattr(sys, 'stdin', io.TextIOWrapper(io.BytesIO(body.encode('utf-8'))))
     buf = io.BytesIO()
     monkeypatch.setattr(sys, 'stdout', io.TextIOWrapper(buf, encoding='cp1252'))
     testfilter_filter.main()

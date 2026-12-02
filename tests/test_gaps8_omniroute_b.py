@@ -113,11 +113,13 @@ def test_order_fairly_alive_head_then_round_robin(cache):
         ['a/2', 'a/1', 'b/1', 'c/1', 'a/3']
 
 
-def test_save_dead_corrupt_file_read_as_empty_and_rewritten(cache):
-    path, clock = cache
+def test_save_dead_corrupt_file_is_left_intact(cache, monkeypatch):
+    from claude_sessions import events
+    path, _ = cache
+    monkeypatch.setattr(events, 'record', lambda *a, **k: None)
     path.write_text('{not json', encoding='utf-8')
     omniroute.save_dead([{'id': 'n', 'ok': True}])
-    assert _read(path) == {'n': {'status': 'works', 'ts': clock['now']}}
+    assert path.read_text(encoding='utf-8') == '{not json'
 
 
 def test_save_dead_write_failure_is_swallowed(cache, monkeypatch, tmp_path):
