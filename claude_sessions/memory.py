@@ -437,6 +437,8 @@ def spawn_background_worker(project_path, proj_folder):
             start_new_session=not proc.WINDOWS)
     except Exception:
         _c.log.exception('memory: bg worker spawn failed')
+        with _bg_lock:
+            _bg_spawned.pop(root, None)
         return None
 
 

@@ -67,6 +67,8 @@ def _write(path, text):
     try:
         with open(tmp, 'x', encoding='utf-8', newline='\n') as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
     except BaseException:
         with contextlib.suppress(OSError):
