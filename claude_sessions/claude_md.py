@@ -508,7 +508,7 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             block += f"{fence}\n{log}\n{fence}\n"
         for readme in ['README.md', 'readme.md', 'README.txt']:
             rp = os.path.join(repo, readme)
-            if os.path.exists(rp):
+            if os.path.exists(rp) and not os.path.islink(rp):
                 try:
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
                         lines = _quote_markers(redact(''.join(islice(f, 15))).splitlines(True))
@@ -907,7 +907,7 @@ def _build_ai_context(project_path, proj_folder):
                     parts.append(f"{label_}:{sep}{got}")
             for readme in ['README.md', 'readme.md', 'README.txt', 'README.rst']:
                 rp = os.path.join(repo, readme)
-                if os.path.exists(rp):
+                if os.path.exists(rp) and not os.path.islink(rp):
                     try:
                         with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
                             content = f.read(3000)
@@ -1311,7 +1311,10 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                     # or commentary that previously leaked into the file).
                     if etype == 'result' and isinstance(ev.get('result'), str) and ev['result']:
                         result_content = ev['result']
-                    elif etype in ('assistant', 'text', 'content_block_delta', 'message'):
+                    elif etype == 'content_block_delta':
+                        ai_content += text
+                        printed_len = len(ai_content)
+                    elif etype in ('assistant', 'text', 'message'):
                         if len(text) > printed_len:
                             printed_len = len(text)
                             ai_content = text
@@ -1398,6 +1401,7 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                 proc.wait(timeout=5)
             except (subprocess.TimeoutExpired, OSError):
                 try:
+                    _proc.kill_group(proc, 9)
                     proc.kill()
                     proc.wait(timeout=1)
                 except (subprocess.TimeoutExpired, OSError):
@@ -1470,6 +1474,10 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         lines.insert(insert_at, _AI_MARKER)
     final = '\n'.join(lines)
 
+    if existing_for_sessions and not _c.write_atomic(md_path + '.bak', existing_for_sessions):
+        print("\n  Backup error: CLAUDE.md untouched.")
+        time.sleep(2)
+        return
     if not _c.write_atomic(md_path, final):
         print("\n  Write error: CLAUDE.md untouched.")
         time.sleep(2)
