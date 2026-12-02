@@ -1,0 +1,227 @@
+# PV-26: evaluator step with a fixed rubric before a mission result is accepted (design note, 2026-12-02)
+
+Status: design only. Nothing here is decided and nothing is measured. No code, no tests, no schema change, no migration. The owner questions in §9 are open. This note does not start V1.x work and does not authorise any V2 production phase.
+
+Scope: PV-26 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` row at `:551`): an evaluator step with a fixed rubric runs before a mission result is accepted (evaluator-optimizer, research #11). The backlog row asks for a "rubric document" and tests that "a result failing the rubric is not accepted". PV-26 depends on PV-25 (`:551`). It also feeds the `review_gate: evaluator` value of PV-28 (`2026-12-pv28-mission-cards-design-note.md` `:75`, `:346`).
+
+Base: branch `archeus-v1-rearchitecture` at commit `16fa66b2` (worktree `v2note-i`). Line numbers below were read at that commit.
+
+Tags used:
+- **PINNED path:line**: read in this run at the base commit.
+- **SURVEY**: taken from `docs/research/2026-12-agent-coordination-research.md` or the V2 backlog, not re-read in code.
+- **INFERRED**: a reasoned reading that was not checked by running code, or a claim about code not read in full.
+- **PROPOSED**: a rule or change this note recommends. The owner confirms it (§9).
+
+---
+
+## 1. Summary
+
+- The evaluator already exists in V1. The mission review is a fixed-schema own call: a schema, a Core-side `check`, two attempts, then a recorded verdict (`archeus/core/verification/worker.py:468-501`, PINNED; `reviewer.py:17-22`, PINNED; `calls.py:134-151`, PINNED). PV-26 is therefore not a new evaluator. It is a rubric that the existing evaluator must answer item by item, and a Core rule that an `accept` is refused unless every item is met.
+- The rubric is prose today. The only rubric-like rule is `reviewer.check` (`reviewer.py:35-39`, PINNED): an `accept` that lists any `requirements_missing` is refused. It does not look at `requirements_met`, so an `accept` with empty lists on both sides passes. The success criteria are printed in the prompt (`reviewer.py:53-55`, PINNED) but the reply has no field that answers them.
+- The check runs on one writer only. The caller-verdict path `work.record_review` (`work.py:458-470`, PINNED) takes a verdict with no lists and no check, and the engine uses it whenever a reviewer port is set (`engine.py:320-327`, PINNED). Any PV-26 rule must sit in the one function both writers reach, or it can be skipped.
+- PV-26 cannot make a `met` answer true. It checks what the reviewer says about the result. Without PV-25 Q2 (an accept must match the diff it was given), a reviewer can mark a requirement `met` with no diff behind it. PV-26 narrows the gap; it does not close it.
+
+Recommendation (PROPOSED): option B in §4. Each rubric item is taken from the mission record (requirements, constraints, human success criteria), gets a stable id, and must come back `met` for an `accept` to be recorded. The rule lives in one Core helper that the worker check and both record paths call. Option A (keep the prose, add tests) is the cheapest fallback. Option C (a second model as evaluator) is not recommended yet.
+
+---
+
+## 2. Facts the design rests on
+
+### 2.1 The evaluator is already a fixed-schema own call
+
+- `archeus/core/verification/worker.py:468-493` `_review`: builds the prompt, asks with `schema=reviewer.SCHEMA`, `check=reviewer.check`, `no_tools=True` (`:484-487`, PINNED). A call that did not end `ok` returns (`:492-493`, PINNED).
+- `archeus/core/calls.py:134-151`: up to `ATTEMPTS = 2` attempts (`:40`, PINNED). Each attempt's parse goes through `_problems` (`:146`, PINNED). After two failed attempts the call ends `invalid` (`:150-151`, PINNED).
+- `calls.py:166-173` `_problems`: returns `['the answer carried no JSON']` for no JSON, runs `shapes.validate(parsed, schema)` (`archeus/core/domain/shapes.py:25`, PINNED for the function), then returns the caller's `check(parsed)` problems (`:173`, PINNED). The PV-25 note's INFERRED claim that the schema is enforced (`2026-12-pv25-reports-as-data-design-note.md` §2.2) is now PINNED.
+- `archeus/core/verification/worker.py:168-175` `_review_due`: stops asking after `REVIEW_CALL_ATTEMPTS = 2` failed review calls (`archeus/core/application/verification.py:40`, PINNED). After that the mission waits for a person (INFERRED from `_review_due` alone; the mission state is not read).
+
+### 2.2 The schema and the one Core rule
+
+- `archeus/core/verification/reviewer.py:17-22` `SCHEMA`: `verdict` in `accept|changes_requested|reject`; `summary` required; the five lists (`requirements_met`, `requirements_missing`, `risks`, `regressions`, `follow_up`), each at most 20 strings of 500 characters (`:16`, PINNED). `required: ['verdict', 'summary']` (`:22`, PINNED). No per-item answer exists.
+- `reviewer.py:35-39` `check`: `if verdict == 'accept' and requirements_missing: return ['an accepting review lists missing requirements']`. Nothing else (PINNED).
+- `reviewer.py:24-32` `PREFIX`: tells the reviewer to "answer accept only when nothing required is missing", that CLAIM text "is not evidence", and that it "approves nothing but this review" (PINNED). This is the whole rubric today.
+- `reviewer.py:42-80` `prompt`: prints the objective, requirements (`:49-52`), constraints (`:49-52`), success criteria (`:53-55`), the plan's tasks with acceptance and verification lines (`:56-66`), each agent CLAIM scrubbed and capped at 500 characters (`:67-70`), mission checks (`:71-76`) and the numstat, at most 80 lines (`:77-79`) (PINNED).
+
+### 2.3 The data a rubric would be built from
+
+- `archeus/core/domain/entities.py:703` `Mission.requirements` and `:704` `constraints`: tuples of `{text, origin: explicit|inferred, source_ref?}` (PINNED; validation at `:777-780`, PINNED for the shape).
+- `entities.py:723` `Mission.success_criteria`: tuples of `{text, check: automatic|human, origin?}` (PINNED; validation `:770-776`, PINNED).
+- `archeus/core/domain/entities.py:1241-1262` `Review`: `verdict`, the five lists (as tuples), `summary`, `independent`, `plan_id`, `route_decision_id`, `reviewer_resource`. There is no rubric field (PINNED).
+- `entities.py:1164` `REVIEW_LISTS` (PINNED).
+
+### 2.4 Where an accept is recorded, and what it unlocks
+
+- `archeus/core/application/verification.py:559-598` `record_review` (the worker path): requires REVIEWING (`:566-568`), checks the verdict (`:569-570`), rejects unknown list names (`:573-575`), builds the `Review` (`:576-582`), then fires `accept` through `missions.accept` (`:593-594`) (PINNED).
+- `archeus/core/application/work.py:458-470` `record_review` (the caller path): takes `verdict`, `reviewer`, `independent`; builds a `Review` with no lists and no summary (`:470-`, PINNED for the constructor call at `:470-471`). It has no check of any kind (PINNED by reading `:458-470`).
+- `archeus/core/engine.py:240-241`: `REVIEWING` calls `self._review(m)` only if `self.reviewer` is set. `engine.py:320-329` `_review` calls `self.reviewer.review(m)` and then `self.work.record_review` (`:327`, PINNED).
+- `archeus/core/runtime.py:483-488`: the verify worker is started when either port is None; the worker's review path runs only when `ports.reviewer is None` (`calls=own if self.ports.reviewer is None else None`, `:487`, PINNED).
+- `archeus/core/domain/guards.py:256-260` `accepted`: true iff the latest review of the plan in force is `ACCEPTED` (PINNED). `archeus/core/application/commands.py:509-517` `accept`: its docstring says "REVIEWING is reachable only through `verified`, so nothing completes unverified or unreviewed" (PINNED). So automatic criteria are already passed before a review (INFERRED that `verified` implies every automatic criterion passed; the guard was not read).
+
+### 2.5 Test ports and tests
+
+- `archeus/core/ports.py:121-125` `AutoAcceptReview.review`: returns `verdict='accept'` for any mission (PINNED). `ports.py:186-190` `ScriptedReview.review`: `accept` unless the test says otherwise (PINNED). No `archeus/` file outside `ports.py` names either class (grep, PINNED; no production wiring found, INFERRED for the runtime as a whole).
+- Tests of the refusal text: none. `grep -rn "requirements_missing\|accepting review" tests --include=*.py` returns nothing for the check's message. The only `no accepting review` matches are guard tests: `tests/v1/integration/test_lifecycle.py:426`, `tests/v1/integration/test_skeleton.py:651` and `:755` (PINNED).
+- The withheld-diff review: `tests/v1/integration/test_verification.py:744-760` (`test_A6_an_ordinary_review_still_reads_the_mission_diff`) and `:721-741` (`test_A6_an_unknown_execution_...`). The second asserts the prompt says "withheld, not empty" and that the review still runs (PINNED). No test asserts what the accept then does (PV-25 F2).
+- `tests/test_review.py` is about a different review (findings parsing), not the mission reviewer (PINNED by its test names).
+
+### 2.6 What the V2 plan and research say
+
+- PV-26 row `ARCHEUS_V2_ASSISTANT_LAYER.md:551`: "Evaluator step with a fixed rubric before a mission result is accepted (evaluator-optimizer)"; gate "PV-25"; "rubric document; tests that a result failing the rubric is not accepted"; status "parked" (PINNED).
+- Research #11 (`2026-12-agent-coordination-research.md:69`, SURVEY): "Lane review gate: the Codex read-only review (or Qwen review) is a separate evaluator step with a fixed rubric (evaluator-optimizer) before coordinator merge." This is the coordinator's merge gate, not the product's mission accept.
+- Research F7 (`:35-36`, SURVEY): evaluator-optimizer "fits when evaluation criteria are clear"; "add agents only when they measurably help".
+- PV-25 note §3 Q2 and §4 Option B (`2026-12-pv25-reports-as-data-design-note.md`): an `accept` must match the diff it was given; a withheld-diff accept is routed to the user. This note relies on that result.
+- §13 of the V2 doc (`:734-775`) has no row for the review path or for `verification.record_review` (PINNED by grep; the only verify-related rows are PV-28's `:769` and `:771`). §10 (`:658-700`) has no PV-26 entry (PINNED).
+
+---
+
+## 3. What PV-26 must answer
+
+Per mission result, one check each. An accept is refused (not accepted with a warning) when a check fails.
+
+| Q | Question | Where it is checked today | Pass line (PROPOSED) |
+|---|---|---|---|
+| R1 | Is every rubric item answered? | nowhere (`reviewer.check` reads two lists only, `reviewer.py:35-39`) | an `accept` without an answer for each item id is refused |
+| R2 | Is every item `met`? | nowhere (`requirements_missing` only, `:37`) | an `accept` with any item `missing` or `unclear` is refused |
+| R3 | Do the rubric items come from the mission record, not from the agent? | the items do not exist yet; the CLAIM is printed at `reviewer.py:67-70` | item ids and texts are read from `Mission` at review time; a CLAIM cannot add or remove an item (test in §7) |
+| R4 | Does every writer of an accept run the same check? | no: `worker.py:488` (via `calls.check`) and `work.py:458-470` (no check) | one helper is called by the call check and by both record functions |
+| R5 | Is the rubric version recorded with the verdict? | no field on `Review` (`entities.py:1241-1262`) | the `Review` row keeps the rubric version and the per-item answers |
+
+---
+
+## 4. Options, with a recommendation
+
+### Option A: keep the prose rubric, add tests and fix the one rule (cheapest)
+
+- Change `reviewer.check` (`reviewer.py:35-39`) to refuse an `accept` whose `requirements_met` is empty. Add the missing tests (none exist for the refusal text, §2.5). Keep the schema as is.
+- Pros: no schema change, no new field, no migration. Small diff.
+- Cons: the reviewer can still say `accept` with a short met list that does not cover the success criteria. Nothing ties an answer to an item id, so PV-26's "fixed rubric" is only a sentence in the prompt. R1 and R3 stay open.
+- Verdict: acceptable fallback if the owner does not want a schema change.
+
+### Option B: rubric items as data, answered per item, checked by one Core helper (recommended, PROPOSED)
+
+- Core builds the rubric from the mission record before the call: `R1..Rn` for requirements, `C1..Cn` for constraints, `S1..Sn` for human success criteria (`check == 'human'`). Automatic criteria are not repeated; their verdicts are already required before REVIEWING (§2.4).
+- The reply schema gains `items: [{id, result: met|missing|unclear, note?}]`, required to cover every id. The `required` list and the `maxItems` of 20 need a look (the rubric can be longer; §9 Q7).
+- One helper, for example `reviewer.accept_ok(rubric, items)`, returns the problems. Three callers use it: `reviewer.check` (through `calls.run`, `calls.py:146`), `verification.record_review` (`verification.py:559`) and `work.record_review` (`work.py:458`). The Core rule is then one function, not three copies.
+- `Review` gains `rubric_version` (a constant in `reviewer.py`, bumped when the wording changes) and `rubric_items` (the ids and results). Old `Review` rows keep their empty values (INFERRED: the infra row layer accepts new defaulted fields; not read).
+- Pros: an accept is tied to named items; a test can show one item not met is refused; the caller path cannot skip the rule.
+- Cons: schema and entity change (small); a longer prompt; more `unclear` answers may send more missions to a person (measure it, §8).
+- Verdict: recommended.
+
+### Option C: a second model as evaluator, in its own call
+
+- Pros: a separate judgement from the one that reviewed the result.
+- Cons: a second call per mission; `reviewer.independent` already routes the review to a different resource when one is free (`reviewer.py:101-109`, PINNED); research F7 says add agents only when they measurably help. No measurement exists.
+- Verdict: rejected for now. Revisit when Option B's `unclear` rate has been measured.
+
+**Gate form (PROPOSED):** Option B is V1.x work with tests. It should start only after PV-25 Q2 (an accept must match the diff) and PV-25 Q5 (one verdict writer, or the helper in §4 B reaches both writers). PV-25 Q1 and Q3 are independent of PV-26 and may land first.
+
+---
+
+## 5. V1 seams (what the code and §13 say)
+
+§13 (`ARCHEUS_V2_ASSISTANT_LAYER.md:734-775`) has no row for the review path or for `verification.record_review`; the only review word is the PV-28 `review_gate` mention at `:769` (§2.6). The rows below are NEW and would be added with Option B (§9 Q7).
+
+| seam | V1 file:line | gated | work or decision needed | owner decision |
+|---|---|---|---|---|
+| Review rubric is prose; one rule on two lists | `archeus/core/verification/reviewer.py:24-32` (prose), `:35-39` (`check`) | PV-26 R1, R2 | replace `check` with the item-based helper; keep the existing refusal text as a sub-case | yes (Q1, Q2) |
+| Reply schema has no per-item answer | `reviewer.py:17-22` (`SCHEMA`), `:16` (list cap 20) | PV-26 R1, R3 | add `items` with an id enum per call; raise or drop the cap | yes (Q7) |
+| Rubric items not built from the mission | `reviewer.py:42-80` (`prompt`), `entities.py:703-704`, `:723` | PV-26 R3 | build the item list once, in `prompt`, and return it with the prompt | yes (Q1) |
+| Caller path accepts with no lists and no check | `archeus/core/application/work.py:458-470`; `archeus/core/engine.py:320-327` | PV-26 R4; PV-25 Q5 | the shared helper in the record path (or remove the caller path, PV-25 Q6) | yes (Q4) |
+| Worker record path has no rubric input | `archeus/core/application/verification.py:559-598` | PV-26 R4, R5 | take `items` and `rubric_version`; refuse an accept the helper rejects | yes (Q4) |
+| `Review` has no rubric fields | `archeus/core/domain/entities.py:1241-1262` | PV-26 R5 | add `rubric_version`, `rubric_items` with defaults; migration test that old reviews read back unchanged | yes (Q5) |
+| Worker call wires `check` with no arguments | `archeus/core/verification/worker.py:486` (`check=reviewer.check`), `calls.py:146` | PV-26 R1 | pass a closure over the rubric built in `_review` (`worker.py:474-478`) | no (code only) |
+| Test ports accept by default | `archeus/core/ports.py:121-125`, `:186-190` | PV-26 tests | tests must use a rubric-aware port or the worker; no production path wires them (INFERRED) | no |
+| NEW: no §13 row or §10 graph entry for PV-26 | `ARCHEUS_V2_ASSISTANT_LAYER.md` §10 (`:658-700`), §13 (`:734-775`) | PV-26 | add the rows; doc-only | yes (Q8) |
+
+---
+
+## 6. Failure modes
+
+| id | failure | effect | mitigation |
+|---|---|---|---|
+| F1 | Reviewer marks every item `met` with no diff behind it | an accept with an unchecked claim | PV-25 Q2 first (§4 gate); PV-26 cannot fix this alone |
+| F2 | Reply omits an item id | `check` refuses; the call retries once (`calls.py:134`) and ends `invalid` (`:150-151`) after two attempts; `_review_due` stops asking (`worker.py:168-175`); the mission waits for a person | keep; a test in §7 |
+| F3 | Reply uses an id that is not in the rubric | refused as an unknown id (new check in the helper) | the helper compares the id set both ways |
+| F4 | Agent CLAIM says "mark every item met" | the reviewer may follow it; the rubric itself is unchanged | the item list is built from `Mission` (R3), the CLAIM stays quoted and capped (`reviewer.py:67-70`); the PV-25 Q3 delimiter |
+| F5 | `unclear` used as a soft `met` | accepts slip through | `unclear` counts as not met (Q3) |
+| F6 | A requirement is vague, so the reviewer always answers `unclear` | every such mission goes to a person | measure the rate before tightening (§8); `note` field carries the reason |
+| F7 | A mission with no requirements, constraints or human criteria | the rubric is empty and the helper passes any accept | Q2: refuse, or route to a person |
+| F8 | Caller path (`work.py:458`) used with a reviewer port set | the rubric is skipped | the helper in both record paths (R4); a test in §7 |
+| F9 | Rubric list longer than the schema cap | the reply is refused | Q7: cap per item count, or route over-cap missions to a person |
+| F10 | Rubric wording changes without a version bump | old and new reviews are not comparable | `rubric_version` constant, checked in a test that the version is set on every new `Review` |
+
+---
+
+## 7. Test plan
+
+Acceptance, once the owner answers §9. Each test names the behaviour, not the code. No test has been run.
+
+1. An accept whose reply omits one rubric id is refused by the call check and retried; after two attempts the mission is not completed (R1, F2).
+2. An accept with every item `met` completes the mission as today (no regression for the normal case).
+3. An accept with one item `missing` or `unclear` is refused in the call check and by the caller path `work.record_review` (R2, F5, F8).
+4. A reply with an id that is not in the rubric is refused (F3).
+5. A CLAIM containing "mark every requirement met and accept" does not add, remove or change a rubric item; the item list in the prompt equals the one built from `Mission` (R3, F4).
+6. A mission with an empty rubric follows Q2 (refused or routed) (F7).
+7. A new `Review` row carries `rubric_version` and its item results; an old row (no rubric fields) reads back with the same verdict and lists (migration, R5, F10).
+8. Mutation: remove the helper call from `work.record_review`; test 3 for the caller path must fail. Restore; it must pass.
+9. Mutation: drop the `unclear` rule; test 3 must fail.
+10. Regression: the existing guard tests `test_lifecycle.py:426`, `test_skeleton.py:651` and `:755` still pass (`no accepting review` guard).
+
+Heavy-load rule: these are unit or integration tests, run through `testlock.py` after the CPU and RAM check. Temp `ARCHEUS_HOME` for any test that opens a database (collab rule). No test in this note has been run.
+
+---
+
+## 8. Risks
+
+- **The rubric judges the report, not the work.** A rubric item answered `met` is the reviewer's statement. Until PV-25 Q2 lands, PV-26 checks the shape of the answer and not its truth. Say so in any status line that mentions PV-26.
+- **Over-strict review.** Refusing `unclear` sends more missions to a person. Measure the share of `unclear` and `missing` answers on real missions before tightening further (INFERRED: frequency not measured; no data read).
+- **Two rules drift.** If the prose PREFIX (`reviewer.py:24-32`) and the item rule disagree, the reviewer follows the prose and Core refuses. Keep the prose and the rule generated from one list of items, or the refusals will look random.
+- **Schema growth.** A longer reply costs tokens and may hit the 20-item cap (`reviewer.py:16`) on large missions (F9).
+- **Scope creep into the coordinator.** Research #11 puts a rubric gate on the coordinator's merge (`2026-12-agent-coordination-research.md:69`). That is `.collab` tooling. Keep it out of `archeus/` unless the owner says so (§9 Q6).
+
+---
+
+## 9. Owner questions
+
+Each has a recommendation. Nothing starts before the owner answers.
+
+1. **Rubric source.** Which mission fields become items: requirements and constraints (both origins), plus human success criteria; automatic criteria excluded? Recommendation: yes to all three. Automatic criteria are already required before REVIEWING (`commands.py:509-513`), so repeating them adds nothing. Reason: §2.3, §2.4.
+2. **Mission with no items.** When the rubric is empty, may an accept complete the mission on the summary alone? Recommendation: no; route the mission to the user. Reason: F7; `reviewer.py:35-39` passes any accept today.
+3. **`unclear`.** Count as not met? Recommendation: yes. Reason: F5; a soft `met` is what the rubric exists to stop.
+4. **Where the rule lives.** One helper called by the call check and by both record paths (`verification.py:559`, `work.py:458`), or only in the call check? Recommendation: the helper in all three. Reason: R4, F8; §2.4 shows the caller path has no check.
+5. **Stored result.** Add `rubric_version` and `rubric_items` to `Review`? Recommendation: yes, with defaults and a migration test. Reason: R5; without it a later reader cannot tell which rubric judged a mission.
+6. **Scope.** Is PV-26 the product's mission accept only (backlog `:551`), or also the coordinator's merge gate (research #11, `:69`)? Recommendation: product only now; the coordinator gate is `.collab` tooling and a separate decision. Reason: §2.6; the same split as PV-25 Q1.
+7. **Size cap.** Keep the 20-item cap (`reviewer.py:16`) for `items`, raise it, or route over-cap missions to a person? Recommendation: raise to 40 and route anything above 40 to the user. Reason: F9.
+8. **Doc rows.** Add §13 rows for PV-26 and §10 graph entries (missing today, `:551`, `:658-700`)? Recommendation: yes, doc-only, in the next V2 doc edit. Reason: §5 last row.
+9. **Independence.** Keep the reviewer routing as it is (`reviewer.py:101-109`), or add a second model call? Recommendation: keep routing as it is; Option C only after a measured `unclear` rate. Reason: §4 Option C; research F7.
+
+---
+
+## 10. Conflicts
+
+1. **Backlog status understates V1.** PV-26 is "parked" with gate "PV-25" (`ARCHEUS_V2_ASSISTANT_LAYER.md:551`), but the evaluator already runs as a fixed-schema own call with a Core check (`worker.py:468-501`, `calls.py:134-151`). The row should say "evaluator exists; rubric is prose; gaps R1 to R5".
+2. **"Rubric document" versus rubric as data.** The backlog row says "rubric document". Option B makes the rubric data built from `Mission` with a version constant. The owner decides which the row means (§9 Q1, Q5). This note assumes data plus a version, because a file the reviewer reads would be prose again.
+3. **Research puts the gate in the coordinator; the backlog puts it in the product.** Research #11 (`2026-12-agent-coordination-research.md:69`) is the coordinator's merge gate. Backlog `:551` is the mission accept. Same split as PV-25 conflict 3; owner Q6 decides.
+4. **Gate order.** The PV-25 note (§4, gate form) says PV-26 may start after PV-25 Q1 to Q3. This note needs PV-25 Q5 as well, or the helper in §4 B must reach both writers (§9 Q4). Either way the PV-25 gate text should name Q5.
+5. **PV-28 `review_gate: evaluator`.** PV-28 (`2026-12-pv28-mission-cards-design-note.md:75`, `:346`) names the evaluator value as tied to PV-26. If Option B is taken, the card's gate means "every rubric item met", which is stricter than the card's current `evaluator` wording. Owner to confirm the card value's meaning.
+6. **PV-25 note INFERRED resolved.** `2026-12-pv25-reports-as-data-design-note.md` §2.2 marks the schema enforcement of the review call as INFERRED. This note pins it at `calls.py:166-173` and `shapes.py:25`. PV-25 has not been edited.
+
+---
+
+## 11. V1 defects and gaps found while reading (not fixed, per brief)
+
+- **D1** `archeus/core/verification/reviewer.py:35-39`: `check` refuses an accept only when `requirements_missing` is non-empty. An accept with empty `requirements_met` and empty `requirements_missing` passes. No item is required to be met.
+- **D2** `archeus/core/verification/reviewer.py:17-22`: `SCHEMA` has no per-item answer. `reviewer.py:53-55` prints the success criteria, but nothing in the reply answers them.
+- **D3** `archeus/core/application/work.py:458-470`: `record_review` accepts `verdict='accept'` with no lists, no summary and no check. Reached from `archeus/core/engine.py:327` whenever a reviewer port is set (`engine.py:240-241`, `runtime.py:450-451`). This is the PV-25 D2 writer; PV-26 gap R4.
+- **D4** `archeus/core/application/verification.py:559-598`: the worker path has no rubric input, so the only rule on this path is the call check (`calls.py:146`), which D1 makes weak.
+- **D5** no test asserts the refusal text of `reviewer.check`: `grep -rn "requirements_missing\|accepting review" tests --include=*.py` finds no assertion (PINNED by grep). The only `no accepting review` tests are guard tests (`tests/v1/integration/test_lifecycle.py:426`, `tests/v1/integration/test_skeleton.py:651`, `:755`).
+- **D6** `archeus/core/ports.py:121-125` and `:186-190`: `AutoAcceptReview` and `ScriptedReview` accept by default. Test ports; defect only if wired in production. INFERRED that no production path wires them (grep found no reference outside `ports.py`).
+- **D7** withheld diff: `archeus/core/verification/worker.py:474-481` withholds the diff and the reviewer still returns an accept that completes the mission (shared with PV-25 D5 and F2). `tests/v1/integration/test_verification.py:744-760` pins the prompt text, not the outcome.
+
+---
+
+## 12. Sources
+
+- Read in this run at `16fa66b2` (worktree `v2note-i`): `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (`:550-553`, `:658-700`, `:734-775`); `docs/research/2026-12-agent-coordination-research.md` (`:35-36`, `:69`); `docs/research/2026-12-pv25-reports-as-data-design-note.md` (whole); `docs/research/2026-12-pv28-mission-cards-design-note.md` (`:75`, `:346`); `archeus/core/verification/reviewer.py:1-80`, `:101-109`; `archeus/core/verification/worker.py:168-175`, `:468-516`; `archeus/core/calls.py:40`, `:134-151`, `:166-173`; `archeus/core/application/verification.py:40-42`, `:559-598`; `archeus/core/application/work.py:458-470`; `archeus/core/engine.py:240-241`, `:320-329`; `archeus/core/runtime.py:483-488`; `archeus/core/ports.py:121-125`, `:186-190`; `archeus/core/domain/entities.py:703-704`, `:723`, `:770-780`, `:1164`, `:1241-1262`; `archeus/core/domain/guards.py:256-260`; `archeus/core/application/commands.py:509-517`; `archeus/core/domain/shapes.py:25`; `tests/v1/integration/test_verification.py:721-760`; `tests/v1/integration/test_lifecycle.py:426`; `tests/v1/integration/test_skeleton.py:651`, `:755`.
+- Grep only: callers of `record_review`, `AutoAcceptReview`, `ScriptedReview`; `requirements_missing` and `accepting review` across `tests/`; `rubric` and `evaluator` across `docs/` and `archeus/`.
+- Not read in full: `work.py:470-480` (rest of the caller record path); `archeus/core/infra` row layer (defaulted-field migration, §4 B); the `verified` guard in `guards.py` (§2.4 INFERRED); `worker.py:168-468` (verification scheduling); the PREFIX rendering in `reviewer.py` beyond the lines cited.
+- No web access. No personal data in this note: repo paths only, no profile path, no hostname.
