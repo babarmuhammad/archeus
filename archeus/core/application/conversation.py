@@ -705,11 +705,17 @@ def _stale_target(tx, p):
     if t is None:
         return []
     if t['kind'] == 'mission':
-        m = tx.get(entities.Mission, t['id']).entity
+        row = tx.get(entities.Mission, t['id'])
+        if row is None:
+            return ['Mission %s does not exist; which mission is meant?' % t['id']]
+        m = row.entity
         if m.state in states.terminal('mission'):
             return ['Mission "%s" has ended (%s); should this be new work?' % (m.title, m.state)]
     if t['kind'] == 'idea' and p['kind'] == 'new_work':
-        i = tx.get(entities.Idea, t['id']).entity
+        row = tx.get(entities.Idea, t['id'])
+        if row is None:
+            return ['Idea %s does not exist; which idea is meant?' % t['id']]
+        i = row.entity
         if i.state not in PROMOTE_PATH:
             return ['Idea %s is %s and cannot be made into a mission again.' % (i.id, i.state)]
     return []

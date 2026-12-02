@@ -25,7 +25,7 @@ from claude_sessions import lexical
 from ...infra.search import bm25
 from ..application.public import public_event
 from ..domain import entities, events, ids, states
-from ..homes import scrub_text
+from ..homes import scrub_shape, scrub_text
 from ..redact import redact
 from . import levels as P
 from .notes import read_notes
@@ -493,7 +493,8 @@ def memory_text(conn, package_id, homes):
                                           _one_line(k.entity.text)))
     if not lines:
         return ''
-    return scrub_text(redact('\n'.join([MEMORY_HEADER % package_id] + lines)), homes)
+    text = redact('\n'.join([MEMORY_HEADER % package_id] + lines))
+    return scrub_shape(scrub_text(text, homes))
 
 
 def assemble(conn, subject_kind, subject_id, *, query=None, levels=P.LEVELS,

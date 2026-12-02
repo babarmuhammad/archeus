@@ -10,6 +10,7 @@ with the usage row, when the call ends. A call has no Session and no Execution
 from ..domain import entities, ids
 from ..domain.events import new_event
 from ..domain.values import Ref
+from ..homes import scrub_shape
 from ..redact import redact
 from . import lifecycle
 from .queries import view
@@ -38,7 +39,7 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True)
     if outcome.get('state') not in OUTCOMES:
         raise ValueError('an own call ends as one of %s' % (OUTCOMES,))
     if 'reason' in outcome:
-        outcome = dict(outcome, reason=redact(outcome['reason']))
+        outcome = dict(outcome, reason=redact(scrub_shape(outcome['reason'])))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
     ran = any((usage or {}).get(k) is not None for k in FIGURES) or (
