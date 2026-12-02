@@ -373,6 +373,18 @@ def _enclosing_gitdir(path):
     return _gitdir(p)
 
 
+def _merge_head_is_ours(merge_head, project_path, branch):
+    """MERGE_HEAD names the commit of the branch this call tried to merge. A merge another
+    process started during ours points at its own commit, and is left alone."""
+    try:
+        with open(merge_head, encoding='utf-8', errors='replace') as f:
+            theirs = f.read().strip()
+    except OSError:
+        return False
+    ours = (_git(['rev-parse', '--verify', '--quiet', branch + '^{commit}'], project_path) or '').strip()
+    return bool(ours) and theirs == ours
+
+
 def merge_into_main(project_path, branch):
     """Merge a worktree's branch into the current branch of the main tree.
 
@@ -384,7 +396,7 @@ def merge_into_main(project_path, branch):
     """
     # a ref beginning `-` is an option, not a branch — and this one arrives from
     # a request body
-    if not isinstance(branch, str) or not branch or branch.startswith('-'):
+    if not isinstance(branch, str) or not branch or branch.startswith('-') or len(branch) > 200:
         return False, 'not a branch name'
     # sampled before the merge: a merge already in progress makes ours fail too, and
     # aborting that would throw away the user's own conflict resolution
@@ -394,7 +406,7 @@ def merge_into_main(project_path, branch):
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],
                project_path, timeout=60)
     if out is None:
-        if merge_head and not was_merging and os.path.exists(merge_head):
+        if merge_head and not was_merging and _merge_head_is_ours(merge_head, project_path, branch):
             if _git(['merge', '--abort'], project_path, timeout=30) is None:
                 return False, (f'merge of {branch} failed and the rollback failed too: the '
                                f'tree may still be mid-merge — run git merge --abort in '

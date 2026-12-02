@@ -462,7 +462,7 @@ def install_memory_hook(cfgdir=None):
 
 def uninstall_memory_hook(cfgdir=None):
     """Remove the recall hook from user-scope settings.json."""
-    return _remove_ours(cfgdir, 'recall_hook.py', ('UserPromptSubmit',))
+    return _remove_ours(cfgdir, 'recall_hook.py', ('UserPromptSubmit',), HOOK_STATE_KEYS)
 
 
 def memory_hook_installed(cfgdir=None):
@@ -488,6 +488,8 @@ _WORKLOG_EVENTS = ('SessionStart', 'SessionEnd')
 def install_worklog_hook(cfgdir=None):
     """Idempotently install (or repair) the recent-work hook on SessionStart +
     SessionEnd in user-scope settings.json. Returns True when present after."""
+    if not isinstance(_load(cfgdir).get('hooks', {}), dict):
+        return False
     stale = [e for e in _worklog_events(_load(cfgdir)) if e not in _WORKLOG_EVENTS]
     if stale:
         _remove_ours(cfgdir, 'worklog_hook.py', stale, HOOK_STATE_KEYS)
@@ -648,7 +650,7 @@ def install_limit_hook(cfgdir=None):
 
 
 def uninstall_limit_hook(cfgdir=None):
-    return _remove_ours(cfgdir, 'limit_hook.py', ('StopFailure',))
+    return _remove_ours(cfgdir, 'limit_hook.py', ('StopFailure',), HOOK_STATE_KEYS)
 
 
 def limit_hook_installed(cfgdir=None):
