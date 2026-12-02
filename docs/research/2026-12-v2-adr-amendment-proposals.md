@@ -87,11 +87,11 @@ Notes on the wording: `command <verb> mission <ref>` is a spoken form that avoid
 
 ### 1.6 Open points (owner decision)
 
-1. Option A (simplest): voice proposes no mission verb at all until XR-7 lands. Option B: the form in §4a, from XR-7 onward. Recommendation: A now, B only with XR-7.
-2. Does a consumed spoken stop leave any record (for example an audit line in the client, or a count)? The text above says it is not posted to Core. Confirm that no audit trail is wanted, or specify one that is not a message.
-3. Is `resume` in the voice form? It is reversible. Owner call.
-4. Is the card press the only confirm, or may the user type a confirm in the thread? A typed confirm is not voice, so it is allowed by D1, but it needs its own wording (not `stop`).
-5. XR-8 option (a) or (b) still decides whether a playback interruption cancels the producing own call. Not part of §4.
+1. Option A (simplest): DECIDED by the owner 2026-12-02: option B, the card form in §4a, from A1 (matches the PV-3 O3 answer; differs from the recommendation A now, B only with XR-7). The wording is "never by voice alone"; a confirm card needs a tap. Follow-up: the §4a text and the ADR-0050 §4 amendment (PV-4 Q-A2-11) must follow option B. Index conflict C12 is closed on the verb choice. Earlier text: voice proposes no mission verb at all until XR-7 lands. Option B: the form in §4a, from XR-7 onward. Recommendation: A now, B only with XR-7.
+2. Does a consumed spoken stop leave any record (for example an audit line in the client, or a count)? DECIDED by the owner 2026-12-02: no audit record (Claude's suggestion); the question is moot because a spoken stop during playback is dropped (OPEN-PV4-BARGEIN). Earlier text: The text above says it is not posted to Core. Confirm that no audit trail is wanted, or specify one that is not a message.
+3. Is `resume` in the voice form? DECIDED by the owner 2026-12-02: yes, resume is allowed in the voice confirm-card form (Claude's suggestion). Follow-up: the resume grammar and card text are not written in this note. Earlier text: It is reversible. Owner call.
+4. Is the card press the only confirm, or may the user type a confirm in the thread? DECIDED by the owner 2026-12-02: a typed confirm in the thread is allowed, with its own wording (Claude's suggestion). Follow-up: the typed-confirm wording is not written here; it must not be `stop`, as the note says. Earlier text: A typed confirm is not voice, so it is allowed by D1, but it needs its own wording (not `stop`).
+5. XR-8 option (a) or (b) still decides whether a playback interruption cancels the producing own call. DECIDED by the owner 2026-12-02: (a), playback interruption only, via OPEN-PV4-BARGEIN (matches rec; answered in the first round, recorded here). Earlier text: Not part of §4.
 
 ---
 
@@ -210,7 +210,7 @@ P6 comes first among the blockers. If it fails, nothing else in Part 2 gets buil
 3. Who creates the pipe's DACL: Core, per execution, or once per Core start with a per-execution SID added? (Affects P2 and the per-execution rule, R7.)
 4. The Claude CLI's transport: if P6 finds no pipe setting, is a patched or wrapped client acceptable, or is R3-A the answer? Either needs a new decision, not a wording change here.
 5. PV-13 open question 1 (WSL2 as the Windows boundary) is still the owner's. [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: holds. MXC model: native Windows still holds, but the mechanism is MXC on the host user token, not AppContainer. This addendum assumes native Windows with AppContainer, as the owner decision says.
-6. Edition: Home only, or also Pro (PV-13 §6 Q6)? The probes run on Home; the addendum does not depend on edition.
+6. Edition: Home only, or also Pro (PV-13 §6 Q6)? DECIDED by the owner 2026-12-02: Home only to start (Claude's suggestion); the addendum does not depend on edition. Follow-up: PV-13 §6 Q6 is the same question and stays parked in the owner list; not changed here. Earlier text: The probes run on Home; the addendum does not depend on edition.
 
 ---
 

@@ -280,19 +280,19 @@ Each production step also needs the shared gates from plan §2 (threat-model ent
 
 Each question has a default. The default is what this note assumes until the owner answers.
 
-- **Q1.** Tray as a separate process with no WebEngine (default), or the tray in the window process as today?
-- **Q2.** Does the tray start at sign-in (default: no), and may it start Core (default: no)?
-- **Q3.** Poll only in A3a (default), or a stream as well?
-- **Q4.** Poll interval: 30 s (default) or the existing 10 s?
-- **Q5.** Hotkey default: hold (default) or toggle; and which default combination?
-- **Q6.** Toasts while the session is locked: none (default)?
-- **Q7.** Quiet hours wanted at all (default: yes, off by default, one window)? Does it cover speech as well as toasts (default: yes)?
-- **Q8.** Opt-out: one switch as the plan says (default), plus per-kind toggles (default: optional, approvals and e-stop on)?
-- **Q9.** D7: keep the composite identity and fingerprint (default), or add Attention `id` and `version` in V1?
-- **Q10.** Should Core emit an event when an approval expires (default: no change in V1)?
+- **Q1.** DECIDED by the owner 2026-12-02: separate process, no WebEngine (matches rec). Earlier text: Tray as a separate process with no WebEngine (default), or the tray in the window process as today?
+- **Q2.** DECIDED by the owner 2026-12-02: the tray starts at sign-in and may start Core (differs from the default, no to both; owner chose it). Follow-up: OPEN-PV5-STARTCORE, no decision. A Core start must be reconciled with the observe-only tray credential (Q11) and with the tray being barred from reading the local token (OPEN-PV5-ESTOP). A Core start needs a launcher path that does not hand the tray a control token (INFERRED from the scope rules in §2). §3 "does not start Core" and §10 "does not start Core by default" now differ from this answer and are not edited here. Earlier text: Does the tray start at sign-in (default: no), and may it start Core (default: no)?
+- **Q3.** DECIDED by the owner 2026-12-02: poll only (matches default). Earlier text: Poll only in A3a (default), or a stream as well?
+- **Q4.** DECIDED by the owner 2026-12-02: 30 s (matches default). Earlier text: Poll interval: 30 s (default) or the existing 10 s?
+- **Q5.** DECIDED by the owner 2026-12-02: hold (matches default); the key combination is not answered (open, no decision). Earlier text: Hotkey default: hold (default) or toggle; and which default combination?
+- **Q6.** DECIDED by the owner 2026-12-02: no toasts while the session is locked (matches default). Earlier text: Toasts while the session is locked: none (default)?
+- **Q7.** DECIDED by the owner 2026-12-02: quiet hours off by default, one window, covering speech as well as toasts (matches default). Earlier text: Quiet hours wanted at all (default: yes, off by default, one window)? Does it cover speech as well as toasts (default: yes)?
+- **Q8.** DECIDED by the owner 2026-12-02: one switch plus per-kind toggles, approvals and e-stop on (matches default). Earlier text: Opt-out: one switch as the plan says (default), plus per-kind toggles (default: optional, approvals and e-stop on)?
+- **Q9.** DECIDED by the owner 2026-12-02: keep the composite identity and fingerprint (matches default). Earlier text: D7: keep the composite identity and fingerprint (default), or add Attention `id` and `version` in V1?
+- **Q10.** DECIDED by the owner 2026-12-02: no expiry event in V1 (matches default). Earlier text: Should Core emit an event when an approval expires (default: no change in V1)?
 - **Q11.** DECIDED 2026-12-02: yes, a new pairing for an `observe`-only tray credential; the owner confirms the flow (matches the default). Earlier text: Is a new pairing for an `observe`-only tray credential acceptable (default: yes, and the owner confirms the flow)?
-- **Q12.** Are the §11 budgets acceptable as the target for the probe, or does the owner want other numbers?
-- **Q13.** Should an approval toast also be spoken in A3b, or only the non-approval kinds (default: approvals spoken only as "a plan waits for your decision")?
+- **Q12.** DECIDED by the owner 2026-12-02: the §11 budgets are accepted as the probe target (matches default). Earlier text: Are the §11 budgets acceptable as the target for the probe, or does the owner want other numbers?
+- **Q13.** DECIDED by the owner 2026-12-02: approvals spoken only as "a plan waits for your decision" (matches default). Earlier text: Should an approval toast also be spoken in A3b, or only the non-approval kinds (default: approvals spoken only as "a plan waits for your decision")?
 
 ---
 

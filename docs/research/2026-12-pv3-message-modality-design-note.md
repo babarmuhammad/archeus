@@ -1,6 +1,6 @@
 # PV-3 / XR-7: `Message.modality` and engine provenance (design note)
 
-Status: DRAFT for owner decision. Owner answers of 2026-12-02 (O1, O2, O3 in §7) are marked DECIDED; the rest is not decided. It answers the design questions behind XR-7 (timing) and PV-3 (the field), and it gives the code facts that the threat model's decisions D1 and D2 depend on.
+Status: DRAFT for owner decision. Owner answers of 2026-12-02 (O1 to O8 in §7) are marked DECIDED; the rest is not decided. It answers the design questions behind XR-7 (timing) and PV-3 (the field), and it gives the code facts that the threat model's decisions D1 and D2 depend on.
 
 Tags: **PINNED (file:line)** = read in the code or docs at the stated line in this tree (branch `archeus-v1-rearchitecture`, commit `5a0433f1`, read 2026-12-02). **INFERRED** = reasoning from pinned facts. **UNKNOWN** = not checked.
 
@@ -148,11 +148,11 @@ Existing devices: V1 has no voice input (INFERRED: no `voice`/`stt`/`modality` c
 - **O1. XR-7 timing:** DECIDED 2026-12-02: (b), with V2-A1 (matches rec). Earlier text: (a) nullable field now in V1, or (b) with V2-A1. Recommendation: (b). Under (b) nothing lands in V1.
 - **O2. Trust anchor:** DECIDED 2026-12-02: `Device.input` plus the separate voice-only device rule (matches rec). Follow-up: how a voice-only device is registered is open (PV-2 Q-A1-7, Q-A1-8). Earlier text: accept `Device.input` (Core-recorded device kind, §3.2) as the anchor, with the local token counted as typed and kept out of speech code. Or require a separate voice-only device for every voice path (including any browser capture). Recommendation: `Device.input` plus the separate-device rule.
 - **O3. Voice mission verbs:** DECIDED 2026-12-02: option B, the card form from A1 (differs from rec A). Follow-up: the ADR-0050 §4 text (PV-4 Q-A2-11) and ADR amendment §1.6 Q1 still say option A; they must be checked against this answer (index, C12). Earlier text: Option A: no mission-changing verb from voice until a later decision (recommended now, per proposal 1 §1.6). Option B: the `command <verb> mission <ref>` card form of proposal 1 §4a, from A1 onward.
-- **O4. `stt_model`:** keep it optional, or drop it (ADR-0050 §9 names engine and version only).
-- **O5. Refusal wording:** a 403 with reason `voice_origin_refused` for decisions and confirms; what the card/typed reply says for refused mission verbs.
-- **O6. Event payload:** add `modality` to `message.created` (recommended, for a voice badge), or keep events unchanged.
-- **O7. Storage:** M1 (body JSON, recommended) or M2 (promoted columns, migration 0019).
-- **O8. ADR text:** amend ADR-0042 §7 and ADR-0050 §2 from "by voice alone" to "never by voice" (threat model D1), together with proposal 1.
+- **O4. `stt_model`:** DECIDED by the owner 2026-12-02: keep stt_model, optional (the note gave no recommendation). Earlier text: keep it optional, or drop it (ADR-0050 §9 names engine and version only).
+- **O5. Refusal wording:** DECIDED by the owner 2026-12-02: a 403 with reason voice_origin_refused for decisions and confirms (the note gave no recommendation). Follow-up: the reply text for refused mission verbs is not answered (INFERRED: only the reason code was answered). Earlier text: a 403 with reason `voice_origin_refused` for decisions and confirms; what the card/typed reply says for refused mission verbs.
+- **O6. Event payload:** DECIDED by the owner 2026-12-02: add modality to the message.created payload, for a voice badge (matches rec). Earlier text: add `modality` to `message.created` (recommended, for a voice badge), or keep events unchanged.
+- **O7. Storage:** DECIDED by the owner 2026-12-02: M1, body JSON; no migration 0019 (matches rec). Earlier text: M1 (body JSON, recommended) or M2 (promoted columns, migration 0019).
+- **O8. ADR text:** DECIDED by the owner 2026-12-02: amend ADR-0042 §7 and ADR-0050 §2 to "never by voice alone" (owner wording), together with proposal 1; a confirm card needs a tap (matches option B of O3). Follow-up: the owner wording differs from the "never by voice" in this line (INFERRED); the ADR text and proposal 1 must use the owner wording. Layer doc line 772 still says "never by voice" and is not edited here. Earlier text: amend ADR-0042 §7 and ADR-0050 §2 from "by voice alone" to "never by voice" (threat model D1), together with proposal 1.
 
 ## 8. Order of work
 

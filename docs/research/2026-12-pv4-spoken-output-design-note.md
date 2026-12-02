@@ -302,16 +302,16 @@ Total for A2 without A1 and with SAPI only: about 2 to 3 weeks (INFERRED). Each 
 ## 14. Owner questions
 
 - **Q-A2-1 (XR-8).** DECIDED 2026-12-02: option (a), via OPEN-PV4-BARGEIN (key or button only; the same question, so INFERRED). Earlier text: Option (a), playback stop only, for A2? Recommended. Option (b) has no target until PV-11 (section 7.3).
-- **Q-A2-2 (D5, Piper).** Exclude Piper; or allow it only as a separately installed component with the licence and source link shown; or read the licence with counsel first?
-- **Q-A2-3 (Kokoro).** Drop Kokoro for A2, given no Italian listing and the espeak-ng GPLv3 dependency? Recommended.
-- **Q-A2-4 (Italian).** Is Italian voice quality a hard acceptance item for A2? No candidate has a listening-test result yet (A0b gap 3).
+- **Q-A2-2 (D5, Piper).** DECIDED by the owner 2026-12-02: exclude Piper from A2 (Claude's suggestion, owner chose it). Earlier text: Exclude Piper; or allow it only as a separately installed component with the licence and source link shown; or read the licence with counsel first?
+- **Q-A2-3 (Kokoro).** DECIDED by the owner 2026-12-02: drop Kokoro for A2 (matches rec). Earlier text: Drop Kokoro for A2, given no Italian listing and the espeak-ng GPLv3 dependency? Recommended.
+- **Q-A2-4 (Italian).** DECIDED by the owner 2026-12-02: yes, Italian voice quality is a hard acceptance item for A2, with a listening test by the owner (Claude's suggestion, owner chose it). Follow-up: the owner listening test has no written pass criteria in the note yet. Earlier text: Is Italian voice quality a hard acceptance item for A2? No candidate has a listening-test result yet (A0b gap 3).
 - **Q-A2-5 (placement).** DECIDED 2026-12-02: option A (matches the recommendation). Earlier text: Option A (the shell sends rendered text to the sidecar; sidecar has no Core token; recommended), option B (sidecar pulls from Core), or option C (browser speech for typed conversations only)?
-- **Q-A2-6 (length).** Cap a spoken reply at how many characters or sentences? Proposed: the cap is set after the measurements. Until then, speak the whole reply up to 1 200 characters, then "the rest is on screen".
-- **Q-A2-7 (redaction).** Accept the best-effort filter of section 8, or speak only fixed-table text for everything, including messages?
-- **Q-A2-8 (interrupt).** Does the interrupting press also start capture (one press), or only stop playback (two presses)? Recommended: stop only.
-- **Q-A2-9 (typed conversations).** Confirm that A2 speaks typed-conversation replies too (the plan says so, §2 A2).
-- **Q-A2-10 (baseline).** Start measurements with SAPI, so no licence work is needed before the engine decision? Recommended.
-- **Q-A2-11 (ADR-0050 §4).** Approve the amendment text in the adoption proposals (playback-only, §4a)?
+- **Q-A2-6 (length).** DECIDED by the owner 2026-12-02: cap a spoken reply at 1,200 characters until measured, then set from measurement. Earlier text: Cap a spoken reply at how many characters or sentences? Proposed: the cap is set after the measurements. Until then, speak the whole reply up to 1 200 characters, then "the rest is on screen".
+- **Q-A2-7 (redaction).** DECIDED by the owner 2026-12-02: best-effort filter plus fixed text for sensitive kinds (Claude's suggestion, owner chose it). Earlier text: Accept the best-effort filter of section 8, or speak only fixed-table text for everything, including messages?
+- **Q-A2-8 (interrupt).** DECIDED by the owner 2026-12-02: an interrupting press stops playback only (matches rec). Earlier text: Does the interrupting press also start capture (one press), or only stop playback (two presses)? Recommended: stop only.
+- **Q-A2-9 (typed conversations).** DECIDED by the owner 2026-12-02: yes, typed-conversation replies are spoken too (matches rec). Earlier text: Confirm that A2 speaks typed-conversation replies too (the plan says so, §2 A2).
+- **Q-A2-10 (baseline).** DECIDED by the owner 2026-12-02: TTS measurements start with SAPI (matches rec). Earlier text: Start measurements with SAPI, so no licence work is needed before the engine decision? Recommended.
+- **Q-A2-11 (ADR-0050 §4).** DECIDED by the owner 2026-12-02: adopt the ADR-0050 §4 amendment now, with key or button interruption wording (matches rec). Earlier text: Approve the amendment text in the adoption proposals (playback-only, §4a)?
 
 ---
 

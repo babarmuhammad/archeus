@@ -194,8 +194,8 @@ Each test needs the machine-load check in the user's global rules before startin
 1. Settled by owner ruling (2026-12-02): native AppContainer, not WSL2. Kept here only as the rejected alternative.
 2. Settled by owner ruling (2026-12-02): no admin step, no loopback exemption. Baseline runs with no admin.
 3. Settled by owner ruling (2026-12-02): Core's broker is a named pipe. Open items are the feasibility checks in §4 item 3 and the CLI endpoint probe in §4 item 6.
-4. Is the MXC backend in `.collab` a real option (external launcher), and does it exist on any machine? The tools path in the brief does not exist.
-5. Does the owner accept that Node's built-in file tools (Read/Edit/Write, WebFetch) run outside any sandbox, as Claude Code's own docs say, if the execution is only confined at process level?
+4. Is the MXC backend in `.collab` a real option (external launcher), and does it exist on any machine? OPEN by the owner 2026-12-02: stays with Q-MXC-1; not decided. Earlier text: The tools path in the brief does not exist.
+5. Does the owner accept that Node's built-in file tools (Read/Edit/Write, WebFetch) run outside any sandbox, as Claude Code's own docs say, if the execution is only confined at process level? DECIDED by the owner 2026-12-02: accept Node's built-in file tools (Read, Edit, Write, WebFetch) running outside any sandbox as a known gap for now (Claude's suggestion, owner chose it). Follow-up: the gap is recorded only; this answer does not resolve index conflict C7 (ADR §2.2 item 2 wording). The question above is the earlier text.
 6. Which Windows edition is the target for PV-20: Home only, or should Pro and Enterprise be supported too (where Windows Sandbox and WDAC are available)?
 
 ## 7. Sources

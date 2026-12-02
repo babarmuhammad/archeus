@@ -333,25 +333,16 @@ integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
 
 ## 11. Open owner decisions
 
-1. **BLOCKED and PAUSED.** Map both to INPUT_REQUIRED (user must act), or split BLOCKED: resource
-   blocks as WORKING, merge conflicts and rejected approvals as INPUT_REQUIRED?
-2. **REJECTED.** Add a REJECTED task state, or keep the existing route (rejected approval goes to
-   BLOCKED) and map nothing to A2A REJECTED?
-3. **SKIPPED.** Keep it as its own terminal state with no A2A name, or map it to CANCELED with reason
-   `skipped`?
-4. **Base revision.** Silent rebase when no touched file changed (§5.1), or always refuse STALE and
-   make the planner re-plan?
-5. **Verify command.** One free-text command per task, or only acceptance criteria with
-   `check: automatic`? Free text means the command must be a fixed allowlist to be safe.
-6. **Review gate.** Values `none`, `evaluator` (PV-26) and `human`: enough, or does the owner want
-   per-task reviewers?
-7. **Empty `touches`.** Refuse a write-class task with empty `touches` at plan validation (recommended),
-   or let it run with no scope check? Overlap itself stays serialised by `validate.serialise`
-   (`Plan.serialised`, p8 §7.4); the owner decides only the empty-scope case.
-8. **Lease length.** How long a claim lasts without a heartbeat before it returns to READY.
-9. **Attention kind.** Reuse `mission` with new reason codes (recommended), or add a `task` kind?
-10. **Notes.** Keep a free-text notes field on the card, or leave working notes in the verification
-    and review rows?
+1. **BLOCKED and PAUSED.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Map both to INPUT_REQUIRED (user must act), or split BLOCKED: resource blocks as WORKING, merge conflicts and rejected approvals as INPUT_REQUIRED?
+2. **REJECTED.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Add a REJECTED task state, or keep the existing route (rejected approval goes to BLOCKED) and map nothing to A2A REJECTED?
+3. **SKIPPED.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Keep it as its own terminal state with no A2A name, or map it to CANCELED with reason `skipped`?
+4. **Base revision.** DECIDED by the owner 2026-12-02: always refuse STALE and make the planner re-plan (the index gives no recommendation). Earlier text: Silent rebase when no touched file changed (§5.1), or always refuse STALE and make the planner re-plan?
+5. **Verify command.** DECIDED by the owner 2026-12-02: acceptance checks only; the free-text verify command is not used (owner words "acceptance checks only"). Earlier text: One free-text command per task, or only acceptance criteria with `check: automatic`? Free text means the command must be a fixed allowlist to be safe.
+6. **Review gate.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Values `none`, `evaluator` (PV-26) and `human`: enough, or does the owner want per-task reviewers?
+7. **Empty `touches`.** DECIDED by the owner 2026-12-02: serialisation edge (owner words; unclear). Follow-up: the answer does not say whether a write-class task with empty touches is refused (the note recommends refuse). INFERRED: needs owner confirmation. Overlap stays serialised by validate.serialise (the note's own text). Earlier text: Refuse a write-class task with empty `touches` at plan validation (recommended), or let it run with no scope check? Overlap itself stays serialised by `validate.serialise` (`Plan.serialised`, p8 §7.4); the owner decides only the empty-scope case.
+8. **Lease length.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: How long a claim lasts without a heartbeat before it returns to READY.
+9. **Attention kind.** DECIDED by the owner 2026-12-02: reuse the mission kind with new reason codes (matches rec). Earlier text: Reuse `mission` with new reason codes (recommended), or add a `task` kind?
+10. **Notes.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Keep a free-text notes field on the card, or leave working notes in the verification and review rows?
 
 ## 12. Notes on what was not checked
 

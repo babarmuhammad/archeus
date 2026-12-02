@@ -286,10 +286,10 @@ Heavy-run note: T-a2, T-a10, T-a11 and any benchmark load a model. The run start
 | 5 | XR-7 decided (modality timing; recommendation b) | OPEN | plan XR-7; PV-3 O1 |
 | 6 | XR-9 decided (component gate) | OPEN | plan XR-9 |
 | 7 | Threat entry for voice input accepted | DRAFT | threat model draft |
-| 8 | ADR-0042 §7 and ADR-0050 §2 text: "by voice alone" becomes "never by voice" | proposed | PV-3 O8; threat model D1 |
+| 8 | ADR-0042 §7 and ADR-0050 §2 text: "by voice alone" becomes "never by voice" | DECIDED 2026-12-02: "never by voice alone"; confirm card needs a tap | PV-3 O8; threat model D1 |
 | 9 | ADR-0050 §4 playback-only wording, before A2 (not needed for A1 under option A) | proposed | amendment proposal Part 1 §1.2 |
 | 10 | PV-3 Core work: `Message` fields, `Device.input`, stamp helper, refusals, route allowlist, schema and generated files | not started | PV-3 note §8 steps 2-5 |
-| 11 | Voice device registration gap (§3.4) decided | open | Q-A1-7 |
+| 11 | Voice device registration gap (§3.4) decided | DECIDED 2026-12-02: (b), local owner action (Claude's suggestion); flow not designed | Q-A1-7 |
 | 12 | Owner decisions in §13 | open | — |
 
 Under XR-7 option b, nothing voice-related lands in V1. Item 1 still gates the whole V2 track (F2).
@@ -322,26 +322,26 @@ Reused ids (from the PV-3 note and the threat model):
 
 - **XR-4**: DECIDED 2026-12-02: placement A, no raw-audio retention (matches the recommendation). Earlier text: placement (A, B or C) and raw-audio retention. This note recommends A and no retention.
 - **XR-7**: DECIDED 2026-12-02: (b), with V2-A1 (matches the recommendation). Earlier text: timing. Recommendation (b), with A1.
-- **XR-9**: DECIDED 2026-12-02: uniform gate (PV-14 Q5, option a), and an Archeus-launched harness counts as a component (PV-14 Q1). Still OPEN: whether the gate covers the tray (OPEN-TEL-STEP18). Earlier text: the component gate. Needed before the first engine is adopted.
-- **PV-3 O1 to O8** (O1, O2 and O3 DECIDED 2026-12-02, see PV-3 §7): O2 (trust anchor: `Device.input`, recommended), O3 (voice mission verbs: option A, recommended), O4 (`stt_model`), O5 (refusal wording), O6 (event payload), O7 (storage M1, recommended), O8 (ADR text).
+- **XR-9**: DECIDED 2026-12-02: uniform gate (PV-14 Q5, option a), and an Archeus-launched harness counts as a component (PV-14 Q1). Tray coverage DECIDED 2026-12-02 (OPEN-TEL-STEP18, Claude's suggestion): covered. Earlier text: the component gate. Needed before the first engine is adopted.
+- **PV-3 O1 to O8** (O1 to O8 DECIDED 2026-12-02, see PV-3 §7): O2 (trust anchor: `Device.input`, recommended), O3 (voice mission verbs: option A, recommended), O4 (`stt_model`), O5 (refusal wording), O6 (event payload), O7 (storage M1, recommended), O8 (ADR text).
 - **Threat model D1 to D11**: D1 (voice never decides, recommended), D3 (token for shells and sidecars, recommended: paired device, not the local token), D4 (card hash TTL), D6 (raw audio: none, recommended), D7 (A3b freshness, not A1), D8 (hotkey collision behaviour), D9 (pre-roll: forbidden in A1, recommended), D10 (XR-7), D11 (no provider credential or model call in the speech component, recommended as a rule).
 
 New ids (prefix Q-A1):
 
-- **Q-A1-1** Activation source for A1: a key-state probe in the sidecar (recommended), which pulls a minimal hotkey forward from A3a and PV-5. Also the key itself.
-- **Q-A1-2** Review before send: required (recommended) or auto-send.
-- **Q-A1-3** Act cap: a value (proposed 30 s), and the close bound for T-a3.
-- **Q-A1-4** Indicator in A1: minimal window during the act (recommended) or wait for the tray.
+- **Q-A1-1** DECIDED by the owner 2026-12-02: a key-state probe in the sidecar (matches rec); the minimal hotkey is pulled forward from A3a and PV-5 into A1. Earlier text: Activation source for A1: a key-state probe in the sidecar (recommended), which pulls a minimal hotkey forward from A3a and PV-5. Also the key itself.
+- **Q-A1-2** DECIDED by the owner 2026-12-02: review required before send (matches rec). Earlier text: Review before send: required (recommended) or auto-send.
+- **Q-A1-3** DECIDED by the owner 2026-12-02: act cap 30 s (matches the proposed value). Earlier text: Act cap: a value (proposed 30 s), and the close bound for T-a3.
+- **Q-A1-4** DECIDED by the owner 2026-12-02: minimal window during the act in A1 (matches rec). Earlier text: Indicator in A1: minimal window during the act (recommended) or wait for the tray.
 - **Q-A1-5** Thresholds for T-a2, T-a10 and T-a11, set from the A0a report. No number is set here.
 - **Q-A1-6** Idle thresholds (wakeups, CPU average), keep-warm yes or no, and the unload delay if no.
-- **Q-A1-7** Voice device registration: starter at pairing with an `input` parameter (§3.4 a), or a local owner action (b).
-- **Q-A1-8** Sidecar token storage. Plaintext is not accepted here. An OS-protected store is an option (UNKNOWN whether the repo has one).
-- **Q-A1-9** Sidecar packaging: its own Python version and environment, or the Core runtime's.
-- **Q-A1-10** Transcript retention: as typed text (recommended) or shorter.
-- **Q-A1-11** Sidecar log content and location (no text, no audio, recommended).
-- **Q-A1-12** Italian required in the A1 engine (assumed yes).
-- **Q-A1-13** Windows built-in speech as a baseline: include or skip.
-- **Q-A1-14** VAD in A1: none (recommended), or Silero only if A0a shows the need.
+- **Q-A1-7** DECIDED by the owner 2026-12-02: (b), a voice device created by a local owner action on the machine (Claude's suggestion; the note gave none). Follow-up: the flow for (b) is not designed; §3.4 names only the launch-URL pattern as the model. Earlier text: Voice device registration: starter at pairing with an `input` parameter (§3.4 a), or a local owner action (b).
+- **Q-A1-8** DECIDED by the owner 2026-12-02: an OS-protected store, DPAPI or Credential Manager (Claude's suggestion); plaintext stays rejected. Follow-up: read-only code check of what the repo already has (the note says UNKNOWN); no store design written yet. Earlier text: Sidecar token storage. Plaintext is not accepted here. An OS-protected store is an option (UNKNOWN whether the repo has one).
+- **Q-A1-9** DECIDED by the owner 2026-12-02: the sidecar runs its own Python version and environment (Claude's suggestion). Earlier text: Sidecar packaging: its own Python version and environment, or the Core runtime's.
+- **Q-A1-10** DECIDED by the owner 2026-12-02: transcript kept as typed text (matches rec). Earlier text: Transcript retention: as typed text (recommended) or shorter.
+- **Q-A1-11** DECIDED by the owner 2026-12-02: sidecar log holds times, durations, engine id and error codes only; no text, no audio (matches the §5 row). Earlier text: Sidecar log content and location (no text, no audio, recommended).
+- **Q-A1-12** DECIDED by the owner 2026-12-02: Italian required in the A1 engine (matches the assumption). Earlier text: Italian required in the A1 engine (assumed yes).
+- **Q-A1-13** DECIDED by the owner 2026-12-02: Windows built-in speech recognition is included as a baseline (Claude's suggestion). Follow-up: the baseline set-up is not designed here; thresholds stay open under Q-A1-5. Earlier text: Windows built-in speech as a baseline: include or skip.
+- **Q-A1-14** DECIDED by the owner 2026-12-02: no VAD in A1 (matches rec). Earlier text: VAD in A1: none (recommended), or Silero only if A0a shows the need.
 
 ---
 

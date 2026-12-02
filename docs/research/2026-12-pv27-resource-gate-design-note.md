@@ -173,14 +173,14 @@ Heavy-load rule: tests that sample the real host are run only through `testlock.
 
 Each has a recommendation. Nothing starts before the owner answers.
 
-1. **Where the decision lives.** Core's `serve_hook` (Option B), or a new check in `hook.py` (Option A)? Recommendation: Core (B). Reason: `hook.py:1-24` says Core decides; A adds a second decision site and a second Windows code path.
-2. **Where the ceiling is set.** On the account `ResourcePolicy` (`entities.py:1644`), or one machine-level setting? Recommendation: one machine-level setting with `max_cpu_pct` and `min_free_ram_gb`, default none. Reason: §2.3; a host fact is not an account fact.
-3. **Which readings.** CPU percent and free RAM only, or also load average and disk? Recommendation: CPU percent and free RAM only, as the row says (`:552`). Reason: fewer numbers to explain in a denial.
-4. **Which commands are heavy.** A fixed class table (test, build, encode, ML run) matched on the canonical command, or every command with a ceiling? Recommendation: the class table, owned by the Core canonical module, with the reason naming the class. Reason: F3; `canonical.py:289-297` marks every command, which is too broad.
-5. **A failed reading.** Deny a heavy command when the reader fails and a ceiling is set, or allow? Recommendation: deny. Reason: G4; the hook's own rule is fail closed (`hook.py:1-24`).
-6. **Sample cache.** Cache the host sample for at most 5 s, or sample each request? Recommendation: cache 5 s. Reason: F4; `manager.py:155` runs the tick for every live execution.
-7. **Gate order.** Start PV-27 after P20 (the row's gate PV-10 is P20, `:535`), or treat it as a V1.x item that needs no P20? Recommendation: after P20. Reason: §4 gate form; the row says V1.x but its gate is P20 (§10 conflict 1).
-8. **Doc rows.** Add §13 and §10 rows for PV-27 (missing today, `:552`, `:658-700`)? Recommendation: yes, doc-only, in the next V2 doc edit. Reason: §5 last row.
+1. **Where the decision lives.** DECIDED by the owner 2026-12-02: Core serve_hook, Option B (matches rec). Earlier text: Core's `serve_hook` (Option B), or a new check in `hook.py` (Option A)? Recommendation: Core (B). Reason: `hook.py:1-24` says Core decides; A adds a second decision site and a second Windows code path.
+2. **Where the ceiling is set.** DECIDED by the owner 2026-12-02: one machine-level setting with max_cpu_pct and min_free_ram_gb, default none (matches rec). Earlier text: On the account `ResourcePolicy` (`entities.py:1644`), or one machine-level setting? Recommendation: one machine-level setting with `max_cpu_pct` and `min_free_ram_gb`, default none. Reason: §2.3; a host fact is not an account fact.
+3. **Which readings.** DECIDED by the owner 2026-12-02: CPU percent and free RAM only (matches rec). Earlier text: CPU percent and free RAM only, or also load average and disk? Recommendation: CPU percent and free RAM only, as the row says (`:552`). Reason: fewer numbers to explain in a denial.
+4. **Which commands are heavy.** DECIDED by the owner 2026-12-02: the class table in the Core canonical module (matches rec). Earlier text: A fixed class table (test, build, encode, ML run) matched on the canonical command, or every command with a ceiling? Recommendation: the class table, owned by the Core canonical module, with the reason naming the class. Reason: F3; `canonical.py:289-297` marks every command, which is too broad.
+5. **A failed reading.** DECIDED by the owner 2026-12-02: deny, fail closed (matches rec). Earlier text: Deny a heavy command when the reader fails and a ceiling is set, or allow? Recommendation: deny. Reason: G4; the hook's own rule is fail closed (`hook.py:1-24`).
+6. **Sample cache.** DECIDED by the owner 2026-12-02: cache the host sample for 5 s (matches rec). Earlier text: Cache the host sample for at most 5 s, or sample each request? Recommendation: cache 5 s. Reason: F4; `manager.py:155` runs the tick for every live execution.
+7. **Gate order.** DECIDED by the owner 2026-12-02: after P20 (PV-10) (matches rec). Earlier text: Start PV-27 after P20 (the row's gate PV-10 is P20, `:535`), or treat it as a V1.x item that needs no P20? Recommendation: after P20. Reason: §4 gate form; the row says V1.x but its gate is P20 (§10 conflict 1).
+8. **Doc rows.** DECIDED by the owner 2026-12-02: yes, doc-only: §13 and §10 rows for PV-27 (matches rec). Earlier text: Add §13 and §10 rows for PV-27 (missing today, `:552`, `:658-700`)? Recommendation: yes, doc-only, in the next V2 doc edit. Reason: §5 last row.
 
 ---
 

@@ -137,11 +137,11 @@ that mints it [PV-5 §14 Q11; PV-5 §12 item 1; threat draft D3].
 - Who: probe run on the owner's consumer Windows machine, scratch build, one run at a time [PV-16
   §10 Q2; PV-5 §13 step 1].
 - Size: M (PV-5 §13 step 1: 3 to 5 days, plus the machine).
-- Unblocks: step 15.
+- Unblocks: step 15. Pass line for the tray: the B1 pass lines alone (DECIDED, Q-A0c-1 below).
 - Probe B2 (window; Q1 microphone permission and Q2 Silero under a test CSP) is not part of this
   step. PV-16 §4 says to run B2 only if B1 passes, and Q1 and Q2 serve the window and voice option B
   [PV-16 §3, §4]. Whether an A0c report from B1 alone counts as "A0c reported" is not stated in any
-  note [INFERRED; owner question Q-A0c-1 below].
+  note [INFERRED; owner question Q-A0c-1 below]. DECIDED 2026-12-02 (Q-A0c-1, Claude's suggestion): a B1-only report counts for the tray; B2 is not a prerequisite for the tray.
 
 **15. A0c report.** A dated report under `docs/research/` with numbers, PIDs, machine class and one
 verdict per question [PV-16 §5, last paragraph].
@@ -170,7 +170,7 @@ last release 2023-09-17, per PV-5 §3) or ctypes [PV-16 §10 Q3; PV-16 §9 item 
 
 **18. Owner go-ahead for A3a.** Needs: steps 15, 16, 17. Step 11 is dropped: Q-P26 DECIDED 2026-12-02 (yes). Earlier text: Needs: steps 11, 15, 16, 17. "Approval of this plan is not a
 go-ahead" [doc §2, line 109]. Who: owner. Size: S. Unblocks step 19.
-- **Telemetry prerequisite (added; open, not decided here).** Needs also: the telemetry decision and
+- **Telemetry prerequisite (DECIDED 2026-12-02: the gate covers the tray; Claude's suggestion, owner chose it; earlier heading "added; open, not decided here").** Needs also: the telemetry decision and
   its verification. The layer doc says, under "Every production phase also carries the shared
   gates": "telemetry off and verified (XR-9's answer, once decided)" [`ARCHEUS_V2_ASSISTANT_LAYER.md`
   §2, lines 111-114]. V2-A3a is a production phase [layer doc line 187]. The decision is XR-9's
@@ -191,7 +191,7 @@ that it carries exactly `observe` [PV-5 §11 credential-scope row]. Who: builder
 **20. A3a tray build.** A separate small process with no web engine (PV-5 §3, default Q1); poll
 `GET /v1/attention` and `GET /v1/status` every 30 s with ±10 % jitter (PV-5 §4); fixed-word toasts
 keyed by kind and reason code, never free text (PV-5 §6); single instance; sign-in start only if
-the owner says so (PV-5 §14 Q2). No Core change [doc §2 A3a; PV-5 §1]. The shipped shell puts the
+the owner says so (PV-5 §14 Q2; DECIDED 2026-12-02: sign-in start yes; a Core start is also allowed by the owner, but no launcher path is designed: OPEN-PV5-STARTCORE). No Core change [doc §2 A3a; PV-5 §1]. The shipped shell puts the
 tray in the window process (`claude_sessions/gui_qt.py:198` and `:242`), so the split is new work
 [run; PV-16 §9 item 3].
 - Needs: steps 18, 19, and step 17 for the toolkit.
@@ -346,11 +346,11 @@ text (R1) was not found; PV-5 §2.7 says it lives outside the note. The tray bud
 on the chain.
 
 **Owner questions this chain needs (not in the index):**
-- **Q-A0c-1.** Does a B1-only A0c report (tray idle, hotkey) count as "A0c reported" for A3a, or must
+- **Q-A0c-1.** DECIDED 2026-12-02: yes, a B1-only report counts for the tray (Claude's suggestion; the note gave none). Earlier text: Does a B1-only A0c report (tray idle, hotkey) count as "A0c reported" for A3a, or must
   probe B2 (window, microphone, Silero) run as well? [INFERRED: not stated; doc §2 A3a and PV-16 §3
   and §4 differ.]
 - **Q-P26.** DECIDED 2026-12-02: yes, the tray may be built before P26 (Claude's suggestion; the note gave none). Earlier text: May A3a be built before P26, or does doc §2 keep it after? (R4)
-- **Q-XR9-tray.** Does the shared telemetry gate cover the tray? (rank 1)
+- **Q-XR9-tray.** DECIDED 2026-12-02: yes, the tray is covered by the same telemetry gate (Claude's suggestion, owner chose it). Earlier text: Does the shared telemetry gate cover the tray? (rank 1)
 - **Q-tray-toolkit.** PyQt6, pystray or ctypes for the tray (step 17).
 
 ---
