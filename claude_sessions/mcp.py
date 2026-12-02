@@ -281,6 +281,16 @@ def _command_words(target):
     return words
 
 
+def _forget_status(cfgdir=None):
+    """A mutation changes what `list` answers, so the cached answer is dropped."""
+    _status_cache.pop(_c.resolve_config_dir(cfgdir), None)
+
+
+def _forget_status(cfgdir=None):
+    """A mutation changes what `list` answers, so the cached answer is dropped."""
+    _status_cache.pop(_c.resolve_config_dir(cfgdir), None)
+
+
 def mcp_cli(args, cfgdir=None, timeout=60):
     """`<cli> mcp <args>` against ONE home, no TUI. (ok, output).
 
@@ -299,6 +309,7 @@ def mcp_cli(args, cfgdir=None, timeout=60):
     if not exe:
         return False, '%s not found' % d['exe_names'][0]
     r = proc.run([exe, 'mcp', *args], env=_c.account_env(cfgdir), timeout=timeout)
+    _forget_status(cfgdir)   # after the run, so a poll during it cannot refill the old list
     if r is None:
         return False, 'could not run %s' % d['label']
     return r.returncode == 0, ((r.stdout or '') + (r.stderr or '')).strip()
@@ -309,8 +320,11 @@ def _mcp_run(args, label, crumbs=('ARCHEUS', 'MCP'), cfgdir=None):
     claude = get_claude_exe()
     if not claude:
         return None, False
-    return run_with_progress([claude, 'mcp', *args], crumbs, label, timeout=60,
-                             env=_c.account_env(cfgdir))
+    try:
+        return run_with_progress([claude, 'mcp', *args], crumbs, label, timeout=60,
+                                 env=_c.account_env(cfgdir))
+    finally:
+        _forget_status(cfgdir)
 
 
 def _list_servers(cfgdir=None):
