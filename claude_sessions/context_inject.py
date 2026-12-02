@@ -5,14 +5,19 @@ new session a short --append-system-prompt pointer (avoids the Windows argv
 length limit — the model reads the full file with its own tools)."""
 
 import os
+import re
 import secrets
 import subprocess
 
 from archeus.core.redact import redact
+from .config import write_atomic
 from .paths import encode_component
 from . import store
 
 CTX_FILE = os.path.join(store.WORKDIR, 'injected-context.md')
+_CTX_NAME = re.compile(r'injected-context-[0-9a-f]{8}\.md')
+# ponytail: a whole transcript per file, newest 20 kept; no size-based cap
+_KEEP = 20
 
 
 def _ctx_file_name():
@@ -20,6 +25,20 @@ def _ctx_file_name():
     a session launched earlier has not read yet."""
     base, ext = os.path.splitext(CTX_FILE)
     return f'{base}-{secrets.token_hex(4)}{ext}'
+
+
+def _prune(workdir, keep_path):
+    """Drop every injected transcript but the _KEEP newest, never keep_path itself."""
+    try:
+        names = [os.path.join(workdir, f) for f in os.listdir(workdir) if _CTX_NAME.fullmatch(f)]
+        others = sorted((p for p in names if p != keep_path), key=os.path.getmtime, reverse=True)
+    except OSError:
+        return
+    for p in others[_KEEP - 1:]:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
 
 
 def _account_dir_of(proj_folder):
@@ -79,9 +98,10 @@ def _write_context_file(project_path, folder, sid, acct_name):
         out.append('')
 
     ctx_path = os.path.join(project_path, _ctx_file_name())
-    os.makedirs(os.path.dirname(ctx_path), exist_ok=True)
-    with open(ctx_path, 'w', encoding='utf-8', errors='replace') as f:
-        f.write('\n'.join(out) + '\n')
+    text = ('\n'.join(out) + '\n').encode('utf-8', 'replace').decode('utf-8')
+    if not write_atomic(ctx_path, text):
+        raise OSError(f'cannot write {ctx_path}')
+    _prune(os.path.dirname(ctx_path), ctx_path)
     return ctx_path, title
 
 
@@ -142,7 +162,11 @@ def run(project_path, proj_folder, project_name):
     encoded = encode_component(project_path)
     target_folder = store.project_folder(target_dir, encoded)
 
-    ctx_path, title = _write_context_file(project_path, folder, sid, acct_name)
+    try:
+        ctx_path, title = _write_context_file(project_path, folder, sid, acct_name)
+    except OSError as e:
+        flash(f"Cannot write the context file: {e}", ok=False, secs=3)
+        return False
 
     from . import harnesses
     if harnesses.of(target_dir)['id'] != harnesses.DEFAULT:
