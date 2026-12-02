@@ -386,7 +386,7 @@ def _gather_live(project_path, proj_folder):
             from . import memory
             mem = memory.load_memory(project_path, proj_folder)
             if mem.get('entities'):
-                with open(proj['path'], encoding='utf-8', errors='ignore') as f:
+                with open(proj['path'], encoding='utf-8') as f:
                     claim_conflicts = _claim_conflicts(f.read(), mem)
     except Exception:
         pass
