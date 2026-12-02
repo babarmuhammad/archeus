@@ -165,12 +165,8 @@ def test_a_huge_context_percentage_clamps_to_full(monkeypatch):
     assert '100% ctx' in _feed_statusline(monkeypatch, raw)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "claude_sessions/statusline.py:642 reads stdin with sys.stdin.read() in the locale codepage "
-    "and json.loads (:643) rejects the BOM; hookrules.py:40 read_stdin_json decodes the raw bytes "
-    "as utf-8-sig, which takes the BOM off; kept xfail because the utf-8-sig fix would make "
-    "tests/test_gaps22_statusline_a.py:84 (a BOM payload draws a blank row) fail"))
 def test_a_bom_prefixed_statusline_payload_still_draws_its_model(monkeypatch):
+    # statusline.main reads the raw bytes and decodes utf-8-sig (commit fdc2b39c)
     raw = b'\xef\xbb\xbf' + json.dumps({'model': {'display_name': 'Opus'}}).encode()
     assert 'Opus' in _feed_statusline(monkeypatch, raw, encoding='cp1252')
 

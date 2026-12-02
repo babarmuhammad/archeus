@@ -121,6 +121,9 @@ class _Kernel32:
         ref.value = self.exit_codes.pop(0)
         return 1
 
+    def WaitForSingleObject(self, handle, timeout):
+        return 0x102                                   # WAIT_TIMEOUT: still running
+
     def GetProcessTimes(self, handle, c, e, k, u):
         if self.process_times is None:
             return 0
@@ -395,6 +398,7 @@ def test_kill_pid_tree_signals_the_group_when_the_pid_leads_it(monkeypatch):
     sent = []
     monkeypatch.setattr(proc, 'WINDOWS', False)
     monkeypatch.setattr(proc, 'process_create_time', lambda pid: 77)
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: False)   # the TERM landed: pid is gone
     monkeypatch.setattr(os, 'getpgid', lambda pid: pid, raising=False)
     monkeypatch.setattr(os, 'kill', lambda pid, sig: sent.append(('pid', pid, sig)))
     monkeypatch.setattr(os, 'killpg', lambda pgid, sig: sent.append(('pgid', pgid, sig)),
@@ -442,6 +446,7 @@ def test_kill_pid_tree_accepts_a_text_pid_and_signals_the_int(monkeypatch):
         seen.append(pid)
         return 77
     monkeypatch.setattr(proc, 'process_create_time', create_time)
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: False)   # the TERM landed: pid is gone
     monkeypatch.setattr(os, 'getpgid', lambda pid: 99, raising=False)
     monkeypatch.setattr(os, 'kill', lambda pid, sig: sent.append((pid, sig)))
     assert proc.kill_pid_tree('4242', 77) is True

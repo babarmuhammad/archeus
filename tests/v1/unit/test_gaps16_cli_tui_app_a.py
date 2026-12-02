@@ -62,7 +62,7 @@ def test_top_line_bolds_the_current_destination_and_plains_the_rest():
     a = make_app(clock=lambda: 0.0)
     hm = time.strftime('%H:%M', time.localtime(0.0))
     assert a.top_line(80) == '  '.join(['<text*>ARCHEUS', '<text*>[1 Now]', '<text-2>2 Missions',
-                                        '<text-2>! ◆ 0 attention', '<text-2>' + hm])
+                                        '<text-2>! ◆ unknown attention', '<text-2>' + hm])
 
 
 def test_top_line_takes_the_current_tab_from_under_on_an_object_route():
@@ -76,7 +76,7 @@ def test_top_line_attention_count_uses_state_role_only_when_non_zero():
     hot = make_app(cache=FakeCache({'attention-key': {'data': {'count': 3}}}))
     assert '<state.attention>! ◆ 3 attention' in hot.top_line(80)
     cold = make_app(cache=FakeCache({}))
-    assert '<text-2>! ◆ 0 attention' in cold.top_line(80)
+    assert '<text-2>! ◆ unknown attention' in cold.top_line(80)
 
 
 def test_top_line_clock_is_the_stdlib_hour_minute_of_the_clock_value():

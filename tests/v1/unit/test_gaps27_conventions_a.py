@@ -268,8 +268,9 @@ def test_sync_is_idempotent(tmp_path, monkeypatch):
 
 
 def test_sync_appends_below_a_bom_without_losing_it(tmp_path, monkeypatch):
-    """conventions.py:230 and 249-250: the global file is read as utf-8 and written
-    back as utf-8 (config.py:808), so the BOM survives an append."""
+    """conventions.py:271: the global file is read as utf-8-sig (commit 5d2f218c, 9091-7), so
+    the BOM is read off and is not written back into the file as text; the prose and the
+    appended block survive."""
     cfg = tmp_path / 'cfg'
     cfg.mkdir()
     (cfg / 'CLAUDE.md').write_bytes(b'\xef\xbb\xbfintro line\n')
@@ -277,7 +278,7 @@ def test_sync_appends_below_a_bom_without_losing_it(tmp_path, monkeypatch):
     _graphs(monkeypatch, [('p1', [_lesson(RULE)]), ('p2', [_lesson(RULE)])])
     assert conventions.sync_to_global(str(cfg)) is True
     raw = (cfg / 'CLAUDE.md').read_bytes()
-    assert raw.startswith(b'\xef\xbb\xbf') and b'intro line' in raw
+    assert raw.startswith(b'intro line\n') and b'\xef\xbb\xbf' not in raw
     assert RULE.encode('utf-8') in raw
 
 
