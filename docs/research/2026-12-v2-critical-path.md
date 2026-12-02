@@ -270,6 +270,7 @@ owner, as the notes say [PV-16 §10: "nothing starts before then"].
   (`_item`), `archeus/api/routes.py:669` (`GET /v1/attention`) and `:1179` (`GET /v1/status`),
   `archeus/api/auth.py:30` and `:36` (launch and pair scopes), `claude_sessions/gui_qt.py:198` and
   `:242` [PV-5 §12 item 2; PV-5 §2.4]. These are reads, so no answer is needed.
+  Result, checked at `cb36290f`: `docs/research/2026-12-v2-seam-checks.md` (claims hold; five cites moved).
 - **L5. Verify the P20 state at the head (read-only).** The plan says P21 slices may run before P20
   closes, but P21 cannot be declared complete before P20 [plan lines 1225-1226]. The branch history
   shows P21 integration merges (`73887b4f`, `49a8cfc5`, both on origin). Reading the P20 gate
