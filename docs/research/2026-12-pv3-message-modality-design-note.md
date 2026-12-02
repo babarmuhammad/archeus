@@ -16,7 +16,7 @@ Core must be able to refuse a voice-origin message for:
 - stop confirmations (`stop` with a `confirm` object),
 - and, per proposal 1 §4a, any mission-changing voice verb.
 
-ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "never accepted by voice alone". ADR-0050 §9 says a voice message records its modality with the engine and version. Today Core has neither field (PINNED: `archeus/core/domain/entities.py:587-602`, `Message` has no modality or engine field).
+ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "never accepted by voice alone". ADR-0050 §9 says a voice message records its modality with the engine and version. Today Core has neither field (PINNED: `archeus/core/domain/entities.py:587-603`, `Message` has no modality or engine field).
 
 ## 2. Facts that change the scope
 
@@ -24,7 +24,7 @@ ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "
 
 - `archeus/core/application/conversation.py:64-74` (`_message`) writes every `Message` row and its `message.created` event. Payload: author, conversation_id, in_reply_to, cards (no text) (PINNED, :71-73).
 - `conversation.py:77-95` (`post_message`) is the user-turn command. Its signature takes `actor, text, conversation_id, in_reply_to` only (PINNED).
-- `archeus/api/routes.py:792-822` (the route) dispatches on the body: `confirm` → `confirm_by_message` (:800-804); no `decision` → plain `post_message` (:805-808); `decision` → `decide_by_message` after the `approve` scope check (:809-812).
+- `archeus/api/routes.py:792-826` (the route) dispatches on the body: `confirm` → `confirm_by_message` (:800-804); no `decision` → plain `post_message` (:805-808); `decision` → `decide_by_message` after the `approve` scope check (:809-812).
 
 ### 2.2 Grammar verbs from a voice message act at once, not only through cards
 
@@ -194,8 +194,8 @@ The threat model (`2026-12-v2-speech-threat-model-draft.md`) cites line numbers 
 |---|---|---|
 | `conversation.py:296-299` (T3) | `:286-287` (parse and stop-verb check) | Fixed in this commit. `:296-297` is the intent write; `:298-299` is the cancel reason. |
 | `entities.py:697-711` (`Message`, A-7, T9) | `:587-613` | Stale. |
-| `routes.py:851-880` (A-1, T1, T5) | `:792-822` (`post_message` route) | Stale. |
-| `grammar.py:152-163` (T3) | `:142-152` (bare `stop` in a paused thread: `cancel`) | Stale. |
+| `routes.py:851-880` (A-1, T1, T5) | `:792-826` (`post_message` route) | Stale. |
+| `grammar.py:152-163` (T3) | `:142-153` (bare `stop` in a paused thread: `cancel`) | Stale. |
 | `conversation.py:290-299` (A-1) | `:280-307` (`confirm_by_message`) | Stale range. |
 | `conversation.py:132-146` (A-1, sources) and `:138-146` (T1) | `:125-151` (`decide_by_message`) | Stale range. |
 

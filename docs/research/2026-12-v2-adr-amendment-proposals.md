@@ -1,6 +1,6 @@
 # V2 ADR amendment proposals: spoken "stop" (ADR-0050 §4) and the Windows PV-20 boundary (ADR-0053 addendum)
 
-Status: PROPOSAL for owner review. Nothing here is DECIDED. No file under `docs/architecture/decisions/` is edited by this document. ADR-0050 and ADR-0051 are DECIDED; the amendments below take effect only when the owner approves them and they are written into the ADR (for ADR-0050) or into ADR-0053 (for PV-20, because ADR-0051 names ADR-0053 as PV-20's own ADR, ADR-0051:3).
+Status: PROPOSAL for owner review. Part 1 is not decided. Part 2: the owner ruling of 2026-12-02 is given (native per-execution AppContainer with a named-pipe broker, no admin step, no loopback exemption). The addendum in 2.2 is the proposed wording of that ruling, pending the pre-build probes in 2.6 (P6 above all); it is not yet in ADR-0053 and nothing in it is implemented or verified. No file under `docs/architecture/decisions/` is edited by this document. ADR-0050 and ADR-0051 are DECIDED; the amendments below take effect only when the owner approves them and they are written into the ADR (for ADR-0050) or into ADR-0053 (for PV-20, because ADR-0051 names ADR-0053 as PV-20's own ADR, ADR-0051:3).
 
 Tags used:
 - **PINNED**: stated in a named file and line (cited). Line numbers are for the worktree at commit f0fd3639.
@@ -112,7 +112,7 @@ Notes on the wording: `command <verb> mission <ref>` is a spoken form that avoid
 
 Note on the file cited in the owner brief: the isolation pins above were checked by grep in this pass. The PV-13 study cites the same lines.
 
-### 2.2 Proposed addendum (paste as a new section in ADR-0053, after its current decisions)
+### 2.2 Proposed wording of the owner ruling of 2026-12-02 (for ADR-0053, after its current decisions; write in once P6 passes)
 
 > ## Addendum (2026-12-02): the Windows boundary for PV-20
 >
@@ -198,7 +198,7 @@ P6 comes first among the blockers. If it fails, nothing else in Part 2 gets buil
 
 ### 2.7 Open points (owner decision)
 
-1. Does the owner accept the pipe as the only provider transport (2.2 item 4), so that R3-A is the fallback if P6 fails?
+1. The owner ruling of 2026-12-02 takes the named pipe as the boundary's provider transport (2.2 item 4). Still open: whether R3-A is the fallback if P6 fails, which needs its own owner decision.
 2. Does the mailbox (§3.3) stay on files (current design), or move to the pipe too? The file mailbox needs its own ACL grants either way.
 3. Who creates the pipe's DACL: Core, per execution, or once per Core start with a per-execution SID added? (Affects P2 and the per-execution rule, R7.)
 4. The Claude CLI's transport: if P6 finds no pipe setting, is a patched or wrapped client acceptable, or is R3-A the answer? Either needs a new decision, not a wording change here.
@@ -210,5 +210,5 @@ P6 comes first among the blockers. If it fails, nothing else in Part 2 gets buil
 ## Part 3. Summary of what must be decided, in order
 
 1. ADR-0050 §4: adopt the playback-only rule now (Part 1, 1.2 §4). Option A in 1.6 (no voice mission verbs) until XR-7.
-2. PV-20 transport: approve the named-pipe broker as the addendum (Part 2, 2.2), subject to P6.
+2. PV-20 boundary: the owner ruling of 2026-12-02 is given (AppContainer, named-pipe broker, no admin, no loopback exemption). Write the 2.2 wording into ADR-0053 after P6 passes. If P6 fails, R3-A needs a separate owner decision.
 3. Run probes P6, then P1 and P9, then P2 to P5, under the load rule. Record the results in a dated research note before ADR-0053 is amended.
