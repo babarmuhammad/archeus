@@ -52,6 +52,9 @@ def review(monkeypatch):
     monkeypatch.setattr(optins, 'effective', lambda conn, account_id, project_id: (
         s.log.append(('opt', account_id, project_id)), [reviewer.RULES_OPT_IN] if s.ruled else [])[1])
     monkeypatch.setattr(resources, 'bound_homes', lambda conn, live: HOMES)
+    monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
+        entity=SimpleNamespace(id='P1')))
+    monkeypatch.setattr(W, '_rows', lambda conn, cls, **eq: [])
     monkeypatch.setattr(reviewer, 'prompt', lambda conn, m, diff, homes, rules_lines=(): (
         s.log.append(('prompt', diff, homes, rules_lines)), 'PROMPT')[1])
     monkeypatch.setattr(reviewer, 'rules', lambda conn, m, md, homes: ('RULES', md))
@@ -165,9 +168,12 @@ def test_record_review_ends_call_then_records(monkeypatch):
     monkeypatch.setattr(V, 'record_review', lambda tx, **kw: log.append(('rec', kw)))
     called = SimpleNamespace(route_decision_id='RD', attempts=2, account_ref='ref', usage={})
     res = {'harness_id': 'h', 'account': 'a', 'model': 'm'}
-    W._record_review('TX', actor='A', missions='MS', mission_id='M1', called=called,
+    monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
+        entity=SimpleNamespace(id='P1')))
+    tx = SimpleNamespace(conn='CONN', where=lambda cls, **eq: ['review of P1'])
+    W._record_review(tx, actor='A', missions='MS', mission_id='M1', called=called,
                      verdict='accept', summary='s', independent=True, reviewer_resource=res,
-                     found={'risks': []})
+                     found={'risks': []}, generation=('P1', 1))
     assert [step for step, _ in log] == ['end', 'rec']
     assert log[0][1] == {'actor': 'A', 'route_decision_id': 'RD', 'usage': None,
                          'outcome': {'state': 'ok', 'attempts': 2, 'account_ref': 'ref'}}
