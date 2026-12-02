@@ -591,7 +591,7 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
   const m = useRead<Mission>(card.scope === 'mission' ? paths.getMission(card.ref.id) : null);
   const accounts = useRead<AccountList>(card.command.name === 'setResourcePolicy' ? paths.listAccounts() : null);
   const policy = accounts.data?.accounts.find((a) => a.id === card.command.id)?.resource_policy;
-  const since =((m.data?.resource_preferences ?? {}) as { since?: string }).since ?? null;
+  const since = ((m.data?.resource_preferences ?? {}) as { since?: string }).since ?? null;
   const stale = card.scope === 'mission' && m.data && since !== card.based_on;
   const unread = card.scope === 'mission' && !m.data;
   const otherMission = card.scope === 'mission' && card.command.id !== card.ref.id;
