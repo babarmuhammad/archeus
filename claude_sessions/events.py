@@ -56,7 +56,7 @@ LEVELS = ('error', 'warn', 'info')
 # ponytail: in-process dedupe loses the repeat count; carry an `n` if it matters
 _DEDUPE_SEC = 60
 _recent = {}
-_busy_warned_at = 0.0
+_busy_warned_at = float('-inf')
 
 #: DECIMALS only. Collapsing integers too was over-broad: `failover` logs
 #: 'HTTP %s' so a 429 and a 500 became one event, `gui_api` logs '... failed
@@ -124,8 +124,9 @@ def record(src, msg, *, level='error', detail='', proj=''):
             if not locked:              # never append unlocked: a rotation may be running
                 # record() returns False for dedupe too, so a lost event is named on
                 # stderr, but at most once a minute: a busy lock under load must not flood it
-                if now - _busy_warned_at >= 60:
-                    _busy_warned_at = now
+                mono = time.monotonic()
+                if mono - _busy_warned_at >= 60:
+                    _busy_warned_at = mono
                     sys.stderr.write('archeus events: lock busy, dropped one event from %s\n' % src[:40])
                 return False
             torn = False
