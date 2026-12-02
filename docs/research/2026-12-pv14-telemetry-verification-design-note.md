@@ -59,13 +59,20 @@ Tags used:
 
 ---
 
+### 2.6 Parent environment (PINNED at archeus-int35 4b5e7003; Codex review finding 1)
+
+- `claude_sessions/config.py:1092` (`account_env`) starts from `os.environ.copy()`, so every variable of the parent environment reaches a child that Archeus launches, credentials included. PINNED. The Codex review cited `config.py:904`; in that tree line 904 is a file-write helper, so the cite is corrected here.
+- `claude_sessions/harnesses.py:125` (`env_pops` for Claude Code) removes only `ANTHROPIC_API_KEY`. PINNED.
+- `claude_sessions/config.py:1624` (`provider_env`) sets `ANTHROPIC_AUTH_TOKEN` from the profile's `api_key`. PINNED.
+- Consequence (INFERRED): a full dump of the launch environment for Q1 would copy credential values into a dated report (for example a parent `GITHUB_TOKEN`). Q1 therefore records an allowlist of telemetry switches only, and redacts credential values before anything is recorded (§3, §7).
+
 ## 3. What PV-14 must answer
 
 Per adopted component, one dated report with these lines:
 
 | Q | Question | Method | Pass line (PROPOSED) |
 |---|---|---|---|
-| Q1 | Is every telemetry switch the component documents set to off, in the exact configuration Archeus launches it with? | configuration proof: the launch environment and the config file, dumped and compared with the documented switch list | every documented switch is off or absent; the dump is in the report |
+| Q1 | Is every telemetry switch the component documents set to off, in the exact configuration Archeus launches it with? | configuration proof: an allowlist of telemetry switches only (the documented switch names, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_ENABLE_TELEMETRY` and `OTEL_*`), read from the launch environment and the config file and compared with the documented switch list. Credential values (keys, tokens, secrets) are redacted before anything is recorded (PROPOSED, §2.6) | every documented switch is off or absent; the allowlisted names and values are in the report; no credential value is in the report (PROPOSED) |
 | Q2 | Does the component send no request outside loopback, in a full session? | network capture (§4 method) over a scripted session of at least 20 minutes that exercises start, one model call, one tool call and exit | zero destinations other than loopback and the model endpoint the owner configured; any other destination is a fail, not a warning |
 | Q3 | Does the Archeus-side telemetry path stay off for that session? | `otel_env()` output is `{}` for the settings used (`config.py:1542`) | `{}`; no `OTEL_*` variable in the child's environment |
 | Q4 | Does the proof still hold after the component is updated or re-pinned? | re-run Q1 to Q3 on each pin change | a new dated report per pin; an old report does not carry over |
@@ -108,7 +115,7 @@ Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 ar
 | Archeus OTLP export is an opt-in switch in the launch environment | `claude_sessions/config.py:1523` (`otel_env`), `:284` (default off), `claude_sessions/launch.py:57` (merged) | V2-A4, V2-A5 (Q3) | Keep the default off. A proof run requires `otel_enabled` false, recorded in the report. The switch itself stays V1 behaviour | yes (§9 Q3) |
 | Non-essential traffic is set on some launch paths and not on the interactive one | `claude_sessions/launch.py:113` (not set), `config.py:1625` (set in `provider_env`), `plan_execute.py:465` (set) | V2-A4, V2-A5 (Q1) | Name the launch path in each report. Decide whether the interactive path sets the flag, at the cost of feature-flag fetching the comment describes | yes (§9 Q2) |
 | NEW: a telemetry row in §13 | `ARCHEUS_V2_ASSISTANT_LAYER.md` §13 (no row) | V2-A4, V2-A5 | Add a row pointing to this note and to XR-9, so the gate is visible in the seam table as well as the backlog | no (follows from XR-9) |
-| NEW: the launch environment dump is not recorded anywhere | `claude_sessions/launch.py:49-57` (environment assembled; no record kept) | PV-14 Q1 | Q1 needs the environment as the child sees it. The probe may read it from the child process, or the owner may run a debug dump. No product change is proposed | no (probe method) |
+| NEW: the launch environment dump is not recorded anywhere | `claude_sessions/launch.py:49-57` (environment assembled; no record kept) | PV-14 Q1 | Q1 needs the allowlisted switch values as the child sees them. The probe reads only the §3 Q1 allowlist from the child process; a full dump is not taken, because the parent environment carries credentials (§2.6). No product change is proposed | no (probe method; allowlist rule PROPOSED) |
 
 ---
 
@@ -124,13 +131,14 @@ Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 ar
 | F6 | The capture slows the owner's PC | a repeat of the lag the global rules forbid | heavy-load check before each run; one run at a time; time limit; PIDs recorded |
 | F7 | The report names the machine or the user | personal data in a dated research file | the report names the machine class only, no hostname, no user name, no path under the user profile |
 | F8 | A component's telemetry is sent over a channel the capture does not see (for example a named pipe or a shared-memory channel) | a false pass | out of scope for a network capture; the report says so, and the Q1 switch list is the only check for it. INFERRED: such channels are not checked by this method |
+| F9 | A full environment dump records credential values inherited from the parent environment (§2.6) | a credential in a dated report, which is a leak and not only a false result | allowlist of telemetry switches only; credential values redacted before anything is recorded (PROPOSED) |
 
 ---
 
 ## 7. Test plan
 
 Acceptance for each adopted component:
-1. Q1: the documented switch list and the launch environment dump, both in the report, with every switch off or absent.
+1. Q1: the documented switch list and the allowlisted switch values (no full environment dump, §2.6), both in the report, with every switch off or absent and no credential value recorded (PROPOSED).
 2. Q2: one capture of at least 20 minutes, scripted session (start, model call, tool call, exit); zero destinations other than loopback and the configured model endpoint; the capturing tool and its version named.
 3. Q3: `otel_env()` returns `{}` for the settings used; no `OTEL_*` in the child environment.
 4. Launch path named: interactive, provider or plan executor (§2.2).
@@ -169,6 +177,7 @@ Each has a recommendation. Nothing starts before the owner answers.
 ## 10. Sources
 
 - Read in this run, at `ba10c79a`: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (§4 XR-9 `:459-470`, §5 PV-14 `:539`, §2 V2-A4 and V2-A5 backlog `:238`, `:262`, `:257`, `:282`, §10 dependency graph `:691-692`, §13 `:734-`), `claude_sessions/config.py` (`:284`, `:1335-1365`, `:1389`, `:1418-1423`), `claude_sessions/launch.py` (`:38-60`, `:93`), `claude_sessions/plan_execute.py` (`:436-442`), `claude_sessions/gui.py` (`:382-384`), `docs/research/2026-12-pv16-desktop-shell-probe-design-note.md` (cited lines), `docs/research/2026-10-external-research.md` (grep hits `:138-142`, `:266-267`, `:304`).
+- Codex review of PV-14 (`.collab/reviews`, finding 1): the parent-environment cites were checked at archeus-int35 4b5e7003 in this round; the review's line numbers are corrected in §2.6.
 - Grep only, not read in full: `docs/research/2026-10-external-research.md` table rows.
 - Not read in this run: ADR-0035, the plan §33 Q19 text, the threat model draft's telemetry rows, the existing `config.py` tests, the Claude Code and component documentation for their telemetry switches. Every claim that depends on them is INFERRED or SURVEY.
 - No web access in this run.

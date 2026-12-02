@@ -103,8 +103,8 @@ Correction to the plan: §2 A3b says "V1 replays the backlog after reconnect" (c
 - Implementation choice is open: `QSystemTrayIcon` with PyQt6 and no WebEngine, or `pystray` (LGPLv3, last release 2023-09-17, per the survey) or a ctypes tray. PV-16's probe chooses. Qt is not chosen by this note.
 
 **Lifecycle (PROPOSED):**
-- Starts at sign-in only if the owner says so (§14 Q2). One instance: a named mutex; a second start exits.
-- Does not start Core. If Core is down, it shows "Core unreachable" and waits (§10).
+- Starts at sign-in (owner answer, §14 Q2, DECIDED 2026-12-02). One instance: a named mutex; a second start exits.
+- Core start: the owner's answer (§14 Q2, DECIDED 2026-12-02) is that the tray starts at sign-in and may start Core. A Core start needs a launcher path that does not hand the tray a control token, and no such path is decided (OPEN-PV5-STARTCORE). Until that item is decided, this note has no Core-start design. If Core is down, the tray shows "Core unreachable" and waits (§10).
 - "Open" starts or raises the window and does not poll while it is up, as the existing shell stops its timer when the window shows (`gui_qt.py:165`, `:248` [STALE: re-check, the QTimer import is now :165 and the timer stop was not re-pinned]).
 - "Quit" exits; no background work remains.
 - "Emergency stop" in the menu opens the same confirm as the window (`gui_qt.py:276-281`). It is not a toast action (§6).
@@ -209,7 +209,7 @@ Keep the plan's rule (§2 A3b). Restated here with what the code shows:
 
 | failure | what happens (PROPOSED unless marked) |
 |---|---|
-| **Core down** | The poll gets a connection error. The shell's own pattern is to return `None` for the count (`cli/gui.py:198`). The tray shows "Core unreachable", no count, no toasts, and backs off its poll from 30 s to a cap of 5 min. It does not start Core by default (§14 Q2). When Core returns, the next poll is a full read, and nothing from the outage is toasted as new. |
+| **Core down** | The poll gets a connection error. The shell's own pattern is to return `None` for the count (`cli/gui.py:198`). The tray shows "Core unreachable", no count, no toasts, and backs off its poll from 30 s to a cap of 5 min. Whether the tray starts Core is the owner's answer (§14 Q2: may start Core, DECIDED 2026-12-02); no launcher path is decided (OPEN-PV5-STARTCORE), so this row covers the poll only. When Core returns, the next poll is a full read, and nothing from the outage is toasted as new. |
 | **Token expired or revoked** | `auth.py:77-84` makes an expired or revoked credential not live. The poll gets `401`. The tray stops polling that credential, shows one fixed message "Sign in again", and makes no retry loop. A retry is allowed only after the user acts (for example, re-pairing). The SSE client does the same (`stream.ts` `lead`: a 401 emits `UNAUTHENTICATED` and ends). |
 | **Local token used by mistake** | `auth.py:26` gives the local token every scope (comment; `LOCAL_SCOPES` at `auth.py:27`). The tray must hold a paired device credential with `observe` only (§12). A test asserts the tray's credential carries exactly `observe` (§11). |
 | **Reconnect storm (option B only)** | `stream.ts:101-102` backs off 250 ms to 8 s with no jitter, so many clients retry in step after a Core restart. The tray, if it ever streams, uses jitter and a cap of 60 s. The server limits it: 8 streams, 2 per device, `429` beyond that (`sse.py:31-32`, `:164-165`). Option A (poll with ±10 % jitter) has no storm of this kind. |
@@ -281,7 +281,7 @@ Each production step also needs the shared gates from plan §2 (threat-model ent
 Each question has a default. The default is what this note assumes until the owner answers.
 
 - **Q1.** DECIDED by the owner 2026-12-02: separate process, no WebEngine (matches rec). Earlier text: Tray as a separate process with no WebEngine (default), or the tray in the window process as today?
-- **Q2.** DECIDED by the owner 2026-12-02: the tray starts at sign-in and may start Core (differs from the default, no to both; owner chose it). Follow-up: OPEN-PV5-STARTCORE, no decision. A Core start must be reconciled with the observe-only tray credential (Q11) and with the tray being barred from reading the local token (OPEN-PV5-ESTOP). A Core start needs a launcher path that does not hand the tray a control token (INFERRED from the scope rules in §2). §3 "does not start Core" and §10 "does not start Core by default" now differ from this answer and are not edited here. Earlier text: Does the tray start at sign-in (default: no), and may it start Core (default: no)?
+- **Q2.** DECIDED by the owner 2026-12-02: the tray starts at sign-in and may start Core (differs from the default, no to both; owner chose it). Follow-up: OPEN-PV5-STARTCORE, no decision. A Core start must be reconciled with the observe-only tray credential (Q11) and with the tray being barred from reading the local token (OPEN-PV5-ESTOP). A Core start needs a launcher path that does not hand the tray a control token (INFERRED from the scope rules in §2). §3 and §10 were rewritten in the 2026-12-02 round to quote this answer; they no longer say the tray does not start Core. Earlier text: Does the tray start at sign-in (default: no), and may it start Core (default: no)?
 - **Q3.** DECIDED by the owner 2026-12-02: poll only (matches default). Earlier text: Poll only in A3a (default), or a stream as well?
 - **Q4.** DECIDED by the owner 2026-12-02: 30 s (matches default). Earlier text: Poll interval: 30 s (default) or the existing 10 s?
 - **Q5.** DECIDED by the owner 2026-12-02: hold (matches default); the key combination is not answered (open, no decision). Earlier text: Hotkey default: hold (default) or toggle; and which default combination?

@@ -73,13 +73,29 @@ All new fields are proposed for `Task`. Each one needs a migration test (see §1
 |---|---|---|---|---|
 | `verify_command` | str, `None` allowed | yes (it is part of the dispatch contract, as `expected_output` is) | `None`: no command, so the card says "none" | the card's verify line; a check that a reader can run |
 | `review_gate` | one of `none`, `evaluator`, `human` | yes | `none` | the card's review line; `evaluator` ties to PV-26 |
-| `issued_base_revision` | commit id or `None` | **no**: write-once when the card is issued; no update path; not in the plan digest (see §5.1) | `None` | immutable base the stale check compares against |
+| `issued_base_revision` | commit id or `None` | **no**: write-once when the card is issued; no update path; kept out of the plan digest only by the canonicalisation in §3.1 (PROPOSED), not by declaration | `None` | immutable base the stale check compares against |
 | `claimed_by`, `claimed_at` | ref to an execution or principal, timestamp | no (runtime state) | `None` | the claim (§6) |
 
 Adding a field to `Task._FROZEN` (PINNED entities.py:1050-1053) changes what a plan version binds to.
 This is the reason for the default values: an existing plan version must keep its meaning after the
 migration. INFERRED: the plan digest (`Plan.digest`, PINNED entities.py:970) covers task contract
 fields; confirm before adding frozen fields.
+
+### 3.1 Digest canonicalisation (PROPOSED; Codex review finding 3)
+
+Checked at archeus-int35 4b5e7003 (the pins in this note are older):
+
+- `archeus/core/planning/validate.py:255-274` (`digest`) hashes every Plan field except `id`, `state`, `digest` (`_PLAN_SKIP`), and every Task field except `id`, `state`, `failure_class`, `plan_id` (`_TASK_SKIP`). It first resets `integration_state`, `merged_revision` and `conflicts` to defaults (`_TASK_RUNTIME`), and it omits `effort` when that is `None`, so a key added later does not move an old digest. PINNED.
+- `archeus/core/application/authorization.py:196-198` (`intact`) recomputes that digest, and `:255` refuses a plan that fails it. PINNED.
+- So a new Task field is hashed unless it is listed. The §3 statement that `issued_base_revision` is outside the digest is a declaration, not current behaviour. Issuing a card after plan `ready` would then make every approved plan fail `intact` (INFERRED from the two points above; not run).
+
+Required changes (PROPOSED):
+
+1. Runtime fields (`claimed_by`, `claimed_at`, `lease_until`, `issued_base_revision`) go into `_TASK_RUNTIME` with default `None`, as the P13 merge-back fields already are. They are reset, not dropped, so the key layout of stored digests does not change.
+2. The new contract fields `verify_command` and `review_gate` are omitted from the hash while they hold their legacy defaults (`None`, and `none`), by the same rule as `effort`. A digest stored before the change then reproduces exactly (§10 test 1).
+3. A test shows that a plan with an issued card still passes `intact` (§10 test 13).
+
+Conflict to record (INFERRED): `docs/architecture/p8-design-gate.md:151` describes the digest as covering the task's contract fields, `depends_on` and `serialised`. The code hashes more than that. The owner decides whether the gate text or the code rule is corrected first (PROPOSED: correct the gate text to the code, then add the runtime exclusions).
 
 ## 4. Card states mapped to A2A task states (PV-23)
 
@@ -177,7 +193,7 @@ Proposal:
 - Reuse `validate.serialise` for overlap. Do not add a refusal for overlapping touches: it would
   change the D8 behaviour the owner already accepted.
 - Add one check in `validate.problems`: a task with a write action class and empty `touches` is
-  refused at plan validation, with its key named. This is the only new refusal in §5.2.
+  refused at plan validation, with its key named. This is the only new refusal in §5.2. Owner point still to confirm: §11 Q7(b).
 - Glob overlap stays conservative (`src/**` and `src/a.py` overlap). A false overlap costs ordering,
   not correctness.
 
@@ -204,6 +220,8 @@ authorization.py:127-159 path), and it is V1 behaviour.
 So, inside one Core process, "exclusive claim" and "auto-unblock" are already true for Core-run
 tasks. PV-24 is not building them from nothing.
 
+This holds only while no external claim exists. A claim is a field that leaves the task READY (§6.2), and Core's selection and dispatch do not read it (§6.3).
+
 ### 6.2 What is missing for a card board
 
 The missing piece is a claim by something that is not the Core dispatch path: an external agent (a
@@ -228,6 +246,19 @@ the state change in one commit.
 
 For V1 nothing changes here. Core dispatch stays the only claim path until a V2 external lane needs
 one.
+
+### 6.3 One ownership guard for external claims and Core dispatch (PROPOSED; Codex review finding 2)
+
+Checked at archeus-int35 4b5e7003 (PINNED): `archeus/core/engine.py:273` picks every task with `state == 'READY'` for admission and start. `archeus/core/application/work.py:324-357` (`dispatch_task`) checks the mission state, the plan version and the policy, and the task state only through `lifecycle.fire`. Neither reads a claim field. So a task claimed by an external worker and still READY is dispatched by Core on the next pass. Writer serialisation does not prevent this: the two writes are sequential, and each sees READY.
+
+Proposed rule (PROPOSED; the owner confirms):
+
+1. One guard, used by the external claim command, by `dispatch_task`, and by the READY selection in `engine.py:273`. A task is claimable or dispatchable only when `state == 'READY'` and `claimed_by` is `None`. The check and the write run in one `BEGIN IMMEDIATE` transaction (`archeus/infra/db/writer.py`).
+2. The external claim sets `claimed_by` and `claimed_at`. The selection skips a claimed task. `dispatch_task` on a claimed task is refused, names the holder, and writes nothing.
+3. A Core dispatch takes the same marker for the life of its Execution and releases it when the Execution ends, so an external claim cannot land on a running task. The release path needs its own test.
+4. Test 14 (§10) covers the competition in both orders.
+
+The guard arrives with the external claim row (V2). This note does not change V1 code.
 
 ## 7. Surfacing as Attention items
 
@@ -259,7 +290,7 @@ Clients (V2 only): the card view reads the same rows. No client keeps its own st
    entities.py:860, or the worktree seed). The STALE compare against it runs in `dispatch_task`
    (work.py:324) before `Execution.seed_revision` is written.
 4. Plan validation: refuse a write-class task with empty `touches` in `validate.problems`
-   (work.py:169 path). Overlap needs no change: `validate.serialise` (work.py:172) already orders it.
+   (work.py:169 path; owner point still to confirm, §11 Q7(b)). Overlap needs no change: `validate.serialise` (work.py:172) already orders it.
 5. Reason codes `card_stale`, `card_merge_conflict`, `card_needs_review` in `attention.py` (no new
    kind unless owner question 9 says so).
 
@@ -303,7 +334,7 @@ Each test names the behaviour, not the code. They go in `tests/v1/integration` (
 integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
 
 1. **Migration defaults.** A plan stored before the change reads back with `verify_command` None,
-   `review_gate` `none`, and an identical plan digest. (Fails if a frozen field changes an old digest.)
+   `review_gate` `none`, and an identical plan digest. (Fails if a frozen field changes an old digest; §3.1 rule 2 makes it pass.)
 2. **Verify command kept.** A task created with `verify_command` keeps it after reload, and it is
    shown on the card. A task with `None` shows "none", not an empty command.
 3. **Exclusive dispatch.** Two `dispatch_task` calls on the same READY task: one returns an execution,
@@ -330,6 +361,8 @@ integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
 12. **Attention reason codes.** A card in INPUT_REQUIRED with a human review gate appears as one
     `mission` item with reason `card_needs_review` and the task ref. No item for a card that is READY
     or RUNNING.
+13. **Digest survives card issue (PROPOSED).** A plan that is `ready` still passes `intact` (`authorization.py:196-198`) after a card is issued (`issued_base_revision` written) and after a claim is taken.
+14. **Claim versus dispatch (PROPOSED).** One READY, unclaimed task; one external claim and one `dispatch_task`, issued in either order: exactly one succeeds, the other is refused, one holder is recorded, and the refused call writes nothing.
 
 ## 11. Open owner decisions
 
@@ -339,7 +372,7 @@ integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
 4. **Base revision.** DECIDED by the owner 2026-12-02: always refuse STALE and make the planner re-plan (the index gives no recommendation). Earlier text: Silent rebase when no touched file changed (§5.1), or always refuse STALE and make the planner re-plan?
 5. **Verify command.** DECIDED by the owner 2026-12-02: acceptance checks only; the free-text verify command is not used (owner words "acceptance checks only"). Earlier text: One free-text command per task, or only acceptance criteria with `check: automatic`? Free text means the command must be a fixed allowlist to be safe.
 6. **Review gate.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Values `none`, `evaluator` (PV-26) and `human`: enough, or does the owner want per-task reviewers?
-7. **Empty `touches`.** DECIDED by the owner 2026-12-02: serialisation edge (owner words; unclear). Follow-up: the answer does not say whether a write-class task with empty touches is refused (the note recommends refuse). INFERRED: needs owner confirmation. Overlap stays serialised by validate.serialise (the note's own text). Earlier text: Refuse a write-class task with empty `touches` at plan validation (recommended), or let it run with no scope check? Overlap itself stays serialised by `validate.serialise` (`Plan.serialised`, p8 §7.4); the owner decides only the empty-scope case.
+7. **Empty `touches`.** Two parts. (a) Overlapping touches: DECIDED by the owner 2026-12-02 as the serialisation edge (owner words; the answer is brief): tasks whose touches overlap are ordered by `validate.serialise` (`Plan.serialised`, p8 §7.4), not refused. (b) A write-class task with empty `touches`: STILL TO CONFIRM, not decided. The answer does not say whether it is refused at plan validation; the note recommends refusing (§5.2, §10 test 9). That refusal is a separate point from (a). Earlier text: Refuse a write-class task with empty `touches` at plan validation (recommended), or let it run with no scope check? Overlap itself stays serialised by `validate.serialise` (`Plan.serialised`, p8 §7.4); the owner decides only the empty-scope case.
 8. **Lease length.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: How long a claim lasts without a heartbeat before it returns to READY.
 9. **Attention kind.** DECIDED by the owner 2026-12-02: reuse the mission kind with new reason codes (matches rec). Earlier text: Reuse `mission` with new reason codes (recommended), or add a `task` kind?
 10. **Notes.** PARKED by the owner 2026-12-02: parked until V1.x (Claude's suggestion, owner chose it). Earlier text: Keep a free-text notes field on the card, or leave working notes in the verification and review rows?
