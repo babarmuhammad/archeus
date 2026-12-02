@@ -81,13 +81,13 @@ def test_an_error_that_is_not_a_guard_refusal_releases_the_reservation_and_propa
     assert log == [('begin', 'dvc_u'), ('end', 'dvc_u')]
 
 
-def test_revoke_locked_out_runs_the_revoke_then_resets_then_closes_the_streams():
+def test_revoke_locked_out_runs_the_revoke_then_closes_the_streams_and_never_resets():
+    """No reset after the revoke: a proof still reserved would then pass `begin` again."""
     log = []
     req = _req(log, StepUp(log))
     routes._revoke_locked_out(req)
     assert log == [
         ('run', routes.commands.revoke_device,
          {'device_id': 'dvc_u', 'reason': 'step_up_failures'}, False),
-        ('reset', 'dvc_u'),
         ('close', 'dvc_u'),
     ]

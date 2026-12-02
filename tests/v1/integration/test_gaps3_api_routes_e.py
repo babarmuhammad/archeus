@@ -301,7 +301,7 @@ def test_a_failing_revoke_write_leaves_the_lockout_standing_and_the_stream_open(
 
     routes._step_up_failed(req)                             # the retry lands
     assert [s.fn for s in req.submits][-1] is routes.commands.revoke_device
-    assert not su.locked('dvc_u'), 'the landed revoke did not clear the counter'
+    assert su.locked('dvc_u'), 'the landed revoke cleared the count: no reset after the revoke'
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
 
@@ -336,7 +336,7 @@ def test_a_paired_guess_is_released_once_and_cleared_only_on_a_proof_that_counte
     assert su.begun == ['dvc_u'] and su.ended == ['dvc_u'], 'the reservation leaked'
     assert su.counted == ['dvc_u']
     assert [s.fn for s in req.submits] == [routes.commands.revoke_device]
-    assert su.cleared == ['dvc_u']                          # cleared by the revoke only
+    assert su.cleared == []                                 # no reset after the revoke; only a counted proof clears
 
     good = StepUp(admit=True, trips=False)
     req = Req(principal=_principal(origin='paired'), proven=True)
@@ -386,7 +386,7 @@ def test_a_locked_out_guess_is_429_and_spends_no_proof():
     assert tried == [], 'a guess was admitted past the breaker'
     assert [s.fn for s in req.submits] == [routes.commands.revoke_device], \
         'the revoke that did not land was not retried'
-    assert not su.locked('dvc_u'), 'the count stayed at LIMIT after a landed revoke'
+    assert su.locked('dvc_u'), 'the count left LIMIT after a landed revoke: a reset ran after the revoke'
 
     su = auth.StepUpFailures()
     for _ in range(su.LIMIT):

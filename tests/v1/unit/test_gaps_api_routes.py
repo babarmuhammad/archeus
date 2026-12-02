@@ -440,7 +440,7 @@ def test_a_step_up_failure_on_an_approval_counts_towards_revocation():
     assert revoke.fn is routes.commands.revoke_device
     assert revoke.kwargs == {'device_id': 'dvc_u', 'reason': 'step_up_failures'}
     assert revoke.keyed is False
-    assert req.api.step_up.reset.calls == [(('dvc_u',), {})]
+    assert req.api.step_up.reset.calls == []                    # the count stays at LIMIT until the revoke is gone
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
 
@@ -476,7 +476,7 @@ def test_only_a_paired_client_with_a_counted_failure_is_revoked_and_its_streams_
     (run,) = req.runs
     assert run.fn is routes.commands.revoke_device and run.keyed is False
     assert run.kwargs == {'device_id': 'dvc_u', 'reason': 'step_up_failures'}
-    assert req.api.step_up.reset.calls == [(('dvc_u',), {})]
+    assert req.api.step_up.reset.calls == []
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
     req = _Req(principal=_principal(origin='local'))            # not paired: never revoked
@@ -526,9 +526,10 @@ def test_a_rearm_with_a_good_proof_resets_the_count_and_clears_the_sentinel(monk
     req = _Req(body={'step_up': '482913'}, principal=_principal(origin='paired'),
                run_ret={'rearmed': True}, proven=True)
     cleared = []
-    monkeypatch.setattr(local.LocalNode, 'clear_estop', staticmethod(lambda: cleared.append(1)))
+    monkeypatch.setattr(local.LocalNode, 'estop_token', staticmethod(lambda: ''))
+    monkeypatch.setattr(local.LocalNode, 'clear_estop', staticmethod(lambda expected: cleared.append(expected)))
     status, out = routes.rearm(req)
-    assert cleared == [1]
+    assert cleared == [''], 'the sentinel was not cleared against the token the re-arm read'
     assert req.api.step_up.reset.calls == [(('dvc_u',), {})]
     assert out == {'rearmed': True}                             # no `armed` on a real one
 
@@ -607,7 +608,7 @@ def test_the_title_search_needs_one_to_two_hundred_characters(q, monkeypatch):
     needle = ' ' + 'b' * 198 + ' '
     seen = []
     monkeypatch.setattr(routes.queries, 'search',
-                        lambda conn, n: seen.append(n) or {'hits': []})
+                        lambda conn, n, homes=None: seen.append(n) or {'hits': []})
     req = _Req(query={'q': [needle]})
     req.api.db = _Db()
     routes.search_titles(req)

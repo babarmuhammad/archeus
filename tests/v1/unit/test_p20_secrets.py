@@ -114,6 +114,8 @@ SITES = {
         (1, NOT_SECRET, 'a unique temporary file name beside the exported memory file'),
     ('archeus/cli/gui.py', 'Shell.pause_all', 'os.urandom'):
         (1, NOT_SECRET, 'an idempotency key'),
+    ('archeus/node/local.py', 'LocalNode.clear_estop', 'os.urandom'):
+        (1, NOT_SECRET, 'a unique name for the sentinel moved aside before the re-arm compare'),
     ('archeus/harnesses/claude_code/adapter.py', 'ClaudeCodeAdapter.start', 'uuid.uuid4'):
         (1, NOT_SECRET, "a new provider session's id"),
     ('archeus/harnesses/sessions.py', 'FakeSessions.launch_argv', 'uuid.uuid4'):

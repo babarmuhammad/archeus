@@ -129,6 +129,6 @@ def test_search_matches_a_title_whatever_the_case_of_the_needle(monkeypatch):
     monkeypatch.setattr(queries.rows, 'listed',
                         lambda conn, cls: missions if cls is entities.Mission else [])
     monkeypatch.setattr(queries, 'view', lambda r: r.view)
-    out = queries.search(None, 'LOGIN')
+    out = queries.search(None, 'LOGIN', homes=Homes())
     assert [m['title'] for m in out['missions']] == ['Fix the Login flow']
     assert out['projects'] == [] and out['knowledge'] == []

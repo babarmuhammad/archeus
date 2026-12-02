@@ -140,4 +140,4 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
             break
     pin_off.stop()
     assert len(tried) == su.LIMIT and revoked == ['failed', 'failed', 'failed', 'landed']
-    assert not su.locked('dev1')
+    assert su.locked('dev1')                      # no reset after the landed revoke; the device is revoked
