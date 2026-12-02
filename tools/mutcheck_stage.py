@@ -78,8 +78,8 @@ def main():
                 bad.append(test + ' (timed out)')
                 print(f'TIMEOUT  {test}  <- {old[:44]}')
                 continue
-            print(('RED  ' if rc else 'GREEN') + f'  {test}  <- {old[:44]}')
-            if rc == 0:
+            print(('RED  ' if rc == 1 else 'GREEN' if rc == 0 else 'NOT RUN') + f'  {test}  <- {old[:44]}')
+            if rc != 1:
                 bad.append(test)
     finally:
         shutil.copy2(BAK, SRC)
