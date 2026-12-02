@@ -192,7 +192,8 @@ class LaunchCodes:
             self._codes[token_hash(code)] = (now + self.ttl, payload)
         return code
 
-    def _pop(self, code):
+    def take(self, code):
+        """(expires, payload) of a live code, popped: the code is spent until `put_back`."""
         if not isinstance(code, str) or not code:
             return None
         with self._lock:
@@ -200,7 +201,16 @@ class LaunchCodes:
             hit = self._codes.pop(token_hash(code), None)
         if hit is None or self.clock() > hit[0]:
             return None
-        return hit[1]
+        return hit
+
+    def put_back(self, code, hit):
+        """Re-arm a taken code whose redemption failed before it committed."""
+        with self._lock:
+            self._codes[token_hash(code)] = hit
+
+    def _pop(self, code):
+        hit = self.take(code)
+        return None if hit is None else hit[1]
 
     def mint(self, principal_id, device_id, scopes=LAUNCH_SCOPES, supersede=None):
         """*scopes* are the grant the minter asked for, already bounded by its

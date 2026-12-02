@@ -108,6 +108,15 @@ class Refused(Exception):
         self.status = status
 
 
+class _Cut(Exception):
+    """A relayed response ended early (cap, deadline, grant ended, key leaked) after its head
+    was sent: *sent* bytes went out, and the connection is reset rather than closed cleanly."""
+
+    def __init__(self, status, sent):
+        super().__init__(status, sent)
+        self.status, self.sent = status, sent
+
+
 class BrokerUnavailable(Exception):
     """A native operation the broker needs does not exist (yet): nothing starts."""
 
@@ -484,15 +493,16 @@ class Broker:
 
     # ── one pipe connection ──
 
-    def serve(self, rfile, write, principal, endpoint=None):
+    def serve(self, rfile, write, principal, endpoint=None, abort=None):
         """Serve one request read from *rfile*, writing the response with *write*;
         *principal* is what the native backend observed for the pipe client, *endpoint*
         the one it arrived at (a grant answers nowhere else). Never
         raises: every refusal is a local response, and any other error is a local 500
         that carries no text of it. The head is checked before the body is read. Each
         message request (POST /v1/messages) counts against the grant's ceiling whatever
-        its body; the hello probe and refused endpoints do not count. Returns the audit
-        row."""
+        its body; the hello probe and refused endpoints do not count. A response cut
+        after it began calls *abort* (the connection is reset, so the client cannot
+        take the cut for a complete body). Returns the audit row."""
         row = {'execution_id': None, 'model': None, 'endpoint': None, 'status': None,
                'bytes_in': 0, 'bytes_out': 0, 'duration_ms': 0}
         t0 = self._clock()
@@ -551,6 +561,10 @@ class Broker:
         except Refused as r:
             row['status'] = r.status
             _reply(write, r.status, 'Refused')
+        except _Cut as cut:             # the response had begun: it is reset, never ended as complete
+            row['status'], row['bytes_out'] = cut.status, cut.sent
+            if abort is not None:
+                abort()
         except Exception:
             row['status'] = 500
             if not written:         # once a response is open, an error ends it, never starts another
@@ -570,6 +584,8 @@ class Broker:
         raise Refused(503, why)
 
     def _forward(self, req, b, d, write, t0):
+        if d not in self._grants:       # a revoked grant resolves nothing and fetches no credential
+            raise Refused(401, 'the grant is no longer the live generation')
         addrs = check_destination(b.upstream, self._resolve)
         creds = self._credentials(b)
         one = isinstance(creds, dict) and set(creds) == {'x-api-key'}
@@ -638,17 +654,17 @@ class Broker:
         while True:
             if (self._clock() - t0 > b.limits.deadline_s or d not in self._grants
                     or not self._live(b, d)):
-                break                   # the grant ended mid-stream: the stream ends
+                raise _Cut(resp.status, sent)   # the grant ended or the deadline passed mid-stream
             chunk = resp.read1(65536) if hasattr(resp, 'read1') else resp.read(65536)
             if not chunk:
                 break
             if got + len(chunk) > b.limits.max_response:
-                break
+                raise _Cut(resp.status, sent)
             got += len(chunk)
             buf = held + chunk
             if _leaks(buf, key):
                 self.revoke(b.execution_id)     # the key is in the stream: cut it, end the grant
-                return resp.status, sent
+                raise _Cut(resp.status, sent)
             cut = len(buf) - _prefix_tail(buf.lower(), forms)
             if cut:
                 write(buf[:cut])

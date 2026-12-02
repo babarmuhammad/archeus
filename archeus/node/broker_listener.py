@@ -20,6 +20,8 @@ import io
 import ipaddress
 import secrets
 import socket
+import struct
+import sys
 import threading
 
 from ..api import origin
@@ -53,6 +55,19 @@ def _close(sock):
             op()
         except OSError:
             pass
+
+
+def _reset(sock):
+    """Close with a reset, not a FIN, so a cut relayed body never reads as complete."""
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                        struct.pack('hh' if sys.platform == 'win32' else 'ii', 1, 0))
+    except OSError:
+        pass
+    try:
+        sock.close()
+    except OSError:
+        pass
 
 
 class _Raw(io.RawIOBase):
@@ -155,7 +170,7 @@ class _Listener:
             rfile = io.BufferedReader(_Raw(conn, conn.makefile('rb', buffering=0), broker._clock,
                                            broker._clock() + B.READ_DEADLINE_S))
             broker.serve(_Gate(rfile, lambda: self._still(ctx, evidence)), conn.sendall,
-                         principal, self)
+                         principal, self, abort=lambda: _reset(conn))
         except Exception:
             self._refused('error')
         finally:

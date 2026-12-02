@@ -53,3 +53,15 @@ def test_F03_a_client_without_observe_reads_nothing(tc):
     assert (r.status, r.json()) == (403, {'error': 'scope_required', 'detail': {'scope': 'observe'}})
     r = request(tc.base_url, 'GET', '/v1/search?q=login')
     assert r.status == 401 and b'login' not in r.body.lower()
+
+
+def test_F04_a_title_holding_a_registered_home_is_scrubbed(tc, monkeypatch):
+    import re
+    from types import SimpleNamespace
+    from archeus.api import routes
+    monkeypatch.setattr(routes, '_read_homes', lambda req, conn: SimpleNamespace(
+        _key_rx=None, keys={}, patterns=[re.compile('zedtest')]))
+    assert tc.http('POST', '/v1/missions', body={
+        'title': 'Fix zedtest repo', 'objective': 'o', 'idempotency_key': 'home'}).status == 200
+    got = tc.http('GET', '/v1/search?q=repo').json()
+    assert got['missions'] and 'zedtest' not in got['missions'][0]['title']
