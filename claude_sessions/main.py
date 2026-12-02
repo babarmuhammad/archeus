@@ -284,7 +284,28 @@ def project_defaults_of(settings, encoded_name):
     return d if isinstance(d, dict) else {}
 
 
+def _remember_project_launch(settings, encoded_name, opts):
+    """Store this launch's choices in the project's entry, keeping the flags the
+    memory, worklog and auto-memory writers keep in the same entry."""
+    if not isinstance(settings.get('project_defaults'), dict):
+        settings['project_defaults'] = {}
+    entry = settings['project_defaults'].get(encoded_name)
+    if not isinstance(entry, dict):
+        entry = settings['project_defaults'][encoded_name] = {}
+    entry.update({
+        'effort': opts['effort'], 'model': opts['model'],
+        'permission': opts['perm'],
+        'max_thinking': opts.get('max_thinking', ''),
+        'subagent_model': opts.get('subagent_model', ''),
+    })
+
+
 def run():
+    # before the scriptable CLIs below: a cp1252 console cannot print their non-ASCII text
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
     # `archeus --help` / `-h` / `help` — FIRST: a released package must answer
     # the one thing a new user types, and it must never start a UI to do it.
     if len(sys.argv) >= 2 and sys.argv[1] in ('--help', '-h', 'help'):
@@ -446,10 +467,6 @@ def run():
     # ── UTF-8 console ─────────────────────────────────────────────
     if os.name == 'nt':      # POSIX terminals are already UTF-8
         os.system('chcp 65001 >nul 2>&1')
-    try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    except Exception:
-        pass
 
     # Alternate screen buffer + hidden cursor for the whole TUI session.
     # Restored before claude.exe takes the console (atexit = safety net).
@@ -817,14 +834,7 @@ def run():
                             routed=bool(opts.get('provider')))
         # Remember per-project launch choices
         if encoded_name:
-            if not isinstance(settings.get('project_defaults'), dict):
-                settings['project_defaults'] = {}
-            settings['project_defaults'][encoded_name] = {
-                'effort': opts['effort'], 'model': opts['model'],
-                'permission': opts['perm'],
-                'max_thinking': opts.get('max_thinking', ''),
-                'subagent_model': opts.get('subagent_model', ''),
-            }
+            _remember_project_launch(settings, encoded_name, opts)
             save_settings(settings)
         # ── which backend this session runs on ───────────────────
         # The profile list is LOCAL, so offering it reaches nothing and cannot
@@ -1083,6 +1093,14 @@ def _direct_launch(path, encoded_name, choice, opts):
         subprocess.call(['cmd', '/k'] if os.name == 'nt'
                         else [os.environ.get('SHELL') or '/bin/sh'],
                         cwd=path, env=env)
+        return
+
+    from .proc import _cmd_unsafe
+    if _cmd_unsafe(args):
+        # a .cmd shim hands its command line to cmd.exe, which would run & | > in an argument
+        _cls()
+        print("\n  ✘ Launch refused: an argument holds a cmd.exe metacharacter.")
+        pause("\n  Press Enter to exit...")
         return
 
     try:

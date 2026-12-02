@@ -198,7 +198,7 @@ def git(args, cwd, timeout=15, max_bytes=None):
         r = run_capped(argv, cwd=cwd, env=env, timeout=timeout, max_bytes=max_bytes)
     except OSError:
         return None
-    if r.returncode:
+    if r.returncode or r.cut:
         return None
     return r.stdout.decode('utf-8', 'replace')
 
@@ -310,7 +310,7 @@ def pid_alive(pid):
         try:
             import ctypes
             k32 = ctypes.windll.kernel32
-            h = k32.OpenProcess(0x1000, False, pid)   # QUERY_LIMITED_INFORMATION
+            h = k32.OpenProcess(0x101000, False, pid)   # QUERY_LIMITED_INFORMATION | SYNCHRONIZE
             if not h:
                 return False
             try:
@@ -318,7 +318,8 @@ def pid_alive(pid):
                 # until every handle is closed, so ask for the exit code.
                 code = ctypes.c_ulong()
                 if k32.GetExitCodeProcess(h, ctypes.byref(code)):
-                    return code.value == 259          # STILL_ACTIVE
+                    # 259 is also a process's own exit code: only a wait that times out says it runs
+                    return code.value == 259 and k32.WaitForSingleObject(h, 0) == 0x102
                 return False
             finally:
                 k32.CloseHandle(h)
@@ -355,12 +356,13 @@ def process_create_time(pid):
             import ctypes
             from ctypes import wintypes
             k32 = ctypes.windll.kernel32
-            h = k32.OpenProcess(0x1000, False, pid)   # QUERY_LIMITED_INFORMATION
+            h = k32.OpenProcess(0x101000, False, pid)   # QUERY_LIMITED_INFORMATION | SYNCHRONIZE
             if not h:
                 return None
             try:
                 code = ctypes.c_ulong()
-                if not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value != 259:
+                if (not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value != 259
+                        or k32.WaitForSingleObject(h, 0) != 0x102):
                     return None                        # exited: nothing to match
                 t = [wintypes.FILETIME() for _ in range(4)]
                 if not k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]):
@@ -487,14 +489,34 @@ def kill_pid_tree(pid, create_time):
             r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)],
                                capture_output=True, creationflags=no_window_flags)
             return r.returncode == 0
-        if os.getpgid(pid) == pid:
-            # it leads its own group (spawn_detached's start_new_session)
-            os.killpg(pid, 15)
-        else:
-            os.kill(pid, 15)
-        return True
+        _signal_pid(pid, 15)
     except Exception:
         return False
+    # "killed" means gone: a child that ignores TERM gets KILL after the grace
+    end = time.monotonic() + _TERM_GRACE
+    while pid_alive(pid) is not False and time.monotonic() < end:
+        time.sleep(0.05)
+    if pid_alive(pid) is False:
+        return True
+    try:
+        _signal_pid(pid, 9)
+    except Exception:
+        return False
+    end = time.monotonic() + 1
+    while pid_alive(pid) is not False and time.monotonic() < end:
+        time.sleep(0.05)
+    return pid_alive(pid) is False
+
+
+_TERM_GRACE = 2.0
+
+
+def _signal_pid(pid, sig):
+    if os.getpgid(pid) == pid:
+        # it leads its own group (spawn_detached's start_new_session)
+        os.killpg(pid, sig)
+    else:
+        os.kill(pid, sig)
 
 
 def spawn_detached(argv, *, cwd=None, env=None, log=None, stdin_path=None, hidden_console=False):

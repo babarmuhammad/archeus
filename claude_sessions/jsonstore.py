@@ -59,6 +59,10 @@ def load(path, default=None, *, expect=dict, quarantine=True):
 
 
 def save(path, data):
+    # the file holds state this process could not read or move aside: writing
+    # would replace the last copy of it
+    if os.path.abspath(path) in unreadable:
+        return False
     # lazy: config.load_settings calls load() at import time, so a module-level
     # import here is a cycle
     from . import config as _c
@@ -78,6 +82,8 @@ def _quarantine(path):
         n += 1
     try:
         os.replace(path, dest)
+    except FileNotFoundError:
+        dest = ''                       # gone since the read: nothing left to protect
     except (OSError, ValueError):
         dest = ''
         unreadable.add(os.path.abspath(path))

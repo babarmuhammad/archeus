@@ -54,6 +54,9 @@ class _Kernel32:
         ref.value = self.exit_codes.pop(0)
         return 1
 
+    def WaitForSingleObject(self, handle, ms):
+        return 0x102                       # WAIT_TIMEOUT: the process still runs
+
     def CloseHandle(self, handle):
         self.closed.append(handle)
         return 1
@@ -123,6 +126,7 @@ def test_kill_pid_tree_signals_only_a_matching_non_leader_on_posix(monkeypatch):
     assert proc.kill_pid_tree(4242, 77) is False
     assert sent == []
     monkeypatch.setattr(proc, 'process_create_time', lambda pid: 77)
+    monkeypatch.setattr(proc, 'pid_alive', lambda pid: False)     # TERM took effect
     assert proc.kill_pid_tree(4242, 77) is True
     assert sent == [(4242, 15)]
 
