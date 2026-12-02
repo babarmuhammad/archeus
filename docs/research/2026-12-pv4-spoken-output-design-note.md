@@ -29,19 +29,19 @@ PV-11 (interrupting a streamed text reply) is covered here too, because it is th
 
 | # | Fact | Tag | Source |
 |---|---|---|---|
-| F1 | A reply is written as one `Message` with its full text, after the brain's answer has been resolved. Nothing is streamed to the client token by token | PINNED (file:line) | `archeus/core/application/conversation.py:77` (`post_message`), `:176-186` (`_reply` writes one `Message` with `text`); header at `:4-5` ("None calls a model") |
+| F1 | A reply is written as one `Message` with its full text, after the brain's answer has been resolved. Nothing is streamed to the client token by token | PINNED (file:line) | `archeus/core/application/conversation.py:82` (`post_message`), `:190` (`_reply` writes one `Message` with `text`); header at `:4-5` ("None calls a model") |
 | F2 | The SSE frame carries an event id, a type, and the subject identity and scope only. No text is in the frame. A client re-reads the subject to get content | PINNED (file:line) | `archeus/api/sse.py:73-77` (`frame`); tray note §2.2 (event stream carries identities) |
-| F3 | Own calls run to completion. `run_headless` calls `communicate()` and returns the whole stdout at the end. Nothing is read incrementally | PINNED (file:line) | `claude_sessions/llmcall.py:96` (`run_headless`), `:134` (`p.communicate(input=..., timeout=...)`) |
-| F4 | An own call can be cancelled while it runs: a `cancel` event is watched, and `kill_tree` ends the process tree. `on_spawn` hands the Popen out at start | PINNED (file:line) | `claude_sessions/llmcall.py:96-101` (signature and docstring), `:123-126` (`cancel.wait`, `kill_tree`) |
-| F5 | Claude Code executions do use `stream-json`, read from a file by offset. This is the execution transcript, not a reply stream | PINNED (file:line) | `archeus/harnesses/claude_code/adapter.py:146`, `:221` |
+| F3 | Own calls run to completion. `run_headless` calls `communicate()` and returns the whole stdout at the end. Nothing is read incrementally | PINNED (file:line) | `claude_sessions/llmcall.py:97` (`run_headless`), `:138` (`p.communicate(input=..., timeout=...)`) |
+| F4 | An own call can be cancelled while it runs: a `cancel` event is watched, and `kill_tree` ends the process tree. `on_spawn` hands the Popen out at start | PINNED (file:line) | `claude_sessions/llmcall.py:97-102` (signature and docstring), `on_spawn` at `:121-122`, `cancel.wait` / `kill_tree` [STALE: re-check, lines not re-pinned after the signature moved to :97] |
+| F5 | Claude Code executions do use `stream-json`, read from a file by offset. This is the execution transcript, not a reply stream | PINNED (file:line) | `archeus/harnesses/claude_code/adapter.py:24` (stream-json, docstring), `:77-79` (offset read) |
 | F6 | Speech out renders text Core already returned: messages, cards and Attention items. It never speaks anything the screen would not show | PINNED (doc) | ADR-0050 §3 (`docs/architecture/decisions/ADR-0050.md`); threat model T14 |
 | F7 | Interrupting speech stops playback in the client. It is not a stop verb. A spoken "stop" is a user message and goes through the grammar like a typed one, and XR-8 decides what else, if anything, an interruption cancels | PINNED (doc) | ADR-0050 §4 (`ADR-0050.md:41-43`); plan XR-8 (`ARCHEUS_V2_ASSISTANT_LAYER.md:448-457`) |
 | F8 | ADR-0050 §4 as written says a spoken "stop" goes through the grammar. The plan says the opposite. The amendment is open | PINNED (doc) | plan §13 row "ADR-0050 §4 says a spoken stop goes through the grammar" (`:764`); plan §2 A2 "Conflict to resolve first" |
-| F9 | In a paused thread a bare `stop` maps to `cancel` (or `stop_running` for an executing mission) | PINNED (file:line) | `archeus/core/application/grammar.py:142-153` (`:151-152`) |
+| F9 | In a paused thread a bare `stop` maps to `cancel` (or `stop_running` for an executing mission) | PINNED (file:line) | `archeus/core/application/grammar.py:152-163` (`:159-162`) |
 | F10 | Push-to-talk only. The microphone opens on an explicit act and closes when the act ends. Nothing is captured between acts. Speech engines are device components with no provider credential | PINNED (doc) | ADR-0050 §2, §8 |
 | F11 | Option A of the voice-capture note puts capture, VAD, STT and the review step in a local sidecar process with its own paired device token. Nothing speech-related goes in Core | PINNED (doc) | `docs/research/2026-12-pv2-voice-capture-design-note.md` §3 (Option A), F18 |
-| F12 | The page CSP is `connect-src 'self'`. A sidecar on another port cannot be reached from the page without a CSP change | PINNED (file:line) for the header; INFERRED for the consequence (voice-capture note F26) | `archeus/api/auth.py:40` |
-| F13 | The tray note fixes the rule for shell text: a toast or spoken line is built only from a fixed table keyed by `kind` and `reason_code`. No free-text field is interpolated | PINNED (doc) | tray note §6 "Rule" (`2026-12-pv5-tray-attention-design-note.md:142`); `archeus/cli/gui.py:47-64` |
+| F12 | The page CSP is `connect-src 'self'`. A sidecar on another port cannot be reached from the page without a CSP change | PINNED (file:line) for the header; INFERRED for the consequence (voice-capture note F26) | `archeus/api/auth.py:41` |
+| F13 | The tray note fixes the rule for shell text: a toast or spoken line is built only from a fixed table keyed by `kind` and `reason_code`. No free-text field is interpolated | PINNED (doc) | tray note §6 "Rule" (`2026-12-pv5-tray-attention-design-note.md:142`); `archeus/cli/gui.py:47-64` [STALE: re-check, `reason_code` is not referenced in cli/gui.py at pv20-int35 head; the cited lines are a generic `_object` helper] |
 | F14 | A replayed event does not carry the item; the client re-queries and speaks only what is still present and unchanged | PINNED (doc) | tray note §4, §7 (`:172-174`) |
 | F15 | The grammar matches whole sentences only, so a sentence that begins with "stop" is read, not obeyed | PINNED (doc) | threat model T4, citing `grammar.py:12-15` |
 | F16 | XR-8 option (b) (cancel the producing own call as a recorded command, distinct from mission stop) is ADR-0042 §1 territory | PINNED (doc) | plan XR-8 (`:448-457`); ADR-0042 §1 |
@@ -141,7 +141,7 @@ Playback runs as a queue of chunks. Each chunk carries the message id (or card i
 - A new generation starts when any of these happens: a new reply or card starts to be spoken; a state change on the subject being spoken arrives (a new event for that id); the user interrupts (section 7); the opt-out is switched on (tray note §8); the shell reconnects after an outage; the sidecar restarts.
 - A new generation drops every queued chunk at once and asks the engine to cancel the in-flight synthesis, if the engine has a cancel call (UNKNOWN for each candidate, F17). If the engine has none, the result of the in-flight synthesis is discarded when it returns, because its generation no longer matches.
 - Nothing of an old generation may start playing after the new generation has started. The check happens immediately before the audio device is written to, not only at queue time.
-- For Attention items (A3b), the item is re-read from Core before it is spoken, and dropped if its identity is gone or its fingerprint changed (tray note §7; threat T8, D7). For a message, the text is the version that was read; a message is not edited after it is written (INFERRED from `_message` at `conversation.py:64-73`, which writes once).
+- For Attention items (A3b), the item is re-read from Core before it is spoken, and dropped if its identity is gone or its fingerprint changed (tray note §7; threat T8, D7). For a message, the text is the version that was read; a message is not edited after it is written (INFERRED from `_message` at `conversation.py:66-76`, which writes once).
 - A replayed event never causes a second speech of the same id and revision (tray note §7, item 4).
 
 Why this is needed: without it, a reply read aloud and then superseded by a new reply would keep talking over it, and a reconnect would repeat the last sentence. Both are the stale-audio threat T8.
@@ -180,7 +180,7 @@ Recommendation (PROPOSED): option (a) for A2. Replies are complete before speech
 
 PV-11 needs a reply that is still being produced. That does not exist in V1 today:
 
-- own calls run to completion (F3, `llmcall.py:134`);
+- own calls run to completion (F3, `llmcall.py:138`);
 - the client receives the reply as one `Message` (F1);
 - the SSE frame carries no text (F2).
 
@@ -266,10 +266,10 @@ Each test is runnable without a microphone and without a GPU, except the measure
 
 ## 12. What V1 must provide first
 
-1. **Complete reply text.** Already present: the reply is one `Message` with full text (`conversation.py:176-186`, F1). A2 needs nothing more for spoken output of complete replies.
+1. **Complete reply text.** Already present: the reply is one `Message` with full text (`conversation.py:190`, F1). A2 needs nothing more for spoken output of complete replies.
 2. **A message and card read path the shell can call with its `observe` token.** Already present: `GET` on the subject after an event (F2, tray note §2.4). The shell's own token is a credential decision (tray note §12 item 1, D3).
-3. **Own-call streaming, for PV-11 only.** Not needed for A2. Needed before PV-11 can be built: `run_headless` runs to completion (`llmcall.py:134`). PV-12 (retry before the first byte) is the matching row. Add PV-12 and own-call streaming to PV-11's prerequisites in the plan.
-4. **Core refusal of voice-origin mission verbs and decisions**, on the stamped modality, before A2 is accepted. This is the PV-3 work (rows in plan §13: `routes.py:1054-1068` route allowlist, `conversation.py:213-240` apply_control, `:743-798` directive, `:125-151` and `:280-307` decide and confirm). Without it, a spoken "stop" that reaches Core through the A1 review step posts a grammar verb (`grammar.py:142-153`). This is the T3 finding.
+3. **Own-call streaming, for PV-11 only.** Not needed for A2. Needed before PV-11 can be built: `run_headless` runs to completion (`llmcall.py:138`). PV-12 (retry before the first byte) is the matching row. Add PV-12 and own-call streaming to PV-11's prerequisites in the plan.
+4. **Core refusal of voice-origin mission verbs and decisions**, on the stamped modality, before A2 is accepted. This is the PV-3 work (rows in plan §13: `routes.py:1146` route table [STALE: re-check, no voice route allowlist at pv20-int35 head; the old `:1054-1068` mission routes moved], `conversation.py:227-262` apply_control, `conversation.py:776` directive, `:125-151` and `:280-307` decide and confirm). Without it, a spoken "stop" that reaches Core through the A1 review step posts a grammar verb (`grammar.py:152-163`). This is the T3 finding.
 5. **ADR-0050 §4 amendment** (ADR-0050.md:41-43): a spoken "stop" is not a stop verb, and it never cancels a mission. The proposal text is in `2026-12-v2-adr-amendment-proposals.md` (Part 1, §1.2 and §3). This is an owner decision before A2.
 6. **XR-8 decided** (option (a) recommended for A2).
 7. **D5 decided** (the GPL question) before any engine is shipped. Measurements can run before it with an engine on a local test path that is not in the build.

@@ -29,17 +29,17 @@ Out of scope: wake word (PV-21, XR-10), spoken output and interruption (A2), the
 | F1 | A production phase is ready only when its decisions are DECIDED, its prerequisites have reported, its threat entry is accepted, and the user gives a go-ahead | PINNED (doc) | `ARCHEUS_V2_ASSISTANT_LAYER.md` §2 rule list (lines 93-117) |
 | F2 | Every production phase starts after P26, the V1 release gate | PINNED (doc) | `ARCHEUS_V2_ASSISTANT_LAYER.md` §2 shared gates; P26 defined at `ARCHEUS_V1_REARCHITECTURE_PLAN.md:1434` |
 | F3 | A1 needs XR-4, XR-7, XR-9 decided. PV-2 is `blocked-decision` | PINNED (doc) | `ARCHEUS_V2_ASSISTANT_LAYER.md` XR-4, XR-7, XR-9 entries; PV-2 row |
-| F4 | CSP header: `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'`. No `'wasm-unsafe-eval'`, no `media-src`, no `worker-src` | PINNED | `archeus/api/auth.py:40` |
-| F5 | `security_headers` sends the CSP, `nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control`. It sends no `Permissions-Policy` header | PINNED | `archeus/api/auth.py:44-47` |
+| F4 | CSP header: `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'`. No `'wasm-unsafe-eval'`, no `media-src`, no `worker-src` | PINNED | `archeus/api/auth.py:41` (`CSP`) |
+| F5 | `security_headers` sends the CSP, `nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control`. It sends no `Permissions-Policy` header | PINNED | `archeus/api/auth.py:45-48` (`security_headers`) |
 | F6 | The SPA source has no `getUserMedia`, `AudioContext` or `wasm` use today | PINNED (grep of `clients/app/src`, 2026-12-02, no hits) | grep |
-| F7 | Scope check is the one dispatch point for authenticated routes, before any handler runs | PINNED | `archeus/api/server.py:364-370` |
-| F8 | Scopes: `observe, control, approve, admin`. Launch devices get `observe` only. Paired devices get `observe, control, approve` | PINNED | `archeus/api/auth.py:24`, `:29`, `:35` |
-| F9 | The local token holds every scope and is a plaintext file | PINNED | `archeus/api/auth.py:10`, `:26`; `archeus/core/runtime.py:564` |
-| F10 | Pairing: the starter's principal mints a code with the scopes it chooses. The claimant declares its platform, which is display-only | PINNED | `archeus/api/routes.py:248-266` (`pair_start`); `PAIR_PLATFORMS` at `auth.py:37` (`web, desktop, ios, android`); `Device.platform` docstring per PV-3 note §2.6 |
-| F11 | `Device` has no input-kind field. A voice device kind does not exist in V1 | PINNED | `archeus/core/domain/entities.py:203` (class); PV-3 note §4 and §13 (grep 2026-12-02) |
-| F12 | `Message` has no modality, engine or version field | PINNED | `archeus/core/domain/entities.py:587` (class); PV-3 note §13 row |
-| F13 | The message write path is one function for every author, `post_message` | PINNED | `archeus/core/application/conversation.py:77`; route at `archeus/api/routes.py:792` |
-| F14 | The `POST_MESSAGE` body schema is closed. A new field must be named in the schema before a client may send it | PINNED (via PV-3 note §2.5) | `archeus/api/schemas.py:1090`; `shapes.py:50-62` (PV-3 note) |
+| F7 | Scope check is the one dispatch point for authenticated routes, before any handler runs | PINNED | `archeus/api/server.py:520-527` (scope check in dispatch) |
+| F8 | Scopes: `observe, control, approve, admin`. Launch devices get `observe` only. Paired devices get `observe, control, approve` | PINNED | `archeus/api/auth.py:25`, `:30`, `:36` |
+| F9 | The local token holds every scope and is a plaintext file | PINNED | `archeus/api/auth.py:10`, `:27`; `archeus/core/runtime.py:603-605` |
+| F10 | Pairing: the starter's principal mints a code with the scopes it chooses. The claimant declares its platform, which is display-only | PINNED | `archeus/api/routes.py:261` (`pair_start`); `PAIR_PLATFORMS` at `auth.py:38` (`web, desktop, ios, android`); `Device.platform` docstring per PV-3 note §2.6 |
+| F11 | `Device` has no input-kind field. A voice device kind does not exist in V1 | PINNED | `archeus/core/domain/entities.py:297` (class `Device`); PV-3 note §4 and §13 (grep 2026-12-02) |
+| F12 | `Message` has no modality, engine or version field | PINNED | `archeus/core/domain/entities.py:698` (class `Message`); PV-3 note §13 row |
+| F13 | The message write path is one function for every author, `post_message` | PINNED | `archeus/core/application/conversation.py:82`; route at `archeus/api/routes.py:855` |
+| F14 | The `POST_MESSAGE` body schema is closed. A new field must be named in the schema before a client may send it | PINNED (via PV-3 note §2.5) | `archeus/api/schemas.py:1116`; `shapes.py:50-62` (PV-3 note) |
 | F15 | Push-to-talk: the microphone opens only on an explicit user act, is visibly active while open, and closes when the act ends. Nothing is captured between activations. A model or automation never opens it | PINNED (doc) | ADR-0050 §2 |
 | F16 | Speech engines are device components, not routed models. No provider credential. Telemetry off and verified (XR-9, open) | PINNED (doc) | ADR-0050 §8 |
 | F17 | A voice message records its modality with the engine and version | PINNED (doc) | ADR-0050 §9 |
@@ -112,8 +112,8 @@ Recommendation: source 1 as the probe target. This pulls a minimal hotkey forwar
 Core has no way to learn that a device is voice-kind:
 
 - Pairing: the starter's principal chooses the scopes (F10, `routes.py:262`). The claimant's platform is client-declared (display only). No `input` parameter exists (F11).
-- Launch: launch-minted devices get `observe` only (F8, `auth.py:29`). They cannot post.
-- The local owner action (`runtime.py:681`, `webbrowser.open` for the local user) is the only path where Core sees the user directly.
+- Launch: launch-minted devices get `observe` only (F8, `auth.py:30`). They cannot post.
+- The local owner action (`runtime.py:745`, `webbrowser.open` for the local user) is the only path where Core sees the user directly.
 
 Options, none chosen here: (a) an `input` parameter on the pairing mint, set by the starter, recorded by Core as `Device.input`, and accepted only from a principal that already holds `control` (INFERRED policy); (b) a voice device created by a local owner action on the machine, the way the launch URL is opened. Q-A1-7.
 
@@ -166,11 +166,11 @@ ADR-0050 §2 and the V2-A1 security boundary (`ARCHEUS_V2_ASSISTANT_LAYER.md` §
 |---|---|---|---|
 | Raw audio | nowhere durable | in memory only, from key-down to discard | No file, no DB blob, no log. If an engine needs a file path, the file is written to a temp path and deleted in `finally`. Tested by a directory scan (§10, T-a5) |
 | Pre-roll (audio before the act) | not kept | none | Forbidden in A1 (§9, D9). Keeping it would capture between acts (F15) |
-| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:587`, threat model A-6) | same as typed text (proposed; Q-A1-10) | Same row shape as typed text |
+| Transcript text | `Message.text` in Core (max 10 000 chars, `entities.py:698`, threat model A-6) | same as typed text (proposed; Q-A1-10) | Same row shape as typed text |
 | Engine provenance | `Message.stt_engine`, `stt_version`, optional `stt_model` (PV-3 §3.1) | with the message | Label only, not an authority proof (PV-3 §6.5) |
 | Sidecar logs | sidecar's own log file | owner decides (Q-A1-11) | Log act start and end times, durations, engine id, error codes. No text, no audio |
-| Device token | see Q-A1-8 | token life per PAIRED_TOKEN_DAYS (`auth.py:36`, 180 days, INFERRED for a paired device) | A plaintext file like `run/local-token` (F9) is not accepted by this note |
-| Message event payload | `message.created` carries no text today (`conversation.py:71-73` per PV-3 §2.1) | unchanged | PV-3 O6 decides whether `modality` joins |
+| Device token | see Q-A1-8 | token life per PAIRED_TOKEN_DAYS (`auth.py:37`, 180 days, INFERRED for a paired device) | A plaintext file like `run/local-token` (F9) is not accepted by this note |
+| Message event payload | `message.created` carries no text today (`conversation.py:73-75` per PV-3 §2.1) | unchanged | PV-3 O6 decides whether `modality` joins |
 
 Raw-audio retention is XR-4's sub-choice. The threat model proposes none (D6). This note recommends none. Any change needs its own decision.
 
@@ -260,7 +260,7 @@ Each row has a metric and a threshold. Where the threshold depends on A0a, it is
 | T-a12 | Device lost mid-act | message rows; error shown | rows 0; error shown 100% |
 | T-a13 | Failure responses | Core 401, 403, unreachable; engine crash | no message row; text kept; sidecar state correct, 100% |
 | T-a14 | Review gate | posted messages versus confirmed sends, over 100 acts | equal, 100% |
-| T-a15 | CSP unchanged (option A) | string at `auth.py:40` before and after | identical |
+| T-a15 | CSP unchanged (option A) | string at `auth.py:41` before and after | identical |
 | T-a16 | Import boundary | imports of audio, STT or VAD modules under `archeus/core/` (T12) | 0 |
 | T-a17 | No transcript in logs | a known test phrase searched in sidecar logs and Core logs | 0 hits |
 | T-a18 | Telemetry proof per engine (PV-14) | §7 evidence set | all four items recorded per engine |
@@ -343,7 +343,7 @@ New ids (prefix Q-A1):
 
 ## 14. Corrections to earlier notes
 
-- The threat model's CSP cite `auth.py:41` is `auth.py:40` at this commit (F4). The PV-3 note's `auth.py:40` cite is correct.
+- The threat model's CSP cite `auth.py:41` matches the CSP line at pv20-int35 head (F4). Earlier cites of `auth.py:40` in this note were drift, now fixed.
 - The threat model's older `conversation.py` and `routes.py` cites are stale. The PV-3 note §11 table lists the current lines. This note uses the current lines.
 - The A0a survey's do-not-forget row 13 should read as the survey's own correction: Parakeet v3 is CC-BY-4.0 on Hugging Face and NVIDIA Open Model License on build.nvidia.com (SURVEY S12, S13). This note uses that wording.
 

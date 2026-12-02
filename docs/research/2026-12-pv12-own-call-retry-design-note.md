@@ -21,8 +21,8 @@ Terms used in this note, because the word "retry" carries three meanings in the 
 
 ## 1. Summary
 
-- Own calls have one retry, R-invalid, and it is in Core: `archeus/core/calls.py:134-149` runs at most `ATTEMPTS = 2` (`:40`) attempts, and only when the reply fails `_problems` (`:146`). Any adapter error (`res.error`, `:140-145`) ends the call on the first attempt. So there is no R-transport today, and PINNED absence: no `retry`, `backoff` or `429` handling in `archeus/` or `claude_sessions/` outside tests and UI text (grep).
-- Own calls do not stream. The Claude Code own-call adapter asks for `--output-format json` (`archeus/harnesses/calls.py:98-99`), and the shared runner waits for the whole process with `p.communicate(input=..., timeout=...)` (`claude_sessions/llmcall.py:134`). The Pi caller runs the same runner (`archeus/harnesses/calls.py:167`). The stream exists for executions (`archeus/harnesses/claude_code/adapter.py:146`, `stream-json`), not for own calls.
+- Own calls have one retry, R-invalid, and it is in Core: `archeus/core/calls.py:139-163` runs at most `ATTEMPTS = 2` (`:40`) attempts, and only when the reply fails `_problems` (`:156` invalid branch [STALE: re-check, was :146; line 146 is now the adapter-error check]). Any adapter error (`res.error`, `:140-145`) ends the call on the first attempt. So there is no R-transport today, and PINNED absence: no `retry`, `backoff` or `429` handling in `archeus/` or `claude_sessions/` outside tests and UI text (grep).
+- Own calls do not stream. The Claude Code own-call adapter asks for `--output-format json` (`archeus/harnesses/calls.py:98-99`), and the shared runner waits for the whole process with `p.communicate(input=..., timeout=...)` (`claude_sessions/llmcall.py:138`). The Pi caller runs the same runner (`archeus/harnesses/calls.py:167` [STALE: re-check, line not re-pinned]). The stream exists for executions (`archeus/harnesses/claude_code/adapter.py:146` [STALE: re-check, line 146 is now `self._stopped = set()`; stream-json is at :24], `stream-json`), not for own calls.
 - So R-stream has no input today. Nothing can receive a first byte, so "before the first byte" has no meaning for an own call yet. The rule can only become real with own-call streaming, which PV-11 needs.
 - Recommendation (PROPOSED): keep PV-12 parked. Do not add a transport retry now. Decide the two open points that do not need streaming (§9 Q2, Q4, Q6) when the owner next reviews the own-call path, and build R-stream together with own-call streaming and PV-11, not before.
 
@@ -48,8 +48,8 @@ Terms used in this note, because the word "retry" carries three meanings in the 
 
 - Claude Code own call: `archeus/harnesses/calls.py:94-99` builds `--output-format json` (and `--json-schema` for a schema), then `run_headless` (`:113-114`). The result is parsed after the process ends (`:117-125`, `json.loads(r.stdout)`, PINNED).
 - Pi own call: `archeus/harnesses/calls.py:160-172`, same runner, `run_headless` at `:167`, parse after end (PINNED).
-- The shared runner: `claude_sessions/llmcall.py:96-165`. `subprocess.Popen` with `stdout=PIPE` and `stderr=STDOUT` (`:110-113`), then `p.communicate(..., timeout=timeout)` at `:134`. It returns one `Result` after the process ends (PINNED). PV-4 §12 item 3 reads the same line (`pv4` note, `llmcall.py:134`), and this note agrees.
-- Execution streams are a different path: `archeus/harnesses/claude_code/adapter.py:146` starts `claude -p --output-format stream-json`, and the adapter tails the file (`:24`, PINNED). R-stream would only touch the execution path if the rule were applied there, which PV-12 does not say.
+- The shared runner: `claude_sessions/llmcall.py:97-165`. `subprocess.Popen` with `stdout=PIPE` and `stderr=STDOUT` (`:113-115`), then `p.communicate(..., timeout=timeout)` at `:138`. It returns one `Result` after the process ends (PINNED). PV-4 §12 item 3 reads the same line (`pv4` note, `llmcall.py:138`), and this note agrees.
+- Execution streams are a different path: `archeus/harnesses/claude_code/adapter.py:146` [STALE: re-check, line 146 is now `self._stopped = set()`; stream-json is at :24] starts `claude -p --output-format stream-json`, and the adapter tails the file (`:24`, PINNED). R-stream would only touch the execution path if the rule were applied there, which PV-12 does not say.
 
 ### 2.4 What the sources say about the rule
 
@@ -98,11 +98,11 @@ Option A now. Option C with PV-11, when the owner decides own-call streaming. Op
 
 | seam | V1 file:line | gated | work or decision needed | owner decision |
 |---|---|---|---|---|
-| Only R-invalid exists | `archeus/core/calls.py:134-149` | PV-12, PV-11 | no change now (Option A) | yes (Q1) |
+| Only R-invalid exists | `archeus/core/calls.py:139-163` | PV-12, PV-11 | no change now (Option A) | yes (Q1) |
 | Transport errors end on attempt 1 | `archeus/core/calls.py:140-145` | PV-12 (Option B) | a retry only for a classed error, if built | yes (Q2) |
 | 429 has no error class | `archeus/harnesses/calls.py:47-56`; `archeus/harnesses/base.py:164-172` | PV-12 (Option B) | a measured sample first, then one class | yes (Q2) |
 | Retry prompt has no failure text | `archeus/core/calls.py:130-136` | R-invalid quality | add the failed check's first line to attempt 2 (a prompt change) | yes (Q6) |
-| Own calls buffer the whole run | `claude_sessions/llmcall.py:134`; `archeus/harnesses/calls.py:98-99`, `:167` | PV-12 (Option C), PV-11 | own-call streaming, a separate decision | yes (Q5) |
+| Own calls buffer the whole run | `claude_sessions/llmcall.py:138`; `archeus/harnesses/calls.py:98-99`, `:167` | PV-12 (Option C), PV-11 | own-call streaming, a separate decision | yes (Q5) |
 | Timeout is terminal | `archeus/core/calls.py:37`, `:131`; `archeus/harnesses/calls.py:49-50` | PV-12 | keep terminal (Q4) | yes (Q4) |
 
 ---
@@ -133,7 +133,7 @@ Option A now. Option C with PV-11, when the owner decides own-call streaming. Op
 
 - A 429 sample that is not in the repo would make Option B a guess. Mitigation: no Option B without a sample.
 - The R-invalid retry reads like a transport retry to a reader of the V2 doc. Mitigation: the terms in the header of this note, and Conflict 1 below.
-- A retry on own calls shifts cost to the account's allocation (`archeus/core/domain/entities.py:1472`, `ResourcePolicy`, cited from the PV-27 note and not re-read here). Not measured.
+- A retry on own calls shifts cost to the account's allocation (`archeus/core/domain/entities.py:1638`, `ResourcePolicy` [STALE: re-check, was :1472; the `size` field line not re-pinned], cited from the PV-27 note and not re-read here). Not measured.
 
 ---
 

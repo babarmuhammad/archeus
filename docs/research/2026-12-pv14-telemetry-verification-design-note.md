@@ -15,8 +15,8 @@ Tags used:
 ## 1. Summary
 
 - XR-9 says a component is adoptable only with telemetry off and verified (`:459`). PV-14 is the verification step, not the decision. Its output is one dated report per adopted component: the configuration proof and a network capture.
-- Archeus already has one telemetry path of its own: an opt-in OpenTelemetry export to a configured endpoint (`claude_sessions/config.py:1335-1365`, PINNED). It is off by default (`config.py:284`, PINNED). Any "telemetry off" proof for a session launched by Archeus must include this switch.
-- The two Claude Code launch paths do not set the same environment. The interactive launch deliberately omits `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (`claude_sessions/launch.py:93`, PINNED); the provider environment sets it (`config.py:1423`, PINNED); the plan executor sets it (`plan_execute.py:440`, PINNED). A proof must name which path it covers.
+- Archeus already has one telemetry path of its own: an opt-in OpenTelemetry export to a configured endpoint (`claude_sessions/config.py:1523`, PINNED). It is off by default (`config.py:291`, PINNED). Any "telemetry off" proof for a session launched by Archeus must include this switch.
+- The two Claude Code launch paths do not set the same environment. The interactive launch deliberately omits `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (`claude_sessions/launch.py:113`, PINNED); the provider environment sets it (`config.py:1625`, PINNED); the plan executor sets it (`plan_execute.py:465`, PINNED). A proof must name which path it covers.
 - §13 of the V2 plan has no row for telemetry. This note proposes one (§5, NEW row).
 - The external research records X1, X2, X3 and X11 as telemetry on by default (`docs/research/2026-10-external-research.md:138-142`, SURVEY; row 6 at `:304`). Its line "Archeus sends none" (`:304`) is INFERRED from the default and is true only while `otel_enabled` stays off.
 
@@ -26,17 +26,17 @@ Tags used:
 
 ### 2.1 Archeus's own outbound telemetry (what a session can send)
 
-- `claude_sessions/config.py:284` `'otel_enabled': False`. PINNED.
-- `config.py:1335-1365` `otel_env()`: when `otel_enabled` is set and an endpoint is given, it returns `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_LOGS_EXPORTER=otlp`, and optional headers (`:1365`). It returns `{}` otherwise (`:1353-1354`). PINNED.
-- The docstring says prompt content is not exported, only prompt length, unless `OTEL_LOG_USER_PROMPTS=1`, which Archeus does not set (`config.py:1343-1345`). PINNED (docstring); the behaviour of Claude Code itself is not read in this run (INFERRED).
-- `claude_sessions/launch.py:44` and `:48`: `env.update(otel_env(settings))` merges the OTLP variables into the launch environment for every session Archeus starts from its launcher. PINNED.
-- `claude_sessions/gui.py:382-384` exposes `otel_enabled` in the settings UI. PINNED.
+- `claude_sessions/config.py:291` `'otel_enabled': False`. PINNED.
+- `config.py:1523` `otel_env()`: when `otel_enabled` is set and an endpoint is given, it returns `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_LOGS_EXPORTER=otlp`, and optional headers (`:1365`). It returns `{}` otherwise (`:1353-1354`). PINNED.
+- The docstring says prompt content is not exported, only prompt length, unless `OTEL_LOG_USER_PROMPTS=1`, which Archeus does not set (`config.py:1533`). PINNED (docstring); the behaviour of Claude Code itself is not read in this run (INFERRED).
+- `claude_sessions/launch.py:57`: `env.update(otel_env(settings))` merges the OTLP variables into the launch environment for every session Archeus starts from its launcher. PINNED.
+- `claude_sessions/gui.py:390-392` exposes `otel_enabled` in the settings UI. PINNED.
 
 ### 2.2 Claude Code's non-essential traffic switch (where it is set)
 
-- `claude_sessions/config.py:1418-1423` (inside `provider_env`, `def` at `config.py:1389`): `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'`. PINNED.
-- `claude_sessions/plan_execute.py:440`: the same variable is set on the plan executor's copy of `os.environ`. PINNED.
-- `claude_sessions/launch.py:93` comment: the variable is not set on the interactive launch path, because it "also stops feature-flag fetching, which makes Remote Control unavailable in the session". PINNED (comment). The reason is the author's; the effect is INFERRED from the comment, not from a run.
+- `claude_sessions/config.py:1625` (inside `provider_env`; the `def` line is not re-pinned [STALE: re-check, was :1389]; the old cite `:1418-1423` is now `launch_presets` at :1417): `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'`. PINNED.
+- `claude_sessions/plan_execute.py:465`: the same variable is set on the plan executor's copy of `os.environ`. PINNED.
+- `claude_sessions/launch.py:113` comment: the variable is not set on the interactive launch path, because it "also stops feature-flag fetching, which makes Remote Control unavailable in the session". PINNED (comment). The reason is the author's; the effect is INFERRED from the comment, not from a run.
 - Consequence (INFERRED): an interactive session launched by Archeus keeps Claude Code's non-essential traffic on, unless the user sets it outside Archeus. A proof that covers only `provider_env` or `plan_execute` does not cover the interactive path.
 
 ### 2.3 What the V2 plan and backlog say
@@ -54,7 +54,7 @@ Tags used:
 
 ### 2.5 Network and loopback (what a capture must allow)
 
-- The HTTP server binds `127.0.0.1` only (`archeus/api/server.py:452`, cited from the PV-16 note and not re-read in this run: INFERRED). So loopback traffic is expected, and any other destination is a result.
+- The HTTP server binds `127.0.0.1` only (`archeus/api/server.py:613`, cited from the PV-16 note and not re-read in this run: INFERRED). So loopback traffic is expected, and any other destination is a result.
 - The PV-16 probe already names PV-14 as the capture method (`docs/research/2026-12-pv16-desktop-shell-probe-design-note.md:131`, `:164`, `:210`, PINNED). Until this note, that method was not defined anywhere. This note defines it (§4).
 
 ---
@@ -67,7 +67,7 @@ Per adopted component, one dated report with these lines:
 |---|---|---|---|
 | Q1 | Is every telemetry switch the component documents set to off, in the exact configuration Archeus launches it with? | configuration proof: the launch environment and the config file, dumped and compared with the documented switch list | every documented switch is off or absent; the dump is in the report |
 | Q2 | Does the component send no request outside loopback, in a full session? | network capture (§4 method) over a scripted session of at least 20 minutes that exercises start, one model call, one tool call and exit | zero destinations other than loopback and the model endpoint the owner configured; any other destination is a fail, not a warning |
-| Q3 | Does the Archeus-side telemetry path stay off for that session? | `otel_env()` output is `{}` for the settings used (`config.py:1353-1354`) | `{}`; no `OTEL_*` variable in the child's environment |
+| Q3 | Does the Archeus-side telemetry path stay off for that session? | `otel_env()` output is `{}` for the settings used (`config.py:1542`) | `{}`; no `OTEL_*` variable in the child's environment |
 | Q4 | Does the proof still hold after the component is updated or re-pinned? | re-run Q1 to Q3 on each pin change | a new dated report per pin; an old report does not carry over |
 
 Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 are cheap and catch configuration drift. Both are needed.
@@ -105,10 +105,10 @@ Q2 is the only check that catches a switch the docs do not mention. Q1 and Q3 ar
 
 | seam | V1 file:line | gated V2 phase | work or decision needed | owner decision |
 |---|---|---|---|---|
-| Archeus OTLP export is an opt-in switch in the launch environment | `claude_sessions/config.py:1335-1365` (`otel_env`), `:284` (default off), `claude_sessions/launch.py:48` (merged) | V2-A4, V2-A5 (Q3) | Keep the default off. A proof run requires `otel_enabled` false, recorded in the report. The switch itself stays V1 behaviour | yes (§9 Q3) |
-| Non-essential traffic is set on some launch paths and not on the interactive one | `claude_sessions/launch.py:93` (not set), `config.py:1423` (set in `provider_env`), `plan_execute.py:440` (set) | V2-A4, V2-A5 (Q1) | Name the launch path in each report. Decide whether the interactive path sets the flag, at the cost of feature-flag fetching the comment describes | yes (§9 Q2) |
+| Archeus OTLP export is an opt-in switch in the launch environment | `claude_sessions/config.py:1523` (`otel_env`), `:284` (default off), `claude_sessions/launch.py:57` (merged) | V2-A4, V2-A5 (Q3) | Keep the default off. A proof run requires `otel_enabled` false, recorded in the report. The switch itself stays V1 behaviour | yes (§9 Q3) |
+| Non-essential traffic is set on some launch paths and not on the interactive one | `claude_sessions/launch.py:113` (not set), `config.py:1625` (set in `provider_env`), `plan_execute.py:465` (set) | V2-A4, V2-A5 (Q1) | Name the launch path in each report. Decide whether the interactive path sets the flag, at the cost of feature-flag fetching the comment describes | yes (§9 Q2) |
 | NEW: a telemetry row in §13 | `ARCHEUS_V2_ASSISTANT_LAYER.md` §13 (no row) | V2-A4, V2-A5 | Add a row pointing to this note and to XR-9, so the gate is visible in the seam table as well as the backlog | no (follows from XR-9) |
-| NEW: the launch environment dump is not recorded anywhere | `claude_sessions/launch.py:38-60` (environment assembled; no record kept) | PV-14 Q1 | Q1 needs the environment as the child sees it. The probe may read it from the child process, or the owner may run a debug dump. No product change is proposed | no (probe method) |
+| NEW: the launch environment dump is not recorded anywhere | `claude_sessions/launch.py:49-57` (environment assembled; no record kept) | PV-14 Q1 | Q1 needs the environment as the child sees it. The probe may read it from the child process, or the owner may run a debug dump. No product change is proposed | no (probe method) |
 
 ---
 
@@ -145,8 +145,8 @@ Carry-over tests (PROPOSED, not run here):
 
 ## 8. Conflicts with existing notes and records
 
-1. **"Archeus sends none"** (`2026-10-external-research.md:304`, INFERRED in the research). True only with `otel_enabled` false (`config.py:284`). The research line should carry that condition.
-2. **Interactive launch versus the other two paths** (`launch.py:93` against `config.py:1423` and `plan_execute.py:440`). The three paths do not share one traffic policy. This is a conflict between code paths, not between notes; this note names it and does not resolve it.
+1. **"Archeus sends none"** (`2026-10-external-research.md:304`, INFERRED in the research). True only with `otel_enabled` false (`config.py:291`). The research line should carry that condition.
+2. **Interactive launch versus the other two paths** (`launch.py:113` against `config.py:1625` and `plan_execute.py:465`). The three paths do not share one traffic policy. This is a conflict between code paths, not between notes; this note names it and does not resolve it.
 3. **PV-16 names a method that did not exist.** The PV-16 note says "PV-14 method" (`2026-12-pv16-desktop-shell-probe-design-note.md:131`, `:164`, `:210`). This note supplies it (§4 Option B).
 4. **XR-9 status.** The V2 backlog says "blocked-decision" for PV-14 (`:539`) and "OPEN" for XR-9 (`:459`). The research says "RD" (`external-research.md:304`). They agree that the decision is open; the status words differ. The owner's answer to §9 Q5 is the decision that closes it.
 
@@ -157,8 +157,8 @@ Carry-over tests (PROPOSED, not run here):
 Each has a recommendation. Nothing starts before the owner answers.
 
 1. **Is a session launched by Archeus a component for this gate?** Recommendation: yes. The harness (Claude Code) is the first component to be proven, because Archeus launches it on the owner's machine. Reason: §2.1 and §2.2.
-2. **Interactive launch and the non-essential traffic switch.** Should the interactive path set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, at the cost of feature-flag fetching (Remote Control, per `launch.py:93`)? Recommendation: keep the interactive path as it is, and record the choice in each report, because the cost is a product feature. Reason: §2.2; §8 item 2.
-3. **The Archeus OTLP export.** May a session with `otel_enabled` true ever be used as an adopted component's proof run? Recommendation: no. Proof runs use `otel_enabled` false. Reason: F5; `config.py:284`.
+2. **Interactive launch and the non-essential traffic switch.** Should the interactive path set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, at the cost of feature-flag fetching (Remote Control, per `launch.py:113`)? Recommendation: keep the interactive path as it is, and record the choice in each report, because the cost is a product feature. Reason: §2.2; §8 item 2.
+3. **The Archeus OTLP export.** May a session with `otel_enabled` true ever be used as an adopted component's proof run? Recommendation: no. Proof runs use `otel_enabled` false. Reason: F5; `config.py:291`.
 4. **Capture tool and machine.** May the probe run the network capture on the owner's own machine, under the heavy-load check, one session at a time? Recommendation: yes, after the owner is at the machine, and the report names the tool and its version. Reason: F6; §4 Option B.
 5. **Gate form.** Uniform gate (XR-9 option a) or case by case (option b)? Recommendation: uniform (a). Reason: §4 gate form; four named projects would otherwise get four rules.
 6. **Re-verification.** Re-run the proof on each pin change (Q4)? Recommendation: yes. Reason: F4.
