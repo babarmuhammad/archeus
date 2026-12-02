@@ -286,11 +286,6 @@ def _forget_status(cfgdir=None):
     _status_cache.pop(_c.resolve_config_dir(cfgdir), None)
 
 
-def _forget_status(cfgdir=None):
-    """A mutation changes what `list` answers, so the cached answer is dropped."""
-    _status_cache.pop(_c.resolve_config_dir(cfgdir), None)
-
-
 def mcp_cli(args, cfgdir=None, timeout=60):
     """`<cli> mcp <args>` against ONE home, no TUI. (ok, output).
 
