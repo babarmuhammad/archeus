@@ -399,8 +399,9 @@ def save_dead(results, clear=False):
             events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
                           level='warn', detail=str(e))
             return
-        if not isinstance(cur, dict):
-            cur = {}
+        if not isinstance(cur, dict):       # a wrong-type cache is moved aside, not overwritten
+            from . import jsonstore
+            cur = jsonstore.load(p, expect=dict)
     for r in results or []:
         if r.get('ok'):
             cur[r['id']] = {'status': 'works', 'ts': _t.time()}

@@ -329,6 +329,7 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix='.archeus-agent-', suffix='.tmp')
                 with os.fdopen(fd, 'wb') as out, open(u_agents[fn], 'rb') as src:
                     shutil.copyfileobj(src, out)
+                shutil.copymode(u_agents[fn], tmp)     # keep the exec bit on POSIX; a no-op on Windows
                 os.replace(tmp, dest)
                 step(name, 'agents', fn, True)
             except OSError as e:

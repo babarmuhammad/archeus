@@ -156,6 +156,7 @@ class _Listener:
                 return
             self._conns.add(conn)
         ctx = evidence = None
+        served = False
         try:
             ctx = ConnectionContext(
                 socket=conn, local_endpoint=tuple(conn.getsockname()[:2]),
@@ -171,6 +172,7 @@ class _Listener:
                                            broker._clock() + B.READ_DEADLINE_S))
             broker.serve(_Gate(rfile, lambda: self._still(ctx, evidence)), conn.sendall,
                          principal, self, abort=lambda: _reset(conn))
+            served = True
         except Exception:
             self._refused('error')
         finally:
@@ -181,10 +183,11 @@ class _Listener:
                     pass
             with self._lock:
                 self._conns.discard(conn)
-            try:
-                wire._drain(conn)
-            except Exception:
-                pass
+            if served:      # only a served reply can be cut mid-write; a refusal closes at once
+                try:
+                    wire._drain(conn)
+                except Exception:
+                    pass
             _close(conn)
 
     def _admit(self, ctx, evidence):

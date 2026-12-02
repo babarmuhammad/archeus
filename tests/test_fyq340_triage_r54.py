@@ -64,7 +64,7 @@ def test_a_queued_directory_removed_before_its_turn_is_skipped(tmp_path, monkeyp
     assert iso._tree_bytes([str(root)]) == 300
 
 
-# ── T-9050 row 6: a refused listener connection is drained before it is closed ──
+# ── T-9050 row 6: a refused listener connection is closed at once (fyq516 Q-16: no drain) ──
 
 class _FakeConn:
     def getsockname(self):
@@ -74,7 +74,7 @@ class _FakeConn:
         return ('127.0.0.1', 2)
 
 
-def test_a_refused_listener_connection_is_drained_before_close(monkeypatch):
+def test_a_refused_listener_connection_is_closed_without_drain(monkeypatch):
     from archeus.node import broker_listener as BL
     order = []
     monkeypatch.setattr(BL.wire, '_drain', lambda sock: order.append('drain'))
@@ -84,7 +84,7 @@ def test_a_refused_listener_connection_is_drained_before_close(monkeypatch):
     listener._admit = lambda ctx, evidence: (None, 'origin_user')
     listener._refused = lambda why: order.append('refused')
     listener.handle(_FakeConn())
-    assert order == ['refused', 'drain', 'close']
+    assert order == ['refused', 'close']
 
 
 # ── T-9050 row 7: the run_check cap watcher and the child's life ──

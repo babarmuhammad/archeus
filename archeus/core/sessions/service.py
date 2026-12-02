@@ -266,7 +266,9 @@ def _deliver(cwd, path, data):
     cwd, and that is checked before workdir() creates anything (it writes a .gitignore)."""
     from claude_sessions import config, store
     ns, here = store.workfile(cwd), os.path.realpath(cwd)
-    if os.path.islink(ns) or os.path.commonpath([here, os.path.realpath(ns)]) != here:
+    if os.path.islink(ns):
+        raise ValueError('%r is a link' % ns)
+    if os.path.commonpath([here, os.path.realpath(ns)]) != here:
         raise ValueError('%r is a link out of %r' % (ns, cwd))
     root = os.path.realpath(store.workdir(cwd))
     folder = os.path.realpath(os.path.dirname(path))

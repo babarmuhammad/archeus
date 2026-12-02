@@ -79,6 +79,7 @@ def check_worktree_path(path):
 
 #: control flags the hook reads (P11 PAUSE/STOP; P12 HANDOFF, p12-design-gate §10.1)
 FLAGS = ('PAUSE', 'STOP', 'HANDOFF')
+DANGLING_SENTINEL = '<dangling e-stop link>'
 #: Core's own git identity for the snapshot commit and merges (P13 §12), set per
 #: command so the user's configuration is never read or changed
 CORE_GIT_NAME, CORE_GIT_EMAIL = 'Archeus', 'archeus@localhost'
@@ -1067,13 +1068,14 @@ class LocalNode:
 
     @staticmethod
     def estop_token():
-        """What the sentinel holds now: '' when absent. Each engage writes a new nonce,
-        so a re-arm can tell its sentinel from one an e-stop wrote meanwhile."""
+        """What the sentinel holds now: '' when absent, DANGLING_SENTINEL when the name is a
+        dangling link (present, unreadable: a re-arm is refused on it). Each engage writes a
+        new nonce, so a re-arm can tell its sentinel from one an e-stop wrote meanwhile."""
         try:
             with open(stop_sentinel(), encoding='utf-8') as f:
                 return f.read()
         except FileNotFoundError:
-            return ''
+            return DANGLING_SENTINEL if os.path.lexists(stop_sentinel()) else ''
 
     @classmethod
     def estop_without_core(cls):

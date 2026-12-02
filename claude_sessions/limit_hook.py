@@ -33,6 +33,8 @@ import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from os import path as _path
+
 from claude_sessions.hookrules import read_stdin_json
 
 # Claude Code captures stdout as a PIPE, so CPython picks the locale codepage
@@ -49,10 +51,19 @@ except (AttributeError, ValueError, OSError):
 BELL = '\a'
 
 
+def _owner_config_dir(transcript):
+    """The config dir a transcript sits in (<config>/projects/<project>/<session>.jsonl), or None."""
+    if not isinstance(transcript, str) or not _path.isabs(transcript):
+        return None
+    project = _path.dirname(_path.dirname(transcript))
+    if _path.basename(project) != 'projects':
+        return None
+    return _path.dirname(project)
+
+
 def handle(data):
     """The whole hook, minus stdin/stdout. Returns the JSON to print."""
     from claude_sessions import quota, rotate
-    from claude_sessions.status_hook import _cfgdir
     cwd = data.get('cwd') or os.getcwd()
     sid = str(data.get('session_id') or '')
     transcript = data.get('transcript_path') or ''
@@ -61,8 +72,11 @@ def handle(data):
     # `overloaded` error type for the transient case, so `rate_limit` reaching
     # this hook means the plan window. Latching it as a window limit is what
     # makes `rotate.spent` true for this account in every other process.
-    # The account is the one that owns the transcript, not this process's default.
-    quota.note_limit(_cfgdir(data), window=True)
+    # The account is the one whose config dir holds the transcript; a transcript
+    # outside <config>/projects/<project>/ names no account, so nothing is latched.
+    owner = _owner_config_dir(transcript)
+    if owner:
+        quota.note_limit(owner, window=True)
     # No `events` import here on purpose: a hook is on a per-turn path and every
     # writer to that log is an archeus-owned process. `rotate.offer` records
     # what happened, which is the fact worth having anyway.

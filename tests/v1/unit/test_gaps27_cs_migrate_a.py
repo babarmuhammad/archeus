@@ -76,6 +76,8 @@ def _snapshot(root):
     out = {}
     for dp, _dn, fn in os.walk(str(root)):
         for n in fn:
+            if n == 'brand-migration-attempts.json':     # fyq516 Q-23: the one write a failed run makes
+                continue
             p = os.path.join(dp, n)
             with open(p, 'rb') as f:
                 out[os.path.relpath(p, str(root))] = f.read()

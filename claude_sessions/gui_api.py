@@ -3433,7 +3433,7 @@ def api_loop_stop(q, body):
     if b.get('renew'):
         ok, msg = loops.renew(b.get('id', ''), _cfg(b))
         return {'ok': ok, 'message': msg}
-    ok, msg = loops.stop(b.get('id', ''), _cfg(b))
+    ok, msg = loops.stop(b.get('id', ''), _cfg(b), anyway=bool(b.get('anyway')))
     return {'ok': ok, 'message': msg}
 
 

@@ -760,9 +760,12 @@ def estop(req):
 
 def rearm(req):
     """From a paired client, its PIN (D10): a wrong one counts toward the same
-    revocation as an approval's (`_step_up_failed`)."""
-    from ..node.local import LocalNode
+    revocation as an approval's (`_step_up_failed`). The sentinel file alone gates the
+    e-stop; core.estopped and core.rearmed in the event log corroborate it, they do not read it."""
+    from ..node.local import DANGLING_SENTINEL, LocalNode
     before = LocalNode.estop_token()
+    if before == DANGLING_SENTINEL:     # the sentinel is a dangling link: clear it by hand first
+        raise Refused(409, 'estop_sentinel_dangling')
     out = _with_step_up(req, req.body.get('step_up'),
                         lambda verdict: req.run(req.api.executions.rearm, {'step_up': verdict}))
     if req.replayed:            # nothing re-armed, and the answer says what Core is (T-107)

@@ -40,7 +40,7 @@ import re
 import time
 
 from . import config as _c
-from . import store
+from . import jsonstore, store
 
 #: the only place both names are written down. Everywhere else the rename was a
 #: substitution, so `NEW` is spelled out here rather than derived from
@@ -332,8 +332,26 @@ def pending():
 
     The cost of a flag-only gate is that a brand-new install runs `run()` once
     for nothing; `_has_old_artifacts` keeps that to one listdir per account.
+    Capped: after MAX_ATTEMPTS failed runs within ATTEMPT_DAYS it answers False.
     """
-    return not _c.load_settings().get(FLAG)
+    return not _c.load_settings().get(FLAG) and len(_attempts()) < MAX_ATTEMPTS
+
+
+#: failed runs are retried on every start; this bounds a migration that never succeeds
+MAX_ATTEMPTS = 5
+ATTEMPT_DAYS = 30
+
+
+def _attempts_file():
+    """Beside the settings file, but not in it: a failed run must not rewrite settings."""
+    return os.path.join(os.path.dirname(_c.settings_file), 'brand-migration-attempts.json')
+
+
+def _attempts():
+    """The failed-run stamps of the last ATTEMPT_DAYS."""
+    now = time.time()
+    stamps = jsonstore.load(_attempts_file(), [], expect=list)
+    return [t for t in stamps if isinstance(t, (int, float)) and now - t < ATTEMPT_DAYS * 86400]
 
 
 def _has_old_artifacts(cfgdirs):
@@ -353,6 +371,18 @@ def _has_old_artifacts(cfgdirs):
 
 
 def run():
+    """Do the move, and record a failed run against the MAX_ATTEMPTS cap."""
+    moved, failed = _run()
+    if failed:
+        attempts = _attempts() + [int(time.time())]
+        _c.write_json_atomic(_attempts_file(), attempts)
+        if len(attempts) == MAX_ATTEMPTS:
+            _c.log.warning('brand migration stopped after %d failed runs in %d days; %d item(s) left behind',
+                           MAX_ATTEMPTS, ATTEMPT_DAYS, len(failed))
+    return moved, failed
+
+
+def _run():
     """Do the move. Returns (moved, failed) as lists of tuples.
 
     The flag is written only on a clean run, so a project whose directory was

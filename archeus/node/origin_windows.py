@@ -19,15 +19,18 @@ from . import attest as _attest
 ATTESTED = 'attested'
 NO_EVIDENCE = 'no_evidence'
 NOT_DIRECT = 'not_direct_loopback'
+WAIT_S = 1.0          # a concurrent re-attest loser waits this long for the winner
+_BUSY = object()      # a re-attestation in flight
 
 
 class WindowsOriginBackend:
     def __init__(self, *, readers=None):
         self.readers = readers
         # accept generation -> (first binding, current binding, last attempt); None once
-        # a re-attestation failed. Each connection's handler thread is its only writer.
+        # a re-attestation failed; _BUSY while one runs. Stored by attest, never invented.
         self._rebound = {}
         self._guard = threading.Lock()
+        self._settled = threading.Condition(self._guard)
 
     def attest(self, context):
         if self.readers is None:
@@ -36,6 +39,8 @@ class WindowsOriginBackend:
         if not result.ok or result.binding is None:
             return OriginEvidence(accept_generation=context.accept_generation,
                                   reason=_reason(result))
+        with self._guard:
+            self._rebound[context.accept_generation] = (result.binding, result.binding, None)
         if result.binding.core_job_at_accept:
             # a peer proven to sit under the launcher inside Core's Job is an execution's
             # process, never the user's; the path stays unapproved until Core's registry says
@@ -61,23 +66,19 @@ class WindowsOriginBackend:
             return False
         key = context.accept_generation
         with self._guard:
-            known = key in self._rebound
+            # a concurrent re-attest is in flight: wait for it once, bounded, then read its result
+            self._settled.wait_for(lambda: self._rebound.get(key) is not _BUSY, timeout=WAIT_S)
+            absent = key not in self._rebound
             state = self._rebound.get(key, (binding, binding, None))
-        if state is None or state[0] != binding:
+        if not isinstance(state, tuple) or state[0] != binding:
             return False
         result = _attest.binding_valid(state[1], **self.readers.recheck_kwargs())
         if result.ok:
             return True
-        if self.readers.reattest is not True or result.failures != (_attest.EXPIRED,):
+        # an absent key (never attested, or released) is never re-attested: no stored first binding
+        if absent or self.readers.reattest is not True or result.failures != (_attest.EXPIRED,):
             return False
-        with self._guard:
-            if key in self._rebound:
-                state = self._rebound[key]
-            elif known:
-                return False        # released while the check ran: no entry back
-            else:
-                self._rebound[key] = state
-        return state is not None and self._reattest(key, state)
+        return self._reattest(key, state)
 
     def _reattest(self, key, state):
         first, _, last = state
@@ -92,25 +93,27 @@ class WindowsOriginBackend:
         with self._guard:
             if self._rebound.get(key) is not state:
                 return False
-            self._rebound[key] = None
+            self._rebound[key] = _BUSY
+        ok, bound = False, None
         try:
             result = _attest.attest_peer(**kwargs)
+            bound = result.binding
+            ok = result.ok and bound is not None and (
+                bound.pid, bound.creation_time, bound.core_job_at_accept) == (
+                first.pid, first.creation_time, first.core_job_at_accept)
         except Exception:
-            return False
-        bound = result.binding
-        if not result.ok or bound is None or (
-                bound.pid, bound.creation_time, bound.core_job_at_accept) != (
-                first.pid, first.creation_time, first.core_job_at_accept):
-            return False
+            ok = False
         with self._guard:
-            if self._rebound.get(key, 'released') is not None:
-                return False
-            self._rebound[key] = (first, bound, now)
-        return True
+            if self._rebound.get(key) is _BUSY:
+                self._rebound[key] = (first, bound, now) if ok else None
+            self._settled.notify_all()
+            # released while the check ran: no entry is put back, so it is not a pass
+            return ok and isinstance(self._rebound.get(key), tuple)
 
     def release(self, context, evidence):
         with self._guard:
             self._rebound.pop(context.accept_generation, None)
+            self._settled.notify_all()
 
 
 def _remote_port(context):
