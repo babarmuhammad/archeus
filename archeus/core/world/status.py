@@ -82,6 +82,8 @@ def status(conn, project_id=None, homes=None):
 def _scrubbed(text, homes):
     if not text:
         return text
+    if not isinstance(text, str):
+        text = str(text)
     return scrub_text(redact(text), Homes() if homes is None else homes)
 
 
