@@ -452,6 +452,16 @@ def _ours(line, loop_id):
     return line.rstrip().endswith(_cron_tag(loop_id))
 
 
+# cron's */n repeats inside its field and is no timer: only periods that divide the hour or the day are exact
+def _cron_spec(mins):
+    if 0 < mins < 60:
+        return '*/%d * * * *' % mins if 60 % mins == 0 else None
+    if 60 <= mins < 1440:
+        hours = mins // 60
+        return '0 */%d * * *' % hours if mins % 60 == 0 and 24 % hours == 0 else None
+    return '0 3 */1 * *' if mins == 1440 else None
+
+
 def _cron_write(loop_id, mins, argv):
     """Rewrite the user's crontab with this loop's line added or removed.
 
@@ -469,9 +479,10 @@ def _cron_write(loop_id, mins, argv):
             return False, (r.stderr or 'crontab -l failed').strip()[:200]
         lines = [ln for ln in (r.stdout or '').splitlines() if not _ours(ln, loop_id)]
         if argv is not None:
-            spec = ('*/%d * * * *' % mins if mins < 60 else
-                    ('0 */%d * * *' % (mins // 60) if mins < 1440 else
-                     '0 3 */%d * *' % (mins // 1440)))
+            spec = _cron_spec(mins)
+            if spec is None:
+                return False, ('cron cannot express a %d-minute interval exactly; use a divisor '
+                               'of 60 minutes, a divisor of 24 hours, or one day' % mins)
             lines.append('%s %s %s' % (spec, ' '.join(shlex.quote(a) for a in argv), _cron_tag(loop_id)))
         text = '\n'.join(lines).strip() + '\n'
         w = proc.run(['crontab', '-'], stdin=text, timeout=15)
