@@ -170,6 +170,16 @@ last release 2023-09-17, per PV-5 §3) or ctypes [PV-16 §10 Q3; PV-16 §9 item 
 
 **18. Owner go-ahead for A3a.** Needs: steps 11, 15, 16, 17. "Approval of this plan is not a
 go-ahead" [doc §2, line 109]. Who: owner. Size: S. Unblocks step 19.
+- **Telemetry prerequisite (added; open, not decided here).** Needs also: the telemetry decision and
+  its verification. The layer doc says, under "Every production phase also carries the shared
+  gates": "telemetry off and verified (XR-9's answer, once decided)" [`ARCHEUS_V2_ASSISTANT_LAYER.md`
+  §2, lines 111-114]. V2-A3a is a production phase [layer doc line 187]. The decision is XR-9's
+  answer as applied to the tray; the verification is the PV-14 telemetry-off proof and network
+  capture [`2026-12-pv14-telemetry-verification-design-note.md` line 17]. Neither is in the chain
+  above, and the table row at line 225 makes tray coverage conditional. The XR-9 phase line
+  (`ARCHEUS_V2_ASSISTANT_LAYER.md` line 466) lists A1, A2, A4 and A5 only, which is why the question
+  is open. Whether the gate covers the tray is the open item Q-XR9-tray (line 343 of this note; rank
+  1 in `2026-12-v2-owner-decisions-index.md`; first-ten sheet item 5). Not decided here.
 
 **19. Tray credential built (only if step 13 says a new pairing flow).** Observe-only token; a test
 that it carries exactly `observe` [PV-5 §11 credential-scope row]. Who: builder card. Size: S to M
