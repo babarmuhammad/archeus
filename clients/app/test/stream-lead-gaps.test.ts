@@ -20,6 +20,7 @@ let got: Frame[];
 let posted: Frame[];
 let channels: { onmessage: ((m: { data: Frame }) => void) | null; closed: boolean }[];
 let lockSignal: AbortSignal | undefined;
+let lockDone: Promise<unknown> | undefined; // the lead loop's promise, settled when the loop returns
 let head: number; // head_seq the /v1/sync anchor answers
 let order: string[]; // 'sync' or 'stream', in the order the requests were sent
 
@@ -61,7 +62,8 @@ beforeEach(() => {
       locks: {
         request: (_name: string, opts: { signal?: AbortSignal }, cb: () => unknown) => {
           lockSignal = opts.signal;
-          return Promise.resolve(cb());
+          lockDone = Promise.resolve(cb());
+          return lockDone;
         },
       },
     },
@@ -329,4 +331,16 @@ test('a stream silent for 30 s with no frame or heartbeat is LOST and reconnects
   stop();
   assert.equal(sent.length, 2);
   assert.deepEqual(kinds(), [OPENED, RESYNC, 'x', HEARTBEAT, LOST, UNAUTHENTICATED]);
+});
+
+test('fyq510: stop during the backoff sleep ends the lead loop at once, not after the sleep', async () => {
+  answer = () => status(500);
+  const stop = subscribe('tok', (f) => got.push(f));
+  await settle();
+  assert.deepEqual(kinds(), [LOST]);
+  stop();
+  let done = false;
+  void lockDone?.then(() => (done = true));
+  await settle();
+  assert.equal(done, true, 'the loop still sleeps its backoff and holds the lock');
 });

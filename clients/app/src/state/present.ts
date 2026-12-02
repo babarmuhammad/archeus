@@ -484,7 +484,7 @@ export function estopSaid(act: 'estop' | 'rearm', o: Outcome): { text: string; a
       ? 'Core did not answer, so nothing is confirmed stopped. The tray’s Emergency stop and “archeus estop” stop without Core.'
       : 'Core did not answer, so the re-arm is not confirmed.', alert: true };
   if (o.kind === 'failed')
-    return { text: `The ${act === 'estop' ? 'emergency stop' : 're-arm'} failed inside Core, so ${what}: ${o.why}`, alert: true, when: act === 'rearm' ? false : true };
+    return { text: `The ${act === 'estop' ? 'emergency stop' : 're-arm'} failed inside Core, so ${what}: ${o.why}`, alert: true, when: act === 'rearm' ? false : undefined };
   return { text: act === 'estop'
     ? `Core refused the emergency stop, so nothing was stopped: ${o.why}`
     : `Core refused the re-arm, so it stays disarmed: ${o.why}`, alert: true, when: act === 'rearm' ? false : true };

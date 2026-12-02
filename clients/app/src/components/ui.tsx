@@ -243,21 +243,28 @@ export function ActionButton({
     setBusy(true);
     setErr(null);
     let outcome: 'ok' | 'refused' | 'network' = 'ok';
+    let out: unknown;
+    let done = false;
     try {
-      let out: unknown;
       try {
         out = await run(key.current);
       } catch (e) {
         if (e instanceof CoreError && retryable(e)) out = await run(key.current); // once, same key
         else throw e;
       }
-      onDone?.(out);
-      report?.({ ok: true, out });
+      done = true;
     } catch (e) {
       const ce = e instanceof CoreError ? e : new CoreError(0, 'network', {});
       outcome = ce.code === 'network' ? 'network' : 'refused';
       if (report) report({ ok: false, kind: outcome === 'network' ? 'network' : ce.status >= 500 ? 'failed' : 'refused', why: explain(ce) });
       else setErr(explain(ce));
+    }
+    try {
+      // the command went through: a throw from the callbacks is theirs, not a network failure
+      if (done) {
+        onDone?.(out);
+        report?.({ ok: true, out });
+      }
     } finally {
       key.current = keyAfter(key.current, outcome);
       setBusy(false);

@@ -96,7 +96,11 @@ async function read(body: ReadableStream<Uint8Array>, emit: (f: Frame) => boolea
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number, stop: AbortSignal) =>
+  new Promise<void>((r) => {
+    const t = setTimeout(r, ms);
+    stop.addEventListener('abort', () => (clearTimeout(t), r()), { once: true });
+  });
 
 async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) {
   let last: string | undefined;
@@ -152,7 +156,7 @@ async function lead(token: string, emit: (f: Frame) => void, stop: AbortSignal) 
       if (stop.aborted) return;
     }
     emit({ event: LOST });
-    await sleep(delay);
+    await sleep(delay, stop);
     delay = Math.min(delay * 2, 8000);
   }
 }

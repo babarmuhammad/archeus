@@ -64,3 +64,7 @@ test('a step-up is sent only when it can be answered (T-098)', () => {
   assert.equal(stepUpBlocked('pin', '482913'), null);
   assert.equal(stepUpBlocked('pin', '482913482913'), null);
 });
+
+test('fyq510: a failure inside Core claims no armed state, so its alert is never hidden by one', () => {
+  assert.equal(estopSaid('estop', { ok: false, kind: 'failed', why: 'internal' }).when, undefined);
+});

@@ -30,3 +30,8 @@ test('ActionButton takes a new key when the typed input it was bound to changed'
 test('the Answer button is bound to the answer text', () => {
   assert.match(now, /<ActionButton label="Answer".*sig=\{answer\}/);
 });
+
+test('fyq510: ActionButton hands the outcome to onDone and report after the network classifier, not inside it', () => {
+  const ok = ui.indexOf('onDone?.(out)');
+  assert.ok(ok > ui.indexOf('const ce = e instanceof CoreError'), 'success callbacks run inside the try whose catch reports a network failure');
+});

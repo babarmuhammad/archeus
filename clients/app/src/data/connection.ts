@@ -76,7 +76,7 @@ export function freshness(
   if (entry.error && !entry.hasData) return 'unavailable';
   if (c.conn === 'reconnecting' || c.conn === 'connecting') return entry.hasData ? 'reconnecting' : 'unavailable';
   if (c.conn !== 'live' && c.conn !== 'resynced') return entry.hasData ? 'stale' : 'unavailable';
-  if (entry.gen < c.gen || entry.pending || entry.error) return 'stale';
+  if (!entry.hasData || entry.gen < c.gen || entry.pending || entry.error) return 'stale';
   return 'current';
 }
 

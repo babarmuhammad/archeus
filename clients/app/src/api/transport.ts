@@ -135,13 +135,22 @@ export async function authenticate(launch?: string): Promise<string | null> {
   }
   if (!launch) return null;
   try {
-    const out = await api.launchRedeem(sender(), { code: launch, platform: 'web' });
-    await saveToken(out.token);
-    return out.token;
+    return await keep(await api.launchRedeem(sender(), { code: launch, platform: 'web' }));
   } catch (e) {
     if (e instanceof CoreError && e.status === 401) return null;
     throw e;
   }
+}
+
+/** Save a redeemed token. If no client can hold it, Core's device is revoked through itself. */
+async function keep(out: { token: string; device_id: string }): Promise<string> {
+  try {
+    await saveToken(out.token);
+  } catch (e) {
+    await api.revokeDevice(sender(out.token), out.device_id, { idempotency_key: newKey() }).catch(() => undefined);
+    throw e;
+  }
+  return out.token;
 }
 
 /** Redeem a pairing code (P15 §6.1 step 3): the new token replaces any stored one. */
@@ -151,13 +160,5 @@ export async function redeemPairing(code: string, name: string, pin?: string): P
     : /iphone|ipad/i.test(navigator.userAgent)
       ? 'ios'
       : 'web';
-  const out = await api.pairRedeem(sender(), { code, platform, name: name || null, pin: pin || null });
-  try {
-    await saveToken(out.token);
-  } catch (e) {
-    // Core issued the device but no client can hold its token: revoke it through itself
-    await api.revokeDevice(sender(out.token), out.device_id, { idempotency_key: newKey() }).catch(() => undefined);
-    throw e;
-  }
-  return out.token;
+  return keep(await api.pairRedeem(sender(), { code, platform, name: name || null, pin: pin || null }));
 }

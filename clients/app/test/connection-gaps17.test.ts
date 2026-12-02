@@ -83,3 +83,7 @@ test('freshness: the state and the generation decide between current, stale, rec
   assert.equal(freshness(at('resynced', 1), { gen: 1, hasData: true }), 'current');
   assert.equal(freshness(at('connecting'), { gen: 0, hasData: false }), 'unavailable');
 });
+
+test('fyq510: a live entry that was never read is stale, not current', () => {
+  assert.equal(freshness(at('live'), { gen: 0, hasData: false }), 'stale');
+});

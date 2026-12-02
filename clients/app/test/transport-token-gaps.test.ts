@@ -222,3 +222,14 @@ test('a failing revoke after a failed save still rethrows the original save erro
   await assert.rejects(redeemPairing('code', 'phone'), (e: unknown) => e instanceof Error && e.message === 'idb write failed');
   assert.equal(log.filter((l) => l.startsWith('POST /v1/devices/dvc_new/revoke')).length, 1);
 });
+
+test('fyq510: a launch-code token that cannot be saved is revoked through Core, as a pairing is', async () => {
+  setMemory(false);
+  failPut = true;
+  answer = (path) =>
+    path === '/v1/devices/launch/redeem'
+      ? json(200, { device_id: 'dvc_new', token: 'tok-new', scopes: ['admin'] })
+      : path.endsWith('/revoke') ? json(200, { ok: true }) : json(200, { version: 'test' });
+  await assert.rejects(authenticate('launch-code'), (e: unknown) => e instanceof Error && e.message === 'idb write failed');
+  assert.equal(log.filter((l) => l === 'POST /v1/devices/dvc_new/revoke Bearer tok-new').length, 1);
+});
