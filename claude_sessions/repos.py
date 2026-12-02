@@ -306,7 +306,9 @@ def _load_cache():
     key = os.path.abspath(_cache_file())
     try:
         with open(_cache_file(), encoding='utf-8') as f:
-            c = json.load(f)
+            # NaN/Infinity read as None: a non-finite float in a sibling field would make
+            # the later save (allow_nan=False) fail for every repo
+            c = json.load(f, parse_constant=lambda _literal: None)
     except FileNotFoundError:
         jsonstore.unreadable.discard(key)
         return {}

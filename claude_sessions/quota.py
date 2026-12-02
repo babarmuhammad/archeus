@@ -180,25 +180,36 @@ def _latch_lock():
     deadline = time.time() + _LATCH_LOCK_WAIT
     while True:
         try:
-            with os.fdopen(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY), 'w') as f:
-                f.write(token)
-            held = True
-            break
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
             if time.time() > deadline:
                 break
             _take_stale_latch_lock(lock)
             time.sleep(0.02)
+            continue
         except OSError:
             break           # no lock file possible (no directory yet): write as before
+        try:
+            with os.fdopen(fd, 'w') as f:
+                f.write(token)
+        except OSError:
+            # an empty lock left behind would make every later caller wait for it to go stale
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+            break
+        held = True
+        break
     try:
         yield
     finally:
         if held:
-            # a holder displaced by a stale takeover finds someone else's token here
+            # a holder displaced by a stale takeover finds someone else's token here; the
+            # bounded byte read never decodes more than the token, whatever the file holds
             try:
-                with open(lock) as f:
-                    mine = f.read() == token
+                with open(lock, 'rb') as f:
+                    mine = f.read(len(token)) == token.encode()
                 if mine:
                     os.remove(lock)
             except OSError:
