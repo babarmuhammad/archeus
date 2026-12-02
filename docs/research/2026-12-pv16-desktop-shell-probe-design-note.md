@@ -1,6 +1,6 @@
 # PV-16: desktop shell probe, how to run it (design note, 2026-12-02)
 
-Status: design only. Nothing here is decided and nothing is measured. No code, no tests, no installs. The probe itself has not run. The owner questions in §10 are open. This note does not close PV-16 and does not choose Qt, Tauri, Electron, pywebview or a PWA.
+Status: design only. Owner answers of 2026-12-02 are marked DECIDED where they apply. Nothing is measured. No code, no tests, no installs. The probe itself has not run. The owner questions in §10 are open. This note does not close PV-16 and does not choose Qt, Tauri, Electron, pywebview or a PWA.
 
 Scope: V2-A0c (PV-16, §3.3 of `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`). The survey (`docs/research/2026-12-v2-a0c-desktop-shell-survey.md`) lists the candidates and the five questions; it gives no verdict and measured nothing. This note says how the probe is run, in what vehicle, against which pass criteria, and what it must not touch. Its results feed V2-A3a (PV-5, tray and hotkey), V2-A1 option B (PV-2, in-page VAD) and the shell choice for A2 and A3b.
 
@@ -106,7 +106,7 @@ Q1 to Q2 need a web engine. Q3 to Q4 must not have one. That is why §4 splits t
 - Survey candidate 3. The survey did not establish its Windows backend, tray or hotkey support (SURVEY, UNKNOWN). No probe is designed for it until someone reads its Windows page.
 - Verdict: not probed.
 
-**Recommendation (PROPOSED): Option B.** Start with B1 because Q3 and Q4 decide whether a Qt tray is worth probing further at all. Run B2 only if B1 passes, since Q1 and Q2 are the expensive ones. If B1 fails the idle budget, stop and reopen the candidate list (C or D) before B2.
+**DECIDED 2026-12-02: Option B (§10 item 1, matches the recommendation).** Earlier text (PROPOSED): Option B. Start with B1 because Q3 and Q4 decide whether a Qt tray is worth probing further at all. Run B2 only if B1 passes, since Q1 and Q2 are the expensive ones. If B1 fails the idle budget, stop and reopen the candidate list (C or D) before B2.
 
 ---
 
@@ -200,10 +200,10 @@ Carry-over tests for a product build (not run by the probe, PROPOSED for PV-5):
 
 Each has a recommendation. The owner answers; nothing starts before then.
 
-1. **Vehicle.** Option B (two scratch processes) or Option A (the shipped shell with a permission handler)? Recommendation: B. Reason: A cannot answer Q3 (§4).
-2. **Machine and time.** May the probe run on the owner's consumer Windows machine, under the heavy-load check, one run at a time? Recommendation: yes for B1 (low load), and for B2 only after the owner is at the machine. Reason: F5, F6.
+1. **Vehicle.** DECIDED 2026-12-02: option B (matches the recommendation). Earlier text: Option B (two scratch processes) or Option A (the shipped shell with a permission handler)? Recommendation: B. Reason: A cannot answer Q3 (§4).
+2. **Machine and time.** DECIDED 2026-12-02: yes for B1; B2 only with the owner at the machine (matches the recommendation). Earlier text: May the probe run on the owner's consumer Windows machine, under the heavy-load check, one run at a time? Recommendation: yes for B1 (low load), and for B2 only after the owner is at the machine. Reason: F5, F6.
 3. **Binding and licence.** PyQt6 (the shipped binding) or PySide6 (the survey's assumption)? Recommendation: PyQt6 for the probe, since the code uses it. Before any product choice, the owner or counsel reads the PyQt6 and QtWebEngine licences; this note does not state them. Reason: §9 item 1.
-4. **Hotkey collision behaviour.** Fail closed (no capture, visible error) or silent (threat model D8)? Recommendation: fail closed with a visible error, because a silent failure looks like a working hotkey. Reason: F4, T6.
+4. **Hotkey collision behaviour.** DECIDED 2026-12-02: fail closed with a visible error (matches the recommendation). Earlier text: Fail closed (no capture, visible error) or silent (threat model D8)? Recommendation: fail closed with a visible error, because a silent failure looks like a working hotkey. Reason: F4, T6.
 5. **Pass thresholds.** Keep the PV-5 §11 budgets as the pass lines, or change them? Recommendation: keep them; the probe may tighten them, not loosen them, without a new owner decision.
 6. **Shell origin.** Which origin does a shell page load from: the loopback origin with the existing `Host` allowlist (`server.py:332-334 [STALE: re-check, the Host allowlist is no longer at these lines]`), or a custom scheme? Recommendation: loopback origin only, the one the server already allows; a custom scheme is a new host check and a new ADR question. Reason: §6 NEW row.
 7. **Vendored Silero model.** May the probe vendor the runtime and model once (with hash) from their upstream, and is the model's licence accepted for a probe-only build? Recommendation: yes for the probe, with the licence recorded and no redistribution. Reason: F3; the threat model's licence check (plan §2).
@@ -211,7 +211,7 @@ Each has a recommendation. The owner answers; nothing starts before then.
 
 ---
 
-9. **Probe target server.** Which server does the probe target: the shipped `claude_sessions/gui.py` (per-run `X-Archeus` token, `gui.py:543`, `:591`, `:607`) or `archeus/api` (`Authorization: Bearer` device tokens, `archeus/api/auth.py:8-9`, `archeus/api/server.py:521`)? Recommendation: `archeus/api`, with an `observe`-only device token. Reason: the tray and the voice client will hold device credentials (PV-5 §12 item 1), and a per-run token dies with its process, so a probe on `gui.py` cannot test the credential the product needs. The `gui.py` target stays usable only for the Q1 and Q2 page checks that need no credential. On `archeus/api` the Host and fetch-metadata checks (`server.py:332-334 [STALE: re-check, the Host allowlist is no longer at these lines]`, `auth.py:124-137`) are the ones Q6 must pass. Verified in this run: the three `gui.py` lines and both `auth.py` and `server.py` lines match the citations.
+9. **Probe target server.** DECIDED 2026-12-02: `archeus/api` with an observe-only device token (matches the recommendation). Follow-up: who mints that token for a probe run, and when, is not written in this note (see PV-5 Q11). Earlier text: Which server does the probe target: the shipped `claude_sessions/gui.py` (per-run `X-Archeus` token, `gui.py:543`, `:591`, `:607`) or `archeus/api` (`Authorization: Bearer` device tokens, `archeus/api/auth.py:8-9`, `archeus/api/server.py:521`)? Recommendation: `archeus/api`, with an `observe`-only device token. Reason: the tray and the voice client will hold device credentials (PV-5 §12 item 1), and a per-run token dies with its process, so a probe on `gui.py` cannot test the credential the product needs. The `gui.py` target stays usable only for the Q1 and Q2 page checks that need no credential. On `archeus/api` the Host and fetch-metadata checks (`server.py:332-334 [STALE: re-check, the Host allowlist is no longer at these lines]`, `auth.py:124-137`) are the ones Q6 must pass. Verified in this run: the three `gui.py` lines and both `auth.py` and `server.py` lines match the citations.
 
 ## 11. Sources (no web access in this run)
 

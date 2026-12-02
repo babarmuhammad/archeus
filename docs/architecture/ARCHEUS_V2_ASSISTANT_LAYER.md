@@ -177,19 +177,20 @@ start) are listed in [§13](#13-v1-seams-that-gate-v2-phases).
   - time to first audio;
   - interruption latency;
   - CPU while speaking;
-  - a spoken "stop" during playback in a paused mission thread posts no mission command and
+  - a key or button press during playback in a paused mission thread posts no mission command and
     changes no mission state; only playback stops;
-    **Open, not decided here (OPEN-PV4-BARGEIN):** PV-4 §7.1 closes the microphone while playback
+    **Decided 2026-12-02 (OPEN-PV4-BARGEIN): key or button only. A spoken stop during playback is dropped (PV-4 §7.2, option (a)); S3 becomes a key-press test.** Earlier text (open, quoted): PV-4 §7.1 closes the microphone while playback
     runs ("The microphone is closed while the speaker plays"), so a spoken stop during playback
     may never be captured. Whether A2 allows a spoken stop at all, or interruption is key or button
-    only, is the owner's call (XR-8, PV-4 §7.2 and the owner index). This criterion stays
-    conditional until then; see PV-4 §10 S3.
+    only, is the owner's call (XR-8, PV-4 §7.2 and the owner index). The criterion is no longer conditional. Follow-up: the "What A1 is needed for" bullet above still gives a spoken barge-in as the reason for A1; whether any A1 dependency remains for A2 is not stated and needs a check.
   - playback generation: a new utterance, a state change or an interruption invalidates queued
     and in-flight audio (see the freshness rule in A3b).
 - **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop"; the
   paused-thread test above.
 
 ### V2-A3a — tray and hotkey (production; a desktop client)
+
+- **Follow-up (Q-P26 DECIDED 2026-12-02: yes).** The owner allows the tray to be built before the V1 gate P26. The rules in §2 (production phases after P26) and this phase's P26 prerequisite are not edited in this round.
 - **Backlog:** PV-5.
 - **Prerequisites:** A0c reported.
   - The **tray** (the mark's state from `/v1/status`, ADR-0027) needs nothing else.
@@ -413,7 +414,7 @@ decision.
   the sources).
 - **Blocks:** O5 · **Safe to stay open:** yes.
 
-**XR-4 — where speech becomes text, and its privacy rule** — OPEN (plan §33 Q17)
+**XR-4 — where speech becomes text, and its privacy rule** — DECIDED 2026-12-02: option (A), no raw-audio retention (plan §33 Q17)
 - **Evidence:** F-31, F-33, F-34, F-35, F-37.
 - **Options:**
   - **(A) native sidecar:** shell and tray friendly; packaging gaps; no PWA.
@@ -441,7 +442,7 @@ decision.
 - **Depends on:** ADR-0037, XR-9, PV-20.
 - **Blocks:** A5 · **Safe to stay open:** yes.
 
-**XR-7 — when `Message.modality` lands, with its provenance** — OPEN
+**XR-7 — when `Message.modality` lands, with its provenance** — DECIDED 2026-12-02: option (b), with A1
 - **Evidence:** F-32; ADR-0042 §7; ADR-0050 §9.
 - **Options:**
   - **(a)** a V1 nullable column now: no later migration; a field without a writer;
@@ -450,7 +451,7 @@ decision.
 - **Design note:** [2026-12-pv3-message-modality-design-note.md](../research/2026-12-pv3-message-modality-design-note.md) (PV-3; owner questions O1-O8).
 - **Phase:** V1 or A1 · **Blocks:** A1 · **Safe to stay open:** yes.
 
-**XR-8 — what "interrupt" means for streamed or spoken output** — OPEN
+**XR-8 — what "interrupt" means for streamed or spoken output** — (a) DECIDED 2026-12-02 for A2 (via OPEN-PV4-BARGEIN); the PV-11 part stays OPEN
 - **Evidence:** F-41, F-47, F-48.
 - **Options:**
   - **(a)** client-local playback stop only;
@@ -461,7 +462,7 @@ decision.
 - **Phase:** A2 · **Depends on:** A0b's cancellation facts.
 - **Blocks:** A2, PV-11 · **Safe to stay open:** yes.
 
-**XR-9 — "telemetry off and verified" as a precondition for adopting any third-party component or harness** — OPEN (plan §33 Q19)
+**XR-9 — "telemetry off and verified" as a precondition for adopting any third-party component or harness** — gate form DECIDED 2026-12-02: uniform (a), and an Archeus-launched harness counts (PV-14 Q1, Q5); whether the gate covers the tray stays OPEN (OPEN-TEL-STEP18) (plan §33 Q19)
 - **Evidence:** F-6.
 - **Options:**
   - **(a)** a uniform gate: some components become unadoptable;

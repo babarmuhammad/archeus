@@ -1,6 +1,6 @@
 # PV-14: telemetry-off verification per adopted component (design note, 2026-12-02)
 
-Status: design only. Nothing here is decided and nothing is measured. No code, no tests, no network capture has run. The owner questions in §9 are open. This note does not close XR-9 and does not approve any component.
+Status: design only. Owner answers of 2026-12-02 are marked DECIDED where they apply. Nothing is measured. No code, no tests, no network capture has run. The owner questions in §9 are open. This note does not close XR-9 and does not approve any component.
 
 Scope: PV-14 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` §5, row PV-14), the proof that a third-party component or harness has telemetry off before it is adopted. It gates V2-A4 (browser capability, `:237-260`, backlog line `:238`) and V2-A5 (desktop-control capability, `:261-284`, backlog line `:262`), and the XR-9 gate in §4 (`:459`). The dependency graph (`:691-692`) puts PV-14 on both capability tracks.
 
@@ -156,11 +156,11 @@ Carry-over tests (PROPOSED, not run here):
 
 Each has a recommendation. Nothing starts before the owner answers.
 
-1. **Is a session launched by Archeus a component for this gate?** Recommendation: yes. The harness (Claude Code) is the first component to be proven, because Archeus launches it on the owner's machine. Reason: §2.1 and §2.2.
+1. **Is a session launched by Archeus a component for this gate?** DECIDED 2026-12-02: yes, the harness counts as a component (matches the recommendation). Earlier text: Recommendation: yes. The harness (Claude Code) is the first component to be proven, because Archeus launches it on the owner's machine. Reason: §2.1 and §2.2.
 2. **Interactive launch and the non-essential traffic switch.** Should the interactive path set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, at the cost of feature-flag fetching (Remote Control, per `launch.py:113`)? Recommendation: keep the interactive path as it is, and record the choice in each report, because the cost is a product feature. Reason: §2.2; §8 item 2.
 3. **The Archeus OTLP export.** May a session with `otel_enabled` true ever be used as an adopted component's proof run? Recommendation: no. Proof runs use `otel_enabled` false. Reason: F5; `config.py:291`.
 4. **Capture tool and machine.** May the probe run the network capture on the owner's own machine, under the heavy-load check, one session at a time? Recommendation: yes, after the owner is at the machine, and the report names the tool and its version. Reason: F6; §4 Option B.
-5. **Gate form.** Uniform gate (XR-9 option a) or case by case (option b)? Recommendation: uniform (a). Reason: §4 gate form; four named projects would otherwise get four rules.
+5. **Gate form.** DECIDED 2026-12-02: uniform gate, XR-9 option (a) (matches the recommendation). Earlier text: Uniform gate (XR-9 option a) or case by case (option b)? Recommendation: uniform (a). Reason: §4 gate form; four named projects would otherwise get four rules.
 6. **Re-verification.** Re-run the proof on each pin change (Q4)? Recommendation: yes. Reason: F4.
 7. **Where the report lives.** `docs/research/`, dated, with machine class only and no path under the user profile? Recommendation: yes. Reason: F7; the project rule that research goes in `docs/research/`.
 

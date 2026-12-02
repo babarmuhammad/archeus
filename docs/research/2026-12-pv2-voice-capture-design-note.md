@@ -1,6 +1,6 @@
 # PV-2: voice capture, VAD and STT path (design note for V2-A1)
 
-Status: DRAFT for owner decision. Nothing here is DECIDED. XR-4 (placement and privacy), XR-7 (modality timing) and XR-9 (the component gate) are OPEN. The threat entry for voice input is a DRAFT and is not accepted (`ARCHEUS_V2_ASSISTANT_LAYER.md` §2, rule 3).
+Status: DRAFT. XR-4, XR-7 and XR-9 (§13) and OPEN-PV2-MISSIONGATE (§4.2) were DECIDED by the owner on 2026-12-02; the other items are not decided. The threat entry for voice input is a DRAFT and is not accepted (`ARCHEUS_V2_ASSISTANT_LAYER.md` §2, rule 3).
 
 Base: branch `archeus-v1-rearchitecture` at commit `be16fcdb` (read 2026-12-02). Line numbers are for that commit. Companion to the PV-3 note (`2026-12-pv3-message-modality-design-note.md`), which owns the Core side: the modality field, the device kind and the refusals. This note owns the other half: where capture runs, how audio becomes text, and what the device sends.
 
@@ -138,7 +138,9 @@ Whatever the choice, `Device.input` is set by Core at registration and is never 
 
 STT errors turn speech into text that the typed grammar can read as a verb (threat model T4). PINNED (design, PV-3 §3.3): under option A, voice cannot apply a grammar mission verb or decide an approval. That does not cover every mission change. PV-3 §3.3 does not gate the brain's `new_work` and `continue_work` intents. `apply_intent` (`archeus/core/application/conversation.py:381`, code on branch `pv20-int35`) sends them to `_new_work` (`:475`) and `_continue` (`:510`, requirements written at :513). The intent worker calls `apply_intent` for every user message with no modality check (`archeus/core/missions/intent.py:158`; PV-3 §2.2). INFERRED: a reviewed voice message such as "also add integration tests to mission X", read by the brain as `continue_work`, would change a mission. Until PV-3 §3.3 gates these intents (added there, with tests 19 and 20 in PV-3 §9), the risk is a wrong mission change, not only a wrong question or a wrong note. The review step still stops a misheard text reaching the brain and the mission thread. It does not change the stamp: the posted message is still `voice` and still refused for decisions. The review step adds no route and no typed path (PV-3 §3.2, §6.1).
 
-**Open (OPEN-PV2-MISSIONGATE, unresolved; Codex review of v2 voice, finding 1):** what Core does with a voice message the brain reads as `new_work` or `continue_work`. Option (a): refuse it with a typed reply, as PV-3 §3.3 does for directives. Option (b): turn it into a card, the form PV-3 O3 option B uses for verbs. Recommendation: (a) now, and (b) only after a card path is designed. The owner decides this under PV-3 O3, because O3 names only verbs and does not say whether brain-proposed missions are in scope. INFERRED: the gate itself follows from §4.2's own rule ("voice cannot change a mission"), so only the reply form is open.
+**DECIDED by the owner 2026-12-02 (OPEN-PV2-MISSIONGATE): card to confirm, option (b).** A voice message that the brain reads as `new_work` or `continue_work` produces a confirm card, the card form of PV-3 O3 option B, from A1. The mission is written only after the owner taps the card. This differs from the recommendation (a). Follow-up: the card's shape and its confirm route are not designed in this note; a design step is needed before A1 acceptance.
+
+> Earlier text (open, quoted): what Core does with a voice message the brain reads as `new_work` or `continue_work`. Option (a): refuse it with a typed reply, as PV-3 §3.3 does for directives. Option (b): turn it into a card, the form PV-3 O3 option B uses for verbs. Recommendation: (a) now, and (b) only after a card path is designed. The owner decides this under PV-3 O3, because O3 names only verbs and does not say whether brain-proposed missions are in scope. INFERRED: the gate itself follows from §4.2's own rule ("voice cannot change a mission"), so only the reply form is open.
 
 ### 4.3 STT candidates for A1
 
@@ -318,10 +320,10 @@ Total: about 3 to 5 weeks of engineering after P26, plus W2 and owner time. Opti
 
 Reused ids (from the PV-3 note and the threat model):
 
-- **XR-4**: placement (A, B or C) and raw-audio retention. This note recommends A and no retention.
-- **XR-7**: timing. Recommendation (b), with A1.
-- **XR-9**: the component gate. Needed before the first engine is adopted.
-- **PV-3 O1 to O8**: O2 (trust anchor: `Device.input`, recommended), O3 (voice mission verbs: option A, recommended), O4 (`stt_model`), O5 (refusal wording), O6 (event payload), O7 (storage M1, recommended), O8 (ADR text).
+- **XR-4**: DECIDED 2026-12-02: placement A, no raw-audio retention (matches the recommendation). Earlier text: placement (A, B or C) and raw-audio retention. This note recommends A and no retention.
+- **XR-7**: DECIDED 2026-12-02: (b), with V2-A1 (matches the recommendation). Earlier text: timing. Recommendation (b), with A1.
+- **XR-9**: DECIDED 2026-12-02: uniform gate (PV-14 Q5, option a), and an Archeus-launched harness counts as a component (PV-14 Q1). Still OPEN: whether the gate covers the tray (OPEN-TEL-STEP18). Earlier text: the component gate. Needed before the first engine is adopted.
+- **PV-3 O1 to O8** (O1, O2 and O3 DECIDED 2026-12-02, see PV-3 §7): O2 (trust anchor: `Device.input`, recommended), O3 (voice mission verbs: option A, recommended), O4 (`stt_model`), O5 (refusal wording), O6 (event payload), O7 (storage M1, recommended), O8 (ADR text).
 - **Threat model D1 to D11**: D1 (voice never decides, recommended), D3 (token for shells and sidecars, recommended: paired device, not the local token), D4 (card hash TTL), D6 (raw audio: none, recommended), D7 (A3b freshness, not A1), D8 (hotkey collision behaviour), D9 (pre-roll: forbidden in A1, recommended), D10 (XR-7), D11 (no provider credential or model call in the speech component, recommended as a rule).
 
 New ids (prefix Q-A1):

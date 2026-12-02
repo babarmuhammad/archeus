@@ -1,6 +1,6 @@
 # V2 critical path: the shortest chain to a first usable slice
 
-Status: research note, planning only. Nothing here is decided and nothing here is a go-ahead.
+Status: research note, planning only. Q-P26 is DECIDED 2026-12-02 (yes; marked below); nothing else here is decided, and nothing here is a go-ahead.
 Base: `origin/archeus-v1-rearchitecture` at `3314796f`, read 2026-12-02. No web access was used.
 Refreshed at `d42384b2` against the owner decisions index as fixed at `cb36290f` (decide-first
 ranking, section 2) and the seam checks at `4c146ffc` (lane L4, section 3).
@@ -29,8 +29,8 @@ now, because research phases may run before P26 [doc §2, lines 99-102]; then st
 go-ahead, tray credential build, tray build, acceptance) give the first usable slice.
 
 Why the tray comes before voice, in two lines:
-- **Tray (V2-A3a):** needs P26, the A0c report, the tray credential decision, a threat-model entry
-  and the owner go-ahead [doc §2 A3a; doc §2 rules 1-4].
+- **Tray (V2-A3a):** needs the A0c report, the tray credential decision, a threat-model entry
+  and the owner go-ahead [doc §2 A3a; doc §2 rules 1-4]. P26 is not needed first: Q-P26 DECIDED 2026-12-02 (yes; earlier text: needs P26).
 - **Voice (V2-A1):** needs P26, the A0a report (its licence conflicts are open and no benchmark has
   run), XR-4, XR-7, XR-9, the voice device decisions (O2, O3, O8), the PV-3 Core work and the
   sidecar [doc §2 A1; doc §4; PV-2 §11 and §12; PV-3 §8].
@@ -168,7 +168,7 @@ last release 2023-09-17, per PV-5 §3) or ctypes [PV-16 §10 Q3; PV-16 §9 item 
 
 ### Part C. Tray build (after P26)
 
-**18. Owner go-ahead for A3a.** Needs: steps 11, 15, 16, 17. "Approval of this plan is not a
+**18. Owner go-ahead for A3a.** Needs: steps 15, 16, 17. Step 11 is dropped: Q-P26 DECIDED 2026-12-02 (yes). Earlier text: Needs: steps 11, 15, 16, 17. "Approval of this plan is not a
 go-ahead" [doc §2, line 109]. Who: owner. Size: S. Unblocks step 19.
 - **Telemetry prerequisite (added; open, not decided here).** Needs also: the telemetry decision and
   its verification. The layer doc says, under "Every production phase also carries the shared
@@ -334,9 +334,9 @@ A5 [doc §5 PV-20].
 - Current V1 status was not verified beyond the plan text and the branch commit subjects. The
   calendar cannot be set from this note.
 
-**R4 (owner question Q-P26).** V2 says a production phase starts only after P26, and "nothing of it
+**R4 (owner question Q-P26; DECIDED 2026-12-02: yes, the tray may be built before P26).** Claude's suggestion; the note gave none, and the owner chose it. V2 says a production phase starts only after P26, and "nothing of it
 enters V1" [doc §2 shared gates; PV-2 F2]. Whether the tray, a separate client [PV-5 §3], may be
-built before P26 is an owner call. Until it is made, step 18 waits for step 11.
+built before P26 is an owner call. Decided: step 18 no longer waits for step 11 for this reason; other step 18 prerequisites stay. Earlier text: until it is made, step 18 waits for step 11.
 
 **R5. The tray idle invariant is not defined in the notes read.** PV-2 F20 says the idle invariant
 text (R1) was not found; PV-5 §2.7 says it lives outside the note. The tray budgets are PROPOSED
@@ -349,7 +349,7 @@ on the chain.
 - **Q-A0c-1.** Does a B1-only A0c report (tray idle, hotkey) count as "A0c reported" for A3a, or must
   probe B2 (window, microphone, Silero) run as well? [INFERRED: not stated; doc §2 A3a and PV-16 §3
   and §4 differ.]
-- **Q-P26.** May A3a be built before P26, or does doc §2 keep it after? (R4)
+- **Q-P26.** DECIDED 2026-12-02: yes, the tray may be built before P26 (Claude's suggestion; the note gave none). Earlier text: May A3a be built before P26, or does doc §2 keep it after? (R4)
 - **Q-XR9-tray.** Does the shared telemetry gate cover the tray? (rank 1)
 - **Q-tray-toolkit.** PyQt6, pystray or ctypes for the tray (step 17).
 
