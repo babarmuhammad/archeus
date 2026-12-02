@@ -373,6 +373,17 @@ def test_the_decision_reply_says_what_the_decision_was(rig):
     assert rig.all(entities.Intent, id=out['intent_id'])[0].resolution == 'answered'
 
 
+def test_a_superseded_approval_is_not_reported_as_approved(rig):
+    mid = _mission(rig, 'Decide me')
+    aid = _approval(rig, mid)
+    new = _approval(rig, mid)
+    out = _decide(rig, lambda tx, **kw: {'changed': False, 'state': 'SUPERSEDED',
+                                         'replacement': new}, 'approve', aid)
+    reply = rig.reply(out)
+    assert 'Approved' not in reply.text
+    assert [c['ref']['id'] for c in reply.cards] == [new]
+
+
 def test_confirm_stop_needs_the_word_and_an_archeus_stop_card(rig):
     mid = _mission(rig, 'Stop me')
     conv_id = _post(rig, 'hello')['conversation_id']

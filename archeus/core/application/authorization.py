@@ -391,7 +391,7 @@ def live_or_supersede(tx, actor, h, policy_version, step_up):
 
 
 def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, task=None,
-            execution_id=None):
+            execution_id=None, approval_id=None):
     """The live approval of identity *h*, or a new PENDING one (§19: the
     same thing asked twice finds the same row). The action hash covers neither
     step-up nor the policy version (D7), so a live row asked under an older policy
@@ -401,7 +401,7 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
     if got is not None:
         return got.entity, False
     a = entities.Approval(
-        id=ids.new_id('approval'), kind=kind,
+        id=approval_id or ids.new_id('approval'), kind=kind,
         subject=Ref({'action': 'execution', 'start': 'mission'}.get(kind, kind),
                     {'plan': plan and plan.id, 'task': task.id if task else None,
                      'action': execution_id, 'start': mission.id}[kind]),
@@ -793,19 +793,27 @@ def _decided(tx, actor, decision, note, decision_id=None):
             'decision_note': note, 'decided_policy_decision_id': decision_id}
 
 
-def _superseded_if_stale(tx, actor, row, pv, step_up, ask=None):
+def _superseded_if_stale(tx, actor, row, pv, step_up, ask):
     if not _stale(row.entity, pv, step_up):
         return None
-    row, _ = lifecycle.fire(tx, entities.Approval, row.entity.id, 'plan_replaced', actor=actor,
+    row, e = lifecycle.fire(tx, entities.Approval, row.entity.id, 'plan_replaced', actor=actor,
                             reason='asked under another policy; asked again')
-    new = ask() if ask else None
+    tx.cause = caused_by(e)           # the re-ask is issued by the supersede (p21 D13 (b))
+    new = ask()
     return dict(_answer(tx, row, changed=False), replacement=new and new.id)
 
 
 def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note, given):
     a = row.entity
     if a.kind == 'route':
-        stale = _superseded_if_stale(tx, actor, row, policy_version(user_rules(tx.conn)), False)
+        def ask():
+            from .resources import request_route
+            route = rows.get(tx.conn, entities.RouteDecision,
+                             a.presented['against']['route_decision']).entity
+            return request_route(tx, actor=actor, mission=mission, plan=plan, task=task,
+                                 route=route)[0]
+        stale = _superseded_if_stale(tx, actor, row, policy_version(user_rules(tx.conn)), False,
+                                     ask)
         if stale is not None:
             return stale
         return _approve_route(tx, actor, missions, row, mission, task, proof, note, given)
@@ -837,14 +845,15 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
         return dict(_answer(tx, row, changed=False), denied={
             'policy_decision_id': d.id, 'reason': d.reason})
     def ask():
+        new_id = ids.new_id('approval')
         d = record(tx, actor=actor, stage=stage, mission=mission, plan=plan, task=task,
                    decision=_overall(items), outcome='asked', items=items, h=a.action_hash,
-                   ctx=ctx, approval_id=a.id, subject=subject,
-                   reason='asked again under the current policy (approval %s)' % a.id)
+                   ctx=ctx, approval_id=new_id, subject=Ref('approval', new_id),
+                   reason='asked again under the current policy (approval %s)' % new_id)
         new, _new = request(tx, actor=actor, kind=a.kind, mission=mission, plan=plan, task=task,
                             items=items, h=a.action_hash, decision_id=d.id,
                             why=[i['reason'] for i in items], ctx=ctx,
-                            execution_id=a.execution_id)
+                            execution_id=a.execution_id, approval_id=new_id)
         return new
     stale = _superseded_if_stale(tx, actor, row, ctx['policy_version'],
                                  any(i.get('step_up') for i in items), ask)
