@@ -196,10 +196,12 @@ Each has a recommendation. Nothing starts before the owner answers.
 
 ## 11. V1 defects and gaps found while reading (not fixed, per brief)
 
-- **D1** `archeus/core/application/executions.py:975-980`: a command that needs a command cap is halted with "command form needs review" unless `command_eligibility` or `approved` is set. Not a resource defect; recorded because the resource gate would add a second reason in the same branch.
-- **D2** `archeus/core/execution/manager.py:554-560`: `serve_hook` runs inside `self._do` (`manager.py:109-110`, a write transaction, PINNED), and any exception is caught per request and becomes "Archeus could not judge the request" (a halt, `:558-560`). A host sample taken inside `serve_hook` would therefore hold the write transaction for the sample's length, and a reader error would halt that request. This is the reason §4 B reads the host before `_do`.
-- **D3** `archeus/harnesses/claude_code/adapter.py:137`: the hook matcher is `'*'`, so the hook (and any future gate) runs for every tool, including reads. Not a defect by itself; it is the cost the gate must absorb (F1).
-- **D4** `archeus/harnesses/hook.py:38` `WAIT_S = float(os.environ.get('ARCHEUS_HOOK_WAIT', '60'))`: the hook's deadline is an environment variable read by the agent's process. A gate that relies on the deadline must note that the execution can set it. The adapter does not write it (INFERRED: not checked in `adapter.py` `_settings` beyond `:130-142`).
+Re-checked 2026-12-02 at `b60f2b8b` (triage `.collab/runs/triage-r56-v2claims.md`). All four are NOT REAL: checked, not defects.
+
+- **D1 checked, not a defect.** A command with no cap is halted with "command form needs review" unless `command_eligibility` or `approved` is set (`archeus/core/application/executions.py:1037-1041`). This is the designed fail-closed command cap, not a resource defect.
+- **D2 checked, not a defect.** `serve_hook` runs inside `self._do` (`archeus/core/execution/manager.py:707-711`), and the catch-all turns any exception into a halt, with the comment "never allow on a failure: fail closed" (`:714-716`). That is intended. The write-transaction point holds only for a host sample taken inside `serve_hook`, which PV-27 Option B does not do: it reads the host before `_do`, which remains the design choice.
+- **D3 checked, not a defect.** The hook matcher is `'*'` (`archeus/harnesses/claude_code/adapter.py:193-194`), so the gate sees every tool. That is the cost the gate absorbs (F1), not a defect.
+- **D4 checked, not a defect.** The hook's wait is clamped: `MAX_WAIT_S = 100.0` (`archeus/harnesses/hook.py:42`), `wait_s()` returns `min(v, MAX_WAIT_S)` (`:52`), and `WAIT_S` reads `ARCHEUS_HOOK_WAIT` (`:55`). The value stays below Claude Code's 120 s hook timeout (`archeus/harnesses/claude_code/adapter.py:48`). Expiry halts and denies (fail closed). Setting the variable can change only the wait length, never allow. Core does not set it (grep: only `hook.py:55`, a comment at `adapter.py:46`, and tests).
 
 ---
 

@@ -189,40 +189,42 @@ Duplicates (same decision asked in two notes, recommendations agree; keep one ow
 
 ## V1 defect claims recorded in the notes
 
-Triage file `.collab/runs/triage-r56-fyq475.md` is the only triage in the run set that names a V2 note. It covers PV-25 D1, D2, D3, D5 (D4 not built). The verdicts are copied from that file. Everything else is UNVERIFIED: the note records it, but no triage file checks it.
+Verdicts are at SHA `b60f2b8b` (pv20-int35). Two triage files set them: `.collab/runs/triage-r56-fyq475.md` (PV-25 D1, D2, D3, D5) and `.collab/runs/triage-r56-v2claims.md` (the other 18). A later pass re-read the cited code at `b60f2b8b` (`git show`) for PV-12 D1-D6, PV-25 D4, PV-26 D1-D7 and PV-27 D1-D4, and corrected one triage verdict: PV-26 D5 is NOT REAL, because unit tests do pin the `reviewer.check` refusal text. No tests were run. The file:line values in the table are the ones read at `b60f2b8b`; the note text was rewritten to match.
 
-Line numbers differ between the note and the triage for the same claim (for example PV-25 D2 cites `work.py:407-416` and `engine.py:250-255`; the triage cites `work.py:407-456` and `engine.py:265-266`). The notes were written at different base commits. Treat any file:line here as a pointer to re-check, not a fact.
+Verdict key: VERIFIED = claim true and the fix is clear. NOT REAL = checked, not a defect (reason in the note's §11). OWNER = claim true, the fix is a policy choice; the owner question is linked.
 
-| Note | ID | file:line (as recorded) | Claim | Verdict | Status |
+| Note | ID | file:line at `b60f2b8b` | Claim | Verdict | Owner question / evidence |
 |---|---|---|---|---|---|
-| PV-25 §11 | D1 | `archeus/core/application/verification.py:248-251`; `archeus/core/verification/evidence.py:84-91` | Store check skipped when a pass has no hash | DROPPED (not a defect) | VERIFIED (triage fyq475) |
-| PV-25 §11 | D2 | `archeus/core/application/work.py:407-416`, `:418-428`, `:437-456` | Caller verdicts accepted with no evidence and no revision check | OWNER (already tracked: owner answer 214, round 53; strict xfail `tests/v1/unit/test_r52_t2222_a.py:140-142`) | VERIFIED (triage fyq475) |
-| PV-25 §11 | D3 | `archeus/core/ports.py:114-118` | `AutoPassVerifier` returns PASSED for any subject | DROPPED (test-only; not reachable in production) | VERIFIED (triage fyq475) |
-| PV-25 §11 | D4 | `archeus/core/verification/reviewer.py:67-70` | Agent CLAIM text reaches the reviewer prompt, scrubbed only for home paths | not triaged (triage: "not built, per brief") | UNVERIFIED |
-| PV-25 §11 | D5 | `archeus/core/application/verification.py:559-600` | `record_review` takes no diff; accept never checked against a diff | OWNER (decide in PV-25 Q2) | VERIFIED (triage fyq475) |
-| PV-12 §11 | D1 | `archeus/harnesses/calls.py:47-56` | Every non-timeout failure maps to `failed`; a rate limit cannot be told apart | not triaged | UNVERIFIED |
-| PV-12 §11 | D2 | `archeus/core/calls.py:130-136` | Spec and prompt reused on R-invalid attempt; attempt 2 has no record of attempt 1's failure | not triaged | UNVERIFIED |
-| PV-12 §11 | D3 | `archeus/core/calls.py:140-145` | Transport error on attempt 1 ends the call | not triaged | UNVERIFIED |
-| PV-12 §11 | D4 | `claude_sessions/llmcall.py:134` | `communicate(timeout=...)` buffers the whole run; no progress signal | not triaged | UNVERIFIED |
-| PV-12 §11 | D5 | `claude_sessions/llmcall.py:110-113` | stderr merged into stdout; a warning line can break JSON parse | not triaged (note says INFERRED, not reproduced) | UNVERIFIED |
-| PV-12 §11 | D6 | `docs/architecture/decisions/ADR-0022.md`, `ADR-0006.md` | No written retry rule in either ADR | not triaged (doc gap) | UNVERIFIED |
-| PV-26 §11 | D1 | `archeus/core/verification/reviewer.py:35-39` | `check` refuses accept only when `requirements_missing` is non-empty; empty lists pass | not triaged | UNVERIFIED |
-| PV-26 §11 | D2 | `archeus/core/verification/reviewer.py:17-22` | `SCHEMA` has no per-item answer | not triaged | UNVERIFIED |
-| PV-26 §11 | D3 | `archeus/core/application/work.py:458-470` | `record_review` accepts `accept` with no lists, summary or check (same writer as PV-25 D2) | not triaged | UNVERIFIED |
-| PV-26 §11 | D4 | `archeus/core/application/verification.py:559-598` | Worker path has no rubric input | not triaged | UNVERIFIED |
-| PV-26 §11 | D5 | no `file:line` (grep result) | No test asserts the `reviewer.check` refusal text | not triaged | UNVERIFIED |
-| PV-26 §11 | D6 | `archeus/core/ports.py:121-125`, `:186-190` | `AutoAcceptReview` and `ScriptedReview` are test-only | not triaged (note says not reachable in production) | UNVERIFIED |
-| PV-26 §11 | D7 | `archeus/core/verification/worker.py:474-481` | Withheld diff still lets reviewer accept complete the mission | not triaged | UNVERIFIED |
-| PV-27 §11 | D1 | `archeus/core/application/executions.py:975-980` | Command with no cap halts with "command form needs review" (second reason in same branch) | not triaged (note: not a resource defect) | UNVERIFIED |
-| PV-27 §11 | D2 | `archeus/core/execution/manager.py:554-560` | `serve_hook` runs inside the write transaction; any exception becomes a halt | not triaged | UNVERIFIED |
-| PV-27 §11 | D3 | `archeus/harnesses/claude_code/adapter.py:137` | Hook matcher `'*'` runs for every tool | not triaged (note: cost, not defect) | UNVERIFIED |
-| PV-27 §11 | D4 | `archeus/harnesses/hook.py:38` | Hook deadline read from `ARCHEUS_HOOK_WAIT`, which the execution can set | not triaged | UNVERIFIED |
+| PV-25 §11 | D1 | `archeus/core/application/verification.py:248-251`; `archeus/core/verification/evidence.py:84-91` | Store check skipped when a pass has no hash | NOT REAL | Not a defect (triage fyq475; note says DROPPED) |
+| PV-25 §11 | D2 | `archeus/core/application/work.py:407-456` | Caller verdicts accepted with no evidence and no revision check | OWNER | Owner answer 214 (round 53); PV-25 Q6 (triage fyq475, not re-read here) |
+| PV-25 §11 | D3 | `archeus/core/ports.py:114-118` | `AutoPassVerifier` returns PASSED for any subject | NOT REAL | Test-only, not reachable in production (triage fyq475) |
+| PV-25 §11 | D4 | `archeus/core/verification/reviewer.py:105-107` | Agent CLAIM reaches the reviewer prompt, "scrubbed only for home paths" | NOT REAL | Re-read here: redacted, scrubbed, 500-char capped, JSON-quoted. PV-25 Q4 annotated |
+| PV-25 §11 | D5 | `archeus/core/application/verification.py:576-605` | `record_review` takes no diff; accept never checked against a diff | OWNER | PV-25 Q2 (triage fyq475) |
+| PV-12 §11 | D1 | `archeus/harnesses/calls.py:61-70` | Every non-timeout failure maps to `failed`; a rate limit cannot be told apart | NOT REAL | No code reads the class today. PV-12 Q2 annotated |
+| PV-12 §11 | D2 | `archeus/core/calls.py:135-145` | Spec and prompt reused on R-invalid attempt | OWNER | PV-12 Q6 |
+| PV-12 §11 | D3 | `archeus/core/calls.py:146-152` | Transport error on attempt 1 ends the call | OWNER | PV-12 Q2 |
+| PV-12 §11 | D4 | `claude_sessions/llmcall.py:138`; bound `archeus/core/calls.py:39` | `communicate(timeout=...)` buffers the run; no progress signal | NOT REAL | Buffered by design; 600 s bound. Progress belongs with PV-11 / PV-12 Q5 |
+| PV-12 §11 | D5 | `claude_sessions/llmcall.py:115`; fallback `archeus/harnesses/calls.py:131-136` | stderr merged; a warning line can break JSON parse | NOT REAL | Schema calls fall back to `parse_json`, which skips the warning line. Residual: no-schema calls only |
+| PV-12 §11 | D6 | `docs/architecture/decisions/ADR-0006.md`; `ADR-0022.md:19` | No written retry rule in ADR-0006 | VERIFIED | Doc-only fix: write the R-invalid retry rule into ADR-0006 |
+| PV-26 §11 | D1 | `archeus/core/verification/reviewer.py:66-70` | `check` refuses accept only when `requirements_missing` is non-empty | VERIFIED | Claim true; the fix is an owner call (PV-26 Q2). Unit tests pin the current behaviour (`tests/v1/unit/test_gaps_core_verification_reviewer.py:224-226`) |
+| PV-26 §11 | D2 | `archeus/core/verification/reviewer.py:20-25` | `SCHEMA` has no per-item answer | OWNER | PV-26 Q1, Q4, Q5 (Option B) |
+| PV-26 §11 | D3 | `archeus/core/application/work.py:466-485` | `record_review` accepts `accept` with no lists, summary or check | OWNER | Owner answer 214 (round 53); PV-25 Q6 (same writer as PV-25 D2) |
+| PV-26 §11 | D4 | `archeus/core/application/verification.py:576-605` | Worker path's `record_review` has no rubric input | OWNER | PV-26 Q4 |
+| PV-26 §11 | D5 | tests `tests/v1/unit/test_gaps_core_verification_reviewer.py:210-214`, `test_r52_core_planning_1.py:151-152`, `test_gaps27_verification_harnesses_b.py:55-57` | No test asserts the `reviewer.check` refusal text | NOT REAL | Refusal text is pinned by three unit tests. The triage verdict (REAL) was wrong: its grep missed them |
+| PV-26 §11 | D6 | `archeus/core/ports.py:121-125`, `:186-190` | `AutoAcceptReview` and `ScriptedReview` are test-only | NOT REAL | No production effect: `Ports.reviewer` defaults to None (`runtime.py:115`) |
+| PV-26 §11 | D7 | `archeus/core/verification/worker.py:589-623` | Withheld diff; the reviewer's accept still completes the mission | OWNER | PV-25 Q3 |
+| PV-27 §11 | D1 | `archeus/core/application/executions.py:1037-1041` | Command with no cap halts "command form needs review" | NOT REAL | Designed fail-closed command cap, not a resource defect |
+| PV-27 §11 | D2 | `archeus/core/execution/manager.py:707-716` | `serve_hook` inside `_do`; any exception becomes a halt | NOT REAL | Fail closed is intended (`:714-716`). The pre-`_do` host read in §4 B stays a design choice |
+| PV-27 §11 | D3 | `archeus/harnesses/claude_code/adapter.py:193-194` | Hook matcher `'*'` runs for every tool | NOT REAL | Cost, not a defect |
+| PV-27 §11 | D4 | `archeus/harnesses/hook.py:42-55` | Hook deadline read from `ARCHEUS_HOOK_WAIT` | NOT REAL | Clamped to 100 s (below the 120 s hook timeout); the variable can change the wait, never allow |
 
-Defect claims: 22 recorded (PV-12 6, PV-25 5, PV-26 7, PV-27 4). Triage verdicts: 4 (PV-25 D1, D2, D3, D5). Verified by triage: 4. Unverified: 18.
+Counts (22 defect claims): VERIFIED 2 (PV-12 D6, PV-26 D1). OWNER 8 (PV-12 D2, D3; PV-25 D2, D5; PV-26 D2, D3, D4, D7). NOT REAL 12 (PV-12 D1, D4, D5; PV-25 D1, D3, D4; PV-26 D5, D6; PV-27 D1-D4).
+
+Owner questions that rest on a claim now found NOT REAL, with the change made in the note: PV-12 Q2 (D1), PV-25 Q4 (D4). Their recommendations are unchanged. PV-27 Q1 cites the same reason as D2 in §4, but its recommendation rests on `hook.py` and is unchanged.
 
 ## Not checked
 
-- No code was run. Every `file:line` above is copied from the note; the only check is the triage file for PV-25.
-- Notes were read as written. Cross-note conflicts come from the notes' own citations; no note's claim was re-derived from source.
-- Threat model draft (`2026-12-v2-speech-threat-model-draft.md`) and `.collab` triage files were read only where a note cites them (threat model D5, D6, D8; triage fyq475).
+- No tests were run. The code was read with `git show b60f2b8b:<path>` and `git grep` at that SHA; PV-25 D2 and D5 are taken from triage fyq475 and were not re-read in this pass.
+- Cross-note conflicts come from the notes' own citations; they were not re-derived.
+- Threat model draft (`2026-12-v2-speech-threat-model-draft.md`) and `.collab` triage files were read only where a note cites them (threat model D5, D6, D8; triage fyq475, triage r56-v2claims).
 - No web access. No personal data: repo paths only.

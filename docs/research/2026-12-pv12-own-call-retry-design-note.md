@@ -142,7 +142,7 @@ Option A now. Option C with PV-11, when the owner decides own-call streaming. Op
 Each has a recommendation. Nothing starts before the owner answers.
 
 1. **Build PV-12 now, or keep it parked until own calls stream?** Recommendation: keep it parked (Option A). Reason: §2.3, no own call streams, so R-stream has no input; R-transport has no sample (§4).
-2. **Which errors may be retried?** Recommendation: none until a measured 429 envelope exists; then only a `rate_limited` class, once, never a `failed` without a class. Reason: §2.2, F1, F4.
+2. **Which errors may be retried?** Recommendation: none until a measured 429 envelope exists; then only a `rate_limited` class, once, never a `failed` without a class. Reason: §2.2, F1, F4. Note: PV-12 D1 is checked and is not a live defect (`archeus/harnesses/calls.py:61-70`); the question is a design choice for the day a rate-limit retry is added, and its recommendation is unchanged.
 3. **Where a retry lives.** Recommendation: one loop in Core (`archeus/core/calls.py`), adapters only classify. Reason: `archeus/core/calls.py:1-23` says "Nothing here knows a harness by name"; F6.
 4. **Timeouts.** Recommendation: terminal, never retried. Reason: §2.5, F2.
 5. **Own-call streaming.** Recommendation: a separate decision, taken with PV-11 and XR-8. Reason: PV-4 §12 item 3 (`2026-12-pv4-spoken-output-design-note.md`); PV-11 is blocked on it, not PV-12 alone.
@@ -163,12 +163,14 @@ Each has a recommendation. Nothing starts before the owner answers.
 
 ## 11. V1 defects and gaps found while reading (not fixed, per brief)
 
-- **D1** `archeus/harnesses/calls.py:47-56`: `_failed` maps every non-timeout, non-unavailable, non-model failure to `failed`. A rate limit cannot be told apart from any other failure. Gap for F-45, not a bug today.
-- **D2** `archeus/core/calls.py:130-136`: the spec, including the prompt, is built once and reused on the R-invalid attempt. Attempt 2 has no record of why attempt 1 failed (INFERRED that this lowers the chance of a valid second reply; the prompt is unchanged, PINNED).
-- **D3** `archeus/core/calls.py:140-145`: a transport error on attempt 1 ends the call; the loop only continues on invalid output. Consistent with the code today, but it means any provider blip fails a mission task at once.
-- **D4** `claude_sessions/llmcall.py:134`: `communicate(timeout=...)` buffers the whole run; there is no progress signal for a call that runs for minutes. The 600 s default (`archeus/core/calls.py:37`) is the only bound.
-- **D5** `claude_sessions/llmcall.py:110-113`: stderr is merged into stdout (`stderr=subprocess.STDOUT`), so a JSON parse of an own-call reply can fail on a warning line (INFERRED: `archeus/harnesses/calls.py:118-120` falls to `envelope = None` on `ValueError`, and the reply then fails validation and is retried as R-invalid; not reproduced).
-- **D6** `docs/architecture/decisions/ADR-0022.md` and `ADR-0006.md`: no written retry rule (§10 Conflict 2).
+Re-checked 2026-12-02 at `b60f2b8b` (triage `.collab/runs/triage-r56-v2claims.md`). VERIFIED = claim true, clear fix. NOT REAL = checked, not a defect. OWNER = claim true, the fix is a policy choice (owner question linked).
+
+- **D1 checked, not a defect.** `_failed` maps every non-timeout failure to `failed` (`archeus/harnesses/calls.py:61-70`), but no code reads the class today: the only retry is R-invalid, which retries invalid output only (`archeus/core/calls.py:139-152`). Revisit when a rate-limit retry is chosen (PV-12 Q2).
+- **D2 OWNER: claim true, owner decision (PV-12 Q6).** The spec and prompt are built once (`archeus/core/calls.py:135-137`) and reused on attempt 2 (`:139-145`), which carries no record of attempt 1's failure.
+- **D3 OWNER: claim true, owner decision (PV-12 Q2).** A transport error on attempt 1 ends the call (`archeus/core/calls.py:146-152`); the loop continues only on invalid output, as the ATTEMPTS comment (`:40-41`) says. Adding transport retry is a policy change.
+- **D4 checked, not a defect.** The run is buffered by design for a one-shot call (`claude_sessions/llmcall.py:138`). The bound is 600 s (`archeus/core/calls.py:39`, enforced at `claude_sessions/llmcall.py:153-159`). A progress signal belongs with own-call streaming (PV-12 Q5, PV-11), not here.
+- **D5 checked, not a defect.** stderr is merged into stdout (`claude_sessions/llmcall.py:115`), but a schema call whose reply is not plain JSON falls back to `llmcall.parse_json` (`archeus/harnesses/calls.py:131-136`), which slices out the outermost `{...}` and skips a leading warning line. Residual gap: no-schema calls lose usage on that path; not reproduced.
+- **D6 VERIFIED.** `docs/architecture/decisions/ADR-0006.md` holds no retry rule (no "retry" text). `ADR-0022.md:19` cites "ADR-0006's retry-once-then-ask", and the code comment at `archeus/core/calls.py:40-41` cites the same rule. Doc-only fix: write the R-invalid retry rule into ADR-0006.
 
 ---
 
