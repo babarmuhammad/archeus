@@ -239,6 +239,25 @@ def env_of(env=None, *, path=(TOOLS,), writable=(RUN,), readonly=(TOOLS,)):
                          readonly=readonly, path=path)
 
 
+def test_mxc_env_on_any_os_keeps_the_derived_values_and_refuses_host_folder_and_path(tmp_path):
+    run, tools, system = str(tmp_path / 'run'), str(tmp_path / 'tools'), str(tmp_path / 'system')
+    host = str(tmp_path / 'host')
+    env = {'TEMP': os.path.join(run, 'tmp'), 'HOME': os.path.join(run, 'home'),
+           'LOCALAPPDATA': os.path.join(run, 'home', 'AppData'), 'SystemRoot': system,
+           'PATH': os.path.join(host, 'bin')}
+
+    def out(**over):
+        return local.mxc_env(dict(env, **over), writable=[run], readonly=[tools], path=[tools])
+
+    got = out()
+    assert got['PATH'] == tools and got['SystemRoot'] == system
+    assert host not in got['PATH'] and set(got) == set(env)
+    with pytest.raises(staging.StageError, match='LOCALAPPDATA'):
+        out(LOCALAPPDATA=os.path.join(host, 'AppData'))
+    with pytest.raises(staging.StageError, match='PATH'):
+        local.mxc_env(env, writable=[run], readonly=[tools], path=[host])
+
+
 @pytest.mark.skipif(os.name != 'nt', reason='drive paths')
 class TestMxcEnv:
     def test_it_keeps_the_derived_values_and_replaces_path(self):

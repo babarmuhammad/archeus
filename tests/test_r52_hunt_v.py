@@ -70,7 +70,6 @@ def test_r52_hunt_v_c_a_self_cache_stamped_in_the_future_is_refetched(monkeypatc
     assert calls, 'a fetched stamp in the future must not count as fresh'
 
 
-@pytest.mark.skipif(sys.platform != 'win32', reason='directory junctions are a Windows form')
 def test_r52_hunt_v_d_dry_run_does_not_count_files_behind_a_junction(monkeypatch, tmp_path):
     Sandbox(monkeypatch, tmp_path)
     cfg = tmp_path / 'acct'
@@ -83,10 +82,16 @@ def test_r52_hunt_v_d_dry_run_does_not_count_files_behind_a_junction(monkeypatch
     long_ago = time.time() - 100 * 86400
     os.utime(old_file, (long_ago, long_ago))
     link = history / 'link'
-    subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(outside)], check=True,
-                   capture_output=True)
+    if sys.platform == 'win32':
+        subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(outside)], check=True,
+                       capture_output=True)
+    else:
+        os.symlink(outside, link, target_is_directory=True)
     try:
         res = diskgc.run(days=1, apply=False, cfgdir=str(cfg))
     finally:
-        os.rmdir(link)
+        if sys.platform == 'win32':
+            os.rmdir(link)
+        else:
+            os.unlink(link)
     assert res['bytes'] == 0

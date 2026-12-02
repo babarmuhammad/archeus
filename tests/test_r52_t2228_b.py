@@ -74,8 +74,9 @@ def test_a_codex_home_with_uri_metacharacters_is_still_read(tmp_path):
     assert [r['id'] for r in codex._rows(home)] == ['s1']
 
 
-def test_load_name_refuses_a_session_id_that_is_not_plain(tmp_path):
+@pytest.mark.parametrize('sid', ['..' + '\\' + 'secret', '../secret'])
+def test_load_name_refuses_a_session_id_that_is_not_plain(tmp_path, sid):
     proj = tmp_path / 'proj'
     proj.mkdir()
     (tmp_path / 'secret.name').write_text('LEAKED', encoding='utf-8')
-    assert sessions.load_name(str(proj), '..' + '\\' + 'secret') == ''
+    assert sessions.load_name(str(proj), sid) == ''
