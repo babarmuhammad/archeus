@@ -120,6 +120,20 @@ Reply "accept all" to take every recommendation below, or name the ids you chang
 
 ---
 
+## Raised since this sheet was written
+
+Open items recorded after this sheet was written. Labels and full text are in `2026-12-v2-owner-decisions-index.md`, section "Questions raised outside the numbered set". The ten above are unchanged and in the same order. Nothing here is decided. "Touches" is a reading of the notes, not a checked dependency.
+
+- **OPEN-TEL-STEP18** (critical path step 18, telemetry prerequisite): touches item 5 (XR-9 gate). Same question as Q-XR9-tray.
+- **OPEN-PV5-ESTOP** (PV-5 §12, tray e-stop vs observe-only credential): touches item 4 (tray credential entry, observe-only scope).
+- **OPEN-PV5-ESTOPNOTE** (PV-5 §6, e-stop toast from events): touches item 4 (a tray event read needs a credential; its scope was not checked) and item 1 (A3a go-ahead).
+- **OPEN-PV4-CRED** (PV-4 §3, TTS sidecar credential boundary): touches item 6 (XR-4 placement, the sidecar Option A at issue) and item 8 (the paired device token the sidecar holds, per PV-2 §3.1 as the note quotes it).
+- **OPEN-PV5-RESUME** (PV-5 §10, silent items after resume): none of the ten directly. It sits in the tray build (steps 19 to 21), which item 1 gates.
+- **OPEN-PV5-SINCE** (PV-5 §7, same-timestamp identity): none of the ten.
+- **OPEN-PV4-WORD** (PV-4 §5, oversized word): none of the ten.
+
+---
+
 ## Not verified
 
 - Index counts (129 questions) and the index ranking were taken as written; not re-counted.
@@ -129,6 +143,8 @@ Reply "accept all" to take every recommendation below, or name the ids you chang
 - Whether the tray needs a new pairing flow (step 13) is unchecked (PV-5 §2.4).
 - PyQt6 and pystray licences were not read (no web access). Relevant to PV-16 Q3, which is left out.
 - Code line citations in the notes were not re-checked against the code.
+- The "touches" readings in "Raised since this sheet was written" are read from the notes' text, not from code or the critical path's step table. The Codex options quoted there are the notes' own quotes and were not checked.
+- The sheet's base line (`v2note-z` at `b4d9572c`) was not changed. The worktree this update was made in is at `58abff67`.
 - Probe and owner-at-machine lines come from the quoted lines (PV-16 §10 items 2 and 4, PV-14 §9 Q1 and Q4, PV-5 §14 Q11, runbook §5, critical path step 14 and R4, PV-2 §13 and PV-3 §7 as quoted in the sheet). Quotes for PV-16, PV-14, PV-5, the runbook and critical path steps 14 and R4 were checked against their source lines. Quotes for PV-2 §13, PV-3 §7 and PV-4 §14 are as the sheet gives them and were not re-read. Where a line says "none stated", the rest of that note section was not read.
 
 ## Denied tool calls
