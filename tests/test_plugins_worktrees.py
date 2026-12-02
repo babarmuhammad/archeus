@@ -381,7 +381,7 @@ def test_a_merge_is_gated_by_the_shared_confirm():
     decides on its own that a merge is a good idea."""
     import inspect
     from claude_sessions import gui_api
-    src = inspect.getsource(gui_api.api_worktree_merge)
+    src = inspect.getsource(gui_api.api_job_start)
     assert 'diffview.confirm' in src
     assert src.index('diffview.confirm') < src.index('merge_into_main')
 

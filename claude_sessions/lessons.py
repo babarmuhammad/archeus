@@ -14,6 +14,8 @@ import time
 import json
 import math
 
+from archeus.core.redact import redact
+
 from . import memory
 from . import config as _c
 from . import store
@@ -83,7 +85,7 @@ def _transcript_tail(proj_folder, sid):
     tail = msgs[-TAIL_MSGS:]
     parts, total = [], 0
     for m in reversed(tail):                  # newest first until char cap
-        piece = f"{m['role'].upper()}: {m['text'][:2000]}"
+        piece = f"{m['role'].upper()}: {redact(m['text'])[:2000]}"
         if total + len(piece) > TAIL_CHARS:
             break
         parts.append(piece)
@@ -259,32 +261,34 @@ def start_background_scan(project_path, proj_folder, sids):
 
 def scan_sessions(project_path, proj_folder, sids=None):
     """Extract + merge lessons for the given (or all pending) sids. Saves the
-    graph. Returns (n_added, n_scanned)."""
-    mem = memory.load_memory(project_path, proj_folder)
-    if not isinstance(mem.get('session_counter'), int):
-        mem['session_counter'] = 0
-    if not isinstance(mem.get('lessons_scanned'), dict):
-        mem['lessons_scanned'] = {}
-    todo = sids if sids is not None else pending_sids(proj_folder, mem)
-    added = 0
-    for i, sid in enumerate(todo):
-        lessons = extract_lessons(project_path, proj_folder, sid)
-        memory.charge(mem, memory.last_call_cost())   # a lesson scan is a paid Claude call too
-        mem['session_counter'] = mem.get('session_counter', 0) + 1
-        added += merge_lessons(mem, lessons, sid)
-        mem.setdefault('lessons_scanned', {})[sid] = memory._iso()
-        # persist after EVERY transcript (each cost a Claude call) — an
-        # interrupted scan keeps its completed work and never re-scans it
-        memory.save_memory(project_path, proj_folder, mem)
-        memory._report_progress(f"lessons {i + 1}/{len(todo)}", project_path)
-    if todo:
-        apply_decay(mem)
-        memory.save_memory(project_path, proj_folder, mem)
-        try:
-            from . import conventions
-            conventions.sync_to_global()             # promote cross-project conventions
-        except Exception:
-            pass
+    graph. Returns (n_added, n_scanned). Raises MemoryBusy while another scan
+    holds the project's lock."""
+    with memory.scan_guard(project_path):
+        mem = memory.load_memory(project_path, proj_folder)
+        if not isinstance(mem.get('session_counter'), int):
+            mem['session_counter'] = 0
+        if not isinstance(mem.get('lessons_scanned'), dict):
+            mem['lessons_scanned'] = {}
+        todo = sids if sids is not None else pending_sids(proj_folder, mem)
+        added = 0
+        for i, sid in enumerate(todo):
+            lessons = extract_lessons(project_path, proj_folder, sid)
+            memory.charge(mem, memory.last_call_cost())   # a lesson scan is a paid Claude call too
+            mem['session_counter'] = mem.get('session_counter', 0) + 1
+            added += merge_lessons(mem, lessons, sid)
+            mem.setdefault('lessons_scanned', {})[sid] = memory._iso()
+            # persist after EVERY transcript (each cost a Claude call) — an
+            # interrupted scan keeps its completed work and never re-scans it
+            memory.save_memory(project_path, proj_folder, mem)
+            memory._report_progress(f"lessons {i + 1}/{len(todo)}", project_path)
+        if todo:
+            apply_decay(mem)
+            memory.save_memory(project_path, proj_folder, mem)
+            try:
+                from . import conventions
+                conventions.sync_to_global()             # promote cross-project conventions
+            except Exception:
+                pass
     return added, len(todo)
 
 

@@ -417,37 +417,47 @@ def merge(monkeypatch):
                                                          'Merge made\n')[1])
     monkeypatch.setattr(diffview, 'confirm',
                         lambda *a, **k: (seen['confirm'].append(a), seen.get('answer', True))[1])
+    # the merge is a job now: run the queued body at once and keep its result
+    monkeypatch.setattr(gui_api, 'start_job',
+                        lambda label, fn, inputs=None: (seen.setdefault('results', []).append(fn()),
+                                                        'jid')[1])
     return seen
 
 
+def _merged(merge, body):
+    r = gui_api.api_worktree_merge({}, body)
+    assert r == {'ok': True, 'job': 'jid'}
+    return merge['results'][-1]
+
+
 def test_worktree_merge_missing_path_or_branch_is_a_plain_refusal(merge):
-    assert gui_api.api_worktree_merge({}, {'path': '/x'}) == {
-        'ok': False, 'message': 'path and branch required'}
-    assert gui_api.api_worktree_merge({}, {'branch': 'feat'}) == {
-        'ok': False, 'message': 'path and branch required'}
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_worktree_merge({}, {'path': '/x'})
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_worktree_merge({}, {'branch': 'feat'})
     assert merge['git'] == []
 
 
 def test_worktree_merge_cancelled_at_the_gate_never_merges(merge, tmp_path):
     merge['answer'] = False
-    r = gui_api.api_worktree_merge({}, {'path': str(tmp_path), 'branch': 'feat'})
+    r = _merged(merge, {'path': str(tmp_path), 'branch': 'feat'})
     assert r == {'ok': False, 'message': 'Cancelled'}
     assert merge['git'] == []
 
 
 def test_worktree_merge_option_shaped_branch_is_refused_before_git(merge, tmp_path):
-    r = gui_api.api_worktree_merge({}, {'path': str(tmp_path), 'branch': '--force'})
+    r = _merged(merge, {'path': str(tmp_path), 'branch': '--force'})
     assert r == {'ok': False, 'message': 'not a branch name'}
     assert merge['git'] == []
 
 
 def test_worktree_merge_approved_branch_merges_with_no_ff_after_the_gate(merge, tmp_path):
-    r = gui_api.api_worktree_merge({}, {'path': str(tmp_path), 'branch': 'feat'})
+    r = _merged(merge, {'path': str(tmp_path), 'branch': 'feat'})
     assert r == {'ok': True, 'message': 'Merge made'}
     assert merge['confirm'] and merge['confirm'][0][2] == 'Merge feat'
     assert merge['git'] == [(['merge', '--no-ff', '--no-edit', '--', 'feat'], str(tmp_path))]
 
 
 def test_worktree_merge_non_string_branch_is_an_error_result_not_an_exception(merge, tmp_path):
-    r = gui_api.api_worktree_merge({}, {'path': str(tmp_path), 'branch': 5})
+    r = _merged(merge, {'path': str(tmp_path), 'branch': 5})
     assert r['ok'] is False and merge['git'] == []

@@ -51,6 +51,9 @@ _STOP = {
     'make', 'need', 'want', 'like', 'also', 'more', 'than', 'then', 'them',
 }
 _WORD = re.compile(r'[a-z][a-z0-9+#._-]{2,}')
+#: an agent name is written into the prompt context, so keep it to plain text
+_NAME_UNSAFE = re.compile(r'[^\w .-]')
+_NAME_MAX = 60
 
 #: below this many shared words a "match" is a coincidence
 _MIN_HITS = 2
@@ -90,7 +93,8 @@ def suggest(prompt, agents):
         keys = {str(k).lower() for k in kw}
         hit = want & keys
         if len(hit) >= _MIN_HITS:
-            scored.append((' '.join(str(a.get('name', '')).split()), len(hit), sorted(hit)[:4]))
+            name = ' '.join(_NAME_UNSAFE.sub(' ', str(a.get('name', ''))).split())[:_NAME_MAX]
+            scored.append((name, len(hit), sorted(hit)[:4]))
     scored.sort(key=lambda t: -t[1])
     return scored[:_MAX_SUGGEST]
 

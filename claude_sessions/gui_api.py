@@ -179,12 +179,20 @@ def new_job(label, jid=None, inputs=None, **over):
     return job
 
 
+#: jobs one GUI process runs at once; past it a request gets a Conflict, not
+#: another thread (each job may also start headless `claude -p` children)
+_MAX_RUNNING_JOBS = 12
+
+
 def start_job(label, fn, inputs=None):
     """Run fn() on a daemon thread under the UI bridge. Returns job id.
     inputs: queued answers for any text_input the flow asks for."""
     job = new_job(label, inputs=inputs)
     jid = job['id']
     with _JOBS_LOCK:
+        running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
+        if running >= _MAX_RUNNING_JOBS:
+            raise Conflict({'ok': False, 'busy': True, 'error': 'too many jobs running'})
         _JOBS[jid] = job
         _reap_locked()
 
@@ -329,7 +337,12 @@ def _install_bridge():
     def dv_confirm(old, new, title):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_confirm_dv(old, new, title)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_confirm_dv(old, new, title)   # the TUI's own prompt
+            # a request or helper thread has nobody to answer the gate (the
+            # terminal wait waits for a keypress that never comes): refuse it
+            _c.log.warning('gui: approval %r asked off a job thread; refused', title)
+            return False
         return _gate(job, title, old, new, diffview.unified(old, new))
     diffview.confirm = dv_confirm
 
@@ -1463,6 +1476,19 @@ def _dash_fresh():
     return _dash_cache is not None and time.monotonic() - _dash_cached_at < _DASH_TTL
 
 
+def _failover_running():
+    """(running, port) of the failover proxy for the active provider."""
+    from . import failover as fov
+    from .config import active_provider
+    try:
+        lock = fov._daemon(active_provider()).read_lock()
+        if lock and fov._pid_alive(lock.get('pid')):
+            return True, lock.get('port')
+    except Exception as e:
+        _c.log.warning('gui: failover status unavailable: %s', e)
+    return False, None
+
+
 def api_dashboard(q, body):
     """Home-screen aggregate: today/week usage, live jobs, MCP status,
     cross-account recent sessions, failover proxy state. Cached _DASH_TTL
@@ -1491,7 +1517,6 @@ def _compute_dashboard():
     from .stats import assemble_breakdown
     from .sessions import load_name, format_age
     from . import mcp as mcp_mod
-    from . import failover as fov
 
     bd = assemble_breakdown(_entries(), days=_DASH_DAYS)
     week = bd['days'][-7:]                         # exactly 7, oldest→newest
@@ -1542,13 +1567,7 @@ def _compute_dashboard():
                        'age': format_age(r['mtime']).strip() if r['mtime'] else '',
                        'provider': bool(r['provider'])})
 
-    f_running, f_port = False, None
-    try:
-        lock = fov._read_lock()
-        if lock and fov._pid_alive(lock.get('pid')):
-            f_running, f_port = True, lock.get('port')
-    except Exception:
-        pass
+    f_running, f_port = _failover_running()
 
     _dash_cache = {'today': {'tokens': tk, 'cost': tc, 'sessions': ts,
                              # {account: tokens} for TODAY — the one aggregate
@@ -2872,7 +2891,7 @@ def api_memory_auto_set(q, body):
         try:
             s['auto_memory_interval'] = max(60, int(body['interval']))
         except (TypeError, ValueError):
-            pass
+            raise BadRequest('interval must be a whole number of seconds')
     if not save_settings(s):
         return {'ok': False, 'error': 'settings.json is unreadable; not saved'}
     return {'ok': True}
@@ -3055,7 +3074,7 @@ def api_history_restore(q, body):
     from . import diffview
     if body.get('key') not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    ok, msg = diffview.restore(body['path'],
+    ok, msg = diffview.restore(_known_project(body.get('path')),
                                _folder(body.get('cfgdir'), body['enc']),
                                body['key'], body['ts'])
     return {'ok': ok, 'message': msg} if ok else {'ok': False, 'error': msg}
@@ -3135,7 +3154,7 @@ def api_claude_md_get(q, body):
     token audit; reuse that splitter rather than parsing sentinels again."""
     from . import ctxaudit
     from .memory import tokens_estimate
-    p = os.path.join(q['path'], 'CLAUDE.md')
+    p = os.path.join(_known_project(q.get('path')), 'CLAUDE.md')
     try:
         text = open(p, encoding='utf-8', errors='ignore').read()
     except Exception:
@@ -3428,9 +3447,7 @@ def api_system_prompt_set(q, body):
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, 'system-prompt.txt')
-    with open(p, 'w', encoding='utf-8') as f:
-        f.write(text)
-    return {'ok': True}
+    return {'ok': _c.write_atomic(p, text)}
 
 
 def api_extra_paths_get(q, body):
@@ -4184,6 +4201,22 @@ def api_job_start(q, body):
             return {'message': msg}
         jid = start_job('Updating every marketplace' if not mkt
                         else f'Updating {mkt}', _mr)
+    elif kind == 'worktree_merge':
+        # the approval gate needs a job thread to be answered, so the merge runs
+        # as a job the client polls; `path` was already checked by _known_repo
+        from . import worktrees, diffview
+        branch = body.get('branch', '')
+        if not branch or not path:
+            raise BadRequest('path and branch required')
+        def _merge():
+            preview = worktrees.diff(path) or f'(no uncommitted diff in {path})'
+            head = (f'Merge {branch} into the checked-out branch of '
+                    f'{os.path.basename(path)}?\n\n')
+            if not diffview.confirm('', head + preview[:20000], f'Merge {branch}'):
+                return {'ok': False, 'message': 'Cancelled'}
+            ok, msg = worktrees.merge_into_main(path, branch)
+            return {'ok': ok, 'message': msg}
+        jid = start_job(f'Merging {branch}', _merge)
     elif kind == 'skill_git_install':
         from . import skills
         from .config import load_settings
@@ -4640,25 +4673,9 @@ def api_worktrees(q, body):
 def api_worktree_merge(q, body):
     """Merge a worktree branch, behind the standard approval gate.
 
-    The diff is shown through diffview.confirm — the same path every other
-    destructive write in archeus takes — so a merge is never something this
-    endpoint decides on its own.
-    """
-    from . import worktrees, diffview
-    path = (body or {}).get('path', '')
-    branch = (body or {}).get('branch', '')
-    if not path or not branch:
-        return {'ok': False, 'message': 'path and branch required'}
-    path = known_repo_dir(path)
-    if not path:
-        return {'ok': False, 'message': 'not a known project, repo or worktree'}
-    preview = worktrees.diff(path) or f'(no uncommitted diff in {path})'
-    head = (f'Merge {branch} into the checked-out branch of '
-            f'{os.path.basename(path)}?\n\n')
-    if not diffview.confirm('', head + preview[:20000], f'Merge {branch}'):
-        return {'ok': False, 'message': 'Cancelled'}
-    ok, msg = worktrees.merge_into_main(path, branch)
-    return {'ok': ok, 'message': msg}
+    Queued as the `worktree_merge` job: the gate is shown through diffview.confirm,
+    which only a job thread can answer. The client polls the job for the result."""
+    return api_job_start(q, dict(body or {}, kind='worktree_merge'))
 
 
 def api_worktree_diff(q, body):
@@ -5022,10 +5039,12 @@ def api_harness_update(q, body):
     exe = _h.exe(hid)
     if not exe:
         return {'ok': False, 'error': '%s is not installed.' % _h.descriptor(hid)['label']}
-    ok = proc.spawn_terminal([exe, 'update'], env=_c.account_env(_h.home_dir(hid)),
-                             title='%s update' % _h.descriptor(hid)['label'],
-                             keep_open=True)
-    return {'ok': bool(ok)}
+    popen, err = proc.spawn_terminal([exe, 'update'], env=_c.account_env(_h.home_dir(hid)),
+                                     title='%s update' % _h.descriptor(hid)['label'],
+                                     keep_open=True)
+    if not popen:
+        return {'ok': False, 'error': err or 'could not open a terminal'}
+    return {'ok': True}
 
 
 def api_rotate_state(q, body):
