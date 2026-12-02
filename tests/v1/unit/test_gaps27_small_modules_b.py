@@ -8,9 +8,8 @@ asserted line fails in source) or `pass` (correct edge, pinned).
 - archeus/core/knowledge/ingest.py:35 — fixed (T-2150): the heading loses control
   characters through the shared render._CONTROL pattern (house rule: control
   characters must not reach stored rows).
-- claude_sessions/statusline.py:642-643 — xfail: defect open, kept (T-2150). A UTF-8
-  BOM on stdin makes json.loads fail, so a valid payload is replaced by {} and dropped.
-  tests/test_gaps22_statusline_a.py pins the opposite, so the owner decides.
+- claude_sessions/statusline.py:642-643 — fixed (fdc2b39c): stdin is read as bytes and decoded
+  utf-8-sig, so a BOM-prefixed payload is read. This probe is now a plain test.
   Reached from the entry point claude_sessions/statusline_cli.py:33.
 - archeus/infra/eventlog/retention.py:28,32-35 — pass. A NaN keep_days is refused with
   ValueError before any DELETE; the log is untouched.
@@ -122,10 +121,6 @@ def test_control_characters_are_not_kept_in_the_meeting_name(store, tmp_path):
 
 # ── statusline stdin: a BOM-prefixed payload is read, not dropped ──
 
-@pytest.mark.xfail(strict=True, reason='claude_sessions/statusline.py:643 — a UTF-8 BOM on '
-                   'stdin makes json.loads fail, so the payload becomes {} and the valid '
-                   'model field is lost. Kept: tests/test_gaps22_statusline_a.py:84 pins the '
-                   'opposite (BOM payload degrades to a blank row); owner decides')
 def test_a_bom_prefixed_payload_is_read_not_discarded(monkeypatch):
     seen = []
     monkeypatch.setattr(sl, 'render', lambda data: seen.append(data) or '')
