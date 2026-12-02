@@ -101,7 +101,7 @@ def api(**over):
                                          usage_measures=lambda *a: ()),
             'step_up': SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: False, reset=lambda d: None),
             'sse': SimpleNamespace(close_device=lambda d: None),
-            'launch': SimpleNamespace(mint=lambda *a, **k: 'CODE', redeem=lambda c: None),
+            'launch': SimpleNamespace(mint=lambda *a, **k: 'CODE', take=lambda c: None),
             'pairing': SimpleNamespace(mint=lambda g: 'PCODE', redeem=lambda c: None),
             'sessions': SimpleNamespace(launch=None, register=None, resume=None, handoff=None),
             'executions': SimpleNamespace(rearm='executions.rearm',
@@ -236,8 +236,8 @@ def test_a_launch_redeem_names_an_unnamed_client_after_its_platform(body):
     Without the `.strip()` a name of blanks is stored as the device's name;
     without the `or` chain the device is registered nameless."""
     req = Req(body=dict({'code': 'CODE'}, **body),
-              api=api(launch=SimpleNamespace(redeem=lambda c: ('prn_m', 'dvc_m',
-                                                               ('observe',), None))))
+              api=api(launch=SimpleNamespace(take=lambda c: (None, ('prn_m', 'dvc_m',
+                                                                    ('observe',), None)))))
     status, out = routes.launch_redeem(req)
     assert status == 200 and set(out) == {'device_id', 'token', 'scopes'}
     assert req.runs.last.kwargs['name'] == 'browser (%s)' % body['platform']
@@ -245,8 +245,8 @@ def test_a_launch_redeem_names_an_unnamed_client_after_its_platform(body):
 
 def test_a_launch_redeem_keeps_a_real_name_but_trims_it():
     req = Req(body={'code': 'CODE', 'platform': 'web', 'name': '  Laptop  '},
-              api=api(launch=SimpleNamespace(redeem=lambda c: ('prn_m', 'dvc_m',
-                                                               ('observe',), None))))
+              api=api(launch=SimpleNamespace(take=lambda c: (None, ('prn_m', 'dvc_m',
+                                                                    ('observe',), None)))))
     routes.launch_redeem(req)
     assert req.runs.last.kwargs['name'] == 'Laptop'
 
@@ -255,9 +255,9 @@ def test_a_launch_redeem_is_unkeyed_and_its_token_never_enters_the_command():
     """routes.py:238-247 (A4): the answer that carries the secret runs with no
     idempotency key, the actor is the minter, and only the hash goes in."""
     req = Req(body={'code': 'CODE', 'platform': 'web'},
-              api=api(launch=SimpleNamespace(redeem=lambda c: ('prn_m', 'dvc_m',
-                                                               ('observe', 'control'),
-                                                               'shell'))))
+              api=api(launch=SimpleNamespace(take=lambda c: (None, ('prn_m', 'dvc_m',
+                                                                    ('observe', 'control'),
+                                                                    'shell')))))
     status, out = routes.launch_redeem(req)
     call = req.runs.last
     assert status == 200 and call.keyed is False, 'a secret answer was keyed'
@@ -619,8 +619,9 @@ def test_rearming_past_a_guard_that_refused_something_else_counts_no_strike():
 
 
 def test_a_wrong_proof_is_counted_and_the_fifth_revokes_resets_and_closes_the_streams():
-    """routes.py:700-702 and 938-945: revoke, then clear the counter, then end
-    the revoked client's streams — before the answer."""
+    """routes.py:700-702 and 938-945: revoke, then end the revoked client's
+    streams — before the answer. The counter is not reset (a reserved proof
+    would otherwise get past `begin`)."""
     calls = []
     req = paired(raising=_guard('step-up required: wrong PIN'),
                  body={'step_up': '000000', 'idempotency_key': 'k'},
@@ -628,7 +629,7 @@ def test_a_wrong_proof_is_counted_and_the_fifth_revokes_resets_and_closes_the_st
                          sse=SimpleNamespace(close_device=lambda d: calls.append(('close', d)))))
     with pytest.raises(errors.GuardFailed):
         routes.rearm(req)
-    assert calls == [('failed', 'dvc_p'), ('reset', 'dvc_p'), ('close', 'dvc_p')], calls
+    assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
     assert req.runs.targets[0] == 'executions.rearm'            # the refused command
     assert req.runs.targets[1:] == [routes.commands.revoke_device]
     assert req.runs.last.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
@@ -640,7 +641,8 @@ def test_a_right_proof_clears_the_count_and_lifts_the_sentinel(monkeypatch):
     with NO proof — the desktop's — wipes the wrong-PIN counter of a client that
     is four strikes deep: the breaker is worth nothing."""
     calls, cleared = [], []
-    monkeypatch.setattr(LocalNode, 'clear_estop', staticmethod(lambda: cleared.append(1)))
+    monkeypatch.setattr(LocalNode, 'estop_token', staticmethod(lambda: ''))
+    monkeypatch.setattr(LocalNode, 'clear_estop', staticmethod(lambda expected: cleared.append(1)))
     req = Req(body={'step_up': '482913', 'idempotency_key': 'k'}, out={'ok': True}, proven=True,
               api=api(step_up=SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: False,
                                               reset=lambda d: calls.append(('reset', d)))))
@@ -771,7 +773,7 @@ def test_a_paired_clients_fifth_wrong_proof_revokes_resets_and_closes_its_stream
     req = paired(api=api(step_up=step_up(calls, fails=True),
                          sse=SimpleNamespace(close_device=lambda d: calls.append(('close', d)))))
     routes._step_up_failed(req)
-    assert calls == [('failed', 'dvc_p'), ('reset', 'dvc_p'), ('close', 'dvc_p')], calls
+    assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
     assert req.runs.last.fn is routes.commands.revoke_device
     assert req.runs.last.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
     assert req.runs.last.keyed is False

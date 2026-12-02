@@ -1029,11 +1029,12 @@ def _step_up_failed(req):
 
 def _revoke_locked_out(req):
     """The count stays at LIMIT until the revoke lands, so 'begin' admits no
-    guess while it keeps failing; the next request retries it."""
+    guess while it keeps failing; the next request retries it. No reset after
+    the revoke: a proof still reserved would pass 'begin' again, and a revoked
+    device fails the credential check before step-up anyway."""
     device = req.principal['device_id']
     req.run(commands.revoke_device, {'device_id': device, 'reason': 'step_up_failures'},
             keyed=False)
-    req.api.step_up.reset(device)
     req.api.sse.close_device(device)
 
 

@@ -84,7 +84,7 @@ def test_a_pair_start_asking_a_scope_the_minter_lacks_is_403_and_mints_nothing()
 
 def test_a_launch_redeem_whose_minter_was_revoked_is_401_and_answers_no_token():
     api = _api()
-    api.launch.redeem = _Rec(ret=('prn_m', 'dvc_m', ['observe'], None))
+    api.launch.take = _Rec(ret=(None, ('prn_m', 'dvc_m', ['observe'], None)))
     req = _Req(api=api, body={'code': 'c', 'platform': 'web'}, headers={'Host': LOCAL_HOST},
                raises=errors.NotFound('dvc_m'))
     with pytest.raises(routes.Refused) as e:
