@@ -527,7 +527,7 @@ resolved by XR-10.
 | PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4, XR-9 | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision · design note: [2026-12-pv2-voice-capture-design-note.md](../research/2026-12-pv2-voice-capture-design-note.md) |
 | PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 (or V1 per XR-7) | XR-7 | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | blocked-decision · design note: [2026-12-pv3-message-modality-design-note.md](../research/2026-12-pv3-message-modality-design-note.md) |
 | PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8, XR-9 | no | V2 | §2 A2 acceptance | parked |
-| PV-5 | Tray and push-to-talk hotkey | F-29, F-48 | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked |
+| PV-5 | Tray and push-to-talk hotkey | F-29, F-48 | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked; design note `docs/research/2026-12-pv5-tray-attention-design-note.md` |
 | PV-6 | Desktop-control capability harness | F-8, F-51 | harnesses, policy | V2-A5 | XR-6, XR-9, PV-20, ADR-0037 | **yes** (desktop capability ADR) | V2 | §2 A5 acceptance | blocked-decision |
 | PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9, ADR-0037, PV-20 | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision |
 | PV-8 | Skill trust + CI scanning + review metadata | F-9…F-11, F-56 | skills | V1.x-O5 | XR-3 | no (orchestration reconciliation §25) | V1.x | scanner in CI; no unreviewed script runs | owned (O5) |
@@ -537,7 +537,7 @@ resolved by XR-10.
 | PV-12 | Own-call retry rule for streams | F-45 | own calls (ADR-0022) | V1.x | own calls streaming | no | V1.x | retry only before the first byte; mid-stream errors raised | parked (deferrable indefinitely) |
 | PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | researched ([report](../research/2026-12-pv13-windows-sandbox-study.md)) |
 | PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 | no | V2 | network capture + configuration proof | blocked-decision |
-| PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked |
+| PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked; design note `docs/research/2026-12-pv5-tray-attention-design-note.md` |
 | PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | researched 2026-12-02 (`docs/research/2026-12-v2-a0c-desktop-shell-survey.md`); idle cost, Qt microphone permission and Silero under the CSP still need the probe on a consumer machine |
 | PV-17 | Archeus MCP server tool design | F-24 | API | post-V1 (plan §33 Q13) | Q13 | **yes**, when scheduled | V2 | — | parked |
 | PV-18 | Windows TTS survey (§3.2) | research §23 | research | V2-A0b | — | no | R | dated report answering §3.2 | researched 2026-12-02 (`docs/research/2026-12-v2-a0b-tts-survey.md`); licence conflicts (Piper GPL-3.0, Kokoro espeak-ng GPLv3) to be decided |
