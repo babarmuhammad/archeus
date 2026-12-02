@@ -145,9 +145,10 @@ def test_a_stderr_that_never_closes_refuses_the_run(monkeypatch):
             pass
 
     init = b'{"type":"system","subtype":"init","tools":[]}\n'
-    fake = SimpleNamespace(stdin=io.BytesIO(), stdout=Stdout([init]), stderr=Stderr())
+    fake = SimpleNamespace(pid=4321, stdin=io.BytesIO(), stdout=Stdout([init]), stderr=Stderr())
     monkeypatch.setattr(drift.subprocess, 'Popen', lambda *a, **kw: fake)
     monkeypatch.setattr(drift.proc, 'kill_tree', lambda p: None)
+    monkeypatch.setattr(drift.proc, 'terminate_tree', lambda p, group=None: None)
     try:
         assert drift._init('claude', 'home', [], 1) is None
     finally:
