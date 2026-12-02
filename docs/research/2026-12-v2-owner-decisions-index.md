@@ -1,0 +1,228 @@
+# V2 owner decisions index
+
+Status: INDEX for the owner. Nothing here is decided. It lists every numbered owner question in the V2 design notes, the recommendation each note gives, the later phases each one holds up, and where the notes disagree with each other. It adds no design. Every row is read from the question text in its note (section cited in the Note column).
+
+Base: `origin/archeus-v1-rearchitecture` at `a2c20ee3` (2026-12-02). Phase names and gates come from `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (the phase table in §2, backlog rows in §5, dependency graph in §10, pending decisions in §12).
+
+How to read the table:
+
+- **Group**: `DECIDE FIRST` = the answer holds up the most phases (see the ranking below). `CHEAP` = a yes/no or a default the note already sets; the owner can accept it in one line. `WAIT` = the question is needed only for a V1.x item or a later phase; no action now.
+- **Blocks**: the phase or item that the note says cannot start until the question is answered. Phase names follow the layer doc.
+- **Rec.**: the recommendation written in the note. `none stated` means the note asks the question without a recommendation.
+
+Counts: 120 numbered questions across 14 items (PV-2 14, PV-3 8, PV-4 11, PV-5 13, PV-12 7, PV-13 6, PV-14 7, PV-16 9, PV-25 7, PV-26 9, PV-27 8, PV-28 10, ADR amendment §1.6 5, ADR amendment §2.7 6). PV-2 also reuses three register items (XR-4, XR-7, XR-9); they are listed as rows marked `register` and are not counted in the 120.
+
+## Decide first (blocks the most)
+
+Ranked by how many phases each answer holds up. XR-4 and XR-9 gate the most.
+
+1. **XR-9 telemetry gate form** (PV-14 Q1, Q5). Holds up every component adoption: V2-A1, A2, A4, A5. Note recommends a uniform gate and Archeus-launched sessions as a component.
+2. **XR-4 speech placement and raw-audio retention** (PV-2 register, PV-4 Q-A2-5). Holds up V2-A1 and, through the sidecar, V2-A2, V2-A3a and V2-A3b. The two notes use the word "Option A" for different designs; see Conflicts C1.
+3. **PV-20 Windows boundary** (ADR amendment §2.7 Q1-Q4, PV-13 §6 Q4-Q5). Holds up V2-A4, V2-A5 and PV-6, PV-7. The 2026-12-02 ruling in §2.2 is the base; the open points are the pipe DACL, mailbox transport and the CLI transport fallback.
+4. **XR-8 interruption scope** (PV-4 Q-A2-1, Q-A2-8; amendment §1.6 Q5). Holds up V2-A2 and PV-11 (own-call streaming).
+5. **XR-7 modality timing** (PV-2 register, PV-3 O1). Holds up V2-A1 and the PV-3 Core work. Under option (b) nothing lands in V1.
+6. **ADR-0050 §4 playback-only amendment and voice mission verbs** (PV-3 O3, PV-4 Q-A2-11, amendment §1.6 Q1-Q4). Holds up V2-A2 and bounds V2-A1 (no voice mission verb until XR-7).
+7. **Voice device registration and token** (PV-2 Q-A1-7, Q-A1-8; PV-3 O2; PV-5 Q11). Holds up V2-A1 (PV-2 §3.4, W5) and the V2-A3a tray credential.
+8. **Desktop shell probe vehicle and machine** (PV-16 Q1, Q2, Q8; PV-14 Q4). Holds up the V2-A0c report and the shell choice that V2-A3a relies on.
+
+## Decision table
+
+| Note | ID | Question (one line) | Rec. | Blocks | Group |
+|---|---|---|---|---|---|
+| PV-2 §13 | XR-4 (register) | Placement A, B or C, and raw-audio retention | A; no retention | V2-A1 | DECIDE FIRST |
+| PV-2 §13 | XR-7 (register) | Modality timing: nullable field in V1 (a) or with V2-A1 (b) | (b) | V2-A1 | DECIDE FIRST |
+| PV-2 §13 | XR-9 (register) | Component gate before the first engine adoption | none stated here; PV-14 Q5 gives uniform gate (a) | V2-A1, A2, A4, A5 | DECIDE FIRST |
+| PV-2 §13 | Q-A1-1 | Activation source: key-state probe in the sidecar, or other | key-state probe (pulls minimal hotkey from A3a/PV-5 into A1) | V2-A1 | DECIDE FIRST |
+| PV-2 §13 | Q-A1-2 | Review before send: required or auto-send | required | V2-A1 | CHEAP |
+| PV-2 §13 | Q-A1-3 | Act cap value and bound for hot-mic test T-a3 | 30 s proposed | V2-A1 | CHEAP |
+| PV-2 §13 | Q-A1-4 | Capture indicator in A1: minimal window or wait for tray | minimal window | V2-A1 | CHEAP |
+| PV-2 §13 | Q-A1-5 | Thresholds for T-a2, T-a10, T-a11 | none (set from A0a report) | V2-A1 acceptance | WAIT |
+| PV-2 §13 | Q-A1-6 | Idle thresholds, keep-warm yes or no, unload delay | none stated (owner sets numbers) | V2-A1 acceptance | WAIT |
+| PV-2 §13 | Q-A1-7 | Voice device registration: pairing `input` parameter (a) or local owner action (b) | none stated | V2-A1 W5 | DECIDE FIRST |
+| PV-2 §13 | Q-A1-8 | Sidecar token storage (plaintext rejected; OS-protected store option) | none stated | V2-A1 W6 | DECIDE FIRST |
+| PV-2 §13 | Q-A1-9 | Sidecar packaging: own Python and environment, or Core's | none stated | V2-A1 W6 | WAIT |
+| PV-2 §13 | Q-A1-10 | Transcript retention: as typed text or shorter | as typed text | V2-A1 | CHEAP |
+| PV-2 §13 | Q-A1-11 | Sidecar log content and location | no text, no audio | V2-A1 | CHEAP |
+| PV-2 §13 | Q-A1-12 | Italian required in the A1 engine | assumed yes | V2-A1 engine choice | CHEAP |
+| PV-2 §13 | Q-A1-13 | Windows built-in speech recognition as baseline: include or skip | none stated | V2-A1 benchmark (A0a) | WAIT |
+| PV-2 §13 | Q-A1-14 | VAD in A1: none, or Silero only if A0a shows need | none (no VAD in A1) | V2-A1 | CHEAP |
+| PV-3 §7 | O1 | XR-7 timing: nullable field now (a) or with V2-A1 (b) | (b) | V2-A1 | DECIDE FIRST |
+| PV-3 §7 | O2 | Trust anchor: `Device.input` plus separate voice-only device rule | `Device.input` plus separate-device rule | V2-A1 steps 2-4 | DECIDE FIRST |
+| PV-3 §7 | O3 | Voice mission verbs: option A (none) or B (card form from A1) | A | V2-A1; amendment §1.6 | DECIDE FIRST |
+| PV-3 §7 | O4 | `stt_model`: keep optional or drop | none stated | V2-A1 schema | CHEAP |
+| PV-3 §7 | O5 | Refusal wording: 403 `voice_origin_refused` for decisions and confirms; reply text for refused verbs | none stated beyond the reason code | V2-A1 step 3 | CHEAP |
+| PV-3 §7 | O6 | Add `modality` to `message.created` or keep events unchanged | add (voice badge) | V2-A1 clients | CHEAP |
+| PV-3 §7 | O7 | Storage: M1 body JSON or M2 promoted columns (migration 0019) | M1 | V2-A1 step 5 | CHEAP |
+| PV-3 §7 | O8 | ADR-0042 §7 and ADR-0050 §2 text: "by voice alone" to "never by voice" | amend, with amendment proposal 1 | V2-A1 step 1 (A1 gate) | DECIDE FIRST |
+| PV-4 §14 | Q-A2-1 | XR-8 option (a) playback stop only for A2 | (a) | V2-A2; PV-11 | DECIDE FIRST |
+| PV-4 §14 | Q-A2-2 | Piper (GPL-3.0): exclude, separate install with licence shown, or counsel first | none stated | V2-A2 engine | WAIT |
+| PV-4 §14 | Q-A2-3 | Drop Kokoro for A2 (no Italian, espeak-ng GPLv3) | drop | V2-A2 engine | CHEAP |
+| PV-4 §14 | Q-A2-4 | Italian voice quality a hard acceptance item for A2 | none stated (no listening test yet) | V2-A2 acceptance | WAIT |
+| PV-4 §14 | Q-A2-5 | Placement: A (shell sends text to sidecar, no Core token), B (sidecar pulls), C (browser speech) | A | V2-A2 | DECIDE FIRST |
+| PV-4 §14 | Q-A2-6 | Spoken reply length cap | set after measurement; 1 200 chars until then | V2-A2 | WAIT |
+| PV-4 §14 | Q-A2-7 | Redaction: best-effort filter (§8) or fixed-table text only | none stated | V2-A2 | WAIT |
+| PV-4 §14 | Q-A2-8 | Interrupting press starts capture, or only stops playback | stop only | V2-A2 | CHEAP |
+| PV-4 §14 | Q-A2-9 | Typed-conversation replies also spoken in A2 | confirm yes (plan says so) | V2-A2 | CHEAP |
+| PV-4 §14 | Q-A2-10 | Start TTS measurements with SAPI (no licence work) | yes | V2-A2 engine decision | CHEAP |
+| PV-4 §14 | Q-A2-11 | Approve ADR-0050 §4 amendment text (playback-only, §4a) | adopt now (amendment Part 3 item 1) | V2-A2 | DECIDE FIRST |
+| PV-5 §14 | Q1 | Tray as separate process with no WebEngine, or in window process | separate process | V2-A3a | WAIT |
+| PV-5 §14 | Q2 | Tray starts at sign-in; may it start Core | no; no | V2-A3a | CHEAP |
+| PV-5 §14 | Q3 | Poll only in A3a, or add a stream | poll only | V2-A3a | CHEAP |
+| PV-5 §14 | Q4 | Poll interval: 30 s or existing 10 s | 30 s | V2-A3a | CHEAP |
+| PV-5 §14 | Q5 | Hotkey default: hold or toggle; which combination | hold | V2-A3a (hotkey also needs A1) | CHEAP |
+| PV-5 §14 | Q6 | Toasts while session locked | none | V2-A3a | CHEAP |
+| PV-5 §14 | Q7 | Quiet hours at all; cover speech too | yes, off by default; covers speech | V2-A3a, A3b | WAIT |
+| PV-5 §14 | Q8 | Opt-out switch and per-kind toggles | one switch plus optional per-kind; approvals and e-stop on | V2-A3a | WAIT |
+| PV-5 §14 | Q9 | D7: keep composite identity or add Attention `id` and `version` in V1 | keep composite | V2-A3b (D7) | WAIT |
+| PV-5 §14 | Q10 | Core emits an event when an approval expires | no change in V1 | V1 Attention | CHEAP |
+| PV-5 §14 | Q11 | New pairing for an `observe`-only tray credential | yes; owner confirms flow | V2-A3a (tray credential) | DECIDE FIRST |
+| PV-5 §14 | Q12 | §11 budgets as the probe target, or other numbers | assumes §11 budgets | V2-A0c probe, A3a | WAIT |
+| PV-5 §14 | Q13 | Approval toast also spoken in A3b, or only non-approval kinds | approvals spoken only as "a plan waits for your decision" | V2-A3b | WAIT |
+| PV-12 §9 | Q1 | Build PV-12 now, or keep parked until own calls stream | keep parked (A) | V2-A2 chain (PV-11) | WAIT |
+| PV-12 §9 | Q2 | Which errors may be retried | none until measured 429 envelope; then `rate_limited` once | PV-11 (R-stream) | WAIT |
+| PV-12 §9 | Q3 | Where a retry lives | one loop in Core `calls.py`, adapters classify | PV-11 | WAIT |
+| PV-12 §9 | Q4 | Timeouts | terminal, never retried | PV-11 | CHEAP |
+| PV-12 §9 | Q5 | Own-call streaming: separate decision with PV-11 and XR-8 | separate decision | PV-11 (V2-A2) | WAIT |
+| PV-12 §9 | Q6 | Failure text in retry prompt (R-invalid) | yes, as separate V1.x change | V1.x (not V2) | CHEAP |
+| PV-12 §9 | Q7 | Add PV-12 prerequisite to PV-11 row (layer doc line 536) | yes; PV-12 stays parked | doc only | CHEAP |
+| PV-13 §6 | Q1 | Windows boundary: WSL2 or native AppContainer | settled 2026-12-02: native AppContainer (WSL2 rejected) | PV-20 | CHEAP (settled) |
+| PV-13 §6 | Q2 | No admin step; no loopback exemption | settled 2026-12-02 | PV-20 | CHEAP (settled) |
+| PV-13 §6 | Q3 | Core broker transport | settled 2026-12-02: named pipe; feasibility checks open (§4 items 3, 6) | PV-20 | CHEAP (settled) |
+| PV-13 §6 | Q4 | Is the MXC backend a real option; does it exist on any machine | none stated (tools path missing) | PV-20 study only | WAIT |
+| PV-13 §6 | Q5 | Accept that Node built-in file tools run outside any sandbox | none stated | PV-20 (V2-A4, A5) | DECIDE FIRST |
+| PV-13 §6 | Q6 | Target edition: Home only, or Pro and Enterprise too | none stated | PV-20 acceptance | WAIT |
+| PV-14 §9 | Q1 | Is an Archeus-launched session a component for the gate | yes; harness is first component | XR-9; V2-A1, A2, A4, A5 | DECIDE FIRST |
+| PV-14 §9 | Q2 | Interactive launch sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | keep as is; record choice | PV-14 proof runs | CHEAP |
+| PV-14 §9 | Q3 | May an `otel_enabled` session be a proof run | no; proof runs use it off | PV-14 proof runs | CHEAP |
+| PV-14 §9 | Q4 | Probe runs network capture on owner's machine, one session at a time | yes, after owner is at the machine | PV-14 proof runs | CHEAP |
+| PV-14 §9 | Q5 | Gate form: uniform (a) or case by case (b) | uniform (a) | XR-9 | DECIDE FIRST |
+| PV-14 §9 | Q6 | Re-run proof on each pin change | yes | PV-14 per adoption | CHEAP |
+| PV-14 §9 | Q7 | Report location and content (machine class, no user-profile path) | `docs/research/`, dated | PV-14 report | CHEAP |
+| PV-16 §10 | Q1 | Probe vehicle: option B (scratch processes) or A (shipped shell) | B | V2-A0c report; A3a | DECIDE FIRST |
+| PV-16 §10 | Q2 | Probe machine and time: owner's consumer Windows machine | yes for B1; B2 only with owner present | V2-A0c | DECIDE FIRST |
+| PV-16 §10 | Q3 | Binding: PyQt6 (shipped) or PySide6 (survey) | PyQt6 for probe; licence read before product choice | V2-A0c; A3a | WAIT |
+| PV-16 §10 | Q4 | Hotkey collision: fail closed or silent (threat model D8) | fail closed, visible error | V2-A3a; PV-2 D8 | CHEAP |
+| PV-16 §10 | Q5 | Pass thresholds: keep PV-5 §11 budgets or change | keep; may tighten only | V2-A0c pass line | CHEAP |
+| PV-16 §10 | Q6 | Shell origin: loopback with existing Host allowlist, or custom scheme | loopback only | V2-A0c; A3a | CHEAP |
+| PV-16 §10 | Q7 | Vendor Silero runtime and model once, hashed, probe-only | yes, licence recorded, no redistribution | V2-A0c probe build | CHEAP |
+| PV-16 §10 | Q8 | Network capture on scratch builds; report non-loopback destinations | yes | V2-A0c | CHEAP |
+| PV-16 §10 | Q9 | Probe target server: `claude_sessions/gui.py` or `archeus/api` | `archeus/api` with observe-only device token | V2-A0c; A3a | DECIDE FIRST |
+| PV-25 §9 | Q1 | Hand-back check scope: coordinator report or Core verification and review | Core now (V1.x); coordinator is separate | PV-26 gate; PV-25 V1.x | WAIT |
+| PV-25 §9 | Q2 | Silent exit-0 command with no output: PASSED with no artifact | yes (today's behaviour) | V1.x verification | CHEAP |
+| PV-25 §9 | Q3 | Accept with withheld diff: allowed? | no; route to user | V1.x review; PV-26 | CHEAP |
+| PV-25 §9 | Q4 | Keep agent CLAIM in reviewer prompt, quoted and capped | keep, with delimiter and 500-char cap | V1.x review | CHEAP |
+| PV-25 §9 | Q5 | Strict hand-back schema: refuse unknown keys and free text | yes | V1.x (PV-25 Q1 scope) | CHEAP |
+| PV-25 §9 | Q6 | Caller-verdict path in `work.py`: keep test-only or remove | keep test-only | V1.x verification | WAIT |
+| PV-25 §9 | Q7 | Add PV-25 and PV-26 rows to §13 and graph entries | yes, doc only | doc only | CHEAP |
+| PV-26 §9 | Q1 | Rubric source: requirements, constraints, human success criteria | yes to all three; automatic excluded | PV-26 build | WAIT |
+| PV-26 §9 | Q2 | Empty rubric: may accept complete mission on summary | no; route to user | PV-26 build | CHEAP |
+| PV-26 §9 | Q3 | `unclear` counts as not met | yes | PV-26 build | CHEAP |
+| PV-26 §9 | Q4 | Where the rubric rule lives (call check, both record paths) | helper in all three | PV-26 build | WAIT |
+| PV-26 §9 | Q5 | Add `rubric_version` and `rubric_items` to `Review` | yes, with defaults and migration test | PV-26 build; PV-28 gate | WAIT |
+| PV-26 §9 | Q6 | Scope: product mission accept only, or coordinator merge gate | product only now | PV-26 scope; PV-28 | WAIT |
+| PV-26 §9 | Q7 | Item cap: keep 20, raise, or route over-cap to person | raise to 40, route above 40 | PV-26 build | CHEAP |
+| PV-26 §9 | Q8 | Add PV-26 §13 row and graph entries | yes, doc only | doc only | CHEAP |
+| PV-26 §9 | Q9 | Independence: keep reviewer routing or add second model call | keep routing | PV-26 Option C (later) | WAIT |
+| PV-27 §9 | Q1 | Decision lives in Core `serve_hook` (B) or in `hook.py` (A) | Core (B) | PV-27 build | WAIT |
+| PV-27 §9 | Q2 | Ceiling on account `ResourcePolicy` or one machine-level setting | one machine-level setting | PV-27 build | CHEAP |
+| PV-27 §9 | Q3 | Readings: CPU percent and free RAM only, or more | CPU and free RAM only | PV-27 build | CHEAP |
+| PV-27 §9 | Q4 | Heavy commands: fixed class table or every command with ceiling | class table in Core canonical module | PV-27 build | WAIT |
+| PV-27 §9 | Q5 | Reader fails with ceiling set: deny or allow | deny (fail closed) | PV-27 build | CHEAP |
+| PV-27 §9 | Q6 | Host sample cache: 5 s or per request | cache 5 s | PV-27 build | CHEAP |
+| PV-27 §9 | Q7 | Gate order: after P20 (PV-10) or V1.x with no P20 | after P20 | V1.x schedule | WAIT |
+| PV-27 §9 | Q8 | Add PV-27 §13 and §10 rows | yes, doc only | doc only | CHEAP |
+| PV-28 §11 | Q1 | BLOCKED and PAUSED: INPUT_REQUIRED, or split BLOCKED | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q2 | REJECTED: add a task state, or keep route to BLOCKED | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q3 | SKIPPED: own terminal state or CANCELED with reason | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q4 | Base revision: silent rebase, or always refuse STALE | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q5 | Verify command: free text (fixed allowlist) or acceptance criteria only | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q6 | Review gate values `none`, `evaluator`, `human`: enough, or per-task reviewers | none stated (see Conflicts C3) | V1.x; PV-26 | WAIT |
+| PV-28 §11 | Q7 | Empty `touches` on write-class task: refuse | refuse (recommended) | V1.x plan validation | CHEAP |
+| PV-28 §11 | Q8 | Lease length before a claim returns to READY | none stated | V1.x mission cards | WAIT |
+| PV-28 §11 | Q9 | Attention kind: reuse `mission` with reason codes, or add `task` | reuse `mission` | V1.x attention | CHEAP |
+| PV-28 §11 | Q10 | Free-text notes field on the card | none stated | V1.x mission cards | WAIT |
+| ADR amend. §1.6 | Q1 | Voice mission verbs: option A now, B only with XR-7 | A now; B with XR-7 | ADR-0050 §4 (V2-A2) | CHEAP (same as PV-3 O3) |
+| ADR amend. §1.6 | Q2 | Consumed spoken stop leaves a record or not | none stated (confirm no audit trail) | V2-A2 | CHEAP |
+| ADR amend. §1.6 | Q3 | Is `resume` in the voice form (reversible) | none stated | V2-A2 | WAIT |
+| ADR amend. §1.6 | Q4 | Card press is the only confirm, or typed confirm allowed | none stated | V2-A2 | WAIT |
+| ADR amend. §1.6 | Q5 | XR-8 option (a) or (b) for playback interruption cancelling own call | none stated (PV-4 recommends (a)) | V2-A2; PV-11 | DECIDE FIRST (duplicate of PV-4 Q-A2-1) |
+| ADR amend. §2.7 | Q1 | R3-A as fallback if P6 fails; needs own decision | none stated | PV-20 P6 chain | DECIDE FIRST |
+| ADR amend. §2.7 | Q2 | Mailbox stays on files, or moves to the pipe | none stated (files, current design) | PV-20 P2 | WAIT |
+| ADR amend. §2.7 | Q3 | Pipe DACL: created by Core per execution or once per start | none stated | PV-20 P2; R7 | DECIDE FIRST |
+| ADR amend. §2.7 | Q4 | Claude CLI transport: patched or wrapped client, or R3-A | none stated (needs new decision) | PV-20 P6; V2-A4, A5 | DECIDE FIRST |
+| ADR amend. §2.7 | Q5 | PV-13 open question 1 (WSL2) still owner's | none stated (see Conflicts C6) | PV-20 | WAIT |
+| ADR amend. §2.7 | Q6 | Edition: Home only, or also Pro | none stated; addendum does not depend on it | PV-20 acceptance | WAIT |
+
+Register items (PV-2 §13) are the XR entries in `ARCHEUS_V2_ASSISTANT_LAYER.md` §4 and §12; their status is `○` (open) in that doc.
+
+## Conflicts between notes
+
+Same decision asked twice with different answers, or two notes that cannot both be true. Each entry cites both sides.
+
+- **C1. Two different things called "Option A" for the sidecar (hard conflict).** PV-2 §3.1 Option A: the sidecar "holds its own paired device token with `input: voice`" and posts to Core (`pv2-voice-capture-design-note.md` §3.1, and §6 step 1 "authenticates with its paired device token"). PV-4 §14 Q-A2-5 Option A: "sidecar has no Core token" (`pv4-spoken-output-design-note.md` Q-A2-5 and its recommendation at line 54, "TTS runs in the same local sidecar as capture (PV-2 Option A)"). The same sidecar is described with and without a Core token. Owner must pick one and fix the other note.
+- **C2. PV-26 gate depends on PV-25 Q5 too (cross-note contradiction).** PV-25 §4 "Gate form" (`pv25-reports-as-data-design-note.md` line 120) says PV-26 may start after Q1 to Q3 pass. PV-25 §9 Q1 and §10 item 1 (same note, lines 183 and 195) list Q5 with Q1 to Q3 as gaps. PV-26 §10 item 4 (`pv26-evaluator-rubric-design-note.md` line 204) says the gate must name Q5 too.
+- **C3. "Evaluator" review gate means different things (cross-note).** PV-28 §11 Q6 keeps `review_gate: evaluator` tied to PV-26 (`pv28-mission-cards-design-note.md` §11 and the card value at line 75/346). PV-26 §10 item 5 (`pv26-evaluator-rubric-design-note.md`) says under PV-26 option B the value means "every rubric item met", which is stricter than PV-28's card wording. Owner must confirm the meaning.
+- **C4. Retry trigger: row versus recommendation (cross-note).** Layer doc row PV-12 (`ARCHEUS_V2_ASSISTANT_LAYER.md` line 537) says "retry only before the first byte; mid-stream errors raised". PV-12 §9 Q2 (`pv12-own-call-retry-design-note.md`) recommends no retry until a measured 429 envelope, then a `rate_limited` class once. These are different retry criteria. PV-12 §10 item 3 also says "first byte" is INFERRED for a non-streamed call.
+- **C5. Resource ceiling scope: row versus recommendation (cross-note).** Layer doc row PV-27 (`ARCHEUS_V2_ASSISTANT_LAYER.md` line 552) says the gate checks "against the account's resource policy". PV-27 §9 Q2 (`pv27-resource-gate-design-note.md`) recommends one machine-level setting, not the account `ResourcePolicy`.
+- **C6. PV-20 WSL2 question: settled versus still open (cross-note).** PV-13 §6 Q1 (`pv13-windows-sandbox-study.md`) says "Settled by owner ruling (2026-12-02): native AppContainer, not WSL2". ADR amendment §2.7 Q5 (`2026-12-v2-adr-amendment-proposals.md`) says "PV-13 open question 1 (WSL2 as the Windows boundary) is still the owner's". One of the two is stale.
+- **C7. Unsandboxed Node tools versus strict allow-list (tension).** PV-13 §6 Q5 asks whether the owner accepts Node's built-in file tools running outside any sandbox. ADR amendment §2.2 item 2 (the 2026-12-02 ruling wording) makes the filesystem grant strict allow-list with no broad principals. The two are not the same thing, but the owner should say whether built-in tools fall under item 2.
+- **C8. Voice-only refusal codes (naming, to settle).** PV-3 §7 O5 proposes 403 `voice_origin_refused` for decisions and confirms. PV-3 §9 test 14 and PV-2 §10 T-a8 use 403 `voice_route_refused` for routes. Both are needed by the design, but the notes do not say which code covers a refused decision on a route that is also a control route.
+- **C9. Hotkey: hold versus toggle (tension).** PV-2 §3.3 and F15 (`pv2-voice-capture-design-note.md`) need key-up as the act end, so a key probe is required, and PV-2 explains why `RegisterHotKey` alone is not enough. PV-5 §14 Q5 (`pv5-tray-attention-design-note.md`) offers "toggle" as a valid hotkey default. A toggle breaks the push-to-talk act model in PV-2. Defaults agree (both hold).
+- **C10. Silero licence: probe accepts it versus product gate needs it closed (tension).** PV-16 §10 Q7 (`pv16-desktop-shell-probe-design-note.md`) says accept Silero licence for a probe-only build. PV-2 §2.1 (`pv2-voice-capture-design-note.md` line 68) says MIT vs CC BY-NC 4.0 is "a conflict to close", and W1 (§12) gates benchmarks on it. Probe use is not product use, but the notes do not say so.
+
+Duplicates (same decision asked in two notes, recommendations agree; keep one owner answer, cite both):
+
+- XR-7 timing: PV-2 §13 and PV-3 O1 (both (b)).
+- Voice mission verbs: PV-3 O3 and ADR amendment §1.6 Q1 (both option A).
+- XR-8 interruption: PV-4 Q-A2-1 (recommends (a)) and ADR amendment §1.6 Q5 (open).
+- ADR-0050 §4 amendment: PV-4 Q-A2-11, ADR amendment Part 3 item 1, PV-2 §11 item 9.
+- Piper or GPL engines in shipped build: PV-4 Q-A2-2 and threat model D5 (not a note in this index).
+- Hotkey collision: PV-16 Q4 and PV-2 §13 "D8" (threat model D8, which asks the same).
+- Probe machine and network capture: PV-14 Q4 and PV-16 Q2 and Q8.
+- Hand-back and review scope (product versus coordinator): PV-25 Q1 and PV-26 Q6 (PV-26 says "same split as PV-25 Q1"; both say product now).
+- Reviewer "route to user" on empty or withheld accept: PV-25 Q3 and PV-26 Q2 (consistent).
+- Doc-row requests: PV-12 Q7, PV-25 Q7, PV-26 Q8, PV-27 Q8 (all ask for doc-only row additions; consistent).
+- Windows edition: PV-13 §6 Q6 and ADR amendment §2.7 Q6 (no recommendation in either).
+- Italian quality: PV-2 Q-A1-12 and PV-4 Q-A2-4 (different phases, same theme).
+- Windows built-in speech as baseline: PV-2 Q-A1-13 (STT) and PV-4 Q-A2-10 (TTS, SAPI). Different direction; listed so the owner does not answer one as the other.
+- Device registration: PV-2 Q-A1-7 and PV-3 O2 (PV-3 recommends `Device.input`; PV-2 gives option (a) as the same mechanism). Consistent but not yet one decision.
+
+## V1 defect claims recorded in the notes
+
+Triage file `.collab/runs/triage-r56-fyq475.md` is the only triage in the run set that names a V2 note. It covers PV-25 D1, D2, D3, D5 (D4 not built). The verdicts are copied from that file. Everything else is UNVERIFIED: the note records it, but no triage file checks it.
+
+Line numbers differ between the note and the triage for the same claim (for example PV-25 D2 cites `work.py:407-416` and `engine.py:250-255`; the triage cites `work.py:407-456` and `engine.py:265-266`). The notes were written at different base commits. Treat any file:line here as a pointer to re-check, not a fact.
+
+| Note | ID | file:line (as recorded) | Claim | Verdict | Status |
+|---|---|---|---|---|---|
+| PV-25 §11 | D1 | `archeus/core/application/verification.py:248-251`; `archeus/core/verification/evidence.py:84-91` | Store check skipped when a pass has no hash | DROPPED (not a defect) | VERIFIED (triage fyq475) |
+| PV-25 §11 | D2 | `archeus/core/application/work.py:407-416`, `:418-428`, `:437-456` | Caller verdicts accepted with no evidence and no revision check | OWNER (already tracked: owner answer 214, round 53; strict xfail `tests/v1/unit/test_r52_t2222_a.py:140-142`) | VERIFIED (triage fyq475) |
+| PV-25 §11 | D3 | `archeus/core/ports.py:114-118` | `AutoPassVerifier` returns PASSED for any subject | DROPPED (test-only; not reachable in production) | VERIFIED (triage fyq475) |
+| PV-25 §11 | D4 | `archeus/core/verification/reviewer.py:67-70` | Agent CLAIM text reaches the reviewer prompt, scrubbed only for home paths | not triaged (triage: "not built, per brief") | UNVERIFIED |
+| PV-25 §11 | D5 | `archeus/core/application/verification.py:559-600` | `record_review` takes no diff; accept never checked against a diff | OWNER (decide in PV-25 Q2) | VERIFIED (triage fyq475) |
+| PV-12 §11 | D1 | `archeus/harnesses/calls.py:47-56` | Every non-timeout failure maps to `failed`; a rate limit cannot be told apart | not triaged | UNVERIFIED |
+| PV-12 §11 | D2 | `archeus/core/calls.py:130-136` | Spec and prompt reused on R-invalid attempt; attempt 2 has no record of attempt 1's failure | not triaged | UNVERIFIED |
+| PV-12 §11 | D3 | `archeus/core/calls.py:140-145` | Transport error on attempt 1 ends the call | not triaged | UNVERIFIED |
+| PV-12 §11 | D4 | `claude_sessions/llmcall.py:134` | `communicate(timeout=...)` buffers the whole run; no progress signal | not triaged | UNVERIFIED |
+| PV-12 §11 | D5 | `claude_sessions/llmcall.py:110-113` | stderr merged into stdout; a warning line can break JSON parse | not triaged (note says INFERRED, not reproduced) | UNVERIFIED |
+| PV-12 §11 | D6 | `docs/architecture/decisions/ADR-0022.md`, `ADR-0006.md` | No written retry rule in either ADR | not triaged (doc gap) | UNVERIFIED |
+| PV-26 §11 | D1 | `archeus/core/verification/reviewer.py:35-39` | `check` refuses accept only when `requirements_missing` is non-empty; empty lists pass | not triaged | UNVERIFIED |
+| PV-26 §11 | D2 | `archeus/core/verification/reviewer.py:17-22` | `SCHEMA` has no per-item answer | not triaged | UNVERIFIED |
+| PV-26 §11 | D3 | `archeus/core/application/work.py:458-470` | `record_review` accepts `accept` with no lists, summary or check (same writer as PV-25 D2) | not triaged | UNVERIFIED |
+| PV-26 §11 | D4 | `archeus/core/application/verification.py:559-598` | Worker path has no rubric input | not triaged | UNVERIFIED |
+| PV-26 §11 | D5 | no `file:line` (grep result) | No test asserts the `reviewer.check` refusal text | not triaged | UNVERIFIED |
+| PV-26 §11 | D6 | `archeus/core/ports.py:121-125`, `:186-190` | `AutoAcceptReview` and `ScriptedReview` are test-only | not triaged (note says not reachable in production) | UNVERIFIED |
+| PV-26 §11 | D7 | `archeus/core/verification/worker.py:474-481` | Withheld diff still lets reviewer accept complete the mission | not triaged | UNVERIFIED |
+| PV-27 §11 | D1 | `archeus/core/application/executions.py:975-980` | Command with no cap halts with "command form needs review" (second reason in same branch) | not triaged (note: not a resource defect) | UNVERIFIED |
+| PV-27 §11 | D2 | `archeus/core/execution/manager.py:554-560` | `serve_hook` runs inside the write transaction; any exception becomes a halt | not triaged | UNVERIFIED |
+| PV-27 §11 | D3 | `archeus/harnesses/claude_code/adapter.py:137` | Hook matcher `'*'` runs for every tool | not triaged (note: cost, not defect) | UNVERIFIED |
+| PV-27 §11 | D4 | `archeus/harnesses/hook.py:38` | Hook deadline read from `ARCHEUS_HOOK_WAIT`, which the execution can set | not triaged | UNVERIFIED |
+
+Defect claims: 22 recorded (PV-12 6, PV-25 5, PV-26 7, PV-27 4). Triage verdicts: 4 (PV-25 D1, D2, D3, D5). Verified by triage: 4. Unverified: 18.
+
+## Not checked
+
+- No code was run. Every `file:line` above is copied from the note; the only check is the triage file for PV-25.
+- Notes were read as written. Cross-note conflicts come from the notes' own citations; no note's claim was re-derived from source.
+- Threat model draft (`2026-12-v2-speech-threat-model-draft.md`) and `.collab` triage files were read only where a note cites them (threat model D5, D6, D8; triage fyq475).
+- No web access. No personal data: repo paths only.
