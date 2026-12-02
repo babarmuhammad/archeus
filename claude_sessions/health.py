@@ -263,6 +263,10 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
     return [(w, c) for w, c in counts.most_common() if c >= min_count][:top_k]
 
 
+# an allow rule for a shell or interpreter lets any code run unprompted, so it is never proposed
+_EXEC_FIRST_WORD = re.compile(r'(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|env|xargs|docker|npm')
+
+
 def propose_allowlist(project_path, proj_folder):
     """Diff-previewed permissions.allow additions to <project>/.claude/settings.json.
     Returns (n_added, err) — user approves via diffview before write."""
@@ -284,7 +288,7 @@ def propose_allowlist(project_path, proj_folder):
             return 0, '%s is not a settings object' % sp
     allow = list((cur.get('permissions') or {}).get('allow') or [])
     new_rules = [f"Bash({w}:*)" for w, _c2 in cands
-                 if f"Bash({w}:*)" not in allow]
+                 if f"Bash({w}:*)" not in allow and not _EXEC_FIRST_WORD.fullmatch(w)]
     if not new_rules:
         return 0, 'all frequent commands already allowed'
     proposed = dict(cur)
