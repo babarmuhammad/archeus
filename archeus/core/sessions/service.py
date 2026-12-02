@@ -194,8 +194,10 @@ class SessionService:
     def _vanish(self, s, why):
         try:
             self._do(S.vanished, self.system, session_id=s.id, reason=why)
+            return True
         except Exception as err:               # already LOST: nothing to record
             log.info('session %s: %s', s.id, err)
+            return False
 
     # ── the launcher (§14.4) ──
 
@@ -245,8 +247,8 @@ class SessionService:
                 if a is None or not a.discover().installed:
                     continue                # a harness we cannot ask is not evidence
                 got = a.locate(s.provider_session_ref, self._home(s.account_id), s.cwd)
-                if got is None and s.state == 'OPEN':
-                    self._vanish(s, 'the provider session is gone')
+                if got is None and s.state == 'OPEN' and self._vanish(
+                        s, 'the provider session is gone'):
                     moved.append((s.id, 'LOST'))
                 elif got is not None and s.state == 'LOST':
                     self._do(S.reappeared, self.system, session_id=s.id,
