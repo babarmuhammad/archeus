@@ -33,6 +33,7 @@ No database and no artifact store is touched: rows.get/rows.where are replaced, 
 and _homes are recorded or fixed, and store.path_for points into the test's own tmp_path.
 """
 
+import hashlib
 from types import SimpleNamespace
 
 import pytest
@@ -194,12 +195,13 @@ def test_list_verifications_keeps_only_this_missions_subjects(db, monkeypatch):
 # ── get_verification (94-105) ───────────────────────────────────────────────
 
 def test_evidence_is_available_only_when_the_store_holds_it(db, monkeypatch, tmp_path):
-    present = 'a' * 64
+    body = b'out'
+    present = hashlib.sha256(body).hexdigest()
     absent = 'b' * 64
-    (tmp_path / present).write_text('out', encoding='utf-8')
+    (tmp_path / present).write_bytes(body)
     asked = []
 
-    def path_for(sha):
+    def path_for(sha, home=None):
         asked.append(sha)
         return str(tmp_path / sha)
 
