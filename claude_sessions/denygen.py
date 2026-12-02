@@ -35,6 +35,9 @@ def scan_heavy(project_path, max_depth=2):
     if not root or not os.path.isdir(root):
         return []
     out = {}
+    # Windows folders are case-insensitive: Node_Modules is node_modules
+    heavy = {d.lower() for d in HEAVY_DIRS}
+    locks = {f.lower() for f in LOCK_FILES}
 
     def _rel(p):
         return os.path.relpath(p, root).replace('\\', '/')
@@ -48,14 +51,14 @@ def scan_heavy(project_path, max_depth=2):
             if e.name == '.git':
                 continue
             if e.is_dir(follow_symlinks=False):
-                if e.name in HEAVY_DIRS:
+                if e.name.lower() in heavy:
                     rel = _rel(e.path)
                     pat = f'Read({rel}/**)'
                     if pat not in out:
                         out[pat] = f'{rel}/ present, {_entry_count(e.path)} entries'
                 elif depth < max_depth:
                     _walk(e.path, depth + 1)
-            elif e.is_file(follow_symlinks=False) and e.name in LOCK_FILES:
+            elif e.is_file(follow_symlinks=False) and e.name.lower() in locks:
                 pat = f'Read(**/{e.name})'
                 if pat not in out:
                     try:
@@ -68,6 +71,7 @@ def scan_heavy(project_path, max_depth=2):
     return sorted(out.items())
 
 
+@_c.edits_settings
 def merge_deny(project_path, patterns):
     """Merge deny patterns into <project>/.claude/settings.json →
     permissions.deny (create keys as needed, dedupe, preserve everything

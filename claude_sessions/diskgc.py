@@ -153,6 +153,10 @@ def _prune_tree(path, cutoff, apply, cfgdir, referenced):
             dirs[:] = [d for d in dirs if d not in referenced]
         for n in names:
             p = os.path.join(root, n)
+            if _dangling(p):
+                if apply:
+                    _remove(p, cfgdir)
+                continue
             st = _stat(p)
             if st is None or st.st_mtime >= cutoff:
                 continue
@@ -182,6 +186,10 @@ def _prune_transcripts(cfgdir, cutoff, referenced, apply):
                 kept += 1
                 continue
             p = os.path.join(proj, n)
+            if _dangling(p):
+                if apply:
+                    _remove(p, cfgdir)
+                continue
             st = _stat(p)
             if st is None or st.st_mtime >= cutoff:
                 continue
@@ -226,6 +234,11 @@ def _remove(path, cfgdir):
             _c.log.warning('diskgc: could not remove %s: %s', path, again)
             return False
     return True
+
+
+def _dangling(p):
+    # a link to nothing has no age to judge, and it points nowhere: it is always removable
+    return os.path.islink(p) and not os.path.exists(p)
 
 
 def _stat(p):

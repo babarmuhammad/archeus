@@ -7,6 +7,7 @@ pytest") is remembered everywhere. Token-frugal (≤ ~200 tok), fully automatic.
 
 import os
 import json
+import threading
 
 from archeus.core.domain.values import finite_number
 from archeus.core.redact import redact
@@ -245,9 +246,19 @@ def build_block():
     return '\n'.join(lines) if len(lines) > 1 else ''   # a bare heading is no block
 
 
+# ponytail: one lock for every sync_to_global call; provision and mcp writers of the
+# same file are not covered, per-file locking if they start racing
+_SYNC_LOCK = threading.RLock()
+
+
 def sync_to_global(cfgdir=None):
     """Write/replace the CONVENTIONS block in ~/.claude/CLAUDE.md. Only that
     block is touched. Returns True if written. Gated by conventions_to_global."""
+    with _SYNC_LOCK:
+        return _sync_to_global(cfgdir)
+
+
+def _sync_to_global(cfgdir):
     from .config import load_settings, _CONV_START, _CONV_END, global_claude_md_for
     global_claude_md = global_claude_md_for(cfgdir)
     if not load_settings().get('conventions_to_global', True):

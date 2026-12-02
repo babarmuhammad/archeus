@@ -49,6 +49,14 @@ def _rel(root, path):
         return os.path.basename(path)
 
 
+def _real_child(parent, n):
+    # os.walk descends a Windows junction, which Python 3.10 does not report as a
+    # symlink, so the walk would index files that live outside the project
+    child = os.path.join(parent, n)
+    return os.path.normcase(os.path.realpath(child)) == os.path.normcase(
+        os.path.join(os.path.realpath(parent), n))
+
+
 def _module_key(rel_path):
     p = rel_path[:-3] if rel_path.endswith('.py') else rel_path
     parts = [x for x in p.split('/') if x]
@@ -96,7 +104,8 @@ def _walk_source_files(root, max_files):
         depth = _rel(root, cur).count('/') if cur != root else 0
         if depth >= MAX_DEPTH:
             dirs[:] = []
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith('.'))
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith('.')
+                         and _real_child(cur, d))
         for nm in sorted(names):
             ext = os.path.splitext(nm)[1].lower()
             if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT:
@@ -189,6 +198,8 @@ def _py_import_targets(root, files):
         try:
             tree = ast.parse(_read(f), filename=f)
         except Exception:
+            # a file past MAX_READ_CHARS is cut mid-statement and lands here too
+            _c.log.warning('connections: %s does not parse, its import edges are missing', rel)
             continue
         cur_dir = rel[:-3].split('/')[:-1]
         targets = set()
