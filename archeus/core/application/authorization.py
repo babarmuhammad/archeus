@@ -32,7 +32,7 @@ from datetime import timedelta, timezone
 from ...infra import paths
 from ...infra.db import rows
 from ...infra.eventlog import outbox
-from ..domain import actions, entities, guards, ids
+from ..domain import actions, entities, guards, ids, states
 from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.instants import instant
@@ -47,6 +47,8 @@ _ZONE = re.compile(r'(Z|[+-]\d{2}:?\d{2})$')
 TTL = {'plan': timedelta(hours=24), 'task': timedelta(hours=24),
        'action': timedelta(hours=2), 'start': timedelta(hours=24)}
 LIVE = ('PENDING', 'APPROVED')
+#: decided for good: an expiry sweep never decodes these (the worker's discovery and expire_due share it)
+SETTLED = states.terminal('approval')
 PLANNING_STATES = ('REASONING', 'PLANNING', 'REPLANNING')
 #: the pre-P15 reading of "paired", for clients registered before P15 recorded
 #: an `origin`; a local client satisfies step-up (D16, p15-design-gate §6.6)
@@ -964,7 +966,7 @@ def expire_due(tx, *, actor):
     """Every approval past its expiry ends EXPIRED (the policy worker's sweep).
     An APPROVED plan or task approval does not expire (D8)."""
     done = []
-    for r in rows.where(tx.conn, entities.Approval):
+    for r in rows.where_not(tx.conn, entities.Approval, 'state', SETTLED):
         a = r.entity
         if a.expires_at <= tx.now and (a.state == 'PENDING'
                                        or (a.state == 'APPROVED' and a.kind == 'action')):

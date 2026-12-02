@@ -7,11 +7,7 @@ from datetime import datetime, timezone
 
 from ...infra.db import rows
 from ..application import authorization
-from ..domain import entities, states
-
-#: an approval in one of these can never be due: it is decided for good, so the
-#: sweep does not decode it (the rest, PENDING and APPROVED, is filtered below)
-_SETTLED = states.terminal('approval')
+from ..domain import entities
 
 
 def _now():
@@ -28,7 +24,7 @@ class Expiry:
 
     def _due(self, conn):
         now = self.clock()
-        return [r for r in rows.where_not(conn, entities.Approval, 'state', _SETTLED)
+        return [r for r in rows.where_not(conn, entities.Approval, 'state', authorization.SETTLED)
                 if r.entity.expires_at <= now and (
                     r.entity.state == 'PENDING'
                     or (r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]

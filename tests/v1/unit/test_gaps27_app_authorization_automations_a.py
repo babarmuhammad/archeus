@@ -452,7 +452,8 @@ def test_an_approved_plan_approval_is_not_swept_at_expiry_because_d8_says_so(mon
         return SimpleNamespace(id=id_, kind=kind, state=state, expires_at=PAST)
     store = [approval('pl_ok', 'plan', 'APPROVED'), approval('tk_ok', 'task', 'APPROVED'),
              approval('pl_pend', 'plan', 'PENDING'), approval('ac_ok', 'action', 'APPROVED')]
-    monkeypatch.setattr(rows, 'where', lambda conn, cls, **eq: [_row(x) for x in store])
+    monkeypatch.setattr(rows, 'where_not',
+                        lambda conn, cls, column, values: [_row(x) for x in store if x.state not in values])
     fired = []
     monkeypatch.setattr(lifecycle, 'fire', lambda tx, cls, eid, trig, **kw: fired.append(eid))
     out = AZ.expire_due(SimpleNamespace(conn=None, now=NOW), actor=Ref('user_device', DEV))

@@ -4227,7 +4227,9 @@ def api_job_start(q, body):
         from . import omniroute
         want = _whole_count(body, 'want', 3, 100)
         budget = _whole_count(body, 'budget', 45, 3600)
-        timeout = _whole_count(body, 'timeout', 15, 600) or 15
+        timeout = _whole_count(body, 'timeout', 15, 600)
+        if timeout == 0:
+            raise BadRequest('timeout must be at least 1')
 
         def _probe():
             prof = _job_profile(body) or {}
