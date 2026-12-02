@@ -186,6 +186,7 @@ class HostChannel:
     def __init__(self, pending=()):
         self.pending = list(pending)
         self.status = []
+        self.damaged = 0
 
     def read(self):
         out, self.pending = self.pending, []

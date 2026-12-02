@@ -99,6 +99,8 @@ def test_cancel_child_returns_quickly_when_the_readers_stay_blocked(monkeypatch)
     monkeypatch.setattr(ui.render, 'render_frame', frames.append)
 
     class _Proc:
+        pid = 4242
+
         def wait(self, timeout=None):
             return 0
 

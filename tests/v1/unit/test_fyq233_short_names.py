@@ -6,7 +6,7 @@ import tempfile
 
 import pytest
 
-from archeus.core.domain.actions import Action
+from archeus.core.execution import canonical as C
 from archeus.core.policy import engine as E
 from archeus.core.policy import rules as R
 
@@ -31,10 +31,11 @@ def test_a_deny_on_an_env_file_also_covers_its_8dot3_short_name():
     short = _short(env)
     if short == env:
         pytest.skip('UNVERIFIABLE: no 8.3 short name on this volume')
-    action = Action(action_class='write_repo', target=short, paths=(short,))
+    actions, unclassified = C.canonicalise('Write', {'file_path': short}, {'workdir': long_dir})
+    assert not unclassified
     ctx = {'stage': 'action', 'chain': {'USER': 'usr_0001'}, 'profiles': {'USER': 'standard'},
            'rules': [_deny_env_writes()], 'task_classes': ('write_repo',)}
-    assert E.evaluate_item(action, ctx)['decision'] == 'DENY'
+    assert E.evaluate_item(actions[0], ctx)['decision'] == 'DENY'
 
 
 def test_a_nan_stored_budget_is_not_shown_as_off():

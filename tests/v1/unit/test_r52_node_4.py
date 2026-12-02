@@ -66,10 +66,10 @@ def test_a_channel_that_vanished_after_a_read_is_refused(tmp_path):
         channel.read()
 
 
-def test_a_non_finite_number_in_a_channel_line_is_refused(tmp_path):
+def test_a_non_finite_number_in_a_channel_line_is_skipped_and_counted(tmp_path):
     (tmp_path / 'channel.jsonl').write_bytes(b'{"kind":"beat","seq":1,"sent_at":NaN}\n')
-    with pytest.raises(ValueError):
-        mxc_heartbeat.Channel(tmp_path).read()
+    channel = mxc_heartbeat.Channel(tmp_path)
+    assert channel.read() == [] and channel.damaged == 1
 
 
 @pytest.mark.parametrize('message', [
@@ -304,12 +304,17 @@ def test_the_same_grant_written_with_a_trailing_separator_is_a_duplicate():
         _build(planned=planned, applied=[], observed=None)
 
 
-@pytest.mark.parametrize('resource', ['C:/ws\n', 'C:/ws\x1b', ' C:/ws', 'C:/w s'],
-                         ids=['newline', 'escape', 'leading-space', 'inner-space'])
-def test_a_grant_resource_with_a_control_or_space_is_refused(resource):
+@pytest.mark.parametrize('resource', ['C:/ws\n', 'C:/ws\x1b', ' C:/ws'],
+                         ids=['newline', 'escape', 'leading-space'])
+def test_a_grant_resource_with_a_control_or_outer_space_is_refused(resource):
     planned = dict(PLANNED, grants=[{'resource': resource, 'access': 'rw'}])
     with pytest.raises(mxc_resources.ResourceRecordError):
         _build(planned=planned, applied=[], observed=None)
+
+
+def test_a_grant_resource_with_an_inner_space_is_accepted():
+    planned = dict(PLANNED, grants=[{'resource': 'C:/Program Files/ws', 'access': 'rw'}])
+    _build(planned=planned, applied=[], observed=None)
 
 
 def test_planned_facts_passed_as_the_applied_facts_object_are_refused():
