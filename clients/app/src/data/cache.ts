@@ -185,10 +185,11 @@ export const store = new Store();
 
 /** The cached answer of GET *path* (null: nothing to read yet). */
 export function useRead<T>(path: string | null): Snapshot<T> {
-  const snap = useSyncExternalStore(
-    (l) => (path ? store.subscribe(path, l) : () => undefined),
-    () => (path ? store.snapshot(path) : EMPTY),
-  );
+  // stable per path: an inline subscribe is a new one every render, and React would
+  // unsubscribe and resubscribe each time (a search entry is refetched on every pass)
+  const subscribe = useCallback((l: () => void) => (path ? store.subscribe(path, l) : () => undefined), [path]);
+  const snapshot = useCallback(() => (path ? store.snapshot(path) : EMPTY), [path]);
+  const snap = useSyncExternalStore(subscribe, snapshot);
   return snap as Snapshot<T>;
 }
 

@@ -614,3 +614,10 @@ test('a pinch scales with the fingers and keeps the point under them still; a do
   assert.equal(doubleTap({ k: 'a', t: 1000 }, 'b', 1100), false);
   assert.equal(doubleTap(null, 'a', 1100), false);
 });
+
+// ── pv20-fyq470 (T-9253 F1): frame() leaves beginPath as it found it ──
+test('a frame leaves the context with no own beginPath property', () => {
+  const { ctx } = recorder();
+  frame(ctx as unknown as CanvasRenderingContext2D, { ctx: recorder().ctx as unknown as CanvasRenderingContext2D, sig: null }, scene(DATA));
+  assert.equal(Object.prototype.hasOwnProperty.call(ctx, 'beginPath'), false);
+});

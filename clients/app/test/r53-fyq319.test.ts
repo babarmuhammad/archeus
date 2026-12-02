@@ -107,6 +107,14 @@ test('a control section outside the table falls back to autonomy', () => {
   assert.equal(href({ view: 'control', section: 'devices' }), '#/control/devices');
 });
 
+// ── pv20-fyq470 (T-9289 F1): a dot-only project or graph id names nothing ──
+test('a dot-only project or graph id in a world or work route is no id', () => {
+  assert.deepEqual(parse('#/work/..'), { view: 'work' });
+  assert.deepEqual(parse('#/world/..'), { view: 'world' });
+  assert.deepEqual(parse('#/world/graph/../x'), { view: 'world', graph: 'world' });
+  assert.deepEqual(parse('#/world/graph/x/..'), { view: 'world', graph: 'world' });
+});
+
 // ── T-9026 F2: a non-string subject id gives no pulse ──
 test('pulseFor ignores a frame whose subject id is not a string', () => {
   const drawn = [{ id: 'e1', a: 'M', b: 'X', edges: [{ field: 'executions.task_id', from: { kind: 'execution', id: 5 } }] }] as never;
