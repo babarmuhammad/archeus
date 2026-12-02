@@ -17,7 +17,7 @@ Tags used:
 ## 1. Summary
 
 - Archeus already has a large part of PV-25 for product verification. Command checks are stored as evidence (`output_sha256` in a content store), the store is re-read before a verdict is recorded, and the verdict is derived from the checks, not passed in as prose (`archeus/core/application/verification.py:237-268`, PINNED). The model reviewer's verdict comes from a schema-bound call (`archeus/core/verification/reviewer.py:17-22`, PINNED; `worker.py:497-498`, PINNED).
-- The backlog row (`:550`) reads as if none of this exists ("parked"). The gap is narrower than the row says. Three things are missing: (a) a command check with no evidence hash is accepted without a file check (`verification.py:248-251`, PINNED); (b) a model review `accept` is not checked against the diff, and the reviewer sees only a numstat and nothing when the diff is withheld (`reviewer.py:70-79`, `worker.py` guard, PINNED); (c) the agent's own CLAIM text reaches the reviewer prompt, scrubbed only for home paths, and the prompt labels it as "not evidence" (`reviewer.py:24-31` PREFIX, `:67-70`, `homes.py:187-193`, PINNED). Core also refuses an accept that lists missing requirements (`reviewer.py` `check()`, directly below PREFIX, PINNED). Neither guard looks at the diff.
+- The backlog row (`:550`) reads as if none of this exists ("parked"). The gap is narrower than the row says. Two things are missing: (a) a model review `accept` is not checked against the diff, and the reviewer sees only a numstat and nothing when the diff is withheld (`reviewer.py:70-79`, `worker.py` guard, PINNED); (b) the agent's own CLAIM text reaches the reviewer prompt, scrubbed only for home paths, and the prompt labels it as "not evidence" (`reviewer.py:24-31` PREFIX, `:67-70`, `homes.py:187-193`, PINNED). Core also refuses an accept that lists missing requirements (`reviewer.py` `check()`, directly below PREFIX, PINNED). Neither guard looks at the diff.
 - A second verdict writer exists: `archeus/core/application/work.py:407-466` records a verdict passed in by the caller, with no evidence and no lineage check. Production wiring (`runtime.py:483-488`, PINNED, read in part) sends verification to the worker, but the Engine still calls the caller-verdict path whenever a verifier port is set (`engine.py:250-255`, `:315-317`, `:327`, PINNED). This is the main V1 finding of this note (§7).
 - The hand-back of a builder (the coordinator's `runs/<card>/report.json`, research change 2 and change 8) is not a Core concept at all. It is coordinator tooling outside `archeus/`. PV-25 therefore splits in two: a Core part (V1.x, small) and a coordinator part (owner decision, Q1).
 
@@ -29,7 +29,7 @@ Tags used:
 
 - `archeus/core/domain/entities.py:1168-1199` `Verification`: `checks` is a tuple of `{name, kind: command|git, argv?, result, exit_code?, duration_ms?, output_sha256?, output_bytes?, truncated?, detail}`; `criteria` is a tuple of `{index, text, check, result}`. PINNED (the comment block above `checks`, `:1192-1195`).
 - `archeus/core/application/verification.py:237` `record(...)`: for each check with an `output_sha256`, the store is read (`store.get(sha)`, `:252`); an unreadable or mismatched store raises `Refused` (`:253-254`). An `Artifact` row is inserted for the sha if missing (`:255-258`). PINNED.
-- `verification.py:249-251`: `if sha is None: continue`. A check with no hash skips the store check entirely. PINNED.
+- `verification.py:249-251`: `if sha is None: continue`. A check with no hash skips the store check entirely. PINNED. This is correct: `evidence.check_of` (`evidence.py:84-91`) sets the hash to None only when the command printed nothing (`sha = store.put(r['output']) if r['output'] else None`), so a silent exit-0 pass has nothing to store. Re-verified 2026-12-02 (section 11, D1 dropped).
 - `verification.py:55-66` `verdict_of(checks)`: FAILED if any check failed, ERROR if any errored, ERROR if no check has `kind == 'command'`, else PASSED. The verdict is computed here from the checks it was given. PINNED.
 - `verification.py:268` `state = verdict_of(checks)`. The caller supplies `checks`; the function does not run them. PINNED.
 - `archeus/core/application/queries.py:88-94`: a read of one Verification reports whether each check's evidence is still in the store. PINNED.
@@ -61,7 +61,7 @@ Tags used:
 - `archeus/core/engine.py:250-255`: `v = self.verifier.verify(...)`, then `record_task_verification(..., verdict=v.state, ...)`. PINNED.
 - `engine.py:315-317`: `verify_mission` with verdicts from `self.verifier.verify`. PINNED.
 - `engine.py:327`: `record_review` with `rv.verdict` from `self.reviewer.review`. PINNED.
-- `archeus/core/ports.py:114-118` `AutoPassVerifier.verify` returns `state='PASSED'` for any subject. `ports.py:163-173` `ScriptedVerifier` returns FAILED or PASSED from a list. PINNED.
+- `archeus/core/ports.py:114-118` `AutoPassVerifier.verify` returns `state='PASSED'` for any subject. `ports.py:163-173` `ScriptedVerifier` returns FAILED or PASSED from a list. PINNED. `AutoPassVerifier` is referenced only by its definition and `tests/v1/unit/test_ports.py:23`, `:37` (grep over `--include=*.py`); `Ports.verifier` defaults to None (`runtime.py:113`). Test-only, not reachable in production wiring (section 11, D3 dropped).
 - `archeus/core/runtime.py:104` (docstring): `verifier` and `reviewer` set to None are the verification worker (P13, D15). `:113` field `verifier: object = None`. `:450` passes `self.ports.verifier` to the Engine. `:483-488`: when a port is None, the worker is used (`verify=self.ports.verifier is None`). PINNED for the docstring and the lines; INFERRED that a production runtime leaves both ports None (not read in full).
 - No API route calls `work.record_task_verification`, `work.verify_mission` or `work.record_review` directly (grep over `archeus/` for the method names: only `engine.py`, `verification.py` and `worker.py`). PINNED by grep.
 
@@ -82,7 +82,7 @@ Per hand-back or verification result, one check each. A result is refused (not a
 
 | Q | Question | Where it is checked | Pass line (PROPOSED) |
 |---|---|---|---|
-| Q1 | Does a PASSED command check have evidence the store still holds? | `verification.py:248-258` | a command check with no `output_sha256` cannot produce PASSED |
+| Q1 | Does a PASSED command check with stored evidence still have that evidence in the store? | `verification.py:248-258` | a check whose `output_sha256` is set must read back from the store (today's behaviour); a silent exit-0 check with no hash may pass (D1 dropped) |
 | Q2 | Does an accepting review match the diff it was given? | `verification.py:559` (no diff input) | an `accept` with the diff withheld does not complete the mission on its own |
 | Q3 | Does the reviewer see the agent's CLAIM as data? | `reviewer.py:67-70` | the claim is wrapped and labelled as quoted data; a test shows instruction text inside it stays quoted |
 | Q4 | Does a builder hand-back parse only fixed fields? | coordinator tooling, outside `archeus/` (Q1 decides) | unknown keys refused; free text only in named fields; claims checked against `git diff --stat` and the test output file |
@@ -95,13 +95,13 @@ Per hand-back or verification result, one check each. A result is refused (not a
 ### Option A: leave PV-25 parked (no change)
 
 - Pros: nothing to build; P13 already covers most of the product path.
-- Cons: leaves D1 (a command check without a hash can pass), D2 (second verdict writer) and the accept-against-withheld-diff gap. PV-26's rubric would judge results that are not yet checked.
+- Cons: leaves D2 (second verdict writer) and the accept-against-withheld-diff gap. PV-26's rubric would judge results that are not yet checked.
 - Verdict: not recommended.
 
 ### Option B: a narrow V1.x change in Core, plus a coordinator-side check (recommended, PROPOSED)
 
 Core (V1.x):
-- Q1: refuse PASSED for a `kind: command` check with no `output_sha256` (`verdict_of` or `record` raises `Refused`). One line in `record`, plus a test.
+- Q1: no code change. A stored hash must read back (existing `verification.py:252-254`); a silent exit-0 check needs no hash. A regression test pins this (§7 item 1).
 - Q2: `record_review` gets a `diff_available` flag (or the worker passes `guarded`); an `accept` with the diff withheld is routed to the user (AWAITING), not completed. Small, in `verification.py:559` and the worker's call.
 - Q3: the CLAIM line gets a fixed delimiter (the "not evidence" label at `reviewer.py:24-31` already exists). The 500-character cap stays. Add a test that instruction text inside a CLAIM does not change the verdict path.
 - Q5: the engine's caller-verdict path (`work.py:407-466`) is kept for scripted test ports only, behind a guard that production runtimes never reach (or removed from `engine.py` if the owner prefers one writer).
@@ -127,7 +127,7 @@ Verdict: recommended. It changes only the checks that a verdict depends on and k
 
 | seam | V1 file:line | gated | work or decision needed | owner decision |
 |---|---|---|---|---|
-| Command check without evidence hash is accepted | `archeus/core/application/verification.py:248-251`, verdict at `:268` | PV-25 Q1, PV-26 | refuse PASSED when a command check has no hash; check the worker always sets the hash (INFERRED: not read in `worker.py`) | yes (Q2) |
+| Silent exit-0 command check passes with no hash | `archeus/core/application/verification.py:248-251`, `archeus/core/verification/evidence.py:84-91` | PV-25 Q1, PV-26 | no change; a silent pass is correct (D1 dropped); a regression test pins it | yes (Q2) |
 | Review has no diff input | `verification.py:559-600`; worker guard `worker.py` (withheld diff text) | PV-25 Q2, PV-26 | pass whether the diff was available; route an accept with withheld diff to the user | yes (Q3) |
 | Agent CLAIM in the reviewer prompt | `reviewer.py:24-31` (label exists), `:67-70`; `homes.py:187-193` | PV-25 Q3, PV-26 | add a delimiter and a test; keep the cap | yes (Q4) |
 | Two verdict writers | `work.py:407-466`; `engine.py:250-255`, `:315-317`, `:327`; `runtime.py:450`, `:483-488`; `ports.py:114-118` | PV-25 Q5 | one writer for product, or a guard on the caller-verdict path | yes (Q6) |
@@ -140,11 +140,11 @@ Verdict: recommended. It changes only the checks that a verdict depends on and k
 
 | id | failure | effect | mitigation |
 |---|---|---|---|
-| F1 | A command check arrives without `output_sha256` and is counted as PASSED | a verdict with no test output behind it | Q1 refusal (§4 Option B); test in §7 |
+| F1 | (dropped, §11 D1) a command check exits 0 with no output and is counted as PASSED | none: the command ran and exited 0, nothing was printed to store | no change; regression test in §7 |
 | F2 | A model review `accept` completes a mission whose diff was withheld | the reviewer's claims are unchecked | route to the user (Q2) |
 | F3 | Instruction text in an agent CLAIM steers the reviewer | the reviewer's verdict follows the agent's text | quoted-data wrapper, cap, test (Q3); the verdict still comes from the fixed schema |
 | F4 | A builder report carries extra fields or prose instructions the coordinator acts on | the coordinator follows text it should only read | strict schema, unknown keys refused (Q4) |
-| F5 | A test port (`AutoPassVerifier`) is wired in a real runtime | every task passes | the guard in Q5; the runtime test in §7 |
+| F5 | A test port (`AutoPassVerifier`) is wired in a real runtime | every task passes | the runtime test in §7 as a guard against a future wiring; not reachable today (§11 D3) |
 | F6 | Evidence store entry is missing when the verdict is recorded | the verdict is refused, not accepted | existing behaviour (`verification.py:252-254`, PINNED); keep it |
 | F7 | A review call fails schema validation | `worker.py` ends the call and counts it (INFERRED from `:487-490`: `c.state != 'ok'` returns) | keep; no change proposed |
 
@@ -154,7 +154,7 @@ Verdict: recommended. It changes only the checks that a verdict depends on and k
 
 Acceptance, once the owner answers §9 (each test names the behaviour, not the code):
 
-1. A command check with no `output_sha256` cannot produce PASSED; the task or mission does not move on it (Q1).
+1. A command check that exits 0 with no output is PASSED with no stored artifact (regression for D1, dropped). A check whose `output_sha256` is set must read back from the store (existing `verification.py:252-254`).
 2. A command check whose stored output is missing or changed is refused (exists today: `verification.py:252-254`; keep as a regression test).
 3. A model review `accept` with the diff withheld goes to the user and does not complete the mission (Q2).
 4. A model review `accept` with a diff available completes the mission as today (no behaviour change for the normal case).
@@ -181,7 +181,7 @@ Heavy-load rule: these are unit or integration tests, run through `testlock.py` 
 Each has a recommendation. Nothing starts before the owner answers.
 
 1. **Scope of the hand-back check.** Does PV-25 cover the coordinator's builder report (`runs/<card>/report.json`, research changes 2 and 8) or only Core's verification and review records? Recommendation: Core now (V1.x, Q1 to Q3, Q5). The coordinator check is `.collab` tooling and is a separate decision. Reason: §2.5; the backlog row says "verification (evidence, reviewer)".
-2. **Command checks without a hash.** Refuse PASSED for a command check with no `output_sha256`? Recommendation: yes. Reason: F1; `verification.py:249-251`.
+2. **Silent passes.** Keep a command check that exits 0 with no output as PASSED with no stored artifact? Recommendation: yes; that is today's behaviour and it is correct. Reason: §11 D1 (dropped); `evidence.py:84-91`.
 3. **Accept with a withheld diff.** May a model `accept` complete a mission when the diff was withheld (isolated or unknown provenance)? Recommendation: no; route to the user. Reason: F2; `reviewer.py:70-79`.
 4. **Agent CLAIM in the reviewer prompt.** Keep it, quoted and capped, or reduce it to counts? Recommendation: keep it, with a fixed delimiter in addition to the existing "not evidence" label, and the 500-character cap. The reviewer needs the claim to judge. Reason: F3; §2.3.
 5. **Strict hand-back schema.** Refuse unknown keys and free text outside the named `summary` field in builder reports? Recommendation: yes. Reason: research change 8 (`:37`).
@@ -203,9 +203,9 @@ Each has a recommendation. Nothing starts before the owner answers.
 
 ## 11. V1 defects and gaps found while reading (not fixed, per brief)
 
-- **D1** `archeus/core/application/verification.py:248-251`: a check with no `output_sha256` skips the store check. A `kind: command` check with `result: pass` and no hash can reach PASSED (`:268`, `verdict_of` at `:55-66`). Whether the worker always sets the hash is INFERRED (not read in full).
+- **D1 DROPPED (not a defect; re-verified 2026-12-02 at 98d97520).** `archeus/core/application/verification.py:248-251` skips the store check only when `output_sha256` is None. `archeus/core/verification/evidence.py:84-91` (`check_of`) sets it to None only when the command printed nothing, so a `pass` with no hash is a genuine exit-0 run with nothing to store. `evidence.py:95-101` maps errors to `error` and only exit 0 to `pass`. The only producer of checks is the verification worker (`archeus/core/verification/worker.py:273`, `:296`, `:339`, `:462`); no external caller supplies checks.
 - **D2** `archeus/core/application/work.py:407-416`, `:418-428`, `:437-456`, `:458-`: verdicts accepted from the caller, no evidence, no revision check. Reached from `archeus/core/engine.py:250-255`, `:315-317`, `:327` whenever a verifier or reviewer port is set (`runtime.py:450`).
-- **D3** `archeus/core/ports.py:114-118`: `AutoPassVerifier` returns PASSED for any subject. Test port; a defect only if wired in a real runtime. INFERRED that no production path wires it (`runtime.py:113`, `:483-488`; not read in full).
+- **D3 DROPPED (test-only; re-verified 2026-12-02).** `archeus/core/ports.py:114-118` `AutoPassVerifier` returns PASSED for any subject, but it is referenced only by its definition and `tests/v1/unit/test_ports.py:23`, `:37` (grep over the whole repo, `--include=*.py`). `Ports.verifier` defaults to None (`archeus/core/runtime.py:113`), and the verify worker runs when either port is None (`runtime.py:483-488`). Not reachable in production wiring; no change proposed.
 - **D4** `archeus/core/verification/reviewer.py:67-70`: the agent's CLAIM text reaches the reviewer prompt, scrubbed only for home paths (`archeus/core/homes.py:187-193`). The PREFIX (`:24-31`) already calls it "not evidence", so this is a weak gap, not a defect. Gap against PV-25 Q3: no delimiter and no test.
 - **D5** `archeus/core/application/verification.py:559-600`: `record_review` has no diff input, so an `accept` is never checked against any diff. Gap against PV-25 Q2.
 
@@ -216,4 +216,5 @@ Each has a recommendation. Nothing starts before the owner answers.
 - Read in this run at `5e08ac86`: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (`:550`, `:551`, `:553`, `:658-700`, `:734-775`); `docs/research/2026-12-agent-coordination-research.md` (`:31`, `:37`, `:42`); `docs/research/2026-12-pv14-telemetry-verification-design-note.md` (structure); `docs/research/2026-12-pv28-mission-cards-design-note.md` (§4, §8.1, §11); `.collab/CLAUDE.md` (sections "V1 and V2 run together" and "how agents are briefed"); `archeus/core/domain/entities.py:1164-1262`; `archeus/core/application/verification.py:1-12`, `:55-80`, `:237-290`, `:396-404`, `:559-600`; `archeus/core/application/work.py:407-466`; `archeus/core/engine.py:14-20`, `:250-256`, `:315-327`; `archeus/core/verification/reviewer.py:17-22`, `:42-80`; `archeus/core/verification/worker.py:1-22`, `:168`, `:468-513` (part); `archeus/core/ports.py:52-60`, `:114-118`, `:163-173`; `archeus/core/runtime.py:104`, `:113`, `:450`, `:483-488`; `archeus/core/homes.py:187-193`; `archeus/core/application/queries.py:88-94`.
 - Grep only: callers of `record_task_verification`, `verify_mission`, `record_review` across `archeus/`; `self.verifier`, `verifier=` across `archeus/core`.
 - Not read in full: `worker.py` between `:168` and `:468` (verification scheduling), `calls.run` (schema enforcement for the reviewer call; INFERRED), `runtime.py` production wiring beyond `:483-488`, and the tests for `verification.py`.
+- Section 11 re-verified 2026-12-02 at commit `98d97520` (worktree `v2note-j`): D1 and D3 read and dropped (cited above); D2 and D5 unchanged, still owner items.
 - No web access. No personal data in this note: repo paths only, no profile path, no hostname.
