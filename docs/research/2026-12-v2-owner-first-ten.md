@@ -1,0 +1,126 @@
+# V2: the first ten owner decisions
+
+Status: SHEET for the owner. Nothing here is decided. Each recommendation is quoted from the note named beside it. No recommendation is made in this sheet. Where a note gives none, the sheet says "none stated".
+
+Base: worktree `v2note-z` on `origin/archeus-v1-rearchitecture` at `b4d9572c`, written 2026-12-02. No code, tests or web access were used.
+
+Sources: `2026-12-v2-owner-decisions-index.md` (decide-first ranking and decision table), `2026-12-v2-critical-path.md` (steps 12 to 21, section 2 table, R1 to R6, owner questions), `2026-12-q-mxc-1-decision-brief.md` (sections 2 and 3), `2026-12-p6-broker-reach-probe-runbook.md` (sections 2, 5 and 7), `2026-12-pv16-desktop-shell-probe-design-note.md` (section 10), `2026-12-pv5-tray-attention-design-note.md` (section 14), `2026-12-pv14-telemetry-verification-design-note.md` (section 9), `2026-12-pv2-voice-capture-design-note.md` (section 13), `2026-12-pv3-message-modality-design-note.md` (section 7).
+
+Cost labels: the index uses `DECIDE FIRST`, `CHEAP` and `WAIT`. The labels `NEEDS PROBE` and `NEEDS OWNER AT MACHINE` appear in none of these notes. This sheet gives the index group, then what the note says about the probe or the owner at the machine.
+
+Selection rule: tray chain first (critical path step order), then voice items from the index's decide-first ranking that carry a note recommendation, then one item outside both chains. Left-out items are listed at the end.
+
+---
+
+## Tray chain (critical path steps 12 to 21)
+
+**1. Q-P26: may the tray (V2-A3a) be built before the V1 gate P26?**
+- Note: critical path R4 (owner question Q-P26). Quote: "Whether the tray ... may be built before P26 is an owner call. Until it is made, step 18 waits for step 11."
+- Recommendation: none stated.
+- Unblocks: step 18 (owner go-ahead for A3a), so steps 19 to 21 (tray build and first usable slice).
+- Cost: owner decision. Not an index row, so no index group.
+
+**2. PV-16 Q1, Q2, Q9: probe scope (vehicle, machine and time, target server).** One decision in index rank 9 and critical path step 12.
+- Note: PV-16 §10 items 1, 2 and 9.
+  - Q1 vehicle. Quote: "Recommendation: B. Reason: A cannot answer Q3 (§4)."
+  - Q2 machine and time. Quote: "Recommendation: yes for B1 (low load), and for B2 only after the owner is at the machine."
+  - Q9 target server. Quote: "Recommendation: `archeus/api`, with an `observe`-only device token."
+- Unblocks: step 14 (probe B1) and step 15 (A0c report), and the A3a shell choice (index rank 9).
+- Cost: DECIDE FIRST (index). The B1 run is on the owner's machine under the heavy-load check. Only B2 needs the owner present (PV-16 §10 item 2).
+
+**3. PV-16 Q4: hotkey collision, fail closed or silent.**
+- Note: PV-16 §10 item 4. Quote: "Recommendation: fail closed with a visible error, because a silent failure looks like a working hotkey." Its reason cites "F4, T6".
+- Unblocks: the step 14 pass line (critical path, section 2). PV-16 also cites T6 (threat draft) as the reason. The link to the step 16 threat entry is INFERRED from that citation.
+- Cost: CHEAP (index).
+
+**4. PV-5 Q11: new pairing for an `observe`-only tray credential.**
+- Note: PV-5 §14 Q11. Quote: "(default: yes, and the owner confirms the flow)".
+- Unblocks: steps 16 (threat entry for the tray token), 19 (credential build) and 20 (tray build).
+- Cost: DECIDE FIRST (index, rank 8). Whether a new pairing flow is needed is unchecked (PV-5 §2.4; critical path step 13).
+
+**5. XR-9: telemetry gate form, and whether Archeus-launched sessions count (PV-14 Q1 and Q5).** Index rank 1.
+- Note: PV-14 §9 Q1 and Q5.
+  - Q1 component. Quote: "Recommendation: yes. The harness (Claude Code) is the first component to be proven, because Archeus launches it on the owner's machine."
+  - Q5 gate form. Quote: "Recommendation: uniform (a). Reason: §4 gate form; four named projects would otherwise get four rules."
+- Unblocks: V2-A1, A2, A4, A5 (layer doc §4 XR-9 line). For the tray it is open: the index says V2-A3a is covered "through the shared gate"; critical path calls this Q-XR9-tray, and no note answers it.
+- Cost: DECIDE FIRST (index).
+
+## Voice next
+
+**6. XR-4: speech placement (A, B or C) and raw-audio retention.**
+- Note: PV-2 §13. Quote: "**XR-4**: placement (A, B or C) and raw-audio retention. This note recommends A and no retention."
+- Unblocks: V2-A1 (critical path voice slice). No tray step.
+- Cost: DECIDE FIRST (index, rank 2). Index Conflict C1: PV-2 and PV-4 describe the sidecar's "Option A" differently.
+
+**7. XR-7: modality timing, nullable field in V1 (a) or with V2-A1 (b).**
+- Note: PV-2 §13. Quote: "**XR-7**: timing. Recommendation (b), with A1."
+- Unblocks: V2-A1 and the PV-3 Core work (index rank 5). Under (b) nothing voice lands in V1.
+- Cost: DECIDE FIRST (index).
+
+**8. PV-3 O2: voice trust anchor (`Device.input` plus a separate voice-only device rule).**
+- Note: PV-3 §7 O2. Quote: "Recommendation: `Device.input` plus the separate-device rule."
+- Unblocks: V2-A1 steps 2 to 4 (index rank 7). Covers the trust-anchor half only; PV-2 Q-A1-7 and Q-A1-8 (device registration, token storage) have no note recommendation and are left out.
+- Cost: DECIDE FIRST (index).
+
+**9. PV-3 O3: voice mission verbs (option A, none, or option B, card form from A1).**
+- Note: PV-3 §7 O3. Quote: "Option A: no mission-changing verb from voice until a later decision (recommended now, per proposal 1 §1.6)."
+- Unblocks: V2-A1 (bounds it; PV-3 §8 step 3) and V2-A2 through the ADR-0050 §4 amendment (index rank 6).
+- Cost: DECIDE FIRST (index).
+
+## Outside both chains
+
+**10. Q-MXC-1: MXC or AppContainer for the V2 sandbox.**
+- Note: MXC decision brief §3. Quote: "Recommend **C now, with P6 run first**."
+- Option C, brief §2 column C: "Defer until native MXC execution is enabled. Keep the ruling as the target, keep PV-20 on hold, no new decision until native MXC runs."
+- What accepting C does: it holds PV-20 and V2-A4 and A5. It releases nothing. The brief says rows 529 (V2-A2) and 530 (V2-A3a) "do not depend on PV-20 ... so they stay open under every option". Then "Decide A or B only after P6" (brief §3).
+- The P6 run (runbook §7 maps outcomes to Q-MXC-1) needs the owner's pre-run step: a scratch account, which needs admin (runbook §5 intro). The MXC pins are UNSET (runbook §2, and `mxc_pins.json:4-17` as cited there).
+- Cost: needs the P6 probe (NEEDS PROBE as the task names it). Index group: DECIDE FIRST (PV-13 reconciliation row).
+
+---
+
+## Answer in one line each
+
+Reply "accept all" to take every recommendation below, or name the ids you change.
+
+- Q-P26: none stated in the critical path. Owner picks.
+- PV-16 Q1: B
+- PV-16 Q2: yes for B1; B2 only with the owner at the machine
+- PV-16 Q9: `archeus/api` with an `observe`-only device token
+- PV-16 Q4: fail closed, with a visible error
+- PV-5 Q11: yes, and the owner confirms the flow
+- XR-9 (PV-14 Q1): yes, the harness counts as a component
+- XR-9 (PV-14 Q5): uniform gate (a)
+- XR-4: A, and no raw-audio retention
+- XR-7: (b), with V2-A1
+- PV-3 O2: `Device.input` plus the separate-device rule
+- PV-3 O3: option A, no mission verb from voice
+- Q-MXC-1: C now, with P6 run first (C holds PV-20 and releases nothing)
+
+---
+
+## Left out
+
+- Index rank 3, PV-20 Windows boundary (ADR amendment §2.7 Q1 to Q4): not on the tray or voice chain (critical path R1). Its live decision is Q-MXC-1, which is in the ten.
+- Index rank 4, XR-8 interruption scope (PV-4 Q-A2-1): holds V2-A2 and PV-11 only. The critical path section 2 table gives 0 tray and 0 voice-A1 steps.
+- Index rank 6 remainder, PV-4 Q-A2-11 (ADR-0050 §4 amendment text): V2-A2 only.
+- Index rank 7 remainder, PV-2 Q-A1-7 and Q-A1-8 (device registration, sidecar token storage): "none stated" in PV-2 §13. Rank 7 blocks two voice steps, more than O3 (one); O3 is in the ten because it has a note recommendation and bounds A1.
+- Index rank 9 members PV-14 Q4 and PV-16 Q8: CHEAP, dropped by the index.
+- PV-16 Q3 (PyQt6 or PySide6; licence read first): WAIT, and the licence was not read (see Not verified). It is the next candidate after the ten.
+- Q-A0c-1 (does a B1-only report count as "A0c reported"): no note recommendation.
+
+---
+
+## Not verified
+
+- Index counts (129 questions) and the index ranking were taken as written; not re-counted.
+- Critical-path step sizes and INFERRED durations are not repeated here.
+- The step 16 link for PV-16 Q4 is INFERRED (see entry 3).
+- Q-XR9-tray (does the shared gate cover the tray) is open in the notes; no note answers it.
+- Whether the tray needs a new pairing flow (step 13) is unchecked (PV-5 §2.4).
+- PyQt6 and pystray licences were not read (no web access). Relevant to PV-16 Q3, which is left out.
+- Code line citations in the notes were not re-checked against the code.
+- The cost labels `NEEDS PROBE` and `NEEDS OWNER AT MACHINE` are not used by any note or the index. The sheet uses the index groups instead.
+
+## Denied tool calls
+
+None.
