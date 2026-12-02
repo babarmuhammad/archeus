@@ -203,7 +203,8 @@ def by_context(conn):
     used = {}
     for r in rows.where(conn, entities.Mission):
         pid = r.entity.context_package_id
-        budget = rows.get(conn, entities.ContextPackage, pid).entity.budget if pid else None
+        prow = rows.get(conn, entities.ContextPackage, pid) if pid else None
+        budget = prow.entity.budget if prow is not None else None
         used[r.entity.id] = (budget or {}).get('used_tokens')
     ledger = {}
     for r in rows.where(conn, entities.UsageLedger):

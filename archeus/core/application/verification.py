@@ -515,6 +515,8 @@ def record_merge(tx, *, actor, missions, task_id, outcome, head=None, base=None,
     if mergeable_revision(tx.conn, t) is None:
         raise Refused('task %s has no revision a merge may take (A5)' % t.id)
     if outcome == 'merged':
+        if not head:
+            raise Refused('task %s merged with no head to record (A5)' % t.id)
         _fire(tx, entities.Task, t.id, 'fast_forward_or_clean', actor,
               'merged into %s at %s' % (_mission_branch(m.id), head), machine='integration',
               fields={'merged_revision': head, 'conflicts': ()})
