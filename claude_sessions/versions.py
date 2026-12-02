@@ -129,14 +129,30 @@ def _ver_key(v):
             + tuple(_part(p) for p in re.findall(r'\d+', pre[0])))
 
 
+#: (exe, mtime_ns), version. The updates menu asks on every redraw, and spawning
+#: `claude --version` each time is slow; an update rewrites the binary, so its mtime
+#: changes and the entry is never stale.
+_installed = None
+
+
 def installed_version():
     """'2.1.241', or '' when claude.exe is missing or does not answer."""
+    global _installed
     exe = _c.get_claude_exe()
     if not exe:
         return ''
+    try:
+        key = (exe, os.stat(exe).st_mtime_ns)
+    except OSError:
+        key = None
+    if key and _installed and _installed[0] == key:
+        return _installed[1]
     r = proc.run([exe, '--version'], timeout=60)
     m = re.search(r'\d+\.\d+\.\d+[\w.+-]*', (getattr(r, 'stdout', '') or ''))
-    return m.group(0) if m else ''
+    ver = m.group(0) if m else ''
+    if key and ver:
+        _installed = (key, ver)
+    return ver
 
 
 def install_mode():

@@ -88,6 +88,10 @@ def find_actual_path(encoded, max_depth=8, folder=None):
     return _walk_for(encoded, max_depth)
 
 
+#: a wide tree with many prefix matches must not turn the fallback into a long scan
+WALK_MAX_DIRS = 2000
+
+
 def _walk_for(encoded, max_depth=8):
     # Fallback only — the transcript's own `cwd` above is exact, and this walk
     # is guesswork against a lossy encoding. Where it STARTS is the only
@@ -109,11 +113,14 @@ def _walk_for(encoded, max_depth=8):
     if not os.path.exists(base):
         return None
 
+    budget = [WALK_MAX_DIRS]
+
     def match(current, remaining, depth):
         if not remaining:
             return current
-        if depth > max_depth:
+        if depth > max_depth or budget[0] <= 0:
             return None
+        budget[0] -= 1
         try:
             subdirs = [d for d in os.listdir(current)
                        if os.path.isdir(os.path.join(current, d))]

@@ -37,6 +37,7 @@ and writing into `D:/repos/SV3/.archeus/` would show up in that repo's own
 """
 
 import json
+import contextlib
 import math
 import os
 import re
@@ -200,11 +201,22 @@ def find_git_repos(root, max_depth=4):
             return
         for e in entries:
             if (e.is_dir(follow_symlinks=False) and e.name not in SKIP_DIRS
-                    and not e.name.startswith('.')):
+                    and not e.name.startswith('.') and not _is_junction(e)):
                 walk(e.path, depth + 1)
 
     walk(os.path.abspath(root), 0)
     return found
+
+
+def _is_junction(entry):
+    # Python 3.10 has no os.path.isjunction, and is_dir(follow_symlinks=False) is True for
+    # a Windows junction: a walk would descend into the target and count it a second time.
+    if os.name != 'nt':
+        return False
+    try:
+        return bool(entry.stat(follow_symlinks=False).st_file_attributes & 0x400)
+    except OSError:
+        return False
 
 
 #: a directory holding one of these is its own project, git or not
@@ -236,7 +248,7 @@ def find_subprojects(root, max_depth=4):
             return
         for e in entries:
             if not (e.is_dir(follow_symlinks=False) and e.name not in SKIP_DIRS
-                    and not e.name.startswith('.')):
+                    and not e.name.startswith('.') and not _is_junction(e)):
                 continue
             budget[0] -= 1
             if budget[0] <= 0:
@@ -342,6 +354,22 @@ def _fresh_stamp(at, now, window):
 _CACHE_LOCK = threading.Lock()
 
 
+@contextlib.contextmanager
+def _cross_process_lock():
+    # The statusline and the board are separate processes: without this, two
+    # read-merge-writes of the cache file interleave and one keeps only its own keys.
+    lk = proc.file_lock(_cache_file() + '.lock', wait=5.0)
+    try:
+        lk.__enter__()
+    except OSError:          # no directory, or no lock after 5 s: merge unlocked as before
+        lk = None
+    try:
+        yield
+    finally:
+        if lk is not None:
+            lk.__exit__(None, None, None)
+
+
 def _save_cache(c):
     """Temp + os.replace. Claude Code CANCELS an in-flight statusline when a new
     update arrives, so a plain write would leave a torn file behind.
@@ -352,7 +380,7 @@ def _save_cache(c):
     if os.path.abspath(_cache_file()) in jsonstore.unreadable:
         return
     now = time.time()
-    with _CACHE_LOCK:
+    with _CACHE_LOCK, _cross_process_lock():
         current = _load_cache()
         for part in ('repos', 'roots'):
             merged = dict(current.get(part) or {})

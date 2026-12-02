@@ -211,15 +211,26 @@ def _latch_lock():
         yield
     finally:
         if held:
-            # a holder displaced by a stale takeover finds someone else's token here; the
-            # bounded byte read never decodes more than the token, whatever the file holds
+            # Move the lock aside before checking it: checking the name and then removing
+            # it lets a stale takeover land in between, and the remove deletes its lock.
+            # A holder displaced by a takeover finds someone else's token in the claim and
+            # puts it back; the bounded byte read never decodes more than the token.
+            claim = '%s.%s' % (lock, uuid.uuid4().hex)
             try:
-                with open(lock, 'rb') as f:
-                    mine = f.read(len(token)) == token.encode()
-                if mine:
-                    os.remove(lock)
+                os.replace(lock, claim)
             except OSError:
-                pass
+                claim = None
+            if claim:
+                try:
+                    with open(claim, 'rb') as f:
+                        mine = f.read(len(token)) == token.encode()
+                except OSError:
+                    mine = False
+                if not mine:
+                    with contextlib.suppress(OSError):
+                        os.link(claim, lock)     # fails if a newer holder already took it
+                with contextlib.suppress(OSError):
+                    os.remove(claim)
 
 
 def _latch_get(key):
@@ -421,7 +432,11 @@ def headroom(exclude=None):
     out = []
     try:
         from . import usage
-        for name, d in _c.all_config_dirs():
+        dirs = _c.all_config_dirs()
+    except Exception:
+        return []
+    for name, d in dirs:
+        try:
             if ex is not None and _norm(d) == ex:
                 continue
             if not _rotation_allows(d):
@@ -431,8 +446,8 @@ def headroom(exclude=None):
             if not usage._read_token(d) or usage._token_expired(d):
                 continue
             out.append((name, d, worst_window(d)[0]))
-    except Exception:
-        return []
+        except Exception:
+            continue        # one unreadable account must not hide the healthy ones
     out.sort(key=lambda r: r[2])
     return out
 
@@ -589,7 +604,8 @@ def preflight(args, env=None):
         return env, ''
     key = _key(cfgdir)
     dec = _decided.get(key)
-    if dec and dec[1] > time.time():
+    # A cached switch target that has since run full is no longer a choice: ask again.
+    if dec and dec[1] > time.time() and (not dec[0] or not reason(dec[0])):
         return _apply(dec[0], env, why, cfgdir)
     choice = _ask(why, headroom(exclude=cfgdir), mode)
     _decided[key] = (choice, time.time() + _DECIDED_TTL)

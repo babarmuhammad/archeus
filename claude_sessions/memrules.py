@@ -39,11 +39,20 @@ def _escapes(p):
             or bool(re.match(r'[A-Za-z]:', p)))
 
 
-def rule_filename(repo, module):
+def rule_filename(repo, module, max_stem=RULE_STEM_MAX):
     stem = f"{RULE_PREFIX}{_sanitize(repo)}-{_sanitize(module)}"
-    if len(stem) > RULE_STEM_MAX:
-        stem = f"{stem[:RULE_STEM_MAX]}.{_digest(repo, module)}"
+    if len(stem) > max_stem:
+        stem = f"{stem[:max_stem]}.{_digest(repo, module)}"
     return stem + '.md'
+
+
+def _stem_cap(rules_dir):
+    # Windows MAX_PATH is 260 including the directory. A truncated stem also gains a
+    # 13-char digest suffix, and a collision gains another, so the stem leaves 229
+    # characters beyond the directory. POSIX has no such limit.
+    if os.name != 'nt':
+        return RULE_STEM_MAX
+    return max(16, min(RULE_STEM_MAX, 229 - len(rules_dir)))
 
 
 def _unit_glob(entities, module=''):
@@ -119,9 +128,9 @@ def render_rule(repo, module, summary, entities, relations):
     ]
     for e in entities:
         s = _one_line(e.get('summary'))
-        lines.append(f"- {_one_line(e.get('name'))} ({e.get('type', '')})" + (f" — {s}" if s else ''))
+        lines.append(f"- {_one_line(e.get('name'))} ({_one_line(e.get('type'))})" + (f" — {s}" if s else ''))
     names = {e.get('name') for e in entities}
-    rels = [f"{r['source']} {r.get('rel', 'relates')} {r['target']}"
+    rels = [f"{_one_line(r['source'])} {_one_line(r.get('rel', 'relates'))} {_one_line(r['target'])}"
             for r in relations if r.get('source') in names and r.get('target') in names]
     if rels:
         lines.append("Relations: " + '; '.join(rels))
@@ -155,11 +164,12 @@ def sync_rules(project_path, proj_folder, mem):
         os.makedirs(rules_dir, exist_ok=True)
         keep = set()
         taken = set()
+        cap = _stem_cap(rules_dir)
         for (repo, module), named in by_unit.items():
             ents = list(named.values())
             if len(ents) < 2:
                 continue
-            name = rule_filename(repo, module)
+            name = rule_filename(repo, module, cap)
             if name.casefold() in taken:
                 name = name[:-3] + '.' + _digest(repo, module) + '.md'
             taken.add(name.casefold())
