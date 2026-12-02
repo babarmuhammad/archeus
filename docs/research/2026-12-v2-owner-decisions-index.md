@@ -16,14 +16,15 @@ Counts: 129 numbered questions across 15 items (PV-2 14, PV-3 8, PV-4 11, PV-5 1
 
 Ranked by how many phases each answer holds up. XR-4 and XR-9 gate the most.
 
-1. **XR-9 telemetry gate form** (PV-14 Q1, Q5). Holds up every component adoption: V2-A1, A2, A4, A5. Note recommends a uniform gate and Archeus-launched sessions as a component.
-2. **XR-4 speech placement and raw-audio retention** (PV-2 register, PV-4 Q-A2-5). Holds up V2-A1 and, through the sidecar, V2-A2, V2-A3a and V2-A3b. The two notes use the word "Option A" for different designs; see Conflicts C1.
+1. **XR-9 telemetry gate form** (PV-14 Q1, Q5). Holds up every component adoption: V2-A1, A2, A4, A5, and V2-A3a through the shared gate (layer doc §2 "Every production phase also carries the shared gates", line 111, lists "telemetry off and verified (XR-9's answer, once decided)", line 114; V2-A3a is a production phase, line 187). The XR-9 phase line (layer doc §4) lists A1, A2, A4, A5 only. Owner confirms whether the tray toolkit (PV-5 §3, pystray) is a component adoption. Note recommends a uniform gate and Archeus-launched sessions as a component.
+2. **XR-4 speech placement and raw-audio retention** (PV-2 register, PV-4 Q-A2-5). Holds up V2-A1 and, through the sidecar, V2-A2 and V2-A3b. V2-A3a only for the push-to-talk hotkey, which needs A1 (layer doc V2-A3a, line 191); the tray needs A0c only (line 190). The two notes use the word "Option A" for different designs; see Conflicts C1.
 3. **PV-20 Windows boundary** (ADR amendment §2.7 Q1-Q4, PV-13 §6 Q4-Q5). Holds up V2-A4, V2-A5 and PV-6, PV-7. [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: the 2026-12-02 ruling in §2.2 is the base. MXC model: ADR-0053 at 21d791fc is the base and this item changes; the open points are the pipe DACL, mailbox transport and the CLI transport fallback.
 4. **XR-8 interruption scope** (PV-4 Q-A2-1, Q-A2-8; amendment §1.6 Q5). Holds up V2-A2 and PV-11 (own-call streaming).
 5. **XR-7 modality timing** (PV-2 register, PV-3 O1). Holds up V2-A1 and the PV-3 Core work. Under option (b) nothing lands in V1.
 6. **ADR-0050 §4 playback-only amendment and voice mission verbs** (PV-3 O3, PV-4 Q-A2-11, amendment §1.6 Q1-Q4). Holds up V2-A2 and bounds V2-A1 (no voice mission verb until XR-7).
-7. **Voice device registration and token** (PV-2 Q-A1-7, Q-A1-8; PV-3 O2; PV-5 Q11). Holds up V2-A1 (PV-2 §3.4, W5) and the V2-A3a tray credential.
-8. **Desktop shell probe vehicle and machine** (PV-16 Q1, Q2, Q8; PV-14 Q4). Holds up the V2-A0c report and the shell choice that V2-A3a relies on.
+7. **Voice device registration and token** (PV-2 Q-A1-7, Q-A1-8; PV-3 O2). Holds up V2-A1 (PV-2 §3.4, W5).
+8. **Tray credential** (PV-5 Q11). Holds up V2-A3a: an observe-only tray token and the pairing flow that mints it (PV-5 §14 Q11).
+9. **Desktop shell probe vehicle, machine and target server** (PV-16 Q1, Q2, Q9). Holds up the V2-A0c report and the shell choice that V2-A3a relies on. Not ranked, because CHEAP in the table: PV-14 Q4 (PV-14 §9 Q4: "Recommendation: yes, after the owner is at the machine, and the report names the tool and its version") and PV-16 Q8 (network capture on scratch builds: "yes").
 
 ## Decision table
 
