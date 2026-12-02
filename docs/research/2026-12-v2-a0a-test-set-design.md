@@ -1,6 +1,6 @@
 # V2-A0a fixed test set: design note (lane L1)
 
-Status: design only. Nothing here is decided. No benchmark was run, no audio was recorded, fetched or
+Status: design only. Owner answers of 2026-12-02 are recorded in §9; every other value is a proposal. §12 is a PROPOSED specification stub (review finding 2). No benchmark was run, no audio was recorded, fetched or
 generated, no model was downloaded, no code or dependency changed. No web access was used.
 Base: branch `v2note-ad`, from `origin/archeus-v1-rearchitecture` at `61624593`, read 2026-12-02.
 Lane: `docs/research/2026-12-v2-critical-path.md` §3, L1 ("Design the A0a fixed test set").
@@ -73,7 +73,7 @@ that input.
 |---|---|---|---|---|
 | Clean | P1. The baseline accuracy | 20: 10 at 5 s, 10 at 30 s | 5 s and 30 s (P3 anchors) | Owner-recorded, quiet room |
 | Noisy | P1. Background noise | 20: 10 at 5 s, 10 at 30 s | 5 s and 30 s | Owner-recorded speech mixed with recorded background noise, mixed locally |
-| Accented | P1. Non-native and regional speech | 20: 10 at 5 s, 10 at 30 s | 5 s and 30 s | Depends on Q-A0a-3 (who speaks). Owner-recorded at minimum |
+| Accented | P1. Non-native and regional speech | 20: 10 at 5 s, 10 at 30 s | 5 s and 30 s | Owner alone (owner answer Q-A0a-3, 2026-12-02, §9). Owner's own accent only |
 | Developer vocabulary | P1. Repo terms, command names, library names | 15 at 5 to 15 s | 5 to 15 s | Owner-recorded, read from a fixed script (§5) |
 | Italian | P1 and P11. Italian speech | 15: 10 at 5 s, 5 at 30 s | 5 s and 30 s | Owner-recorded in Italian |
 | Long-form | P3 (5-minute RTFx anchor); P2 (streaming and forced split) | 1 file of about 5 min, built by joining clean clips | 5 min | Built locally from the clean clips (INFERRED) |
@@ -114,7 +114,7 @@ dataset or a reel. The only sources are the owner's own recordings and audio gen
 | Owner speech mixed with recorded noise, mixed locally | noisy | Controls the SNR. Keeps noise recordings the owner made | INFERRED |
 | Accented speech | accented | Only the owner's own accent is free of consent questions. Other speakers need Q-A0a-3 | PINNED (P15) for "no third-party"; INFERRED that other speakers need consent (not in notes) |
 | Joined clean clips | long-form 5 min | No new recording needed | INFERRED |
-| Generated speech (TTS on this machine) | not recommended for accuracy categories | A TTS engine would be a new install or download, which the lane forbids. Generated voice lacks real accent and noise, so it cannot score accent or noise | INFERRED. The TTS survey (A0b) has not run, so no TTS tool is chosen. Owner question Q-A0a-1 |
+| Generated speech (TTS on this machine) | not recommended for accuracy categories | A TTS engine would be a new install or download, which the lane forbids. Generated voice lacks real accent and noise, so it cannot score accent or noise | INFERRED. The TTS survey (A0b) has not run, so no TTS tool is chosen. Owner answer Q-A0a-1 (2026-12-02): owner-recorded only, no generated speech |
 | Windows built-in speech as a source | not used | Survey §3.1 conditional; not researched | PINNED (V2 doc §3.1 STT list, "include only if available"); no decision here |
 
 Recording protocol (INFERRED):
@@ -142,7 +142,7 @@ One JSON Lines file, one row per clip, stored with the audio (local, see §8):
 | `duration_s`, `sample_rate_hz`, `channels` | measured values | RTFx needs the true duration (P3) |
 | `lang` | `en` or `it` | Italian scored apart (P1, P11) |
 | `text_verbatim` | the script line exactly, with casing, punctuation and accents | Punctuation and casing row (P2) |
-| `text_norm` | the normalised form used for WER and CER | Normalisation rule is NOT SET (Q-A0a-5) |
+| `text_norm` | the normalised form used for WER and CER | Owner answer (Q-A0a-5, 2026-12-02): lowercase, strip punctuation, fixed developer-term list. The term list itself is NOT SET |
 | `noise_type`, `snr_db` | noisy clips only | Reproducibility |
 | `pause_ms`, `onset` | pause and onset clips only | Endpoint and clipped-onset rates (P2) |
 | `trimmed_ms` | silence removed at the ends | Traceability (§4) |
@@ -150,7 +150,7 @@ One JSON Lines file, one row per clip, stored with the audio (local, see §8):
 Rules (INFERRED):
 - The owner types the truth by hand from the script, then listens once to check. No ASR output is used
   as ground truth, because an engine's own text would bias its WER.
-- Developer terms are written as the script writes them. The spelling rule is NOT SET (Q-A0a-5).
+- Developer terms are spelled as in the fixed developer-term list (owner answer Q-A0a-5). The list contents are NOT SET.
 - The speaker key (which clip is whose) stays in the local file only. It is not in the repo.
 
 ---
@@ -163,16 +163,16 @@ the vendor RTF and latency figures in the survey are parameters or reference val
 | Metric | Source | Scored on | Pass threshold |
 |---|---|---|---|
 | WER, CER | P1; V2 doc §3.1 Accuracy | each category and overall | NOT SET: owner decision (Q-A1-5, PV-2 T-a10) |
-| End of speech to final text, p50, p95, p99 | V2 doc §3.1 Latency; Ext §13 | clips and the review window | NOT SET: owner decision (Q-A1-5, PV-2 T-a11 p95). The V2 doc says the A0a report "feeds ... A1's latency target" |
+| End of speech to final text, p50, p95, p99 | V2 doc §3.1 Latency; Ext §13 | clips and the review window | NOT SET: owner decision (Q-A1-5, PV-2 T-a11 p95). The V2 doc says the A0a report "feeds ... A1's latency target". Reference boundaries, time origin and matching: §12.1 to §12.3 (PROPOSED) |
 | Time to first partial | V2 doc §3.1 | streaming engines | NOT SET: owner decision |
 | Partial stability (how often a partial is revised) | V2 doc §3.1 Streaming | streaming engines | NOT SET: owner decision |
 | Forced-split behaviour on long speech | V2 doc §3.1 Streaming; P4 | 14 s and over clips | NOT SET: owner decision |
 | RTFx on 5 s, 30 s, 5 min | P3 | per length | NOT SET: owner decision |
-| Punctuation and casing | V2 doc §3.1 Punctuation | verbatim field | NOT SET; scoring method NOT SET (Q-A0a-4) |
+| Punctuation and casing | V2 doc §3.1 Punctuation | verbatim field | Owner answer (Q-A0a-4, 2026-12-02): scored as a separate score, not in WER. Scoring method and pass line NOT SET |
 | Peak RAM, peak VRAM, installed size | V2 doc §3.1 Resources; Ext §13 | one engine at a time | NOT SET: owner decision |
 | Cold and warm load time | V2 doc §3.1; Ext §13 | per engine | NOT SET: owner decision (Q-A1-6 covers keep-warm) |
 | CPU while listening and while transcribing; idle CPU | V2 doc §3.1; Ext §13 | per engine | NOT SET: owner decision (Q-A1-6 for idle) |
-| VAD false-start, false-stop, clipped-onset rates; cost per chunk | V2 doc §3.1 VAD quality; Ext §13 | onset, pause and silence clips | NOT SET: owner decision (Q-A1-14 decides whether VAD is in A1 at all) |
+| VAD false-start, false-stop, clipped-onset rates; cost per chunk | V2 doc §3.1 VAD quality; Ext §13 | onset, pause and silence clips | NOT SET: owner decision (Q-A1-14 decides whether VAD is in A1 at all). Denominators and matching: §12.3 and §12.4 (PROPOSED) |
 | Offline proof (network capture) | P9 | load and run | Zero outbound connections except loopback is the PV-2 A1 test (T-a4 "0"). For A0a, NOT SET: owner decision |
 | Python 3.10 wheel availability | Ext §13; Survey §1 to §4 | install in a clean venv | NOT SET: owner decision |
 | Windows integration (WASAPI swaps, Bluetooth) | V2 doc §3.1; Ext §13 | device tests, not this set | Out of this set (test design only) |
@@ -209,7 +209,7 @@ Where runs go (the notes do not decide this):
   `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md` (lines 100 and 142), declared in the pi models
   list for model calls. It is not a benchmark host and is not a consumer Windows machine. INFERRED: a
   server cannot satisfy P8 for the latency, RAM or VRAM numbers, so it cannot host those runs. Any
-  server use for accuracy-only runs is an owner question (Q-A0a-6). No run is assigned to a server.
+  server use for accuracy-only runs was an owner question (Q-A0a-6). Owner answer (2026-12-02): no server runs for now. Owner answer Q-A0a-9 (2026-12-02): this PC only to start. No run is assigned to a server.
 - The global rule lists "run on a server" as an option when the PC is short. It is the owner's call,
   not this note's.
 
@@ -226,7 +226,7 @@ Wait-or-run state for this note: no run has started. Nothing in this lane runs a
 | No clip or transcript is sent to any service, including a cloud STT or ASR for ground truth | PINNED (P16); INFERRED for the application to ground truth | Global rules, personal data; PV-2 §7 egress principle |
 | No third-party audio fetched, and no third-party voice recorded without consent | PINNED (P15) for "no fetch"; consent INFERRED | Lane brief |
 | Bystanders: discard any clip with another person's voice | INFERRED | PV-2 §7 (bystander, legal check UNKNOWN) |
-| Raw audio not retained by the product. The test corpus retention is a separate question | PINNED (P14, product); corpus retention NOT SET (Q-A0a-7) | PV-2 §5; Threat model D6 |
+| Raw audio not retained by the product. The test corpus retention is a separate question | PINNED (P14, product); corpus: owner answer Q-A0a-7 (2026-12-02), kept in a local untracked folder | PV-2 §5; Threat model D6 |
 | Runs are measured with network capture to show the engines make no outbound call (P9) | PINNED | Survey gap 10; PV-2 §7 item 2 |
 | Transcripts and clip names are not logged to any shared place | INFERRED | PV-2 T-a17 (no transcript in logs) is the product test; applied to the benchmark logs |
 
@@ -263,6 +263,14 @@ New IDs (proposed here, prefix Q-A0a):
 | Q-A0a-8 | Licence gate: close Parakeet v3, Silero, TEN and Moonshine (non-English) before any run | The survey and V2 doc say "close before any benchmark gate" | PINNED (gate) |
 | Q-A0a-9 | Hardware: which of the P6 classes the owner can supply, and which are missing | None | NOT SET |
 
+Owner answers, recorded 2026-12-02 from `.collab/runs/owner-answers-r59.md` (Q-A0a line, tagged "all rec"; the file lists them as recommendations, so the owner confirms the wording):
+- Q-A0a-1: owner-recorded audio only. Q-A0a-2: counts in §3 and the four extra categories accepted.
+- Q-A0a-3: accented category by the owner alone. This removes other speakers, so accent variety is narrower than the plan assumed (INFERRED).
+- Q-A0a-4: punctuation and casing scored separately, not in WER. Q-A0a-5: normalisation is lowercase, strip punctuation, fixed developer-term list.
+- Q-A0a-6: no server runs for now. Q-A0a-7: corpus kept in a local untracked folder. Q-A0a-8: licence gate (Parakeet v3, Silero, TEN, Moonshine non-English) closed before any run.
+- Q-A0a-9: the answer in r59 reads "this PC only to start". The row above asks about P6 hardware classes, so the owner confirms which question this answers. The hardware list stays NOT SET.
+- Still NOT SET after these answers: all thresholds (§6), punctuation scoring method, term list contents, and the §12 values.
+
 ---
 
 ## 10. Unverified items and not checked
@@ -285,3 +293,73 @@ New IDs (proposed here, prefix Q-A0a):
 ## 11. Denials
 
 None. No tool call was denied in this run.
+
+---
+
+## 12. Specification stub: reference boundaries, time origin, tolerance, denominators
+
+Added for review finding 2 (`.collab/reviews/CODEX-REVIEW-v2-a0a.md`). Every value here is PROPOSED
+(INFERRED) and needs the owner's confirmation. Nothing here is a pass line.
+
+Why: V2 doc §3.1 requires "false-start, false-stop and clipped-onset rates" (`ARCHEUS_V2_ASSISTANT_LAYER.md:320`)
+and "end of speech to final text, p50 / p95 / p99" (`:313`), each "per candidate". §5 has `pause_ms` and
+`onset` but no reference speech interval, no end-of-speech time, no time origin and no matching rule. §6
+gives no denominators. Two engines scored on the same clips could then get different numbers.
+
+### 12.1 Annotated speech boundaries (PROPOSED)
+
+Annotator: the owner, by hand, from the script and one listen, as for the transcript in §5. No engine output
+(VAD, ASR or endpointer) places a boundary. Owner-alone annotation follows owner answer Q-A0a-3.
+
+New §5 fields (all in ms, on the time origin of §12.2):
+
+| Field | Content | Used for |
+|---|---|---|
+| `annotated_by` | `owner` | Audit trail |
+| `speech_intervals_ms` | list of `[start, end]` for every spoken span; `[]` for non-speech clips | False start, false stop |
+| `speech_onset_ms` | start of the first speech interval | Clipped onset |
+| `speech_end_ms` | end of the last speech interval | End-of-speech latency |
+| `pause_intervals_ms` | the gap in each pause clip, e.g. `[[1200, 1300]]` for a 100 ms pause | False-stop scoring on pause clips |
+
+Any detected speech in a clip with `speech_intervals_ms: []` is a false start.
+
+### 12.2 Time origin (PROPOSED)
+
+- `t = 0` is the first sample of the saved WAV file, after the trim in §4. `trimmed_ms` gives the offset to the
+  raw take (raw time = file time + `trimmed_ms`). Boundaries are annotated on the trimmed file.
+- Offline engines: the whole file goes in at once; their timestamps are file time.
+- Streaming engines: the file is replayed at real time (1x) in fixed chunks. Proposed chunk 20 ms (INFERRED: a
+  common VAD frame size; not checked per engine). Feeder time for a sample = sample index / 16000 s, from the
+  replay start.
+- End-of-speech latency = wall-clock time the final text arrives minus the feeder time of `speech_end_ms`.
+
+### 12.3 Matching tolerance: 50 ms (PROPOSED)
+
+Reason: P4 (Blazing) uses silences of 50 to 350 ms, so 50 ms is the shortest gap the set expects an engine to
+resolve. The shortest pause in §3 is 100 ms, so 50 ms leaves a 50 ms margin each side of it. The engines' VAD
+frame sizes are NOT checked; the owner confirms 50 ms once they are known.
+
+- False stop: an endpoint inside a reference speech interval, at least 50 ms from both edges of that interval.
+- Clipped onset: detected onset later than `speech_onset_ms` + 50 ms.
+- False start: any detected speech start in a non-speech clip.
+- End-of-speech latency: no tolerance; it is a time, measured per §12.2.
+
+### 12.4 Denominators (PROPOSED)
+
+| Rate | Numerator | Denominator | Unit |
+|---|---|---|---|
+| False start | false starts (§12.3) | non-speech audio: 5 clips of 10 s (50 s, §3) | per minute of non-speech audio |
+| False stop | false stops (§12.3) | reference speech time in all clips | per minute of reference speech; also a count per pause clip (of 10) |
+| Clipped onset | onset clips with late onset (§12.3) | onset clips (5) | fraction of clips |
+| End-of-speech latency | per clip with `speech_end_ms` | those clips | p50, p95, p99 in ms |
+| Cost per chunk | VAD CPU time | VAD chunks processed | ms per chunk; chunk length = engine default, recorded (NOT SET) |
+
+Caveat (INFERRED): about 95 clips plus one long file (§3 totals) gives roughly one sample per percentile
+point. p99 is then close to the maximum. The owner decides whether p95 and p99 are reported at this size.
+
+### 12.5 Owner questions for this stub
+
+1. Confirm the §12.1 fields and who annotates (owner, per Q-A0a-3).
+2. Confirm or change the 50 ms tolerance and the 20 ms replay chunk.
+3. Confirm the denominators in §12.4.
+4. Decide whether p95 and p99 are reported on a set of about 95 clips.
