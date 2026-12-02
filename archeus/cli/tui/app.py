@@ -502,7 +502,11 @@ class App:
                     raise
                 out = act['run'](key, values)
             if act['done']:
-                act['done'](out, values)
+                try:
+                    act['done'](out, values)
+                except Exception:
+                    self.say('Sent, but this screen could not update: read it again.', error=True)
+                    return
             self.say(act['sent'] or 'Sent — reading it again.')
         except C.CoreError as e:
             outcome = 'network' if e.code == 'network' else 'refused'
