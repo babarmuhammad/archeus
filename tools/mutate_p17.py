@@ -83,9 +83,8 @@ MUTATIONS = [
      " 'approval': ['/v1/world/graph**', '/v1/approvals**', '/v1/missions**'],")],
      [ACC + '::test_T15_a_frame_invalidates_by_identity_and_an_unknown_kind_nothing']),
     ('M12', 'the token carried in an error', [(CLI,
-     "            raise CoreError(0, 'network', {'why': type(e).__name__}) from None",
-     "            raise CoreError(0, 'network', {'why': type(e).__name__,\n"
-     "                                           'token': self._token}) from None")],
+     "            raise CoreError(0, 'network', detail) from None",
+     "            raise CoreError(0, 'network', dict(detail, token=self._token)) from None")],
      [CLT + '::test_an_unreachable_core_is_a_network_refusal_with_nothing_of_the_token']),
     ('M13', 'a non-loopback address accepted', [(CLI,
      "LOOPBACK = '127.0.0.1'",
