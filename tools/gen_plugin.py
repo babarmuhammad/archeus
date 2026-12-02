@@ -25,7 +25,7 @@ def _templates():
     for name in sorted(os.listdir(SRC)):
         p = os.path.join(SRC, name, 'SKILL.md')
         if os.path.isfile(p):
-            yield name, open(p, encoding='utf-8').read().replace('\r\n', '\n')
+            yield name, open(p, encoding='utf-8-sig').read().replace('\r\n', '\n')
 
 
 def _wanted():

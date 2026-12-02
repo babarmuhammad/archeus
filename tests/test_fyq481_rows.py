@@ -62,6 +62,28 @@ def test_choice_write_replaces_file_with_whole_line(monkeypatch, tmp_path):
     assert not (tmp_path / 'choice_claude.txt.tmp').exists()
 
 
+def test_direct_launch_without_bat_leaves_no_choice_file(monkeypatch, tmp_path):
+    from harness import Sandbox, run_flow, ENTER
+    from claude_sessions import main
+    sb = Sandbox(monkeypatch, tmp_path)
+    sb.add_project('alpha', n_sessions=0)
+    monkeypatch.delenv('ARCHEUS_BAT', raising=False)
+    launched = []
+    monkeypatch.setattr(main, 'sessions_menu', lambda *a, **k: ('new', None))
+    monkeypatch.setattr(main, 'launch_options_menu', lambda *a, **k: {
+        'effort': '', 'model': '', 'perm': '', 'name': '', 'worktree': '', 'agent': ''})
+    monkeypatch.setattr(main, '_direct_launch', lambda *a, **k: launched.append(a))
+
+    def fn():
+        try:
+            main.run()
+        except SystemExit:
+            pass
+    run_flow(monkeypatch, ENTER + ENTER, fn)
+    assert launched
+    assert not os.path.exists(main.choice_file)
+
+
 def test_go_assertion_line_kept_under_fail_header():
     passes = [f'--- PASS: TestP{i} (0.00s)' for i in range(12)]
     failure = ['--- FAIL: TestX (0.00s)', '    main_test.go:15: expected 2, got 3']

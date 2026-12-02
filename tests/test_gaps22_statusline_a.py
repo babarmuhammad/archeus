@@ -81,12 +81,12 @@ def test_wrong_shape_stdin_prints_a_blank_row_and_exits_zero(raw, monkeypatch, c
     assert capsys.readouterr().err == ''
 
 
-def test_a_bom_prefixed_payload_degrades_to_a_blank_row_not_a_traceback(monkeypatch):
+def test_a_bom_prefixed_payload_is_read_not_blanked(monkeypatch):
     payload = '﻿' + json.dumps({'model': {'display_name': 'Opus'}})
     monkeypatch.setattr('sys.stdin', io.StringIO(payload))
     monkeypatch.setattr('sys.stdout', io.StringIO())
     assert sl.main([]) == 0
-    assert sys.stdout.getvalue() == '\n'
+    assert 'Opus' in sys.stdout.getvalue()
 
 
 def test_cost_shows_only_a_positive_real_number_and_lines_only_when_nonzero():

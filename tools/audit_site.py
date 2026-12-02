@@ -260,10 +260,20 @@ def _serve_www():
 MEASURED = [0]
 
 
+def _open(page, url, where, problems):
+    """Load a page; a page that answers 4xx/5xx is a finding, not a layout to measure."""
+    resp = page.goto(url, wait_until='load')
+    if resp is not None and resp.status >= 400:
+        problems.append('%s answered HTTP %d' % (where, resp.status))
+        return False
+    return True
+
+
 def _measure(page, base, paths, label, problems):
     """Does the prose stay inside a readable measure at desktop width?"""
     for path in paths:
-        page.goto(base + path, wait_until='load')
+        if not _open(page, base + path, label + path, problems):
+            continue
         r = page.evaluate(MEASURE_JS)
         MEASURED[0] += r['probed']
         for it in r['items']:
@@ -273,7 +283,8 @@ def _measure(page, base, paths, label, problems):
 
 def _walk(page, base, paths, label, problems):
     for path in paths:
-        page.goto(base + path, wait_until='load')
+        if not _open(page, base + path, label + path, problems):
+            continue
         r = page.evaluate(OVERFLOW_JS)
         where = label + path
         if r['scrollWidth'] > r['innerWidth'] + SLOP:

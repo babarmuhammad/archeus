@@ -919,12 +919,12 @@ def run():
     # Leave the alt screen before anything else owns the console
     render.screen_restore()
 
-    _write_choice_file(build_choice_line(path, encoded_name, choice, opts))
-
     # Launch is unified in Python: the bat re-invokes this script with --launch
     # (so it can pass big --agents JSON the cmd choice-file can't hold), and the
-    # pipx/standalone path launches inline here.
-    if os.environ.get('ARCHEUS_BAT') != '1':
+    # pipx/standalone path launches inline here, so only the bat reads a choice file.
+    if os.environ.get('ARCHEUS_BAT') == '1':
+        _write_choice_file(build_choice_line(path, encoded_name, choice, opts))
+    else:
         _direct_launch(path, encoded_name, choice, opts)
 
 

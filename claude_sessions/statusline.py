@@ -648,7 +648,7 @@ def main(argv=None):
         pass
     try:
         raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
-        data = json.loads(raw.decode('utf-8')) if raw.strip() else {}
+        data = json.loads(raw.decode('utf-8-sig')) if raw.strip() else {}
     except Exception:
         data = {}
     try:
