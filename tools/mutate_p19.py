@@ -428,8 +428,8 @@ MUTATIONS = [
      "                      reread=reread + [endpoints.get_mission(cmd['id'])]")],
      [TUI_CV + 'test_a_change_card_runs_the_existing_admin_route_with_cores_own_body']),
     ('P74', "the SPA's change card sends its own body, not Core's", [(NOW,
-     "api.setMissionResources(send(), card.command.id, { ...body, idempotency_key: key })",
-     "api.setMissionResources(send(), card.command.id, { idempotency_key: key, preferred_accounts: [] })")],
+     "api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version ?? null, idempotency_key: key })",
+     "api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), ...body, expected_version: m.data?.version ?? null, idempotency_key: key })")],
      [CHANGE_E2E]),
     # ── B4: plan edit (P19 S2) ──
     ('P75', 'a version that is not the plan in force is edited', [(WORK,
