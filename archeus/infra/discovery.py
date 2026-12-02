@@ -242,7 +242,10 @@ def write_local_token(token):
             os.fsync(f.fileno())
         os.replace(tmp, path)
     except BaseException:
-        os.remove(tmp)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
         raise
 
 

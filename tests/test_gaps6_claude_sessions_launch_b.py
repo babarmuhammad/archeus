@@ -143,8 +143,10 @@ def test_add_dir_values_stay_separate_argv_elements(seams):
     args, _env, _ = build(seams, 'new')
     assert '--add-dir' not in args
     args, _env, _ = launch.build_launch_command(
-        'p-x', 'p-x', 'new', opts(seams.acct, add_dirs=['C:/a b/x', '-evil']))
-    assert tail(args, '--add-dir') == ['--add-dir', 'C:/a b/x', '-evil']
+        'p-x', 'p-x', 'new', opts(seams.acct, add_dirs=['C:/a b/x']))
+    assert tail(args, '--add-dir') == ['--add-dir', 'C:/a b/x']
+    with pytest.raises(RuntimeError):
+        launch.build_launch_command('p-x', 'p-x', 'new', opts(seams.acct, add_dirs=['-evil']))
 
 
 def test_opening_prompt_that_looks_like_a_flag_is_not_an_option(seams):
@@ -207,11 +209,6 @@ def test_add_dir_value_with_spaces_stays_one_argv_element(seams_r53):
     assert 'C:/a' not in args and 'c' not in args     # no shell-style split/concat
 
 
-@pytest.mark.xfail(strict=True, reason=
-    "launch.py:215-216 splices opts['add_dirs'] into argv without _value(), "
-    "breaking the module's own contract at launch.py:17-22 that Claude Code reads "
-    "a '-'-prefixed value as another option; the mixed composition proves the gap "
-    "is per-entry validation, not the load_add_dirs isdir filter")
 def test_dash_prefixed_add_dir_value_cannot_inject_options(seams_r53):
     with pytest.raises(RuntimeError, match='starts with "-"'):
         build_r53(seams_r53, add_dirs=['C:/a b/x', '-evil'])

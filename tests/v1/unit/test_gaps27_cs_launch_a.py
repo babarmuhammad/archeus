@@ -196,8 +196,6 @@ def test_permission_mode_option_shaped_refused(seams):
         build(perm='-x')
 
 
-@pytest.mark.xfail(strict=True, reason="launch.py:210-211 an explicit add_dirs entry skips the "
-                   "isdir filter and _value, so an option-shaped dir reaches argv as an option")
 def test_explicit_add_dir_option_shaped_refused(seams):
     with pytest.raises(RuntimeError):
         build(add_dirs=['--dangerously-skip-permissions'])

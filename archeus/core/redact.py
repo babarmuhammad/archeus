@@ -75,7 +75,7 @@ _SEP = _QUOTE + r'[ \t]*[=:][ \t]*' + _QUOTE
 # keeps the stricter start: `--with-token < t.txt` is a redirect, not a token
 _VALUE = (r'''(?!\[redacted)(?:(?<=")(?:\\.|[^"\\\r\n])+|(?<=')(?:\\.|[^'\\\r\n])+'''
           r'''|(?!-)[^\s"'\\]+)''')
-_FLAG_VALUE = (r'''(?!\[redacted)(?:(?<=")[^"\\\r\n]+|(?<=')[^'\\\r\n]+'''
+_FLAG_VALUE = (r'''(?!\[redacted)(?:"(?:\\.|[^"\\\r\n])*"?|'[^'\\\r\n]*'?'''
                r'''|(?![\-=:<>|&;])[^\s"'\\]+)''')
 _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
