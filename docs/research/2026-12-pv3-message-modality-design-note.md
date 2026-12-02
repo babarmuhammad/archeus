@@ -159,7 +159,7 @@ Existing devices: V1 has no voice input (INFERRED: no `voice`/`stt`/`modality` c
 0. Owner answers O1-O8. The threat model's D1/D2 status follows from O2 and O3.
 1. ADR text (O8) and proposal 1 §4a accepted or changed. Docs only.
 2. Core: entity fields and `_check` invariants (`entities.py:698-722`), `Device.input` with its scope rule (`entities.py:297`, class `Device`), `queries.credential` (`queries.py:158-170`). Unit tests only; no route.
-3. Core: `_message` / `post_message` parameters (`conversation.py:66-82`); refusals in `decide_by_message`, `confirm_by_message`, `apply_control`, and the check at the top of `directive()` (`conversation.py:776`) (§3.3). Integration tests, no speech code.
+3. Core: `_message` / `post_message` parameters (`conversation.py:66-82`); refusals in `decide_by_message`, `confirm_by_message`, `apply_control`, `apply_intent` (brain `new_work` / `continue_work`), and the check at the top of `directive()` (`conversation.py:776`) (§3.3). Integration tests, no speech code.
 4. Route: effective-modality helper (§3.2) used by the message route and the clarify text form; `voice` block in `POST_MESSAGE` and `CLARIFY`; the clarify `choice` refusal for voice; the voice route allowlist at the dispatch point (`server.py:520-527`, §3.3); `Message` response schema (§5). Regenerate the three generated outputs in one commit with the schema change.
 5. Migration only if M2 is chosen (§4).
 6. Speech device component (PV-2) posts voice messages with the `voice` block. Only after steps 2-4 are merged and tested.
