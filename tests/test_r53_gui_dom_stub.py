@@ -96,11 +96,6 @@ out.freshMounted = fresh.__inst;
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    'instruments.js mount(): detached gauges keep their reg slots until the '
-    'frame job sweeps them, and mount() never sweeps, so after 24 gauges leave '
-    'the page a live gauge mounted before the next frame is silently skipped '
-    '(INST_MAX counts detached entries)'))
 def test_live_gauge_mounts_once_detached_gauges_have_left():
     got = _node(_script(_INST_HARNESS + r"""
 const { INST } = newInst();
@@ -242,10 +237,6 @@ out.pending = rafs.length;
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    'motion.js MO._loop: a job that calls MO.frame() during its run leaves two '
-    'rAF callbacks alive (kick() schedules one, _loop() overwrites _raf with a '
-    'second); latent, no in-tree job does this'))
 def test_motion_job_registering_a_job_keeps_one_frame_callback():
     got = _node(_script(_MOTION_HARNESS + r"""
 const { MO, rafs, pump } = newMO();

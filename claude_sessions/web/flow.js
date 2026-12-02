@@ -289,6 +289,10 @@ cv.addEventListener('pointerup', ev => {
   if (down && !down.moved) inspect(hit(ev));
   down = null;
 });
+cv.addEventListener('pointercancel', () => {
+  cv.classList.remove('drag');
+  down = null;
+});
 function hit(ev) {
   const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
   let best = null, bd = 14 * 14;

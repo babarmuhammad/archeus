@@ -163,6 +163,7 @@ const INST = {
      Any [data-inst] in the DOM, whenever it appears. The SPA rewrites #content
      wholesale, so detached targets are swept rather than tracked. */
   mount(root) {
+    this.sweep();
     (root || document).querySelectorAll('.inst[data-inst]').forEach(el => {
       if (el.__inst || this.reg.length >= INST_MAX) return;
       const cv = el.querySelector('canvas');

@@ -151,6 +151,7 @@ const MO = {
       if (!keep) this._jobs.delete(fn);
     }
     if (!this._jobs.size) return;                    // parked
+    if (this._raf) return;                           // a job queued a frame during this pass
     this._raf = requestAnimationFrame(t => this._loop(t));
   },
 
@@ -176,7 +177,7 @@ const MO = {
     clearTimeout(el.__mvt);
     el.__mvt = setTimeout(() => el.classList.remove('mo-up', 'mo-dn'), 700);
     // retarget an in-flight tween instead of racing a second one against it
-    if (el.__mvj) { el.__mva = el.__mvc; el.__mvb = to; el.__mvp = 0; return; }
+    if (el.__mvj && this._jobs.has(el.__mvj)) { el.__mva = el.__mvc; el.__mvb = to; el.__mvp = 0; return; }
     el.__mva = from; el.__mvb = to; el.__mvp = 0; el.__mvc = from;
     el.__mvj = this.frame(dt => {
       el.__mvp = Math.min(1, el.__mvp + dt / 0.48);

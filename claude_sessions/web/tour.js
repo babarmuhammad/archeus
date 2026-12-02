@@ -45,9 +45,9 @@ const TOUR = {
       try {
         const d = await api('/api/tour?which=' + encodeURIComponent(which));
         this._cache[which] = (d && d.steps) || [];
-      } catch (e) { this._cache[which] = []; }
+      } catch (e) { /* not cached: the next start() asks again */ }
     }
-    this.steps = this._cache[which];
+    this.steps = this._cache[which] || [];
     if (!this.steps.length) { toast('The tour could not be loaded', 'err'); return; }
     this.which = which;
     this.i = Math.max(0, Math.min(this.steps.length - 1, from || 0));
