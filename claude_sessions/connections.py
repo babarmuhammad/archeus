@@ -146,7 +146,7 @@ def _cluster_of(path, root, rsorted):
         ap = os.path.normcase(os.path.abspath(path))
         for rp in rsorted:
             nrp = os.path.normcase(rp)
-            if ap == nrp or ap.startswith(nrp + os.sep):
+            if ap == nrp or ap.startswith(nrp.rstrip(os.sep) + os.sep):
                 return os.path.basename(rp) or rp
     rel = _rel(root, path) if path else ''
     parts = rel.split('/')
@@ -385,7 +385,7 @@ def build_hierarchy(project_path, proj_folder=None, *, max_files=GROUP_MAX_FILES
             did = 'dir:' + '/'.join(acc)
             if did not in nodes:
                 ap = os.path.join(root, *acc)
-                is_repo = ap in repo_set or i == 0
+                is_repo = i == 0 or any(os.path.normcase(ap) == os.path.normcase(r) for r in repo_set)
                 nodes[did] = {'id': did, 'label': part, 'parent': parent,
                               'type': 'repo' if is_repo else 'dir', 'own_files': 0,
                               'total_files': 0, 'repo': _cluster_of(ap, root, rsorted),
@@ -1113,7 +1113,8 @@ def open_graph(path):
         else:
             import webbrowser
             from pathlib import Path
-            webbrowser.open(Path(path).absolute().as_uri())
+            if not webbrowser.open(Path(path).absolute().as_uri()):
+                return False, 'no browser opened the graph'
         return True, ''
     except Exception as e:
         _c.log.exception('connections: open_graph failed')

@@ -96,13 +96,15 @@ def _init(exe, home, extra, port, refusals=None):
         hits = [e for e in list(err) if NETWORK_HINT.search(e.decode('utf-8', 'replace'))]
         why = ('network-looking output from the CLI, run refused: %s'
                % hits[0].decode('utf-8', 'replace').strip()[:200]) if hits else None
-    if why is None:
+    if why is None and not init:
         return init
     # a close on a pipe whose reader is still inside it blocks: give it a moment, then leave it
     for stream in (p.stdout, p.stderr):
         closer = threading.Thread(target=stream.close, daemon=True)
         closer.start()
         closer.join(1)
+    if why is None:
+        return init
     sys.stderr.write(why + '\n')
     if refusals is not None:
         refusals.append(why)
