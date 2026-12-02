@@ -257,7 +257,7 @@ def _stamp(conn, mission_id):
 
 
 def paths_disarmed():
-    return os.path.lexists(paths.stop_sentinel())
+    return paths.sentinel_present(paths.stop_sentinel())
 
 
 def real_executors():

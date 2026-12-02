@@ -36,7 +36,7 @@ from ..harnesses import base, hook
 from ..infra import jsonstrict
 from ..infra.paths import (ExecPaths, VerifyPaths, archeus_home, processes_registry,
                            refused_component, repo_store, repos_dir, run_dir, seed_staging,
-                           stop_sentinel)
+                           sentinel_present, stop_sentinel)
 from . import isolation as isolation_mod
 from .attest import _finite
 from .staging import _entry, _present
@@ -1056,7 +1056,7 @@ class LocalNode:
 
     @staticmethod
     def disarmed():
-        return os.path.lexists(stop_sentinel())
+        return sentinel_present(stop_sentinel())
 
     @staticmethod
     def engage_estop():
@@ -1488,6 +1488,8 @@ class LocalNode:
                         over = os.fstat(out.fileno()).st_size > CHECK_OUTPUT_CAP
                     except ValueError:      # closed after `done` was set: the check has ended
                         return
+                    except OSError:         # a failed stat keeps the cap: poll again
+                        continue
                     if over:
                         if child.poll() is None:      # a child that already exited keeps its code
                             capped.set()
