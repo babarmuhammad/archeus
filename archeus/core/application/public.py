@@ -1,4 +1,4 @@
-from ..homes import public_value, scrub_text
+from ..homes import public_value, scrub_shape, scrub_text
 
 _FREEZE = object()
 
@@ -62,9 +62,15 @@ PATH_KEYS = ('account_ref', 'ref', 'home_ref', 'home_key')
 
 def public_event(envelope, homes):
     """The envelope with its payload projected; the envelope is not touched."""
-    return dict(envelope, payload=system_value(
-        envelope['payload'], homes, path_keys=PATH_KEYS,
-        authored=EVENT_AUTHORED.get(envelope['type'], ())))
+    payload = system_value(envelope['payload'], homes, path_keys=PATH_KEYS,
+                           authored=EVENT_AUTHORED.get(envelope['type'], ()))
+    out = payload.get('outcome') if isinstance(payload, dict) else None
+    # The stored reason keeps a Windows home raw for the registry scrub (T-144), so an
+    # unregistered profile is only replaced here, by the drive-letter shape.
+    if envelope['type'] == 'archeus_call.ended' and isinstance(out, dict) \
+            and isinstance(out.get('reason'), str):
+        out['reason'] = scrub_shape(out['reason'])
+    return dict(envelope, payload=payload)
 
 
 def public_output(out, homes):

@@ -421,3 +421,16 @@ def test_checkpoint_write_projects_artifact_keeps_raw_row(db, tmp_path):
     assert cp.open_problems == ('last error: read ' + home + '/x',)
     text = store.get(cp.artifact_sha).decode('utf-8')
     assert 'last error: read its home/x' in text and home not in text
+
+
+def test_fyq507_unregistered_shape_in_call_outcome_reason_is_not_read_back(db, tmp_path):
+    r = Rig(db)
+    rd_id, _ = _record_call(r, str(tmp_path / 'Default-Claude'))
+    r.do(calls.end_call, route_decision_id=rd_id, outcome={
+        'state': 'failed', 'reason': 'stderr C:\\Users\\Alice\\file and /home/alice/secret'})
+    with db.read() as conn:
+        ended = next(e for e in queries.events(conn, 0, limit=1000)
+                     if e['type'] == 'archeus_call.ended')
+    reason = ended['payload']['outcome']['reason']
+    assert reason == 'stderr its home\\file and its home/secret'
+    assert 'Alice' not in reason and 'alice' not in reason
