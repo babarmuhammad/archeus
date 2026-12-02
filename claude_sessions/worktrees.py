@@ -278,7 +278,9 @@ def board(project_path, proj_folder=None, by_cwd=None):
     rows.sort(key=lambda r: (r['main'],
                              not (r['session'] or {}).get('live'),
                              -r['dirty']))
-    out = {'worktrees': rows, 'repo': True, 'overlaps': _overlaps(changed)}
+    out = {'worktrees': rows, 'repo': True, 'overlaps': _overlaps(changed),
+           # git could not list these trees' changes, so "no overlap" would be a guess
+           'overlaps_unknown': sorted(p for p, fs in changed.items() if fs is None)}
     if not check:
         out['overlaps_skipped'] = True
     return out

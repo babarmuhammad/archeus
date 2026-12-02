@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 
 from archeus.core.domain.values import finite_number
 from . import config as _c
+from . import events
 from . import render
 from . import store
 
@@ -543,6 +544,8 @@ def update_manifest(project_path, proj_folder, op, **data):
         m['safe_to_launch'] = safe
         m['generated_at'] = _now_iso()
         if not save_manifest(project_path, m, proj_folder):
+            events.record('workspace', 'manifest not saved; the last copy on disk is stale',
+                          detail=project_path or proj_folder or '')
             return None
         return m
     except Exception:
