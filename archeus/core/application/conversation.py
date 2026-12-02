@@ -951,7 +951,8 @@ def _why(tx, target, bare=False):
         return explain(tx.conn, row.entity), row.entity.route_decision_id
     own = tx.get(entities.RouteDecision, target['id'])
     if own is not None:
-        return own.entity.explanation, own.entity.id
+        return (own.entity.explanation or 'No explanation was recorded for %s.' % own.entity.id,
+                own.entity.id)
     got = [r.entity for r in tx.where(entities.RouteDecision, source_id=target['id'])]
     if not got:
         return 'No resource was chosen for %s, so there is nothing to explain yet.' % (

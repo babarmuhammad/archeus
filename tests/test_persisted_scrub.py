@@ -90,7 +90,8 @@ def test_an_allowlist_candidate_is_one_bare_word(monkeypatch, tmp_path, command)
     for rule in rules:
         word = rule[len('Bash('):-len(':*)')]
         assert '=' not in word and ' ' not in word and redact(word) == word, rule
-    assert rules == {'git status': ['Bash(git:*)'], 'curl -u admin:%s https://x' % S: ['Bash(curl:*)']}.get(command, [])
+    # curl is exec-capable: health._EXEC_FIRST_WORD excludes it on purpose (f61717c1)
+    assert rules == {'git status': ['Bash(git:*)']}.get(command, [])
 
 
 _git = pytest.mark.skipif(not shutil.which('git'), reason='git not installed')
