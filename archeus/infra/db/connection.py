@@ -63,7 +63,7 @@ def db_path(home=None):
 
 def read_only_uri(path):
     """The SQLite URI that opens *path* read-only, for every read-only opener."""
-    uri = pathlib.Path(os.path.abspath(path)).as_uri()
+    uri = pathlib.Path(path).absolute().as_uri()
     if not uri.startswith('file:///'):      # UNC: SQLite refuses file://server as an authority
         uri = 'file:////' + uri[len('file://'):]
     return uri + '?mode=ro'

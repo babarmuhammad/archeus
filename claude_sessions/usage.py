@@ -250,7 +250,11 @@ def _ensure_started():
         _gen += 1
         _stop.clear()
         gen = _gen
-        threading.Thread(target=lambda: _background(gen), daemon=True).start()
+        try:
+            threading.Thread(target=lambda: _background(gen), daemon=True).start()
+        except RuntimeError:
+            _started = False
+            raise
 
 
 def stop_background():

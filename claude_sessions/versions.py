@@ -474,7 +474,12 @@ def start_background_check():
         except Exception:
             pass          # a version check must never be why archeus misbehaves
 
-    threading.Thread(target=_work, daemon=True).start()
+    try:
+        threading.Thread(target=_work, daemon=True).start()
+    except RuntimeError:
+        with _bg_lock:
+            _bg_started = False
+        raise
 
 
 def update_on_quit():

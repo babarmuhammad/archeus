@@ -51,6 +51,8 @@ def test_merge_rollback_runs_when_the_project_is_a_subfolder_of_the_repo(monkeyp
         if args[:2] == ['merge', '--no-ff']:
             (repo / '.git' / 'MERGE_HEAD').write_text('abc\n')
             return None
+        if args[0] == 'rev-parse':
+            return 'abc\n'
         return ''
 
     monkeypatch.setattr(w, '_git', fake_git)
