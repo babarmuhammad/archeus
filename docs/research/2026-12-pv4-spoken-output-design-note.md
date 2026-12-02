@@ -75,6 +75,8 @@ Options for the owner (Q-A2-5):
 
 Option C could serve as a fallback for typed conversations before a shell exists. It is not the A2 engine path and is not measured here (UNKNOWN).
 
+**Open (credential boundary, unresolved; Codex review of v2 PV-2, claim 1):** §3 (line 54, and "no Core token" at line 64) says the sidecar that runs TTS, the same process as capture, holds no Core token. PV-2 §3.1 Option A (`docs/research/2026-12-pv2-voice-capture-design-note.md:81`) and its §8 steps 1-2 say that same capture sidecar holds its own paired device token and posts to `POST /v1/conversations/{id}/messages`. Code: every API request needs a device bearer token (`archeus/api/auth.py:59-65`, `bearer()`). Owner or design question: does the capture process hold a Core token, which makes the "no Core token" line wrong for a shared process, or is TTS split into a credential-free worker apart from the authenticated capture client? Codex option (not chosen): separate a credential-free TTS worker from the authenticated capture client, or revise the A2 credential claim and threat model. Not verified: whether PV-2 intends TTS and capture in one process at all.
+
 ---
 
 ## 4. Engine candidates and licences
@@ -128,6 +130,8 @@ Recommendation (PROPOSED): for A2, do not spend licence effort on Kokoro. Keep P
 **Streaming case (INFERRED, not for A2):** when own calls stream (PV-12, V1.x), the chunker must hold the open tail of the text until a terminator or a time limit, so a sentence is not spoken half-written. That rule belongs to PV-11, not A2.
 
 **Test of the rule:** the chunker is a pure function. It is the first piece of code to write (section 13), with a property test: concatenating chunks gives the input back modulo whitespace, no chunk exceeds 300 characters, and no split falls inside a protected span.
+
+**Open (oversized word, unresolved; Codex review of v2 PV-4, claim 3):** rule 3 forbids splitting inside a single word (line 123), and rule 5 caps a chunk at 300 characters and says never mid-word (line 125). A single word over 300 characters (or a URL or path that long) has no legal split, so rules 3 and 5 and the property test above cannot all hold. Code: `POST_MESSAGE.text` has no `maxLength` (`archeus/api/schemas.py:1116-1118`), so message text is not capped at 300 characters at the request schema. `archeus/core/application/attention.py:61` (`attention()`) lists attention rows and does not govern message content, so it is not the cap the reviewer named. Note that the test says "modulo whitespace", not the "lossless" wording the review used. Owner or design question: for an oversized word, speak it whole and exceed the cap, skip it, or say a fixed phrase; and should the reconstruction property carve out that case. Codex option (not chosen): define oversized-word handling and align the reconstruction property with that exception. Not verified: whether the reply writer (`archeus/core/application/conversation.py:190`, `_reply`) length-checks reply text, which was not traced.
 
 ---
 
