@@ -10,7 +10,7 @@ How to read the table:
 - **Blocks**: the phase or item that the note says cannot start until the question is answered. Phase names follow the layer doc.
 - **Rec.**: the recommendation written in the note. `none stated` means the note asks the question without a recommendation.
 
-Counts: 120 numbered questions across 14 items (PV-2 14, PV-3 8, PV-4 11, PV-5 13, PV-12 7, PV-13 6, PV-14 7, PV-16 9, PV-25 7, PV-26 9, PV-27 8, PV-28 10, ADR amendment §1.6 5, ADR amendment §2.7 6). PV-2 also reuses three register items (XR-4, XR-7, XR-9); they are listed as rows marked `register` and are not counted in the 120.
+Counts: 129 numbered questions across 15 items (PV-2 14, PV-3 8, PV-4 11, PV-5 13, PV-12 7, PV-13 6, PV-14 7, PV-16 9, PV-21 9, PV-25 7, PV-26 9, PV-27 8, PV-28 10, ADR amendment §1.6 5, ADR amendment §2.7 6). PV-2 also reuses three register items (XR-4, XR-7, XR-9); they are listed as rows marked `register` and are not counted in the 120.
 
 ## Decide first (blocks the most)
 
@@ -152,6 +152,15 @@ Ranked by how many phases each answer holds up. XR-4 and XR-9 gate the most.
 | ADR amend. §2.7 | Q4 | Claude CLI transport: patched or wrapped client, or R3-A | none stated (needs new decision) | PV-20 P6; V2-A4, A5 | DECIDE FIRST |
 | ADR amend. §2.7 | Q5 | PV-13 open question 1 (WSL2) still owner's | none stated (see Conflicts C6) | PV-20 | WAIT |
 | ADR amend. §2.7 | Q6 | Edition: Home only, or also Pro | none stated; addendum does not depend on it | PV-20 acceptance | WAIT |
+| PV-21 §9 | Q1 | Schedule PV-21 at all, or keep parked until V2-A1 is accepted and a measurement runs | keep parked, no date | PV-21 (any work) | WAIT |
+| PV-21 §9 | Q2 | Amend ADR-0050 §2 to allow a wake window, in a separate ADR | not now; if reopened, separate ADR naming the one window | PV-21; layer doc §5 row | WAIT |
+| PV-21 §9 | Q3 | Pre-speech buffer (D9): allow a rolling buffer discarded unless activated, or forbid | forbid (Option B) | PV-21 design | WAIT |
+| PV-21 §9 | Q4 | Always-listening indicator: tray state (needs A3a) or minimal window until then | minimal window until A3a | PV-21 acceptance | CHEAP |
+| PV-21 §9 | Q5 | Detector licence: which candidate, if any, after reading the model terms | none chosen; openWakeWord models excluded (CC BY-NC-SA 4.0, vendor claim); Porcupine terms unread | PV-21 choice | WAIT |
+| PV-21 §9 | Q6 | Phrase action: starts a push-to-talk capture, or only raises a prompt | starts a capture under push-to-talk rules; never a command | PV-21 design | CHEAP |
+| PV-21 §9 | Q7 | Opt-in and default: off by default, enable and disable recorded as Core events | yes | PV-21 design | CHEAP |
+| PV-21 §9 | Q8 | Where the detector runs: voice sidecar (PV-2 Q-A1-9), never Core or the local-token shell | sidecar | PV-21 design | CHEAP |
+| PV-21 §9 | Q9 | False-accept and false-reject targets, and the no-retention proof method | set after measurement; no number now | PV-21 acceptance | WAIT |
 
 Register items (PV-2 §13) are the XR entries in `ARCHEUS_V2_ASSISTANT_LAYER.md` §4 and §12; their status is `○` (open) in that doc.
 
@@ -186,6 +195,8 @@ Duplicates (same decision asked in two notes, recommendations agree; keep one ow
 - Italian quality: PV-2 Q-A1-12 and PV-4 Q-A2-4 (different phases, same theme).
 - Windows built-in speech as baseline: PV-2 Q-A1-13 (STT) and PV-4 Q-A2-10 (TTS, SAPI). Different direction; listed so the owner does not answer one as the other.
 - Device registration: PV-2 Q-A1-7 and PV-3 O2 (PV-3 recommends `Device.input`; PV-2 gives option (a) as the same mechanism). Consistent but not yet one decision.
+
+- **C11. PV-21 row against ADR-0050 §2 (hard conflict).** Layer doc row PV-21 (`ARCHEUS_V2_ASSISTANT_LAYER.md:546`) keeps a rolling pre-speech buffer and an always-listening indicator; ADR-0050 §2 (`ADR-0050.md:30-38`) says the microphone opens only on an explicit act and nothing is captured between activations. Resolved only by the §2 amendment (PV-21 Q2). The PV-21 note also finds that the external research line `docs/research/2026-10-external-research.md:336` attributes the no-wake-word rule to ADR-0042 §7, which does not say it (`ADR-0042.md:55-58`), and that the row's "PV-1's candidates" has no wake-word candidate list behind it in the A0a survey (PV-21 §10 C-PV21-2 and C-PV21-4).
 
 ## V1 defect claims recorded in the notes
 
