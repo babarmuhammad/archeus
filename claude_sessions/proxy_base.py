@@ -319,8 +319,11 @@ class Daemon:
         from . import proc
         ctime = data.get('ctime')
         if proc.kill_pid_tree(pid, ctime):
-            self.clear_lock()
-            return True, 'stopped'
+            # a kill issued is not a daemon gone: the lock stays while the pid answers
+            if pid_alive(pid) is not True:
+                self.clear_lock()
+                return True, 'stopped'
+            return False, '%s pid %s is still running after the stop' % (self.label, pid)
         if ctime is None:
             # an old lock was written after its daemon started, so a pid that started
             # after the lock is a stranger's, and waiting on it would wedge every spawn.
