@@ -201,7 +201,9 @@ def test_release_forgets_the_connection(table):
     assert backend.valid(context, evidence) is False
     table.owner_error = None
     backend.release(context, evidence)
-    assert backend.valid(context, evidence) is True
+    # fyq516 Q-17: a released key is absent and is never re-attested, so its expired binding is refused
+    assert backend.valid(context, evidence) is False
+    assert context.accept_generation not in backend._rebound
 
 
 def test_another_binding_for_the_same_generation_is_refused(table):

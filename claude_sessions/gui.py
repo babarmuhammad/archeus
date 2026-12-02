@@ -957,9 +957,8 @@ def _api_launch(q, body):
     if opts['cfgdir'] and not _cfgdir_ok(opts['cfgdir']):
         raise BadRequest('not a known home folder')
     from . import harnesses as _h
+    # perm and effort are validated by the harness builder on both the TUI and GUI paths
     vocab = _h.of(opts['cfgdir'] or None)
-    if opts['perm'] not in (vocab['perms'] or _c.PERMS) or opts['effort'] not in vocab['efforts']:
-        raise BadRequest('unknown perm or effort')
     if opts['sandbox'] and opts['sandbox'] not in vocab['sandboxes']:
         raise BadRequest('unknown sandbox')
     ok, err = launch_session(body.get('path', ''), body.get('enc', ''),

@@ -135,3 +135,5 @@ def test_save_dead_list_cache_does_not_crash(cache):
     path.write_text('[{"id": "old"}]', encoding='utf-8')
     omniroute.save_dead([{'id': 'a', 'ok': True}])
     assert _read(path)['a']['status'] == 'works'
+    # fyq516 (Q-24): the wrong-type list is moved aside through jsonstore, not overwritten
+    assert list(path.parent.glob(path.name + '.corrupt-*'))

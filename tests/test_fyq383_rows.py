@@ -116,7 +116,6 @@ def test_a_release_during_the_expired_check_leaves_no_entry(monkeypatch):
     assert ctx.accept_generation not in backend._rebound
 
 
-@pytest.mark.xfail(strict=True, reason='T2313-F9 absent-key half: owner question T2313-F10')
 def test_a_release_before_the_first_reattest_leaves_no_entry(monkeypatch):
     from archeus.api import origin
     from archeus.node import attest as _attest

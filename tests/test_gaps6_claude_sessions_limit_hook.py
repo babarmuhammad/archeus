@@ -15,16 +15,16 @@ Ranked final probes, closest assertions and missing compositions:
 
 import io
 import json
+import os
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from claude_sessions.status_hook import _cfgdir
-
-# the latch goes to the account of the transcript; a cwd-only event has no transcript,
-# so it falls back to the default config dir the same way status_hook does
-ACCOUNT = _cfgdir({'cwd': 'synthetic'})
+# fyq516 Q-09: the latch goes to the account whose config dir holds the transcript; a
+# transcript outside <config>/projects/<project>/ names no account and latches nothing
+ACCOUNT = os.path.join(os.path.abspath(os.sep), 'acct-owner')
+TRANSCRIPT = os.path.join(ACCOUNT, 'projects', 'p', 's1.jsonl')
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def test_execution_latches_before_env_check(hook):
             return 'execution'
 
     module.os.environ = Environment()
-    assert module.handle({'cwd': 'synthetic'}) == {'terminalSequence': '\a'}
+    assert module.handle({'cwd': 'synthetic', 'transcript_path': TRANSCRIPT}) == {'terminalSequence': '\a'}
     assert events == [('latch', (ACCOUNT,), {'window': True}),
                       ('env', 'ARCHEUS_EXECUTION_ID')]
 
@@ -72,7 +72,7 @@ def test_latch_failure_prevents_offer(hook, monkeypatch):
     offer = Mock()
     monkeypatch.setattr(quota, 'note_limit', latch)
     monkeypatch.setattr(rotate, 'offer', offer)
-    feed(module, {'cwd': 'synthetic'})
+    feed(module, {'cwd': 'synthetic', 'transcript_path': TRANSCRIPT})
     assert module.main() == 0
     latch.assert_called_once_with(ACCOUNT, window=True)
     offer.assert_not_called()
@@ -88,7 +88,7 @@ def test_offer_failure_keeps_latch(hook, monkeypatch):
 
     offer = Mock(side_effect=fail)
     monkeypatch.setattr(rotate, 'offer', offer)
-    feed(module, {'cwd': 'synthetic'})
+    feed(module, {'cwd': 'synthetic', 'transcript_path': TRANSCRIPT})
     assert module.main() == 0
     assert events == [('latch', (ACCOUNT,), {'window': True}), ('offer_failed',)]
     assert offer.call_count == 1
@@ -102,22 +102,22 @@ def test_cwd_selection(hook):
         events.clear()
         module.os.getcwd.reset_mock()
         module.handle(data)
-        assert events[1][1][0] == expected
+        assert events[-1][1][0] == expected          # the offer; a cwd-only event latches nothing
         assert module.os.getcwd.call_count == (0 if data.get('cwd') else 1)
 
 
 def test_offer_arguments(hook):
     module, _, _, events = hook
-    module.handle({'cwd': 'synthetic', 'session_id': 123})
+    module.handle({'cwd': 'synthetic', 'session_id': 123, 'transcript_path': TRANSCRIPT})
     assert events == [('latch', (ACCOUNT,), {'window': True}),
-                      ('offer', ('synthetic', '', '123'),
+                      ('offer', ('synthetic', TRANSCRIPT, '123'),
                        {'why': 'rate_limit in a live session'})]
 
 
 def test_success_stdout_is_bell_only(hook):
     module, _, _, events = hook
     feed(module, {'cwd': 'synthetic', 'session_id': 'SYNTHETIC_SECRET',
-                  'transcript_path': 'private-transcript', 'prompt': 'private-prompt'})
+                  'transcript_path': TRANSCRIPT, 'prompt': 'private-prompt'})
     assert module.main() == 0
     module.print.assert_called_once_with(json.dumps({'terminalSequence': '\a'}))
     assert json.loads(module.print.call_args.args[0]) == {'terminalSequence': '\a'}

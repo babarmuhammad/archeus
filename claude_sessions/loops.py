@@ -227,7 +227,9 @@ def listing(cfgdir=None, with_activity=True):
             r['expires_in'] = max(0, int((exp or 0) - time.time()))
         else:
             alive = proc.pid_alive(r.get('pid') or 0)
-            r['running'] = bool(alive) and not r.get('stopped')
+            # a row with no create time cannot be proven dead: it stays listed as running
+            unproven = alive is None and r.get('create_time') is None
+            r['running'] = (bool(alive) or unproven) and not r.get('stopped')
             r['unknown_pid'] = alive is None
         r['age'] = max(0, int(time.time() - (started or time.time())))
         r['iterations'] = 0
@@ -246,13 +248,15 @@ def listing(cfgdir=None, with_activity=True):
     return out
 
 
-def stop(loop_id, cfgdir=None):
+def stop(loop_id, cfgdir=None, anyway=False):
     """Stop a loop for good. (ok, message).
 
     A SCHEDULED loop is removed from the OS scheduler, which is exact: it cannot
     fire again. A SESSION loop has no such lever — its tasks live inside the
     conversation — so stopping it means ending that session, which is blunt and
-    is labelled as such wherever it is offered.
+    is labelled as such wherever it is offered. A session whose pid cannot be
+    probed is refused unless *anyway* is the caller's explicit second action,
+    which may hit a reused pid.
     """
     rows = _load(cfgdir)
     for row in rows:
@@ -268,14 +272,14 @@ def stop(loop_id, cfgdir=None):
         if not pid:
             return False, 'archeus has no process handle for that loop'
         alive = proc.pid_alive(pid)
-        if alive is None:      # unknown is not alive: a kill on it could hit a reused pid
+        if alive is None and not anyway:      # unknown is not alive: a kill on it could hit a reused pid
             return False, 'archeus cannot tell whether that session is still running'
         if alive is False:
             row['stopped'] = time.time()
             _save(rows, cfgdir)
             return True, 'That session had already ended'
 
-        if row.get('create_time') is not None:
+        if row.get('create_time') is not None and alive is not None:
             proc.kill_pid_tree(pid, row['create_time'])
         else:                          # a row recorded before create times were kept
             class _P:                  # kill_tree wants a Popen-shaped thing

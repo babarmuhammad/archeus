@@ -81,12 +81,13 @@ def test_a_transcript_last_touched_before_the_loop_is_not_its_transcript(
     assert loops.listing(str(tmp_path))[0]['transcript'] == 'edge'
 
 
-def test_a_pid_that_cannot_be_probed_is_shown_as_unknown_not_running(
+def test_a_pid_that_cannot_be_probed_is_shown_as_unknown_and_running(
         tmp_path, clock, monkeypatch):
     monkeypatch.setattr(proc, 'pid_alive', lambda pid: None)
     loops.record(str(tmp_path), 'enc', str(tmp_path), '', 'x', 4242)
     got = loops.listing(str(tmp_path))[0]
-    assert got['running'] is False
+    # fyq516 Q-10: a row with no create time cannot be proven dead, so it stays listed as running
+    assert got['running'] is True
     assert got['unknown_pid'] is True
     assert got['iterations'] == 0
 

@@ -414,7 +414,9 @@ def test_limit_hook_keeps_the_latch_and_skips_rotation_in_an_execution(monkeypat
     latched, offered = [], []
     monkeypatch.setattr(quota, 'note_limit', lambda *a, **k: latched.append(k))
     monkeypatch.setattr(rotate, 'offer', lambda *a, **k: offered.append(a))
-    data = {'cwd': str(tmp_path), 'session_id': 'S1', 'transcript_path': ''}
+    # fyq516 Q-09: the latch needs the owning config dir, so the transcript sits in <config>/projects/
+    owner = str(tmp_path / 'acct' / 'projects' / 'p' / 's1.jsonl')
+    data = {'cwd': str(tmp_path), 'session_id': 'S1', 'transcript_path': owner}
 
     monkeypatch.delenv('ARCHEUS_EXECUTION_ID', raising=False)
     assert limit_hook.handle(data) == {'terminalSequence': limit_hook.BELL}

@@ -90,6 +90,8 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(statusline, 'install', install_statusline)
     monkeypatch.setattr(skills, 'install_skill', install_skill)
     monkeypatch.setattr(shutil, 'copytree', lambda *a, **k: w.copytrees.append(a))
+    # the fake source has no file to read a mode from (fyq516 Q-22 copies the source mode)
+    monkeypatch.setattr(shutil, 'copymode', lambda *a, **k: None)
     monkeypatch.setattr(_c, 'write_atomic', write_atomic)
     monkeypatch.setattr(_c, 'config_dir', str(tmp_path / 'default-home'))
     return w
