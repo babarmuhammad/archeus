@@ -176,6 +176,7 @@ class EngineLoop:
         except Exception:
             if self._stop.is_set():
                 self.state = 'stopped'
+                log.exception('the engine thread crashed while Core was stopping')
             else:
                 self._failed()
 
