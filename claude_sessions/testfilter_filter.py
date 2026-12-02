@@ -16,7 +16,7 @@ MAX_LINES = 400         # hard cap on kept body lines
 _FAIL = re.compile(
     r'(FAILED|ERROR(S)?\b|error(\[|:)|--- FAIL|^FAIL\b|AssertionError|Traceback'
     r'|panic:|Exception\b|failed\b|^\s*not ok\b)', re.I)
-_SECTION = re.compile(r'=+ (FAILURES|ERRORS) =+')
+_SECTION = re.compile(r'=+ (FAILURES|ERRORS) =+|^--- FAIL\b')
 # a passing/progress line: says PASSED/ok/skipped or is just a dots-progress bar
 _PASS = re.compile(r'(\b(PASSED|PASS|ok|SKIPPED|xfail)\b|^\s*\.+\s*(\[\s*\d+%\])?\s*$)', re.I)
 # inside a failure section only a per-test result line is noise; a traceback line

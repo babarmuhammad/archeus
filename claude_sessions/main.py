@@ -919,8 +919,7 @@ def run():
     # Leave the alt screen before anything else owns the console
     render.screen_restore()
 
-    with open(choice_file, 'w', encoding='utf-8', newline='') as f:
-        f.write(build_choice_line(path, encoded_name, choice, opts) + '\r\n')
+    _write_choice_file(build_choice_line(path, encoded_name, choice, opts))
 
     # Launch is unified in Python: the bat re-invokes this script with --launch
     # (so it can pass big --agents JSON the cmd choice-file can't hold), and the
@@ -957,6 +956,14 @@ def _pick_provider_model(prof):
     opts = [('◉  auto/coding (dynamic router)', _om.AUTO_MODEL)]
     opts += [(f'●  {lbl}', mid) for mid, lbl in models]
     return menu(opts, 'MODEL  /  %s' % prof['name']) or default
+
+
+def _write_choice_file(line):
+    # ponytail: no fsync; a crash mid-write leaves the .tmp, never a half-written choice file
+    tmp = choice_file + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='') as f:
+        f.write(line + '\r\n')
+    os.replace(tmp, choice_file)
 
 
 def build_choice_line(path, encoded_name, choice, opts):

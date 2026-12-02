@@ -14,7 +14,7 @@ from . import themes as _themes
 _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
 _TEMP        = os.environ.get('TEMP') or os.environ.get('TMP') or _USERPROFILE
 
-choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, 'choice_claude.txt'))
+choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, f'choice_claude_{secrets.token_hex(6)}.txt'))
 
 
 # ── logging ──────────────────────────────────────────────────
