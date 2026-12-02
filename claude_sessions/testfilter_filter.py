@@ -30,7 +30,10 @@ def _decode_line(raw):
     try:
         return raw.decode('utf-8-sig')
     except UnicodeDecodeError:
-        return raw.decode(locale.getpreferredencoding(False), 'replace')
+        try:
+            return raw.decode(locale.getpreferredencoding(False), 'replace')
+        except LookupError:     # a console codepage Python does not know: no line lost
+            return raw.decode('utf-8', 'replace')
 
 
 class _Joined(io.RawIOBase):

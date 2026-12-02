@@ -61,9 +61,7 @@ def doctor(now=None):
                     if head - last > LAG_WARN:
                         finding(DOCTOR_LAG, 'consumer %s is %d events behind' % (name, head - last))
                 print('consumers: checked against event %d' % head)
-            except sqlite3.OperationalError as e:      # a schema without these: not corruption
-                if 'no such' not in str(e):
-                    raise
+            except sqlite3.OperationalError as e:      # a schema without these, or a lock: not corruption
                 finding(DOCTOR_SCHEMA, 'consumers not checked: %s' % redact.redact(str(e)))
             now = now or dt.datetime.now(dt.timezone.utc)
             cutoff = (now.astimezone(dt.timezone.utc) - dt.timedelta(seconds=STUCK_S)).isoformat(
@@ -76,8 +74,6 @@ def doctor(now=None):
                         'ORDER BY updated_at' % guard, ended + (cutoff,)):
                     finding(DOCTOR_STUCK, 'execution %s %s since %s' % (xid, state, at))
             except sqlite3.OperationalError as e:
-                if 'no such' not in str(e):
-                    raise
                 finding(DOCTOR_SCHEMA, 'executions not checked: %s' % redact.redact(str(e)))
         # a malformed or torn file, or one the connection cannot open: the case doctor is for
         except (sqlite3.DatabaseError, OSError, ValueError) as e:

@@ -155,16 +155,22 @@ def _take_stale_latch_lock(lock):
             return
         claim = '%s.%s' % (lock, uuid.uuid4().hex)
         os.replace(lock, claim)
-        if time.time() - os.path.getmtime(claim) > _LATCH_LOCK_WAIT:
-            os.remove(claim)
-        else:
-            # link fails if another holder took the lock meanwhile: never overwrite it
+    except OSError:
+        return
+    try:
+        if time.time() - os.path.getmtime(claim) <= _LATCH_LOCK_WAIT:
             try:
-                os.link(claim, lock)
-            finally:
-                os.remove(claim)
+                os.link(claim, lock)    # fails if another holder took the lock meanwhile
+            except FileExistsError:
+                pass
+            except OSError:
+                if not os.path.lexists(lock):
+                    os.replace(claim, lock)     # the live holder's lock is put back
     except OSError:
         pass
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(claim)
 
 
 @contextlib.contextmanager

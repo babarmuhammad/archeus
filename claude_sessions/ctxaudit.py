@@ -61,7 +61,7 @@ def protect_section(md_path, needle):
     end = start + 1
     while end < len(lines) and not lines[end].lstrip().startswith('#'):
         end += 1
-    eol = '\r\n' if '\r\n' in text else '\n'
+    eol = '\r\n' if lines[end - 1].endswith('\r\n') else '\n'
     if not lines[end - 1].endswith('\n'):
         lines[end - 1] += eol
     out = (lines[:start] + [_c._KEEP_START + eol] + lines[start:end]

@@ -202,7 +202,9 @@ def _remove(path, cfgdir):
     """Delete, but only from inside the account directory this sweep is for.
     True only when the file is gone, so the caller counts what was really freed."""
     root = os.path.normcase(os.path.realpath(cfgdir)) + os.sep
-    if not os.path.normcase(os.path.realpath(path)).startswith(root):
+    # the link itself is removed, not its target: only the directory part is resolved
+    target = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    if not os.path.normcase(target).startswith(root):
         _c.log.error('diskgc: refusing to delete outside %s: %s', cfgdir, path)
         return False
     try:
@@ -210,16 +212,18 @@ def _remove(path, cfgdir):
     except OSError as err:
         # Windows refuses to delete a read-only file: clear the flag and try once more
         if os.name != 'nt' or not isinstance(err, PermissionError):
+            _c.log.warning('diskgc: could not remove %s: %s', path, err)
             return False
         try:
             mode = stat.S_IMODE(os.stat(path).st_mode)
             os.chmod(path, stat.S_IWRITE)
             os.remove(path)
-        except OSError:
+        except OSError as again:
             try:
                 os.chmod(path, mode)
             except (OSError, UnboundLocalError):
                 pass
+            _c.log.warning('diskgc: could not remove %s: %s', path, again)
             return False
     return True
 
