@@ -18,7 +18,7 @@ from .memory import tokens_estimate
 
 RULE_PREFIX = 'archeus-mem-'
 RULE_MAX_TOKENS = 400
-RULE_STEM_MAX = 200
+RULE_STEM_MAX = 60
 RULE_SUMMARY_MAX = 200
 
 

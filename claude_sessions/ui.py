@@ -558,6 +558,8 @@ def path_input(prompt, default=''):
                 return cand
             if text.strip() and len(sugg) == 1:
                 buf = list(_join_path(base, sugg[0]) + os.sep)
+            elif not text.strip() and len(sugg) == 1 and os.path.splitdrive(sugg[0])[0]:
+                buf = list(sugg[0])                 # a drive root already ends in a separator
             else:
                 flash("Not a folder — pick a suggestion or type a valid path",
                       ok=False, secs=1.4)

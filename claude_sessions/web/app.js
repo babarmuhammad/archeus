@@ -5389,7 +5389,8 @@ function wtSel(i){
       ${(r.children||[]).length?`<span class="k">Contains</span><span>${r.children.length} ${esc(r.sublabel||'')}</span>`:''}</div>
     ${r.overlaps_skipped?`<div class="empty">More than a handful of worktrees: shared-file check skipped.</div>`:''}
     ${wts.length?wts.map(w=>wtRow(w,r.path,0,r.overlaps)).join('')
-      :'<div class="empty">One checkout, no linked worktrees.</div>'}`;
+      :(r.unavailable?'<div class="empty">git could not list this repo.</div>'
+        :'<div class="empty">One checkout, no linked worktrees.</div>')}`;
 }
 async function drawWorktrees(){
   const nav=paintNow(LOADING);
@@ -5418,6 +5419,7 @@ async function drawWorktrees(){
     <div class="card"><h3>${ic('fork')} Repos
       <span class="tag">${WTREPOS.length} repo${WTREPOS.length===1?'':'s'}</span>
       <span class="tag${nlive?' ok':''}">${nlive} live</span></h3>
+      ${d.partial?'<div class="st warn">Partial: some repos did not answer in time and are left out of this list.</div>':''}
       <p class="secthint">Every repo under this project — submodules and linked worktrees included — and the session working in each. All of them read the same project memory, so parallel agents are not each rediscovering the codebase.</p>
       <div class="fld" style="margin:0 0 4px"><input id="wtQ" placeholder="Filter by repo, branch or kind…" spellcheck="false">
         <div style="color:var(--dim2);font-size:12px;margin-top:4px" id="wtCount"></div></div>

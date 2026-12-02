@@ -156,7 +156,7 @@ def test_two_discovered_repositories_both_owned_refuse_with_every_detail_and_no_
     tx = FakeTx(_repo(REPO_A, project=OTHER_PRJ, path='/src/a'),
                 _repo(REPO_B, project=_id('project', 'C'), path='/src/b'))
     with pytest.raises(W.Conflict, match='repository already registered') as exc:
-        W.create_project(tx, actor=SYS, name='new', root_paths=['/src'], workspace_id=WS)
+        W.create_project(tx, actor=SYS, name='new', root_paths=['C:/src'], workspace_id=WS)
     assert exc.value.detail == {'repositories': [
         {'path': '/src/a', 'repository_id': REPO_A, 'project_id': OTHER_PRJ},
         {'path': '/src/b', 'repository_id': REPO_B, 'project_id': _id('project', 'C')},
@@ -167,7 +167,7 @@ def test_two_discovered_repositories_both_owned_refuse_with_every_detail_and_no_
 def test_a_repository_owned_in_another_workspace_is_not_a_conflict(monkeypatch):
     _discover(monkeypatch, [('/src/a', 'repo')])
     tx = FakeTx(_repo(REPO_A, workspace=OTHER_WS, project=OTHER_PRJ, path='/src/a'))
-    out = W.create_project(tx, actor=SYS, name='new', root_paths=['/src'], workspace_id=WS)
+    out = W.create_project(tx, actor=SYS, name='new', root_paths=['C:/src'], workspace_id=WS)
     assert out['project']['name'] == 'new'
     assert [r['path'] for r in out['repositories']] == ['/src/a']
     assert tx.inserts() == ['Project', 'Repository']
@@ -178,7 +178,7 @@ def test_a_repository_owned_in_the_same_workspace_conflicts_whatever_the_project
     tx = FakeTx(_project(id=OTHER_PRJ, name='a totally different label'),
                 _repo(REPO_A, project=OTHER_PRJ, path='/src/a'))
     with pytest.raises(W.Conflict):
-        W.create_project(tx, actor=SYS, name='app', root_paths=['/src'], workspace_id=WS)
+        W.create_project(tx, actor=SYS, name='app', root_paths=['C:/src'], workspace_id=WS)
     assert tx.inserts() == []
 
 
@@ -188,15 +188,15 @@ def test_a_discovery_failure_propagates_before_any_write(monkeypatch):
     monkeypatch.setattr(W.inspection, 'discover', broken)
     tx = FakeTx()
     with pytest.raises(RuntimeError, match='walk failed'):
-        W.create_project(tx, actor=SYS, name='app', root_paths=['/src'])
+        W.create_project(tx, actor=SYS, name='app', root_paths=['C:/src'])
     assert tx.log == []
 
 
 def test_the_project_keeps_the_requested_roots_and_the_repositories_are_the_discovered_ones(monkeypatch):
     _discover(monkeypatch, [('/src/a', 'repo')])
     tx = FakeTx()
-    out = W.create_project(tx, actor=SYS, name='app', root_paths=['/src'], workspace_id=WS)
-    assert out['project']['root_paths'] == ('/src',)
+    out = W.create_project(tx, actor=SYS, name='app', root_paths=['C:/src'], workspace_id=WS)
+    assert out['project']['root_paths'] == ('C:/src',)
     assert [r['path'] for r in out['repositories']] == ['/src/a']
 
 

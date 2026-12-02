@@ -331,10 +331,13 @@ def _load_cache():
         jsonstore.unreadable.add(key)
         return {}
     except Exception:
-        jsonstore.unreadable.add(key)
+        if jsonstore._quarantine(_cache_file()):
+            jsonstore.unreadable.discard(key)
         return {}
     jsonstore.unreadable.discard(key)
     if not isinstance(c, dict):
+        if jsonstore._quarantine(_cache_file()):
+            jsonstore.unreadable.discard(key)
         return {}
     for part in ('repos', 'roots'):
         sec = c.get(part) if isinstance(c.get(part), dict) else {}
