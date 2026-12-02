@@ -115,9 +115,9 @@ def creds_not_read_only(source):
     return bad + ['outside _creds: ' + s for s in rest if 'credentials' in s]
 
 
-#: quota._latch_lock reads its own sibling latch lock (latch_file() + '.lock') in the
-#: release path; that path never names credentials, so the call is allowed by text.
-LATCH_LOCK_OPENS = {'quota.py': ('open(lock)',)}
+#: quota._holds reads the sibling latch lock (latch_file() + '.lock') for its token; that
+#: read never names credentials, so the call is allowed by text.
+LATCH_LOCK_OPENS = {'quota.py': ("open(path, 'rb')",)}
 
 
 @pytest.mark.parametrize('name', ['rotate.py', 'quota.py'])

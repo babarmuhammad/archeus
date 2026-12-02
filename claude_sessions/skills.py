@@ -372,17 +372,31 @@ def migrate_library(settings=None):
     done, failed = [], False
     for _name, cfgdir in _c.all_config_dirs():
         for _n, _d, d in list_skills(src_root):
-            dest = os.path.join(personal_dir(cfgdir), os.path.basename(d))
+            name = os.path.basename(d)
+            dest = os.path.join(personal_dir(cfgdir), name)
             if os.path.isdir(dest):
                 continue
+            # Copy into a private staging dir and publish by a rename that never replaces: two
+            # startups can both pass the isdir check, and the loser must not delete the winner's
+            # copy. A half-copied stage is removed, so a later run is not skipped by it.
+            stage = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copytree(d, dest)
-                done.append((cfgdir, os.path.basename(d)))
+                stage = tempfile.mkdtemp(dir=os.path.dirname(dest))
+                shutil.copytree(d, os.path.join(stage, name))
+                try:
+                    os.rename(os.path.join(stage, name), dest)
+                except OSError:
+                    if not os.path.isdir(dest):
+                        raise           # no copy of the skill exists: a real failure
+                    # another startup published dest first: its copy stands
+                else:
+                    done.append((cfgdir, name))
             except Exception:
-                # a half-copied dest would be skipped on every later run: remove it and stay unmigrated
-                shutil.rmtree(dest, ignore_errors=True)
                 failed = True
+            finally:
+                if stage:
+                    shutil.rmtree(stage, ignore_errors=True)
     if not failed:
         s['skills_migrated'] = True
         save_settings(s)
