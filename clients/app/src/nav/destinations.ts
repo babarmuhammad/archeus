@@ -28,13 +28,14 @@ export function parse(hash: string, under: Destination['id'] = 'now'): Route {
   }
   const [a, b, c, d, e, f] = parts;
   // a dot-only id names no object (fetch would resolve it away): it is Now
-  if (a === 'o' && b && c) return /^\.+$/.test(c) ? { view: 'now' } : { view: 'object', kind: b, id: c, tab: d || undefined, under };
+  const dot = (s?: string) => !!s && /^\.+$/.test(s);
+  if (a === 'o' && b && c) return dot(c) ? { view: 'now' } : { view: 'object', kind: b, id: c, tab: d || undefined, under };
   // the spatial view, a mode of World (p18-design-gate A4); no project id is `graph`
   if (a === 'world' && b === 'graph') {
-    if (!c || !d) return { view: 'world', graph: 'world' };
+    if (!c || !d || dot(c) || dot(d)) return { view: 'world', graph: 'world' };
     return e === 'modules' ? { view: 'world', graph: { kind: c, id: d }, modules: f ?? '' } : { view: 'world', graph: { kind: c, id: d } };
   }
-  if ((a === 'world' || a === 'work') && b) return { view: a, project: b };
+  if ((a === 'world' || a === 'work') && b && !dot(b)) return { view: a, project: b };
   if (a === 'control') return { view: 'control', section: CONTROL_SECTIONS.some((s) => s.id === b) ? b : 'autonomy' };
   const known = DESTINATIONS.find((x) => x.id === a);
   return known ? { view: known.id } : { view: 'now' };

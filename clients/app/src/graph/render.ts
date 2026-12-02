@@ -108,6 +108,7 @@ export function frame(ctx: CanvasRenderingContext2D, layer: Layer, s: Scene): Dr
 function counted(ctx: CanvasRenderingContext2D, s: Scene, body: (stats: DrawStats) => void): DrawStats {
   const stats: DrawStats = { lod: s.keys.length > LOD_NODES ? 'dots' : 'full', paths: 0, labels: 0, nodes: s.keys.length, hulls: 0 };
   const bp = ctx.beginPath.bind(ctx);
+  const own = Object.getOwnPropertyDescriptor(ctx, 'beginPath');
   ctx.beginPath = () => {
     stats.paths++;
     bp();
@@ -115,7 +116,8 @@ function counted(ctx: CanvasRenderingContext2D, s: Scene, body: (stats: DrawStat
   try {
     body(stats);
   } finally {
-    ctx.beginPath = bp;
+    if (own) Object.defineProperty(ctx, 'beginPath', own);
+    else delete (ctx as Partial<CanvasRenderingContext2D>).beginPath;
   }
   return stats;
 }

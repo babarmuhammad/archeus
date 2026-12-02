@@ -2304,6 +2304,8 @@ function drawReview(){
   let out;
   if(!r){
     out=`<div style="color:var(--dim)">Review your uncommitted changes against this project's CLAUDE.md rules and learned lessons. Runs one Claude call; only findings at or above the confidence threshold are shown.</div>`;
+  }else if(r.failed){
+    out=`<div class="empty" style="color:var(--sev-critical)">The review could not run (the diff could not be read, or the Claude call failed). Nothing was checked: this is not a clean result. Run it again.</div>`;
   }else if(r.empty){
     out=`<div class="empty">No changes to review — the working diff is empty. Make edits (or stage them) first.</div>`;
   }else if(!(r.findings||[]).length){
@@ -2332,7 +2334,7 @@ function drawReview(){
 }
 function runReview(staged){
   inlineJob('#jban','review',{...C(),staged},{label:'Reviewing changes',
-    onDone:st=>{REVIEW=st.result||{findings:[]};},redraw:()=>drawReview()});
+    onDone:st=>{REVIEW=st.result||{findings:[],failed:true};},redraw:()=>drawReview()});
 }
 
 function projectSetup(){
