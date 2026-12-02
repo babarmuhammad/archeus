@@ -211,6 +211,8 @@ Each has a recommendation. The owner answers; nothing starts before then.
 
 ---
 
+9. **Probe target server.** Which server does the probe target: the shipped `claude_sessions/gui.py` (per-run `X-Archeus` token, `gui.py:533`, `:591`, `:607`) or `archeus/api` (`Authorization: Bearer` device tokens, `archeus/api/auth.py:8-9`, `archeus/api/server.py:365-366`)? Recommendation: `archeus/api`, with an `observe`-only device token. Reason: the tray and the voice client will hold device credentials (PV-5 §12 item 1), and a per-run token dies with its process, so a probe on `gui.py` cannot test the credential the product needs. The `gui.py` target stays usable only for the Q1 and Q2 page checks that need no credential. On `archeus/api` the Host and fetch-metadata checks (`server.py:332-334`, `auth.py:124-137`) are the ones Q6 must pass. Verified in this run: the three `gui.py` lines and both `auth.py` and `server.py` lines match the citations.
+
 ## 11. Sources (no web access in this run)
 
 - Code, read in this run, at `origin/archeus-v1-rearchitecture` `c01d6093`: `claude_sessions/gui_qt.py` (lines cited in §2.1, §6), `archeus/api/auth.py` (lines cited in §2.2, §2.3), `archeus/api/server.py` (lines cited in §2.2), `docs/architecture/decisions/ADR-0050.md:30-34` (push-to-talk, §2).
