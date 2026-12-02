@@ -105,10 +105,18 @@ def _move(src, dst, moved, failed):
         except OSError as e:
             failed.append((src, str(e)))
         return
-    # a symlink or junction is not a folder to merge: islink misses junctions on 3.10
-    real = os.path.join(os.path.realpath(os.path.dirname(src)), os.path.basename(src))
-    if os.path.isdir(src) and os.path.isdir(dst) and os.path.realpath(src) == real:
-        _merge(src, dst, moved, failed)
+    if os.path.isdir(src) and os.path.isdir(dst):
+        if _is_link(src) or _is_link(dst):
+            # never merge THROUGH a link: it would empty or fill a shared directory
+            failed.append((src, 'a symlink or junction; nothing was merged through it'))
+        else:
+            _merge(src, dst, moved, failed)
+
+
+def _is_link(path):
+    # islink misses junctions on 3.10: a path whose real location is not its own is a link
+    real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    return os.path.realpath(path) != real
 
 
 def _merge(src, dst, moved, failed):
