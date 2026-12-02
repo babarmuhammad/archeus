@@ -28,6 +28,7 @@ the whole failure mode: the endpoint answers 202 and silently drops everything,
 because it fetches the key afterwards, out of band.
 """
 
+import http.client
 import json
 import re
 import sys
@@ -96,7 +97,7 @@ def main(argv):
         served = key_is_served(host)
         try:
             urls = urls_for(host)
-        except OSError as e:          # this host's sitemap fails; the next host still runs
+        except (OSError, http.client.HTTPException) as e:   # this host's sitemap fails; the next host still runs
             print('%s: sitemap FAILED: %s' % (host, e))
             bad += 1
             continue

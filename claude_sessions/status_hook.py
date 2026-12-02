@@ -66,10 +66,15 @@ def handle(data):
         return
     os.makedirs(d, exist_ok=True)
     tmp = os.path.join(d, f'{sid}.{os.getpid()}.tmp')
+    body = json.dumps({'state': state, 'ts': time.time()})
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump({'state': state, 'ts': time.time()}, f)
-        os.replace(tmp, path)
+            f.write(body)
+        try:
+            os.replace(tmp, path)
+        except PermissionError:     # Windows: a reader holds the state file open; write it in place
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(body)
     finally:
         with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
             os.remove(tmp)
