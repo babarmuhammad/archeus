@@ -204,7 +204,11 @@ class Core:
         except urllib.error.HTTPError as e:
             raise _error(e, deadline, clock) from None
         except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:
-            raise CoreError(0, 'network', {'why': type(e).__name__}) from None
+            detail = {'why': type(e).__name__}
+            # a refused connection never reached Core; any other failure of a POST may have sent it
+            if method == 'POST' and not isinstance(getattr(e, 'reason', e), ConnectionRefusedError):
+                detail['answered'] = True
+            raise CoreError(0, 'network', detail) from None
 
     def get(self, path, timeout=TIMEOUT_S, *, deadline=None, clock=None):
         """(Core's answer, the event head it was read at)."""

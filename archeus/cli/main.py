@@ -13,12 +13,12 @@ cross-project status of S13, which arrives with P4 — and there is no
 Standard library only at import: a deferred verb must cost nothing.
 """
 
-import calendar
 import json
 import math
 import os
 import sys
 import time
+from datetime import datetime
 
 from ._api import endpoints
 
@@ -144,8 +144,8 @@ class _NoToken(Exception):
 
 #: verbs that do not read a Core answer, so a bug in them is not a malformed answer
 _NOT_CORE_ANSWER = ('core', 'tui', 'gui', 'doctor', 'estop')
-#: the paths `_get` has sent in the current call: a shape error is a malformed answer only
-#: once Core was asked, otherwise it is a bug in this code and keeps its traceback
+#: the requests (`METHOD path`) `_get` has sent in the current call: a shape error is a
+#: malformed answer only once Core was asked, otherwise it is a bug here and keeps its traceback
 _asked = []
 
 
@@ -160,6 +160,11 @@ def main(argv):
                 or argv[1:] == ['all', '--now']):
             raise
         from .tui.view import clean
+        if _asked[-1].startswith('POST '):
+            print('Core accepted the change (%s) but its answer could not be read: %s: %s. '
+                  'It may have been applied: read it back before you retry'
+                  % (clean(_asked[-1][5:]), type(e).__name__, clean(str(e))), file=sys.stderr)
+            return 2
         print('Core did not answer: %s while reading %s: %s'
               % (type(e).__name__, clean(_asked[-1]), clean(str(e))), file=sys.stderr)
         return 2
@@ -376,14 +381,14 @@ def _get(info, method, path, body=None, refusal=None, within=None, deadline=None
             out = core.post(path, body or {})
     except client.CoreError as e:
         if e.status:
-            _asked.append(path)
+            _asked.append('%s %s' % (method, path))
         if refusal is not None:
             refusal.update(e.refusal())
         from ..core.redact import redact
         from .tui.view import clean
         print(clean(redact(sync.explain(e.refusal()))), file=sys.stderr)
         return None
-    _asked.append(path)
+    _asked.append('%s %s' % (method, path))
     return out
 
 
@@ -1017,9 +1022,11 @@ def status():
         return 2
     c, e = health['core'], health['engine']
     try:
-        up = time.time() - calendar.timegm(time.strptime(c['started_at'], '%Y-%m-%dT%H:%M:%SZ'))
+        # Core writes milliseconds (`...:05.123Z`), which strptime's %S does not take
+        started = datetime.fromisoformat(c['started_at'].replace('Z', '+00:00'))
+        up = time.time() - started.timestamp()
         uptime = '%ds' % max(0, up)
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         uptime = '?'
     from .tui.view import clean
     print('Core: running (pid %d, port %d, up %s, version %s)'
