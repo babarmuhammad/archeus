@@ -4,7 +4,7 @@ Status: design only. Nothing here is decided and nothing is measured. No code, n
 
 Scope: PV-26 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` row at `:551`): an evaluator step with a fixed rubric runs before a mission result is accepted (evaluator-optimizer, research #11). The backlog row asks for a "rubric document" and tests that "a result failing the rubric is not accepted". PV-26 depends on PV-25 (`:551`). It also feeds the `review_gate: evaluator` value of PV-28 (`2026-12-pv28-mission-cards-design-note.md` `:75`, `:346`).
 
-Base: branch `archeus-v1-rearchitecture` at commit `16fa66b2` (worktree `v2note-i`). Line numbers below were read at that commit.
+Code citations last checked at pv20-int35 = `21d791fc`; docs head `dc5cda88`. Earlier base: branch `archeus-v1-rearchitecture` at commit `16fa66b2` (worktree `v2note-i`); the line numbers below were first read at that commit.
 
 Tags used:
 - **PINNED path:line**: read in this run at the base commit.

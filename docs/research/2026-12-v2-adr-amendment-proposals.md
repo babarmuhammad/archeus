@@ -1,6 +1,6 @@
 # V2 ADR amendment proposals: spoken "stop" (ADR-0050 §4) and the Windows PV-20 boundary (ADR-0053 addendum)
 
-Status: PROPOSAL for owner review. Part 1 is not decided. Part 2: the owner ruling of 2026-12-02 is given (native per-execution AppContainer with a named-pipe broker, no admin step, no loopback exemption). The addendum in 2.2 is the proposed wording of that ruling, pending the pre-build probes in 2.6 (P6 above all); it is not yet in ADR-0053 and nothing in it is implemented or verified. No file under `docs/architecture/decisions/` is edited by this document. ADR-0050 and ADR-0051 are DECIDED; the amendments below take effect only when the owner approves them and they are written into the ADR (for ADR-0050) or into ADR-0053 (for PV-20, because ADR-0051 names ADR-0053 as PV-20's own ADR, ADR-0051:3).
+Status: PROPOSAL for owner review. Part 1 is not decided. Part 2: the owner ruling of 2026-12-02 is given (native per-execution AppContainer with a named-pipe broker, no admin step, no loopback exemption). [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: this stands. MXC host-user-token model: it does not, since ADR-0053 at 21d791fc builds MXC with a loopback listener and no pipe. The addendum in 2.2 is the proposed wording of that ruling, pending the pre-build probes in 2.6 (P6 above all); it is not yet in ADR-0053 and nothing in it is implemented or verified. No file under `docs/architecture/decisions/` is edited by this document. ADR-0050 and ADR-0051 are DECIDED; the amendments below take effect only when the owner approves them and they are written into the ADR (for ADR-0050) or into ADR-0053 (for PV-20, because ADR-0051 names ADR-0053 as PV-20's own ADR, ADR-0051:3).
 
 Tags used:
 - **PINNED**: stated in a named file and line (cited). Line numbers are for the worktree at commit f0fd3639.
@@ -97,6 +97,8 @@ Notes on the wording: `command <verb> mission <ref>` is a spoken form that avoid
 
 ## Part 2. Windows PV-20 boundary: per-execution AppContainer, Core-held Job, broker over a named pipe
 
+[OPEN: Q-MXC-1, see PV-13 reconciliation] Under the AppContainer plan Part 2 holds as written. Under the MXC host-user-token model (`mxc.py` and the `isolation.py` docstring at 21d791fc) items 1, 4 and 5 do not hold: the boundary is the MXC process security environment and the broker is a loopback listener.
+
 ### 2.1 Current text
 
 - ADR-0051 status (PINNED, `ADR-0051.md:3`): PV-20's own ADR is ADR-0053.
@@ -113,6 +115,8 @@ Notes on the wording: `command <verb> mission <ref>` is a spoken form that avoid
 Note on the file cited in the owner brief: the isolation pins above were checked by grep in this pass. The PV-13 study cites the same lines.
 
 ### 2.2 Proposed wording of the owner ruling of 2026-12-02 (for ADR-0053, after its current decisions; write in once P6 passes)
+
+[OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: this wording is the boundary. MXC model: this wording is not written into ADR-0053; ADR-0053 at 21d791fc already fixes MXC as the mechanism.
 
 > ## Addendum (2026-12-02): the Windows boundary for PV-20
 >
@@ -147,24 +151,25 @@ Note on the file cited in the owner brief: the isolation pins above were checked
 
 ### 2.3 Reason
 
-- Owner decision: AppContainer with no capability SID, no admin, no loopback exemption. The current docs say "a loopback broker" (PV-20 §3.1 table, PV-13 §3 item 1) without naming a transport. A broker on loopback is blocked for a no-capability container (PV-13 §1.1, pinned to the Microsoft page). The exemption is a network loosening that PV-13 §1.1 marks as a design change. A named pipe avoids both. Its access is a DACL grant on an object Core creates, which needs no admin (INFERRED, see 2.6, P2).
+- [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: this is the decided boundary. MXC model: no AppContainer profile is created and the no-loopback rule does not hold (`mxc.py` docstring, 21d791fc). Owner decision: AppContainer with no capability SID, no admin, no loopback exemption. The current docs say "a loopback broker" (PV-20 §3.1 table, PV-13 §3 item 1) without naming a transport. A broker on loopback is blocked for a no-capability container (PV-13 §1.1, pinned to the Microsoft page). The exemption is a network loosening that PV-13 §1.1 marks as a design change. A named pipe avoids both. Its access is a DACL grant on an object Core creates, which needs no admin (INFERRED, see 2.6, P2).
 - The pipe also gives Core an OS-attested caller identity to use as R1-A's input (INFERRED: the server can read the client's identity from the pipe; see P2). A loopback socket gives no such attestation without extra work. This is a reason to prefer the pipe, not only a workaround.
 - Items 2 and 3 restate the existing S1 code and the design's rules as one boundary, so the probes below test one statement and not a list of options.
 
 ### 2.4 What else it affects
 
-- PV-20 §3.1 table: the "Model-provider access" row changes from "Core's broker" to "Core's broker over the named pipe". The "Network, including reach of Core's loopback listener" row keeps P23's network decision; with item 1 it is now "no loopback reach for an execution".
+- [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: the row changes as written below. MXC model: the provider reach is the loopback proxy, not a pipe. PV-20 §3.1 table: the "Model-provider access" row changes from "Core's broker" to "Core's broker over the named pipe". The "Network, including reach of Core's loopback listener" row keeps P23's network decision; with item 1 it is now "no loopback reach for an execution".
 - PV-20 §3.3: the mailbox table is unchanged in authority. The pipe is a new transport for provider access only, until P2/P6 say otherwise.
 - PV-20 §3.4: the pre-spawn invariant gains "the broker pipe exists with its grant" as a condition (fail closed).
 - ADR-0053 R3: its condition (CLI works through the broker) becomes the probe P6. If P6 fails, R3-A needs the owner's separate decision, as R3 already says.
 - ADR-0053 R1 and R4a/R4b: the pipe identity is R1-A's input. The transport attestation open item (ADR-0053 `:425`) is partly answered by this addendum, and the rest is P2.
-- PV-13 §6 Q3 (`:172`): answered for the owner's choice (named pipe). Q2 (admin for firewall or loopback) is answered: no admin.
+- [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: Q3 is answered. MXC model: the transport is the loopback listener (`broker_listener.py` docstring, 21d791fc), so Q3 is open again. PV-13 §6 Q3 (`:172`): answered for the owner's choice (named pipe). Q2 (admin for firewall or loopback) is answered: no admin.
 - ARCHEUS_V2 PV-20 acceptance (`ARCHEUS_V2_ASSISTANT_LAYER.md:526`) and A4/A5 (`:226-230`, `:250`): add the tests in 2.5. No change to the gate.
 - PV-19 (`:525`): probes P4 and P6 run one real execution. They can be counted as PV-19 observations, but only under the user's load rule.
-- P23 (network): the pipe keeps the no-loopback rule, so P23 has less to decide for executions.
-- Nothing in V1 code changes. This is an ADR text change and a probe list.
+- [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: P23 (network) has less to decide, since the pipe keeps the no-loopback rule. MXC model: P23 decides the loopback proxy's reach, which is the MXC network policy.- Nothing in V1 code changes. This is an ADR text change and a probe list.
 
 ### 2.5 Acceptance test sketch (for PV-20, run on a Home machine as a standard user)
+
+[OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: tests 1-4, 8 and 10 apply as written. MXC model: the token and pipe tests (1, 4, 10) are replaced by the MXC process security environment checks and the loopback proxy reach.
 
 1. Inside the container, the token carries no capability SID (check with the platform token dump). Expected: none.
 2. Read of a planted sentinel file in the user profile, outside the worktree: denied.
@@ -178,6 +183,8 @@ Note on the file cited in the owner brief: the isolation pins above were checked
 10. No admin: the whole setup runs as a standard user; the test fails if any step asks for elevation.
 
 ### 2.6 Probes before the build (PV-19 / PV-20 pre-build list)
+
+[OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: P2, P3, P4 and P6 test the named-pipe plan. MXC model: P2 and P6 change, and P3 tests the loopback proxy reach instead of a blocked loopback.
 
 Each probe runs on a Home machine, as a standard user, in a scratch profile. Before each one: the machine-load check from the user's global rules (CPU, RAM, GPU, running heavy processes). Each probe lists what it closes.
 
@@ -198,11 +205,11 @@ P6 comes first among the blockers. If it fails, nothing else in Part 2 gets buil
 
 ### 2.7 Open points (owner decision)
 
-1. The owner ruling of 2026-12-02 takes the named pipe as the boundary's provider transport (2.2 item 4). Still open: whether R3-A is the fallback if P6 fails, which needs its own owner decision.
+1. [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: the named pipe is the provider transport. MXC model: the transport is the loopback listener and this item is replaced by Q-MXC-1. The owner ruling of 2026-12-02 takes the named pipe as the boundary's provider transport (2.2 item 4). Still open: whether R3-A is the fallback if P6 fails, which needs its own owner decision.
 2. Does the mailbox (§3.3) stay on files (current design), or move to the pipe too? The file mailbox needs its own ACL grants either way.
 3. Who creates the pipe's DACL: Core, per execution, or once per Core start with a per-execution SID added? (Affects P2 and the per-execution rule, R7.)
 4. The Claude CLI's transport: if P6 finds no pipe setting, is a patched or wrapped client acceptable, or is R3-A the answer? Either needs a new decision, not a wording change here.
-5. PV-13 open question 1 (WSL2 as the Windows boundary) is still the owner's. This addendum assumes native Windows with AppContainer, as the owner decision says.
+5. PV-13 open question 1 (WSL2 as the Windows boundary) is still the owner's. [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: holds. MXC model: native Windows still holds, but the mechanism is MXC on the host user token, not AppContainer. This addendum assumes native Windows with AppContainer, as the owner decision says.
 6. Edition: Home only, or also Pro (PV-13 §6 Q6)? The probes run on Home; the addendum does not depend on edition.
 
 ---
@@ -210,5 +217,5 @@ P6 comes first among the blockers. If it fails, nothing else in Part 2 gets buil
 ## Part 3. Summary of what must be decided, in order
 
 1. ADR-0050 §4: adopt the playback-only rule now (Part 1, 1.2 §4). Option A in 1.6 (no voice mission verbs) until XR-7.
-2. PV-20 boundary: the owner ruling of 2026-12-02 is given (AppContainer, named-pipe broker, no admin, no loopback exemption). Write the 2.2 wording into ADR-0053 after P6 passes. If P6 fails, R3-A needs a separate owner decision.
+2. [OPEN: Q-MXC-1, see PV-13 reconciliation] AppContainer plan: this is the boundary; MXC model: ADR-0053 at 21d791fc already decides it, and this item changes. PV-20 boundary: the owner ruling of 2026-12-02 is given (AppContainer, named-pipe broker, no admin, no loopback exemption). Write the 2.2 wording into ADR-0053 after P6 passes. If P6 fails, R3-A needs a separate owner decision.
 3. Run probes P6, then P1 and P9, then P2 to P5, under the load rule. Record the results in a dated research note before ADR-0053 is amended.

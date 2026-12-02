@@ -7,8 +7,8 @@ the V1 domain code, and the coordinator's card format in `.collab/QWEN-CARD-T-22
 
 Fact marks used below:
 
-- **PINNED path:line** means the fact was read in that file at commit `661d67ea` (branch
-  `archeus-v1-rearchitecture`). Paths are repo-relative. Line numbers were taken from that commit.
+- **PINNED path:line** means the fact was read in that file at pv20-int35 = `21d791fc`; code citations last checked there, docs head `dc5cda88`. Earlier cites were taken at commit `661d67ea` (branch
+  `archeus-v1-rearchitecture`). Paths are repo-relative.
 - **INFERRED** means a reasoned reading that was not checked by running code or by a test.
 - **NEW** means the field or rule does not exist yet and this note proposes it.
 

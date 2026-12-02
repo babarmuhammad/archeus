@@ -4,7 +4,7 @@ Status: design only. No code, no tests, no schema change. Nothing here is decide
 
 Scope: PV-25 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` row at `:550`): a verification or hand-back result is parsed from fixed fields and checked against the real diff and the test output, never against prose. PV-25 gates PV-26 (evaluator step with a rubric, `:551`, listed as depending on PV-25). It also supports the review gate of PV-28 (`:553`, `review_gate` field) and the owner's hand-back rule in `.collab/CLAUDE.md` ("Claude checks the claims against the diff and the test output, never against the prose").
 
-Base: branch `archeus-v1-rearchitecture` at commit `5e08ac86` (worktree `v2note-h`). Line numbers below were read at that commit.
+Code citations last checked at pv20-int35 = `21d791fc`; docs head `dc5cda88`. Earlier base: branch `archeus-v1-rearchitecture` at commit `5e08ac86` (worktree `v2note-h`); the line numbers below were first read at that commit.
 
 Tags used:
 - **PINNED path:line**: read in this run at the base commit.

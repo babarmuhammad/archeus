@@ -4,7 +4,7 @@ Status: design only. Nothing here is decided and nothing is measured. No code, n
 
 Scope: PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` row at `:552`): a pre-execution hook checks CPU and free memory against the account's resource policy and denies a heavy command with the measured numbers; a start below the ceiling passes. Research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`, SURVEY) asks for the same thing as a `PreToolUse` hook with an `if: "Bash(*test*)"` filter. The row's gate is PV-10 (`:535`), the ADR-0049 hook rule, which is blocked until P20 (`:535`, "waiting for P20").
 
-Base: branch `archeus-v1-rearchitecture` at commit `98d97520` (worktree `v2note-j`). Line numbers below were read at that commit.
+Code citations last checked at pv20-int35 = `21d791fc`; docs head `dc5cda88`. Earlier base: branch `archeus-v1-rearchitecture` at commit `98d97520` (worktree `v2note-j`); the line numbers below were first read at that commit.
 
 Tags used:
 - **PINNED path:line**: read in this run at the base commit.
