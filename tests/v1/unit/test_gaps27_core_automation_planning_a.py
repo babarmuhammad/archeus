@@ -91,8 +91,22 @@ def test_a_schedule_pass_with_nothing_due_asks_no_writer_and_fires_nothing(monke
 
 # ── planning/worker.py: a malformed payload is an error answer, never a raise ──
 
-def test_a_malformed_payload_is_held_then_quarantined_and_the_worker_survives():
+def test_a_malformed_payload_is_held_then_quarantined_and_the_worker_survives(monkeypatch):
     # owner Q312: a failed round is held (consumers.Hold) for MAX_ATTEMPTS, then quarantined
+    p = PW.Planner(None, actor='system', calls=None, planning=None)
+    monkeypatch.setattr(PW.Planner, '_note_failed', lambda self, mid, seq, why: None)
+    e =SimpleNamespace(seq=7, type='mission.updated', payload=['fields'],
+                        subject=SimpleNamespace(id='mis_x'))
+    for _ in range(PW.MAX_ATTEMPTS - 1):
+        with pytest.raises(consumers.Hold):
+            p._handle(e)
+    assert p._handle(e).startswith('quarantined: AttributeError: ')
+
+
+def test_a_quarantined_round_leaves_its_mission_a_failed_note(monkeypatch):
+    noted = []
+    monkeypatch.setattr(PW.Planner, '_note_failed',
+                        lambda self, mid, seq, why: noted.append((mid, seq, why)))
     p = PW.Planner(None, actor='system', calls=None, planning=None)
     e = SimpleNamespace(seq=7, type='mission.updated', payload=['fields'],
                         subject=SimpleNamespace(id='mis_x'))
@@ -100,6 +114,31 @@ def test_a_malformed_payload_is_held_then_quarantined_and_the_worker_survives():
         with pytest.raises(consumers.Hold):
             p._handle(e)
     assert p._handle(e).startswith('quarantined: AttributeError: ')
+    assert [(m, s) for m, s, _ in noted] == [('mis_x', 7)]
+    assert noted[0][2].startswith('AttributeError: ')
+
+
+class _Db:
+    @contextlib.contextmanager
+    def read(self):
+        yield None
+
+
+def test_a_generic_failure_in_a_gated_retry_leaves_its_mission_a_failed_note(monkeypatch):
+    noted = []
+    monkeypatch.setattr(PW.Planner, '_note_failed',
+                        lambda self, mid, seq, why: noted.append((mid, seq, why)))
+    waiting = [SimpleNamespace(entity=SimpleNamespace(
+        id='mis_y', state='PLANNING', planning_blocked={'kind': 'call'}))]
+    monkeypatch.setattr(PW.rows, 'where', lambda conn, cls, **eq: waiting)
+    p = PW.Planner(_Db(), actor='system', calls=None, planning=None)
+
+    def boom(*a):
+        raise RuntimeError('boom')
+    monkeypatch.setattr(p, 'plan', boom)
+    assert p._retry_gated(9) == []
+    assert [(m, s) for m, s, _ in noted] == [('mis_y', 9)]
+    assert noted[0][2] == 'RuntimeError: boom'
 
 
 # ── xfails: source defects ─────────────────────────────────────────────────────
@@ -148,6 +187,7 @@ def test_a_quarantined_schedule_keeps_no_secret_from_its_fault(monkeypatch):
 
 def test_a_round_that_raises_keeps_no_secret_from_its_error_answer(monkeypatch):
     p = PW.Planner(None, actor='system', calls=None, planning=None)
+    monkeypatch.setattr(PW.Planner, '_note_failed', lambda self, mid, seq, why: None)
 
     def boom(mission_id, round_seq, why):
         raise RuntimeError('the provider answered with ' + SECRET)

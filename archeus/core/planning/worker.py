@@ -94,9 +94,21 @@ class Planner:
                 self.failures[e.seq] = tries
                 raise consumers.Hold        # the batch stops here; the event comes round again
             self.failures.pop(e.seq, None)
+            if e.type in ('mission.state_changed', 'mission.updated'):
+                self._note_failed(e.subject.id, e.seq, why)
             return 'quarantined: %s' % why
         self.failures.pop(e.seq, None)
         return out
+
+    def _note_failed(self, mission_id, seq, why):
+        """Leave the mission a note for a round that failed for good, so it is not
+        stuck in its planning state with nothing recorded."""
+        with self.db.read() as conn:
+            row = rows.get(conn, entities.Mission, mission_id)
+        if row is None or row.entity.state not in PLANNING_STATES:
+            return
+        self._do(self.planning.note, mission_id=mission_id, during=row.entity.state,
+                 round_seq=seq, outcome='failed', detail=why)
 
     def _route(self, e):
         if _starts_round(e):
@@ -122,8 +134,9 @@ class Planner:
         for mid in waiting:
             try:
                 out.append(self.plan(mid, seq, why))
-            except Exception:           # this mission's failure, not the pass's
+            except Exception as x:      # this mission's failure, not the pass's
                 log.exception('planning for mission %s failed', mid)
+                self._note_failed(mid, seq, redact('%s: %s' % (type(x).__name__, x)))
         return out
 
     def plan(self, mission_id, round_seq, why):
