@@ -170,6 +170,22 @@ def ahead_behind(path, base='HEAD@{upstream}'):
         return 0, 0
 
 
+def _key(p):
+    """One path, one key, on both sides of the board join.
+
+    normcase+normpath alone missed every project reached through a symlink:
+    the transcript records the cwd the user opened, `git worktree list`
+    prints the path git resolved, and only realpath brings the two together.
+    A path that does not exist is keyed as spelled (nothing to resolve).
+    """
+    try:
+        if os.path.exists(p):
+            p = os.path.realpath(p)
+    except OSError:                      # a link loop must not lose the row
+        pass
+    return os.path.normcase(os.path.normpath(p))
+
+
 def _sessions_by_cwd(project_path, proj_folder):
     """{normalised cwd -> newest session touching it}.
 
@@ -199,7 +215,7 @@ def _sessions_by_cwd(project_path, proj_folder):
             cwd = (st.get('cwd') or '').strip()
             if not cwd:
                 continue
-            key = os.path.normcase(os.path.normpath(cwd))
+            key = _key(cwd)
             prev = out.get(key)
             if prev and prev['mtime'] >= mtime:
                 continue
@@ -238,7 +254,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
     for t in trees:
         if t.get('bare'):
             continue
-        key = os.path.normcase(os.path.normpath(t['path']))
+        key = _key(t['path'])
         s = by_cwd.get(key)
         files = _dirty_files(t['path'])
         n_dirty = len(files or ())
@@ -308,7 +324,7 @@ def project_board(root, proj_folder=None):
                 'branch': st['branch'] or ('detached @ ' + st['head']),
                 'head': st['head'], 'main': True, 'dirty': st['dirty'],
                 'ahead': st['ahead'], 'behind': st['behind'],
-                'session': shared.get(os.path.normcase(os.path.normpath(path))),
+                'session': shared.get(_key(path)),
             }], 'repo': True}
         return board(path, proj_folder, by_cwd=shared)
 

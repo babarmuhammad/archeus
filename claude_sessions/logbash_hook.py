@@ -49,6 +49,16 @@ def _command_of(data):
     return ''
 
 
+def _plain_command(data):
+    """The Bash command, and only a Bash command: a string in `tool_input.command`.
+    Anything else is not a command, and this hook logs nothing it has to invent."""
+    ti = data.get('tool_input')
+    if not isinstance(ti, dict):
+        return ''
+    cmd = ti.get('command')
+    return cmd.strip() if isinstance(cmd, str) and cmd.strip() else ''
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     denied = '--denied' in argv
@@ -68,7 +78,7 @@ def main(argv=None):
                str(data.get('permission_decision_reason')
                    or data.get('reason') or ''))
         return 0
-    cmd = str((data.get('tool_input') or {}).get('command', '')).strip()
+    cmd = _plain_command(data)
     if not cmd or not os.path.isdir(cwd):    # store.workdir would create the folder
         return 0
     try:

@@ -337,13 +337,61 @@ def test_logbash_logs_a_non_ascii_command_from_a_cp1252_stream(bash_log, monkeyp
     assert path.read_text(encoding='utf-8') == 'python -m pytest café\n'
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "logbash_hook.py:69 `(data.get('tool_input') or {}).get` raises on a non-dict tool_input "
-    "in the plain branch (the denied branch guards it at :40-41); main() only returns 0 "
-    "because the __main__ wrapper catches it"))
 def test_logbash_main_survives_a_non_dict_tool_input(bash_log, monkeypatch):
     _utf8(monkeypatch, _json({'cwd': '/p', 'tool_input': ['pytest']}))
     assert logbash_hook.main() == 0
+
+
+@pytest.mark.parametrize('command', [['ls', '-la'], {'c': 1}, 42, True])
+def test_logbash_non_string_command_is_not_logged_as_a_python_repr(bash_log, monkeypatch,
+                                                                    command):
+    # the bash log feeds health.frequent_bash_commands (first-token counting);
+    # a repr like "['ls', '-la']" would poison the allowlist candidate list
+    path, _ = bash_log
+    _utf8(monkeypatch, _json({'tool_input': {'command': command}}))
+    assert logbash_hook.main() == 0
+    assert not path.exists()
+
+
+@pytest.mark.parametrize('tool_input', [['pytest'], 'pytest', 7, True])
+def test_logbash_survives_a_truthy_non_dict_tool_input(bash_log, monkeypatch, tool_input):
+    path, _ = bash_log
+    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_input': tool_input}))
+    assert logbash_hook.main() == 0
+    assert not path.exists()
+
+
+def test_logbash_logs_one_stripped_line_for_a_normal_command(bash_log, monkeypatch):
+    path, _ = bash_log
+    _utf8(monkeypatch, _json({'tool_input': {'command': '  pytest -q  '}}))
+    assert logbash_hook.main() == 0
+    assert path.read_text(encoding='utf-8') == 'pytest -q\n'
+
+
+def test_logbash_scrubs_a_token_before_it_lands(bash_log, monkeypatch):
+    path, _ = bash_log
+    _utf8(monkeypatch, _json({'tool_input': {
+        'command': 'curl -H "Authorization: Bearer sk-abcdef1234567890abcdef" '
+                   'https://x.example'}}))
+    assert logbash_hook.main() == 0
+    text = path.read_text(encoding='utf-8')
+    assert 'sk-abcdef' not in text
+    assert '[redacted]' in text
+
+
+def test_logbash_denied_still_records_a_non_dict_tool_input(bash_log, monkeypatch):
+    _, denials = bash_log
+    _utf8(monkeypatch, _json({'cwd': '/p', 'tool_name': 'Bash', 'tool_input': ['pytest']}))
+    assert logbash_hook.main(['--denied']) == 0
+    assert denials == [('/p', 'Bash', '', '')]
+
+
+@pytest.mark.parametrize('payload', [{'tool_input': {}}, {'tool_input': {'command': '   '}}])
+def test_logbash_writes_nothing_when_there_is_no_command(bash_log, monkeypatch, payload):
+    path, _ = bash_log
+    _utf8(monkeypatch, _json(payload))
+    assert logbash_hook.main() == 0
+    assert not path.exists()
 
 
 # ── agentnudge_hook ──────────────────────────────────────────
