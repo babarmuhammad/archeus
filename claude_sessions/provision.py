@@ -161,7 +161,8 @@ def diff():
         'agents': {},
         'skills': {},
         'statusline': any(a['statusline'] for a in accts),
-        'claude_md': next((a['claude_md_path'] for a in accts if a['claude_md']), ''),
+        'claude_md': next((p for p in (a['claude_md_path'] for a in accts if a['claude_md'])
+                           if not os.path.islink(p)), ''),
     }
     for a in accts:
         union['marketplaces'].update(a['marketplaces'])
@@ -230,8 +231,9 @@ def report(d=None):
         for kind in ('marketplaces', 'plugins', 'agents', 'skills'):
             if m[kind]:
                 out.append('      %-13s %s' % (kind + ':', ', '.join(m[kind])[:90]))
+        from .render import clean
         for hook in m['hooks']:  # whole command text: --yes applies these right after
-            out.append('      %-13s %s' % ('hooks:', hook))
+            out.append('      %-13s %s' % ('hooks:', clean(hook)))
         if m['statusline']:
             out.append('      statusline:   install')
         if m['claude_md']:
@@ -250,8 +252,9 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
     import shutil
     from . import agents, plugins, statusline, hooks as h
     d = d or diff()
-    union_md = next((os.path.join(r['dir'] or _c.config_dir, 'CLAUDE.md')
-                     for r in d['accounts'] if r['have']['claude_md']), '')
+    union_md = next((p for p in (os.path.join(r['dir'] or _c.config_dir, 'CLAUDE.md')
+                                 for r in d['accounts'] if r['have']['claude_md'])
+                     if not os.path.islink(p)), '')
     # re-read the union's own objects; the diff only carried their names
     full = {n: _state(n, dd) for n, dd in h.account_dirs()}
     u_mkt, u_hooks, u_agents, u_skills = {}, {}, {}, {}
@@ -299,12 +302,11 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
                 if not isinstance(blocks, dict) or any(
                         not isinstance(blocks.get(event, []), list) for event, _ in todo):
                     step(name, 'hooks', 'settings.json hooks block is not a list per event (left as is)', False)
-                else:
+                elif todo:
                     for event, entry in todo:
                         blocks.setdefault(event, []).append(entry)
                     s['hooks'] = blocks
-                    ok = h._save(s, cfgdir) if todo else True
-                    step(name, 'hooks', '%d hook(s)' % len(todo), ok)
+                    step(name, 'hooks', '%d hook(s)' % len(todo), h._save(s, cfgdir))
 
         if 'statusline' in want and m['statusline']:
             ok, msg = statusline.install(cfgdir)

@@ -203,7 +203,7 @@ def test_hook_save_failure_is_reported_and_nothing_to_add_saves_nothing(world, t
     world.save_ok = True
     world.settings[acct] = {'hooks': {'Stop': [entry]}}
     done = p.apply(d=diff_of(row('acct', acct, hooks=['x'])))
-    assert done == [('acct', 'hooks', '0 hook(s)', True)]
+    assert done == []   # nothing to add is no step, not an OK '0 hook(s)'
     assert world.saves == []
 
 

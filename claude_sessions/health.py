@@ -218,17 +218,19 @@ def append_session_log(project_path, proj_folder, sid):
         lines.append('')
         p = os.path.join(project_path, SESSION_LOG)
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        old = ''
-        if os.path.isfile(p):
-            old = open(p, encoding='utf-8', errors='ignore').read()
-        new = old + '\n'.join(lines) + '\n'
-        # keep the log bounded — drop oldest entries
-        all_lines = new.splitlines()
-        if len(all_lines) > _LOG_MAX_LINES:
-            new = '\n'.join(all_lines[-_LOG_MAX_LINES:]) + '\n'
-        with open(p, 'w', encoding='utf-8') as f:
-            f.write(new)
-        return True
+        from . import proc
+        # the read and the rewrite sit under one lock, so a second session
+        # finishing meanwhile cannot have its line dropped by our write
+        with proc.file_lock(p + '.lock', wait=5.0):
+            old = ''
+            if os.path.isfile(p):
+                old = open(p, encoding='utf-8', errors='ignore').read()
+            new = old + '\n'.join(lines) + '\n'
+            # keep the log bounded — drop oldest entries
+            all_lines = new.splitlines()
+            if len(all_lines) > _LOG_MAX_LINES:
+                new = '\n'.join(all_lines[-_LOG_MAX_LINES:]) + '\n'
+            return _c.write_atomic(p, new)
     except Exception:
         _c.log.exception('health: session log failed')
         return False

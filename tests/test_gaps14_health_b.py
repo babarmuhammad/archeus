@@ -167,6 +167,13 @@ def test_session_log_keeps_last_400(world, monkeypatch, tmp_path):
     monkeypatch.setattr(store, 'transcript_path', lambda _f, _s: str(transcript))
     monkeypatch.setattr(sessions, 'get_session_info', lambda _p: ('goal text', 1))
     monkeypatch.setattr(sessions, 'session_changed_files', lambda _p: [])
+
+    def real_write(path, text, mode=None):   # the world fixture's fake writes nothing
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return True
+
+    monkeypatch.setattr(cfg, 'write_atomic', real_write)
     log = os.path.join(actual, health.SESSION_LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, 'w', encoding='utf-8') as f:
