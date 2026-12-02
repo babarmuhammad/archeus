@@ -32,7 +32,6 @@ def test_f2_held_file_command_carries_its_operands(tmp_path):
     assert action.paths and any('outside' in p for p in action.paths)
 
 
-@pytest.mark.xfail(strict=True, reason="F5: an account with no ResourcePolicy row raises in _ceilings")
 def test_f5_ceilings_skips_an_account_with_no_policy_row(monkeypatch):
     acct = SimpleNamespace(id='acc', harness_id='fake', home_ref=None)
     monkeypatch.setattr(M.rows, 'get', lambda r, kind, id_: SimpleNamespace(entity=acct))

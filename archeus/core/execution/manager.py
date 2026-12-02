@@ -947,7 +947,9 @@ class ExecutionManager:
         got = self.usage.read({'id': a.id, 'harness_id': a.harness_id,
                                'home_ref': a.home_ref})
         # NaN compares false, so a NaN window would hide a breached one; inf is a breach
-        windows = [v for v in ((got or {}).get('windows') or {}).values() if not math.isnan(v)]
+        windows = [v for v in ((got or {}).get('windows') or {}).values()
+                   if isinstance(v, (int, float)) and not isinstance(v, bool)
+                   and not math.isnan(v)]
         if not windows:      # the feed reports nothing for harnesses governed by budgets (§4)
             return 0
         self._do(resources.observe, readings={aid: got})

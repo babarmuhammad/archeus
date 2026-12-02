@@ -75,9 +75,9 @@ def _one(action, cls, ctx):
     applicable = [
         r for r in candidate_rules(ctx)
         if r['action_class'] == cls and _on_chain(r, chain) and R.matches(r, action)
-        # no clock: an expiring ALLOW cannot be shown live, so it is dropped, not granted
+        # no clock: an expiring allow cannot be shown live, so it is dropped, not granted
         and not (r.get('expires_at') and (r['expires_at'] <= now if now
-                                          else r['decision'] == 'ALLOW'))]
+                                          else r['decision'] in ('ALLOW', R.AWB)))]
     task_classes = ctx.get('task_classes')
     if stage != 'plan' and task_classes is not None and cls not in task_classes:
         applicable.append(dict(R.TASK_CONTRACT, action_class=cls))

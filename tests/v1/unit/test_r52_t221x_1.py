@@ -44,8 +44,6 @@ def test_billed_with_one_mapped_model_does_not_raise():
     assert M._billed({'model': 'm'}, {'a': 1}) is None
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason='manager.py:933 math.isnan(v) on a None '
-                   'or string usage window raises TypeError inside the tick (T-2210 F3)')
 def test_a_non_numeric_usage_window_does_not_stop_the_ceiling_pass(monkeypatch):
     account = SimpleNamespace(id='acc1', harness_id='h', home_ref='r', allocation_pct=90)
     policy = SimpleNamespace(entity=SimpleNamespace(allocation_pct=90))
