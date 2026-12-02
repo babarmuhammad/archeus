@@ -8,6 +8,7 @@ tools, model) followed by the system-prompt body.
 import hashlib
 import os
 import re
+import stat
 import tempfile
 
 from .config import W, get_claude_exe, open_in_editor
@@ -637,6 +638,16 @@ def write_agents_json_tempfile(refs):
 _MANIFEST = '.archeus-managed.json'
 
 
+def _linked(path):
+    """A symlink or a Windows junction. A project folder reached through one is not the
+    project's own: its files would land in the link's target."""
+    try:
+        return os.path.islink(path) or bool(
+            os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except (OSError, AttributeError):
+        return False
+
+
 def _own_file(path, root):
     # the manifest sits in the project, so it can name a link or hard link that points elsewhere
     real_root = os.path.realpath(root)
@@ -699,6 +710,8 @@ def sync_project_agents(project_path, refs, routed=None):
 def _sync_locked(project_path, refs, routed):
     import json, re
     dest = os.path.join(project_path, '.claude', 'agents')
+    if _linked(os.path.join(project_path, '.claude')) or _linked(dest):
+        return 0
     manifest_path = os.path.join(dest, _MANIFEST)
     try:
         prev = json.load(open(manifest_path, encoding='utf-8'))
@@ -778,16 +791,27 @@ def _sync_locked(project_path, refs, routed):
                                 if not l.strip().startswith('model:')]
                     content = '---' + '\n'.join(fm_lines) + '\n---' + body
             content = _stamp(content, fn)
-            # 'x' raises FileExistsError for a user file that appeared after the check, which
-            # the handler below records as a collision; a partly written file of ours is removed
-            with open(dest_path, 'x' if new else 'w', encoding='utf-8',
-                      errors='surrogateescape', newline='') as f:
-                try:
-                    f.write(content)
-                except Exception:
-                    f.close()
-                    if new:
+            if new:
+                # 'x' raises FileExistsError for a user file that appeared after the check, which
+                # the handler below records as a collision; a partly written file of ours is removed
+                with open(dest_path, 'x', encoding='utf-8', errors='surrogateescape',
+                          newline='') as f:
+                    try:
+                        f.write(content)
+                    except Exception:
+                        f.close()
                         os.remove(dest_path)
+                        raise
+            else:
+                # a managed file is replaced whole, so a write that fails keeps the old file
+                fd, tmp = tempfile.mkstemp(dir=dest, suffix='.tmp')
+                try:
+                    with os.fdopen(fd, 'w', encoding='utf-8', errors='surrogateescape',
+                                   newline='') as f:
+                        f.write(content)
+                    os.replace(tmp, dest_path)
+                except BaseException:
+                    os.remove(tmp)
                     raise
             written.append(fn)
         except FileExistsError:
