@@ -470,7 +470,8 @@ def test_merged_option_like_pointer_stays_file_content(rig):
     assert text.count(pointer) == 1                  # injected exactly once
     assert text.startswith('BASE RULE')              # the flag never leads
     assert '--dangerously-skip-permissions' in text  # verbatim, unquoted
-    assert rig.side_effects() == []
+    assert rig.side_effects() == ['write_atomic']    # only the merged file itself is written
+    assert [c[0] for c in rig.write_atomic_calls] == [out]
 
 
 def test_merged_preserves_utf8_base_instructions_and_pointer(rig):
@@ -526,7 +527,8 @@ def test_merged_missing_base_still_writes_pointer(rig):
                     '', 'Read PLAN.md first.', out2) == out2
     assert lf(read_text(out2)) == 'Read PLAN.md first.'
 
-    assert rig.side_effects() == []                  # a merge is not a model call
+    assert rig.side_effects() == ['write_atomic'] * 2  # two merged files, no model call
+    assert [c[0] for c in rig.write_atomic_calls] == [out1, out2]
 
 
 def test_merged_makedirs_failure_propagates_and_writes_nothing(rig):
@@ -558,19 +560,18 @@ def test_merged_write_failure_has_no_success_path(rig):
     rewrite of an existing merged file must leave the last good merge intact."""
     base = write_file(os.path.join(rig.folder, 'system-prompt.txt'), 'BASE RULE\n')
     out = os.path.join(rig.folder, 'merged-writefail.txt')
-    rig.fail_write(out)
+    rig.write_atomic_ret = False                      # config.write_atomic reports a failed write
 
     def attempt_first():
         with pytest.raises(OSError) as caught:
             system_prompt.merged_system_prompt(base, 'POINTER', out)
-        return caught.value.errno
+        return str(caught.value)
 
-    assert rig.call(attempt_first) == errno.ENOSPC
+    assert out in rig.call(attempt_first)
     assert not os.path.exists(out)
-    assert rig.side_effects() == []
+    assert rig.side_effects() == ['write_atomic']
 
     prev = write_file(os.path.join(rig.folder, 'merged-prev.txt'), 'OLD MERGE\n')
-    rig.fail_write(prev)
 
     def attempt_second():
         with pytest.raises(OSError):

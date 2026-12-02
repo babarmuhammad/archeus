@@ -400,6 +400,9 @@ def save_extra_paths(proj_folder, paths):
     return _c.write_atomic(target, '\n'.join(comments + paths))
 
 
+_MAX_CHANGED_FILES = 2000    # a transcript past this many distinct paths shows the first ones only
+
+
 def session_changed_files(jsonl_path):
     """Files the session edited/created, derived from Edit/Write/MultiEdit/
     NotebookEdit tool calls in the transcript. Returns [(path, count)] sorted
@@ -414,10 +417,15 @@ def session_changed_files(jsonl_path):
                 continue
             if block.get('name') not in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'):
                 continue
-            fp = (block.get('input') or {}).get('file_path') \
-                or (block.get('input') or {}).get('notebook_path')
-            if fp:
-                counts[fp] = counts.get(fp, 0) + 1
+            inp = block.get('input')
+            if not isinstance(inp, dict):
+                continue
+            fp = inp.get('file_path') or inp.get('notebook_path')
+            if not isinstance(fp, str) or not fp:
+                continue
+            if fp not in counts and len(counts) >= _MAX_CHANGED_FILES:
+                continue
+            counts[fp] = counts.get(fp, 0) + 1
     return sorted(counts.items(), key=lambda kv: -kv[1])
 
 
@@ -542,7 +550,14 @@ def load_add_dirs(proj_folder):
 
 
 def save_add_dirs(proj_folder, dirs):
-    return _c.write_atomic(os.path.join(proj_folder, 'add-dirs.txt'), '\n'.join(dirs))
+    target = os.path.join(proj_folder, 'add-dirs.txt')
+    if os.path.isfile(target):
+        try:
+            with open(target, 'r', encoding='utf-8-sig') as f:
+                f.read()
+        except (OSError, UnicodeDecodeError):
+            return False    # not UTF-8 text: load_add_dirs reads it as empty, so a save would erase it
+    return _c.write_atomic(target, '\n'.join(dirs))
 
 
 def is_internal_session(jsonl_path):
