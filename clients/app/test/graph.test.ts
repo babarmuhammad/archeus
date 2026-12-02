@@ -621,3 +621,12 @@ test('a frame leaves the context with no own beginPath property', () => {
   frame(ctx as unknown as CanvasRenderingContext2D, { ctx: recorder().ctx as unknown as CanvasRenderingContext2D, sig: null }, scene(DATA));
   assert.equal(Object.prototype.hasOwnProperty.call(ctx, 'beginPath'), false);
 });
+
+// ── pv20-fyq491 (T-9101 F1): a pair key that joins ids with '|' merged two edges ──
+test('two edges whose ids contain the pair delimiter stay two lines', () => {
+  // 'mission:p' + 'mission:q|mission:r' and 'mission:p|mission:q' + 'mission:r' join to one text
+  const n = (id: string) => ({ kind: 'mission', id, label: id });
+  const e = (id: string, from: string, to: string) => ({ id, from: n(from), to: n(to), field: 'f' });
+  const mm = build({ nodes: [n('p'), n('q|mission:r'), n('p|mission:q'), n('r')], edges: [e('e1', 'p', 'q|mission:r'), e('e2', 'p|mission:q', 'r')] });
+  assert.equal(lifted(mm, visible(mm, allExpanded(mm))).length, 2);
+});

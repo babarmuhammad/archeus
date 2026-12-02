@@ -4,7 +4,7 @@
 // the live map and the conversation. Composed from Core's reads (S5).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { paths, api, type Approval, type ApprovalList, type Sync, type AutomationList, type Digest, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
+import { paths, api, type Approval, type ApprovalList, type AccountList, type Sync, type AutomationList, type Digest, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -466,7 +466,7 @@ function CardRef({ type, kind, id, intent, changed, conversation, message, card 
               Your answer
               <input value={answer} onChange={(e) => setAnswer(e.target.value)} />
             </label>
-            <ActionButton label="Answer" scope="control" disabled={answer.trim() ? null : 'Write an answer first.'} run={(key) => api.clarifyIntent(send(), id, { text: answer, idempotency_key: key })} reread={[paths.listMessages(conversation)]} />
+            <ActionButton label="Answer" scope="control" disabled={answer.trim() ? null : 'Write an answer first.'} run={(key) => api.clarifyIntent(send(), id, { text: answer, idempotency_key: key })} sig={answer} reread={[paths.listMessages(conversation)]} />
           </div>
         )}
         {intent ? null : null}
@@ -589,7 +589,9 @@ const pickFields = (body: Record<string, unknown>, keys: string[]) => Object.fro
  * proposal is closed once its resources were set again since. */
 function ChatChange({ card, conversation }: { card: ChangeCard; conversation: string }) {
   const m = useRead<Mission>(card.scope === 'mission' ? paths.getMission(card.ref.id) : null);
-  const since = ((m.data?.resource_preferences ?? {}) as { since?: string }).since ?? null;
+  const accounts = useRead<AccountList>(card.command.name === 'setResourcePolicy' ? paths.listAccounts() : null);
+  const policy = accounts.data?.accounts.find((a) => a.id === card.command.id)?.resource_policy;
+  const since =((m.data?.resource_preferences ?? {}) as { since?: string }).since ?? null;
   const stale = card.scope === 'mission' && m.data && since !== card.based_on;
   const unread = card.scope === 'mission' && !m.data;
   const otherMission = card.scope === 'mission' && card.command.id !== card.ref.id;
@@ -609,7 +611,7 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
         </div>
       ) : card.command.name === 'setResourcePolicy' ? (
         <div className="row">
-          <ActionButton label="Save policy" scope="admin" run={(key) => api.setResourcePolicy(send(), card.command.id, { ...pickFields(body, POLICY_FIELDS), idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
+          <ActionButton label="Save policy" scope="admin" disabled={policy ? null : 'This policy cannot be read now, so its version cannot be checked.'} run={(key) => api.setResourcePolicy(send(), card.command.id, { ...pickFields(body, POLICY_FIELDS), expected_version: policy?.version, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
         </div>
       ) : (
         <p className="hint">This change cannot be saved here: its command is unknown.</p>

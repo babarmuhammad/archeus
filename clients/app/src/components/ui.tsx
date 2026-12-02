@@ -206,6 +206,7 @@ export function ActionButton({
   confirm,
   onDone,
   report,
+  sig,
 }: {
   label: string;
   scope: 'observe' | 'control' | 'approve' | 'admin';
@@ -217,12 +218,15 @@ export function ActionButton({
   onDone?: (out: unknown) => void;
   /** the caller says the outcome itself (P20 F7); the button then shows no error of its own */
   report?: (o: Outcome) => void;
+  /** what the typed input says: a retry after a network failure reuses the key only while it is unchanged */
+  sig?: string;
 }) {
   const conn = useConn();
   const { can } = useMe();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const key = useRef<string>(action(run).key);
+  const keySig = useRef(sig);
   const dialog = useRef<HTMLDialogElement>(null);
   const errId = useId();
   const why = !can(scope)
@@ -232,6 +236,10 @@ export function ActionButton({
       : disabled ?? null;
 
   async function go() {
+    if (sig !== keySig.current) {
+      key.current = action(run).key; // another payload is another command: Core must not see this key with it
+      keySig.current = sig;
+    }
     setBusy(true);
     setErr(null);
     let outcome: 'ok' | 'refused' | 'network' = 'ok';

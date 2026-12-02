@@ -648,8 +648,8 @@ function UserReview({ id }: { id: string }) {
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="row">
-        <ActionButton label="Accept result" scope="approve" kind="primary" run={(key) => api.reviewMission(send(), id, { verdict: 'accept', note, idempotency_key: key })} reread={reread} />
-        <ActionButton label="Request changes" scope="approve" run={(key) => api.reviewMission(send(), id, { verdict: 'changes_requested', note, idempotency_key: key })} reread={reread} />
+        <ActionButton label="Accept result" scope="approve" kind="primary" run={(key) => api.reviewMission(send(), id, { verdict: 'accept', note, idempotency_key: key })} sig={note} reread={reread} />
+        <ActionButton label="Request changes" scope="approve" run={(key) => api.reviewMission(send(), id, { verdict: 'changes_requested', note, idempotency_key: key })} sig={note} reread={reread} />
         <ActionButton
           label="Reject"
           scope="approve"

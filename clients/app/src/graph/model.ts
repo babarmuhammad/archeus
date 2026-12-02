@@ -146,7 +146,7 @@ export function lifted(m: Model, vis: ReadonlySet<string>, keep: (e: GEdge) => b
     const a = lift(m, vis, keyOf(e.from));
     const b = lift(m, vis, keyOf(e.to));
     if (!a || !b || a === b) continue;
-    const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
+    const pair = JSON.stringify(a < b ? [a, b] : [b, a]); // ids may hold '|': a joined string merges pairs
     const d = byPair.get(pair);
     const n = Math.max(1, Number(e.count ?? 1) || 1);
     if (!d) byPair.set(pair, { id: e.id, a, b, count: n, edges: [e], tier: e.tier, inactive: !!e.inactive, structural: !!e.structural });

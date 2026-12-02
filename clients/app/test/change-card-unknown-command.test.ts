@@ -26,3 +26,8 @@ test('a change card sends only the fields Core names, never the whole body', () 
 test('a mission change carries the mission version it was read at', () => {
   assert.match(chatChange, /expected_version: m\.data\?\.version/);
 });
+
+test('a policy change carries the policy version it was read at, and is not saved unread', () => {
+  assert.match(chatChange, /expected_version: policy\?\.version/);
+  assert.match(chatChange, /disabled=\{policy \? null : /);
+});
