@@ -630,3 +630,34 @@ test('two edges whose ids contain the pair delimiter stay two lines', () => {
   const mm = build({ nodes: [n('p'), n('q|mission:r'), n('p|mission:q'), n('r')], edges: [e('e1', 'p', 'q|mission:r'), e('e2', 'p|mission:q', 'r')] });
   assert.equal(lifted(mm, visible(mm, allExpanded(mm))).length, 2);
 });
+
+// fyq512 (T-9252 F1): the accessible mirror is built once per change of what it
+// lists, not on every render of the canvas (a pulse or a marker re-renders it).
+test('the mirror rows are memoised on the model, pins, halo and the focus, not rebuilt per render', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.match(view, /useMemo\(\(\) => mirrorRows\(model, pinned, halo, around\), \[model, pinned, halo, around\]\)/);
+  assert.match(view, /const aroundView = useMemo\(/);
+  assert.match(view, /<Mirror[^>]*around=\{aroundView\}/);
+});
+
+// fyq512 (T-9252 F2): a context loss is cancelled, or the browser never restores
+// the context and contextrestored never fires.
+test('the canvas cancels contextlost so the browser restores the context', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.match(view, /const lost = \(e: Event\) => \{\s*e\.preventDefault\(\);\s*loop!\.setLost\(true\);/);
+});
+
+// fyq512 (T-9101 F3): a focus the read did not return must not centre on the first
+// node in the list; the view says the focused object is not there.
+test('a focus missing from the loaded graph does not fall back to the first node', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.match(view, /const rootKey = root && model\.byKey\.has\(root\) \? root : focus && modules === undefined \? '' : model\.nodes\[0\]/);
+  assert.match(view, /The focused object is not in this loaded graph\./);
+});
+
+// fyq512 (T-9290 F5): the depth memo reads opaque() and must list it as an input.
+test('the depth memo lists the forced-colours and transparency read as a dependency', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.match(view, /const solid = opaque\(\);/);
+  assert.match(view, /depthAlphas\(drawn, keys, walk\.at \|\| null, solid, affected\?\.shown\), \[drawn, keys, walk\.at, affected, solid\]/);
+});

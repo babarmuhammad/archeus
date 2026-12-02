@@ -130,7 +130,7 @@ const CAMERA_MS = MOTIONS['camera-settle'].max_ms;
 function Canvas({ data, focus, modules, path, stale, map = false }: { data: GraphData; focus: Ref | null; modules?: string; path: string; stale: string | null; map?: boolean }) {
   const model = useMemo(() => build(data), [data]);
   const root = focus ? keyOf(modules !== undefined ? { kind: 'path', id: modules } : focus) : null;
-  const rootKey = root && model.byKey.has(root) ? root : model.nodes[0] ? keyOf(model.nodes[0]) : '';
+  const rootKey = root && model.byKey.has(root) ? root : focus && modules === undefined ? '' : model.nodes[0] ? keyOf(model.nodes[0]) : '';
   const [expanded, setExpanded] = useState<Set<string>>(() => allExpanded(model));
   const [only, setOnly] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set()); // legend rows unticked: view state, never sent
@@ -228,8 +228,10 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   const affected = useMemo(() => (impact && vis.has(walk.at) ? impactOf(model, vis, drawn, walk.at, impactHops) : null), [impact, impactHops, model, vis, drawn, walk.at]);
   const lit = useMemo(() => (affected ? new Set([...(traced ?? []), ...affected.edges]) : traced), [traced, affected]);
   // depth by graph distance from the focus (ADR-0025 §4); in the impact view, what it affects
-  const depth = useMemo(() => depthAlphas(drawn, keys, walk.at || null, opaque(), affected?.shown), [drawn, keys, walk.at, affected]);
+  const solid = opaque();
+  const depth = useMemo(() => depthAlphas(drawn, keys, walk.at || null, solid, affected?.shown), [drawn, keys, walk.at, affected, solid]);
   const steps = useMemo(() => (walk.at && vis.has(walk.at) ? hops(drawn, walk.at) : null), [drawn, walk.at, vis]);
+  const aroundView = useMemo(() => (walk.at && steps ? { focus: walk.at, steps, affected: affected?.steps } : undefined), [walk.at, steps, affected]);
 
   // the camera: fit once per focus, kept afterwards
   const camera = (now: number): Camera => {
@@ -307,7 +309,11 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
     loopRef.current = loop;
     const c = canvas.current!;
     layer.current = { ctx: document.createElement('canvas').getContext('2d')!, sig: null };
-    const lost = () => loop!.setLost(true);
+    // without preventDefault the browser never restores the context
+    const lost = (e: Event) => {
+      e.preventDefault();
+      loop!.setLost(true);
+    };
     const restored = () => {
       layer.current!.sig = null; // what the layer held went with the context
       loop!.setLost(false);
@@ -601,6 +607,11 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
           {model.byKey.get(walk.at)?.label ?? 'This'} affects {affected.steps.size ? `${affected.steps.size} ${affected.steps.size === 1 ? 'object' : 'objects'}` : 'nothing recorded'} within {affected.hops} {affected.hops === 1 ? 'step' : 'steps'} — over recorded relations in this loaded view only.
         </p>
       ) : null}
+      {focus && modules === undefined && root && !model.byKey.has(root) ? (
+        <p className="status-line" role="status">
+          The focused object is not in this loaded graph.
+        </p>
+      ) : null}
       {pathState === 'none' ? (
         <p className="status-line" role="status">
           No path within the loaded neighbourhood.
@@ -685,7 +696,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
         </p>
       )}
       <Legend model={model} hidden={hidden} open={!map} onToggle={(k) => setHidden((h) => toggle(h, k))} />
-      <Mirror model={model} pinned={pinned} halo={halo} around={walk.at && steps ? { focus: walk.at, steps, affected: affected?.steps } : undefined} />
+      <Mirror model={model} pinned={pinned} halo={halo} around={aroundView} />
     </div>
   );
 }
@@ -758,10 +769,11 @@ const chipOf = (e: { field: string; rel?: string | null }) => edgeWords(e.field,
  * read returned (the collapsed ones and the "+N" stubs too), each with its
  * edges in words. Not a second data source: built from the same object. */
 export function Mirror({ model, pinned, halo, around }: { model: Model; pinned?: ReadonlySet<string>; halo?: ReadonlySet<string>; around?: Around }) {
+  const rows = useMemo(() => mirrorRows(model, pinned, halo, around), [model, pinned, halo, around]);
   return (
     <section className="sr" aria-label="Relationships in this view, as a list" data-graph-mirror="">
       <ul>
-        {mirrorRows(model, pinned, halo, around).map(({ k, n, look, edges, pinned: isPinned, detail, live, notes }) => {
+        {rows.map(({ k, n, look, edges, pinned: isPinned, detail, live, notes }) => {
           return (
             <li key={k} data-key={k} data-live={live ? '' : undefined}>
               {n.endpoint ? (
