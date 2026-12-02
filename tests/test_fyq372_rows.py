@@ -160,6 +160,9 @@ def test_mutcheck_stage_refuses_a_red_baseline_before_mutating(monkeypatch, tmp_
     monkeypatch.setattr(mutcheck_stage, '_dirty', lambda path: '')
     monkeypatch.setattr(mutcheck_stage, 'MUTS', [
         ('const seen = new Set(), V = [];', 'const seen = new Map(), V = [];', 't')])
+    tests = tmp_path / 'test_stage.py'
+    tests.write_text('def t():\n    pass\n', encoding='utf-8')
+    monkeypatch.setattr(mutcheck_stage, 'TESTS', str(tests))
     calls = []
 
     def red(test):

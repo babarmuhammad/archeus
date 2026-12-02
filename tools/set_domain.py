@@ -59,10 +59,14 @@ BINARY = ('.ico', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.woff', '.woff2',
 
 
 def tracked_text_files():
-    out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
+    # -z: without it git quotes non-ASCII names and the file is never found
+    out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True,
                          text=True, encoding='utf-8', check=True).stdout
-    for rel in out.splitlines():
+    for rel in filter(None, out.split('\0')):
         if rel in SKIP or rel.lower().endswith(BINARY):
+            continue
+        # a symlink's target is outside this file: write nothing through the link
+        if os.path.islink(os.path.join(ROOT, rel.replace('/', os.sep))):
             continue
         yield rel
 
@@ -88,9 +92,9 @@ def unreadable_tracked():
 
 
 def untracked_files():
-    out = subprocess.run(['git', 'ls-files', '--others', '--exclude-standard'], cwd=ROOT,
+    out = subprocess.run(['git', 'ls-files', '-z', '--others', '--exclude-standard'], cwd=ROOT,
                          capture_output=True, text=True, encoding='utf-8', check=True).stdout
-    return [rel for rel in out.splitlines() if not rel.lower().endswith(BINARY)]
+    return [rel for rel in out.split('\0') if rel and not rel.lower().endswith(BINARY)]
 
 
 def _named_in(rels, host):

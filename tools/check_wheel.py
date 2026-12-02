@@ -78,10 +78,12 @@ def check_archive(path):
 
 
 def without_node(env):
+    exts = [''] + os.environ.get('PATHEXT', '.COM;.EXE;.BAT;.CMD').lower().split(';')
     keep = [d for d in env.get('PATH', '').split(os.pathsep)
-            if d and not any(os.path.isfile(os.path.join(d, n))
-                             for n in ('node', 'node.exe', 'npm', 'npm.cmd'))]
-    return dict(env, PATH=os.pathsep.join(keep))
+            if d and not any(os.path.isfile(os.path.join(d, n + e))
+                             for n in ('node', 'npm') for e in exts)]
+    # Windows keeps the key as 'Path' in os.environ: one PATH key, whatever its case
+    return dict({k: v for k, v in env.items() if k.upper() != 'PATH'}, PATH=os.pathsep.join(keep))
 
 
 def main(argv):
@@ -94,7 +96,7 @@ def main(argv):
                        for r in refs}
         r = subprocess.run([py, '-c', RUN, json.dumps(digests)], cwd=tempfile.gettempdir(),
                            env=without_node(os.environ), capture_output=True, text=True,
-                           timeout=120)
+                           errors='replace', timeout=120)
         sys.stdout.write(r.stdout)
         if r.returncode:
             sys.stderr.write(r.stderr)

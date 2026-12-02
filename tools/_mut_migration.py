@@ -145,10 +145,22 @@ def main():
         print('%s has uncommitted changes (%s); restore it from git, then run again'
               % (TARGET, dirty))
         return 1
+    try:
+        base = subprocess.run([sys.executable, '-m', 'pytest', '-q', 'tests/test_migration.py'],
+                              cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        print('the unmutated suite timed out; nothing was mutated')
+        return 1
+    if base.returncode:
+        # a red baseline makes every mutant "caught" (rc 1): refuse before mutating
+        print('the unmutated suite is not green (exit %d); nothing was mutated' % base.returncode)
+        return 1
     src = io.open(TARGET, encoding='utf-8', newline='').read()
+    nl = '\r\n' if '\r\n' in src else '\n'     # anchors are written with LF
     bad = []
     try:
         for label, find, repl in MUTANTS:
+            find, repl = find.replace('\n', nl), repl.replace('\n', nl)
             if find not in src:
                 bad.append('%s: anchor not found (migrate.py moved?)' % label)
                 continue
