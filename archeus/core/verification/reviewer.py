@@ -115,7 +115,7 @@ def prompt(conn, m, diff, homes, rules_lines=()):
     if diff:
         lines.append('Changes on the mission branch (added, deleted, path):')
         lines += ['- %s %s %s' % row for row in diff[:80]]
-    return '\n'.join(lines + list(rules_lines))
+    return scrub_shape(scrub_text(redact('\n'.join(lines + list(rules_lines))), homes))
 
 
 def executions_of(conn, m):

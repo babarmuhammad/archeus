@@ -931,26 +931,32 @@ class ExecutionManager:
                            and x.state in ('STARTING', 'RUNNING', 'PAUSING')})
         did = 0
         for aid in accounts:
-            with self.db.read() as r:
-                a = rows.get(r, entities.Account, aid).entity
-                pols = rows.where(r, entities.ResourcePolicy, account_id=aid)
-            if not pols:
-                self._stop_account(aid, 'policy_missing', 'no resource policy to check the usage by')
-                did += 1
-                continue
-            got = self.usage.read({'id': a.id, 'harness_id': a.harness_id,
-                                   'home_ref': a.home_ref})
-            # NaN compares false, so a NaN window would hide a breached one; inf is a breach
-            windows = [v for v in ((got or {}).get('windows') or {}).values() if not math.isnan(v)]
-            if not windows:      # the feed reports nothing for harnesses governed by budgets (§4)
-                continue
-            self._do(resources.observe, readings={aid: got})
-            worst, allocation = max(windows), pols[0].entity.allocation_pct
-            if worst >= allocation:
-                self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
-                                   % (worst, allocation))
-                did += 1
+            try:
+                did += self._ceiling_of(aid)
+            except errors.LOST_RACE:
+                pass            # the account moved under us: the next pass reads it again
         return did
+
+    def _ceiling_of(self, aid):
+        with self.db.read() as r:
+            a = rows.get(r, entities.Account, aid).entity
+            pols = rows.where(r, entities.ResourcePolicy, account_id=aid)
+        if not pols:
+            self._stop_account(aid, 'policy_missing', 'no resource policy to check the usage by')
+            return 1
+        got = self.usage.read({'id': a.id, 'harness_id': a.harness_id,
+                               'home_ref': a.home_ref})
+        # NaN compares false, so a NaN window would hide a breached one; inf is a breach
+        windows = [v for v in ((got or {}).get('windows') or {}).values() if not math.isnan(v)]
+        if not windows:      # the feed reports nothing for harnesses governed by budgets (§4)
+            return 0
+        self._do(resources.observe, readings={aid: got})
+        worst, allocation = max(windows), pols[0].entity.allocation_pct
+        if worst >= allocation:
+            self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
+                               % (worst, allocation))
+            return 1
+        return 0
 
     def _spend_caps(self, missions):
         """T-1101: an executing mission whose spend crossed its own cap is paused."""
