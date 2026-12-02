@@ -237,12 +237,16 @@ def save_manifest(project_path, m, proj_folder=None):
     if project_path and not os.path.isdir(project_path):
         project_path = None
     for p in _candidate_paths(project_path, proj_folder):
+        existed = os.path.isfile(p)
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             if _c.write_json_atomic(p, m):
                 return True
         except Exception:
-            continue
+            pass
+        # load reads the first existing candidate: a newer copy written to a later one would never be seen
+        if existed:
+            return False
     return False
 
 
