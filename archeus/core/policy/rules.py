@@ -122,14 +122,15 @@ def _norm(s):
 
 def _clean(s):
     """The one spelling of a path that containment and globbing both read: one
-    separator, no leading './', and on Windows no trailing dot in a segment (Windows
-    drops it; on POSIX `docs.` is another directory)."""
+    separator, no leading './', and on Windows no trailing dot or space in a segment (Windows
+    drops them; on POSIX `docs.` is another directory). A segment of only dots and spaces
+    keeps its dots, so `.. /x` is the parent `../x`."""
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
     if os.name != 'nt':
         return p
-    return re.sub(r'(?<=[^./])\.+(?=/|\Z)', '', p)      # a '..' segment stays visible
+    return '/'.join(seg.replace(' ', '') if not seg.strip(' .') else seg.rstrip(' .') for seg in p.split('/'))
 
 
 def _without_streams(p):
