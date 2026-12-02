@@ -16,6 +16,7 @@ Nothing here needs a real repository, a process, the network or Windows.
 
 import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +24,7 @@ from archeus.core.application import errors, verification as V
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
+from archeus.core.verification import reviewer
 from archeus.core.verification.worker import VerifyWorker
 from archeus.infra.db import Database
 from archeus.infra.db import rows
@@ -46,6 +48,10 @@ class _Missions:
 
     def __init__(self):
         self.fired = []
+
+    def accept(self, tx, *, actor, mission_id, reason=None):
+        self.fired.append((mission_id, 'accept', reason))
+        return {'state': 'EXECUTING'}
 
     def fire(self, tx, *, actor, mission_id, trigger, reason=None, **_kw):
         self.fired.append((mission_id, trigger, reason))
@@ -460,6 +466,50 @@ def test_a_review_is_asked_of_the_model_twice_and_then_never_again(rig, case, wa
     if case == 'reviewed':
         r.rrow()
     assert (('review', r.mid) in r.plan()) is want
+
+
+class _ModelAnswer:
+    """The model reviewer's call, as OwnCalls answers it. A user's reject may land
+    while the call is in flight, before the answer comes back."""
+
+    def __init__(self, reject_during):
+        self.reject_during, self.rig, self.rd = reject_during, None, ids.new_id('route_decision')
+
+    def run(self, **_kw):
+        r = self.rig
+        if self.reject_during:
+            r.db.writer.execute(V.record_review, dict(
+                actor=Ref('user_device', ids.new_id('principal')), missions=r.missions,
+                mission_id=r.mid, verdict='reject', reviewer='user', user=True))
+        r.drow(id=self.rd, outcome=None)
+        return SimpleNamespace(state='ok', parsed={'verdict': 'accept', 'risks': []},
+                               route_decision_id=self.rd, attempts=1, account_ref='a',
+                               usage=None)
+
+
+@pytest.mark.parametrize('reject_during', [True, False], ids=['reject-lands-first', 'no-reject'])
+def test_a_model_accept_that_lands_after_a_user_reject_is_superseded(
+        rig, monkeypatch, reject_during):
+    # worker._review, _record_review: a human review recorded while the model call runs
+    # is the later word on the plan; the model's answer is ended as superseded, writes
+    # no Review row and fires no accept, and the mission stays REVIEWING (P13 §7)
+    monkeypatch.setattr(reviewer, 'executions_of', lambda conn, m: [])
+    monkeypatch.setattr(reviewer, 'prompt', lambda *a, **kw: 'PROMPT')
+    monkeypatch.setattr(reviewer, 'resource_of', lambda conn, rd: {
+        'harness_id': 'h', 'account': 'a', 'model': 'm'})
+    monkeypatch.setattr(reviewer, 'independent', lambda res, executed: True)
+    answer = _ModelAnswer(reject_during)
+    r = rig(mission_state='REVIEWING', task_state='SUCCEEDED', calls=answer)
+    answer.rig = r
+    r.worker._review(r.mid)
+    model = [v for v in r.where(entities.Review) if v.reviewer == 'model']
+    accepted = [f for f in r.missions.fired if f[1] == 'accept']
+    if reject_during:
+        assert model == [] and accepted == []
+        outcome = r.get(entities.RouteDecision, answer.rd).outcome
+        assert outcome['state'] == 'ok' and 'superseded' in outcome['reason']
+    else:
+        assert len(model) == 1 and len(accepted) == 1
 
 
 @pytest.mark.parametrize('recorded,state,offered', [

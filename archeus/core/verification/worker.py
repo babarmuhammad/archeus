@@ -596,6 +596,10 @@ class VerifyWorker:
             homes = resources.bound_homes(conn, self.db.writer.live)
             text = reviewer.prompt(conn, m, diff, homes, reviewer.rules(
                 conn, m, review_md, homes) if ruled else ())
+            # the plan and its reviews as the prompt saw them: a human review that lands
+            # while the call runs changes the plan's reviews, and the answer is then stale
+            plan_id = active_plan(conn, m.id).entity.id
+            generation = (plan_id, len(_rows(conn, entities.Review, plan_id=plan_id)))
         if guarded:
             text += ('\nChanges on the mission branch: withheld, not empty (the mission has '
                      'isolated or unknown provenance).')
@@ -620,14 +624,25 @@ class VerifyWorker:
                  summary=scrub_text(redact(c.parsed.get('summary') or ''), homes),
                  independent=reviewer.independent(
                      (res['harness_id'], res['account'], res['model']), executed),
-                 reviewer_resource=res, found=found)
+                 reviewer_resource=res, found=found, generation=generation)
         return True
 
 
 def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary, independent,
-                   reviewer_resource, found):
+                   reviewer_resource, found, generation):
     """The review and the call's end in one transaction (as the planner records
-    a plan with its call's end, P8)."""
+    a plan with its call's end, P8). An answer whose plan or reviews changed while
+    the call ran is superseded: its call's end and usage are kept, no Review row."""
+    plan_id, seen = generation
+    if (active_plan(tx.conn, mission_id).entity.id,
+            len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen):
+        # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
+        C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
+                   outcome={'state': 'ok', 'attempts': called.attempts,
+                            'account_ref': called.account_ref,
+                            'reason': 'superseded: a review of the plan landed during the call'},
+                   usage=called.usage or None)
+        return None
     C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
                outcome={'state': 'ok', 'attempts': called.attempts,
                         'account_ref': called.account_ref},
