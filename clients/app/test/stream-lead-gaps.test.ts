@@ -344,3 +344,43 @@ test('fyq510: stop during the backoff sleep ends the lead loop at once, not afte
   await settle();
   assert.equal(done, true, 'the loop still sleeps its backoff and holds the lock');
 });
+
+test('fyq518: each backoff sleep removes its abort listener when the timer fires', async () => {
+  answer = () => status(500);
+  const stop = subscribe('tok', (f) => got.push(f));
+  const signal = lockSignal as AbortSignal;
+  let adds = 0;
+  let removes = 0;
+  const add = signal.addEventListener.bind(signal);
+  const remove = signal.removeEventListener.bind(signal);
+  signal.addEventListener = (type: string, l: EventListenerOrEventListenerObject, o?: AddEventListenerOptions | boolean) => {
+    if (type === 'abort') adds++;
+    add(type, l, o);
+  };
+  signal.removeEventListener = (type: string, l: EventListenerOrEventListenerObject, o?: EventListenerOptions | boolean) => {
+    if (type === 'abort') removes++;
+    remove(type, l, o);
+  };
+  await settle();
+  for (let i = 0; i < 10; i++) {
+    mock.timers.tick(8000);
+    await settle();
+  }
+  stop();
+  assert.ok(sent.length > 3, 'the loop reconnected several times');
+  assert.ok(adds > 3, 'each backoff sleep registered a listener');
+  assert.equal(adds - removes, 0, 'no abort listener is left on the shared signal after its sleep ended');
+});
+
+test('fyq518: a sleep started with an already-aborted signal resolves at once', async () => {
+  let stopNow: (() => void) | undefined;
+  answer = () => {
+    stopNow?.(); // stop arrives while the reconnect request is in flight
+    return status(500);
+  };
+  stopNow = subscribe('tok', (f) => got.push(f));
+  let done = false;
+  void lockDone?.then(() => (done = true));
+  await settle();
+  assert.equal(done, true, 'the loop waited the full backoff although its signal was already aborted');
+});
