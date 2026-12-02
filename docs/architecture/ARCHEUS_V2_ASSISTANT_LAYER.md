@@ -516,7 +516,7 @@ resolved by XR-10.
 | PV-10 | Build the ADR-0049 rule: spawn flags, opt-in, inventory, exit-code-2 deny | F-1 | harnesses/execution | **P20** | ADR-0049 (DECIDED) | no | **V1** | G6: exclusion, inventory, fallback and deny tests | decided; waiting for P20 |
 | PV-11 | Interrupting a streamed text reply | F-41 | conversation client | V2-A2 | XR-8 | no | V2 | no mission state change without a recorded command | parked (cross-ref PV-4) |
 | PV-12 | Own-call retry rule for streams | F-45 | own calls (ADR-0022) | V1.x | own calls streaming | no | V1.x | retry only before the first byte; mid-stream errors raised | parked (deferrable indefinitely) |
-| PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | ready-to-research |
+| PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | researched ([report](../research/2026-12-pv13-windows-sandbox-study.md)) |
 | PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 | no | V2 | network capture + configuration proof | blocked-decision |
 | PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked |
 | PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | researched 2026-12-02 (`docs/research/2026-12-v2-a0c-desktop-shell-survey.md`); idle cost, Qt microphone permission and Silero under the CSP still need the probe on a consumer machine |
