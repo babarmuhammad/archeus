@@ -25,6 +25,7 @@ ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "
 - `archeus/core/application/conversation.py:64-74` (`_message`) writes every `Message` row and its `message.created` event. Payload: author, conversation_id, in_reply_to, cards (no text) (PINNED, :71-73).
 - `conversation.py:77-95` (`post_message`) is the user-turn command. Its signature takes `actor, text, conversation_id, in_reply_to` only (PINNED).
 - `archeus/api/routes.py:792-826` (the route) dispatches on the body: `confirm` → `confirm_by_message` (:800-804); no `decision` → plain `post_message` (:805-808); `decision` → `decide_by_message` after the `approve` scope check (:809-812).
+- A second user-turn writer is the clarification route: `archeus/api/routes.py:834` (`clarify_intent`, route at :1187, scope `control`) calls `post_message` at :846 with the text of the answer. Its body schema `CLARIFY` (`archeus/api/schemas.py:1103`) is closed and has no voice field. The `choice` form instead calls `conversations.choose` (`conversation.py:577`), which applies a challenge's recorded reading as new work and writes no message (PINNED). So user rows have three writers: the message route, the clarify text form, and the internal calls in `decide_by_message` (:134) and `confirm_by_message` (:294).
 
 ### 2.2 Grammar verbs from a voice message act at once, not only through cards
 
@@ -51,7 +52,7 @@ ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "
 
 ### 2.6 Who the request is: the trust anchor
 
-- The request principal comes from the bearer token: `archeus/api/server.py:228-238` (`authenticate`) returns `principal_id`, `device_id`, `scopes` and `origin` (`cred['device_origin']`). `queries.py:135-147` (`credential`) reads the device row and returns `entities.Device.origin` (PINNED).
+- The request principal comes from the bearer token: `archeus/api/server.py:228-238` (`authenticate`) returns `principal_id`, `device_id`, `scopes` and `origin` (`cred['device_origin']`). `queries.py:135-147` (`credential`) reads the device row and returns `entities.Device.origin` (PINNED). The scope check is the one dispatch point for authenticated routes: `server.py:364-370` (`route.scope not in self.principal['scopes']` → 403 `scope_required`), before any handler runs (PINNED).
 - Scopes: `archeus/api/auth.py:24` `SCOPES = observe, control, approve, admin`; `:26` `LOCAL_SCOPES = SCOPES`; `:29` launch devices get `observe` only; `:35` paired devices may get `observe, control, approve`.
 - The local token is registered with every scope as a `tui` device (`archeus/core/runtime.py:564-566`, PINNED). Its holder can post anything. A client cannot prove "typed" through the local token; any process that reads `run/local-token` (a plaintext file, `auth.py:10`) is the same principal.
 - `Device.platform` is client-declared and "for display only" (`entities.py:203-208` docstring, D5). `Device.origin` is Core-recorded and the only registration fact a security decision reads (same docstring). This is the pattern to follow.
@@ -69,7 +70,7 @@ ADR-0042 §7 and ADR-0050 §2 say an approval or a destructive confirmation is "
 | `Message.stt_engine` | `Message` | `null` or non-empty string, max 64 chars | Core, from the claim | `null` unless `modality == "voice"`. Required when voice. |
 | `Message.stt_version` | `Message` | `null` or non-empty string, max 64 chars | as above | Required when voice (ADR-0050 §9: engine and version). |
 | `Message.stt_model` | `Message` | `null` or non-empty string, max 128 chars | as above | Optional when voice (owner question O4). |
-| `Device.input` | `Device` (body JSON) | `"typed"` (default), `"voice"` | Core, at registration only | Never read from a request. A `voice` device may not hold `approve` or `admin` (Core refuses at mint/pair). |
+| `Device.input` | `Device` (body JSON) | `"typed"` (default), `"voice"` | Core, at registration only | Never read from a request. A `voice` device may not hold `approve` or `admin` (Core refuses at mint/pair). Its `control` scope still reaches the mission routes, so §3.3 adds a route allowlist at the dispatch point. |
 
 Invariants (checked in `Message._check`, `entities.py:604-613`, and by a migration test):
 
@@ -81,13 +82,15 @@ Strings are free text (the engine name is not an enum), so the `stt_*` values ar
 
 ### 3.2 Who sets modality (the rule that makes "typed" unforgeable from a voice device)
 
-Effective modality, computed in the route (`routes.py:792`) from the authenticated device and the body, then passed to `post_message`:
+Effective modality, computed by one helper that both user-turn routes call (the message route `routes.py:792` and the clarify text form `routes.py:834`, §2.1), from the authenticated device and the body, then passed to `post_message`:
 
 1. If the device's `input` is `voice`, the message is `voice`. Its body must carry a `voice` block (engine, version, optional model), else 400.
 2. Else if the body carries a `voice` block, the message is `voice` (a typed-kind device may claim voice; that is the safe direction).
 3. Else the message is `typed`.
 
 The body may not claim `"typed"`. A typed-kind device can therefore only be wrong in one direction: a speech path running inside a typed-kind device that sends no `voice` block is recorded as typed. That residual case is the risk in §6; the mitigation is that speech code never runs with a typed-kind credential (a testable rule, threat model T13 and D3).
+
+The clarify route applies the same rule to its text form. Its `choice` form is refused for a `voice` device with 403 `voice_origin_refused`, because `choose` (`conversation.py:577`) applies a challenge's recorded reading as new work: a spoken "proceed" would be a mission-changing voice verb (§3.3).
 
 ### 3.3 Where refusals are enforced (Core, not the route or the client)
 
@@ -97,11 +100,14 @@ All refusals happen in `archeus/core/application/conversation.py`, before any wr
 - `confirm_by_message` (`:280-307`): refuse when `voice`. Insert the check before the `parse` / verb test at :286-288, or right after `post_message` at :294. Choose one; the point is that no row is written.
 - `apply_control` (`:213-233`) and the intent path (`intent.py:113-119`): for a `voice` message, the mission-changing verbs (`pause`, `resume`, `cancel`, `stop_running`, `pause_all`, `resume_all`, `reprioritise`, `use`, `dont_use`) are not applied. Option A in §7 answers them with a card-or-typed reply; option B allows the proposal §4a form. Read-only verbs (`status`, `why`) and questions to the brain are unaffected. `estop` already only asks.
 - The grammar itself (`grammar.py:53`, `parse`) stays pure. Proposal 1 §4a says it is not changed (PINNED in the proposal, §1.4).
+- **Voice devices and routes (closes a gap in the scope rule).** A voice device keeps the `control` scope, because the message route needs it (§3.1 refuses only `approve` and `admin`). `control` also covers direct mission routes that call the mission commands with no message involved: `POST /v1/missions` (`routes.py:1054`), `pause` (:1056), `resume` (:1058), `start` (:1061), `pause-all` and `resume-all` (:1064, :1066), `reprioritize` (:1068), `stop` (:1158). The handlers call the commands directly (e.g. `pause_mission`, `routes.py:164-166`). So a voice-input device gets a route allowlist, checked once at the dispatch point after the scope check (`server.py:369-370`), not in each handler. The allowlist is: observe-scope routes (reads); `POST /v1/conversations/{id}/messages` with a `voice` block; `POST /v1/intents/{id}/clarify` with `text` only. Every other route returns 403 `voice_route_refused` before the handler runs. It is default-deny: a new route is closed to voice until a reviewed change adds it. `Device.input` reaches the dispatch point through `queries.credential` (§3.4).
+- **Resource directives (closes a gap in the brain path).** `use` and `dont_use` from the grammar (`apply_control`, `conversation.py:235-239`) and the resource directive from the brain (resolved at `:391` and `:405`, applied through `_commit` (`:406`) and `_directive_alone` (`:424`)) all end in one function, `directive()` (`conversation.py:743`), which writes `resource_preferences` and emits `mission.updated` (`:798`). The check goes at the top of `directive()`: when `msg.modality != "typed"`, write nothing and reply that the directive must be typed (on a card or in typed text). `resolve_directive` (`:711`) only resolves and writes nothing, so it needs no check. The tests in §9 must show that a grammar phrasing and an equivalent brain phrasing are refused the same way (INFERRED that one check at `directive()` covers both; the tests prove it).
 
 ### 3.4 Where values are written
 
 - `_message` (`conversation.py:64-74`): gains `modality` and the `stt_*` fields; passes them to `entities.Message`.
-- `post_message` (`:77-95`): gains `modality` and `stt` parameters (keyword, default `None` so V1 callers do not change).
+- `post_message` (`:77-95`): gains `modality` and `stt` parameters as keywords. `modality` is required, with no default: a `None` default would let an unstamped user row be written (§2.1 names three writers, and each must pass a stamp). `_message` refuses an `author == "user"` row whose `modality` is `None`. V1 test callers are updated in the same commit: `tests/v1/integration/test_directives.py:34, :163` and `tests/v1/integration/test_intent.py:39, :76, :342, :343` pass `modality="typed"`.
+- `clarify_intent` (`routes.py:834`) and the route allowlist (§3.3): the route passes the stamp computed by the §3.2 helper into `post_message` at :846; the `choice` form is refused for voice before `choose` runs.
 - `message.created` payload (`:71-73`): add `modality` (no engine text needed). Optional (O6).
 - `queries.credential` (`queries.py:135-147`): add `device_input` next to `device_origin`, so the route gets the device kind without a second read. INFERRED one-line change.
 
@@ -117,6 +123,7 @@ Existing devices: V1 has no voice input (INFERRED: no `voice`/`stt`/`modality` c
 
 ## 5. API, schema and client regeneration
 
+- `schemas.py:1103` (`CLARIFY`, closed like `POST_MESSAGE`): add the same optional nullable `voice` object for the `text` form. The `choice` form takes no `voice` block and is refused for a voice device (§3.3).
 - `archeus/api/schemas.py:785-794` (`Message` response): add `modality`, `stt_engine`, `stt_version`, `stt_model` as nullable. Keep `required` unchanged (old rows lack them).
 - `schemas.py:1090-1101` (`POST_MESSAGE`): add an optional nullable `voice` object `{engine, version, model?}`. Because the body is closed (`shapes.py:57-62`), this is required before any client sends it.
 - `schemas.py:796-798` (`MessagePosted`): no change.
@@ -151,8 +158,8 @@ Existing devices: V1 has no voice input (INFERRED: no `voice`/`stt`/`modality` c
 0. Owner answers O1-O8. The threat model's D1/D2 status follows from O2 and O3.
 1. ADR text (O8) and proposal 1 §4a accepted or changed. Docs only.
 2. Core: entity fields and `_check` invariants (`entities.py:587-613`), `Device.input` with its scope rule (`:203-214`), `queries.credential` (`queries.py:135-147`). Unit tests only; no route.
-3. Core: `_message` / `post_message` parameters (`conversation.py:64-95`); refusals in `decide_by_message`, `confirm_by_message`, `apply_control` (§3.3). Integration tests, no speech code.
-4. Route: effective-modality rule (§3.2), `voice` block in `POST_MESSAGE`, `Message` response schema (§5). Regenerate the three generated outputs in one commit with the schema change.
+3. Core: `_message` / `post_message` parameters (`conversation.py:64-95`); refusals in `decide_by_message`, `confirm_by_message`, `apply_control`, and the check at the top of `directive()` (`conversation.py:743`) (§3.3). Integration tests, no speech code.
+4. Route: effective-modality helper (§3.2) used by the message route and the clarify text form; `voice` block in `POST_MESSAGE` and `CLARIFY`; the clarify `choice` refusal for voice; the voice route allowlist at the dispatch point (`server.py:369-370`, §3.3); `Message` response schema (§5). Regenerate the three generated outputs in one commit with the schema change.
 5. Migration only if M2 is chosen (§4).
 6. Speech device component (PV-2) posts voice messages with the `voice` block. Only after steps 2-4 are merged and tested.
 7. Acceptance run (§9), then the A1 gate in `ARCHEUS_V2_ASSISTANT_LAYER.md`.
@@ -174,12 +181,18 @@ Nothing in V1 is required first, under option (b). Under option (a), step 2 and 
 11. Generated files: `tools/gen_api_docs.py` output equals the committed `docs/api.md`, `api-reference.md`, `generated.ts`.
 12. Threat model T1 and T9 tests (`2026-12-v2-speech-threat-model-draft.md` §4) pass as written.
 13. Negative: nothing under `archeus/core/` imports a speech module (threat model T12).
+14. Route, direct request: a voice device's token sent straight to each control route (`POST /v1/missions`, `pause`, `resume`, `start`, `pause-all`, `resume-all`, `reprioritize`, `stop`, no message posted) gets 403 `voice_route_refused`; mission rows and events are unchanged. The same requests from a typed device with `control` still succeed (regression).
+15. Route, clarify: a voice device's `POST /v1/intents/{id}/clarify` with `choice: "proceed"` gets 403 and `conversations.choose` writes no work; with `text` and a `voice` block it writes a `voice` user row with its stt fields; with `text` and no `voice` block it gets 400. A body with a `modality` key is refused by the closed `CLARIFY` schema.
+16. Writers: after each user-turn route (message, clarify text, decide, confirm), no `author == "user"` row has `modality` null (the `_message` check, §3.4).
+17. Directive, grammar path: a voice message "use <resource> for <mission>" (and "don't use") writes no `resource_preferences` change and no `mission.updated` event. The same text typed applies (regression for the existing directive tests in `test_directives.py`).
+18. Directive, brain path: a voice message whose brain answer carries a `resource_directive` (mission scope, and standing scope through `_directive_alone`) writes nothing; the equivalent typed message applies. Same for a voice clarification answer that would become a directive.
 
 ## 10. V1 tests that pin the current shape
 
 - `tests/v1/unit/test_domain.py:114-115` (`Message` fixture) and `:192` (name list): new optional fields with defaults keep these passing.
 - `tests/v1/integration/test_db_schema.py:136`: pins schema version 18. Changes only under M2.
 - `tests/v1/unit/test_api_structure.py:81-85`: names `req.api.authorization.decide_by_message` in an allow list. A signature change does not break it (it pins names); re-check if the function moves.
+- `tests/v1/integration/test_directives.py:34, :163` and `tests/v1/integration/test_intent.py:39, :76, :342, :343`: direct `post_message` callers; they gain `modality="typed"` (§3.4).
 - `tests/v1/integration/test_chat_approve.py:51-120`: the typed decision flow, wrong-hash and missing-scope cases. The voice refusal test goes here.
 - `tests/v1/integration/test_intent.py` (control verbs, i18) and `tests/v1/integration/test_chat_verbs.py`: grammar paths that option A changes for voice only.
 - `tests/v1/integration/test_cwrite.py:123-124, 205-222`: reads `message.created` events; adding a payload key is safe.
