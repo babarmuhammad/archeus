@@ -645,7 +645,7 @@ def _append_ledger(line):
     """Append one record to the quarantine log. A torn last line left by a crash gets
     its newline first, so the record starts on its own line and is not fused with it."""
     os.makedirs(isolation_dir(), mode=0o700, exist_ok=True)
-    with _APPEND_LOCK, open(quarantine_log(), 'a+b') as f:
+    with _APPEND_LOCK, _record_lock(quarantine_log()), open(quarantine_log(), 'a+b') as f:
         f.seek(0, os.SEEK_END)
         if f.tell():
             f.seek(-1, os.SEEK_END)

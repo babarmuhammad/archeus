@@ -60,6 +60,7 @@ class Server(ThreadingHTTPServer):
 
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
+            _c.log.warning('%s: connection refused, all %d slots busy', self.label, MAX_CONNECTIONS)
             self.shutdown_request(request)
             return
         try:
