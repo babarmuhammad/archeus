@@ -778,10 +778,11 @@ def _module_of(root, rsorted, f, repo_label='', depth=2):
     """Module key = the file's dirname relative to its OWNING REPO (not the
     project root), capped at `depth` segments. Fixes the old parts[1] scheme
     that collapsed single-package repos into one '(root)' unit."""
-    ap = os.path.abspath(f)
+    ap = os.path.normcase(os.path.abspath(f))
     base = root
     for rp in rsorted:
-        if ap == rp or ap.startswith(rp + os.sep):
+        nrp = os.path.normcase(rp)
+        if ap == nrp or ap.startswith(nrp + os.sep):
             base = rp
             break
     rel = _rel(base, f)

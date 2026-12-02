@@ -33,6 +33,7 @@ SOURCE_EXT = {'.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.java', '.rb',
 GROUP_MAX_FILES = 12000   # whole-project walk cap (only dir nodes emitted)
 MAX_DEPTH = 12            # directory depth cap
 MAX_DEP_EDGES = 8000      # file→file dependency edges cap (lifted client-side)
+MAX_READ_CHARS = 2 * 1024 * 1024   # a larger source file is parsed from its head only
 AUTO_EXPAND_NODES = 60    # small projects: expand everything at once
 
 _CACHE_NAME = 'connections-cache.json'
@@ -73,7 +74,7 @@ def _match_modmap(modmap, dotted):
 def _read(f):
     try:
         with open(f, encoding='utf-8-sig', errors='ignore') as fh:
-            return fh.read()
+            return fh.read(MAX_READ_CHARS)
     except Exception:
         return ''
 

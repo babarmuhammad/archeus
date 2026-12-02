@@ -223,8 +223,9 @@ TEMPLATES = {
     'protect-env-read': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Read',
-                  'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')}]},
+        'entry': {'matcher': 'Read|Bash|PowerShell',
+                  'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
     'protect-secret-write': {
