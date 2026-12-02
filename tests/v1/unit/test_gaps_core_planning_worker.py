@@ -587,7 +587,7 @@ def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypat
     assert rig.effect(seq) == \
         'quarantined: ValueError: rig: the answer was malformed beyond repair'
     with rig.db.read() as conn:
-        assert outbox.head(conn) == seq
+        assert outbox.head(conn) == seq + 1          # the failed-round note (c07501fe)
         assert conn.execute('SELECT last_seq FROM consumer_cursors WHERE name = ?',
                             (WORKER_MODULE.CONSUMER,)).fetchone()[0] == seq
 

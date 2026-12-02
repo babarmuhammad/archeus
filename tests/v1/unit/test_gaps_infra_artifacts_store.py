@@ -58,6 +58,9 @@ class _FakeOs:
         self.calls.append('fsync')
         return os.fsync(fd)
 
+    def remove(self, p):
+        return os.remove(p)
+
     def replace(self, src, dest):
         self.calls.append('replace')
         self.replace_args = (src, dest)
@@ -217,7 +220,7 @@ def test_a_crash_before_the_rename_leaves_nothing_at_the_address(tmp_path, monke
         store.put(DATA, home=str(home))
     dest = store.path_for(SHA_DATA, home=str(home))
     assert not os.path.exists(dest)
-    assert [n for n in os.listdir(os.path.dirname(dest)) if n.endswith('.tmp')]
+    assert not [n for n in os.listdir(os.path.dirname(dest)) if n.endswith('.tmp')]   # 02c54ea4: removed in finally
     fake.fail_replace = False
     assert store.put(DATA, home=str(home)) == SHA_DATA
     assert store.get(SHA_DATA, home=str(home)) == DATA

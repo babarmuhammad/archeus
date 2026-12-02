@@ -34,10 +34,13 @@ def test_qwen2213_f4_a_naive_stamp_is_read_as_utc_on_every_host():
     assert _instant('2026-11-01T01:30:00') == _instant('2026-11-01T01:30:00Z')
 
 
-def test_qwen2213_f8_an_iterator_argv_keeps_its_members():
+def test_qwen2213_f8_an_iterator_argv_is_refused_not_drained():
+    # 16fb7b00 (9080-6): argv and paths accept only list or tuple, so an iterator
+    # is refused before anything reads it; the approval digest then never depends
+    # on how far a generator was consumed
     from archeus.core.domain.actions import Action
-    got = Action(action_class='exec', target='sh', argv=iter(['rm', 'f']))
-    assert got.argv == ('rm', 'f')
+    with pytest.raises(ValueError):
+        Action(action_class='exec', target='sh', argv=iter(['rm', 'f']))
 
 
 def test_qwen2213_f6_a_relation_end_id_of_another_kind_is_refused():

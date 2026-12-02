@@ -52,10 +52,12 @@ def test_a_unicode_file_name_with_spaces_gives_its_date_and_name(tmp_path, artif
     assert got['name'] == 'Réunion équipe'
 
 
-def test_non_utf8_body_is_read_with_replacement_not_refused(tmp_path, artifacts):
+def test_non_utf8_body_is_refused_not_replaced(tmp_path, artifacts):
+    # 0708d7c3: notes decode as strict utf-8-sig; a non-UTF-8 body is a ValueError
+    # (UnicodeDecodeError is one), never U+FFFD in the stored text
     p = _file(tmp_path, 'notes.md', b'# Sync\n\xff\xfe kickoff 2026-05-04\n')
-    got = ingest.read_notes(p)
-    assert got['held_at'] == '2026-05-04' and got['name'] == 'Sync'
+    with pytest.raises(ValueError):
+        ingest.read_notes(p)
 
 
 def test_a_notes_file_one_byte_over_the_cap_is_refused(tmp_path, artifacts):

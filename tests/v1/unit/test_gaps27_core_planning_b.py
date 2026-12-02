@@ -79,6 +79,7 @@ def test_one_missions_failed_round_does_not_starve_the_others_waiting_on_the_sam
                                                       planning_blocked={'kind': 'call'}))
                for mid in ('m1', 'm2')]
     monkeypatch.setattr(W.rows, 'where', lambda conn, kind, **kw: waiting)
+    monkeypatch.setattr(W.rows, 'get', lambda conn, kind, eid: None)   # no note: the fake db has no conn
     planned = []
 
     def plan(mission_id, round_seq, why):

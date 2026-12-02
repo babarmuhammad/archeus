@@ -632,8 +632,9 @@ def test_verification_refuses_an_unknown_dirty_status(rig, when):
     node = fake.node(git_dirty=_script(None) if when == 'before' else _script(False, None))
     r = rig(workdir='ws', branch='task', node=node)
     if when == 'before':
-        with pytest.raises(OSError, match='git status'):
-            r.worker._verify_task(r.tid, r.eid)
+        # 0708d7c3: an unreadable workspace goes to a person instead of raising
+        assert r.worker._verify_task(r.tid, r.eid) is True
+        assert r.one().state == 'AWAITING_HUMAN'
         assert 'git_snapshot' not in node.calls and fake.runs == []
     else:
         assert r.worker._verify_task(r.tid, r.eid) is True
