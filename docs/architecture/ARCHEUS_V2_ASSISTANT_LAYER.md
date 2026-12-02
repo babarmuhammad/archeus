@@ -43,7 +43,7 @@ architectural identity.**
 
 | Register | Decision | Record | V1-facing consequence |
 |---|---|---|---|
-| **XR-13** | P20 builds **no** Archeus-owned OS-level sandbox. V1 isolation is the application-level boundary plus harness-provided sandboxes; P20 specifies, tests and threat-models it, naming the OS-level gap and the future sensors. An Archeus-owned sandbox is PV-20, required before V2-A5 | **ADR-0051** (new, DECIDED) | P20 work and acceptance (plan §31.1 P20) |
+| **XR-13** | P20 builds **no** Archeus-owned OS-level sandbox. V1 isolation is the application-level boundary plus harness-provided sandboxes; P20 specifies, tests and threat-models it, naming the OS-level gap and the future sensors. An Archeus-owned sandbox is PV-20, a V1.x security remediation, required before V2-A4 and V2-A5 | **ADR-0051** (new, DECIDED) | P20 work and acceptance (plan §31.1 P20) |
 | **XR-1** | All three settings sources in scope. **Exclude by default with explicit, recorded opt-in, and always record an inventory.** A per-source fallback to recorded-only if narrowing breaks the login. **Deny by exit code 2**; halt keeps `continue: false` | **ADR-0049** (DECIDED) | P20 builds PV-10 and verifies with PV-19 |
 | **XR-12** | `browser` is **withdrawn from P22** and designed with its action class and boundary as a prerequisite of V2-A4 | **ADR-0037 "Amended"** (ADR still PROPOSED) | P22 adds `fs_read` and the other descriptor facts, without `browser` |
 | **XR-11** | ADR-0050 **DECIDED**, amendments A1, A2, A4 and A5 folded into the decision text | **ADR-0050** | none |
@@ -66,7 +66,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 | 1 | Executions load the user, project and local settings sources: third-party hooks, plugins, skills, MCP servers, permissions, CLAUDE.md. Archeus's legacy hooks already stand down (P0.5) | context and code outside policy and the basis reach every execution | ADR-0049 (DECIDED) · PV-10 · PV-19 | **P20 (V1)** | P20 scheduled; ADR-0021 for PV-19 | the decided flags, inventory and opt-in only |
 | 2 | Archeus denied with JSON + exit 0; how hooks' decisions combine is undocumented; exit 2 is the documented unconditional block | another hook might widen Archeus's deny | ADR-0049 §3 (exit 2 decided) · PV-10 | **P20 (V1)** | — | the deny path's form only; halt is unchanged until observed |
 | 3 | `browser` was planned for P22 with no action class while `web` is ALLOW by default | a word declarable before its policy | ADR-0037 "Amended" · XR-12 (DECIDED) | V2-A4 | the browser capability ADR (§2 A4) | nothing named `browser` in V1 |
-| 4 | Execution isolation in V1 is application-level and harness-provided; Claude Code's Bash network and Windows filesystem reach are not OS-confined | V1 must not be described as sandboxed; V2-A5 needs more | ADR-0051 · PV-13 · PV-20 | **P20 (V1)** test and threat-model; PV-20 post-V1 | — | P20 adds tests and threat entries, no sandbox |
+| 4 | Execution isolation in V1 is application-level and harness-provided; Claude Code's Bash network and Windows filesystem reach are not OS-confined | V1 must not be described as sandboxed; V2-A5 needs more | ADR-0051 · PV-13 · PV-20 | **P20 (V1)** test and threat-model; PV-20 V1.x security remediation (ADR-0051 superseding timing, 2026-10-07) | — | P20 adds tests and threat entries, no sandbox |
 | 5 | The tool allowlists specified in execution-architecture §2 were never built (P11 §18; `adapter.py:117-126`); a failed hook falls to Claude Code's permission flow; `--allowedTools` pre-approves rather than restricts | the hook was the only tool gate | ADR-0052 (DECIDED) · XR-14 · PV-22 | **P20 (V1)**, after P19.5 | P19.5 finished | removal via `--tools`/`--disallowedTools` only; never `--allowedTools` |
 | 6 | Every researched assistant or agent project owns its own loop, model calls, tools and memory | adopting any as shipped means a second orchestrator | ADR-0050 §1, §6, §7 · §8 | any | — | primitives only |
 | 7 | Tool-call healing (Fury) | model output becomes execution | ADR-0042 §6 · ADR-0050 §6 | never | — | rejected |
@@ -162,16 +162,24 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - client-side TTS of messages, cards and Attention text;
   - sentence-boundary chunking;
   - half-duplex first (the microphone muted while speaking, if A1 is present);
-  - interruption stops playback client-locally (ADR-0050 §4). Whether it also cancels the own
-    call is XR-8.
+  - interruption stops playback client-locally. A spoken "stop" is consumed by the client for
+    playback and never reaches the grammar as a mission verb, so it never cancels a mission.
+    Whatever XR-8 decides for the producing own call, a mission command from speech needs a
+    distinct, deliberate, recorded command.
+  - **Conflict to resolve first:** ADR-0050 §4 currently says a spoken "stop" "goes through the
+    grammar like a typed one", and the grammar maps a bare "stop" in a paused thread to cancel
+    (`grammar.py:152-163`). That text must be amended before A2 (owner decision, §12).
 - **Security boundary:** nothing spoken that the screen would not show.
 - **Acceptance:**
   - time to first audio;
   - interruption latency;
   - CPU while speaking;
-  - an interruption never changes mission state unless XR-8 says so, and then only through a
-    recorded command.
-- **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop".
+  - a spoken "stop" during playback in a paused mission thread posts no mission command and
+    changes no mission state; only playback stops;
+  - playback generation: a new utterance, a state change or an interruption invalidates queued
+    and in-flight audio (see the freshness rule in A3b).
+- **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop"; the
+  paused-thread test above.
 
 ### V2-A3a — tray and hotkey (production; a desktop client)
 - **Backlog:** PV-5.
@@ -192,7 +200,21 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 - **Prerequisites:** A2, since speech output is required.
 - **Architecture boundary:** an opt-in client rendering of Attention items. Proactive speech comes
   only from Attention and decided automations (ADR-0050 §5).
-- **Acceptance:** one opt-out silences all of it; nothing is spoken that Attention does not show.
+- **Freshness and delivery** (Codex VOICE finding 2; V1 replays the backlog after reconnect:
+  `docs/architecture/api-and-realtime.md:205-209`, `archeus/api/sse.py:214-226`):
+  - each playback carries a generation number; a new generation, an interruption, a mission
+    state change or a reconnect invalidates queued and in-flight audio of older generations;
+  - before an Attention item is spoken, the client re-reads it from Core and speaks it only if it
+    is still open and unchanged (same id and version); a resolved or dismissed item is dropped;
+  - each Attention item id and version is spoken at most once per client, across SSE reconnects,
+    so a replayed backlog item is never spoken twice and never restarts interrupted speech.
+  - Proposed rule, owner to confirm (§12, D7).
+- **Acceptance:**
+  - one opt-out silences all of it; nothing is spoken that Attention does not show;
+  - reconnect test: a replayed backlog item is not spoken, and a resolved item is not spoken
+    after a delayed synthesis;
+  - generation test: a state change or interruption during synthesis drops the queued audio;
+  - dedup test: the same item id and version reaches playback once across two reconnects.
 
 ### V2-A4 — browser capability (production)
 - **Backlog:** PV-7, PV-14.
@@ -201,7 +223,11 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - ADR-0037 approved and implemented (P22);
   - a **browser capability ADR** that defines the `browser` word, its policy action class
     (default ASK) and the XR-2 boundary together (ADR-0037 "Amended");
-  - PV-20 built: every production-dispatched execution runs under the PV-20 execution identity (ADR-0051 superseding decision of 2026-10-07; ADR-0053 §7 A4), with confinement evidence.
+  - PV-20 built and admitted for production: every production-dispatched execution runs under the
+    PV-20 execution identity (ADR-0051 superseding decision of 2026-10-07; ADR-0053 §7 A4), and
+    PV-20's confinement tests pass (filesystem outside the worktree and network denied). A harness
+    that cannot run inside the identity is not eligible for production dispatch, so A4 cannot start
+    on "PV-20 considered" or on construction alone.
 - **Security boundary:**
   - an isolated profile, never the user's real one;
   - a request-level domain filter (navigation-only is insufficient: F-5);
@@ -221,7 +247,8 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - ADR-0037 implemented;
   - a **desktop capability ADR** (the word, the action class, and the screen-capture retention
     sub-choice);
-  - **PV-20 built** (ADR-0051 §5).
+  - **PV-20 built and admitted for production**, with its confinement tests passing (ADR-0051
+    §5; same condition as A4).
 
   It follows the action-class pattern A4 establishes, or establishes it if A5 goes first.
 - **Security boundary:**
@@ -352,7 +379,7 @@ decision.
   - **(b)** an action class only, the rest per harness: uneven;
   - **(c)** keep it undefined until A4.
 - **Owner:** user · **Phase:** written as the browser capability ADR before A4.
-- **Depends on:** ADR-0037, XR-12 (decided), XR-9.
+- **Depends on:** ADR-0037, XR-12 (decided), XR-9, PV-20 (A4 gate, ADR-0051 superseding decision).
 - **Blocks V1:** no (`browser` withdrawn) · **Blocks V2:** A4 · **Safe to stay open:** yes, until A4.
 
 **XR-3 — trust model for executable or third-party skill content** — OPEN
@@ -405,6 +432,8 @@ decision.
   - **(a)** client-local playback stop only;
   - **(b)** also cancel the producing own call, as a recorded command distinct from mission
     `stop` (ADR-0042 §1).
+- **Under either option:** a spoken stop never cancels a mission, and it is not a stop verb
+  (ADR-0050 §4 as amended; see A2). Option (b) adds only own-call cancellation.
 - **Phase:** A2 · **Depends on:** A0b's cancellation facts.
 - **Blocks:** A2, PV-11 · **Safe to stay open:** yes.
 
@@ -432,7 +461,7 @@ resolved by XR-10.
 **XR-13 — OS-level sandbox in P20** — **DECIDED 2026-10-03** (ADR-0051)
 - **Decision:** no Archeus-owned sandbox in P20. P20 tests the application and harness boundary
   and threat-models the gap.
-- **Later work:** PV-20, required before A5.
+- **Later work:** PV-20, required before A4 and A5 (production admission with confinement evidence).
 
 **XR-14 — Claude Code tool allowlists** — **DECIDED 2026-10-03** (ADR-0052; plan §33 Q22)
 - **Decision:** option (a). Tool removal in P20 by `--tools` (allow-form) from action classes;
@@ -481,7 +510,7 @@ resolved by XR-10.
 | PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8, XR-9 | no | V2 | §2 A2 acceptance | parked |
 | PV-5 | Tray and push-to-talk hotkey | F-29, F-48 | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked |
 | PV-6 | Desktop-control capability harness | F-8, F-51 | harnesses, policy | V2-A5 | XR-6, XR-9, PV-20, ADR-0037 | **yes** (desktop capability ADR) | V2 | §2 A5 acceptance | blocked-decision |
-| PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9, ADR-0037 | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision |
+| PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9, ADR-0037, PV-20 | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision |
 | PV-8 | Skill trust + CI scanning + review metadata | F-9…F-11, F-56 | skills | V1.x-O5 | XR-3 | no (orchestration reconciliation §25) | V1.x | scanner in CI; no unreviewed script runs | owned (O5) |
 | PV-9 | Measure context truncation; summaries only if needed | F-20 | context, knowledge | after P21 | P21 data, XR-5 | no | V1.x | a truncation measurement report | parked (deferrable indefinitely) |
 | PV-10 | Build the ADR-0049 rule: spawn flags, opt-in, inventory, exit-code-2 deny | F-1 | harnesses/execution | **P20** | ADR-0049 (DECIDED) | no | **V1** | G6: exclusion, inventory, fallback and deny tests | decided; waiting for P20 |
@@ -542,7 +571,7 @@ resolved by XR-10.
 | F-14, F-15, F-17, F-19, F-54 | cybersecurity skills; external memory stores; vector retrieval; OpenViking | rejected | §9; ADR-0012 | none | must not enter | none |
 | F-18, F-21, F-23, F-37, F-40, F-53 | origin guard; CANDIDATE knowledge; handoff patterns; speech outside Core; UI vs transcript events; no notifications elsewhere | already in Archeus | ADR-0002, 0003, 0009, 0012, 0034, 0047 | none | none | none |
 | F-20 | multi-size summaries | needs measurement | XR-5, PV-9 | none | none | XR-5 |
-| F-22 | OS sandbox, credential proxy | decided | ADR-0051, PV-13, PV-20 | **P20 tests and threat model** | A5 needs PV-20 | XR-13 (decided) |
+| F-22 | OS sandbox, credential proxy | decided | ADR-0051, PV-13, PV-20 | **P20 tests and threat model** | A4 and A5 need PV-20 | XR-13 (decided) |
 | F-24 | tool design for an MCP server | V2 | PV-17 | none | yes | Q13 |
 | F-25…F-27, F-29, F-36 | Silero; whisper.cpp; Parakeet v3 runtimes; Blazing endpointing; Python 3.10 wheel gap | benchmark first | PV-1, §3.1 | none | A1 | none until A0a reports |
 | F-28 | Parakeet EOU 120M | reference (no Windows path) | §1 item 13 | none | none | none |
@@ -640,7 +669,7 @@ STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
     A0c ─► PV-5 ─► V2-A3a (hotkey also needs A1) ;  A2 ─► PV-15 ─► V2-A3b
     after A1: PV-21 wake word ─► needs an ADR-0050 §2 amendment
   capability track:
-    ADR-0037 (P22) + browser capability ADR (XR-2 ○) + XR-9 ○ ─► PV-7, PV-14 ─► V2-A4
+    ADR-0037 (P22) + browser capability ADR (XR-2 ○) + XR-9 ○ + PV-20 ─► PV-7, PV-14 ─► V2-A4
     ADR-0037 + desktop capability ADR (XR-6 ○) + XR-9 ○ + PV-20 ─► PV-6, PV-14 ─► V2-A5
 
 ✔ decided   ○ open
@@ -677,6 +706,8 @@ STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
 | XR-9 telemetry gate | before the first component adoption | no |
 | XR-4 speech placement | before A1, after A0a | no |
 | XR-8 interruption scope | before A2, after A0b | no |
+| ADR-0050 §4 amendment: a spoken "stop" is not a stop verb and never cancels a mission (currently says the opposite) | before A2 | no (ADR-0050 is DECIDED; amend it, do not reword the plan around it) |
+| D7 freshness rule for spoken Attention (A3b): revalidate before play, drop on reconnect, speak each id and version once | before A3b | no |
 | XR-3 skills trust | before V1.x-O5 | no |
 | XR-5 summaries | only if P21 measures truncation | no |
 | ADR-0037 approval itself | before P22 | yes (pre-existing; unchanged by this pass) |
