@@ -1152,10 +1152,14 @@ def limit_passed(limited_until, now):
     it was released before, so r5 releases none of those early (T-106 r6). A value
     that is not a time counts as come: no account is held forever on a value nobody
     can read (T-106 r5)."""
-    from datetime import datetime
+    at = instants.instant(limited_until)
+    if at is None:
+        return True
+    if not (limited_until.endswith('Z') or limited_until[-6:-5] in ('+', '-')):
+        at = at.replace(tzinfo=None).astimezone()      # no offset: local time, as before r5
     try:
-        return datetime.fromisoformat(limited_until.replace('Z', '+00:00')).timestamp() <= now
-    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+        return at.timestamp() <= now
+    except (OverflowError, OSError, ValueError):
         return True
 
 

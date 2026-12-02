@@ -32,7 +32,7 @@ U = 'tests/v1/unit/test_execution_units.py'
 VER = 'tests/v1/integration/test_verification.py'
 B6 = 'tests/v1/unit/test_fix_batch6.py'
 AC = 'tests/v1/contract/test_adapter_contract.py'
-TIMEOUT_S = 900
+TIMEOUT_S = int(os.environ.get("MUTATE_TIMEOUT_S", "900"))
 
 MUTATIONS = [
     # ── authorisation and the binding (§7, §10.4) ──
@@ -422,7 +422,10 @@ def pytest_guard(tests, fail_fast=True, timeout=TIMEOUT_S):
 def _baseline(tests):
     """A mutant "killed" by a test that already fails proves nothing: every
     guarding test must pass on the unmutated tree first."""
-    code, out = pytest_guard(tests, fail_fast=False, timeout=None)  # no cap, as before
+    code, out = pytest_guard(tests, fail_fast=False, timeout=TIMEOUT_S)
+    if code is None:
+        raise SystemExit("the guarding tests did not finish within %d s on the unmutated tree; "
+                         "raise MUTATE_TIMEOUT_S if the suite is legitimately slow" % TIMEOUT_S)
     if code:
         raise SystemExit('the guarding tests fail on the unmutated tree; fix them first:\n%s'
                          % out)

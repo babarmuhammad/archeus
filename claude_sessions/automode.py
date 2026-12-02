@@ -42,8 +42,8 @@ __all__ = ['config_json', 'defaults_json', 'reset', 'environment',
 
 #: `claude auto-mode <sub>` is a local read; it should never hang a UI thread
 _TIMEOUT = 5
-#: `reset` rewrites settings.json, so it is cut off later than a read would be
-_RESET_TIMEOUT = 25
+#: `reset` runs on a UI or HTTP thread too: the same cap as a read
+_RESET_TIMEOUT = 5
 
 
 def _claude():
@@ -226,8 +226,8 @@ def record(project_path, tool, command, reason):
         with proc.file_lock(p + '.lock', wait=1.0):
             with open(p, 'a', encoding='utf-8') as f:
                 f.write(line + '\n')
-            _rotate(p)
-        return True
+            rotated = _rotate(p)
+        return rotated
     except Exception as e:
         from archeus.core.redact import redact
         _c.log.warning('denial not recorded: %s', redact(str(e)))
@@ -246,7 +246,7 @@ def _rotate(path):
     critical path."""
     try:
         if os.path.getsize(path) <= _MAX_BYTES:
-            return
+            return True
         with open(path, 'rb') as f:
             f.seek(-_KEEP_BYTES, os.SEEK_END)
             tail = f.read()
@@ -263,10 +263,11 @@ def _rotate(path):
             for _ in range(2):
                 try:
                     os.replace(tmp, path)
-                    return
+                    return True
                 except PermissionError:
                     time.sleep(0.05)
             os.replace(tmp, path)
+            return True
         except BaseException:
             try:
                 os.remove(tmp)
@@ -274,4 +275,5 @@ def _rotate(path):
                 pass
             raise
     except Exception as err:
-        _c.log.warning('denied log not rotated: %s', err)
+        _c.log.warning("denied log not rotated: %s", err)
+        return False

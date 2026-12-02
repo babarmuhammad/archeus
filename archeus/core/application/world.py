@@ -86,6 +86,12 @@ def create_project(tx, *, actor, name, root_paths, workspace_id=ids.GLOBAL_WORKS
         raise ValueError('a project has at most %d root paths' % MAX_ROOTS)
     if not all(isinstance(p, str) and os.path.isabs(p) for p in root_paths):
         raise ValueError('a project root is not absolute')
+    if os.name == 'nt' and not all(os.path.splitdrive(p)[0] for p in root_paths):
+        raise ValueError('a project root needs a drive on Windows')
+    unique = {}
+    for p in root_paths:
+        unique.setdefault(inspection.path_key(p), p)
+    root_paths = tuple(unique.values())
     found = inspection.discover(list(root_paths))
     taken = []
     for path, _kind in found:

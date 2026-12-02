@@ -384,6 +384,9 @@ def canonicalise(tool, tool_input, ctx):
     try:
         return _canonicalise(tool, tool_input, ctx)
     except (OSError, ValueError):      # a path the OS refuses to resolve (NUL, too long)
+        pattern = tool_input.get('pattern') if isinstance(tool_input, dict) else None
+        if tool == 'Glob' and _text(pattern):
+            return [_unclassified('Glob:' + pattern)], True    # held per pattern, not per tool
         return [_unclassified(str(tool))], True
 
 
@@ -447,6 +450,8 @@ def openable(path):
 # a huge node_modules or vendor tree still holds, raise it if that is held too often.
 _GLOB_CAP = 200000
 _GLOB_MATCH_CAP = 2000
+#: a `**` walk reads the whole tree below its base; past this it is held, not judged on a part
+_GLOB_STAR_CAP = 2000
 
 
 def _is_junction(p):
@@ -496,13 +501,14 @@ def _glob_outside(base, pattern, workdir):
         raise ValueError('a glob that leaves the workspace')
     top = os.path.join(workdir, base)
     levels = None if '**' in pattern else _fold(pattern).count('/') + 1
+    cap = _GLOB_CAP if levels else _GLOB_STAR_CAP
     found, seen = [], 0
     # ponytail: reports every outside entry in reach, not only pattern matches (fail-closed);
     # match them with the pattern if a Glob on a large tree is held too often.
     for dirpath, dirs, files in os.walk(top, onerror=_scan_error):
         seen += len(dirs) + len(files)
-        if seen > _GLOB_CAP:
-            raise ValueError('a glob over more than %d entries' % _GLOB_CAP)
+        if seen > cap:
+            raise ValueError('a glob over more than %d entries' % cap)
         deeper = levels is None or dirpath[len(top):].count(os.sep) + 1 < levels
         keep = []
         for name in dirs + files:

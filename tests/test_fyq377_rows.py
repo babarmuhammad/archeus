@@ -150,9 +150,11 @@ def test_git_timeout_leaves_the_metrics_page_alone(tmp_path, monkeypatch):
     assert page.read_text(encoding='utf-8') == 'committed figures'
 
 
-# T-2302 F6: a corrupt repo-state cache is kept as it is, not replaced by one repo
+# T-2302 F6 (Q-25, fyq517): a corrupt repo-state cache is moved aside and rebuilt; the
+# corrupt bytes stay in the .corrupt-<ts> sidecar
 
-def test_corrupt_repo_cache_is_not_overwritten_by_a_save(tmp_path, monkeypatch):
+def test_corrupt_repo_cache_is_quarantined_then_rebuilt_by_a_save(tmp_path, monkeypatch):
+    monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'archeus-home'))
     monkeypatch.setattr(cfg, 'config_dir', str(tmp_path / 'cfg'))
     monkeypatch.setattr(jsonstore, 'unreadable', set())
     os.makedirs(cfg.config_dir, exist_ok=True)
@@ -162,6 +164,10 @@ def test_corrupt_repo_cache_is_not_overwritten_by_a_save(tmp_path, monkeypatch):
     assert repos._load_cache() == {}
     repos._save_cache({'repos': {'b': {'at': time.time(), 'dirty': 0}}})
     with open(repos._cache_file(), encoding='utf-8') as f:
+        assert '"b"' in f.read()
+    sidecars = [p for p in os.listdir(cfg.config_dir) if '.corrupt-' in p]
+    assert len(sidecars) == 1
+    with open(os.path.join(cfg.config_dir, sidecars[0]), encoding='utf-8') as f:
         assert f.read() == corrupt
 
 

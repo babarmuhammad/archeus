@@ -223,12 +223,12 @@ def test_posix_folder_suggestions_are_shown_with_the_native_separator(monkeypatc
 
 # ── T2313-F3: the reset call gets its own budget ──
 
-def test_reset_gets_a_longer_budget_than_a_read(monkeypatch):
+def test_reset_gets_the_same_budget_as_a_read(monkeypatch):
     seen = []
     monkeypatch.setattr(a, '_claude', lambda: 'claude.exe')
     monkeypatch.setattr(proc, 'run', lambda *args, **kw: seen.append(kw.get('timeout')))
     a.reset()
-    assert seen and seen[0] >= 25
+    assert seen and seen[0] == a._RESET_TIMEOUT == a._TIMEOUT == 5
     a.config_json()
     assert seen[1] == a._TIMEOUT == 5
 
