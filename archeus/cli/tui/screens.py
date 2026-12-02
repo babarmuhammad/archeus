@@ -1454,7 +1454,10 @@ def timeline(app, doc, m, mp):
         path = endpoints.mission_timeline(m['id'], limit=50, before=before or None)
         t = doc.load(path, 'the timeline')
         if t is None:
-            return
+            if before is None:
+                return
+            pages.remove(before)    # a page that did not load is not kept; [L] asks again
+            break
         if not t['events'] and before is None:
             doc.empty('No events yet.')
         for e in t['events']:
