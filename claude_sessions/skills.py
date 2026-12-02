@@ -369,7 +369,7 @@ def migrate_library(settings=None):
     if s.get('skills_migrated'):
         return []
     src_root = legacy_library_dir()
-    done = []
+    done, failed = [], False
     for _name, cfgdir in _c.all_config_dirs():
         for _n, _d, d in list_skills(src_root):
             dest = os.path.join(personal_dir(cfgdir), os.path.basename(d))
@@ -380,9 +380,12 @@ def migrate_library(settings=None):
                 shutil.copytree(d, dest)
                 done.append((cfgdir, os.path.basename(d)))
             except Exception:
-                pass
-    s['skills_migrated'] = True
-    save_settings(s)
+                # a half-copied dest would be skipped on every later run: remove it and stay unmigrated
+                shutil.rmtree(dest, ignore_errors=True)
+                failed = True
+    if not failed:
+        s['skills_migrated'] = True
+        save_settings(s)
     return done
 
 
@@ -589,10 +592,12 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                     if exec_model:
                         text = re.sub(r'(?m)^model:[ \t]*\S+', lambda _m: f'model: {exec_model}', text)
                     if not _c.write_atomic(os.path.join(agents_dest, fn), text):
-                        return False, f'could not install agents: {fn}'
+                        return False, (f'Installed {len(installed)} skill(s), but could not install '
+                                       f'agents: {fn}')
                     agent_count += 1
             except OSError as e:
-                return False, f'could not install agents: {e}'
+                return False, (f'Installed {len(installed)} skill(s), but could not install '
+                               f'agents: {e}')
 
         if not installed and not agent_count:
             return False, 'No skills/ or agents/ folder found in that repo'

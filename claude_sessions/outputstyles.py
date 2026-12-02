@@ -119,8 +119,12 @@ _MAX_STYLE_CHARS = 256 * 1024      # a style is prose; a larger file is read onl
 
 def _parse(path):
     try:
-        with open(path, encoding='utf-8-sig', errors='replace') as fh:
+        with open(path, encoding='utf-8-sig') as fh:
             text = fh.read(_MAX_STYLE_CHARS + 1)  # the project controls this file; no whole-file read
+    except UnicodeDecodeError:
+        # listed as a stub so the user sees it; save refuses it, so its bytes are never rewritten
+        return {'name': os.path.splitext(os.path.basename(path))[0], 'description': '', 'file': path,
+                'body': '', 'lines': 0, 'truncated': False, 'unreadable': True}
     except OSError:
         return None
     truncated = len(text) > _MAX_STYLE_CHARS
@@ -323,6 +327,8 @@ def save(name, description, body, project_path=None, cfgdir=None):
     existing = _parse(path) if os.path.isfile(path) else None
     if os.path.isfile(path) and existing is None:
         return False, f'{slug}.md exists but cannot be read: not overwriting it'
+    if existing and existing.get('unreadable'):
+        return False, f'{slug}.md is not UTF-8 text: not overwriting it'
     if existing and existing['truncated']:
         # the body shown for this file was cut at the read cap; writing it back would drop the tail
         return False, f'{slug}.md is larger than {_MAX_STYLE_CHARS // 1024} KiB of text: edit it by hand'

@@ -145,15 +145,7 @@ def test_output_write_failure_propagates_and_never_reports_success(tmp_path, mon
     the path after a failed write would hand the launcher a file that does not
     exist."""
     out = tmp_path / 'out.txt'
-    real_open = builtins.open
-
-    def failing_open(file, *args, **kwargs):
-        mode = args[0] if args else kwargs.get('mode', 'r')
-        if mode == 'w' and os.path.abspath(os.fspath(file)) == os.path.abspath(str(out)):
-            raise OSError(28, 'injected write failure')
-        return real_open(file, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, 'open', failing_open)
+    monkeypatch.setattr(system_prompt._c, 'write_atomic', lambda path, text, mode=None: False)
     with pytest.raises(OSError):
         system_prompt.merged_system_prompt(None, 'POINTER', str(out))
     assert not out.exists()

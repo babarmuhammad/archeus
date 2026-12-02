@@ -565,6 +565,10 @@ def scan_bundle(root, plan):
             findings.append(('high', src, 'outside the bundle',
                              'resolves outside the bundle, so it was not read', 1, ''))
             continue
+        if os.path.getsize(full) > _MAX_BYTES:
+            findings.append(('med', src, 'too large, partly inspected',
+                             f'larger than {_MAX_BYTES} bytes, so only its first part was inspected',
+                             1, ''))
         readings = _read(full)
         if readings is None:
             findings.append(('med', src, 'unreadable', 'could not be read, so it was not inspected',
