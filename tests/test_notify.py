@@ -94,7 +94,9 @@ def test_the_suite_cannot_raise_a_real_notification(monkeypatch, tmp_path):
 def test_windows_uses_a_powershell_toast(monkeypatch):
     monkeypatch.setattr(proc, 'WINDOWS', True)
     argv = notify.command('Memory updated', 'archeus')
-    assert argv[0] == 'powershell' and '-NoProfile' in argv
+    assert os.path.isabs(argv[0]) and argv[0].lower().endswith(
+        os.path.join('v1.0', 'powershell.exe'))
+    assert '-NoProfile' in argv
     script = argv[-1]
     assert 'ToastNotificationManager' in script
     # an unregistered AppID is silently dropped by Windows, so the toast has to

@@ -325,6 +325,7 @@ const STAGE = {
   },
   _giveUp(why) {
     this.failed = true; this.ok = false;
+    this.stop();
     this._teardown();
     if (this._ren) { try { this._ren.dispose(); } catch (e) {} this._ren = null; }
     this._static();
@@ -364,6 +365,7 @@ const STAGE = {
      things (window rows, rooftop edges, the radar sweep) bleed, which is what
      bloom is for. */
   _mkPost() {
+    if (this._post) { try { this._post.dispose(); } catch (e) {} }
     this._post = null;
     const P = window.THREE_POST, sc = this._sc;
     if (!P || this.tier !== 'cinematic' || !sc) return;
@@ -453,10 +455,11 @@ const STAGE = {
   setTheme(pal) { this._pal = pal; if (this.ok) this.build(); },
   setSkin(name, skin) {
     const next = (skin && skin.stage) || 'hud';
+    const bloomWas = this.bloomOf;
     this.bloomOf = skin ? skin.bloom : 1;
     this.calmOf = skin && skin.calm != null ? skin.calm : 0.3;
     this.flowOf = skin && skin.flow != null ? skin.flow : 1;
-    if (next === this.scene && this.ok) return;
+    if (next === this.scene && this.ok) { if (this.bloomOf !== bloomWas) this._mkPost(); return; }
     this.scene = next;
     if (this.ok) this.build();
   },
@@ -464,6 +467,7 @@ const STAGE = {
     this.tier = tier || 'cinematic';
     if (this.tier === 'off') {
       this.stop(); this._teardown(); this.ok = false; this._painted = false;
+      if (this._ren) { try { this._ren.dispose(); } catch (e) {} this._ren = null; }
       this._static();
       return;
     }
@@ -835,6 +839,7 @@ const STAGE = {
     if (this._sc.resize) this._sc.resize(w, h);
     if (this._post) {
       const sz = new this._th.Vector2(); this._ren.getSize(sz);
+      this._post.setPixelRatio(this._ratio());
       this._post.setSize(sz.x, sz.y);
     }
   },

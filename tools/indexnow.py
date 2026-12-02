@@ -54,7 +54,7 @@ def _https_on(url, host):
         p = urllib.parse.urlparse(url)
     except ValueError:
         return False
-    return p.scheme == 'https' and p.hostname == host
+    return p.scheme == 'https' and p.netloc.lower() == host
 
 
 def urls_for(host):

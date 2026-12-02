@@ -74,7 +74,9 @@ def _ps_toast(title, message):
         "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
         "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'"
         ").Show($t);" % xml)
-    return ['powershell', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
+    exe = os.path.join(os.environ.get('SystemRoot', 'C:\\Windows'), 'System32',
+                       'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    return [exe, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
             '-Command', script]
 
 
@@ -88,7 +90,8 @@ def command(title, message):
         return _ps_toast(title, message)
     if sys.platform == 'darwin':
         def esc(s):
-            return str(s).replace('\\', '\\\\').replace('"', '\\"')
+            return (str(s).replace('\\', '\\\\').replace('"', '\\"')
+                    .replace('\r', ' ').replace('\n', ' '))
         return ['osascript', '-e', 'display notification "%s" with title "%s"'
                 % (esc(message), esc(title))]
     import shutil
