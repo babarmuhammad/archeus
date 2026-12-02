@@ -557,7 +557,10 @@ def test_the_poller_is_armed_once_and_a_stop_lets_it_be_armed_again(world, monke
     u._ensure_started()
     u._ensure_started()
     assert len(world.threads.made) == 1               # one thread, not two
-    assert world.threads.made[0].target is u._background
+    ran = []
+    monkeypatch.setattr(u, '_background', ran.append)
+    world.threads.made[0].target()
+    assert ran == [u._gen]                            # the poller runs for the current generation
     assert world.threads.made[0].started is True
     assert world.threads.made[0].daemon is True       # it must not keep the process alive
     assert world.events == ['clear', 'start']         # disarmed BEFORE the thread is let go
