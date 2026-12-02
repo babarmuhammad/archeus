@@ -432,10 +432,12 @@ def tokens_problems(t):
     """Numbers the CSS renderer formats with %d: checked before any renderer runs,
     so a bad entry is a report, not a TypeError."""
     bad = []
-    for name, vals in (('space', t['space']), ('radius', list(t['radius'].values()))):
-        for i, v in enumerate(vals):
+    named = {'space': dict(enumerate(t['space'])), 'radius': t['radius'], 'motion': t['motion'],
+             'layout': t['layout'], 'targets': t['targets']}
+    for name, vals in named.items():
+        for key, v in vals.items():
             if isinstance(v, bool) or not isinstance(v, int):
-                bad.append('%s[%d] is not a whole number: %r' % (name, i, v))
+                bad.append('%s %s is not a whole number: %r' % (name, key, v))
     return bad
 
 

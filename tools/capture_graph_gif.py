@@ -25,6 +25,7 @@ Notes:
 import argparse
 import io
 import os
+import pathlib
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -64,7 +65,7 @@ def main():
     if not html or not os.path.isfile(html):
         print(f"Graph HTML not found: {html}")
         sys.exit(1)
-    url = 'file:///' + os.path.abspath(html).replace('\\', '/')
+    url = pathlib.Path(os.path.abspath(html)).as_uri()
 
     interval = max(1, int(1000 / args.fps))
     frames = []

@@ -336,6 +336,7 @@ def free_port():
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(errors='replace')
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--budget', type=int, default=2000)

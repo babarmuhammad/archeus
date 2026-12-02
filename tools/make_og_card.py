@@ -150,7 +150,7 @@ def draw_card():
         img.alpha_composite(mark, (W - mark.width - margin,
                                    (H - mark.height) // 2))
     else:
-        print('mark skipped: only %dpx of clear space' % avail_w)
+        raise SystemExit('mark skipped: only %dpx of clear space, card not written' % avail_w)
 
     flat = img.convert('RGB')
     for out in OUTS:

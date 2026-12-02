@@ -63,6 +63,7 @@ class Machine:
             return []
         self.held = down
         if self.mode == "hold":
+            self.active = down
             return [("start" if down else "stop", t)]
         if not down:
             return []

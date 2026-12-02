@@ -1084,21 +1084,14 @@ def main():
         # It used to read the latter and so sat at 0 on a busy workspace.
         foot = pg.evaluate("document.querySelector('#iJobsFoot').textContent")
         check('activity says idle when nothing is live', 'idle' in foot, foot)
-        pg.evaluate("""refreshDashboard.__t = 1;
-          (function(){ const d = window.__DASH || {};
-            d.live = {total:3, by_account:{teamA:2, teamB:1}};
-            d.hours = [0,1,0,3,2,0,0,0,1,0,0,0,0,2,4,1,0,0,0,0,1,0,0,2];
-            window.__DASH = d; })()""")
+        # Fed through the page's own renderer, then the strip is read back from the page.
         live = pg.evaluate("""(()=>{
-          const d={live:{total:3,by_account:{teamA:2,teamB:1}},
+          feedDashboard({live:{total:3,by_account:{teamA:2,teamB:1}},
                    hours:[0,1,0,3,2,0,0,0,1,0,0,0,0,2,4,1,0,0,0,0,1,0,0,2],
-                   jobs:[],today:{sessions:9}};
-          const live=d.live, nlive=live.total, jobs=0, sess=9;
-          const byAcct=Object.entries(live.by_account)
-            .sort((a,b)=>b[1]-a[1]).map(([n,c])=>n+(c>1?' '+c:'')).join(' · ');
-          return nlive+'|'+byAcct;})()""")
+                   jobs:[],today:{sessions:9}}, null);
+          return document.querySelector('#iJobsFoot').textContent;})()""")
         check('and names every account when they are',
-              live == '3|teamA 2 · teamB', live)
+              '3 live' in live and 'teamA 2 · teamB' in live, live)
         # ── the guided tour ──
         # A tour that points at nothing still renders perfectly, which is why
         # this checks the RING as well as the card: the target is resolved by

@@ -73,6 +73,9 @@ def test_hold_starts_on_press_and_stops_on_release():
 
 def test_still_held_at_exit_closes_active_session():
     assert probe.Machine("hold").close(1.0) == []
+    hold = probe.Machine("hold")
+    hold.feed(True, 0.0)
+    assert hold.close(2.0) == [("stop", 2.0)]
     machine = probe.Machine("toggle")
     machine.feed(True, 0.0)
     assert machine.close(2.0) == [("stop", 2.0)]

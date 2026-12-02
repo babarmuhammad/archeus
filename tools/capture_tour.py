@@ -41,7 +41,6 @@ sg = importlib.util.module_from_spec(_spec)
 sg.__name__ = 'sg'
 _spec.loader.exec_module(sg)
 
-PORT = 8803
 DOCS = os.path.join(ROOT, 'docs', 'img')
 WWW = os.path.join(ROOT, 'www', 'public', 'img')
 
@@ -77,7 +76,8 @@ def main():
     per_step = max(1, int(round(args.hold * args.fps)))
     frames = []
 
-    srv = ThreadingHTTPServer(('127.0.0.1', PORT), sg.H)
+    srv = ThreadingHTTPServer(('127.0.0.1', 0), sg.H)
+    port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw:
@@ -87,7 +87,7 @@ def main():
                 '--use-gl=angle', '--use-angle=swiftshader',
                 '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
             pg = br.new_page(viewport={'width': args.width, 'height': args.height})
-            pg.goto('http://127.0.0.1:%d/?k=%s' % (PORT, sg.gui.TOKEN))
+            pg.goto('http://127.0.0.1:%d/?k=%s' % (port, sg.gui.TOKEN))
             pg.wait_for_timeout(2500)
             # the world the published captures wear
             try:
