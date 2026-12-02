@@ -65,18 +65,32 @@ class World:
             return True
         return self.clock() >= at + backoff(f.attempts)
 
-    def plan(self, conn):
-        """[(action, repository row, detail)] — the work due now."""
+    def _heads(self):
+        """HEAD of each repository, read with git outside any snapshot (a subprocess
+        must not hold the read transaction open). A repository added after this
+        read waits for the next pass."""
+        with self.db.read() as conn:
+            repos = [r.entity for r in rows.where(conn, entities.Repository)]
+        heads = {}
+        for repo in repos:
+            try:
+                heads[repo.id] = (inspection.head_revision(repo.path), None)
+            except inspection.Unreadable as e:
+                heads[repo.id] = (None, e.reason)
+        return heads
+
+    def plan(self, conn, heads):
+        """[(action, repository row, detail)] — the work due now. `heads` is
+        `_heads()`, read before `conn`'s snapshot was opened."""
         work, sets = [], {}
         for r in rows.where(conn, entities.Repository):
             repo = r.entity
+            if repo.id not in heads:
+                continue
             if repo.project_id not in sets:
                 cs = world.constraints(conn, repo.project_id)
                 sets[repo.project_id] = drift.token(cs)
-            try:
-                head, why = inspection.head_revision(repo.path), None
-            except inspection.Unreadable as e:
-                head, why = None, e.reason
+            head, why = heads[repo.id]
             if head is not None:
                 # a current assessment stays current across an extractor
                 # upgrade: the architecture machine has no edge for it (D5),
@@ -106,8 +120,9 @@ class World:
 
     def pending(self):
         """How much world work is due now; wakes the worker when there is any."""
+        heads = self._heads()
         with self.db.read() as conn:
-            n = len(self.plan(conn))
+            n = len(self.plan(conn, heads))
         if n and self.on_wake is not None:
             self.on_wake()
         return n
@@ -133,8 +148,9 @@ class World:
 
     def pass_once(self):
         self.retain()
+        heads = self._heads()
         with self.db.read() as conn:
-            work = self.plan(conn)
+            work = self.plan(conn, heads)
         for action, r, detail in work:
             if self.stopping():
                 break
@@ -173,9 +189,16 @@ class World:
         previous = self._previous(repo.id, head)
         change, models = None, []
         if previous is not None:
-            before = json.loads(artifacts.get(previous.payload_sha256))
-            change = inspection.diff(before, payload, previous.to_dict(), obs)
-            models = inspection.models_added(before, payload)
+            try:
+                before = json.loads(artifacts.get(previous.payload_sha256))
+            except (OSError, ValueError) as e:
+                # a missing or corrupt baseline blob must not strand this inspection
+                # RUNNING (and every later one behind it): this pass has no diff
+                log.warning('baseline of %s unreadable, no diff this pass: %s', repo.path, e)
+                before = None
+            if before is not None:
+                change = inspection.diff(before, payload, previous.to_dict(), obs)
+                models = inspection.models_added(before, payload)
         self._run(world.complete_inspection, inspection_id=iid, observation=obs,
                   payload_sha256=sha, payload_size=len(data), diff_from_previous=change,
                   models_added=models)

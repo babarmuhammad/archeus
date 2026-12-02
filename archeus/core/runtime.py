@@ -678,20 +678,21 @@ class Core:
         if self.loop is not None:
             self.loop.stop()
         closing = None
+        end = time.monotonic() + QUIESCE_S
         if self.pv20 is not None:
             # nothing new is admitted while the workers finish: a dispatch in flight is
             # refused at the broker or the isolation authority, and a confined check
             # ends at its next poll. The workloads Core holds end only once the workers
             # are joined, so the execution worker never reads that kill as a process ending
-            end = time.monotonic() + QUIESCE_S
             try:
                 self.pv20.quiesce(deadline=end)
             except Exception as error:
                 closing = error
-            for worker in (self.exec, self.verify, self.loop):
-                if worker is not None and worker.join(max(0.0, end - time.monotonic())):
-                    log.warning('%s did not stop within %gs; it can admit nothing new',
-                                type(worker).__name__, QUIESCE_S)
+        # the workers that run work or hold the engine end before the database closes
+        for worker in (self.exec, self.verify, self.loop):
+            if worker is not None and worker.join(max(0.0, end - time.monotonic())):
+                log.warning('%s did not stop within %gs', type(worker).__name__, QUIESCE_S)
+        if self.pv20 is not None:
             try:
                 self.pv20.close()
             except Exception as error:
@@ -734,12 +735,14 @@ def run(*, port=DEFAULT_PORT, ports=None, open_browser=False, out=None, err=None
     except RefuseStart as e:
         print('Core will not start: %s' % e, file=err)
         return 1
-    print('Archeus Core on http://127.0.0.1:%d (pid %d) — Ctrl+C stops it'
-          % (port, os.getpid()), file=out, flush=True)
-    if core.warning:
-        print('warning: %s' % core.warning, file=err)
     code = 0
     try:
+        # inside the try: Core is started, so a banner the console cannot encode
+        # (cp1252 stdout, em dash) must still reach core.stop() and release the lock
+        print('Archeus Core on http://127.0.0.1:%d (pid %d) — Ctrl+C stops it'
+              % (port, os.getpid()), file=out, flush=True)
+        if core.warning:
+            print('warning: %s' % core.warning, file=err)
         if open_browser:
             import webbrowser
             webbrowser.open(core.launch_url(auth.LOCAL_SCOPES))   # D2: the user at this machine
