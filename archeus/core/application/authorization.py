@@ -792,12 +792,13 @@ def _decided(tx, actor, decision, note, decision_id=None):
             'decision_note': note, 'decided_policy_decision_id': decision_id}
 
 
-def _superseded_if_stale(tx, actor, row, pv, step_up):
+def _superseded_if_stale(tx, actor, row, pv, step_up, ask=None):
     if not _stale(row.entity, pv, step_up):
         return None
     row, _ = lifecycle.fire(tx, entities.Approval, row.entity.id, 'plan_replaced', actor=actor,
                             reason='asked under another policy; asked again')
-    return _answer(tx, row, changed=False)
+    new = ask() if ask else None
+    return dict(_answer(tx, row, changed=False), replacement=new and new.id)
 
 
 def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note, given):
@@ -834,8 +835,18 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
                    reason='a DENY is never approvable: %s' % denied[0]['reason'])
         return dict(_answer(tx, row, changed=False), denied={
             'policy_decision_id': d.id, 'reason': d.reason})
+    def ask():
+        d = record(tx, actor=actor, stage=stage, mission=mission, plan=plan, task=task,
+                   decision=_overall(items), outcome='asked', items=items, h=a.action_hash,
+                   ctx=ctx, approval_id=a.id, subject=subject,
+                   reason='asked again under the current policy (approval %s)' % a.id)
+        new, _new = request(tx, actor=actor, kind=a.kind, mission=mission, plan=plan, task=task,
+                            items=items, h=a.action_hash, decision_id=d.id,
+                            why=[i['reason'] for i in items], ctx=ctx,
+                            execution_id=a.execution_id)
+        return new
     stale = _superseded_if_stale(tx, actor, row, ctx['policy_version'],
-                                 any(i.get('step_up') for i in items))
+                                 any(i.get('step_up') for i in items), ask)
     if stale is not None:
         return stale
     f = guards.ApprovalFacts(actor.kind, tuple(rows.get(tx.conn, entities.Principal,
