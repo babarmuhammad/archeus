@@ -128,7 +128,13 @@ def swap_rows(monkeypatch, *items, raise_exc=None):
             raise raise_exc
         seen.append((conn, cls, eq))
         return list(items)
-    monkeypatch.setattr(W, 'rows', SimpleNamespace(where=where))
+
+    def where_not(conn, cls, column, values):
+        if raise_exc is not None:
+            raise raise_exc
+        seen.append((conn, cls, {'not': column}))
+        return list(items)
+    monkeypatch.setattr(W, 'rows', SimpleNamespace(where=where, where_not=where_not))
     return seen
 
 
@@ -294,7 +300,7 @@ def test_pass_once_one_read_one_sample_write_after_close(monkeypatch):
     db = FakeDb()
     assert Expiry(db, actor='a', clock=clock).pass_once() == {'changed': True}
     assert len(asks) == 1
-    assert seen == [('conn-1', entities.Approval, {})]
+    assert seen == [('conn-1', entities.Approval, {'not': 'state'})]
     assert db.log == ['enter:conn-1', 'exit:conn-1', 'write']
     assert len(db.writer.calls) == 1
 
@@ -407,3 +413,22 @@ def test_actor_and_clock_are_keyword_only():
         Expiry(db, 'system', lambda: '2000-01-01T00:00:00.000Z')   # clock too
     ex = Expiry(db, actor='system', clock=lambda: '2000-01-01T00:00:00.000Z')
     assert (ex.db, ex.actor, ex.on_wake) == (db, 'system', None)
+
+
+def test_pass_decodes_only_the_candidate_approvals(rig, monkeypatch):
+    """worker.py:26-30 — `_due` reads only the rows a sweep could end (PENDING, and
+    action APPROVED), never every approval the table holds. Two due rows among 200
+    expired ones: the decoded-row count must stay near the candidates, not the table."""
+    for _ in range(200):
+        rig.approval(state='EXPIRED', kind='action')
+    due = rig.approval(state='PENDING', kind='action')
+    decoded = []
+    real = rows.decode
+
+    def spy(cls, record):
+        if cls is entities.Approval:
+            decoded.append(record['id'])
+        return real(cls, record)
+    monkeypatch.setattr(rows, 'decode', spy)
+    assert rig.expiry().pending() == 1
+    assert decoded == [due.id]

@@ -1130,7 +1130,8 @@ class _Server(ThreadingHTTPServer):
         # The two background loops outlive the server otherwise: closing the
         # socket says nothing to a thread parked in a sleep.
         try:
-            from .gui_api import stop_auto_memory_scheduler
+            from .gui_api import cancel_running_jobs, stop_auto_memory_scheduler
+            cancel_running_jobs()
             stop_auto_memory_scheduler()
             from .usage import stop_background
             stop_background()
