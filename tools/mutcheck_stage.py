@@ -1,6 +1,7 @@
 """Mutation-verify the Phase 4 stage gates. Each mutation must turn the named
 test red; a gate that survives its own mutation is testing the bug."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,7 @@ MUTS = [
 
 
 TIMEOUT_S = 900
+NOT_RUN = -1
 
 
 def run(test):
@@ -44,7 +46,9 @@ def run(test):
                            errors='replace', timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return None
-    return r.returncode
+    if r.returncode == 1 and re.search(r'\d+ failed', r.stdout):
+        return 1
+    return 0 if r.returncode == 0 else NOT_RUN
 
 
 def _dirty(path):
@@ -64,6 +68,11 @@ def main():
         print('%s has uncommitted changes (%s); restore it from git, then run again'
               % (SRC, dirty))
         return 1
+    for test in dict.fromkeys(t for _old, _new, t in MUTS):
+        if run(test) != 0:
+            print(f'RED OR NOT RUN baseline  {test}: the unmutated source must pass first; '
+                  f'nothing was mutated')
+            return 1
     shutil.copy2(SRC, BAK)
     bad = []
     try:

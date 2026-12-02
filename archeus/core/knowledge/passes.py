@@ -197,6 +197,16 @@ def _facts(i, repo, homes):
             'Package dependencies: %s' % (', '.join(deps) or 'none')]
 
 
+def _facts_or_hold(i, repo, homes):
+    try:                 # read before anything is recorded: a Hold must not repeat writes
+        return _facts(i, repo, homes)
+    except FileNotFoundError as err:
+        # a missing payload blob: the event comes round again (as decisions() does)
+        log.warning('inspection %s payload blob missing, holding (%s)',
+                    i.id, type(err).__name__)
+        raise consumers.Hold from err
+
+
 def _context_lines(pkg, homes):
     lines = ['Context selected for this call (context package %s):' % pkg['id']]
     for i in pkg['items'][:PROMPT_MODULES]:
@@ -260,12 +270,8 @@ class Passes:
         repo = self._read(lambda c: rows.get(c, entities.Repository, i.repository_id)).entity
         project = self._read(lambda c: rows.get(c, entities.Project, repo.project_id)).entity
         homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
-        try:                 # read before anything is recorded: a Hold must not repeat writes
-            facts = _facts(i, repo, homes)
-        except OSError:
-            # a missing payload blob: the event comes round again (as decisions() does)
-            raise consumers.Hold from None
-        pkg = self._do(commands.record_context_package, subject_kind='project',
+        facts = _facts_or_hold(i, repo, homes)
+        pkg =self._do(commands.record_context_package, subject_kind='project',
                        subject_id=project.id, query='architecture modules components')
         known = [it['ref']['id'] for it in pkg['items'] if it['ref']['kind'] == 'knowledge_item']
         shown = self._read(lambda c: _known_lines(c, known, homes))
@@ -381,7 +387,8 @@ class Passes:
         p, items, seen, homes = self._read(gather)
         if not items:
             return 'nothing to consolidate'
-        sources = {iid: '\n'.join(_facts(i, repo, homes)) for iid, (i, repo) in seen.items()}
+        sources = {iid: '\n'.join(_facts_or_hold(i, repo, homes))
+                   for iid, (i, repo) in seen.items()}
         lines = []
         for iid, text in sources.items():
             lines += ['Facts from inspection %s:' % iid, text, 'Items read from it:']
