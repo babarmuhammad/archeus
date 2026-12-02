@@ -301,8 +301,10 @@ class Passes:
         m = self._read(lambda c: rows.get(c, entities.Meeting, meeting_id)).entity
         try:                 # read before anything is recorded: a Hold must not repeat writes
             notes = read_notes_strict(m.notes_artifact_id)
-        except OSError:
+        except OSError as err:
             # a missing blob: the event comes round again (owner Q128)
+            log.warning('meeting %s notes blob %s missing, event held for redelivery: %s',
+                        m.id, m.notes_artifact_id, err)
             raise consumers.Hold from None
         except ValueError as err:
             # a corrupt blob never reads back: name only, and the event is done (owner 399)
