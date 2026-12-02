@@ -32,8 +32,10 @@ you open one.
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import config as _c
+from . import proc
 from . import store
 from .repos import _git      # module-level name so tests can still monkeypatch it
 from .repos import _gitdir
@@ -43,6 +45,8 @@ LIVE_WINDOW = 600
 
 #: git state for many repos at once — the wall clock is one repo, not their sum
 BOARD_WORKERS = 8
+#: the whole board waits this long for its repos; a repo still running after it is left out, flagged partial
+BOARD_DEADLINE_S = 20
 
 #: above this many worktrees in one repo the overlap check is skipped: it costs
 #: two git calls per worktree and the board is meant to open in one click
@@ -242,7 +246,8 @@ def board(project_path, proj_folder=None, by_cwd=None):
     """
     trees = list_worktrees(project_path)
     if not trees:
-        return {'worktrees': [], 'repo': False}
+        # git could not list this repo: a separate state from "not a repo", so the board can show it
+        return {'worktrees': [], 'repo': 'unavailable'}
     if by_cwd is None:
         by_cwd = _sessions_by_cwd(project_path, proj_folder)
     now = time.time()
@@ -305,7 +310,6 @@ def project_board(root, proj_folder=None):
     GITDIR (`…/.git/modules/<name>`) rather than the working directory, which
     would silently break the session-to-path join.
     """
-    from concurrent.futures import ThreadPoolExecutor
     from . import repos as _repos
     try:
         from .connections import _discover_repos
@@ -330,24 +334,31 @@ def project_board(root, proj_folder=None):
             }], 'repo': True}
         return board(path, proj_folder, by_cwd=shared)
 
-    with ThreadPoolExecutor(max_workers=BOARD_WORKERS) as pool:
-        boards = list(pool.map(one, found))
+    pool = ThreadPoolExecutor(max_workers=BOARD_WORKERS)
+    futures = [pool.submit(one, path) for path in found]
+    done, _ = wait(futures, timeout=BOARD_DEADLINE_S)
+    pool.shutdown(wait=False, cancel_futures=True)
+    boards = [f.result() if f in done else None for f in futures]
 
     by_path = {}
     for path, b in zip(found, boards):
-        trees = b.get('worktrees') or []
-        if not trees:
+        if b is None:
             continue
-        main = next((t for t in trees if t.get('main')), trees[0])
+        trees = b.get('worktrees') or []
+        unavailable = b.get('repo') == 'unavailable'
+        if not trees and not unavailable:
+            continue
+        main = next((t for t in trees if t.get('main')), trees[0] if trees else {})
         by_path[path] = {
             'path': path, 'name': os.path.basename(path) or path,
             'kind': kinds.get(path) or 'repo',
-            'branch': main['branch'], 'head': main['head'],
-            'dirty': main['dirty'],
-            'ahead': main['ahead'], 'behind': main['behind'],
+            'branch': main.get('branch', ''), 'head': main.get('head', ''),
+            'dirty': main.get('dirty', 0),
+            'ahead': main.get('ahead', 0), 'behind': main.get('behind', 0),
             'worktrees': trees, 'children': [],
             'overlaps': b.get('overlaps', []),
             'overlaps_skipped': b.get('overlaps_skipped', False),
+            'unavailable': unavailable,
         }
 
     # nest by longest path prefix — the same shape connections._cluster_of uses
@@ -368,7 +379,7 @@ def project_board(root, proj_folder=None):
     tops.sort(key=lambda e: (not live(e), -e['dirty'], e['name'].lower()))
     _repos.remember({e['path']: e for e in by_path.values()})
     return {'repo': True, 'root': root, 'repos': tops,
-            'multi': len(by_path) > 1}
+            'multi': len(by_path) > 1, 'partial': len(done) < len(futures)}
 
 
 def diff(path, staged=False):
@@ -424,12 +435,16 @@ def merge_into_main(project_path, branch):
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],
                project_path, timeout=60)
     if out is None:
+        timed_out = proc.timed_out()
         if merge_head and not was_merging and _merge_head_is_ours(merge_head, project_path, branch):
             if _git(['merge', '--abort'], project_path, timeout=30) is None:
                 return False, (f'merge of {branch} failed and the rollback failed too: the '
                                f'tree may still be mid-merge — run git merge --abort in '
                                f'{project_path}')
-            return False, f'merge of {branch} failed (conflicts) — rolled back'
+            return False, (f'merge of {branch} timed out — rolled back' if timed_out
+                           else f'merge of {branch} failed (conflicts) — rolled back')
+        if timed_out:
+            return False, f'merge of {branch} timed out — nothing was merged'
         return False, f'merge of {branch} failed (conflicts, or not a repo)'
     return True, out.strip()[:400] or f'Merged {branch}'
 
@@ -446,13 +461,18 @@ def remove(path, force=False):
         return False, 'could not read the worktree state — nothing removed'
     if n_dirty and not force:
         return False, f'{n_dirty} uncommitted change(s) — nothing removed'
-    linked = [t['path'] for t in list_worktrees(path) if not t['main']]
+    trees = list_worktrees(path)
+    linked = [t['path'] for t in trees if not t['main']]
     if os.path.normcase(path) not in {os.path.normcase(p) for p in linked}:
         return False, 'not a linked worktree git lists — nothing removed'
+    main = next((t['path'] for t in trees if t['main']), None)
+    if main is None:
+        return False, 'git does not name the main worktree — nothing removed'
     args = ['worktree', 'remove']
     if force:
         args.append('--force')
-    out = _git(args + [path], os.path.dirname(path) or path, timeout=30)
+    # git refuses to remove a worktree from a folder beside its repo, so it runs in the main tree
+    out = _git(args + [path], main, timeout=30)
     if out is None:
         return False, 'git refused to remove that worktree'
     return True, f'Removed {os.path.basename(path)}'

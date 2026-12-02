@@ -47,6 +47,15 @@ detached_flags = getattr(subprocess, 'DETACHED_PROCESS', 0) or no_window_flags
 hidden_console_flags = no_window_flags | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
 
 
+#: per thread: whether the last run() on it was cut by its timeout
+_runs = threading.local()
+
+
+def timed_out():
+    """True when the last run() on this thread was killed at its timeout."""
+    return bool(getattr(_runs, 'timed_out', False))
+
+
 def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
     """`subprocess.run` with the decoding pinned and the console suppressed.
     Returns the CompletedProcess, or None if it could not be run at all, which
@@ -64,6 +73,7 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
     that decides to ask a question would otherwise block forever on a terminal
     nobody is watching — and inside a captured run there is no prompt to see.
     """
+    _runs.timed_out = False
     args = _resolve_program(args, cwd)
     if args is None:
         return None
@@ -104,6 +114,7 @@ def run(args, *, cwd=None, env=None, timeout=30, stdin=None, check=False):
             p.wait(1)
         except subprocess.TimeoutExpired:
             pass
+        _runs.timed_out = True
         return None
     _close_pipes(p)
     if not box or (check and p.returncode):

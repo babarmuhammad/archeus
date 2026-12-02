@@ -168,7 +168,8 @@ def test_dot_dot_segments_are_normalised_before_status_and_argv(monkeypatch, tmp
     seen, calls = [], []
     monkeypatch.setattr(w, 'dirty', lambda p: seen.append(p) or (0, 0))
     monkeypatch.setattr(w, '_git', lambda args, cwd, **kw: calls.append((args, cwd)) or '')
-    monkeypatch.setattr(w, 'list_worktrees', lambda p: [{'path': target, 'main': False}])
+    monkeypatch.setattr(w, 'list_worktrees', lambda p: [{'path': base, 'main': True},
+                                                        {'path': target, 'main': False}])
     assert w.remove(os.path.join(str(tmp_path), 'a', '..', 'wt')) == (True, 'Removed wt')
     assert seen == [target]
     assert calls == [(['worktree', 'remove', target], base)]

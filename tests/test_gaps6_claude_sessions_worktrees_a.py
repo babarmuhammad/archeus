@@ -34,7 +34,8 @@ def git(monkeypatch):
 
 
 def _listed(path):
-    return lambda p: [{'path': path, 'main': False}]
+    main = os.path.join(os.path.dirname(path), 'repo')
+    return lambda p: [{'path': main, 'main': True}, {'path': path, 'main': False}]
 
 
 @pytest.mark.parametrize('branch', ['', '-branch', '--help'])
@@ -103,7 +104,7 @@ def test_remove_force_flag_exactly_matches_explicit_choice(git, monkeypatch, tmp
     monkeypatch.setattr(w, 'list_worktrees', _listed(path))
     assert w.remove(path, force=force)[0] is True
     expected = ['worktree', 'remove'] + (['--force'] if force else []) + [path]
-    assert calls == [(expected, str(tmp_path), {'timeout': 30})]
+    assert calls == [(expected, str(tmp_path / 'repo'), {'timeout': 30})]
 
 
 def test_remove_none_reports_failure_empty_stdout_success(git, monkeypatch, tmp_path):

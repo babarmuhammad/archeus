@@ -19,6 +19,7 @@ import math
 import re
 import time
 import hashlib
+import shutil
 import subprocess
 from datetime import datetime, timezone
 
@@ -105,8 +106,15 @@ def _git_head(path):
     return (sha, sha[:7], br)
 
 
+#: a file above this is not read in full; its change token is size and mtime instead
+_HASH_CAP_BYTES = 64 * 1024 * 1024
+
+
 def _sha256_file(path):
     try:
+        st = os.stat(path)
+        if st.st_size > _HASH_CAP_BYTES:
+            return f'size-mtime:{st.st_size}:{st.st_mtime_ns}'
         h = hashlib.sha256()
         with open(path, 'rb') as f:
             for chunk in iter(lambda: f.read(65536), b''):
@@ -485,7 +493,11 @@ def update_manifest(project_path, proj_folder, op, **data):
         # rewriting a file a newer archeus wrote, or one we could not read, would destroy it
         if m.get('_newer') or m.get('_unreadable'):
             return None
-        m.pop('_corrupt', None)
+        if m.pop('_corrupt', None):
+            # the rewrite heals the file, so the unreadable bytes are kept first; a failed copy refuses the rewrite
+            src = next((p for p in _candidate_paths(project_path, proj_folder) if os.path.isfile(p)), None)
+            if src:
+                shutil.copyfile(src, f'{src}.corrupt-{time.time_ns()}')
         m['project_path'] = project_path or m.get('project_path', '')
         live = _gather_live(project_path, proj_folder)
         m['repo'] = live['repo']

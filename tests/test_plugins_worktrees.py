@@ -236,10 +236,10 @@ def test_a_slash_branch_in_a_real_worktree_merges_by_its_whole_name(tmp_path):
     assert (repo / 'f.txt').exists()
 
 
-def test_not_a_repo_is_an_empty_board_not_an_error(monkeypatch):
+def test_unlistable_repo_is_an_unavailable_board_not_an_error(monkeypatch):
     monkeypatch.setattr(worktrees, '_git', lambda *a, **k: None)
     b = worktrees.board('/nope')
-    assert b == {'worktrees': [], 'repo': False}
+    assert b == {'worktrees': [], 'repo': 'unavailable'}
 
 
 def test_the_board_joins_sessions_to_the_worktrees_they_run_in(monkeypatch):

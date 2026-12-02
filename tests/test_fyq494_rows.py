@@ -74,9 +74,6 @@ def test_board_names_worktrees_whose_overlap_is_unknown(isolated_home, monkeypat
                                          for p in out.get('overlaps_unknown', [])}
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: worktree remove runs git from the parent '
-                   'folder, pinned by test_gaps26/test_gaps6/test_gaps27 (exact cwd and argv); '
-                   'a worktree beside its repo cannot be removed until the owner picks the cwd')
 def test_remove_worktree_whose_parent_is_not_a_repo(isolated_home):
     from claude_sessions import worktrees
     _repo, wt = _repo_with_worktree(isolated_home, 'wt-outside')
