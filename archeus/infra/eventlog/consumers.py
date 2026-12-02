@@ -9,16 +9,22 @@ cursor. So a crash:
 - after the effect is recorded but before the cursor moved re-delivers the
   event and the handler is NOT run again: the effects table answers for it.
 
-Delivery is at-least-once to the handler and never skips an event. Cursors only
-move forward (`MAX`), so an out-of-date advance cannot rewind one.
+Delivery is at-least-once to the handler and never skips an event it still holds.
+Cursors only move forward (`MAX`), so an out-of-date advance cannot rewind one. A
+cursor that retention has passed (a consumer retired for RETIRED_DAYS) resumes at
+the floor.
 
 A handler that cannot handle an event yet raises `Hold` (P14, p14-design-gate
 §11): the batch stops there, nothing is recorded and the cursor stays, so the
 event is delivered again on a later pass and nothing after it overtakes it.
 """
 
+import logging
+
 from ...core.domain import events as ev
 from . import outbox
+
+log = logging.getLogger(__name__)
 
 
 class Hold(Exception):
@@ -46,11 +52,17 @@ def deliver(db, name, handler, *, limit=100):
     """Deliver the next batch to *handler(event) -> str*; returns how many
     events the cursor moved past."""
     with db.read() as conn:
-        start = cursor(conn, name)
+        held = cursor(conn, name)
+        low = outbox.floor(conn)
+        start = max(held, low)
         rows = outbox.rows_after(conn, start, limit=limit)
         done = {r[0] for r in conn.execute(
             'SELECT event_seq FROM consumer_effects WHERE consumer = ? AND event_seq > ?',
             (name, start))}
+    if held < low:
+        log.warning('consumer %s: retention pruned past its cursor %d, resuming at %d',
+                    name, held, low)
+        db.writer.execute(_advance, {'name': name, 'seq': low})
     # the readable rows before one this reader cannot decode are delivered first; that
     # row then raises, and the cursor stays in front of it
     batch, poison = [], None
