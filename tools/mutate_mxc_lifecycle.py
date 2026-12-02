@@ -107,7 +107,7 @@ MUTATIONS = [
      '.items() if name not in skip}', '.items() if True}')],
      [L + 'test_the_ledger_reads_every_journal_but_the_ones_it_is_told_to_skip']),
     ('ML24', 'the boundary is not the one that names the launch context', [(BOUNDARY,
-     '    context = MxcIsolationContext', '    context = None')], [PUMP]),
+     '    context = MxcIsolationContext', '    MxcIsolationContext')], [PUMP]),
     ('ML25', 'a boundary with no process reader is available', [(BOUNDARY,
      '                                                 self.pins, self.process_reader))):',
      '                                                 self.pins))):')],
