@@ -159,6 +159,8 @@ _CARRIERS = {**dict.fromkeys(_TARS, _TAR), 'rsync': ('e', ('rsh',)), 'scp': ('S'
              'sftp': ('DS', ()), 'wget': ('', ('execute', 'use-askpass'))}
 #: find's options that run the program after them
 _FIND_RUN = ('-exec', '-execdir', '-ok', '-okdir')
+#: find's options that remove or write a file
+_FIND_WRITE = ('-delete', '-fls', '-fprint', '-fprint0', '-fprintf')
 #: sed runs code with its `e` command (`1e rm`) or with an `s///e` flag
 _SED_CODE = re.compile(r'(^|[\d$;{}\s!/])e(\s|;|}|$)|s(.)(?:\\.|(?!\3).)*\3(?:\\.|(?!\3).)*\3[0-9a-zA-Z]*e')
 #: a sed script given with its option, glued (`-e'e x'`, `-ne'e x'`, `--expression='e x'`)
@@ -633,8 +635,8 @@ PWSH_NOT_CODE = ('executionpolicy', 'configurationname')
 def classifier_rules():
     """The payload and send rules as the gate's §12 block states them (one line each)."""
     lines = ['unclassified: a first word with = (NAME=value); the programs ' + ', '.join(sorted(_NEVER))]
-    lines.append('find: -delete is destructive; -exec, -execdir, -ok or -okdir running rm is destructive; '
-                 'any other program after one of them is unclassified')
+    lines.append('find: -delete, -fls, -fprint, -fprint0 and -fprintf are destructive; -exec, -execdir, -ok or '
+                 '-okdir running rm is destructive; any other program after one of them is unclassified')
     lines.append('a first word, or a shell or interpreter argument, with an unquoted {, }, *, ? or [')
     lines.append('any program: an unquoted brace word with something inside ({a,b}, {1..3}, {x}) anywhere in '
                  'the command; {} alone is not one')
@@ -1162,7 +1164,7 @@ def _find(args, tv, ctx):
     runs = [args[i + 1] if i + 1 < len(args) else '' for i, a in enumerate(args) if a in _FIND_RUN]
     if any(_norm(p) != 'rm' for p in runs):
         return [_unclassified('find', tv)], True
-    if runs or '-delete' in args:
+    if runs or any(a in _FIND_WRITE for a in args):
         return [Action(action_class='destructive', target='find', argv=tv,
                        paths=_paths(args, ctx))], False
     return [Action(action_class='read', target='find', argv=tv, paths=_paths(args, ctx))], False

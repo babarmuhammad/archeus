@@ -303,7 +303,8 @@ class Device(Entity):
     _ID = 'device'
     _STATE = ('state', 'device')
     _TEXT = ('name', 'host_label')
-    _MAX_LEN = {'name': 200}
+    _MAX_LEN = {'name': 200, 'host_label': 200}
+    _WRITE_CAP = ('host_label',)
     _CHOICES = {'platform': ('desktop', 'web', 'ios', 'android', 'tui'),
                 'origin': ('local', 'paired'), 'client_type': ('cli', 'spa'),
                 'supersede': SUPERSEDE_SLOTS}

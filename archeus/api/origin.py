@@ -23,11 +23,18 @@ MAX_HUNG_CALLS = 16
 _slots = threading.BoundedSemaphore(MAX_HUNG_CALLS)
 
 
+_saturation_logged = False
+
+
 def bounded(call, *args):
     """call(*args) in a daemon thread, or TimeoutError once the deadline passes."""
+    global _saturation_logged
     if not _slots.acquire(blocking=False):
-        log.warning('origin backend saturated: %d calls still hung', MAX_HUNG_CALLS)
+        if not _saturation_logged:
+            _saturation_logged = True
+            log.warning('origin backend saturated: %d calls still hung', MAX_HUNG_CALLS)
         raise TimeoutError('origin backend saturated')
+    _saturation_logged = False
     done, box = threading.Event(), []
 
     def run():

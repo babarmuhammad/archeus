@@ -119,6 +119,15 @@ test('an event already presented never pulses again: the same seq, an older one,
   assert.equal(r.heard(), 1);
 });
 
+test('a frame for an execution whose row is inside its interval is not read from Core again', async () => {
+  const r = rig();
+  r.p.show('mi_a');
+  await r.p.frame(frame(10, 'ex_a'));
+  await r.p.frame(frame(11, 'ex_a'));
+  assert.equal(r.p.seq('mi_a'), 10, 'inside the interval');
+  assert.deepEqual(r.reads, ['ex_a'], 'the execution\'s mission is known: no second read');
+});
+
 test('under reduced motion no pulse starts, and the event still counts as presented', async () => {
   const r = rig({ reduced: true });
   r.p.show('mi_a');

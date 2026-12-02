@@ -16,6 +16,7 @@ Standard library only at import: a deferred verb must cost nothing.
 import calendar
 import json
 import math
+import os
 import sys
 import time
 
@@ -165,6 +166,11 @@ def main(argv):
 
 
 def _main(argv):
+    try:
+        # probed before the utf-8 reconfigure below, which would make every stream look encodable
+        '─│→'.encode(getattr(sys.stdout, 'encoding', None) or 'ascii')
+    except (UnicodeEncodeError, LookupError):
+        os.environ['ARCHEUS_TUI_ASCII'] = '1'
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, 'reconfigure'):
             s.reconfigure(encoding='utf-8', errors='replace')

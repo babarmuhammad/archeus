@@ -37,13 +37,11 @@ MUTANTS = [
      "            if real and os.path.isdir(real):",
      "            if False:"),
     ('an existing destination is overwritten',
-     "    if os.path.isdir(src) and os.path.isdir(dst):\n"
-     "        _merge(src, dst, moved, failed)",
-     "    os.replace(src, dst)"),
+     "            _merge(src, dst, moved, failed)",
+     "            os.replace(src, dst)"),
     ('a destination a hook already created is skipped instead of merged',
-     "    if os.path.isdir(src) and os.path.isdir(dst):\n"
-     "        _merge(src, dst, moved, failed)",
-     "    pass"),
+     "            _merge(src, dst, moved, failed)",
+     "            pass"),
     ('the merge does not recurse into subdirectories',
      "        _move(os.path.join(src, name), os.path.join(dst, name), moved, failed)",
      "        pass"),

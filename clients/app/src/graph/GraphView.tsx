@@ -314,9 +314,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
     };
     c.addEventListener('contextlost', lost);
     c.addEventListener('contextrestored', restored);
-    const ro = new ResizeObserver(([e]) => {
-      const w = Math.max(1, Math.round(e.contentRect.width));
-      const h = Math.max(1, Math.round(e.contentRect.height));
+    const resize = (w: number, h: number) => {
       const dpr = Math.min(2, devicePixelRatio || 1);
       const first = !sized.current;
       size.current = { w, h };
@@ -328,8 +326,20 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       layer.current!.sig = null;
       if (first) fitRef.current(false); // the first fit needs the real size
       loop!.request();
-    });
+    };
+    const ro = new ResizeObserver(([e]) => resize(Math.max(1, Math.round(e.contentRect.width)), Math.max(1, Math.round(e.contentRect.height))));
     ro.observe(c);
+    // a zoom or a move to another screen changes devicePixelRatio with no resize: size again, then watch the next change
+    let scale: MediaQueryList;
+    const onScale = () => {
+      if (sized.current) resize(size.current.w, size.current.h);
+      watchScale();
+    };
+    const watchScale = () => {
+      scale = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      scale.addEventListener('change', onScale, { once: true });
+    };
+    watchScale();
     const stopFrames = store.onFrame((f) => {
       const now = performance.now();
       // the travelling marker: the frame's execution to its task, along Core's
@@ -350,6 +360,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
     return () => {
       stopFrames();
       ro.disconnect();
+      scale.removeEventListener('change', onScale);
       c.removeEventListener('contextlost', lost);
       c.removeEventListener('contextrestored', restored);
       off();
@@ -418,6 +429,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   };
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // a browser chord (Ctrl+F, Cmd+F) is not the graph's
     if (e.key === 'f') {
       e.preventDefault();
       return drill(walk.at);

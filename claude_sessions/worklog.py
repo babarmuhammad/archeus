@@ -182,7 +182,7 @@ def summarize_transcript(transcript_path, root=''):
                     fp = inp.get('file_path') or inp.get('notebook_path')
                     if fp:
                         edits += 1
-                        files.add(clean(_rel(str(fp), root)))
+                        files.add(clean(_rel(str(fp), root))[:300])
                         if len(files) > 400:
                             # keep the 200 smallest: the 20 returned are the 20 smallest overall
                             files = set(sorted(files)[:200])

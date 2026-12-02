@@ -135,10 +135,8 @@ class Daemon:
     def write_lock(self, port):
         p = self.lock_path()
         try:
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, 'w', encoding='utf-8') as f:
-                json.dump({'pid': os.getpid(), 'port': int(port), 'started': time.time(),
-                           'ctime': _own_ctime()}, f)
+            _c.write_json_atomic(p, {'pid': os.getpid(), 'port': int(port),
+                                     'started': time.time(), 'ctime': _own_ctime()})
         except Exception:
             pass
 
@@ -188,7 +186,7 @@ class Daemon:
                         except OSError:
                             return True     # cannot remove it: spawn anyway, as before
                         continue
-                if self.read_lock() == data:     # a claim written since our read is not ours
+                if data is not None and self.read_lock() == data:     # a claim written since our read is not ours
                     self.clear_lock()            # stale claim from a dead run — retry once
                 continue
             except Exception:

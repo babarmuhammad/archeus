@@ -200,14 +200,9 @@ def test_a_stalled_body_is_closed_once_the_handler_timeout_passes(rig, monkeypat
     host = GOOD_HOST % port
     head = _req('POST /v1/messages HTTP/1.1', [host, AUTH, 'Content-Length: 100'])
     try:
-        s = socket.create_connection(('127.0.0.1', port), timeout=5)
-        try:
-            s.sendall(head + b'x' * 10)
-            reply = s.recv(4096)
-            closed = reply.startswith(b'HTTP/1.1 408') and s.recv(1) == b''
-        finally:
-            s.close()
+        reply, hung = _raw(port, head + b'x' * 10, timeout=5)
     finally:
         srv.shutdown()
         srv.server_close()
+    closed = not hung and reply.startswith(b'HTTP/1.1 408')
     assert closed, 'proxy kept a stalled request open past its handler timeout, or sent no 408'

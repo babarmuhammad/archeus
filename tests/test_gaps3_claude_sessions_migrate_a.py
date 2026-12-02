@@ -370,7 +370,7 @@ def test_a_quoted_dead_path_with_spaces_is_replaced_wholesale(pkg):
     sl = os.path.join(pkg, 'statusline_cli.py')
     dead_sl = os.path.abspath(os.path.join('gone', 'claude_sessions', 'statusline_cli.py'))
     assert migrate._repoint('py %s --flag' % dead_sl, pkg) == \
-        'py %s --flag' % sl, 'the bare (unquoted) alternative did not fire'
+        '"%s" %s --flag' % (sys.executable, sl), 'the bare (unquoted) alternative did not fire'
 
 
 # 9. no interpreter half -> the command keeps its shape (migrate.py:199-200)

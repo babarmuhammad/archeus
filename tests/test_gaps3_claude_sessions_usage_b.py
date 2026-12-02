@@ -149,11 +149,15 @@ def test_windows_snapshot_without_poll_never_starts_the_worker_thread(tmp_path, 
     u.windows_snapshot(d, poll=False)
     assert calls == [] and started == []
 
+    ran = []
+    monkeypatch.setattr(u, '_background', ran.append)
     u.windows_snapshot(d, poll=True)
     assert calls == [1]
-    assert started == [u._background]           # exactly one worker, the loop itself
+    assert len(started) == 1                    # exactly one worker, the loop itself
     assert u.windows_snapshot(d, poll=True)     # started now; no second thread
     assert len(started) == 1
+    started[0]()
+    assert ran == [u._gen]                      # and that worker runs the loop for this generation
 
 
 # ── 2. denial: hostile payload shapes cannot crash or inflate the banner ──────

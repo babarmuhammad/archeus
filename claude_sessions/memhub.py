@@ -12,7 +12,7 @@ import os
 from archeus.core.domain.values import finite_number
 from . import memory
 from . import render
-from .config import C_DIM, C_RESET, C_OK, C_WARN
+from .config import C_DIM, C_RESET, C_OK, C_WARN, edits_settings
 
 
 def _newest(paths):
@@ -250,6 +250,7 @@ def _project_entry(s, enc):
     return entry
 
 
+@edits_settings
 def set_prompt_hook(enc, on):
     """Per-project recall hook flag. Returns the resulting state."""
     from .config import load_settings, save_settings
@@ -265,6 +266,7 @@ def set_prompt_hook(enc, on):
     return on
 
 
+@edits_settings
 def set_worklog(enc, on):
     """Per-project recent-work (claude-mem style) flag. Returns the state."""
     from .config import load_settings, save_settings
@@ -280,6 +282,7 @@ def set_worklog(enc, on):
     return on
 
 
+@edits_settings
 def set_memory_rules(on, project_path=None, proj_folder=None, mem=None):
     """Global path-scoped-rules flag. Turning it on also syncs the rules, which
     is what makes the setting visible in the very next session."""
@@ -303,6 +306,7 @@ def _toggle_hook(project_path, st, flash):
           ok=new_state, secs=1.6)
 
 
+@edits_settings
 def set_auto_memory(enc, on):
     """Per-project background auto-memory. The SAME flag the GUI checkbox
     writes and the GUI/TUI schedulers and the detached worker all read."""

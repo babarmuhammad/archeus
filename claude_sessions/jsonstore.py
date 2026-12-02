@@ -80,6 +80,7 @@ def _quarantine(path):
         os.replace(path, dest)
     except (OSError, ValueError):
         dest = ''
+        unreadable.add(os.path.abspath(path))
     last_corruption[os.path.abspath(path)] = dest
     # `last_corruption` is in-memory, so the one thing a user needs to know
     # about — a state file moved aside — used to die with the process.

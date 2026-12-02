@@ -491,6 +491,7 @@ def test_cancel_stops_job(monkeypatch, tmp_path):
 
     exited = threading.Event()
     loop_results = []
+    monkeypatch.setattr('claude_sessions.proc.terminate_tree', lambda p, group=None: p.kill())
 
     def _looping_fn():
         import os

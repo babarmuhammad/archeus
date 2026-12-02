@@ -909,6 +909,16 @@ def automations(app, doc):
                     target=open_('automation_run', r['id']))
 
 
+ACCOUNT_KEYS = ('id', 'harness_id', 'label', 'auth_kind', 'health', 'resource_policy', 'usage',
+                'consumers', 'ledger')
+POLICY_KEYS = ('priority', 'allocation_pct', 'reserve_pct', 'brain_reserve_pct', 'fallback')
+
+
+def _account_shaped(x):
+    rp = x.get('resource_policy')
+    return all(k in x for k in ACCOUNT_KEYS) and (rp is None or all(k in rp for k in POLICY_KEYS))
+
+
 def resources_section(app, doc):
     doc.h('Harnesses' + fresh(app, endpoints.list_harnesses()))
     hl = doc.load(endpoints.list_harnesses(), 'the harnesses')
@@ -932,7 +942,13 @@ def resources_section(app, doc):
     if al is not None:
         if not al['accounts']:
             doc.empty('No account registered.')
-        for x in al['accounts']:
+        # a row Core's schema marks required, missing, is skipped and counted, not drawn
+        shown = [x for x in al['accounts'] if _account_shaped(x)]
+        if len(shown) < len(al['accounts']):
+            logging.getLogger(__name__).warning(
+                'account rows skipped: %s', [x.get('id') for x in al['accounts'] if x not in shown])
+            doc.hint('%d rows could not be shown' % (len(al['accounts']) - len(shown)))
+        for x in shown:
             rp = x['resource_policy']
             doc.add('  ' + app.st.badge('account_health', x['health']) + '  '
                     + T(app, x['label'], bold=True) + app.st.paint(' · harness ')

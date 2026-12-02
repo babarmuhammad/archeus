@@ -394,7 +394,7 @@ def _run_view(row, homes):
 
 
 def quarantined(conn):
-    return [{'seq': r[0], 'error': r[1][len('quarantined: '):], 'at': r[2]}
+    return [{'seq': r[0], 'error': r[1][len('quarantined:'):].lstrip(), 'at': r[2]}
             for r in conn.execute("SELECT event_seq, result, at FROM consumer_effects WHERE "
                                   "consumer = 'automation' AND result LIKE 'quarantined:%' "
                                   "ORDER BY event_seq")]

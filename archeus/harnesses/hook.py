@@ -123,6 +123,8 @@ def _write_json(box, name, obj):
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(obj, f)
+            f.flush()
+            os.fsync(f.fileno())    # the bytes must reach the disk before the name does
         os.replace(tmp, os.path.join(box, name))
     except OSError:
         try:
@@ -199,6 +201,8 @@ def _reserve(box, body):
         try:
             with open(part, 'w', encoding='utf-8') as f:
                 json.dump(dict(body, seq=seq), f)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(part, os.path.join(box, '%d.req.json' % seq))
         except BaseException:           # a signal's SystemExit too: no part is left behind
             try:
@@ -320,10 +324,10 @@ def _signalled(signum, frame):
 def guarded(fn=main):
     """*fn*'s exit code, or the deny's when anything at all escapes it (even the
     write of a halt): never a code Claude Code would let the call through on."""
-    for name in ('SIGTERM', 'SIGHUP', 'SIGINT'):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), _signalled)
     try:
+        for name in ('SIGTERM', 'SIGHUP', 'SIGINT'):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), _signalled)
         code = fn()
     except BaseException:               # noqa: B036 — nothing may leave but an answer
         code = None

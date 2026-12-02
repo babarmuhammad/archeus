@@ -13,6 +13,7 @@ from claude_sessions import worktrees as w
 BRANCH = 'feature/x'
 MERGE = ['merge', '--no-ff', '--no-edit', '--', BRANCH]
 ABORT = ['merge', '--abort']
+REV = ['rev-parse', '--verify', '--quiet', BRANCH + '^{commit}']
 WEEK = 604800
 
 
@@ -45,10 +46,10 @@ def _git_table(monkeypatch, answers, on_merge=None):
 
 def test_failed_merge_that_started_a_merge_is_rolled_back(monkeypatch, tmp_path):
     cwd = _repo(tmp_path)
-    calls = _git_table(monkeypatch, [(MERGE, None), (ABORT, '')], on_merge=_conflict)
+    calls = _git_table(monkeypatch, [(MERGE, None), (REV, 'b' * 40), (ABORT, '')], on_merge=_conflict)
     ok, message = w.merge_into_main(cwd, BRANCH)
     assert ok is False
-    assert calls == [MERGE, ABORT]
+    assert calls == [MERGE, REV, ABORT]
     assert 'rolled back' in message
 
 
@@ -70,10 +71,10 @@ def test_failed_merge_without_a_git_dir_makes_no_abort_call(monkeypatch, tmp_pat
 
 def test_rollback_that_also_fails_reports_a_tree_still_mid_merge(monkeypatch, tmp_path):
     cwd = _repo(tmp_path)
-    calls = _git_table(monkeypatch, [(MERGE, None), (ABORT, None)], on_merge=_conflict)
+    calls = _git_table(monkeypatch, [(MERGE, None), (REV, 'b' * 40), (ABORT, None)], on_merge=_conflict)
     ok, message = w.merge_into_main(cwd, BRANCH)
     assert ok is False
-    assert calls == [MERGE, ABORT]
+    assert calls == [MERGE, REV, ABORT]
     assert 'mid-merge' in message and 'git merge --abort' in message
 
 

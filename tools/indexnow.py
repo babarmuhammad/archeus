@@ -48,12 +48,19 @@ def _get(url):
         return r.read().decode('utf-8', 'replace')
 
 
+def _https_on(url, host):
+    try:
+        p = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+    return p.scheme == 'https' and p.hostname == host
+
+
 def urls_for(host):
     """Every URL in that host's sitemap, in the order it lists them; a <loc> on
     another host is left out, so the key file never vouches for a foreign URL."""
     locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', _get('https://%s/sitemap.xml' % host))
-    kept = [u for u in locs if urllib.parse.urlparse(u).scheme == 'https'
-            and urllib.parse.urlparse(u).hostname == host]
+    kept = [u for u in locs if _https_on(u, host)]
     if len(kept) < len(locs):
         print('%s: %d <loc> left out (not an https URL on this host)' % (host, len(locs) - len(kept)),
               file=sys.stderr)

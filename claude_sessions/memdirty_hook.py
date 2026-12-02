@@ -99,7 +99,9 @@ def main():
     if not isinstance(ti, dict) or not isinstance(cwd, str):
         return 0
     # Edit/Write use `file_path`; NotebookEdit uses `notebook_path`
-    return record(cwd, ti.get('file_path') or ti.get('notebook_path') or '')
+    path = next((p for p in (ti.get('file_path'), ti.get('notebook_path'))
+                 if isinstance(p, str) and p), '')
+    return record(cwd, path)
 
 
 if __name__ == '__main__':

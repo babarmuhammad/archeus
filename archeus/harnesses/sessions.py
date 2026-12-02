@@ -232,7 +232,7 @@ class PiSessions:
             return None
         folder = self._folder(home, cwd)
         p = pi.transcript_path(folder, ref)
-        if not p or not base._inside(p, [folder]):
+        if not p or not base._inside(p, [folder]) or not os.path.isfile(p):
             return None
         return Located(p)
 

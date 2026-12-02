@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 
 from . import config as _c
@@ -288,6 +289,16 @@ def job_cancel(jid):
     for p in procs:
         _proc.kill_tree(p)
     return True
+
+
+def cancel_running_jobs():
+    """Cancel every job still running or awaiting a decision, so closing the
+    server does not leave their subprocesses behind. Ids are read under the
+    registry lock and cancelled after it: job_cancel takes that lock itself."""
+    with _JOBS_LOCK:
+        ids = [j['id'] for j in _JOBS.values() if j['status'] in ('running', 'awaiting')]
+    for jid in ids:
+        job_cancel(jid)
 
 
 def _jsonable(v):
@@ -3553,7 +3564,7 @@ def api_inject_launch(q, body):
 
     # the label goes into the launched session's pointer text: no line breaks in it
     acct_label = body.get('account') or 'default'
-    if not isinstance(acct_label, str) or any(ord(c) < 32 for c in acct_label):
+    if not isinstance(acct_label, str) or any(unicodedata.category(c) in ('Cc', 'Zl', 'Zp') for c in acct_label):
         raise BadRequest('invalid account')
     path = _known_repo(body['path'])         # becomes a subprocess cwd below
     src_folder = _folder(body.get('cfgdir'), body['enc'])
@@ -3756,8 +3767,8 @@ def _job_daemon_profile(body):
     return prof
 
 
-def _whole_count(body, name, default):
-    """A non-negative whole number from a job body. An absent key keeps the
+def _whole_count(body, name, default, high):
+    """A whole number from a job body, from 0 to *high*. An absent key keeps the
     default; an explicit 0 stays 0 (`or default` would turn it into the default)."""
     v = body.get(name)
     if v in (None, ''):
@@ -3768,6 +3779,8 @@ def _whole_count(body, name, default):
         raise BadRequest('%s must be a whole number' % name)
     if n < 0:
         raise BadRequest('%s must not be negative' % name)
+    if n > high:
+        raise BadRequest('%s must be at most %d' % (name, high))
     return n
 
 
@@ -4212,8 +4225,9 @@ def api_job_start(q, body):
         jid = start_job('Starting OmniRoute', _ensure)
     elif kind == 'provider_probe':
         from . import omniroute
-        want = _whole_count(body, 'want', 3)
-        budget = _whole_count(body, 'budget', 45)
+        want = _whole_count(body, 'want', 3, 100)
+        budget = _whole_count(body, 'budget', 45, 3600)
+        timeout = _whole_count(body, 'timeout', 15, 600) or 15
 
         def _probe():
             prof = _job_profile(body) or {}
@@ -4234,7 +4248,7 @@ def api_job_start(q, body):
             full = bool(body.get('full'))
             res = omniroute.probe_models(
                 base, ids, key,
-                timeout=int(body.get('timeout') or 15),
+                timeout=timeout,
                 want=want,
                 budget=budget,
                 skip={} if full else None)

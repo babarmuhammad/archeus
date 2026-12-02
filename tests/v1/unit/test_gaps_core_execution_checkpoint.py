@@ -671,3 +671,18 @@ def test_no_checkpoint_row_means_no_rendering_and_no_invention(world):
     assert _cp(w) is not None
     with w[0].read() as r:
         assert checkpoint.of_execution(r, ids.new_id('execution')) is None
+
+
+def test_derive_twice_keeps_the_first_checkpoint_and_one_event(world):
+    """checkpoint.py:78-133 — a second derive for the same execution answers the
+    checkpoint already written: one row, one `checkpoint.created` event, and the
+    facts of the second call do not rewrite it."""
+    w = world()
+    _derive(w, facts={'decisions': ['DECISION: first']})
+    first = _cp(w).id
+    _derive(w, facts={'decisions': ['DECISION: second']})
+    assert _cp(w).id == first
+    with w[0].read() as r:
+        events = r.execute("SELECT COUNT(*) FROM events WHERE type = 'checkpoint.created'"
+                           ).fetchone()[0]
+    assert events == 1

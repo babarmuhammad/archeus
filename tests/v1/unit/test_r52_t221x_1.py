@@ -64,9 +64,6 @@ def test_a_non_numeric_usage_window_does_not_stop_the_ceiling_pass(monkeypatch):
     m._ceilings([SimpleNamespace(account_id='acc1', state='RUNNING')])
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError, reason='manager.py:926 (pol,) = rows.where(...) '
-                   'unpacks exactly one ResourcePolicy; an account with no policy row raises '
-                   'ValueError inside the tick (T-2210 F3)')
 def test_an_account_without_a_resource_policy_row_does_not_stop_the_ceiling_pass(monkeypatch):
     account = SimpleNamespace(id='acc1', harness_id='h', home_ref='r', allocation_pct=90)
 

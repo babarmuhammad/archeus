@@ -237,12 +237,16 @@ def save_manifest(project_path, m, proj_folder=None):
     if project_path and not os.path.isdir(project_path):
         project_path = None
     for p in _candidate_paths(project_path, proj_folder):
+        existed = os.path.isfile(p)
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             if _c.write_json_atomic(p, m):
                 return True
         except Exception:
-            continue
+            pass
+        # load reads the first existing candidate: a newer copy written to a later one would never be seen
+        if existed:
+            return False
     return False
 
 
@@ -382,7 +386,7 @@ def _gather_live(project_path, proj_folder):
             from . import memory
             mem = memory.load_memory(project_path, proj_folder)
             if mem.get('entities'):
-                with open(proj['path'], encoding='utf-8', errors='ignore') as f:
+                with open(proj['path'], encoding='utf-8') as f:
                     claim_conflicts = _claim_conflicts(f.read(), mem)
     except Exception:
         pass

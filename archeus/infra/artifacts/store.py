@@ -8,6 +8,7 @@ a blob (media type, producer, label) arrives with the first phase that records
 one, in the same command as the event that produced it.
 """
 
+import contextlib
 import hashlib
 import os
 import re
@@ -53,24 +54,28 @@ def put(data, home=None):
     if not _intact(dest, sha):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         tmp = '%s.%d.%d.tmp' % (dest, os.getpid(), threading.get_ident())
-        with open(tmp, 'wb') as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        for attempt in range(_REPLACE_TRIES):
-            try:
-                os.replace(tmp, dest)
-                break
-            except OSError:
-                # on Windows a rename onto dest fails while another writer or a
-                # reader holds it open; the same bytes are already published, so
-                # the put still succeeds. Otherwise retry for a moment.
-                if _intact(dest, sha):
-                    os.remove(tmp)
+        try:
+            with open(tmp, 'wb') as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            for attempt in range(_REPLACE_TRIES):
+                try:
+                    os.replace(tmp, dest)
                     break
-                if attempt == _REPLACE_TRIES - 1:
-                    raise
-                time.sleep(0.02 * (attempt + 1))
+                except OSError:
+                    # on Windows a rename onto dest fails while another writer or a
+                    # reader holds it open; the same bytes are already published, so
+                    # the put still succeeds. Otherwise retry for a moment.
+                    if _intact(dest, sha):
+                        os.remove(tmp)
+                        break
+                    if attempt == _REPLACE_TRIES - 1:
+                        raise
+                    time.sleep(0.02 * (attempt + 1))
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
     return sha
 
 

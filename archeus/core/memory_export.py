@@ -68,7 +68,7 @@ def _write(path, text):
         with open(tmp, 'x', encoding='utf-8', newline='\n') as f:
             f.write(text)
         os.replace(tmp, path)
-    except OSError:
+    except BaseException:
         with contextlib.suppress(OSError):
             os.remove(tmp)
         raise

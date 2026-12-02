@@ -41,6 +41,7 @@ export class RowPulses {
   private shown = new Map<string, number>(); // mission → rows of it on screen
   private last = new Map<string, number>(); // mission → presentation time of its last pulse
   private seqs = new Map<string, number>(); // mission → seq of its newest pulse
+  private mission = new Map<string, string>(); // execution → its mission, fixed for its life: learnt from a read
   private heard = -Infinity; // the newest execution frame seq handled: a repeat is not read again
   private listeners = new Set<() => void>();
   private queue: Promise<void> = Promise.resolve();
@@ -69,16 +70,26 @@ export class RowPulses {
       this.timeline.start('row-pulse', '', seq, this.host.now(), true);
       return;
     }
+    const known = this.mission.get(x);
+    if (known !== undefined && this.inInterval(known)) {
+      this.heard = seq;
+      return;
+    }
     const e = await this.read(x);
     if (!e) return; // not answered in time: not heard, so a repeat of this frame is read again
+    this.mission.set(x, e.mission_id);
     this.heard = seq;
     if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();
-    if (now - (this.last.get(e.mission_id) ?? -Infinity) < ROW_PULSE_EVERY_MS) return;
+    if (this.inInterval(e.mission_id)) return;
     if (!this.timeline.start('row-pulse', 'mission:' + e.mission_id, seq, now, this.quiet())) return;
     this.last.set(e.mission_id, now);
     this.seqs.set(e.mission_id, seq);
     this.listeners.forEach((l) => l());
+  }
+
+  private inInterval(mission: string) {
+    return this.host.now() - (this.last.get(mission) ?? -Infinity) < ROW_PULSE_EVERY_MS;
   }
 
   private quiet() {

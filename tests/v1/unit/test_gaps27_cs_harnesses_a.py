@@ -302,16 +302,19 @@ def test_login_argv_is_the_binary_then_the_harness_login_words(profile, settings
 
 def test_codex_launch_argv_keeps_spaced_and_option_shaped_values_in_their_own_slots(profile):
     """launch_argv (codex.py:310-358) appends each value as its own list element, so
-    a model or effort with a space and a sandbox that looks like a flag stay single
-    items next to their flag, and the result is still a list."""
+    a model or effort with a space and an add-dir that looks like a flag stay single
+    items next to their flag, and the result is still a list. A sandbox that starts
+    with '-' is refused before the argv is built (launch._value)."""
     argv = h.impl('launch_argv', 'codex')(
         'codex.exe', 'new',
-        {'model': 'gpt 5', 'effort': 'x y', 'sandbox': '--danger', 'add_dirs': ['-d e']},
+        {'model': 'gpt 5', 'effort': 'x y', 'sandbox': 'workspace-write', 'add_dirs': ['-d e']},
         'C:/work dir')
     assert isinstance(argv, list)
     assert argv[argv.index('-m') + 1] == 'gpt 5'
     assert argv[argv.index('-c') + 1] == 'model_reasoning_effort=x y'
-    assert argv[argv.index('-s') + 1] == '--danger'
+    assert argv[argv.index('-s') + 1] == 'workspace-write'
+    with pytest.raises(RuntimeError, match='starts with'):
+        h.impl('launch_argv', 'codex')('codex.exe', 'new', {'sandbox': '--danger'}, '')
     assert argv[argv.index('--add-dir') + 1] == '-d e'
     assert argv[argv.index('-C') + 1] == 'C:/work dir'
 

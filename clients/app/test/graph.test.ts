@@ -403,6 +403,23 @@ test('pin: "." toggles the focused node; the mirror says which are pinned; a pin
   assert.ok(!/localStorage|sessionStorage|indexedDB/.test(view));
 });
 
+// fyq448 (T-9290 s1): a Ctrl/Cmd/Alt chord belongs to the browser, so the graph's
+// own keys (f drills in) must not take it.
+test('the graph key handler leaves Ctrl, Cmd and Alt chords to the browser', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  const onKey = view.slice(view.indexOf('const onKey = '), view.indexOf('const { walk: w, command }'));
+  assert.match(onKey, /if \(e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey\) return;/);
+  assert.ok(onKey.indexOf('e.ctrlKey') < onKey.indexOf("e.key === 'f'"), 'the guard runs before the drill key');
+});
+
+// fyq448 (T-9290 s2): a zoom or a move to another screen changes devicePixelRatio
+// with no resize; the canvas must be sized again then (the DPR half needs a browser to run).
+test('the graph canvas is re-sized when devicePixelRatio changes', () => {
+  const view = readFileSync(new URL('../src/graph/GraphView.tsx', import.meta.url), 'utf8');
+  assert.match(view, /matchMedia\(`\(resolution: \$\{devicePixelRatio\}dppx\)`\)/);
+  assert.match(view, /addEventListener\('change', onScale/);
+});
+
 test('three slow frames during an animation degrade it until it ends; one frame then restores (F2, A10: M37, M46)', () => {
   const h = host();
   const seen: boolean[] = [];

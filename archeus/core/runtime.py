@@ -257,7 +257,7 @@ def _stamp(conn, mission_id):
 
 
 def paths_disarmed():
-    return os.path.lexists(paths.stop_sentinel())
+    return paths.sentinel_present(paths.stop_sentinel())
 
 
 def real_executors():
@@ -749,5 +749,8 @@ def run(*, port=DEFAULT_PORT, ports=None, open_browser=False, out=None, err=None
     except KeyboardInterrupt:
         pass
     finally:
-        core.stop()
+        try:
+            core.stop()
+        except Exception:       # a failed teardown must not replace the exit code
+            log.exception('Core teardown failed')
     return code

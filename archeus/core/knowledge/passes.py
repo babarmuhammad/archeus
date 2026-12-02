@@ -79,6 +79,8 @@ CONSOLIDATE_SCHEMA = {'type': 'object', 'properties': {
 
 #: How many module directories and context lines a prompt names.
 PROMPT_MODULES = 80
+#: The characters of each existing knowledge item's text a knowledge prompt shows.
+KNOWN_CHARS = 300
 #: Review findings a lessons prompt carries (T-1106), and the characters of each.
 FINDINGS_MAX, FINDING_CHARS = 20, 300
 #: The Review lists a lessons prompt reads: what was missing or went wrong.
@@ -203,6 +205,18 @@ def _context_lines(pkg, homes):
     return '\n'.join(lines)
 
 
+def _known_lines(conn, ids, homes):
+    """The title and a bounded text of each existing item the call is shown, so a
+    contradiction can be judged against what the item says."""
+    lines = []
+    for kid in ids[:PROMPT_MODULES]:
+        k = rows.get(conn, entities.KnowledgeItem, kid)
+        if k is not None:
+            lines.append('- %s: %s. %s' % (kid, _line(k.entity.title, homes),
+                                           _line(k.entity.text, homes)[:KNOWN_CHARS]))
+    return lines
+
+
 class Passes:
     """The three passes over one Core's database and `OwnCalls`."""
 
@@ -224,10 +238,14 @@ class Passes:
             self._do(command, **kw)
             return 'ok'
         except Exception as e:
-            self._do(C.end_call, route_decision_id=c.route_decision_id,
-                     outcome={'state': 'failed', 'reason': 'could not record the result: '
-                              '%s: %s' % (type(e).__name__, e), 'attempts': c.attempts,
-                              'account_ref': c.account_ref}, usage=c.usage or None)
+            log.exception('could not record a pass result: %s', e)
+            try:
+                self._do(C.end_call, route_decision_id=c.route_decision_id,
+                         outcome={'state': 'failed', 'reason': 'could not record the result: '
+                                  '%s: %s' % (type(e).__name__, e), 'attempts': c.attempts,
+                                  'account_ref': c.account_ref}, usage=c.usage or None)
+            except Exception:
+                log.exception('could not end the call of a result that was not recorded')
             return 'failed'
 
     def _called(self, c, package_id):
@@ -241,13 +259,18 @@ class Passes:
         i = self._read(lambda c: rows.get(c, entities.RepositoryInspection, inspection_id)).entity
         repo = self._read(lambda c: rows.get(c, entities.Repository, i.repository_id)).entity
         project = self._read(lambda c: rows.get(c, entities.Project, repo.project_id)).entity
+        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
+        try:                 # read before anything is recorded: a Hold must not repeat writes
+            facts = _facts(i, repo, homes)
+        except OSError:
+            # a missing payload blob: the event comes round again (as decisions() does)
+            raise consumers.Hold from None
         pkg = self._do(commands.record_context_package, subject_kind='project',
                        subject_id=project.id, query='architecture modules components')
-        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
-        facts = _facts(i, repo, homes)
         known = [it['ref']['id'] for it in pkg['items'] if it['ref']['kind'] == 'knowledge_item']
-        suffix = '\n'.join(facts + ['Existing knowledge: %s' % (', '.join(known) or 'none'),
-                                    _context_lines(pkg, homes)])
+        shown = self._read(lambda c: _known_lines(c, known, homes))
+        suffix = '\n'.join(facts + ['Existing knowledge: %s' % (', '.join(known) or 'none')]
+                           + shown + [_context_lines(pkg, homes)])
         # K-O2 (T-053 P6): never the user's repository. A call run there loads
         # whatever project settings and hooks an execution's merged work put in
         # it, as the user; the facts above are what the pass gets instead, in a

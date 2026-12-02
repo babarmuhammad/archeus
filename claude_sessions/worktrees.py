@@ -170,6 +170,22 @@ def ahead_behind(path, base='HEAD@{upstream}'):
         return 0, 0
 
 
+def _key(p):
+    """One path, one key, on both sides of the board join.
+
+    normcase+normpath alone missed every project reached through a symlink:
+    the transcript records the cwd the user opened, `git worktree list`
+    prints the path git resolved, and only realpath brings the two together.
+    A path that does not exist is keyed as spelled (nothing to resolve).
+    """
+    try:
+        if os.path.exists(p):
+            p = os.path.realpath(p)
+    except OSError:                      # a link loop must not lose the row
+        pass
+    return os.path.normcase(os.path.normpath(p))
+
+
 def _sessions_by_cwd(project_path, proj_folder):
     """{normalised cwd -> newest session touching it}.
 
@@ -199,7 +215,7 @@ def _sessions_by_cwd(project_path, proj_folder):
             cwd = (st.get('cwd') or '').strip()
             if not cwd:
                 continue
-            key = os.path.normcase(os.path.normpath(cwd))
+            key = _key(cwd)
             prev = out.get(key)
             if prev and prev['mtime'] >= mtime:
                 continue
@@ -238,7 +254,7 @@ def board(project_path, proj_folder=None, by_cwd=None):
     for t in trees:
         if t.get('bare'):
             continue
-        key = os.path.normcase(os.path.normpath(t['path']))
+        key = _key(t['path'])
         s = by_cwd.get(key)
         files = _dirty_files(t['path'])
         n_dirty = len(files or ())
@@ -308,7 +324,7 @@ def project_board(root, proj_folder=None):
                 'branch': st['branch'] or ('detached @ ' + st['head']),
                 'head': st['head'], 'main': True, 'dirty': st['dirty'],
                 'ahead': st['ahead'], 'behind': st['behind'],
-                'session': shared.get(os.path.normcase(os.path.normpath(path))),
+                'session': shared.get(_key(path)),
             }], 'repo': True}
         return board(path, proj_folder, by_cwd=shared)
 
@@ -373,6 +389,18 @@ def _enclosing_gitdir(path):
     return _gitdir(p)
 
 
+def _merge_head_is_ours(merge_head, project_path, branch):
+    """MERGE_HEAD names the commit of the branch this call tried to merge. A merge another
+    process started during ours points at its own commit, and is left alone."""
+    try:
+        with open(merge_head, encoding='utf-8', errors='replace') as f:
+            theirs = f.read().strip()
+    except OSError:
+        return False
+    ours = (_git(['rev-parse', '--verify', '--quiet', branch + '^{commit}'], project_path) or '').strip()
+    return bool(ours) and theirs == ours
+
+
 def merge_into_main(project_path, branch):
     """Merge a worktree's branch into the current branch of the main tree.
 
@@ -384,7 +412,7 @@ def merge_into_main(project_path, branch):
     """
     # a ref beginning `-` is an option, not a branch — and this one arrives from
     # a request body
-    if not isinstance(branch, str) or not branch or branch.startswith('-'):
+    if not isinstance(branch, str) or not branch or branch.startswith('-') or len(branch) > 200:
         return False, 'not a branch name'
     # sampled before the merge: a merge already in progress makes ours fail too, and
     # aborting that would throw away the user's own conflict resolution
@@ -394,7 +422,7 @@ def merge_into_main(project_path, branch):
     out = _git(['merge', '--no-ff', '--no-edit', '--', branch],
                project_path, timeout=60)
     if out is None:
-        if merge_head and not was_merging and os.path.exists(merge_head):
+        if merge_head and not was_merging and _merge_head_is_ours(merge_head, project_path, branch):
             if _git(['merge', '--abort'], project_path, timeout=30) is None:
                 return False, (f'merge of {branch} failed and the rollback failed too: the '
                                f'tree may still be mid-merge — run git merge --abort in '

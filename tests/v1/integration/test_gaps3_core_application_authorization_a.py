@@ -88,9 +88,7 @@ def os_and_ports(monkeypatch):
     writes or reads a sentinel file), the model port is refused, and the router
     stays the P1 stub. The database is the real one, under `ARCHEUS_HOME`."""
     s = Seams()
-    monkeypatch.setattr(authorization, 'os',
-                        SimpleNamespace(path=SimpleNamespace(exists=s.exists,
-                                                             lexists=s.exists)))
+    monkeypatch.setattr(authorization.paths, 'sentinel_present', s.exists)
     calls = []
     real = ports.FixedCandidateRouter.route
     monkeypatch.setattr(ports.FixedCandidateRouter, 'route',

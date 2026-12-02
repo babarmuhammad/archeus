@@ -743,6 +743,8 @@ def terminate_tree(proc, group=None):
             os.killpg(group, 0)
         except ProcessLookupError:
             return
+        except PermissionError:
+            break
         time.sleep(0.1)
     kill_group(proc, 9, group)
 

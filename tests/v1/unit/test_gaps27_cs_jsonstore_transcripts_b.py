@@ -108,7 +108,7 @@ def test_a_quarantined_read_is_a_mark_and_never_an_unreadable_path(tmp_path):
     assert _key(p) not in jsonstore.unreadable
 
 
-def test_a_refused_quarantine_is_recorded_empty_and_is_not_unreadable_either(tmp_path, monkeypatch):
+def test_a_refused_quarantine_is_recorded_empty_and_marked_unreadable(tmp_path, monkeypatch):
     p = tmp_path / 'state.json'
     p.write_text('{"half": ', encoding='utf-8')
 
@@ -118,7 +118,7 @@ def test_a_refused_quarantine_is_recorded_empty_and_is_not_unreadable_either(tmp
 
     assert jsonstore.load(str(p), expect=dict) == {}
     assert jsonstore.last_corruption[_key(p)] == ''
-    assert _key(p) not in jsonstore.unreadable
+    assert _key(p) in jsonstore.unreadable
     assert p.read_text(encoding='utf-8') == '{"half": '
 
 

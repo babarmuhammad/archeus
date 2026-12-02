@@ -83,12 +83,12 @@ def _iso(epoch):
     return at.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
-def _feed_time_ok(reading):
+def _feed_reading_ok(reading):
     try:
-        _iso(reading['observed_at'])
+        _iso(reading.get('observed_at'))
     except (TypeError, ValueError):
         return False
-    return True
+    return isinstance(reading.get('windows'), dict) and 'source' in reading
 
 
 # ── accounts and policies (resource-router §2) ─────────────────────────────
@@ -420,7 +420,7 @@ def _registered(conn, harness_ids, feed, now):
                         'policy': None, 'usage': None, 'ledger': None})
             continue
         fed = feed.read({'id': a.id, 'harness_id': a.harness_id, 'home_ref': a.home_ref})
-        if fed and not _feed_time_ok(fed):
+        if fed and not _feed_reading_ok(fed):
             fed = None
         if fed:
             readings[a.id] = fed

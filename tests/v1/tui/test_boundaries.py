@@ -20,9 +20,11 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..', '..')
 TUI = os.path.join(ROOT, 'archeus', 'cli', 'tui')
 TOKENS = os.path.join(ROOT, 'clients', 'app', 'tokens')
 #: what the TUI may import beyond the standard library and itself
-#: (`archeus.cli._api` since P19: the generated client, p19-design-gate B11)
+#: (`archeus.cli._api` since P19: the generated client, p19-design-gate B11;
+#: `archeus.core.domain.instants` since fyq375: the pure stdlib timestamp grammar the TUI
+#: shares with Core so both read a time the same way, owner answer 337)
 ALLOWED = {'archeus.infra.discovery', 'claude_sessions.render', 'claude_sessions.term',
-           'archeus.cli._api'}
+           'archeus.cli._api', 'archeus.core.domain.instants'}
 
 
 def _modules():

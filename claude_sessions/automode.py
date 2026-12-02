@@ -229,7 +229,8 @@ def record(project_path, tool, command, reason):
             _rotate(p)
         return True
     except Exception as e:
-        _c.log.warning('denial not recorded: %s', e)
+        from archeus.core.redact import redact
+        _c.log.warning('denial not recorded: %s', redact(str(e)))
         return False
 
 

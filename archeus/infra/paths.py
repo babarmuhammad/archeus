@@ -99,8 +99,9 @@ def archeus_home(environ=None, platform=None):
     if not path.startswith(('\\\\', '//')):
         try:
             spellings.append(os.path.realpath(path))
-        except OSError:
-            pass
+        except OSError as err:
+            raise ValueError('ARCHEUS_HOME cannot be resolved, so the legacy check cannot run: %s'
+                             % err) from err
     for spelling in spellings:
         parts = os.path.normcase(spelling).replace('\\', '/').split('/')
         if any(part.rstrip(strip) == LEGACY_DIRNAME for part in parts):
@@ -163,7 +164,8 @@ def _worktree(project_id, mission_id, leaf):
     except (FileNotFoundError, NotPlainDir):
         pass
     ulid = os.path.join(root, mission_id.split('_', 1)[-1])
-    _no_links(root, ulid)               # a link above the leaf would send the worktree elsewhere
+    # a link above the leaf, or at it, would send the worktree elsewhere
+    _no_links(root, ulid, os.path.join(ulid, leaf))
     return os.path.join(ulid, leaf)
 
 
@@ -211,6 +213,20 @@ def stop_sentinel():
     §10). P9 only reads whether it exists (every policy decision is DENY while
     it does); writing and clearing it is the e-stop's (P11)."""
     return os.path.join(run_dir(), 'STOP')
+
+
+def sentinel_present(path):
+    """Whether the e-stop sentinel at *path* exists. os.path.lexists reads a denied
+    lookup as absent, so a lookup error other than a missing name fails closed here."""
+    if os.path.lexists(path):
+        return True
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        pass
+    return True
 
 
 def processes_registry():

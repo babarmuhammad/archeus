@@ -331,6 +331,15 @@ class scan_guard:
         return False
 
 
+def _durable(fd):
+    """Push the bytes out before the name that names them: `os.link`/`os.replace`
+    are atomic, not durable (claude_sessions.config.write_atomic does the same)."""
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass          # a share that cannot fsync must not refuse a lock it can still take
+
+
 def _write_lock_file(p, data, exclusive=False):
     """Publish the lock file whole: JSON goes to a temp file first, then is linked
     (exclusive: fails if a lock exists) or swapped in. A reader never sees a
@@ -339,6 +348,8 @@ def _write_lock_file(p, data, exclusive=False):
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump(data, f)
+            f.flush()
+            _durable(f.fileno())      # the link/replace below must not outlive the data it names
         if exclusive:
             try:
                 os.link(tmp, p)
@@ -357,6 +368,7 @@ def _write_lock_file(p, data, exclusive=False):
                     os.close(fd2)
                     os.remove(p)
                     raise
+                _durable(fd2)         # the claim's bytes must survive a crash before we drop the fd
                 os.close(fd2)
         else:
             os.replace(tmp, p)
@@ -778,10 +790,11 @@ def _module_of(root, rsorted, f, repo_label='', depth=2):
     """Module key = the file's dirname relative to its OWNING REPO (not the
     project root), capped at `depth` segments. Fixes the old parts[1] scheme
     that collapsed single-package repos into one '(root)' unit."""
-    ap = os.path.abspath(f)
+    ap = os.path.normcase(os.path.abspath(f))
     base = root
     for rp in rsorted:
-        if ap == rp or ap.startswith(rp + os.sep):
+        nrp = os.path.normcase(rp)
+        if ap == nrp or ap.startswith(nrp + os.sep):
             base = rp
             break
     rel = _rel(base, f)

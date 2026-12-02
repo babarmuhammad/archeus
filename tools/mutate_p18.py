@@ -438,7 +438,8 @@ def _suite(selected):
     if timeouts:
         print('%d timed out: not a kill, the run fails' % len(timeouts))
     if broken:
-        print('%d broken (pytest exit other than 0 or 1): not a kill, the run fails' % len(broken))
+        print('%d broken (a test run exit other than 0 or 1, pytest or node): not a kill, '
+              'the run fails' % len(broken))
     return 1 if survived or timeouts or broken else 0
 
 

@@ -10,8 +10,6 @@ import re
 import sys
 import threading
 
-import pytest
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from claude_sessions import config, hooks, render, skills  # noqa: E402
@@ -46,9 +44,6 @@ def test_hook_label_survives_a_list_where_a_map_belongs(tmp_path, monkeypatch):
     assert hooks._hook_label(entry, 'Stop')
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "archeus.json read-modify-write has no lock across load and save: the hook label "
-    "save writes back a copy read before the hidden-project save, so the hidden flag is lost"))
 def test_concurrent_archeus_json_edits_keep_both(tmp_path, monkeypatch):
     path = tmp_path / 'archeus.json'
     path.write_text('{}', encoding='utf-8')

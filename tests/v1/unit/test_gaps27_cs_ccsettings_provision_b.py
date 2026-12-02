@@ -167,7 +167,8 @@ def test_protecting_a_section_keeps_the_crlf_endings_of_the_rest(tmp_path):
     md = tmp_path / 'CLAUDE.md'
     md.write_bytes(b'# Notes\r\nintro\r\n\r\n## Deploy\r\ndeploy script here\r\n')
     assert ctxaudit.protect_section(str(md), 'deploy script') is True
-    assert md.read_bytes().count(b'\r\n') == 5
+    raw = md.read_bytes()
+    assert raw.count(b'\r\n') == 7 == raw.count(b'\n')    # both fence lines take the file's CRLF
 
 
 def test_the_injected_context_file_does_not_carry_a_redactable_token(tmp_path, monkeypatch):

@@ -148,7 +148,6 @@ def test_rotate_single_long_line_kept(monkeypatch, tmp_path):
     assert p.read_bytes() == b'x' * 5
 
 
-def test_main_string_tool_input_raises_probe(monkeypatch):
+def test_main_string_tool_input_is_survived(monkeypatch):
     _feed(monkeypatch, {'tool_input': 'git status'})
-    with pytest.raises(AttributeError):
-        lb.main([])
+    assert lb.main([]) == 0

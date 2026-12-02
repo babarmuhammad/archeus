@@ -265,6 +265,7 @@ def test_launch_from_choice_refuses_a_path_outside_known_projects(monkeypatch, h
     line = main_mod.build_choice_line(str(outside), 'E', 'new', dict(OPTS))
     (home / 'choice.txt').write_bytes(line.encode('utf-8'))
     got, shown = [], []
+    monkeypatch.setattr('claude_sessions.gui_api.known_repo_dir', lambda raw: '')
     monkeypatch.setattr(main_mod, '_direct_launch', lambda *a: got.append(a))
     monkeypatch.setattr(main_mod, 'pause', lambda *a, **k: shown.append(a))
     main_mod.launch_from_choice()

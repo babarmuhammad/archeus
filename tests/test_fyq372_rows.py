@@ -287,14 +287,14 @@ def test_tracked_text_files_refuses_when_git_hangs(monkeypatch):
 
 def test_rename_brand_put_keeps_the_file_when_the_write_is_interrupted(tmp_path, monkeypatch):
     target = tmp_path / 'README.md'
-    target.write_text('claudectl intact', encoding='utf-8', newline='')
+    target.write_text('original intact', encoding='utf-8', newline='')
 
     def boom(fd):
         raise OSError('interrupted')
     monkeypatch.setattr(rename_brand.os, 'fsync', boom)
     with pytest.raises(OSError):
         rename_brand._put(str(target), 'archeus')
-    assert _text(target) == 'claudectl intact'
+    assert _text(target) == 'original intact'
     assert not (tmp_path / 'README.md.tmp').exists()
 
 
