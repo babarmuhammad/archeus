@@ -148,6 +148,35 @@ Per mission result, one check each. An accept is refused (not accepted with a wa
 | F8 | Caller path (`work.py:466`) used with a reviewer port set | the rubric is skipped | the helper in both record paths (R4); a test in §7 |
 | F9 | Rubric list longer than the schema cap | the reply is refused | Q7: cap per item count, or route over-cap missions to a person |
 | F10 | Rubric wording changes without a version bump | old and new reviews are not comparable | `rubric_version` constant, checked in a test that the version is set on every new `Review` |
+| F11 | A rubric reply returns after a human `reject` was recorded, and is recorded as `accept` | the stale verdict completes a mission the user rejected (same case as PV-25 F8) | same generation guard in both record paths (PROPOSED, PV-25 §6.1) |
+
+### 6.1 Stale rubric verdict after a human reject (PROPOSED)
+
+Codex review (`.collab/reviews/CODEX-REVIEW-v2-pv21.md`, finding 1, P1) names a case
+neither note covers. The rule is `docs/architecture/p13-design-gate.md` §7: a human review
+overrides a model verdict, and REJECTED leaves the mission in REVIEWING.
+
+Sequence at int35 `4b5e7003` (INFERRED from the code, not run):
+
+1. The worker starts the review call with no transaction held
+   (`archeus/core/verification/worker.py:608`). The prompt is built from the plan and diff at that time (`:589-607`).
+2. A user records `reject` while the call is in flight. The Review row is inserted and the mission stays
+   REVIEWING (`archeus/core/application/verification.py:610-613`).
+3. The model returns `accept`. `_record_review` (`worker.py:627-638`) ends the call, then calls `V.record_review`.
+   Its only state check is `REVIEWING` (`verification.py:583-585`), which still holds.
+4. `plan_id` is the plan in force at record time (`verification.py:596`), not the plan the call was made for.
+5. `missions.accept` runs the `accepted` guard, which reads the latest review (`commands.py:248-252`,
+   `reviews[-1]`; `rows.where` returns oldest first, `archeus/infra/db/rows.py:164`). The model row is now the
+   latest, so the guard passes and the mission goes COMPLETED.
+
+Each write runs in its own writer transaction, so the state check and the write are atomic. Nothing
+compares review state or plan at call start with the state at record time. `_review_due`
+(`worker.py:181-188`) stops new calls but not the one in flight.
+
+What this means for PV-26: the rubric answers are a model verdict too, so the same generation check must
+run in both record paths (the helper in R4 and `_record_review`). The rubric is built from `Mission` at call
+start; the check must compare the rubric version and the generation, not only the item ids (F3, F8).
+PROPOSED guard and test sketch: PV-25 §6.1. When the owner confirms, add one test per record path to §7 of this note.
 
 ---
 

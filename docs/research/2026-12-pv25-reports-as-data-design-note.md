@@ -147,6 +147,47 @@ Verdict: recommended. It changes only the checks that a verdict depends on and k
 | F5 | A test port (`AutoPassVerifier`) is wired in a real runtime | every task passes | the runtime test in §7 as a guard against a future wiring; not reachable today (§11 D3) |
 | F6 | Evidence store entry is missing when the verdict is recorded | the verdict is refused, not accepted | existing behaviour (`verification.py:252-254`, PINNED); keep it |
 | F7 | A review call fails schema validation | `worker.py` ends the call and counts it (INFERRED from `:487-490`: `c.state != 'ok'` returns) | keep; no change proposed |
+| F8 | A model review in flight when a human `reject` is recorded returns `accept` | the stale verdict completes a mission the user rejected (trigger INFERRED; code path PINNED `worker.py:618`) | bind the call to the plan and a review generation; drop a superseded verdict, keep call accounting (PROPOSED, §6.1) |
+
+### 6.1 Stale model verdict after a human reject (PROPOSED)
+
+Codex review (`.collab/reviews/CODEX-REVIEW-v2-pv21.md`, finding 1, P1) names a case
+neither note covers. The rule is `docs/architecture/p13-design-gate.md` §7: a human review
+overrides a model verdict, and REJECTED leaves the mission in REVIEWING.
+
+Sequence at int35 `4b5e7003` (INFERRED from the code, not run):
+
+1. The worker starts the review call with no transaction held
+   (`archeus/core/verification/worker.py:608`). The prompt is built from the plan and diff at that time (`:589-607`).
+2. A user records `reject` while the call is in flight. The Review row is inserted and the mission stays
+   REVIEWING (`archeus/core/application/verification.py:610-613`).
+3. The model returns `accept`. `_record_review` (`worker.py:627-638`) ends the call, then calls `V.record_review`.
+   Its only state check is `REVIEWING` (`verification.py:583-585`), which still holds.
+4. `plan_id` is the plan in force at record time (`verification.py:596`), not the plan the call was made for.
+5. `missions.accept` runs the `accepted` guard, which reads the latest review (`commands.py:248-252`,
+   `reviews[-1]`; `rows.where` returns oldest first, `archeus/infra/db/rows.py:164`). The model row is now the
+   latest, so the guard passes and the mission goes COMPLETED.
+
+Each write runs in its own writer transaction, so the state check and the write are atomic. Nothing
+compares review state or plan at call start with the state at record time. `_review_due`
+(`worker.py:181-188`) stops new calls but not the one in flight.
+
+PROPOSED guard (owner confirms):
+
+- Bind the call to the reviewed plan id and a review-generation token (a monotonic `review_gen` on the
+  mission, or the count of Review rows for that plan). Read both when the prompt is built and store them on the call.
+- In `_record_review`, in the same writer transaction as `V.record_review`, compare them with the current values.
+  If they differ, end the call with outcome `superseded`, keeping usage, attempts and `route_decision_id` for
+  accounting, and write no Review row.
+- No new state: a stale verdict is dropped, not turned into a Review.
+
+Test sketch (PROPOSED, not written):
+
+- Mission in REVIEWING; stub the model call to block.
+- Record a user `reject` while the stub blocks. Assert the mission is still REVIEWING.
+- Unblock the stub with `accept`. Assert: no model Review row, mission still REVIEWING, the RouteDecision
+  ends `superseded` with its usage kept.
+- Control: with no user review in between, the same `accept` completes the mission.
 
 ---
 
