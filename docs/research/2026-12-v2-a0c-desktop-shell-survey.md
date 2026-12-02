@@ -5,7 +5,7 @@ Tags: VENDOR-CLAIM (project or vendor states it), INDEPENDENT (third party measu
 
 Archeus constraints used as the test (from the repo, read 2026-12-02):
 - `archeus/api/auth.py:40` CSP = `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'`. No `'wasm-unsafe-eval'`. Matches do-not-forget row 10.
-- Local API guard (per Archeus rules memory, not re-read in code): Host allowlist, fetch-metadata check, per-run `X-Archeus` token. Any shell must send the token and pass the Host check from its own origin.
+- Local API guard, read in code 2026-12-02. The shipped shell's server `claude_sessions/gui.py` (started by `gui_qt.py:81-86`): Host check, fetch-metadata check, and a per-process token `TOKEN` (`gui.py:533`) sent as header `X-Archeus` (`gui.py:607`). The `archeus/api` server instead uses a Bearer device token (`archeus/api/auth.py:8-9`, `server.py:365-366`) and no `X-Archeus` header. Any shell must pass the guard of the server it targets, from its own origin.
 
 ## Candidates (6)
 
@@ -54,11 +54,13 @@ Archeus constraints used as the test (from the repo, read 2026-12-02):
 | Packaging / signing | UNKNOWN in this run; PyInstaller path not checked | UNKNOWN |
 | Update | Not applicable / UNKNOWN | UNKNOWN |
 
-### 4. Qt shell (PySide6 / QtWebEngine; the existing `gui_qt.py` shell)
+### 4. Qt shell (QtWebEngine; the existing `gui_qt.py` shell, which imports PyQt6)
+Binding: the shipped code imports PyQt6 (`claude_sessions/gui_qt.py:76-79`, `:166-170`; `pyproject.toml:81` extra `gui = ["PyQt6", "PyQt6-WebEngine"]`). This survey first assumed PySide6; the rows below on PySide6 describe PySide6 only. Which binding the product uses is an OWNER question (design note `docs/research/2026-12-pv16-desktop-shell-probe-design-note.md` §10 Q3), not decided here.
+
 | Field | Finding | Tag |
 |---|---|---|
-| Latest | PySide6 version reports disagree in sources: 6.12.0 (Wikipedia, Oct 8 2026), 6.11.x (2026 PyPI feeds). Verify on PyPI | UNVERIFIED (version conflict) [S19] |
-| Licence | PySide6: LGPLv3 / GPLv2 / GPLv3 or commercial [S19]. QtWebEngine licence: NOT confirmed | INDEPENDENT (PySide6); UNKNOWN (QtWebEngine) |
+| Latest (PySide6) | PySide6 version reports disagree in sources: 6.12.0 (Wikipedia, Oct 8 2026), 6.11.x (2026 PyPI feeds). Verify on PyPI. PyQt6 version: not checked | UNVERIFIED (version conflict) [S19] |
+| Licence (PySide6) | PySide6: LGPLv3 / GPLv2 / GPLv3 or commercial [S19]. PyQt6 licence: NOT read. QtWebEngine licence: NOT confirmed for either binding | INDEPENDENT (PySide6); UNKNOWN (PyQt6, QtWebEngine) |
 | Tray | `QSystemTrayIcon`: not fetched; idle-invariant question §3.3 Q3 unanswered by this survey | UNKNOWN |
 | Global hotkey | `RegisterHotKey` via ctypes (stdlib) possible; Qt has no built-in global shortcut; not verified here | UNKNOWN |
 | Idle cost | UNKNOWN | UNKNOWN |
@@ -110,7 +112,7 @@ Candidate 6 is listed only as "new option seen, not surveyed". Needs its own pas
 3. Hotkey never opens microphone without key held (PV-5 acceptance): verify `getUserMedia` is not called on registration.
 4. Mic permission: first-use prompt, persistence per origin, denial path, both with the shell's permission handler set and unset.
 5. Silero WASM under a test CSP with `'wasm-unsafe-eval'` added to `script-src` only in the scratch build; measure load time and CPU; confirm product CSP unchanged (row 10).
-6. Loopback: API reachable with per-run `X-Archeus` token; Host allowlist and fetch-metadata pass from the shell origin; CSP `connect-src` needs the shell origin decided.
+6. Loopback: API reachable with the guard of the target server (`X-Archeus` token for `claude_sessions/gui.py`; Bearer device token for `archeus/api`; §Constraints line 8); Host allowlist and fetch-metadata pass from the shell origin; CSP `connect-src` needs the shell origin decided.
 7. Packaged size, cold start, and whether Authenticode signing is needed for SmartScreen on first run.
 8. Windows 11 tray overflow: icon visible and clickable after restart.
 
