@@ -173,6 +173,15 @@ def _take_stale_latch_lock(lock):
             os.remove(claim)
 
 
+def _holds(path, token):
+    # bounded read: a foreign lock may hold bytes that are not text
+    try:
+        with open(path, 'rb') as f:
+            return f.read(len(token)) == token.encode()
+    except OSError:
+        return False
+
+
 @contextlib.contextmanager
 def _latch_lock():
     """Serialise the latch file's read-modify-write across processes. The hook
@@ -210,23 +219,18 @@ def _latch_lock():
     try:
         yield
     finally:
-        if held:
-            # Move the lock aside before checking it: checking the name and then removing
+        # A holder displaced by a stale takeover must not touch the lock now held by the
+        # takeover: moving that name aside leaves it free for a third process for a moment.
+        if held and _holds(lock, token):
+            # Move the lock aside before the final check: checking the name and then removing
             # it lets a stale takeover land in between, and the remove deletes its lock.
-            # A holder displaced by a takeover finds someone else's token in the claim and
-            # puts it back; the bounded byte read never decodes more than the token.
             claim = '%s.%s' % (lock, uuid.uuid4().hex)
             try:
                 os.replace(lock, claim)
             except OSError:
                 claim = None
             if claim:
-                try:
-                    with open(claim, 'rb') as f:
-                        mine = f.read(len(token)) == token.encode()
-                except OSError:
-                    mine = False
-                if not mine:
+                if not _holds(claim, token):
                     with contextlib.suppress(OSError):
                         os.link(claim, lock)     # fails if a newer holder already took it
                 with contextlib.suppress(OSError):
