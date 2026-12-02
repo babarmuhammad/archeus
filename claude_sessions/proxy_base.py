@@ -188,7 +188,7 @@ class Daemon:
                         except OSError:
                             return True     # cannot remove it: spawn anyway, as before
                         continue
-                if self.read_lock() == data:     # a claim written since our read is not ours
+                if data is not None and self.read_lock() == data:     # a claim written since our read is not ours
                     self.clear_lock()            # stale claim from a dead run — retry once
                 continue
             except Exception:
