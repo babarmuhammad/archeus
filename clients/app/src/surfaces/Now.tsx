@@ -579,6 +579,11 @@ type ChangeCard = {
   based_on: string | null;
 };
 
+const MISSION_FIELDS = ['preferred_accounts', 'preferred_harnesses', 'forbidden_accounts', 'forbidden_harnesses', 'max_cost_band'];
+const POLICY_FIELDS = ['consumption'];
+/** Only the fields Core names: a card's body is data, never spread into a write. */
+const pickFields = (body: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in body).map((k) => [k, body[k]]));
+
 /** A widening or standing directive (P19 B10, ADR-0042 §3): Core proposed it;
  * confirming runs the existing `admin` route with Core's own body. A mission's
  * proposal is closed once its resources were set again since. */
@@ -600,11 +605,11 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
         <p className="hint">This mission’s resources were set again since; say it again to get a new proposal.</p>
       ) : card.command.name === 'setMissionResources' ? (
         <div className="row">
-          <ActionButton label="Save preferences" scope="admin" run={(key) => api.setMissionResources(send(), card.command.id, { ...body, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
+          <ActionButton label="Save preferences" scope="admin" run={(key) => api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version ?? null, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
         </div>
       ) : card.command.name === 'setResourcePolicy' ? (
         <div className="row">
-          <ActionButton label="Save policy" scope="admin" run={(key) => api.setResourcePolicy(send(), card.command.id, { ...body, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
+          <ActionButton label="Save policy" scope="admin" run={(key) => api.setResourcePolicy(send(), card.command.id, { ...pickFields(body, POLICY_FIELDS), idempotency_key: key })} reread={[paths.listMessages(conversation), paths.listAccounts()]} />
         </div>
       ) : (
         <p className="hint">This change cannot be saved here: its command is unknown.</p>

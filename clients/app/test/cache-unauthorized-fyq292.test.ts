@@ -78,3 +78,23 @@ test('a 401 on a re-read drops the rows and keeps the 401 as the error', async (
   assert.equal(snap.error?.status, 401);
   assert.equal(snap.pending, false);
 });
+
+// fyq448: a read sent before the 401 that completes after it must not restore rows
+// on the signed-out screen (the signal cleared them; the late answer put them back).
+test('a read in flight when a 401 signs the client out does not restore its rows', async () => {
+  const { store } = await load();
+  let release: (v: string) => void = () => undefined;
+  store.configure((async (_m: string, p: string) => {
+    if (p === '/v1/fyq448/slow') return new Promise<string>((r) => (release = r));
+    throw new CoreError(401, 'unauthorized', {});
+  }) as Send);
+  const slow = '/v1/fyq448/slow';
+  store.subscribe(slow, noop);
+  await settle();
+  store.subscribe('/v1/fyq448/denied', noop);
+  await settle();
+  release('v1');
+  await settle();
+  assert.equal(store.conn.conn, 'unauthenticated');
+  assert.equal(store.snapshot(slow).data, undefined);
+});
