@@ -78,7 +78,12 @@ def main(argv=None):
                str(data.get('permission_decision_reason')
                    or data.get('reason') or ''))
         return 0
-    cmd = _plain_command(data)
+    # PostToolUseFailure is bound here too: its line must say it failed, and a
+    # failed non-Bash tool has no command, so it is named by its target instead
+    failed = data.get('hook_event_name') == 'PostToolUseFailure'
+    cmd = _command_of(data) if failed else _plain_command(data)
+    if failed and cmd:
+        cmd = f"[failed {data.get('tool_name') or 'tool'}] {cmd}"
     if not cmd or not os.path.isdir(cwd):    # store.workdir would create the folder
         return 0
     try:

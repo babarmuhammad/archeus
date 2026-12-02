@@ -576,7 +576,9 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     s = load_settings()
     plan_model = s.get('plan_model', 'claude-opus-5')
     prof = _c.active_provider(s)
-    prov_env = _c.provider_env(prof)
+    # model='_' forces the env for a profile that names no model (as gui_api does):
+    # the exec model falls back to the router's auto model, not to Anthropic direct
+    prov_env = _c.provider_env(prof, model='_')
     if prov_env:
         from . import omniroute
         exec_model = prof.get('model') or omniroute.AUTO_MODEL
@@ -694,12 +696,14 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
     print(f"  Plan saved: {plan_path}")
     print(f"  Executing with {exec_model} via {exec_via} (planned by {plan_model})")
     print(f"  {'-' * 42}\n")
+    launched = True
     try:
         subprocess.call(args, cwd=project_path, env=env)
     except Exception as e:
         print(f"\n  Execution launch failed: {e}")
         import time
         time.sleep(2)
+        launched = False
     # Back to the TUI loop -- re-enter the alt screen so it resumes normally.
     render.screen_init()
-    return True
+    return launched

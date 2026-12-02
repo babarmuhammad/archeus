@@ -227,7 +227,7 @@ def _fake_exec_seams(monkeypatch, tmp_path):
     monkeypatch.setattr(ui, 'pager', lambda *a, **k: None)
     monkeypatch.setattr(config, 'load_settings', lambda: {})
     monkeypatch.setattr(config, 'active_provider', lambda s: None)
-    monkeypatch.setattr(config, 'provider_env', lambda prof: None)
+    monkeypatch.setattr(config, 'provider_env', lambda prof, model=None: None)
     monkeypatch.setattr(config, 'all_config_dirs', lambda: [('default', cfg)])
     monkeypatch.setattr(config, 'get_claude_exe', lambda: 'claude-fake')
     monkeypatch.setattr(config, 'config_dir', cfg)
