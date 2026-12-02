@@ -111,9 +111,8 @@ def test_public_verification_scrubs_exactly_the_authored_paths(system):
     queries._public_verification({'id': 'v3', 'performed_by': None}, HOMES)
     (call,) = system.calls
     assert call['homes'] == HOMES
-    assert call['authored'] == (('checks', 'name'), ('checks', 'argv'), ('checks', 'files'),
-                                ('criteria', 'text'), ('note',), ('workspace',),
-                                ('evidence', 'check'))
+    # check commands, names, files and paths are system-derived: masked and scrubbed, not raw
+    assert call['authored'] == (('criteria', 'text'), ('note',))
 
 
 # ── _public_review (34-36) ──────────────────────────────────────────────────

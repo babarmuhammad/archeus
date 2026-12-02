@@ -253,6 +253,17 @@ def test_evidence_is_available_only_for_a_hash_whose_file_is_actually_there(
     assert probed == [SHA_A, SHA_B]            # a missing hash is never sent to the store
 
 
+def test_a_check_command_comes_back_with_its_home_path_and_secrets_masked(homes, monkeypatch):
+    token = 'ghp_' + 'a' * 36
+    FakeRows(Verification=[row(VER_ID, subject=_subject('mission', MID), checks=[
+        {'name': 'tests: ' + HOME + '/run.sh', 'kind': 'command', 'result': 'PASSED',
+         'argv': [HOME + '/node_modules/.bin/jest', '--token=' + token],
+         'files': [HOME + '/tests/a.py']}])]).install(monkeypatch)
+    out = queries.get_verification(None, VER_ID, homes=homes)
+    text = json.dumps(out['checks']) + json.dumps(out['evidence'])
+    assert HOME not in text and token not in text
+
+
 # ── credentials and devices: nothing is invented, nothing secret is shown ──────────
 
 def test_a_device_credential_never_reads_a_user_token_or_invents_a_device(monkeypatch):

@@ -8,6 +8,7 @@ from ...infra.eventlog import outbox
 from ..domain import entities, ids, states
 from .commands import active_plan
 from ..homes import scrub_shape, scrub_text
+from ..redact import redact
 from .public import PATH_KEYS, public_context, public_event, system_value
 
 
@@ -20,14 +21,27 @@ def _homes(conn, homes):
     return homes
 
 
+def _masked(value):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, (list, tuple)):
+        return [_masked(x) for x in value]
+    return value
+
+
 def _public_verification(body, homes):
     out = dict(body)
     if out.get('performed_by') is not None:
         out['performed_by'] = {k: v for k, v in out['performed_by'].items()
                                if k != 'account_ref'}
-    return system_value(out, homes, authored=(('checks', 'name'), ('checks', 'argv'),
-                        ('checks', 'files'), ('criteria', 'text'), ('note',),
-                        ('workspace',), ('evidence', 'check')))
+    # a check's command, name and files are derived from the repo's commands: secrets
+    # masked here, home paths scrubbed below (only the author's own text stays raw)
+    if 'checks' in out:
+        out['checks'] = [{k: _masked(v) if k in ('name', 'argv', 'files') else v
+                          for k, v in c.items()} for c in out['checks']]
+    if 'evidence' in out:
+        out['evidence'] = [dict(e, check=_masked(e.get('check'))) for e in out['evidence']]
+    return system_value(out, homes, authored=(('criteria', 'text'), ('note',)))
 
 
 def _public_review(body, homes):
