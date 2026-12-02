@@ -279,10 +279,10 @@ def test_a_crontab_rewrite_failure_is_recorded_and_retried(fake_home, monkeypatc
 
     fixed, failed = migrate.sweep([str(home)])
     assert fixed == [], 'a crontab that was never written counted as repaired'
-    assert failed[:1] == [(str(home), 'could not rewrite the crontab')], failed
+    assert failed[:1] == [(str(home), 'loop abc123: crontab failed')], failed
     assert writes, 'the fixture no longer reaches the write'
-    assert not any(loops._cron_tag('abc123') in w for w in writes), \
-        'the loop was re-registered while the old line was still in place'
+    assert all(stale in w for w in writes), \
+        'a crontab write dropped the old line before the new one landed'
     assert migrate.sweep_pending(), \
         'the gate closed over a crontab it could not write'
 
@@ -400,7 +400,8 @@ def test_a_lost_task_never_takes_a_live_one_with_it(fake_home, monkeypatch):
     not a schedulable entry, the loop whose OLD task does not exist must not be
     deleted or re-registered (its live task is `archeus-loop-…` and is firing
     correctly — deleting it stops the schedule, re-registering it duplicates it),
-    and every delete must precede the create. The closest existing test,
+    and the new entry is registered before the old one is deleted (f5eee6d4), so a
+    refused create keeps the old entry firing. The closest existing test,
     `test_the_old_scheduler_entry_is_replaced_not_left_firing`, registers ONE row
     that does have an id and answers every query with rc=0, so the `r.get('id')`
     filter and the skip path have never run.
@@ -431,7 +432,7 @@ def test_a_lost_task_never_takes_a_live_one_with_it(fake_home, monkeypatch):
     assert not failed, failed
     di = [i for i, c in enumerate(calls) if c[:2] == ['schtasks', '/delete']]
     ci = [i for i, c in enumerate(calls) if c[:2] == ['schtasks', '/create']]
-    assert max(di) < min(ci), 'the loop was re-registered before the old task died'
+    assert min(ci) < min(di), 'the old task was deleted before the new one was registered'
 
 
 # ── 8. boundary: sentinels that do not pair (probe 3) ───────

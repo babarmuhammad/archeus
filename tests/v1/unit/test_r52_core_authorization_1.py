@@ -65,7 +65,8 @@ def test_the_expiry_sweep_ends_pending_and_approved_action_approvals_and_keeps_a
             SimpleNamespace(entity=_approval(id='a_live', kind='action', state='APPROVED',
                                              expires_at='2026-12-01T00:00:00.000Z'))]
     fired = []
-    monkeypatch.setattr(A.rows, 'where', lambda conn, cls: rows)
+    monkeypatch.setattr(A.rows, 'where_not',
+                        lambda conn, cls, column, values: [r for r in rows if r.entity.state not in values])
     monkeypatch.setattr(A.lifecycle, 'fire',
                         lambda tx, cls, eid, trigger, **kw: fired.append((eid, trigger)))
     out = A.expire_due(SimpleNamespace(conn=None, now=NOW), actor=None)

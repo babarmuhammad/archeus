@@ -130,11 +130,17 @@ def test_a_torn_state_write_leaves_the_previous_state_file_whole(tmp_path, monke
     d.mkdir(parents=True)
     (d / 's1.json').write_text(json.dumps({'state': 'idle', 'ts': time.time()}), encoding='utf-8')
 
-    def torn_dump(obj, f, **kw):
-        f.write('{"sta')
-        raise OSError('disk full')
+    real_open = open
 
-    monkeypatch.setattr(status_hook.json, 'dump', torn_dump)
+    def torn_open(path, *a, **kw):
+        # the hook stages its body in `<sid>.<pid>.tmp` and only then replaces the state file
+        if str(path).endswith('.tmp'):
+            with real_open(path, 'w', encoding='utf-8') as f:
+                f.write('{"sta')
+            raise OSError('disk full')
+        return real_open(path, *a, **kw)
+
+    monkeypatch.setattr(status_hook, 'open', torn_open, raising=False)
     _utf8(monkeypatch, _json(_status_payload('s1')))
     assert status_hook.main() == 0
     assert json.loads((d / 's1.json').read_text(encoding='utf-8'))['state'] == 'idle'
