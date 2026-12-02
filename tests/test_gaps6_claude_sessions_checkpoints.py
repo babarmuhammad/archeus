@@ -160,7 +160,7 @@ def test_diff_distinguishes_missing_from_valid_empty(monkeypatch, tmp_path):
     values = {1: '', 2: 'new\n', 3: None}
     calls = []
 
-    def read(sid, fp, v, cfg):
+    def read(sid, fp, v, cfg, limit=400000):
         calls.append((sid, fp, v, cfg))
         return values[v]
 
@@ -434,7 +434,7 @@ def test_diff_refuses_missing_side_and_labels_with_basename_only(monkeypatch, tm
     values = {1: '', 2: 'new\n', 3: None}
     calls = []
 
-    def read(sid, fp, v, cfg):
+    def read(sid, fp, v, cfg, limit=400000):
         calls.append((sid, fp, v, cfg))
         return values[v]
 

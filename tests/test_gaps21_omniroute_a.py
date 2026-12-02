@@ -51,7 +51,7 @@ def _serve(monkeypatch, body, headers=None):
 
 
 def _fake_cli(monkeypatch, stdout):
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
+    monkeypatch.setattr(proc, 'which', lambda name, *a, **k: '/bin/omniroute')
 
     class _Done:
         pass

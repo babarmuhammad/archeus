@@ -53,17 +53,30 @@ def save_worklog(project_path, entries):
 
 
 def add_entry(project_path, entry):
-    """Append (dedup by session_id) and trim to CAP. Returns the saved list."""
-    sid = entry.get('session_id')
-    entries = [e for e in load_worklog(project_path)
-               if not sid or e.get('session_id') != sid]
-    entries.append(entry)
-    entries = _fresh(entries)[-CAP:]
-    if not save_worklog(project_path, entries):
-        from . import events
-        events.record('worklog', 'episode not saved: worklog.json is unreadable',
-                      detail=worklog_path(project_path))
-    return entries
+    """Append (dedup by session_id) and trim to CAP. Returns the saved list.
+
+    Stop hooks of concurrent sessions in one project read-modify-write this
+    file, so the whole step runs under a lock file: one episode must not
+    overwrite another. A lock that stays busy skips the save and says so.
+    """
+    from . import events, store, term
+    path = worklog_path(project_path)
+    store.workdir(project_path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.lock', 'a+b') as lock:
+        if not term.lock_file(lock):
+            events.record('worklog', 'episode not saved: worklog.json is locked by another writer',
+                          detail=path)
+            return load_worklog(project_path)
+        sid = entry.get('session_id')
+        entries = [e for e in load_worklog(project_path)
+                   if not sid or e.get('session_id') != sid]
+        entries.append(entry)
+        entries = _fresh(entries)[-CAP:]
+        if not save_worklog(project_path, entries):
+            events.record('worklog', 'episode not saved: worklog.json is unreadable',
+                          detail=path)
+        return entries
 
 
 def _fresh(entries, days=None):

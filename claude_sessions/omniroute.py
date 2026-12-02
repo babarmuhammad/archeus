@@ -35,7 +35,6 @@ fetch — no new dependency.
 
 import json
 import re
-import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -176,6 +175,8 @@ def is_reachable(base_url, api_key='', timeout=3):
     try:
         _get(base_url, '/v1/models', api_key, timeout=timeout)
         return True
+    except urllib.error.HTTPError:
+        return True            # the host answered: a 404/401 is an answer, not a dead host
     except Exception:
         return False
 
@@ -528,10 +529,10 @@ def ensure_running(base_url, timeout=25):
     """
     if is_reachable(base_url, timeout=2):
         return True, 'already running'
-    exe = shutil.which('omniroute')
+    from . import proc
+    exe = proc.which('omniroute')
     if not exe:
         return False, 'OmniRoute not installed — run: npm install -g omniroute'
-    from . import proc
     if proc.run([exe, 'serve', '--daemon'], timeout=15) is None:
         return False, 'could not start OmniRoute'
     deadline = time.monotonic() + timeout
@@ -553,10 +554,10 @@ def _cli(args, timeout=15):
     checking for '[': the ANSI escape codes themselves contain a literal
     '[' — e.g. '\\x1b[2m' — which sorts earlier than the real JSON and
     corrupts the parse if it's treated as a candidate start marker.)"""
-    exe = shutil.which('omniroute')
+    from . import proc
+    exe = proc.which('omniroute')
     if not exe:
         return None
-    from . import proc
     r = proc.run([exe, *args], timeout=timeout)
     if r is None:
         return None
