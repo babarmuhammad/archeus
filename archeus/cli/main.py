@@ -787,7 +787,10 @@ def approve_decide(approval_id, verdict, action_hash, note=''):
         return 1
     from .tui.view import clean
     state = out.get('state')
-    print('%s: %s' % (approval_id, None if state is None else clean(state)))
+    line = '%s: %s' % (approval_id, None if state is None else clean(state))
+    if out.get('replacement'):
+        line += ' (asked again as %s)' % clean(out['replacement'])
+    print(line)
     return 0
 
 

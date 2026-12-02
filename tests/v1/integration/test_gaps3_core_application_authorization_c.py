@@ -303,6 +303,35 @@ def test_an_action_whose_plan_is_in_force_but_tampered_is_denied(rig):
     assert rig.head() == head + 1                                 # only the decision row, no fire
 
 
+def test_a_stale_route_approval_decided_is_asked_again_for_the_same_account(rroute):
+    """Approve-side supersede of a route approval (authorization._approve route
+    branch): a policy change makes the approval stale, so the decision supersedes it
+    and asks again — a new PENDING route approval of the same identity, stamped with
+    the current policy version, for the same RouteDecision and account — and the
+    task stays AWAITING_APPROVAL. The re-ask is caused by the supersede event."""
+    rig = rroute
+    rig.limited()
+    mid = rig.ready()
+    rig.dispatch(mid)
+    old = rig.pending(mid)
+    rig.rule('USER', 'install', 'ASK')
+    out = rig.decide(old)
+    new = rig.pending(mid)
+    assert (out['state'], out['changed']) == ('SUPERSEDED', False)
+    assert rig.row_of(entities.Approval, old.id).state == 'SUPERSEDED'
+    assert (new.kind, new.action_hash, new.id != old.id) == ('route', old.action_hash, True)
+    assert new.policy_version != old.policy_version
+    assert new.presented['against']['route_decision'] == old.presented['against']['route_decision']
+    assert new.items == old.items
+    assert out['replacement'] == new.id
+    assert rig.task_of(mid).state == 'AWAITING_APPROVAL'
+    assert rig.m(mid).state == 'BLOCKED'
+    evs = rig.read(queries.events)
+    superseded = [e for e in evs if e['subject']['id'] == old.id][-1]
+    asked = [e for e in evs if e['type'] == 'approval.requested' and e['subject']['id'] == new.id]
+    assert superseded['id'] in asked[0]['cause_chain']
+
+
 def test_a_rule_command_can_never_write_an_unlocked_deny(rig):
     """`create_rule` (authorization.py ~954-981) builds a `PolicyRule` entity,
     whose `_check` refuses a DENY that is not locked (entities.py ~1744: 'DENY is

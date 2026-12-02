@@ -113,6 +113,12 @@ def test_a_success_with_no_state_prints_none_and_still_exits_0(monkeypatch, caps
     assert capsys.readouterr().out == '%s: None\n' % ID
 
 
+def test_a_superseded_approval_prints_the_approval_asked_again(monkeypatch, capsys):
+    _core(monkeypatch, {'state': 'SUPERSEDED', 'replacement': 'approval_new'})
+    assert cli.main(['approve', ID, 'allow', '--hash', HASH]) == 0
+    assert capsys.readouterr().out == '%s: SUPERSEDED (asked again as approval_new)\n' % ID
+
+
 def test_the_info_from_running_is_the_one_handed_to_the_decision_post(monkeypatch):
     calls, info = _core(monkeypatch, {'state': 'APPROVED'})
     assert cli.main(['approve', ID, 'allow', '--hash', HASH]) == 0

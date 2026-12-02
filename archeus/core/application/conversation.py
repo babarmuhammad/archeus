@@ -146,15 +146,19 @@ def decide_by_message(tx, *, actor, decide, text, conversation_id, approval_id, 
                  action_hash=action_hash, step_up=step_up, expected_version=expected_version)
     a = lifecycle.load(tx, entities.Approval, approval_id).entity
     m = lifecycle.load(tx, entities.Mission, a.mission_id).entity
+    shown = out.get('replacement') or approval_id
     if out.get('denied'):
         words = 'The policy denies it now, so nothing was approved for "%s".' % m.title
+    elif out.get('state') == 'SUPERSEDED':
+        words = ('The policy changed, so the approval for "%s" was superseded and asked again '
+                 'under the current policy.' % m.title)
     else:
         words = '%s for "%s".' % ('Approved' if p.verb == 'approve' else 'Rejected', m.title)
     it = _set(tx, actor, it, resolution='mission_updated' if out.get('changed', True)
               else 'answered')
-    r = _reply(tx, actor, msg, it, words, cards=[_card('approval', 'approval', approval_id)],
+    r = _reply(tx, actor, msg, it, words, cards=[_card('approval', 'approval', shown)],
                links=[{'ref': {'kind': 'mission', 'id': m.id}},
-                      {'ref': {'kind': 'approval', 'id': approval_id}}])
+                      {'ref': {'kind': 'approval', 'id': shown}}])
     return dict(r, message_id=msg.id, conversation_id=posted['conversation_id'], decided=out)
 
 
