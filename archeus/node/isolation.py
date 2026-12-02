@@ -13,6 +13,7 @@ import json
 import logging
 import math
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -412,7 +413,9 @@ def _text(s):
 
 
 def _norm(path):
-    return os.path.normcase(os.path.realpath(path)) if path else ''
+    p = os.path.normcase(os.path.realpath(path)) if path else ''
+    # Windows ignores trailing dots and spaces on a name: `sub.` and `sub ` are `sub`
+    return re.sub(r'(?<=[^\\/.])[ .]+(?=[\\/]|$)', '', p) if os.name == 'nt' else p
 
 
 def _within(a, b):
@@ -652,6 +655,8 @@ def _append_ledger(line):
             if f.read(1) != b'\n':
                 line = '\n' + line
         f.write(line.encode('utf-8'))
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def _ledger_problem(e, api):
