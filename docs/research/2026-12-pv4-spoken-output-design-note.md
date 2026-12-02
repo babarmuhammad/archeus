@@ -174,6 +174,8 @@ A typed "stop" in the SPA, or a stop button, follows the same rule for playback.
 
 A spoken "stop" that reaches Core as speech (for example, after an A1 review step posts a voice message) is refused as a mission verb by Core, on the stamped modality (PV-3 rows, threat T3). The client rule alone is not enough, because the review step posts text that Core then reads as a message. See section 12, item 4.
 
+**Open (OPEN-PV4-BARGEIN, unresolved; Codex review of v2 spoken output, finding 2):** §7.1 closes the microphone while playback runs (PROPOSED; quoted: "The microphone is closed while the speaker plays"). §10 S3 (line 241) and the plan's A2 acceptance (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:180`: "a spoken "stop" during playback in a paused mission thread posts no mission command") both need a spoken stop to be heard during playback. INFERRED: with the microphone closed, that stop is never captured. S3 would then pass only by injecting a stop event into the capture stub, which does not test the speech path. The paragraph above covers a stop captured after playback (A1), not one during it. Owner decision (XR-8, Q-A2-1, still OPEN): (a) interruption is key or button only, which keeps §7.1 and §7.2; or (b) a spoken barge-in, which needs a capture design that works with half-duplex and echo control, not written in this note. Recommendation: (a). Under (a), S3 becomes a key-press test (press consumed, zero POST, playback stops), and `ARCHEUS_V2_ASSISTANT_LAYER.md:180` is amended in the same change. Under (b), §7.1 and test S5 are rewritten first.
+
 ### 7.3 What an interruption cancels
 
 **Under XR-8 option (a)**, an interruption stops playback in the client and nothing else. **Under option (b)**, it also cancels the producing own call, as a recorded command distinct from mission `stop` (ADR-0042 §1; F16). Under either option, a spoken stop never cancels a mission.
@@ -238,7 +240,7 @@ Each test is runnable without a microphone and without a GPU, except the measure
 |---|---|---|
 | S1 | Chunker property test, 200 fixed inputs (English, Italian, code, URLs, numbers, abbreviations) | no chunk over 300 characters; no split inside a protected span; chunks joined equal the input modulo whitespace |
 | S2 | Redaction fixtures (section 8, rule 3) | none of the path, email, URL, code or key appears in the engine's input; the Italian sentence is intact |
-| S3 | Spoken stop during playback in a paused mission thread | fake Core records zero `POST` calls and zero mission events; playback stops within the latency target |
+| S3 | Spoken stop during playback in a paused mission thread (conditional on OPEN-PV4-BARGEIN, §7.2 Open) | fake Core records zero `POST` calls and zero mission events; playback stops within the latency target |
 | S4 | Generation: a new reply or state change during playback | no chunk of the old generation starts after the switch; an in-flight result is discarded |
 | S5 | Half-duplex: capture stub during playback | zero capture-open intervals overlap any playback interval |
 | S6 | Reconnect after an outage, with the last reply still in the replay | the last reply is not spoken again |
