@@ -150,7 +150,11 @@ def swap_rows(monkeypatch, *items):
     def where(conn, cls, **eq):
         seen.append((conn, cls, eq))
         return list(items)
-    monkeypatch.setattr(W, 'rows', SimpleNamespace(where=where))
+
+    def where_not(conn, cls, column, values):
+        seen.append((conn, cls, {'not': column}))
+        return list(items)
+    monkeypatch.setattr(W, 'rows', SimpleNamespace(where=where, where_not=where_not))
     return seen
 
 
@@ -222,12 +226,12 @@ def test_an_unknown_kind_or_state_is_left_alone(monkeypatch):
 
 
 def test_the_filter_reads_the_approval_table_through_the_read_connection(monkeypatch):
-    """worker.py:27 — `rows.where(conn, entities.Approval)`, once per count, on
-    the conn the `with self.db.read()` opened: pointed at another entity, or
-    handed another conn, the worker sweeps the wrong table in peace."""
+    """worker.py:27 — `rows.where_not(conn, entities.Approval, 'state', settled)`,
+    once per count, on the conn the `with self.db.read()` opened: pointed at
+    another entity, or handed another conn, the worker sweeps the wrong table in peace."""
     seen = swap_rows(monkeypatch)
     Expiry(FakeDb(), actor='a').pending()
-    assert seen == [('conn-1', entities.Approval, {})]
+    assert seen == [('conn-1', entities.Approval, {'not': 'state'})]
 
 
 # ── boundary values: the clock and the equality of `<=` ──────────────────────

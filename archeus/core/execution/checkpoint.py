@@ -77,9 +77,14 @@ def _files_changed(facts, homes):
 
 def derive(tx, *, actor, execution, facts=None, context_package_id=None):
     """Write the checkpoint of *execution* (already in its terminal state) and
-    its rendering; returns the Checkpoint."""
+    its rendering; returns the Checkpoint. A second call for the same execution
+    returns the one already written: execution_id is UNIQUE, so the insert would
+    fail the transaction."""
     from ..application import resources
     e, facts = execution, facts or {}
+    written = of_execution(tx.conn, e.id)
+    if written is not None:
+        return written
     homes = resources.bound_homes(tx.conn, tx.live)
     m = rows.get(tx.conn, entities.Mission, e.mission_id).entity
     t = rows.get(tx.conn, entities.Task, e.task_id).entity
