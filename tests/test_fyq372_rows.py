@@ -143,11 +143,45 @@ def test_mutcheck_stage_restores_source_on_timeout(monkeypatch, tmp_path):
         ('const seen = new Set(), V = [];', 'const seen = new Map(), V = [];', 't')])
 
     def hang(*a, **k):
+        if 'new Map' not in src.read_text(encoding='utf-8'):
+            return subprocess.CompletedProcess(a[0], 0, 'ok', '')
         raise subprocess.TimeoutExpired(a[0], 1)
     monkeypatch.setattr(mutcheck_stage.subprocess, 'run', hang)
     assert mutcheck_stage.main() == 1
     assert src.read_text(encoding='utf-8') == 'const seen = new Set(), V = [];'
     assert not bak.exists()
+
+
+def test_mutcheck_stage_refuses_a_red_baseline_before_mutating(monkeypatch, tmp_path):
+    src, bak = tmp_path / 'stage.js', tmp_path / 'stage.js.mutbak'
+    src.write_text('const seen = new Set(), V = [];', encoding='utf-8')
+    monkeypatch.setattr(mutcheck_stage, 'SRC', str(src))
+    monkeypatch.setattr(mutcheck_stage, 'BAK', str(bak))
+    monkeypatch.setattr(mutcheck_stage, '_dirty', lambda path: '')
+    monkeypatch.setattr(mutcheck_stage, 'MUTS', [
+        ('const seen = new Set(), V = [];', 'const seen = new Map(), V = [];', 't')])
+    calls = []
+
+    def red(test):
+        calls.append(test)
+        return 1
+    monkeypatch.setattr(mutcheck_stage, 'run', red)
+    assert mutcheck_stage.main() == 1
+    assert calls == ['t']
+    assert src.read_text(encoding='utf-8') == 'const seen = new Set(), V = [];'
+    assert not bak.exists()
+
+
+def test_mutcheck_stage_run_is_not_run_without_a_failed_summary(monkeypatch):
+    def no_pytest(a, **k):
+        return subprocess.CompletedProcess(a, 1, 'No module named pytest', '')
+    monkeypatch.setattr(mutcheck_stage.subprocess, 'run', no_pytest)
+    assert mutcheck_stage.run('t') == mutcheck_stage.NOT_RUN
+
+    def one_red(a, **k):
+        return subprocess.CompletedProcess(a, 1, '1 failed in 0.10s', '')
+    monkeypatch.setattr(mutcheck_stage.subprocess, 'run', one_red)
+    assert mutcheck_stage.run('t') == 1
 
 
 def test_mut_migration_reports_a_hung_mutant_and_restores_the_target(monkeypatch, tmp_path):

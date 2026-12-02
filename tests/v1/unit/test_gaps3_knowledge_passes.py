@@ -55,6 +55,7 @@ from archeus.core.domain.values import Ref
 from archeus.core.knowledge import passes
 from archeus.infra.artifacts import store as artifacts
 from archeus.infra.db import Database, rows
+from archeus.infra.eventlog import consumers
 
 WS = ids.GLOBAL_WORKSPACE
 #: A repository path naming no drive and holding no reserved character: prompt text only.
@@ -364,6 +365,22 @@ def test_another_projects_item_and_every_other_source_never_enter_the_prompt(
     assert kw['schema'] is passes.CONSOLIDATE_SCHEMA
     assert kw['check'] is passes.check_consolidation
     assert kw.get('context_package_id') is None             # nothing was assembled for it
+
+
+def test_a_consolidation_with_a_missing_payload_blob_holds_the_event(db, actor, monkeypatch):
+    """passes.py consolidate(): the same hold as knowledge(). A missing blob raised out of
+    the sources loop used to fail the consolidation event as an error effect."""
+    pid = project(db, actor)
+    good, _sha = source(db, actor, pid, payload=_payload(files=['app/core/store.py']))
+    item(db, actor, pid, good, title='kept-item')
+    r = Rig(db, actor, monkeypatch, answers=[answer(parsed={'items': []})])
+
+    def missing(sha, home=None):
+        raise FileNotFoundError(2, 'No such file', sha)
+    monkeypatch.setattr(artifacts, 'get', missing)
+    with pytest.raises(consumers.Hold):
+        r.passes.consolidate(pid, 5)
+    assert r.asked == [] and r.recorded == []
 
 
 # ── 2: an item whose inspection is gone is dropped, never claimed verified ───

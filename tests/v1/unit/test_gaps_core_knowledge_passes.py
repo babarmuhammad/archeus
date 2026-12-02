@@ -28,6 +28,7 @@ from archeus.core.calls import Called
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
+from archeus.infra.eventlog import consumers
 from archeus.core.homes import Homes
 from archeus.core.knowledge import passes
 from archeus.infra.artifacts import store as artifacts
@@ -614,6 +615,38 @@ def test_a_payload_that_is_not_json_makes_no_call_and_records_nothing(db, actor,
     with pytest.raises(ValueError):
         r.passes.knowledge(s['inspection_id'])
     assert r.asked == [] and r.recorded == []
+
+
+def test_a_payload_that_cannot_be_read_fails_the_event_and_does_not_hold_the_queue(
+        db, actor, monkeypatch):
+    """passes.py knowledge(): only a missing blob (ENOENT) is a Hold. A blob that exists
+    but cannot be read (EACCES, EIO) must fail this event loudly; a Hold would stall
+    every later knowledge event behind it."""
+    s = knowledge_source(db, actor, payload=b'{}')
+    r = Rig(db, actor, monkeypatch)
+
+    def denied(sha, home=None):
+        raise PermissionError(13, 'Permission denied', sha)
+    monkeypatch.setattr(artifacts, 'get', denied)
+    with pytest.raises(PermissionError):
+        r.passes.knowledge(s['inspection_id'])
+    assert r.assembled == [] and r.asked == [] and r.recorded == []
+
+
+def test_a_missing_payload_blob_holds_the_event_and_names_it_in_the_log(
+        db, actor, monkeypatch, caplog):
+    """passes.py knowledge(): a missing blob holds the event for redelivery, writes
+    nothing, and logs which inspection and which error it was."""
+    s = knowledge_source(db, actor, payload=b'{}')
+    r = Rig(db, actor, monkeypatch)
+
+    def missing(sha, home=None):
+        raise FileNotFoundError(2, 'No such file', sha)
+    monkeypatch.setattr(artifacts, 'get', missing)
+    with pytest.raises(consumers.Hold):
+        r.passes.knowledge(s['inspection_id'])
+    assert r.assembled == [] and r.asked == [] and r.recorded == []
+    assert s['inspection_id'] in caplog.text and 'FileNotFoundError' in caplog.text
 
 
 # ── 10: what an answer may carry, and what the model may be shown ──────────
