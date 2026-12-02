@@ -27,8 +27,6 @@ import re
 import sqlite3
 from urllib.parse import urlsplit
 
-from archeus.infra.db.connection import read_only_uri
-
 from . import paths as _paths
 from . import transcripts as _t
 
@@ -63,6 +61,9 @@ def _rows(home, where='', args=()):
     """[dict] from the threads table. Any sqlite failure is an empty list: the
     file is another program's, and it is allowed to be locked, missing, or a
     shape this version does not know."""
+    # imported here: a module-level import made the whole codex reader unloadable
+    # wherever the archeus DB package is absent
+    from archeus.infra.db.connection import read_only_uri
     p = db_path(home)
     if not p:
         return []
