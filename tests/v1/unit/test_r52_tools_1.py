@@ -40,11 +40,17 @@ class _Sink:
         pass
 
 
+class _Stream(list):
+    def close(self):
+        pass
+
+
 def _fake_cli(monkeypatch, lines):
     class Popen:
         def __init__(self, argv, **kw):
             self.stdin = _Sink()
-            self.stdout = list(lines)
+            self.stdout = _Stream(lines)
+            self.stderr = _Stream()
     monkeypatch.setattr(drift.subprocess, 'Popen', Popen)
     monkeypatch.setattr(drift.proc, 'kill_tree', lambda p: None)
 

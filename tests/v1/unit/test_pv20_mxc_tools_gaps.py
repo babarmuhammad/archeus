@@ -237,6 +237,8 @@ def test_launch_grants_may_not_be_root_or_escape_it(tmp_path):
     ('fixture_inventory', None, 'Missing frozen evidence metadata'),
     ('executed_file_hashes', {}, 'executed-file inventory'),
     ('runtime_hashes', {'fake': 'c' * 64}, 'Runtime hashes must appear'),
+    ('batch_id', '', 'Missing frozen evidence metadata'),
+    ('runtime_hashes', {}, 'Missing frozen evidence metadata'),
 ])
 def test_frozen_evidence_metadata_gate(frozen, field, poison, message):
     manifest, token_file = frozen

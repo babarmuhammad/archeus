@@ -34,7 +34,7 @@ MUTATIONS = [
      [T + 'test_a_listener_that_is_not_on_loopback_is_refused_and_closed']),
     ('L02', 'the shipped bind is not loopback', [(LST,
      '        sock.bind((HOST, 0))',
-     "        sock.bind(('0.0.0.0', 0))")],
+     "        sock.bind(('192.0.2.1', 0))")],
      [T + 'test_a_real_loopback_socket_is_attested_served_and_closed_on_revoke']),
     ('L03', 'a listener that failed to build stays open', [(LST,
      '        except BaseException:\n            self._drop(sock)\n            raise\n\n'
