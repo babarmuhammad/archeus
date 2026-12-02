@@ -17,6 +17,7 @@ from archeus.core.application import outcomes as O
 from archeus.core.application import queries as Q
 from archeus.core.application import resources as RS
 from archeus.core.domain import entities
+from archeus.harnesses import base
 from archeus.infra.db import rows
 
 
@@ -65,6 +66,22 @@ def test_harness_view_survives_a_failing_probe():
 
     out = RS.harness_view(Broken(), False)
     assert out['installed'] is False
+
+
+def test_a_failing_capability_probe_keeps_what_discovery_answered():
+    class Stub:
+        id = 'pi'
+
+        def discover(self):
+            return base.HarnessInfo('pi', True, '1.2.3', '/usr/bin/pi')
+
+        def capabilities(self, account):
+            raise RuntimeError('the model list could not be read')
+
+    out = RS.harness_view(Stub(), False)
+    assert out['installed'] is True
+    assert out['installed_version'] == '1.2.3'
+    assert out['capabilities'] == []
 
 
 def test_escalation_is_none_when_there_is_no_tier_to_climb(monkeypatch):

@@ -62,6 +62,19 @@ def test_a_mission_without_a_package_or_a_figure_has_band_none_not_the_none_band
     assert (b['context'], b['executions']) == ('none', 1)
 
 
+def test_a_mission_pointing_at_a_package_row_that_is_gone_has_band_none(db):
+    mid, pid, tid = (ids.new_id(k) for k in ('mission', 'plan', 'task'))
+    put(db, entities.Mission(id=mid, workspace_id=ids.GLOBAL_WORKSPACE, title='M',
+                             objective='o', state='EXECUTING',
+                             context_package_id=ids.new_id('context_package')),
+        entities.Plan(id=pid, mission_id=mid, plan_version=1, state='APPROVED'),
+        entities.Task(id=tid, plan_id=pid, mission_id=mid, key=tid, title='T', kind='code_change'))
+    run(db, mid, tid)
+    run(db, *mission(db, 500))
+    g = bands(db)
+    assert (g[None]['executions'], g['under 1k']['executions']) == (1, 1)
+
+
 def test_counts_and_sample_size_per_band(db):
     small, st = mission(db, 500)
     big, bt = mission(db, 6000)

@@ -71,6 +71,19 @@ def test_F8_record_merge_refuses_a_task_with_no_mergeable_revision(monkeypatch):
                        outcome='merged', head='h2')
 
 
+def test_F8_record_merge_refuses_a_merged_outcome_with_no_head(monkeypatch):
+    task = SimpleNamespace(id='t1', mission_id='m1', integration_state='MERGING', state='VERIFYING')
+    monkeypatch.setattr(V.lifecycle, 'load', lambda tx, cls, id_: SimpleNamespace(entity=task))
+    monkeypatch.setattr(V, '_mission', lambda tx, id_: SimpleNamespace(id=id_, state='EXECUTING'))
+    monkeypatch.setattr(V, 'mergeable_revision', lambda conn, t: 'r1')
+    fired = []
+    monkeypatch.setattr(V, '_fire', lambda *a, **k: fired.append(a))
+    with pytest.raises(V.Refused, match='no head'):
+        V.record_merge(SimpleNamespace(conn=None), actor=None, missions=None, task_id='t1',
+                       outcome='merged', head=None)
+    assert fired == []
+
+
 @pytest.fixture
 def plain_rows(monkeypatch):
     monkeypatch.setattr(X.rows, 'decode', lambda cls, rec: SimpleNamespace(
