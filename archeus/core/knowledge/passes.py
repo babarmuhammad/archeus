@@ -241,10 +241,14 @@ class Passes:
         i = self._read(lambda c: rows.get(c, entities.RepositoryInspection, inspection_id)).entity
         repo = self._read(lambda c: rows.get(c, entities.Repository, i.repository_id)).entity
         project = self._read(lambda c: rows.get(c, entities.Project, repo.project_id)).entity
+        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
+        try:                 # read before anything is recorded: a Hold must not repeat writes
+            facts = _facts(i, repo, homes)
+        except OSError:
+            # a missing payload blob: the event comes round again (as decisions() does)
+            raise consumers.Hold from None
         pkg = self._do(commands.record_context_package, subject_kind='project',
                        subject_id=project.id, query='architecture modules components')
-        homes = self._read(lambda c: resources.bound_homes(c, self.db.writer.live))
-        facts = _facts(i, repo, homes)
         known = [it['ref']['id'] for it in pkg['items'] if it['ref']['kind'] == 'knowledge_item']
         suffix = '\n'.join(facts + ['Existing knowledge: %s' % (', '.join(known) or 'none'),
                                     _context_lines(pkg, homes)])

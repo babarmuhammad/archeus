@@ -749,5 +749,8 @@ def run(*, port=DEFAULT_PORT, ports=None, open_browser=False, out=None, err=None
     except KeyboardInterrupt:
         pass
     finally:
-        core.stop()
+        try:
+            core.stop()
+        except Exception:       # a failed teardown must not replace the exit code
+            log.exception('Core teardown failed')
     return code
