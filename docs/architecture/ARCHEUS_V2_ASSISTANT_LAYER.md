@@ -179,6 +179,11 @@ start) are listed in [§13](#13-v1-seams-that-gate-v2-phases).
   - CPU while speaking;
   - a spoken "stop" during playback in a paused mission thread posts no mission command and
     changes no mission state; only playback stops;
+    **Open, not decided here (OPEN-PV4-BARGEIN):** PV-4 §7.1 closes the microphone while playback
+    runs ("The microphone is closed while the speaker plays"), so a spoken stop during playback
+    may never be captured. Whether A2 allows a spoken stop at all, or interruption is key or button
+    only, is the owner's call (XR-8, PV-4 §7.2 and the owner index). This criterion stays
+    conditional until then; see PV-4 §10 S3.
   - playback generation: a new utterance, a state change or an interruption invalidates queued
     and in-flight audio (see the freshness rule in A3b).
 - **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop"; the
