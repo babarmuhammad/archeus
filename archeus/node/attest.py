@@ -108,6 +108,14 @@ def _attest(
 ) -> AttestResult:
     if isinstance(remote_port, bool) or not isinstance(remote_port, int):
         return AttestResult(False, None, (MALFORMED_OWNER,))
+    # stamped before any OS read: a slow read must not start the binding's age late
+    try:
+        accepted_at = clock()
+    except Exception:
+        return AttestResult(False, None, (READER_ERROR,))
+    if not _finite(accepted_at):    # checked before any coercion: True or '5' is no clock
+        return AttestResult(False, None, (READER_ERROR,))
+    accepted_at = float(accepted_at)
     try:
         owner = resolve_owner(remote_port)
     except Exception:
@@ -141,14 +149,6 @@ def _attest(
     if failures and not (user_allowed and not _alive_failures(info)
                          and not _user_failures(info, launcher)):
         return AttestResult(False, None, tuple(failures))
-
-    try:
-        accepted_at = clock()
-    except Exception:
-        return AttestResult(False, None, (READER_ERROR,))
-    if not _finite(accepted_at):    # checked before any coercion: True or '5' is no clock
-        return AttestResult(False, None, (READER_ERROR,))
-    accepted_at = float(accepted_at)
 
     binding = ProcessBinding(
         remote_port=remote_port,
