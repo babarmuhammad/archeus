@@ -49,7 +49,7 @@ def _sealed(monkeypatch, tmp_path):
     monkeypatch.setattr(c, 'settings_file', str(tmp_path / 'home' / 'archeus.json'))
     monkeypatch.setattr(omniroute.urllib.request, 'urlopen', no_net)
     monkeypatch.setattr(proc, 'run', no_proc)
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: None)
+    monkeypatch.setattr(proc, 'which', lambda name: None)
 
 
 def _launch_seams(monkeypatch):
