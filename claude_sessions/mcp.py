@@ -1,5 +1,6 @@
 import os
 import re
+import shlex
 import threading
 import time
 
@@ -267,6 +268,19 @@ def fence_operands(ops):
     return list(ops) if i is None else [*ops[:i], '--', *ops[i:]]
 
 
+def _command_words(target):
+    # the platform picks the grammar, never the text: on nt backslashes stay literal
+    # (posix=False keeps the quote chars, stripped below); same shape as evidence._split
+    try:
+        words = shlex.split(target, posix=(os.name != 'nt'))
+    except ValueError:                        # unbalanced quotes: today's answer
+        words = target.split()
+    if os.name == 'nt':                       # non-POSIX keeps the quote chars
+        words = [w[1:-1] if len(w) > 1 and w[0] == w[-1] and w[0] in '"\'' else w
+                 for w in words]
+    return words
+
+
 def mcp_cli(args, cfgdir=None, timeout=60):
     """`<cli> mcp <args>` against ONE home, no TUI. (ok, output).
 
@@ -367,8 +381,7 @@ def _mcp_add_flow():
     args = ['add', '-s', scope, '-t', transport, name]
     if transport == 'stdio':
         # split command into the bare program + args after `--`
-        parts = target.split()
-        args += ['--', *parts]
+        args += ['--', *_command_words(target)]
     else:
         args += fence_operands([target])
 
