@@ -5451,8 +5451,11 @@ async function wtDiff(path){
    longer names a single repo, so the caller has to say which one it belongs to. */
 async function wtMerge(repoPath,branch){
   if(!await confirmBox('Merge '+branch+' into the checked-out branch of '+repoPath+'?'))return;
-  const r=await post('/api/worktree/merge',{path:repoPath,branch});
-  toast(r.message||'',r.ok?'ok':'err');drawWorktrees();
+  // the merge runs as a job: its approval gate is answered in the job banner
+  runJob('worktree_merge',{path:repoPath,branch},st=>{
+    const r=st.result||{};
+    toast(r.message||st.error||'',r.ok?'ok':'err');drawWorktrees();
+  });
 }
 
 /* ── Output styles ───────────────────────────────────────────────────────────

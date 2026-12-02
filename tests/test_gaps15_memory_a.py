@@ -80,7 +80,7 @@ def test_acquire_fresh_writes_lock(tmp_path):
     assert data['progress'] == ''
     assert isinstance(data['started'], str) and data['started']
     assert abs(data['updated'] - time.time()) < 60
-    root = os.path.abspath(proj)
+    root = memory._lock_root(proj)
     assert memory._scan_lock_roots == {root}
     assert memory._scan_lock_root == root
 
@@ -111,9 +111,16 @@ def test_dead_holder_reclaimed(tmp_path, monkeypatch):
 def test_aged_holder_reclaimed(tmp_path, monkeypatch):
     proj = _proj(tmp_path)
     monkeypatch.setattr(memory, 'SCAN_LOCK_STALE_SEC', 60)
-    p = _write_lock(proj, _fresh(updated=time.time() - 61))
+    # a dead holder is reclaimed once its lock is older than the stale window;
+    # a LIVE holder is kept until the much longer hung bound (fyq473 / H28)
+    monkeypatch.setattr(memory, '_pid_alive', lambda pid: False)
+    p = _write_lock(proj, _fresh(pid=999999, updated=time.time() - 61))
     assert memory.scan_lock_status(proj) is None
     assert not os.path.exists(p)
+
+    _write_lock(proj, _fresh(updated=time.time() - 61, progress='still going'))
+    monkeypatch.setattr(memory, '_pid_alive', lambda pid: True)
+    assert memory.scan_lock_status(proj) == 'still going'
 
     _write_lock(proj, _fresh(updated=time.time() - 10, progress='still going'))
     assert memory.scan_lock_status(proj) == 'still going'
@@ -168,12 +175,12 @@ def test_clear_resets_root_alias(tmp_path):
     b = _proj(tmp_path, 'b')
     assert memory.acquire_scan_lock(a) is True
     assert memory.acquire_scan_lock(b) is True
-    assert memory._scan_lock_root == os.path.abspath(b)
+    assert memory._scan_lock_root == memory._lock_root(b)
 
     memory.clear_scan_lock(b)
     assert memory.scan_lock_status(b) is None
-    assert memory._scan_lock_roots == {os.path.abspath(a)}
-    assert memory._scan_lock_root == os.path.abspath(a)
+    assert memory._scan_lock_roots == {memory._lock_root(a)}
+    assert memory._scan_lock_root == memory._lock_root(a)
 
     memory.clear_scan_lock(a)
     assert memory._scan_lock_roots == set()

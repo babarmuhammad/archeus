@@ -111,7 +111,7 @@ def test_stale_scan_lock_is_ignored_and_removed(monkeypatch, tmp_path):
     p = memory._scan_lock_path(actual)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, 'w', encoding='utf-8') as f:                # long-dead worker
-        json.dump({'pid': os.getpid(), 'started': 'x',
+        json.dump({'pid': 999999, 'started': 'x',
                    'updated': time.time() - 9999, 'progress': 'memory 1/3'}, f)
     assert memory.scan_lock_status(actual) is None
     assert not os.path.isfile(p)                             # stale lock removed

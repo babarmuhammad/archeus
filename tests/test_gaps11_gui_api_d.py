@@ -83,6 +83,7 @@ def test_history_restore_unknown_key_writes_nothing(monkeypatch):
 
 # 2770-2773 — a failed restore reports 'error' and no 'message'
 def test_history_restore_failure_reports_error_key(monkeypatch):
+    monkeypatch.setattr(gui_api, '_known_project', lambda raw: raw)
     monkeypatch.setattr(diffview, 'restore', lambda *a: (False, 'that version is gone'))
     body = {'enc': 'proj-1', 'path': '/p', 'key': 'claude_md', 'ts': '1'}
     out = gui_api.call(gui_api.api_history_restore, {}, body)

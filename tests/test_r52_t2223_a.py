@@ -25,10 +25,6 @@ def sandbox(monkeypatch, tmp_path):
 
 # ── 1. worktree merge runs the real confirm on a request thread and parks ──
 
-@pytest.mark.xfail(strict=True, reason=(
-    'api_worktree_merge calls diffview.confirm on the request thread; the '
-    'bridge only answers on a job thread, so the real pager runs wait_event '
-    'with no keypress and the call never returns'))
 def test_a_worktree_merge_returns_on_a_request_thread(sandbox, monkeypatch):
     monkeypatch.setattr(gui_api, 'known_repo_dir', lambda p: p)
     monkeypatch.setattr(worktrees, 'diff', lambda p: '')
@@ -87,8 +83,8 @@ def test_a_worktree_merge_refuses_a_missing_directory(sandbox, monkeypatch):
     monkeypatch.setattr(worktrees, '_git',
                         lambda args, cwd, timeout=None: ran.append(cwd) or 'x')
     monkeypatch.setattr(diffview, 'confirm', lambda *a, **k: True)
-    r = gui_api.api_worktree_merge({}, {'path': str(sandbox / 'nope'), 'branch': 'feat'})
-    assert r.get('ok') is False
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_worktree_merge({}, {'path': str(sandbox / 'nope'), 'branch': 'feat'})
     assert ran == []
 
 

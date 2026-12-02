@@ -143,11 +143,11 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
                 old = json.loads(old_text).get('entities') or []
                 old_keys = {(e.get('repo'), e.get('name')) for e in old}
             except Exception:
-                return
+                continue
             new_keys = {(e.get('repo'), e.get('name'))
                         for e in new.get('entities') or []}
             if old_keys <= new_keys and len(old) <= len(new.get('entities') or []):
-                return
+                continue
             from . import diffview
             diffview.record(project_path, proj_folder, 'memory_graph',
                             old_text, json.dumps(new, indent=1))
@@ -187,6 +187,11 @@ def save_memory(project_path, proj_folder, m):
 
 SCAN_LOCK = 'scan.lock'
 SCAN_LOCK_STALE_SEC = 900
+#: a lock whose holder is alive is reaped only after this long without progress:
+#: a live scan can sit in one long model call past SCAN_LOCK_STALE_SEC, and
+#: deleting its lock let a second scan start on the same graph. The bound stays
+#: as the backstop for a pid the OS has since reused by another process.
+SCAN_LOCK_HUNG_SEC = 6 * 3600
 #: an empty lock file this young is a claim whose JSON is not written yet, not a stale lock
 SCAN_LOCK_CLAIM_SEC = 5
 #: projects THIS process currently holds a lock for. A single global root meant
@@ -199,6 +204,12 @@ _scan_lock_roots = set()
 #: thread in this process must be refused, not waved through.
 _scan_lock_owner = {}
 _scan_lock_root = None      # deprecated alias, kept for tests that monkeypatch it
+
+
+def _lock_root(project_path):
+    # normcase: on Windows the same folder can arrive as D:\X and d:\x, and the
+    # in-process owner map must see those as one project
+    return os.path.normcase(os.path.abspath(project_path))
 
 
 def _scan_lock_path(project_path):
@@ -235,8 +246,9 @@ def _read_scan_lock(project_path):
     stale = True
     if isinstance(data, dict):
         alive = _pid_alive(data.get('pid'))
+        limit = SCAN_LOCK_HUNG_SEC if alive else SCAN_LOCK_STALE_SEC
         try:
-            fresh = time.time() - data.get('updated', 0) < SCAN_LOCK_STALE_SEC
+            fresh = time.time() - data.get('updated', 0) < limit
         except (TypeError, OverflowError):
             fresh = False
         stale = (alive is False) or not fresh
@@ -273,7 +285,7 @@ def acquire_scan_lock(project_path):
                              'updated': time.time(), 'progress': ''}, exclusive=True)
     except Exception:
         return False                    # a live worker holds it, or no write
-    root = os.path.abspath(project_path)
+    root = _lock_root(project_path)
     _scan_lock_roots.add(root)
     _scan_lock_owner[root] = threading.get_ident()
     _scan_lock_root = root
@@ -288,7 +300,7 @@ def clear_scan_lock(project_path):
             os.remove(p)
         except Exception:
             pass
-    root = os.path.abspath(project_path or '')
+    root = _lock_root(project_path or '')
     _scan_lock_roots.discard(root)
     _scan_lock_owner.pop(root, None)
     if _scan_lock_root == root:
@@ -314,7 +326,7 @@ class scan_guard:
     """
 
     def __init__(self, project_path):
-        self.root = os.path.abspath(project_path) if project_path else ''
+        self.root = _lock_root(project_path) if project_path else ''
         self.mine = False
 
     def __enter__(self):
@@ -382,7 +394,7 @@ def _write_lock_file(p, data, exclusive=False):
 def _report_progress(text, project_path=None):
     """Update the scan-lock progress line — no-op unless this process holds a
     lock (foreground refresh/scan calls this too; it must stay silent there)."""
-    root = os.path.abspath(project_path) if project_path else _scan_lock_root
+    root = _lock_root(project_path) if project_path else _scan_lock_root
     if not root or root not in _scan_lock_roots:
         return
     p = _scan_lock_path(root)

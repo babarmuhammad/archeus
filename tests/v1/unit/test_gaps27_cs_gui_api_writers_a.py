@@ -102,9 +102,10 @@ def test_memory_auto_set_writes_opt_in_and_clamps_interval(cfg):
     assert s['auto_memory_interval'] == 60
 
 
-def test_memory_auto_set_ignores_non_numeric_interval(cfg):
+def test_memory_auto_set_refuses_non_numeric_interval(cfg):
     (cfg / 'archeus.json').write_text(json.dumps({'auto_memory_interval': 300}), encoding='utf-8')
-    gui_api.api_memory_auto_set({}, {'enc': ENC, 'auto': True, 'interval': 'abc'})
+    with pytest.raises(gui_api.BadRequest):
+        gui_api.api_memory_auto_set({}, {'enc': ENC, 'auto': True, 'interval': 'abc'})
     assert _read_settings(cfg)['auto_memory_interval'] == 300
 
 
