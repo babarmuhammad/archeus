@@ -55,7 +55,7 @@ Status legend: **exists** = a field already holds this; **partial** = it holds p
 | accept | `Task.acceptance`, a tuple of `{text, check: automatic|human}` (PINNED entities.py:929; check enforced at entities.py:954) | exists |
 | verify (the command) | no field. Acceptance `check: automatic` says that a check is automatic, not which command runs it | **NEW**: `Task.verify_command` (§3) |
 | review (the gate) | no per-task field. `Review` is a row (PINNED entities.py:1241), and the mission machine has REVIEWING (PINNED states.py:110, `('REVIEWING', 'COMPLETED', 'accepted')`), but both work at mission level | **NEW**: `Task.review_gate` (§3) |
-| base revision | `Execution.seed_revision` (PINNED entities.py:1030) is written once per execution, "the only base any later step may use". `Mission.integration_base` (PINNED entities.py:739) is the mission branch's fork point. `Task` has no base field | **NEW**: `Task.base_revision` (§5) |
+| base revision | `Execution.seed_revision` (PINNED entities.py:1030) is written once per execution, "the only base any later step may use". `Mission.integration_base` (PINNED entities.py:739) is the mission branch's fork point. `Task` has no base field | **NEW**: `Task.issued_base_revision`, write-once when the card is issued, kept apart from the execution seed (§5.1) |
 | depends on | `Task.depends_on`, a tuple of task keys (PINNED entities.py:911; checked by name at entities.py:944 and mapped to keys at work.py:263-276) | exists |
 | notes | none on `Task`. `Feedback` (PINNED entities.py:1275) is user feedback, not a working note | none: keep notes out of the card; see owner question 9 |
 | estimate | `Task.estimate` 1-5 (PINNED entities.py:930) | exists (not a card field, useful for triage) |
@@ -73,7 +73,7 @@ All new fields are proposed for `Task`. Each one needs a migration test (see §1
 |---|---|---|---|---|
 | `verify_command` | str, `None` allowed | yes (it is part of the dispatch contract, as `expected_output` is) | `None`: no command, so the card says "none" | the card's verify line; a check that a reader can run |
 | `review_gate` | one of `none`, `evaluator`, `human` | yes | `none` | the card's review line; `evaluator` ties to PV-26 |
-| `base_revision` | commit id or `None` | **no**: it is set at claim time, not at plan time (see §5) | `None` | stale-base check |
+| `issued_base_revision` | commit id or `None` | **no**: write-once when the card is issued; no update path; not in the plan digest (see §5.1) | `None` | immutable base the stale check compares against |
 | `claimed_by`, `claimed_at` | ref to an execution or principal, timestamp | no (runtime state) | `None` | the claim (§6) |
 
 Adding a field to `Task._FROZEN` (PINNED entities.py:901-904) changes what a plan version binds to.
@@ -130,36 +130,56 @@ Gap: the card says "base SHA it was cut from", but a `Task` has no base. The pla
 any execution exists, so a plan-time base is the wrong place: the same plan can be dispatched later,
 after the branch has moved.
 
-Proposal: `Task.base_revision` is written at claim time (not plan time), copied from
-`Mission.integration_head` (or the seed revision of a worktree task). A claim is refused with state
-`STALE` when the current head of the mission branch is not `base_revision`. This is research change
-5 (STALE check) moved from the prompt into the harness, which is what F3 asks for.
+Proposal: two bases, kept apart.
+- `Task.issued_base_revision` is the immutable base of the card. It is written once, when the card is
+  issued (the mission head at issue, or the seed revision of a worktree task), and has no update
+  path. A card prepared at H1 keeps H1 after the head moves.
+- `Execution.seed_revision` is the execution seed: the runtime base of one run, written at dispatch,
+  and the only base later steps may use (existing rule, PINNED entities.py:1030).
+
+A claim is refused with state `STALE` when the issued base and the current head differ on a file the
+task touches. The compare reads `issued_base_revision`, never the seed and never a value copied from
+the current head. It runs before any runtime field (`claimed_by`, `claimed_at`, `seed_revision`) is
+written, in the same writer transaction. So a card prepared at H1 and claimed at H2 is checked
+against H1 and cannot pass just because H2 is current. This is research change 5 (STALE check) moved
+from the prompt into the harness, which is what F3 asks for.
 
 Rule for the stale check (proposal):
-- At claim, read the head the claim would build on.
-- If it differs from the card's `base_revision` and the task's `touches` overlap with the files that
-  changed between the two heads, refuse with STALE and do not change the task state.
-- If nothing it touches changed, rebase the base silently and record the old base in the claim
-  event. (Owner question 4 decides whether to allow the silent rebase.)
+- At claim, diff the card's `issued_base_revision` against the current head.
+- If the two differ and the task's `touches` overlap the files changed between them, refuse with
+  STALE, write only the refusal event, and leave the task state READY.
+- If nothing it touches changed, allow the claim, write the new seed from the current head, and
+  record the issued base in the claim event. (Owner question 4 decides whether to allow this silent
+  move.)
+- If `touches` is empty (unknown scope), treat it as overlapping: refuse with STALE when the two
+  heads differ at all. Empty scope is the gap named in §5.2.
 
 ### 5.2 File scope
 
-Today `Task.touches` is used only as a policy input. `authorization.task_items` turns it into the
-scope of a policy item (PINNED authorization.py:127-136; also used at authorization.py:430, :501,
-:732). A grep of `archeus/core` at this commit found no code that compares `touches` between two
-tasks. So two tasks in one plan can name the same file, and nothing refuses it (PINNED by search,
-INFERRED that this is the complete picture).
+Today `Task.touches` is a policy input and a serialisation input. `authorization.task_items` turns it
+into the scope of a policy item (PINNED authorization.py:127-136; also used at authorization.py:430,
+:501, :732). Overlap between tasks is already handled: `validate.serialise` (PINNED
+`archeus/core/planning/validate.py:115`, called from `work.py:172`; D8 in PINNED
+`docs/architecture/p8-design-gate.md:223`, §7.4) adds a dependency edge from the later task to the
+earlier one when two tasks have no path between them and their `touches` may overlap. It records
+`{task, after, because}` in `Plan.serialised`. Overlap is `validate.overlap`: equal, fnmatch either
+way, or literal-prefix match for wildcard globs. So two independent tasks that both name `src/a.py`
+are ordered, not refused.
 
-The plan validator already refuses bad plans before they are stored: `validate.problems` runs in
-`work.propose_plan` (PINNED work.py:169). An overlap check belongs there.
+Genuine gaps that remain (PINNED by reading `validate.py` and §7.4):
+- Empty `touches` is skipped by `serialise` (§7.4: "Tasks with no `touches` are never serialised by
+  this rule"), and `validate.problems` does not check `touches` at all. A task with unknown scope gets
+  no ordering edge and no refusal, even when its action class writes.
+- The policy check does not stop an execution from editing outside its `touches` (PINNED
+  authorization.py:127 path). That stays the policy's job, as V1 does today.
 
 Proposal:
-- At plan validation, two tasks whose `touches` globs overlap must have a dependency edge between
-  them (`depends_on` or a `Plan.serialised` edge). If not, the plan is refused with the two keys and
-  the overlapping pattern. Core may add the edge itself, as it already does for `serialised`
-  (PINNED entities.py:841-842, "dependencies Core added (D8)").
-- Glob overlap is conservative: `src/**` and `src/a.py` overlap. Refusing on a false overlap is a
-  safe failure; allowing a real one is not.
+- Reuse `validate.serialise` for overlap. Do not add a refusal for overlapping touches: it would
+  change the D8 behaviour the owner already accepted.
+- Add one check in `validate.problems`: a task with a write action class and empty `touches` is
+  refused at plan validation, with its key named. This is the only new refusal in §5.2.
+- Glob overlap stays conservative (`src/**` and `src/a.py` overlap). A false overlap costs ordering,
+  not correctness.
 
 Limit: `touches` is a glob list, so the check is only as good as the globs written by the planner.
 It does not stop an execution that edits outside its `touches`; that is the policy's job (PINNED
@@ -193,8 +213,8 @@ coordinator's file board does this today with files, which the research note lis
 
 Proposal for V2 (not V1):
 - A claim is a row, not a file. `Task.claimed_by` and `claimed_at` are set in the same writer
-  transaction that moves the task to READY-with-claim (INFERRED: a new state is not needed, the claim
-  is a field). A second claim finds `claimed_by` set and is refused with the holder's id.
+  transaction that moves the task to READY-with-claim, and only after the issued-base compare in §5.1
+  passes (INFERRED: a new state is not needed, the claim is a field). A second claim finds `claimed_by` set and is refused with the holder's id.
 - Claims carry a lease: `lease_until`, renewed by heartbeat. Without a lease, a crashed worker holds
   the card forever (deadlock). The lease length is owner question 8.
 - Release: the holder releases on finish, or the lease expires and the task returns to READY with
@@ -235,9 +255,11 @@ Clients (V2 only): the card view reads the same rows. No client keeps its own st
 1. PV-23 mapping, as a document (§4). No code.
 2. New `Task` fields `verify_command`, `review_gate` (frozen, default None or `none`) with a
    migration test that old plan rows read back with the defaults.
-3. `Task.base_revision` written at dispatch, and the STALE refusal in `dispatch_task` (work.py:318).
-   The mission branch head is `Mission.integration_head` (PINNED entities.py:740).
-4. The touches overlap check in plan validation (`validate.problems` path, work.py:169).
+3. `Task.issued_base_revision` written once at card issue (from `Mission.integration_head`, PINNED
+   entities.py:740, or the worktree seed). The STALE compare against it runs in `dispatch_task`
+   (work.py:318) before `Execution.seed_revision` is written.
+4. Plan validation: refuse a write-class task with empty `touches` in `validate.problems`
+   (work.py:169 path). Overlap needs no change: `validate.serialise` (work.py:172) already orders it.
 5. Reason codes `card_stale`, `card_merge_conflict`, `card_needs_review` in `attention.py` (no new
    kind unless owner question 9 says so).
 
@@ -253,9 +275,10 @@ and any automatic merge (the research note says the coordinator owns merges).
 
 ## 9. Risks
 
-- **Silent file overlap.** Glob overlap is only checked when both tasks name globs. An empty
+- **Silent file overlap.** `validate.serialise` only orders tasks that both name globs. An empty
   `touches` means "no scope", and today that is allowed (PINNED authorization.py:130 uses `None`
-  for empty touches). The overlap check must treat empty touches as "unknown", not "none".
+  for empty touches). Treat empty touches as "unknown", not "none": refuse write-class tasks with
+  empty `touches` at plan validation (§5.2).
 - **Stale base race.** Two claims read the same head; one merges; the other merges on a stale base.
   The check runs in the writer transaction at claim time, but the merge runs later. The merge needs
   the same check (INFERRED: the merge path is `Task.merged_revision`, PINNED entities.py:936).
@@ -291,13 +314,14 @@ integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
    `claimed_by`. The old holder's release afterwards is refused.
 6. **Dependency unblock once.** Completing task A moves task B from PENDING to READY exactly once; a
    second `ready_tasks` call changes nothing (idempotent).
-7. **Stale base refused.** A claim whose base differs from the mission head, on an overlapping file,
-   is refused with STALE. The task state stays READY and nothing is written except the refusal event.
-8. **Benign base move.** The same case with no overlapping files proceeds, and the event records the
-   old base.
-9. **Touches overlap at plan time.** Two tasks with overlapping `touches` and no edge between them:
-   the plan is refused and names both keys. Empty `touches` is refused in the same way when the task
-   has a write action class.
+7. **Stale base refused.** A card issued at H1, claimed after H2 changed a file in its `touches`, is
+   refused with STALE. The task state stays READY, `seed_revision` and `claimed_by` are not written,
+   and the refusal event carries H1.
+8. **Benign base move.** A card issued at H1, claimed after H2 changed only files outside `touches`,
+   proceeds. The new seed is H2, and the claim event records the issued base H1.
+9. **Touches overlap at plan time.** Two tasks with overlapping `touches` and no path between them:
+   the stored plan has a `Plan.serialised` edge naming both keys (no refusal). A write-class task with
+   empty `touches` is refused at plan validation, with its key named.
 10. **A2A mapping is total.** Every value of the task state set maps to exactly one A2A name or is
     listed as "no equivalent" with a reason. A test reads `states.py` and fails on a new state that
     has no entry in the mapping table.
@@ -321,8 +345,9 @@ integration suite, using the `x.do(...)` helper seen in test_execution.py:78).
    `check: automatic`? Free text means the command must be a fixed allowlist to be safe.
 6. **Review gate.** Values `none`, `evaluator` (PV-26) and `human`: enough, or does the owner want
    per-task reviewers?
-7. **Overlap rule.** Refuse an overlapping plan, or let Core add a serialisation edge automatically
-   as it already does for other ordering (`Plan.serialised`)?
+7. **Empty `touches`.** Refuse a write-class task with empty `touches` at plan validation (recommended),
+   or let it run with no scope check? Overlap itself stays serialised by `validate.serialise`
+   (`Plan.serialised`, p8 §7.4); the owner decides only the empty-scope case.
 8. **Lease length.** How long a claim lasts without a heartbeat before it returns to READY.
 9. **Attention kind.** Reuse `mission` with new reason codes (recommended), or add a `task` kind?
 10. **Notes.** Keep a free-text notes field on the card, or leave working notes in the verification

@@ -2,6 +2,8 @@
 
 Research only. No code, no native or isolation API call, no profile, ACL or firewall change, no download executed. Read-only web sources. Question: what confinement is achievable on Windows 11 Home for Claude Code (a Node process) and the shells and tools it starts, and which mechanisms are worth building for PV-20.
 
+**Owner ruling (2026-12-02, `.collab/runs/owner-answers-r52.md`, last section):** PV-13/PV-20 Windows boundary is native AppContainer with a named-pipe broker. No admin step, no loopback exemption. Build and design follow this until the owner says otherwise. This study does not reopen that choice. Where it discusses loopback, firewall rules or admin steps below, those are recorded as rejected or out of baseline, and the open items are the named-pipe feasibility checks in §4 and the CLI endpoint probe in §4 item 6.
+
 Tags used in every claim:
 - **PINNED**: backed by a source URL (with the page date the source shows, or the access date 2026-12-02) or by a repo file:line.
 - **INFERRED**: our reasoning from the pinned facts. Not tested on a machine.
@@ -30,7 +32,7 @@ What it confines:
 Loopback (important for Archeus):
 - "By default, UWP applications aren't allowed to receive loopback traffic." Client loopback needs `CheckNetIsolation.exe LoopbackExempt -a -n=<AppContainer or Package Family>`; server loopback needs `-is`. **PINNED** https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/troubleshooting-uwp-firewall (updated 2026-10-08, ms.date 2025-04-07).
 - The Microsoft Q&A and a community note say the exemption command may fail with access denied as a normal user. That report is old and unconfirmed. **UNVERIFIED** (search summary, not a primary page).
-- Consequence: Core's loopback listener, and any loopback broker the design needs (PV-20 §3.1 table, "any loopback reach R3-B needs is subject to R1"), is unreachable from the identity unless it is exempted. An exemption is a network loosening and must be treated as a design change. **INFERRED** from the pinned rule and the design table.
+- Consequence: a loopback listener is unreachable from the identity unless exempted. Under the owner ruling the broker is a named pipe, so loopback is not used and the exemption is rejected (it is a network loosening and would be a design change). **INFERRED** from the pinned rule and the owner ruling.
 
 Admin and availability:
 - `CreateAppContainerProfile` creates the profile for the current user. Minimum client Windows 8; the documented error is only `E_ACCESSDENIED` ("The caller doesn't have permission to create the profile"). No admin requirement is stated. **PINNED** https://learn.microsoft.com/en-us/windows/win32/api/userenv/nf-userenv-createappcontainerprofile (ms.date 2024-11-26). The repo's S1 docstring says the same (isolation.py:33-35, "no admin").
@@ -42,7 +44,7 @@ What breaks for Node, git and shells (all **INFERRED** unless marked):
 - Node and the Claude CLI need read/execute on their install directories and on the runtime files they load. The design already lists these as grants (PV-20 §3.1 table). Any grant on a path under a user profile is a potential exposure, so these paths need to sit outside the user profile or be read-only.
 - Git needs its own config and a home-like directory. Without a granted user profile, git falls back to defaults. That is fine for a worktree operation but needs a test.
 - Windows console and conhost, PowerShell and cmd need access to system DLLs and the console host. Expected to work with read/execute grants; untested.
-- Outbound model traffic: with no `internetClient` capability, Claude Code cannot reach the provider directly. The design puts provider access behind Core's broker (PV-20 §3.1 "Model-provider access" row). That broker is loopback, so it needs the exemption above. This is the main functional blocker and is a design decision, not a Windows detail.
+- Outbound model traffic: with no `internetClient` capability, Claude Code cannot reach the provider directly. The design puts provider access behind Core's broker (PV-20 §3.1 "Model-provider access" row). Under the owner ruling that broker is a named pipe, so no loopback exemption is needed. The functional question is whether the Claude CLI can be pointed at a pipe at all. The CLI's known endpoint setting takes a URL (`ANTHROPIC_BASE_URL`, see `docs/providers.md:148`), not a pipe or socket path. This is the main open probe (§4 item 6), not a settled fact.
 
 ### 1.2 Network denial through AppContainer capabilities and Windows Firewall
 
@@ -138,8 +140,8 @@ Verdict: not a confinement layer for this question. It could block child binarie
 
 ## 3. Ranked recommendation (for PV-20 design; the owner decides)
 
-1. **AppContainer per execution with no capabilities, plus Core-held kill-on-close Job, plus a strict ACL allow-list (worktree read/write, runtime read/execute, nothing else).** This is what the repo already does in S1 (isolation.py) and what PV-20 §2 proposes. It needs no admin, runs on Home, covers filesystem and network under test, and keeps Core's Job as lifetime authority. Its risks are the loopback broker and the ACL defaults on user-owned paths. Do not call it done until both are tested.
-2. **Add a firewall rule per package SID as a second network layer.** Only if the owner accepts a one-time admin step. Test that the rule takes effect over the InternetClient default.
+1. **AppContainer per execution with no capabilities, plus Core-held kill-on-close Job, plus a strict ACL allow-list (worktree read/write, runtime read/execute, nothing else).** This is what the repo already does in S1 (isolation.py) and what PV-20 §2 proposes. It needs no admin, runs on Home, covers filesystem and network under test, and keeps Core's Job as lifetime authority. Its risks are the named-pipe broker's reachability from the identity (§4 item 3) and the ACL defaults on user-owned paths. Do not call it done until both are tested.
+2. **Firewall rule per package SID: out of baseline.** It needs an admin step, which the owner ruled out. Kept as a documented option only; no test is planned for it unless the owner reopens the admin question.
 3. **Keep the Codex-style elevated design as the escalation path**, not the baseline. It needs admin, creates standing accounts and changes the no-standing-account rule. Use it only if test evidence shows AppContainer cannot run a legitimate code-change turn.
 4. **Reject Windows Sandbox on Home.** Confirmed unavailable.
 5. **Treat WDAC and AppLocker as optional child-binary control**, not confinement. Resolve the WDAC edition conflict before any reliance.
@@ -149,11 +151,12 @@ Verdict: not a confinement layer for this question. It could block child binarie
 ## 4. Tests needed before PV-20 sign-off (no run in this study)
 
 1. Read-only dump of the default ACLs on the user profile, npm and Node install folders, and the git install, to see whether ALL APPLICATION PACKAGES already has read access.
-2. In a scratch profile, one AppContainer with no capabilities: confirm (a) denied read of a file outside the worktree, (b) denied outbound TCP to a public address, (c) denied loopback to a listener, (d) that Node starts with only its runtime granted, (e) that git and cmd work inside the worktree, (f) that a grandchild inherits the container and the Job.
-3. Loopback exemption test: whether `CheckNetIsolation LoopbackExempt` works as a normal user on this build, and what it opens.
-4. Package-SID firewall block rule: whether it overrides the InternetClient default. Needs admin; run only on a disposable VM or with the owner's approval.
-5. Kill-on-close on Core death: confirm the Job closes its tree when the Core process is killed.
-6. WDAC on Home: check whether the policy tools (`CiTool.exe`) exist and apply on the Home build.
+2. In a scratch profile, one AppContainer with no capabilities: confirm (a) denied read of a file outside the worktree, (b) denied outbound TCP to a public address, (c) that Node starts with only its runtime granted, (d) that git and cmd work inside the worktree, (e) that a grandchild inherits the container and the Job.
+3. Named-pipe feasibility (baseline, no admin): (a) the identity can open a pipe whose ACL grants its package SID, (b) it is denied on a pipe without that grant, (c) Core's pipe server accepts the connection and reads the caller's identity, (d) a pipe server under the user's own account works with no extra network capability.
+4. Kill-on-close on Core death: confirm the Job closes its tree when the Core process is killed.
+5. WDAC on Home: check whether the policy tools (`CiTool.exe`) exist and apply on the Home build.
+6. Main open probe: does the Claude CLI accept any pipe or socket endpoint, or only a URL? If only a URL, decide how a pipe is bridged for it without a loopback listener inside the container. Record the answer before PV-20 builds the broker client.
+7. Out of baseline (needs admin, owner ruled out): loopback exemption test and package-SID firewall block rule. Run only if the owner reopens the admin question.
 
 Each test needs the machine-load check in the user's global rules before starting.
 
@@ -167,9 +170,9 @@ Each test needs the machine-load check in the user's global rules before startin
 
 ## 6. Open questions for the owner
 
-1. Accept WSL2 as the Windows execution boundary (Claude Code's own answer), or keep native Windows with AppContainer? This changes PV-20's scope.
-2. Is a one-time admin step (firewall rules, loopback exemption) acceptable on the user's machine, or must the baseline run with no admin at all?
-3. Where should Core's broker live if the execution cannot reach loopback? Options: a named pipe (needs its own AppContainer grant), a file mailbox only, or an exemption (a network loosening).
+1. Settled by owner ruling (2026-12-02): native AppContainer, not WSL2. Kept here only as the rejected alternative.
+2. Settled by owner ruling (2026-12-02): no admin step, no loopback exemption. Baseline runs with no admin.
+3. Settled by owner ruling (2026-12-02): Core's broker is a named pipe. Open items are the feasibility checks in §4 item 3 and the CLI endpoint probe in §4 item 6.
 4. Is the MXC backend in `.collab` a real option (external launcher), and does it exist on any machine? The tools path in the brief does not exist.
 5. Does the owner accept that Node's built-in file tools (Read/Edit/Write, WebFetch) run outside any sandbox, as Claude Code's own docs say, if the execution is only confined at process level?
 6. Which Windows edition is the target for PV-20: Home only, or should Pro and Enterprise be supported too (where Windows Sandbox and WDAC are available)?

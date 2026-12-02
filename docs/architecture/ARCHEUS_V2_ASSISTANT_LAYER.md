@@ -205,16 +205,31 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - each playback carries a generation number; a new generation, an interruption, a mission
     state change or a reconnect invalidates queued and in-flight audio of older generations;
   - before an Attention item is spoken, the client re-reads it from Core and speaks it only if it
-    is still open and unchanged (same id and version); a resolved or dismissed item is dropped;
-  - each Attention item id and version is spoken at most once per client, across SSE reconnects,
-    so a replayed backlog item is never spoken twice and never restarts interrupted speech.
+    is still open and its revision key is unchanged; a resolved or dismissed item is dropped;
+  - each item is spoken at most once per client per revision key, across SSE reconnects, so a
+    replayed backlog item is never spoken twice and never restarts interrupted speech.
+  - Identity and revision (the API has no item id or version today). `archeus/core/application/attention.py:53-58`
+    (`_item`) returns `kind`, `ref` (`{kind, id}`), `state`, `reason_code`, `reason`, `mission_id`,
+    `project_id`, `since` and kind-specific extras, with no item id and no version.
+    `clients/app/src/api/generated.ts:66` (`AttentionItem`) mirrors that shape. The A3b keys are:
+    - identity: the composite `(kind, ref.kind, ref.id, since)`. `since` is the row's `updated_at`,
+      so it moves when the underlying row changes. It does not move when eligibility changes with
+      time alone (for example an approval that reaches `expires_at`), so it is not enough by itself;
+    - revision: a content fingerprint, a hash over the rendered text (what would be spoken) and the
+      eligibility fields (`eligible`, `reason`, `expires_at`, `step_up`, `state`). A changed
+      fingerprint is a new revision and is spoken again if still open; an unchanged one is not.
+    - dedup and re-read both compare the revision key (identity plus fingerprint), never `since` alone.
+  - V1 seam to decide before A3b: add an explicit `id` and `version` to the Attention item in
+    `_item` and in the generated client. That is an API change, not a client-only fix, so it needs an
+    owner decision. Until it is made, the composite identity and fingerprint above are the contract.
   - Proposed rule, owner to confirm (§12, D7).
 - **Acceptance:**
   - one opt-out silences all of it; nothing is spoken that Attention does not show;
   - reconnect test: a replayed backlog item is not spoken, and a resolved item is not spoken
     after a delayed synthesis;
   - generation test: a state change or interruption during synthesis drops the queued audio;
-  - dedup test: the same item id and version reaches playback once across two reconnects.
+  - dedup test: the same revision key (identity plus fingerprint) reaches playback once across two
+    reconnects; a changed fingerprint on the same identity is spoken again.
 
 ### V2-A4 — browser capability (production)
 - **Backlog:** PV-7, PV-14.
