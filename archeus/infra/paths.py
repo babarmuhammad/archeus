@@ -223,8 +223,8 @@ def sentinel_present(path):
     except FileNotFoundError:
         return False
     except OSError:
-        return True
-    return False
+        pass
+    return True
 
 
 def processes_registry():

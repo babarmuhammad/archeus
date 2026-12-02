@@ -37,6 +37,17 @@ def test_9272_3_nt_dot_segment_with_trailing_space_is_the_parent():
     with _nt():
         assert R._clean('.. /x') == '../x'
         assert R._clean('secrets . /x') == 'secrets/x'
+        assert R._clean('.. ./outside') == '../outside'
+        assert R._clean('./a/ . /b') == 'a/./b'
+
+
+def test_sentinel_present_is_true_when_the_retry_lstat_finds_it(monkeypatch, tmp_path):
+    from archeus.infra import paths
+    sentinel = tmp_path / 'stop'
+    sentinel.write_text('x')
+    monkeypatch.setattr(paths.os.path, 'lexists', lambda p: False)
+    assert paths.sentinel_present(str(sentinel)) is True
+    assert paths.sentinel_present(str(tmp_path / 'absent')) is False
 
 
 # 9194-1: find -fprint writes a file, so it is not a read
