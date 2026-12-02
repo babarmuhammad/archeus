@@ -151,7 +151,7 @@ MUTATIONS = [
      "for spelling in spellings[:1]:")],
      ['tests/v1/unit/test_r52_hunt_infra_2.py::test_archeus_home_refuses_a_junction_that_resolves_to_the_legacy_dir']),
     ('M21', 'a link above the worktree leaf is not checked (worktrees/<ulid>)', [(PTH,
-     "_no_links(root, ulid)",
+     "_no_links(root, ulid, os.path.join(ulid, leaf))",
      "_no_links()")],
      ['tests/v1/unit/test_r52_hunt_infra_2.py::test_worktree_resolver_refuses_a_junction_above_the_leaf']),
     ('M22', 'a link in the project or mission folder is not checked (legacy worktree)', [(PTH,
