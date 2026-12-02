@@ -230,9 +230,10 @@ def export_transcript(proj_folder, sid, project_path):
     stats = get_session_stats_cached(jsonl)
     name  = load_name(proj_folder, sid)
 
-    title =render.strip_ansi(name or stats.get('title') or sid[:8])
+    title = redact(render.strip_ansi(name or stats.get('title') or sid[:8]))
     header = [f"# Claude session — {title}", '']
-    header += ['- ' + render.strip_ansi(l) for l in metadata_lines(stats, name, sid, plain=True)]
+    header += ['- ' + redact(render.strip_ansi(l))
+               for l in metadata_lines(stats, name, sid, plain=True)]
     header += ['', '---', '']
 
     target_dir = project_path if (project_path and os.path.isdir(project_path)

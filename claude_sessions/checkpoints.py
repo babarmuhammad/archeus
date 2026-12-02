@@ -136,7 +136,8 @@ def history(sid, jsonl, cfgdir=None):
 
 
 def read_version(sid, path, v, cfgdir=None, limit=400000):
-    """One snapshot's contents, or None. Read-only: nothing here restores."""
+    """One snapshot's contents, or None. Read-only: nothing here restores.
+    limit=None reads the whole snapshot."""
     full = os.path.join(_sdir(sid, cfgdir), f'{_key(path)}@v{int(v)}')
     if not os.path.isfile(full):
         return None
@@ -148,10 +149,11 @@ def read_version(sid, path, v, cfgdir=None, limit=400000):
 
 
 def diff_versions(sid, path, a, b, cfgdir=None):
-    """Unified diff between two snapshots, for the read-only viewer."""
+    """Unified diff between two snapshots, for the read-only viewer. Both are
+    read whole: a cap would hide every change past it and show no diff."""
     import difflib
-    ta, tb = (read_version(sid, path, a, cfgdir),
-              read_version(sid, path, b, cfgdir))
+    ta, tb = (read_version(sid, path, a, cfgdir, limit=None),
+              read_version(sid, path, b, cfgdir, limit=None))
     if ta is None or tb is None:
         return ''
     return ''.join(difflib.unified_diff(

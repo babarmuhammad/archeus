@@ -20,12 +20,10 @@ try:
 except (AttributeError, ValueError, OSError):
     pass
 
-# the text itself lives in hookrules so the audit can count it
-# without importing this entry point — see that module
-from claude_sessions.hookrules import CONCISE as _RULE
-
-
 def main():
+    # the text itself lives in hookrules so the audit can count it
+    # without importing this entry point — see that module
+    from claude_sessions.hookrules import CONCISE as _RULE
     try:
         json.load(sys.stdin)          # consume hook input (ignored)
     except Exception:

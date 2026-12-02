@@ -39,7 +39,9 @@ def _enabled_for(cwd):
         enc = encode_component(os.path.abspath(cwd))
         proj = (s.get('project_defaults') or {}).get(enc) or {}
         return proj.get('worklog') is True
-    except Exception:
+    except Exception as e:
+        from claude_sessions import events
+        events.record('worklog', 'gate failed, this session is not captured', detail=str(e))
         return False
 
 

@@ -215,10 +215,11 @@ def expand_relations(mem, index, seeds, hops=1, decay=0.5):
     inheriting seed_score*decay per hop. Returns [(score, entity)] for NEW
     entities only (dedup keep-max)."""
     by_name = {}
-    for e in mem.get('entities', []):
-        by_name.setdefault(e.get('name'), e)
     unit_ents = {}
     for e in mem.get('entities', []):
+        if not e.get('valid', True):
+            continue                                  # superseded fact — history only
+        by_name.setdefault(e.get('name'), e)
         unit_ents.setdefault(f"{e.get('repo')}/{e.get('module')}", []).append(e)
 
     seen = {e.get('name') for _s, e in seeds}
@@ -298,7 +299,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     for r in mem.get('relations', []):
         if r.get('source') in inc and r.get('target') in inc:
             rel = ' '.join(str(r.get('rel', 'relates')).split())
-            rl = f"{r['source']} -{rel}-> {r['target']}"
+            rl = redact(f"{r['source']} -{rel}-> {r['target']}")
             cost = tokens_estimate(rl) + 1
             if not rel_lines:
                 cost += tokens_estimate('Relations:') + 1
@@ -325,9 +326,9 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
             bad = ' — %d tool error%s' % (e['tool_errors'],
                                           '' if e['tool_errors'] == 1 else 's')
         summary = ' '.join(str(e.get('summary') or '').split())
-        el = ('~ %s%s%s%s' % (when, ': ' if when else '',
-                              summary or '(no summary)', bad)
-              + (' [files: %s]' % files if files else ''))
+        el = redact('~ %s%s%s%s' % (when, ': ' if when else '',
+                                    summary or '(no summary)', bad)
+                    + (' [files: %s]' % files if files else ''))
         cost = tokens_estimate(el) + 1
         if not ep_lines:
             cost += tokens_estimate('PAST SESSIONS:') + 1
@@ -413,15 +414,16 @@ def fold_hits(project_path, proj_folder, mem):
     # a fresh sidecar and is not lost with this fold. Each fold file is removed only after it is
     # read and applied: a file that fails to read stays, and the next fold collects it
     mine = '%s.fold.%s' % (p, uuid.uuid4().hex)
+    # fresh BEFORE the rename: once it has its fold name, a concurrent fold may
+    # read an old mtime as an orphan and take it
+    try:
+        os.utime(p)
+    except OSError:
+        pass
     try:
         os.replace(p, mine)
     except OSError:
         mine = None
-    else:
-        try:
-            os.utime(mine)
-        except OSError:
-            pass
     # a fold file older than FOLD_ORPHAN_AGE is a fold that died; a younger one may be another
     # fold still reading it, so it is left alone
     cutoff = time.time() - FOLD_ORPHAN_AGE

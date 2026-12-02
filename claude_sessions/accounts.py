@@ -316,7 +316,7 @@ def _is_home_row(r, name, d):
 
 def _account_actions(s, name, hid=None, built_in=''):
     from . import harnesses
-    from .config import save_settings
+    from .config import load_settings, save_settings
     hid = harnesses.descriptor(hid)['id']
     claude = hid == harnesses.DEFAULT
     if claude:
@@ -349,6 +349,7 @@ def _account_actions(s, name, hid=None, built_in=''):
         if not d and name != 'default':
             flash(f"No login named '{name}'", ok=False, secs=1.8)
             return
+        s = load_settings()     # the menu may have waited: keep what was saved meanwhile
         s['claude_config_dir'] = d
         if not save_settings(s):
             flash("Could not save settings", ok=False, secs=2)
