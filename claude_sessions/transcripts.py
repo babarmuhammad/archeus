@@ -38,7 +38,7 @@ def capped_lines(fh):
             line = fh.readline(MAX_LINE)
 
 
-def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
+def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None, tail_bytes=None):
     """Yield each line of *path* decoded as JSON, skipping blanks and garbage.
 
     limit/offset count YIELDED objects, not lines — a caller paging messages
@@ -58,6 +58,11 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None):
     except (OSError, ValueError):
         return
     with fh:
+        if tail_bytes is not None:
+            size = os.fstat(fh.fileno()).st_size
+            if size > tail_bytes:
+                fh.seek(size - tail_bytes)
+                fh.readline()   # the cut line belongs to the read before this one
         for line in capped_lines(fh):
             if max_bytes is not None:
                 read += len(line.encode('utf-8'))

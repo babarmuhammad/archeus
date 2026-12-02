@@ -350,7 +350,11 @@ def _install_bridge():
     def pager_confirm(title, content):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_pager_confirm(title, content)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_pager_confirm(title, content)   # the TUI's own pager
+            # same as dv_confirm: nobody on a request thread can press ENTER
+            _c.log.warning('gui: pager approval %r asked off a job thread; refused', title)
+            return False
         # splitlines, not the raw string: gate['diff'] is rendered with .map() in
         # the browser, and a string is truthy so the `||[]` fallback never fires
         # — it threw before the Approve/Reject handlers were wired, leaving the
@@ -1602,6 +1606,8 @@ def _compute_dashboard():
 #: this a tick is thinner than a pixel and the answer is to open the session —
 #: which is what clicking the row does.
 _STRIP_EVENTS = 160
+#: the strip reads only the end of a transcript: 160 events sit in far less than this
+_STRIP_TAIL_BYTES = 64 * 1024
 
 #: path -> ((mtime_ns, size), row). A live session's signature changes every
 #: turn, so this is not a way to avoid the parse; it is what stops two polls
@@ -1624,7 +1630,8 @@ def _strip_of(path, hid):
     """
     from collections import deque
     from . import flowgraph
-    tail = deque(flowgraph.build_events(path, harness=hid), maxlen=_STRIP_EVENTS)
+    tail = deque(flowgraph.build_events(path, harness=hid, tail_bytes=_STRIP_TAIL_BYTES),
+                 maxlen=_STRIP_EVENTS)
     return [{'t': e.get('t') or 0, 'type': e['type'],
              'name': e.get('name') or '', 'dur': e.get('dur') or 0}
             for e in tail]

@@ -666,17 +666,17 @@ def test_existing_knowledge_names_only_the_knowledge_items_of_the_package(db, ac
     assert r.recorded[0]['known_items'] == (K1, K2)
 
 
-def test_notes_that_are_not_valid_utf8_are_read_with_replacements_not_lost(db, actor, monkeypatch):
-    """passes.py:213. Decode without `'replace'` and one stray byte aborts the
-    meeting's pass; drop the decode and the notes never reach the model."""
+def test_notes_that_are_not_valid_utf8_are_name_only_and_the_event_is_done(db, actor, monkeypatch):
+    """passes.py decisions(), owner 399: a corrupt notes blob never reads back, so
+    the meeting is decided on its name alone, the event is done, and no
+    replacement characters reach the model."""
     pid = _project(db, actor)
     mid = meeting_source(db, actor, project_id=pid,
                          notes=b'# Planning\r\n\tuse tabs \xff ok\r\n')
     r = Rig(db, actor, monkeypatch, answers=[answer(parsed=DECISIONS)])
     assert r.passes.decisions(mid) == 'ok'
-    notes = r.prompt().split('\n\n', 1)[1]
-    assert notes.startswith('# Planning')
-    assert 'use tabs' in notes and '\ufffd' in notes                # shown, never dropped
+    assert r.prompt().split('\n\n', 1)[1] == ''
+    assert '\ufffd' not in r.prompt() and 'use tabs' not in r.prompt()
 
 
 def test_a_summary_of_exactly_the_body_limit_is_valid_and_one_byte_more_is_not():

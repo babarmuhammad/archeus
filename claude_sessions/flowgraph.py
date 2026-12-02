@@ -166,11 +166,12 @@ def _target(inp):
     return ''
 
 
-def _scan(path, offset):
+def _scan(path, offset, tail_bytes=None):
     """(object index, object) from *offset* on. The index counts objects yielded
     by the one reader, which is the unit `iter_json`'s own offset takes — so a
-    poll resumes exactly where the last one stopped."""
-    return enumerate(iter_json(path, offset=offset), start=offset + 1)
+    poll resumes exactly where the last one stopped. `tail_bytes` reads only the
+    end of the file (see `build_events`)."""
+    return enumerate(iter_json(path, offset=offset, tail_bytes=tail_bytes), start=offset + 1)
 
 
 # ── per-harness parsers ──────────────────────────────────────────────────────
@@ -179,7 +180,7 @@ def _scan(path, offset):
 # is the same placement the descriptor would have used.
 
 
-def _claude(path, offset):
+def _claude(path, offset, tail_bytes=None):
     """Claude Code: `{type, timestamp, uuid, parentUuid, isSidechain, message}`.
 
     Two things the file does NOT carry, both worth stating because assuming
@@ -199,7 +200,7 @@ def _claude(path, offset):
     lane_of = {}          # sidechain uuid -> lane
     open_calls = {}       # tool_use id -> (event index, content time)
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         kind = obj.get('type')
         msg = obj.get('message') if isinstance(obj.get('message'), dict) else {}
@@ -309,7 +310,7 @@ def _result_text(obj, block):
     return c if isinstance(c, str) else _text_of(c)
 
 
-def _codex(path, offset):
+def _codex(path, offset, tail_bytes=None):
     """Codex: `{timestamp, type, payload}`, verified against a real rollout.
 
     `token_count` is CUMULATIVE — the same reconstruction `codex.fold` already
@@ -321,7 +322,7 @@ def _codex(path, offset):
     prev = {}
     last_agent = ''
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         pl = obj.get('payload') if isinstance(obj.get('payload'), dict) else {}
         kind, pt = obj.get('type'), pl.get('type')
@@ -417,7 +418,7 @@ def _codex_args(pl):
     return str(pl.get('command') or pl.get('input') or '')
 
 
-def _pi(path, offset):
+def _pi(path, offset, tail_bytes=None):
     """pi: `{type, id, parentId, timestamp, message}`.
 
     Its usage split is per message and already four-way, so nothing is
@@ -427,7 +428,7 @@ def _pi(path, offset):
     """
     open_calls = {}
     i = 0
-    for o, obj in _scan(path, offset):
+    for o, obj in _scan(path, offset, tail_bytes):
         t = iso_to_epoch(obj.get('timestamp'))
         kind = obj.get('type')
         if kind == 'model_change':
@@ -484,16 +485,20 @@ def _pi(path, offset):
 _PARSERS = {'claude': _claude, 'codex': _codex, 'pi': _pi}
 
 
-def build_events(path, *, harness='claude', limit=None, offset=0):
+def build_events(path, *, harness='claude', limit=None, offset=0, tail_bytes=None):
     """Stream one transcript as typed events, oldest first.
 
     A GENERATOR, and it must stay one: these files reach 100 MB and every caller
     here is either paging or capped. `offset` and the `o` on each event are in
     the same unit — objects consumed — so a live poll resumes without re-emitting
-    what it already has.
+    what it already has. `tail_bytes` parses only the last that many bytes of the
+    file: a result whose call lies before that point gets no duration.
     """
     fn = _PARSERS.get(harness) or _claude
-    yield from islice(fn(path, offset), limit)
+    if tail_bytes is None:
+        yield from islice(fn(path, offset), limit)
+    else:
+        yield from islice(fn(path, offset, tail_bytes), limit)
 
 
 def _events_memo(path, harness):

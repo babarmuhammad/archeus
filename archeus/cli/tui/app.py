@@ -206,7 +206,7 @@ class App:
             label = '%s %s' % (d['tui'], d['label'])
             parts.append(self.st.paint('[%s]' % label, 'text', bold=True) if d['id'] == cur
                          else self.st.paint(label, 'text-2'))
-        n = att.get('count', 0)
+        n = att.get('count')            # absent when the read failed: shown as unknown, not 0
         a = next(d for d in DESTINATIONS if d['id'] == 'attention')
         parts.append(self.st.paint('%s %s %s attention' % (a['tui'], self.st.glyph(
             {'cls': 'needs_you', 'glyph': '◆'}), '%d' % n if isinstance(n, int) else 'unknown'),
