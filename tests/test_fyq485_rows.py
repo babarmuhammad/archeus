@@ -152,7 +152,7 @@ def test_run_stops_the_core_when_the_banner_cannot_be_written(home, monkeypatch)
     assert state['core'].stopped
 
 
-def test_core_stop_joins_the_execution_verify_and_loop_workers_without_pv20(home):
+def test_core_stop_joins_every_worker_without_pv20(home):
     from archeus.core import runtime
     joined = []
 
@@ -168,11 +168,12 @@ def test_core_stop_joins_the_execution_verify_and_loop_workers_without_pv20(home
             return False
     core = runtime.Core.__new__(runtime.Core)
     import threading
-    for name in ('api', 'server', 'metrics', 'automation', 'policy', 'plan', 'verify',
-                 'intent', 'knowledge', 'world', 'exec', 'loop', 'pv20', 'db', 'lock',
-                 '_log_handler'):
+    workers = ('metrics', 'automation', 'policy', 'plan', 'verify', 'intent', 'knowledge',
+               'world', 'exec', 'loop')
+    for name in ('api', 'server', 'pv20', 'db', 'lock', '_log_handler'):
         setattr(core, name, None)
-    core.exec, core.verify, core.loop = Worker('exec'), Worker('verify'), Worker('loop')
+    for name in workers:
+        setattr(core, name, Worker(name))
     core._done = threading.Event()
     core.stop()
-    assert sorted(joined) == ['exec', 'loop', 'verify']
+    assert sorted(joined) == sorted(workers)

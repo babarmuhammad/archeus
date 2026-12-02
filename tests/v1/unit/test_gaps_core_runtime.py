@@ -753,13 +753,13 @@ def test_stop_runs_start_backwards_and_drops_the_queue_on_demand(monkeypatch):
     assert [n for n in names if n.endswith('.stop')] == [
         '%s.stop' % n for n in ('metrics', 'automation', 'policy', 'plan', 'verify',
                                 'intent', 'knowledge', 'world', 'exec', 'loop')]
-    assert (names.index('loop.stop') < names.index('db.close')
+    assert (names.index('loop.stop') < names.index('loop.join') < names.index('db.close')
             < names.index('remove_core_json') < names.index('lock.release'))
     assert [k for p, _a, k in log if p == 'db.close'] == [{'drain': False}]
     assert core.api is None and core.server is None and core.db is None
     assert core.lock is None and core._done.is_set()
     core.stop()                                    # idempotent where it counts
-    assert [p for p, _a, _k in log[len(names):] if not p.endswith('.stop')] == []
+    assert [p for p, _a, _k in log[len(names):] if not p.endswith(('.stop', '.join'))] == []
 
 
 def test_the_engine_failure_wakes_the_wait_with_exit_code_3():

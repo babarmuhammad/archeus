@@ -7,7 +7,7 @@ from archeus.core import runtime
 
 SILENT_WORKERS = ('metrics', 'automation', 'policy', 'plan', 'intent',
                   'knowledge', 'world')
-WORKER_NAMES = ('exec', 'verify', 'loop')
+WORKER_NAMES = SILENT_WORKERS + ('exec', 'verify', 'loop')
 
 
 class QuiesceFailure(RuntimeError):
@@ -53,18 +53,8 @@ class LoopWorker(FakeWorker):
     pass
 
 
-WORKER_CLASSES = {'exec': ExecWorker, 'verify': VerifyWorker, 'loop': LoopWorker}
-
-
-class JoinCanary:
-    def __init__(self, name):
-        self.name = name
-
-    def stop(self):
-        pass
-
-    def join(self, timeout):
-        pytest.fail('%s was joined although Core has no activation' % self.name)
+WORKER_CLASSES = {'exec': ExecWorker, 'verify': VerifyWorker, 'loop': LoopWorker,
+                  **{name: FakeWorker for name in SILENT_WORKERS}}
 
 
 class FakeActivation:
@@ -112,9 +102,6 @@ class FakeClock:
         return getattr(self._real, name)
 
 
-class NeverClock(FakeClock):
-    def monotonic(self):
-        pytest.fail('stop() computed a quiesce deadline although pv20 is None')
 
 
 class FakeDb:
@@ -246,7 +233,7 @@ def test_a_database_that_will_not_close_keeps_the_lock_and_never_reports_a_clean
     assert not isinstance(raised.value, QuiesceFailure)
     assert act.close_count == 1 and 'close' in log
     assert sorted(e for e in log if e.endswith('.join')) == \
-        sorted(['exec.join', 'verify.join', 'loop.join'])
+        sorted('%s.join' % n for n in WORKER_NAMES)
     assert db.closed == [True]
     assert core_json == [] and core.lock is not None and core.lock.releases == 0
     assert core.db is not None
@@ -288,7 +275,7 @@ def test_only_the_worker_that_did_not_stop_is_named_and_the_others_are_still_joi
     assert len(warnings) == 1 and 'VerifyWorker' in warnings[0]
     assert 'ExecWorker' not in caplog.text and 'LoopWorker' not in caplog.text
     assert sorted(e for e in log if e.endswith('.join')) == \
-        sorted(['exec.join', 'verify.join', 'loop.join'])
+        sorted('%s.join' % n for n in WORKER_NAMES)
     assert [w.timeouts for w in (core.exec, core.verify, core.loop)] == \
         [[10.0], [10.0], [10.0]]
     assert act.close_count == 1 and core.db is None and core.lock is None
@@ -324,7 +311,7 @@ def test_a_quiesce_that_spends_the_whole_budget_leaves_every_join_at_exactly_zer
     assert budgets == [[0.0], [0.0], [0.0]]
     assert all(type(b) is float and b >= 0.0 for row in budgets for b in row)
     assert sorted(e for e in log if e.endswith('.join')) == \
-        sorted(['exec.join', 'verify.join', 'loop.join'])
+        sorted('%s.join' % n for n in WORKER_NAMES)
     assert 'did not stop' not in caplog.text
     assert act.quiesce_count == 1 and act.close_count == 1
     assert core.db is None and core.lock is None and core._done.is_set()
@@ -352,11 +339,12 @@ def test_a_worker_that_was_never_started_is_skipped_and_the_others_keep_their_bu
     assert core.db is None and core.lock is None and core_json == ['remove_core_json']
 
 
-def test_without_an_activation_no_deadline_is_computed_and_no_worker_is_joined(
+def test_without_an_activation_one_deadline_is_shared_by_every_worker_join(
         core_json, monkeypatch):
     log = []
-    monkeypatch.setattr(runtime, 'time', NeverClock())
-    workers = {name: JoinCanary(name) for name in WORKER_NAMES}
+    clock = FakeClock(at=1000.0)
+    monkeypatch.setattr(runtime, 'time', clock)
+    workers = joinable(log)
     handler = RecordingHandler(log)
     core = build_core(log, activation=None, workers=workers, handler=handler)
     runtime.log.addHandler(handler)
@@ -365,7 +353,10 @@ def test_without_an_activation_no_deadline_is_computed_and_no_worker_is_joined(
         assert core.stop() is None
     finally:
         runtime.log.removeHandler(handler)
-    assert [e for e in log if e.endswith('.join') or e in ('quiesce', 'close')] == []
+    assert clock.now_calls == 1 + len(WORKER_NAMES)
+    assert sorted(e for e in log if e.endswith('.join')) == \
+        sorted('%s.join' % n for n in WORKER_NAMES)
+    assert 'quiesce' not in log and 'close' not in log
     assert db.closed == [True] and lock.releases == 1
     assert core_json == ['remove_core_json']
     assert core.db is None and core.lock is None and core.api is None

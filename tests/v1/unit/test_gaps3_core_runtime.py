@@ -345,6 +345,7 @@ def test_a_spent_join_budget_is_clamped_to_zero_never_negative(core_json, monkey
     # the last join, and the recorded timeouts must then be [10.0, 5.0, 0.0].
     log = []
     clock = FakeClock(values=[1000.0,          # end = 1000.0 + QUIESCE_S = 1010.0
+                              *[1000.0] * len(SILENT_WORKERS),  # the seven WorldLoops
                               1000.0, 1005.0, 1012.0])        # -2.0 raw for loop
     monkeypatch.setattr(runtime, 'time', clock)
     core = stop_core(log, activation=FakeActivation(log))
@@ -365,11 +366,11 @@ def test_none_workers_join_nothing_and_spend_no_deadline(core_json, monkeypatch)
     # drain the deadline the later workers still need. Both inversions fail
     # the monotonic-call count or the recorded timeouts below.
     log = []
-    clock = FakeClock(values=[1000.0] * 4)
+    clock = FakeClock(values=[1000.0] * 10)
     monkeypatch.setattr(runtime, 'time', clock)
     core = stop_core(log, activation=FakeActivation(log), exec_worker=None)
     core.stop()
-    assert clock.now_calls == 3                                # end + verify + loop
+    assert clock.now_calls == 1 + len(SILENT_WORKERS) + 2      # end + silent + verify + loop
     assert core.verify.timeouts == [10.0] and core.loop.timeouts == [10.0]
     assert not [e for e in log if e.startswith('exec')]
 

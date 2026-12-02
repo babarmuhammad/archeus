@@ -688,8 +688,10 @@ class Core:
                 self.pv20.quiesce(deadline=end)
             except Exception as error:
                 closing = error
-        # the workers that run work or hold the engine end before the database closes
-        for worker in (self.exec, self.verify, self.loop):
+        # every worker that writes or holds the engine ends before the database closes: a
+        # pass cut short by the close loses the writes it had not yet submitted
+        for worker in (self.world, self.knowledge, self.intent, self.plan, self.policy,
+                       self.automation, self.metrics, self.exec, self.verify, self.loop):
             if worker is not None and worker.join(max(0.0, end - time.monotonic())):
                 log.warning('%s did not stop within %gs', type(worker).__name__, QUIESCE_S)
         if self.pv20 is not None:

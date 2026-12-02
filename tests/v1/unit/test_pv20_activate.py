@@ -785,12 +785,15 @@ def test_stop_joins_the_dispatch_workers_before_the_activation_closes(candidate,
                                 'dispatch_done', 'host_closed']
 
 
-def test_a_core_without_an_activation_does_not_wait_for_its_workers(quiet_core, monkeypatch):
+def test_a_core_without_an_activation_joins_its_workers_under_the_budget(quiet_core, monkeypatch):
     monkeypatch.setattr(runtime.discovery, 'acquire', lambda s: SimpleNamespace(release=lambda: None))
     monkeypatch.setattr(runtime.discovery, 'remove_core_json', lambda: None)
     core = runtime.Core()
-    core.exec = SimpleNamespace(stop=lambda: None, join=lambda t: pytest.fail('joined'))
+    timeouts = []
+    core.exec = SimpleNamespace(stop=lambda: None,
+                                join=lambda t: timeouts.append(t) or False)
     core.stop()
+    assert len(timeouts) == 1 and 0.0 <= timeouts[0] <= runtime.QUIESCE_S
 
 
 def test_no_listener_is_bound_after_the_activation_closed(candidate, quiet_core):
