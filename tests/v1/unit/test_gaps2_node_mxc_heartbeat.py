@@ -121,17 +121,14 @@ def test_an_unreadable_channel_file_is_never_read_as_empty(channel):
 
 
 def test_a_damaged_line_pins_the_reader_offset(channel):
-    # mxc_heartbeat.py:61-67: the offset advances only after every line parses; a
-    # reader that advanced early would deliver the good lines around the damage once
-    # and skip the damage forever.
+    # mxc_heartbeat.py read: the damaged line is passed over exactly once (the offset moves
+    # past it), so the good lines around it are delivered once and never again.
     channel.append({'kind': 'beat', 'seq': 1, 'sent_at': 1.0})
     with open(channel.path, 'ab') as stream:
         stream.write(b'{"kind":"beat","seq":1}\n')
-    with pytest.raises(ValueError, match='malformed channel message'):
-        channel.read()
+    assert [m['seq'] for m in channel.read()] == [1]
     channel.append({'kind': 'beat', 'seq': 2, 'sent_at': 2.0})
-    with pytest.raises(ValueError, match='malformed channel message'):
-        channel.read()
+    assert [m['seq'] for m in channel.read()] == [2]
 
 
 def test_a_malformed_job_is_refused_before_the_host_is_consulted(channel):

@@ -327,5 +327,6 @@ def test_clean_windows_grants_pass_the_nt_gate_in_scan_order(monkeypatch):
     assert calls.index(WIN_RW) < calls.index(WIN_RW + '\\readme.txt')
     assert calls.index(WIN_RW + '\\readme.txt') < calls.index(WIN_RO)   # rw is scanned before ro
     assert calls.index(WIN_RO) < calls.index(WIN_RO + '\\tool.exe')
-    # nothing outside the grants is opened — the denied path is never scanned
-    assert not [c for c in calls if ntpath.normcase(c).startswith(ntpath.normcase('C:\\other'))]
+    # nothing outside the grants is walked: the denied path is only lstat'd for an alias (T-9202 F1)
+    assert [c for c in calls if ntpath.normcase(c).startswith(ntpath.normcase('C:\\other'))] == [
+        'C:\\other\\private']

@@ -43,6 +43,7 @@ class Channel:
         self.path = os.path.join(self.root, 'channel.jsonl')
         self.status_path = os.path.join(self.root, 'status.json')
         self.offset = 0
+        self.damaged = 0
         self._lock = threading.Lock()
 
     def append(self, message):
@@ -54,8 +55,9 @@ class Channel:
 
     def read(self):
         """The messages appended since the last read. A last line with no newline yet is
-        still being written and waits; a shorter file than was read, or a line that is not
-        a well-formed message, raises, so the reader never guesses past damage."""
+        still being written and waits; a shorter file than was read raises. A line that is
+        not a well-formed message is skipped and counted in `damaged`: it must not wedge the
+        reader, because the good lines after it are the heartbeats that keep a live Core watched."""
         with self._lock:
             try:
                 with open(self.path, 'rb') as stream:
@@ -71,9 +73,13 @@ class Channel:
             data = data[:data.rfind(b'\n') + 1]
             messages = []
             for line in data.splitlines():
-                message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
+                try:
+                    message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
+                except ValueError:
+                    message = None
                 if not isinstance(message, dict) or not _well_formed(message):
-                    raise ValueError('malformed channel message')
+                    self.damaged += 1
+                    continue
                 messages.append(message)
             self.offset += len(data)
             return messages

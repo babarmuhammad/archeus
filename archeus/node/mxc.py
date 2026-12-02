@@ -29,6 +29,8 @@ UI_CODE_CHANGE = 'code_change'
 #: the container capabilities a loopback proxy route may carry; F3 measured this one. Another
 #: needs a reviewed bump here and in the evidence, never a caller's choice
 CAPABILITIES = ('internetClient',)
+#: one serial walk per grant; a grant with more entries is refused. ponytail: raise it if a real workspace hits the cap
+MAX_GRANT_ENTRIES = 100000
 
 
 class MxcUnavailable(ValueError):
@@ -89,9 +91,12 @@ def scan_grant(root):
             break
         ancestor = parent
     linkscan.check_grants((root,), MxcUnavailable)
-    pending = [root]
+    pending, seen = [root], 0
     while pending:
         path = pending.pop()
+        seen += 1
+        if seen > MAX_GRANT_ENTRIES:
+            raise MxcUnavailable('grant too large to scan: %s' % root)
         try:
             info = os.lstat(path)
             if (stat.S_ISLNK(info.st_mode)
@@ -261,6 +266,12 @@ def validate_policy(policy):
             raise ValueError('unsafe UI or telemetry')
         json.dumps(raw, allow_nan=False)
         for path in rw + ro:
+            scan_grant(path)
+        for path in denied:
+            try:
+                os.lstat(path)
+            except FileNotFoundError:
+                continue
             scan_grant(path)
     except (KeyError, TypeError, ValueError, OSError) as err:
         raise MxcUnavailable('invalid MXC policy: %s' % err) from err
