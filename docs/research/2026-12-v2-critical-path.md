@@ -2,6 +2,8 @@
 
 Status: research note, planning only. Nothing here is decided and nothing here is a go-ahead.
 Base: `origin/archeus-v1-rearchitecture` at `3314796f`, read 2026-12-02. No web access was used.
+Refreshed at `d42384b2` against the owner decisions index as fixed at `cb36290f` (decide-first
+ranking, section 2) and the seam checks at `4c146ffc` (lane L4, section 3).
 No code, tests or dependencies were changed.
 
 Tags: **[doc]** a fact stated in a named note or the V2 doc (section cited); **[plan]** a fact
@@ -114,8 +116,10 @@ need the four conditions in doc §2, and rule 4 is the owner's go-ahead.
 - Who: owner.
 - Size: S (owner time).
 - Unblocks: steps 14 and 15.
-- Note: Q9 is DECIDE FIRST in the index table but is missing from the index ranking [index
-  decision table, PV-16 Q9 row].
+- Note: Q9 is DECIDE FIRST in the index table and is rank 9 in the index ranking since
+  `cb36290f` [index decision table, PV-16 Q9 row; index "Decide first" rank 9]. Q4 and Q8 are
+  CHEAP in the index table and not ranked; they stay in this step's scope [index decision table,
+  PV-16 Q4 and Q8 rows].
 
 **13. Decide the tray credential.** An observe-only device token for the tray, and the pairing flow
 that mints it [PV-5 §14 Q11; PV-5 §12 item 1; threat draft D3].
@@ -206,30 +210,30 @@ W8). PV-2 §12 puts the whole after P26 at about 3 to 5 weeks plus the A0a bench
 
 ---
 
-## 2. The eight decide-first decisions
+## 2. The nine decide-first decisions
 
-The eight are the index's ranked "Decide first" entries, in the index's own order [index,
-"Decide first"]. Each is checked against the notes. The "tray steps" column lists the chain steps in
-section 1 that wait for that decision; it does not count the decision's own step. The voice column
-lists the voice steps the notes name. Zero is a valid answer. Only two of the eight block tray
-steps (ranks 7 and 8), and rank 1 may block one. The other five block voice, V2-A2, A4 or A5 only.
-Decisions outside the eight that the tray chain needs are listed after the table.
+The nine are the index's ranked "Decide first" entries, ranks 1 to 9, in the index's own order, as
+fixed at `cb36290f` [index, "Decide first"]. Each is checked against the notes. The "tray steps"
+column lists the chain steps in section 1 that wait for that decision; it does not count the
+decision's own step. The voice column lists the voice steps the notes name. Zero is a valid answer.
+Only two of the nine block tray steps (ranks 8 and 9), and rank 1 may block one (step 20). Ranks 2
+to 7 block no tray step; they block voice, V2-A2, A4 or A5 only.
+Decisions outside the nine that the tray chain needs are listed after the table.
 
 | Rank | Decision (index) | Index says it blocks | What the notes say | Tray steps | Voice steps | Verdict |
 |---|---|---|---|---|---|---|
-| 1 | XR-9 telemetry gate form (PV-14 Q1, Q5) | V2-A1, A2, A4, A5 | XR-9 says "before the first adoption (A1, A2, A4, A5)" [doc §4 XR-9]. The shared gate says telemetry off and verified for every production phase [doc §2 shared gates]. PV-14 §5 lists the gated phases as A4 and A5 only [PV-14 §5, Q3 row]. PV-14 Q1 counts an Archeus-launched session as a component; the tray launches no session. | 0 or 1 (step 20, if the shared gate covers the tray) | A1 and later | The index list is right by the notes' own cites. The tray case rests on the shared-gate reading. **Owner confirms.** |
-| 2 | XR-4 speech placement and raw-audio retention (PV-2 register, PV-4 Q-A2-5) | V2-A1; "through the sidecar" also V2-A2, A3a, A3b | XR-4 blocks A1 [doc §4 XR-4]. The tray needs A0c only; the tray hotkey needs A1 [doc §2 A3a, line 191]. | 0 | A1 (PV-2 §3.2) | The index's A3a claim holds only for the hotkey, which is outside the tray slice. |
+| 1 | XR-9 telemetry gate form (PV-14 Q1, Q5) | V2-A1, A2, A4, A5; V2-A3a through the shared gate (fixed at `cb36290f`) | XR-9 says "before the first adoption (A1, A2, A4, A5)" [doc §4 XR-9]. The shared gate says telemetry off and verified for every production phase [doc §2 shared gates]. PV-14 §5 lists the gated phases as A4 and A5 only [PV-14 §5, Q3 row]. PV-14 Q1 counts an Archeus-launched session as a component; the tray launches no session. | 0 or 1 (step 20, if the shared gate covers the tray) | A1 and later | The index now lists V2-A3a through the shared gates that the index cites from the layer doc §2 (fixed at `cb36290f`); the XR-9 phase line in §4 lists A1, A2, A4, A5 only. The tray case rests on the shared-gate reading. **Owner confirms** (Q-XR9-tray). |
+| 2 | XR-4 speech placement and raw-audio retention (PV-2 register, PV-4 Q-A2-5) | V2-A1; "through the sidecar" also V2-A2 and V2-A3b; V2-A3a for the hotkey only | XR-4 blocks A1 [doc §4 XR-4]. The tray needs A0c only; the tray hotkey needs A1 [doc §2 A3a, line 191]. | 0 | A1 (PV-2 §3.2) | Fixed at `cb36290f`: the index now lists A3a for the hotkey only, which is outside the tray slice. |
 | 3 | PV-20 Windows boundary (amendment §2.7 Q1 to Q4; PV-13 §6) | V2-A4, A5; PV-6, PV-7 | PV-20 is required before A4 and A5 [doc §5 PV-20]. The brief says the PV-4 and PV-5 rows do not depend on PV-20 [Q-MXC-1 brief §2]. | 0 | 0 | Not on this chain. Risk R1 (section 4) is the indirect path into V1 P20. |
 | 4 | XR-8 interruption scope (PV-4 Q-A2-1, Q-A2-8; amendment §1.6 Q5) | V2-A2, PV-11 | XR-8 blocks A2 and PV-11 [doc §4 XR-8]. A1 has no playback; half-duplex is tested in A2 [PV-2 §10, last paragraph]. | 0 | 0 | Index correct. Not on the chain. |
 | 5 | XR-7 modality timing (PV-2 register, PV-3 O1) | V2-A1 | XR-7 blocks A1 [doc §4 XR-7]. Under option (b) nothing lands in V1 [PV-3 §8, last paragraph]. The Core work is a V2-A1 step (PV-2 §12 W3). | 0 | 1 (PV-2 §12 W3, Core work) | Index correct. |
 | 6 | ADR-0050 §4 playback-only amendment and voice mission verbs (PV-3 O3, PV-4 Q-A2-11; amendment §1.6 Q1 to Q4) | V2-A2; bounds V2-A1 | The §4 amendment is needed before A2 [doc §12]. Option A (no mission verb from voice) bounds A1 [PV-3 §7 O3]. | 0 | 1 (A1 refusal step, PV-3 §8 step 3) | Index correct on A2. The A1 bound is a voice step. |
-| 7 | Voice device registration and token (PV-2 Q-A1-7, Q-A1-8; PV-3 O2; PV-5 Q11) | V2-A1; V2-A3a tray credential | The tray credential is PV-5 Q11. It blocks step 16 (the threat entry for the tray token) and step 19 (the build), and step 20 waits on it [PV-5 §12 item 1, §13 step 3]. The voice part (Q-A1-7, Q-A1-8, O2) is separate [PV-2 §3.4; PV-3 §7 O2]. | 3 (steps 16, 19, 20) | 2 (PV-2 Q-A1-7, Q-A1-8) | **Blocks tray steps.** Index is right, but the row mixes two decisions. Split it. |
-| 8 | Desktop shell probe vehicle and machine (PV-16 Q1, Q2, Q8; PV-14 Q4) | V2-A0c report; the shell choice V2-A3a relies on | Q1 vehicle and Q2 machine are DECIDE FIRST in the index table [PV-16 §10]. Q8 is CHEAP. PV-14 Q4 is CHEAP in the index table, not DECIDE FIRST [PV-14 §9 Q4]. | 2 (steps 14, 15) | 0 (A1 uses A0c only for option B and the hotkey [PV-2 §11 item 3]) | **Blocks tray steps.** The index ranking is right on the blocks. PV-14 Q4 is mis-ranked (see below). |
+| 7 | Voice device registration and token (PV-2 Q-A1-7, Q-A1-8; PV-3 O2) | V2-A1 | The voice part only (Q-A1-7, Q-A1-8, O2) [PV-2 §3.4; PV-3 §7 O2]. The tray credential is no longer in this row (rank 8). | 0 | 2 (PV-2 Q-A1-7, Q-A1-8) | Index is right. Split at `cb36290f`. |
+| 8 | Tray credential (PV-5 Q11) | V2-A3a (tray credential) | The observe-only tray token and the pairing flow that mints it [PV-5 §14 Q11]. It blocks step 16 (the threat entry for the tray token) and step 19 (the build), and step 20 waits on it [PV-5 §12 item 1, §13 step 3]. | 3 (steps 16, 19, 20) | 0 | **Blocks tray steps.** Index is right. Split out of rank 7 at `cb36290f`. |
+| 9 | Desktop shell probe vehicle, machine and target server (PV-16 Q1, Q2, Q9) | V2-A0c report; the shell choice V2-A3a relies on | Q1 vehicle and Q2 machine are DECIDE FIRST in the index table [PV-16 §10]. Q9 target server is DECIDE FIRST in the table; added to the ranking at `cb36290f`. PV-14 Q4 and PV-16 Q8 are CHEAP in the table and were dropped from the ranking. | 2 (steps 14, 15) | 0 (A1 uses A0c only for option B and the hotkey [PV-2 §11 item 3]) | **Blocks tray steps.** The index ranking is right on the blocks. |
 
-**Decisions the tray chain needs that the eight do not include** (the index table or the threat
+**Decisions the tray chain needs that the nine do not include** (the index table or the threat
 model has them, but the ranking does not):
-- PV-16 Q9, probe target server. DECIDE FIRST in the index table; missing from the ranking. Blocks
-  step 14 (the probe token path) [PV-16 §10 Q9].
 - PV-16 Q4, hotkey collision fail-closed. CHEAP. Sets the step 14 pass line for the collision test
   [PV-16 §3 row Q4, §10 Q4].
 - PV-16 Q3, binding and licence. WAIT. Blocks the toolkit choice in step 17 [PV-16 §10 Q3].
@@ -239,12 +243,12 @@ model has them, but the ranking does not):
   draft §5 D3]. Step 16.
 - The P26 scope question (owner Q-P26 below).
 
-**Index mismatches to correct in the index (doc-only fixes, no decision):**
-- Rank 2 says XR-4 holds up V2-A3a. True only for the hotkey (doc §2 A3a, line 191).
-- Rank 1 omits A3a, while the shared-gate paragraph covers every production phase (doc §2).
-- PV-16 Q9 is DECIDE FIRST in the index table and absent from rank 8.
-- PV-14 Q4 is in rank 8 and CHEAP in the index table.
-- Rank 7 mixes the tray credential (PV-5 Q11) with the voice device decisions.
+**Index mismatches (doc-only, no decision). All five are fixed at `cb36290f`; history in one line each:**
+- Rank 2 said XR-4 holds up V2-A3a; fixed, A3a is now the hotkey only (doc §2 A3a, line 191).
+- Rank 1 omitted A3a; fixed, A3a is now in rank 1 through the shared gate.
+- PV-16 Q9 was DECIDE FIRST in the table and absent from the ranking; fixed, it is rank 9.
+- PV-14 Q4 was ranked (rank 8) while CHEAP in the table; fixed, dropped, and PV-16 Q8 dropped too.
+- Rank 7 mixed the tray credential (PV-5 Q11) with voice device decisions; fixed, the credential is rank 8.
 
 ---
 
@@ -265,12 +269,16 @@ owner, as the notes say [PV-16 §10: "nothing starts before then"].
 - **L3. Doc-only corrections the notes already ask for.** PV-5 "Changes this note asks for in the
   plan" (the PV-5 and PV-15 rows link to it; the A3a prerequisites; the A3b wording) [PV-5, last
   section]; PV-16 §9 item 4 (the backlog says "researched" while the probe has not run); the index
-  mismatches in section 2. The owner accepts the wording; no choice is made here.
+  mismatches in section 2 (all fixed at `cb36290f`). The owner accepts the wording; no choice is made here.
 - **L4. Read the V1 seams the tray depends on, read-only.** `archeus/core/application/attention.py:53-58`
   (`_item`), `archeus/api/routes.py:669` (`GET /v1/attention`) and `:1179` (`GET /v1/status`),
   `archeus/api/auth.py:30` and `:36` (launch and pair scopes), `claude_sessions/gui_qt.py:198` and
   `:242` [PV-5 §12 item 2; PV-5 §2.4]. These are reads, so no answer is needed.
-  Result, checked at `cb36290f`: `docs/research/2026-12-v2-seam-checks.md` (claims hold; five cites moved).
+  Result: `docs/research/2026-12-v2-seam-checks.md` (`4c146ffc`). Every claim holds in both V1 trees.
+  Against `int35` (`8498994c`, branch `pv20-int35`): 7 of the 8 rows are TRUE (the `GET /v1/attention`
+  row is TRUE on its handler cite, its route-row cite is stale); one is STALE, `gui_qt.py:198` is at
+  `:197`. Against `cb36290f`: 3 TRUE and 5 STALE, the five cites that moved; that tree lacks the broker
+  and MXC files.
 - **L5. Verify the P20 state at the head (read-only).** The plan says P21 slices may run before P20
   closes, but P21 cannot be declared complete before P20 [plan lines 1225-1226]. The branch history
   shows P21 integration merges (`73887b4f`, `49a8cfc5`, both on origin). Reading the P20 gate
