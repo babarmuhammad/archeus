@@ -320,8 +320,8 @@ def test_the_breaker_and_the_uncharged_ends_are_the_gates():
                                 'path_too_long',
                                 # T-106 (O7): a harness that started no process
                                 'spawn',
-                                # FYQ-418: the ceiling cannot read the account; not the task's
-                                'usage_unreadable', 'policy_missing'}
+                                # FYQ-418: the ceiling has no policy; not the task's
+                                'policy_missing'}
     # P11 §28 note 11: a workspace that cannot be made is the task's own end
     assert set(entities.STOP_REASONS) - set(X.UNCHARGED) == {'workspace'}
     # T-078: a refusal every attempt would repeat blocks its mission, uncharged

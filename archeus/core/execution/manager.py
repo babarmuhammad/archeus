@@ -942,9 +942,7 @@ class ExecutionManager:
                                    'home_ref': a.home_ref})
             # NaN compares false, so a NaN window would hide a breached one; inf is a breach
             windows = [v for v in ((got or {}).get('windows') or {}).values() if not math.isnan(v)]
-            if not windows:
-                self._stop_account(aid, 'usage_unreadable', 'no readable usage window')
-                did += 1
+            if not windows:      # the feed reports nothing for harnesses governed by budgets (§4)
                 continue
             self._do(resources.observe, readings={aid: got})
             worst, allocation = max(windows), pols[0].entity.allocation_pct

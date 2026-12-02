@@ -1021,9 +1021,8 @@ STOP_REASONS = ('user', 'estop', 'ceiling', 'limit', 'breaker', 'pause_timeout',
                 'path_too_long',
                 # T-106 (O7): the harness started no process; its breaker counts these
                 'spawn',
-                # FYQ-418 (owner answer 136-138): the ceiling cannot read the account's
-                # usage window or its policy, so it stops the account
-                'usage_unreadable', 'policy_missing')
+                # FYQ-418 (owner answer 136-138): the ceiling has no policy to check by
+                'policy_missing')
 #: How an adapter classifies an end (p11-design-gate §9.1): who owns it.
 FAILURES = ('resource', 'task', 'auth', 'limit')
 # Task.failure_class: guards.NOT_RETRYABLE reads policy, credential and human; the rest are

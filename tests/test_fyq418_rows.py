@@ -1,5 +1,5 @@
-"""FYQ-418: the runtime ceiling stops an account whose usage or policy cannot be read
-(owner answer 136/137/138, p11-design-gate §12.2), and still checks the other accounts."""
+"""FYQ-418: the runtime ceiling stops an account that has no policy (owner answer 136/137/138,
+p11-design-gate §12.2) and still checks the other accounts; unreadable usage is skipped."""
 
 import contextlib
 from types import SimpleNamespace
@@ -28,15 +28,12 @@ def _ceilings(monkeypatch, accounts, policies, usage):
     return stops
 
 
-def test_an_account_whose_usage_cannot_be_read_is_stopped_as_usage_unreadable(monkeypatch):
-    stops = _ceilings(monkeypatch, {'acc': 'fake'}, {'acc': 80}, {'acc': None})
-    assert stops == [('acc', 'usage_unreadable')]
-
-
-def test_an_account_with_no_finite_window_is_stopped_as_usage_unreadable(monkeypatch):
-    stops = _ceilings(monkeypatch, {'acc': 'fake'}, {'acc': 80},
-                      {'acc': {'windows': {'5h': float('nan')}}})
-    assert stops == [('acc', 'usage_unreadable')]
+def test_an_account_whose_usage_cannot_be_read_is_not_stopped(monkeypatch):
+    # LegacyUsageFeed reports nothing for harnesses governed by budgets, and for claude_code
+    # before its first poll: stopping those would kill every live pi run on the first tick
+    assert _ceilings(monkeypatch, {'acc': 'fake'}, {'acc': 80}, {'acc': None}) == []
+    assert _ceilings(monkeypatch, {'acc': 'fake'}, {'acc': 80},
+                     {'acc': {'windows': {'5h': float('nan')}}}) == []
 
 
 def test_an_account_with_no_policy_is_stopped_as_policy_missing(monkeypatch):
@@ -50,11 +47,9 @@ def test_a_broken_account_does_not_stop_the_check_of_the_others(monkeypatch):
                       {'a_nopolicy': None, 'b_unread': 80, 'c_breach': 80},
                       {'a_nopolicy': {'windows': {'5h': 10.0}}, 'b_unread': None,
                        'c_breach': {'windows': {'5h': 90.0}}})
-    assert stops == [('a_nopolicy', 'policy_missing'), ('b_unread', 'usage_unreadable'),
-                     ('c_breach', 'ceiling')]
+    assert stops == [('a_nopolicy', 'policy_missing'), ('c_breach', 'ceiling')]
 
 
-def test_the_new_stop_reasons_are_known_and_uncharged():
-    for reason in ('usage_unreadable', 'policy_missing'):
-        assert reason in entities.STOP_REASONS
-        assert reason in X.UNCHARGED
+def test_the_new_stop_reason_is_known_and_uncharged():
+    assert 'policy_missing' in entities.STOP_REASONS
+    assert 'policy_missing' in X.UNCHARGED

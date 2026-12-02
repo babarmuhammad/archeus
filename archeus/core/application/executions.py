@@ -45,7 +45,7 @@ LIVE = ('INTENT', 'STARTING', 'RUNNING', 'AWAITING_APPROVAL', 'PAUSING', 'PAUSED
 #: ends the task does not own: they spend no attempt (D9)
 UNCHARGED = ('user', 'estop', 'ceiling', 'limit', 'breaker', 'pause_timeout', 'cancel',
              'binding', 'disarmed', 'pressure', 'handoff_user', 'path_too_long', 'spawn',
-             'usage_unreadable', 'policy_missing')
+             'policy_missing')
 #: refusals every later attempt would repeat: the mission waits for the user
 #: instead of re-dispatching the task (T-078)
 BLOCKING = ('path_too_long',)
