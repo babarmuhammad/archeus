@@ -93,7 +93,8 @@ class WatchdogHost:
         except Exception as err:
             self.channel_fault = 'channel read failed: %s' % type(err).__name__
         else:
-            self.channel_fault = None
+            self.channel_fault = ('channel lines damaged: %d skipped' % self.channel.damaged
+                                  if self.channel.damaged else None)
 
     def _advance(self):
         self._read_channel()

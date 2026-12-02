@@ -122,11 +122,11 @@ def test_a_line_still_being_written_waits_for_its_newline(env):
 @pytest.mark.parametrize('line', [b'not json\n', b'[1]\n', b'{"kind":"beat","seq":1}\n',
                                   b'{"kind":"kill","pid":1}\n',
                                   b'{"kind":"beat","seq":1,"sent_at":1,"x":2}\n'])
-def test_a_damaged_line_is_never_guessed_past(env, line):
+def test_a_damaged_line_is_passed_over_and_never_dispatched(env, line):
     with open(env.core.path, 'ab') as stream:
         stream.write(line)
-    with pytest.raises(ValueError):
-        env.host_channel.read()
+    assert env.host_channel.read() == []
+    assert env.host_channel.damaged == 1
 
 
 def test_a_channel_that_shrank_or_vanished_is_a_fault(env):

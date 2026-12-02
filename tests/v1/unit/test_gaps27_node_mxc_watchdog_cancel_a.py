@@ -105,8 +105,8 @@ def test_a_beat_that_names_an_execution_is_refused_on_append_and_on_read(tmp_pat
         channel.append({'kind': 'beat', 'seq': 1, 'sent_at': 100.0, 'execution_id': 'e1-p1'})
     with open(channel.path, 'ab') as stream:
         stream.write(b'{"execution_id":"e1-p1","kind":"beat","seq":1,"sent_at":100.0}\n')
-    with pytest.raises(ValueError):
-        channel.read()
+    assert channel.read() == []
+    assert channel.damaged == 1
 
 
 def test_an_integer_clock_beyond_two_to_the_53_is_beaten_exactly(tmp_path):

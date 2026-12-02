@@ -181,7 +181,7 @@ def test_a_channel_fault_keeps_the_owned_job_and_never_stops_a_live_core(env):
         stream.write(b'oops\n')
     assert env.host.tick() == wd.ARMED
     report = env.host.report()
-    assert report['reason'].startswith('channel read failed:')
+    assert report['reason'].startswith('channel lines damaged:')
     assert report['recorded'] == ['e1-p1']    # the registration before the fault is kept
     assert env.host.dog.report()['reason'] == 'armed'
     assert events(env) == []                  # no sentinel, no Core or job kill
@@ -264,7 +264,7 @@ def test_a_fault_after_a_stand_down_is_reported_without_overriding_the_stood_dow
     assert env.host.tick() == wd.STOOD_DOWN
     assert env.host.dog.state == wd.STOOD_DOWN
     report = env.host.report()
-    assert report['reason'].startswith('channel read failed:')
+    assert report['reason'].startswith('channel lines damaged:')
     assert report['core_stop'] is None
     assert not env.host.done()                # the Core is still alive: nothing ended it
     assert events(env) == []

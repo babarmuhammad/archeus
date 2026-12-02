@@ -86,28 +86,27 @@ def test_shrink_raises_and_keeps_offset(tmp_path):
     assert channel.offset == kept
 
 
-# probe 6: mxc_heartbeat.py:62-68
+# probe 6: a malformed line is skipped and counted; the good lines around it are read (T-9202 F2)
 @pytest.mark.parametrize('bad', [
     b'[1,2]\n',
     b'{"kind":"nope"}\n',
     b'{"kind":"beat","seq":2}\n',
     b'{"kind":"beat","seq":2,"sent_at":2.0,"extra":1}\n',
 ], ids=['not-a-dict', 'unknown-kind', 'missing-key', 'extra-key'])
-def test_malformed_line_does_not_advance_offset(tmp_path, bad):
+def test_malformed_line_is_skipped_and_counted(tmp_path, bad):
     channel = channel_at(tmp_path)
-    write_lines(channel, beat_line(1, 1.0) + bad)
-    with pytest.raises(ValueError, match='malformed channel message'):
-        channel.read()
-    assert channel.offset == 0
+    write_lines(channel, beat_line(1, 1.0) + bad + beat_line(3, 3.0))
+    assert [m['seq'] for m in channel.read()] == [1, 3]
+    assert channel.damaged == 1
 
 
-# probe 7: read refuses NaN/Infinity, as append does.
+# probe 7: read skips NaN/Infinity, as append refuses them (T-9202 F2)
 @pytest.mark.parametrize('value', ['NaN', 'Infinity', '-Infinity'])
-def test_nonfinite_beat_line_is_refused_on_read(tmp_path, value):
+def test_nonfinite_beat_line_is_skipped_on_read(tmp_path, value):
     channel = channel_at(tmp_path)
     write_lines(channel, beat_line(1, value))
-    with pytest.raises(ValueError):
-        channel.read()
+    assert channel.read() == []
+    assert channel.damaged == 1
 
 
 # probe 8: mxc_heartbeat.py:100-107
