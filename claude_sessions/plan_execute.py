@@ -453,7 +453,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     # waiver: config_dir is the baseline the chosen account is compared against —
     # 'is this the active one?' is exactly what it should answer.
     from .config import get_claude_exe, config_dir
-    from .sessions import load_add_dirs, read_extra_paths
+    from .sessions import load_add_dirs, prepend_path, read_extra_paths
     from .system_prompt import merged_system_prompt
 
     exe = get_claude_exe()
@@ -465,7 +465,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     extra = read_extra_paths(proj_folder)
     if extra:
-        env['PATH'] = os.pathsep.join(list(extra) + [env.get('PATH', '')])
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
     if prov_env:
         env.update(prov_env)
 

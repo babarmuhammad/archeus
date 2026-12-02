@@ -73,7 +73,7 @@ class Action:
                 continue
             if not isinstance(v, (list, tuple)):
                 raise ValueError('Action.%s is a list of strings' % k)
-            if any(a is None or isinstance(a, (bytes, float)) for a in v):
+            if not all(isinstance(a, (str, int, bool)) for a in v):
                 raise ValueError('Action.%s members are text, int or bool' % k)
             object.__setattr__(self, k, tuple(str(a) for a in v))
 

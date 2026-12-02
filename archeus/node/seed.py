@@ -134,10 +134,15 @@ def _copy(src, dst, rel):
         out = open(dst, 'xb')
     except FileExistsError as err:
         raise SeedError('refusing to overwrite: %s' % rel) from err
+    except OSError as err:
+        raise SeedError('the copy cannot be created: %s' % rel) from err
     with out:
-        for chunk in _read(src):
-            h.update(chunk)
-            out.write(chunk)
+        try:
+            for chunk in _read(src):
+                h.update(chunk)
+                out.write(chunk)
+        except OSError as err:
+            raise SeedError('the copy cannot be read or written: %s' % rel) from err
         try:
             out.flush()
             os.fsync(out.fileno())
