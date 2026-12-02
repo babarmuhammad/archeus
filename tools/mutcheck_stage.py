@@ -6,8 +6,10 @@ import shutil
 import subprocess
 import sys
 
-SRC = 'claude_sessions/web/stage.js'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'claude_sessions', 'web', 'stage.js')
 BAK = SRC + '.mutbak'
+TESTS = os.path.join(ROOT, 'tests', 'test_stage.py')
 
 MUTS = [
     ('new TH.IcosahedronGeometry(1, 1)', 'new TH.DodecahedronGeometry(1, 0)',
@@ -38,12 +40,26 @@ TIMEOUT_S = 900
 NOT_RUN = -1
 
 
+def stale(muts):
+    """Anchors that are not exactly once in SRC, and test ids not defined in TESTS:
+    found before any run, so a stale list stops here and nothing is mutated."""
+    with open(SRC, encoding='utf-8') as f:
+        src = f.read()
+    with open(TESTS, encoding='utf-8') as f:
+        tests = f.read()
+    problems = [f'anchor x{src.count(old)} (want 1): {old[:60]}'
+                for old, _new, _t in muts if src.count(old) != 1]
+    problems += [f'test not defined: {t}' for _o, _n, t in muts
+                 if not re.search(rf'^def {re.escape(t)}\(', tests, re.M)]
+    return problems
+
+
 def run(test):
     try:
         r = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header',
                             f'tests/test_stage.py::{test}'],
                            capture_output=True, text=True, encoding='utf-8',
-                           errors='replace', timeout=TIMEOUT_S)
+                           errors='replace', timeout=TIMEOUT_S, cwd=ROOT)
     except subprocess.TimeoutExpired:
         return None
     if r.returncode == 1 and re.search(r'\d+ failed', r.stdout):
@@ -58,6 +74,10 @@ def _dirty(path):
 
 
 def main():
+    problems = stale(MUTS)
+    if problems:
+        print('the mutant list is stale; nothing was mutated:\n  ' + '\n  '.join(problems))
+        return 1
     if os.path.exists(BAK):
         print('%s exists: a run was killed before its restore, and the mutant in %s is '
               'not the original; restore %s from git, delete %s, then run again'

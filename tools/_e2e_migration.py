@@ -97,18 +97,20 @@ def main():
         pr_src, pr_dst = os.path.join(REAL, 'projects'), os.path.join(home, 'projects')
         os.makedirs(pr_dst, exist_ok=True)
         for enc in sorted(os.listdir(pr_src))[:2]:
-            shutil.copytree(os.path.join(pr_src, enc), os.path.join(pr_dst, enc))
+            shutil.copytree(os.path.join(pr_src, enc), os.path.join(pr_dst, enc), symlinks=True)
             copied.append('projects/' + enc)
         print('copied %d entries into %s\n' % (len(copied), home))
 
-        env = dict(os.environ, USERPROFILE=tmp)
+        env = dict(os.environ, USERPROFILE=tmp, HOME=tmp)   # expanduser reads HOME off Windows
         env.pop('CLAUDE_CONFIG_DIR', None)   # the copy is the default account here
         try:
             r = subprocess.run([sys.executable, '-c', PROBE % ROOT],
                                capture_output=True, text=True, env=env, cwd=tmp,
                                timeout=120)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as e:
             print('the probe did not finish in 120 s')
+            partial = e.stderr or b''
+            print((partial.decode('utf-8', 'replace') if isinstance(partial, bytes) else partial)[-2000:])
             return 1
         if r.returncode:
             print(r.stderr[-2000:])

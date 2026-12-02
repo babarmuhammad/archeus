@@ -343,6 +343,17 @@ def _build():
 TIMED_OUT = 'timed out'
 
 
+def _attribution(mid, fails):
+    """The failing test that names this mutant; with none, the kill is UNATTRIBUTED
+    and the first failure is shown only as a lead, never as the mutant's killer."""
+    if not fails:
+        return ''
+    own = [f for f in fails if re.search(r'\b%s\b' % mid, f)]
+    if own:
+        return ' <- ' + own[0]
+    return ' <- UNATTRIBUTED (first failure: %s)' % fails[0]
+
+
 def _run(tests, fail_fast=True):
     """(returncode, output) of the guarding tests: pytest ids and node test files."""
     node = [t[5:] for t in tests if t.startswith('node:')]
@@ -408,12 +419,9 @@ def _suite(selected):
                 _build()
             code, out = _run(tests)
             caught = code == 1 and out != TIMED_OUT
-            # the failing test that names this mutant, else the first: a kill is
-            # auditable by name (a mutant that does not parse never gets here)
             fails = [f.strip() for f in re.findall(
                 r'^(FAILED \S+|\s*not ok \d+ - .+|timed out)', out, re.M)]
-            own = [f for f in fails if re.search(r'\b%s\b' % mid, f)]
-            how = ' <- ' + (own or fails)[0] if caught and fails else ''
+            how = _attribution(mid, fails) if caught else ''
         finally:
             for path, (src, _mutated) in files.items():
                 mutate_p11._write(path, src)
