@@ -166,6 +166,15 @@ Ranked by how many phases each answer holds up. XR-4 and XR-9 gate the most.
 
 Register items (PV-2 §13) are the XR entries in `ARCHEUS_V2_ASSISTANT_LAYER.md` §4 and §12; their status is `○` (open) in that doc.
 
+## Questions raised outside the numbered set
+
+Marked rows: owner questions found in a chain note that have no index number. They are not among the 129
+numbered questions above, and the count is unchanged. Each row names its source note.
+
+| Note | ID | Question (one line) | Rec. | Blocks | Group |
+|---|---|---|---|---|---|
+| Critical path R4 (`2026-12-v2-critical-path.md`) | **Q-P26** (outside the numbered set; no index number) | May the tray (V2-A3a) be built before the V1 gate P26? | none stated; the note calls it "an owner call" | Critical-path step 18 (owner go-ahead for A3a), then steps 19 to 21 | none (the source gives no group) |
+
 ## Conflicts between notes
 
 Same decision asked twice with different answers, or two notes that cannot both be true. Each entry cites both sides.

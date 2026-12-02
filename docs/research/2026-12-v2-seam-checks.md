@@ -65,7 +65,12 @@ Every line was read at the file:line given (PINNED).
 
 ## Summary
 
-- **L4 (cb36290f):** 2 of 7 cites exact. **L4 (int35):** 5 of 7 hold; `gui_qt.py:198` is at :197 in int35 (STALE).
+- **L4 table, recounted from its 8 rows.** "Exact" = verdict TRUE in that column. "Hold" = verdict TRUE or
+  STALE (claim true, cite drifted). Rows 27 and 28 give no line cite in the claim column; they are counted by verdict.
+  - **cb36290f:** 3 of 8 exact (rows: attention item shape, attention kinds, tray `gui_qt.py:198`). 5 STALE
+    (GET /v1/attention, GET /v1/status, launch scopes, pair scopes, page in same process). 8 of 8 hold.
+  - **int35:** 7 of 8 exact. 1 STALE (tray `gui_qt.py:198` is at :197). 8 of 8 hold.
+  - The earlier "2 of 7" and "5 of 7" did not match the table and are withdrawn.
 - **Section 13:** the claims hold in substance in both trees. The cb36290f column is mostly stale cites
   and the int35 column is mostly exact cites, so the V2 notes were written against a state closer to int35.
 - **One CONFLICT for the owner:** the ADR-0053 status in int35 selects MXC base-container with the host
