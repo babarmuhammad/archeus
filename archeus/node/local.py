@@ -1095,11 +1095,28 @@ class LocalNode:
         return killed, gone
 
     @staticmethod
-    def clear_estop():
+    def clear_estop(expected=None):
+        """Remove the sentinel, unless its content is not *expected*: an e-stop that
+        engaged since the caller read it keeps its sentinel. The file is moved aside
+        first, so the compare and the removal see the same file."""
+        path = stop_sentinel()
+        if expected is None:
+            try:
+                os.remove(path)
+            except FileNotFoundError:
+                pass
+            return
+        aside = '%s.%s' % (path, os.urandom(4).hex())
         try:
-            os.remove(stop_sentinel())
+            os.replace(path, aside)
         except FileNotFoundError:
-            pass
+            return
+        with open(aside, encoding='utf-8') as f:
+            held = f.read()
+        if held == expected:
+            os.remove(aside)
+        else:
+            os.replace(aside, path)
 
     # ── the hook mailbox (§10.2) ──
 

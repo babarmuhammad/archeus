@@ -229,7 +229,8 @@ def test_timeline_limit_and_before_are_bounded(monkeypatch):
 
 def test_search_needle_is_stripped_and_bounded(monkeypatch):
     seen = []
-    monkeypatch.setattr(routes.queries, 'search', lambda conn, needle: seen.append(needle) or {})
+    monkeypatch.setattr(routes.queries, 'search',
+                        lambda conn, needle, **kw: seen.append(needle) or {})
     routes.search_titles(req(query={'q': ['  ab  ']}))
     routes.search_titles(req(query={'q': ['x' * 200]}))
     assert seen == ['ab', 'x' * 200]

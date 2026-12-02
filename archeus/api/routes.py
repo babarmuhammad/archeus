@@ -234,9 +234,10 @@ def launch_code(req):
 
 def launch_redeem(req):
     _loopback(req)
-    minter = req.api.launch.redeem(req.body['code'])
-    if minter is None:
+    taken = req.api.launch.take(req.body['code'])
+    if taken is None:
         raise Refused(401, 'invalid_launch_code')
+    minter = taken[1]
     # the token is made here and only its hash enters the command, which runs
     # with no idempotency key: nothing stores the response that carries it (A4)
     token = auth.new_token()
@@ -248,6 +249,9 @@ def launch_redeem(req):
             'supersede': minter[3], 'minted_by_device': minter[1]}, actor_id=minter[0], keyed=False)
     except errors.NotFound:
         raise Refused(401, 'invalid_launch_code') from None
+    except BaseException:               # a write that failed before its commit leaves the code usable
+        req.api.launch.put_back(req.body['code'], taken)
+        raise
     # a superseded client's streams end at this commit's wake (sse `_still_valid`)
     return 200, {'device_id': out['device_id'], 'token': token, 'scopes': list(minter[2])}
 
@@ -260,7 +264,8 @@ def pair_start(req):
     code is in the response once and in Core's memory as a hash for 120 s."""
     _loopback(req)
     b = req.body
-    scopes = [s for s in auth.SCOPES if s in (b.get('scopes') or auth.PAIR_SCOPES)]
+    asked = b['scopes'] if b.get('scopes') is not None else auth.PAIR_SCOPES
+    scopes = [s for s in auth.SCOPES if s in asked]
     if 'observe' not in scopes:
         raise Invalid('scopes', 'always includes observe')
     for s in scopes:
@@ -461,7 +466,7 @@ def search_titles(req):
     if not 1 <= len(needle) <= 200:
         raise Invalid('q', 'is 1..200 characters')
     with req.api.db.read() as conn:
-        return 200, queries.search(conn, needle)
+        return 200, queries.search(conn, needle, homes=lambda: _read_homes(req, conn))
 
 
 def get_knowledge(req):
@@ -576,6 +581,7 @@ def list_accounts(req):
 def register_account(req):
     """The adapter probes the login first (outside any transaction); the
     command records the account and the probe's answer."""
+    _loopback(req)
     b = req.body
     probe = req.api.resources.probe(b['harness_id'], b.get('home_ref'))
     return 200, req.run(resources.register_account, {
@@ -761,8 +767,7 @@ def rearm(req):
                         lambda verdict: req.run(req.api.executions.rearm, {'step_up': verdict}))
     if req.replayed:            # nothing re-armed, and the answer says what Core is (T-107)
         return 200, dict(out, armed=not LocalNode.disarmed())
-    if LocalNode.estop_token() == before:       # an e-stop that engaged meanwhile keeps its sentinel
-        LocalNode.clear_estop()
+    LocalNode.clear_estop(before)               # an e-stop that engaged meanwhile keeps its sentinel
     return 200, out
 
 
