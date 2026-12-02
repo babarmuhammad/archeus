@@ -330,20 +330,18 @@ def test_a_cursor_the_log_cannot_honour_raises_out_of_deliver(db, new_mission):
     assert _cursor(db, 'c') == ahead                                  # the failed pass changed
 
 
-def test_a_consumer_the_log_was_pruned_under_fails_closed(db, new_mission):
+def test_a_consumer_the_log_was_pruned_under_resumes_at_the_floor(db, new_mission):
     """retention.py:31-33 + consumers.py:49 — `MIN(last_seq) FROM consumer_cursors`
     protects only consumers that already HAVE a row: one that never advanced is left
-    behind by the prune, so its first pass must be the fail-closed `pruned` error, not
-    a batch that silently skips the deleted prefix."""
+    behind by the prune. Since 101257e5 its first pass moves the cursor to the floor
+    (with a warning) instead of failing, and no pruned event is delivered."""
     made = [new_mission()['seq'] for _ in range(3)]
     assert consumers.deliver(db, 'keeper', lambda e: 'ok') == 3       # the row retention sees
     got = db.writer.execute(retention.prune, {'now': _later(365)})
     assert (got['events'], got['through']) == (3, made[-1])
     assert consumers.deliver(db, 'keeper', lambda e: 'ok') == 0       # at the floor: caught up
-    with pytest.raises(outbox.CursorExpired) as err:
-        consumers.deliver(db, 'late', lambda e: pytest.fail('a gap must never be delivered past'))
-    assert (err.value.reason, err.value.cursor, err.value.floor) == ('pruned', 0, made[-1])
-    assert _cursor(db, 'late') == 0                                   # and it stays at 0
+    assert consumers.deliver(db, 'late', lambda e: pytest.fail('a pruned event is never delivered')) == 0
+    assert _cursor(db, 'late') == made[-1]                            # resumed at the floor
 
 
 # ── one snapshot for the reads, the writes outside it, in the right order ──

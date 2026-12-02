@@ -148,8 +148,9 @@ class Rig:
             return fn(conn, *a)
 
     def plan(self):
+        heads = self.worker._heads()
         with self.db.read() as conn:
-            return self.worker.plan(conn)
+            return self.worker.plan(conn, heads)
 
     def pending(self):
         return self.worker.pending()
@@ -341,34 +342,28 @@ def test_a_capped_revision_waits_for_head_to_move_and_never_blocks_a_new_one(rig
     assert rig.repo(r.id).architecture_state == 'CONSISTENT'
 
 
-def test_a_corrupt_previous_payload_completes_nothing(rig):
-    # worker.py:153-158 (the `artifacts.get` at :156): the diff against the
-    # previous observation reads that older blob back, and the store verifies
-    # it — bytes that no longer hash to their address are reported, never
-    # returned. The pass dies on the ValueError with its inspection still
-    # RUNNING and nothing committed; a diff built on an unverified blob would
-    # be a lie, so nothing may exist that says otherwise
+def test_a_corrupt_previous_payload_completes_nothing(rig, caplog):
+    # worker.py:188-198 (the `artifacts.get` of the previous payload): the diff
+    # against the previous observation reads that older blob back, and the store
+    # verifies it — bytes that no longer hash to their address are never used.
+    # Since a326e2bb the pass does not die on them: the baseline is dropped with a
+    # warning, the inspection completes with no diff and the repository is
+    # assessed, so nothing unverified becomes a diff and no row is stranded RUNNING
     r = rig.register('rot')
     rig.worker.pass_once()
     (first,) = rig.inspections(r.id)
-    original = rig.corrupt(first.payload_sha256)
+    rig.corrupt(first.payload_sha256)
     rig.set_head(r, SHA_B)
     # a new payload, not only a new HEAD: an identical one would be put again at the
     # same address, and store.put repairs a corrupt blob it is given (73c58b3c)
     rig.walk.extra = ['app/c.py']
-    with pytest.raises(ValueError) as e:
-        rig.worker.pass_once()
-    assert 'corrupt' in str(e.value)
+    with caplog.at_level('WARNING'):
+        assert rig.worker.pass_once() == {'changed': True, 'done': 1}
+    assert 'baseline' in caplog.text
     second = rig.inspections(r.id)[-1]
-    assert (second.state, second.revision) == ('RUNNING', SHA_B)
-    assert rig.repo(r.id).last_revision == SHA_A
-    assert rig.repo(r.id).architecture_state == 'STALE'     # moved, not yet observed
-    rig.restore(first.payload_sha256, original)
-    assert rig.worker.sweep() == [second.id]                # the crashed row goes first
-    assert rig.worker.pass_once() == {'changed': True, 'done': 1}
-    done = rig.inspections(r.id)[-1]
-    assert (done.id, done.state) == (second.id, 'COMPLETED')
-    assert done.diff_from_previous is not None              # the diff really was rebuilt
+    assert (second.state, second.revision, second.diff_from_previous) == \
+        ('COMPLETED', SHA_B, None)
+    assert rig.repo(r.id).last_revision == SHA_B
     assert rig.repo(r.id).architecture_state == 'CONSISTENT'
 
 

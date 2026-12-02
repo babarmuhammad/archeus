@@ -107,8 +107,9 @@ def test_verification_drops_only_private_performer_ref(homes):
     before = deepcopy(body)
     out = queries._public_verification(body, homes)
     assert out['performed_by'] == {'account_id': 'acc_registered'}
-    assert out['checks'] == [{'name': HOME, 'argv': [KEY], 'files': [HOME],
-                              'detail': 'its home',
+    # c6102d14: a check's name, argv and files are masked or scrubbed on the way out
+    assert out['checks'] == [{'name': 'its home', 'argv': [public_account_id(KEY)],
+                              'files': ['its home'], 'detail': 'its home',
                               'unlisted': {'nested': public_account_id(KEY)}}]
     assert out['criteria'] == [{'text': KEY, 'unlisted': 'its home'}]
     assert out['error'] == 'its home' and body == before

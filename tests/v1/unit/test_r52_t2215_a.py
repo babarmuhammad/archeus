@@ -33,12 +33,9 @@ def db(archeus_home):
         d.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="owner decision: verification/worker.py:199-200 raises OSError out of "
-           "pass_once, and runtime.py:20-22 and 32-34 say any other exception fails "
-           "Core (exit 3); pinned by test_gaps5_core_verification_worker.py:59-70")
 def test_one_unreadable_task_workspace_does_not_escape_the_pass(rig):
+    # 0708d7c3: an unreadable workspace is the task's person's (_unreadable), so the
+    # pass goes on; the xfail waited on that owner decision
     node = _Node(git_head=_script(REV), git_dirty=_script(None),
                  branch_exists=_script(False),
                  git_snapshot=lambda *_a: pytest.fail('snapshotted an unknown status'),

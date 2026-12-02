@@ -53,6 +53,8 @@ def deliver(db, name, handler, *, limit=100):
     events the cursor moved past."""
     with db.read() as conn:
         held = cursor(conn, name)
+        if isinstance(held, bool) or not isinstance(held, int):
+            raise ValueError('a cursor is an integer >= 0, got %r' % (held,))
         low = outbox.floor(conn)
         start = max(held, low)
         rows = outbox.rows_after(conn, start, limit=limit)

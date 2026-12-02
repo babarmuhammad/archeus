@@ -285,23 +285,23 @@ def test_g5_a_cursor_the_log_never_assigned_is_ahead_even_with_nothing_in_it(db)
     assert err.value.reason == 'ahead' and str(err.value) == 'cursor 6 is ahead (retained: 2..5)'
 
 
-def test_g6_a_consumer_whole_batch_was_pruned_is_refused_not_handed_the_tail(db):
+def test_g6_a_consumer_whole_batch_was_pruned_resumes_at_the_floor(db):
     # outbox.py:60-61 through consumers.py:49-50, and the `if slowest is not None`
     # False arm at retention.py:26-27. Nobody has ever registered as a consumer, so
-    # nothing holds `prune` back and the whole log goes. `deliver` must refuse that
-    # reader exactly as the stream does (api/sse.py:204-208 writes `cursor_expired`
-    # and stops) rather than starting it at what happens to be left and returning a
-    # count as if the batch had been delivered. The handler must not run at all.
+    # nothing holds `prune` back and the whole log goes. Since 101257e5 `deliver`
+    # starts such a reader at the floor (nothing left to hand it) and returns 0; the
+    # outbox itself still refuses a pruned cursor (rows_after, used by the stream).
     seqs = seed(db, 3, at=OLD)
     assert prune(db) == {'events': 3, 'through': seqs[-1], 'idempotency_keys': 0}
     assert floor(db) == seqs[-1]
     seen = []
-    with pytest.raises(CursorExpired) as err:
-        consumers.deliver(db, 'late', seen.append)
-    assert (err.value.reason, err.value.cursor) == ('pruned', 0)
+    assert consumers.deliver(db, 'late', seen.append) == 0
     assert seen == []
     with db.read() as conn:
-        assert consumers.cursor(conn, 'late') == 0     # refused, so it has not moved
+        assert consumers.cursor(conn, 'late') == seqs[-1]
+        with pytest.raises(CursorExpired) as err:
+            outbox.rows_after(conn, 0)
+        assert (err.value.reason, err.value.cursor) == ('pruned', 0)
 
 
 def test_g7_retention_may_not_pass_the_slowest_consumer_cursor(db):
