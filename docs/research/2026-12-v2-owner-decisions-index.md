@@ -91,6 +91,7 @@ Ranked by how many phases each answer holds up. XR-4 and XR-9 gate the most.
 | PV-13 §6 | Q4 | Is the MXC backend a real option; does it exist on any machine | none stated (tools path missing) | PV-20 study only | WAIT |
 | PV-13 §6 | Q5 | Accept that Node built-in file tools run outside any sandbox | none stated | PV-20 (V2-A4, A5) | DECIDE FIRST |
 | PV-13 §6 | Q6 | Target edition: Home only, or Pro and Enterprise too | none stated | PV-20 acceptance | WAIT |
+| PV-13 reconciliation (top of study) | MXC vs AppContainer | Keep the 2026-12-02 AppContainer + named-pipe ruling (needs the loopback broker and MXC proxy redesigned), or adopt the MXC host-user-token process security environment that ADR-0053 and the code build | Not decided. Lean: settle it in writing before PV-20 P2, and ask whether the 12-02 ruling was made without the MXC evidence; the code and ADR-0053 are built on MXC | PV-20 P2, P6; V2-A4, A5 | DECIDE FIRST |
 | PV-14 §9 | Q1 | Is an Archeus-launched session a component for the gate | yes; harness is first component | XR-9; V2-A1, A2, A4, A5 | DECIDE FIRST |
 | PV-14 §9 | Q2 | Interactive launch sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | keep as is; record choice | PV-14 proof runs | CHEAP |
 | PV-14 §9 | Q3 | May an `otel_enabled` session be a proof run | no; proof runs use it off | PV-14 proof runs | CHEAP |
@@ -206,15 +207,15 @@ Verdict key: VERIFIED = claim true and the fix is clear. NOT REAL = checked, not
 
 | Note | ID | file:line at `b60f2b8b` | Claim | Verdict | Owner question / evidence |
 |---|---|---|---|---|---|
-| PV-25 §11 | D1 | `archeus/core/application/verification.py:248-251`; `archeus/core/verification/evidence.py:84-91` | Store check skipped when a pass has no hash | NOT REAL | Not a defect (triage fyq475; note says DROPPED) |
-| PV-25 §11 | D2 | `archeus/core/application/work.py:407-456` | Caller verdicts accepted with no evidence and no revision check | OWNER | Owner answer 214 (round 53); PV-25 Q6 (triage fyq475, not re-read here) |
+| PV-25 §11 | D1 | `archeus/core/application/verification.py:256-258`; `archeus/core/verification/evidence.py:111-114` | Store check skipped when a pass has no hash | NOT REAL | Not a defect (triage fyq475; note says DROPPED) |
+| PV-25 §11 | D2 | `archeus/core/application/work.py:426-464` | Caller verdicts accepted with no evidence and no revision check | OWNER | Owner answer 214 (round 53); PV-25 Q6 (triage fyq475, not re-read here) |
 | PV-25 §11 | D3 | `archeus/core/ports.py:114-118` | `AutoPassVerifier` returns PASSED for any subject | NOT REAL | Test-only, not reachable in production (triage fyq475) |
 | PV-25 §11 | D4 | `archeus/core/verification/reviewer.py:105-107` | Agent CLAIM reaches the reviewer prompt, "scrubbed only for home paths" | NOT REAL | Re-read here: redacted, scrubbed, 500-char capped, JSON-quoted. PV-25 Q4 annotated |
 | PV-25 §11 | D5 | `archeus/core/application/verification.py:576-605` | `record_review` takes no diff; accept never checked against a diff | OWNER | PV-25 Q2 (triage fyq475) |
 | PV-12 §11 | D1 | `archeus/harnesses/calls.py:61-70` | Every non-timeout failure maps to `failed`; a rate limit cannot be told apart | NOT REAL | No code reads the class today. PV-12 Q2 annotated |
 | PV-12 §11 | D2 | `archeus/core/calls.py:135-145` | Spec and prompt reused on R-invalid attempt | OWNER | PV-12 Q6 |
 | PV-12 §11 | D3 | `archeus/core/calls.py:146-152` | Transport error on attempt 1 ends the call | OWNER | PV-12 Q2 |
-| PV-12 §11 | D4 | `claude_sessions/llmcall.py:138`; bound `archeus/core/calls.py:39` | `communicate(timeout=...)` buffers the run; no progress signal | NOT REAL | Buffered by design; 600 s bound. Progress belongs with PV-11 / PV-12 Q5 |
+| PV-12 §11 | D4 | `claude_sessions/llmcall.py:138`; bound `archeus/core/calls.py:40` | `communicate(timeout=...)` buffers the run; no progress signal | NOT REAL | Buffered by design; 600 s bound. Progress belongs with PV-11 / PV-12 Q5 |
 | PV-12 §11 | D5 | `claude_sessions/llmcall.py:115`; fallback `archeus/harnesses/calls.py:131-136` | stderr merged; a warning line can break JSON parse | NOT REAL | Schema calls fall back to `parse_json`, which skips the warning line. Residual: no-schema calls only |
 | PV-12 §11 | D6 | `docs/architecture/decisions/ADR-0006.md`; `ADR-0022.md:19` | No written retry rule in ADR-0006 | VERIFIED | Doc-only fix: write the R-invalid retry rule into ADR-0006 |
 | PV-26 §11 | D1 | `archeus/core/verification/reviewer.py:66-70` | `check` refuses accept only when `requirements_missing` is non-empty | VERIFIED | Claim true; the fix is an owner call (PV-26 Q2). Unit tests pin the current behaviour (`tests/v1/unit/test_gaps_core_verification_reviewer.py:224-226`) |

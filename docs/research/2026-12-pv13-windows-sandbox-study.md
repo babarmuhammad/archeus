@@ -1,5 +1,26 @@
 # PV-13: Windows OS-sandbox mechanisms for a Node CLI and its child shells (state at 2026-12-02)
 
+## PV-13 vs MXC reconciliation (added 2026-12-02, code read at pv20-int35 = 21d791fc)
+
+Read: `archeus/node/isolation.py` (docstring lines 1-9; lines 39, 43, 55, 212), `mxc.py` (docstring 1-8; 24, 160, 177-184, 200, 312, 397), `mxc_heartbeat.py` (1-23), `mxc_watchdog_host.py` (1-40), `broker.py` (1-24, 69), `broker_listener.py` (1-35), `attest.py:72`, `staging.py:269-271`, `local.py:179`, `mxc_pins.json`; ADR-0053 status and evidence lines; `p20-design-gate.md:1927`; `pv20-execution-isolation-design.md:105-106`. Not read: the test suites, `mxc_native.py`, `win32_mxc.py`, `mxc_ledger.py`, the native fixtures and `.collab/PV20-mxc-feasibility.md`. Claims that rest on those are **INFERRED**.
+
+**What MXC is in this code base.** Microsoft MXC SDK (`@microsoft/mxc-sdk`, pinned version 1.0.1; launcher `bin/x64/wxc-exec.exe`; the binary and schema pins are still UNSET in `mxc_pins.json`; `staging.py:269-271`). The owner selected it on 2026-10-29 as the backend for ADR-0053's AppContainer + Core-held Job mechanism (ADR-0053 status line; `p20-design-gate.md:1927`). The seam is `mxc.py`: containment `processcontainer`, tier `base-container` (`mxc.py:160, 200, 312`; `local.py:179`), and a network proxy that must be an explicit loopback HTTP endpoint (`mxc.py:182`, written to `runtimeConfig.networkProxy` at `mxc.py:184`). Core's broker reaches an execution through one attested loopback listener per grant (`broker_listener.py:33`, `HOST = '127.0.0.1'`; `broker.py:18-21`). Heartbeat and watchdog host are closed (`mxc_heartbeat.py:23`, `mxc_watchdog_host.py:34`). Native execution stays off (`mxc.py:24`, `broker.py:69`, `isolation.py:55`).
+
+**Does the PV-13 recommendation still describe what V1 builds? No.** The §3 item 1 design (AppContainer per execution, no capabilities, named-pipe broker, no loopback) is not what the code builds. The code's boundary is the MXC process security environment: the token user is the host user's own SID and there is no S-1-15-2 package SID (ADR-0053 F1a; PV-20 design amendment 2026-10-30). The code's broker is loopback, not a named pipe. The hand-built AppContainer path still exists in `isolation.py` (about 2,600 lines; the head docstring says MXC replaces it), so the study's statement that the repo already does this in S1 is stale.
+
+**Conflict.** The 2026-12-02 owner ruling (`owner-answers-r52.md`: native AppContainer, named pipe, no loopback exemption) and ADR-0053 (MXC, 2026-10-29) cannot both stand: the code's loopback broker and MXC proxy are the reach the ruling forbids. The ruling may have been made without the MXC evidence; §6 Q4 below records that the MXC tools path was missing when this study was written.
+
+**Stale claims in this study (re-check; body text not rewritten):**
+- Header ruling (line 5): states AppContainer + named pipe as the V1 boundary. Conflicts with ADR-0053 and the code.
+- §0, `isolation.py` bullet: "pure ctypes, per-execution AppContainer profile" as the S1 path. The head docstring now says MXC replaces it (already marked STALE).
+- §1.1 loopback bullets: "loopback is not used" is false for the code, which uses a loopback listener and a loopback MXC proxy.
+- §1.1 and §2 table: AppContainer as the V1 mechanism; it is the superseded design, not the target.
+- §3 item 1 ("what the repo already does in S1") and §4 items 3 and 6: the named-pipe questions matter only under the ruling. Under MXC the open items are the process security environment's separation and the loopback proxy's reach.
+- §6 Q4 (does MXC exist on any machine): ADR-0053 records smoke checks on Windows 11 Home build 26300.9711 on 2026-10-29. Not re-read here (**INFERRED** from the ADR).
+- §1.1 `CreateAppContainerProfile`: a grep of `archeus/` at pv20-int35 finds no call by that name or `LoopbackExempt`, so the hand-built path may use other API names (**INFERRED**; the study's API claims are about the MS docs, not the repo).
+
+**Owner decision (not made here):** either keep the AppContainer + named-pipe plan (the 2026-12-02 ruling), which means redesigning the loopback broker and the MXC proxy path; or adopt MXC's host-user-token process security environment model for V2 sandboxing, which is what ADR-0053 and the code build, with the loopback listener kept and separation shown by observed behaviour rather than a token SID. Parked in `.collab/runs/owner-questions-r55.md` and in the decisions index.
+
 Research only. No code, no native or isolation API call, no profile, ACL or firewall change, no download executed. Read-only web sources. Question: what confinement is achievable on Windows 11 Home for Claude Code (a Node process) and the shells and tools it starts, and which mechanisms are worth building for PV-20.
 
 **Owner ruling (2026-12-02, `.collab/runs/owner-answers-r52.md`, last section):** PV-13/PV-20 Windows boundary is native AppContainer with a named-pipe broker. No admin step, no loopback exemption. Build and design follow this until the owner says otherwise. This study does not reopen that choice. Where it discusses loopback, firewall rules or admin steps below, those are recorded as rejected or out of baseline, and the open items are the named-pipe feasibility checks in §4 and the CLI endpoint probe in §4 item 6.

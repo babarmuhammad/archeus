@@ -43,27 +43,27 @@ Status legend: **exists** = a field already holds this; **partial** = it holds p
 
 | Card field | Archeus field today | Status |
 |---|---|---|
-| id / header (`T-2249`) | `Task.key` (plan-local key) and `Task.id` | exists (PINNED entities.py:908, 906) |
-| title | `Task.title` | exists (PINNED entities.py:909) |
-| owner | nothing on `Task`. The running `Execution` names the task (`Execution.task_id`, PINNED entities.py:974), but nothing records a claim | **NEW**: `Task.claimed_by` (see §6) |
-| status | `Task.state` (PINNED entities.py:938; machine states.py:133-160) | exists, map to A2A names in §4 |
-| auth | `Task.action_classes` (PINNED entities.py:912) and `Task.capabilities_required` (PINNED entities.py:919). The policy check reads them through `authorization.task_items` (PINNED authorization.py:127) | exists |
-| scope (may touch) | `Task.touches` (PINNED entities.py:922), `Task.workspace_mode` (PINNED entities.py:921), `Task.boundaries` (PINNED entities.py:918) | partial: see §5 |
+| id / header (`T-2249`) | `Task.key` (plan-local key) and `Task.id` | exists (PINNED entities.py:1057, 1054) |
+| title | `Task.title` | exists (PINNED entities.py:1058) |
+| owner | nothing on `Task`. The running `Execution` names the task (`Execution.task_id`, PINNED entities.py:1138), but nothing records a claim | **NEW**: `Task.claimed_by` (see §6) |
+| status | `Task.state` (PINNED entities.py:1088; machine states.py:133-160) | exists, map to A2A names in §4 |
+| auth | `Task.action_classes` (PINNED entities.py:1061) and `Task.capabilities_required` (PINNED entities.py:1068). The policy check reads them through `authorization.task_items` (PINNED authorization.py:150) | exists |
+| scope (may touch) | `Task.touches` (PINNED entities.py:1072), `Task.workspace_mode` (PINNED entities.py:1071), `Task.boundaries` (PINNED entities.py:1067) | partial: see §5 |
 | scope (must not touch) | `Task.boundaries` is free text (a tuple of strings) | partial; the "off limits" list has no structure |
-| objective | `Task.objective` (PINNED entities.py:916) | exists |
-| expected output | `Task.expected_output` (PINNED entities.py:917) | exists |
-| accept | `Task.acceptance`, a tuple of `{text, check: automatic|human}` (PINNED entities.py:929; check enforced at entities.py:954) | exists |
+| objective | `Task.objective` (PINNED entities.py:1065) | exists |
+| expected output | `Task.expected_output` (PINNED entities.py:1066) | exists |
+| accept | `Task.acceptance`, a tuple of `{text, check: automatic|human}` (PINNED entities.py:1079; check enforced at entities.py:1101-1105) | exists |
 | verify (the command) | no field. Acceptance `check: automatic` says that a check is automatic, not which command runs it | **NEW**: `Task.verify_command` (§3) |
-| review (the gate) | no per-task field. `Review` is a row (PINNED entities.py:1241), and the mission machine has REVIEWING (PINNED states.py:110, `('REVIEWING', 'COMPLETED', 'accepted')`), but both work at mission level | **NEW**: `Task.review_gate` (§3) |
-| base revision | `Execution.seed_revision` (PINNED entities.py:1030) is written once per execution, "the only base any later step may use". `Mission.integration_base` (PINNED entities.py:739) is the mission branch's fork point. `Task` has no base field | **NEW**: `Task.issued_base_revision`, write-once when the card is issued, kept apart from the execution seed (§5.1) |
-| depends on | `Task.depends_on`, a tuple of task keys (PINNED entities.py:911; checked by name at entities.py:944 and mapped to keys at work.py:263-276) | exists |
-| notes | none on `Task`. `Feedback` (PINNED entities.py:1275) is user feedback, not a working note | none: keep notes out of the card; see owner question 9 |
-| estimate | `Task.estimate` 1-5 (PINNED entities.py:930) | exists (not a card field, useful for triage) |
+| review (the gate) | no per-task field. `Review` is a row (PINNED entities.py:1412), and the mission machine has REVIEWING (PINNED states.py:110, `('REVIEWING', 'COMPLETED', 'accepted')`), but both work at mission level | **NEW**: `Task.review_gate` (§3) |
+| base revision | `Execution.seed_revision` (PINNED entities.py:1197) is written once per execution, "the only base any later step may use". `Mission.integration_base` (PINNED entities.py:859) is the mission branch's fork point. `Task` has no base field | **NEW**: `Task.issued_base_revision`, write-once when the card is issued, kept apart from the execution seed (§5.1) |
+| depends on | `Task.depends_on`, a tuple of task keys (PINNED entities.py:1060; checked by name at entities.py:1094-1095 and mapped to keys at work.py:262-269) | exists |
+| notes | none on `Task`. `Feedback` (PINNED entities.py:1447) is user feedback, not a working note | none: keep notes out of the card; see owner question 9 |
+| estimate | `Task.estimate` 1-5 (PINNED entities.py:1080) | exists (not a card field, useful for triage) |
 
 Plan-level context the card also needs and that already exists: `Mission.requirements` and
-`Mission.constraints` (PINNED entities.py:682-741 range, the `Mission` class), `Plan.serialised`
-edges added by Core with `{task, after, because}` (PINNED entities.py:841-842 and check at 858-859),
-and `Plan.coverage`, which says which tasks serve which requirement (PINNED entities.py:834).
+`Mission.constraints` (PINNED entities.py:823-824, the `Mission` class at entities.py:799), `Plan.serialised`
+edges added by Core with `{task, after, because}` (PINNED entities.py:981-982 and check at 999-1001),
+and `Plan.coverage`, which says which tasks serve which requirement (PINNED entities.py:974).
 
 ## 3. New fields on Task
 
@@ -76,9 +76,9 @@ All new fields are proposed for `Task`. Each one needs a migration test (see §1
 | `issued_base_revision` | commit id or `None` | **no**: write-once when the card is issued; no update path; not in the plan digest (see §5.1) | `None` | immutable base the stale check compares against |
 | `claimed_by`, `claimed_at` | ref to an execution or principal, timestamp | no (runtime state) | `None` | the claim (§6) |
 
-Adding a field to `Task._FROZEN` (PINNED entities.py:901-904) changes what a plan version binds to.
+Adding a field to `Task._FROZEN` (PINNED entities.py:1050-1053) changes what a plan version binds to.
 This is the reason for the default values: an existing plan version must keep its meaning after the
-migration. INFERRED: the plan digest (`Plan.digest`, PINNED entities.py:830) covers task contract
+migration. INFERRED: the plan digest (`Plan.digest`, PINNED entities.py:970) covers task contract
 fields; confirm before adding frozen fields.
 
 ## 4. Card states mapped to A2A task states (PV-23)
@@ -107,7 +107,7 @@ proposal (INFERRED from the state names). Archeus task states are PINNED at stat
 
 Terminal rule. SUCCEEDED, FAILED, SKIPPED and CANCELLED have no outgoing edges in the table
 (PINNED states.py: `_E` end markers in the task table). `lifecycle.fire` raises `IllegalTrigger`
-when no edge exists (PINNED lifecycle.py:32-35 and :92). So "terminal refuses further edits" is
+when no edge exists (PINNED lifecycle.py:32-35 and :63-67). So "terminal refuses further edits" is
 already the behaviour; the card only needs to show it (INFERRED).
 
 Gaps the mapping names: A2A has no paused and no skipped; Archeus has no rejected. Mapping
@@ -120,11 +120,11 @@ with the A2A name beside it, never instead of it.
 
 Today:
 - `Execution.seed_revision` is written once at first preparation and is the only base a later step
-  may use (PINNED entities.py:1027-1030; the check is at executions.py:279-284, which refuses a
+  may use (PINNED entities.py:1195-1197; the check is at executions.py:286-289, which refuses a
   process whose seed changed).
 - `Mission.integration_base` and `integration_head` are the mission branch's fork point and head
-  (PINNED entities.py:739-740). Mission verifications count only at that head.
-- `Task.merged_revision` is set when a worktree task merges back (PINNED entities.py:936).
+  (PINNED entities.py:859-860). Mission verifications count only at that head.
+- `Task.merged_revision` is set when a worktree task merges back (PINNED entities.py:1086).
 
 Gap: the card says "base SHA it was cut from", but a `Task` has no base. The plan is frozen before
 any execution exists, so a plan-time base is the wrong place: the same plan can be dispatched later,
@@ -135,7 +135,7 @@ Proposal: two bases, kept apart.
   issued (the mission head at issue, or the seed revision of a worktree task), and has no update
   path. A card prepared at H1 keeps H1 after the head moves.
 - `Execution.seed_revision` is the execution seed: the runtime base of one run, written at dispatch,
-  and the only base later steps may use (existing rule, PINNED entities.py:1030).
+  and the only base later steps may use (existing rule, PINNED entities.py:1197).
 
 A claim is refused with state `STALE` when the issued base and the current head differ on a file the
 task touches. The compare reads `issued_base_revision`, never the seed and never a value copied from
@@ -157,9 +157,9 @@ Rule for the stale check (proposal):
 ### 5.2 File scope
 
 Today `Task.touches` is a policy input and a serialisation input. `authorization.task_items` turns it
-into the scope of a policy item (PINNED authorization.py:127-136; also used at authorization.py:430,
-:501, :732). Overlap between tasks is already handled: `validate.serialise` (PINNED
-`archeus/core/planning/validate.py:115`, called from `work.py:172`; D8 in PINNED
+into the scope of a policy item (PINNED authorization.py:150-159; also used at authorization.py:471,
+:547, :833). Overlap between tasks is already handled: `validate.serialise` (PINNED
+`archeus/core/planning/validate.py:137`, called from `work.py:172`; D8 in PINNED
 `docs/architecture/p8-design-gate.md:223`, §7.4) adds a dependency edge from the later task to the
 earlier one when two tasks have no path between them and their `touches` may overlap. It records
 `{task, after, because}` in `Plan.serialised`. Overlap is `validate.overlap`: equal, fnmatch either
@@ -171,7 +171,7 @@ Genuine gaps that remain (PINNED by reading `validate.py` and §7.4):
   this rule"), and `validate.problems` does not check `touches` at all. A task with unknown scope gets
   no ordering edge and no refusal, even when its action class writes.
 - The policy check does not stop an execution from editing outside its `touches` (PINNED
-  authorization.py:127 path). That stays the policy's job, as V1 does today.
+  authorization.py:127-159 path). That stays the policy's job, as V1 does today.
 
 Proposal:
 - Reuse `validate.serialise` for overlap. Do not add a refusal for overlapping touches: it would
@@ -183,23 +183,23 @@ Proposal:
 
 Limit: `touches` is a glob list, so the check is only as good as the globs written by the planner.
 It does not stop an execution that edits outside its `touches`; that is the policy's job (PINNED
-authorization.py:127 path), and it is V1 behaviour.
+authorization.py:127-159 path), and it is V1 behaviour.
 
 ## 6. How a claim is taken
 
 ### 6.1 What V1 already does
 
 - Every state change runs inside one writer transaction. The writer is one thread, one connection,
-  `BEGIN IMMEDIATE` per command (PINNED infra/db/writer.py:1-5; infra/db/connection.py:20-21).
+  `BEGIN IMMEDIATE` per command (PINNED archeus/infra/db/writer.py:1-5; archeus/infra/db/connection.py:20-21).
   Two commands cannot interleave their reads and writes.
 - `dispatch_task` loads the task, refuses unless the mission is EXECUTING, and moves the task from
   READY through ROUTING to RUNNING, creating an `Execution` in INTENT before any process exists
-  (PINNED work.py:318-329; the state guard raises `IllegalTrigger` at work.py:329). A second dispatch
+  (PINNED work.py:324-345; the state guard raises `IllegalTrigger` at work.py:335). A second dispatch
   of the same task finds it no longer READY and is refused (INFERRED from the guard; the dispatch
   test for this is in §10).
 - Dependency unblock exists. `ready_tasks` moves every PENDING task whose `depends_on` keys are all
-  in the DONE set (SUCCEEDED or SKIPPED, PINNED work.py:53 and :300-316) to READY. The engine calls it
-  in its loop (PINNED engine.py:260-261).
+  in the DONE set (SUCCEEDED or SKIPPED, PINNED work.py:53 and :306-322) to READY. The engine calls it
+  in its loop (PINNED archeus/core/engine.py:270-271).
 
 So, inside one Core process, "exclusive claim" and "auto-unblock" are already true for Core-run
 tasks. PV-24 is not building them from nothing.
@@ -243,7 +243,7 @@ A card that needs the user is a task in INPUT_REQUIRED (§4). Proposal, in order
 2. Only if the owner wants cards listed apart from missions: add a `task` kind to `KINDS`.
 
 Approvals already surface through the `approval` kind (PINNED attention.py:19 lists it; the
-approval row is PINNED entities.py:1798). A task in AWAITING_APPROVAL appears there, so a card does
+approval row is PINNED entities.py:2002). A task in AWAITING_APPROVAL appears there, so a card does
 not need its own copy.
 
 Clients (V2 only): the card view reads the same rows. No client keeps its own state.
@@ -256,8 +256,8 @@ Clients (V2 only): the card view reads the same rows. No client keeps its own st
 2. New `Task` fields `verify_command`, `review_gate` (frozen, default None or `none`) with a
    migration test that old plan rows read back with the defaults.
 3. `Task.issued_base_revision` written once at card issue (from `Mission.integration_head`, PINNED
-   entities.py:740, or the worktree seed). The STALE compare against it runs in `dispatch_task`
-   (work.py:318) before `Execution.seed_revision` is written.
+   entities.py:860, or the worktree seed). The STALE compare against it runs in `dispatch_task`
+   (work.py:324) before `Execution.seed_revision` is written.
 4. Plan validation: refuse a write-class task with empty `touches` in `validate.problems`
    (work.py:169 path). Overlap needs no change: `validate.serialise` (work.py:172) already orders it.
 5. Reason codes `card_stale`, `card_merge_conflict`, `card_needs_review` in `attention.py` (no new
@@ -276,12 +276,12 @@ and any automatic merge (the research note says the coordinator owns merges).
 ## 9. Risks
 
 - **Silent file overlap.** `validate.serialise` only orders tasks that both name globs. An empty
-  `touches` means "no scope", and today that is allowed (PINNED authorization.py:130 uses `None`
+  `touches` means "no scope", and today that is allowed (PINNED authorization.py:153 uses `None`
   for empty touches). Treat empty touches as "unknown", not "none": refuse write-class tasks with
   empty `touches` at plan validation (§5.2).
 - **Stale base race.** Two claims read the same head; one merges; the other merges on a stale base.
   The check runs in the writer transaction at claim time, but the merge runs later. The merge needs
-  the same check (INFERRED: the merge path is `Task.merged_revision`, PINNED entities.py:936).
+  the same check (INFERRED: the merge path is `Task.merged_revision`, PINNED entities.py:1086).
 - **Lease deadlock.** A claim without a lease blocks a card forever. A lease that is too short gives
   two workers the same card. Owner question 8.
 - **Frozen fields change plan meaning.** Adding frozen fields with a non-default value changes what
