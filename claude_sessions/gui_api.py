@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 
 from . import config as _c
@@ -3553,7 +3554,7 @@ def api_inject_launch(q, body):
 
     # the label goes into the launched session's pointer text: no line breaks in it
     acct_label = body.get('account') or 'default'
-    if not isinstance(acct_label, str) or any(ord(c) < 32 for c in acct_label):
+    if not isinstance(acct_label, str) or any(unicodedata.category(c) in ('Cc', 'Zl', 'Zp') for c in acct_label):
         raise BadRequest('invalid account')
     path = _known_repo(body['path'])         # becomes a subprocess cwd below
     src_folder = _folder(body.get('cfgdir'), body['enc'])
