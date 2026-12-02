@@ -105,7 +105,7 @@ def test_9082_4_short_name_lookup_is_cached_per_path(monkeypatch):
         assert len(calls) <= 1
     finally:
         H._win_api.cache_clear()
-        H._win_name.cache_clear()
+        H._win_names.clear()
 
 
 # 9082-5: the POSIX file: alternative is case-insensitive, as RFC 3986 makes the scheme

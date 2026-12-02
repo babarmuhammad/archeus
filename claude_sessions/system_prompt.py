@@ -1,4 +1,3 @@
-import io
 import os
 import subprocess
 import time
@@ -8,18 +7,20 @@ from . import config as _c
 from .ui import text_input, menu, _cls, pause, flash
 
 
+def _read_prompt(path):
+    with open(path, 'rb') as f:
+        raw = f.read()
+    enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+    return raw.decode(enc, errors='ignore').strip()
+
+
 def merged_system_prompt(sp_file, pointer, out_path):
     """Merge the project's existing system prompt (if any) with a pointer line
     and write it to out_path as ONE file. Used instead of stacking
     --append-system-prompt on top of --system-prompt-file — when a project
     already has a system-prompt.txt, --system-prompt-file silently replaces
     the whole system prompt and the appended pointer never reaches Claude."""
-    base = ''
-    if sp_file and os.path.isfile(sp_file):
-        with open(sp_file, 'rb') as f:
-            raw = f.read()
-        enc = 'utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
-        base = io.TextIOWrapper(io.BytesIO(raw), encoding=enc, errors='ignore').read().strip()
+    base = _read_prompt(sp_file) if sp_file and os.path.isfile(sp_file) else ''
     text = (base + '\n\n' if base else '') + pointer
     os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
     with open(out_path, 'w', encoding='utf-8') as f:
@@ -61,8 +62,7 @@ def ai_generate_system_prompt(sp_path, project_name, project_path, proj_folder):
     existing = ''
     if os.path.exists(sp_path):
         try:
-            with open(sp_path, encoding='utf-8-sig', errors='ignore') as f:
-                existing = f.read().strip()
+            existing = _read_prompt(sp_path)
         except Exception:
             pass
 

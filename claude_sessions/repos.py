@@ -121,6 +121,9 @@ def _linked_back(path, gd):
         if header:
             section = header.group(1).strip().lower()
             continue
+        if line.startswith('['):
+            section = ''            # a malformed header opens no section
+            continue
         key, sep, val = line.partition('=')
         # git reads section and variable names case-insensitively, and only [core] sets the tree
         if sep and section == 'core' and key.strip().lower() == 'worktree' and os.path.normcase(
