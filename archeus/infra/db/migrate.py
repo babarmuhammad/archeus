@@ -111,8 +111,10 @@ def migrate(conn, *, directory=None, before=None):
                 PY_STEPS[target](conn)
             conn.execute('PRAGMA user_version = %d' % target)
             conn.execute('COMMIT')
-        except sqlite3.Error as e:
+        except BaseException as e:
             if conn.in_transaction:
                 conn.execute('ROLLBACK')
-            raise MigrationError('%s failed: %s' % (name, e)) from e
+            if isinstance(e, sqlite3.Error):
+                raise MigrationError('%s failed: %s' % (name, e)) from e
+            raise
     return max(have, latest)
