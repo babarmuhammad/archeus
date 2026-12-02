@@ -31,6 +31,7 @@ _LONG = re.compile(r'[\\/]{2}[?.][\\/](UNC[\\/])?', re.I)
 _MSYS = re.compile(r'/(?:cygdrive/|mnt/)?([A-Za-z])(?:/|$)')
 _DRIVE = re.compile(r'([A-Za-z]):[\\/]')
 _SHAPE = re.compile(r'(?i)(?<![\w.~])(?:[a-z]:[\\/]+users[\\/]+|/home/|/users/)[^\\/\s\'"<>,;()\[\]{}]+')
+_POSIX_SHAPE = re.compile(r'(?i)(?<![\w.~])(?:/home/|/users/)[^\\/\s\'"<>,;()\[\]{}]+')
 
 
 def _windows_style(p):
@@ -240,6 +241,12 @@ def scrub_shape(text):
     """Replaces any `C:/Users/<name>` or `/home/<name>` shape, registered or not:
     for free text that echoes a caller's value, where no registry is in reach."""
     return _SHAPE.sub(REPLACEMENT, text) if isinstance(text, str) else text
+
+
+def scrub_posix_shape(text):
+    """`scrub_shape` without the drive-letter shape: a Windows home written at rest stays raw
+    so the registry scrub on read can still match it (T-144)."""
+    return _POSIX_SHAPE.sub(REPLACEMENT, text) if isinstance(text, str) else text
 
 
 def cut_safe(text, homes, n):

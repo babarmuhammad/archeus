@@ -7,7 +7,7 @@ from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
 from ..domain import entities, ids, states
 from .commands import active_plan
-from ..homes import scrub_text
+from ..homes import scrub_shape, scrub_text
 from .public import PATH_KEYS, public_context, public_event, system_value
 
 
@@ -275,11 +275,16 @@ def _public_decision(decision, homes):
                                     for a in snap['accounts'] or ()])
     cands = [_drop(c, 'account_ref') for c in decision.get('candidates') or ()]
     out = _drop(dict(decision, input_snapshot=snap, candidates=cands), 'account_ref')
-    return system_value(out, homes, path_keys=('account_ref', 'ref', 'home_ref', 'home_key'),
-                        authored=(('input_snapshot', 'accounts', 'label'),
-                                  ('candidates', 'label'),
-                                  ('input_snapshot', 'accounts', 'policy', 'project_allow'),
-                                  ('input_snapshot', 'accounts', 'policy', 'project_deny')))
+    pub = system_value(out, homes, path_keys=('account_ref', 'ref', 'home_ref', 'home_key'),
+                       authored=(('input_snapshot', 'accounts', 'label'),
+                                 ('candidates', 'label'),
+                                 ('input_snapshot', 'accounts', 'policy', 'project_allow'),
+                                 ('input_snapshot', 'accounts', 'policy', 'project_deny')))
+    # The stored reason keeps a Windows home raw for the registry scrub above; the drive-letter
+    # shape goes after it, so an unregistered profile still never reaches the API.
+    if isinstance(pub.get('outcome'), dict) and isinstance(pub['outcome'].get('reason'), str):
+        pub['outcome']['reason'] = scrub_shape(pub['outcome']['reason'])
+    return pub
 
 
 def get_route_decision(conn, route_decision_id, *, homes=None):
