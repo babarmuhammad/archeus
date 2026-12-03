@@ -572,9 +572,10 @@ def test_a_frame_whose_id_is_zero_is_a_cursor():
 
 def test_the_backoff_doubles_to_its_cap_and_starts_again_after_an_open():
     """client.py:148, 154-155, 177-178 — 0.25, then double, capped at 8 s so a Core
-    that stays down is polled and not hammered, and an open stream resets it so the
-    next dropout is noticed in a quarter second, not eight."""
-    core = _Stream([OSError('down')], [OSError('down')], [{'event': C.OPENED}])
+    that stays down is polled and not hammered; a delivered frame resets it, so the
+    next dropout is noticed in a quarter second, not eight (owner 332)."""
+    core = _Stream([OSError('down')], [OSError('down')],
+                   [{'event': C.OPENED}, {'id': 1, 'event': 'x', 'data': {}}])
     out, s = _run(core, max_waits=3)
     assert s._halt.waited == [0.25, 0.5, 0.25]
     core2 = _Stream()                                    # never answers at all

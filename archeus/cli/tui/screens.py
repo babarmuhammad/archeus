@@ -25,12 +25,13 @@ SETTLED = ('COMPLETED', 'CANCELLED', 'FAILED', 'BLOCKED', 'PAUSED', 'APPROVAL_RE
 LETTER = {'mission': 'M', 'project': 'P', 'repository': 'R', 'decision': 'D', 'person': '@',
           'meeting': 'N', 'knowledge_item': 'K', 'idea': 'I', 'automation': 'A',
           'account': '$'}
-# objects named as a person would, from their own row (ui.tsx RefLabel)
-NAMED = {'mission': (lambda i: endpoints.get_mission(i), lambda r: r.get('title')),
-         'project': (lambda i: endpoints.get_project(i), lambda r: r.get('name')),
-         'knowledge_item': (lambda i: endpoints.get_knowledge(i), lambda r: r.get('title')),
-         'session': (lambda i: endpoints.get_session(i),
-                     lambda r: '%s %s session' % (r.get('harness_id'), r.get('mode')))}
+# objects named as a person would, from the list Core already returned (ui.tsx RefLabel);
+# read from the cache only: a row never makes a request of its own (p17-design-gate §7)
+LISTED = {'mission': (endpoints.list_missions, 'missions', lambda r: r.get('title')),
+          'project': (endpoints.list_projects, 'projects', lambda r: r.get('name')),
+          'knowledge_item': (endpoints.list_knowledge, 'knowledge', lambda r: r.get('title')),
+          'session': (endpoints.list_sessions, 'sessions',
+                      lambda r: '%s %s session' % (r.get('harness_id'), r.get('mode')))}
 WORK_GROUPS = (('needs', 'Needs you', ('needs_you',)),
                ('active', 'Active', ('active', 'verifying', 'reviewing', 'approved')),
                ('planning', 'Planning', ('planning',)), ('blocked', 'Blocked', ('blocked',)),
@@ -169,14 +170,14 @@ def ref_text(app, kind, id_, name, fallback):
 
 
 def ref_label(app, kind, id_):
-    """An object as a person would name it: its title from its own row, else its
-    kind and a short id."""
-    n = NAMED.get(kind)
+    """An object as a person would name it: its name from a cached list that holds
+    it, else its kind and a short id."""
+    n = LISTED.get(kind)
     name = None
     if n:
-        e = app.read(n[0](id_))
-        if e['data'] is not None:
-            name = n[1](e['data'])
+        rows = ((app.cache.get(n[0]()) or {}).get('data') or {}).get(n[1]) or ()
+        row = next((r for r in rows if r.get('id') == id_), None)
+        name = n[2](row) if row else None
     return ref_text(app, kind, id_, name, id_[:12] + '…')
 
 

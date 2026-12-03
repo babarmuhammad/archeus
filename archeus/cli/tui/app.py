@@ -311,7 +311,7 @@ class App:
             self.next_attention()
         elif c in ('[', ']'):
             self.move((-1 if c == '[' else 1) * max(1, self.size()[1] - 8), rows)
-        elif c.isupper():
+        elif c.isupper() and self.size()[0] >= MIN_WIDTH:
             act = next((a for a in self.actions() if a['key'] == c), None)
             if act:
                 self.press(act)

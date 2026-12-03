@@ -316,7 +316,6 @@ class Stream(threading.Thread):
                     if self._halt.is_set():
                         return
                     if f['event'] == OPENED:
-                        delay = 0.25
                         self.out.put(('signal', 'stream_open'))
                     elif f['event'] == 'cursor_expired':
                         last = None
@@ -329,6 +328,9 @@ class Stream(threading.Thread):
                             last = f['id']
                         self.out.put(('frame', f))
                         self.out.put(('signal', 'frame'))
+                        # a heartbeat is an SSE comment, not a frame: it does not prove the stream works
+                        if f['event'] != 'heartbeat':
+                            delay = 0.25
             except CoreError as e:
                 if e.status == 401:
                     self.out.put(('signal', 'unauthorized'))
