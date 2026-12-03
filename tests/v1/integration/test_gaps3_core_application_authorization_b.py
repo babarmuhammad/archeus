@@ -481,3 +481,36 @@ def test_a_decided_approval_carries_its_own_chain_but_not_the_commands_cause(rig
     assert moved, 'the approve move was never issued'
     chain = _chain(rig.db, moved[0][0])
     assert chain[0] == seed.id and aid in chain[1:]       # D13(b): what the decision issued carries the approval chain
+
+
+# ── 11. a PENDING plan approval past its expiry: reject and request-changes ──
+# §8.5 (p9-design-gate.md, the table and "Rejecting ... needs checks 1, 2, 4, 7
+# only"): expiry (3) and the digest / currentness checks (6, 8) gate approve only.
+# §29.3: "an expired one leaves its mission in APPROVAL_REQUIRED until the user
+# requests changes or cancels". Approve is still refused as expired.
+
+@pytest.mark.parametrize('decision', ['reject', 'request_changes'])
+def test_a_pending_plan_approval_past_its_expiry_can_still_be_rejected_or_sent_back(rig,
+                                                                                    decision):
+    mid, a = _waiting_plan_approval(rig)
+    tamper(rig.db, 'approvals', a.id, expires_at=PAST)
+    with pytest.raises(NotEligible) as got:
+        rig.decide(a)                                     # approve: refused as expired
+    assert got.value.why == 'expired'
+    assert rig.m(mid).state == 'APPROVAL_REQUIRED'
+    out = rig.decide(a, decision=decision)                # reject / request-changes: works
+    assert out['changed'] is True
+    assert rig.one(entities.Approval, id=a.id).state == 'REJECTED'
+    assert rig.m(mid).state != 'APPROVAL_REQUIRED'
+
+
+@pytest.mark.parametrize('decision', ['reject', 'request_changes'])
+def test_a_plan_approval_with_a_stale_digest_can_be_rejected_but_not_approved(rig, decision):
+    mid, a = _waiting_plan_approval(rig)
+    tamper(rig.db, 'approvals', a.id, plan_digest='f' * 64)
+    with pytest.raises(NotEligible) as got:
+        rig.decide(a)                                     # approve: refused, digest moved
+    assert got.value.why == 'digest_mismatch'
+    out = rig.decide(a, decision=decision)                # refusing is always safe
+    assert out['changed'] is True
+    assert rig.one(entities.Approval, id=a.id).state == 'REJECTED'
