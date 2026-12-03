@@ -1,6 +1,6 @@
 # PV-23 design note: state vocabulary for coordinated work (revision 2)
 
-Checkout for every file:line in this note: `D:\archeus-worktrees\archeus-int36` (branch `pv20-int36`, HEAD `d8f1f4ad`). Not `D:\Archeus`. Every path is relative to that checkout. The cited Core files (`archeus/core/domain/states.py`, `archeus/core/domain/entities.py`, `archeus/core/domain/events.py`, `archeus/core/domain/actions.py`, `archeus/core/application/attention.py`, `archeus/core/application/executions.py`, `archeus/core/execution/manager.py`, `archeus/core/application/commands.py`, `archeus/core/application/conversation.py`, `archeus/infra/db/writer.py`) have no diff between `1b8c0945` and `d8f1f4ad`.
+Checkout for every file:line in this note: `pv20-int36` at `aea88f21` (re-checked 2026-12-03). Earlier checkout `D:\archeus-worktrees\archeus-int36` at `d8f1f4ad` (the cited Core files are unchanged between the two). Not `D:\Archeus`. Every path is relative to that checkout. The cited Core files (`archeus/core/domain/states.py`, `archeus/core/domain/entities.py`, `archeus/core/domain/events.py`, `archeus/core/domain/actions.py`, `archeus/core/application/attention.py`, `archeus/core/application/executions.py`, `archeus/core/execution/manager.py`, `archeus/core/application/commands.py`, `archeus/core/application/conversation.py`, `archeus/infra/db/writer.py`) have no diff between `1b8c0945` and `d8f1f4ad`.
 
 Status: design note only. No code, no test runs, no network, no account homes opened. Nothing in V2 production phases is authorised by this note. Core work (V1.x) needs its own card and red tests first.
 
@@ -47,7 +47,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
 | PENDING | in `:134`; out `:135, :136, :154` | no | submitted | n:1 |
-| READY | in `:135, :142, :145, :147, :153`; out `:137, :155` | no | submitted | n:1 |
+| READY | in `:135, :142, :145, :147, :151, :153`; out `:137, :155` | no | submitted | n:1 |
 | ROUTING | in `:137`; out `:138, :139, :140` | no | working | n:1 |
 | RUNNING | in `:138`; out `:141, :144, :146, :147, :148, :149` | no | working | n:1 |
 | AWAITING_APPROVAL | in `:140, :141`; out `:142, :143` | no | input-required, derived: a pending Approval row with this `task_id` (`entities.py:2017`) | derived |
@@ -113,7 +113,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 
 ## 3. Execution ENDED_KILLED by stop reason
 
-ENDED_KILLED is reached four ways: `discarded` from PAUSED (`states.py:193`) or AWAITING_APPROVAL (`:194`), both through `refuse()` with the stop reason its caller passes (`archeus/core/application/executions.py:345-378`); `process_gone` from STOPPING (`states.py:195`, a stop always came first); and `reconciled_kill` from LOST (`states.py:200`, `archeus/core/application/executions.py:680-689`), which may carry no stop reason.
+ENDED_KILLED is reached four ways: `discarded` from PAUSED (`states.py:193`) or AWAITING_APPROVAL (`:194`), both through `refuse()` with the stop reason its caller passes (`archeus/core/application/executions.py:345-380`); `process_gone` from STOPPING (`states.py:195`, a stop always came first); and `reconciled_kill` from LOST (`states.py:200`, `archeus/core/application/executions.py:680-689`), which may carry no stop reason.
 
 The list is `archeus/core/domain/entities.py:1013-1026` (STOP_REASONS: 15 values, not 17). Uncharged reasons: `archeus/core/application/executions.py:46-48`. Blocking reason: `:51`. Handoff causes: `:837`.
 
@@ -128,11 +128,11 @@ The list is `archeus/core/domain/entities.py:1013-1026` (STOP_REASONS: 15 values
 | limit | `archeus/core/execution/manager.py:637, :787` | failed | provider refused for a limit |
 | breaker | no literal setter found; listed at `manager.py:57` | failed | breaker-driven end; setter to confirm (Q7) |
 | pause_timeout | `archeus/core/application/executions.py:830` | failed | a pause did not reach a boundary in time |
-| binding | `manager.py:268, :274, :442, :902`; `executions.py:285, :1008` | failed | the bound plan or harness changed |
+| binding | `manager.py:268, :274, :422, :442, :460, :902, :1099, :1240`; `executions.py:285, :1008` | failed | the bound plan or harness changed |
 | disarmed | `manager.py:246, :394, :431, :874, :884, :1099, :1240` | failed (owner check, Q7) | system disarm, not a stop asked by a person |
 | workspace | `manager.py:315, :319, :380, :409` | failed | the task workspace could not be made |
 | path_too_long | `manager.py:311`; blocking at `executions.py:51` | failed | Git refuses the path; the mission waits for the user |
-| spawn | `manager.py:287, :292, :303, :459, :1147, :1220` | failed | the harness did not start |
+| spawn | `manager.py:287, :292, :303, :422, :459, :1147, :1220` | failed | the harness did not start |
 | policy_missing | `manager.py:945` | failed | no resource policy to check the usage by |
 | none (no stop reason) | `reconciled_kill`, `executions.py:680-689` | failed | nobody asked; the execution was lost and killed |
 

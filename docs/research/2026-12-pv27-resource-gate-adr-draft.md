@@ -1,7 +1,7 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
 **Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
-**Checkout read:** `D:\archeus-worktrees\archeus-int36` (branch `pv20-int36`), read only. All `file:line` refs are in that checkout, read directly.
+**Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `D:\archeus-worktrees\archeus-int36`), read only. All `file:line` refs are in that checkout, read directly.
 **Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`D:\Archeus\.collab\runs\review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`); ADR-0050 sections 5-6.
 **Number:** ADR-0053 exists, so a new record would be ADR-0054.
 
@@ -20,12 +20,12 @@
    - `executions.refuse` (`archeus/core/application/executions.py:345-380`): from INTENT it ends as abandoned (:361-363); from any other state it fires `discarded`, ENDED_KILLED (:364-365).
    - `UNCHARGED` (`executions.py:46-48`); `STOP_REASONS` (`archeus/core/domain/entities.py:1013-1026`); the field validator (`entities.py:176-178`).
    - Only `'spawn'` feeds the O7 breaker (`executions.py:120`, :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:205-215`, :211).
-   - `BLOCKING` holds only `path_too_long` (`executions.py:51`). `_block` (`executions.py:774-777`) blocks a mission; `unblock` is the only way out of BLOCKED (`archeus/core/domain/states.py:95,99`).
+   - `BLOCKING` holds only `path_too_long` (`executions.py:51`). `_block` (`executions.py:774-777`) blocks a mission; `unblock` (`archeus/core/domain/states.py:99`) or cancel (`:113`) is the way out of BLOCKED; `:95` is the entry edge from EXECUTING.
    - A non-EXECUTING mission does not start anything (`manager.py:252-253`).
 
-4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:116-117`). Per-account policy is `ResourcePolicy` (`entities.py:1644-1669`); versioned rules are `PolicyRule` (`entities.py:1898-1925`).
+4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:115-120`). Per-account policy is `ResourcePolicy` (`entities.py:1644-1669`); versioned rules are `PolicyRule` (`entities.py:1898-1925`).
 
-5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` appears only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`). The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
+5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` is imported only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`); `archeus/node/isolation.py:2324` names it in a comment only. The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
 
 6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:127` (`run_commands`) and `evidence.py:143` (`node.run_check`, defined at `archeus/node/local.py:1476`). A gate only on `_spawn` misses them.
 
@@ -34,7 +34,7 @@
 1. **Where: a Core-side start gate in `manager._spawn`, before the workspace (`manager.py:307`).**
    - The gate first re-reads `node.disarmed()`. If the sentinel is armed, the refusal is `disarmed`, not `resource`; the second check at `:391` stays as it is.
    - Placed before `prepare_process` (:384) and `record_process` (:427), so a refusal writes no workspace or inventory and never follows a recorded process. A test pins this.
-   - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a passed-in reading is stale at start (the PV-28 note makes the same point, `docs/research/2026-12-pv28-task-fields-design-note.md:54`).
+   - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a passed-in reading is stale at start (the PV-28 note makes a similar point about a value stamped before dispatch, `docs/research/2026-12-pv28-task-fields-design-note.md:60`).
    - **Resumes are held, not refused.** When `resume_state` is set (`_resume`, :908), the gate returns without calling `refuse`: the row keeps its PAUSED or AWAITING_APPROVAL state, no end is recorded, the approval is not consumed, and the resume is retried on the next tick. Attention shows "resume waiting for resources". No cap applies, because the user paused or approved the work and it is the user's to resume.
 
 2. **Verification checks: the same policy, one reader.** A check held by the gate at `evidence.py:127` returns to the verification as "held", uncharged, and is retried on a later pass under the same derived wait (Decision 5) keyed by verification id. Own test.
@@ -110,7 +110,7 @@
 3. **Stop reason name.** Recommendation: new `resource`. Reusing `spawn` opens the breaker; `binding` means something else.
 4. **User-requested starts** (a handoff the user asked for, a verification the user asked for). Recommendation: not refused; numbers recorded and shown, as the brief requires. Owner to confirm, because it lets a user start a heavy job on a short machine. Resumes are held in any case (Decision 1).
 5. **Thresholds and sampling.** Recommendation: 60 % CPU and 4096 MB free RAM as revision 1; CPU from the last sample pair, not one instant. Owner to confirm the numbers.
-6. **Unreadable signal.** Recommendation: fail closed on Windows (the reader is known to work, so a failure is a fault to surface); fail open elsewhere, recorded as "unmeasured" and shown in Attention. Failing closed everywhere would stall all work on macOS, and the guards' fail-closed rule (`pressure.py:116-117`) was written for progress, not sensors.
+6. **Unreadable signal.** Recommendation: fail closed on Windows (the reader is known to work, so a failure is a fault to surface); fail open elsewhere, recorded as "unmeasured" and shown in Attention. Failing closed everywhere would stall all work on macOS, and the guards' fail-closed rule (`pressure.py:115`) was written for progress, not sensors.
 7. **Retry cap (changed).** Recommendation: wait 30 s doubling to 5 min, derived from refusal rows; cap of 30 min from the streak's first refusal, checked by admission on every pass, then the mission goes BLOCKED. Owner to confirm the 30 min.
 8. **Attention and D-11 (changed).** This moves D-11's resource-blocked item out of P21 (`ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`). Recommendation: yes, done with this ADR's work. Owner decides, since it reorders P21.
 9. **Platforms.** Recommendation: Windows and Linux in V1.x; macOS reports "unmeasured" until someone needs it.
