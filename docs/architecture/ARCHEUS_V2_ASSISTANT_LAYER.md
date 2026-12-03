@@ -9,7 +9,7 @@ with the user's answers to XR-1, XR-10, XR-11, XR-12 and XR-13.
 
 **What this document is:**
 - the **authoritative home** of the research decision register (XR-1…XR-14) and the post-V1
-  backlog (PV-1…PV-22);
+  backlog (PV-1…PV-28);
 - the detail behind plan §31.5 (V2-A0…A5). If the plan's summary table and §2 here ever differ,
   §2 wins and the plan is the bug.
 
@@ -74,7 +74,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 | 9 | Blazing's endpointing: adaptive silence 50–350 ms, pre-speech audio, 14 s forced split, split at the quietest point, generation guard, warm-up and keep-warm | parameters to benchmark and reproduce | PV-1 (§3.1) · PV-2 | V2-A0a | — | ideas only (MIT; macOS-only code) |
 | 10 | Silero VAD in the browser (`ricky0123/vad`, ISC) needs `'wasm-unsafe-eval'`, which the CSP `script-src 'self'` lacks (`archeus/api/auth.py:41`); its README loads the runtime from a CDN | makes SPA-side VAD an option at a CSP cost | XR-4 option B · PV-16 (§3.3) | V2-A0c | XR-4 for production use only; the A0c research needs none (§2) | no CSP change before XR-4 |
 | 11 | Python's stdlib cannot capture audio on Windows; onnxruntime 1.30 has no Windows wheel for Python 3.10 | speech is never in Core; a sidecar has packaging gaps | ADR-0050 §10 · PV-1 | V2-A0a | — | speech never in Core |
-| 12 | `Message` has no modality field (`entities.py:575-590`); ADR-0042 §7 requires one; ADR-0050 §9 binds the engine provenance to it | a later migration | XR-7 (OPEN) · PV-3 | V2-A1 | XR-7 | the field plus provenance, nothing else |
+| 12 | `Message` has no modality field (`entities.py:698`); ADR-0042 §7 requires one; ADR-0050 §9 binds the engine provenance to it | a later migration | XR-7 (OPEN) · PV-3 | V2-A1 | XR-7 | the field plus provenance, nothing else |
 | 13 | Licences: Parakeet TDT v3 CC-BY-4.0 on the Hugging Face metadata (attribution), but the build.nvidia.com card names the NVIDIA Open Model License: **conflict confirmed 2026-12-03: the Hugging Face card says CC-BY-4.0 throughout, the NVIDIA build card names the NVIDIA Open Model License in its governing-terms block and CC-BY-4.0 in its Licensing row; which one governs is UNRESOLVED and needs a person with authority, see `docs/research/2026-12-parakeet-licence-check.md`** (S12 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3; S13 https://build.nvidia.com/nvidia/parakeet-tdt-0_6b/modelcard; survey `docs/research/2026-12-v2-a0a-survey.md`); EOU 120M NVIDIA Open Model License with no Windows path; openWakeWord models non-commercial; Porcupine needs a key | licences decide candidates before any gate or shipping use. The Parakeet conflict blocks Parakeet TDT v3 as a gate or shipping input only: its PV-1 acceptance gate, any PV-2 engine choice that uses it, its NOTICE/attribution text, and bundling its weights in any build. A local benchmark that ships nothing (no weights in any build, no NOTICE text, result not used to pass a gate) may run. It does not block the other PV-1 candidates (Silero, whisper.cpp, and sherpa-onnx or onnx-asr runtimes with non-Parakeet models), EOU 120M (REF), the PV-21 licences or the Porcupine key. The Silero licence question is a separate open item (survey §8, open question 5), not part of this row | PV-1 acceptance · PV-21 prerequisites | V2-A0a | — | an attribution/NOTICE check is part of every production gate (§2) |
 | 14 | Wake word vs a user-started microphone | an always-listening microphone is a different privacy posture | ADR-0050 §2 · XR-10 (DECIDED: push-to-talk) · PV-21 | after V2-A1 | PV-21's prerequisites + an ADR-0050 §2 amendment | push-to-talk only |
 | 15 | Interruption must not become a second stop verb | barge-in vs mission control | ADR-0050 §4 · XR-8 (OPEN) · PV-4 · PV-11 | V2-A2 | XR-8 | playback stop is client-local |
@@ -110,7 +110,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 - ADR-0050 compliance: no loop, router, memory or approval path;
 - licence attribution and NOTICE files for every shipped model;
 - telemetry off and verified (XR-9's answer, once decided);
-- the idle invariant (R1);
+- the idle invariant (ADR-0024, item 2);
 - **nothing of it enters V1**: every production phase starts after P26.
 
 ### V2-A0a — Windows STT/VAD benchmark (research)
@@ -448,8 +448,8 @@ resolved by XR-10.
     classes (e.g. no `Bash` for a pure `document` task);
   - p11-design-gate §18, the execution environment as built, lists only the environment and
     credential removal;
-  - `adapter.py:117-126` passes no tool allowlist and no `--add-dir`;
-  - only own calls disallow write tools (`archeus/harnesses/calls.py:52`).
+  - `archeus/harnesses/claude_code/adapter.py` (argv build, decision-time state; now line 215 calls `tools.tool_argv`) passes no tool allowlist and no `--add-dir`;
+  - only own calls disallow write tools (`archeus/harnesses/calls.py:74`).
 
   The fail-closed hook is therefore the only per-tool gate for Claude Code executions.
 - **Options:**
@@ -486,17 +486,17 @@ resolved by XR-10.
 | PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9, ADR-0037; PV-20 considered (ADR-0051 §5) | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision |
 | PV-8 | Skill trust + CI scanning + review metadata | F-9…F-11, F-56 | skills | V1.x-O5 | XR-3 | no (orchestration reconciliation §25) | V1.x | scanner in CI; no unreviewed script runs | owned (O5) |
 | PV-9 | Measure context truncation; summaries only if needed | F-20 | context, knowledge | after P21 | P21 data, XR-5 | no | V1.x | a truncation measurement report | parked (deferrable indefinitely) |
-| PV-10 | Build the ADR-0049 rule: spawn flags, opt-in, inventory, exit-code-2 deny | F-1 | harnesses/execution | **P20** | ADR-0049 (DECIDED) | no | **V1** | G6: exclusion, inventory, fallback and deny tests | decided; waiting for P20 |
+| PV-10 | Build the ADR-0049 rule: spawn flags, opt-in, inventory, exit-code-2 deny | F-1 | harnesses/execution | **P20** | ADR-0049 (DECIDED) | no | **V1** | G6: exclusion, inventory, fallback and deny tests | slice E closeout committed (a7346230); PV-19 run partly failing (O4, O5 open) |
 | PV-11 | Interrupting a streamed text reply | F-41 | conversation client | V2-A2 | XR-8 | no | V2 | no mission state change without a recorded command | parked (cross-ref PV-4) |
 | PV-12 | Own-call retry rule for streams | F-45 | own calls (ADR-0022) | V1.x | own calls streaming | no | V1.x | retry only before the first byte; mid-stream errors raised | parked (deferrable indefinitely) |
-| PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | ready-to-research |
+| PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | delivered 2026-10-07 (pv13 study) |
 | PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 | no | V2 | network capture + configuration proof | blocked-decision |
 | PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked |
 | PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | ready-to-research |
 | PV-17 | Archeus MCP server tool design | F-24 | API | post-V1 (plan §33 Q13) | Q13 | **yes**, when scheduled | V2 | — | parked |
 | PV-18 | Windows TTS survey (§3.2) | research §23 | research | V2-A0b | — | no | R | dated report answering §3.2 | ready-to-research |
 | PV-19 | Observe one real execution per ADR-0049 source rule | ADR-0049 undocumented points | harnesses/execution | **P20** | ADR-0021 answered for one harness | no | **V1** | recorded inventory matches the flags; the login survives or the fallback is shown; exit-2 and halt behaviour observed | blocked (ADR-0021) |
-| PV-20 | Archeus-owned OS-level sandbox for executions on Windows *(new 2026-10-03)* | F-22; ADR-0051 §5 | execution, security | V1.x security remediation, built in parts and not admitted to production dispatch (ADR-0051 note 2026-10-07 and amendment 2026-11-01; ADR-0053); **required before V2-A5**; considered for A4 | PV-13 | **yes** | V1.x/V2 | confinement tests: filesystem outside the worktree and network denied for a Claude Code execution | decided (ADR-0053): V1.x remediation, parts built and not admitted to production dispatch; no native run authorised (ADR-0051 2026-10-07 and 2026-11-01 amendment) |
+| PV-20 | Archeus-owned OS-level sandbox for executions on Windows *(new 2026-10-03)* | F-22; ADR-0051 §5 | execution, security | V1.x security remediation, built in parts and not admitted to production dispatch (ADR-0051 note 2026-10-07 and amendment 2026-11-01; ADR-0053); **required before V2-A5**; considered for A4 | PV-13 | **yes** | V1.x | confinement tests: filesystem outside the worktree and network denied for a Claude Code execution | decided (ADR-0053): V1.x remediation, parts built and not admitted to production dispatch; no native run authorised (ADR-0051 2026-10-07 and 2026-11-01 amendment) |
 | PV-21 | Wake-word activation *(new 2026-10-03)* | F-38, F-39; XR-10 | voice device component | after V2-A1 | an ADR-0050 §2 amendment; an on-device detector with a licence-clean model (PV-1's candidates); a short rolling buffer discarded unless activated; nothing before activation becomes a `Message` or is stored; a visible always-listening indicator; opt-in only | **yes** (amends ADR-0050 §2) | V2 | false-accept and false-reject rates; a no-retention proof; an indicator check | parked |
 | PV-22 | Claude Code tool removal per ADR-0052: action-class → `--tools` mapping in the adapter, `mcp__*` deny, never `--allowedTools`, unmapped tools excluded *(new 2026-10-03)* | XR-14; brief §3 | harnesses (Claude Code adapter) | **P20**, after P19.5 | ADR-0052 (DECIDED); P19.5 finished; ADR-0021 for the observed run | no (ADR-0052 decides it) | **V1** | argv per class set; mapping completeness against `ACTION_CLASSES` and the canonicaliser; CLI drift test; mutations (drop a row, add `--allowedTools`, drop `mcp__*`, drop `--settings`); observed run; the effect of excluding the subagent and todo tools measured | decided; waiting for P20 |
 | PV-23 | Task-state vocabulary for missions, tasks and executions: compare Archeus states with the seven A2A task states chosen by research change 7 (submitted, working, input-required, completed, failed, canceled, rejected; AUTH_REQUIRED, which the A2A spec also defines, is left out and the research gives no reason for it); terminal state refuses further edits; owner question = input-required *(new 2026-12-02, agent-coordination research #7)* | `docs/research/2026-12-agent-coordination-research.md` | Core domain (design note only) | V2-A0a/b/c (research) | none | no | R | dated note mapping each Archeus state to the vocabulary, naming gaps; no code | ready-to-research |
@@ -633,7 +633,7 @@ RESEARCH ONLY (any time, no product code)
   PV-1  ─► V2-A0a report ─┐
   PV-18 ─► V2-A0b report ─┼─► XR-4, XR-7, XR-8, A1 latency target, A2 engine, PV-21 candidates
   PV-16 ─► V2-A0c report ─┘
-  PV-13 ─► Windows sandbox study ─► PV-20's ADR
+  PV-13 ─► Windows sandbox study (delivered) ─► PV-20's ADR
 
 STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
   XR-11 ✔ ADR-0050 governs everything below
@@ -668,7 +668,7 @@ STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
 | 13 *(new)* | ADR-0042 note and conversational-orchestration notes called ADR-0050 PROPOSED | **updated** to DECIDED in this pass |
 | 14 *(XR-14 decision)* | execution-architecture §2 names `--allowedTools`, which pre-approves | **amended** (dated marker in §2): removal uses `--tools`/`--disallowedTools` (ADR-0052 §8) |
 | 15 *(XR-14 decision)* | plan P20 "Depends: P19" vs §31.3's chain P19 → P19.5 → P20 and the user's sequencing | **corrected** to "Depends: P19.5 (explicitly finished)" |
-| 16 *(XR-14 brief, not fixed)* | execution-architecture §5 (HTTP `/v1/hook/evaluate`, 5 s) and §1 (`policy_hook.py` path) describe the hook differently from the build (file mailbox, 60 s, `archeus/harnesses/hook.py`) | **recorded**, not fixed: stale descriptions of a working hook, outside XR-14 |
+| 16 *(XR-14 brief, not fixed)* | execution-architecture §5 (line 231: as built, 60 s) and §1 (`harnesses/hook.py`) describe the hook; p11-design-gate.md:91-92 quotes an HTTP `/v1/hook/evaluate` channel for execution-architecture §5, which that file does not contain | **recorded**, not fixed: stale descriptions of a working hook, outside XR-14 |
 
 ## 12. Decisions still waiting for the user
 
