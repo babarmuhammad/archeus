@@ -190,11 +190,11 @@ def start_job(label, fn, inputs=None):
     job = new_job(label, inputs=inputs)
     jid = job['id']
     with _JOBS_LOCK:
+        _reap_locked()     # first: a stuck job it marks 'error' must not count against the cap
         running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
         if running >= _MAX_RUNNING_JOBS:
             raise Conflict({'ok': False, 'busy': True, 'error': 'too many jobs running'})
         _JOBS[jid] = job
-        _reap_locked()
 
     def _run():
         from . import memory
@@ -1484,9 +1484,13 @@ def _failover_running():
     """(running, port) of the failover proxy for the active provider."""
     from . import failover as fov
     from .config import active_provider
+    from . import proxy_base
     try:
         lock = fov._daemon(active_provider()).read_lock()
-        if lock and fov._pid_alive(lock.get('pid')):
+        # a claim is a spawn still starting, not a proxy; a pid another process
+        # now holds is not the proxy that wrote the lock
+        if lock and not lock.get('claim') and fov._pid_alive(lock.get('pid')) \
+                and not proxy_base._pid_reused(lock):
             return True, lock.get('port')
     except Exception as e:
         _c.log.warning('gui: failover status unavailable: %s', e)
@@ -3089,7 +3093,7 @@ def api_history_restore(q, body):
 
 def api_ctxaudit_compact(q, body):
     from .ctxaudit import append_compact_section
-    return {'ok': bool(append_compact_section(body['path']))}
+    return {'ok': bool(append_compact_section(_known_project(body.get('path'))))}
 
 
 def api_ctxaudit_protect(q, body):
@@ -3454,7 +3458,9 @@ def api_system_prompt_set(q, body):
     folder = _folder(body.get('cfgdir'), body['enc'])
     os.makedirs(folder, exist_ok=True)
     p = os.path.join(folder, 'system-prompt.txt')
-    return {'ok': _c.write_atomic(p, text)}
+    if not _c.write_atomic(p, text):
+        return {'ok': False, 'error': 'could not write the system prompt'}
+    return {'ok': True}
 
 
 def api_extra_paths_get(q, body):
@@ -4212,11 +4218,14 @@ def api_job_start(q, body):
         # the approval gate needs a job thread to be answered, so the merge runs
         # as a job the client polls; `path` was already checked by _known_repo
         from . import worktrees, diffview
+        from .repos import _git
         branch = body.get('branch', '')
         if not branch or not path:
             raise BadRequest('path and branch required')
         def _merge():
-            preview = worktrees.diff(path) or f'(no uncommitted diff in {path})'
+            # the gate shows what the merge brings in, not the uncommitted state of the target
+            preview = _git(['diff', '--stat=200', '--patch', f'HEAD...{branch}', '--'], path) \
+                or f'(nothing on {branch} outside the checked-out branch)'
             head = (f'Merge {branch} into the checked-out branch of '
                     f'{os.path.basename(path)}?\n\n')
             if not diffview.confirm('', head + preview[:20000], f'Merge {branch}'):
@@ -4674,7 +4683,8 @@ def api_worktrees(q, body):
     if not path:
         return {'repo': False, 'repos': []}
     enc = q.get('enc', '')
-    return worktrees.project_board(path, _folder(q.get('cfgdir'), enc) if enc else None)
+    return worktrees.project_board(_known_project(path),
+                                   _folder(q.get('cfgdir'), enc) if enc else None)
 
 
 def api_worktree_merge(q, body):
