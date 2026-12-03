@@ -198,7 +198,11 @@ def hub_screen(project_path, proj_folder, project_name):
             from . import lessons as lessons_mod
             pend = lessons_mod.pending_sids(proj_folder, st['mem'])
             if pend:
-                lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                try:
+                    lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                except memory.MemoryBusy:
+                    flash("A memory scan is already running; showing saved lessons",
+                          ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
         elif ch == 'h':
             _toggle_hook(project_path, st, flash)

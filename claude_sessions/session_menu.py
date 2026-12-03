@@ -786,8 +786,12 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
                 pend = lessons_mod.pending_sids(
                     proj_folder, memory_mod.load_memory(project_path, proj_folder))
                 if pend:
-                    added, scanned = lessons_mod.scan_sessions(project_path, proj_folder, pend)
-                    unlearned = 0
+                    try:
+                        lessons_mod.scan_sessions(project_path, proj_folder, pend)
+                        unlearned = 0
+                    except memory_mod.MemoryBusy:
+                        flash("A memory scan is already running; showing saved lessons",
+                              ok=False, secs=2)
             lessons_mod.review_screen(project_path, proj_folder, project_name)
 
         elif ev[0] == 'char' and ev[1] == 'g' and not show_archived:
