@@ -1236,8 +1236,16 @@ class ExecutionManager:
                      facts=_unmeasured({}))
             return True
         if e.state == 'INTENT' and handle is None:
-            self._do(X.refuse, execution_id=e.id, reason='no process was started',
-                     stop_reason='disarmed' if disarmed else 'binding')
+            # a spawning marker without a pid record: a spawn began and may have started
+            # a process, so it is charged LOST as in _reconcile_one (p11 §15.3)
+            paths = ExecPaths(e.id)
+            if not os.path.exists(paths.spawning) or os.path.exists(paths.ended):
+                self._do(X.refuse, execution_id=e.id, reason='no process was started',
+                         stop_reason='disarmed' if disarmed else 'binding')
+                return True
+            self._tombstone(e)
+            self._do(X.lost, execution_id=e.id,
+                     reason='a spawn was begun and never confirmed')
             return True
         self._tombstone(e)
         self._do(X.lost, execution_id=e.id,
