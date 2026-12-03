@@ -147,7 +147,7 @@ Quotes are copied from the documents. Nothing here is resolved.
 
 Facts where two documents differ on the same point (dates, names, terms, pointers). These are listed, not resolved.
 
-- **D1. Silero licence stated as settled in V2.** V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 calls it "a separate open item (survey §8, open question 5)". A0a has no §8; the open question is A0a:132 under "Gaps".
+- **D1. Silero licence stated as settled in V2.** V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 calls it "a separate open item (survey §8, open question 5)". A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
 - **D2. Piper archive date.** A0b:30 quotes the GitHub notice "archived by the owner on Oct 6, 2025". The same line says T-1082 gives "2025-08". T1082:180 says "the original MIT repository was archived 2025-08". A0b:30 gives 2025-10-06; T1082:180 gives 2025-08.
 - **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8).
 - **D4. Parakeet licence in T1082 predates the conflict.** T1082:175 (dated 2026-11-09, T1082:3) says "CC-BY-4.0 (F7)" with no conflict. PARA:27 and V2:78 (2026-12-03) record the NVIDIA conflict. T1082 does not reflect the later check.
