@@ -872,7 +872,7 @@ def _prune_stale_temps(path):
                 pass
 
 
-def write_atomic(path, text, mode=None):
+def write_atomic(path, text, mode=None, errors='strict'):
     """Temp file in the same directory, then os.replace. Returns True on success.
 
     Several of the files archeus writes are parsed by Claude Code itself
@@ -902,7 +902,7 @@ def write_atomic(path, text, mode=None):
                      0o666 if mode is None else mode)
         created = True
         try:
-            f = os.fdopen(fd, 'w', encoding='utf-8', newline='')
+            f = os.fdopen(fd, 'w', encoding='utf-8', errors=errors, newline='')
         except BaseException:
             os.close(fd)
             raise
