@@ -169,12 +169,13 @@ def _take_stale_latch_lock(lock):
 
 
 def _holds(path, token):
-    # bounded read: a foreign lock may hold bytes that are not text
+    # bounded read: a foreign lock may hold bytes that are not text.
+    # None = could not read, which is not "someone else's": release-on-doubt tests `is not False`.
     try:
         with open(path, 'rb') as f:
             return f.read(len(token)) == token.encode()
     except OSError:
-        return False
+        return None
 
 
 def _put_back_lock(claim, lock):
@@ -247,7 +248,7 @@ def _latch_lock():
     finally:
         # A holder displaced by a stale takeover must not touch the lock now held by the
         # takeover: moving that name aside leaves it free for a third process for a moment.
-        if held and _holds(lock, token):
+        if held and _holds(lock, token) is not False:
             # Move the lock aside before the final check: checking the name and then removing
             # it lets a stale takeover land in between, and the remove deletes its lock.
             claim = '%s.%s' % (lock, uuid.uuid4().hex)

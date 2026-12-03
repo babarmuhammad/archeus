@@ -382,7 +382,7 @@ def migrate_library(settings=None):
             stage = None
             try:
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                stage = tempfile.mkdtemp(dir=os.path.dirname(dest))
+                stage = tempfile.mkdtemp(dir=os.path.dirname(dest), prefix='.' + name + '-')
                 shutil.copytree(d, os.path.join(stage, name))
                 try:
                     os.rename(os.path.join(stage, name), dest)
