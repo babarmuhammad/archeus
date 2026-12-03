@@ -142,7 +142,7 @@ def _changed_files(path, main_head, dirty_files):
                path) if main_head else ''
     if out is None or dirty_files is None:
         return None
-    return {_unquote(f) for f in out.splitlines() if f.strip()} | set(dirty_files)
+    return {_unquote(f) for f in out.split('\n') if f} | set(dirty_files)
 
 
 def _overlaps(changed):
