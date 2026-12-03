@@ -958,20 +958,26 @@ def dirty_log_path(project_path):
 def drain_dirty(project_path):
     """Paths the stale-on-edit hook recorded since the last cycle, and clear it.
 
-    Read-and-remove, like `recall.fold_hits`: the log is a hint that work is
+    Take-read-remove, like `recall.fold_hits`: the log is a hint that work is
     owed, and a hint consumed twice is a wasted call. Returns a set of absolute
     paths (empty when the hook is not installed, which is the normal case)."""
     p = dirty_log_path(project_path)
     out = set()
     try:
-        if not os.path.isfile(p):
-            return out
-        with open(p, encoding='utf-8', errors='ignore') as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    out.add(os.path.abspath(line))
-        os.remove(p)
+        # take the log out of circulation first: the hook appends from another
+        # process, so a line landing between a read and an in-place remove is lost
+        taken = '%s.%d.draining' % (p, os.getpid())
+        os.replace(p, taken)                 # no log yet, or another drain took it
+        try:
+            with open(taken, encoding='utf-8', errors='ignore') as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        out.add(os.path.abspath(line))
+        except OSError:
+            os.replace(taken, p)             # unreadable: the work is still owed
+            return set()
+        os.remove(taken)
     except Exception:
         pass
     return out
