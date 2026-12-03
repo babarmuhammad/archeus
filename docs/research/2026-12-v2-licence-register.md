@@ -22,6 +22,8 @@ Short keys used in the tables and quotes. Each points to a repo-relative file.
 | ADR-0050 | docs/architecture/decisions/ADR-0050.md |
 | ADR-0053 | docs/architecture/decisions/ADR-0053.md |
 
+Rows resolved or re-statused by `docs/research/2026-12-v2-licence-register-primary-sources.md` are listed in section 7 below with their status there; no status in section 1 is changed.
+
 Status key:
 
 - **CLEAR**: the owner's own licence statement is recorded in a source (licence file, README, model card, or registry field) and no source disagrees. Where the basis is only a registry or model-card field, the quote says so.
@@ -197,3 +199,35 @@ Row numbers in §5 are the numbers in column 1 of §1.
 - The MXC runtime licence notices (ADR-0053:105). Not a V2 speech component; not recorded here.
 - Legal effect of any of the above: no source gives a legal reading (PARA:50).
 - Licence of the CTranslate2 native build (row 3) and the faster-whisper CUDA path (T1082:171).
+
+## 7. Primary-source follow-up
+
+Source: `docs/research/2026-12-v2-licence-register-primary-sources.md` (sections 1 and 2). The rows below are the 23 rows that file attempted. The third column is that file's result. Row numbers are the column 1 numbers of section 1 here.
+
+| Register row | Status in this register | Status in the primary-sources file |
+|---|---|---|
+| 2 | UNKNOWN | RESOLVED-CONFLICT |
+| 3 | UNKNOWN | RESOLVED-CLEAR |
+| 6 | UNKNOWN | RESOLVED-CLEAR |
+| 8 | UNKNOWN | RESOLVED-CLEAR |
+| 10 | UNKNOWN | RESOLVED-CLEAR |
+| 16 | CONFLICT | RESOLVED-CONFLICT |
+| 18 | UNKNOWN | RESOLVED-CLEAR |
+| 19 | UNKNOWN | STILL-UNKNOWN |
+| 20 | UNKNOWN | STILL-UNKNOWN |
+| 24 | UNKNOWN | STILL-UNKNOWN |
+| 25 | CONFLICT | RESOLVED-CONFLICT |
+| 27 | UNKNOWN | RESOLVED-CLEAR |
+| 34 | UNKNOWN | STILL-UNKNOWN |
+| 38 | CLEAR | RESOLVED-CLEAR |
+| 39 | UNKNOWN | STILL-UNKNOWN |
+| 40 | UNKNOWN | RESOLVED-CLEAR |
+| 41 | UNKNOWN | RESOLVED-CLEAR |
+| 42 | UNKNOWN | RESOLVED-CLEAR |
+| 43 | UNKNOWN | RESOLVED-CLEAR |
+| 44 | UNKNOWN | RESOLVED-CLEAR |
+| 45 | UNKNOWN | STILL-UNKNOWN |
+| 46 | UNKNOWN | STILL-UNKNOWN |
+| 47 | UNKNOWN | RESOLVED-CLEAR |
+
+Row 28 (espeakng-loader) is also in that file, as an extra row: CONFLICT here, STILL-UNKNOWN there. It is not one of the 23.
