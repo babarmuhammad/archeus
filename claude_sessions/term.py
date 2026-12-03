@@ -228,11 +228,16 @@ def enable_vt():
     try:
         fd = sys.stdin.fileno()
         _saved_tty = termios.tcgetattr(fd)
-        tty.setcbreak(fd)
-        import atexit
-        atexit.register(restore)
     except Exception:
         _saved_tty = None
+        return True             # not a tty: nothing to set up, ANSI output still works
+    try:
+        tty.setcbreak(fd)
+    except Exception:
+        _saved_tty = None
+        return False            # keypresses would wait for Enter: report no live input
+    import atexit
+    atexit.register(restore)
     return True
 
 

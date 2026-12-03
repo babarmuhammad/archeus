@@ -73,7 +73,9 @@ def idf(df, n):
     The classic form, which goes to zero or below, was tried and rejected
     (owner, 14 Nov 2026): on a small store it leaves recall with nothing."""
     n = max(1, n) if n < math.inf else 1
-    return {tok: math.log(1 + (n - c + 0.5) / (c + 0.5)) for tok, c in df.items()}
+    # ponytail: df above n is clamped to n; otherwise the weight goes negative
+    return {tok: math.log(1 + (n - min(c, n) + 0.5) / (min(c, n) + 0.5))
+            for tok, c in df.items()}
 
 
 #: BM25 term-saturation and length-normalisation constants (the standard pair).
