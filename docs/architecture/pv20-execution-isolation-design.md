@@ -65,7 +65,7 @@ security remediation · **Date:** 2026-10-07 · **Prerequisite:** [PV-13 study](
 > - production dispatch: `PRODUCTION_DISPATCH_ENABLED` is `False` (`archeus/node/isolation.py:49`),
 >   `Isolation.requested()` never isolates a real harness while it is, no production code constructs
 >   `MxcLaunch` or `MxcBoundary` (admission stays closed), `NATIVE_RUN_ENABLED` is `False`
->   (`archeus/node/mxc.py:23`) and `A4_ENFORCED` is `False`, so A4 gates nothing;
+>   (`archeus/node/mxc.py:24`) and `A4_ENFORCED` is `False`, so A4 gates nothing;
 > - a reviewed pin: `archeus/node/mxc_pins.json` holds only `UNSET`, so no SDK or agent binary
 >   verifies and `MxcBoundary.available()` cannot be true;
 > - origin enforcement: `ORIGIN_ENFORCEMENT_ENABLED` is `False` (`archeus/api/origin.py:15`) and

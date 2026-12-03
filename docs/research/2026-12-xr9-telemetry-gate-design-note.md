@@ -45,7 +45,7 @@ Channels V2 would add. "Known" means the repo states it. "UNKNOWN" means it does
 | Channel | Where V2 uses it | What the repo says | Status |
 |---|---|---|---|
 | Speech-to-text (STT) engine | V2-A1, `ARCHEUS_V2_ASSISTANT_LAYER.md:130-153` | Candidates in `docs/research/2026-12-v2-a0a-survey.md:7-110`. The survey covers version, licence and wheels. Its gap 10 (`:137`) asks for a network capture during load and run for each candidate, which means no candidate's network behaviour is recorded yet. A local STT makes no model call (`ADR-0050.md:56`). | Rule known. Per-candidate network behaviour UNKNOWN. |
-| Text-to-speech (TTS) engine | V2-A2, `ARCHEUS_V2_ASSISTANT_LAYER.md:155-176` | The A0b TTS survey is not in the repo. Windows speech (WinRT `SpeechSynthesizer`, SAPI) is recorded as an OS component, offline (`docs/research/T-1082-voice-shell-licences.md:179`). Redistribution of "natural" voices is UNKNOWN in that file. | OS voices: offline per the note, not measured. Third-party TTS: UNKNOWN. |
+| Text-to-speech (TTS) engine | V2-A2, `ARCHEUS_V2_ASSISTANT_LAYER.md:155-176` | The A0b TTS survey is `docs/research/2026-12-v2-a0b-tts-survey.md`. Windows speech (WinRT `SpeechSynthesizer`, SAPI) is recorded as an OS component, offline (`docs/research/T-1082-voice-shell-licences.md:179`). Redistribution of "natural" voices is UNKNOWN in that file. | OS voices: offline per the note, not measured. Third-party TTS: UNKNOWN. |
 | Wake word | PV-21, parked (`ARCHEUS_V2_ASSISTANT_LAYER.md:500`); XR-10 decided push-to-talk (`ADR-0050.md:3` and `:33`) | Licence notes only (a0a survey `:110-122`). | UNKNOWN. A wake word listens all the time, so its check needs a longer window. The window length is not decided here. |
 | Model calls | Router and broker, `archeus/node/broker.py` | Known. The broker sends upstream only over https (`broker.py:233`), only to public addresses (`broker.py:259-263`), and only with an `sk-ant-api` key (`broker.py:31-33`, `:97`). The provider's own logging is not in the repo. | Archeus side known. Vendor-side logging UNKNOWN. |
 | Update checks | none in V1 | Grep of `archeus/` for update checks, version checks and release URLs found none. Third-party: research note X1 says "telemetry + version check on by default" (`docs/research/2026-10-external-research.md:140`). That is a research claim tagged [S], not re-checked. | V1 known: none. Third-party UNKNOWN per component. |
@@ -143,7 +143,7 @@ counts as "adoption" under XR-9 is not stated. If it does, the A0a capture itsel
 
 - No network capture was run. No candidate was installed. No vendor document was read. Network
   behaviour of every STT, TTS and wake-word engine is UNKNOWN.
-- The A0b TTS survey is not in the repo. Only the licence note at `T-1082-voice-shell-licences.md` was read.
+- The A0b TTS survey is `docs/research/2026-12-v2-a0b-tts-survey.md`. Only the licence note at `T-1082-voice-shell-licences.md` was read.
 - Third-party telemetry and version-check claims come from `docs/research/2026-10-external-research.md`
   (rows X1 to X3, and the four projects at `:266-267`), tagged [S] or [I]. They were not re-checked
   against upstream code.

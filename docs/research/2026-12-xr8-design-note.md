@@ -32,7 +32,7 @@ anything in Core besides the playback?
 - **PV-11**, interrupting a streamed text reply (`:490`). Its acceptance: "no mission state change
   without a recorded command." **PV-4**, spoken output (`:483`), is blocked by PV-18, XR-8 and XR-9.
 - **A0b output** (`:123`, `:312`): the A0b report is meant to supply "the cancellation facts XR-8
-  needs." No 2026-12 TTS survey exists in this worktree (see section 6).
+  needs." The 2026-12 TTS survey is `docs/research/2026-12-v2-a0b-tts-survey.md` (see section 6).
 - **Register and index cross-references:** `ARCHEUS_V2_ASSISTANT_LAYER.md:80` (row 15),
   `:88` (row 23, "interrupt that keeps the partial"), `:555` (F-41, F-47, F-48 mapped to XR-8),
   `:585` (Fury row), `:642` (sequencing: "XR-8 ○ ... ─► PV-4, PV-11").
@@ -121,7 +121,7 @@ reading of an existing rule. The ADR text does not settle it.
 ## 6. What could not be verified
 
 - No tests were run. No client playback was run. No TTS engine was measured.
-- The A0b TTS survey is not in this worktree. Whether any engine stops mid-sentence, and what
+- The A0b TTS survey is `docs/research/2026-12-v2-a0b-tts-survey.md`. Whether any engine stops mid-sentence, and what
   cancellation facts it reports, is UNKNOWN.
 - Whether V1 streams a conversation reply to the SPA or the TUI. Own calls do not stream
   (`archeus/core/calls.py:76-78`). The conversation read path was not traced. UNKNOWN.
