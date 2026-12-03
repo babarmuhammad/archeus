@@ -1,116 +1,117 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
-**Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03. **Owner:** unassigned.
-**Checkout read:** `D:\archeus-worktrees\archeus-int36` (branch `pv20-int36`), read only. All `file:line` refs below are in that checkout, read directly.
-**Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`D:\Archeus\.collab\runs\review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`).
+**Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
+**Checkout read:** `D:\archeus-worktrees\archeus-int36` (branch `pv20-int36`), read only. All `file:line` refs are in that checkout, read directly.
+**Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`D:\Archeus\.collab\runs\review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`); ADR-0050 sections 5-6.
 **Number:** ADR-0053 exists, so a new record would be ADR-0054.
 
 ## Context
 
-1. **What ADR-0049 section 3 covers.** It decides the deny *form* of the per-tool PreToolUse hook: exit 2 with the reason on stderr (`archeus/harnesses/hook.py:20-29`). It says nothing about what the deny is based on, and nothing about starting a process. The review is right: it does not cover a resource deny. Research change 3 is a per-tool hook, but PV-27 says "pre-execution", which is a different point (Core's start path). The two need a decision each.
+1. **What ADR-0049 section 3 covers.** The deny *form* of the per-tool PreToolUse hook: exit 2, reason on stderr (`archeus/harnesses/hook.py:20-29`). Nothing on what a deny is based on, and nothing on starting a process. Research change 3 is a per-tool hook; PV-27 says "pre-execution", which is Core's start path. Two decisions, not one.
 
 2. **The start path.**
-   - Dispatch creates the execution row in INTENT: `archeus/core/application/work.py:324-377` (`dispatch_task`, tx-only, no node access; `new_execution` at :377).
-   - Engine admission checks spawn and route waits before dispatch: `archeus/core/engine.py:277-298`.
-   - The manager starts the process: `archeus/core/execution/manager.py:243-254` (`_first`), `:256-432` (`_spawn`). The workspace is made at :307-320; the inventory and `prepare_process` at :384; `node.spawn` at :401. The e-stop is checked at :391 and :429.
-   - The estop is a sentinel file read by `node.disarmed()` (`archeus/node/local.py:1059-1060`), and the manager checks it on every tick (`manager.py:158`).
+   - Dispatch creates the INTENT row: `archeus/core/application/work.py:324-377` (tx-only, no node; `new_execution` at :377).
+   - Engine admission skips tasks in a wait: `archeus/core/engine.py:277-298` (`spawn_wait` at :285).
+   - The manager starts the process: `archeus/core/execution/manager.py:243-254` (`_first`), `:256-432` (`_spawn`). Workspace at :307-320; `prepare_process` at :384; disarm check at :391; `record_process` at :427; second disarm check at :429.
+   - Resumes reach `_spawn` from `_resume` (`manager.py:895-908`), called from `_paused` (:870-878, state PAUSED) and `_awaiting` (:880-893, state AWAITING_APPROVAL).
+   - The estop is a sentinel read by `node.disarmed()` (`archeus/node/local.py:1059-1060`); the manager checks it each tick (`manager.py:158`).
 
 3. **Refusal machinery.**
-   - `executions.refuse` (`archeus/core/application/executions.py:345-380`) ends an INTENT as abandoned and sends the task back to READY.
-   - `UNCHARGED` (`executions.py:46-48`) and `STOP_REASONS` (`archeus/core/domain/entities.py:1013-1026`) define the reasons.
-   - `'spawn'` is the only reason that feeds the O7 breaker: 3 failed starts in 10 min open it for 5 min (`executions.py:55-56, 114-126`). A wait after a failed start is `spawn_wait` (`executions.py:205-215`), 15 s doubling to 5 min.
-   - `'binding'` blocks nothing; `BLOCKING` holds only `path_too_long` (`executions.py:51`).
+   - `executions.refuse` (`archeus/core/application/executions.py:345-380`): from INTENT it ends as abandoned (:361-363); from any other state it fires `discarded`, ENDED_KILLED (:364-365).
+   - `UNCHARGED` (`executions.py:46-48`); `STOP_REASONS` (`archeus/core/domain/entities.py:1013-1026`); the field validator (`entities.py:176-178`).
+   - Only `'spawn'` feeds the O7 breaker (`executions.py:120`, :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:205-215`, :211).
+   - `BLOCKING` holds only `path_too_long` (`executions.py:51`). `_block` (`executions.py:774-777`) blocks a mission; `unblock` is the only way out of BLOCKED (`archeus/core/domain/states.py:95,99`).
+   - A non-EXECUTING mission does not start anything (`manager.py:252-253`).
 
-4. **Precedents.**
-   - The ceiling check runs in the manager on a timer, reads the usage feed, and stops with the uncharged `ceiling` reason (`manager.py:928-961`, `executions.py:46`).
-   - Feed reads must not wait on I/O, because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`).
-   - Guards fail closed: "unmeasurable is no progress" (`archeus/core/execution/pressure.py:116-117`).
-   - Versioned policy: `ResourcePolicy` is per account (`entities.py:1644-1669`); `PolicyRule` is immutable revisions (`entities.py:1898-1925`).
+4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:116-117`). Per-account policy is `ResourcePolicy` (`entities.py:1644-1669`); versioned rules are `PolicyRule` (`entities.py:1898-1925`).
 
-5. **Signals.**
-   - Archeus has no CPU or RAM reader and no `psutil`. `pyproject.toml:79-81` lists only optional dependencies, so the package has no runtime dependencies.
-   - The stdlib path is `ctypes` on Windows, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`. `claude_sessions/proc.py:20` already exposes a `WINDOWS` flag.
-   - `os.getloadavg` and `/proc` are not used anywhere in the codebase.
+5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` appears only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`). The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
 
-6. **Verification runs take another path.** The check commands the user is thinking of (tests) run through `archeus/core/verification/evidence.py:127` (`run_commands`) into `archeus/node/local.py:1473` (`run_check`), not through `manager._spawn`. A gate only on the execution start path would miss them.
+6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:127` (`run_commands`) and `evidence.py:143` (`node.run_check`, defined at `archeus/node/local.py:1476`). A gate only on `_spawn` misses them.
 
 ## Decision proposed
 
-1. **Where: a Core-side start gate in `manager._spawn`, not in dispatch.**
-   - Place it after the isolation decision (`manager.py:283-294`) and before the workspace is made (`:307`). A refusal there writes no workspace and no inventory.
-   - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a reading passed in would be stale by the time the process starts. The PV-28 note makes the same argument for ancestry (`docs/research/2026-12-pv28-task-fields-design-note.md:54`).
-   - Resumes go through `_spawn` too, so they are gated.
-   - Add a cheap admission check in `engine.py` that reads the same cached sample and skips the task, so one row is not created on every tick while the machine is busy.
+1. **Where: a Core-side start gate in `manager._spawn`, before the workspace (`manager.py:307`).**
+   - The gate first re-reads `node.disarmed()`. If the sentinel is armed, the refusal is `disarmed`, not `resource`; the second check at `:391` stays as it is.
+   - Placed before `prepare_process` (:384) and `record_process` (:427), so a refusal writes no workspace or inventory and never follows a recorded process. A test pins this.
+   - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a passed-in reading is stale at start (the PV-28 note makes the same point, `docs/research/2026-12-pv28-task-fields-design-note.md:54`).
+   - **Resumes are held, not refused.** When `resume_state` is set (`_resume`, :908), the gate returns without calling `refuse`: the row keeps its PAUSED or AWAITING_APPROVAL state, no end is recorded, the approval is not consumed, and the resume is retried on the next tick. Attention shows "resume waiting for resources". No cap applies, because the user paused or approved the work and it is the user's to resume.
 
-2. **Signals: host CPU busy share and free RAM, sampled by the node, read by Core from a cache.**
-   - The node (I/O layer) samples on a background thread every few seconds and keeps the last sample with its timestamp. Core reads only the cache (in memory, as `routing/usage.py` does).
+2. **Verification checks: the same policy, one reader.** A check held by the gate at `evidence.py:127` returns to the verification as "held", uncharged, and is retried on a later pass under the same derived wait (Decision 5) keyed by verification id. Own test.
+
+3. **Signals.** The node samples host CPU busy share and free RAM on a background thread every few seconds and keeps the last sample with its time. Core reads only that cache (in memory, as `routing/usage.py` does).
    - Windows: `GetSystemTimes` (two samples give busy %) and `GlobalMemoryStatusEx` (available physical memory), via `ctypes`.
-   - Linux: `/proc/stat` (two samples) and `MemAvailable` from `/proc/meminfo`, read as plain files.
-   - macOS: no reader in V1.x. Its samples are "unmeasured".
+   - Linux: `/proc/stat` (two samples) and `MemAvailable` in `/proc/meminfo`, read with the same `open()` style as `claude_sessions/proc.py`.
+   - macOS: no reader in V1.x; samples are "unmeasured".
    - No new dependency.
 
-3. **Thresholds are policy, not constants.**
-   - A host-scope, versioned policy record: `cpu_max_pct`, `free_ram_min_mb`, `sample_max_age_s`, `enabled`. Each change is a new revision, from a user device only, recorded in the event log. This is the `PolicyRule` pattern, not `ResourcePolicy` (which is per account).
-   - Revision 1 is seeded with the values in the user's rule: 60 % CPU, 4096 MB free RAM. Code holds those values only as the seed.
+4. **Thresholds are policy, not constants.** A host-scope, versioned record (`cpu_max_pct`, `free_ram_min_mb`, `sample_max_age_s`, `enabled`). Each change is a new revision, from a user device only, recorded as an event. Revision 1 is seeded with the values in the user's rule (60 % CPU, 4096 MB free RAM); code holds them only as the seed. Not `ResourcePolicy`, which is per account.
 
-4. **Refusal shape.**
-   - A new stop reason `resource`, added to `STOP_REASONS` and `UNCHARGED`. Not `spawn`, because a CPU spike would open the harness breaker and stall every task on that harness for 5 min. Not `binding`, which is named for a different thing.
-   - The summary carries the numbers: "CPU 83 % (limit 60 %), free RAM 2.1 GB (floor 4.0 GB), sample taken 12:04:31".
-   - The task goes back to READY, uncharged, under a resource wait (30 s doubling to 5 min, as `spawn_wait`).
-   - The user sees an Attention item with the numbers. Today a mission blocked by a resource is not an Attention item (`docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531`), so this needs the D-11 extension.
-   - **Retry cannot stall forever:** after a cap of continuous refusal (Open question 7), the mission goes BLOCKED with the Attention item and waits for the user. A sample that passes clears the wait.
+5. **Refusal shape.**
+   - New stop reason `resource`, in `STOP_REASONS` and `UNCHARGED`. Not `spawn` (it would open the harness breaker and stall every task on that harness for 5 min); not `binding`.
+   - The summary carries the numbers, e.g. "CPU 83 % (limit 60 %), free RAM 2.1 GB (floor 4.0 GB), sampled 12:04:31".
+   - The refusal is an ordinary Execution row (INTENT abandoned). The task returns to READY uncharged.
+   - **Wait and cap, derived from rows (no migration, no timer).** `resource_wait(conn, task_id, now)` counts the trailing run of `resource` rows, as `spawn_wait` does for `spawn`. Until = last refusal's end + 30 s doubling to 5 min. Engine admission (`engine.py:277-298`) skips the task while the wait runs, so no row is written per tick. The cap is checked by admission on every pass, which needs no row: when the streak's first refusal is 30 min old, admission issues `block` through the command path, `_block` (`executions.py:774`), and the mission waits for the user's `unblock` (`states.py:99`). A sensor that stays unreadable keeps producing refusal rows every wait, so the cap still fires.
+   - `spawn_wait` must skip `resource` rows (change at `executions.py:211`), so a resource refusal does not reset the spawn wait. The breaker already ignores them (`executions.py:120-126`).
+   - The user sees an Attention item with the numbers. Today a mission blocked by a resource has no Attention item (`docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531`); D-11 is planned in P21 (:650).
+   - A passing sample clears the pre-cap wait only. Once BLOCKED, the mission waits for the user (`states.py:99`).
 
-5. **What the gate must never do.**
-   - Never block a stop, the e-stop (sentinel), pause, cancel or handoff. The gate runs only after the `disarmed()` check, and only on a start.
-   - Never block a start the user asked for (Open question 4). The numbers are recorded and shown.
-   - Never kill a running process because load rose. It is a start gate only.
-   - Never read inside the writer transaction, and never write to a repository.
-   - Unreadable signal: see Open question 6.
+6. **What the gate must never do.**
+   - Never block a stop, the estop, pause, cancel or handoff. The gate runs only on a start (Decision 1).
+   - Never refuse-and-end a resume (Decision 1).
+   - Never block a start the user asked for. This holds only if Open question 4 is answered that way; until then the default is: not refused, numbers recorded.
+   - Never kill a running process because load rose.
+   - Never read inside the writer transaction; never write to a repository.
+   - Unreadable signal: Open question 6.
 
 ## Alternatives considered
 
 | Option | For | Against |
 |---|---|---|
-| A. Start gate in `_spawn` with `resource` (proposed) | one point, numbers at the moment of start, execution record exists to carry them | one row per refused attempt without the admission skip |
-| B. Dispatch gate in `dispatch_task` | writes nothing when refused, like the breaker's `unblock_at` (`work.py:353-356`) | snapshot is stale at start; the caller must pass the reading in |
-| C. Per-tool PreToolUse hook (research change 3 as written) | matches the research's `Bash(*test*)` example | only gates tool calls inside a running agent; does not stop the start; the deny reaches the exit-2 form (ADR-0049 section 3) |
-| D. Reuse `spawn` or `binding` | no schema change | opens the breaker or mislabels the cause |
+| A. Start gate in `_spawn` with `resource` (proposed) | one point, numbers at start, the row carries them | a refusal row per wait interval (bounded, 5 min) |
+| B. Dispatch gate in `dispatch_task` | writes nothing when refused, like `unblock_at` (`work.py:353-356`) | snapshot stale at start; caller must pass the reading in |
+| C. Per-tool PreToolUse hook (research change 3 as written) | matches the research's `Bash(*test*)` example | gates tool calls inside a running agent, not the start; the deny uses ADR-0049 section 3's exit-2 form |
+| D. Reuse `spawn` or `binding` | no schema change | opens the breaker, or mislabels the cause |
 
 ## Consequences
 
-- New stop reason and a policy record; one node sampler; one admission check; Attention extension (D-11).
-- ADR-0049 section 3 needs no change under A. It needs one sentence only if C is chosen.
-- The review's suggestion to amend ADR-0049 is not what I recommend: a new short ADR-0054 is cleaner, because the decision is about Core's start path and policy, not about settings sources.
+- Code touchpoints for `resource`: `entities.py:1013-1026` (`STOP_REASONS`, validated at :176-178, choices at :1131); `executions.py:46-48` (`UNCHARGED`); `executions.py:211` (`spawn_wait` skip); `tests/v1/unit/test_execution_units.py:316-326` (pins the UNCHARGED set, which fails until updated); `tools/mutate_p20.py:745-749` (mutant Q137 matches the literal line `'handoff_user', 'path_too_long', 'spawn',` at :746, which changes); `clients/app/src/state/present.ts:22-35` (`STOPPED` map, otherwise the user sees generic "stopped").
+- `stop_reason` is a JSON body field, so no SQL change for the reason. The host policy record needs a migration (`archeus/infra/db/migrate.py:84,112`, `PRAGMA user_version`).
+- The wait and cap need no migration: they are derived from rows.
+- ADR-0049 section 3 needs no change under A. One sentence only if C is chosen.
+- ADR-0050 checked: section 5 (proactive speech only from Attention items) means the new Attention item is the only spoken notice, which is intended; section 6 (no assistant tools) is untouched, and the gate adds no approval or action.
 - PV-27's prerequisite ("ADR-0049 hook rule (PV-10)") should change to the new record.
-- The coordinator's own test gate (research change 3, for the builders) is dev-process. It belongs in the coordinator backlog (review Q2), not in V2.
+- The coordinator's builder gate (research change 3, dev-process) belongs in the coordinator backlog, not V2.
 
 ## Test names (no code)
 
-- `test_start_above_cpu_ceiling_is_refused_with_numbers`
-- `test_start_below_free_ram_floor_is_refused_with_numbers`
-- `test_start_below_both_thresholds_passes`
-- `test_resource_refusal_is_uncharged_and_not_counted_by_spawn_breaker`
-- `test_resource_refusal_writes_no_workspace_or_inventory`
+- `test_start_over_cpu_or_under_ram_is_refused_with_numbers`; `test_start_within_both_thresholds_passes`
+- `test_resource_refusal_is_uncharged_and_not_counted_by_spawn_breaker` (kept name)
+- `test_resource_refusal_leaves_spawn_wait_unchanged`
+- `test_gate_is_never_placed_after_record_process` (ordering guard; also no workspace or inventory written)
+- `test_armed_sentinel_during_gate_is_labelled_disarmed_not_resource`
+- `test_paused_resume_held_by_gate_keeps_state_and_approval`
+- `test_approval_resume_held_by_gate_is_not_consumed`
 - `test_resource_wait_backs_off_and_clears_when_sample_passes`
-- `test_resource_cap_blocks_mission_and_raises_attention_item`
+- `test_cap_blocks_mission_with_no_refusal_rows_written` (admission-side cap)
+- `test_cap_raises_attention_item_and_mission_waits_for_unblock`
+- `test_unreadable_sensor_keeps_refusing_and_cap_still_fires`; `test_unreadable_signal_follows_platform_rule`
+- `test_verification_check_held_uncharged_and_retried_on_wait`
 - `test_estop_stop_pause_and_handoff_never_read_the_gate`
-- `test_user_requested_start_is_not_refused_and_records_numbers`
-- `test_stale_sample_is_unmeasured_not_zero`
-- `test_unreadable_signal_follows_platform_rule`
-- `test_gate_reads_cache_not_sampler_inside_writer_transaction`
+- `test_user_requested_start_is_not_refused_and_records_numbers` (conditional on Q4)
+- `test_stale_sample_is_unmeasured_not_zero`; `test_gate_reads_cache_not_sampler_inside_writer_transaction`
 - `test_policy_change_is_new_revision_from_user_device_only`
-- `test_windows_reader_computes_busy_share_from_two_samples` (fixture numbers)
-- `test_linux_reader_parses_meminfo_and_stat_fixtures`
+- `test_windows_and_linux_readers_parse_fixture_samples`
 
 ## Open questions for the owner
 
-1. **Scope: agent starts only, or verification runs too?** Recommendation: both, with one policy and one reader. The user's own example (tests over the CPU limit) runs through `evidence.run_commands` (`evidence.py:127`), so an execution-only gate misses it. A refused check goes back to PENDING, uncharged.
-2. **Gate point.** Recommendation: A (start gate in `_spawn`). C (per-tool hook) is a separate decision and is the only one that touches the ADR-0049 section 3 deny form.
-3. **Stop reason name.** Recommendation: new `resource`. Reusing `spawn` opens the harness breaker; `binding` is the wrong meaning.
-4. **User-requested starts** (handoff the user asked for, resume, a verification the user asked for). Recommendation: not refused; the numbers are recorded and shown, as the brief requires. Owner to confirm, because it means a user can start a heavy job on a short machine.
-5. **Thresholds and sampling.** Recommendation: 60 % CPU and 4096 MB free RAM, as revision 1 of the host policy; CPU averaged over the last sample pair (a few seconds), not one instant. Owner to confirm the numbers.
-6. **Unreadable signal.** Recommendation: fail closed on Windows (where the reader is known to work, so a failure is a fault to surface), and fail open on platforms with no reader, recorded as "unmeasured" and shown in Attention. Failing closed everywhere would stall all work on macOS, and the guards' fail-closed rule (`pressure.py:116-117`) was written for progress, not for a sensor.
-7. **Retry cap.** Recommendation: backoff 30 s doubling to 5 min; after 30 min of continuous refusal the mission goes BLOCKED with an Attention item. Owner to confirm the cap.
-8. **Attention.** Recommendation: extend D-11 to resource waits in this ADR's work, not a later phase.
+1. **Scope: agent starts only, or verification checks too?** Recommendation: both, one policy and one reader. Tests the user runs go through `evidence.py:127` (`run_commands`), so an execution-only gate misses the user's own example.
+2. **Gate point.** Recommendation: A (start gate in `_spawn`). C is a separate decision and is the only one that touches the ADR-0049 section 3 deny form.
+3. **Stop reason name.** Recommendation: new `resource`. Reusing `spawn` opens the breaker; `binding` means something else.
+4. **User-requested starts** (a handoff the user asked for, a verification the user asked for). Recommendation: not refused; numbers recorded and shown, as the brief requires. Owner to confirm, because it lets a user start a heavy job on a short machine. Resumes are held in any case (Decision 1).
+5. **Thresholds and sampling.** Recommendation: 60 % CPU and 4096 MB free RAM as revision 1; CPU from the last sample pair, not one instant. Owner to confirm the numbers.
+6. **Unreadable signal.** Recommendation: fail closed on Windows (the reader is known to work, so a failure is a fault to surface); fail open elsewhere, recorded as "unmeasured" and shown in Attention. Failing closed everywhere would stall all work on macOS, and the guards' fail-closed rule (`pressure.py:116-117`) was written for progress, not sensors.
+7. **Retry cap (changed).** Recommendation: wait 30 s doubling to 5 min, derived from refusal rows; cap of 30 min from the streak's first refusal, checked by admission on every pass, then the mission goes BLOCKED. Owner to confirm the 30 min.
+8. **Attention and D-11 (changed).** This moves D-11's resource-blocked item out of P21 (`ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`). Recommendation: yes, done with this ADR's work. Owner decides, since it reorders P21.
 9. **Platforms.** Recommendation: Windows and Linux in V1.x; macOS reports "unmeasured" until someone needs it.
 10. **Backlog placement.** Recommendation: the product gate stays in V2 (PV-27); the coordinator's builder gate moves to the coordinator backlog, as review Q2 asks.
