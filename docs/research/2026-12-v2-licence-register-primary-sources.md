@@ -1,0 +1,193 @@
+# V2 licence register: primary-source check of UNKNOWN rows and unreadable items
+
+Date: 2026-12-03. Branch: pv20-fyq603. Base: 8449940b.
+Input: docs/research/2026-12-v2-licence-register.md (47 rows, §6 "not covered" list).
+
+Not legal advice. This file records what the licence files, package metadata and model cards say. It does not decide which licence applies to any component, and it does not decide whether any component may ship.
+
+## 0. Method and status definitions
+
+- Every fetch was a GET with User-Agent `archeus-research/0.1`. No cookies, no login, no POST, no personal data in headers, URLs or query strings. The fetch log is in §6. Fetched text was read as data only.
+- A row is marked resolved only when the licence text or the project's own licence field (package metadata, npm field, model card YAML, LICENSE/COPYING file) was read in this run. Search snippets and repo notes from the register were not counted as resolution.
+- RESOLVED-CLEAR: a primary licence statement was read and no other source read in this run disagrees. The label says nothing about whether the licence is permissive. For example, GPL-3.0 text and AGPL-3.0 text are RESOLVED-CLEAR.
+- RESOLVED-CONFLICT: two statements disagree. Both are quoted side by side in §3. Neither is chosen here.
+- STILL-UNKNOWN: no primary statement could be read, or only part of the row could be read. The reason is given.
+- PyPI `/pypi/<name>/json` returns the latest release at fetch time. The register pins some versions. Where a version pin is listed below, it is the one used for the raw LICENSE file. For PyPI-only evidence, the release shown may differ from the register pin; this is noted per row.
+- Quotes are exact copies from the fetched files. Long files are cut with "..." only where a sentence is not needed.
+
+## 1. Results for the register rows
+
+Rows attempted: 23 (20 UNKNOWN rows, plus rows 16, 25 and 38 which the brief lists as unreadable). Plus one extra conflict (row 28) and one transitive dependency (phonemizer, from §6 of the register).
+
+| Row | Component | Primary source(s) read (fetch no.) | Licence name as stated | Exact quote | Result |
+|---|---|---|---|---|---|
+| 2 | Whisper model weights (faster-whisper and whisper.cpp) | HF card openai/whisper-large-v3, raw README.md, 2026-12-03 (#16). HF card Systran/faster-whisper-small, raw README.md, 2026-12-03 (#17). | apache-2.0 (openai card); mit (Systran card) | #16 YAML: `license: apache-2.0`. #17 YAML: `license: mit` (card has `library_name: ctranslate2`). | RESOLVED-CONFLICT. whisper.cpp ggml model card not fetched. |
+| 3 | CTranslate2 | PyPI ctranslate2 JSON, 2026-12-03 (#1). LICENSE at tag v4.9.1, 2026-12-03 (#6). | MIT | #1 `"license":"MIT"`. #6 first line: `MIT License`; `Copyright (c) 2018-     SYSTRAN.` | RESOLVED-CLEAR. The Windows wheel install check is not a licence question and is not covered. |
+| 6 | Vosk 0.3.45 (vosk-api) | PyPI vosk JSON (#2). COPYING at master, 2026-12-03 (#15); `main/LICENSE` 404 (#11); `master/LICENSE` 404 (#7). | Apache License 2.0 (COPYING) | #2 `"license":""`, classifier `"License :: OSI Approved :: Apache Software License"`. #15 first line: `Apache License`, second line `Version 2.0, January 2004`. | RESOLVED-CLEAR. The licence file is named COPYING, not LICENSE. Branch `master` is not a pinned commit. The PyPI licence field is empty, so the repo file is the statement read. |
+| 8 | onnx-asr 0.12.0 | LICENSE at tag v0.12.0, 2026-12-03 (#8). PyPI onnx-asr JSON, latest release, 2026-12-03 (#3). | MIT | #8 first line: `MIT License`; `Copyright (c) 2025 Ilya Stupakov`. #3 `"license_expression":"MIT"`; README section: `[MIT License](https://github.com/istupakov/onnx-asr/blob/main/LICENSE)`. | RESOLVED-CLEAR. |
+| 10 | onnxruntime-web | npm registry onnxruntime-web 1.22.0, 2026-12-03 (#19). Same registry, latest 1.31.1, 2026-12-03 (#18). | MIT | #19 `"license":"MIT"`. #18 `"license":"MIT"` (version 1.31.1). | RESOLVED-CLEAR for the npm package field at 1.22.0. The Microsoft repo LICENSE was not fetched (budget). |
+| 16 | TEN VAD (extra: listed as unreadable item) | LICENSE at main, 2026-12-03 (#39). Gitee mirror claim taken from A0a:95, not re-fetched. | Apache License v2.0 with additional conditions (LICENSE) | #39: `The ten-vad is licensed pursuant to the Apache License v2.0(provided for your convenience below), with the following additional conditions.` | RESOLVED-CONFLICT with the A0a Gitee mirror claim. See §3 C2. |
+| 18 | Moonshine non-English models | LICENSE at main of moonshine-ai/moonshine, 2026-12-03 (#24). HF card moonshine-ai/moonshine-tiny-ja, raw README.md, 2026-12-03 (#22). HF API search, 2026-12-03 (#20). | MIT (default); Moonshine Community License for listed legacy non-English models (LICENSE) | #24: `Moonshine models are released under the MIT License by default, in every language and at every size.` and `The only speech-to-text models that are NOT MIT are the legacy non-streaming models for languages other than English, which remain under the Moonshine Community License, a non-commercial license.` Listed languages include Arabic, Japanese, Korean, Mandarin, Spanish, Ukrainian, Vietnamese (Base and/or Tiny). Revenue term in Section 2: `preserves free access to the Models for people or organizations generating annual revenue of less than US $1,000,000`. #22 YAML: `license: other`, no licence text in the card. | RESOLVED-CLEAR. The primary LICENSE file states the terms; the HF card only says "other". Non-streaming English Tiny and Base and all streaming models are MIT per the same file. Text-to-speech and grapheme-to-phoneme files are stated to be under separate terms (not read further). |
+| 19 | Blazing endpointing parameters | GitHub repository search `blazing endpointing`, 2026-12-03 (#21). | none found | Search returned unrelated repositories (for example `Escape-Technologies/graphinder`, `MarcoPal/wp-custom-endpoints`). No repository for the endpointing project was found. The register gives no URL. | STILL-UNKNOWN. The owner must name the project URL. |
+| 20 | Windows built-in speech recognition | Microsoft Windows app license terms, 2026-12-03 (#25). | not stated for speech | The page contains no occurrence of the word "speech" (0 matches). | STILL-UNKNOWN. The page cited in A0b is not the speech-specific document. |
+| 24 | Windows speech synthesis voices (OneCore, SAPI) | Same page as row 20 (#25). Microsoft Q&A cited in A0b:14 not fetched. | not stated | Same result: 0 matches for "speech", "voice" or "synthes" in the terms page. | STILL-UNKNOWN. See §3 C4. |
+| 27 | espeak-ng | COPYING at master, 2026-12-03 (#10). | GNU GPL version 3 (COPYING) | #10 first lines: `GNU GENERAL PUBLIC LICENSE` / `Version 3, 29 June 2007`. | RESOLVED-CLEAR. Only the licence file read; source file headers not checked. |
+| 34 | XTTS-v2 weights (Coqui Public Model License) | HF card coqui/XTTS-v2, raw README.md, 2026-12-03 (#26). coqui.ai/cpml, 2026-12-03 (#31): 404. coqui.ai/cpml.txt (#27): TLS error, see note. | Coqui Public Model License (card field) | #26 YAML: `license: other`, `license_name: coqui-public-model-license`, `license_link: https://coqui.ai/cpml`. Body: `This model is licensed under [Coqui Public Model License](https://coqui.ai/cpml).` | STILL-UNKNOWN. The CPML full text was not read. Note on #27: curl failed with `schannel: next InitializeSecurityContext failed: CRYPT_E_REVOCATION_OFFLINE`. Revocation checking was not disabled and the fetch was not retried. |
+| 39 | Qt WebEngine and Chromium notices | PyPI PyQt6-WebEngine-Qt6 JSON, latest, 2026-12-03 (#28). | LGPL v3 (package field) | #28 `"license":"LGPL v3"`, `"license_expression":null`. | STILL-UNKNOWN (partial). The field for the Qt WebEngine wheel is read. The Chromium notices that ship inside the wheel were not read. |
+| 40 | pynput 1.8.2 | PyPI pynput JSON, latest, 2026-12-03 (#32). | LGPLv3 (package field) | #32 `"license":"LGPLv3"`; classifier `"License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)"`. | RESOLVED-CLEAR (package metadata). The repo COPYING file was not read. |
+| 41 | keyboard library | PyPI keyboard JSON, latest, 2026-12-03 (#33). | MIT (package field) | #33 `"license":"MIT"`; classifier `"License :: OSI Approved :: MIT License"`. | RESOLVED-CLEAR (package metadata). |
+| 42 | PyInstaller (bootloader exception) | COPYING.txt at develop, 2026-12-03 (#34). | GPL-2.0-or-later with Bootloader-exception (file SPDX line) | #34: `The PyInstaller licensing terms`; `Bootloader Exception`; `authors give you unlimited permission to link or embed compiled bootloader and related files into combinations with other programs`; `# SPDX-License-Identifier: (GPL-2.0-or-later WITH Bootloader-exception)`. | RESOLVED-CLEAR. Branch `develop`, not a pinned tag. |
+| 43 | Nuitka | LICENSE.txt at main, 2026-12-03 (#35). | GNU AGPL version 3 (LICENSE.txt) | #35 first lines: `GNU AFFERO GENERAL PUBLIC LICENSE` / `Version 3, 19 November 2007`. | RESOLVED-CLEAR. Matches the register's repo note (F18). Only the main-branch file was read. |
+| 44 | Briefcase | LICENSE at main, 2026-12-03 (#36). | BSD-style text; no licence name written in the file | #36: `Copyright (c) 2015 Russell Keith-Magee.` and `Redistribution and use in source and binary forms, with or without modification, are permitted provided`; a "Neither the name" clause is present (1 match). | RESOLVED-CLEAR. The register's "BSD-3-Clause" label is consistent with the text, but the file itself does not name the licence. |
+| 45 | VoiceStudio | none | not read | Register gives no URL. Not searched (fetch budget used). | STILL-UNKNOWN. |
+| 46 | OpenWhispr | LICENSE at main, 2026-12-03 (#37). | MIT (repo file) | #37: `MIT License`; `Copyright (c) 2024 OpenWhispr Team`. | STILL-UNKNOWN for bundled third-party binaries (not checked, register row 46). Repo code licence RESOLVED-CLEAR. |
+| 47 | Handy | LICENSE at main, 2026-12-03 (#38). | MIT (repo file) | #38: `MIT License`; `Copyright (c) 2025 CJ Pais`. | RESOLVED-CLEAR. |
+| 38 | Qt for Python / PySide6 (listed as unreadable item) | PyPI PySide6 JSON, latest, 2026-12-03 (#30). Qt for Python licence page, 2026-12-03 (#29). | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (registry expression) | #30 `"license":null`, `"license_expression":"LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"`. #29 contains: `Qt for Python contains some code that is not provided under the GNU Lesser General Public License (LGPL) or the Qt Commercial License, but rather under specific licenses from the original authors.` | RESOLVED-CLEAR for the registry field. The sentence about the PySide6 package licence itself was not located in the page text. Owner item 97 remains open (§4). |
+| 25 | Piper successor (listed as unreadable item) | COPYING at main of OHF-Voice/piper1-gpl, 2026-12-03 (#9). PyPI piper-tts JSON, latest, 2026-12-03 (#5). `LICENSE` file name returned 404 in the register; COPYING is the file read. | GPL-3.0-or-later (package field); GPL version 3 text (COPYING) | #5 `"license":"GPL-3.0-or-later"`. #9 first lines: `GNU GENERAL PUBLIC LICENSE` / `Version 3, 29 June 2007`. | RESOLVED-CONFLICT with the archived repo MIT claim (A0b:31, not re-fetched). See §3 C3. |
+| 28 (extra) | espeakng-loader | PyPI espeakng-loader JSON, latest, 2026-12-03 (#4). GitHub licence for thewh1teagle/espeakng-loader, 2026-12-03 (#13, #14). | none on PyPI; MIT in a repo not linked from PyPI | #4 `"license":null`, `"classifiers":[]`. #13 `"name":"MIT License"`, `"spdx_id":"MIT"`. #14 LICENSE first line: `MIT License`; `Copyright (c) 2025 thewh1teagle`. | STILL-UNKNOWN. The PyPI page names no repository; the repo above was found by name and its link to the PyPI package is not verified. See §3 C5. |
+| phonemizer (transitive, register §6) | phonemizer, dependency of kokoro-onnx path | PyPI phonemizer JSON, latest, 2026-12-03 (#40). | GNU GPL version 3 or later (package field) | #40 `"license":"GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007` (field text); classifier `"License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"`; `"license_files":["LICENSE"]`. | RESOLVED-CLEAR (package metadata). The LICENSE file in the repo was not read. |
+| Vosk field (register §6) | Vosk | see row 6 | Apache 2.0 | see row 6 | RESOLVED-CLEAR. |
+
+Other items from §6 of the register:
+
+| Item | Result |
+|---|---|
+| CC-BY-4.0 legalcode (PARA:67) | Not in this brief's list; not fetched. |
+| Piper successor LICENSE 404 | Resolved by COPYING read (#9); see row 25. |
+| TEN VAD LICENSE file | Read (#39); see row 16. |
+| onnxruntime-web | Read (#19); see row 10. |
+| Moonshine primary | Read (#24); see row 18. |
+| Whisper model weights | Read (#16, #17); see row 2. |
+| kokoro-onnx transitive: phonemizer | Read (#40); see table above. |
+| kokoro-onnx transitive: misaki G2P | Not fetched (budget). STILL-UNKNOWN. |
+| kokoro-onnx transitive: numpy | Not fetched (budget). STILL-UNKNOWN. |
+| espeakng-loader licence | See row 28. |
+| Vosk licence field | See row 6. |
+| CPML (XTTS-v2) | See row 34. |
+
+## 2. Results by status
+
+- RESOLVED-CLEAR (13 of 23 attempted rows): 3, 6, 8, 10, 18, 27, 38, 40, 41, 42, 43, 44, 47.
+- RESOLVED-CONFLICT (3 of 23): 2, 16, 25.
+- STILL-UNKNOWN (7 of 23): 19, 20, 24, 34, 39, 45, 46.
+- Extra rows: 28 STILL-UNKNOWN. Phonemizer RESOLVED-CLEAR.
+
+## 3. Conflicts, quoted side by side
+
+**C1. Whisper weights (row 2).**
+- HF card openai/whisper-large-v3 (#16): `license: apache-2.0`
+- HF card Systran/faster-whisper-small (#17): `license: mit`
+These are two model cards for different weight files (original OpenAI weights and a CTranslate2 conversion). No source read here links one to the other by a licence statement. The whisper.cpp ggml card was not read.
+
+**C2. TEN VAD (row 16).**
+- LICENSE at main, TEN-framework/ten-vad (#39): `The ten-vad is licensed pursuant to the Apache License v2.0(provided for your convenience below), with the following additional conditions.`
+- A0a:95 (register, not re-fetched): "Gitee mirror says Apache-2.0 only: conflict."
+
+**C3. Piper code licence (row 25).**
+- PyPI piper-tts (#5): `"license":"GPL-3.0-or-later"`
+- COPYING at main, OHF-Voice/piper1-gpl (#9): GNU GPL version 3 text.
+- A0b:31 (register, not re-fetched): archived rhasspy/piper repository sidebar "MIT license".
+The archived MIT repository and the current successor are different repositories. The register's question is which one applies. Not decided here.
+
+**C4. Windows voices and speech terms (rows 20, 24).**
+- Microsoft Windows app license terms (#25): no occurrence of "speech", "voice" or "synthes".
+- A0b:14 (register, not re-fetched): "no official licence text found"; a Microsoft Q&A answer says commercial use needs a commercial licence.
+- T1082:179 (register): "default Windows voices: free, offline".
+No speech-specific primary source was read.
+
+**C5. espeakng-loader (row 28).**
+- PyPI espeakng-loader (#4): `"license":null`, no classifiers.
+- LICENSE in thewh1teagle/espeakng-loader at main (#14): `MIT License`, `Copyright (c) 2025 thewh1teagle`.
+- T1082:185 (register, repo note, tagged [I]): "GPL (F13, tagged `[I]` by the researcher)".
+The PyPI metadata does not name a repository. The repository above was found by name, and whether it is the upstream of the PyPI package is not verified.
+
+## 4. Still unknown, and why
+
+| Row | Reason | What would close it |
+|---|---|---|
+| 19 Blazing | Repository search found no project of that name. Register gives no URL. | Owner names the project URL, then read its LICENSE. |
+| 20 Windows speech recognition | Terms page read (#25) has no speech content. Speech-specific licence source not located. | A Microsoft page that covers the speech components, or an installed-file check. |
+| 24 Windows voices | Same as row 20. Microsoft Q&A not fetched. | Microsoft speech voice terms page, or the terms in the installed voice package. |
+| 34 XTTS-v2 CPML | Card names the licence; coqui.ai/cpml returns 404 (#31); cpml.txt TLS revocation check failed (#27), not retried. | Read the CPML text from a source that serves it. |
+| 39 Qt WebEngine and Chromium notices | Wheel licence field read (#28). Chromium notices inside the wheel not read. | Read the licence notice files from an installed PyQt6-WebEngine-Qt6 wheel. |
+| 45 VoiceStudio | No URL in register; not searched. | Owner names the repository; read its LICENSE. |
+| 46 OpenWhispr bundled binaries | Repo code is MIT (#37). Bundled third-party binaries not read. | Read the third-party notice files of the shipped binaries. |
+| 28 espeakng-loader (extra) | PyPI names no licence and no repository. MIT repo not linked to the package. | Maintainer confirms upstream repository; read its LICENSE at the release tag used. |
+| misaki (transitive) | Not fetched (fetch budget). | PyPI JSON and LICENSE for the pinned release. |
+| numpy (transitive) | Not fetched (fetch budget). | PyPI JSON and LICENSE for the pinned release. |
+
+## 5. Pins and limits
+
+- Pinned tag or version used: CTranslate2 v4.9.1 (LICENSE), onnx-asr v0.12.0 (LICENSE), onnxruntime-web 1.22.0 (npm).
+- Branch used, not pinned: vosk-api master (COPYING), piper1-gpl main (COPYING), espeak-ng master (COPYING), pyinstaller develop (COPYING.txt), Nuitka main, briefcase main, OpenWhispr main, Handy main, TEN-framework/ten-vad main, moonshine-ai/moonshine main, espeakng-loader main.
+- PyPI JSON used for latest release only: ctranslate2, vosk, onnx-asr, espeakng-loader, piper-tts, PyQt6-WebEngine-Qt6, PySide6, pynput, keyboard, phonemizer. The release shown may not match the register pin.
+- Not done: no whisper.cpp ggml card, no Microsoft speech-specific page, no CPML text, no Chromium notices, no misaki or numpy licence, no VoiceStudio repository, no Gitee mirror for TEN VAD, no Microsoft onnxruntime repo LICENSE.
+
+## 6. Fetch log
+
+Total fetches: 40 (limit 40). Times are UTC on 2026-12-03. All requests used User-Agent `archeus-research/0.1`.
+
+| No. | Time | HTTP | URL |
+|---|---|---|---|
+| 1 | 12:08:33 | 200 | https://pypi.org/pypi/ctranslate2/json |
+| 2 | 12:08:34 | 200 | https://pypi.org/pypi/vosk/json |
+| 3 | 12:08:34 | 200 | https://pypi.org/pypi/onnx-asr/json |
+| 4 | 12:08:35 | 200 | https://pypi.org/pypi/espeakng-loader/json |
+| 5 | 12:08:36 | 200 | https://pypi.org/pypi/piper-tts/json |
+| 6 | 12:09:42 | 200 | https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.9.1/LICENSE |
+| 7 | 12:09:43 | 404 | https://raw.githubusercontent.com/alphacep/vosk-api/master/LICENSE |
+| 8 | 12:09:44 | 200 | https://raw.githubusercontent.com/istupakov/onnx-asr/v0.12.0/LICENSE |
+| 9 | 12:09:44 | 200 | https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/main/COPYING |
+| 10 | 12:09:45 | 200 | https://raw.githubusercontent.com/espeak-ng/espeak-ng/master/COPYING |
+| 11 | 12:09:51 | 404 | https://raw.githubusercontent.com/alphacep/vosk-api/main/LICENSE |
+| 12 | 12:09:57 | 200 | https://api.github.com/repos/alphacep/vosk-api/license |
+| 13 | 12:10:04 | 200 | https://api.github.com/repos/thewh1teagle/espeakng-loader/license |
+| 14 | 12:10:11 | 200 | https://api.github.com/repos/thewh1teagle/espeakng-loader/contents/LICENSE?ref=main |
+| 15 | 12:10:16 | 200 | https://raw.githubusercontent.com/alphacep/vosk-api/master/COPYING |
+| 16 | 12:10:25 | 200 | https://huggingface.co/openai/whisper-large-v3/raw/main/README.md |
+| 17 | 12:10:26 | 200 | https://huggingface.co/Systran/faster-whisper-small/raw/main/README.md |
+| 18 | 12:10:27 | 200 | https://registry.npmjs.org/onnxruntime-web/latest |
+| 19 | 12:10:51 | 200 | https://registry.npmjs.org/onnxruntime-web/1.22.0 |
+| 20 | 12:10:53 | 200 | https://huggingface.co/api/models?search=moonshine&limit=100 |
+| 21 | 12:10:55 | 200 | https://api.github.com/search/repositories?q=blazing+endpointing&per_page=5 |
+| 22 | 12:11:05 | 200 | https://huggingface.co/moonshine-ai/moonshine-tiny-ja/raw/main/README.md |
+| 23 | 12:11:06 | 200 | https://huggingface.co/moonshine-ai/moonshine-streaming-small/raw/main/README.md |
+| 24 | 12:11:15 | 200 | https://raw.githubusercontent.com/moonshine-ai/moonshine/main/LICENSE |
+| 25 | 12:11:17 | 200 | https://learn.microsoft.com/en-us/legal/windows-app/windows-app-license-terms |
+| 26 | 12:11:18 | 200 | https://huggingface.co/coqui/XTTS-v2/raw/main/README.md |
+| 27 | 12:11:35 | 000 | https://coqui.ai/cpml.txt (TLS revocation check failed, see row 34) |
+| 28 | 12:11:35 | 200 | https://pypi.org/pypi/PyQt6-WebEngine-Qt6/json |
+| 29 | 12:11:37 | 200 | https://doc.qt.io/qtforpython-6/licenses.html |
+| 30 | 12:11:37 | 200 | https://pypi.org/pypi/PySide6/json |
+| 31 | 12:11:47 | 404 | https://coqui.ai/cpml |
+| 32 | 12:11:47 | 200 | https://pypi.org/pypi/pynput/json |
+| 33 | 12:11:48 | 200 | https://pypi.org/pypi/keyboard/json |
+| 34 | 12:11:48 | 200 | https://raw.githubusercontent.com/pyinstaller/pyinstaller/develop/COPYING.txt |
+| 35 | 12:11:49 | 200 | https://raw.githubusercontent.com/Nuitka/Nuitka/main/LICENSE.txt |
+| 36 | 12:11:49 | 200 | https://raw.githubusercontent.com/beeware/briefcase/main/LICENSE |
+| 37 | 12:11:56 | 200 | https://raw.githubusercontent.com/OpenWhispr/openwhispr/main/LICENSE |
+| 38 | 12:11:56 | 200 | https://raw.githubusercontent.com/cjpais/Handy/main/LICENSE |
+| 39 | 12:11:57 | 200 | https://raw.githubusercontent.com/TEN-framework/ten-vad/main/LICENSE |
+| 40 | 12:11:58 | 200 | https://pypi.org/pypi/phonemizer/json |
+
+Denials: none. No tool call was denied. Fetch no. 27 failed with a TLS revocation-check error (network side, not a denial) and was not retried.
+
+## 7. New owner questions
+
+Authority for each question is named in the register (§4) or is "none in sources". Each has one recommendation.
+
+- Q13. Which Whisper weights file is in scope (original OpenAI weights, CTranslate2 conversion, or whisper.cpp ggml), given the two cards in C1? Recommendation: record both cards and read the whisper.cpp ggml card before any PV-1 gate.
+- Q14. Which repository is the upstream of the PyPI espeakng-loader package (row 28)? Recommendation: confirm the maintainer's repository before using the MIT statement from C5.
+- Q15. Are Moonshine non-English models in scope (row 18)? Recommendation: keep them out of any gate until the owner has read Section 2 of the Moonshine LICENSE file, including the US$1,000,000 revenue term.
+- Q16. Which Microsoft document governs the Windows speech components (rows 20, 24)? Recommendation: name the speech-specific licence page or the installed voice package to read.
+- Q17. Which repository is the VoiceStudio reference (row 45), and the Blazing endpointing project (row 19)? Recommendation: give the URL for each; both are reference-only in V2 text.
+- Q18. Does the TEN VAD additional-conditions text (C2) block use? Recommendation: none in sources; the owner reads the conditions in the LICENSE file (#39) and decides.
+
+## 8. Counts
+
+- Rows attempted: 23 (20 UNKNOWN rows plus rows 16, 25, 38).
+- Resolved clear: 13.
+- Resolved conflict: 3.
+- Still unknown: 7 (plus extra row 28).
+- Fetches: 40 of 40.
+- Denials: 0.
