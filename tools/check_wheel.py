@@ -78,7 +78,7 @@ def check_archive(path):
 
 
 def without_node(env):
-    exts = [''] + os.environ.get('PATHEXT', '.COM;.EXE;.BAT;.CMD').lower().split(';')
+    exts = [''] + (os.environ.get('PATHEXT') or '.COM;.EXE;.BAT;.CMD').lower().split(';')
     keep = [d for d in env.get('PATH', '').split(os.pathsep)
             if d and not any(os.path.isfile(os.path.join(d, n + e))
                              for n in ('node', 'npm') for e in exts)]
@@ -90,13 +90,18 @@ def main(argv):
     wheel = argv[0]
     refs = check_archive(wheel)
     if '--python' in argv:
-        py = os.path.abspath(argv[argv.index('--python') + 1])    # it runs from elsewhere
+        i = argv.index('--python')
+        if i + 1 == len(argv):
+            raise SystemExit('--python needs the path of the venv python')
+        py = os.path.abspath(argv[i + 1])    # it runs from elsewhere
         with zipfile.ZipFile(wheel) as z:
             digests = {r: hashlib.sha256(z.read(STATIC + 'assets/' + r)).hexdigest()
                        for r in refs}
         r = subprocess.run([py, '-c', RUN, json.dumps(digests)], cwd=tempfile.gettempdir(),
                            env=without_node(os.environ), capture_output=True, text=True,
                            errors='replace', timeout=120)
+        sys.stdout.reconfigure(errors='backslashreplace')    # child output may hold any text
+        sys.stderr.reconfigure(errors='backslashreplace')
         sys.stdout.write(r.stdout)
         if r.returncode:
             sys.stderr.write(r.stderr)
