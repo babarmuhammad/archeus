@@ -95,6 +95,17 @@ def test_merge_timeout_is_not_reported_as_conflict(monkeypatch, tmp_path):
     assert 'conflicts' not in message
 
 
+def test_merge_timeout_without_merge_head_is_unconfirmed_not_nothing_merged(monkeypatch, tmp_path):
+    # a merge can commit before a slow post-merge hook outlives the timeout, and then MERGE_HEAD
+    # is already gone: the timeout must not claim that nothing was merged
+    monkeypatch.setattr(w, '_git', lambda args, cwd, timeout=None: None)
+    monkeypatch.setattr(proc, 'timed_out', lambda: True)
+    ok, message = w.merge_into_main(str(tmp_path), 'feature')
+    assert ok is False
+    assert 'nothing was merged' not in message
+    assert 'unconfirmed' in message
+
+
 def test_merge_nonzero_exit_still_reports_conflict(monkeypatch, tmp_path):
     real_run = proc.run
 

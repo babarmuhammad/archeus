@@ -21,13 +21,15 @@ NO_EVIDENCE = 'no_evidence'
 NOT_DIRECT = 'not_direct_loopback'
 WAIT_S = 1.0          # a concurrent re-attest loser waits this long for the winner
 _BUSY = object()      # a re-attestation in flight
+_PENDING = object()   # an attestation in flight
 
 
 class WindowsOriginBackend:
     def __init__(self, *, readers=None):
         self.readers = readers
         # accept generation -> (first binding, current binding, last attempt); None once
-        # a re-attestation failed; _BUSY while one runs. Stored by attest, never invented.
+        # a re-attestation failed; _BUSY while one runs, _PENDING while attest runs.
+        # Stored by attest, never invented.
         self._rebound = {}
         self._guard = threading.Lock()
         self._settled = threading.Condition(self._guard)
@@ -35,12 +37,18 @@ class WindowsOriginBackend:
     def attest(self, context):
         if self.readers is None:
             return OriginEvidence(accept_generation=context.accept_generation)
-        result = _attest.attest_peer(**self.readers.attest_kwargs(_remote_port(context)))
-        if not result.ok or result.binding is None:
-            return OriginEvidence(accept_generation=context.accept_generation,
-                                  reason=_reason(result))
+        key = context.accept_generation
         with self._guard:
-            self._rebound[context.accept_generation] = (result.binding, result.binding, None)
+            self._rebound[key] = _PENDING     # a release that lands first leaves nothing behind
+        result = _attest.attest_peer(**self.readers.attest_kwargs(_remote_port(context)))
+        with self._guard:
+            if self._rebound.get(key) is _PENDING:
+                if result.ok and result.binding is not None:
+                    self._rebound[key] = (result.binding, result.binding, None)
+                else:
+                    del self._rebound[key]
+        if not result.ok or result.binding is None:
+            return OriginEvidence(accept_generation=key, reason=_reason(result))
         if result.binding.core_job_at_accept:
             # a peer proven to sit under the launcher inside Core's Job is an execution's
             # process, never the user's; the path stays unapproved until Core's registry says

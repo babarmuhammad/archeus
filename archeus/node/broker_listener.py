@@ -176,7 +176,7 @@ class _Listener:
         except Exception:
             self._refused('error')
         finally:
-            if evidence is not None:
+            if ctx is not None:     # also when attest timed out: its late answer must find no entry
                 try:
                     origin.bounded(self.backend.release, ctx, evidence)
                 except Exception:

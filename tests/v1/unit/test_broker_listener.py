@@ -386,6 +386,7 @@ def test_an_attestor_that_hangs_is_a_refusal_not_a_stall(monkeypatch):
     conn = rig.get(g)
     release.set()
     assert time.monotonic() - started < 2 and conn.sent == b'' and rig.sent == []
+    assert 'release' in rig.backend.kinds()
 
 
 @pytest.mark.parametrize('remote', [('10.1.2.3', PEER), ('192.168.0.9', PEER), ('::ffff:8.8.8.8', 1)])
