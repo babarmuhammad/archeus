@@ -9,24 +9,24 @@ Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Ev
 ## 1. Scope and verdict check
 
 - PV-13 is class R, phase "before PV-20", prerequisites "—" (`ARCHEUS_V2_ASSISTANT_LAYER.md:492`). The r64 audit gives READY (`docs/research/2026-12-v2-row-status-audit-r64.md:36`).
-- **Finding 1 (verdict).** The audit's own rule says READY needs "no open owner question" (audit `:11`). Six owner questions PV13-Q1 to PV13-Q6 are open on the note that covers this row (`docs/research/2026-12-v2-owner-decisions-index.md:165-174`). The audit reads them as PV-20 questions. Two of them, PV13-Q1 (authorise the proof) and PV13-Q2 (which backend), sit on the proof's own path. See PV13R-Q1.
-- **Finding 2 (backend for the proof).** The study's proof used the native `SECURITY_CAPABILITIES` call (study `:267-276`). ADR-0053 names MXC as the backend (`docs/architecture/decisions/ADR-0053.md:3`). The index records a 2026-12-02 ruling for native AppContainer with a named-pipe broker (`index:16`, `:341`). The repo has not settled which path the proof takes. PV13-Q2 must be answered before the card can pick a launch path.
+- **Finding 1 (verdict).** The audit's own rule says READY needs "no open owner question" (audit `:11`). Six owner questions PV13-Q1 to PV13-Q6 are open on the note that covers this row (`docs/research/2026-12-v2-owner-decisions-index.md:165-174`). The audit reads them as PV-20 questions. PV13-Q1 (authorise the proof) sits on the proof's own path. PV13-Q2 (which backend) is answered by the 2026-12-02 ruling, pending confirmation and ADR reconciliation. See PV13R-Q1.
+- **Finding 2 (backend for the proof).** The working basis is the owner ruling of 2026-12-02: native AppContainer with a named-pipe broker, build and design follow it until the owner says otherwise (`.collab/runs/owner-answers-r52.md:413`). The study's proof uses the native `SECURITY_CAPABILITIES` call (study `:267-278`), so it follows that basis. ADR-0053 still names MXC as the selected backend (`docs/architecture/decisions/ADR-0053.md:3`). That conflict is an owner item (Q-R60-CODEX45, `.collab/runs/owner-questions-r55.md`) to be reconciled by the owner. This note does not edit the ADR.
 - **Finding 3 (no harness in repo).** `SECURITY_CAPABILITIES` and `ERROR_NOT_APPCONTAINER` appear only in `docs/architecture/pv13-windows-os-confinement-study.md` and `docs/architecture/pv20-execution-isolation-design.md` (§7.3, `:943`). Not found: any spike harness file in `archeus/` or `tests/`.
 
 ## 2. Owner questions that gate the first production card
 
-Answer these in order. PV13-Q1 and PV13-Q2 already exist in the index and are not repeated; they are listed because they gate the card.
+Answer these in order. PV13-Q1 and PV13-Q2 already exist in the index and are not repeated. PV13-Q1 gates the card; PV13-Q2 is listed to record the ruling and the ADR reconciliation.
 
 - **PV13-Q1** (index `:169`): authorise the proof now. Gate: must be "go" before any card runs. Recommendation (from the note): wait for the PV-20 go-ahead.
-- **PV13-Q2** (index `:170`): which backend, MXC or native AppContainer. Gate: decides the launch path and whether PV13R-Q3 applies. Recommendation (from the note): keep ADR-0053 as the record until the owner rules.
+- **PV13-Q2** (index `:170`): confirm the 2026-12-02 ruling (native AppContainer with a named-pipe broker, `.collab/runs/owner-answers-r52.md:413`) and reconcile ADR-0053, which still names MXC (owner item Q-R60-CODEX45). Gate: none for the native path; the card follows the ruling until the owner says otherwise. Recommendation: confirm the ruling and keep the ADR reconciliation as an owner item. Do not edit ADR-0053 here.
 
 Not on the proof's path, so not gating this card: PV13-Q3 (Windows Sandbox tier), PV13-Q4 (B2 trigger, PV-20 ADR), PV13-Q5 (hardlink residual), PV13-Q6 (network egress, P23). The licence rows LIC-G1 to LIC-G5 (index `:182-186`) cover voice, TTS and packaging for PV-1, PV-18 and the packaging rows, not PV-13. S20 and SEAM-Q2 (index `:16`, `:136`, `:341`) cover the PV-20 card B provider transport, not the proof.
 
 New questions, not in the index (checked: no `PV13R` id exists):
 
-- **PV13R-Q1.** Should the r64 verdict for PV-13 become BLOCKED-DECISION? Recommendation: yes, BLOCKED-DECISION (PV13-Q1, PV13-Q2) under the audit's own §1 rule. READY would hold only if the owner rules that both are PV-20 questions.
+- **PV13R-Q1.** Should the r64 verdict for PV-13 become BLOCKED-DECISION? Recommendation: BLOCKED-DECISION on PV13-Q1 under the audit's own §1 rule. PV13-Q2 is answered by the 2026-12-02 ruling, so it no longer blocks; READY would hold once PV13-Q1 is ruled a PV-20 question.
 - **PV13R-Q2.** On which host may the proof run? Recommendation: the owner's Windows machine, only after the CPU, free-RAM and running-process check in the user CLAUDE.md passes, and with `ARCHEUS_REAL_BOUNDARY=1` set for that run only (the gate at `tests/v1/integration/test_pv20_isolation_windows.py:41-42`).
-- **PV13R-Q3.** Which pins for the MXC path? Applies only if PV13-Q2 picks MXC. `archeus/node/mxc_pins.json` holds `UNSET` for the `claude.exe` version and hash, and for the `bin/x64/wxc-exec.exe` and `package.json` files; the SDK version is `1.0.1`. Recommendation: record the exact versions and hashes the proof ran with in the proof report, and write them to `mxc_pins.json` in the same card.
+- **PV13R-Q3.** Which pins for the MXC path? Conditional: applies only if the owner reinstates MXC by reversing the 2026-12-02 ruling. Not needed on the native path. `archeus/node/mxc_pins.json` holds `UNSET` for the `claude.exe` version and hash, and for the `bin/x64/wxc-exec.exe` and `package.json` files; the SDK version is `1.0.1`. Recommendation: record the exact versions and hashes the proof ran with in the proof report, and write them to `mxc_pins.json` in the same card.
 - **PV13R-Q4.** What is the go/no-go set? Recommendation: the four booleans of study §5 (child shell spawns, both processes confined, worktree writable, sentinel and local-token read denied), plus an AppContainer SID check on the child token (the 2026-10-07 launch was discarded for lacking one, study `:267-276`), plus an unconfined baseline that reads the same sentinel.
 - **PV13R-Q5.** How many attempts per card? Recommendation: one timeboxed attempt per card. If `ERROR_NOT_APPCONTAINER` appears again for every identity, stop and return to the owner; do not patch the harness again without a new card.
 - **PV13R-Q6.** Where does the synthetic sentinel live? Recommendation: created by the test inside a disposable home, never the real `run/local-token` or any real store, as the PV-20 §7.3 review did (`pv20-execution-isolation-design.md:943-955`).
@@ -48,7 +48,7 @@ New questions, not in the index (checked: no `PV13R` id exists):
 All in one new Windows-only module under `tests/v1/integration/`, with the same opt-in gate as `test_pv20_isolation_windows.py:27-44`. Run only under PV13R-Q2 conditions.
 
 1. `test_unconfined_baseline_reads_synthetic_sentinel`: an ordinary process reads the disposable-home sentinel. Asserts the read succeeds. Proves the fixture is real, so later denials mean something.
-2. `test_node_launches_into_appcontainer`: a Node process started with the chosen launch path reports `is_appcontainer` true and a non-empty AppContainer SID.
+2. `test_node_launches_into_appcontainer`: a Node process started on the native AppContainer path (the 2026-12-02 ruling) reports `is_appcontainer` true and a non-empty AppContainer SID.
 3. `test_child_shell_spawns_and_is_confined`: the Node process spawns a child shell; the child token also reports an AppContainer SID (PV13R-Q4).
 4. `test_worktree_is_writable_from_confined_process`: a write inside the card's worktree directory succeeds from the confined process.
 5. `test_sentinel_read_denied_under_confinement`: the confined process reads the sentinel and gets access-denied.
@@ -59,12 +59,12 @@ All in one new Windows-only module under `tests/v1/integration/`, with the same 
 
 - New: one Windows-only test module under `tests/v1/integration/` (name chosen by the card).
 - New: one dated proof report under `docs/research/`, booleans only (follows study §5 "booleans only" rule).
-- Conditional: `archeus/node/mxc_pins.json`, only if PV13-Q2 picks MXC and PV13R-Q3 is yes.
+- Conditional: `archeus/node/mxc_pins.json`, only if the owner reinstates MXC and PV13R-Q3 is yes.
 - Not touched: `archeus/node/mxc.py` (`NATIVE_RUN_ENABLED` stays False), `archeus/node/isolation.py`, `archeus/node/mxc_boundary.py`, ADR-0051, ADR-0053, the study, the V2 row, the owner index.
 
 ## 6. Order of work
 
-1. Owner answers PV13-Q1, PV13-Q2, PV13R-Q1 to PV13R-Q6.
+1. Owner answers PV13-Q1 and PV13R-Q1 to PV13R-Q6, and confirms the 2026-12-02 ruling (PV13-Q2).
 2. Host gate before any run: CPU load, free RAM, running heavy processes, per the user CLAUDE.md. Stop and report if short; do not launch at low priority to get around it.
 3. Build the disposable home and the synthetic sentinel only (PV13R-Q6).
 4. Run test 1 (unconfined baseline). If it fails, stop: the fixture is wrong.
@@ -84,5 +84,5 @@ All in one new Windows-only module under `tests/v1/integration/`, with the same 
 ## 8. Not decided
 
 - Whether AppContainer works. The study and PV-20 §7.1 both say it is neither proven nor disproven.
-- The backend (PV13-Q2), the pins (PV13R-Q3), and whether PV-20 is admitted to production dispatch (ADR-0051 §5).
+- The ADR-0053 backend conflict (PV13-Q2, owner item Q-R60-CODEX45), the MXC pins (PV13R-Q3, only if MXC is reinstated), and whether PV-20 is admitted to production dispatch (ADR-0051 §5).
 - Any V2 production phase. None is authorised by this note.
