@@ -180,14 +180,23 @@ def _scoped_pass(text):
     return _splice(text, *folded, rx=_SCOPED)
 
 
+# What a mask leaves behind: the rest of a token or shell word glued to a `[redacted]`
+# (`'a\'b'c` masks `'a\'`, leaving `b'c`), or a mysql `-p"..."` value past its first space.
+# It only removes text after a mask, so a secret that is masked stays masked. Only token
+# characters glue on: a `/`, `.` or `@` after a mask is the text around it.
+_RESIDUE = re.compile(
+    r'''\[redacted\]['"]?(?=[\w\-+=~]|\\[^\sntr])(?:\\[^\sntr]|[\w\-+=~])'''
+    r'''(?:\\[^\sntr]|[\w\-+=~]|'[^'\n]*'|"[^"\n]*")*'?'''
+    r'''|(?<=-p["'])\[redacted\][^"'\n]+''')
+
+
 def redact(text):
     if not isinstance(text, str):
         raise TypeError('redact takes text, not %s' % type(text).__name__)
     text = _scoped_pass(text)
     folded = _folded(text)
-    if folded is None:
-        return SECRET.sub(_mask, text)
-    return _splice(text, *folded)
+    out = SECRET.sub(_mask, text) if folded is None else _splice(text, *folded)
+    return _RESIDUE.sub('[redacted]', out)
 
 
 # A key's lines may come as several strings: stream lines, or JSON values. The
