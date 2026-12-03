@@ -156,7 +156,30 @@ def diff_versions(sid, path, a, b, cfgdir=None):
               read_version(sid, path, b, cfgdir, limit=None))
     if ta is None or tb is None:
         return ''
-    return ''.join(difflib.unified_diff(
-        ta.splitlines(True), tb.splitlines(True),
-        fromfile=f'{os.path.basename(path)}@v{a}',
-        tofile=f'{os.path.basename(path)}@v{b}', n=3))
+    # autojunk=False: unified_diff() cannot turn it off, and with it on any line
+    # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
+    x, y = ta.splitlines(True), tb.splitlines(True)
+    groups = list(difflib.SequenceMatcher(None, x, y, autojunk=False).get_grouped_opcodes(3))
+    if not groups:
+        return ''
+    out = [f'--- {os.path.basename(path)}@v{a}\n', f'+++ {os.path.basename(path)}@v{b}\n']
+    for g in groups:
+        out.append('@@ -%s +%s @@\n' % (_hunk_range(g[0][1], g[-1][2]),
+                                       _hunk_range(g[0][3], g[-1][4])))
+        for tag, i1, i2, j1, j2 in g:
+            if tag == 'equal':
+                out.extend(' ' + l for l in x[i1:i2])
+                continue
+            if tag in ('replace', 'delete'):
+                out.extend('-' + l for l in x[i1:i2])
+            if tag in ('replace', 'insert'):
+                out.extend('+' + l for l in y[j1:j2])
+    return ''.join(out)
+
+
+def _hunk_range(start, stop):
+    """difflib's own hunk range format: 1-based start, count, '0' for empty."""
+    length = stop - start
+    if length == 1:
+        return str(start + 1)
+    return f'{start + 1 if length else start},{length}'
