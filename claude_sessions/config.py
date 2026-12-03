@@ -10,6 +10,7 @@ import logging
 from time import time as _wall_time
 
 from . import themes as _themes
+from . import proc as _proc
 
 _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
 _TEMP        = os.environ.get('TEMP') or os.environ.get('TMP') or _USERPROFILE
@@ -1114,6 +1115,13 @@ def resolve_config_dir(cfgdir=None):
 
 # ── executable discovery ────────────────────────────────────
 
+def _editor_which(name):
+    # shutil.which searches the cwd first on Windows before 3.12; proc.which does not
+    if name and os.path.isabs(name):
+        return name
+    return _proc.which(name) if name else None
+
+
 def _editor_candidates():
     if os.name == 'nt':
         return [
@@ -1121,16 +1129,16 @@ def _editor_candidates():
             r'C:\Program Files (x86)\Notepad++\notepad++.exe',
             os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs',
                          'Notepad++', 'notepad++.exe'),
-            shutil.which('notepad++'),
-            shutil.which('code'),
+            _editor_which('notepad++'),
+            _editor_which('code'),
             os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'notepad.exe'),
-            shutil.which('notepad'),
+            _editor_which('notepad'),
         ]
     # $VISUAL/$EDITOR first: on POSIX the user has already answered this
     # question, and answering it differently is the wrong kind of opinion.
-    return [shutil.which(os.environ.get('VISUAL', '') or os.environ.get('EDITOR', '')),
-            shutil.which('code'), shutil.which('gedit'), shutil.which('kate'),
-            shutil.which('nano'), shutil.which('vim'), shutil.which('vi')]
+    return [_editor_which(os.environ.get('VISUAL', '') or os.environ.get('EDITOR', '')),
+            _editor_which('code'), _editor_which('gedit'), _editor_which('kate'),
+            _editor_which('nano'), _editor_which('vim'), _editor_which('vi')]
 
 
 def find_editor():
