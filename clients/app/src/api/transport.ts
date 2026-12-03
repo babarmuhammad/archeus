@@ -88,7 +88,8 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
     const data = await r.json().catch(() => undefined);
     // a body that never arrived whole (the connection dropped mid-read) is no
     // answer: never data, which a read would show and the snapshot would keep
-    if (data === undefined) throw r.ok ? new CoreError(0, 'network', {}) : new CoreError(r.status, 'invalid_response', {});
+    // a change Core answered but whose answer is unreadable may have applied: marked answered, as the TUI does
+    if (data === undefined) throw r.ok ? new CoreError(0, 'network', method === 'GET' ? {} : { answered: true }) : new CoreError(r.status, 'invalid_response', {});
     if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
     return data as T;
   };

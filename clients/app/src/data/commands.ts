@@ -71,7 +71,9 @@ export function explain(r: Refusal): string {
     case 'refused':
       return `Refused: ${String(d.why ?? '')}`;
     case 'network':
-      return 'Archeus could not be reached. Nothing was sent.';
+      return d.answered
+        ? 'The answer was cut off; Core may have applied the change. Run `archeus status` to check.'
+        : 'Archeus could not be reached. Nothing was sent.';
     default:
       return `${r.status} ${r.code}`;
   }
