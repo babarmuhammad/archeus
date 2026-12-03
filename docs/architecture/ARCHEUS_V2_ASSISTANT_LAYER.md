@@ -370,7 +370,7 @@ decision.
 - **Evidence:** F-31, F-33, F-34, F-35, F-37.
 - **Options:**
   - **(A) native sidecar:** shell and tray friendly; packaging gaps; no PWA.
-  - **(B) SPA capture and VAD, local STT:** one capture path; a CSP change (`script-src` needs `'wasm-unsafe-eval'`; the policy at `archeus/api/auth.py:41-42` also sets `default-src`, `connect-src` and `img-src`, and any directive the runtime needs to widen is listed after A0c measures it) and
+  - **(B) SPA capture and VAD, local STT:** one capture path; a CSP change (`script-src` needs `'wasm-unsafe-eval'`; the policy at `archeus/api/auth.py:41-42` also sets `default-src`, `connect-src`, `img-src` and `frame-ancestors`, and any directive the runtime needs to widen is listed after A0c measures it) and
     a vendored runtime; QtWebEngine permission unverified.
   - **(C) external provider:** audio leaves the device; an ADR-0035 provider rule and a terms
     check.
@@ -496,7 +496,7 @@ resolved by XR-10.
 | PV-17 | Archeus MCP server tool design | F-24 | API | post-V1 (plan §33 Q13) | Q13 | **yes**, when scheduled | V2 | — | parked |
 | PV-18 | Windows TTS survey (§3.2) | research §23 | research | V2-A0b | — | no | R | dated report answering §3.2 | ready-to-research |
 | PV-19 | Observe one real execution per ADR-0049 source rule | ADR-0049 undocumented points | harnesses/execution | **P20** | ADR-0021 answered for one harness | no | **V1** | recorded inventory matches the flags; the login survives or the fallback is shown; exit-2 and halt behaviour observed | blocked (ADR-0021) |
-| PV-20 | Archeus-owned OS-level sandbox for executions on Windows *(new 2026-10-03)* | F-22; ADR-0051 §5 | execution, security | V1.x security remediation, built in parts and not admitted to production dispatch (ADR-0051 note 2026-10-07 and amendment 2026-11-01; ADR-0053); **required before V2-A5**; considered for A4 | PV-13 | **yes** | V1.x/V2 | confinement tests: filesystem outside the worktree and network denied for a Claude Code execution | parked |
+| PV-20 | Archeus-owned OS-level sandbox for executions on Windows *(new 2026-10-03)* | F-22; ADR-0051 §5 | execution, security | V1.x security remediation, built in parts and not admitted to production dispatch (ADR-0051 note 2026-10-07 and amendment 2026-11-01; ADR-0053); **required before V2-A5**; considered for A4 | PV-13 | **yes** | V1.x/V2 | confinement tests: filesystem outside the worktree and network denied for a Claude Code execution | decided (ADR-0053): V1.x remediation, parts built and not admitted to production dispatch; no native run authorised (ADR-0051 2026-10-07 and 2026-11-01 amendment) |
 | PV-21 | Wake-word activation *(new 2026-10-03)* | F-38, F-39; XR-10 | voice device component | after V2-A1 | an ADR-0050 §2 amendment; an on-device detector with a licence-clean model (PV-1's candidates); a short rolling buffer discarded unless activated; nothing before activation becomes a `Message` or is stored; a visible always-listening indicator; opt-in only | **yes** (amends ADR-0050 §2) | V2 | false-accept and false-reject rates; a no-retention proof; an indicator check | parked |
 | PV-22 | Claude Code tool removal per ADR-0052: action-class → `--tools` mapping in the adapter, `mcp__*` deny, never `--allowedTools`, unmapped tools excluded *(new 2026-10-03)* | XR-14; brief §3 | harnesses (Claude Code adapter) | **P20**, after P19.5 | ADR-0052 (DECIDED); P19.5 finished; ADR-0021 for the observed run | no (ADR-0052 decides it) | **V1** | argv per class set; mapping completeness against `ACTION_CLASSES` and the canonicaliser; CLI drift test; mutations (drop a row, add `--allowedTools`, drop `mcp__*`, drop `--settings`); observed run; the effect of excluding the subagent and todo tools measured | decided; waiting for P20 |
 
@@ -621,7 +621,7 @@ V1.x
   XR-3 ○ ─► PV-8 ─► V1.x-O5
   Q13 (plan, deferred) ─► PV-17 ─► ADR when scheduled
   P21 data ─► PV-9 ─► XR-5 ○ (only if truncation measured)
-  PV-12 (only if own calls stream) · PV-20 (may be pulled into V1.x by a new decision)
+  PV-12 (only if own calls stream) · PV-20 (V1.x security remediation, ADR-0051 2026-10-07; ADR-0053)
 
 RESEARCH ONLY (any time, no product code)
   PV-1  ─► V2-A0a report ─┐
