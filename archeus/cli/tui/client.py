@@ -202,7 +202,13 @@ class Core:
             opener = _OPENER if deadline is None else _DEADLINE_OPENER
             return opener.open(req, timeout=timeout)
         except urllib.error.HTTPError as e:
-            raise _error(e, deadline, clock) from None
+            try:
+                err = _error(e, deadline, clock)
+            except TimeoutError:
+                # the error body outlived the deadline: Core answered with this status, keep it
+                detail = {'why': 'TimeoutError', **({'answered': True} if method == 'POST' else {})}
+                err = CoreError(e.code, 'network', detail)
+            raise err from None
         except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:
             detail = {'why': type(e).__name__}
             # a refused connection never reached Core; any other failure of a POST may have sent it

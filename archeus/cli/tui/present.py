@@ -96,6 +96,10 @@ def state_sentence(active, needs_you):
     (`state/now.ts`; rulebook §46.4 S-3): two counts in words, no greeting."""
     def count(n, one, many):
         return '%d %s' % (n, one if n == 1 else many)
+    # None: Core's read failed or gave no figure. Unknown is not 0, so no reassurance
+    # (p17 section 0; the same "is unavailable" wording Doc.load uses)
+    if active is None or needs_you is None:
+        return 'Archeus state is unavailable.'
     doing = ('Archeus is working on %s.' % count(active, 'mission', 'missions')
              if active else 'Archeus is idle.')
     return '%s %s' % (doing, '%s you.' % count(needs_you, 'needs', 'need')
