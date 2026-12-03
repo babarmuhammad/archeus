@@ -1844,6 +1844,19 @@
    "fn": "explain",
    "args": [
     {
+     "status": 0,
+     "code": "network",
+     "detail": {
+      "answered": true
+     }
+    }
+   ],
+   "out": "The answer was cut off; Core may have applied the change. Run `archeus status` to check."
+  },
+  {
+   "fn": "explain",
+   "args": [
+    {
      "status": 418,
      "code": "teapot",
      "detail": {}
