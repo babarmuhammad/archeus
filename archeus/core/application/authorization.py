@@ -683,9 +683,11 @@ def _refuse_hash(a, given, trigger):
 def ineligible(conn, a, *, now, approve=True):
     """Why approval *a* may not be decided now, as (why, detail), or None
     (§8.5 checks 3 and 6-8; the principal, the state and the hash are the
-    deciding command's). Read-only: the approval views compute it too."""
+    deciding command's). Expiry, the digest and currentness gate approve only:
+    refusing (reject, request_changes) needs the waiting check alone (§29.3).
+    Read-only: the approval views compute it too."""
     from .commands import active_plan
-    if a.expires_at <= now:
+    if approve and a.expires_at <= now:
         return 'expired', 'expired at %s' % a.expires_at
     got = rows.get(conn, entities.Mission, a.mission_id)
     if got is None:
@@ -698,7 +700,7 @@ def ineligible(conn, a, *, now, approve=True):
     plan = None if prow is None else prow.entity
     if plan is None or plan.id != a.plan_id or plan.state not in ('PROPOSED', 'APPROVED'):
         return 'superseded', 'plan %s is not in force' % a.plan_id
-    if not intact(conn, plan) or plan.digest != a.plan_digest:
+    if approve and (not intact(conn, plan) or plan.digest != a.plan_digest):
         return 'digest_mismatch', 'plan %s does not match its recorded digest' % plan.id
     if a.task_id is not None:
         t = rows.get(conn, entities.Task, a.task_id)
