@@ -1,10 +1,10 @@
 # V2 owner decisions index
 
-Status: research index, docs only. Dated 2026-12-03. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering.
+Status: research index, docs only. Dated 2026-12-03. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. Section 2.21 added in pv20-fyq643 (base c8e0847b) for the PV-28 code evidence addendum questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering.
 
 Scope: every open owner question about V2, and the V1 seams V2 depends on, found in the sources listed in section 3. Each question has exactly one recommendation. A recommendation is not a decision. Where a question is already answered by an existing ADR or ruling, the row says so and does not ask again. The Note column links the design note for the question, where one exists. Where the note's recommendation differs from the index text, both are kept and the row says why.
 
-Rows in section 2.4 (PV23-N1 to N6) and sections 2.16 to 2.20 are drawn from the PV-23 ADR draft, the PV-24, PV-25 and PV-26 design notes, the PV-7 ADR draft and the PV-24 to PV-26 placement note. They were added on 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3).
+Rows in section 2.4 (PV23-N1 to N6) and sections 2.16 to 2.20 are drawn from the PV-23 ADR draft, the PV-24, PV-25 and PV-26 design notes, the PV-7 ADR draft and the PV-24 to PV-26 placement note. They were added on 2026-12-03 from the r63 audit (`docs/research/2026-12-v2-notes-consistency-r63.md`, section 3). The PV28-Q9 to PV28-Q12 rows in section 2.21 come from the PV-28 code evidence addendum (`docs/research/2026-12-pv28-code-evidence-addendum.md`, section 9), added on 2026-12-03.
 
 All paths are relative to the repository root. The file `.collab/runs/owner-answers-r52.md` is cited by one source; it is not tracked in this worktree.
 
@@ -314,6 +314,17 @@ One row for the three placement options in section 3. Option 2 is the note's rec
 | ID | Question | Recommendation | Blocks | Source | Note |
 |---|---|---|---|---|---|
 | PLACE-1 | Do PV-24 to PV-26 stay in the V2 plan (Option 1), move to the coordinator backlog (Option 2), or do PV-24 to PV-28 move (Option 3)? | Option 2: PV-24, PV-25 and PV-26 move to the coordinator backlog, and PV-27 and PV-28 stay in V2. Option 3 is not recommended. | V2 rows 503 to 505 (one pointer line); V2 backlog count 28 to 25; PV24-Q7; PV25-Q1 | `docs/research/2026-12-pv24-pv26-placement-note.md:6`, `:78-86` | Status: open. The note's owner question names PV-24 to PV-27, while its options keep PV-27 in V2. |
+
+### 2.21 PV-28 code evidence addendum (`docs/research/2026-12-pv28-code-evidence-addendum.md`, section 9): 4 questions
+
+Four rows, PV28-Q9 to PV28-Q12, from section 9 of the addendum. Each keeps the addendum's one recommendation. Nothing here is accepted. The existing PV28-Q1 to PV28-Q8 stay in section 2.3.
+
+| ID | Question | Recommendation | Blocks | Source | Note |
+|---|---|---|---|---|---|
+| PV28-Q9 | Refuse a plan that names one of the three new fields before they exist? | Yes, refuse the spec with a clear error while the names are not in `_TASK_CONTRACT`. Keep the silent drop for every other key (addendum option B, section 6). | PV-28 field work (V1.x): plan validation | `docs/research/2026-12-pv28-code-evidence-addendum.md:231` | Status: open. Addendum section 9, item 1. Basis: `work.py:176-178`; `validate.py:178-252` has no unknown-key rule. Addendum C3 corrects the PV-28 note. |
+| PV28-Q10 | Where does the stale-base check run, and is there a spawn-side check? | A dispatch-time ancestry check placed before `check_dispatch` (`work.py:341-342`), and no spawn check, unless the owner says the mission branch can be reset. A spawn check is needed only in that case. | PV-28 dispatch and spawn check (V1.x); PV28-Q5 | `docs/research/2026-12-pv28-code-evidence-addendum.md:234` | Status: open. Addendum section 9, item 2. Basis: `manager.py:566-584` and `:554-563` (no read of `base_revision`); `authorization.py:596-600` (the approval write). Addendum C1 and C4 correct the PV-28 note. |
+| PV28-Q11 | Which inspection does the pin compare with? | Call the same `evidence.commands(conn, project_id, root)` at the pin check that the run already uses (`worker.py:225`), so the pin and the run share one lookup, including the single-repository fallback. | PV-28 `verify_commands` pin check (V1.x); PV28-Q2 | `docs/research/2026-12-pv28-code-evidence-addendum.md:238` | Status: open. Addendum section 9, item 3. Basis: `evidence.py:29-50`. Addendum C2 adds the single-repository fallback (`evidence.py:36-39`) to the PV-28 note. |
+| PV28-Q12 | How does the tolerant reader drop the new names? | An explicit mapping in `Task.from_dict` for the three names in the release before plans write them, in the style of the `failure_class` mapping, and not a generic unknown-key filter. | PV-28 tolerant-reader rollout; PV28-Q6 | `docs/research/2026-12-pv28-code-evidence-addendum.md:241` | Status: open. Addendum section 9, item 4. Basis: `entities.py:1110-1117` and `:218-221`. |
 
 ## 3. Sources read
 
