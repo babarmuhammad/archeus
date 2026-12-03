@@ -136,7 +136,7 @@ def run(project_path, proj_folder, project_name):
     transcript. Returns True if a session was launched, False if cancelled."""
     from .ui import menu, flash, _cls
     from .config import get_claude_exe, launch_defaults, account_env
-    from .sessions import load_add_dirs, prepend_path, read_extra_paths
+    from .sessions import prepend_path, read_extra_paths
 
     candidates = find_sessions_across_accounts(project_path)
     if not candidates:
@@ -216,7 +216,7 @@ def run(project_path, proj_folder, project_name):
     except OSError as e:
         flash(f"Cannot read the base system prompt: {e}", ok=False, secs=3)
         return False
-    from .launch import _value
+    from .launch import _value, project_add_dirs
     args = [exe, '--system-prompt-file', merged_path]
     try:
         if model:
@@ -226,7 +226,7 @@ def run(project_path, proj_folder, project_name):
     except RuntimeError as e:
         flash(str(e), ok=False, secs=3)
         return False
-    add_dirs = [os.path.abspath(d) for d in load_add_dirs(target_folder) if os.path.isdir(d)]
+    add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
 

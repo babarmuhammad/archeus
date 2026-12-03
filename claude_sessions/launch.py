@@ -23,13 +23,23 @@ def _value(what, v):
     return v
 
 
+def project_add_dirs(proj_folder):
+    """The project's add-dirs.txt entries as argv-safe absolute paths. A relative
+    '-x' line reads as an option to Claude Code, and a relative path means
+    whatever the cwd is. Every caller that appends --add-dir (launch, plan
+    execute, GUI inject, context inject) goes through here."""
+    from .sessions import load_add_dirs
+    return [_value('add dir', os.path.abspath(d))
+            for d in load_add_dirs(proj_folder) if os.path.isdir(d)]
+
+
 def build_launch_command(path, encoded_name, choice, opts):
     """Pure launch assembly shared by the TUI and GUI paths. Returns
     (args, env, proj_folder): the claude.exe argv, the child environment,
     and the account project folder. args is None when choice == 'terminal'
     (caller opens a plain shell) — and raises RuntimeError if claude.exe
     can't be found."""
-    from .sessions import read_extra_paths, load_add_dirs
+    from .sessions import read_extra_paths
 
     # config dir: from the choice line (bat path) else whichever account the
     # rotation policy elects — which is the active one unless it has run out, so
@@ -75,11 +85,13 @@ def build_launch_command(path, encoded_name, choice, opts):
     # The same argument covers the per-project system prompt, which pi takes as
     # `--append-system-prompt`.
     opts = dict(opts)
-    opts.setdefault('add_dirs',
-                    [x for x in load_add_dirs(proj_folder) if os.path.isdir(x)])
+    opts['add_dirs'] = ([_value('add dir', d) for d in opts['add_dirs'] or []] if 'add_dirs' in opts
+                        else project_add_dirs(proj_folder))
     _sp = os.path.join(proj_folder, 'system-prompt.txt') if proj_folder else ''
     if _sp and os.path.isfile(_sp):
         opts.setdefault('system_prompt_file', _sp)
+    if opts.get('system_prompt_file'):
+        opts['system_prompt_file'] = _value('system prompt file', opts['system_prompt_file'])
     from .checkpoints import _PLAIN_SID
     rid = None
     if choice.startswith('resume:'):
@@ -110,6 +122,11 @@ def build_launch_command(path, encoded_name, choice, opts):
         argv = _harnesses.impl('launch_argv', d['id'])(exe, choice, opts, path)
         return argv, env, proj_folder
 
+    # Before anything is recorded or spawned: Claude Code rejects an unknown value
+    # only after the window opened, so a bogus effort or mode would report a launch.
+    if opts['effort'] not in _c.EFFORTS or opts['perm'] not in _c.PERMS:
+        raise RuntimeError('effort %r or permission mode %r is not a Claude Code value; session not started'
+                           % (opts['effort'], opts['perm']))
     # No CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC here: it also stops feature-flag
     # fetching, which makes Remote Control unavailable in the session.
     # launch-economy env: cap thinking tokens / route subagents to a cheap model
@@ -209,11 +226,11 @@ def build_launch_command(path, encoded_name, choice, opts):
             args += ['-w']
         elif opts['worktree']:
             args += ['-w', _value('worktree name', opts['worktree'])]
-    # both resolved above the harness dispatch, so every CLI gets them
+    # both resolved and guarded above the harness dispatch, so every CLI gets them
     if opts.get('system_prompt_file'):
-        args += ['--system-prompt-file', _value('system prompt file', opts['system_prompt_file'])]
+        args += ['--system-prompt-file', opts['system_prompt_file']]
     if opts.get('add_dirs'):
-        args += ['--add-dir', *(_value('add dir', d) for d in opts['add_dirs'])]
+        args += ['--add-dir', *opts['add_dirs']]
     # An opening message for an INTERACTIVE session — `claude "<text>"` submits
     # it as the first turn and leaves you in the session. It is last because it
     # is the CLI's positional argument, and it is the whole mechanism behind

@@ -453,7 +453,8 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     # waiver: config_dir is the baseline the chosen account is compared against —
     # 'is this the active one?' is exactly what it should answer.
     from .config import get_claude_exe, config_dir
-    from .sessions import load_add_dirs, prepend_path, read_extra_paths
+    from .sessions import prepend_path, read_extra_paths
+    from .launch import project_add_dirs
     from .system_prompt import merged_system_prompt
 
     exe = get_claude_exe()
@@ -479,7 +480,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     args = [exe, '--system-prompt-file', merged_path]
     if exec_model:
         args += ['--model', exec_model]
-    add_dirs = [d for d in load_add_dirs(proj_folder) if os.path.isdir(d)]
+    add_dirs = project_add_dirs(proj_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     return args, env
