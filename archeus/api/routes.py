@@ -57,6 +57,7 @@ import logging
 import re
 import time
 from collections import namedtuple
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import datetime, timedelta, timezone
 
 from ..core.application import commands, errors, graph, queries, world
@@ -249,6 +250,8 @@ def launch_redeem(req):
             'supersede': minter[3], 'minted_by_device': minter[1]}, actor_id=minter[0], keyed=False)
     except errors.NotFound:
         raise Refused(401, 'invalid_launch_code') from None
+    except FutureTimeout:               # the writer may still commit after the wait: the code stays spent
+        raise
     except BaseException:               # a write that failed before its commit leaves the code usable
         req.api.launch.put_back(req.body['code'], taken)
         raise

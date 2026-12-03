@@ -75,7 +75,7 @@ class Channel:
             for line in data.splitlines():
                 try:
                     message = json.loads(line, parse_constant=_no_constant)   # what append refuses, read refuses
-                except ValueError:
+                except (ValueError, RecursionError):      # a too-deep line is damage, not a stall
                     message = None
                 if not isinstance(message, dict) or not _well_formed(message):
                     self.damaged += 1

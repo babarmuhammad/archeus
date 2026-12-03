@@ -26,6 +26,8 @@ def _masked(value):
         return redact(value)
     if isinstance(value, (list, tuple)):
         return [_masked(x) for x in value]
+    if isinstance(value, dict):
+        return {k: _masked(v) for k, v in value.items()}
     return value
 
 
@@ -37,8 +39,7 @@ def _public_verification(body, homes):
     # a check's command, name and files are derived from the repo's commands: secrets
     # masked here, home paths scrubbed below (only the author's own text stays raw)
     if 'checks' in out:
-        out['checks'] = [{k: _masked(v) if k in ('name', 'argv', 'files') else v
-                          for k, v in c.items()} for c in out['checks']]
+        out['checks'] = [{k: _masked(v) for k, v in c.items()} for c in out['checks']]
     if 'evidence' in out:
         out['evidence'] = [dict(e, check=_masked(e.get('check'))) for e in out['evidence']]
     return system_value(out, homes, authored=(('criteria', 'text'), ('note',)))
