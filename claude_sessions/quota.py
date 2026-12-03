@@ -158,21 +158,12 @@ def _take_stale_latch_lock(lock):
     except OSError:
         return
     try:
-        try:
-            fresh = time.time() - os.path.getmtime(claim) <= _LATCH_LOCK_WAIT
-        except OSError:
-            fresh = True            # age unknown: the lock may be live, so it goes back
-        if fresh:
-            try:
-                os.link(claim, lock)    # fails if another holder took the lock meanwhile
-            except FileExistsError:
-                pass
-            except OSError:
-                if not os.path.lexists(lock):
-                    os.replace(claim, lock)     # the live holder's lock is put back
+        fresh = time.time() - os.path.getmtime(claim) <= _LATCH_LOCK_WAIT
     except OSError:
-        pass
-    finally:
+        fresh = True                # age unknown: the lock may be live, so it goes back
+    if fresh:
+        _put_back_lock(claim, lock)     # fails if another holder took the lock meanwhile
+    else:
         with contextlib.suppress(OSError):
             os.remove(claim)
 
@@ -184,6 +175,35 @@ def _holds(path, token):
             return f.read(len(token)) == token.encode()
     except OSError:
         return False
+
+
+def _put_back_lock(claim, lock):
+    """Move a displaced lock back under its name without overwriting whatever holds the
+    name now. os.link fails if the name exists; where hard links are refused, O_EXCL
+    creates it. The claim is removed only once it is restored or superseded: a failed
+    restore keeps it, since deleting or replacing it could drop a live lock."""
+    try:
+        os.link(claim, lock)
+    except FileExistsError:
+        pass                    # a third holder has the name: its lock stays as it is
+    except OSError:
+        try:
+            with open(claim, 'rb') as f:
+                data = f.read()
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except OSError:
+            return
+        try:
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+        except OSError:
+            with contextlib.suppress(OSError):
+                os.remove(lock)
+            return
+    with contextlib.suppress(OSError):
+        os.remove(claim)
 
 
 @contextlib.contextmanager
@@ -236,19 +256,12 @@ def _latch_lock():
             except OSError:
                 claim = None
             if claim:
-                if not _holds(claim, token):
-                    # A newer holder's lock, moved aside by a stale takeover: put it back under
-                    # the name. A third holder already has the name: its lock stays as it is.
-                    try:
-                        os.link(claim, lock)
-                    except FileExistsError:
-                        pass
-                    except OSError:
-                        with contextlib.suppress(OSError):
-                            if not os.path.lexists(lock):
-                                os.replace(claim, lock)
-                with contextlib.suppress(OSError):
-                    os.remove(claim)
+                if _holds(claim, token):
+                    with contextlib.suppress(OSError):
+                        os.remove(claim)
+                else:
+                    # A newer holder's lock, moved aside by a stale takeover: put it back under the name
+                    _put_back_lock(claim, lock)
 
 
 def _latch_get(key):
