@@ -131,10 +131,12 @@ def _rel(path, root):
         # normcase BEFORE splitting, never after: on Windows it rewrites '/' to
         # '\', so a prefix test against a slash-joined root compares two
         # different separators and never matches.
-        r = os.path.normcase(os.path.abspath(root))
-        ap = os.path.abspath(path)
-        if os.path.normcase(ap).startswith(r.rstrip(os.sep) + os.sep):
-            return ap[len(r.rstrip(os.sep)) + 1:].replace('\\', '/')
+        # realpath, not abspath: a symlink inside the project must be judged by
+        # the file it points at, else an outside file is named as a project file
+        r = os.path.normcase(os.path.realpath(root))
+        path = os.path.realpath(path)
+        if os.path.normcase(path).startswith(r.rstrip(os.sep) + os.sep):
+            return path[len(r.rstrip(os.sep)) + 1:].replace('\\', '/')
     return path.replace('\\', '/').rsplit('/', 1)[-1]
 
 
@@ -302,9 +304,11 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
         raw = e.get('files')
-        files = [f for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
+        # stored text is read back from disk and goes into the next session's
+        # context: clean() makes it one inert line (no break, no escape code)
+        files = [clean(f) for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
-        summ = e.get('summary') or '(no summary)'
+        summ = clean(e.get('summary') or '(no summary)')
         # what FAILED is the half worth the characters: a list of what was done
         # cannot stop the next session walking into the same wall.
         mark = ''
