@@ -326,20 +326,22 @@ class scan_guard:
     """
 
     def __init__(self, project_path):
+        self.path = project_path
         self.root = _lock_root(project_path) if project_path else ''
         self.mine = False
 
     def __enter__(self):
         if not self.root or _scan_lock_owner.get(self.root) == threading.get_ident():
             return self
-        if not acquire_scan_lock(self.root):
+        # the lock file goes under the path as given; the normcased root is only the owner key
+        if not acquire_scan_lock(self.path):
             raise MemoryBusy('a memory scan is already running for this project')
         self.mine = True
         return self
 
     def __exit__(self, *exc):
         if self.mine:
-            clear_scan_lock(self.root)
+            clear_scan_lock(self.path)
         return False
 
 
@@ -394,7 +396,11 @@ def _write_lock_file(p, data, exclusive=False):
 def _report_progress(text, project_path=None):
     """Update the scan-lock progress line — no-op unless this process holds a
     lock (foreground refresh/scan calls this too; it must stay silent there)."""
-    root = _lock_root(project_path) if project_path else _scan_lock_root
+    if project_path:
+        root = _lock_root(project_path)
+    else:
+        # no path: only unambiguous while this process holds exactly one scan
+        root = next(iter(_scan_lock_roots)) if len(_scan_lock_roots) == 1 else None
     if not root or root not in _scan_lock_roots:
         return
     p = _scan_lock_path(root)
@@ -423,6 +429,7 @@ def spawn_background_worker(project_path, proj_folder):
     # both passed it and both spawned a detached worker — and the child only
     # takes scan.lock some milliseconds later. The claim is time-boxed because
     # the child, not this process, decides when the work is done.
+    key = _lock_root(root)              # one folder, one cooldown, whatever the spelling
     with _bg_lock:
         # -inf, not 0: time.monotonic() is seconds since BOOT on every platform,
         # so 0 as the "never spawned" sentinel put the whole first minute of
@@ -430,9 +437,9 @@ def spawn_background_worker(project_path, proj_folder):
         # development (uptime is hours) and on the Windows CI runners (minutes
         # to reach the job); deterministic on a Linux runner, which starts the
         # job ~30s after boot, and on archeus launched from a login shortcut.
-        if time.monotonic() - _bg_spawned.get(root, float('-inf')) < _BG_SPAWN_COOLDOWN:
+        if time.monotonic() - _bg_spawned.get(key, float('-inf')) < _BG_SPAWN_COOLDOWN:
             return None
-        _bg_spawned[root] = time.monotonic()
+        _bg_spawned[key] = time.monotonic()
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = os.environ.copy()
     env['PYTHONPATH'] = pkg_parent + (
@@ -450,7 +457,7 @@ def spawn_background_worker(project_path, proj_folder):
     except Exception:
         _c.log.exception('memory: bg worker spawn failed')
         with _bg_lock:
-            _bg_spawned.pop(root, None)
+            _bg_spawned.pop(key, None)
         return None
 
 
