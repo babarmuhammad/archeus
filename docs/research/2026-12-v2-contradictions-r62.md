@@ -44,10 +44,10 @@ Every quote below was opened on this base. Quotes are exact; `file:line` is give
 |---|---|---|---|
 | C-01 | blocks work | yes | Owner says whether ADR-0053 H-1 (every production execution under PV-20 identity) applies to V1 production dispatch; then align V2 section 0, section 2 and section 5 and ADR-0051 |
 | C-02 | blocks work | yes | Owner says whether the MCP opt-in exists for isolated executions; then fix the PV-22 acceptance text (V2 row PV-22) and XR-14 |
-| C-03 | misleads | yes | Name the owner question in the PV-23 row (display or stored state, PV23-Q1; BLOCKED mapping, PV23-Q3), not only input-required |
+| C-03 | misleads | yes | Name the owner question in the PV-23 row (display or stored state, PV23-Q1; BLOCKED mapping, PV23-Q3), not only input-required. FIXED by pv20-fyq619 (PV-23 row cites PV23-Q1 and PV23-Q3). |
 | C-04 | misleads | no | Change the PV-23 row: terminal transitions pinned, writer refusal in `update()` is a separate card (PV23-Q8) |
 | C-05 | misleads | yes | Replace "Silero VAD v6 (MIT) natively" in V2 section 3.1 with the register status (CONFLICT, row 13); owner names the licence authority (digest row 7) |
-| C-06 | misleads | no | Rename ADR-0053 blocker "A4" (harness identity) so it cannot be read as V2-A4; correct the digest XR-2 premise |
+| C-06 | misleads | no | Rename ADR-0053 blocker "A4" (harness identity) so it cannot be read as V2-A4; correct the digest XR-2 premise. FIXED by pv20-fyq619 (V2 PV-20 row adds the "blocker A4 (harness identity), not V2-A4" clause; ADR-0053 and digest untouched). |
 | C-07 | misleads | no | Update V2 section 1 item 4 boundary cell to match the 2026-11-01 PV-20 amendment (parts built, not admitted) |
 
 ### C-01 (blocks work, owner question)
