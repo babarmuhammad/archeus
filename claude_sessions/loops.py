@@ -444,7 +444,8 @@ def _no_crontab(r):
 
 
 # ponytail: one lock per process; two archeus processes can still interleave, the re-read catches a lost line
-_CRON_LOCK = threading.Lock()
+# re-entrant: migrate holds it around a read-modify-write that calls schedule, which takes it too
+_CRON_LOCK = threading.RLock()
 
 
 def _cron_tag(loop_id):

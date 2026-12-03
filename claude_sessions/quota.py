@@ -158,7 +158,11 @@ def _take_stale_latch_lock(lock):
     except OSError:
         return
     try:
-        if time.time() - os.path.getmtime(claim) <= _LATCH_LOCK_WAIT:
+        try:
+            fresh = time.time() - os.path.getmtime(claim) <= _LATCH_LOCK_WAIT
+        except OSError:
+            fresh = True            # age unknown: the lock may be live, so it goes back
+        if fresh:
             try:
                 os.link(claim, lock)    # fails if another holder took the lock meanwhile
             except FileExistsError:

@@ -70,7 +70,7 @@ from ..core.knowledge import ingest
 from ..harnesses.calls import real_callers
 from ..core.world import digest as world_digest
 from ..core.world import status as world_status
-from ..core.domain import ids
+from ..core.domain import entities, ids
 from ..infra.artifacts import store as artifacts
 from ..infra.eventlog import outbox
 from . import auth, presence, schemas
@@ -258,6 +258,14 @@ def launch_redeem(req):
 
 # ── clients: pairing, listing, resync (P15, p15-design-gate §6, §13, §18) ──
 
+def _fits(field, value):
+    # the Device row's cap, checked before a pairing code is spent: the register that
+    # would refuse it runs only after the code is gone
+    most = entities.Device._MAX_LEN[field]
+    if value is not None and len(value) > most:
+        raise Invalid(field, 'is longer than %d characters' % most)
+
+
 def pair_start(req):
     """Local admin only — the user's confirmation (§6.1). The grant (scopes,
     name, host label) is fixed here and a redeemer cannot widen it (D9). The
@@ -276,6 +284,7 @@ def pair_start(req):
     for f in ('name', 'host_label'):
         if b.get(f) is not None and not b[f].strip():
             raise Invalid(f, 'is a non-empty string')
+        _fits(f, b.get(f))
     code = req.api.pairing.mint({'starter': req.principal['principal_id'],
                                  'device_id': req.principal['device_id'], 'scopes': scopes,
                                  'name': b.get('name'), 'host_label': b.get('host_label')})
@@ -294,6 +303,7 @@ def pair_redeem(req):
         raise Invalid('pin', 'is 6 to 12 digits')
     if b.get('name') is not None and not b['name'].strip():
         raise Invalid('name', 'is a non-empty string')
+    _fits('name', b.get('name'))
     try:
         grant = req.api.pairing.redeem(b['code'])
     except auth.PairingLocked:
