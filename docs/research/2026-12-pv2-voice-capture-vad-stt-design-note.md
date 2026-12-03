@@ -1,0 +1,113 @@
+# PV-2 design note: voice capture, VAD and the STT path
+
+Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, a push, or a change to the backlog row. Owner questions PV2R-Q1 to PV2R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
+
+This note covers PV-2 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line 481), the one row picked for card pv20-fyq664. The card named PV-2 and PV-21 as candidates, and neither had a note in `docs/research/`. PV-2 has the fewer unmet prerequisites. Its row lists PV-1 (no report written, survey in progress at V2:480), XR-4 (open, V2:369), XR-9 (open, V2:414) and A0c if XR-4 = B. PV-21 (V2:500) needs all of the same work, because its row requires V2-A1, which itself requires PV-2's inputs and P26 (V2:134). PV-21 also needs an ADR-0050 section 2 amendment that has no index row (`docs/research/2026-12-v2-row-status-audit-r64.md` line 44). So this note starts from the prerequisites, not from the status cell "blocked-decision".
+
+Base: branch `pv20-int36` at `f2c0ab08` (read only; integration worktree not edited). Card branch `pv20-fyq664`. Every file:line below was opened on that SHA. Repo-relative paths only.
+
+Abbreviations: `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md` line n. `r64:n` = `docs/research/2026-12-v2-row-status-audit-r64.md` line n. `ext:n` = `docs/research/2026-10-external-research.md` line n.
+
+Isolation note: capture and STT do not run inside the execution sandbox, so this note does not depend on the PV-20 backend. The 2026-12-02 owner ruling is native AppContainer with a named-pipe broker, quoted in the tracked file `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md` line 11. ADR-0053 still names Microsoft MXC (`docs/architecture/decisions/ADR-0053.md` line 3), an open owner item. This note does not assume MXC as the working backend.
+
+## 1. What PV-2 asks
+
+**Row text (V2:481):** "Voice capture + VAD + STT path". Sources F-25, F-31, F-35. Owner: clients plus a voice device component. Phase: V2-A1. Prerequisites: PV-1, XR-4, XR-9, A0c if XR-4 = B. ADR first: no (ADR-0050 governs). Class: V2. Acceptance: "section 2 A1 acceptance" (the V2 document's section 2). Status: "blocked-decision".
+
+The row is a set of decisions followed by one build. The five parts are:
+
+1. **Activation (settled).** XR-10 is decided: push-to-talk only (V2:426). ADR-0050 section 2 says the microphone opens only on an explicit user act (`docs/architecture/decisions/ADR-0050.md` lines 33-37). Speech in is a user `Message` with its input modality recorded (ADR-0050.md line 30).
+2. **Where capture and speech-to-text run (XR-4, OPEN).** Options A, B and C are listed at V2:369 onward. The owner index says "Leave open. Decide after the A0a and A0c reports. No CSP change before then." (index:37).
+3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 43-46). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).
+4. **Telemetry gate (XR-9, OPEN).** Every component must be telemetry-off and verified before adoption (V2:414). The index records the recommendation "option (a), a uniform gate" (index:42), which the owner has not yet taken.
+5. **The build itself (V2-A1).** Acceptance is "section 2 A1 acceptance" (V2:481). V2-A1 also needs P26 (V2:134).
+
+## 2. What the repo already has (base f2c0ab08)
+
+### 2a. Not found: voice capture, VAD, STT or audio code
+
+- A search of `*.py`, `*.ts`, `*.tsx`, `*.js`, `*.html` and `*.json` for `whisper`, `getUserMedia`, `silero`, `vad`, `stt`, `microphone` and `speech` returns no voice code. The only hits are the word "whisper" in prose in `claude_sessions/web/stage.js:1756` and `:2636`, and in `tests/test_stage.py:1188`. None is a speech path.
+- No file under `archeus/` or `claude_sessions/` mentions audio or voice.
+- No `modality` field exists in `archeus/` or `claude_sessions/` (grep returned nothing). `Message` is at `archeus/core/domain/entities.py:698`, and its docstring names no modality. V2:77 says the same; the grep is the re-check on base.
+
+### 2b. The CSP that a browser VAD would need to change
+
+- `archeus/api/auth.py:41-42` sets `script-src 'self'` with no `'wasm-unsafe-eval'`, plus `default-src`, `connect-src`, `img-src` and `frame-ancestors`. Option B (SPA VAD in WASM) would need a CSP change, as V2:369 and ext:332 note.
+
+### 2c. Evidence that exists as documents, not code
+
+- `docs/research/2026-12-v2-a0a-survey.md` (the PV-1 survey, in progress) and `docs/research/2026-12-v2-a0c-survey.md` (the shell probe that covers option B's QtWebEngine question) are tracked.
+- `docs/research/2026-12-xr9-telemetry-gate-design-note.md` is tracked and is the XR-9 note the index cites (index:42).
+- `docs/research/2026-12-pv1-benchmark-gate-plan.md` is tracked. Its report is not written (r64:25).
+
+### 2d. Not found
+
+- No PV-2 note, test, fixture or ADR draft by any name. No `PV2R` or `PV-2` owner id exists in `docs/` before this note.
+- No record of a microphone permission path in QtWebEngine: the audit and V2:369 both list it as unverified.
+
+## 3. Design options
+
+These options are the three XR-4 options from V2:369 onward, plus the defer option.
+
+**A. Native sidecar capture, VAD and STT.** Capture, VAD and STT run in a native process. Text crosses to Core through the existing client path. Pro: no CSP change; audio never enters the page; matches "shell and tray friendly" (V2:372). Con: packaging gaps are named in V2:372, and no PWA. The native process must be checked against the Windows wheel gap for Python 3.10 (ext:334, NV).
+
+**B. SPA capture and VAD, local STT.** One capture path in the page; VAD in WASM; STT local. Pro: one code path for all clients. Con: CSP change (`'wasm-unsafe-eval'`, `archeus/api/auth.py:41-42`); QtWebEngine permission unverified (V2:374); needs A0c before the decision (V2:481).
+
+**C. External provider.** Audio leaves the device. Pro: simplest engine setup. Con: needs an ADR-0035 provider rule and a terms check (V2:376), and raises the privacy sub-choices that XR-4 leaves open (V2:377).
+
+**D. Defer PV-2.** Keep the row blocked and build nothing until PV-1 reports and XR-4 is decided. Pro: no decision taken early. Con: no path for V2-A1 to start; the PV-1 survey stays open with no build target.
+
+## 4. Recommendation: option A, pending the A0a report
+
+Take option A as the working option, and confirm it or drop it when the A0a report is in. Reasons: it keeps the CSP unchanged (`archeus/api/auth.py:41-42`), keeps audio out of the page, and does not need the QtWebEngine permission answer that option B depends on. Its main risk, packaging, is checked in the A0a report and not assumed here. No CSP change is made before XR-4 is decided (index:37). Parakeet stays out of any shipping path until PAR-1 is settled (PV2R-Q3).
+
+## 5. First tests (names and what each asserts; no code)
+
+Proposed location: new test modules beside the existing voice-free tests. Names only; none is written here. These are for V2-A1, not for this note.
+
+1. `test_capture_opens_only_on_push_to_talk`: the capture start is reachable only from an explicit user activation event; no start on launch, timer or incoming message (ADR-0050.md lines 33-37).
+2. `test_csp_unchanged_under_option_a`: the CSP string at `archeus/api/auth.py:41-42` equals its current value, with no `'wasm-unsafe-eval'`.
+3. `test_audio_not_retained_after_transcription`: after one utterance is transcribed, no audio buffer or file remains in the store or on disk (the default for PV2R-Q4).
+4. `test_transcript_persisted_only_as_user_message`: the transcript becomes one user `Message` carrying the activation id, and nothing is written before activation.
+5. `test_engine_provenance_recorded_on_message`: each voice message records the engine name and version, so a later engine change is visible (ADR-0050 section 9 per V2:77).
+6. `test_parakeet_refused_without_par1`: the engine registry refuses Parakeet TDT v3 on any shipping path while PAR-1 is open.
+7. `test_engine_with_telemetry_on_refused`: an engine whose manifest does not record telemetry off is not adopted (XR-9, option a).
+8. `test_local_path_makes_no_outbound_connection`: with option A, capture and STT make no network call (a socket guard in the test).
+
+## 6. Owner questions
+
+Each has one recommendation. The owner decides. The new ids are not yet in `index:`; add them there if the owner takes the question.
+
+- **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** This follows the index entry at index:37.
+- **PV2R-Q2:** Does the XR-9 uniform gate (index:42, option a) apply to every voice engine, including Silero, whisper.cpp and sherpa-onnx? **Recommendation: yes, every voice engine passes the same telemetry-off check before adoption.**
+- **PV2R-Q3:** Is Parakeet TDT v3 excluded from any PV-2 engine candidate on a shipping path until PAR-1 is settled? **Recommendation: yes; a local benchmark that ships nothing may still run, as V2:78 allows.**
+- **PV2R-Q4:** Is raw audio kept after transcription? **Recommendation: no; the audio stays in memory for the one utterance and is discarded after transcription.** The V2 row leaves this as a sub-choice (V2:377).
+- **PV2R-Q5:** Must the Silero licence question be settled before any VAD engine is chosen? **Recommendation: yes; Silero is the VAD candidate in the row (ext:323), and its licence is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).**
+
+## 7. Risks and failure modes
+
+- **Packaging.** Option A's main named risk (V2:372) is unverified. The A0a report must test it on the Python 3.10 wheel gap (ext:334).
+- **Engine licences.** Parakeet is blocked for shipping (PAR-1). Silero's licence is open. Until both are settled, only whisper.cpp or sherpa-onnx with non-Parakeet models are clean on the licence side, and that also needs its own check.
+- **Permission path.** Option B depends on a QtWebEngine microphone permission that has not been verified (V2:374). Option A avoids it, but the choice is still open.
+- **Privacy.** The row's privacy rule (XR-4) is not decided. Raw-audio retention is a sub-choice (PV2R-Q4). No privacy claim is made here beyond the default in PV2R-Q4.
+
+## 8. Limits of this note
+
+- Docs only. Nothing was run: no audio capture, no model load, no test, no build, no network call.
+- No latency, accuracy, size or CPU number is given; none was measured. The A0a survey holds the measurements when it reports.
+- The repo search in 2a covers the file types named there; a missed file type would not be seen.
+- Owner ruling text is taken from the tracked proposal file, not from any untracked owner-answers file.
+
+## 9. Sources
+
+- `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`: lines 75, 77, 78, 134, 369-377, 414, 426, 480, 481, 500.
+- `docs/architecture/decisions/ADR-0050.md`: lines 30, 33-37.
+- `docs/research/2026-12-v2-owner-decisions-index.md`: lines 37 (V2-XR4), 42 (V2-XR9), 129 (PAR-1).
+- `docs/research/2026-12-v2-row-status-audit-r64.md`: lines 25 (PV-2), 44 (PV-21), 24 (PV-1).
+- `docs/research/2026-10-external-research.md`: lines 323, 331-335.
+- `docs/research/2026-12-parakeet-licence-check.md`: lines 43-46.
+- `docs/research/2026-12-v2-a0a-survey.md`, `docs/research/2026-12-v2-a0c-survey.md`, `docs/research/2026-12-xr9-telemetry-gate-design-note.md`.
+- `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`: line 11.
+- `docs/architecture/decisions/ADR-0053.md`: line 3.
+- `archeus/api/auth.py`: lines 41-42. `archeus/core/domain/entities.py`: line 698.
+- `claude_sessions/web/stage.js`: lines 1756, 2636. `tests/test_stage.py`: line 1188.
