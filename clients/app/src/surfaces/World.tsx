@@ -101,6 +101,7 @@ function NewProject() {
         scope="admin"
         disabled={name.trim() && path.trim() ? null : 'Give a name and a root path.'}
         run={(key) => api.createProject(send(), { name, root_paths: [path], idempotency_key: key })}
+        sig={JSON.stringify([name, path])}
         reread={[paths.listProjects()]}
       />
     </details>
@@ -207,6 +208,7 @@ function DeclareConstraint({ project }: { project: string }) {
         scope="control"
         disabled={text.trim() ? null : 'Write the rule first.'}
         run={(key) => api.declareConstraint(send(), project, { statement: text, idempotency_key: key })}
+        sig={text}
         reread={[paths.getProject(project)]}
       />
     </details>

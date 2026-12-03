@@ -225,8 +225,8 @@ export function ActionButton({
   const { can } = useMe();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const key = useRef<string>(action(run).key);
-  const keySig = useRef(sig);
+  // one key per payload: a retry of an earlier payload reuses its own key even after another payload ran
+  const keys = useRef(new Map<string | undefined, string>());
   const dialog = useRef<HTMLDialogElement>(null);
   const errId = useId();
   const why = !can(scope)
@@ -236,10 +236,7 @@ export function ActionButton({
       : disabled ?? null;
 
   async function go() {
-    if (sig !== keySig.current) {
-      key.current = action(run).key; // another payload is another command: Core must not see this key with it
-      keySig.current = sig;
-    }
+    const k = keys.current.get(sig) ?? action(run).key; // another payload is another command: Core must not see this key with it
     setBusy(true);
     setErr(null);
     let outcome: 'ok' | 'refused' | 'network' = 'ok';
@@ -247,9 +244,9 @@ export function ActionButton({
     let done = false;
     try {
       try {
-        out = await run(key.current);
+        out = await run(k);
       } catch (e) {
-        if (e instanceof CoreError && retryable(e)) out = await run(key.current); // once, same key
+        if (e instanceof CoreError && retryable(e)) out = await run(k); // once, same key
         else throw e;
       }
       done = true;
@@ -266,7 +263,7 @@ export function ActionButton({
         report?.({ ok: true, out });
       }
     } finally {
-      key.current = keyAfter(key.current, outcome);
+      keys.current.set(sig, keyAfter(k, outcome));
       setBusy(false);
       // never assume the result: read again what the command may have changed
       for (const p of reread) store.invalidate((x) => x === p || x.startsWith(p + '/') || x.startsWith(p + '?'));

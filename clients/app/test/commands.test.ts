@@ -23,8 +23,8 @@ test('a local-only refusal keeps its meaning', () => {
 const ui = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
 const now = readFileSync(new URL('../src/surfaces/Now.tsx', import.meta.url), 'utf8');
 
-test('ActionButton takes a new key when the typed input it was bound to changed', () => {
-  assert.match(ui, /if \(sig !== keySig\.current\) \{\s*key\.current = action\(run\)\.key;/);
+test('ActionButton keeps one key per typed input it was bound to', () => {
+  assert.match(ui, /keys\.current\.get\(sig\) \?\? action\(run\)\.key/);
 });
 
 test('the Answer button is bound to the answer text', () => {
