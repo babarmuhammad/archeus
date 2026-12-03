@@ -20,6 +20,7 @@ import logging
 
 from ...infra.db import rows
 from ...infra.eventlog import consumers, outbox
+from ...node.isolation import IsolationClosed
 from ..application import calls as C
 from ..domain import entities
 from ..redact import redact
@@ -72,6 +73,8 @@ class Knowledge:
             return self._dispatch(e)
         except consumers.Hold:          # the event is held for redelivery, not failed (Q128)
             raise
+        except IsolationClosed:         # a stop refused the call: held, not recorded as its effect
+            raise consumers.Hold
         except Exception as x:
             log.exception('knowledge pass for event %d failed', e.seq)
             return redact('error: %s: %s' % (type(x).__name__, x))
@@ -148,7 +151,7 @@ class Knowledge:
             if d.outcome and d.outcome.get('state') == 'gated' and kind in runs:
                 try:
                     done.append('%s:%s' % (sid, runs[kind](sid)))
-                except consumers.Hold:     # held for redelivery: the whole rerun comes round again
+                except (consumers.Hold, IsolationClosed):   # the whole rerun comes round again
                     raise
                 except Exception:
                     # a failed rerun keeps its previous summary (no entry here) and is logged
