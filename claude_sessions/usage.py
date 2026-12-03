@@ -299,7 +299,7 @@ def windows_snapshot(cfgdir=None, *, poll=False):
             _ensure_started()
         except RuntimeError:
             pass    # no poller thread: answer from the cache as it stands
-    want =os.path.normcase(os.path.abspath(cfgdir or _c.config_dir))
+    want = os.path.normcase(os.path.abspath(cfgdir or _c.config_dir))
     with _lock:
         st = next((dict(v) for k, v in _acct_state.items()
                    if os.path.normcase(os.path.abspath(k)) == want), None)
