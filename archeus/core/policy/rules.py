@@ -125,8 +125,8 @@ def _clean(s):
     separator, no leading './', and on Windows no trailing dot or space in a segment (Windows
     drops them; on POSIX `docs.` is another directory). A segment of only dots and spaces
     is its dots with the spaces dropped, two or more of them the parent, so `.. /x` and
-    `.. ./x` are `../x`, and `a/.../x` is `a/../x` on Windows (a run of three or more dots is
-    not refused by `_parent_step`; see there). On POSIX a dot run is kept as it is."""
+    `.. ./x` are `../x`, and `a/.../x` is `a/../x` on Windows, the same segments `_parent_step`
+    refuses there. On POSIX a dot run is kept as it is."""
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
@@ -187,15 +187,16 @@ def _device_segment(segment):
 
 
 def _parent_step(segment):
-    """A segment that is the parent. On POSIX only the exact `..`: a space is an
-    ordinary name character there, so `.. ` is a directory name. On Windows the
-    trailing spaces and dots are dropped, so `.. `, `..  ` and `.. .` resolve to `..`.
-    A run of three or more dots is not refused here (`_relative` lets it through), but
-    `_clean` rewrites it to `..` on Windows, so it is read as the parent for globbing."""
+    """A segment that is the parent (owner decision 116; the one place the platform is
+    read for this). On POSIX only the exact `..`: a space is an ordinary name character
+    there, so `.. ` is a directory name, and `...` is a name. On Windows every segment
+    made only of dots, two or more of them (`..`, `...`, `....`), is the parent, and so is
+    a `..` with spaces or dots after it (`.. `, `..  `, `.. .`), since Windows drops those.
+    `_clean` rewrites the same segments to `..` on Windows, so containment and globbing agree."""
     if os.name != 'nt':
         return segment == '..'
-    return (re.fullmatch(r'\.\.[ .]*', segment) is not None
-            and (segment == '..' or ' ' in segment))
+    return (re.fullmatch(r'\.{2,}', segment) is not None
+            or (re.fullmatch(r'\.\.[ .]*', segment) is not None and ' ' in segment))
 
 
 def _relative(path):
