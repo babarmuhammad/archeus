@@ -253,7 +253,7 @@ def test_a_pattern_means_itself_apart_from_the_two_wildcards():
 # ── containment (rules.py:143-167) ──────────────────────────────────────────
 
 @pytest.mark.parametrize('path,want', [
-    ('src/a..b.py', True), ('src/..hidden/a.py', True), ('src/....//a', True),
+    ('src/a..b.py', True), ('src/..hidden/a.py', True), ('src/....//a', False),
     ('src/../etc/passwd', False), ('src/a/../../b', False), ('../src/a', False),
 ], ids=['dot-dot-in-a-name', 'dot-dot-prefix-name', 'dot-dot-run', 'escape-up',
         'escape-out', 'escape-first'])

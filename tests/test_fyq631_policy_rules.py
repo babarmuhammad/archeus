@@ -33,17 +33,17 @@ def posix(monkeypatch):
 
 # 2381-F2: a run of three or more dots is a name to _relative, but _clean rewrites it on Windows
 
-@pytest.mark.parametrize('name', ['nt', 'posix'])
+# fyq639 (owner decision 116) changed these: on Windows a dot run is the parent, so the pins now
+# hold for POSIX only (the old "not a parent step on either OS" pin contradicted the decision).
 @pytest.mark.parametrize('run', ['...', '....', '.....'])
-def test_fyq631_f2_a_dot_run_is_not_a_parent_step_on_either_os(monkeypatch, name, run):
-    _as(monkeypatch, name)
+def test_fyq631_f2_a_dot_run_is_not_a_parent_step_on_posix(posix, run):
     assert R._parent_step(run) is False
 
 
 @pytest.mark.parametrize('run', ['...', '....'])
 def test_fyq631_f2_windows_clean_rewrites_a_dot_run_to_the_parent(nt, run):
     assert R._clean('a/%s/x' % run) == 'a/../x'
-    assert R._relative('a/%s/x' % run) is True
+    assert R._relative('a/%s/x' % run) is False
 
 
 def test_fyq631_f2_posix_clean_keeps_a_dot_run_as_a_name(posix):
