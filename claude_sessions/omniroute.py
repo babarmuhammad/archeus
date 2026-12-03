@@ -387,8 +387,20 @@ def order_fairly(ids, alive=None):
 
 def save_dead(results, clear=False):
     import os
-    import time as _t
+    from . import proc
     p = dead_path()
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        # the read and the write under one lock, so a verdict another probe wrote in between is kept
+        with proc.file_lock(p + '.lock', wait=5.0):
+            _merge_dead(p, results, clear)
+    except OSError:       # a lock timeout or an unwritable folder: probe verdicts are a cache
+        pass
+
+
+def _merge_dead(p, results, clear):
+    import os
+    import time as _t
     cur = {} if clear else {}
     if not clear and os.path.isfile(p):
         try:

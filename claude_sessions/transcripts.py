@@ -25,17 +25,16 @@ MAX_LINE = 8 * 1024 * 1024
 
 
 def capped_lines(fh):
-    """The lines of *fh*, each read at most MAX_LINE characters; a longer line is
-    skipped to its end."""
+    """The lines of *fh*; a line longer than MAX_LINE characters is skipped to its end."""
     while True:
-        line = fh.readline(MAX_LINE)
+        line = fh.readline(MAX_LINE + 1)
         if not line:
             return
-        if line.endswith('\n') or len(line) < MAX_LINE:
+        if len(line) <= MAX_LINE:
             yield line
             continue
         while line and not line.endswith('\n'):
-            line = fh.readline(MAX_LINE)
+            line = fh.readline(MAX_LINE + 1)
 
 
 def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None, tail_bytes=None):
