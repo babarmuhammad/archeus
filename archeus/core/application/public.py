@@ -60,16 +60,21 @@ EVENT_AUTHORED = {
 PATH_KEYS = ('account_ref', 'ref', 'home_ref', 'home_key')
 
 
+def scrub_outcome(out):
+    """Shape scrub on every string of a call outcome (reason, account_ref). The store keeps a
+    Windows home raw for the registry scrub (T-144), so an unregistered profile is replaced here."""
+    if isinstance(out, dict):
+        for k, v in out.items():
+            out[k] = scrub_shape(v)
+    return out
+
+
 def public_event(envelope, homes):
     """The envelope with its payload projected; the envelope is not touched."""
     payload = system_value(envelope['payload'], homes, path_keys=PATH_KEYS,
                            authored=EVENT_AUTHORED.get(envelope['type'], ()))
-    out = payload.get('outcome') if isinstance(payload, dict) else None
-    # The stored reason keeps a Windows home raw for the registry scrub (T-144), so an
-    # unregistered profile is only replaced here, by the drive-letter shape.
-    if envelope['type'] == 'archeus_call.ended' and isinstance(out, dict) \
-            and isinstance(out.get('reason'), str):
-        out['reason'] = scrub_shape(out['reason'])
+    if envelope['type'] == 'archeus_call.ended' and isinstance(payload, dict):
+        scrub_outcome(payload.get('outcome'))
     return dict(envelope, payload=payload)
 
 
