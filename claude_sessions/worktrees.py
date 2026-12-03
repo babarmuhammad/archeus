@@ -449,6 +449,11 @@ def merge_into_main(project_path, branch):
             # marker: the timeout cannot prove that nothing was committed
             return False, (f'merge of {branch} timed out — outcome unconfirmed, check git log '
                            f'in {project_path}')
+        # a merge left behind that was not rolled back (MERGE_HEAD unreadable, or another
+        # merge's): the tree is mid-merge, and the message has to say so
+        if merge_head and not was_merging and os.path.exists(merge_head):
+            return False, (f'merge of {branch} failed and the tree is mid-merge — run git merge '
+                           f'--abort in {project_path}')
         return False, f'merge of {branch} failed (conflicts, or not a repo)'
     return True, out.strip()[:400] or f'Merged {branch}'
 

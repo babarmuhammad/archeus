@@ -454,7 +454,10 @@ def run():
     # what puts a model released last week into the launch picker without a
     # archeus release; nothing downstream fetches, they all read its cache.
     from . import models as _models
-    _models.refresh_in_background()
+    try:
+        _models.refresh_in_background()
+    except RuntimeError:
+        pass   # no thread to start: the picker keeps the cached or bundled list
 
     # ── interface pick: --gui / --tui flags beat the ui_mode setting ──
     if '--gui' in sys.argv[1:] or (
