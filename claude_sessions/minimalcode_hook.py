@@ -20,12 +20,14 @@ try:
 except (AttributeError, ValueError, OSError):
     pass
 
-# the text itself lives in hookrules so the audit can count it
-# without importing this entry point — see that module
-from claude_sessions.hookrules import MINIMAL_CODE as _RULE
-
-
 def main():
+    # the text itself lives in hookrules; imported here so a broken import exits 0 with a
+    # stderr line instead of a traceback (same as concise_hook)
+    try:
+        from claude_sessions.hookrules import MINIMAL_CODE as _RULE
+    except Exception as e:
+        print(f"minimalcode_hook: rule unavailable ({type(e).__name__}), no output", file=sys.stderr)
+        return 0
     try:
         json.load(sys.stdin)          # consume hook input (ignored)
     except Exception:

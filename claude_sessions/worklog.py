@@ -81,8 +81,11 @@ def add_entry(project_path, entry):
         entries.append(entry)
         entries = _fresh(entries)[-CAP:]
         if not save_worklog(project_path, entries):
-            events.record('worklog', 'episode not saved: worklog.json is unreadable',
-                          detail=path)
+            # save_worklog refuses for an unreadable file and also when the write itself fails
+            from . import jsonstore
+            why = ('worklog.json is unreadable' if os.path.abspath(path) in jsonstore.unreadable
+                   else 'worklog.json could not be written')
+            events.record('worklog', 'episode not saved: ' + why, detail=path)
         return entries
 
 

@@ -426,6 +426,13 @@ def fold_hits(project_path, proj_folder, mem):
         os.replace(p, mine)
     except OSError:
         mine = None
+    else:
+        # the pre-rename stamp can fail on a read-only sidecar; stamp again so the fold file
+        # is never seen as an orphan while it is still being read
+        try:
+            os.utime(mine)
+        except OSError:
+            pass
     # a fold file older than FOLD_ORPHAN_AGE is a fold that died; a younger one may be another
     # fold still reading it, so it is left alone
     cutoff = time.time() - FOLD_ORPHAN_AGE
