@@ -499,21 +499,34 @@ function ChatApproval({ id, conversation }: { id: string; conversation: string }
   // an unread or unknown capability blocks the press, with the same words as Attention (stepUpBlocked)
   const stepUp = !a.step_up ? null : capability === 'pin' ? 'It needs this client’s PIN, which Attention asks for.' : stepUpBlocked(capability, '');
   const scope = typeof a.presented.scope === 'string' ? a.presented.scope : a.kind;
-  const closed =
-    a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !a.eligible ? `Not decidable now: ${a.eligible_why ?? 'no reason given'}.` : stepUp;
+  const decided = a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : null;
+  // approve and refuse have their own gates: an expired approval is closed to approve but still refusable (fyq557, fyq565)
+  const approveClosed = decided ?? (!a.eligible ? `Approving is not possible now: ${a.eligible_why ?? 'no reason given'}.` : stepUp);
+  const refuseClosed = decided ?? (a.refuse_eligible ?? a.eligible ? null : `Not decidable now: ${a.eligible_why ?? 'no reason given'}.`);
+  const pinLink = a.state === 'PENDING' && capability === 'pin' && a.step_up ? <a href="#/attention">Open Attention</a> : null;
   const decision = { approval_id: a.id, action_hash: a.action_hash, expected_version: a.version };
   const reread = [paths.listMessages(conversation), paths.getApproval(id), paths.attentionItems(), paths.listMissions()];
   return (
     <article className="card" aria-label="approval" data-approval={a.id} data-state={a.state}>
       <p>Approve {scope}?</p>
-      {closed ? (
+      {decided || (approveClosed && refuseClosed) ? (
         <p className="hint">
-          {closed} {a.state === 'PENDING' && capability === 'pin' && a.step_up ? <a href="#/attention">Open Attention</a> : null}
+          {decided ?? approveClosed} {pinLink}
         </p>
       ) : (
         <div className="row">
-          <ActionButton label="Approve" scope="approve" kind="primary" run={(key) => api.postMessage(send(), conversation, { text: 'approve', decision, idempotency_key: key })} reread={reread} />
-          <ActionButton label="Reject" scope="approve" confirm="Reject what this approval asks. A decided approval cannot be changed." run={(key) => api.postMessage(send(), conversation, { text: 'reject', decision, idempotency_key: key })} reread={reread} />
+          {approveClosed ? (
+            <p className="hint">
+              {approveClosed} {pinLink}
+            </p>
+          ) : (
+            <ActionButton label="Approve" scope="approve" kind="primary" run={(key) => api.postMessage(send(), conversation, { text: 'approve', decision, idempotency_key: key })} reread={reread} />
+          )}
+          {refuseClosed ? (
+            <p className="hint">{refuseClosed}</p>
+          ) : (
+            <ActionButton label="Reject" scope="approve" confirm="Reject what this approval asks. A decided approval cannot be changed." run={(key) => api.postMessage(send(), conversation, { text: 'reject', decision, idempotency_key: key })} reread={reread} />
+          )}
         </div>
       )}
     </article>
