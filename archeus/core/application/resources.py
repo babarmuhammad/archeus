@@ -84,6 +84,8 @@ def _iso(epoch):
 
 
 def _feed_reading_ok(reading):
+    if not isinstance(reading, dict):
+        return False
     try:
         _iso(reading.get('observed_at'))
     except (TypeError, ValueError):

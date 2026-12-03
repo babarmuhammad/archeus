@@ -446,7 +446,10 @@ def run():
     # is deferred to exit, because pip cannot rewrite the console script of the
     # process running from it.
     from . import versions as _versions
-    _versions.start_background_check()
+    try:
+        _versions.start_background_check()
+    except RuntimeError:
+        pass   # no thread to start: the version answer from the last check stands
     atexit.register(_versions.update_on_quit)
 
     # ── and is the MODEL list out of date? ────────────────────────
