@@ -571,10 +571,6 @@ def scan_bundle(root, plan):
             findings.append(('med', src, 'could not be stat-ed',
                              'could not be checked for size, so it was not inspected', 1, ''))
             continue
-        if size > _MAX_BYTES:
-            findings.append(('med', src, 'too large, partly inspected',
-                             f'larger than {_MAX_BYTES} bytes, so only its first part was inspected',
-                             1, ''))
         readings = _read(full)
         if readings is None:
             findings.append(('med', src, 'unreadable', 'could not be read, so it was not inspected',
@@ -586,6 +582,10 @@ def scan_bundle(root, plan):
                                  'a binary file, so its contents were not inspected', 1, ''))
             continue
         n_scanned += 1
+        if size > _MAX_BYTES:
+            findings.append(('med', src, 'too large, partly inspected',
+                             f'larger than {_MAX_BYTES} bytes, so only its first part was inspected',
+                             1, ''))
         earlier = set()         # labels an earlier reading already reported for this file
         for text in readings:   # each reading counts its own lines
             old = scan_file(src, text)

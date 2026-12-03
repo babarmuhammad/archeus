@@ -68,7 +68,7 @@ def test_g70_failed_injection_write_raises_instead_of_pointing_at_a_missing_file
         monkeypatch, home, inject_stubs):
     project = home / 'proj'
     project.mkdir()
-    monkeypatch.setattr(ci, 'write_atomic', lambda path, text: False)
+    monkeypatch.setattr(ci, 'write_atomic', lambda path, text, mode=None: False)
     with pytest.raises(OSError):
         ci._write_context_file(str(project), str(project / 'src'), 'sid00001', 'default')
 

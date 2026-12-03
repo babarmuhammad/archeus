@@ -10,12 +10,13 @@ import secrets
 import subprocess
 
 from archeus.core.redact import redact
-from .config import write_atomic
+from .config import write_atomic, _prune_stale_temps
 from .paths import encode_component
 from . import store
 
 CTX_FILE = os.path.join(store.WORKDIR, 'injected-context.md')
 _CTX_NAME = re.compile(r'injected-context-[0-9a-f]{8}\.md')
+_CTX_TMP = re.compile(r'(injected-context-[0-9a-f]{8}\.md)\.\d+\.\d+\.[0-9a-f]{8}\.tmp')
 # ponytail: a whole transcript per file, newest 20 kept; no size-based cap
 _KEEP = 20
 
@@ -30,7 +31,8 @@ def _ctx_file_name():
 def _prune(workdir, keep_path):
     """Drop every injected transcript but the _KEEP newest, never keep_path itself."""
     try:
-        names = [os.path.join(workdir, f) for f in os.listdir(workdir) if _CTX_NAME.fullmatch(f)]
+        listing = os.listdir(workdir)
+        names = [os.path.join(workdir, f) for f in listing if _CTX_NAME.fullmatch(f)]
         others = sorted((p for p in names if p != keep_path), key=os.path.getmtime, reverse=True)
     except OSError:
         return
@@ -39,6 +41,10 @@ def _prune(workdir, keep_path):
             os.remove(p)
         except OSError:
             pass
+    # write_atomic only sweeps temps of the name it writes, and every injection has a new
+    # name, so a hard kill mid-write leaves a temp no later write would reach
+    for base in {m.group(1) for m in map(_CTX_TMP.fullmatch, listing) if m}:
+        _prune_stale_temps(os.path.join(workdir, base))
 
 
 def _account_dir_of(proj_folder):
@@ -99,7 +105,8 @@ def _write_context_file(project_path, folder, sid, acct_name):
 
     ctx_path = os.path.join(project_path, _ctx_file_name())
     text = ('\n'.join(out) + '\n').encode('utf-8', 'replace').decode('utf-8')
-    if not write_atomic(ctx_path, text):
+    # the transcript is private: owner-only from the first byte
+    if not write_atomic(ctx_path, text, mode=0o600):
         raise OSError(f'cannot write {ctx_path}')
     _prune(os.path.dirname(ctx_path), ctx_path)
     return ctx_path, title
