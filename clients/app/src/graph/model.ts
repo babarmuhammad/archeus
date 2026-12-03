@@ -72,7 +72,7 @@ export function build(d: GraphData): Model {
   // and opened by re-focusing on the parent (A6) — never a node of the domain
   const stubs: GNode[] = (d.hidden ?? []).filter((h) => typeof h.kind === 'string' && Number.isFinite(h.count)).map((h) => ({
     kind: 'more',
-    id: `${keyOf(h.parent)}:${h.kind}`,
+    id: JSON.stringify([keyOf(h.parent), h.kind]),
     label: `+${h.count} more ${h.kind.replace(/_/g, ' ')}`,
     parent: h.parent,
     endpoint: true,
@@ -148,7 +148,8 @@ export function lifted(m: Model, vis: ReadonlySet<string>, keep: (e: GEdge) => b
     if (!a || !b || a === b) continue;
     const pair = JSON.stringify(a < b ? [a, b] : [b, a]); // ids may hold '|': a joined string merges pairs
     const d = byPair.get(pair);
-    const n = Math.max(1, Number(e.count ?? 1) || 1);
+    const c = Number(e.count ?? 1);
+    const n = Number.isFinite(c) && c > 1 ? c : 1; // 1e400 parses to Infinity: not a count
     if (!d) byPair.set(pair, { id: e.id, a, b, count: n, edges: [e], tier: e.tier, inactive: !!e.inactive, structural: !!e.structural });
     else {
       d.count += n;

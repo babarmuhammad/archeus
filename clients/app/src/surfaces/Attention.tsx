@@ -23,7 +23,7 @@ export function AttentionView({ limit, heading = true }: { limit?: number; headi
           <>
             <ul className="attention">
               {items.map((i) => (
-                <li key={i.kind + i.ref.id} data-ref={i.ref.kind + ':' + i.ref.id} {...thread(changed(i.ref.kind, i.ref.id))}>
+                <li key={JSON.stringify([i.kind, i.ref.id])} data-ref={i.ref.kind + ':' + i.ref.id} {...thread(changed(i.ref.kind, i.ref.id))}>
                   <AttentionEntry item={i} />
                   <Changed on={changed(i.ref.kind, i.ref.id)} />
                 </li>
