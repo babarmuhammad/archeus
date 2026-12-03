@@ -678,9 +678,11 @@ def approval_card(app, doc, aid, head=None):
     needs_pin = step_up and capability == 'pin'
     cannot = ('This client has no PIN: it cannot satisfy a step-up.'
               if step_up and capability not in ('local', 'pin') else None)
-    not_eligible = ('This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING'
-                    else None if a.get('eligible') else
-                    'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given'))
+    closed = 'This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING' else None
+    why = 'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given')
+    not_eligible = closed or (None if a.get('eligible') else why)
+    # refusing has its own gate: an expired approval cannot be approved but can still be rejected (fyq557)
+    not_refusable = closed or (None if a.get('refuse_eligible', a.get('eligible')) else why)
     reread = [endpoints.list_approvals(), endpoints.attention_items(), endpoints.list_missions()]
     path = endpoints.decide_approval(aid)
     pin = [('step_up', 'This client’s PIN (step-up)', True)] if needs_pin else []
@@ -697,12 +699,12 @@ def approval_card(app, doc, aid, head=None):
                                                   or 'the action runs as shown.'),
                 ident='approve:' + aid),
             Act('R', 'Reject', 'approve', decide('reject'), reread=reread,
-                disabled=not_eligible, ident='reject:' + aid,
+                disabled=not_refusable, ident='reject:' + aid,
                 confirm='Reject: ' + clean_title(cons.get('reject')
                                                  or 'the action does not run.'))]
     if a['kind'] == 'plan' and a['state'] == 'PENDING' and app.can('approve'):
         acts.append(Act('C', 'Request changes', 'approve', decide('request_changes'),
-                        reread=reread, disabled=None if a.get('eligible')
+                        reread=reread, disabled=None if a.get('refuse_eligible', a.get('eligible'))
                         else 'Not decidable now.',
                         fields=[('note', 'What should change? (the planner reads this)', True)],
                         ident='changes:' + aid))
