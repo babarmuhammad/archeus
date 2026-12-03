@@ -138,6 +138,8 @@ The list is `archeus/core/domain/entities.py:1013-1026` (STOP_REASONS: 15 values
 
 Counts: canceled 3 (user, estop, cancel); handed_off label 2 (pressure, handoff_user); failed 10 (ceiling, limit, breaker, pause_timeout, binding, disarmed, workspace, path_too_long, spawn, policy_missing); plus the none case. Total: 15 values and none.
 
+**Conditional, not decided:** if PV-27 is accepted (its Decision 5 adds `resource` to `STOP_REASONS`, `docs/research/2026-12-pv27-resource-gate-adr-draft.md:51`), this table needs a `resource` row and the total above becomes 16 values. Its set-at site, display value and whether it counts as failed or canceled are for the owner to decide with PV-27.
+
 ## 4. Summary by A2A name, and the gaps
 
 | A2A name | Core states that map (kind) |
