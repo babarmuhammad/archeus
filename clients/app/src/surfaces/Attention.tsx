@@ -117,6 +117,7 @@ export function ApprovalCard({ id }: { id: string }) {
         const needsPin = stepUp && capability === 'pin';
         const destructive = stepUp || (p.what ?? []).some((w) => ['destructive', 'deploy'].includes(w.class));
         const notEligible = a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !a.eligible ? `Not decidable now: ${a.eligible_why ?? 'no reason given'}.` : null;
+        const notRefusable = a.state !== 'PENDING' ? `This approval is ${a.state.toLowerCase()}.` : !(a.refuse_eligible ?? a.eligible) ? 'Not decidable now.' : null;
         const decided = a.decided_by ? `Decided ${ago(String(a.decided_at))}${a.decided_by === sync.data?.client.principal_id ? ' on this client' : ' on another client'}` : null;
         const extra = () => ({ step_up: needsPin ? pin : undefined });
         const reread = [paths.listApprovals(), paths.attentionItems(), paths.listMissions()];
@@ -137,7 +138,7 @@ export function ApprovalCard({ id }: { id: string }) {
             label="Reject"
             scope="approve"
             kind={destructive ? 'danger' : 'secondary'}
-            disabled={notEligible}
+            disabled={notRefusable}
             confirm={`Reject what this approval asks${p.consequences?.reject ? `: ${p.consequences.reject}` : ''}. A decided approval cannot be changed.`}
             run={(key) => api.decideApproval(send(), a.id, decideBody(a, 'reject', key))}
             reread={reread}
@@ -221,7 +222,7 @@ function RequestChanges({ approval }: { approval: Approval }) {
       <ActionButton
         label="Request changes"
         scope="approve"
-        disabled={note.trim() ? (approval.eligible ? null : 'Not decidable now.') : 'Say what should change.'}
+        disabled={note.trim() ? ((approval.refuse_eligible ?? approval.eligible) ? null : 'Not decidable now.') : 'Say what should change.'}
         run={(key) => api.decideApproval(send(), approval.id, decideBody(approval, 'request_changes', key, { note }))}
         sig={note}
         reread={[paths.listApprovals(), paths.attentionItems(), paths.listMissions()]}

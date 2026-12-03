@@ -290,11 +290,12 @@ def propose_allowlist(project_path, proj_folder):
     if not diffview.confirm(old_text, new_text, 'PERMISSIONS ALLOWLIST (project settings.json)'):
         return 0, 'rejected'
     # the file may have changed while the diff was open: add the rules to what is on disk now
-    cur, err = _read_settings(sp)
-    if err:
-        return 0, err
-    if not _c.write_atomic(sp, json.dumps(_with_rules(cur, new_rules), indent=2)):
-        return 0, 'could not write %s' % sp
+    with _c.SETTINGS_EDIT:
+        cur, err = _read_settings(sp)
+        if err:
+            return 0, err
+        if not _c.write_atomic(sp, json.dumps(_with_rules(cur, new_rules), indent=2)):
+            return 0, 'could not write %s' % sp
     return len(new_rules), ''
 
 
