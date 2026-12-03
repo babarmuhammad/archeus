@@ -92,7 +92,7 @@ Base: branch `pv20-int36` at `174a73e3`, read in the card worktree `pv20-fyq650`
 
 ## 4. Recommendation
 
-**Option A.** Write the dated probe report from one scratch build on the PyQt6 binding already named in `pyproject.toml:81`, answering the five questions of section 3.3 in order, with the pass lines fixed before the run (PV16R-Q3). Keep the product CSP (`archeus/api/auth.py:41-42`) and the product shell unchanged. If LIC-G2 later picks PySide6, repeat Q1 and Q4 in that binding and record the signal and class names used. This reading says research is not blocked by LIC-G2; the licence gate applies before any production phase. That differs from the r64 audit verdict BLOCKED-DECISION for the row. The owner decides which reading holds (PV16R-Q2).
+**Option A.** Write the dated probe report from one scratch build on the PyQt6 binding already named in `pyproject.toml:81`, answering the five questions of section 3.3 in order, with the pass lines fixed before the run (PV16R-Q3). Keep the product CSP (`archeus/api/auth.py:41-42`) and the product shell unchanged. Before the scratch build, check the load per the user CLAUDE.md: CPU load (about 60 % or less), free RAM (about 4 GB or more) and running heavy processes of ours. If short, stop and report; do not launch at low priority to get around it. If LIC-G2 later picks PySide6, repeat Q1 and Q4 in that binding and record the signal and class names used. This reading says research is not blocked by LIC-G2; the licence gate applies before any production phase. That differs from the r64 audit verdict BLOCKED-DECISION for the row. The owner decides which reading holds (PV16R-Q2).
 
 ## 5. Owner questions
 
