@@ -20,6 +20,7 @@ import json
 import os
 import secrets
 import sys
+import threading
 import time
 
 from claude_sessions import config, proc
@@ -233,10 +234,16 @@ def write_local_token(token):
     leaves the old token in place, never a partial one."""
     ensure_run_dir()
     path = local_token_path()
-    tmp = '%s.%s.tmp' % (path, secrets.token_hex(8))
-    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    # the name matches config's temp pattern, so a leftover of a dead writer is pruned
+    tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}.tmp'
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f = os.fdopen(fd, 'w', encoding='utf-8')
+    except BaseException:
+        os.close(fd)
+        raise
+    try:
+        with f:
             f.write(token)
             f.flush()
             os.fsync(f.fileno())
@@ -247,6 +254,7 @@ def write_local_token(token):
         except OSError:
             pass
         raise
+    config._prune_stale_temps(path)
 
 
 def public_account_secret():

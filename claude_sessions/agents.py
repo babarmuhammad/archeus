@@ -626,9 +626,9 @@ def write_agents_json_tempfile(refs):
     js = build_agents_json(refs)
     if js == '{}':
         return ''
-    path = os.path.join(tempfile.gettempdir(), 'archeus_agents.json')
     try:
-        with open(path, 'w', encoding='utf-8') as f:
+        fd, path = tempfile.mkstemp(suffix='.json')
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
             f.write(js)
         return path
     except Exception:
@@ -640,12 +640,22 @@ _MANIFEST = '.archeus-managed.json'
 
 def _linked(path):
     """A symlink or a Windows junction. A project folder reached through one is not the
-    project's own: its files would land in the link's target."""
+    project's own: its files would land in the link's target. A path that cannot be
+    inspected counts as linked: the guard must fail closed."""
+    if os.path.islink(path):
+        return True
     try:
-        return os.path.islink(path) or bool(
-            os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-    except (OSError, AttributeError):
+        return bool(os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except (FileNotFoundError, NotADirectoryError, AttributeError):
         return False
+    except OSError:
+        return True
+
+
+def _unsafe_project(project_path):
+    """True when the project or its .claude or agents folder is reached through a link."""
+    return any(_linked(p) for p in (project_path, os.path.join(project_path, '.claude'),
+                                    os.path.join(project_path, '.claude', 'agents')))
 
 
 def _own_file(path, root):
@@ -709,9 +719,9 @@ def sync_project_agents(project_path, refs, routed=None):
 
 def _sync_locked(project_path, refs, routed):
     import json, re
-    dest = os.path.join(project_path, '.claude', 'agents')
-    if _linked(os.path.join(project_path, '.claude')) or _linked(dest):
+    if _unsafe_project(project_path):
         return 0
+    dest = os.path.join(project_path, '.claude', 'agents')
     manifest_path = os.path.join(dest, _MANIFEST)
     try:
         prev = json.load(open(manifest_path, encoding='utf-8'))
@@ -802,17 +812,9 @@ def _sync_locked(project_path, refs, routed):
                         f.close()
                         os.remove(dest_path)
                         raise
-            else:
+            elif not _c.write_atomic(dest_path, content):
                 # a managed file is replaced whole, so a write that fails keeps the old file
-                fd, tmp = tempfile.mkstemp(dir=dest, suffix='.tmp')
-                try:
-                    with os.fdopen(fd, 'w', encoding='utf-8', errors='surrogateescape',
-                                   newline='') as f:
-                        f.write(content)
-                    os.replace(tmp, dest_path)
-                except BaseException:
-                    os.remove(tmp)
-                    raise
+                continue
             written.append(fn)
         except FileExistsError:
             collided.add(fn)
@@ -908,6 +910,8 @@ def keywords_for(name, description, cap=24):
 def write_agent_index(project_path):
     """Refresh `.claude/.archeus-agents.json` from what is installed."""
     import json
+    if _unsafe_project(project_path):
+        return 0
     dest = os.path.join(project_path, '.claude', 'agents')
     rows = [{'name': name, 'keywords': keywords_for(name, desc)}
             for name, desc, _m, _p in list_agents(dest)]
@@ -927,6 +931,8 @@ def write_routing_block(project_path):
     actually installed. Removes it when no agents are. Returns the row count."""
     from .claude_md import upsert_block
     from .config import _AGENTS_START, _AGENTS_END, generated_note
+    if _unsafe_project(project_path):
+        return 0
     rows = routing_table(project_path)
     if not rows:
         upsert_block(project_path, _AGENTS_START, _AGENTS_END, '')
