@@ -131,7 +131,7 @@ def main(argv):
                 print('  REFUSED: HTTP %s %s' % (e.code, body))
                 bad += 1
                 break
-            except OSError as e:          # URLError, timeout: this host fails, the next still runs
+            except (OSError, http.client.HTTPException) as e:   # URLError, timeout, a garbled reply: this host fails, the next still runs
                 print('  FAILED: %s' % e)
                 bad += 1
                 break

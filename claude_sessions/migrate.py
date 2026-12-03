@@ -621,26 +621,34 @@ def _sweep_loops(cfgdir, fixed, failed):
                 continue
             fixed.append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
         return
-    cur = proc.run(['crontab', '-l'], timeout=15)
-    lines = ((cur.stdout or '').splitlines()
-             if cur is not None and not cur.returncode else [])
-    stale = [r for r in rows if any(OLD_TASK_PREFIX + r['id'] in ln for ln in lines)]
-    refused = set()
-    for r in stale:
-        ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
-        (fixed if ok else failed).append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
-        if not ok:
-            refused.add(r['id'])
-    cur = proc.run(['crontab', '-l'], timeout=15)
-    lines = ((cur.stdout or '').splitlines()
-             if cur is not None and not cur.returncode else [])
-    keep = [ln for ln in lines if OLD_TASK_PREFIX not in ln
-            or any(OLD_TASK_PREFIX + i in ln for i in refused)]
-    if len(keep) == len(lines):
-        return
-    w = proc.run(['crontab', '-'], stdin='\n'.join(keep).strip() + '\n', timeout=15)
-    if w is None or w.returncode:
-        failed.append((cfgdir, 'could not rewrite the crontab'))
+    def read_lines():
+        cur = proc.run(['crontab', '-l'], timeout=15)
+        return ((cur.stdout or '').splitlines()
+                if cur is not None and not cur.returncode else [])
+
+    def ours(ln, loop_id):
+        # the line ends with the tag: a substring test takes loop 12's line for loop 1
+        return ln.rstrip().endswith(OLD_TASK_PREFIX + str(loop_id))
+
+    # the read and the rewrite share the cron lock, so a concurrent schedule cannot slip
+    # between them; loops.schedule takes the same lock, which is why it is re-entrant
+    with loops._CRON_LOCK:
+        lines = read_lines()
+        stale = [r for r in rows if any(ours(ln, r['id']) for ln in lines)]
+        refused = set()
+        for r in stale:
+            ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
+            (fixed if ok else failed).append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
+            if not ok:
+                refused.add(r['id'])
+        lines = read_lines()
+        keep = [ln for ln in lines if OLD_TASK_PREFIX not in ln
+                or any(ours(ln, i) for i in refused)]
+        if len(keep) == len(lines):
+            return
+        w = proc.run(['crontab', '-'], stdin='\n'.join(keep).strip() + '\n', timeout=15)
+        if w is None or w.returncode:
+            failed.append((cfgdir, 'could not rewrite the crontab'))
 
 
 def stale_env_warning():

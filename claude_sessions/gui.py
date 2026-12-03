@@ -1128,14 +1128,20 @@ class _Server(ThreadingHTTPServer):
     def server_close(self):
         # The two background loops outlive the server otherwise: closing the
         # socket says nothing to a thread parked in a sleep.
+        # each stop on its own: one that raises must not skip the others
         try:
             from .gui_api import cancel_running_jobs, stop_auto_memory_scheduler
-            cancel_running_jobs()
-            stop_auto_memory_scheduler()
             from .usage import stop_background
-            stop_background()
         except Exception:
             _c.log.exception('gui: stopping background loops failed')
+            stops = ()
+        else:
+            stops = (cancel_running_jobs, stop_auto_memory_scheduler, stop_background)
+        for stop in stops:
+            try:
+                stop()
+            except Exception:
+                _c.log.exception('gui: stopping background loops failed')
         super().server_close()
 
     def process_request_thread(self, request, client_address):
