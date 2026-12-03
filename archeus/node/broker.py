@@ -139,6 +139,20 @@ class BrokerLimits:
     deadline_s: float = 1800.0
 
 
+_COUNT_LIMITS = ('max_requests', 'max_headers', 'max_header_bytes', 'max_body', 'concurrent',
+                 'max_response')
+_DURATION_LIMITS = ('idle_s', 'deadline_s')
+
+
+def _well_formed(limits):
+    """Every BrokerLimits field of *limits* is usable: counts are positive ints (bool is an
+    int, so it is refused), durations are finite positive numbers. Checked before any
+    comparison, since NaN makes every `>` false and would pass a ceiling check."""
+    return (all(type(getattr(limits, f)) is int and getattr(limits, f) > 0 for f in _COUNT_LIMITS)
+            and all(_attest._finite(getattr(limits, f)) and getattr(limits, f) > 0
+                    for f in _DURATION_LIMITS))
+
+
 @dataclass(frozen=True)
 class Upstream:
     """Where a grant's requests go: the account's pinned provider. `kind` is `https`, or
@@ -350,15 +364,15 @@ class Broker:
             raise Refused(403, 'a binding from another Core instance')
         if not (type(self.limits.max_requests) is int and self.limits.max_requests > 0):
             raise Refused(403, 'no request ceiling in Core policy: the grant is refused')
+        if not _well_formed(self.limits):
+            raise Refused(403, 'a malformed Core policy limit: the grant is refused')
         if not (type(binding.limits.max_requests) is int and binding.limits.max_requests > 0):
             raise Refused(403, 'no request ceiling: the grant is refused')
         limits = binding.limits
-        if not (all(type(v) is int and v > 0 for v in (limits.max_body, limits.concurrent))
-                and _attest._finite(limits.deadline_s) and limits.deadline_s > 0):
-            raise Refused(403, 'a non-positive body, concurrency or deadline limit')
+        if not _well_formed(limits):
+            raise Refused(403, 'a malformed binding limit: the grant is refused')
         if any(getattr(limits, f) > getattr(self.limits, f)
-               for f in ('max_requests', 'max_body', 'max_headers', 'max_header_bytes',
-                         'concurrent', 'max_response', 'idle_s', 'deadline_s')):
+               for f in _COUNT_LIMITS + _DURATION_LIMITS):
             raise Refused(403, 'a binding ceiling above Core policy: the grant is refused')
         if not all(isinstance(v, str) and v for v in (
                 binding.principal, binding.execution_id, binding.account_id,
