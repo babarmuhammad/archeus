@@ -109,16 +109,20 @@ SUBS = (('claudectl', 'archeus'),
 def tracked_text_files():
     try:
         out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True,
-                             text=True, encoding='utf-8', check=True,
-                             timeout=GIT_TIMEOUT_S).stdout
+                             check=True, timeout=GIT_TIMEOUT_S).stdout
     except subprocess.TimeoutExpired:
         raise SystemExit('git ls-files timed out; nothing was rewritten')
-    for rel in filter(None, out.split('\0')):
+    try:
+        names = out.decode('utf-8').split('\0')
+    except UnicodeDecodeError:
+        raise SystemExit('git ls-files lists a name that is not UTF-8; nothing was rewritten')
+    for rel in filter(None, names):
         if rel in SKIP or rel.endswith(('.ico', '.png', '.gif', '.jpg', '.woff',
                                         '.woff2', '.ttf', '.zip', '.gz', '.pdf')):
             continue
         # a symlink's target is outside this file: never replace the link with a copy
         if os.path.islink(os.path.join(ROOT, rel.replace('/', os.sep))):
+            print('  not rewritten, symlink: ' + rel)
             continue
         yield rel
 

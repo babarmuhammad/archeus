@@ -58,11 +58,18 @@ BINARY = ('.ico', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.woff', '.woff2',
           '.ttf', '.zip', '.gz', '.pdf', '.mp4', '.webm')
 
 
-def tracked_text_files():
+def _git_ls_files(*flags):
     # -z: without it git quotes non-ASCII names and the file is never found
-    out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True,
-                         text=True, encoding='utf-8', check=True).stdout
-    for rel in filter(None, out.split('\0')):
+    out = subprocess.run(['git', 'ls-files', '-z', *flags], cwd=ROOT,
+                         capture_output=True, check=True).stdout
+    try:
+        return out.decode('utf-8').split('\0')
+    except UnicodeDecodeError:
+        raise SystemExit('git ls-files lists a name that is not UTF-8; nothing was rewritten')
+
+
+def tracked_text_files():
+    for rel in filter(None, _git_ls_files()):
         if rel in SKIP or rel.lower().endswith(BINARY):
             continue
         # a symlink's target is outside this file: write nothing through the link
@@ -92,9 +99,8 @@ def unreadable_tracked():
 
 
 def untracked_files():
-    out = subprocess.run(['git', 'ls-files', '-z', '--others', '--exclude-standard'], cwd=ROOT,
-                         capture_output=True, text=True, encoding='utf-8', check=True).stdout
-    return [rel for rel in out.split('\0') if rel and not rel.lower().endswith(BINARY)]
+    return [rel for rel in _git_ls_files('--others', '--exclude-standard')
+            if rel and not rel.lower().endswith(BINARY)]
 
 
 def _named_in(rels, host):

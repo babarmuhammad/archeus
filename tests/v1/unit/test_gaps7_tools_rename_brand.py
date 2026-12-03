@@ -67,7 +67,7 @@ class _Git:
         self.names = names
 
     def run(self, args, **kwargs):
-        return SimpleNamespace(stdout=''.join(name + '\0' for name in self.names))
+        return SimpleNamespace(stdout=''.join(name + '\0' for name in self.names).encode('utf-8'))
 
 
 class _IO:
