@@ -444,7 +444,10 @@ def merge_into_main(project_path, branch):
             return False, (f'merge of {branch} timed out — rolled back' if timed_out
                            else f'merge of {branch} failed (conflicts) — rolled back')
         if timed_out:
-            return False, f'merge of {branch} timed out — nothing was merged'
+            # MERGE_HEAD is gone once the merge commits, so a slow post-merge hook leaves no
+            # marker: the timeout cannot prove that nothing was committed
+            return False, (f'merge of {branch} timed out — outcome unconfirmed, check git log '
+                           f'in {project_path}')
         return False, f'merge of {branch} failed (conflicts, or not a repo)'
     return True, out.strip()[:400] or f'Merged {branch}'
 

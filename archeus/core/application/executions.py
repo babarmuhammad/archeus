@@ -1155,7 +1155,7 @@ def limit_passed(limited_until, now):
     at = instants.instant(limited_until)
     if at is None:
         return True
-    if not (limited_until.endswith('Z') or limited_until[-6:-5] in ('+', '-')):
+    if not re.search(r'(Z|[+-]\d\d(:?\d\d){1,2})$', limited_until):
         at = at.replace(tzinfo=None).astimezone()      # no offset: local time, as before r5
     try:
         return at.timestamp() <= now

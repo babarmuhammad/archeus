@@ -5,6 +5,7 @@ caller had already given up and the handler moved on), the late write resurrecte
 connection. The write now happens only while the connection is still registered.
 """
 
+import threading
 import types
 
 from archeus.api import origin
@@ -44,3 +45,28 @@ def test_a_release_during_reattest_leaves_no_entry(monkeypatch):
     assert backend.valid(ctx, ev) is False
     assert len(calls) == 2
     assert ctx.accept_generation not in backend._rebound
+
+
+def test_an_attestation_finishing_after_release_leaves_no_entry(monkeypatch):
+    # the handler gives up at the deadline and releases; the attest thread finishes later
+    ctx = origin.ConnectionContext(object(), CORE, ('127.0.0.1', PORT), 'late')
+    entered, go = threading.Event(), threading.Event()
+
+    def attest_peer(**kwargs):
+        entered.set()
+        go.wait(3)
+        return _attest.AttestResult(True, _binding(), ())
+
+    monkeypatch.setattr(_attest, 'attest_peer', attest_peer)
+    readers = types.SimpleNamespace(
+        reattest=True,
+        attest_kwargs=lambda port: {'remote_port': port, 'clock': lambda: NOW},
+        recheck_kwargs=lambda: {'clock': lambda: NOW})
+    backend = ow.WindowsOriginBackend(readers=readers)
+    worker = threading.Thread(target=backend.attest, args=(ctx,))
+    worker.start()
+    assert entered.wait(3)
+    backend.release(ctx, None)
+    go.set()
+    worker.join(3)
+    assert 'late' not in backend._rebound
