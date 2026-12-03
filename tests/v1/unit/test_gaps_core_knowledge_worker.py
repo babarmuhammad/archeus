@@ -922,3 +922,21 @@ def test_the_lessons_pass_is_shown_the_missions_own_record_and_writes_nothing(ri
            project=world['project'])
     assert r.deliver() == {'changed': True}
     assert [x[0] for x in r.passes.calls] == ['lessons'] and len(r.calls.seen) == 1
+
+
+def test_a_hold_inside_a_gated_rerun_holds_the_terms_event_instead_of_losing_the_rerun(rig):
+    # worker.py _rerun_gated: `except Exception` also caught consumers.Hold, so a pass that
+    # asked to be redelivered was logged as failed, the terms event was done, and the
+    # gated source was never passed again (no later event re-queues it)
+    class _HoldingKnowledge(_Passes):
+        def knowledge(self, inspection_id):
+            self.calls.append(('knowledge', inspection_id))
+            raise consumers.Hold
+
+    r = rig(recorder=_HoldingKnowledge())
+    insp = ids.new_id('repository_inspection')
+    r.decision('knowledge_extraction', {'kind': 'repository_inspection', 'id': insp}, GATED)
+    r.terms(headless='permitted')
+    r.deliver()
+    assert r.answers('provider_terms.decided', 'pi') == []
+    assert r.passes.calls == [('knowledge', insp)]

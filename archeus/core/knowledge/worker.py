@@ -148,6 +148,8 @@ class Knowledge:
             if d.outcome and d.outcome.get('state') == 'gated' and kind in runs:
                 try:
                     done.append('%s:%s' % (sid, runs[kind](sid)))
+                except consumers.Hold:     # held for redelivery: the whole rerun comes round again
+                    raise
                 except Exception:
                     # a failed rerun keeps its previous summary (no entry here) and is logged
                     log.exception('gated rerun of %s %s failed', kind, sid)
