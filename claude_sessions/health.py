@@ -276,30 +276,45 @@ def propose_allowlist(project_path, proj_folder):
     if not cands:
         return 0, 'no repeated Bash commands found in history'
     sp = os.path.join(project_path, '.claude', 'settings.json')
-    cur = {}
-    if os.path.isfile(sp):
-        # an unreadable file is not an empty one: approving the diff would
-        # replace the user's settings with only the new rules
-        try:
-            with open(sp, encoding='utf-8-sig') as f:
-                cur = json.load(f)
-        except (OSError, ValueError):
-            return 0, 'could not read %s' % sp
-        if not isinstance(cur, dict) or not isinstance(cur.get('permissions') or {}, dict) \
-                or not isinstance((cur.get('permissions') or {}).get('allow') or [], list):
-            return 0, '%s is not a settings object' % sp
+    cur, err = _read_settings(sp)
+    if err:
+        return 0, err
     allow = list((cur.get('permissions') or {}).get('allow') or [])
     new_rules = [f"Bash({w}:*)" for w, _c2 in cands
                  if f"Bash({w}:*)" not in allow and not _EXEC_FIRST_WORD.fullmatch(w)]
     if not new_rules:
         return 0, 'all frequent commands already allowed'
-    proposed = dict(cur)
-    proposed['permissions'] = {**(cur.get('permissions') or {}), 'allow': allow + new_rules}
     old_text = json.dumps(cur, indent=2) if cur else ''
-    new_text = json.dumps(proposed, indent=2)
+    new_text = json.dumps(_with_rules(cur, new_rules), indent=2)
     from . import diffview
     if not diffview.confirm(old_text, new_text, 'PERMISSIONS ALLOWLIST (project settings.json)'):
         return 0, 'rejected'
-    if not _c.write_atomic(sp, new_text):
+    # the file may have changed while the diff was open: add the rules to what is on disk now
+    cur, err = _read_settings(sp)
+    if err:
+        return 0, err
+    if not _c.write_atomic(sp, json.dumps(_with_rules(cur, new_rules), indent=2)):
         return 0, 'could not write %s' % sp
     return len(new_rules), ''
+
+
+def _read_settings(sp):
+    """(settings object, error). A missing file is an empty object; an unreadable one is
+    not: approving a diff would replace the user's settings with only the new rules."""
+    if not os.path.isfile(sp):
+        return {}, ''
+    try:
+        with open(sp, encoding='utf-8-sig') as f:
+            cur = json.load(f)
+    except (OSError, ValueError):
+        return None, 'could not read %s' % sp
+    if not isinstance(cur, dict) or not isinstance(cur.get('permissions') or {}, dict) \
+            or not isinstance((cur.get('permissions') or {}).get('allow') or [], list):
+        return None, '%s is not a settings object' % sp
+    return cur, ''
+
+
+def _with_rules(cur, rules):
+    perms = cur.get('permissions') or {}
+    allow = list(perms.get('allow') or [])
+    return {**cur, 'permissions': {**perms, 'allow': allow + [r for r in rules if r not in allow]}}
