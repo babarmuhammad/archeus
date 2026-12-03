@@ -491,6 +491,25 @@ def test_supersedes_is_recorded_only_for_a_live_item(tx, ends, monkeypatch):
     assert [c['type'] for c in reply_message(tx, out).cards] == ['knowledge']
 
 
+def test_supersedes_of_a_live_item_in_another_scope_says_it_was_not_replaced(
+        tx, ends, monkeypatch):
+    other = tx.seed(entities.KnowledgeItem(id=ids.new_id('knowledge_item'), type='DECISION',
+                                           title='Project rule', workspace_id=ids.GLOBAL_WORKSPACE,
+                                           project_id=ids.new_id('project'), state='CONFIRMED'))
+    promoted = {'type': 'PREFERENCE', 'title': 'Use tabs', 'id': ids.new_id('knowledge_item')}
+    seen = patch_feedback(monkeypatch, promoted=promoted)
+    user = actor_of(tx)
+    posted = user_turn(tx, text='actually use tabs', actor=user)
+    out = conversations().apply_intent(
+        tx, actor=user, message_id=posted['message_id'], called=called_dict(),
+        proposal=proposal(kind='preference',
+                          feedback={'signal': 'positive', 'title': 'Use tabs',
+                                    'supersedes': other.id}))
+    assert 'supersedes_id' not in seen[0]['promote']              # another scope is not replaced
+    words = reply_message(tx, out).text
+    assert 'it does not replace "Project rule" (%s)' % other.id in words
+
+
 # ── 11. a stale target is asked about, never applied ──
 
 def test_continuing_an_ended_mission_asks_instead_of_writing(tx, ends):

@@ -574,6 +574,8 @@ class Conversations:
                         old.entity.workspace_id, old.entity.project_id) == scope:
                     promote['supersedes_id'] = sup
                     note = '; it would replace "%s" (%s)' % (old.entity.title, sup)
+                elif old is not None:            # refused: say so, never drop it silently
+                    note = '; it does not replace "%s" (%s)' % (old.entity.title, sup)
         out = K.record_feedback(tx, actor=actor, subject=subject, signal=fb['signal'],
                                 text=msg.text, promote=promote)
         it = _set(tx, actor, it, resolution='answered',
