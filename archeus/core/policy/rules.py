@@ -129,9 +129,9 @@ def _clean(s):
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
-    if os.name != 'nt':
-        return p
-    return '/'.join(_nt_segment(seg) for seg in p.split('/'))
+    if os.name == 'nt':
+        p = '/'.join(_nt_segment(seg) for seg in p.split('/'))
+    return re.sub(r'/+', '/', p)
 
 
 def _nt_segment(seg):
@@ -254,6 +254,8 @@ def matches(r, action):
             norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
+            if key in ('path_glob', 'paths'):
+                wants = [_clean(w) for w in wants]     # the values are cleaned; the patterns must be too
             if loose and key == 'path_glob':
                 # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)
                 vals = vals + [_without_streams(v) for v in vals]
