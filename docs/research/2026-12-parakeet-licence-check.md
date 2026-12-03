@@ -59,7 +59,7 @@ Stated only as what the texts say, not as legal advice.
 - **Weights redistribution:** Not restricted by either fetched text, but the NVIDIA licence adds the copy-of-agreement and Notice requirements above.
 - **Trademark:** The NVIDIA licence grants no use of NVIDIA trade names beyond describing origin and reproducing the Notice file.
 
-Recommended action for the project (not legal advice): treat the licence as UNRESOLVED for shipping until a person with authority confirms which NVIDIA licence applies. Benchmarks can proceed on the reading that both sources permit it.
+Recommended action for the project (not legal advice): treat the licence as UNRESOLVED for any gate or shipping decision until a person with authority confirms which NVIDIA licence applies. Stricter reading used here: a local internal benchmark may run only if it ships nothing (no weights or model files in any build or installer, no NOTICE text), and its result is not used to pass the PV-1 gate or to choose the PV-2 engine. Bundling, NOTICE text, the PV-1 gate and the PV-2 engine choice wait for that decision.
 
 ## UNVERIFIED items
 

@@ -15,7 +15,7 @@ Ordered by how much V2 work each answer unblocks. Maximum eight.
 3. **ADR-0037 approval, as amended by XR-12** (V2 doc §12, line 685). Blocks P22, which blocks V2-A4 and V2-A5.
 4. **XR-9, telemetry-off gate** (V2 doc line 414). Blocks V2-A1, A2, A4 and A5.
 5. **XR-7, when `Message.modality` lands** (V2 doc line 397). Blocks V2-A1 and PV-3.
-6. **PV-23 Q1, display value or stored state** (`2026-12-pv23-state-vocabulary-design-note.md:231`). PV-28 field work depends on PV-23; the state wording must be fixed before the client view.
+6. **PV-23 Q1, display value or stored state** (`2026-12-pv23-state-vocabulary-design-note.md:233`). PV-28 field work depends on PV-23; the state wording must be fixed before the client view.
 7. **XR-2, what declaring `browser` requires** (V2 doc line 349). Blocks V2-A4.
 8. **XR-6, desktop capability word** (V2 doc line 386). Blocks V2-A5.
 
@@ -71,16 +71,16 @@ The audit's gap items G1 to G9 and X1 are not questions. This worktree's V2 docu
 
 | ID | Question | Recommendation | Blocks | Source |
 |---|---|---|---|---|
-| PV23-Q1 | Display and API only, or a stored state? | Display and API only. No new stored state, no edge change. | PV-23 tests; PV-28 wording; client status | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:231` |
-| PV23-Q2 | Does AUTH_REQUIRED belong in the task vocabulary? | No. Keep account sign-in as attention reason `reauth`. | PV-23 vocabulary | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:232` |
-| PV23-Q3 | Mission BLOCKED: input-required or working? | Input-required only when Attention lists the mission or its verification is AWAITING_HUMAN. Otherwise working, reason blocked. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:233` |
-| PV23-Q4 | Mission FAILED shown as what? | Working, reason "replan pending". Never terminal. Making Core FAILED terminal is a separate card. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:234` |
-| PV23-Q5 | Paused, lost, skipped and handed_off have no A2A name. | Archeus labels beside the seven. Paused never maps to input-required. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:235` |
-| PV23-Q6 | Mission reject ends CANCELLED: canceled or rejected? | Canceled, with reason rejected, read from the approval row. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:236` |
-| PV23-Q7 | Confirm the ENDED_KILLED stop-reason table. | Confirm it as written. The `disarmed`, `pause_timeout` and `binding` rows keep their stated values. The `breaker` setter must be found in code before its test is written (a code check, not an owner call). | PV-23 tests 7 to 9 | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:237` |
-| PV23-Q8 | Should the writer refuse edits to terminal rows in `update()`? | No change in PV-23. File a separate card with a red test. | a separate card | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:238` |
-| PV23-Q9 | Where does the display value appear? | An additive `display_state` field on API responses and Attention items only. Never in events or digests. | PV-23 API | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:239` |
-| PV23-Q10 | Does the owner want an external A2A endpoint? | No, not in V2. If yes, it is an adapter with its own table and decision. | V2 scope | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:240` |
+| PV23-Q1 | Display and API only, or a stored state? | Display and API only. No new stored state, no edge change. | PV-23 tests; PV-28 wording; client status | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:233` |
+| PV23-Q2 | Does AUTH_REQUIRED belong in the task vocabulary? | No. Keep account sign-in as attention reason `reauth`. | PV-23 vocabulary | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:234` |
+| PV23-Q3 | Mission BLOCKED: input-required or working? | Input-required only when Attention lists the mission or its verification is AWAITING_HUMAN. Otherwise working, reason blocked. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:235` |
+| PV23-Q4 | Mission FAILED shown as what? | Working, reason "replan pending". Never terminal. Making Core FAILED terminal is a separate card. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:236` |
+| PV23-Q5 | Paused, lost, skipped and handed_off have no A2A name. | Archeus labels beside the seven. Paused never maps to input-required. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:237` |
+| PV23-Q6 | Mission reject ends CANCELLED: canceled or rejected? | Canceled, with reason rejected, read from the approval row. | PV-23 display rule | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:238` |
+| PV23-Q7 | Confirm the ENDED_KILLED stop-reason table. | Confirm it as written. The `disarmed`, `pause_timeout` and `binding` rows keep their stated values. The `breaker` setter must be found in code before its test is written (a code check, not an owner call). | PV-23 tests 7 to 9 | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:239` |
+| PV23-Q8 | Should the writer refuse edits to terminal rows in `update()`? | No change in PV-23. File a separate card with a red test. | a separate card | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:240` |
+| PV23-Q9 | Where does the display value appear? | An additive `display_state` field on API responses and Attention items only. Never in events or digests. | PV-23 API | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:241` |
+| PV23-Q10 | Does the owner want an external A2A endpoint? | No, not in V2. If yes, it is an adapter with its own table and decision. | V2 scope | `docs/research/2026-12-pv23-state-vocabulary-design-note.md:242` |
 
 ### 2.5 PV-27 resource gate draft (`docs/research/2026-12-pv27-resource-gate-adr-draft.md`, open questions): 10 questions
 
@@ -113,7 +113,7 @@ PV-27 is a V1.x item in the V2 backlog (V2 doc line 506). Its questions affect t
 
 ### 2.7 Parakeet licence check (`docs/research/2026-12-parakeet-licence-check.md`): 1 question, derived
 
-The note lists no numbered questions. Its open point is which NVIDIA licence governs Parakeet TDT v3. Recommendation: treat it as unresolved for shipping. Name a person with authority to settle it before any NOTICE text or shipping. The note says benchmark runs may proceed (see conflict C2).
+The note lists no numbered questions. Its open point is which NVIDIA licence governs Parakeet TDT v3. Recommendation: treat it as unresolved for shipping. Name a person with authority to settle it before any NOTICE text or shipping. The note now says a local benchmark that ships nothing may run, but no gate or shipping use until the licence is settled (see conflict C2).
 
 | ID | Question | Recommendation | Blocks | Source |
 |---|---|---|---|---|
@@ -150,8 +150,8 @@ Not present, so not used: the audit's Q1 to Q4 (the file has D1 to D3 only); the
 Contradictions:
 
 - **C1. Transport.** The seam audit (SEAM-Q2, `docs/research/2026-12-v2-seam-audit.md:91`) recommends the MXC loopback listener. The 2026-12-02 ruling (`.collab/runs/owner-answers-r52.md:413`, quoted in `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`) says named pipe with no loopback exemption. The seam audit was written after the ruling. This index follows the ruling. The owner must confirm it.
-- **C2. Parakeet.** The licence note says benchmark runs can proceed (`docs/research/2026-12-parakeet-licence-check.md:56`, `:62`). V2 doc row 13 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:78`) says the conflict blocks the Parakeet PV-1 benchmark run. The two cannot both hold. Shipping is blocked in both readings.
-- **C3. Stop reasons.** PV-28 Q5 and its section 4 keep `STOP_REASONS` unchanged (`docs/research/2026-12-pv28-task-fields-design-note.md:76`, `:142`). PV-27 Decision 5 adds `resource` to `STOP_REASONS` (`docs/research/2026-12-pv27-resource-gate-adr-draft.md:51`, `:78`). The two drafts can both hold, but PV-23's ENDED_KILLED table (section 3) will need a `resource` row if PV-27 is accepted. PV-23 Q7 should be answered with that in mind.
+- **C2. Parakeet.** The licence note says benchmark runs can proceed (`docs/research/2026-12-parakeet-licence-check.md:56`, `:62`). V2 doc row 13 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:78`) says the conflict blocks the Parakeet PV-1 benchmark run. The two cannot both hold. Shipping is blocked in both readings. Fixed in fyq561: V2 doc row 13 and the licence note now both say a local ship-nothing benchmark may run; gates and shipping wait for the licence.
+- **C3. Stop reasons.** PV-28 Q5 and its section 4 keep `STOP_REASONS` unchanged (`docs/research/2026-12-pv28-task-fields-design-note.md:76`, `:142`). PV-27 Decision 5 adds `resource` to `STOP_REASONS` (`docs/research/2026-12-pv27-resource-gate-adr-draft.md:51`, `:78`). The two drafts can both hold, but PV-23's ENDED_KILLED table (section 3) will need a `resource` row if PV-27 is accepted. PV-23 Q7 should be answered with that in mind. Fixed in fyq561: PV-23 section 3 now has a conditional `resource` note (if PV-27 is accepted), not decided.
 - **C4. P6 timing.** SEAM-Q7 says P6 runs after the native listener run (`docs/research/2026-12-v2-seam-audit.md:96`). ADR53-Q3 says P6 runs before card B is finished (`docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:106`). Under the ruling the loopback listener is no longer the transport, so the seam timing is moot. Use ADR53-Q3.
 - **C5. R3 wording.** Seam SEAM-Q3 calls R3-B "approved" (`docs/architecture/pv20-execution-isolation-design.md:921`) and R3 "conditional" (`docs/architecture/decisions/ADR-0053.md:439`). They are consistent only if read as target versus condition. The design doc wording should say so.
 
