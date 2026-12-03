@@ -262,11 +262,13 @@ def post(app, path):
 # ── Now ──────────────────────────────────────────────────────────────────────
 
 def now(app, doc):
-    ml = app.read(endpoints.list_missions())['data'] or {}
-    att = app.read(endpoints.attention_items())['data'] or {}
-    active = [m for m in ml.get('missions', []) if m['state'] not in SETTLED]
-    needs = P._count(att.get('count')) or 0
-    doc.add('  ' + app.st.paint(P.state_sentence(len(active), needs), 'text'))
+    # a failed read leaves its count None (unknown), so the sentence says unavailable, not idle
+    ml = app.read(endpoints.list_missions())['data']
+    att = app.read(endpoints.attention_items())['data']
+    active = None if ml is None else [m for m in ml.get('missions', []) if m['state'] not in SETTLED]
+    needs = None if att is None else P._count(att.get('count')) or 0    # pinned: a bad count reads 0
+    doc.add('  ' + app.st.paint(P.state_sentence(None if active is None else len(active), needs),
+                                'text'))
     g = doc.load(endpoints.digest(), 'the digest')
     if g and g['count']:
         doc.h('Since you last looked · %d %s' % (g['count'],
