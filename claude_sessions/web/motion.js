@@ -170,7 +170,10 @@ const MO = {
     const from = el.__mv;
     if (from === to) return;
     el.__mv = to;
-    if (!this.on || from == null) { el.textContent = f(to); return; }
+    if (!this.on || from == null) {
+      if (el.__mvj) { this.unframe(el.__mvj); el.__mvj = null; }
+      el.textContent = f(to); return;
+    }
     // direction tint: which way it moved matters more than the delta's size
     el.classList.remove('mo-up', 'mo-dn');
     el.classList.add(to > from ? 'mo-up' : 'mo-dn');

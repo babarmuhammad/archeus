@@ -48,10 +48,11 @@ def verify_manifest(manifest):
         if len(value) != size or any(char not in '0123456789abcdef' for char in value):
             raise Refused('Missing candidate or protocol hash')
     for key in ('batch_id', 'os_build', 'architecture', 'command_ids',
-                'runtime_hashes', 'approved_capability_inventory', 'fixture_inventory'):
+                'runtime_hashes', 'approved_capability_inventory', 'fixture_inventory',
+                'fixture_parent'):
         if manifest.get(key) in (None, ''):
             raise Refused('Missing frozen evidence metadata')
-    if not manifest.get('runtime_hashes'):
+    if not isinstance(manifest.get('runtime_hashes'), dict) or not manifest['runtime_hashes']:
         raise Refused('Missing frozen evidence metadata')
     artifacts = manifest.get('executed_file_hashes')
     if not isinstance(artifacts, dict) or not artifacts:
