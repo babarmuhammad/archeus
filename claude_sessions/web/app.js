@@ -3160,7 +3160,8 @@ async function cmPrune(redraw){
   toast(`Pruned: ~${r.old_tokens} → ~${r.new_tokens} tok · undo from History`,'ok');
   (redraw||drawClaudeMd)();}
 async function spSave(){
-  await post('/api/system-prompt',{...C(),text:$('#spText').value});
+  const r=await post('/api/system-prompt',{...C(),text:$('#spText').value});
+  if(!r.ok){toast(r.error||'Could not save the system prompt','err');return;}
   toast('System prompt saved','ok');}
 
 /* audit tab — one question: what does a single turn cost me, across EVERY

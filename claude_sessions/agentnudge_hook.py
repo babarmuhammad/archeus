@@ -94,7 +94,8 @@ def suggest(prompt, agents):
         hit = want & keys
         if len(hit) >= _MIN_HITS:
             name = ' '.join(_NAME_UNSAFE.sub(' ', str(a.get('name', ''))).split())[:_NAME_MAX]
-            scored.append((name, len(hit), sorted(hit)[:4]))
+            if name:
+                scored.append((name, len(hit), sorted(hit)[:4]))
     scored.sort(key=lambda t: -t[1])
     return scored[:_MAX_SUGGEST]
 
