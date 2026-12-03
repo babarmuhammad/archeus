@@ -56,7 +56,7 @@ def _cand(ref, level, store, type_, source_kind, source_ref, observed_at, text, 
 
 # ── gather: one read snapshot ──────────────────────────────────────────────
 
-def _knowledge(conn, workspace_id, project_id, out, excluded, message=False):
+def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_of_at=None):
     """In-scope knowledge. For a message (P7) the scope is the workspace: its
     global items at L4, and every project's CONFIRMED deciding items and
     preferences at L2 (a request may be about any project; relevance and the
@@ -82,6 +82,10 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False):
             by = k.superseded_by_id or superseding.get(k.id)
             excluded.append({'ref': ref, 'level': level, 'freshness': 'superseded',
                              'reason': 'superseded by %s' % by if by else 'superseded'})
+            continue
+        if _elapsed(k.valid_until, as_of_at):
+            excluded.append({'ref': ref, 'level': level, 'freshness': 'current',
+                             'reason': 'expired (its validity ended at %s)' % k.valid_until})
             continue
         if (message and k.state == 'CANDIDATE' and k.type == 'DECISION'
                 and k.source_kind == 'import'):
@@ -110,6 +114,15 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False):
         out.append(_cand(ref, level, 'knowledge', k.type, 'knowledge_item', k.id, r.created_at,
                          text, authority, reason, stale=bool(moved), state=k.state,
                          constraint=k.constraint, created_at=r.created_at))
+
+
+def _elapsed(valid_until, as_of_at):
+    """Whether a validity window closed before the snapshot. The snapshot's last
+    event is the module's clock (see the module docstring), so retrieval is the
+    same for the same rows. A window with no end never elapses."""
+    if valid_until is None or as_of_at is None:
+        return False
+    return _when(as_of_at) > _when(valid_until)
 
 
 def _moved_past(conn, source_ref):
@@ -297,7 +310,8 @@ def gather(conn, subject_kind, subject_id, homes=None):
         query = mrow.entity.text
         _message(conn, mrow, cands, missing, workspace_id)
         _meetings(conn, workspace_id, None, cands)
-        _knowledge(conn, workspace_id, None, cands, excluded, message=True)
+        _knowledge(conn, workspace_id, None, cands, excluded, message=True,
+                   as_of_at=as_of_at)
         return {'workspace_id': workspace_id, 'project_id': None, 'query': query,
                 'as_of_seq': as_of_seq, 'as_of_at': as_of_at, 'candidates': cands,
                 'excluded': excluded, 'missing_information': missing}
@@ -312,7 +326,7 @@ def gather(conn, subject_kind, subject_id, homes=None):
         _project(conn, project_id, cands, missing)
         _history(conn, project_id, subject_id, as_of_at, cands, homes)
     _meetings(conn, workspace_id, project_id, cands)
-    _knowledge(conn, workspace_id, project_id, cands, excluded)
+    _knowledge(conn, workspace_id, project_id, cands, excluded, as_of_at=as_of_at)
     return {'workspace_id': workspace_id, 'project_id': project_id, 'query': query,
             'as_of_seq': as_of_seq, 'as_of_at': as_of_at, 'candidates': cands,
             'excluded': excluded, 'missing_information': missing}
