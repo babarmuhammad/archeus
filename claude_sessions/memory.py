@@ -11,6 +11,7 @@ stored graph.
 Inspired by cognee (Apache-2.0); implemented from scratch.
 """
 
+import glob
 import os
 import re
 import json
@@ -969,18 +970,45 @@ def drain_dirty(project_path):
         taken = '%s.%d.draining' % (p, os.getpid())
         os.replace(p, taken)                 # no log yet, or another drain took it
         try:
-            with open(taken, encoding='utf-8', errors='ignore') as f:
-                for line in f:
-                    line = line.strip()
-                    if line:
-                        out.add(os.path.abspath(line))
+            out |= _read_dirty(taken)
         except OSError:
-            os.replace(taken, p)             # unreadable: the work is still owed
+            _put_back(taken, p)              # unreadable: the work is still owed
             return set()
         os.remove(taken)
     except Exception:
         pass
+    # a drain that died mid-way (crash, kill) leaves its copy behind: take those too
+    for orphan in glob.glob(glob.escape(p) + '.*.draining'):
+        try:
+            out |= _read_dirty(orphan)
+            os.remove(orphan)
+        except OSError:
+            pass
     return out
+
+
+def _read_dirty(path):
+    with open(path, encoding='utf-8', errors='ignore') as f:
+        return {os.path.abspath(line.strip()) for line in f if line.strip()}
+
+
+def _put_back(taken, p):
+    # never os.replace over p: the hook may have written a fresh log meanwhile.
+    # link fails if p exists (no clobber); then append the raw bytes instead.
+    try:
+        os.link(taken, p)
+        os.remove(taken)
+        return
+    except OSError:
+        pass
+    try:
+        with open(taken, 'rb') as src:
+            data = src.read()
+        with open(p, 'ab') as dst:
+            dst.write(data)
+        os.remove(taken)
+    except OSError:
+        pass                                 # leave the .draining file for the next drain
 
 
 def has_dirty(project_path):
