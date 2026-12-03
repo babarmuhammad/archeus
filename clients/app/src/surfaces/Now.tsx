@@ -373,6 +373,7 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           kind="primary"
           disabled={text.trim() ? null : 'Write a message first.'}
           run={(key) => api.postMessage(send(), conversation, { text, idempotency_key: key })}
+          sig={text}
           reread={[paths.listMessages(conversation)]}
           onDone={() => {
             setSent(text);

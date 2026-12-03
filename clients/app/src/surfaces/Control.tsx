@@ -700,6 +700,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           scope="control"
           disabled={harness ? null : 'Choose the target harness.'}
           run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
+          sig={JSON.stringify([harness, account, model, reason])}
           reread={reread}
         />
       </details>

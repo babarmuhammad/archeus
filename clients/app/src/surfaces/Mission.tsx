@@ -656,6 +656,7 @@ function UserReview({ id }: { id: string }) {
           kind="danger"
           confirm="Reject this result. The rejection is recorded and cannot be changed; the mission stays in review for you to decide what comes next."
           run={(key) => api.reviewMission(send(), id, { verdict: 'reject', note, idempotency_key: key })}
+          sig={note}
           reread={reread}
         />
       </div>
