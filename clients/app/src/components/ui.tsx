@@ -242,6 +242,7 @@ export function ActionButton({
     let outcome: 'ok' | 'refused' | 'network' = 'ok';
     let out: unknown;
     let done = false;
+    let unknown = false; // busy after its retry: the command may still commit (p3.5b §5.2)
     try {
       try {
         out = await run(k);
@@ -253,6 +254,7 @@ export function ActionButton({
     } catch (e) {
       const ce = e instanceof CoreError ? e : new CoreError(0, 'network', {});
       outcome = ce.code === 'network' ? 'network' : 'refused';
+      unknown = ce.code === 'network' || ce.code === 'busy';
       if (report) report({ ok: false, kind: outcome === 'network' ? 'network' : ce.status >= 500 ? 'failed' : 'refused', why: explain(ce) });
       else setErr(explain(ce));
     }
@@ -263,7 +265,7 @@ export function ActionButton({
         report?.({ ok: true, out });
       }
     } finally {
-      keys.current.set(sig, keyAfter(k, outcome));
+      keys.current.set(sig, keyAfter(k, unknown ? 'network' : outcome)); // unknown outcome: keep the key, a re-press cannot commit a second copy
       setBusy(false);
       // never assume the result: read again what the command may have changed
       for (const p of reread) store.invalidate((x) => x === p || x.startsWith(p + '/') || x.startsWith(p + '?'));
