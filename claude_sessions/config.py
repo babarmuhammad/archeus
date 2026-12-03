@@ -799,7 +799,7 @@ WORKDIR = '.archeus'
 
 
 def _ensure_dir(d):
-    """makedirs, plus the never-commit marker when this is a project workdir.
+    """makedirs, plus the never-commit marker when this lands under a project workdir.
 
     Every writer under `<project>/.archeus` reaches the filesystem through
     write_atomic, and several of them park something sensitive there —
@@ -807,19 +807,26 @@ def _ensure_dir(d):
     is a whole transcript. archeus's own repo gitignores the directory;
     nobody else's does. Seeding it here rather than at each writer is what makes
     the guarantee hold for the next writer too. `store.workdir` is the same
-    marker for the callers that only makedirs.
+    marker for the callers that only makedirs. A nested write (`.archeus/memory/x`)
+    seeds the marker in the `.archeus` above it, not only when `.archeus` itself
+    is created.
     """
     os.makedirs(d, exist_ok=True)
-    if os.path.basename(d.rstrip('\\/')) == WORKDIR:
-        ign = os.path.join(d, '.gitignore')
-        if not os.path.exists(ign):
-            try:
-                with open(ign, 'w', encoding='utf-8') as f:
-                    # ASCII: this file lands in other people's repositories
-                    f.write('# archeus keeps machine-local state here. '
-                            'Never commit it.\n*\n')
-            except OSError:
-                pass
+    work = os.path.abspath(d)
+    while os.path.basename(work) != WORKDIR:
+        parent = os.path.dirname(work)
+        if parent == work:
+            return
+        work = parent
+    ign = os.path.join(work, '.gitignore')
+    if not os.path.exists(ign):
+        try:
+            with open(ign, 'w', encoding='utf-8') as f:
+                # ASCII: this file lands in other people's repositories
+                f.write('# archeus keeps machine-local state here. '
+                        'Never commit it.\n*\n')
+        except OSError:
+            pass
 
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue
