@@ -18,8 +18,8 @@ and (b) a case-by-case decision, which the register calls inconsistent. The same
 the scope is the component-trust gate only (skills trust is XR-3, execution context is XR-1),
 and that the phase is "before the first adoption (A1, A2, A4, A5)".
 
-The owner index repeats it at `docs/research/2026-12-v2-owner-decisions-index.md:16` (item 4
-of section 1) and `:39` (row V2-XR9), with the recommendation option (a).
+The owner index repeats it at `docs/research/2026-12-v2-owner-decisions-index.md:13` (item 1
+of section 1) and `:40` (row V2-XR9), with the recommendation option (a).
 
 Other places that depend on the answer:
 - `docs/architecture/decisions/ADR-0050.md:61`: "Any third-party component runs with
@@ -46,7 +46,7 @@ Channels V2 would add. "Known" means the repo states it. "UNKNOWN" means it does
 |---|---|---|---|
 | Speech-to-text (STT) engine | V2-A1, `ARCHEUS_V2_ASSISTANT_LAYER.md:130-153` | Candidates in `docs/research/2026-12-v2-a0a-survey.md:7-110`. The survey covers version, licence and wheels. Its gap 10 (`:137`) asks for a network capture during load and run for each candidate, which means no candidate's network behaviour is recorded yet. A local STT makes no model call (`ADR-0050.md:56`). | Rule known. Per-candidate network behaviour UNKNOWN. |
 | Text-to-speech (TTS) engine | V2-A2, `ARCHEUS_V2_ASSISTANT_LAYER.md:155-176` | The A0b TTS survey is not in the repo. Windows speech (WinRT `SpeechSynthesizer`, SAPI) is recorded as an OS component, offline (`docs/research/T-1082-voice-shell-licences.md:179`). Redistribution of "natural" voices is UNKNOWN in that file. | OS voices: offline per the note, not measured. Third-party TTS: UNKNOWN. |
-| Wake word | PV-21, parked (`ARCHEUS_V2_ASSISTANT_LAYER.md:500`); XR-10 decided push-to-talk (`ADR-0050.md`, XR-10 entry) | Licence notes only (a0a survey `:110-122`). | UNKNOWN. A wake word listens all the time, so its check needs a longer window. The window length is not decided here. |
+| Wake word | PV-21, parked (`ARCHEUS_V2_ASSISTANT_LAYER.md:500`); XR-10 decided push-to-talk (`ADR-0050.md:3` and `:33`) | Licence notes only (a0a survey `:110-122`). | UNKNOWN. A wake word listens all the time, so its check needs a longer window. The window length is not decided here. |
 | Model calls | Router and broker, `archeus/node/broker.py` | Known. The broker sends upstream only over https (`broker.py:233`), only to public addresses (`broker.py:259-263`), and only with an `sk-ant-api` key (`broker.py:31-33`, `:97`). The provider's own logging is not in the repo. | Archeus side known. Vendor-side logging UNKNOWN. |
 | Update checks | none in V1 | Grep of `archeus/` for update checks, version checks and release URLs found none. Third-party: research note X1 says "telemetry + version check on by default" (`docs/research/2026-10-external-research.md:140`). That is a research claim tagged [S], not re-checked. | V1 known: none. Third-party UNKNOWN per component. |
 | Crash reports | none in V1 | Grep of `archeus/` for crash report, sentry and traceback upload found none. Third-party: the research note does not say whether crash data is sent (`:266-267`). | V1 known: none. Third-party UNKNOWN. |
@@ -122,7 +122,7 @@ config. A failing row means not adopted. A change of version or config reopens t
   (`docs/research/2026-10-external-research.md:142`), not verified. PV-20 is also required.
 
 Open point, not decided in the repo: the research phases A0a to A0c add no product code
-(`ARCHEUS_V2_ASSISTANT_LAYER.md:112`, `ADR-0050.md`, section 12). Whether a bench install of a candidate, made only to measure it,
+(`ARCHEUS_V2_ASSISTANT_LAYER.md:98-100`, `ADR-0050.md`, section 12). Whether a bench install of a candidate, made only to measure it,
 counts as "adoption" under XR-9 is not stated. If it does, the A0a capture itself waits for the owner's answer.
 
 ## 5. Options for the owner

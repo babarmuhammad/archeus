@@ -11,8 +11,8 @@ PV-13 is the Windows OS-confinement mechanisms study. Its class is R (research o
 its child shells" (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:492`).
 
 The study itself is in `docs/architecture/pv13-windows-os-confinement-study.md`, not under
-`docs/research/`. No note under `docs/research/` indexes it, and the owner decisions index has no
-row for PV-13 (checked by search of `docs/research/2026-12-v2-owner-decisions-index.md`).
+`docs/research/`. No note under `docs/research/` indexes it. The owner decisions index has section 2.11 for this note's six questions,
+but no row names the study itself (checked by search of `docs/research/2026-12-v2-owner-decisions-index.md`).
 
 This note puts the PV-13 status in one place, lists what the repo already fixes, and lists the
 owner questions still open. It does not repeat the study's analysis and changes no decision.

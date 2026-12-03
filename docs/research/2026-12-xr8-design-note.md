@@ -14,8 +14,8 @@ The register entry, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:405-412`:
 > - (b) also cancel the producing own call, as a recorded command distinct from mission `stop` (ADR-0042 §1).
 > - Phase: A2 · Blocks: A2, PV-11.
 
-The owner index repeats it at `docs/research/2026-12-v2-owner-decisions-index.md:38` with
-recommendation (a). It is not in the index's "answer first" list (`:24`).
+The owner index repeats it at `docs/research/2026-12-v2-owner-decisions-index.md:39` (row V2-XR8)
+with recommendation (a). It is item 3 of the index's "answer first" list (`:15`).
 
 The question is already partly answered. ADR-0050 §4 (`docs/architecture/decisions/ADR-0050.md:41-43`)
 says: "Interrupting speech stops playback in the client. It is not a stop verb. ... What else, if
@@ -74,7 +74,7 @@ execution and own-call state do not change. The index recommends this option.
 **(c) Map the interruption to an existing execution stop.** Use `stop_execution`
 (`archeus/core/application/executions.py:755-757`) or `stop_mission` (`:764-766`). The stop reason
 is `user` (`:733`).
-- Mechanisms: exist. `stop_mission` makes the mission wait (`:765`, "its mission waits").
+- Mechanisms: exist. `stop_mission` makes the mission wait (`:765`, "which then waits").
 - Cost: S in code, but it changes mission state from speech.
 - ADR: strains ADR-0050 §4 ("not a stop verb") and V2-A2 acceptance `:173`. Allowed only if XR-8
   says so, which is what the owner is being asked.
