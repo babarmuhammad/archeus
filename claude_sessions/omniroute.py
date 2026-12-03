@@ -175,7 +175,11 @@ def is_reachable(base_url, api_key='', timeout=3):
     try:
         _get(base_url, '/v1/models', api_key, timeout=timeout)
         return True
-    except urllib.error.HTTPError:
+    except urllib.error.HTTPError as e:
+        try:
+            e.close()          # urllib hands us the open error body; release it
+        except Exception:      # a synthetic HTTPError (fp=None) has no body to close
+            pass
         return True            # the host answered: a 404/401 is an answer, not a dead host
     except Exception:
         return False

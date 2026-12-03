@@ -107,11 +107,20 @@ def apply_ttl(project_path):
     project nobody has touched is exactly where nothing else would ever trim
     the log, and it is also where the entries are most likely to be stale.
     """
-    entries = load_worklog(project_path)
-    kept = _fresh(entries)
-    if len(kept) != len(entries):
-        save_worklog(project_path, kept)
-    return len(entries) - len(kept)
+    from . import term
+    path = worklog_path(project_path)
+    if not os.path.isfile(path):          # nothing to expire: no lock file either
+        return 0
+    # same lock as add_entry: an unlocked read-modify-write here could drop an episode
+    # appended between the load and the save. A busy lock skips this pass; the next one retries.
+    with open(path + '.lock', 'a+b') as lock:
+        if not term.lock_file(lock):
+            return 0
+        entries = load_worklog(project_path)
+        kept = _fresh(entries)
+        if len(kept) != len(entries):
+            save_worklog(project_path, kept)
+        return len(entries) - len(kept)
 
 
 # ── heuristic capture from a session transcript (no Claude call) ──
