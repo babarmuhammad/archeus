@@ -13,6 +13,7 @@ it. These functions compute paths and touch no disk, with two exceptions:
 and the two worktree resolvers read whether an earlier-layout directory exists.
 """
 
+import logging
 import ntpath
 import os
 import re
@@ -20,6 +21,8 @@ import stat
 import sys
 
 from ..core.domain import ids
+
+log = logging.getLogger(__name__)
 
 
 #: POSIX mode bits mean something; Windows has none, so no chmod there
@@ -173,8 +176,10 @@ def _worktree(project_id, mission_id, leaf):
 
 def _no_links(*dirs):
     for d in dirs:
-        if os.path.lexists(d):
+        try:
             _plain_dir(d)
+        except FileNotFoundError:
+            continue
 
 
 def run_dir():
@@ -226,8 +231,8 @@ def sentinel_present(path):
         os.lstat(path)
     except FileNotFoundError:
         return False
-    except OSError:
-        pass
+    except OSError as e:
+        log.warning('e-stop sentinel %s unreadable, read as present: %s', path, e)
     return True
 
 
