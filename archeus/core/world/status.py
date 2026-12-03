@@ -11,7 +11,7 @@ from ...infra.db.writer import NotFound
 from ...infra.eventlog import outbox
 from ..application.queries import view
 from ..domain import entities, states
-from ..homes import Homes, scrub_text
+from ..homes import Homes, scrub_shape, scrub_text
 from ..redact import redact
 
 _SETTLED = states.terminal('mission')
@@ -84,7 +84,7 @@ def _scrubbed(text, homes):
         return text
     if not isinstance(text, str):
         text = str(text)
-    return scrub_text(redact(text), Homes() if homes is None else homes)
+    return scrub_shape(scrub_text(redact(text), Homes() if homes is None else homes))
 
 
 def knowledge_pass(conn, project_id, homes=None):

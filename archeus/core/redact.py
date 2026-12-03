@@ -72,11 +72,12 @@ _SEP = _QUOTE + r'[ \t]*[=:][ \t]*' + _QUOTE
 # a value its separator opened with a quote runs to the closing quote, spaces and escaped
 # quotes included; a value after `=` or `:` may start with any punctuation but `-` (the PEM
 # rule's dashes), so `password=;x` and `token=<x>` are masked. A flag's value after a space
-# keeps the stricter start: `--with-token < t.txt` is a redirect, not a token
+# keeps the stricter start: `--with-token < t.txt` is a redirect, not a token. A drive path
+# (`C:\Users\x`) is no value: masking its `C:` would leave the profile name for the shape scrub to miss
 _VALUE = (r'''(?!\[redacted)(?:(?<=")(?:\\.|[^"\\\r\n])+|(?<=')(?:\\.|[^'\\\r\n])+'''
-          r'''|(?!-)[^\s"'\\]+)''')
+          r'''|(?!-|[A-Za-z]:[\\/])[^\s"'\\]+)''')
 _FLAG_VALUE = (r'''(?!\[redacted)(?:"(?:\\.|[^"\\\r\n])*"?|'[^'\\\r\n]*'?'''
-               r'''|(?![\-=:<>|&;])[^\s"'\\]+)''')
+               r'''|(?![\-=:<>|&;]|[A-Za-z]:[\\/])[^\s"'\\]+)''')
 _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
 # (first character, second character, the rest of the name, the value)
