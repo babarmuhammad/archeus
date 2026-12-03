@@ -486,6 +486,10 @@ class VerifyWorker:
         else:
             outcome, got = self.node.git_merge(wt, revision, 'archeus: merge task %s (%s)'
                                                % (t.key, revision[:12]))
+        if outcome == 'merged' and not got:
+            # record_merge refuses a merge with no head, and pass_once reads that refusal as
+            # a lost race (changed=True): the loop would merge again at once. OSError waits
+            raise OSError('task %s merged but git reads no head' % t.id)
         if outcome == 'merged':
             self._do(V.record_merge, missions=self.missions, task_id=t.id, outcome='merged',
                      head=got, base=base)

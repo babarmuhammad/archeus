@@ -910,3 +910,20 @@ def test_a_confined_row_that_can_no_longer_run_confined_is_held_not_run(rig,
     assert r.node.calls == [] and 'withheld' in r.missions.fired[0][2]
 
 
+
+
+def test_a_merge_that_reports_merged_with_no_head_is_not_a_change_so_the_loop_waits(rig):
+    # worker.py:_merge -> V.record_merge refuses a 'merged' outcome with no head; the
+    # refusal is caught as a lost race and reports changed=True, so runtime._run
+    # re-runs the pass with no wait and the same merge is asked again in a hot loop.
+    # A merge whose head cannot be read is retried on the poll interval instead
+    r = rig(task_state='SUCCEEDED', integration_state='MERGING', base=BASE, head=BASE,
+            branch='task', workdir='ws',
+            node=_Node(mission_worktree=_script('wt'), git_head=_script(None),
+                       git_merge=_script(('merged', None)),
+                       remove_worktree=lambda *_a: None))
+    r.vrow(state='PASSED', revision=REV)
+    for _ in range(3):
+        assert r.worker.pass_once() == {'changed': False}
+    assert r.task().integration_state == 'MERGING'
+    assert r.node.calls.count('git_merge') == 3
