@@ -466,6 +466,7 @@ def _discard(paths):
 def main(argv):
     files, bad = outputs()
     if bad:
+        sys.stderr.reconfigure(errors='backslashreplace')    # a token key may hold any text
         print('\n'.join(bad), file=sys.stderr)
         return 1
     stale, pending = [], {}
