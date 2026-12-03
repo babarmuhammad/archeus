@@ -105,6 +105,7 @@ def test_automode_reset_flash(monkeypatch, tmp_path):
     flashes = _flashes(monkeypatch)
     _no_text(monkeypatch)
     monkeypatch.setattr(ui, 'menu', _Queue([('acct', *dirs[0]), 'reset', 'back']))
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
 
     ui._automode_menu()
     assert resets == [dirs[0][1]]
