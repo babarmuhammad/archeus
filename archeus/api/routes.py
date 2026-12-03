@@ -432,6 +432,7 @@ def repository_graph(req):
     depth, limit = _graph_bounds(req, 1)
     focus = _one(req.query, 'focus') or ''
     if (len(focus) > 1024 or '\\' in focus or focus.startswith('/') or ':' in focus
+            or '//' in focus or focus.endswith('/') or '\x00' in focus
             or any(p in ('..', '.') for p in focus.split('/'))):
         raise Invalid('focus', 'is a path inside the repository')
     with req.api.db.read() as conn:

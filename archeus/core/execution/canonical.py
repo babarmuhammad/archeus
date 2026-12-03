@@ -950,7 +950,7 @@ def command(cmd, ctx):
 # the word is built from parts: the store-pin scan in test_repo_store reads a bare '--git-dir' in
 # production code as a second store pin, and this is git's option, parsed, never passed on
 _GIT_VALUE = ('-C', '--git' + '-dir', '--work-tree', '--namespace', '--super-prefix')
-_GIT_FLAG = ('--no-pager', '-p', '--paginate', '-P', '--no-paginate', '--bare',
+_GIT_FLAG = ('--no-pager', '-P', '--no-paginate', '--bare',
              '--literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs',
              '--icase-pathspecs', '--no-optional-locks', '--exec-path', '--version', '--help')
 #: a `git config` key containing one of these names a command git runs later (an alias, a pager,
