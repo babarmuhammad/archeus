@@ -3589,7 +3589,7 @@ def api_inject_launch(q, body):
     """
     from .context_inject import _write_context_file
     from .config import get_claude_exe, launch_defaults
-    from .sessions import load_add_dirs, prepend_path, read_extra_paths
+    from .sessions import prepend_path, read_extra_paths
     from .paths import encode_component
 
     # the label goes into the launched session's pointer text: no line breaks in it
@@ -3648,7 +3648,7 @@ def api_inject_launch(q, body):
                    f"background, then continue from where the user picks up.")
         args = [exe, '--append-system-prompt', pointer]
     model, perm = launch_defaults(encoded)
-    from .launch import _value
+    from .launch import _value, project_add_dirs
     try:
         if model:
             args += ['--model', _value('model', model)]
@@ -3659,7 +3659,7 @@ def api_inject_launch(q, body):
     sp = os.path.join(target_folder, 'system-prompt.txt')
     if os.path.isfile(sp):
         args += ['--system-prompt-file', sp]
-    add_dirs = [d for d in load_add_dirs(target_folder) if os.path.isdir(d)]
+    add_dirs = project_add_dirs(target_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]
     title_arg = f'claude — {os.path.basename(path) or path}'
