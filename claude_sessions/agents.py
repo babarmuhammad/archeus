@@ -812,7 +812,7 @@ def _sync_locked(project_path, refs, routed):
                         f.close()
                         os.remove(dest_path)
                         raise
-            elif not _c.write_atomic(dest_path, content):
+            elif not _c.write_atomic(dest_path, content, errors='surrogateescape'):
                 # a managed file is replaced whole, so a write that fails keeps the old file
                 continue
             written.append(fn)
