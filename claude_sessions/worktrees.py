@@ -426,7 +426,10 @@ def merge_into_main(project_path, branch):
     """
     # a ref beginning `-` is an option, not a branch — and this one arrives from
     # a request body
-    if not isinstance(branch, str) or not branch or branch.startswith('-') or len(branch) > 200:
+    # plus git's ref-name rules that merge would otherwise pass on: control characters,
+    # ~^:?*[\ , '..' and '@{' (spaces and shell metacharacters stay allowed: pinned)
+    if (not isinstance(branch, str) or not branch or branch.startswith('-') or len(branch) > 200
+            or re.search(r'[\x00-\x1f\x7f~^:?*\[\\]|\.\.|@\{', branch)):
         return False, 'not a branch name'
     # sampled before the merge: a merge already in progress makes ours fail too, and
     # aborting that would throw away the user's own conflict resolution
