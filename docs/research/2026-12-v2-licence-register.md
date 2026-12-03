@@ -147,12 +147,12 @@ Quotes are copied from the documents. Nothing here is resolved.
 
 Facts where two documents differ on the same point (dates, names, terms, pointers). These are listed, not resolved.
 
-- **D1. Silero licence stated as settled in V2.** V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 calls it "a separate open item (survey §8, open question 5)". A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
+- **D1. Silero licence stated as settled in V2.** V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 called it "a separate open item (survey §8, open question 5)" before fyq592; it now reads "a separate open item" and points to A0a candidate 8 and Gaps item 5 at line 132. A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
 - **D2. Piper archive date.** A0b:30 quotes the GitHub notice "archived by the owner on Oct 6, 2025". The same line says T-1082 gives "2025-08". T1082:180 says "the original MIT repository was archived 2025-08". A0b:30 gives 2025-10-06; T1082:180 gives 2025-08.
 - **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8).
 - **D4. Parakeet licence in T1082 predates the conflict.** T1082:175 (dated 2026-11-09, T1082:3) says "CC-BY-4.0 (F7)" with no conflict. PARA:27 and V2:78 (2026-12-03) record the NVIDIA conflict. T1082 does not reflect the later check.
 - **D5. Moonshine non-English terms.** T1082:178: "its non-English legacy models are **non-commercial** (F9)". A0a:73: "a "Moonshine AI Community License" applies to non-English models, non-commercial above $1M revenue ... Not seen on a primary source."
-- **D6. Windows speech research status.** V2:297 says "Windows' built-in speech synthesis [I: not researched]". A0b researched it (A0b:9-24). V2:87 (row 22) also says "Windows TTS, tray and hotkey options were not researched". Coverage, not licence.
+- **D6. Windows speech research status.** V2:297 says "Windows' built-in speech synthesis (surveyed in `docs/research/2026-12-v2-a0b-tts-survey.md`, candidate 1)". V2:87 (row 22) says "Windows TTS was surveyed ...; tray and hotkey options were not researched". Coverage, not licence.
 - **D7. Facts T1082 left open and later surveys closed.** Not conflicts. T1082:173 says pywhispercpp is "not stated in the reports"; A0a:23 gives MIT. T1082:184 says kokoro-onnx is "not stated in the reports"; A0b:48 gives MIT. T1082:150 leaves PyQt6-WebEngine "[?]"; A0c:40 gives GPL-3.0-only (registry).
 - **D8. Not licence, noted only.** V2:76 says "onnxruntime 1.30 has no Windows wheel for Python 3.10". A0a:125 says onnxruntime 1.32.0 "requires_python >=3.11". A0b:52 repeats the 1.32.0 point.
 
@@ -160,7 +160,7 @@ Facts where two documents differ on the same point (dates, names, terms, pointer
 
 Authority is taken from the sources. None of them names a person. Each question has at most one recommendation, marked with its source. "None in sources" means no source gives one.
 
-0. **Who rules on licences?** Authority: none named. PARA:62 and V2:78 say "a person with authority"; T1082 §7 and A0c:123 say "the owner". Recommendation: none in sources.
+0. **Who rules on licences?** Authority: none named. PARA:62 and V2:78 say "a person with authority"; T1082 §7 and A0c:149 say "the owner". Recommendation: none in sources.
 1. **Which NVIDIA licence governs Parakeet TDT v3 (C1)?** Authority: "a person with authority" (PARA:62). Blocks PV-1 acceptance, PV-2 engine choice, NOTICE text and bundling (V2:78). Recommendation from PARA:62: treat the licence as UNRESOLVED for any gate or shipping decision; an internal benchmark may run only if it ships nothing, and its result is not used to pass PV-1 or to choose PV-2.
 2. **May any GPL component run in the Archeus process, or only out of process (Piper, espeak-ng, espeakng-loader)?** Authority: "the owner" (T1082 §7). Rule: "never imported by Archeus's own Python code" (T1082:232-235). Recommendation from T1082 §4(c): the sidecar shape, GPL parts downloaded and not bundled (T1082:228-232).
 3. **Does kokoro-onnx run in process, given the GPL loader it pulls in (row 28)?** Authority: "the owner" (T1082 §7). Recommendation from T1082:185 (an [I] inference by its author): kokoro-onnx must run as a sidecar.
