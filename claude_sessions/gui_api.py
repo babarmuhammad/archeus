@@ -1326,9 +1326,15 @@ def api_usage_plan(q, body):
         # one network round-trip per account, so never inline: it would hold the
         # request thread (and the clicked button) for as long as the slowest or
         # most-expired account takes. The client short-polls for the result.
-        threading.Thread(target=usage_mod.refresh_now, daemon=True).start()
+        try:
+            threading.Thread(target=usage_mod.refresh_now, daemon=True).start()
+        except RuntimeError:
+            pass    # no thread: the rows below are the cache as it stands
     else:
-        usage_mod._ensure_started()
+        try:
+            usage_mod._ensure_started()
+        except RuntimeError:
+            pass    # no poller thread: the rows show what the cache holds
     out = []
     with usage_mod._lock:
         state = dict(usage_mod._acct_state)

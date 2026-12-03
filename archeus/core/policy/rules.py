@@ -125,7 +125,8 @@ def _clean(s):
     separator, no leading './', and on Windows no trailing dot or space in a segment (Windows
     drops them; on POSIX `docs.` is another directory). A segment of only dots and spaces
     is its dots with the spaces dropped, two or more of them the parent, so `.. /x` and
-    `.. ./x` are `../x`."""
+    `.. ./x` are `../x`, and `a/.../x` is `a/../x` on Windows (a run of three or more dots is
+    not refused by `_parent_step`; see there). On POSIX a dot run is kept as it is."""
     p = _norm(s)
     while p.startswith('./'):
         p = p[2:]
@@ -186,9 +187,13 @@ def _device_segment(segment):
 
 
 def _parent_step(segment):
-    """A segment Windows reads as `..`: it drops trailing spaces and dots, so `.. `,
-    `..  ` and `.. .` all resolve to `..`. A run of dots with no `..` core (`...`,
-    `....`) is a name, as the containment pins hold it."""
+    """A segment that is the parent. On POSIX only the exact `..`: a space is an
+    ordinary name character there, so `.. ` is a directory name. On Windows the
+    trailing spaces and dots are dropped, so `.. `, `..  ` and `.. .` resolve to `..`.
+    A run of three or more dots is not refused here (`_relative` lets it through), but
+    `_clean` rewrites it to `..` on Windows, so it is read as the parent for globbing."""
+    if os.name != 'nt':
+        return segment == '..'
     return (re.fullmatch(r'\.\.[ .]*', segment) is not None
             and (segment == '..' or ' ' in segment))
 
