@@ -808,10 +808,12 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
     if a.kind == 'route':
         def ask():
             from .resources import request_route
-            route = rows.get(tx.conn, entities.RouteDecision,
-                             a.presented['against']['route_decision']).entity
+            found = rows.get(tx.conn, entities.RouteDecision,
+                             a.presented['against']['route_decision'])
+            if found is None:         # the route it was asked against is gone: no re-ask
+                return None
             return request_route(tx, actor=actor, mission=mission, plan=plan, task=task,
-                                 route=route)[0]
+                                 route=found.entity)[0]
         stale = _superseded_if_stale(tx, actor, row, policy_version(user_rules(tx.conn)), False,
                                      ask)
         if stale is not None:

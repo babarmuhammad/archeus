@@ -209,8 +209,10 @@ def _latch_lock():
         except OSError:
             break           # no lock file possible (no directory yet): write as before
         try:
-            with os.fdopen(fd, 'w') as f:
-                f.write(token)
+            try:
+                os.write(fd, token.encode())
+            finally:
+                os.close(fd)     # an open fd keeps Windows from removing the lock below
         except OSError:
             # an empty lock left behind would make every later caller wait for it to go stale
             try:

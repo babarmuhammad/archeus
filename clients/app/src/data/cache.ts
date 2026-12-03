@@ -133,8 +133,13 @@ class Store {
         const gen = this.conn.gen;
         try {
           const data = await this.send('GET', path);
-          // evicted or replaced while in flight, or signed out meanwhile (its 401 cleared the rows)
-          if (this.entries.get(path) !== e || this.conn.conn === 'unauthenticated' || this.conn.conn === 'revoked') return;
+          // evicted or replaced while in flight: not ours any more
+          if (this.entries.get(path) !== e) return;
+          // signed out meanwhile (its 401 cleared the rows): drop the answer, end the pending
+          if (this.conn.conn === 'unauthenticated' || this.conn.conn === 'revoked') {
+            this.set(path, { ...e.snap, pending: false });
+            return;
+          }
           this.set(path, { data, pending: false, gen, seq: this.seqs.get(path) });
           // a listener's failure is its own: it must not turn this read into an error
           this.readListeners.forEach((l) => {
