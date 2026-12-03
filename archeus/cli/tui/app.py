@@ -60,7 +60,10 @@ class App:
         if e is None or e['stale'] or e['gen'] < self.conn['gen']:
             gen = self.conn['gen']
             try:
-                data, seq = self.core.get(path)
+                try:
+                    data, seq = self.core.get(path)
+                except TimeoutError:
+                    raise C.CoreError(0, 'network', {'why': 'TimeoutError'}) from None
                 e = {'data': data, 'error': None, 'gen': gen, 'seq': seq, 'stale': False}
             except C.CoreError as err:
                 if err.status == 401:
