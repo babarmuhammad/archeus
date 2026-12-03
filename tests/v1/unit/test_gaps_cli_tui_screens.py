@@ -817,3 +817,13 @@ def test_approval_card_step_up_with_no_known_capability_denies_the_approve():
     doc = render(app, SC.approval_card, 'ap1')
     assert act(doc, 'A')['disabled'] == ('This client has no PIN: it cannot satisfy '
                                          'a step-up.')
+
+
+# OWNER (card 191-5): Emergency stop asks first, Re-arm posts on one key. Strict xfail:
+# it turns red the day the owner decides and Re-arm gets a confirm, then this mark goes.
+@pytest.mark.xfail(strict=True, reason='OWNER: Re-arm lifts the stop with one R keystroke')
+def test_re_arm_asks_first_like_the_emergency_stop_it_undoes():
+    app, core = make_app()
+    doc = render(app, SC.about)
+    assert act(doc, 'E')['confirm']
+    assert isinstance(act(doc, 'R')['confirm'], str)
