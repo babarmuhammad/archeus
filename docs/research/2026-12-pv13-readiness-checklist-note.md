@@ -2,7 +2,7 @@
 
 Status: **DRAFT, not accepted.** Docs only: one note. No code, no tests, no build, no run of any process. Nothing here authorises a V2 production phase, a push, a change to the backlog row, or a change to ADR-0051, ADR-0053 or the PV-13 study. Owner questions PV13R-Q1 to PV13R-Q6 are open; each has one recommendation, and a recommendation is not a decision.
 
-Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Every file:line below was opened on this base. The r64 audit cites base `dc810369`; its PV-13 entry was re-checked here, not trusted.
+Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Every file:line below was opened on this base. The r64 audit cites base `dc810369`; its PV-13 entry was re-checked here, not trusted. Round 65 (pv20-fyq658) cites were re-read on base `02218089`: the tracked ADR-0053 amendment proposal `:11`, `pv20-execution-isolation-design.md:1019`, study `:23`.
 
 **Which artifact, and why.** I wrote a readiness checklist, not a new deliverable. The PV-13 row's first deliverable (V2 row at `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:492`, column "Acceptance / evidence") is "dated report: confinement achievable for a Node CLI plus its child shells". That report exists: `docs/architecture/pv13-windows-os-confinement-study.md`, status DELIVERED, dated 2026-10-07 (study `:1-3`). The existing `docs/research/2026-12-pv13-confinement-status-note.md` is a status note about that study, not the deliverable, so it is not replaced here. Nothing the column asks for is missing. PV-13 has no production phase of its own. The first production card that PV-13 feeds is the PV-20 first build step: the minimal confinement proof that the study names (study `:267-276`). This note is the checklist for that card, so it can start the same day the owner says go.
 
@@ -10,7 +10,7 @@ Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Ev
 
 - PV-13 is class R, phase "before PV-20", prerequisites "—" (`ARCHEUS_V2_ASSISTANT_LAYER.md:492`). The r64 audit gives READY (`docs/research/2026-12-v2-row-status-audit-r64.md:36`).
 - **Finding 1 (verdict).** The audit's own rule says READY needs "no open owner question" (audit `:11`). Six owner questions PV13-Q1 to PV13-Q6 are open on the note that covers this row (`docs/research/2026-12-v2-owner-decisions-index.md:165-174`). The audit reads them as PV-20 questions. PV13-Q1 (authorise the proof) sits on the proof's own path. PV13-Q2 (which backend) is answered by the 2026-12-02 ruling, pending confirmation and ADR reconciliation. See PV13R-Q1.
-- **Finding 2 (backend for the proof).** The working basis is the owner ruling of 2026-12-02: native AppContainer with a named-pipe broker, build and design follow it until the owner says otherwise (`.collab/runs/owner-answers-r52.md:413`). The study's proof uses the native `SECURITY_CAPABILITIES` call (study `:267-278`), so it follows that basis. ADR-0053 still names MXC as the selected backend (`docs/architecture/decisions/ADR-0053.md:3`). That conflict is an owner item (Q-R60-CODEX45, `.collab/runs/owner-questions-r55.md`) to be reconciled by the owner. This note does not edit the ADR.
+- **Finding 2 (backend for the proof).** The working basis is the owner ruling of 2026-12-02: native AppContainer with a named-pipe broker, build and design follow it until the owner says otherwise (quoted in `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`). The study's proof uses the native `SECURITY_CAPABILITIES` call (study `:267-278`), so it follows that basis. ADR-0053 still names MXC as the selected backend (`docs/architecture/decisions/ADR-0053.md:3`). That conflict is an owner item (Q-R60-CODEX45; its text is not in any tracked file on base) to be reconciled by the owner. This note does not edit the ADR.
 - **Finding 3 (no harness in repo).** `SECURITY_CAPABILITIES` and `ERROR_NOT_APPCONTAINER` appear only in `docs/architecture/pv13-windows-os-confinement-study.md` and `docs/architecture/pv20-execution-isolation-design.md` (§7.3, `:943`). Not found: any spike harness file in `archeus/` or `tests/`.
 
 ## 2. Owner questions that gate the first production card
@@ -18,7 +18,7 @@ Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Ev
 Answer these in order. PV13-Q1 and PV13-Q2 already exist in the index and are not repeated. PV13-Q1 gates the card; PV13-Q2 is listed to record the ruling and the ADR reconciliation.
 
 - **PV13-Q1** (index `:169`): authorise the proof now. Gate: must be "go" before any card runs. Recommendation (from the note): wait for the PV-20 go-ahead.
-- **PV13-Q2** (index `:170`): confirm the 2026-12-02 ruling (native AppContainer with a named-pipe broker, `.collab/runs/owner-answers-r52.md:413`) and reconcile ADR-0053, which still names MXC (owner item Q-R60-CODEX45). Gate: none for the native path; the card follows the ruling until the owner says otherwise. Recommendation: confirm the ruling and keep the ADR reconciliation as an owner item. Do not edit ADR-0053 here.
+- **PV13-Q2** (index `:170`): confirm the 2026-12-02 ruling (native AppContainer with a named-pipe broker, `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`) and reconcile ADR-0053, which still names MXC (owner item Q-R60-CODEX45; its text is not in any tracked file on base). Gate: none for the native path; the card follows the ruling until the owner says otherwise. Recommendation: confirm the ruling and keep the ADR reconciliation as an owner item. Do not edit ADR-0053 here.
 
 Not on the proof's path, so not gating this card: PV13-Q3 (Windows Sandbox tier), PV13-Q4 (B2 trigger, PV-20 ADR), PV13-Q5 (hardlink residual), PV13-Q6 (network egress, P23). The licence rows LIC-G1 to LIC-G5 (index `:182-186`) cover voice, TTS and packaging for PV-1, PV-18 and the packaging rows, not PV-13. S20 and SEAM-Q2 (index `:16`, `:136`, `:341`) cover the PV-20 card B provider transport, not the proof.
 
@@ -83,6 +83,6 @@ All in one new Windows-only module under `tests/v1/integration/`, with the same 
 
 ## 8. Not decided
 
-- Whether AppContainer works. The study and PV-20 §7.1 both say it is neither proven nor disproven.
+- Whether AppContainer works. The study (`docs/architecture/pv13-windows-os-confinement-study.md:23`) and PV-20 §7.3 (`docs/architecture/pv20-execution-isolation-design.md:1019`) both say it is neither proven nor disproven.
 - The ADR-0053 backend conflict (PV13-Q2, owner item Q-R60-CODEX45), the MXC pins (PV13R-Q3, only if MXC is reinstated), and whether PV-20 is admitted to production dispatch (ADR-0051 §5).
 - Any V2 production phase. None is authorised by this note.
