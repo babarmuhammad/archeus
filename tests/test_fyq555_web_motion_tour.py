@@ -1,0 +1,59 @@
+"""Round-52 review probes (card fyq555) for the web JS.
+
+tour.js: an error reply that resolves (403 JSON from the GUI) must not be cached
+as an empty tour. motion.js: motion switched off during a live tween must retire
+that tween, or the last tween frame overwrites the value written directly.
+"""
+from test_r53_gui_dom_stub import NEEDS_NODE, _TOUR_HARNESS, _node, _script, WEB
+from test_fyq504_rows import _MO_HARNESS
+
+
+_TOUR_ERROR_HARNESS = r"""
+function newTourError() {
+  const tour = el(), doc = { documentElement: el(), addEventListener() {}, removeEventListener() {},
+    querySelector: s => (s === '#tour' ? tour : el()), querySelectorAll: () => [] };
+  let n = 0;
+  const ctx = vm.createContext({ console, setTimeout, document: doc, innerWidth: 1200,
+    innerHeight: 800, window: {}, localStorage: { getItem: () => null, setItem() {} },
+    addEventListener() {}, removeEventListener() {}, PAGE_: 'home', TAB: '', SEC_OF: {},
+    $: s => doc.querySelector(s), esc: s => String(s), ic: () => '', go() {}, openTab() {},
+    api: async () => {
+      n++;
+      if (n === 1) return { error: 'missing or bad token' };
+      return { steps: [{ title: 'Step one', body: 'Body text', page: 'home' }] };
+    },
+    toast() {} });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'tour.js'), 'utf8'), ctx);
+  return { TOUR: vm.runInContext('TOUR', ctx), calls: () => n };
+}
+"""
+
+
+@NEEDS_NODE
+def test_tour_error_reply_is_not_cached_as_empty_tour():
+    got = _node(_script(_TOUR_HARNESS + _TOUR_ERROR_HARNESS + r"""
+const { TOUR, calls } = newTourError();
+await TOUR.start('short');
+out.first = TOUR.steps.length;
+await TOUR.start('short');
+out.second = TOUR.steps.length;
+out.calls = calls();
+"""))
+    assert got == {'first': 0, 'second': 1, 'calls': 2}
+
+
+@NEEDS_NODE
+def test_motion_off_mid_tween_retires_the_tween():
+    got = _node(_script(_MO_HARNESS + r"""
+const { MO, rafs, run } = newMO();
+const el = { isConnected: true, textContent: '', classList: { add() {}, remove() {} } };
+const fmt = v => String(Math.round(v));
+MO.count(el, 1, fmt);
+MO.count(el, 10, fmt);
+rafs.shift()(performance.now() + 100);
+MO.level = 'off';
+MO.count(el, 20, fmt);
+run();
+out.text = el.textContent;
+"""))
+    assert got == {'text': '20'}

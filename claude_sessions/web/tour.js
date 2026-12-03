@@ -44,7 +44,7 @@ const TOUR = {
     if (!this._cache[which]) {
       try {
         const d = await api('/api/tour?which=' + encodeURIComponent(which));
-        this._cache[which] = (d && d.steps) || [];
+        if (d && Array.isArray(d.steps) && d.steps.length) this._cache[which] = d.steps;
       } catch (e) { /* not cached: the next start() asks again */ }
     }
     this.steps = this._cache[which] || [];
