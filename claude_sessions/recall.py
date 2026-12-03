@@ -222,6 +222,7 @@ def expand_relations(mem, index, seeds, hops=1, decay=0.5):
         by_name.setdefault(e.get('name'), e)
         unit_ents.setdefault(f"{e.get('repo')}/{e.get('module')}", []).append(e)
 
+    seeds = [(s, e) for s, e in seeds if e.get('valid', True)]   # a superseded seed walks nowhere
     seen = {e.get('name') for _s, e in seeds}
     found = {}
     frontier = list(seeds)
@@ -316,15 +317,20 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     # first thing dropped when the prompt is rich enough to fill it with facts.
     ep_lines = []
     for _s, e in episodes:
-        when = (e.get('ended_at') or '')[:10]
-        files = ', '.join((e.get('files') or [])[:3])
+        # episode files are hand-editable: coerce, so a foreign type cannot crash the render
+        when = str(e.get('ended_at') or '')[:10]
+        files = ', '.join(f for f in (e.get('files') or [])[:3] if isinstance(f, str))
         bad = ''
         if e.get('outcome') == 'error':
             bad = ' — ended on an error' + (
-                ': ' + e['last_error'][:60] if e.get('last_error') else '')
-        elif e.get('tool_errors'):
-            bad = ' — %d tool error%s' % (e['tool_errors'],
-                                          '' if e['tool_errors'] == 1 else 's')
+                ': ' + str(e['last_error'])[:60] if e.get('last_error') else '')
+        else:
+            try:
+                n = int(e.get('tool_errors') or 0)
+            except (TypeError, ValueError):
+                n = 0
+            if n:
+                bad = ' — %d tool error%s' % (n, '' if n == 1 else 's')
         summary = ' '.join(str(e.get('summary') or '').split())
         # one line like every other entry: last_error and file names are not
         # whitespace-flattened above, so a break in them would split the entry
