@@ -1113,12 +1113,15 @@ class LocalNode:
             os.replace(path, aside)
         except FileNotFoundError:
             return
-        with open(aside, encoding='utf-8') as f:
-            held = f.read()
+        held = None
+        try:
+            with open(aside, encoding='utf-8') as f:
+                held = f.read()
+        finally:                            # a failed read must not leave the e-stop moved aside
+            if held != expected:
+                os.replace(aside, path)
         if held == expected:
             os.remove(aside)
-        else:
-            os.replace(aside, path)
 
     # ── the hook mailbox (§10.2) ──
 

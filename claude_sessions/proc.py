@@ -509,6 +509,8 @@ def kill_pid_tree(pid, create_time):
         time.sleep(0.05)
     if pid_alive(pid) is False:
         return True
+    if process_create_time(pid) != create_time:     # the pid was recycled during the grace
+        return False
     try:
         _signal_pid(pid, 9)
     except Exception:
