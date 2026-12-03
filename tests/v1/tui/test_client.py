@@ -131,14 +131,17 @@ def test_expired_socket_never_sends_request():
     assert sock.timeouts == []
 
 
-def test_a_get_without_a_deadline_keeps_the_per_read_timeout(monkeypatch):
+def test_a_get_without_a_deadline_is_bounded_in_total(monkeypatch):
+    # a stalling Core that trickles its answer must not hold the caller past `timeout`
     clock = [0.0]
-    chunks = [(0, b'HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n')]
-    sock = _DripSocket(chunks + [(0.04, bytes([b])) for b in b'null'], clock)
+    body = b'"' + b'a' * 998 + b'"'
+    chunks = [(0, b'HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n' % len(body))]
+    sock = _DripSocket(chunks + [(0.04, bytes([b])) for b in body], clock)
     monkeypatch.setattr(C.time, 'monotonic', lambda: clock[0])
     monkeypatch.setattr(C.socket, 'create_connection', lambda *a, **k: sock)
-    assert C.Core(9001, 'tok').get('/x', timeout=0.1)[0] is None
-    assert clock[0] == pytest.approx(0.16)
+    with pytest.raises((C.CoreError, TimeoutError)):
+        C.Core(9001, 'tok').get('/x', timeout=0.1)
+    assert clock[0] == pytest.approx(0.12)
 
 
 def test_get_preserves_supplied_absolute_deadline(monkeypatch):

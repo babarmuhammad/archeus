@@ -213,14 +213,14 @@ class Core:
     def get(self, path, timeout=TIMEOUT_S, *, deadline=None, clock=None):
         """(Core's answer, the event head it was read at)."""
         clock = clock or time.monotonic
-        if deadline is not None:
-            deadline = min(deadline, clock() + timeout)
-            if clock() >= deadline:
-                raise CoreError(0, 'network', {'why': 'TimeoutError'})
+        # total deadline: a Core that trickles bytes cannot hold the read past `timeout`
+        deadline = clock() + timeout if deadline is None else min(deadline, clock() + timeout)
+        if clock() >= deadline:
+            raise CoreError(0, 'network', {'why': 'TimeoutError'})
         with self._open('GET', path, timeout=timeout, deadline=deadline, clock=clock) as r:
             seq = r.headers.get('X-Archeus-Seq')
             body = _body(r)
-            if deadline is not None and clock() >= deadline:
+            if clock() >= deadline:
                 raise TimeoutError('Core request deadline')
             try:
                 if seq and not _DECIMAL.fullmatch(seq):

@@ -17,3 +17,14 @@ class Own:
 def test_an_expired_cursor_resyncs_to_the_head_instead_of_going_silent():
     shell = gui.Shell({}, Own(head=7))
     assert shell.notices(99) == (7, [])
+
+
+class Late:
+    def get(self, path, timeout=None, **_):
+        raise TimeoutError('Core request deadline')
+
+
+def test_a_read_past_the_deadline_is_unreadable_not_a_crash_in_the_tray():
+    shell = gui.Shell({}, Late())
+    assert shell.notices(5) == (5, [])
+    assert shell.attention() is None

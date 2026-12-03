@@ -201,7 +201,7 @@ class Shell:
         from .tui import client
         try:
             return _object(self._own.get(endpoints.attention_items())[0]).get('count')
-        except client.CoreError:
+        except (client.CoreError, TimeoutError):
             return None
 
     def notices(self, after):
@@ -213,6 +213,8 @@ class Shell:
             if after is None:
                 return self._own.get(endpoints.events(limit=1))[1], []
             body = self._own.get(endpoints.events(after=after, limit=500))[0]
+        except TimeoutError:
+            return after, []
         except client.CoreError as e:
             return self.notices(None) if e.status == 410 and after is not None else (after, [])
         if not isinstance(body, dict) or not isinstance(body.get('events'), list):
