@@ -285,6 +285,8 @@ def job_cancel(jid):
     if not job:
         return False
     with job['lock']:
+        if job['status'] not in ('running', 'awaiting'):     # finished: keep its status
+            return False
         if job['status'] == 'awaiting':      # a cancel at the gate = reject
             job['decision'] = False
             job['decision_evt'].set()
