@@ -143,7 +143,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 - **Security boundary:** the microphone threat entry (ADR-0051 §3), plus a visible capture
   indicator. If XR-4 picks C, a provider rule under ADR-0035.
 - **Acceptance:**
-  - voice messages take the same grammar and command path as text (G1–G5 extended);
+  - voice messages take the same grammar and command path as text (testing-strategy §8 G1–G5 extended);
   - no approval or destructive confirmation is accepted by voice;
   - nothing is captured outside a push-to-talk act;
   - no audio leaves the device unless XR-4 permits it;
@@ -224,7 +224,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - ADR-0037 implemented;
   - a **desktop capability ADR** (the word, the action class, and the screen-capture retention
     sub-choice);
-  - **PV-20 built** (ADR-0051 §5).
+  - **PV-20 admitted to production dispatch** (ADR-0051 §5; status in §5 PV-20).
 
   It follows the action-class pattern A4 establishes, or establishes it if A5 goes first.
 - **Security boundary:**
@@ -477,8 +477,8 @@ resolved by XR-10.
 
 | ID | Item | Source | Owner (subsystem) | Phase | Prerequisites | ADR first? | Class | Acceptance / evidence | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| PV-1 | Windows STT/VAD benchmark (§3.1) | F-25…F-29, F-34, F-36 | research | V2-A0a | — | no | R | dated report covering every §3.1 dimension on the hardware matrix | ready-to-research |
-| PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4, XR-9 | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision |
+| PV-1 | Windows STT/VAD benchmark (§3.1) | F-25…F-29, F-34, F-36 | research | V2-A0a | — | no | R | dated report covering every §3.1 dimension on the hardware matrix | survey in progress (2026-12-v2-a0a-survey.md) |
+| PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4, XR-9, A0c if XR-4 = B | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision |
 | PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 (or V1 per XR-7) | XR-7 | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | blocked-decision |
 | PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8, XR-9 | no | V2 | §2 A2 acceptance | parked |
 | PV-5 | Tray and push-to-talk hotkey | none (tray and hotkey not researched; §1 item 22, PV-16 research) | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked |
@@ -504,7 +504,7 @@ resolved by XR-10.
 | PV-25 | Reports as data: a verification or hand-back result is parsed from fixed fields and checked against the real diff and test output, never against prose *(new 2026-12-02, research #8)* | same | verification (evidence, reviewer) | V1.x | none | no | V1.x | tests: a claim not backed by the diff stat or the test output file is refused; free text never reaches a prompt unscrubbed | parked |
 | PV-26 | Evaluator step with a fixed rubric before a mission result is accepted (evaluator-optimizer) *(new 2026-12-02, research #11)* | same | verification reviewer | V1.x | PV-25 | no | V1.x | rubric document; tests that a result failing the rubric is not accepted | parked |
 | PV-27 | Harness-level resource gate: a pre-execution hook checks CPU and free memory against the account's resource policy and denies with the numbers *(new 2026-12-02, research #3)* | same | execution, resources | V1.x | ADR-0049 hook rule (PV-10) | no | V1.x | tests: a start above the ceiling is denied with the measured numbers; below it passes | parked |
-| PV-28 | Mission cards: show each mission's Tasks as self-contained cards (objective, expected output, boundaries, touches, acceptance, plus the base revision it was cut from, the verification command, and the review gate) in the clients; map the card format the coordinator uses (scope, accept, verify, review) onto the existing `Task` fields and name the missing ones *(new 2026-12-02, owner idea: cards give each mission clarity)* | owner 2026-12-02; `.collab/QWEN-CARD-T-2249.md` format; `archeus/core/domain/entities.py` Task | Core domain (field gaps), clients (card view) | V1.x (field gaps) / V2 (client view) | PV-23 | no | R | design note (new card id): field-by-field table, gaps, a stale-base check; then tests per added field | ready-to-research |
+| PV-28 | Mission cards: show each mission's Tasks as self-contained cards (objective, expected output, boundaries, touches, acceptance, plus the base revision it was cut from, the verification command, and the review gate) in the clients; map the card format the coordinator uses (scope, accept, verify, review) onto the existing `Task` fields and name the missing ones *(new 2026-12-02, owner idea: cards give each mission clarity)* | owner 2026-12-02; the coordinator card format (card file outside git, not cited here); `archeus/core/domain/entities.py` Task | Core domain (field gaps), clients (card view) | V1.x (field gaps) / V2 (client view) | PV-23 | no | R | design note (new card id): field-by-field table, gaps, a stale-base check; then tests per added field | ready-to-research |
 
 ## 6. Security and trust map
 
@@ -638,7 +638,7 @@ RESEARCH ONLY (any time, no product code)
 STRICTLY V2 (after P26; each phase: decisions ✔ + gate + go-ahead)
   XR-11 ✔ ADR-0050 governs everything below
   speech track:
-    XR-4 ○ + XR-7 ○ + XR-9 ○ + A0a ─► PV-2, PV-3 ─► V2-A1 ─► [A1 gate] ─► evidence
+    XR-4 ○ + XR-7 ○ + XR-9 ○ + A0a (+ A0c if XR-4 = B) ─► PV-2, PV-3 ─► V2-A1 ─► [A1 gate = §2 V2-A1 acceptance] ─► evidence
     XR-8 ○ + XR-9 ○ + A0b ─► PV-4, PV-11 ─► V2-A2 (spoken barge-in also needs A1)
     A0c ─► PV-5 ─► V2-A3a (hotkey also needs A1) ;  A2 ─► PV-15 ─► V2-A3b
     after A1: PV-21 wake word ─► needs an ADR-0050 §2 amendment
