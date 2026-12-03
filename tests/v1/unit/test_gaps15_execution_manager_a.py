@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from archeus.core.application import executions as X
+from archeus.core.domain import ids
 from archeus.core.execution.manager import ExecutionManager
 
 
@@ -159,10 +160,12 @@ def test_a_pausing_execution_ends_as_a_core_halt_and_a_stop_as_killed():
 @pytest.mark.parametrize('disarmed,stop', [(True, 'disarmed'), (False, 'binding')])
 def test_an_intent_with_no_handle_is_refused_by_the_disarm_state(disarmed, stop):
     # manager.py:1171-1174: stop_reason is 'disarmed' when disarmed, else 'binding'
+    # a real execution id: with no marker on disk the refusal reads ExecPaths(e.id)
     m = _mgr()
-    assert m._reconcile_isolated(_e('INTENT'), 'a', _iso(), None, disarmed) is True
+    e = _e('INTENT', id=ids.new_id('execution'))
+    assert m._reconcile_isolated(e, 'a', _iso(), None, disarmed) is True
     assert m.events == [('do', X.refuse, {
-        'execution_id': 'exe_1', 'reason': 'no process was started', 'stop_reason': stop})]
+        'execution_id': e.id, 'reason': 'no process was started', 'stop_reason': stop})]
 
 
 def test_any_other_state_is_lost_after_a_tombstone_with_the_restart_reason():
