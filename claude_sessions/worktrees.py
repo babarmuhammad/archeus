@@ -378,7 +378,8 @@ def project_board(root, proj_folder=None):
         return any((t.get('session') or {}).get('live') for t in entry['worktrees'])
 
     tops.sort(key=lambda e: (not live(e), -e['dirty'], e['name'].lower()))
-    _repos.remember({e['path']: e for e in by_path.values()})
+    # an unavailable repo was never measured: its dirty=0 / head='' must not reach the cache
+    _repos.remember({e['path']: e for e in by_path.values() if not e['unavailable']})
     return {'repo': True, 'root': root, 'repos': tops,
             'multi': len(by_path) > 1, 'partial': len(done) < len(futures)}
 

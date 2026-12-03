@@ -254,7 +254,7 @@ def export_transcript(proj_folder, sid, project_path):
                 for m in msgs:                       # each message goes to disk as it is read
                     f.write('\n'.join([
                         f"### {'User' if m['role'] == 'user' else 'Assistant'}", '',
-                        render.clean_block(redact(m['text'])), '']) + '\n')
+                        redact(render.clean_block(m['text'])), '']) + '\n')   # strip first: redact must see what lands on disk
         except Exception as e:
             os.remove(fpath)
             return False, f"Export failed: {e}"
