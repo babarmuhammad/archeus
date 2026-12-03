@@ -273,7 +273,10 @@ def refresh_now():
     if not _refresh_lock.acquire(blocking=False):
         return
     try:
-        _ensure_started()
+        try:
+            _ensure_started()
+        except RuntimeError:
+            pass    # no poller thread: this pass still fetches; the next start retries
         active = os.path.normcase(os.path.abspath(_c.config_dir))
         for name, d in _targets():
             with _lock:
@@ -292,8 +295,11 @@ def windows_snapshot(cfgdir=None, *, poll=False):
     must tell an empty window from one nobody read (archeus P10 seam).
     `poll=True` starts the background poller if it is not running yet."""
     if poll:
-        _ensure_started()
-    want = os.path.normcase(os.path.abspath(cfgdir or _c.config_dir))
+        try:
+            _ensure_started()
+        except RuntimeError:
+            pass    # no poller thread: answer from the cache as it stands
+    want =os.path.normcase(os.path.abspath(cfgdir or _c.config_dir))
     with _lock:
         st = next((dict(v) for k, v in _acct_state.items()
                    if os.path.normcase(os.path.abspath(k)) == want), None)
