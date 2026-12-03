@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { paths, api, type Approval, type Attention as AttentionT, type AttentionItem, type Sync } from '../api/generated.ts';
 import { announceApproval } from '../a11y/announce.ts';
-import { decideBody } from '../data/commands.ts';
+import { decideBody, tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { useRead, useRefresh } from '../data/cache.ts';
 import { href, objectHref } from '../nav/destinations.ts';
@@ -23,7 +23,7 @@ export function AttentionView({ limit, heading = true }: { limit?: number; headi
           <>
             <ul className="attention">
               {items.map((i) => (
-                <li key={JSON.stringify([i.kind, i.ref.id])} data-ref={i.ref.kind + ':' + i.ref.id} {...thread(changed(i.ref.kind, i.ref.id))}>
+                <li key={tupleKey(i.kind, i.ref.id)} data-ref={i.ref.kind + ':' + i.ref.id} {...thread(changed(i.ref.kind, i.ref.id))}>
                   <AttentionEntry item={i} />
                   <Changed on={changed(i.ref.kind, i.ref.id)} />
                 </li>

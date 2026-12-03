@@ -17,6 +17,11 @@ export const newKey = () => {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 };
 
+/** One unambiguous string for a tuple of ids or names: a view may not call
+ * JSON.stringify itself (tests/v1/design: no view renders JSON), and joining
+ * with a separator would let two different tuples collide. */
+export const tupleKey = (...parts: unknown[]): string => JSON.stringify(parts);
+
 /** An action with its own key: `send` may be called again (a network retry,
  * a `503 busy`) and carries the same key every time. */
 export function action<T>(send: (key: string) => Promise<T>, key: string = newKey()) {

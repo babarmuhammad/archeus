@@ -23,7 +23,7 @@ test('the composer Send is keyed by its text (sig={text})', () => {
 });
 
 test('Create project is keyed by its name and root path', () => {
-  assert.match(button(read('surfaces/World.tsx'), 'Create project'), /sig=\{JSON\.stringify\(\[name, path\]\)\}/);
+  assert.match(button(read('surfaces/World.tsx'), 'Create project'), /sig=\{tupleKey\(name, path\)\}/);
 });
 
 test('Declare constraint is keyed by its statement (sig={text})', () => {
@@ -31,7 +31,7 @@ test('Declare constraint is keyed by its statement (sig={text})', () => {
 });
 
 test('Hand off is keyed by every typed or chosen field of its body', () => {
-  assert.match(button(read('surfaces/Control.tsx'), 'Hand off'), /sig=\{JSON\.stringify\(\[harness, account, model, reason\]\)\}/);
+  assert.match(button(read('surfaces/Control.tsx'), 'Hand off'), /sig=\{tupleKey\(harness, account, model, reason\)\}/);
 });
 
 test('ActionButton keeps one key per payload, not only for the last press', () => {

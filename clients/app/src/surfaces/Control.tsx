@@ -27,7 +27,7 @@ import {
 import { clearToken } from '../api/transport.ts';
 import { store, useConn, useRead, type Snapshot } from '../data/cache.ts';
 import { canCommand } from '../data/connection.ts';
-import { motionMode, type MotionPref } from '../data/commands.ts';
+import { motionMode, tupleKey, type MotionPref } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { CONTROL_SECTIONS, INSPECTOR_TABS, TAB_LABEL, href, objectHref } from '../nav/destinations.ts';
 import { scheduleRows } from '../state/now.ts';
@@ -700,7 +700,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           scope="control"
           disabled={harness ? null : 'Choose the target harness.'}
           run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
-          sig={JSON.stringify([harness, account, model, reason])}
+          sig={tupleKey(harness, account, model, reason)}
           reread={reread}
         />
       </details>

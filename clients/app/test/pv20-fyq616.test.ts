@@ -41,5 +41,5 @@ test('two "+N" stubs whose parent and kind join to the same text are both kept',
 });
 
 test('the Attention list key cannot collide between kind and id', () => {
-  assert.match(read('surfaces/Attention.tsx'), /key=\{JSON\.stringify\(\[i\.kind, i\.ref\.id\]\)\}/);
+  assert.match(read('surfaces/Attention.tsx'), /key=\{tupleKey\(i\.kind, i\.ref\.id\)\}/);
 });

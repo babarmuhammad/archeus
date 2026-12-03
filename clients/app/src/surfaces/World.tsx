@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { paths, api, type Forgotten, type InspectionList, type KnowledgeDetail, type KnowledgeItem, type KnowledgeList, type Project, type ProjectList } from '../api/generated.ts';
 import { CoreError } from '../api/transport.ts';
-import { explain, newKey } from '../data/commands.ts';
+import { explain, newKey, tupleKey } from '../data/commands.ts';
 import { canCommand } from '../data/connection.ts';
 import { useConn } from '../data/cache.ts';
 import { send } from '../data/core.ts';
@@ -101,7 +101,7 @@ function NewProject() {
         scope="admin"
         disabled={name.trim() && path.trim() ? null : 'Give a name and a root path.'}
         run={(key) => api.createProject(send(), { name, root_paths: [path], idempotency_key: key })}
-        sig={JSON.stringify([name, path])}
+        sig={tupleKey(name, path)}
         reread={[paths.listProjects()]}
       />
     </details>
