@@ -25,6 +25,7 @@ from collections import namedtuple
 from ..harnesses.fake import is_fake_caller
 from ..infra.db.writer import WriterClosed
 from ..infra.paths import sentinel_present, stop_sentinel
+from ..node.isolation import IsolationClosed
 from .homes import scrub_shape
 from .redact import redact
 from .routing import router as R
@@ -140,7 +141,7 @@ class OwnCalls:
         for attempt in range(1, ATTEMPTS + 1):
             try:
                 res = adapter.call(spec)
-            except WriterClosed:            # Core is stopping: not a failed provider call
+            except (WriterClosed, IsolationClosed):     # Core is stopping: not a failed call
                 raise
             except Exception as e:          # an adapter bug is a failed call, never a crash
                 res = base.CallResult(error='failed',
