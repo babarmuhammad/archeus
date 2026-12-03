@@ -36,8 +36,16 @@ def _enabled_for(cwd, settings):
         proj = (settings.get('project_defaults') or {}).get(enc) or {}
         if 'memory_hook' in proj:
             return proj['memory_hook'] is True
-    except Exception:
-        pass
+    except Exception as e:
+        # a failed gate falls through to the global default, which can switch the injection on
+        # or off for this project: leave a trace (scrubbed, the log is shared by every account)
+        try:
+            from claude_sessions import events
+            from archeus.core.homes import scrub_shape
+            events.record('recall', 'gate failed: falling back to the global memory_prompt_hook',
+                          detail=scrub_shape(str(e)))
+        except Exception:
+            pass
     return settings.get('memory_prompt_hook', False) is True
 
 

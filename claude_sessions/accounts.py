@@ -349,7 +349,19 @@ def _account_actions(s, name, hid=None, built_in=''):
         if not d and name != 'default':
             flash(f"No login named '{name}'", ok=False, secs=1.8)
             return
-        s = load_settings()     # the menu may have waited: keep what was saved meanwhile
+        # the menu may have waited: take what was saved meanwhile. A file that is there but
+        # does not parse, or cannot be read, is a read fault: load_settings would hand back
+        # defaults and saving them would reset the settings, so the menu's copy is kept then
+        from . import config as _config, jsonstore
+        path = _config.settings_file
+        fresh = jsonstore.load(path, expect=dict, quarantine=False)
+        if fresh or not os.path.exists(path):
+            s = load_settings()
+            if fresh and name != 'default':     # the login may have been renamed or re-pointed
+                d = (_claude_row(s, name) or {}).get('dir', '')
+                if not d:
+                    flash(f"No login named '{name}'", ok=False, secs=1.8)
+                    return
         s['claude_config_dir'] = d
         if not save_settings(s):
             flash("Could not save settings", ok=False, secs=2)
