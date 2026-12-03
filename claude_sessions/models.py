@@ -53,6 +53,7 @@ CATALOG_URL = 'https://api.anthropic.com/v1/models?limit=100'
 #: to be gained by asking more often.
 CATALOG_TTL = 86400
 _TIMEOUT = 20
+_MAX_CATALOG_BYTES = 8 * 1024 * 1024
 
 #: Cheapest to most capable — the order the launch picker has always used.
 #: FAMILIES change far less often than the models inside them, and a family this
@@ -183,7 +184,10 @@ def fetch(refresh=False):
             'User-Agent': 'archeus',
         })
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            doc = json.loads(resp.read().decode('utf-8', 'ignore'))
+            raw = resp.read(_MAX_CATALOG_BYTES + 1)
+        if len(raw) > _MAX_CATALOG_BYTES:
+            raise ValueError('model catalog too large')
+        doc = json.loads(raw.decode('utf-8', 'ignore'))
         if not isinstance(doc, dict):
             raise ValueError('the catalogue is not a JSON object')
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:

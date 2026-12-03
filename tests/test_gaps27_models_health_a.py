@@ -44,8 +44,8 @@ class _Resp:
     def __init__(self, body):
         self._body = body
 
-    def read(self):
-        return self._body
+    def read(self, n=-1):
+        return self._body if n < 0 else self._body[:n]
 
     def __enter__(self):
         return self
