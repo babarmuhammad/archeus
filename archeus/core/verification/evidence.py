@@ -109,7 +109,8 @@ def check_of(kind, command, argv, r):
     fail, not found or not finished → error. Its output is stored as an
     artifact (its last bytes); a confined run adds what confined it."""
     sha = store.put(r['output']) if r['output'] else None
-    check = {'name': '%s: %s' % (kind, command), 'kind': 'command', 'argv': list(argv),
+    check = {'name': redact('%s: %s' % (kind, command)), 'kind': 'command',
+             'argv': [redact(a) for a in argv],
              'exit_code': r['exit_code'], 'duration_ms': r['duration_ms'],
              'output_sha256': sha, 'output_bytes': r['output_bytes'],
              'truncated': r['truncated']}
@@ -132,7 +133,7 @@ def run_commands(node, workspace, cmds, *, verification_id, timeout_s, verifier_
     checks = []
     base = os.path.join(run_dir(), 'verify', verification_id)
     for i, (kind, command) in enumerate(cmds):
-        name = '%s: %s' % (kind, command)
+        name = redact('%s: %s' % (kind, command))
         argv = argv_of(command, workspace)
         if argv is None:
             checks.append({'name': name, 'kind': 'command', 'result': 'error',
