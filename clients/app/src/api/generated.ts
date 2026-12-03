@@ -50,6 +50,7 @@ export interface Approval {
   step_up?: boolean;
   eligible: boolean;
   eligible_why?: string | null;
+  refuse_eligible?: boolean;
   version: number;
   [field: string]: unknown;
 }

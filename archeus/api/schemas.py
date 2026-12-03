@@ -1027,6 +1027,7 @@ TYPES = {
         'plan_id': {'type': 'string'}, 'presented': {'type': 'object'},
         'expires_at': {'type': 'string'}, 'step_up': {'type': 'boolean'},
         'eligible': {'type': 'boolean'}, 'eligible_why': {'type': 'string', 'nullable': True},
+        'refuse_eligible': {'type': 'boolean'},
         'version': {'type': 'integer'}},
         'required': ['id', 'kind', 'state', 'action_hash', 'mission_id', 'plan_id',
                      'presented', 'expires_at', 'eligible', 'version']},

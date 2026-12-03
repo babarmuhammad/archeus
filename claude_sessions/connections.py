@@ -57,6 +57,13 @@ def _real_child(parent, n):
         os.path.join(os.path.realpath(parent), n))
 
 
+def _inside_root(root, path):
+    # a file symlink may point at a sibling in the project; only a target outside is refused
+    real = os.path.normcase(os.path.realpath(path))
+    base = os.path.normcase(os.path.realpath(root)).rstrip(os.sep)
+    return real.startswith(base + os.sep)
+
+
 def _module_key(rel_path):
     p = rel_path[:-3] if rel_path.endswith('.py') else rel_path
     parts = [x for x in p.split('/') if x]
@@ -109,7 +116,7 @@ def _walk_source_files(root, max_files):
         for nm in sorted(names):
             ext = os.path.splitext(nm)[1].lower()
             if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT \
-                    or not _real_child(cur, nm):
+                    or not _inside_root(root, os.path.join(cur, nm)):
                 continue
             if len(files) >= max_files:
                 capped = True

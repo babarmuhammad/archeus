@@ -205,7 +205,7 @@ def test_a_pending_approval_carries_the_checkers_reason_and_the_callers_clock(
     blocked = queries.get_approval(None, 'apr_1', PIN_NOW, homes=homes)
     assert (blocked['eligible'], blocked['eligible_why'], blocked['eligible_detail']) == (
         False, 'expired', 'expired at 2026-10-29')
-    assert seen == [PIN_NOW]
+    assert seen and set(seen) == {PIN_NOW}
 
     _pending_ineligibility_patch(monkeypatch, None)
     open_ = queries.get_approval(None, 'apr_2', PIN_NOW, homes=homes)

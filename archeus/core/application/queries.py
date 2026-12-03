@@ -509,11 +509,13 @@ def _now():
 def approval_view(conn, row, now=None, *, homes=None):
     from . import authorization
     a = row.entity
-    bad = (None if a.state != 'PENDING'
-           else authorization.ineligible(conn, a, now=now or _now()))
+    at = now or _now()
+    bad = None if a.state != 'PENDING' else authorization.ineligible(conn, a, now=at)
+    refuse = None if a.state != 'PENDING' else authorization.ineligible(conn, a, now=at, approve=False)
     out = dict(view(row), eligible=a.state == 'PENDING' and bad is None,
                 eligible_why=None if bad is None else bad[0],
-                eligible_detail=None if bad is None else bad[1])
+                eligible_detail=None if bad is None else bad[1],
+                refuse_eligible=a.state == 'PENDING' and refuse is None)
     return _public_approval(out, _homes(conn, homes))
 
 
