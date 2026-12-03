@@ -230,7 +230,9 @@ def append_session_log(project_path, proj_folder, sid):
             all_lines = new.splitlines()
             if len(all_lines) > _LOG_MAX_LINES:
                 new = '\n'.join(all_lines[-_LOG_MAX_LINES:]) + '\n'
-            return _c.write_atomic(p, new)
+            if not _c.write_atomic(p, new):
+                raise OSError(f'session log write failed: {p}')
+            return True
     except Exception:
         _c.log.exception('health: session log failed')
         return False

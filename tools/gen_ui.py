@@ -433,7 +433,7 @@ def tokens_problems(t):
     so a bad entry is a report, not a TypeError."""
     bad = []
     named = {'space': dict(enumerate(t['space'])), 'radius': t['radius'], 'motion': t['motion'],
-             'layout': t['layout'], 'targets': t['targets']}
+             'layout': t['layout'], 'targets': t['targets'], 'breakpoints': t['breakpoints']}
     for name, vals in named.items():
         for key, v in vals.items():
             if isinstance(v, bool) or not isinstance(v, int):

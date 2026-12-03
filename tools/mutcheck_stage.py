@@ -68,7 +68,7 @@ def run(test):
 
 
 def _dirty(path):
-    r = subprocess.run(['git', 'status', '--porcelain', '--', path], capture_output=True,
+    r = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', path], capture_output=True,
                        text=True, check=True)
     return r.stdout.strip()
 
