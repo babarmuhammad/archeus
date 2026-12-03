@@ -75,6 +75,7 @@ def public_event(envelope, homes):
                            authored=EVENT_AUTHORED.get(envelope['type'], ()))
     if envelope['type'] == 'archeus_call.ended' and isinstance(payload, dict):
         scrub_outcome(payload.get('outcome'))
+        scrub_outcome(payload.get('usage'))
     return dict(envelope, payload=payload)
 
 
