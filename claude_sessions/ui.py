@@ -1125,6 +1125,8 @@ def _automode_menu():
                     [x.strip() for x in v.split('|')], cfgdir)
                 flash(msg, ok=ok, secs=1.8)
         elif what == 'reset':
+            if not confirm('Remove this folder\'s autoMode rules?', danger=True):
+                continue
             ok, msg = automode.reset(cfgdir)
             flash(str(msg), ok=ok, secs=2)
 

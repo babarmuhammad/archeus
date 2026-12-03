@@ -93,11 +93,6 @@ def test_launch_account_cell_pads_to_eighteen_display_columns(monkeypatch, tmp_p
     assert render.disp_width(cell) == 18
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "ui.py:1052-1054 calls automode.reset(cfgdir) straight from the menu pick, with no "
-    "confirm(). reset removes the account's autoMode block from settings.json, which the "
-    "product treats as destructive elsewhere (hooks.py:1319, mcp.py:393 and session_menu.py:589 "
-    "all confirm with danger=True)."))
 def test_automode_reset_does_not_run_when_the_user_declines(monkeypatch, tmp_path):
     cfgdir = str(tmp_path / 'acct')
     resets = []
