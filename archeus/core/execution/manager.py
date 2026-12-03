@@ -605,6 +605,17 @@ class ExecutionManager:
         did |= self._control(e, m, p, disarmed)
         st = adapter.status(handle)
         if st.state != 'running':
+            if st.exit_code is None and e.state in ('STARTING', 'RUNNING'):
+                # p11 §15.4: gone with no readable exit. The exit is retried each tick until
+                # the grace (lost_after; start_timeout for STARTING) has passed, then LOST
+                if time.monotonic() - p.setdefault('gone_since', time.monotonic()) \
+                        < (self.start_timeout if e.state == 'STARTING' else self.lost_after):
+                    return True
+                self._procs.pop(e.id, None)
+                self._tombstone(e)
+                self._do(X.lost, execution_id=e.id,
+                         reason='the process is gone and left no readable exit')
+                return True
             self._collect(e, p, st)
             return True
         return did
@@ -1247,10 +1258,30 @@ class ExecutionManager:
             self._do(X.lost, execution_id=e.id,
                      reason='a spawn was begun and never confirmed')
             return True
+        if handle is not None and self._core_exit(e, handle):
+            # PV-20 §3.7: Core wrote this process's exit tombstone and crashed before the end
+            # transaction. Collect that exit as the live path does; LOST is for a process
+            # that left no exit Core observed.
+            return self._collect_gone(e, adapter, handle)
         self._tombstone(e)
         self._do(X.lost, execution_id=e.id,
                  reason='Core restarted; the isolated process is gone and left no exit')
         return True
+
+    def _core_exit(self, e, handle):
+        """Whether Core's own `ended` tombstone (PV-20 §3.7, class 4 of the execution's
+        directory) holds an observed exit of the process the execution is on: the spawn
+        marker names the same process_seq, and the tombstone has an integer exit code
+        (a reconciled tombstone has None). `_start` removes the previous tombstone before
+        each spawn, so a tombstone here is this process's."""
+        paths = ExecPaths(e.id)
+        try:
+            marker = base.read_json(paths.spawning) or {}
+            ended = base.read_json(paths.ended) or {}
+        except (OSError, ValueError):
+            return False
+        return (isinstance(marker, dict) and marker.get('process_seq', 1) == e.process_seq
+                and isinstance(ended, dict) and type(ended.get('exit_code')) is int)
 
     def _release_isolation(self, e):
         """§3.2 Cleanup: an execution that has ended leaves no identity and no grants
