@@ -358,6 +358,7 @@ def project_board(root, proj_folder=None):
             'worktrees': trees, 'children': [],
             'overlaps': b.get('overlaps', []),
             'overlaps_skipped': b.get('overlaps_skipped', False),
+            'overlaps_unknown': b.get('overlaps_unknown', []),
             'unavailable': unavailable,
         }
 

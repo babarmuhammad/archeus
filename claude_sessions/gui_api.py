@@ -366,7 +366,11 @@ def _install_bridge():
     def text_input(prompt, default=''):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_text_input(prompt, default=default)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_text_input(prompt, default=default)   # the TUI's own prompt
+            # same as dv_confirm: a request thread cannot type an answer
+            _c.log.warning('gui: text input %r asked off a job thread; default used', prompt)
+            return default
         return job['inputs'].pop(0) if job['inputs'] else default
     ui.text_input = text_input
 
@@ -374,7 +378,10 @@ def _install_bridge():
     def ui_confirm(prompt, danger=False):
         job = getattr(_JOBCTX, 'job', None)
         if job is None:
-            return _orig_ui_confirm(prompt, danger=danger)
+            if threading.current_thread() is threading.main_thread():
+                return _orig_ui_confirm(prompt, danger=danger)
+            _c.log.warning('gui: confirm %r asked off a job thread; refused', prompt)
+            return False
         return True     # GUI flows pre-confirm destructive actions client-side
     ui.confirm = ui_confirm
 
