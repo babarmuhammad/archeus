@@ -705,6 +705,7 @@ def run(project_path, proj_folder, project_name, plan=None, per_step=False, shou
         import time
         time.sleep(2)
         launched = False
-    # Back to the TUI loop -- re-enter the alt screen so it resumes normally.
-    render.screen_init()
+    finally:
+        # Back to the TUI loop -- re-enter the alt screen even when Ctrl+C ends the exec.
+        render.screen_init()
     return launched
