@@ -237,8 +237,16 @@ def _latch_lock():
                 claim = None
             if claim:
                 if not _holds(claim, token):
-                    with contextlib.suppress(OSError):
-                        os.link(claim, lock)     # fails if a newer holder already took it
+                    # A newer holder's lock, moved aside by a stale takeover: put it back under
+                    # the name. A third holder already has the name: its lock stays as it is.
+                    try:
+                        os.link(claim, lock)
+                    except FileExistsError:
+                        pass
+                    except OSError:
+                        with contextlib.suppress(OSError):
+                            if not os.path.lexists(lock):
+                                os.replace(claim, lock)
                 with contextlib.suppress(OSError):
                     os.remove(claim)
 
