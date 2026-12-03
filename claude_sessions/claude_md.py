@@ -541,15 +541,16 @@ def replace_machine_blocks(existing, new_autogen, new_sessions):
 
 
 def _no_userinfo(url):
-    """The origin URL without a `user:password@` part: a credential in a remote
-    is not for a file that Claude Code reads on every turn."""
+    """The origin URL without a `user:password@` part, query or fragment: a
+    credential in a remote is not for a file that Claude Code reads on every
+    turn. A token in the path is left to redact(), the scrubber this file uses
+    for the other text it writes."""
     try:
         parts = urlsplit(url)
     except ValueError:
         return ''
-    if '@' not in parts.netloc:
-        return url
-    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition('@')[2]))
+    netloc = parts.netloc.rpartition('@')[2]
+    return redact(urlunsplit(parts._replace(netloc=netloc, query='', fragment='')))
 
 
 def _owned_stop(text, span):

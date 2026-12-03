@@ -27,6 +27,7 @@ import re
 import sqlite3
 from urllib.parse import urlsplit
 
+from . import harnesses as _harnesses
 from . import paths as _paths
 from . import transcripts as _t
 
@@ -350,8 +351,11 @@ def launch_argv(exe, choice, opts, cwd):
         args += ['-m', _value('model', opts['model'])]
     # reasoning effort is a CONFIG key here, not a flag: `-c` layers one value
     # over config.toml, which is the documented way to set it per invocation.
-    if opts.get('effort'):
-        args += ['-c', 'model_reasoning_effort=%s' % opts['effort']]
+    # Only Codex's own scale: a value outside it (Claude's `max`, `ultracode`)
+    # is dropped, as launch.py already does before dispatch, so argv never has it.
+    effort = opts.get('effort')
+    if effort and effort in _harnesses.HARNESSES['codex']['efforts']:
+        args += ['-c', 'model_reasoning_effort=%s' % effort]
     # The launch window offers Codex's OWN policies now, so the common case is
     # a value that is already one and passes through untouched. `PERMS` stays
     # as the translation for the other direction: a project default or a bat

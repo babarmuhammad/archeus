@@ -326,9 +326,11 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
             bad = ' — %d tool error%s' % (e['tool_errors'],
                                           '' if e['tool_errors'] == 1 else 's')
         summary = ' '.join(str(e.get('summary') or '').split())
-        el = redact('~ %s%s%s%s' % (when, ': ' if when else '',
-                                    summary or '(no summary)', bad)
-                    + (' [files: %s]' % files if files else ''))
+        # one line like every other entry: last_error and file names are not
+        # whitespace-flattened above, so a break in them would split the entry
+        el = ' '.join(redact('~ %s%s%s%s' % (when, ': ' if when else '',
+                                             summary or '(no summary)', bad)
+                             + (' [files: %s]' % files if files else '')).split())
         cost = tokens_estimate(el) + 1
         if not ep_lines:
             cost += tokens_estimate('PAST SESSIONS:') + 1
