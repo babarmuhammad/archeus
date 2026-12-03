@@ -11,7 +11,6 @@
 10 :147/:157 test_failed_write_does_not_prune; test_sync_prunes_only_own_files has no write failure.
 """
 
-import builtins
 from unittest.mock import Mock
 
 import pytest
@@ -128,21 +127,13 @@ def test_failed_write_does_not_prune(monkeypatch, tmp_path):
     good.write_text('previous good rule', encoding='utf-8')
     stale = directory / 'archeus-mem-stale.md'
     stale.write_text('previous stale rule', encoding='utf-8')
-    events = []
-
-    def failing_open(path, mode='r', **kwargs):
-        events.append(mode)
-        if mode == 'w':
-            raise OSError('synthetic write refusal')
-        return builtins.open(path, mode, **kwargs)
-
-    monkeypatch.setattr(memrules, 'open', failing_open, raising=False)
+    monkeypatch.setattr(config, 'write_atomic', lambda path, text, **kw: False)
     remove = Mock()
     monkeypatch.setattr(memrules.os, 'remove', remove)
     log = Mock()
     monkeypatch.setattr(config, 'log', log)
     assert memrules.sync_rules(str(tmp_path), None, {'entities': entities()}) == []
-    assert events == ['r', 'w']
+    assert good.read_text(encoding='utf-8') == 'previous good rule'
     remove.assert_not_called()
     log.exception.assert_called_once_with('memrules: sync failed')
     assert good.read_text(encoding='utf-8') == 'previous good rule'

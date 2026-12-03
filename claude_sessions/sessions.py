@@ -627,7 +627,7 @@ def read_extra_paths(proj_folder):
         return []
     paths = []
     try:
-        with open(ep, 'r', encoding='utf-8-sig', errors='ignore') as f:
+        with open(ep, 'r', encoding='utf-8-sig', errors='replace') as f:
             for line in f:
                 p = line.strip()
                 if p and not p.startswith('#') and os.path.isdir(p):

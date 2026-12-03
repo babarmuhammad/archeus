@@ -272,6 +272,7 @@ def scan_sessions(project_path, proj_folder, sids=None):
         todo = sids if sids is not None else pending_sids(proj_folder, mem)
         added = 0
         for i, sid in enumerate(todo):
+            memory.last_call_cost()     # discard a figure an earlier call on this thread left unbooked
             lessons = extract_lessons(project_path, proj_folder, sid)
             memory.charge(mem, memory.last_call_cost())   # a lesson scan is a paid Claude call too
             mem['session_counter'] = mem.get('session_counter', 0) + 1

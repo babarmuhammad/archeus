@@ -184,9 +184,8 @@ def sync_rules(project_path, proj_folder, mem):
                         old = open(p, encoding='utf-8', errors='ignore').read()
                     except Exception:
                         old = ''
-                if old != body:
-                    with open(p, 'w', encoding='utf-8') as f:
-                        f.write(body)
+                if old != body and not _c.write_atomic(p, body):
+                    raise OSError('memrules: atomic rule write failed')
                 written.append(name)
             except Exception:
                 failed = True

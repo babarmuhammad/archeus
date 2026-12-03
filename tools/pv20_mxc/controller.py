@@ -258,8 +258,11 @@ def run_stage(manifest, *, token_file, native=False, backend=None, clock=time.mo
             evidence.journal('cleanup-completion', stage_id)
         except Exception:
             summary.update(status='INCONCLUSIVE', stop_reason='journal-error')
-        finally:
+        try:
             evidence.finish()
+        except Exception:
+            if summary['status'] == 'PASS':
+                summary.update(status='INCONCLUSIVE', stop_reason='summary-unpublished')
     return summary
 
 
