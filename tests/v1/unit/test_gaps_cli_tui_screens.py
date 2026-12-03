@@ -493,10 +493,11 @@ def test_now_digest_new_messages_fold_and_the_dismiss_key():
                           'headline': 'new_messages', 'count': 3},
                          {'ref': {'kind': 'mission', 'id': 'm1'},
                           'headline': 'completed', 'count': 1}]}
-    app, core = make_app({endpoints.list_missions(): {'missions': []},
+    app, core = make_app({endpoints.list_missions(): {'missions': [
+                              {'id': 'm1', 'title': 'Ship it', 'state': 'COMPLETED',
+                               'updated_at': '2026-10-04T12:00:00Z', 'version': 1}]},
                           endpoints.attention_items(): {'count': 0, 'items': []},
                           endpoints.digest(): digest,
-                          endpoints.get_mission('m1'): {'id': 'm1', 'title': 'Ship it'},
                           endpoints.list_messages('primary'): {'messages': []}})
     doc = render(app, SC.now)
     t = said(doc)
