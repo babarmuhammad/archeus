@@ -229,8 +229,13 @@ def record(project_path, tool, command, reason):
             rotated = _rotate(p)
         return rotated
     except Exception as e:
-        from archeus.core.redact import redact
-        _c.log.warning('denial not recorded: %s', redact(str(e)))
+        # the redactor may be the very import that failed: log the type only then
+        try:
+            from archeus.core.redact import redact
+            msg = redact(str(e))
+        except Exception:
+            msg = type(e).__name__
+        _c.log.warning('denial not recorded: %s', msg)
         return False
 
 
