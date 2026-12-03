@@ -907,15 +907,17 @@ def write_atomic(path, text, mode=None, errors='strict'):
         except BaseException:
             os.close(fd)
             raise
-        with f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())    # the rename must not outlive the data it names
         if mode is None:
+            # before the content goes in: a 0600 target must never hold its new
+            # content in a temp that still has the 0666-minus-umask default
             try:
                 os.chmod(tmp, os.stat(path).st_mode & 0o777)
             except OSError:
                 pass
+        with f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())    # the rename must not outlive the data it names
         with _REPLACE_LOCK:
             deadline = time.monotonic() + _REPLACE_BUDGET
             wait = 0.01
