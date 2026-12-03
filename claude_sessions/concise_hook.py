@@ -23,7 +23,12 @@ except (AttributeError, ValueError, OSError):
 def main():
     # the text itself lives in hookrules so the audit can count it
     # without importing this entry point — see that module
-    from claude_sessions.hookrules import CONCISE as _RULE
+    try:
+        from claude_sessions.hookrules import CONCISE as _RULE
+    except Exception as e:
+        # exit stays 0 so the session is not failed, but the lost rule must leave a trace
+        print(f"concise_hook: rule unavailable ({type(e).__name__}), no output", file=sys.stderr)
+        return 0
     try:
         json.load(sys.stdin)          # consume hook input (ignored)
     except Exception:

@@ -61,9 +61,16 @@ def add_entry(project_path, entry):
     """
     from . import events, store, term
     path = worklog_path(project_path)
-    store.workdir(project_path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + '.lock', 'a+b') as lock:
+    # a filesystem fault here must not escape: the hook would drop the episode silently
+    try:
+        store.workdir(project_path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lock = open(path + '.lock', 'a+b')
+    except OSError as e:
+        events.record('worklog', 'episode not saved: cannot open the worklog directory',
+                      detail=type(e).__name__)
+        return load_worklog(project_path)
+    with lock:
         if not term.lock_file(lock):
             events.record('worklog', 'episode not saved: worklog.json is locked by another writer',
                           detail=path)
