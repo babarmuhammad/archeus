@@ -237,8 +237,17 @@ def _remove(path, cfgdir):
 
 
 def _dangling(p):
-    # a link to nothing has no age to judge, and it points nowhere: it is always removable
-    return os.path.islink(p) and not os.path.exists(p)
+    # a link to nothing has no age to judge, and it points nowhere: it is always removable.
+    # A target that exists but is access-denied is not gone, so it is kept.
+    if not os.path.islink(p):
+        return False
+    try:
+        os.stat(p)
+    except PermissionError:
+        return False
+    except OSError:
+        return True
+    return False
 
 
 def _stat(p):

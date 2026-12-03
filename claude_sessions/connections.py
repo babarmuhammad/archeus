@@ -108,7 +108,8 @@ def _walk_source_files(root, max_files):
                          and _real_child(cur, d))
         for nm in sorted(names):
             ext = os.path.splitext(nm)[1].lower()
-            if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT:
+            if nm.lower().endswith(tuple(SKIP_EXT)) or ext not in SOURCE_EXT \
+                    or not _real_child(cur, nm):
                 continue
             if len(files) >= max_files:
                 capped = True
