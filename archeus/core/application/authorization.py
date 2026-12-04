@@ -409,7 +409,8 @@ def request(tx, *, actor, kind, mission, plan, items, h, decision_id, why, ctx, 
         plan_id=plan and plan.id, plan_version=plan and plan.plan_version,
         plan_digest=plan and plan.digest,
         task_id=None if task is None else task.id, execution_id=execution_id,
-        presented=_presented(tx, kind, mission, plan, task, items, why, step_up),
+        presented=dict(_presented(tx, kind, mission, plan, task, items, why, step_up),
+                       unclassified=bool(ctx.get('unclassified'))),
         items=tuple({'task': i['task'], 'action': i['action']} for i in items),
         expires_at=_plus(tx.now, TTL[kind]), policy_decision_id=decision_id,
         policy_version=ctx.get('policy_version'))
@@ -826,7 +827,8 @@ def _approve(tx, actor, policy, missions, row, mission, plan, task, proof, note,
         items, ctx = judge_start(policy, tx.conn, mission, now=tx.now, actor=actor)
     if a.kind == 'action':                  # the one action it is for, judged again
         ctx = context(tx.conn, mission, stage='action', now=tx.now, task=task, actor=actor,
-                      plan=plan, task_classes=[c for c, _b, _x in items_of(task)])
+                      plan=plan, task_classes=[c for c, _b, _x in items_of(task)],
+                      unclassified=bool(a.presented.get('unclassified')))
         for it in a.items:
             r = judge(policy, Action(**_action_kwargs(it['action'])), ctx)
             r.update(task=task.key, task_id=task.id)
