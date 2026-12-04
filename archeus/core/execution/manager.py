@@ -1236,6 +1236,11 @@ class ExecutionManager:
             return True
         if e.state in ('PAUSED', 'AWAITING_APPROVAL'):
             return False                       # no process of ours: the pass decides
+        if handle is not None and e.state in ('PAUSING', 'STOPPING', 'HANDING_OFF') \
+                and self._core_exit(e, handle):
+            # Core's exit tombstone decides the end before the state does (A7): a non-zero
+            # PAUSING is ENDED_ERROR, not PAUSED, and a zero HANDING_OFF is a hand-off
+            return self._collect_gone(e, adapter, handle)
         if e.state == 'PAUSING':
             self._tombstone(e)
             self._do(X.record_end, execution_id=e.id, exit_code=None, core_halt=True,
