@@ -131,15 +131,29 @@ def _scoped(m):
 
 
 _DASHES = frozenset('‐‑‒–—―−')
+_QUOTES = {'“': '"', '”': '"', '„': '"', '‟': '"'}
 
 
-def _folded(text):
-    """(the NFKC copy of *text* with dash look-alikes as '-', the index in *text* of the
-    character each copy character came from), or None when the copy would equal *text*: a
-    full-width equals sign is then matched as `=`, an en dash as `-`."""
+def _fold_char(text, i, quotes):
+    c = text[i]
+    if c in _DASHES:
+        return '-'
+    # quotes='flag': a curly quote is folded only where a mysql `-p` flag opens its value; the
+    # value rules see it as an ordinary character elsewhere (`-pabc”!def` masks whole), and
+    # folding it there would split the token. quotes=True folds all of them (residue pass).
+    if c in _QUOTES and quotes and (quotes is True or text[max(i - 2, 0):i] == '-p'):
+        return _QUOTES[c]
+    return unicodedata.normalize('NFKC', c)
+
+
+def _folded(text, quotes=False):
+    """(the NFKC copy of *text* with dash look-alikes as '-' and curly double quotes as '"'
+    (see _fold_char), the index in *text* of the character each copy character came from), or
+    None when the copy would equal *text*: a full-width equals sign is then matched as `=`,
+    an en dash as `-`."""
     if text.isascii():
         return None
-    parts = ['-' if c in _DASHES else unicodedata.normalize('NFKC', c) for c in text]
+    parts = [_fold_char(text, i, quotes) for i in range(len(text))]
     if ''.join(parts) == text:
         return None
     return ''.join(parts), [i for i, p in enumerate(parts) for _ in p]
@@ -171,7 +185,7 @@ def _splice(text, norm, at, rx=SECRET):
 def _scoped_pass(text):
     # every scoped rule needs one of these, and a scan per string is a fifth of the time per MB;
     # the gate reads the folded copy, so a full-width or en-dash `-p` still passes it
-    folded = _folded(text)
+    folded = _folded(text, quotes='flag')
     norm = text if folded is None else folded[0]
     if not any(g in norm for g in (' -p', ' -a', '\t-', 'configure', '-stdin')):
         return text
@@ -196,7 +210,9 @@ def redact(text):
     text = _scoped_pass(text)
     folded = _folded(text)
     out = SECRET.sub(_mask, text) if folded is None else _splice(text, *folded)
-    return _RESIDUE.sub('[redacted]', out)
+    out = _RESIDUE.sub('[redacted]', out)
+    folded = _folded(out, quotes=True)
+    return out if folded is None else _splice(out, *folded, rx=_RESIDUE)
 
 
 # A key's lines may come as several strings: stream lines, or JSON values. The
