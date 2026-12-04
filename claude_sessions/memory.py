@@ -157,6 +157,19 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
         pass
 
 
+def save_scan(project_path, proj_folder, m):
+    """save_memory for a scan, whose copy was loaded before the scan started:
+    lesson statuses written since (a pin from the review screen) win over it."""
+    persisted = {e.get('id'): e.get('status')
+                 for e in load_memory(project_path, proj_folder).get('entities', [])
+                 if e.get('type') == 'lesson'}
+    for e in m.get('entities', []):
+        st = persisted.get(e.get('id'))
+        if e.get('type') == 'lesson' and st:
+            e['status'] = st
+    return save_memory(project_path, proj_folder, m)
+
+
 def save_memory(project_path, proj_folder, m):
     # Write to BOTH the working-dir and encoded-folder locations so the graph
     # is discoverable for cross-project scanning (conventions) regardless of
@@ -1260,9 +1273,11 @@ def _refresh_locked(project_path, proj_folder, project_name, auto_cap=None):
         # highest `hits` value in the graph was 1. The counter that decides
         # what eviction keeps was, in practice, never incremented.
         try:
-            from .recall import fold_hits
-            if fold_hits(project_path, proj_folder, mem):
-                save_memory(project_path, proj_folder, mem)
+            from .recall import fold_hits, drop_folds
+            if not fold_hits(project_path, proj_folder, mem, defer=True):
+                drop_folds(project_path, proj_folder, mem)
+            elif save_scan(project_path, proj_folder, mem):
+                drop_folds(project_path, proj_folder, mem)
         except Exception:
             _c.log.exception('memory: folding recall hits failed')
         # …but it IS a verification that the memory matches the code right now,
@@ -1408,7 +1423,7 @@ def _refresh_locked(project_path, proj_folder, project_name, auto_cap=None):
             snap['summaries'] = summaries
             snap['provenance'] = {**prov, **done_hashes}
             snap['generated_at'] = _iso()
-            save_memory(project_path, proj_folder, snap)
+            save_scan(project_path, proj_folder, snap)
         _report_progress(f"memory {i + 1}/{n}", project_path)
         from .gui_api import JobCancelled, _JOBCTX
         _job = getattr(_JOBCTX, 'job', None)
@@ -1453,15 +1468,17 @@ def _refresh_locked(project_path, proj_folder, project_name, auto_cap=None):
     # no extra cost — this function is already rewriting the graph.
     try:
         from .recall import fold_hits
-        fold_hits(project_path, proj_folder, mem)
+        fold_hits(project_path, proj_folder, mem, defer=True)
     except Exception:
         _c.log.exception('memory: folding recall hits failed')
     _consolidate(mem)
     # This run paid for one Claude call per unit. Losing it quietly is the one
     # outcome worse than not running at all, and save_memory's False return had
     # no reader anywhere.
-    if not save_memory(project_path, proj_folder, mem):
+    if not save_scan(project_path, proj_folder, mem):
         raise OSError('memory: could not write graph.json to either location')
+    from .recall import drop_folds
+    drop_folds(project_path, proj_folder, mem)
     sync_to_claudemd(project_path, proj_folder, mem)
     try:
         from .memrules import sync_rules
