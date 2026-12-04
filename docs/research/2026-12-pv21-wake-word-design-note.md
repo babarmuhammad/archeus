@@ -8,7 +8,7 @@ Base: branch `pv20-int36` at `a17297dd` (read only; integration worktree not edi
 
 Abbreviations: `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `ADR-0050:n` = `docs/architecture/decisions/ADR-0050.md` line n. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md` line n. `r64:n` = `docs/research/2026-12-v2-row-status-audit-r64.md` line n. `reg:n` = `docs/research/2026-12-v2-licence-register.md` line n. `a0a:n` = `docs/research/2026-12-v2-a0a-survey.md` line n. `pv1plan:n` = `docs/research/2026-12-pv1-benchmark-gate-plan.md` line n.
 
-Isolation note: the detector is a voice device component (V2:500), not a step inside the execution sandbox. This note does not depend on the PV-20 backend. The 2026-12-02 owner ruling is native AppContainer with a named-pipe broker, quoted in the tracked file `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md` line 11. ADR-0053 still names Microsoft MXC (`docs/architecture/decisions/ADR-0053.md` line 3), an open owner item. This note does not assume MXC as the working backend.
+Isolation note: the detector is a voice device component (V2:500), not a step inside the execution sandbox. This note does not depend on the PV-20 backend. The 2026-12-02 answer, quoted in the tracked file `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md` line 11, is native AppContainer with a named-pipe broker. ADR-0053 is unchanged and still names Microsoft MXC (`docs/architecture/decisions/ADR-0053.md` line 3); ADR53-Q1 (`index:115`) is open on whether that replaces MXC. This note does not assume MXC as the working backend.
 
 ## 1. What PV-21 asks
 
@@ -36,7 +36,7 @@ The row is a decision followed by a build, like PV-2:
 
 ### 2c. ADR-0050 section 2 and the licence register
 
-- `ADR-0050:30`: speech in is a user `Message` with its input modality recorded. `ADR-0050:31`: an approval is never accepted by voice alone. `ADR-0050:33-34`: activation is push-to-talk, the microphone opens only on an explicit user act and is visibly active. `ADR-0050:35`: an automation or a model never opens the microphone. `ADR-0050:36`: nothing is captured between activations. `ADR-0050:37-38`: a wake word is not part of the decision, and needs an amendment of that clause.
+- `ADR-0050:30`: speech in is a user `Message` with its input modality recorded. `ADR-0050:32`: an approval is never accepted by voice alone. `ADR-0050:33-34`: activation is push-to-talk, the microphone opens only on an explicit user act and is visibly active. `ADR-0050:35`: an automation or a model never opens the microphone. `ADR-0050:36`: nothing is captured between activations. `ADR-0050:37-38`: a wake word is not part of the decision, and needs an amendment of that clause.
 - Licence register, detector rows: `reg:63` openWakeWord code, Apache 2.0 (CLEAR, vendor claim, `a0a:113`); `reg:64` openWakeWord pre-trained models, CC BY-NC-SA 4.0 (CLEAR as a label; the terms are non-commercial, `a0a:114-115`); `reg:65` Porcupine SDK, Apache-2.0, with an AccessKey from the Picovoice Console (`a0a:120-121`). The register marks rows 21 to 23 CLEAR because the labels are not disputed. That is not the same as licence-clean for shipping: openWakeWord models are non-commercial, and Porcupine cannot run without a key.
 - `reg:55` Silero VAD model: CONFLICT, MIT against CC BY-NC 4.0. Silero is a VAD candidate, not a wake-word detector; it reaches PV-21 only because "PV-1's candidates" includes it. Its owner question is LIC-G3 and CON-C05 (index:184, index:232), and PV2R-Q5 (`docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md` line 85). This note cites those and does not ask again.
 
@@ -44,11 +44,11 @@ The row is a decision followed by a build, like PV-2:
 
 - `V2:118-119` says the A0a report "feeds ... PV-21's detector candidates" and `V2:291` says it records "the detector candidates and their licences, recorded, not chosen".
 - `pv1plan:60` says "Out of PV-1 scope: openWakeWord and Porcupine (REG rows 21-23, PV-21, V2:500)". `pv1plan:202` says the same for the detector.
-- No index row asks who records the detector candidates. The index names PV-21 only at lines 184 and 232, both as licence questions (LIC-G3, CON-C05). Section 2.14 (PV-1 questions) has no detector row.
+- No index row asks who records the detector candidates. Before this card, the index named PV-21 only at lines 184 and 232, both as licence questions (LIC-G3, CON-C05). Section 2.23 (`index:359-379`) now names it as well. Section 2.14 (PV-1 questions) has no detector row.
 
 ### 2e. Not found
 
-- No PV-21 note, no `PV21` or `PV21R` id in `docs/`, and no index row for the ADR-0050 section 2 amendment (`r64:44`, `r64:109`).
+- Before this card: no PV-21 note, no `PV21` or `PV21R` id in `docs/`, and no index row for the ADR-0050 section 2 amendment (`r64:44`, `r64:109`).
 - No draft of an ADR-0050 amendment in `docs/architecture/decisions/`. `ADR-0050:37-38` is the only place in the ADR that names the wake word.
 - No measurement of false-accept or false-reject rates, and no buffer length in any document on the base. The row gives none, so this note gives none.
 

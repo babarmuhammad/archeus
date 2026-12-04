@@ -8,7 +8,7 @@ Base: branch `pv20-fyq663` created from `pv20-int36` at `39e9139b` (read only; i
 
 Abbreviations: `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md` line n. `r64:n` = `docs/research/2026-12-v2-row-status-audit-r64.md`. `research:n` = `docs/research/2026-10-external-research.md` line n. `scan:n` = `claude_sessions/skillscan.py` line n.
 
-Isolation note: any control on what a third-party skill script can reach at run time belongs to the execution isolation track (PV-20, V2:499), not to PV-8. The owner ruling of 2026-12-02 is native AppContainer with a named-pipe broker. It is quoted in the tracked file `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`. ADR-0053 still names Microsoft MXC (`docs/architecture/decisions/ADR-0053.md:3`), and that is an open owner item. This note does not assume MXC as the working backend.
+Isolation note: any control on what a third-party skill script can reach at run time belongs to the execution isolation track (PV-20, V2:499), not to PV-8. The 2026-12-02 answer, quoted in the tracked file `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`, is native AppContainer with a named-pipe broker. ADR-0053 is unchanged and still names Microsoft MXC (`docs/architecture/decisions/ADR-0053.md:3`); ADR53-Q1 (`index:115`) is open on whether that replaces MXC. This note does not assume MXC as the working backend.
 
 ## 1. What PV-8 asks
 
@@ -16,8 +16,8 @@ Isolation note: any control on what a third-party skill script can reach at run 
 
 The row has two parts that the single prerequisite covers together:
 
-1. **Trust model (XR-3, OPEN).** V2:361 lists the options: a review gate, pinning by hash, a CI scan, allowed-tools declarations, and no script execution. Combinations are possible. The owner index records the recommendation for V2-XR3: "No third-party script execution. Keep the rule in section 9. Revisit when O5 is scheduled" (index:36). V2:85 (row 20) and V2:683 say the same: no third-party skill execution before XR-3.
-2. **CI scanning and review metadata.** The research note records the source: a skill collection with weekly CI scanning, and per-skill version, compatibility and `last-reviewed` metadata (research:226-233). Its scanner findings were mostly false positives on credential and network use. The real residual risks were a parent-folder `.env` walk, screen-text OCR fed into a generated `SKILL.md`, and a skill telling the agent to cite a vendor's paper (research:227-230, F-56).
+1. **Trust model (XR-3, OPEN).** V2:361 lists the options: a review gate, pinning by hash, a CI scan, allowed-tools declarations, and no script execution. Combinations are possible. The owner index records the recommendation for V2-XR3: "No third-party script execution. Keep the rule in section 9. Revisit when O5 is scheduled" (index:36). V2:85 (row 20) says the same: no third-party skill execution before XR-3. V2:683 is the XR-3 decision row ("before V1.x-O5"); it does not state the rule.
+2. **CI scanning and review metadata.** The research note records the source: a skill collection with weekly CI scanning, and per-skill version, compatibility and `last-reviewed` metadata (research:226-233). The research note says "the 28 CRITICAL scanner findings are false positives on credential and network use" (research:228). The real residual risks were a parent-folder `.env` walk, screen-text OCR fed into a generated `SKILL.md`, and a skill telling the agent to cite a vendor's paper (research:227-230, F-56).
 
 The acceptance test in the row is mechanical: the scanner must run in CI, and no unreviewed script may run. Nothing in V2 says what counts as "reviewed" or where that record lives.
 
@@ -28,13 +28,13 @@ The section 9 rule (V2, "What must never enter V1") already forbids "any third-p
 ### 2a. A static scanner with a human review gate, on two install paths
 
 - **Scanner module:** `claude_sessions/skillscan.py`. `_MAX_BYTES = 400_000` (scan:53); the rule tables `_RULES` (scan:77) and `_LINE_RULES` (scan:162); `lint(text)` (scan:439); `scan_bundle(root, plan)` (scan:547); `report` (scan:603); `review_gate(root, plan, source)` (scan:661), which calls `diffview.confirm` (`claude_sessions/diffview.py:100`). So the gate is an approval screen shown before install, not a stored approval.
-- **Git bundle install:** `install_from_git` in `claude_sessions/skills.py:493`. It clones with `--depth 1` (skills.py:522), so no commit is recorded. It calls `skillscan.review_gate` at skills.py:588, and a refusal returns "Cancelled, nothing was installed".
+- **Git bundle install:** `install_from_git` in `claude_sessions/skills.py:493`. It clones with `--depth 1` (skills.py:522), so no commit is recorded. It calls `skillscan.review_gate` at skills.py:588, and a refusal returns "Cancelled — nothing was installed" (skills.py:589).
 - **Marketplace plugin install:** `review_plugin` in `claude_sessions/plugins.py:474`. It reuses the same gate (plugins.py:512), per its docstring: "one review screen, not two that drift".
 - **Agent markdown write:** `claude_sessions/agents.py:301-314`. Lint findings are advisory and "never stop the write".
 
 ### 2b. Local skill installs do not reach the scanner
 
-`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen.
+`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen. The callers are `claude_sessions/gui_api.py:2399`, `:2404` and `:2472`, and `claude_sessions/provision.py:355`; neither file calls `review_gate`.
 
 ### 2c. CI does not scan skills
 
@@ -71,7 +71,7 @@ So the repo already has pin-by-hash with a changed-bytes reason, for MCP servers
 
 **C. B plus pin-by-hash and allowed-tools as a runtime rule.** Option B, and in addition the hook refuses a skill's scripts when its bundle hash differs from the recorded review, using the `_pinned_json` pattern (sources.py:140-145). Pro: "no unreviewed script runs" becomes checked at run time, not only at install. Con: the hook must know skill paths; that is new runtime surface, and it cannot stop a script from doing harm once run, which is PV-20's job.
 
-**Recommendation: option B, now, and option C only after the owner answers PV8R-Q2.** B meets the acceptance without running anything new. C adds a runtime rule, which the owner should approve separately because it changes how the hook judges `Skill` calls. Option A leaves the row's acceptance unmet.
+**Recommendation: option B. Take the design decision now; the start is gated by PV8R-Q1 or by scheduling O5 (index:36). Option C only after the owner answers PV8R-Q2.** B meets the acceptance without running anything new. C adds a runtime rule, which the owner should approve separately because it changes how the hook judges `Skill` calls. Option A leaves the row's acceptance unmet.
 
 ## 4. Recommendation: option B
 
@@ -98,17 +98,17 @@ Test 7 checks a property that already holds by configuration. It should fail if 
 
 ## 6. Owner questions
 
-Each has one recommendation. The owner decides. The new ids are not yet in `index:` (the index is not edited in this card); add them there if the owner takes the question.
+Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:365-369`).
 
 - **PV8R-Q1:** May the CI-scan and review-record parts (option B, steps 1 to 3) start before XR-3 is answered, on the condition that no third-party script runs? **Recommendation: yes, with the V2-XR3 "no third-party script execution" rule kept as written.** The row lists XR-3 as a prerequisite, so this is an exception to the row, and the owner should grant it on purpose.
 - **PV8R-Q2:** Should a confirmed bundle be pinned by hash, so that a changed bundle needs a new review at run time (option C)? **Recommendation: yes, later, reusing the `_pinned_json` pattern (sources.py:140-145); decide it with XR-3, not before.**
-- **PV8R-Q3:** Does a `high` finding block the CI job, or only report? **Recommendation: block on `high`, report `med` and `note` in the job log.** A `high` finding is the rule the scanner already ranks first (scan:132), and the research note says most CRITICAL scanner hits were false positives (research:228), so the owner may want a reviewed-exception list; if so, it needs its own owner id.
+- **PV8R-Q3:** Does a `high` finding block the CI job, or only report? **Recommendation: block on `high`, report `med` and `note` in the job log.** A `high` finding is the rule the scanner already ranks first (scan:132), and the research note says "the 28 CRITICAL scanner findings are false positives on credential and network use" (research:228), so the owner may want a reviewed-exception list; if so, it needs its own owner id.
 - **PV8R-Q4:** Must the install-time review gate cover local-copy installs (`install_skill`, `install_personal`, `install_project`, `save_to_library`) as well as git and marketplace installs? **Recommendation: yes, every path, since a local folder can hold the same scripts.**
 - **PV8R-Q5:** Where does the review record live: a sidecar file beside the installed skill, or the skill's own `SKILL.md` frontmatter? **Recommendation: a sidecar file, so the skill's bytes stay as the author wrote them and the hash in the record is of exactly those bytes.**
 
 ## 7. Risks and failure modes
 
-- **False positives.** The research note says most CRITICAL scanner hits on the reviewed collection were false positives on credential and network use (research:228). A blocking CI step on `high` could stop a good change. PV8R-Q3 covers it.
+- **False positives.** The research note says "the 28 CRITICAL scanner findings are false positives on credential and network use" (research:228). A blocking CI step on `high` could stop a good change. PV8R-Q3 covers it.
 - **Static scan is not a boundary.** The scanner reads text. It cannot see what a script does when run. Containment of a run is execution isolation: PV-20 (V2:499), native AppContainer with a named-pipe broker by the 2026-12-02 ruling (`docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11`). ADR-0053 still names MXC (ADR-0053.md:3), an open owner item. This note does not depend on either backend.
 - **Residual risks named by the research note (F-56):** a parent-folder `.env` walk; screen-text OCR fed into a generated `SKILL.md`; a skill telling the agent to cite a vendor's paper (research:228-230). The scanner rules should be checked against these three, not only against the false-positive list. This is a test-plan gap to close with the owner's sample, not a claim that the current rules miss them.
 - **Headless runs.** The gate calls `diffview.confirm`. A run without a screen must decline by default, or the gate becomes a silent yes.
