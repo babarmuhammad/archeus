@@ -227,11 +227,14 @@ def inside(path, pattern):
     return p == base or p.startswith(base + '/')
 
 
+_PATH_KEYS = ('path_glob', 'paths')
+
+
 def _values(action, key):
     """What an action says about an attribute; None when it does not say."""
     if key in ('environment', 'environments'):
         return None if action.environment in (None, '') else [action.environment]
-    if key in ('path_glob', 'paths'):
+    if key in _PATH_KEYS:
         return [_clean(p) for p in action.paths] if action.paths else None
     if key == 'command_glob':
         return [' '.join(action.argv)] if action.argv else None
@@ -260,13 +263,13 @@ def matches(r, action):
             norm = (lambda s: str(s).lower()) if loose else (lambda s: s)
             ok = any(norm(v) == norm(w) for w in wants for v in vals)
         else:
-            if key in ('path_glob', 'paths'):
+            if key in _PATH_KEYS:
                 wants = [_clean(w) for w in wants]     # the values are cleaned; the patterns must be too
-            if loose and key == 'path_glob':
+            if loose and key in _PATH_KEYS:
                 # a restrictive rule also reads the file a stream names (`.env::$DATA` is `.env`)
                 vals = vals + [_without_streams(v) for v in vals]
             wants = (list(wants) + [_without_streams(w) for w in wants]
-                     if loose and key == 'path_glob' else wants)
+                     if loose and key in _PATH_KEYS else wants)
             hits = [any(glob(w, v, loose=loose, fold=loose) for w in wants) for v in vals]
             ok = any(hits) if loose else all(hits)
         if not ok:

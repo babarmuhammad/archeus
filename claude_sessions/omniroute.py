@@ -398,8 +398,14 @@ def save_dead(results, clear=False):
         # the read and the write under one lock, so a verdict another probe wrote in between is kept
         with proc.file_lock(p + '.lock', wait=5.0):
             _merge_dead(p, results, clear)
-    except OSError:       # a lock timeout or an unwritable folder: probe verdicts are a cache
-        pass
+    except TimeoutError as e:
+        from . import events
+        events.record('omniroute', 'dead-model cache lock busy; probe verdicts dropped',
+                      level='warn', detail=str(e))
+    except OSError as e:       # an unwritable folder: probe verdicts are a cache
+        from . import events
+        events.record('omniroute', 'dead-model cache not writable; probe verdicts dropped',
+                      level='warn', detail=str(e))
 
 
 def _merge_dead(p, results, clear):
@@ -409,7 +415,10 @@ def _merge_dead(p, results, clear):
     if not clear and os.path.isfile(p):
         try:
             with open(p, encoding='utf-8-sig') as f:
-                cur = json.load(f)
+                # a non-finite literal in the file would make the write below refuse every later save
+                cur = json.load(f, parse_constant=lambda _literal: None)
+        except FileNotFoundError:
+            pass                                # removed since the isfile check: nothing to protect
         except (OSError, ValueError) as e:      # ValueError covers JSON and UTF-8 decode errors
             from . import events
             events.record('omniroute', 'dead-model cache could not be read; probe results dropped',

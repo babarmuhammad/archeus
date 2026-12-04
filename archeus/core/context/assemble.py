@@ -83,7 +83,7 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
             excluded.append({'ref': ref, 'level': level, 'freshness': 'superseded',
                              'reason': 'superseded by %s' % by if by else 'superseded'})
             continue
-        if _elapsed(k.valid_until, as_of_at):
+        if k.state == 'CONFIRMED' and _elapsed(k.valid_until, as_of_at):
             excluded.append({'ref': ref, 'level': level, 'freshness': 'current',
                              'reason': 'expired (its validity ended at %s)' % k.valid_until})
             continue
@@ -119,10 +119,14 @@ def _knowledge(conn, workspace_id, project_id, out, excluded, message=False, as_
 def _elapsed(valid_until, as_of_at):
     """Whether a validity window closed before the snapshot. The snapshot's last
     event is the module's clock (see the module docstring), so retrieval is the
-    same for the same rows. A window with no end never elapses."""
-    if valid_until is None or as_of_at is None:
+    same for the same rows. A window with no end never elapses. An end that cannot
+    be read, or a window with no clock to check it against, counts as elapsed."""
+    if valid_until is None:
         return False
-    return _when(as_of_at) > _when(valid_until)
+    try:
+        return as_of_at is None or _when(as_of_at) > _when(valid_until)
+    except (ValueError, TypeError, AttributeError):
+        return True
 
 
 def _moved_past(conn, source_ref):
