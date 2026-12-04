@@ -136,3 +136,31 @@ Other notes that still write MXC as the design (XR-2, XR-6, XR-9, PV-7 draft, P6
 - The V2 document, the index and the register were read at the cited lines only.
 - The installer bypass claim rests on grep and on the callers' grep, not on a read of every function body.
 - Counts are from text read on `c51c9cf4`; no claim is made about the running code or about CI behaviour beyond the workflow file.
+
+## 6. Resolved (wording, cite and numbering fixes, card pv20-fyq669, base `e358ad7f`)
+
+Cites were re-checked on `e358ad7f`. `claude_sessions/provision.py` moved by 2 lines since `c51c9cf4`, so the `install_skill` call is at `provision.py:355` (was 353). The notes change only where the fix needs no owner decision. Left open items are in the next section.
+
+- R66-01 Resolved: `pv2` PV2R-Q1 cites V2:134 and V2:481 and states the difference from index:37. Index row V2-XR4 not changed (owner).
+- R66-02 Resolved: `pv2` engine-licence risk names whisper.cpp as blocked by the Whisper weights row and sherpa-onnx as CLEAR runtime with per-model rows.
+- R66-05 Resolved: `pv8` :20, :105, :111 quote research:228 exactly ("the 28 CRITICAL scanner findings are false positives on credential and network use"). The r66 suggested wording was not an exact quote and was not used. PV8R-Q3 not re-weighed (owner).
+- R66-07 Resolved: `pv8` :19 cites V2:85 for the rule and V2:683 only as the "before V1.x-O5" decision row.
+- R66-08 Resolved: `pv8` :31 quotes the refusal with the em dash, as in skills.py:589.
+- R66-09 Resolved: `pv8` :37 adds the callers (gui_api.py:2399, :2404, :2472; provision.py:355).
+- R66-10 Resolved: `pv8` recommendation says the design decision is now and the start is gated by PV8R-Q1 or O5 scheduling (index:36).
+- R66-11 Resolved: `pv8` and `pv2` state the ids are in index section 2.23 (index:365-369, index:370-374).
+- R66-12 Resolved: `pv21` :39 cites ADR-0050:32; `pv2` :19 cites V2:424-425.
+- R66-13 Resolved: `pv2` :30 replaces "mentions audio or voice" with the grep result and the three prose cites.
+- R66-14 Resolved: `pv2`, `pv8`, `pv21` line 11 call the 2026-12-02 item an answer quoted in the proposal; ADR-0053 unchanged; ADR53-Q1 (index:115) open.
+- R66-16 Resolved: `index` intro paragraph (the one that names sections 2.4 and 2.16 to 2.21) now also names sections 2.22 and 2.23.
+- R66-17 Resolved: `pv21` :47 and :51 are marked "before this card".
+- R66-18 Resolved: `pv2` :52 and :89 mark the Python 3.10 wheel gap as unverified, citing A0a:125 and :151 and pv1plan:209. The r66 suggested pv1plan:79 was not used: it does not state the onnxruntime claim.
+
+## 7. Left open (owner decision or outside this card's files)
+
+- R66-03: Whisper weights status word (UNKNOWN vs RESOLVED-CONFLICT). Owner (LIC-PS-Q13). Not edited.
+- R66-04: PV-16 probe Q1 and Q2 vs XR-4 option B and LIC-G2. Needs PV2R-Q1 and PV16R-Q2 answers; `pv16` note is not in this card's files.
+- R66-06: detector scope conflict V2:118-119, V2:291 vs pv1plan:60, :202. Owner (PV21R-Q2).
+- R66-15: ADR-0050 section 2 amendment row missing from the index. Add when PV21R-Q1 is taken. Owner.
+- R66-19: correction to r65 (R65-06). r65 is not in this card's files.
+- R66-20: `pv1plan:31` conditional missing ("A0c if XR-4 = B"). `pv1plan` is not in this card's files; XR-4 follows PV2R-Q1.
