@@ -1,6 +1,6 @@
 # PV-26 design note: evaluator step with a fixed rubric
 
-Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push, or a change to the backlog row. Owner questions PV26-Q1 to PV26-Q8 and the new findings PV26-N1 to PV26-N4 are open; each has one recommendation, and a recommendation is not a decision.
+Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push, or a change to the backlog row. Owner questions PV26-Q1 to PV26-Q9 and the new findings PV26-N1 to PV26-N4 are open; each has one recommendation, and a recommendation is not a decision.
 
 Base: branch `pv20-int36` at `982e2bfa`, read in the card worktree `pv20-fyq626` (created from that SHA). Every file:line below was opened on this base. Short paths are under `archeus/core/` unless a full path is given. Where a cite comes from another note, the section says whether it was re-checked here.
 
@@ -116,7 +116,7 @@ Model judgement, advisory unless marked not met:
 
 **How a failing rubric blocks acceptance (PV26-Q2, PV26-Q3).**
 - A failing Core fact never reaches review: `verification_failed` moves VERIFYING to REPLANNING (`states.py:108`). For the proposed `changes_present` check, a mission-level verification would record a `fail` check, which would make the criterion FAILED and take the same path (not built; design only).
-- A model item marked not met: the review answer is invalid under the extended rule. `calls.py:141-162` asks once more; if the second answer is also invalid, the call ends `invalid` and the review is not recorded (`worker.py:620-621`). No accept is recorded. The mission stays REVIEWING and the review is retried under `REVIEW_CALL_ATTEMPTS` (section 3d).
+- A model item marked not met: the review answer is invalid under the extended rule. `calls.py:141-162` asks once more; if the second answer is also invalid, the call ends `invalid` and the review is not recorded (`worker.py:620-621`). No accept is recorded. After `REVIEW_CALL_ATTEMPTS = 2` failed review calls, `_review_due` (`worker.py:181-188`) stops scheduling reviews, and no `Review` row is written. The mission then stays REVIEWING with no automatic exit in code (no timeout; `states.py:110-111` leave REVIEWING only on a review). The only exit in code is a user review (`application/verification.py:411-416`, `verification.py:583`). The outcome conflict with PV26-Q3 is R63-05 (`docs/research/2026-12-v2-notes-consistency-r63.md:39`). Recovery after exhaustion is PV26-Q9 in section 6. The former reference "section 3d" names no section in this note.
 - A model `changes_requested` remains the path to REPLANNING. The rubric never routes to `reject`; `reject` stays a user decision.
 
 **Separate model call (PV26-Q4).** No. Keep the one review call (`worker.py:612-616`). Rubric items go into the same prompt and the same schema.
@@ -160,6 +160,7 @@ Each question has one recommendation. The owner decides; nothing here is accepte
 6. **PV26-Q6. User override.** Recommendation: keep the user review as it is (`application/verification.py:411-416`). The rubric does not override a user's review, and a user's review is recorded with its verdict as today.
 7. **PV26-Q7. Review findings in the lesson pass.** Recommendation: exclude review findings from the lesson input (`knowledge/passes.py:347-349`) until PV-26 is accepted and built, as PV25-N2 recommends. The same rule keeps `model` answers out of the lessons.
 8. **PV26-Q8. Mission-level diff check.** Recommendation: add `changes_present` as a Core rule for code missions (section 3b, item 2), so that a code mission cannot pass review with an empty diff. The check reuses the numstat rule of `evidence.changes_check` (`evidence.py:177-191`).
+9. **PV26-Q9. Recovery after the review retries are used up.** Recommendation: changes_requested. When `REVIEW_CALL_ATTEMPTS` (`application/verification.py:41`) review calls have ended invalid, Core records one review with verdict `changes_requested` and the unmet item ids as its missing requirements. The mission then goes to REPLANNING, bounded by `max_replans` (`domain/entities.py:829`). The alternative, invalidate-with-recovery, keeps the mission in REVIEWING until a user reviews it, which is what the code does today (`worker.py:181-188`). The outcome conflict itself is R63-05 and is not repeated here.
 
 **New findings (PV26-N), each with one recommendation:**
 
