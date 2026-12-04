@@ -456,6 +456,10 @@ def chat_approval(app, doc, aid, ident, cid):
     closed = ('This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING'
               else 'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given')
               if not a.get('eligible') else step_up)
+    # refusing has its own gate (fyq565): an approval Core will refuse stays rejectable
+    refuse_closed = ('This approval is %s.' % a['state'].lower() if a['state'] != 'PENDING'
+                     else None if a.get('refuse_eligible', a.get('eligible'))
+                     else 'Not decidable now: %s.' % (a.get('eligible_why') or 'no reason given'))
     reread = [endpoints.list_messages(cid), endpoints.get_approval(aid),
               endpoints.attention_items(), endpoints.list_missions()]
 
@@ -466,7 +470,7 @@ def chat_approval(app, doc, aid, ident, cid):
             'idempotency_key': key})
     acts = [Act('A', 'Approve', 'approve', decide('approve'), reread=reread, disabled=closed,
                 ident=ident + ':a', confirm='Approve %s.' % clean_title(scope)),
-            Act('R', 'Reject', 'approve', decide('reject'), reread=reread, disabled=closed,
+            Act('R', 'Reject', 'approve', decide('reject'), reread=reread, disabled=refuse_closed,
                 ident=ident + ':r',
                 confirm='Reject what this approval asks. A decided approval cannot be changed.')]
     doc.add('    ' + T(app, '[approval] ', 'state.attention') + T(app, 'Approve %s?' % scope)

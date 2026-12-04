@@ -78,18 +78,19 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let r: Response;
+    // a POST may have reached Core before the connection failed: marked answered (the TUI does the same)
+    const maybeApplied = method === 'POST' ? { answered: true } : {};
     try {
       r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
-      throw new CoreError(0, 'network', {});
+      throw new CoreError(0, 'network', maybeApplied);
     }
     const seq = r.headers.get('X-Archeus-Seq');
     if (seq !== null && onSeq && Number.isFinite(Number(seq))) onSeq(path, Number(seq));
     const data = await r.json().catch(() => undefined);
     // a body that never arrived whole (the connection dropped mid-read) is no
     // answer: never data, which a read would show and the snapshot would keep
-    // a change Core answered but whose answer is unreadable may have applied: marked answered, as the TUI does
-    if (data === undefined) throw r.ok ? new CoreError(0, 'network', method === 'GET' ? {} : { answered: true }) : new CoreError(r.status, 'invalid_response', {});
+    if (data === undefined || data === null) throw r.ok ? new CoreError(0, 'network', maybeApplied) : new CoreError(r.status, 'invalid_response', {});
     if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
     return data as T;
   };
