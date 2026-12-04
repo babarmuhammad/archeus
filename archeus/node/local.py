@@ -1062,9 +1062,14 @@ class LocalNode:
     @staticmethod
     def engage_estop():
         """The sentinel first: every hook halts on it even if Core dies next."""
+        # written beside the name and renamed over it: a link planted at the name is replaced,
+        # never followed (a write through it could hit another file or fail on a dangling target)
         os.makedirs(run_dir(), exist_ok=True)
-        with open(stop_sentinel(), 'w', encoding='utf-8') as f:
-            f.write(json.dumps({'at': time.time(), 'nonce': os.urandom(8).hex()}))
+        nonce = os.urandom(8).hex()
+        tmp = '%s.%s' % (stop_sentinel(), nonce[:8])
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'at': time.time(), 'nonce': nonce}))
+        os.replace(tmp, stop_sentinel())
 
     @staticmethod
     def estop_token():
