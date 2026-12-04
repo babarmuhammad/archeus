@@ -89,6 +89,12 @@ def tracked_text_files():
         yield rel
 
 
+def link_skipped():
+    """Tracked names tracked_text_files drops because _leaves_root catches them."""
+    return [rel for rel in filter(None, _git_ls_files())
+            if rel not in SKIP and not rel.lower().endswith(BINARY) and _leaves_root(rel)]
+
+
 def _read(rel):
     """newline='' on read AND write: the file's real line endings survive.
 
@@ -157,12 +163,18 @@ def main(argv):
         found = occurrences()
         unread = unreadable_tracked()
         loose = _named_in(untracked_files(), CURRENT)
+        links = link_skipped()
         if unread or loose:
             print('%s is named where the rewrite cannot reach:' % CURRENT)
             for rel in unread:
                 print('  %-28s tracked, not readable as UTF-8' % rel)
             for rel, lines in loose.items():
                 print('  %-28s untracked, lines %s' % (rel, ', '.join(map(str, lines))))
+        if links:
+            print('tracked, but a link or outside the root, so the rewrite skips it:')
+            for rel in links:
+                print('  ' + rel)
+        if unread or loose or links:
             return 1
         print('%s is named in %d tracked files, %d lines — all reachable.'
               % (CURRENT, len(found), sum(len(v) for v in found.values())))

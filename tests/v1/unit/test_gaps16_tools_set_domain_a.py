@@ -16,6 +16,7 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.setattr(SD, 'ROOT', str(tmp_path))
     monkeypatch.setattr(SD, 'SKIP', set())
     monkeypatch.setattr(SD, 'untracked_files', lambda: [])  # tmp_path is not a git repo
+    monkeypatch.setattr(SD, 'link_skipped', lambda: [])
 
     def tracked(*rels):
         monkeypatch.setattr(SD, 'tracked_text_files', lambda: list(rels))

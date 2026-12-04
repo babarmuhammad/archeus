@@ -1029,6 +1029,8 @@ def evaluate_action(tx, *, actor, policy, execution_id, action, unclassified=Fal
         return {'decision': 'DENY', 'policy_decision_id': d.id}
     if item['decision'] == 'ASK':
         a = _usable(tx.conn, h, tx.now, ctx['policy_version'], bool(item.get('step_up')))
+        if a is not None and a.presented.get('unclassified') and not unclassified:
+            a = None
         if a is not None:
             lifecycle.fire(tx, entities.Approval, a.id, 'action_executed', actor=actor,
                            reason='used once by execution %s' % execution_id)

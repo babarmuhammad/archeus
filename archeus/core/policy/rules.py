@@ -212,7 +212,9 @@ def inside(path, pattern):
         return False            # Windows reads CON, NUL, COM1 ... as the device, whatever the extension or stream
     if not _relative(path):
         return False
-    pat = _norm(pattern)
+    if _norm(pattern).startswith('./'):
+        return False            # a dot-prefixed boundary fails closed (T-2485 #1), _clean would strip it
+    pat = _clean(pattern)
     if pat.startswith(WORKSPACE):
         pat = pat[len(WORKSPACE):].lstrip('/')
     p = _clean(path)
