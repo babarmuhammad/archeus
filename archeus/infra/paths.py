@@ -22,7 +22,7 @@ import sys
 
 from ..core.domain import ids
 
-log = logging.getLogger(__name__)
+log = logging.getLogger('archeus.core')
 
 
 #: POSIX mode bits mean something; Windows has none, so no chmod there
@@ -231,7 +231,7 @@ def sentinel_present(path):
         os.lstat(path)
     except FileNotFoundError:
         return False
-    except OSError as e:
+    except (OSError, ValueError) as e:
         log.warning('e-stop sentinel %s unreadable, read as present: %s', path, e)
     return True
 
