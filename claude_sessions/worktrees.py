@@ -448,16 +448,24 @@ def merge_into_main(project_path, branch):
                                f'{project_path}')
             return False, (f'merge of {branch} timed out — rolled back' if timed_out
                            else f'merge of {branch} failed (conflicts) — rolled back')
+        # a merge left behind that was not rolled back (MERGE_HEAD unreadable, dangling, or
+        # another merge's): the tree is mid-merge, and the message has to say so
+        left_behind = bool(merge_head) and not was_merging and os.path.lexists(merge_head)
+        if left_behind and timed_out:
+            return False, (f'merge of {branch} timed out and the tree is mid-merge — run git '
+                           f'merge --abort in {project_path}')
+        if left_behind:
+            return False, (f'merge of {branch} failed and the tree is mid-merge — run git merge '
+                           f'--abort in {project_path}')
         if timed_out:
             # MERGE_HEAD is gone once the merge commits, so a slow post-merge hook leaves no
             # marker: the timeout cannot prove that nothing was committed
             return False, (f'merge of {branch} timed out — outcome unconfirmed, check git log '
                            f'in {project_path}')
-        # a merge left behind that was not rolled back (MERGE_HEAD unreadable, or another
-        # merge's): the tree is mid-merge, and the message has to say so
-        if merge_head and not was_merging and os.path.exists(merge_head):
-            return False, (f'merge of {branch} failed and the tree is mid-merge — run git merge '
-                           f'--abort in {project_path}')
+        if was_merging:
+            # git refuses a merge while another is open: nothing merged, nothing aborted
+            return False, (f'merge of {branch} refused: a merge was already in progress in '
+                           f'{project_path} — nothing merged or aborted; finish or abort it first')
         return False, f'merge of {branch} failed (conflicts, or not a repo)'
     return True, out.strip()[:400] or f'Merged {branch}'
 
