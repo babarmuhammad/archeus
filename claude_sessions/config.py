@@ -821,13 +821,23 @@ def _ensure_dir(d):
     ign = os.path.join(work, '.gitignore')
     try:
         # 'x' is exclusive: an existing file, directory or link (even a dangling one) is
-        # left alone, never written through
+        # left alone, never written through. ASCII: this file lands in other people's repositories
         with open(ign, 'x', encoding='utf-8') as f:
-            # ASCII: this file lands in other people's repositories
-            f.write('# archeus keeps machine-local state here. '
-                    'Never commit it.\n*\n')
+            f.write(_MARKER)
     except OSError:
-        pass
+        # a dangling link is not a file: replace the link itself (os.replace never writes
+        # through it), so the marker still lands and nothing is written to its target
+        if os.path.islink(ign) and not os.path.exists(ign):
+            tmp = '%s.%d.tmp' % (ign, os.getpid())
+            try:
+                with open(tmp, 'w', encoding='utf-8') as f:
+                    f.write(_MARKER)
+                os.replace(tmp, ign)
+            except OSError:
+                pass
+
+
+_MARKER = '# archeus keeps machine-local state here. Never commit it.\n*\n'
 
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue

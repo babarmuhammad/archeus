@@ -129,6 +129,7 @@ class App:
             if self.retry_due(e):
                 self.read(path)
                 self.dirty = True
+                break       # one blocking retry per tick: with Core down, every path is due at once
         now = self.now_ms()
         if self.settle_at is not None and now >= self.settle_at and not self.reads_pending():
             self.settle_at = None

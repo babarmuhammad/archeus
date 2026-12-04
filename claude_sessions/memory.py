@@ -159,14 +159,18 @@ def _snapshot_if_shrinking(project_path, proj_folder, new):
 
 def save_scan(project_path, proj_folder, m):
     """save_memory for a scan, whose copy was loaded before the scan started:
-    lesson statuses written since (a pin from the review screen) win over it."""
-    persisted = {e.get('id'): e.get('status')
-                 for e in load_memory(project_path, proj_folder).get('entities', [])
-                 if e.get('type') == 'lesson'}
-    for e in m.get('entities', []):
+    lesson statuses written since (a pin from the review screen) win over it, and
+    a pinned lesson that the scan's decay evicted from its stale copy comes back."""
+    lessons = [e for e in load_memory(project_path, proj_folder).get('entities', [])
+               if e.get('type') == 'lesson']
+    persisted = {e.get('id'): e.get('status') for e in lessons}
+    ents = m.setdefault('entities', [])
+    for e in ents:
         st = persisted.get(e.get('id'))
         if e.get('type') == 'lesson' and st:
             e['status'] = st
+    have = {e.get('id') for e in ents}
+    ents.extend(e for e in lessons if e.get('status') == 'pinned' and e.get('id') not in have)
     return save_memory(project_path, proj_folder, m)
 
 
