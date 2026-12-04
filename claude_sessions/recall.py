@@ -54,9 +54,9 @@ def build_index(mem):
     idf = _idf(df, n)          # proper BM25 IDF; see lexical.idf
 
     rel_adj = {}
-    for r in mem.get('relations', []):
+    for r in _objs(mem.get('relations')):
         s, t = r.get('source'), r.get('target')
-        if s and t:
+        if isinstance(s, str) and isinstance(t, str) and s and t:
             rel_adj.setdefault(s, []).append((t, r.get('rel', 'relates')))
             rel_adj.setdefault(t, []).append((s, r.get('rel', 'relates')))
 
@@ -71,15 +71,22 @@ def build_index(mem):
             'ent_lens': lens, 'avg_len': (sum(lens) / len(lens)) if lens else 1.0}
 
 
+def _objs(value):
+    """The object entries of a hand-editable graph list; a string or a foreign type is no list."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _strs(value):
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
 def _ep_files(e):
-    """An episode's file names. The episode file is hand-editable, so a foreign type is dropped."""
-    raw = e.get('files')
-    return [f for f in (raw if isinstance(raw, list) else []) if isinstance(f, str)]
+    return _strs(e.get('files'))
 
 
 def _path_segments(e):
     segs = set()
-    for p in e.get('source_files', []) or []:
+    for p in _strs(e.get('source_files')):
         for part in str(p).replace('\\', '/').split('/'):
             segs.add(part.lower())
             stem = os.path.splitext(part)[0].lower()
@@ -280,7 +287,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
         if e.get('type') == 'lesson':
             line = f"! {name}: {summary}"
         else:
-            files = ', '.join([f for f in (e.get('source_files') or []) if isinstance(f, str)][:2])
+            files = ', '.join(_strs(e.get('source_files'))[:2])
             line = (f"{e.get('module') or ''}/{name} ({e.get('type', '')}): "
                     f"{summary or '(no summary)'}" + (f" [files: {files}]" if files else ''))
         line = redact(' '.join(line.split()))
@@ -303,10 +310,11 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
 
     inc = set(included)
     rel_lines = []
-    for r in mem.get('relations', []):
-        if r.get('source') in inc and r.get('target') in inc:
+    for r in _objs(mem.get('relations')):
+        src, tgt = r.get('source'), r.get('target')
+        if isinstance(src, str) and isinstance(tgt, str) and src in inc and tgt in inc:
             rel = ' '.join(str(r.get('rel', 'relates')).split())
-            rl = redact(' '.join(f"{r['source']} -{rel}-> {r['target']}".split()))
+            rl = redact(' '.join(f"{src} -{rel}-> {tgt}".split()))
             cost = tokens_estimate(rl) + 1
             if not rel_lines:
                 cost += tokens_estimate('Relations:') + 1

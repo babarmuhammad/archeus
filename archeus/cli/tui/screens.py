@@ -261,32 +261,51 @@ def post(app, path):
 
 # ── Now ──────────────────────────────────────────────────────────────────────
 
+def _rows(body, key):
+    """The list under *key* of a Core body, or None when the body or a row is not an object."""
+    if not isinstance(body, dict):
+        return None
+    rows = body.get(key) or []
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return None
+    return rows
+
+
 def now(app, doc):
-    # a failed read, a body that is not an object, or a figure that is not a number is
-    # unknown (None), so the sentence says unavailable, not idle and not "Nothing needs you"
+    # a failed read or a body that is not an object is unknown (None), so the sentence says
+    # unavailable, not idle; rows and digest entries of the wrong shape are skipped, not raised
     ml = app.read(endpoints.list_missions())['data']
     att = app.read(endpoints.attention_items())['data']
-    ml = ml if isinstance(ml, dict) else None
     att = att if isinstance(att, dict) else None
-    active = None if ml is None else [m for m in (ml.get('missions') or []) if m['state'] not in SETTLED]
+    rows = _rows(ml, 'missions')
+    if rows is not None and not all(isinstance(m.get('state'), str) for m in rows):
+        rows = None
+    active = None if rows is None else [m for m in rows if m['state'] not in SETTLED]
     needs = None if att is None else (P._count(att.get('count')) or 0)
     n_active = None if active is None else len(active)
     doc.add('  ' + app.st.paint(P.state_sentence(n_active, needs), 'text'))
     g = doc.load(endpoints.digest(), 'the digest')
-    if g and g['count']:
-        doc.h('Since you last looked · %d %s' % (g['count'],
-                                                 'change' if g['count'] == 1 else 'changes'))
-        up_to = g['up_to_seq']
+    g = g if isinstance(g, dict) else None
+    if g and P._count(g.get('count')):
+        count = P._count(g['count'])
+        doc.h('Since you last looked · %d %s' % (count, 'change' if count == 1 else 'changes'))
+        up_to = g.get('up_to_seq')
         doc.act('D', 'Dismiss', 'control',
                 lambda key, v: app.core.post(endpoints.ack_digest(), {'up_to_seq': up_to}),
                 reread=[endpoints.digest()])
         if g.get('truncated'):
             doc.hint('Some older events are no longer kept; this is what remains.')
         skipped = 0
-        for x in g['groups']:
+        groups = g.get('groups') if isinstance(g.get('groups'), list) else []
+        for x in groups:
+            if not isinstance(x, dict) or not isinstance(x.get('headline'), str) \
+                    or P._count(x.get('count')) is None:
+                skipped += 1
+                continue
+            n = P._count(x['count'])
             if x['headline'] == 'new_messages':          # R13-03: one row, no raw ids
-                doc.add('  ' + T(app, '%d new %s' % (x['count'], 'message' if x['count'] == 1
-                                                     else 'messages')), target=go(view='now'))
+                doc.add('  ' + T(app, '%d new %s' % (n, 'message' if n == 1 else 'messages')),
+                        target=go(view='now'))
                 continue
             o = _digest_obj(x)
             if o is None:          # owner 199: a group without a usable ref is skipped, counted, logged
@@ -294,7 +313,7 @@ def now(app, doc):
                 continue
             doc.add('  ' + ref_label(app, *o) + '  '
                     + T(app, HEADLINE.get(x['headline'], x['headline'])) + ' · %d %s'
-                    % (x['count'], 'event' if x['count'] == 1 else 'events'),
+                    % (n, 'event' if n == 1 else 'events'),
                     target=open_(*o))
         if skipped:
             logging.getLogger(__name__).warning('digest groups skipped (no ref): %d', skipped)

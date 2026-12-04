@@ -141,8 +141,11 @@ def _fold_char(text, i, quotes):
     # quotes='flag': a curly quote is folded only where a mysql `-p` flag opens its value; the
     # value rules see it as an ordinary character elsewhere (`-pabc”!def` masks whole), and
     # folding it there would split the token. quotes=True folds all of them (residue pass).
-    if c in _QUOTES and quotes and (quotes is True or text[max(i - 2, 0):i] == '-p'):
-        return _QUOTES[c]
+    # The `-p` test reads a dash look-alike as `-`, the same as the copy the rules run on.
+    if c in _QUOTES and quotes:
+        prev = ''.join('-' if ch in _DASHES else ch for ch in text[max(i - 2, 0):i])
+        if quotes is True or prev == '-p':
+            return _QUOTES[c]
     return unicodedata.normalize('NFKC', c)
 
 
