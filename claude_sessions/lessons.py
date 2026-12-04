@@ -280,11 +280,11 @@ def scan_sessions(project_path, proj_folder, sids=None):
             mem.setdefault('lessons_scanned', {})[sid] = memory._iso()
             # persist after EVERY transcript (each cost a Claude call) — an
             # interrupted scan keeps its completed work and never re-scans it
-            memory.save_memory(project_path, proj_folder, mem)
+            memory.save_scan(project_path, proj_folder, mem)
             memory._report_progress(f"lessons {i + 1}/{len(todo)}", project_path)
         if todo:
             apply_decay(mem)
-            memory.save_memory(project_path, proj_folder, mem)
+            memory.save_scan(project_path, proj_folder, mem)
             try:
                 from . import conventions
                 conventions.sync_to_global()             # promote cross-project conventions

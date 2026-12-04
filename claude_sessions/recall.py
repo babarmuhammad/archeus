@@ -413,10 +413,14 @@ def _older_than(path, cutoff):
         return False
 
 
-def fold_hits(project_path, proj_folder, mem):
+def fold_hits(project_path, proj_folder, mem, defer=False):
     """Apply the sidecar's counts to *mem* and clear it. Called by the memory
     build, which is already rewriting the graph — so the reinforcement costs
-    nothing extra, instead of two atomic writes per prompt."""
+    nothing extra, instead of two atomic writes per prompt.
+
+    `defer`: keep the fold files until the caller has saved *mem* and called
+    drop_folds. mem records the fold files it counted in 'folded_hits', so a
+    fold file that survives a crash is skipped rather than counted twice."""
     p = hits_log_path(project_path, proj_folder)
     if not p:
         return False
@@ -448,9 +452,13 @@ def fold_hits(project_path, proj_folder, mem):
     for path in glob.glob(glob.escape(p) + '.fold.*'):
         if path != mine and _older_than(path, cutoff):
             paths.append(path)
+    applied = set(mem.get('folded_hits') or [])
     counts = {}
     done = []
     for path in paths:
+        if os.path.basename(path) in applied:
+            done.append(path)           # already counted by a saved graph; only the delete is owed
+            continue
         part = {}
         try:
             with open(path, encoding='utf-8-sig', errors='replace') as f:
@@ -476,12 +484,32 @@ def fold_hits(project_path, proj_folder, mem):
             e['hits'] = e.get('hits', 0) + n
             if e.get('type') == 'lesson':
                 e['last_used'] = mem.get('session_counter', 0)
-    for path in done:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+    folder = os.path.dirname(p)
+    live = [n for n in applied if os.path.exists(os.path.join(folder, n))]
+    names = sorted(set(live) | {os.path.basename(x) for x in done})
+    if names:
+        mem['folded_hits'] = names
+    else:
+        mem.pop('folded_hits', None)
+    if not defer:
+        drop_folds(project_path, proj_folder, mem)
     return bool(counts)
+
+
+def drop_folds(project_path, proj_folder, mem):
+    """Delete the fold files that *mem* counts in 'folded_hits'. Call only after
+    the graph holding those counts is saved; a file left by a failed delete is
+    skipped by the next fold, so nothing is counted twice."""
+    p = hits_log_path(project_path, proj_folder)
+    if not p:
+        return
+    names = set(mem.get('folded_hits') or [])
+    for path in glob.glob(glob.escape(p) + '.fold.*'):
+        if os.path.basename(path) in names:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def retrieve(project_path, proj_folder, query, budget_tokens=600, log=True):
