@@ -262,13 +262,16 @@ def post(app, path):
 # ── Now ──────────────────────────────────────────────────────────────────────
 
 def now(app, doc):
-    # a failed read leaves its count None (unknown), so the sentence says unavailable, not idle
+    # a failed read, a body that is not an object, or a figure that is not a number is
+    # unknown (None), so the sentence says unavailable, not idle and not "Nothing needs you"
     ml = app.read(endpoints.list_missions())['data']
     att = app.read(endpoints.attention_items())['data']
-    active = None if ml is None else [m for m in ml.get('missions', []) if m['state'] not in SETTLED]
-    needs = None if att is None else P._count(att.get('count')) or 0    # pinned: a bad count reads 0
-    doc.add('  ' + app.st.paint(P.state_sentence(None if active is None else len(active), needs),
-                                'text'))
+    ml = ml if isinstance(ml, dict) else None
+    att = att if isinstance(att, dict) else None
+    active = None if ml is None else [m for m in (ml.get('missions') or []) if m['state'] not in SETTLED]
+    needs = None if att is None else (P._count(att.get('count')) or 0)
+    n_active = None if active is None else len(active)
+    doc.add('  ' + app.st.paint(P.state_sentence(n_active, needs), 'text'))
     g = doc.load(endpoints.digest(), 'the digest')
     if g and g['count']:
         doc.h('Since you last looked · %d %s' % (g['count'],

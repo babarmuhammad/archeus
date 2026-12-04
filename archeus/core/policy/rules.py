@@ -208,14 +208,16 @@ def _relative(path):
 def inside(path, pattern):
     """Conservative containment of a path (or glob) in `base/**`, or in the
     workspace: provable or not inside, never guessed (§6.2)."""
-    if os.name == 'nt' and any(_device_segment(s) for s in _norm(path).split('/')):
-        return False            # Windows reads CON, NUL, COM1 ... as the device, whatever the extension
+    if os.name == 'nt' and any(_device_segment(s.split(':', 1)[0]) for s in _norm(path).split('/')):
+        return False            # Windows reads CON, NUL, COM1 ... as the device, whatever the extension or stream
     if not _relative(path):
         return False
     pat = _norm(pattern)
     if pat.startswith(WORKSPACE):
         pat = pat[len(WORKSPACE):].lstrip('/')
     p = _clean(path)
+    if '..' in p.split('/'):
+        return False            # the cleaner spelled a parent step the guards above did not see
     if not pat.endswith('**'):
         return p == pat
     base = pat[:-2].rstrip('/')

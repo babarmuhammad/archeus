@@ -819,14 +819,15 @@ def _ensure_dir(d):
             return
         work = parent
     ign = os.path.join(work, '.gitignore')
-    if not os.path.exists(ign):
-        try:
-            with open(ign, 'w', encoding='utf-8') as f:
-                # ASCII: this file lands in other people's repositories
-                f.write('# archeus keeps machine-local state here. '
-                        'Never commit it.\n*\n')
-        except OSError:
-            pass
+    try:
+        # 'x' is exclusive: an existing file, directory or link (even a dangling one) is
+        # left alone, never written through
+        with open(ign, 'x', encoding='utf-8') as f:
+            # ASCII: this file lands in other people's repositories
+            f.write('# archeus keeps machine-local state here. '
+                    'Never commit it.\n*\n')
+    except OSError:
+        pass
 
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue

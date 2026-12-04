@@ -277,7 +277,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
             files = ', '.join(f for f in (e.get('source_files') or [])[:2] if isinstance(f, str))
             line = (f"{e.get('module') or ''}/{name} ({e.get('type', '')}): "
                     f"{summary or '(no summary)'}" + (f" [files: {files}]" if files else ''))
-        line = redact(line).rstrip()
+        line = redact(' '.join(line.split()))
         # +1 for the newline this line will be joined with — the estimate
         # ignored them, so the rendered text ran over the budget it was cut to
         cost = tokens_estimate(line) + 1
@@ -300,7 +300,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     for r in mem.get('relations', []):
         if r.get('source') in inc and r.get('target') in inc:
             rel = ' '.join(str(r.get('rel', 'relates')).split())
-            rl = redact(f"{r['source']} -{rel}-> {r['target']}")
+            rl = redact(' '.join(f"{r['source']} -{rel}-> {r['target']}".split()))
             cost = tokens_estimate(rl) + 1
             if not rel_lines:
                 cost += tokens_estimate('Relations:') + 1
@@ -319,11 +319,13 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     for _s, e in episodes:
         # episode files are hand-editable: coerce, so a foreign type cannot crash the render
         when = str(e.get('ended_at') or '')[:10]
-        files = ', '.join(f for f in (e.get('files') or [])[:3] if isinstance(f, str))
+        raw_files = e.get('files')
+        files = ', '.join(f for f in (raw_files if isinstance(raw_files, list) else [])[:3]
+                          if isinstance(f, str))
         bad = ''
         if e.get('outcome') == 'error':
             bad = ' — ended on an error' + (
-                ': ' + str(e['last_error'])[:60] if e.get('last_error') else '')
+                ': ' + ' '.join(str(e['last_error']).split())[:60] if e.get('last_error') else '')
         else:
             try:
                 n = int(e.get('tool_errors') or 0)
@@ -332,11 +334,11 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
             if n:
                 bad = ' — %d tool error%s' % (n, '' if n == 1 else 's')
         summary = ' '.join(str(e.get('summary') or '').split())
-        # one line like every other entry: last_error and file names are not
-        # whitespace-flattened above, so a break in them would split the entry
-        el = ' '.join(redact('~ %s%s%s%s' % (when, ': ' if when else '',
-                                             summary or '(no summary)', bad)
-                             + (' [files: %s]' % files if files else '')).split())
+        # one line like every other entry: flatten first, then redact the line that is
+        # emitted, so a secret split by a stray break is seen as the one value it is
+        el = redact(' '.join(('~ %s%s%s%s' % (when, ': ' if when else '',
+                                              summary or '(no summary)', bad)
+                             + (' [files: %s]' % files if files else '')).split()))
         cost = tokens_estimate(el) + 1
         if not ep_lines:
             cost += tokens_estimate('PAST SESSIONS:') + 1
