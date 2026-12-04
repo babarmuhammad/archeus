@@ -1053,7 +1053,10 @@ def charge(mem, cost):
     if not finite_number(prev):
         prev = 0
     mem['cost_usd_total'] = round(prev + c, 4)
-    mem['cost_history'] = ((mem.get('cost_history') or []) + [round(c, 4)])[-COST_HISTORY:]
+    history = mem.get('cost_history')
+    if not isinstance(history, list):
+        history = []
+    mem['cost_history'] = (history + [round(c, 4)])[-COST_HISTORY:]
     return c
 
 
@@ -1325,6 +1328,7 @@ def _refresh_locked(project_path, proj_folder, project_name, auto_cap=None):
         # Extract BEFORE discarding what we already know. The old order popped
         # the unit's summary and relations first, so a failed or empty call left
         # the module stripped of everything and nothing to put back.
+        last_call_cost()    # discard a figure an earlier call on this thread left unbooked
         ex = _extract(corpus, root, unit=unit, progress=f"({i + 1}/{n})")
         # the real figure from the headless JSON envelope, which was recorded
         # and then read by nothing outside the tests — so what a cycle costs

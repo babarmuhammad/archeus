@@ -382,7 +382,7 @@ def mxc_schema_validator(root):
         raise StageError('the policy schema differs from the reviewed hash')
     try:
         return mxc_schema.validator(json.loads(data.decode('utf-8-sig')))
-    except (ValueError, mxc_schema.SchemaError) as err:
+    except (ValueError, RecursionError, mxc_schema.SchemaError) as err:
         raise StageError('the policy schema cannot be applied: %s' % err) from err
 
 

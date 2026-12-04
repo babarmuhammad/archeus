@@ -45,8 +45,11 @@ def read_notes(path, held_at=None, *, allow_undated=False):
     be a meeting's notes. `held_at` is None only with `allow_undated`."""
     if not (isinstance(path, str) and os.path.isfile(path)):
         raise ValueError('not a file')
-    with open(path, 'rb') as f:
-        data = f.read(MAX_NOTES_BYTES + 1)
+    try:
+        with open(path, 'rb') as f:
+            data = f.read(MAX_NOTES_BYTES + 1)
+    except OSError as err:
+        raise ValueError('notes cannot be read: %s' % err) from err
     if len(data) > MAX_NOTES_BYTES:
         raise ValueError('notes over %d bytes' % MAX_NOTES_BYTES)
     text = data.decode('utf-8-sig')
