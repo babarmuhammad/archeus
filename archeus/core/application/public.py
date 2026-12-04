@@ -61,11 +61,22 @@ PATH_KEYS = ('account_ref', 'ref', 'home_ref', 'home_key')
 
 
 def scrub_outcome(out):
-    """Shape scrub on every string of a call outcome (reason, account_ref). The store keeps a
-    Windows home raw for the registry scrub (T-144), so an unregistered profile is replaced here."""
+    """Shape scrub on every key and string of a call outcome or usage, in place. The store keeps
+    a Windows home raw for the registry scrub (T-144), so an unregistered profile is replaced here."""
     if isinstance(out, dict):
-        for k, v in out.items():
-            out[k] = scrub_shape(v)
+        items = [(scrub_shape(k), scrub_outcome(v)) for k, v in out.items()]
+        out.clear()
+        for k, v in items:
+            n, sk = 1, k
+            while sk in out:
+                n += 1
+                sk = '%s #%d' % (k, n)
+            out[sk] = v
+    elif isinstance(out, list):
+        for i, v in enumerate(out):
+            out[i] = scrub_outcome(v)
+    else:
+        return scrub_shape(out)
     return out
 
 

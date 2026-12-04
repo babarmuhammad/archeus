@@ -94,6 +94,8 @@ def main(argv):
         if i + 1 == len(argv):
             raise SystemExit('--python needs the path of the venv python')
         py = os.path.abspath(argv[i + 1])    # it runs from elsewhere
+        if not os.path.isfile(py):
+            raise SystemExit('--python: no such file: %s' % py)
         with zipfile.ZipFile(wheel) as z:
             digests = {r: hashlib.sha256(z.read(STATIC + 'assets/' + r)).hexdigest()
                        for r in refs}
