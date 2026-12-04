@@ -127,7 +127,7 @@ def _clean(s):
     is its dots with the spaces dropped, two or more of them the parent, so `.. /x` and
     `.. ./x` are `../x`, and `a/.../x` is `a/../x` on Windows, the same segments `_parent_step`
     refuses there. On POSIX a dot run is kept as it is."""
-    p = _norm(s)
+    p = re.sub(r'/+', '/', _norm(s))
     while p.startswith('./'):
         p = p[2:]
     if os.name == 'nt':

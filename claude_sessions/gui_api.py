@@ -284,21 +284,25 @@ def job_cancel(jid):
     job = _job(jid)
     if not job:
         return False
+    finished = False
     with job['lock']:
-        if job['status'] not in ('running', 'awaiting'):     # finished: keep its status
-            return False
-        if job['status'] == 'awaiting':      # a cancel at the gate = reject
-            job['decision'] = False
-            job['decision_evt'].set()
-        job['cancelled'] = True
-        job['status'] = 'cancelled'
-        job['cancel_event'].set()
         # snapshot under the lock: _run_cancellable's finally removes from this
         # list, so iterating it unlocked raced with its own cleanup
+        if job['status'] not in ('running', 'awaiting'):
+            # finished, or reaped by _reap_locked after a hung thread: keep the
+            # status, but still kill any proc that thread left running
+            finished = True
+        else:
+            if job['status'] == 'awaiting':      # a cancel at the gate = reject
+                job['decision'] = False
+                job['decision_evt'].set()
+            job['cancelled'] = True
+            job['status'] = 'cancelled'
+            job['cancel_event'].set()
         procs = list(job.get('procs', []))
     for p in procs:
         _proc.kill_tree(p)
-    return True
+    return not finished
 
 
 def cancel_running_jobs():
