@@ -330,6 +330,8 @@ def apply(d=None, kinds=KINDS, review=None, progress=None):
                 with os.fdopen(fd, 'wb') as out, open(u_agents[fn], 'rb') as src:
                     shutil.copyfileobj(src, out)
                 shutil.copymode(u_agents[fn], tmp)     # keep the exec bit on POSIX; a no-op on Windows
+                # the source is another account's file: its setuid, setgid and group/other write bits stay out
+                os.chmod(tmp, os.stat(tmp).st_mode & 0o755)
                 os.replace(tmp, dest)
                 step(name, 'agents', fn, True)
             except OSError as e:
