@@ -100,7 +100,7 @@ Also out of scope: no second router (`ResourceRouter` stays the one place that p
 |---|---|---|
 | Planner gives a base that is not a commit id | Plan refused | `Task._check` format rule |
 | Base is not an ancestor of the mission head at dispatch | Dispatch refused in `dispatch_task` before `route` (`work.py:348`) and before `new_execution` (`work.py:377`, which inserts the Execution at `:95` and writes `execution.intent` at `:96`); no route row, no execution row | Ancestry read before the transaction; red test |
-| Seed moved between dispatch and spawn | Spawn refused through `refuse` (`executions.py:345`); the execution row ends ABANDONED or ENDED_KILLED, uncharged, stop reason `binding` | `prepare_process` (`executions.py:286-289`) |
+| Seed moved between dispatch and first spawn | Not caught. `prepare_process` compares the seed only when `process_seq >= 1` (`executions.py:286-289`), and the first isolated spawn resolves the current mission branch as its base (`manager.py:582`, from `_seeded` at `manager.py:566`), so the seed is the branch head at spawn. A seed moved before a second or later process is refused through `refuse` (`executions.py:345`), uncharged, stop reason `binding` | Second and later process only (`executions.py:286-289`); first spawn has no check. Owner question 9 in section 9 |
 | Base is an ancestor but the mission moved on | Accepted; `Verification.base_revision` (`:1360`) records the base used; a mismatch is a check | Comparison in verification |
 | `verify_commands` names a command outside the inspection | Plan refused | `problems(commands=...)` at `work.py:169` and `:270` |
 | `verify_commands` no longer matches the latest inspection at run time | Human verdict, fail closed | `worker.py:225` (read), `:246` (verdict); `_retry` at `:413` and `:421` |
@@ -143,6 +143,7 @@ Each test sets a temp `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR` first. Heavy runs o
 6. **Rollout rule in section 5?** Recommendation: accept it: tolerant reader in release N, plans write the names from release N+1.
 7. **Client card view?** Recommendation: a separate V2 card after the Core fields land. Nothing here authorises it.
 8. **PV-23 before PV-28 field work?** Recommendation: yes, so the STALE and refusal wording matches the chosen state names. This note adds no task states.
+9. **Seed check at first spawn.** The §7 row "Seed moved between dispatch and first spawn" is not guarded: the first spawn has no earlier seed to compare (`executions.py:286-289` runs only when `process_seq >= 1`), and the base is the mission branch at spawn (`manager.py:582`). Recommendation: state dispatch-only semantics. The guarantee covers a resumed process only, and a base moved between dispatch and first spawn is accepted as the seed. Adding first-spawn validation needs a dispatch-time base stored on the Execution row; `seed_base` (`executions.py:323-342`) reads only earlier attempts, so that field does not exist today.
 
 ## 10. Sources
 
