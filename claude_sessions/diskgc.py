@@ -17,6 +17,7 @@ Three rules, in the order they matter:
    in the walk cannot escape into the filesystem.
 """
 
+import errno
 import os
 import stat
 import time
@@ -238,15 +239,14 @@ def _remove(path, cfgdir):
 
 def _dangling(p):
     # a link to nothing has no age to judge, and it points nowhere: it is always removable.
-    # A target that exists but is access-denied is not gone, so it is kept.
+    # Only a missing target proves that; any other stat failure (access-denied, I/O, a
+    # disconnected share) may be transient, so the link is kept.
     if not os.path.islink(p):
         return False
     try:
         os.stat(p)
-    except PermissionError:
-        return False
-    except OSError:
-        return True
+    except OSError as e:
+        return e.errno in (errno.ENOENT, errno.ENOTDIR)
     return False
 
 

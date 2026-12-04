@@ -190,7 +190,8 @@ def fetch(refresh=False):
         doc = json.loads(raw.decode('utf-8', 'ignore'))
         if not isinstance(doc, dict):
             raise ValueError('the catalogue is not a JSON object')
-    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError,
+            RecursionError) as e:       # a deeply nested body parses to RecursionError
         return _failed(keep, str(e)[:200])
     rows = [_row(m) for m in (doc.get('data') or []) if isinstance(m, dict)]
     rows = [r for r in rows if r['id']]

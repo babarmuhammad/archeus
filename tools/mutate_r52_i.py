@@ -76,8 +76,8 @@ MUTATIONS = [
      [S + 'test_paths_menu_add_keeps_a_line_it_could_not_read']),
     # ── sessions: extra-paths and add-dirs read as utf-8-sig ──
     ('I04', 'extra-paths.txt read as plain utf-8, so a BOM stays on its first path (sessions.read_extra_paths)', [(SESSIONS,
-     "        with open(ep, 'r', encoding='utf-8-sig', errors='ignore') as f:",
-     "        with open(ep, 'r', encoding='utf-8', errors='ignore') as f:")],
+     "        with open(ep, 'r', encoding='utf-8-sig', errors='replace') as f:",
+     "        with open(ep, 'r', encoding='utf-8', errors='replace') as f:")],
      [S + 'test_extra_paths_keeps_the_first_line_of_a_bom_file']),
     ('I05', 'add-dirs.txt read as plain utf-8, so a BOM stays on its first path (sessions.load_add_dirs)', [(SESSIONS,
      "        with open(os.path.join(proj_folder, 'add-dirs.txt'), 'r', encoding='utf-8-sig') as f:",

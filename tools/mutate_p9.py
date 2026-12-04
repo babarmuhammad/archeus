@@ -120,7 +120,7 @@ MUTATIONS = [
      "    return a.step_up or not step_up",
      [I + '::test_approval_coverage_is_the_exact_item_and_its_step_up']),
     ('M14', 'an expired approval accepted', AUTH,
-     "    if a.expires_at <= now:\n        return 'expired'",
+     "    if approve and a.expires_at <= now:\n        return 'expired'",
      "    if False:\n        return 'expired'",
      [I + '::test_I_A11_an_expired_approval_covers_nothing_and_is_swept']),
     # a task approval is found by its task's own hash AND covers only its own
