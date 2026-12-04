@@ -1,0 +1,116 @@
+# PV-5 design note: tray and push-to-talk hotkey (V2-A3a)
+
+Status: research note. Nothing here is decided or authorised to start. Owner questions
+are written as questions with one recommendation each (section 6).
+
+## 1. Gap this note fills
+
+V2-A3a (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:177`) is a production phase, and
+production readiness rule 3 (same file, line 103) needs a threat-model entry for its security
+boundary. Three things were missing on base:
+
+- No design note for PV-5. Its source cell says "none (tray and hotkey not researched)".
+- No threat-model entry. `docs/architecture/pv20-threat-model.md:234` lists the future surfaces as
+  microphone (V2-A1), screen capture (V2-A5) and desktop input injection (V2-A5). The tray and the
+  hotkey are not listed. The row-status audit (`docs/research/2026-12-v2-row-status-audit-r64.md`,
+  section 3.1 item 4 and section 3.4) records the same absence.
+- An acceptance list that can be run. V2:188-189 names two rules ("idle invariant" and "hotkey
+  never opens the microphone without the key held or pressed") and an evidence line, but no tests.
+
+This note supplies the threat-model text, the acceptance test names, the risks with their
+mitigations and the questions the owner must answer.
+
+## 2. Scope
+
+In: a tray icon that shows the existing status mark; a global push-to-talk hotkey that opens
+capture only for the duration of the key act.
+
+Out: the capture path itself (V2-A1, PV-2); spoken output (V2-A2); spoken Attention (V2-A3b,
+PV-15); any new Core route. V2:180 and ADR-0050 §2 already say the tray reads `/v1/status` only.
+
+## 3. Facts this note relies on (all sourced)
+
+| Fact | Source |
+|---|---|
+| The tray reads the status mark from `GET /v1/status`, scope `observe` | `archeus/api/routes.py:1196`; `docs/research/2026-12-v2-seam-audit.md:50` |
+| The hotkey opens capture only on an explicit act (hotkey or button), visible while open, closed when the act ends; nothing captured between activations | `docs/architecture/decisions/ADR-0050.md` §2 |
+| An automation or model never opens the microphone | ADR-0050 §2 |
+| Tray idle pass line not yet fixed (zero wake-ups and zero CPU-time growth is the proposal) | `docs/research/2026-12-pv16-desktop-shell-probe-note.md:103`; index PV16R-Q3 |
+| `RegisterHotKey`: WM_HOTKEY must be processed on the calling thread (NULL hWnd); cross-thread association fails; collision "typically" fails | `docs/research/2026-12-v2-a0c-survey.md:90-95` (VENDOR-CLAIM, S13) |
+| The Qt shell's hotkey behaviour is not in any source | `docs/research/2026-12-pv16-desktop-shell-probe-note.md:56` (probe Q4) |
+| `pynput` 1.8.2 is listed as a push-to-talk key listener, licence LGPLv3 from a repo note, status UNKNOWN, "not named in V2" | `docs/research/2026-12-v2-licence-register.md:97` |
+| `PyQt6` (the `gui` extra) has licence status CONFLICT | `docs/research/2026-12-v2-licence-register.md:87`; `pyproject.toml:81` |
+| XR-9 telemetry gate: the phase list omits A3a, the shared gate text says "every production phase" | `docs/research/2026-12-v2-row-status-audit-r64.md` section 3.2 item 9 |
+
+## 4. Threat-model entry (proposed text for pv20-threat-model.md, section "Residual risks")
+
+Add to the future-surfaces list at line 234:
+
+- **Tray and hotkey (V2-A3a).** The tray is a reader of `GET /v1/status` (observe scope) and has no
+  audio or transcript access by design. The hotkey is a trigger for the push-to-talk capture of
+  V2-A1 and nothing else. Risks: (a) a hotkey registration that fires without a key act opens the
+  microphone; (b) a background process that keeps a global key listener sees keystrokes outside the
+  hotkey, which is a keylogger shape and must not be used (see Q3); (c) a registration collision
+  silently disables the hotkey, so the user thinks capture is off when it is on or the reverse.
+  Mitigations: the capture entry point checks that the capture was requested by a key act in the
+  same process session (tested, section 5); no key listener other than the registered hotkey; a
+  visible failure state in the tray when registration fails.
+
+Whether this text is filed in `pv20-threat-model.md` or in ADR-0051 §3 is UNVERIFIED (the P20 owner
+has not said which file owns future-surface entries).
+
+## 5. Acceptance tests (red names, no code)
+
+Tray (process level):
+- `tray_idle_zero_wakeups_over_window` (pass line: proposed in PV16R-Q3, not yet owner-confirmed)
+- `tray_idle_cpu_time_flat_over_window`
+- `tray_reads_only_status_mark` (the tray module imports no capture, audio or transcript module)
+- `tray_shows_registration_failure` (a failed hotkey registration is visible in the tray state)
+
+Hotkey:
+- `hotkey_press_opens_capture_once`
+- `hotkey_release_closes_capture` (needs a release source, see Q2)
+- `hotkey_without_key_act_never_opens_microphone` (a replayed or spurious WM_HOTKEY-like event
+  with no act in the session is refused)
+- `hotkey_collision_reports_not_silent`
+- `hotkey_key_listener_only_registered_key` (no global keystroke capture beyond the hotkey)
+
+Each name maps to one test. None exists on base. The fixtures would need the probe build (PV-16).
+
+## 6. Owner questions (one recommendation each; not decided here)
+
+- **PV5-Q1. Does the XR-9 telemetry gate apply to A3a?** The index and V2:421 list A1, A2, A4, A5;
+  the shared gate text (V2:112) says "every production phase". Recommendation: yes, treat A3a as
+  gated by XR-9, because it costs one more confirmation and avoids an unreviewed component in the
+  desktop client.
+- **PV5-Q2. Hold to talk or press to toggle?** ADR-0050 §2 says capture "closes when the act ends",
+  and V2:187 says "held or pressed". Recommendation: hold to talk, matching ADR-0050 §2 literally.
+  Caveat: RegisterHotKey reports a key press (WM_HOTKEY); whether it also reports release is
+  UNVERIFIED (check the Microsoft RegisterHotKey page cited as S13). If it does not, hold-to-talk needs
+  a different mechanism and the recommendation falls back to press to toggle with an auto-close.
+- **PV5-Q3. Which hotkey mechanism?** Options: `RegisterHotKey` from the shell (no new dependency),
+  or `pynput` (a global key listener, licence status UNKNOWN per the register). Recommendation:
+  `RegisterHotKey` from the shell, and no `pynput`, because a global key listener sees every
+  keystroke and the register has no clean licence row for it. Verify after the PV-16 probe Q4 runs.
+
+## 7. Risks without a mitigation yet
+
+- The collision behaviour of `RegisterHotKey` for the default push-to-talk key is UNKNOWN. No
+  default key is chosen. Mitigation: the probe (PV-16 Q4) picks a key and records the collision result.
+- The tray idle pass line is a proposal. Mitigation: PV16R-Q3 owner answer, then the idle run.
+- The licence status of the Qt binding (CONFLICT, LIC-G2) blocks the probe build for production,
+  not for research (PV16R-Q2). This note does not resolve it.
+
+## 8. UNVERIFIED items
+
+- Whether `RegisterHotKey` reports key release. Verify: read the Microsoft page cited as S13 in
+  `docs/research/2026-12-v2-a0c-survey.md`, then run probe Q4.
+- Whether `pynput` is actually used anywhere. Verify: grep the repo for `pynput` (none found in
+  `pyproject.toml`; the register row says "not named in V2").
+- Which file owns future-surface threat entries. Verify: the P20 owner.
+- The tray idle pass line. Verify: owner answer to PV16R-Q3, then the idle measurement on the
+  owner's Windows build.
+
+## 9. Sources read
+
+Every file cited above, read on base at commit f16e48fd.
