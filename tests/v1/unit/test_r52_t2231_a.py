@@ -75,6 +75,7 @@ def repo(monkeypatch, tmp_path):
     rels = []
     monkeypatch.setattr(SD, 'tracked_text_files', lambda: list(rels))
     monkeypatch.setattr(SD, 'untracked_files', lambda: [])
+    monkeypatch.setattr(SD, 'link_skipped', lambda: [])
     return tmp_path, rels
 
 

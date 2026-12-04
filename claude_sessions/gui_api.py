@@ -205,7 +205,8 @@ def start_job(label, fn, inputs=None):
             if job['status'] == 'running':
                 job['status'] = 'done'
         except JobCancelled:
-            if job['status'] != 'cancelled':
+            # a job reaped as 'error' keeps that status and its abandoned reason
+            if job['status'] not in ('cancelled', 'error'):
                 job['status'] = 'cancelled'
         except Exception as e:
             _c.log.exception('gui job failed: %s', label)
@@ -290,8 +291,12 @@ def job_cancel(jid):
         # list, so iterating it unlocked raced with its own cleanup
         if job['status'] not in ('running', 'awaiting'):
             # finished, or reaped by _reap_locked after a hung thread: keep the
-            # status, but still kill any proc that thread left running
+            # status, but still kill any proc that thread left running and stop
+            # its loop, which would otherwise start another billed call
             finished = True
+            if job.get('procs'):
+                job['cancelled'] = True
+                job['cancel_event'].set()
         else:
             if job['status'] == 'awaiting':      # a cancel at the gate = reject
                 job['decision'] = False

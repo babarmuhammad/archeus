@@ -40,9 +40,11 @@ class WindowsOriginBackend:
         key = context.accept_generation
         with self._guard:
             self._rebound[key] = _PENDING     # a release that lands first leaves nothing behind
-        result = None
+        result, failure = None, None
         try:
             result = _attest.attest_peer(**self.readers.attest_kwargs(_remote_port(context)))
+        except Exception as exc:
+            failure = '%s: %s' % (type(exc).__name__, exc)
         finally:
             with self._guard:
                 if self._rebound.get(key) is _PENDING:
@@ -50,8 +52,8 @@ class WindowsOriginBackend:
                         self._rebound[key] = (result.binding, result.binding, None)
                     else:
                         del self._rebound[key]
-        if not result.ok or result.binding is None:
-            return OriginEvidence(accept_generation=key, reason=_reason(result))
+        if result is None or not result.ok or result.binding is None:
+            return OriginEvidence(accept_generation=key, reason=failure or _reason(result))
         if result.binding.core_job_at_accept:
             # a peer proven to sit under the launcher inside Core's Job is an execution's
             # process, never the user's; the path stays unapproved until Core's registry says

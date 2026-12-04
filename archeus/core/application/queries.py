@@ -297,7 +297,8 @@ def _public_decision(decision, homes):
                                  ('candidates', 'label'),
                                  ('input_snapshot', 'accounts', 'policy', 'project_allow'),
                                  ('input_snapshot', 'accounts', 'policy', 'project_deny')))
-    scrub_outcome(pub.get('outcome'))
+    if 'outcome' in pub:
+        pub['outcome'] = scrub_outcome(pub['outcome'])
     return pub
 
 
