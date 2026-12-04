@@ -354,10 +354,11 @@ def _account_actions(s, name, hid=None, built_in=''):
         # defaults and saving them would reset the settings, so the menu's copy is kept then
         from . import config as _config, jsonstore
         path = _config.settings_file
-        fresh = jsonstore.load(path, expect=dict, quarantine=False)
-        if fresh or not os.path.exists(path):
+        # expect=None: None means absent or not a dict, a valid {} comes back as {} and is reloaded
+        fresh = jsonstore.load(path, expect=None, quarantine=False)
+        if isinstance(fresh, dict) or not os.path.exists(path):
             s = load_settings()
-            if fresh and name != 'default':     # the login may have been renamed or re-pointed
+            if isinstance(fresh, dict) and name != 'default':     # the login may have been renamed or re-pointed or removed
                 d = (_claude_row(s, name) or {}).get('dir', '')
                 if not d:
                     flash(f"No login named '{name}'", ok=False, secs=1.8)
