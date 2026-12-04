@@ -550,7 +550,13 @@ def _no_userinfo(url):
     except ValueError:
         return ''
     netloc = parts.netloc.rpartition('@')[2]
-    return redact(urlunsplit(parts._replace(netloc=netloc, query='', fragment='')))
+    path = parts.path
+    # scp form `user:secret@host:path` has no scheme, so its credential sits in the path
+    head = path.split('/', 1)[0]
+    pre, at, post = head.rpartition('@')
+    if not parts.scheme and not parts.netloc and at and ':' in pre:
+        path = post + path[len(head):]
+    return redact(urlunsplit(parts._replace(netloc=netloc, path=path, query='', fragment='')))
 
 
 def _owned_stop(text, span):
