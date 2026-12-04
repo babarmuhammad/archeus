@@ -28,7 +28,7 @@ The gate as written in V2 is a report-completeness gate. It states no numeric pa
 | V2:118-119 | Output "feeds XR-4, XR-7, A1's latency target, and PV-21's detector candidates" | The report is an input to four decisions. |
 | V2:287-292 | "What the report must answer, by decision": XR-4 (native vs browser VAD cost, latency and egress facts for option C), XR-7 (stable engine and version string per engine), PV-21 (detector candidates and licences, recorded not chosen), A1 (the latency target) | Four questions the report must answer. |
 | V2:150 | A1 acceptance: "latency p95 within A0a's target" | Refers to a target that no section of V2 defines. |
-| V2:481 | PV-2 (engine path) is "blocked-decision", prerequisites PV-1, XR-4, XR-9 | PV-2 cannot start on PV-1 alone. |
+| V2:481 | PV-2 (engine path) is "blocked-decision", prerequisites PV-1, XR-4, XR-9, A0c if XR-4 = B | PV-2 cannot start on PV-1 alone. |
 | V2:111-112 | Shared gates: licence attribution and NOTICE for every shipped model; telemetry off and verified | Apply to production phases, not to this research run. |
 
 Summary: PV-1 passes when a complete, dated report exists. Whether a candidate is good enough is not decided by any number in V2. See section 6.
