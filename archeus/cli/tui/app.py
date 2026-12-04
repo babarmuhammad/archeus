@@ -22,11 +22,18 @@ from .view import Style, clean
 RESERVED = ('q', '?', ':', 'g', 'j', 'k', '[', ']')
 STATUS_S = 4                    # a status-line message lasts 4 s (design system §15)
 SETTLE_MS = 4000                # "Back — read again" stays up this long (as the SPA)
+REREAD_MS = 2000                # a failed read of a transient error is asked again after this
+                                # ponytail: fixed 2 s retry per path, no backoff; add when Core flaps
 MIN_WIDTH = 60
 ONCE_WAIT_S = 3
 # a step-up PIN is typed as bullets and never kept in App.keys (the field is
 # declared in screens.approval_card; the name is the only marker it carries)
 SECRET_FIELDS = frozenset({'step_up'})
+
+
+def _transient(err):
+    """Core unreachable or failing (not a refusal it chose to give): worth asking again."""
+    return err.status == 0 or err.status >= 500
 
 
 class App:
@@ -57,7 +64,7 @@ class App:
         """The cached answer of GET *path*, read now when it is missing, stale or
         from an older connection generation. Holds Core's answers only."""
         e = self.cache.get(path)
-        if e is None or e['stale'] or e['gen'] < self.conn['gen']:
+        if e is None or e['stale'] or e['gen'] < self.conn['gen'] or self.retry_due(e):
             gen = self.conn['gen']
             try:
                 try:
@@ -69,9 +76,18 @@ class App:
                 if err.status == 401:
                     self.signal('unauthorized')
                 e = {'data': (e or {}).get('data'), 'error': err, 'gen': gen,
-                     'seq': (e or {}).get('seq'), 'stale': False}
+                     'seq': (e or {}).get('seq'), 'stale': False,
+                     'retry_at': self.now_ms() + REREAD_MS}
             self.cache[path] = e
         return e
+
+    def retry_due(self, e):
+        return e['error'] is not None and _transient(e['error']) and self.now_ms() >= e['retry_at']
+
+    def reads_pending(self):
+        """Transient failures of this connection generation: not yet settled."""
+        return any(e['error'] is not None and _transient(e['error']) and e['gen'] == self.conn['gen']
+                   for e in self.cache.values())
 
     def invalidate(self, pred):
         for path, e in self.cache.items():
@@ -109,8 +125,12 @@ class App:
                 self.signal(v)
             else:
                 self.invalidate(S.stale_by(v))
+        for path, e in list(self.cache.items()):
+            if self.retry_due(e):
+                self.read(path)
+                self.dirty = True
         now = self.now_ms()
-        if self.settle_at is not None and now >= self.settle_at:
+        if self.settle_at is not None and now >= self.settle_at and not self.reads_pending():
             self.settle_at = None
             self.signal('settled')
         if self.status and now >= self.status[1]:
@@ -178,6 +198,8 @@ class App:
         focus = rows[self.cursor] if rows else None
         top = [self.top_line(width)]
         banner = S.BANNER[self.conn['conn']]
+        if self.conn['conn'] == 'resynced' and self.reads_pending():
+            banner = 'Back — some of it has not loaded yet; reading it again.'
         if banner:
             top.append(self.st.paint(banner, 'state.attention'))
         top.append(self.st.paint(clean(doc.title), 'text', bold=True))
