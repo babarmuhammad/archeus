@@ -19,6 +19,7 @@ Core that died mid-call) may run again when its event comes round again.
 import logging
 
 from ...infra.db import rows
+from ...infra.db.writer import WriterClosed
 from ...infra.eventlog import consumers, outbox
 from ...node.isolation import IsolationClosed
 from ..application import calls as C
@@ -72,6 +73,8 @@ class Knowledge:
         try:
             return self._dispatch(e)
         except consumers.Hold:          # the event is held for redelivery, not failed (Q128)
+            raise
+        except WriterClosed:            # Core is stopping: not this event's fault (automation worker)
             raise
         except IsolationClosed:         # a stop refused the call: held, not recorded as its effect
             raise consumers.Hold
@@ -151,7 +154,7 @@ class Knowledge:
             if d.outcome and d.outcome.get('state') == 'gated' and kind in runs:
                 try:
                     done.append('%s:%s' % (sid, runs[kind](sid)))
-                except (consumers.Hold, IsolationClosed):   # the whole rerun comes round again
+                except (consumers.Hold, IsolationClosed, WriterClosed):   # the whole rerun comes round again
                     raise
                 except Exception:
                     # a failed rerun keeps its previous summary (no entry here) and is logged

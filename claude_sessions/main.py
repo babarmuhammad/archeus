@@ -448,9 +448,9 @@ def run():
     from . import versions as _versions
     try:
         _versions.start_background_check()
+        atexit.register(_versions.update_on_quit)   # no check, no install at quit on an unchecked answer
     except RuntimeError:
         pass   # no thread to start: the version answer from the last check stands
-    atexit.register(_versions.update_on_quit)
 
     # ── and is the MODEL list out of date? ────────────────────────
     # Same thread discipline, same TTL gate, same silence on failure. This is

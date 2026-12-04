@@ -33,6 +33,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GIT_TIMEOUT_S = 60
 
 #: The apex the sites are on today. The manual is always `docs.` + this, which
 #: is an assumption worth stating: `mkdocs.yml`'s site_url, `docs/CNAME` and
@@ -60,12 +61,22 @@ BINARY = ('.ico', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.woff', '.woff2',
 
 def _git_ls_files(*flags):
     # -z: without it git quotes non-ASCII names and the file is never found
-    out = subprocess.run(['git', 'ls-files', '-z', *flags], cwd=ROOT,
-                         capture_output=True, check=True).stdout
+    try:
+        out = subprocess.run(['git', 'ls-files', '-z', *flags], cwd=ROOT, capture_output=True,
+                             check=True, timeout=GIT_TIMEOUT_S).stdout
+    except subprocess.TimeoutExpired:
+        raise SystemExit('git ls-files timed out; nothing was rewritten')
     try:
         return out.decode('utf-8').split('\0')
     except UnicodeDecodeError:
         raise SystemExit('git ls-files lists a name that is not UTF-8; nothing was rewritten')
+
+
+def _leaves_root(rel):
+    # islink() sees only the last component: a link or junction above it points outside
+    full = os.path.join(ROOT, rel.replace('/', os.sep))
+    root = os.path.normcase(os.path.realpath(ROOT)) + os.sep
+    return os.path.islink(full) or not os.path.normcase(os.path.realpath(full)).startswith(root)
 
 
 def tracked_text_files():
@@ -73,7 +84,7 @@ def tracked_text_files():
         if rel in SKIP or rel.lower().endswith(BINARY):
             continue
         # a symlink's target is outside this file: write nothing through the link
-        if os.path.islink(os.path.join(ROOT, rel.replace('/', os.sep))):
+        if _leaves_root(rel):
             continue
         yield rel
 

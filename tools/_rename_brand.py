@@ -106,6 +106,13 @@ SUBS = (('claudectl', 'archeus'),
         ('CLAUDECTL', 'ARCHEUS'))
 
 
+def _leaves_root(rel):
+    # islink() sees only the last component: a link or junction above it points outside
+    full = os.path.join(ROOT, rel.replace('/', os.sep))
+    root = os.path.normcase(os.path.realpath(ROOT)) + os.sep
+    return os.path.islink(full) or not os.path.normcase(os.path.realpath(full)).startswith(root)
+
+
 def tracked_text_files():
     try:
         out = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True,
@@ -121,8 +128,8 @@ def tracked_text_files():
                                         '.woff2', '.ttf', '.zip', '.gz', '.pdf')):
             continue
         # a symlink's target is outside this file: never replace the link with a copy
-        if os.path.islink(os.path.join(ROOT, rel.replace('/', os.sep))):
-            print('  not rewritten, symlink: ' + rel)
+        if _leaves_root(rel):
+            print('  not rewritten, link or outside the repository: ' + rel)
             continue
         yield rel
 

@@ -31,7 +31,7 @@ test('Declare constraint is keyed by its statement (sig={text})', () => {
 });
 
 test('Hand off is keyed by every typed or chosen field of its body', () => {
-  assert.match(button(read('surfaces/Control.tsx'), 'Hand off'), /sig=\{tupleKey\(harness, account, model, reason\)\}/);
+  assert.match(button(read('surfaces/Control.tsx'), 'Hand off'), /sig=\{tupleKey\(x\.id, harness, account, model, reason\)\}/);
 });
 
 test('ActionButton keeps one key per payload, not only for the last press', () => {
