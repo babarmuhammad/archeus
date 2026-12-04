@@ -327,7 +327,8 @@ class scan_guard:
     """
 
     def __init__(self, project_path):
-        self.path = project_path
+        # resolved now: acquire and clear must hit the same file even if the cwd changes in between
+        self.path = os.path.abspath(project_path) if project_path else project_path
         self.root = _lock_root(project_path) if project_path else ''
         self.mine = False
 
@@ -401,7 +402,8 @@ def _report_progress(text, project_path=None):
         root = _lock_root(project_path)
     else:
         # no path: only unambiguous while this process holds exactly one scan
-        root = next(iter(_scan_lock_roots)) if len(_scan_lock_roots) == 1 else None
+        roots = list(_scan_lock_roots)     # one read: another thread may end the scan between two reads
+        root = roots[0] if len(roots) == 1 else None
     if not root or root not in _scan_lock_roots:
         return
     p = _scan_lock_path(root)
