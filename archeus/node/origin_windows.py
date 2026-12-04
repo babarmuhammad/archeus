@@ -40,13 +40,16 @@ class WindowsOriginBackend:
         key = context.accept_generation
         with self._guard:
             self._rebound[key] = _PENDING     # a release that lands first leaves nothing behind
-        result = _attest.attest_peer(**self.readers.attest_kwargs(_remote_port(context)))
-        with self._guard:
-            if self._rebound.get(key) is _PENDING:
-                if result.ok and result.binding is not None:
-                    self._rebound[key] = (result.binding, result.binding, None)
-                else:
-                    del self._rebound[key]
+        result = None
+        try:
+            result = _attest.attest_peer(**self.readers.attest_kwargs(_remote_port(context)))
+        finally:
+            with self._guard:
+                if self._rebound.get(key) is _PENDING:
+                    if result is not None and result.ok and result.binding is not None:
+                        self._rebound[key] = (result.binding, result.binding, None)
+                    else:
+                        del self._rebound[key]
         if not result.ok or result.binding is None:
             return OriginEvidence(accept_generation=key, reason=_reason(result))
         if result.binding.core_job_at_accept:

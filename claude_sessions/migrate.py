@@ -351,7 +351,8 @@ def _attempts():
     """The failed-run stamps of the last ATTEMPT_DAYS."""
     now = time.time()
     stamps = jsonstore.load(_attempts_file(), [], expect=list)
-    return [t for t in stamps if isinstance(t, (int, float)) and now - t < ATTEMPT_DAYS * 86400]
+    return [t for t in stamps if isinstance(t, (int, float)) and not isinstance(t, bool)
+            and 0 <= now - t < ATTEMPT_DAYS * 86400]
 
 
 def _has_old_artifacts(cfgdirs):
@@ -371,15 +372,25 @@ def _has_old_artifacts(cfgdirs):
 
 
 def run():
-    """Do the move, and record a failed run against the MAX_ATTEMPTS cap."""
-    moved, failed = _run()
+    """Do the move, and record a run that failed or raised against the MAX_ATTEMPTS cap."""
+    try:
+        moved, failed = _run()
+    except Exception:
+        _record_attempt()
+        raise
     if failed:
-        attempts = _attempts() + [int(time.time())]
-        _c.write_json_atomic(_attempts_file(), attempts)
-        if len(attempts) == MAX_ATTEMPTS:
-            _c.log.warning('brand migration stopped after %d failed runs in %d days; %d item(s) left behind',
-                           MAX_ATTEMPTS, ATTEMPT_DAYS, len(failed))
+        _record_attempt()
     return moved, failed
+
+
+def _record_attempt():
+    attempts = _attempts() + [int(time.time())]
+    if not jsonstore.save(_attempts_file(), attempts):
+        _c.log.warning('could not record the brand migration attempt in %s; the retry cap may not hold',
+                       _attempts_file())
+    elif len(attempts) == MAX_ATTEMPTS:
+        _c.log.warning('brand migration stopped after %d failed runs in %d days; delete %s to retry',
+                       MAX_ATTEMPTS, ATTEMPT_DAYS, _attempts_file())
 
 
 def _run():

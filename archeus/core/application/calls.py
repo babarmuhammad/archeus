@@ -39,7 +39,8 @@ def end_call(tx, *, actor, route_decision_id, outcome, usage=None, spawned=True)
     if outcome.get('state') not in OUTCOMES:
         raise ValueError('an own call ends as one of %s' % (OUTCOMES,))
     if outcome.get('reason') is not None:
-        outcome = dict(outcome, reason=redact(scrub_posix_shape(outcome['reason'])))
+        reason = outcome['reason'] if isinstance(outcome['reason'], str) else str(outcome['reason'])
+        outcome = dict(outcome, reason=redact(scrub_posix_shape(reason)))
     tx.update(entities.RouteDecision, route_decision_id, {'outcome': dict(outcome)},
               actor=actor)
     ran = any((usage or {}).get(k) is not None for k in FIGURES) or (
