@@ -51,6 +51,7 @@ def _mgr(monkeypatch, status, state='RUNNING', lost_after=90.0, start_timeout=60
     m._tail = lambda e, p: False
     m._hooks = lambda e, p, disarmed: False
     m._control = lambda e, m_, p, disarmed: False
+    m._progress = lambda e, p: None
     m._collect = lambda e, p, st: events.append(('collect', st.exit_code))
     m._tombstone = lambda e: events.append(('tombstone', e.id))
     m._do = lambda command, **kw: events.append(('do', command, kw))

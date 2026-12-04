@@ -44,6 +44,8 @@ def _body(r, mutating=False):
         # a 200 answer to a change that cannot be read: Core answered, so it may have applied it
         if mutating:
             detail['answered'] = True
+            # the status Core sent: gui maps status 0 to "Core is not running"
+            raise CoreError(getattr(r, 'status', 0) or 0, 'network', detail) from None
         raise CoreError(0, 'network', detail) from None
 
 

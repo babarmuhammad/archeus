@@ -611,6 +611,7 @@ class ExecutionManager:
                 if time.monotonic() - p.setdefault('gone_since', time.monotonic()) \
                         < (self.start_timeout if e.state == 'STARTING' else self.lost_after):
                     return True
+                self._progress(e, p)               # output read in the last second is kept
                 self._procs.pop(e.id, None)
                 self._tombstone(e)
                 self._do(X.lost, execution_id=e.id,
@@ -618,6 +619,7 @@ class ExecutionManager:
                 return True
             self._collect(e, p, st)
             return True
+        p.pop('gone_since', None)              # the next gap earns its own grace
         return did
 
     def _tail(self, e, p):
@@ -1276,11 +1278,12 @@ class ExecutionManager:
         each spawn, so a tombstone here is this process's."""
         paths = ExecPaths(e.id)
         try:
-            marker = base.read_json(paths.spawning) or {}
+            marker = base.read_json(paths.spawning)
             ended = base.read_json(paths.ended) or {}
         except (OSError, ValueError):
             return False
-        return (isinstance(marker, dict) and marker.get('process_seq', 1) == e.process_seq
+        # no default process_seq: a missing marker must not agree with process 1
+        return (isinstance(marker, dict) and marker.get('process_seq') == e.process_seq
                 and isinstance(ended, dict) and type(ended.get('exit_code')) is int)
 
     def _release_isolation(self, e):

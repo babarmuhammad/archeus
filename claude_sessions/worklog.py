@@ -327,17 +327,19 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
         # context: clean() makes it one inert line (no break, no escape code)
         files = [clean(f) for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
-        summ = clean(e.get('summary') or '(no summary)')
+        summ = clean(e.get('summary') or '') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
         # cannot stop the next session walking into the same wall.
         mark = ''
+        # the count is written as an int only; a hand-edited or legacy value is not printed
+        tool_errors = e.get('tool_errors') if type(e.get('tool_errors')) is int else 0
         if e.get('outcome') == 'error':
             mark = ' [ended on an error'
-            if e.get('tool_errors'):
-                mark += f", {e['tool_errors']} failed"
+            if tool_errors:
+                mark += f", {tool_errors} failed"
             mark += ']'
-        elif e.get('tool_errors'):
-            mark = f" [{e['tool_errors']} tool error{'' if e['tool_errors'] == 1 else 's'}]"
+        elif tool_errors:
+            mark = f" [{tool_errors} tool error{'' if tool_errors == 1 else 's'}]"
         line = f"- {when + ': ' if when else ''}{summ}{ftail}{mark}"
         if sum(len(x) + 1 for x in lines) + len(line) > budget:
             break
