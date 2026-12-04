@@ -328,7 +328,7 @@ class VerifyWorker:
         if base is None or root is None:
             return checks
         failed = {c['name'] for c in checks if c['kind'] == 'command' and c['result'] == 'fail'}
-        mine = [(k, c) for k, c in cmds if k == 'test' and '%s: %s' % (k, c) in failed]
+        mine = [(k, c) for k, c in cmds if k == 'test' and evidence.check_name(k, c) in failed]
         if not mine:
             return checks
         with self.db.read() as conn:
@@ -339,14 +339,14 @@ class VerifyWorker:
                      for v in _rows(conn, entities.Verification, plan_id=plan_id)
                      for c in v.checks if (c.get('baseline') or {}).get('revision') == base
                      and c['baseline'].get('result') != 'error'}
-        todo = [x for x in mine if '%s: %s' % x not in known]
+        todo = [x for x in mine if evidence.check_name(*x) not in known]
         if todo:
             tree = os.path.join(paths.run_dir(), 'verify', vid, 'base', 'tree')
             try:
                 try:
                     self.node.base_checkout(root, tree, base)
                 except OSError as err:
-                    ran = [{'name': '%s: %s' % x, 'kind': 'command', 'result': 'error',
+                    ran = [{'name': evidence.check_name(*x), 'kind': 'command', 'result': 'error',
                             'detail': 'no checkout of the base: %s' % err} for x in todo]
                 else:
                     ran = evidence.run_commands(self.node, tree, todo,

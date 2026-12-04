@@ -104,12 +104,17 @@ def confined_argv(command, toolchain):
     return [found] + argv[1:] if found else None
 
 
+def check_name(kind, command):
+    """The stored name of a command check; every reader that matches one builds it here."""
+    return redact('%s: %s' % (kind, command))
+
+
 def check_of(kind, command, argv, r):
     """The check for one run of *command* (§8.3): exit 0 → pass, non-zero →
     fail, not found or not finished → error. Its output is stored as an
     artifact (its last bytes); a confined run adds what confined it."""
     sha = store.put(r['output']) if r['output'] else None
-    check = {'name': redact('%s: %s' % (kind, command)), 'kind': 'command',
+    check = {'name': check_name(kind, command), 'kind': 'command',
              'argv': [redact(a) for a in argv],
              'exit_code': r['exit_code'], 'duration_ms': r['duration_ms'],
              'output_sha256': sha, 'output_bytes': r['output_bytes'],
@@ -133,7 +138,7 @@ def run_commands(node, workspace, cmds, *, verification_id, timeout_s, verifier_
     checks = []
     base = os.path.join(run_dir(), 'verify', verification_id)
     for i, (kind, command) in enumerate(cmds):
-        name = redact('%s: %s' % (kind, command))
+        name = check_name(kind, command)
         argv = argv_of(command, workspace)
         if argv is None:
             checks.append({'name': name, 'kind': 'command', 'result': 'error',
