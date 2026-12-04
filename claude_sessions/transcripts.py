@@ -61,7 +61,10 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None, tai
             size = os.fstat(fh.fileno()).st_size
             if size > tail_bytes:
                 fh.seek(size - tail_bytes)
-                fh.readline()   # the cut line belongs to the read before this one
+                # the cut line belongs to the read before this one; bounded reads, a record can be tens of MB
+                rest = fh.readline(MAX_LINE + 1)
+                while rest and not rest.endswith('\n'):
+                    rest = fh.readline(MAX_LINE + 1)
         for line in capped_lines(fh):
             if max_bytes is not None:
                 read += len(line.encode('utf-8'))
