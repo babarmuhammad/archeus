@@ -1063,13 +1063,26 @@ class LocalNode:
     def engage_estop():
         """The sentinel first: every hook halts on it even if Core dies next."""
         # written beside the name and renamed over it: a link planted at the name is replaced,
-        # never followed (a write through it could hit another file or fail on a dangling target)
+        # never followed. The temp is created exclusively, so a link planted at its name fails
+        # the engage instead of being written through; it is flushed so a crash cannot leave an
+        # empty sentinel, and removed if the rename fails.
         os.makedirs(run_dir(), exist_ok=True)
         nonce = os.urandom(8).hex()
         tmp = '%s.%s' % (stop_sentinel(), nonce[:8])
-        with open(tmp, 'w', encoding='utf-8') as f:
-            f.write(json.dumps({'at': time.time(), 'nonce': nonce}))
-        os.replace(tmp, stop_sentinel())
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0)
+        fd = os.open(tmp, flags, 0o600)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(json.dumps({'at': time.time(), 'nonce': nonce}))
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, stop_sentinel())
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
 
     @staticmethod
     def estop_token():

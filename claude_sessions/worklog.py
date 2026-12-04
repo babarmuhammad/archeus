@@ -117,19 +117,27 @@ def apply_ttl(project_path):
     project nobody has touched is exactly where nothing else would ever trim
     the log, and it is also where the entries are most likely to be stale.
     """
-    from . import term
+    from . import events, term
     path = worklog_path(project_path)
     if not os.path.isfile(path):          # nothing to expire: no lock file either
         return 0
     # same lock as add_entry: an unlocked read-modify-write here could drop an episode
     # appended between the load and the save. A busy lock skips this pass; the next one retries.
-    with open(path + '.lock', 'a+b') as lock:
+    try:
+        lock = open(path + '.lock', 'a+b')
+    except OSError as e:
+        events.record('worklog', 'ttl skipped: cannot open the lock', detail=f'{path}: {e}')
+        return 0
+    with lock:
         if not term.lock_file(lock):
             return 0
         entries = load_worklog(project_path)
         kept = _fresh(entries)
-        if len(kept) != len(entries):
-            save_worklog(project_path, kept)
+        if len(kept) == len(entries):
+            return 0
+        if not save_worklog(project_path, kept):
+            events.record('worklog', 'ttl not applied: worklog.json could not be saved', detail=path)
+            return 0
         return len(entries) - len(kept)
 
 
