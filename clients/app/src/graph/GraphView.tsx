@@ -17,7 +17,7 @@ import { Inspector } from '../surfaces/Inspector.tsx';
 import { lookOf } from './encoding.ts';
 import { fit, layout, pinchCamera, type Point } from './layout.ts';
 import { browserHost, Loop } from './loop.ts';
-import { allExpanded, around, build, depthAlphas, haloed, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model.ts';
+import { allExpanded, around, build, depthAlphas, haloed, hiddenStubs, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model.ts';
 import { drawSwatch, frame, type Camera, type DrawStats, type Layer } from './render.ts';
 import { applyLegend, legendRows, type LegendRow } from './legend.ts';
 import { doubleTap, selected as selectedEdge, start, step, type Walk } from './keys.ts';
@@ -544,7 +544,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   };
 
   const rels = useMemo(() => [...new Set(model.edges.filter((e) => !e.structural).map(chipOf))].sort(), [model]);
-  const hiddenCount = (data.hidden ?? []).reduce((a, h) => a + h.count, 0);
+  const hiddenCount = hiddenStubs(data).reduce((a, h) => a + h.count, 0);
 
   return (
     <div className="graph" data-graph-focus={focus ? `${focus.kind}:${focus.id}` : 'workspace'} data-graph-nodes={keys.length} data-graph-lod={lod} data-graph-loop={loopState} data-graph-at={walk.at} data-graph-live={live.size} data-graph-halos={halos} data-graph-pulses={pulseCount} data-graph-markers={markerCount} data-graph-pinned={pinned.size} data-graph-expanded={expanded.size} data-graph-collapsible={model.children.size} data-graph-hidden={hidden.size} data-graph-impact={affected ? affected.steps.size : ''} data-graph-selected={sel?.edge.id ?? ''} data-graph-path={pathState ?? ''}>

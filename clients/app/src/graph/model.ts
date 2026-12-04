@@ -67,10 +67,16 @@ export function keyOf(r: Ref): string {
   return r.kind + ':' + r.id;
 }
 
+/** The cut entries that become "+N" stubs; the status line counts the same set. */
+export function hiddenStubs(d: GraphData): Hidden[] {
+  return (d.hidden ?? []).filter((h) => typeof h.kind === 'string' && Number.isFinite(h.count) && h.count >= 1
+    && !!h.parent && typeof h.parent.kind === 'string' && typeof h.parent.id === 'string');
+}
+
 export function build(d: GraphData): Model {
   // what the cap cut becomes one "+N" stub per (parent, kind): drawn, listed,
   // and opened by re-focusing on the parent (A6) — never a node of the domain
-  const stubs: GNode[] = (d.hidden ?? []).filter((h) => typeof h.kind === 'string' && Number.isFinite(h.count)).map((h) => ({
+  const stubs: GNode[] = hiddenStubs(d).map((h) => ({
     kind: 'more',
     id: JSON.stringify([keyOf(h.parent), h.kind]),
     label: `+${h.count} more ${h.kind.replace(/_/g, ' ')}`,

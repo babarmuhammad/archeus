@@ -1125,9 +1125,11 @@ def resolve_config_dir(cfgdir=None):
 # ── executable discovery ────────────────────────────────────
 
 def _editor_which(name):
-    # shutil.which searches the cwd first on Windows before 3.12; proc.which does not
-    if name and os.path.isabs(name):
-        return name
+    # proc.which never finds a name with a directory part, so a path is checked here (as
+    # shutil.which did); a bare name keeps proc.which's rules: no cwd, PATHEXT on Windows
+    if name and os.path.dirname(name):
+        path = os.path.abspath(name)
+        return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
     return _proc.which(name) if name else None
 
 
@@ -1136,8 +1138,9 @@ def _editor_candidates():
         return [
             r'C:\Program Files\Notepad++\notepad++.exe',
             r'C:\Program Files (x86)\Notepad++\notepad++.exe',
-            os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs',
-                         'Notepad++', 'notepad++.exe'),
+            # without LOCALAPPDATA this would be a cwd-relative path, run from an untrusted checkout
+            os.path.join(os.environ['LOCALAPPDATA'], 'Programs', 'Notepad++', 'notepad++.exe')
+            if os.environ.get('LOCALAPPDATA') else '',
             _editor_which('notepad++'),
             _editor_which('code'),
             os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'notepad.exe'),
