@@ -164,23 +164,36 @@ def _get(base_url, path, api_key, timeout=5):
     req = urllib.request.Request((base_url or '').rstrip('/') + path)
     if api_key:
         req.add_header('Authorization', f'Bearer {api_key}')
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        d = json.loads(r.read().decode('utf-8', 'replace'))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        try:
+            e.close()          # the error body stays open until it is closed
+        except Exception:      # a synthetic HTTPError (fp=None) has no body to close
+            pass
+        raise
+    try:
+        d = json.loads(raw)
+    except ValueError as e:
+        raise _Answered(f'{path}: {e}') from e
     if not isinstance(d, dict):    # every endpoint read here answers an object
-        raise ValueError(f'{path}: not a JSON object')
+        raise _Answered(f'{path}: not a JSON object')
     return d
+
+
+class _Answered(ValueError):
+    """The host sent a full HTTP answer, but not the object this endpoint should return."""
 
 
 def is_reachable(base_url, api_key='', timeout=3):
     try:
         _get(base_url, '/v1/models', api_key, timeout=timeout)
         return True
-    except urllib.error.HTTPError as e:
-        try:
-            e.close()          # urllib hands us the open error body; release it
-        except Exception:      # a synthetic HTTPError (fp=None) has no body to close
-            pass
+    except urllib.error.HTTPError:
         return True            # the host answered: a 404/401 is an answer, not a dead host
+    except _Answered:
+        return True            # a 200 with an array or an HTML page is still an answer
     except Exception:
         return False
 

@@ -162,7 +162,9 @@ def diff_versions(sid, path, a, b, cfgdir=None):
     groups = list(difflib.SequenceMatcher(None, x, y, autojunk=False).get_grouped_opcodes(3))
     if not groups:
         return ''
-    out = [f'--- {os.path.basename(path)}@v{a}\n', f'+++ {os.path.basename(path)}@v{b}\n']
+    from . import render
+    out = [f'--- {render.clean(os.path.basename(path) + "@v%s" % a)}\n',
+           f'+++ {render.clean(os.path.basename(path) + "@v%s" % b)}\n']
     for g in groups:
         out.append('@@ -%s +%s @@\n' % (_hunk_range(g[0][1], g[-1][2]),
                                        _hunk_range(g[0][3], g[-1][4])))

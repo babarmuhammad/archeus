@@ -71,6 +71,12 @@ def build_index(mem):
             'ent_lens': lens, 'avg_len': (sum(lens) / len(lens)) if lens else 1.0}
 
 
+def _ep_files(e):
+    """An episode's file names. The episode file is hand-editable, so a foreign type is dropped."""
+    raw = e.get('files')
+    return [f for f in (raw if isinstance(raw, list) else []) if isinstance(f, str)]
+
+
 def _path_segments(e):
     segs = set()
     for p in e.get('source_files', []) or []:
@@ -122,7 +128,7 @@ def score_episodes(entries, index, query, top_k=EPISODE_TOP_K):
     floor = 0.05                       # the same floor score_entities applies
     out = []
     for e in entries:
-        files = e.get('files') or []
+        files = _ep_files(e)
         # `_path_segments` reads `source_files`/`module`, so an episode is given
         # to it in that shape rather than teaching it a second one
         etok = _tokenize(e.get('summary', '')) | _path_segments(
@@ -274,7 +280,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
         if e.get('type') == 'lesson':
             line = f"! {name}: {summary}"
         else:
-            files = ', '.join(f for f in (e.get('source_files') or [])[:2] if isinstance(f, str))
+            files = ', '.join([f for f in (e.get('source_files') or []) if isinstance(f, str)][:2])
             line = (f"{e.get('module') or ''}/{name} ({e.get('type', '')}): "
                     f"{summary or '(no summary)'}" + (f" [files: {files}]" if files else ''))
         line = redact(' '.join(line.split()))
@@ -319,9 +325,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     for _s, e in episodes:
         # episode files are hand-editable: coerce, so a foreign type cannot crash the render
         when = str(e.get('ended_at') or '')[:10]
-        raw_files = e.get('files')
-        files = ', '.join(f for f in (raw_files if isinstance(raw_files, list) else [])[:3]
-                          if isinstance(f, str))
+        files = ', '.join(_ep_files(e)[:3])
         bad = ''
         if e.get('outcome') == 'error':
             bad = ' — ended on an error' + (

@@ -254,9 +254,14 @@ def export_transcript(proj_folder, sid, project_path):
                 for m in msgs:                       # each message goes to disk as it is read
                     f.write('\n'.join([
                         f"### {'User' if m['role'] == 'user' else 'Assistant'}", '',
-                        redact(render.clean_block(m['text'])), '']) + '\n')   # strip first: redact must see what lands on disk
+                        redact(render.clean_block(redact(m['text']))), '']) + '\n')
         except Exception as e:
-            os.remove(fpath)
+            # redact before and after the strip: it can delete a character that
+            # glues a token back together, or turn a CR into a break that hides a password
+            try:
+                os.remove(fpath)
+            except OSError:
+                pass
             return False, f"Export failed: {e}"
         break
     else:
