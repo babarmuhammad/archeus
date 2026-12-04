@@ -700,7 +700,7 @@ function SessionActions({ x, later }: { x: Session; later?: string }) {
           scope="control"
           disabled={harness ? null : 'Choose the target harness.'}
           run={(key) => api.handoffSession(send(), x.id, { request_id: key, harness_id: harness, account_id: account || null, model: model || null, reason: reason || null, idempotency_key: key })}
-          sig={tupleKey(harness, account, model, reason)}
+          sig={tupleKey(x.id, harness, account, model, reason)}
           reread={reread}
         />
       </details>
@@ -1086,7 +1086,7 @@ function Estop({ health }: { health: Snapshot<Health> }) {
             </label>
           ) : null}
           <div className="row">
-            <ActionButton label="Re-arm" scope="control" disabled={stepUp === 'none' ? 'This client has no PIN, so it cannot re-arm: re-arm on the desktop.' : stepUpBlocked(stepUp, pin)} run={(key) => api.rearm(send(), { idempotency_key: key, step_up: stepUp === 'pin' ? pin : undefined })} reread={['/v1']} report={(o) => { setPin(''); setSaid(estopSaid('rearm', o)); }} />
+            <ActionButton label="Re-arm" scope="control" disabled={stepUp === 'none' ? 'This client has no PIN, so it cannot re-arm: re-arm on the desktop.' : stepUpBlocked(stepUp, pin)} run={(key) => api.rearm(send(), { idempotency_key: key, step_up: stepUp === 'pin' ? pin : undefined })} sig={stepUp === 'pin' ? pin : undefined} reread={['/v1']} report={(o) => { setPin(''); setSaid(estopSaid('rearm', o)); }} />
           </div>
         </>
       ) : null}

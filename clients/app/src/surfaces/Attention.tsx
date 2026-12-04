@@ -129,6 +129,7 @@ export function ApprovalCard({ id }: { id: string }) {
             kind="primary"
             disabled={notEligible ?? (stepUp ? stepUpBlocked(capability, pin) : null)}
             run={(key) => api.decideApproval(send(), a.id, decideBody(a, 'approve', key, extra()))}
+            sig={needsPin ? pin : undefined}
             reread={reread}
           />
         );
