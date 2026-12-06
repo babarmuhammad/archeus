@@ -345,14 +345,12 @@ class Stream(threading.Thread):
                     elif f['event'] == MALFORMED:
                         if f.get('id') is not None:
                             last = f['id']
-                    elif f['event'] != 'shutdown':
+                    elif f['event'] not in ('shutdown', 'heartbeat'):
                         if f.get('id') is not None:
                             last = f['id']
                         self.out.put(('frame', f))
                         self.out.put(('signal', 'frame'))
-                        # a heartbeat is an SSE comment, not a frame: it does not prove the stream works
-                        if f['event'] != 'heartbeat':
-                            delay = 0.25
+                        delay = 0.25
             except CoreError as e:
                 if e.status == 401:
                     self.out.put(('signal', 'unauthorized'))
