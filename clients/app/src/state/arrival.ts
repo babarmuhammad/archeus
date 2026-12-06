@@ -9,8 +9,11 @@ import type { Timeline } from './timeline.ts';
 
 export const needsYou = (n: number) => `${n} ${n === 1 ? 'thing needs' : 'things need'} you`;
 
+/** Core's count as a number the page can show: a safe integer, else none. Read from an unvalidated body. */
+export const countOf = (c: unknown): number => (typeof c === 'number' && Number.isSafeInteger(c) && c > 0 ? c : 0);
+
 /** The tab's name: the count, so the tab says it while another one is in front. */
-export const tabTitle = (n: number) => (n > 0 ? `(${n}) Archeus` : 'Archeus');
+export const tabTitle = (n: number) => (countOf(n) > 0 ? `(${n}) Archeus` : 'Archeus');
 
 export class Arrival {
   private count: number | undefined;

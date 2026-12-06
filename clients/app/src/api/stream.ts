@@ -29,6 +29,9 @@ const HELLO = 'hello';
 // p15 §13.4: a heartbeat within 30 s keeps the stream current; silence longer is a dead stream
 const FRESH_MS = 30000;
 
+// a block with no blank line never ends: past this the stream is cut, not buffered until the idle timer
+const MAX_BUF = 1 << 20;
+
 // a block whose data is not JSON: its id still counts for the reconnect, nothing is emitted
 const DROPPED = 'dropped';
 
@@ -89,6 +92,10 @@ async function read(body: ReadableStream<Uint8Array>, emit: (f: Frame) => boolea
           await reader.cancel();
           return;
         }
+      }
+      if (buf.length > MAX_BUF) {
+        await reader.cancel();
+        return;
       }
     }
   } finally {
