@@ -247,7 +247,16 @@ def write_local_token(token):
             f.write(token)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        # a reader holding the old token open refuses the replace for an instant on Windows
+        deadline = time.monotonic() + 2.0
+        while True:
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
     except BaseException:
         try:
             os.remove(tmp)

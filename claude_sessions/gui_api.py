@@ -1349,8 +1349,8 @@ def _start_usage_refresh(usage_mod):
     try:
         threading.Thread(target=_usage_refresh_pass, args=(usage_mod,), daemon=True).start()
         started = True
-    except RuntimeError:
-        pass    # no thread: the rows below are the cache as it stands
+    except RuntimeError as e:
+        _c.log.warning('usage refresh thread not started: %s', e)    # rows below are the cache as it stands
     finally:
         if not started:
             _usage_refresh_lock.release()
@@ -1366,8 +1366,8 @@ def api_usage_plan(q, body):
     else:
         try:
             usage_mod._ensure_started()
-        except RuntimeError:
-            pass    # no poller thread: the rows show what the cache holds
+        except RuntimeError as e:
+            _c.log.warning('usage poller thread not started: %s', e)    # rows show what the cache holds
     out = []
     with usage_mod._lock:
         state = dict(usage_mod._acct_state)

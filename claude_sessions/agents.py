@@ -628,11 +628,28 @@ def write_agents_json_tempfile(refs):
         return ''
     try:
         fd, path = tempfile.mkstemp(suffix='.json')
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+    except Exception:
+        return ''
+    try:
+        f = os.fdopen(fd, 'w', encoding='utf-8')
+    except Exception:
+        os.close(fd)
+        _unlink_quiet(path)
+        return ''
+    try:
+        with f:
             f.write(js)
         return path
     except Exception:
+        _unlink_quiet(path)
         return ''
+
+
+def _unlink_quiet(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 _MANIFEST = '.archeus-managed.json'
