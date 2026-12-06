@@ -1,0 +1,138 @@
+# V2-A0a harness design: Windows STT and VAD benchmark
+
+State: 2026-12-06. Research only. The harness is a stdlib-only skeleton: it times and scores
+one engine callable per clip. No engine adapter is implemented, no model is downloaded and no
+benchmark has been run. Card fyq791.
+
+Scope rule: research phases add no dependency and no product code (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:98-100`).
+
+Sources: V2 = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`; survey = `docs/research/2026-12-v2-a0a-survey.md`;
+register = `docs/research/2026-12-v2-licence-register.md`; primary = `docs/research/2026-12-v2-licence-register-primary-sources.md`;
+gate plan = `docs/research/2026-12-pv1-benchmark-gate-plan.md`. Anything without a source is marked UNVERIFIED.
+
+## 1. What the harness measures
+
+| Measure | Source | JSON field | Status in the skeleton |
+|---|---|---|---|
+| Final latency, end of speech to text, p50/p95/p99 | V2:266 (the percentile aggregation is not written yet) | `final_latency_s` | measured per clip (wall time of the callable) |
+| Time to first partial | V2:266 | `first_partial_s` | null: the callable returns text only; needs a streaming adapter |
+| Real-time factor | card fyq791 requirement; not in V2:264-275; the gate plan has RTFx at EXT:672 and asks for 5 s, 30 s and 5 min clips (`gate plan:180`, PV1-Q6) | `rtf` = elapsed / `duration_s` | measured per clip |
+| WER | V2:267 | `wer` | measured: word-level edit distance over whitespace-split words; CER and text normalisation are open (section 6) |
+| CPU while transcribing (process CPU seconds, all threads) | V2:268 asks for CPU; the seconds form is a card choice | `cpu_time_s` | measured with `time.process_time()` around the call |
+| Peak CPU %, peak RAM, VRAM | V2:268 | `peak_ram_mb` | `peak_ram_mb` null: stdlib has no RSS reader on Windows (UNVERIFIED: a ctypes helper may work); peak CPU % and VRAM not measured |
+| VAD false start and false stop | V2:273 (false start, false stop, clipped onset, cost per chunk) | `false_start`, `false_stop` | text-level proxy, see below; segment-level rates and clipped onset not implemented |
+| Clipped onset, cost per chunk | V2:273 | none | not implemented: needs speech intervals in the manifest (UNVERIFIED how to label them; V2 gives no format) |
+| Offline proof, network capture | V2:269 | none | not implemented: needs an external capture tool |
+| Punctuation and casing | V2:271 | none | not implemented |
+| Interruption | V2:272 | none | not implemented |
+
+**VAD proxy (card definition, not from V2).** A clip whose `reference` is empty is a silence or noise clip:
+`false_start` is true when the engine returns any non-blank text for it, false otherwise. A clip with a non-empty
+`reference` is speech: `false_stop` is true when the engine returns no text for it, false otherwise, and
+`false_start` is null. This is a text-level proxy: it does not see segment boundaries, so it cannot measure
+the rates V2:273 asks for. It is a first sample only.
+
+**Hardware and conditions.** The classes are at V2:277-283; each result is per candidate and CPU-only and GPU
+separately (V2:262). A macOS result predicts nothing on Windows (V2:285).
+
+**Thresholds.** None applied. The gate plan lists them as owner questions (`gate plan:176` WER within 2 points of the best;
+`gate plan:177` 2 GB peak RAM on the low-end class, where the 2 GB figure has no source in the repo; `gate plan:175`
+the p95 latency target is also unsourced).
+
+## 2. Input manifest
+
+JSON lines, UTF-8, one clip per line. `load_manifest` refuses a line missing any required field and names the file, the
+line number and the field.
+
+```json
+{"audio": "clips/clean_001.wav", "reference": "open the mission board", "language": "en", "condition": "clean", "duration_s": 2.4}
+```
+
+| Field | Meaning |
+|---|---|
+| `audio` | path to a recorded clip; never decoded by the harness |
+| `reference` | the human transcript for WER; empty for silence and noise clips |
+| `language` | language tag, e.g. `en`, `it` (V2:267 wants Italian as its own set) |
+| `condition` | label from the fixed set in V2:267: clean, noisy, accented, developer vocabulary, Italian; silence and noise for the VAD proxy |
+| `duration_s` | clip length in seconds, written by the recorder. Added by this card: RTF needs it and no decoder is allowed. V2 names no duration field |
+
+The clip set itself does not exist yet. No clip has been recorded.
+
+## 3. Output
+
+One JSON object per clip per engine, written to `--out` as JSON lines:
+
+```json
+{"engine": "faster-whisper", "audio": "clips/clean_001.wav", "language": "en", "condition": "clean", "audio_duration_s": 2.4, "hypothesis": "open the mission board", "wer": 0.0, "final_latency_s": 0.4123, "rtf": 0.1718, "cpu_time_s": 1.2, "false_start": null, "false_stop": false, "first_partial_s": null, "peak_ram_mb": null, "error": null}
+```
+
+A failed clip keeps its line with `error` set (`ExceptionType: message`). The exit code is 1 if any clip failed.
+The key set is pinned by `tests/v2_research/test_a0a_harness.py`.
+
+## 4. Engine adapter shape
+
+One function per engine, signature `adapter(audio_path: str) -> str`, registered in `ENGINES` in
+`tools/v2_research/a0a_bench.py`. The skeleton has three stubs (`faster_whisper`, `whisper_cpp`, `sherpa_onnx`), each
+raising `NotImplementedError` with the engine name. A stub is a recorded error, not a silent pass. Streaming (first
+partial) and peak RAM need a richer return type; that is a later change.
+
+VAD adapters (Silero, webrtcvad, TEN) are not stubbed: the VAD measures in section 1 need labelled clips first.
+
+## 5. Licence status
+
+Source is the register, with the later primary-source file and survey r2 beside it. The register lags both:
+it still carries several items as CONFLICT or UNKNOWN that the later sources have closed, and those are noted below.
+Code and weights are separate rows; both must be clear before a shipped or gated use.
+
+| Candidate | Code licence | Weights licence | Use in A0a |
+|---|---|---|---|
+| faster-whisper | MIT, CLEAR (register:43) | Whisper weights: register UNKNOWN (register:44); primary row 2 RESOLVED-CONFLICT, two cards name apache-2.0 and mit for different files, whisper.cpp ggml card not read (primary:24, :77-80) | local benchmark: yes; weights not clean |
+| whisper.cpp / pywhispercpp | MIT, CLEAR (register:46, :47) | as above (register:44, primary:24) | local benchmark: yes |
+| sherpa-onnx runtime | Apache, CLEAR (register:49) | model chosen per run | benchmark with non-Parakeet models only |
+| onnxruntime (Python) | MIT, CLEAR (register:51) | not applicable | runtime dependency only |
+| onnx-asr | register UNKNOWN (register:50); primary row 8 RESOLVED-CLEAR, MIT (primary:27) | not applicable | driver only; not stubbed |
+| Parakeet TDT v3 | not applicable | CONFLICT: CC-BY-4.0 on the HF card vs NVIDIA Open Model License on the build page (register:53; PARA:38) | blocked for gate, engine choice, NOTICE and bundling (V2:78); gate plan PV1-Q10 says an internal result may not count toward any gate (`gate plan:184`). Not stubbed |
+| Parakeet EOU 120M | not applicable | NVIDIA Open Model License, CLEAR by register (register:54) but reference only (V2:78) | not benchmarked |
+| Silero VAD | MIT per survey r2: repo LICENSE and PyPI 6.1.0 classifier; the CC BY-NC text is badge alt text (survey:87, gap 5 closed at survey:134). Register still CONFLICT (register:55) | same package | not stubbed; PV1-Q11 says read the LICENSE at the release tag before any Silero number counts (`gate plan:185`) |
+| webrtcvad | MIT, CLEAR (register:57) | not applicable | no Windows wheel, source build needed (survey:109) |
+| TEN VAD | Apache 2.0 with additional conditions per survey r2 (survey:97, gap 6 closed at survey:135) and primary row 16 (primary:29, RESOLVED-CONFLICT with the Gitee mirror). Register still CONFLICT (register:58) | not applicable | not in V2 §3.1; out (`gate plan:182`, PV1-Q8) |
+| Moonshine English streaming | MIT per HF metadata and the repo LICENSE (survey:74; primary:30). Register still says "text not shown" (register:59) | same | not stubbed; out until owner adds it (`gate plan:182`) |
+| Moonshine non-English legacy | Moonshine Community License, non-commercial above US$1,000,000 revenue (survey:75, gap 4 closed at survey:133; primary:30). Register UNKNOWN (register:60) | same | out of scope (primary:181, Q15; not named in the gate plan) |
+| Vosk | Apache, RESOLVED-CLEAR (primary:26); register UNKNOWN (register:48) | not applicable | stale release (survey:31-32); out (`gate plan:182`, PV1-Q8) |
+| Windows built-in speech recognition | STILL-UNKNOWN (register:62; primary:32) | not applicable | out (`gate plan:183`, PV1-Q9) |
+
+Clean by register for code: faster-whisper, whisper.cpp, pywhispercpp, sherpa-onnx, onnxruntime, webrtcvad. Clean by
+primary source for code: onnx-asr and Vosk (not used in A0a). No model weight is clean yet: Whisper weights are in conflict
+or unread, and the other weight candidates are blocked or out. So A0a may measure engines; no A0a result may be a
+shipping choice until the weights rows close.
+
+## 6. Open items the skeleton does not close
+
+- Text normalisation for WER (case, punctuation, numbers) and CER: not specified in V2 or the survey (UNVERIFIED). Skeleton
+  does no normalisation.
+- Empty-reference convention: skeleton returns 0.0 for empty hypothesis and 1.0 otherwise. This is a card choice, not from a source.
+- Peak RAM and VRAM on Windows without third-party modules: UNVERIFIED.
+- Segment-level VAD false start, false stop and clipped onset, and the label format for speech intervals: not specified (UNVERIFIED).
+- Hardware matrix: no machine is named in any source (`gate plan:181`, PV1-Q7).
+- Survey gaps 1-10 (`docs/research/2026-12-v2-a0a-survey.md:130-139`) remain the measurement backlog. Gaps 4-6 are closed by survey r2 (lines 133-135).
+- Blazing endpointing parameters (V2:74) are unverified: survey row 9 says "not re-checked" (survey:151); register row 19 has no URL (register:61).
+- Clip set: none recorded; the fixed set of V2:267 is not built.
+
+## 7. Run rules (PC load)
+
+Source: the user's global CLAUDE.md "Heavy processes" rule (not in this repo). Before any run:
+
+1. Check CPU load (`Get-CimInstance Win32_Processor`), free RAM (`Win32_OperatingSystem`), GPU (`nvidia-smi`) when an adapter uses GPU, and list the top processes.
+2. Do not start if CPU load is above about 60 %, free RAM is under about 4 GB, GPU is above about 70 %, or another of our heavy jobs runs. Report the numbers and wait for the owner.
+3. Run at below-normal priority, with no console window, and cap threads (`OMP_NUM_THREADS` and the runtime's intra-op count) at half the cores or fewer.
+4. Small sample first: `--limit 10` is the default. Time it, state the estimated full duration and the PID, then run the rest in the background, one job at a time, with a time limit.
+5. If the PC lags, stop only the PIDs this run started.
+
+## 8. Commands
+
+```
+python tools/v2_research/a0a_bench.py --manifest <manifest.jsonl> --engine faster-whisper --out <out.jsonl>
+python -m pytest tests/v2_research/test_a0a_harness.py
+```
+
+No command in this document has been run on a benchmark clip.
