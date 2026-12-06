@@ -14,6 +14,7 @@ function shows (p18 V8); they carry the hierarchy the renderer collapses by.
 import json
 import logging
 import posixpath
+import threading
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
@@ -456,19 +457,23 @@ def _counts(conn, project_id):
 
 # ── GET /v1/repositories/{id}/graph (A5) ────────────────────────────────────
 
-_PAYLOADS = {}  # sha -> parsed payload; ponytail: 4 small ones, big ones re-parse per request
+_PAYLOADS = {}  # (sha, read) -> parsed payload; ponytail: 4 small ones, big ones re-parse per request
+_PAYLOADS_LOCK = threading.Lock()   # request threads share it: two evictions must not race
 PAYLOAD_CACHE_BYTES = 4 << 20
 
 
 def _payload(sha, read):
-    if sha in _PAYLOADS:
-        return _PAYLOADS[sha]
+    key = (sha, read)
+    with _PAYLOADS_LOCK:
+        if key in _PAYLOADS:
+            return _PAYLOADS[key]
     raw = read(sha)
     data = json.loads(raw)
     if len(raw) <= PAYLOAD_CACHE_BYTES:
-        if len(_PAYLOADS) >= 4:
-            del _PAYLOADS[next(iter(_PAYLOADS))]
-        _PAYLOADS[sha] = data
+        with _PAYLOADS_LOCK:
+            if len(_PAYLOADS) >= 4:
+                del _PAYLOADS[next(iter(_PAYLOADS))]
+            _PAYLOADS[key] = data
     return data
 
 

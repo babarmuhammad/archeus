@@ -62,11 +62,10 @@ def resumable(conn):
     """(the newest PauseBatch's id or None, the missions it still holds): those
     PAUSED with its `pause_batch_id`, in the order it paused them. What Resume
     all resumes, and what /v1/status reports it would: one rule for both."""
-    last = conn.execute('SELECT * FROM %s ORDER BY rowid DESC LIMIT 1'
-                        % rows.table(entities.PauseBatch)).fetchone()
-    if last is None:
+    batches = rows.where(conn, entities.PauseBatch)
+    if not batches:
         return None, []
-    b = rows.decode(entities.PauseBatch, last).entity
+    b = batches[-1].entity
     held = []
     for mid in b.mission_ids:
         m = rows.get(conn, entities.Mission, mid)
