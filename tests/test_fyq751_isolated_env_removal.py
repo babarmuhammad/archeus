@@ -1,14 +1,16 @@
-"""fyq751: archeus/harnesses/base.py _isolated_env. An adapter's spec.env removal
-request (value None) must not drop a name Core derived, e.g. the broker's
-ANTHROPIC_AUTH_TOKEN. claude_code/adapter.py _env asks for those three removals
-on every launch.
+"""fyq751/fyq781: an isolated Claude Code launch keeps the broker's
+ANTHROPIC_AUTH_TOKEN. _isolated_env drops a name Core derives when spec.env asks
+(test_fyq438_rows pins that), so the adapter must not ask for the credential
+removals on an isolated launch, whose environment starts empty anyway.
 """
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
 from archeus.core.domain import ids
 from archeus.harnesses import base
+from archeus.harnesses.claude_code import adapter as cc
 
 
 def _paths(tmp_path):
@@ -25,29 +27,22 @@ def _spec(tmp_path, **kw):
                               workdir=str(w), **kw)
 
 
-def test_a_removal_request_keeps_the_broker_token_core_derives(tmp_path):
-    """base.py:_isolated_env pops a derived name on a None request; the adapter sends
-    None for ANTHROPIC_AUTH_TOKEN, which removed the broker's token (isolated launch
-    then starts unauthenticated)."""
-    p = _paths(tmp_path)
-    spec = _spec(tmp_path, broker=base.BrokerLaunch(4321, 'brk_tok'),
-                 env={'ANTHROPIC_API_KEY': None, 'ANTHROPIC_AUTH_TOKEN': None,
-                      'CLAUDE_CODE_OAUTH_TOKEN': None})
-    env = base._isolated_env(spec, p)
+def test_an_isolated_claude_launch_keeps_the_broker_token(tmp_path):
+    spec = _spec(tmp_path, broker=base.BrokerLaunch(4321, 'brk_tok'), isolation=object())
+    asked = cc.ClaudeCodeAdapter(exe='claude')._env(spec)
+    assert 'ANTHROPIC_AUTH_TOKEN' not in asked
+    paths = _paths(tmp_path)
+    paths.config = base.ExecPaths(spec.execution_id).config    # the adapter names it
+    env = base._isolated_env(replace(spec, env=asked), paths)
     assert env['ANTHROPIC_AUTH_TOKEN'] == 'brk_tok'
     assert env['ANTHROPIC_BASE_URL'] == 'http://127.0.0.1:4321'
-    assert env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] == '1'
     assert 'ANTHROPIC_API_KEY' not in env and 'CLAUDE_CODE_OAUTH_TOKEN' not in env
 
 
-def test_a_removal_request_keeps_names_core_derives_itself(tmp_path, monkeypatch):
-    monkeypatch.setenv('PATH', '')
-    p = _paths(tmp_path)
-    plain = base._isolated_env(_spec(tmp_path), p)
-    asked = base._isolated_env(_spec(tmp_path, env={'HOME': None, 'TEMP': None, 'PATH': None}), p)
-    for name in ('HOME', 'TEMP', 'PATH'):
-        assert name in asked, name
-        assert asked[name] == plain[name], name
+def test_a_plain_claude_launch_still_removes_the_inherited_credentials(tmp_path):
+    asked = cc.ClaudeCodeAdapter(exe='claude')._env(_spec(tmp_path))
+    for name in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'):
+        assert name in asked and asked[name] is None, name
 
 
 def test_an_unknown_name_is_still_refused(tmp_path):

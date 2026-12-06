@@ -591,7 +591,8 @@ def _isolated_env(spec, paths):
             raise ValueError('spec.env names %s and %s, one variable' % (named[k.upper()], k))
         named[k.upper()] = k
         if v is None:
-            continue                              # a removal never drops a name Core derived
+            out.pop(canon.get(k.upper()), None)   # a removal drops a name Core derives too
+            continue
         name = canon.get(k.upper())
         if name is None:
             raise ValueError('%s is not a variable an isolated execution may be given' % k)
