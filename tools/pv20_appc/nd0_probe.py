@@ -6,6 +6,7 @@ Win32 function. `--run` is the native path and needs the owner's word, given as
 the commit hash of the probe rules doc in ARCHEUS_ND0_OWNER_OK.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -55,11 +56,16 @@ def free_closed_port():
         return s.getsockname()[1]
 
 
-def child_env(probe_root, localappdata, port):
+def child_env(probe_root, port):
     tmp = str(probe_root / 'tmp')
+    sysroot = os.environ.get('SystemRoot', r'C:\Windows')
     return {
-        'SystemRoot': os.environ.get('SystemRoot', r'C:\Windows'),
-        'LOCALAPPDATA': localappdata,
+        'SystemRoot': sysroot,
+        'PATH': str(probe_root / 'bin') + os.pathsep + os.path.join(sysroot, 'System32'),
+        'USERPROFILE': str(probe_root / 'home'),
+        'HOME': str(probe_root / 'home'),
+        'APPDATA': str(probe_root / 'appdata'),
+        'LOCALAPPDATA': str(probe_root / 'localappdata'),
         'TEMP': tmp,
         'TMP': tmp,
         'CLAUDE_CONFIG_DIR': str(probe_root / 'config'),
@@ -77,7 +83,8 @@ def plan(cli):
         'child 1: %s --version (create suspended, assign to job, resume, wait %ss)'
         % (cli, TIMEOUT_S),
         'child 2: %s -p hi (same; base URL closed 127.0.0.1 port, synthetic token)' % cli,
-        'probe root = the profile folder; TEMP, TMP and CLAUDE_CONFIG_DIR inside it',
+        'stage: copy --cli into <probe root>\\bin, record source path, size, SHA-256; source untouched',
+        'probe root = the profile folder; TEMP, TMP, HOME, APPDATA and CLAUDE_CONFIG_DIR inside it',
         'cleanup in finally: close job, delete profile',
         'native path only with --run and %s set to the probe-rules doc commit' % OWNER_ENV,
     ]
@@ -92,10 +99,9 @@ def classify_version(exit_code, out_text):
 
 
 def classify_print(exit_code, config_files_written):
-    if exit_code is None:
-        return INCONCLUSIVE
-    if exit_code >= 0xC0000000 or exit_code in NTSTATUS_FAIL:
+    if exit_code is not None and (exit_code >= 0xC0000000 or exit_code in NTSTATUS_FAIL):
         return FAIL
+    # a timeout after a config-dir write means the CLI ran and was waiting on the network: started
     # no write may also mean the probe root itself is not writable by the container,
     # which this probe cannot show: INCONCLUSIVE, not FAIL
     return PASS if config_files_written else INCONCLUSIVE
@@ -110,7 +116,44 @@ def overall(version_verdict, print_verdict):
     return PASS
 
 
-def run_probe(b, cli, localappdata, record):
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(str(path), 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def stage_cli(cli, bin_dir):
+    """Copy the CLI into the probe root; the source is only read, never moved or changed."""
+    try:
+        src_sha = sha256_of(cli)
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        dst = bin_dir / Path(cli).name
+        shutil.copy2(str(cli), str(dst))
+        return {'source': str(cli), 'source_sha256': src_sha, 'path': str(dst),
+                'size': dst.stat().st_size, 'sha256': sha256_of(dst)}
+    except OSError as err:
+        raise ProbeStepError('stage copy', err.errno)
+
+
+def source_intact(stage):
+    try:
+        return sha256_of(stage['source']) == stage['source_sha256']
+    except OSError:
+        return False
+
+
+def start(b, job, proc):
+    try:
+        b.assign(job, proc)
+        b.resume(proc)
+    except ProbeStepError:
+        b.abandon(proc)
+        raise
+
+
+def run_probe(b, cli, record):
     """`b` is a binding table (see native_bindings). Every launch: create suspended,
     assign to the Job, resume. Cleanup runs in finally, even after an exception."""
     name = new_profile_name()
@@ -118,27 +161,30 @@ def run_probe(b, cli, localappdata, record):
     job = None
     try:
         sid, root = b.create_profile(name)
-        for sub in ('tmp', 'config'):
+        for sub in ('tmp', 'config', 'home', 'appdata', 'localappdata'):
             os.makedirs(str(root / sub), exist_ok=True)
+        record['stage'] = stage_cli(cli, root / 'bin')
+        staged = record['stage']['path']
         job = b.create_job()
-        env = child_env(root, localappdata, free_closed_port())
+        env = child_env(root, free_closed_port())
         cfg = root / 'config'
         before = len(os.listdir(str(cfg)))
 
         out_v = root / 'version.out'
-        proc = b.create_suspended([cli, '--version'], env, root / 'tmp', sid, out_v)
-        b.assign(job, proc)
-        b.resume(proc)
+        proc = b.create_suspended([staged, '--version'], env, root / 'tmp', sid, out_v)
+        start(b, job, proc)
         code_v = b.wait(proc, TIMEOUT_S)
         out_text = out_v.read_text(errors='replace') if out_v.exists() else ''
-        record['version'] = {'exit': code_v, 'verdict': classify_version(code_v, out_text)}
+        record['version'] = {'exit': code_v, 'timeout': code_v is None,
+                             'verdict': classify_version(code_v, out_text)}
 
-        proc = b.create_suspended([cli, '-p', 'hi'], env, root / 'tmp', sid, root / 'print.out')
-        b.assign(job, proc)
-        b.resume(proc)
+        proc = b.create_suspended([staged, '-p', 'hi'], env, root / 'tmp', sid,
+                                  root / 'print.out')
+        start(b, job, proc)
         code_p = b.wait(proc, TIMEOUT_S)
         written = len(os.listdir(str(cfg))) > before
-        record['print'] = {'exit': code_p, 'config_dir_written': written,
+        record['print'] = {'exit': code_p, 'timeout': code_p is None,
+                           'config_dir_written': written,
                            'verdict': classify_print(code_p, written)}
         record['verdict'] = overall(record['version']['verdict'], record['print']['verdict'])
     except ProbeStepError as err:
@@ -148,6 +194,8 @@ def run_probe(b, cli, localappdata, record):
     finally:
         if job is not None:
             b.close_job(job)
+        if 'stage' in record:
+            record['stage']['source_unchanged'] = source_intact(record['stage'])
         record['deleted'] = b.delete_profile(name)
     return record
 
@@ -161,6 +209,7 @@ def native_bindings():
     kernel32 = C.WinDLL('kernel32', use_last_error=True)
     userenv = C.WinDLL('userenv', use_last_error=True)
     advapi32 = C.WinDLL('advapi32', use_last_error=True)
+    ole32 = C.WinDLL('ole32', use_last_error=True)
 
     class SECURITY_CAPABILITIES(C.Structure):
         _fields_ = [('AppContainerSid', C.c_void_p), ('Capabilities', C.c_void_p),
@@ -208,6 +257,7 @@ def native_bindings():
     ATTR_SECURITY_CAPABILITIES = 0x00020009
     ATTR_HANDLE_LIST = 0x00020002
     HANDLE_FLAG_INHERIT = 0x1
+    WAIT_OBJECT_0 = 0x0
     WAIT_TIMEOUT = 0x102
     E_PROFILE_EXISTS = 0x80070000 | 183      # HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)
     E_NOT_FOUND = 0x80070490
@@ -257,13 +307,36 @@ def native_bindings():
     SetHandleInformation.argtypes = [W.HANDLE, W.DWORD, W.DWORD]
     LocalFree = kernel32.LocalFree
     LocalFree.argtypes = [C.c_void_p]
+    LocalFree.restype = C.c_void_p
+    FreeSid = advapi32.FreeSid
+    FreeSid.argtypes = [C.c_void_p]
+    FreeSid.restype = C.c_void_p
+    CoTaskMemFree = ole32.CoTaskMemFree
+    CoTaskMemFree.argtypes = [C.c_void_p]
+    CoTaskMemFree.restype = None
+    TerminateProcess = kernel32.TerminateProcess
+    TerminateProcess.argtypes = [W.HANDLE, W.UINT]
+    TerminateProcess.restype = W.BOOL
+    ConvertSidToStringSidW.restype = W.BOOL
+    ConvertStringSidToSidW.restype = W.BOOL
+    SetInformationJobObject.restype = W.BOOL
+    AssignProcessToJobObject.restype = W.BOOL
+    CreateProcessW.restype = W.BOOL
+    InitializeProcThreadAttributeList.restype = W.BOOL
+    UpdateProcThreadAttribute.restype = W.BOOL
+    DeleteProcThreadAttributeList.restype = None
+    ResumeThread.restype = W.DWORD
+    WaitForSingleObject.restype = W.DWORD
+    GetExitCodeProcess.restype = W.BOOL
+    CloseHandle.restype = W.BOOL
+    SetHandleInformation.restype = W.BOOL
 
     def last_error(step):
         return ProbeStepError(step, C.get_last_error())
 
-    def take_string(ptr):
+    def take_string(ptr, free):
         text = C.wstring_at(ptr)
-        LocalFree(ptr)
+        free(ptr)
         return text
 
     class NativeBindings:
@@ -273,17 +346,19 @@ def native_bindings():
             if hr not in (0, E_PROFILE_EXISTS):
                 raise ProbeStepError('profile create', hex(hr))
             out = W.LPWSTR()
-            if not ConvertSidToStringSidW(psid, C.byref(out)):
-                raise last_error('ConvertSidToStringSidW')
-            sid_str = take_string(out)
-            LocalFree(psid)
+            try:
+                if not ConvertSidToStringSidW(psid, C.byref(out)):
+                    raise last_error('ConvertSidToStringSidW')
+                sid_str = take_string(out, LocalFree)
+            finally:
+                FreeSid(psid)
             # UNVERIFIED on this host: the profile folder the child sees as its AppContainer
             # folder is taken as the probe root (TEMP, TMP and CLAUDE_CONFIG_DIR go under it)
             folder = W.LPWSTR()
             hr = GetAppContainerFolderPath(sid_str, C.byref(folder)) & 0xFFFFFFFF
             if hr != 0:
                 raise ProbeStepError('profile folder', hex(hr))
-            return sid_str, Path(take_string(folder))
+            return sid_str, Path(take_string(folder, CoTaskMemFree))
 
         def create_job(self):
             h = CreateJobObjectW(None, None)
@@ -297,45 +372,51 @@ def native_bindings():
             return h
 
         def create_suspended(self, argv, env, cwd, sid_str, stdout_path):
-            # stdout goes to a file under the probe root; the handle list limits inheritance
-            fh = open(str(stdout_path), 'wb')
-            hout = W.HANDLE(msvcrt.get_osfhandle(fh.fileno()))
-            SetHandleInformation(hout, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)
             sid = C.c_void_p()
             if not ConvertStringSidToSidW(sid_str, C.byref(sid)):
                 raise last_error('ConvertStringSidToSidW')
-            caps = SECURITY_CAPABILITIES(sid, None, 0, 0)         # zero capability SIDs
-            size = C.c_size_t(0)
-            InitializeProcThreadAttributeList(None, 2, 0, C.byref(size))
-            attrs = (C.c_byte * size.value)()
-            if not InitializeProcThreadAttributeList(attrs, 2, 0, C.byref(size)):
-                raise last_error('InitializeProcThreadAttributeList')
-            handles = (W.HANDLE * 1)(hout)
-            if not UpdateProcThreadAttribute(attrs, 0, ATTR_SECURITY_CAPABILITIES,
-                                             C.byref(caps), C.sizeof(caps), None, None):
-                raise last_error('UpdateProcThreadAttribute(capabilities)')
-            if not UpdateProcThreadAttribute(attrs, 0, ATTR_HANDLE_LIST, handles,
-                                             C.sizeof(handles), None, None):
-                raise last_error('UpdateProcThreadAttribute(handles)')
-            si = STARTUPINFOEXW()
-            si.StartupInfo.cb = C.sizeof(STARTUPINFOEXW)
-            si.StartupInfo.dwFlags = STARTF_USESTDHANDLES
-            si.StartupInfo.hStdOutput = hout
-            si.StartupInfo.hStdError = hout
-            si.lpAttributeList = C.cast(attrs, C.c_void_p)
-            block = C.create_unicode_buffer(
-                ''.join('%s=%s\0' % kv for kv in sorted(env.items())) + '\0')
-            command = C.create_unicode_buffer(subprocess.list2cmdline([str(a) for a in argv]))
-            pi = PROCESS_INFORMATION()
-            flags = (EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | DETACHED_PROCESS
-                     | CREATE_UNICODE_ENVIRONMENT)
-            ok = CreateProcessW(None, command, None, None, True, flags, block, str(cwd),
-                                C.byref(si), C.byref(pi))
-            DeleteProcThreadAttributeList(attrs)
-            fh.close()
-            if not ok:
-                raise last_error('CreateProcessW')
-            return {'process': pi.hProcess, 'thread': pi.hThread, 'pid': pi.dwProcessId}
+            # stdout goes to a file under the probe root; the handle list limits inheritance
+            fh = open(str(stdout_path), 'wb')
+            attrs = None
+            try:
+                hout = W.HANDLE(msvcrt.get_osfhandle(fh.fileno()))
+                if not SetHandleInformation(hout, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT):
+                    raise last_error('SetHandleInformation')
+                caps = SECURITY_CAPABILITIES(sid, None, 0, 0)         # zero capability SIDs
+                size = C.c_size_t(0)
+                InitializeProcThreadAttributeList(None, 2, 0, C.byref(size))
+                attrs = (C.c_byte * size.value)()
+                if not InitializeProcThreadAttributeList(attrs, 2, 0, C.byref(size)):
+                    raise last_error('InitializeProcThreadAttributeList')
+                handles = (W.HANDLE * 1)(hout)
+                if not UpdateProcThreadAttribute(attrs, 0, ATTR_SECURITY_CAPABILITIES,
+                                                 C.byref(caps), C.sizeof(caps), None, None):
+                    raise last_error('UpdateProcThreadAttribute(capabilities)')
+                if not UpdateProcThreadAttribute(attrs, 0, ATTR_HANDLE_LIST, handles,
+                                                 C.sizeof(handles), None, None):
+                    raise last_error('UpdateProcThreadAttribute(handles)')
+                si = STARTUPINFOEXW()
+                si.StartupInfo.cb = C.sizeof(STARTUPINFOEXW)
+                si.StartupInfo.dwFlags = STARTF_USESTDHANDLES
+                si.StartupInfo.hStdOutput = hout
+                si.StartupInfo.hStdError = hout
+                si.lpAttributeList = C.cast(attrs, C.c_void_p)
+                block = C.create_unicode_buffer(
+                    ''.join('%s=%s\0' % kv for kv in sorted(env.items())) + '\0')
+                command = C.create_unicode_buffer(subprocess.list2cmdline([str(a) for a in argv]))
+                pi = PROCESS_INFORMATION()
+                flags = (EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | DETACHED_PROCESS
+                         | CREATE_UNICODE_ENVIRONMENT)
+                ok = CreateProcessW(None, command, None, None, True, flags, block, str(cwd),
+                                    C.byref(si), C.byref(pi))
+                if not ok:
+                    raise last_error('CreateProcessW')
+                return {'process': pi.hProcess, 'thread': pi.hThread, 'pid': pi.dwProcessId}
+            finally:
+                if attrs is not None:
+                    DeleteProcThreadAttributeList(attrs)
+                fh.close()
+                LocalFree(sid)
 
         def assign(self, job, proc):
             if not AssignProcessToJobObject(job, proc['process']):
@@ -346,13 +427,25 @@ def native_bindings():
                 raise last_error('ResumeThread')
             CloseHandle(proc['thread'])
 
-        def wait(self, proc, seconds):
-            if WaitForSingleObject(proc['process'], seconds * 1000) == WAIT_TIMEOUT:
-                return None
-            code = W.DWORD()
-            GetExitCodeProcess(proc['process'], C.byref(code))
+        def abandon(self, proc):
+            # a child that could not join the Job must not live on; closes both handles
+            TerminateProcess(proc['process'], 1)
+            CloseHandle(proc['thread'])
             CloseHandle(proc['process'])
-            return code.value
+
+        def wait(self, proc, seconds):
+            try:
+                rc = WaitForSingleObject(proc['process'], seconds * 1000)
+                if rc == WAIT_TIMEOUT:
+                    return None
+                if rc != WAIT_OBJECT_0:
+                    raise last_error('WaitForSingleObject')
+                code = W.DWORD()
+                if not GetExitCodeProcess(proc['process'], C.byref(code)):
+                    raise last_error('GetExitCodeProcess')
+                return code.value
+            finally:
+                CloseHandle(proc['process'])
 
         def close_job(self, job):
             CloseHandle(job)
@@ -391,7 +484,7 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     b = (bindings_factory or native_bindings)()
     record = {'probe': 'N-d0', 'cli': cli}
     try:
-        run_probe(b, cli, os.environ.get('LOCALAPPDATA', ''), record)
+        run_probe(b, cli, record)
     except Exception as exc:  # recorded as INCONCLUSIVE, never hidden
         record.setdefault('verdict', INCONCLUSIVE)
         record['exception'] = type(exc).__name__
