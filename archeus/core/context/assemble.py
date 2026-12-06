@@ -341,7 +341,11 @@ def gather(conn, subject_kind, subject_id, homes=None):
 def _recency(observed_at, as_of_at):
     if observed_at is None or as_of_at is None:
         return 0.0
-    age = (_when(as_of_at) - _when(observed_at)).total_seconds() / 86400
+    try:
+        then, now = _when(observed_at), _when(as_of_at)
+    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+        return 0.0                                  # a stamp nobody can read scores nothing
+    age = (now - then).total_seconds() / 86400
     return min(1.0, max(0.0, 1.0 - age / P.HISTORY_WINDOW_DAYS))
 
 
