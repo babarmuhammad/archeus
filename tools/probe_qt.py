@@ -257,7 +257,11 @@ def _render(r, seconds):
     soft = any(s in (r['renderer'] or '').lower()
                for s in ('swiftshader', 'warp', 'llvmpipe', 'software'))
     print()
-    if r['rafP50'] > 20:
+    measured = bool(r['frames'] and r['rafN'])
+    if not measured:
+        print('  VERDICT  NOT MEASURED: no frames were rendered in the window, so there is')
+        print('           no budget verdict. Zero frames is not a good number.')
+    elif r['rafP50'] > 20:
         print(f"  VERDICT  THE PAGE ITSELF runs at {1000 / r['rafP50']:.0f}fps before the")
         print('           stage draws anything. The scene cannot be faster than the')
         print('           frame it is drawn into, so the cost is not in it — look at')
@@ -274,6 +278,7 @@ def _render(r, seconds):
     else:
         print('  VERDICT  within budget on this machine.')
     print()
+    return measured
 
 
 def _shoot(app, n):
@@ -443,6 +448,8 @@ def main():
     from PyQt6.QtCore import QTimer
     from claude_sessions.gui_qt import run_desktop
 
+    verdicts = []
+
     def ready(view, app):
         page = view.page()
         if a.fullscreen:
@@ -513,7 +520,7 @@ def main():
                 print('\n  the stage is not running in the Qt window '
                       f'(got {r!r})\n', file=sys.stderr)
             else:
-                _render(r, a.seconds)
+                verdicts.append(_render(r, a.seconds))
             if a.shots:
                 _shoot(app, a.shots)
             if a.hold:
@@ -537,7 +544,7 @@ def main():
         wait_ready(False)
 
     run_desktop(on_ready=ready)
-    return 0
+    return 0 if verdicts and all(verdicts) else 1
 
 
 if __name__ == '__main__':
