@@ -25,7 +25,7 @@ Premise: V2 sends the transcript as the `text` of an ordinary `POST /v1/conversa
 
 Two side notes, not in the requested list, that a later audit must not miss:
 - Non-plan `pause` and `resume` written in words act at once (`conversation.py:356-374`, `missions.pause`/`resume` at `:367`). They are not destructive, so this does not break the rule, but it is the same entry point.
-- Narrowing (`don't use X`) applies at once from the words when it blocks no work and no model proposed it (`conversation.py:878-881`; the write is at `:899`). When it blocks work, or a model proposes it, the code asks on a `change` card instead (`:864-877`; fixed 2026-12-06, card fyq819, seam S27). ADR-0042 §3 allows narrowing without a card (cite the ADR section in the audit, not verified here); owner Q3.
+- Narrowing (`don't use X`) from the words is NOT always applied at once. Three cases, in `conversation.py:867-887`: a brain-proposed narrowing always asks (`:869`); a words-forbid that blocks work asks with a change card (`:870-881`; `blocks_work` at `narrowing.py:30-41` finds a live execution of the mission on the named account, or no eligible account left; fixed 2026-12-06, card fyq819, seam S27); any other words-forbid applies at once (`:882-887`, written at `:903`). Owner ruling A-T151-Q1 (`.collab/runs/owner-answers-r52.md:425`). ADR-0042 §3 allows narrowing without a card (cite the ADR section in the audit, not verified here); owner Q3.
 
 Summary: four paths break the rule by accepting a spoken word for a destructive or approval action: **decision (approve/reject with hash)**, **stop**, **cancel**, and, if Q1 says so, **resume**. The rest do not accept a word for confirm.
 
@@ -61,7 +61,7 @@ Yes. The new cards are in `CARD_TYPES` (`entities.py:685-687`) and `confirm_by_m
 
 1. Is resume-with-plan (card confirm) an "approval" or a "destructive confirmation" under ADR-0050 §2? **Recommend: yes**, refuse voice (Guard B). It dispatches work.
 2. Confirm that stop and cancel are destructive for ADR-0050 §2. **Recommend: yes**, the card texts already say the mission "does not come back" (`conversation.py:276`, `:362`).
-3. May voice narrow a mission (`don't use X`) at once without a card? **Recommend: yes**, narrowing only, and keep widening on a card (ADR-0042 §3). It is reversible.
+3. May voice narrow a mission (`don't use X`) at once without a card? **Recommend: yes, with two exceptions**, both ruled by the owner (A-T151-Q1, `.collab/runs/owner-answers-r52.md:425`) and coded at `conversation.py:867` and `narrowing.py:30-41`: (a) a forbid that hits an account used by a live execution of the mission, or leaves the mission with no eligible account, asks with a change card; (b) a brain-proposed narrowing always asks (`conversation.py:865`). Otherwise narrowing applies at once and the reply says so. Keep widening on a card (ADR-0042 §3). It is reversible.
 4. Who stamps modality, and how does the server trust it? **Recommend: the server stamps it from the channel**: a separate voice device principal, never a client field.
 5. Does the voice device get a token without the `approve` scope and without `control` for confirms? **Recommend: yes**, a voice principal with neither, since `LOCAL_SCOPES` is every scope today (S6) and confirm uses `control` (`routes.py:1296`).
 6. May a voice "emergency stop" raise the card? **Recommend: yes**, ask only (section 1), the card is confirmed by a click or device call.
