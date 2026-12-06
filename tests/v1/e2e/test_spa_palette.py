@@ -101,7 +101,7 @@ def test_the_palette_moves_by_arrows_and_acts_by_cores_verbs(browser, slow):  # 
     tell = page.get_by_role('button', name='Tell Archeus: “write a weekly digest”')
     tell.click()
     wait(page, lambda: len(told) == 1, what='the first try')
-    page.locator('dialog.command [role="status"]', has_text='could not be reached').wait_for()
+    page.locator('dialog.command [role="status"]', has_text='The answer was cut off').wait_for()
     tell.click()
     wait(page, lambda: len(told) == 2, what='the retry')
     check(told[0] == told[1], 'the retry after a network failure carries the same key')
