@@ -1,13 +1,9 @@
 """weakening(): a removed test is judged against the file it was removed from.
 
 Finding fyq750 #351-4. The set of names that came back was built over the whole diff, so a
-test deleted from one file was excused by a same-named test added to another file. That is
-the designed rule ("named nowhere in what was added", pinned by
-test_verification_weakening: a test moved to another file is not a removal), so the
-per-file reading waits for the owner (Q-fyq808).
+test deleted from one file was excused by a same-named test added to another file. Owner
+A-WEAK-1206: judged per file.
 """
-import pytest
-
 from archeus.core.verification import evidence
 
 
@@ -29,7 +25,6 @@ def _removed(found, path, name):
     return any(f.startswith('test removed: %s::%s' % (path, name)) for f in found)
 
 
-@pytest.mark.xfail(strict=True, reason='owner Q-fyq808: per-file names would report a moved test')
 def test_a_name_added_in_another_file_does_not_excuse_a_removal():
     diff = (_diff('tests/test_a.py', (['def test_rounding():'], []))
             + _diff('tests/test_b.py', ([], ['def test_rounding():'])))
