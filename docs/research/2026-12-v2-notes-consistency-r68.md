@@ -101,3 +101,4 @@ Index entries added: 13 (PV14R-Q1 to Q7, PV17R-Q1 to Q6). Entries changed: none.
 - The ADR-0037:62 cite was checked for the words "telemetry off and verified"; the `browser` boundary wording above line 62 was not re-read.
 - No tool call was denied. No push, no stash, no process killed. No edit to `D:\Archeus` or `archeus-int36`. No edit to the architecture document, any ADR, the licence register, the XR-9 note or the r67 report.
 - No heavy process was started. No capture was run.
+Status after card fyq884: 1 fixed, 20 stale, 3 owner (see triage-fyq884.md)

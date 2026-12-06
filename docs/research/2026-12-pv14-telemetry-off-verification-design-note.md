@@ -125,8 +125,7 @@ UNVERIFIED: whether the vendored build makes any call of its own.
 
 **Class C. TTS engines.**
 Windows speech synthesis (OneCore and SAPI, register row 24) is an OS component. The A0b survey
-says "No separate licence text for the voices was found on a primary page" for the natural voices (`docs/research/2026-12-v2-a0b-tts-survey.md:14`;
-the register row 24 paraphrases it as "no official licence text found" and cites C4, `docs/research/2026-12-v2-licence-register.md:127`). UNVERIFIED: whether natural voices or online speech settings send
+says "No separate licence text for the voices was found on a primary page" (`docs/research/2026-12-v2-a0b-tts-survey.md:14`). The same line also says "Narrator natural voices: no official licence text found", which register row 24 quotes (`docs/research/2026-12-v2-licence-register.md:74`). UNVERIFIED: whether natural voices or online speech settings send
 text or audio off the machine. The configuration candidate is the Windows speech privacy setting
 for online speech. Its registry location is UNVERIFIED and must be read on the bench, not taken
 from memory.

@@ -53,7 +53,7 @@ Channels V2 would add. "Known" means the repo states it. "UNKNOWN" means it does
 | Usage telemetry | none in V1 | Grep for telemetry, analytics, sentry, posthog, segment, mixpanel, amplitude, opentelemetry, datadog, honeycomb and statsig found no client. The "usage report" hits are context pressure, not outbound (`archeus/core/execution/pressure.py:25`, `manager.py:643`). Third-party: X2 "telemetry sends scripts and stdout" (`2026-10-external-research.md:141`), X3 "telemetry opt-out" (`:142`). Research claims, not verified. | V1 known: none. Third-party claims UNKNOWN until captured. |
 
 V1 outbound code, as found by grep: the broker's https path (`archeus/node/broker.py:267-290`)
-and loopback clients to the Core API (`archeus/cli/tui/client.py:20`,
+and loopback clients to the Core API (`archeus/cli/tui/client.py:21`,
 `LOOPBACK = '127.0.0.1'`). The `http.client` use at `archeus/cli/main.py:593-622` was matched
 but not read in full. Its target is UNKNOWN.
 

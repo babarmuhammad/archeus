@@ -80,3 +80,4 @@ Index entries added: 8 (PV28C-Q1 to Q8) + 8 (PV6R-Q1 to Q8) + 4 (PAR-2 to PAR-5)
 - pv6 cites to the XR-6 design note, the PV-7 draft and ADR-0035 were checked for existence only; their content was not re-read.
 - The `archeus/` code was read at the cited lines only. No Windows behaviour was tested (the pv6 note marks those points UNVERIFIED and this round keeps them so).
 - No tool call was denied. No push, no stash, no process killed, no edit to `D:\Archeus` or `archeus-int36`. No edit to the architecture document or any ADR.
+Status after card fyq884: 1 fixed, 10 stale, 5 owner (see triage-fyq884.md)

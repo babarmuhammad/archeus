@@ -164,3 +164,4 @@ Cites were re-checked on `e358ad7f`. `claude_sessions/provision.py` moved by 2 l
 - R66-15: ADR-0050 section 2 amendment row missing from the index. Add when PV21R-Q1 is taken. Owner.
 - R66-19: correction to r65 (R65-06). r65 is not in this card's files.
 - R66-20: `pv1plan:31` conditional missing ("A0c if XR-4 = B"). `pv1plan` is not in this card's files; XR-4 follows PV2R-Q1.
+Status after card fyq884: 0 fixed, 16 stale, 4 owner (see triage-fyq884.md)
