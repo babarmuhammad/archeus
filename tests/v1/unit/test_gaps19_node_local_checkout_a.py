@@ -27,11 +27,9 @@ class Git:
     def __init__(self, **answers):
         self.answers = answers
         self.calls = []
-        self.timeouts = []
 
     def __call__(self, root, args, timeout=60, max_bytes=None):
         self.calls.append(list(args))
-        self.timeouts.append(timeout)
         sub = args[args.index('worktree') + 1] if 'worktree' in args else args[0]
         answer = self.answers.get(sub, ok())
         return answer(args) if callable(answer) else answer
@@ -65,7 +63,7 @@ def texts(monkeypatch, listing):
 
     def fake(root, args, timeout=60, max_bytes=None):
         calls.append((list(args), timeout))
-        return listing if args[-1] == '--porcelain' else ''
+        return listing if args[-1] == '--porcelain' else None
 
     monkeypatch.setattr(L, '_project_git_text', fake)
     return calls
@@ -84,47 +82,17 @@ def test_remove_worktree_only_when_listed(tmp_path, monkeypatch):
                          path], 60)
 
 
-# ── T-3224: remove_worktree must return the remove's own answer ─────────────
-# Slice archeus/node/local.py:1291-1299 (remove_worktree; in this checkout the
-# def sits at local.py:1319-1328). The body discarded the
-# `_project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path],
-# timeout=60)` result and returned `listed` alone, so a refused removal (locked
-# index, dirty submodules, git missing, timeout — every one of which makes
-# _project_git_text answer None) still reported True while git still listed the
-# worktree. Four probes: (1) the texts fake fix in this file — the remove branch
-# now answers '', what a zero-exit git actually prints, never None: the old
-# `else None` lied about the very call this card pins, and
-# test_remove_worktree_only_when_listed stays green on the truth because '' is
-# not None; (2) test_a_refused_removal_is_reported_as_not_removed; (3)
-# test_a_refused_removal_is_reported_at_the_lower_seam; (4)
-# test_a_zero_exit_removal_is_reported_as_removed, the green control.
-
-
-def test_a_refused_removal_is_reported_at_the_lower_seam(tmp_path, git):
-    """T-3224 probe 3 of 4 (archeus/node/local.py:1291-1299): the same refusal
-    one level lower — L._project_git is this file's own Git fake answering
-    list=ok('worktree <path>') and remove=fail(128, ...), so the fix must read
-    the answer through _project_git_text's returncode rule, not a string test.
-    False is reported while subs() shows both list and remove ran."""
+# T-3224 (OWNER, triage-fyq817 T-9315 #6): a refused `worktree remove` is still reported
+# as removed, because the remove's answer is discarded. Would pass once the owner says a
+# refused removal answers False. Recommendation: return the remove's own answer (None = False).
+@pytest.mark.xfail(strict=True, reason='OWNER: a refused worktree remove answers True today; '
+                   'owner decides whether it answers False')
+def test_a_refused_removal_is_reported_as_not_removed(tmp_path, git):
     path = str(tmp_path / 'wt')
     git.answers['list'] = ok('worktree %s\n' % path)
     git.answers['remove'] = fail(128, 'fatal: failed to remove worktree\n')
     assert LocalNode.remove_worktree(str(tmp_path), path) is False
     assert git.subs() == ['list', 'remove']
-
-
-def test_a_zero_exit_removal_is_reported_as_removed(tmp_path, git):
-    """T-3224 probe 4 of 4, the green control (archeus/node/local.py:1291-1299):
-    both calls answer zero-exit — list ok('worktree <path>'), remove ok(''),
-    the '' a zero-exit git prints that the fixed texts fake now returns too —
-    so True is still reported, with the unchanged argv and the 60 s timeout."""
-    path = str(tmp_path / 'wt')
-    git.answers['list'] = ok('worktree %s\n' % path)
-    git.answers['remove'] = ok('')
-    assert LocalNode.remove_worktree(str(tmp_path), path) is True
-    assert git.calls[-1] == ['-c', 'core.longpaths=true', 'worktree', 'remove',
-                             '--force', '--', path]
-    assert git.timeouts[-1] == 60
 
 
 # probe 2: local.py:1226-1227

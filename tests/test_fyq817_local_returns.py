@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 import pytest
 
 from archeus.node import local
@@ -10,10 +8,11 @@ from archeus.node.local import LocalNode
                    'owner decides whether a refused removal answers False')
 def test_a_worktree_git_refused_to_remove_is_not_reported_as_removed(monkeypatch, tmp_path):
     path = str(tmp_path / 'wt')
-    monkeypatch.setattr(local, '_project_git_text',
-                        lambda root, args, timeout=60: 'worktree %s\n' % path)
-    monkeypatch.setattr(local, '_project_git', lambda root, args, timeout=60:
-                        SimpleNamespace(returncode=1, stdout='', stderr='locked'))
+
+    def git_text(root, args, timeout=60):
+        return 'worktree %s\n' % path if args[-1] == '--porcelain' else None   # remove refused
+
+    monkeypatch.setattr(local, '_project_git_text', git_text)
     assert LocalNode.remove_worktree(str(tmp_path), path) is False
 
 
