@@ -184,6 +184,11 @@ def _delete_session(folder, sid):
             shutil.rmtree(sid_dir)
         except Exception as e:
             errors.append(f"{sid}/: {e}")
+    # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
+    # survival must not be reported as a successful delete
+    transcript = store.transcript_path(folder, sid)
+    if os.path.exists(transcript) and os.path.basename(transcript) != f"{sid}.jsonl":
+        errors.append(f"{os.path.basename(transcript)}: transcript still there")
     return errors
 
 

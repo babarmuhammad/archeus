@@ -634,8 +634,9 @@ def _sweep_loops(cfgdir, fixed, failed):
         return
     def read_lines():
         cur = proc.run(['crontab', '-l'], timeout=15)
-        return ((cur.stdout or '').splitlines()
-                if cur is not None and not cur.returncode else [])
+        if cur is None:
+            return None
+        return (cur.stdout or '').splitlines() if not cur.returncode else []
 
     def ours(ln, loop_id):
         # the line ends with the tag: a substring test takes loop 12's line for loop 1
@@ -649,7 +650,8 @@ def _sweep_loops(cfgdir, fixed, failed):
     # the read and the rewrite share the cron lock, so a concurrent schedule cannot slip
     # between them; loops.schedule takes the same lock, which is why it is re-entrant
     with loops._CRON_LOCK:
-        lines = read_lines()
+        first = read_lines()
+        lines = first or []
         stale = [r for r in rows if any(ours(ln, r['id']) for ln in lines)]
         refused = set()
         for r in stale:
@@ -658,6 +660,10 @@ def _sweep_loops(cfgdir, fixed, failed):
             if not ok:
                 refused.add(r['id'])
         lines = read_lines()
+        if lines is None:
+            if first is not None:
+                failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
+            return
         keep = [ln for ln in lines if not old_entry(ln)
                 or any(ours(ln, i) for i in refused)]
         if len(keep) == len(lines):

@@ -421,7 +421,8 @@ def run():
             from . import config as _cfg
             print(f'{_cfg.C_WARN}!{_cfg.C_RESET} {_warn}\n')
     except Exception:
-        pass          # a migration must never be the reason archeus won't start
+        # a migration must never be the reason archeus won't start, but it must not fail silently
+        _c.log.exception('startup: migration, sweep or warnings failed')
     try:
         from .config import migrate_settings
         _s, _changed = migrate_settings(load_settings())
