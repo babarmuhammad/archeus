@@ -1349,7 +1349,7 @@ def _start_usage_refresh(usage_mod):
     try:
         threading.Thread(target=_usage_refresh_pass, args=(usage_mod,), daemon=True).start()
         started = True
-    except RuntimeError as e:
+    except Exception as e:    # the request still answers from the cache: never raise out of here
         _c.log.warning('usage refresh thread not started: %s', e)    # rows below are the cache as it stands
     finally:
         if not started:

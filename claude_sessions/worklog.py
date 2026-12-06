@@ -335,7 +335,7 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
         raw = e.get('files')
         # stored text is read back from disk and goes into the next session's
         # context: clean() makes it one inert line (no break, no escape code)
-        files = [clean(f) for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
+        files = [redact(clean(f)) for f in (raw if isinstance(raw, list) else [raw]) if isinstance(f, str)]
         ftail = f" — {', '.join(files[:5])}" + ('…' if len(files) > 5 else '') if files else ''
         summ = clean(e.get('summary') or '') or '(no summary)'
         # what FAILED is the half worth the characters: a list of what was done
