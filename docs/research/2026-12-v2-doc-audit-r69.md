@@ -405,3 +405,77 @@ UNVERIFIED after part 6: pv4 A0b survey content (F14, F15, U1, U2; row 139); pv1
 ### Not done
 
 - No code change. No neighbour sweep. Docs only; no re-base of any document (owner rule, part 5 Q3).
+
+## Part 7 (fyq959)
+
+Base for this part: staging `4f054df7` (worktree `pv20-fyq959`). Declared bases, used as the rule says: pv23 design note at `aea88f21`, pv28 mission-cards note at `d8f88e65`, pv28 code-evidence addendum at `d463035b`. The ADR-0053 amendment proposal declares no base, so it is checked at `4f054df7`. The brief named `docs/research/2026-12-v2-adr-amendment-proposals.md`; that file does not exist. The pv13 readiness ruling text is in `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`, and that file is what this part checked.
+
+Method: the state edge table (`archeus/core/domain/states.py`) was parsed by script at `aea88f21` and every in and out edge list of design note sections 2a to 2f compared with it. Other cites were printed with `git show <base>:<file> | sed -n`. Negative claims were checked with `git grep` at the base (quoted in the rows).
+
+| # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
+|---|---|---|---|---|---|
+| 188 | `2026-12-pv23-state-vocabulary-design-note.md:13` | No Core state carries an A2A name; a search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds nothing | `git grep -n -i -E "input.required\|auth.required\|a2a" aea88f21 -- archeus tests`: no hit in `archeus/`; one hit, `tests/v1/unit/test_v2_seams_pin.py:158` (a docstring "the task states V2 maps to A2A names"). No Core state name is affected | WRONG (literal), FIXED | "finds no such state name; the one a2a hit in tests/ is a docstring at test_v2_seams_pin.py:158" |
+| 189 | pv23 sections 2a to 2f, about 61 state rows | In and out edge lines, initial and terminal lines | Script on `states.py` at `aea88f21`: every in and out list matches (mission 17 states, task 12, execution 15, verification 6, approval 6, plan 5) | OK | none |
+| 190 | pv23 sections 2a to 2f, state fields | `entities.py` 861, 986, 1088, 1210, 1379, 2041 | Each line holds `state: str = None` at `aea88f21` | OK | none |
+| 191 | pv23 sections 2a to 2e, derived rows | `entities.py:1375`, `:2016`, `:2017`; `attention.py:64`, `:71-80`, `:85-96` | `holds_mission`; Approval `mission_id`, `task_id`, `execution_id` in `_FROZEN`; `PENDING` read; AWAITING_HUMAN and ERROR loop; planning item 85-88; no_resource 89-96 | OK | none |
+| 192 | pv23 section 3, about 45 `stop_reason` set-at cites | `manager.py` 246 to 1240, `executions.py` 285, 345-380, 733, 793, 830, 857, 870, 1008 | Each read at `aea88f21`: the line holds the stated reason or the named call | OK | none |
+| 193 | pv23 section 3, `entities.py:1013-1026` (STOP_REASONS, 15 values) | Tuple holds 15 values | user, estop, ceiling, limit, breaker, pause_timeout, cancel, binding, disarmed, workspace, pressure, handoff_user, path_too_long, spawn, policy_missing | OK | none |
+| 194 | pv23 section 3, breaker "no literal setter" | No stop reason set to breaker | `git grep -n "'breaker'" aea88f21 -- archeus`: only `executions.py:46` (UNCHARGED), `resources.py:546, 598, 614` (reads), `executions.py:227` (payload `'breaker': 'open'`). No `stop_reason='breaker'` | OK | none |
+| 195 | pv23 section 3, four routes into ENDED_KILLED | `states.py` 193, 194, 195, 200 | Edges match. `discarded` fires inside `refuse()` (`executions.py:365`, `refuse` at 345) | OK | none |
+| 196 | pv23 section 3, `reconciled_kill` "may carry no stop reason" (`executions.py:680-689`) | `lost()` fires with exit_reason, charged and token hashes, no stop_reason | Lines 680-691 at `aea88f21` | OK | none |
+| 197 | pv23 section 4 gaps, `states.py:92, 103, 115, 143, 288, 300` | Mission reject, FAILED edges, approval reject to BLOCKED, UNAUTHENTICATED | Lines hold `reject`, `replan`, `cancel`, `rejected`, `auth_failed`, `relogin` as stated | OK | none |
+| 198 | pv23 sections 1, 5, 6: `states.py:3-8, 10-14, 52-366, 426-428`; `entities.py:154-162, 970, 989-990, 1050-1053, 1160, 1188, 1346-1347`; `writer.py:103-107, 266-269, 302-303, 317-320`; `actions.py:120-127`; `events.py:24`; `commands.py:481`; `conversation.py:716` | Code cites | Read at `aea88f21`: all match | OK | none |
+| 199 | pv23 section 1 and gap table: `Writer.update()` "does not read the state" (`writer.py:218-246`) | Body reads the row with `self.get`, refuses state fields in `fields`, never compares state | `writer.py` 218-246 | OK | none |
+| 200 | pv23 section 5 and 7 doc cites: ADR-0050 `:1, :24-29, :112-113`; research `:44-45, :65, :75`; V2 `:502, :507`; `test_state_tables.py:1-5`; `state-machines.md` | Quoted text and cross references | Read at `aea88f21`: match. AUTH_REQUIRED is in research F10 (`:44`) and absent from change 7 (`:65`) | OK | none |
+| 201 | pv23 section 3 "Decision 5 adds `resource`" (cites pv27 draft `:51`) | Text of the cited line | Line 51 holds "New stop reason `resource`, in `STOP_REASONS` and `UNCHARGED`". Decision number not checked | OK (line); Decision label UNVERIFIED | none |
+| 202 | pv23 sections 5, 8, 9, 10 | Design recommendations and test names | Proposals, not code claims. Not verified | UNVERIFIED (not a code claim) | none |
+| 203 | `2026-12-pv28-mission-cards-design-note.md:29` | `TaskRow` (`Mission.tsx:472-481`) shows state badge, key, title, kind, "after" hint from `depends_on`, merge state; not objective, output, boundaries, touches, acceptance | Read at `d8f88e65`: match | OK | none |
+| 204 | pv28 mission `:38` | `CardRef` "turns a card into a link to the live object, labelled by type" (`Now.tsx:454-487`) | At `d8f88e65` `CardRef` spans 454-489. Challenge, clarification, approval, estop, stop, route_explanation and change cards return inline action panels (456-482). Only the generic return (484-487) is a link | WRONG (incomplete; range end), FIXED | Added the inline cards `:456-482`; range `454-489` |
+| 205 | pv28 mission `:38` | Label at `:484-485`, `LiveMission` at `Now.tsx:638`, refs never copies at `:317` | Lines 484-485 (`card-type`, `LiveMission`), 638 (`function LiveMission`), 317 ("never a copy") at `d8f88e65` | OK | none |
+| 206 | pv28 mission `:62` | `PlanEditor` at `Mission.tsx:355` | Line 355 is `function PlanEditor` at `d8f88e65` | OK | none |
+| 207 | pv28 mission `:147` | A grep of `clients/app/test` and `clients/app/src` for TaskRow, data-task, PlanEditor, MissionPlan found none | `git grep -n -E "TaskRow\|data-task\|PlanEditor\|MissionPlan" d8f88e65 -- clients/app/test clients/app/src`: 16 hits, all in `clients/app/src` (`Mission.tsx`, `api/generated.ts`). None in `clients/app/test` | WRONG (for src), FIXED | Reworded: none in test; names occur only in src, 16 lines |
+| 208 | pv28 mission `:147` | "the 112 test files" | Not counted | UNVERIFIED | none |
+| 209 | `2026-12-pv28-code-evidence-addendum.md:131` (negative claim: no code reads `Task.base_revision`) | `Task` has no `base_revision` field | `git show d463035b:archeus/core/domain/entities.py \| sed -n '1040,1082p' \| grep -c base_revision` gives 0. `git grep -n base_revision d463035b -- archeus` gives 12 lines, all Verification (`entities.py:1347, :1360`), verification, replay and worker code. No reader of a Task base | OK | none |
+| 210 | pv28 code-evidence `:119-131` (spawn side) | `executions.py:286-289` (seed compare only when `process_seq >= 1`, stop_reason binding); `manager.py:551-552, 554-564, 566-584, 580, 582`; `work.py:343-345` | Read at `d463035b`: match | OK | none |
+| 211 | pv28 code-evidence `:112-118`, `:115-117` | `work.py:48` `_TASK_CONTRACT`; `entities.py:1050` `key` in `_FROZEN`; `validate.problems` 178-252, `order` 79-93, `_TASK_SKIP` 256 | File is `archeus/core/planning/validate.py` (named in the note's line 63 as `validate.py`). Lines match. No unknown-key rule: "unknown" in 178-252 is only kind, action class, capability, model tier, effort | OK | none |
+| 212 | pv28 code-evidence `:180` and remaining claims | Behaviour and cites beyond those above | Not checked in this part | UNVERIFIED | next pass |
+| 213 | `2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11` | Ruling text | Equal to `owner-answers-r52.md:413` ("PV-13/PV-20 Windows boundary: native AppContainer with a named-pipe broker (no admin step, no loopback exemption). Build and design follow this until the owner says otherwise."). No A- id | OK | none |
+| 214 | same file `:17` | Ruling "does not mention MXC, ADR-0053, or 'Sì, adotta MXC' (ADR-0053 line 3)" | Ruling line has no MXC; `ADR-0053.md` line 3 holds "Sì, adotta MXC" | OK | none |
+| 215 | same file `:19` | "ADR-0053 line 101 only forbids a *silent* loopback exemption" | Line 101: host-loopback denied; a broker transport exception must be explicit, narrow and tested | OK | none |
+| 216 | same file `:21` | Seam audit "last committed 2026-12-03 11:43 +0100" recommends accepting the loopback listener "(line 91)" | Commit `7ede114c` is dated 2026-12-03 11:40 +0100. At `7ede114c` the recommendation is at line 87. At this base line 91 is row U2 (routes.py). The audit now marks the recommendation withdrawn (line 105; row S20 at line 65) | WRONG (cite, date, present tense), FIXED | "(commit `7ede114c`, 2026-12-03 11:40 +0100) recommended ... (line 87 at `7ede114c`). The audit now marks that recommendation withdrawn (line 105)." |
+| 217 | same file `:30` | ADR-0053 lines 53-56: AppContainer "neither proven nor disproven" | Lines 53-56 match | OK | none |
+| 218 | same file `:39` | pv13 study section 5 (line 238) recommends AppContainer wrapped in a Job; "no text on named pipes or loopback" | Line 238 is `## 5. Recommendation`; `grep -n -i "pipe\|loopback"` on the study gives nothing | OK | none |
+| 219 | same file `:40` | "No file in docs/research covers the named-pipe or no-loopback reasoning ... not written down anywhere in the tree" | `docs/architecture/decisions/ADR-0054.md` (DECIDED, accepted by the 2026-12-02 ruling) gives the reasoning: no admin step, no loopback exemption (no local TCP port reachable from an execution), named-pipe broker. `docs/research/2026-12-adr0054-native-probe-rules.md` cites that basis at lines 55 and 159 | WRONG (overstated), FIXED | Names ADR-0054.md as the reasoning source and the probe-rules note as the citing file |
+| 220 | same file `:60` | Code state: "no native AppContainer code at all, only MXC scaffolding"; "a loopback listener, built behind fakes" | Not checked in this part | UNVERIFIED | next pass |
+| 221 | V2 doc contradictions (`ARCHEUS_V2_ASSISTANT_LAYER.md` rows 69, 485-499, 517, 547, 636) and the amendment | Boundary wording | No V2 row names a loopback or pipe. PV-13 (`:492`, delivered 2026-10-07) and PV-20 (`:499`, not admitted to production dispatch) agree with the amendment. No contradiction found | OK | none |
+
+### Fixes applied in place (part 7, 5 items, 5 edits)
+
+1. `2026-12-pv23-state-vocabulary-design-note.md` line 13 (row 188): "finds nothing." to "finds no such state name; the one `a2a` hit in `tests/` is a docstring at `tests/v1/unit/test_v2_seams_pin.py:158`."
+2. `2026-12-pv28-mission-cards-design-note.md` line 38 (row 204): "`CardRef` (`...Now.tsx:454-487`) turns a card into a link to the live object" to "`...Now.tsx:454-489`) turns a generic card into a link ... Challenge, clarification, approval, estop, stop, route_explanation and change cards render inline action panels instead (`:456-482`)."
+3. `2026-12-pv28-mission-cards-design-note.md` line 147 (row 207): "A grep of `clients/app/test` and `clients/app/src` ... found none." to "A grep of `clients/app/test` for those names found none; the names occur only in `clients/app/src` (`Mission.tsx`, `generated.ts`), 16 lines at `d8f88e65`."
+4. `2026-12-adr-0053-native-appcontainer-amendment-proposal.md` line 21 (row 216): "(last committed 2026-12-03 11:43 +0100) recommends accepting the loopback listener (line 91)" to "(commit `7ede114c`, 2026-12-03 11:40 +0100) recommended accepting the loopback listener (line 87 at `7ede114c`). The audit now marks that recommendation withdrawn (line 105)."
+5. Same file line 40 (row 219): "No file in `docs/research` covers ... not written down anywhere in the tree." to a pointer to `docs/architecture/decisions/ADR-0054.md` (the reasoning) and `docs/research/2026-12-adr0054-native-probe-rules.md` (lines 55 and 159 cite the basis).
+
+Not changed: the Part 7 rows 202, 208, 212, 220 (UNVERIFIED), and row 201 (Decision label).
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq959 (V2 audit r69 part 7)")
+
+- Q1. The seam audit (`ea7ea5b6`) marks the loopback-listener recommendation of `7ede114c` withdrawn (line 105), in line with the 2026-12-02 ruling and ADR-0054. Recommendation: keep it withdrawn; the amendment proposal now says so (row 216).
+- Q2. PV-28 mission cards: challenge, clarification, approval, estop, stop, route_explanation and change cards render inline actions, not links (`Now.tsx:456-482`). Recommendation: keep them inline on the mission card and show the live-object link beside them, so every card has one way to its object.
+
+### Documents and claims checked in part 7
+
+About 200 cites and claims: 61 state-table rows by script (all in and out edges), about 140 code cites read, about 45 stop-reason set sites, 6 negative checks (`git grep` for A2A names, breaker setter, Task `base_revision`, client names, pipe and loopback in research and the V2 doc). Owner ids: the ruling at `owner-answers-r52.md:413` (matches). No owner id in the pv23, pv28 or code-evidence notes.
+
+UNVERIFIED after part 7: pv23 sections 5, 8, 9, 10 (design, not code); pv28 mission "112 test files" (row 208); pv28 code-evidence `:180` and the remaining claims (row 212); amendment `:60` code state (row 220).
+
+### Checks run
+
+- Worktree `pv20-fyq959` at `4f054df7`. File claims: `git status` and `git diff --name-only 4f054df7...HEAD` of pv20-fyq947, 954, 955, 956, 957, 958: none touches the three edited files (fyq956 touches `docs/architecture/p22-feature-port-inventory.md`).
+- Load gate before the test run: CPU samples 12, 29, 28, 39, 25 (median 28 %), free RAM 5.5 GB.
+- Test run: see triage-fyq959 (scratch log).
+
+### Not done
+
+- No code change. No neighbour sweep. No re-base of any document. The brief's amendment file name is wrong (see top of this part).
