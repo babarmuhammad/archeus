@@ -924,14 +924,14 @@ def write_atomic(path, text, mode=None, errors='strict'):
         if d:
             _ensure_dir(d)
         tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}.tmp'
-        # born no wider than the target: the chmod below only runs after the
-        # create, so a 0600 secret's temp was 0644 until then (T-3188)
+        # born no wider than the target: a reader that opens a wider temp before the
+        # chmod below keeps its fd and reads the content written after it (T-3188)
         create_mode = mode
         if create_mode is None:
             try:
-                create_mode = os.stat(path).st_mode & 0o777   # never wider than the target
+                create_mode = os.stat(path).st_mode & 0o777
             except OSError:
-                create_mode = 0o666                            # new file: today's behaviour
+                create_mode = 0o666
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
                      create_mode)
         created = True
