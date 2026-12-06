@@ -34,12 +34,12 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 | Check record | `domain/entities.py:1365-1367` (comment on `Verification.checks`) | `{name, kind: command\|git\|state, argv?, result: pass\|fail\|error\|skip, exit_code?, duration_ms?, output_sha256?, output_bytes?, truncated?, detail, findings?, baseline?}` |
 | Check kinds and results | `domain/entities.py:1332-1334` | `CHECK_KINDS = ('command','git','state')`; `CHECK_RESULTS = ('pass','fail','error','skip')` |
 | Check validation | `domain/entities.py:1393-1400` (`Verification._check`) | a check needs a name, a known kind and result; an output is a sha256 artifact id |
-| Check name | `evidence.py:135` | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
+| Check name | `evidence.py:109` (`check_name`) | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
 | Command result | `evidence.py:107-124` (`check_of`) | exit 0 is pass, other exit is fail, no run is error; output kept as an artifact (`store.put`, line 111), and only its sha256 goes in the row |
 | Command list | `evidence.py:29-48` (`commands`) | test and build commands of the latest COMPLETED repository inspection; the agent does not choose them |
 | Command run | `evidence.py:127-150` (`run_commands`) | one run per command, in the workspace; output tail kept up to `CHECK_OUTPUT_KEEP = 256 * 1024` (`node/local.py:87`) |
-| Diff facts | `node/local.py:1394-1404` (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
-| Change check | `evidence.py:177-191` (`changes_check`) | pass when the numstat is non-empty, fail when empty ("the task changed nothing"), error when there is no base; the file list (first 50) goes in the check's `files` |
+| Diff facts | `node/local.py:1417-1427` (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
+| Change check | `evidence.py:183-197` (`changes_check`) | pass when the numstat is non-empty, fail when empty ("the task changed nothing"), error when there is no base; the file list (first 50) goes in the check's `files` |
 | Advisory test check | `evidence.py:333-369` (`weakening_check`) | findings about the test files of the diff; always `pass` (lines 339 and 359): it informs the review and never moves a verdict |
 | Reported model | `evidence.py:372-397` (`reported_model`) | the model named in the agent's stream, "corroborating evidence ... never trusted" (docstring 373-374) |
 | Review schema | `reviewer.py:20-25` (`SCHEMA`) | `verdict` enum `accept\|changes_requested\|reject`; `summary` max 2000 characters; five lists of at most 20 strings of 500 characters (`_LIST`, line 19) |
@@ -59,7 +59,7 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 | Review verdict | `application/verification.py:576-611` (`record_review`) | the verdict is taken from the model's answer (`worker.py:627`); nothing compares it with the checks or the numstat |
 | Mission accept | `domain/guards.py:256-260` (`accepted`) and `application/commands.py:536-545` | reads `f.review == 'ACCEPTED'` only, that is the latest review's verdict |
 | Review prose into lessons | `knowledge/passes.py:340-349` (review findings from `requirements_missing`, `regressions`, `risks`, up to 20 lines of 300 characters) and `passes.py:366` (`reviewed=bool(found)`) | model prose becomes input of the lesson pass |
-| Review-sourced lessons back to reviewer | `application/knowledge.py:393-425` (`record_lessons`; `CORROBORATION = 2` at line 27), `reviewer.py:47-63` (`rules`, lessons with `source_kind == 'review'` and state CONFIRMED, lines 52-54) | lessons from review prose, after two missions, are added to the next review prompt; `context/assemble.py:98-101` keeps them out of worker context |
+| Review-sourced lessons back to reviewer | `application/knowledge.py:393-425` (`record_lessons`; `CORROBORATION = 2` at line 27), `reviewer.py:47-63` (`rules`, lessons with `source_kind == 'review'` and state CONFIRMED, lines 52-54) | lessons from review prose, after two missions and only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`), are added to the next review prompt; `context/assemble.py:98-101` keeps them out of worker context |
 | Plan summary | `domain/entities.py:960` and `knowledge/passes.py:352` | plan summary text read into the knowledge pass; not traced further |
 | Artifact kinds | `domain/entities.py:1478` (`ARTIFACT_KINDS` includes `report` and `test_result`) | no reader of these kinds found in `archeus/` outside tests |
 | Hand-off | `application/executions.py:890` (`record_handoff`, checkpoint) | the checkpoint content was not traced; not found whether a hand-off carries a structured report |
@@ -96,7 +96,7 @@ The review prompt has the objective, requirements, constraints and criteria; eac
 ```
 report: {                       # optional; absent = no claim (PV25-Q5)
   "commands": [                 # at most 50; each a command Core ran or would run
-     {"command": str <= 500,    # must equal a check name's tail, e.g. "test: <command>"
+     {"command": str <= 500,    # must equal a full check name (`kind: command`), e.g. "test: <command>"
       "exit_code": int | null}],
   "diff_stat": [                # at most 50; the change as the agent describes it
      {"path": str <= 384, "added": int | "-", "deleted": int | "-"}],
@@ -108,8 +108,8 @@ Unknown keys are refused. Fields are typed; a non-matching object is refused as 
 
 ### 3c. How a claim is checked
 
-1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1394`; the range is the one `changes_check` uses, `evidence.py:183`). The check is on the full list, before the caps at 50 (`evidence.py:191`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
-2. **Commands.** Each claimed command must match the `name` of one of Core's checks (`evidence.py:135`, the key `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
+1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1417`; the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:197`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
+2. **Commands.** Each claimed command must match the full check name of one of Core's checks (`evidence.py:109`, `check_name`: `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
 3. **Output.** The test output text is not compared (PV25-Q6). Core keeps the artifact id only.
 
 ### 3d. What happens on mismatch
@@ -134,11 +134,11 @@ Option B for the Core part, with the schema in 3b, the checks in 3c, the mismatc
 ## 5. Risks and failure modes
 
 1. **False mismatch from a stale range.** A claim made against an older base, or a rename shown in brace form by `git diff --numstat`, looks like a mismatch. Rename detection in the numstat was not tested here.
-2. **False mismatch from caps.** Lists are capped at 80 (`reviewer.py:117`) and 50 (`evidence.py:191`); compare before any cap (section 3c).
+2. **False mismatch from caps.** Lists are capped at 80 (`reviewer.py:117`) and 50 (`evidence.py:197`); compare before any cap (section 3c).
 3. **Claim hides a fact.** Option A lets a summary say "tests pass" with no command behind it; option B only refuses what Core can see, so an unrun command the claim omits is not caught. The reviewer sees the check results, not the claim, as the test of truth.
-4. **Prose persists into prompts.** Review prose feeds lessons (`knowledge/passes.py:340-349`), which after two missions (`knowledge.py:27`) feed the reviewer's rules (`reviewer.py:52-54`). A bad lesson from one review can shape later reviews. This is the largest risk in the current code and it is not in the row.
+4. **Prose persists into prompts.** Review prose feeds lessons (`knowledge/passes.py:340-349`), which after two missions (`knowledge.py:27`) feed the reviewer's rules (`reviewer.py:52-54`) only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`). A bad lesson from one review can shape later reviews. This is the largest risk in the current code and it is not in the row.
 5. **Quoted claims still steer the reviewer.** The CLAIM label (`reviewer.py:104-107`) is a label, not a barrier. Scrubbing (`scrub_text`, `redact`) cuts secrets, not instructions.
-6. **Verdict not checked against checks.** The review verdict is taken from the model (`worker.py:627`). A review can accept with a failed check in its prompt; whether `verified` blocks that before REVIEWING was not traced.
+6. **Verdict not checked against checks.** The review verdict is taken from the model (`worker.py:627`). A review can accept with a failed check in its prompt. `verified` blocks a failed automatic criterion before REVIEWING: REVIEWING is reachable only through `verified` (`domain/states.py:107`, `domain/guards.py:196-207`; `application/commands.py:540-541`). The verdict itself is not compared with the checks.
 7. **Coordinator reports are outside git.** A parse rule for `report.json` cannot be tested in this repository and cannot be enforced by Core.
 8. **Output size.** The output kept for a check is the last 256 KiB (`node/local.py:87`); a failing test whose reason is earlier in the output is not visible in the stored text. The artifact id is enough for the check, not for the reviewer.
 
@@ -156,8 +156,8 @@ Each question has one recommendation. The owner decides; nothing here is accepte
 **New findings (PV25-N), each with one recommendation:**
 
 - **PV25-N1 (NEW). Row acceptance wording.** "free text never reaches a prompt unscrubbed" is already met in the code: the summary is scrubbed (`reviewer.py:105`, `worker.py:624-628`) and labelled CLAIM. The sentence, as written, suggests free text never reaches a prompt at all, which the code does not do (section 2b). Recommendation: reword the cell to "free text reaches a prompt only scrubbed and labelled as a claim" when the row is next edited; the row is not edited by this note.
-- **PV25-N2 (NEW). Review prose into lessons and back to the reviewer (section 5, risk 4).** Not in the row, not in the placement note. Recommendation: exclude review findings from the lesson pass input (`knowledge/passes.py:340-349`) until the PV-26 rubric exists, as a separate card with a red test.
-- **PV25-N3 (NEW). Mission-level path has no diff check.** `_verify_mission` (`worker.py:519-581`) runs commands but no `changes_check`. Recommendation: no change under PV-25; if the mission-level claim is ever added, check it against `git_numstat` of the mission range (`worker.py:593` already reads it), as in section 3c.
+- **PV25-N2 (NEW). Review prose into lessons and back to the reviewer (section 5, risk 4).** Not in the row, not in the placement note. Recommendation: exclude review findings from the lesson pass input (`knowledge/passes.py:340-349`) until PV-26 is accepted and built, as a separate card with a red test.
+- **PV25-N3 (NEW). Mission-level path has no diff check.** `_verify_mission` (`worker.py:519-581`) runs commands but no `changes_check`. Recommendation: no change under PV-25; the mission-level diff check is owned by PV26-Q8 (PV-26 note, section 6). If the mission-level claim is ever added, check it against `git_numstat` of the mission range (`worker.py:593` already reads it), as in section 3c.
 
 ## 7. Corrections to other V2 docs
 
