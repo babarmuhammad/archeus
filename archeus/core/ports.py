@@ -112,10 +112,13 @@ class ScriptedBrain:
 
 
 class AutoPassVerifier:
+    def __init__(self, criteria=()):
+        self.criteria = tuple(criteria)
+
     def verify(self, subject):
         return entities.Verification(id=ids.new_id('verification'), subject=subject,
                                      verifier='generic_human', independent=False,
-                                     state='PASSED')
+                                     criteria=self.criteria, state='PASSED')
 
 
 class AutoAcceptReview:
@@ -161,15 +164,16 @@ class FixedPlanBrain:
 
 
 class ScriptedVerifier:
-    """PASSED, unless the subject's id is in `failing` (a set the test edits)."""
+    """PASSED, unless the subject's id is in `failing` (a set the test edits).
+    `criteria` are the readings every verdict carries (none by default)."""
 
-    def __init__(self, failing=(), verifier='code'):
-        self.failing, self.verifier = set(failing), verifier
+    def __init__(self, failing=(), verifier='code', criteria=()):
+        self.failing, self.verifier, self.criteria = set(failing), verifier, tuple(criteria)
 
     def verify(self, subject):
         return entities.Verification(
             id=ids.new_id('verification'), subject=subject, verifier=self.verifier,
-            criterion=0 if subject.kind == 'mission' else None,
+            criterion=0 if subject.kind == 'mission' else None, criteria=self.criteria,
             state='FAILED' if subject.id in self.failing else 'PASSED')
 
 

@@ -10,6 +10,10 @@ from archeus.core import engine, ports as P, runtime
 from v1.judge.http import TempCore
 
 
+SATISFIED = ({'index': 0, 'text': 'the work is done', 'check': 'automatic',
+             'result': 'satisfied'},)
+
+
 class CountingBrain:
     def __init__(self, gate=None):
         self.calls, self.gate = 0, gate
@@ -178,7 +182,7 @@ class HeldVerifier(P.ScriptedVerifier):
     it go, so a Core can be killed with its task in VERIFYING."""
 
     def __init__(self, hold):
-        super().__init__()
+        super().__init__(criteria=SATISFIED)
         self.hold, self.held = hold, []
 
     def verify(self, subject):

@@ -31,6 +31,10 @@ from v1.integration.test_knowledge import Real
 AUTO = {'text': 'the result passes its automatic check', 'check': 'automatic'}
 
 
+SATISFIED = ({'index': 0, 'text': 'the work is done', 'check': 'automatic',
+             'result': 'satisfied'},)
+
+
 def task(id_, **kw):
     return dict({'id': id_, 'title': 'Task %s' % id_, 'kind': 'code_change',
                  'objective': 'Do %s.' % id_, 'expected_output': 'the %s change' % id_,
@@ -64,7 +68,7 @@ class Rig(IRig):
         registry.register(FakeHarness())
         self.scenarios = {}
         self.engine = engine.Engine(db, actor=self.system, work=self.work, brain=None,
-                                    registry=registry, verifier=ports.ScriptedVerifier(),
+                                    registry=registry, verifier=ports.ScriptedVerifier(criteria=SATISFIED),
                                     reviewer=ports.ScriptedReview(), scenarios=self.scenarios)
         self.planning = Planning(work=self.work)
         self.planner = Planner(db, actor=self.system, calls=self.calls, planning=self.planning)

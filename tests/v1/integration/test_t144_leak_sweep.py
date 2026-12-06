@@ -394,27 +394,34 @@ def test_S11_actual_fallback_ask_views_keep_approval_and_routing_immutable(
     assert r.dispatch(mid)['account_id'] == second
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    'OWNER: answer 214 (45f5c786) succeeds a task only when every criterion is satisfied, '
-    'so this sweep mission waits for a human verdict and never reaches COMPLETED. '
-    'Recommendation: record a human PASSED verdict with satisfied criteria in the sweep '
-    'before waiting for COMPLETED.'))
+def _accept_human_verdicts(tc, mid):
+    """What the user does on the Verify card: accept each verification awaiting a person."""
+    from v1.integration.test_routing_http import _post
+    for v in tc.http('GET', '/v1/missions/%s/verifications' % mid).json()['verifications']:
+        if v['state'] == 'AWAITING_HUMAN':
+            assert _post(tc, '/v1/verifications/%s/decide' % v['id'],
+                         {'decision': 'accept'}).status == 200
+
+
 def test_S01_S11_http_stored_row_leak_sweep(archeus_home, tmp_path, monkeypatch):
     from v1.integration.test_routing_http import _post, _wait
     from v1.judge.http import TempCore
 
     monkeypatch.setattr('archeus.core.homes._win_short', lambda _: None)
     from archeus.core import engine, runtime
-    core = TempCore(archeus_home, ports=runtime.Ports(
+    core = TempCore(archeus_home, real_verification=True, ports=runtime.Ports(
         brain=ports.FixedPlanBrain(engine.SKELETON_PLAN), callers=[FakeCaller()],
-        preference=ports.FixedOwnCallPreference(), usage=FakeUsageFeed())).start()
+        preference=ports.FixedOwnCallPreference(), usage=FakeUsageFeed(),
+        reviewer=ports.ScriptedReview())).start()
     try:
         home = str(tmp_path / 'Work-Claude')
         acc = _post(core, '/v1/accounts', {'harness_id': 'fake', 'label': 'Work',
                                           'auth_kind': 'api_key', 'home_ref': home}).json()
         mid = _post(core, '/v1/missions', {'title': 'Leak sweep', 'objective': 'o'}).json()['id']
-        _wait(lambda: core.http('GET', '/v1/missions/' + mid).json()['state'] == 'COMPLETED',
-              'mission completed')
+        def completed():
+            _accept_human_verdicts(core, mid)
+            return core.http('GET', '/v1/missions/' + mid).json()['state'] == 'COMPLETED'
+        _wait(completed, 'mission completed')
         _wait(lambda: core.core.exec.state == 'idle' and not core.core.manager._procs,
               'execution manager idle with no live processes')
         auto = _post(core, '/v1/automations', {

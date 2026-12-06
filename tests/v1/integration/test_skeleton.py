@@ -32,6 +32,10 @@ HUMAN = {'text': 'the user likes it', 'check': 'human'}
 ACCEPT = [{'text': 'it is done', 'check': 'automatic'}]
 
 
+SATISFIED = ({'index': 0, 'text': 'the work is done', 'check': 'automatic',
+             'result': 'satisfied'},)
+
+
 class SpyPolicy(ports.FixedPolicy):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -58,7 +62,7 @@ class Core:
         self.work = work.Work(missions=self.missions,
                               router=ports.FixedCandidateRouter(router))
         self.brain = ports.FixedPlanBrain(engine.SKELETON_PLAN)
-        self.verifier, self.reviewer = ports.ScriptedVerifier(), ports.ScriptedReview()
+        self.verifier, self.reviewer = ports.ScriptedVerifier(criteria=SATISFIED), ports.ScriptedReview()
         self.scenarios = dict(scenarios or {})
         self.engine = self.build_engine()
 
