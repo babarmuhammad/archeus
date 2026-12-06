@@ -366,13 +366,13 @@ def _run(tests, fail_fast=True):
                                       *(['-x'] if fail_fast else []), *sorted(set(py))], cwd=ROOT,
                                      encoding='utf-8', errors='replace',
                                      timeout=mutate_p11.TIMEOUT_S, env=env)
-            out, code = out + r.stdout, code or r.returncode
+            out, code = out + r.stdout + r.stderr[-1000:], code or r.returncode
         if node and not (fail_fast and code):
             r = mutate_p11.run_guard(['node', '--experimental-strip-types', '--no-warnings', '--test',
                                       '--test-reporter=tap', *sorted(set(node))], cwd=APP,
                                      encoding='utf-8', errors='replace',
                                      timeout=mutate_p11.TIMEOUT_S)
-            out, code = out + r.stdout, code or r.returncode
+            out, code = out + r.stdout + r.stderr[-1000:], code or r.returncode
     except subprocess.TimeoutExpired:
         return 1, TIMED_OUT
     return code, out
