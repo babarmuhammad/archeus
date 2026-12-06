@@ -1,6 +1,6 @@
 # PV-14 telemetry-off verification: design note
 
-Status: design note, docs only. Dated 2026-12-06. Base 2df78c0d (branch pv20-int36).
+Status: design note, docs only. Dated 2026-12-06. First written on base 2df78c0d (branch pv20-int36); every cite re-read on `a5854dfa` in the r68 consistency pass (card fyq760, see `docs/research/2026-12-v2-notes-consistency-r68.md`).
 No code, no tests, no edits to architecture documents. No network access was used.
 Every repo claim cites a file:line that was opened in this worktree. Anything the repo does
 not record is marked UNVERIFIED. Vendor switches named below come from general knowledge of
@@ -35,7 +35,7 @@ Other places that name the gate:
 The register lists each candidate's status (`docs/research/2026-12-v2-licence-register.md` §1,
 rows 1 to 47). The rows this note covers are: STT (rows 1, 4, 5, 7, 8, 11), VAD (rows 13, 14, 15, 16),
 TTS (rows 24 to 30), wake word (rows 21 to 23), desktop shell (rows 35 to 37) and browser
-engine (row 36, and the harness rows 17 and 18).
+engine (row 36). The register has no row for Browser Use, Browser Harness or Windows Harness; they are named only in `ARCHEUS_V2_ASSISTANT_LAYER.md:83` and the 2026-10 research note. Register rows 17 and 18 are Moonshine STT models, not harnesses (WRONG-CLAIM W-PV14-1 in r68).
 
 ## 2. What "telemetry" means here (scope of the proof)
 
@@ -50,7 +50,7 @@ that table. It adds one working rule so a pass or fail can be decided without ju
 - Any other outbound packet is a fail. The reviewer does not decide whether it "is really telemetry".
 
 The same loopback rule is already used in V1. The TUI client is fixed to `LOOPBACK = '127.0.0.1'`
-(`archeus/cli/tui/client.py:20`, as recorded in the XR-9 note §2).
+(`archeus/cli/tui/client.py:21`, as recorded in the XR-9 note §2, which cites `:20`).
 
 ## 3. Method per component class
 
@@ -87,7 +87,12 @@ later card. This note writes none.
 A second repo pattern is the read-back check. The MXC policy compiler sets
 `network.egress.default = deny` and `telemetry.enabled = false` (`archeus/node/mxc.py:168-171`).
 The validator reads the raw policy back and refuses any other value (`mxc.py:243-244`,
-`mxc.py:264-266`). PV-14 reuses the read-back idea: the evidence file holds the environment the
+`mxc.py:264-266`). These MXC schema fields are pattern from superseded code: ADR-0054
+(`docs/architecture/decisions/ADR-0054.md`, Consequences, UI policy and launch-contract bullets)
+retires the MXC schema. The network principle stays in force (ADR-0054.md:46: default egress
+deny, no loopback exemption). The read-back idea survives in non-superseded code as the injected
+`readback` hook of the launcher: `archeus/node/local.py:459-461` and `:492-493` resume only when
+what is read back matches. PV-14 reuses that idea: the evidence file holds the environment the
 process actually had, not the environment the launcher meant to set.
 
 The MXC policy cannot prove PV-14 today. It is a native execution policy, and the native backend
@@ -105,12 +110,12 @@ Configuration switches. UNVERIFIED for all of them: faster-whisper, CTranslate2,
 webrtcvad. The likely candidates are the Hugging Face hub offline flag (`HF_HUB_OFFLINE=1`) and
 `HF_HUB_DISABLE_TELEMETRY=1`, which controls hub download metadata calls. The repo does not record
 either. Pass gate: the pinned source must show a switch for every outbound call found in the
-static pre-scan. A call with no switch is a fail. Per XR-9, the component is then not adopted
-(`ARCHEUS_V2_ASSISTANT_LAYER.md:414`, option a).
+static pre-scan. A call with no switch is a fail. Under XR-9 option (a), which the owner index recommends but the owner has not decided
+(`ARCHEUS_V2_ASSISTANT_LAYER.md:414`, `docs/research/2026-12-v2-owner-decisions-index.md:42`), the component is then not adopted.
 
 **Class B. Browser-side VAD (SPA).**
-Component: ricky0123/vad with onnxruntime-web (register rows 10 and 14; `docs/research/2026-12-v2-licence-register.md:75`).
-The register records that the README loads the runtime from a CDN. A CDN load is an outbound call
+Component: ricky0123/vad with onnxruntime-web (register rows 10 and 14; `docs/research/2026-12-v2-licence-register.md:52` and `:56`).
+The register does not record where the runtime is loaded from (its rows say "not read" and "ISC License"). An earlier draft assumed a CDN load; that is UNVERIFIED (WRONG-CLAIM W-PV14-2 in r68). If a CDN load exists, it is an outbound call
 from the browser. The configuration proof here is not a switch. It is a vendored copy: the runtime
 and the model are served from the Archeus origin, so the browser makes no third-party request.
 The CSP has to allow it: the policy at `archeus/api/auth.py:41-42` is the one V2 names for XR-4
@@ -120,8 +125,8 @@ UNVERIFIED: whether the vendored build makes any call of its own.
 
 **Class C. TTS engines.**
 Windows speech synthesis (OneCore and SAPI, register row 24) is an OS component. The A0b survey
-says "no official licence text found" for the natural voices (`docs/research/2026-12-v2-a0b-tts-survey.md:14`,
-quoted in the register as C4). UNVERIFIED: whether natural voices or online speech settings send
+says "No separate licence text for the voices was found on a primary page" for the natural voices (`docs/research/2026-12-v2-a0b-tts-survey.md:14`;
+the register row 24 paraphrases it as "no official licence text found" and cites C4, `docs/research/2026-12-v2-licence-register.md:127`). UNVERIFIED: whether natural voices or online speech settings send
 text or audio off the machine. The configuration candidate is the Windows speech privacy setting
 for online speech. Its registry location is UNVERIFIED and must be read on the bench, not taken
 from memory.
@@ -147,7 +152,7 @@ where Chromium switches would go. The switches are UNVERIFIED for this Qt build.
 
 **Class F. Browser engine and browser harnesses.**
 Chromium inside Qt WebEngine (row 36), and the harnesses from the inventory: Browser Use,
-Browser Harness, Windows Harness (`ARCHEUS_V2_ASSISTANT_LAYER.md:83`; register rows 17 and 18).
+Browser Harness, Windows Harness (`ARCHEUS_V2_ASSISTANT_LAYER.md:83`; no register row, see section 1).
 Candidate Chromium switches, all UNVERIFIED on this build: `--disable-background-networking`,
 `--disable-component-update`, `--metrics-recording-only`, `--no-pings`, `--disable-sync`. These
 need to be read against the pinned Qt WebEngine build. Browser Use and Browser Harness are
@@ -246,9 +251,9 @@ commit of captured data. Nothing from a capture goes into git.
 Each question has one recommendation. Questions already open elsewhere are cited, not repeated:
 - XR-9 option (a) or (b): `docs/research/2026-12-v2-owner-decisions-index.md:42`.
 - Whether a bench install counts as adoption under XR-9: `docs/research/2026-12-xr9-telemetry-gate-design-note.md` §4, closing "Open point".
-- Whether the XR-9 gate applies to each voice engine: `docs/research/2026-12-v2-owner-decisions-index.md:372` (PV2R-Q2).
-- The telemetry rows for the exact browser version: `docs/research/2026-12-v2-owner-decisions-index.md:308` (PV7-Q10).
-- A2 acceptance has no telemetry line: `docs/research/2026-12-v2-owner-decisions-index.md:473` (C10).
+- Whether the XR-9 gate applies to each voice engine: `docs/research/2026-12-v2-owner-decisions-index.md:376` (PV2R-Q2).
+- The telemetry rows for the exact browser version: `docs/research/2026-12-v2-owner-decisions-index.md:312` (PV7-Q10).
+- A2 acceptance has no telemetry line: `docs/research/2026-12-v2-owner-decisions-index.md:500` (C10).
 
 New questions:
 
@@ -274,10 +279,13 @@ New questions:
 
 - `claude_sessions/config.py:1570-1600`: `otel_env`, a pure env mapping with a test-friendly
   contract. The launcher shape in 3.2 copies it.
-- `archeus/node/mxc.py:168-171`: policy fields for egress deny and telemetry off.
-- `archeus/node/mxc.py:243-244`, `:264-266`: read-back validator, refuses any other value.
-  The read-back idea in section 5 comes from here.
-- `archeus/node/local.py:374`: `egress='deny'` passed to the MXC policy compiler. Not enforced for
+- `archeus/node/mxc.py:168-171`: policy fields for egress deny and telemetry off. Pattern from
+  superseded code (MXC schema, ADR-0054). Not reused as code.
+- `archeus/node/mxc.py:243-244`, `:264-266`: read-back validator, refuses any other value. Pattern
+  from superseded code (MXC schema, ADR-0054). The read-back idea in section 5 is taken from the
+  live launcher hook at `archeus/node/local.py:459-493` instead.
+- `archeus/node/local.py:374`: `egress='deny'` passed to the MXC policy compiler. MXC wiring, a
+  superseded mechanism; the egress principle stays (ADR-0054.md:46). Not enforced for
   speech or browser processes (see 3.2).
 - `archeus/node/broker.py:69`: `BROKER_DISPATCH_ENABLED = False`. The broker address check
   (`broker.py:214`) does not see speech or browser traffic, so it is not reused.
