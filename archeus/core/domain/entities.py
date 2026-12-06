@@ -254,6 +254,8 @@ class User(Entity):
     _TEXT = ('display_name',)
     _CHOICES = {'autonomy_profile': AUTONOMY_PROFILES}
     _NONNEG = ('last_ack_event_seq',)
+    _TYPED = {'id': 'str', 'display_name': 'str', 'last_ack_event_seq': 'int',
+              'autonomy_profile': 'str'}
     id: str
     display_name: str
     last_ack_event_seq: int = 0
@@ -265,6 +267,7 @@ class User(Entity):
 class Identity(Entity):
     _ID = 'identity'
     _REFS = {'user_id': 'user', 'default_workspace_id': 'workspace'}
+    _TYPED = {'id': 'str', 'user_id': 'str', 'default_workspace_id': 'str'}
     id: str
     user_id: str
     default_workspace_id: str = ids.GLOBAL_WORKSPACE
@@ -339,6 +342,7 @@ class Workspace(Entity):
     _ID = 'workspace'
     _TEXT = ('name',)
     _ONE_LINE = ('name',)
+    _TYPED = {'id': 'str', 'name': 'str'}
     id: str
     name: str
 
@@ -347,6 +351,7 @@ class Workspace(Entity):
 class Organization(Entity):
     _ID = 'organization'
     _TEXT = ('name',)
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -356,6 +361,7 @@ class Organization(Entity):
 class Person(Entity):
     _ID = 'person'
     _TEXT = ('name',)
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'organization_id': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -369,6 +375,7 @@ class Project(Entity):
     _TEXT = ('name',)
     _ONE_LINE = ('name',)
     _CHOICES = {'state': ('ACTIVE', 'ARCHIVED')}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'state': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -389,6 +396,10 @@ class Repository(Entity):
     _TEXT = ('path', 'path_key')
     _CHOICES = {'kind': ('repo', 'submodule', 'worktree')}
     _REFS = {'last_inspection_id': 'repository_inspection'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'project_id': 'str', 'path': 'str',
+              'path_key': 'str', 'kind': 'str', 'architecture_state': 'str',
+              'last_inspection_id': 'str', 'last_revision': 'str', 'default_branch': 'str',
+              'evaluated_against': 'str'}
     id: str
     workspace_id: str
     project_id: str
@@ -415,6 +426,10 @@ class RepositoryInspection(Entity):
     _REFS = {'repository_id': 'repository'}
     _NONNEG = ('extractor_version', 'attempts')
     _FROZEN = ('repository_id', 'revision', 'extractor_version')
+    _TYPED = {'id': 'str', 'repository_id': 'str', 'extractor_version': 'int',
+              'revision': 'str', 'state': 'str', 'attempts': 'int', 'inspected_at': 'str',
+              'dirty': 'bool', 'complete': 'bool', 'payload_sha256': 'str',
+              'diff_from_previous': 'dict', 'failure': 'str', 'failed_at': 'str'}
     id: str
     repository_id: str
     extractor_version: int
@@ -447,6 +462,8 @@ class System(Entity):
     _ID = 'system'
     _TEXT = ('name',)
     _CHOICES = {'environment': ('dev', 'staging', 'prod')}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'environment': 'str',
+              'project_id': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -462,6 +479,9 @@ class Idea(Entity):
     _STATE = ('state', 'idea')
     _TEXT = ('text',)
     _REFS = {'origin_message_id': 'message', 'promoted_mission_id': 'mission'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'text': 'str', 'title': 'str',
+              'project_id': 'str', 'origin_message_id': 'str', 'promoted_mission_id': 'str',
+              'state': 'str'}
     id: str
     workspace_id: str
     text: str
@@ -478,6 +498,8 @@ class Meeting(Entity):
     artifact; attendees are person ids, empty until P6+ knows any people."""
     _ID = 'meeting'
     _TEXT = ('name', 'held_at')
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'held_at': 'str',
+              'project_id': 'str', 'notes_artifact_id': 'str', 'imported_from': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -501,6 +523,9 @@ class Decision(Entity):
     _CHOICES = {'status': ('active', 'superseded', 'reversed'),
                 'source_kind': ('meeting', 'mission', 'conversation')}
     _REFS = {'supersedes_id': 'decision', 'knowledge_item_id': 'knowledge_item'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'statement': 'str', 'status': 'str',
+              'project_id': 'str', 'supersedes_id': 'str', 'rationale': 'str',
+              'decided_at': 'str', 'source_kind': 'str', 'knowledge_item_id': 'str'}
     id: str
     workspace_id: str
     statement: str
@@ -535,6 +560,11 @@ class KnowledgeItem(Entity):
     _CHOICES = {'type': KNOWLEDGE_TYPES, 'origin': ORIGINS}
     _REFS = {'supersedes_id': 'knowledge_item', 'superseded_by_id': 'knowledge_item',
              'route_decision_id': 'route_decision', 'context_package_id': 'context_package'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'type': 'str', 'title': 'str', 'text': 'str',
+              'origin': 'str', 'project_id': 'str', 'supersedes_id': 'str', 'state': 'str',
+              'constraint': 'dict', 'source_kind': 'str', 'observed_at': 'str',
+              'route_decision_id': 'str', 'context_package_id': 'str', 'valid_until': 'str',
+              'superseded_by_id': 'str', 'purged': 'bool'}
     id: str
     workspace_id: str
     type: str
@@ -638,6 +668,9 @@ class Relation(Entity):
     _TEXT = ('src_kind', 'src_id', 'dst_kind', 'dst_id')
     _CHOICES = {'rel': RELATIONS, 'confidence_tier': CONFIDENCE_TIERS}
     _REFS = {'route_decision_id': 'route_decision'}
+    _TYPED = {'id': 'str', 'src_kind': 'str', 'src_id': 'str', 'rel': 'str', 'dst_kind': 'str',
+              'dst_id': 'str', 'confidence_tier': 'str', 'project_id': 'str',
+              'source_kind': 'str', 'route_decision_id': 'str', 'valid_until': 'str'}
     id: str
     src_kind: str
     src_id: str
@@ -671,6 +704,7 @@ class Conversation(Entity):
     _ID = 'conversation'
     _CHOICES = {'kind': ('primary', 'mission')}
     _REFS = {'mission_id': 'mission'}
+    _TYPED = {'id': 'str', 'kind': 'str', 'mission_id': 'str'}
     id: str
     kind: str
     mission_id: str = None
@@ -709,6 +743,8 @@ class Message(Entity):
     _CHOICES = {'author': ('user', 'archeus', 'system')}
     _REFS = {'conversation_id': 'conversation', 'in_reply_to': 'message',
              'intent_id': 'intent', 'principal_id': 'principal'}
+    _TYPED = {'id': 'str', 'conversation_id': 'str', 'author': 'str', 'text': 'str',
+              'in_reply_to': 'str', 'intent_id': 'str', 'principal_id': 'str'}
     id: str
     conversation_id: str
     author: str
@@ -752,6 +788,10 @@ class Intent(Entity):
                 'via': ('grammar', 'brain')}
     _REFS = {'message_id': 'message', 'route_decision_id': 'route_decision',
              'context_package_id': 'context_package', 'answers_intent_id': 'intent'}
+    _TYPED = {'id': 'str', 'message_id': 'str', 'utterance': 'str', 'kind': 'str', 'via': 'str',
+              'workspace_id': 'str', 'project_id': 'str', 'resolution': 'str', 'reason': 'str',
+              'proposal': 'dict', 'route_decision_id': 'str', 'context_package_id': 'str',
+              'answers_intent_id': 'str'}
     id: str
     message_id: str
     utterance: str
@@ -815,6 +855,13 @@ class Mission(Entity):
     _REFS = {'context_package_id': 'context_package',
              'origin_ref': ('message', 'idea', 'automation_run'),
              'pause_batch_id': 'pause_batch'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'title': 'str', 'objective': 'str',
+              'origin': 'str', 'origin_ref': 'str', 'desired_outcome': 'str',
+              'project_id': 'str', 'priority': 'int', 'max_replans': 'int', 'held_from': 'str',
+              'pause_batch_id': 'str', 'decided_plan_version': 'int',
+              'context_package_id': 'str', 'planning_blocked': 'dict',
+              'autonomy_profile': 'str', 'resource_preferences': 'dict',
+              'integration_base': 'str', 'integration_head': 'str', 'state': 'str'}
     id: str
     workspace_id: str
     title: str
@@ -933,6 +980,7 @@ class PauseBatch(Entity):
     its missions that are still PAUSED by it (`Mission.pause_batch_id`)."""
     _ID = 'pause_batch'
     _FROZEN = FROZEN_ALL
+    _TYPED = {'id': 'str'}
     id: str
     mission_ids: tuple = ()
 
@@ -1057,6 +1105,11 @@ class Task(Entity):
                'action_classes', 'max_attempts', 'objective', 'expected_output',
                'boundaries', 'capabilities_required', 'min_model_tier', 'effort',
                'workspace_mode', 'touches', 'inputs', 'refs', 'serves', 'acceptance', 'estimate')
+    _TYPED = {'id': 'str', 'plan_id': 'str', 'mission_id': 'str', 'key': 'str', 'title': 'str',
+              'kind': 'str', 'max_attempts': 'int', 'objective': 'str',
+              'expected_output': 'str', 'min_model_tier': 'str', 'effort': 'str',
+              'workspace_mode': 'str', 'estimate': 'int', 'failure_class': 'str',
+              'integration_state': 'str', 'merged_revision': 'str', 'state': 'str'}
     id: str
     plan_id: str
     mission_id: str
@@ -1255,6 +1308,15 @@ class Session(Entity):
              'context_package_id': 'context_package'}
     _CHOICES = {'mode': SESSION_MODES}
     _NONNEG = ('last_seen_seq', 'launch_seq', 'launched_seq', 'launch_claimed_seq')
+    _TYPED = {'id': 'str', 'harness_id': 'str', 'workspace_id': 'str', 'cwd': 'str',
+              'mode': 'str', 'account_id': 'str', 'project_id': 'str', 'mission_id': 'str',
+              'provider_session_ref': 'str', 'transcript_path': 'str', 'model': 'str',
+              'effort': 'str', 'handoff_from_session_id': 'str', 'handoff_request': 'str',
+              'handoff_artifact_sha': 'str', 'execution_id': 'str', 'last_seen_seq': 'int',
+              'context_package_id': 'str', 'last_request': 'str', 'launch_seq': 'int',
+              'launched_seq': 'int', 'launch_claimed_seq': 'int', 'launch_error': 'str',
+              'started_at': 'str', 'last_active_at': 'str', 'closed_reason': 'str',
+              'state': 'str'}
     id: str
     harness_id: str
     workspace_id: str
@@ -1311,6 +1373,10 @@ class Checkpoint(Entity):
     _REFS = {'execution_id': 'execution', 'mission_id': 'mission', 'task_id': 'task',
              'session_id': 'session', 'plan_id': 'plan', 'context_package_id': 'context_package'}
     _NONNEG = ('as_of_seq',)
+    _TYPED = {'id': 'str', 'execution_id': 'str', 'mission_id': 'str', 'trigger': 'str',
+              'task_id': 'str', 'session_id': 'str', 'plan_id': 'str', 'plan_version': 'int',
+              'as_of_seq': 'int', 'objective': 'str', 'next_action': 'str',
+              'context_package_id': 'str', 'artifact_sha': 'str', 'usage': 'dict'}
     id: str
     execution_id: str
     mission_id: str
@@ -1351,6 +1417,11 @@ class Verification(Entity):
     # what it is bound to (p13-design-gate §8.2, §9): fixed when it starts
     _FROZEN = ('subject', 'verifier', 'plan_id', 'criterion', 'execution_id', 'revision',
                'base_revision', 'workspace', 'performed_by', 'verifier_version')
+    _TYPED = {'id': 'str', 'verifier': 'str', 'independent': 'bool', 'plan_id': 'str',
+              'criterion': 'int', 'execution_id': 'str', 'revision': 'str',
+              'base_revision': 'str', 'workspace': 'str', 'performed_by': 'dict',
+              'verifier_version': 'str', 'provenance': 'dict', 'errors': 'int', 'error': 'str',
+              'holds_mission': 'bool', 'decided_by': 'str', 'note': 'str', 'state': 'str'}
     id: str
     subject: Ref
     verifier: str
@@ -1426,6 +1497,9 @@ class Review(Entity):
     _CHOICES = {'verdict': ('accept', 'changes_requested', 'reject')}
     _REFS = {'mission_id': 'mission', 'plan_id': 'plan', 'route_decision_id': 'route_decision',
              'principal_id': 'principal'}
+    _TYPED = {'id': 'str', 'mission_id': 'str', 'reviewer': 'str', 'independent': 'bool',
+              'verdict': 'str', 'plan_id': 'str', 'summary': 'str', 'route_decision_id': 'str',
+              'reviewer_resource': 'dict', 'principal_id': 'str', 'state': 'str'}
     id: str
     mission_id: str
     reviewer: str
@@ -1459,6 +1533,8 @@ class Feedback(Entity):
     _ID = 'feedback'
     _CHOICES = {'signal': ('positive', 'negative', 'correction')}
     _REFS = {'principal_id': 'principal', 'promoted_knowledge_id': 'knowledge_item'}
+    _TYPED = {'id': 'str', 'signal': 'str', 'text': 'str', 'workspace_id': 'str',
+              'project_id': 'str', 'principal_id': 'str', 'promoted_knowledge_id': 'str'}
     id: str
     subject: Ref
     signal: str
@@ -1474,6 +1550,7 @@ class Artifact(Entity):
     """Content-addressed: the id IS the sha256."""
     _TEXT = ('media_type',)
     _NONNEG = ('size',)
+    _TYPED = {'id': 'str', 'media_type': 'str', 'size': 'int'}
     id: str
     media_type: str
     size: int
@@ -1497,6 +1574,8 @@ class ArtifactRecord(Entity):
     _ID = 'artifact_record'
     _CHOICES = {'kind': ARTIFACT_KINDS}
     _REFS = {'task_id': 'task', 'mission_id': 'mission'}
+    _TYPED = {'id': 'str', 'artifact_id': 'str', 'kind': 'str', 'task_id': 'str',
+              'mission_id': 'str', 'label': 'str'}
     id: str
     artifact_id: str
     produced_by: Ref
@@ -1527,6 +1606,9 @@ class ContextPackage(Entity):
     _ID = 'context_package'
     _CHOICES = {'subject_kind': CONTEXT_SUBJECTS}
     _NONNEG = ('as_of_seq',)
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'subject_kind': 'str', 'subject_id': 'str',
+              'project_id': 'str', 'as_of_seq': 'int', 'as_of_at': 'str', 'query': 'str',
+              'budget': 'dict', 'scoring': 'dict'}
     id: str
     workspace_id: str
     subject_kind: str
@@ -1568,6 +1650,7 @@ class ProviderTerms(Entity):
     subscriptions of it. `unknown` is the default and blocks exactly as
     `refused` does; only an explicit decision by the user changes it."""
     _CHOICES = {'headless': TERMS, 'rotation': TERMS}
+    _TYPED = {'id': 'str', 'headless': 'str', 'rotation': 'str', 'note': 'str'}
     id: str                     # the harness id
     headless: str = 'unknown'
     rotation: str = 'unknown'
@@ -1584,6 +1667,7 @@ _HARNESS_ID = re.compile(r'[a-z][a-z0-9_]*(:[A-Za-z0-9_.-]+)?')
 class Harness(Entity):
     _STATE = ('state', 'harness')
     _CHOICES = {'enforcement': ('hook', 'sandbox', 'none')}
+    _TYPED = {'id': 'str', 'enforcement': 'str', 'state': 'str'}
     id: str
     enforcement: str = 'none'
     state: str = None
@@ -1606,6 +1690,9 @@ class Account(Entity):
     _CHOICES = {'auth_kind': AUTH_KINDS}
     _REFS = {'node_id': 'execution_node'}
     _FROZEN = ('harness_id', 'auth_kind', 'node_id', 'home_ref', 'home_key')
+    _TYPED = {'id': 'str', 'harness_id': 'str', 'label': 'str', 'auth_kind': 'str',
+              'node_id': 'str', 'home_ref': 'str', 'home_key': 'str', 'limited_until': 'str',
+              'health': 'str'}
     id: str
     harness_id: str
     label: str
@@ -1627,6 +1714,7 @@ class Model(Entity):
     _TEXT = ('family',)
     _CHOICES = {'tier': ('large', 'mid', 'small')}
     _MIN1 = ('context_window',)
+    _TYPED = {'id': 'str', 'family': 'str', 'tier': 'str', 'context_window': 'int'}
     id: str
     family: str
     tier: str
@@ -1637,6 +1725,7 @@ class Model(Entity):
 class ModelOffer(Entity):
     _TEXT = ('model_id',)
     _REFS = {'account_id': 'account'}
+    _TYPED = {'account_id': 'str', 'model_id': 'str', 'available': 'bool'}
     account_id: str
     model_id: str
     available: bool = True
@@ -1660,6 +1749,9 @@ class ResourcePolicy(Entity):
     _NONNEG = ('allocation_pct', 'reserve_pct', 'brain_reserve_pct')
     _MIN1 = ('priority',)
     _FROZEN = ('account_id',)
+    _TYPED = {'id': 'str', 'account_id': 'str', 'priority': 'int', 'allocation_pct': 'int',
+              'reserve_pct': 'int', 'brain_reserve_pct': 'int', 'fallback': 'str',
+              'budgets': 'dict', 'consumption': 'str'}
     id: str
     account_id: str
     priority: int = 1
@@ -1716,6 +1808,8 @@ class OptIn(Entity):
     _CHOICES = {'kind': OPT_IN_KINDS}
     _REFS = {'account_id': 'account'}
     _FROZEN = ('account_id', 'project_id', 'kind', 'name')
+    _TYPED = {'id': 'str', 'kind': 'str', 'name': 'str', 'account_id': 'str',
+              'project_id': 'str', 'opted_in': 'bool', 'digest': 'str'}
     id: str
     kind: str
     name: str
@@ -1767,6 +1861,8 @@ class UsageSnapshot(Entity):
     _REFS = {'account_id': 'account'}
     _TEXT = ('observed_at',)
     _FROZEN = FROZEN_ALL
+    _TYPED = {'id': 'str', 'account_id': 'str', 'window': 'str', 'source': 'str',
+              'observed_at': 'str', 'resets_at': 'str'}
     id: str
     account_id: str
     window: str
@@ -1798,6 +1894,9 @@ class UsageLedger(Entity):
     _CHOICES = {'basis': LEDGER_BASIS}
     _FIGURES = ('tokens_in', 'tokens_out', 'cache_read', 'cache_write')
     _FROZEN = ('execution_id', 'route_decision_id', 'account_id', 'account_ref')
+    _TYPED = {'id': 'str', 'execution_id': 'str', 'route_decision_id': 'str',
+              'account_id': 'str', 'account_ref': 'str', 'tokens_in': 'int',
+              'tokens_out': 'int', 'cache_read': 'int', 'cache_write': 'int', 'basis': 'str'}
     id: str
     execution_id: str = None
     route_decision_id: str = None
@@ -1849,6 +1948,13 @@ class RouteDecision(Entity):
                'input_snapshot', 'context_package_id', 'mission_id', 'task_id', 'harness_id',
                'account_id', 'effort', 'result', 'fallback_from', 'policy_decision_id',
                'unblock_at', 'task_family', 'capability_snapshot')
+    _TYPED = {'id': 'str', 'selected': 'str', 'explanation': 'str', 'purpose': 'str',
+              'decided_by': 'str', 'workspace_id': 'str', 'project_id': 'str',
+              'requirements': 'dict', 'account_ref': 'str', 'model': 'str',
+              'input_snapshot': 'dict', 'context_package_id': 'str', 'outcome': 'dict',
+              'mission_id': 'str', 'task_id': 'str', 'harness_id': 'str', 'account_id': 'str',
+              'effort': 'str', 'result': 'str', 'policy_decision_id': 'str',
+              'unblock_at': 'str', 'task_family': 'str', 'capability_snapshot': 'dict'}
     id: str
     subject: Ref
     # the chosen resource at its most specific level: the registered account's
@@ -1888,6 +1994,7 @@ class ExecutionNode(Entity):
     _STATE = ('state', 'execution_node')
     _TEXT = ('name',)
     _CHOICES = {'kind': ('local', 'remote')}
+    _TYPED = {'id': 'str', 'name': 'str', 'kind': 'str', 'state': 'str'}
     id: str
     name: str
     kind: str = 'local'
@@ -1980,6 +2087,12 @@ class PolicyDecision(Entity):
     _REFS = {'mission_id': 'mission', 'plan_id': 'plan', 'task_id': 'task',
              'execution_id': 'execution', 'approval_id': 'approval'}
     _FROZEN = FROZEN_ALL
+    _TYPED = {'id': 'str', 'decision': 'str', 'reason': 'str', 'stage': 'str',
+              'mission_id': 'str', 'plan_id': 'str', 'plan_version': 'int',
+              'plan_digest': 'str', 'task_id': 'str', 'execution_id': 'str',
+              'action_hash': 'str', 'outcome': 'str', 'cost': 'dict', 'profiles': 'dict',
+              'estop': 'bool', 'principal': 'dict', 'policy_version': 'str',
+              'engine_version': 'str', 'approval_id': 'str'}
     id: str
     decision: str
     action: Action = None         # the one action of an action-stage decision
@@ -2067,6 +2180,9 @@ class Automation(Entity):
     _MIN1 = ('max_depth', 'rate_limit')
     _NONNEG = ('armed_seq',)
     _REFS = {'principal_id': 'principal'}
+    _TYPED = {'id': 'str', 'workspace_id': 'str', 'name': 'str', 'max_depth': 'int',
+              'rate_limit': 'int', 'project_id': 'str', 'trigger': 'dict', 'template': 'dict',
+              'principal_id': 'str', 'armed_seq': 'int', 'next_run_at': 'str', 'state': 'str'}
     id: str
     workspace_id: str
     name: str
@@ -2097,6 +2213,9 @@ class AutomationRun(Entity):
     # one decision about one event, fixed when claimed (p14-design-gate §7)
     _FROZEN = ('automation_id', 'triggering_event_seq', 'triggering_event_id', 'depth',
                'cause_chain', 'rationale')
+    _TYPED = {'id': 'str', 'automation_id': 'str', 'triggering_event_seq': 'int',
+              'triggering_event_id': 'str', 'depth': 'int', 'rationale': 'dict',
+              'reason_code': 'str', 'reason': 'str', 'mission_id': 'str', 'state': 'str'}
     id: str
     automation_id: str
     triggering_event_seq: int
