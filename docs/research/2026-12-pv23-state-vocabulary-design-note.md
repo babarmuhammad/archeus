@@ -12,7 +12,7 @@ Three facts shape the answer:
 
 - No Core state carries an A2A name. A search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds nothing.
 - Core states are per machine, from one edge table (`archeus/core/domain/states.py:52-366`). "Waiting on the user" is not a stored state. It is derived from pending rows (`archeus/core/application/attention.py:61-115`).
-- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:218-246`); callers check it (`archeus/core/application/commands.py:481`, `archeus/core/application/conversation.py:718`).
+- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:218-246`); callers check it (`archeus/core/application/commands.py:481`, `archeus/core/application/conversation.py:716`).
 
 Scope: Mission, Task and Execution, plus Approval, Verification and Plan, because the input-required rule reads them. Session, Idea, Automation and the rest are outside PV-23.
 
