@@ -84,7 +84,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 | 19 | Installers write into agent homes (AgentMemory, OpenViking, Windows Harness, Diagram Design) | how item 1 becomes real | ADR-0049 | P20 | — | — |
 | 20 | Third-party skills run scripts, install packages and call providers | skills trust is unsolved | XR-3 (OPEN) · PV-8 | V1.x-O5 | XR-3 | no third-party skill execution before XR-3 |
 | 21 | Multi-size summaries (OpenViking) | only if truncation is measured | XR-5 (OPEN) · PV-9 | after P21 | P21 data | measure first |
-| 22 | Windows TTS was surveyed (`docs/research/2026-12-v2-a0b-tts-survey.md`); tray and hotkey options were not researched | A2/A3 lacked evidence | PV-18 (§3.2) · PV-16 (§3.3) | V2-A0b/A0c | — | research only |
+| 22 | Windows TTS was surveyed (`docs/research/2026-12-v2-a0b-tts-survey.md`); tray and hotkey were probed in A0c: Q3 tray idle PASS (rerun, 120 s, `docs/research/2026-12-v2-a0c-probe-results.md` 200-220); Q4 hotkey collision INCONCLUSIVE (WM_HOTKEY delivery leg not run, `docs/research/2026-12-v2-a0c-probe-results.md` 67-89; answer table lines 17-18) | A2/A3 lacked evidence | PV-18 (§3.2) · PV-16 (§3.3) | V2-A0b/A0c | — | research only |
 | 23 | Interrupt that keeps the partial; sentence-boundary TTS stream; mid-stream errors raised, never truncated (Fury) | reusable mechanisms for A2 and own calls | PV-4 · PV-11 · PV-12 | V2-A2 / V1.x | XR-8 | mechanisms only, not Fury's loop |
 | 24 | Archeus as an MCP server for other harnesses (F-24, PV-17) | a second public surface for other harnesses | PV-17 | post-V1 | Q13 (plan §33) | an ADR when scheduled; no MCP surface before V1 closes |
 
