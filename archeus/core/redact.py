@@ -143,7 +143,7 @@ def _fold_char(text, i, quotes):
     # folding it there would split the token. quotes=True folds all of them (residue pass).
     # The `-p` test reads a dash look-alike as `-`, the same as the copy the rules run on.
     if c in _QUOTES and quotes:
-        prev = ''.join('-' if ch in _DASHES else ch for ch in text[max(i - 2, 0):i])
+        prev = ''.join(_fold_char(text, j, False) for j in range(max(i - 2, 0), i))
         if quotes is True or prev == '-p':
             return _QUOTES[c]
     return unicodedata.normalize('NFKC', c)
