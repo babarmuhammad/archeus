@@ -334,7 +334,8 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
     ep_lines = []
     for _s, e in episodes:
         # episode files are hand-editable: coerce, so a foreign type cannot crash the render
-        when = str(e.get('ended_at') or '')[:10]
+        ended = e.get('ended_at')
+        when = ended[:10] if isinstance(ended, str) else ''
         files = ', '.join(_ep_files(e)[:3])
         bad = ''
         if e.get('outcome') == 'error':
@@ -342,7 +343,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
                 ': ' + ' '.join(str(e['last_error']).split())[:60] if e.get('last_error') else '')
         else:
             try:
-                n = int(e.get('tool_errors') or 0)
+                n = max(0, int(e.get('tool_errors') or 0))
             except (TypeError, ValueError):
                 n = 0
             if n:
@@ -453,8 +454,8 @@ def fold_hits(project_path, proj_folder, mem, defer=False):
     except OSError:
         mine = None
     else:
-        # the pre-rename stamp can fail on a read-only sidecar; stamp again so the fold file
-        # is never seen as an orphan while it is still being read
+        # the pre-rename stamp can fail on a transient sharing violation; stamp again so a one-off
+        # failure does not leave the fold file looking like an orphan. A persistent failure is not covered
         try:
             os.utime(mine)
         except OSError:

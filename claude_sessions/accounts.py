@@ -350,13 +350,15 @@ def _account_actions(s, name, hid=None, built_in=''):
             flash(f"No login named '{name}'", ok=False, secs=1.8)
             return
         # the menu may have waited: take what was saved meanwhile. A file that is there but
-        # does not parse, or cannot be read, is a read fault: load_settings would hand back
-        # defaults and saving them would reset the settings, so the menu's copy is kept then
+        # does not parse is moved aside as a .corrupt copy, so its bytes survive, and the menu's
+        # copy is kept rather than defaults (load_settings would reset the settings); a file that
+        # cannot be read at all is refused by save_settings
         from . import config as _config, jsonstore
         path = _config.settings_file
-        # expect=None: None means absent or not a dict, a valid {} comes back as {} and is reloaded
-        fresh = jsonstore.load(path, expect=None, quarantine=False)
-        if isinstance(fresh, dict) or not os.path.exists(path):
+        existed = os.path.exists(path)     # before the read: a file created after it is not "absent"
+        # expect=None: the caller decides what is a dict; a valid {} comes back as {} and is reloaded
+        fresh = jsonstore.load(path, expect=None)
+        if isinstance(fresh, dict) or not existed:
             s = load_settings()
             if isinstance(fresh, dict) and name != 'default':     # the login may have been renamed or re-pointed or removed
                 d = (_claude_row(s, name) or {}).get('dir', '')
