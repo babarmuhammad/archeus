@@ -369,7 +369,7 @@ def _mode_bit(data):
             parts.append('fast')
         eff = (data.get('effort') or {}).get('level')
         if isinstance(eff, str) and eff and eff != _QUIET_EFFORT:
-            parts.append(eff)
+            parts.append(_r.clean(eff))
         style = (data.get('output_style') or {}).get('name')
         if isinstance(style, str) and style and style != 'default':
             parts.append(_r.clean(style))
