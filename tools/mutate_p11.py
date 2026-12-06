@@ -297,11 +297,12 @@ def _drop_pyc(path):
     import importlib.util
     try:
         os.remove(importlib.util.cache_from_source(path))
-    except OSError:
+    except FileNotFoundError:
         pass
 
 
 LOCK = '.mutation-run.lock'
+JOURNAL = '.mutation-run.journal'
 EMPTY_LOCK_GRACE_S = 5
 TIMED_OUT = 'timed out'
 
@@ -362,12 +363,52 @@ def tree_lock():
     with os.fdopen(fd, 'w', encoding='ascii') as f:
         f.write(str(os.getpid()))
     try:
+        _recover()
         yield
     finally:
         with open(lock, encoding='ascii', errors='replace') as f:
             owned = f.read().strip() == str(os.getpid())
         if owned:
             os.remove(lock)
+
+
+def _recover():
+    """Put back the originals a killed run left mutated (its journal), before this run starts."""
+    journal = os.path.join(ROOT, JOURNAL)
+    if not os.path.exists(journal):
+        return
+    with open(journal, encoding='utf-8') as f:
+        originals = json.load(f)
+    for rel, src in originals.items():
+        _write(os.path.join(ROOT, rel), src)
+        _drop_pyc(os.path.join(ROOT, rel))
+    os.remove(journal)
+    print('restored %s, left mutated by a killed run' % ', '.join(sorted(originals)), file=sys.stderr)
+
+
+def _journal(files):
+    """The originals of the files a mutant is about to change, on disk before the first write:
+    a run killed in between leaves them for _recover."""
+    with open(os.path.join(ROOT, JOURNAL), 'w', encoding='utf-8') as f:
+        json.dump({os.path.relpath(p, ROOT): src for p, (src, _m) in files.items()}, f)
+
+
+def _unjournal():
+    os.remove(os.path.join(ROOT, JOURNAL))
+
+
+def restore(files):
+    """Each file of *files* back to its original and its bytecode dropped; a failure on one
+    does not stop the others. Returns the paths still not restored."""
+    unrestored = []
+    for path, (src, _mutated) in files.items():
+        for step in (lambda: _write(path, src), lambda: _drop_pyc(path)):
+            try:
+                step()
+            except OSError:
+                if path not in unrestored:
+                    unrestored.append(path)
+    return unrestored
 
 
 def pick(mutations, selected):
@@ -403,7 +444,7 @@ def run_guard(cmd, timeout=TIMEOUT_S, **kw):
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         kill_tree(p)
-        p.communicate()
+        p.communicate(timeout=60)     # a grandchild that outlived the kill holds the pipes open
         raise
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
@@ -455,21 +496,18 @@ def run_mutants(chosen, guard):
     survived, killed, timeouts, errors = [], [], [], []
     for mid, what, edits, tests in chosen:
         files = _apply(edits)
+        _journal(files)
         try:
             for path, (_src, mutated) in files.items():
                 _write(path, mutated)
             code, _out = guard(tests)
         finally:
-            unrestored = []
-            for path, (src, _mutated) in files.items():
-                try:
-                    _write(path, src)
-                except OSError:
-                    unrestored.append(path)
-                _drop_pyc(path)
+            unrestored = restore(files)
             if unrestored:
-                raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s'
-                                 % ', '.join(os.path.relpath(p, ROOT) for p in unrestored))
+                raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s (the next run '
+                                 'restores it from %s)'
+                                 % (', '.join(os.path.relpath(p, ROOT) for p in unrestored), JOURNAL))
+            _unjournal()
         if code is None:
             timeouts.append(mid)
             verdict = 'TIMEOUT'
