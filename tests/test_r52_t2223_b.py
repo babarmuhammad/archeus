@@ -98,8 +98,6 @@ def test_a8_empty_command_is_refused(monkeypatch):
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason='each ?refresh=1 on /api/usage/plan starts its own unjoined '
-               'thread, so repeated requests run the network refresh concurrently')
 def test_a9_usage_refresh_is_single_flight(monkeypatch):
     release = threading.Event()
     started = []
@@ -126,6 +124,42 @@ def test_a9_plain_usage_read_does_not_refresh(monkeypatch):
     gui_api.api_usage_plan({}, {})
     time.sleep(0.1)
     assert started == []
+
+
+def test_a9_successive_refresh_clicks_each_get_a_pass(monkeypatch):
+    """T-3199 companion pin: the single-flight dedups CONCURRENT requests, not
+    successive clicks — once a held pass finishes, the next ?refresh=1 starts a
+    fresh one (and the thread body's finally is what lets it). Every wait is
+    bounded, the gate is set in finally, and no thread the test does not own
+    is ever joined."""
+    gate = threading.Event()
+    inside = threading.Event()
+    started = []
+
+    def slow_refresh():
+        started.append(1)
+        inside.set()
+        gate.wait(5)                    # bounded; released in the finally below
+    monkeypatch.setattr(usage_mod, 'refresh_now', slow_refresh)
+    monkeypatch.setattr(usage_mod, '_targets', lambda: [])
+    deadline = time.time() + 5
+    try:
+        # click 1: poll the arm until a pass is taken (a call is deduped while
+        # some earlier pass drains, and that drain is itself bounded)
+        while not inside.wait(0.05) and time.time() < deadline:
+            gui_api.api_usage_plan({'refresh': '1'}, {})
+        assert len(started) == 1, started            # pass 1 taken, parked in refresh
+        gui_api.api_usage_plan({'refresh': '1'}, {})  # concurrent with it: deduped
+        assert len(started) == 1, started
+        gate.set()                                   # pass 1 finishes and clears the flag
+        while time.time() < deadline:                # so the next click gets its own pass
+            gui_api.api_usage_plan({'refresh': '1'}, {})
+            if len(started) == 2:
+                break
+            time.sleep(0.05)
+        assert len(started) == 2, started
+    finally:
+        gate.set()
 
 
 def test_a6_label_with_negative_index_touches_nothing(monkeypatch):
