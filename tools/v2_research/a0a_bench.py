@@ -26,7 +26,8 @@ def _threads():
 
 
 def faster_whisper(audio_path):
-    """Adapter sets faster_whisper.last_timing = {load_s, decode_s}; the JSON line has no such keys yet."""
+    """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
+    faster_whisper.last_timing = None
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -228,6 +229,8 @@ def run_clip(engine_name, engine, clip):
         "false_stop": None,
         "first_partial_s": None,
         "peak_ram_mb": None,
+        "load_s": None,
+        "decode_s": None,
         "error": None,
     }
     t0 = time.perf_counter()
@@ -239,6 +242,7 @@ def run_clip(engine_name, engine, clip):
         rec["peak_ram_mb"] = _peak_for(engine)
         return rec
     elapsed = time.perf_counter() - t0
+    timing = getattr(engine, "last_timing", None) or {}
     dur = clip["duration_s"]
     speech = clip["reference"].strip() != ""
     rec.update(
@@ -249,6 +253,8 @@ def run_clip(engine_name, engine, clip):
         cpu_time_s=round(time.process_time() - c0, 4),
         first_partial_s=first,
         peak_ram_mb=_peak_for(engine),
+        load_s=timing.get("load_s"),
+        decode_s=timing.get("decode_s"),
         # Text-level VAD proxy, not segment-level: silence/noise clips (empty
         # reference) false-start when any text comes back; speech clips
         # false-stop when no text comes back.

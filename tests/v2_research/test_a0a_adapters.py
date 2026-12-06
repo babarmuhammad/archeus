@@ -149,9 +149,6 @@ def test_main_whisper_cpp_line_carries_child_peak(tmp_path, fake_cpp):
     assert rec["peak_ram_mb"] is not None
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER: load_s and decode_s stay on the adapter attribute, "
-                   "not in the JSON line, because test_a0a_harness pins the key set. Recommendation: "
-                   "add both as nullable keys and update that pin")
 def test_json_line_carries_faster_whisper_load_and_decode(tmp_path, fake_fw, monkeypatch):
     model_dir = tmp_path / "m"
     model_dir.mkdir()
@@ -165,4 +162,16 @@ def test_json_line_carries_faster_whisper_load_and_decode(tmp_path, fake_fw, mon
                 "--model", str(model_dir), "--limit", "0"])
 
     rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
-    assert "load_s" in rec and "decode_s" in rec
+    assert rec["load_s"] >= 0 and rec["decode_s"] >= 0
+
+
+def test_json_line_has_null_load_and_decode_for_other_engines(tmp_path):
+    manifest = tmp_path / "m.jsonl"
+    manifest.write_text(json.dumps({"audio": "a.wav", "reference": "x", "language": "en",
+                                    "condition": "clean", "duration_s": 2.0}) + "\n", encoding="utf-8")
+    out = tmp_path / "out.jsonl"
+
+    bench.main(["--manifest", str(manifest), "--engine", "sherpa-onnx", "--out", str(out), "--limit", "0"])
+
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["load_s"] is None and rec["decode_s"] is None
