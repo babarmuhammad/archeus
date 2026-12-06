@@ -21,6 +21,7 @@ OS call is made at all, and no assertion depends on the platform, the
 environment or a live thread.
 """
 
+import logging
 import types
 
 import pytest
@@ -569,11 +570,13 @@ def test_the_mission_filter_answers_for_every_other_subject():
 
 # ── the loop's error paths ────────────────────────────────────────────────
 
-def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypatch):
+def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypatch, caplog):
     """worker.py _handle(): `except Exception` — a failed round holds its event
-    (consumers.Hold) for MAX_ATTEMPTS tries, then the event is recorded
-    `quarantined: <Type>: <msg>` and the cursor moves: one malformed plan cannot
-    kill the consumer or wedge the outbox behind it (owner Q312)."""
+    (consumers.Hold) for MAX_ATTEMPTS tries (per seq, the same budget of 3 as
+    automation/worker.py), then the event is recorded
+    `quarantined: <Type>: <msg>`, the failure is logged, and the cursor moves: one
+    malformed plan cannot kill the consumer or wedge the outbox behind it (owner
+    answer 312)."""
     mid, seq = started(rig)
 
     def boom(mission_id, round_seq, why):
@@ -583,9 +586,11 @@ def test_a_round_that_raises_fails_its_event_and_never_the_worker(rig, monkeypat
     for _ in range(WORKER_MODULE.MAX_ATTEMPTS - 1):
         rig.worker.pass_once()                   # held: the event is not recorded yet
         assert rig.effect(seq) is None
-    rig.worker.pass_once()
+    with caplog.at_level(logging.ERROR, logger='archeus.core'):
+        rig.worker.pass_once()
     assert rig.effect(seq) == \
         'quarantined: ValueError: rig: the answer was malformed beyond repair'
+    assert 'planning for event %d failed' % seq in caplog.text
     with rig.db.read() as conn:
         assert outbox.head(conn) == seq + 1          # the failed-round note (c07501fe)
         assert conn.execute('SELECT last_seq FROM consumer_cursors WHERE name = ?',
