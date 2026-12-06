@@ -169,7 +169,8 @@ def classify(path):
     gd = _gitdir(path)
     if not gd:
         return None
-    p = gd.replace('\\', '/')
+    # On POSIX a backslash is a filename character: keep it literal.
+    p = gd.replace('\\', '/') if os.sep == '\\' else gd
     if '.git/modules/' in p:
         return 'submodule'
     if '.git/worktrees/' in p:

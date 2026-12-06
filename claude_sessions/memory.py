@@ -826,7 +826,9 @@ _INTERFACE_HINTS = ('interface', 'api', 'service', 'controller', 'main', 'progra
 
 def _rel(root, f):
     try:
-        return os.path.relpath(f, root).replace('\\', '/')
+        # Only the host separator is a separator: on POSIX 'a\b.md' is a literal name
+        # and must not collapse into the key of 'a/b.md'.
+        return os.path.relpath(f, root).replace(os.sep, '/')
     except Exception:
         return os.path.basename(f)
 
