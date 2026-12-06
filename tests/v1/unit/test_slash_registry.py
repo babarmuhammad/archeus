@@ -42,9 +42,11 @@ def test_names_and_aliases_are_unique_so_no_name_is_ambiguous():
     assert len(seen) == len(set(seen))
 
 
-def test_every_row_has_a_class_and_no_row_runs_in_s1():
+def test_every_row_has_a_class_and_every_unimplemented_row_is_refused():
     assert {r.cls for r in slash.ROWS} <= {'READ', 'CREATE', 'PROPOSE', 'NAVIGATE'}
     for r in slash.ROWS:
+        if r.available:
+            continue
         assert r.available is False and r.reason, r.name
         with pytest.raises(ValueError) as e:
             slash.refuse(slash.parse('/' + r.name))
@@ -115,4 +117,6 @@ def test_the_command_list_is_served_to_observers(core):
     assert r.status == 200
     rows = r.json()['commands']
     assert [x['name'] for x in rows] == [x.name for x in slash.ROWS]
-    assert all(x['available'] is False and x['reason'] for x in rows)
+    implemented = {'projects', 'ideas', 'digest', 'plan'}
+    assert all(x['available'] is (x['name'] in implemented) for x in rows)
+    assert all(x['reason'] for x in rows if not x['available'])
