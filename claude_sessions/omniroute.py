@@ -628,6 +628,8 @@ def cli_test_connection(id_or_name):
     successful responses the whole time. Keep this only as a secondary/
     informational signal; test_live() below is the authoritative check.
     Returns (ok, message)."""
+    if id_or_name.startswith('-'):
+        return False, 'a connection name cannot start with -'
     data = _cli(['providers', 'test', id_or_name, '--json'], timeout=20)
     if not isinstance(data, dict):
         return False, 'omniroute CLI not available'
