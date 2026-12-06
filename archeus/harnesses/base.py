@@ -491,12 +491,15 @@ def _profile(home):
 
 
 def _inside(path, roots):
-    a = os.path.normcase(os.path.realpath(path))
-    for root in roots:
-        b = os.path.normcase(os.path.realpath(root))
-        if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
-            return True
-    return False
+    try:
+        a = os.path.normcase(os.path.realpath(path))
+        for root in roots:
+            b = os.path.normcase(os.path.realpath(root))
+            if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
+                return True
+        return False
+    except (ValueError, OSError):  # OSError: realpath on a symlink loop or unreadable parent
+        return False
 
 
 def _absolute(entry):
