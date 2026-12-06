@@ -126,8 +126,7 @@ def stale(conn, e):
 def enabled(conn):
     # a listing: an undecodable automation row is logged and skipped, so the other
     # schedules still fire (owner Q185)
-    return [r.entity for r in rows.listed(conn, entities.Automation)
-            if r.entity.state == 'ENABLED']
+    return [r.entity for r in rows.listed(conn, entities.Automation, state='ENABLED')]
 
 
 def candidates(conn, e):
