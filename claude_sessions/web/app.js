@@ -2543,20 +2543,21 @@ async function exportS(i){const s=SESS[i];
    cannot carry the X-Archeus header, so the token rides the query string. */
 function flowS(i){const s=SESS[i];window.open('/flow?'+qs({enc:CUR.encoded,sid:s.sid,
   cfgdir:s.cfgdir||CUR.primary_cfgdir,project:CUR.name,k:CK}),'_blank');}
-async function viewS(i){const s=SESS[i];
+async function viewS(i){const s=SESS[i];const id=++VIEW_SEQ;
   $('#dTitle').textContent=s.title||s.sid.slice(0,8);
   $('#dBody').innerHTML='<div class="empty"><span class="spin"></span></div>';
   $('#drawer').classList.add('show');
   const [t,m]=await Promise.all([
     api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:s.cfgdir||CUR.primary_cfgdir,sid:s.sid})),
     api('/api/session/meta?'+qs({enc:CUR.encoded,cfgdir:s.cfgdir||CUR.primary_cfgdir,sid:s.sid}))]);
+  if(id!==VIEW_SEQ)return;
   TSC={sid:s.sid,cfgdir:s.cfgdir||CUR.primary_cfgdir,next:t.next_offset,more:t.more};
   $('#dBody').innerHTML=
     `<div class="card"><h3>Session info</h3><div style="font:12px Consolas,monospace;white-space:pre-wrap">${esc((m.lines||[]).join('\n'))}</div></div>`
     +`<div id="dMsgs">${msgsHtml(t.messages)}</div>`+moreBtn();
 }
 /* A transcript here reaches 2,787 messages over 100 MB — the drawer pages. */
-let TSC=null;
+let TSC=null,VIEW_SEQ=0;
 function msgsHtml(ms){return (ms||[]).map(x=>`<div class="msg ${x.role==='user'?'user':''}">
       <div class="who">${x.role==='user'?'User':'Assistant'}</div>
       <div class="body">${esc(x.text)}</div></div>`).join('');}
@@ -2564,10 +2565,14 @@ function moreBtn(){return TSC&&TSC.more
   ?'<div id="dMore" style="text-align:center;padding:12px"><button class="btn" onclick="moreTranscript()">Load more</button></div>':'';}
 async function moreTranscript(){
   if(!TSC||!TSC.more)return;
+  const c=TSC;
   const b=$('#dMore');if(b)b.innerHTML='<span class="spin"></span>';
-  const t=await api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:TSC.cfgdir,
-    sid:TSC.sid,offset:TSC.next}));
-  TSC.next=t.next_offset;TSC.more=t.more;
+  let t;
+  try{t=await api('/api/transcript?'+qs({enc:CUR.encoded,cfgdir:c.cfgdir,
+    sid:c.sid,offset:c.next}));}
+  catch(e){if(TSC===c){const m=$('#dMore');if(m)m.outerHTML=moreBtn();}toast('Could not load more','err');return;}
+  if(TSC!==c)return;
+  c.next=t.next_offset;c.more=t.more;
   const host=$('#dMsgs');if(host)host.insertAdjacentHTML('beforeend',msgsHtml(t.messages));
   const m=$('#dMore');if(m)m.outerHTML=moreBtn();
 }

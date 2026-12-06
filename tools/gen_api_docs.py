@@ -344,10 +344,19 @@ OUTPUTS = ((OUT, render), (V1_REFERENCE, render_v1_reference), (V1_CLIENT, rende
            (V1_PY_CLIENT, render_v1_py_client))
 
 
+def _write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 def main(argv):
+    # every renderer runs before any file is touched: one failing renderer writes nothing
+    texts = [(path, fn()) for path, fn in OUTPUTS]
     stale = []
-    for path, fn in OUTPUTS:
-        text = fn()
+    for path, text in texts:
         rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
         if '--check' in argv:
             try:
@@ -358,9 +367,7 @@ def main(argv):
             if cur.replace('\r\n', '\n') != text:
                 stale.append(rel)
             continue
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8', newline='\n') as f:
-            f.write(text)
+        _write(path, text)
         print('wrote', rel)
     if '--check' in argv:
         for rel in stale:

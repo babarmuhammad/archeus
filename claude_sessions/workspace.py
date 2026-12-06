@@ -721,9 +721,11 @@ def _evaluate(m, live):
         try:
             md_t = os.path.getmtime(proj_md['path'])
         except Exception:
-            md_t = 0
+            md_t = None
         rm = live['file_hashes'].get('README.md', {})
-        if rm.get('exists') and rm.get('mtime', 0) > md_t > 0:
+        if md_t is None:
+            add('conflicts', 'stale', 'CLAUDE.md mtime unreadable, a newer README cannot be ruled out')
+        elif rm.get('exists') and rm.get('mtime', 0) > md_t > 0:
             add('conflicts', 'stale', 'README edited after CLAUDE.md')
         else:
             add('conflicts', 'fresh', 'no conflicting inputs')

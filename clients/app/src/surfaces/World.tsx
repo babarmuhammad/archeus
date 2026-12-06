@@ -359,7 +359,7 @@ function Forget({ id }: { id: string }) {
     try {
       setPreview({ mode, out: await api.forgetKnowledge(send(), { selector: { ids: [id] }, mode, dry_run: true, idempotency_key: newKey() }) });
     } catch (e) {
-      setErr(explain(e instanceof CoreError ? e : new CoreError(0, 'network', {})));
+      setErr(e instanceof CoreError ? explain(e) : 'The preview failed. Nothing was changed.');
     }
   }
   return (

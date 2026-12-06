@@ -19,6 +19,7 @@ Chromium; its output goes to the gitignored `build/` folder, never to `docs/`.
 import itertools
 import math
 import os
+import zlib
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -235,7 +236,7 @@ def _frame(fi, base, pos):
     # rotating cages + labels
     for lbl, (x, y, imp, col) in pos.items():
         r = 6 + imp * 1.5
-        _cluster(d, x, y, r, col, T, hash(lbl) % 100 / 10.0)
+        _cluster(d, x, y, r, col, T, zlib.crc32(lbl.encode()) % 100 / 10.0)
         d.text((x + r + 3, y - 5), lbl, fill=(200, 214, 235))
     # title
     d.text((16, 14), "archeus  architecture graph", fill=(150, 190, 255))

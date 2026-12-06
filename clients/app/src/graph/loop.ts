@@ -121,7 +121,13 @@ export class Loop {
     this.last = t;
     this.frames++;
     this.dirty = false;
-    this.draw(t);
+    // a throwing draw must not strand the animation: the loop settles first, then the error is rethrown
+    let thrown: { error: unknown } | null = null;
+    try {
+      this.draw(t);
+    } catch (error) {
+      thrown = { error };
+    }
     const now = this.host.now();
     for (const a of [...this.anims]) if (a.until <= now) this.anims.delete(a);
     if (this.anims.size) this.kick();
@@ -137,6 +143,7 @@ export class Loop {
       this.slow = 0;
       if (this.frame === null) this.onState?.('parked'); // a frame the draw asked for is still owed
     }
+    if (thrown) throw thrown.error;
   }
 
   get animating() {
