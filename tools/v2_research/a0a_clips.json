@@ -1,6 +1,6 @@
 {
   "card": "fyq823",
-  "status": "PROPOSED minimal set from docs/research/2026-12-v2-a0a-clip-sources.md section 3. No download approved (owner question A0a-clips). Nothing here is fetched by this card.",
+  "status": "Download approved by owner answer A-A0A-1206 (card fyq825): 10 LibriSpeech test-clean en, 10 FLEURS it_it test, 3 DEMAND noise. Lock file and sha256 come from the one approved run; copy them here in a later reviewed commit.",
   "clip_folder": "clips",
   "entries": [
     {
@@ -19,6 +19,25 @@
       "target": "librispeech/test-clean.tar.gz",
       "clips_wanted": 10,
       "selection": "10 utterances, 2 to 15 s, one per speaker where possible",
+      "selection_status": "PROPOSED",
+      "sha256": null
+    },
+    {
+      "id": "fleurs-it-test-tsv",
+      "corpus": "FLEURS (Google, Hugging Face google/fleurs)",
+      "language": "it",
+      "split": "test",
+      "condition": "Italian",
+      "kind": "file",
+      "url": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/it_it/test.tsv",
+      "file": "test.tsv",
+      "bytes": null,
+      "bytes_note": "not sized; reference text for the picked FLEURS clips, added by card fyq825",
+      "licence": "CC BY 4.0 (README text and YAML cc-by-4.0)",
+      "attribution": "FLEURS (Google), it_it test transcripts, licensed CC BY 4.0. Cite arXiv:2205.12446 and arXiv:2106.03193.",
+      "target": "fleurs/it_it/test.tsv",
+      "clips_wanted": 0,
+      "selection": "transcripts only, no clip",
       "selection_status": "PROPOSED",
       "sha256": null
     },

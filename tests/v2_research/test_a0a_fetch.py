@@ -1,15 +1,17 @@
-"""Tests for tools/v2_research/a0a_fetch.py (V2-A0a clip fetch skeleton). No network, no downloads."""
+"""Tests for tools/v2_research/a0a_fetch.py (V2-A0a clip fetch). No network: every fetch goes through a fake opener."""
 import importlib.util
+import io
+import json
 import pathlib
-import re
-import sys
+import struct
+import tarfile
+import zipfile
 
 import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _FETCH = _ROOT / "tools" / "v2_research" / "a0a_fetch.py"
 _MANIFEST = _ROOT / "tools" / "v2_research" / "a0a_clips.json"
-_NET_MODULES = ("urllib", "http", "socket", "requests")
 
 
 def _import_fetch():
@@ -19,16 +21,37 @@ def _import_fetch():
     return mod
 
 
-def test_import_adds_no_network_module():
-    before = {m for m in _NET_MODULES if m in sys.modules}
-    _import_fetch()
-    after = {m for m in _NET_MODULES if m in sys.modules}
-    assert after - before == set()
+class FakeOpener:
+    """Stands in for urllib: serves bytes by full URL and records every request."""
+
+    def __init__(self, routes=None):
+        self.routes = routes or {}
+        self.requests = []
+
+    def __call__(self, req):
+        self.requests.append(req)
+        if req.full_url not in self.routes:
+            raise AssertionError(f"unexpected fetch {req.full_url}")
+        return io.BytesIO(self.routes[req.full_url])
 
 
-def test_source_has_no_network_import():
-    src = _FETCH.read_text(encoding="utf-8")
-    assert not re.search(r"^\s*(import|from)\s+(urllib|http|socket|requests)\b", src, re.M)
+def _tar_gz(members):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def _entry(**over):
+    row = {"id": "x", "corpus": "x", "language": "en", "condition": "clean", "kind": "archive",
+           "url": "https://example.invalid/x.zip", "file": "x.zip", "bytes": None,
+           "licence": "CC BY 4.0", "attribution": "x", "target": "x/x.zip", "clips_wanted": 1,
+           "selection": "x", "selection_status": "PROPOSED", "sha256": None, "bytes_note": "x"}
+    row.update(over)
+    return row
 
 
 def test_manifest_loads_and_every_entry_has_licence():
@@ -61,31 +84,134 @@ def test_plan_lists_every_entry_under_dest():
 ])
 def test_bad_target_path_is_refused(tmp_path, bad):
     fetch = _import_fetch()
-    entry = {"id": "x", "corpus": "x", "language": "en", "condition": "clean", "kind": "archive",
-             "url": "https://example.invalid/x", "file": "x.tar.gz", "bytes": None,
-             "licence": "CC BY 4.0", "attribution": "x", "target": bad, "clips_wanted": 1,
-             "selection": "x", "selection_status": "PROPOSED", "sha256": None}
     path = tmp_path / "m.json"
-    import json
-    path.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
+    path.write_text(json.dumps({"entries": [_entry(target=bad)]}), encoding="utf-8")
     with pytest.raises(ValueError, match="target"):
         fetch.load(path)
 
 
-def test_main_without_approval_exits_2_and_touches_no_file(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("argv", [[], ["--approved"], ["--approved", "A0a-clips"], ["--approved", "a0a-1206"]])
+def test_download_needs_the_literal_approval_id(tmp_path, monkeypatch, capsys, argv):
     fetch = _import_fetch()
     monkeypatch.chdir(tmp_path)
-    rc = fetch.main([])
+    opener = FakeOpener()
+    try:
+        rc = fetch.main(argv + ["--dest", str(tmp_path / "clips")], opener=opener)
+    except SystemExit as exc:  # argparse exits 2 when --approved has no value
+        rc = exc.code
     assert rc == 2
-    assert list(tmp_path.iterdir()) == []
-    assert "approv" in (capsys.readouterr().err).lower()
+    assert opener.requests == []
+    assert not (tmp_path / "clips").exists()
+    assert "approv" in capsys.readouterr().err.lower()
 
 
-def test_main_with_approval_still_does_nothing(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("name", ["../evil.flac", "/evil.flac", "a/../../evil.flac"])
+def test_tar_member_with_dotdot_or_absolute_path_is_refused(tmp_path, name):
+    fetch = _import_fetch()
+    archive = tmp_path / "x.tar.gz"
+    archive.write_bytes(_tar_gz([(name, b"data")]))
+    clips = tmp_path / "out" / "clips"
+    with pytest.raises(ValueError, match="archive member"):
+        fetch.extract_librispeech(archive, clips, 1)
+    assert not any(p.is_file() for p in tmp_path.rglob("*evil*"))
+
+
+def test_zip_member_with_drive_letter_is_refused(tmp_path):
+    fetch = _import_fetch()
+    archive = tmp_path / "x.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("C:/evil.wav", b"RIFF")
+    with pytest.raises(ValueError, match="archive member"):
+        fetch.extract_demand(archive, tmp_path / "clips", 1)
+    assert not any(p.is_file() for p in tmp_path.rglob("*evil*"))
+
+
+def test_resume_skips_a_file_whose_sha256_matches_the_lock(tmp_path):
+    fetch = _import_fetch()
+    good = b"good archive"
+    final = tmp_path / "x" / "x.zip"
+    final.parent.mkdir()
+    final.write_bytes(good)
+    lock = {"files": {"x/x.zip": {"sha256": fetch.sha256_bytes(good), "bytes": len(good)}}}
+    opener = FakeOpener()
+    rec = fetch.fetch_file(_entry(), tmp_path, lock, opener)
+    assert opener.requests == []
+    assert rec["sha256"] == fetch.sha256_bytes(good)
+
+
+def test_resume_fetches_again_when_the_file_on_disk_is_wrong(tmp_path):
+    fetch = _import_fetch()
+    good = b"right bytes"
+    final = tmp_path / "x" / "x.zip"
+    final.parent.mkdir()
+    final.write_bytes(b"corrupt")
+    lock = {"files": {"x/x.zip": {"sha256": fetch.sha256_bytes(good), "bytes": len(good)}}}
+    opener = FakeOpener({"https://example.invalid/x.zip": good})
+    rec = fetch.fetch_file(_entry(), tmp_path, lock, opener)
+    assert len(opener.requests) == 1
+    assert final.read_bytes() == good
+    assert rec["sha256"] == fetch.sha256_bytes(good)
+
+
+def test_every_request_carries_exactly_the_research_user_agent(tmp_path):
+    fetch = _import_fetch()
+    opener = FakeOpener({"https://example.invalid/x.zip": b"zz"})
+    fetch.fetch_file(_entry(), tmp_path, {"files": {}}, opener)
+    assert opener.requests
+    for req in opener.requests:
+        assert list(req.headers) == ["User-agent"]
+        assert req.get_header("User-agent") == "archeus-research/0.1"
+
+
+def test_openslr_page_gives_the_test_clean_archive_link():
+    fetch = _import_fetch()
+    html = ('<a href="http://www.openslr.org/resources/12/dev-clean.tar.gz">dev</a>'
+            '<a href="https://www.openslr.org/resources/12/test-clean.tar.gz">test</a>'
+            '<a href="https://mirror.example.invalid/resources/12/test-clean.tar.gz">mirror</a>')
+    opener = FakeOpener({"https://www.openslr.org/12": html.encode()})
+    assert fetch.resolve_openslr("https://www.openslr.org/12", "test-clean.tar.gz", opener) == \
+        "https://www.openslr.org/resources/12/test-clean.tar.gz"
+
+
+def test_flac_header_gives_duration_without_decoding():
+    fetch = _import_fetch()
+    rate, total = 16000, 32000
+    word = (rate << 44) | total  # sample rate 20 bits, channels/bps bits zero, total samples 36 bits
+    head = b"fLaC" + bytes([0x00, 0, 0, 34]) + b"\x00" * 10 + struct.pack(">Q", word) + b"\x00" * 16
+    assert fetch.flac_duration(head) == pytest.approx(2.0)
+
+
+def test_pick_takes_one_per_speaker_then_fills_in_order():
+    fetch = _import_fetch()
+    cands = [("a-1-1", "a", 3.0, "t"), ("a-1-2", "a", 4.0, "t"), ("b-1-1", "b", 3.0, "t")]
+    assert fetch.pick(cands, 2) == ["a-1-1", "b-1-1"]
+    assert fetch.pick(cands, 3) == ["a-1-1", "b-1-1", "a-1-2"]
+
+
+def test_main_with_wrong_approval_id_does_nothing(tmp_path, monkeypatch, capsys):
     fetch = _import_fetch()
     monkeypatch.chdir(tmp_path)
-    rc = fetch.main(["--approved"])
-    out = capsys.readouterr()
+    opener = FakeOpener()
+    rc = fetch.main(["--approved", "A0a-clips", "--dest", str(tmp_path / "clips")], opener=opener)
     assert rc == 2
-    assert "download step not built: needs owner approval A0a-clips" in out.out + out.err
+    assert opener.requests == []
     assert list(tmp_path.iterdir()) == []
+
+
+def test_fleurs_tsv_keys_on_file_name_and_reads_sample_count(tmp_path):
+    fetch = _import_fetch()
+    tsv = tmp_path / "test.tsv"
+    tsv.write_text("1987\t3299.wav\tRaw.\tnorm\tn o r m\t170880\tFEMALE\n"
+                   "1987\t1006.wav\tRaw.\tnorm\tn o r m\t113280\tFEMALE\n", encoding="utf-8")
+    rows = fetch.read_fleurs_tsv(tsv)
+    assert [(r["uid"], r["id"], r["samples"], r["text"]) for r in rows] == [
+        ("3299", 1987, 170880, "norm"), ("1006", 1987, 113280, "norm")]
+
+
+def test_wav_duration_reads_the_riff_header_including_float_wav(tmp_path):
+    fetch = _import_fetch()
+    rate, frames = 16000, 16000
+    pcm = b"\x00\x00" * frames
+    fmt = struct.pack("<HHIIHH", 3, 1, rate, rate * 4, 4, 32)  # format 3 = IEEE float, 1 channel, 32 bit
+    body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt[:16] + b"data" + struct.pack("<I", len(pcm)) + pcm
+    assert fetch.wav_duration(b"RIFF" + struct.pack("<I", len(body)) + body) == pytest.approx(0.5)
