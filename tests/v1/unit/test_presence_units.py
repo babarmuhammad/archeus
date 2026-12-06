@@ -154,10 +154,10 @@ def _run_targets(fn):
 
 def test_P31_p15_routes_register_clients_and_nothing_else():
     assert set().union(*(_run_targets(f) for f in P15_HANDLERS)) == {'commands.register_device'}
-    # the stream writes only its presence trace; the step-up lockout only revokes
+    # the stream writes only its presence trace; the step-up lockout revokes and records the lockout
     assert _run_targets(sse.Streams._trace) == {'commands.record_connection'}
     assert _run_targets(routes._step_up_failed) | _run_targets(routes._revoke_locked_out) == {
-        'commands.revoke_device'}
+        'commands.revoke_device', 'commands.record_step_up_lockout'}
 
 
 def test_P31_a_presence_trace_moves_no_entity():

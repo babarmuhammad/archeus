@@ -199,6 +199,16 @@ def record_connection(tx, *, actor, device_id, connection_id, opened, reason=Non
     return {'seq': e.seq}
 
 
+def record_step_up_lockout(tx, *, actor, device_id, attempts, wait_s, ends_at):
+    """The durable record of a step-up lockout (A-PIN-1206e): the device, the wrong
+    proofs that started it, the wait and when it ends. Never the PIN or a proof."""
+    if tx.get(entities.Device, device_id) is None:
+        raise lifecycle.NotFound(device_id)
+    e = tx.append(new_event('device.step_up_locked', Ref('device', device_id), actor,
+                            payload={'attempts': attempts, 'wait_s': wait_s, 'ends_at': ends_at}))
+    return {'seq': e.seq}
+
+
 # ── mission lifecycle (state-machines §2) ──────────────────────────────────
 
 #: The cost band a plan may reach and still be approved without asking, unless

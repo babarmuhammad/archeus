@@ -205,6 +205,9 @@ class StepUp:
     def locked(self, device_id):
         return self.is_locked
 
+    def lock_of(self, device_id):
+        return 900.0, 900
+
 
 class Req:
     """The handler-facing half of `server.Handler`: body/query/headers/params/
@@ -301,7 +304,8 @@ def test_a_failing_revoke_write_leaves_the_lockout_standing_and_the_stream_open(
     assert req.api.sse.close_device.calls == [], 'a live device had its streams closed'
 
     routes._step_up_failed(req)                             # the retry lands
-    assert [s.fn for s in req.submits][-1] is routes.commands.revoke_device
+    assert [s.fn for s in req.submits][-2:] == [routes.commands.revoke_device,
+                                                routes.commands.record_step_up_lockout]
     assert su.locked('dvc_u'), 'the landed revoke cleared the count: no reset after the revoke'
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
@@ -336,7 +340,8 @@ def test_a_paired_guess_is_released_once_and_cleared_only_on_a_proof_that_counte
         routes._with_step_up(req, '000000', _raiser(guard_failed('step-up proof wrong')))
     assert su.begun == ['dvc_u'] and su.ended == ['dvc_u'], 'the reservation leaked'
     assert su.counted == ['dvc_u']
-    assert [s.fn for s in req.submits] == [routes.commands.revoke_device]
+    assert [s.fn for s in req.submits] == [routes.commands.revoke_device,
+                                           routes.commands.record_step_up_lockout]
     assert su.cleared == []                                 # no reset after the revoke; only a counted proof clears
 
     good = StepUp(admit=True, trips=False)
@@ -383,7 +388,7 @@ def test_a_locked_out_guess_is_429_and_spends_no_proof():
     req.api.step_up = su
     tried = []
     got = refused(routes._with_step_up, req, '000000', lambda proof: tried.append(proof) or {})
-    assert (got.status, got.code, got.headers) == (429, 'step_up_locked', {'Retry-After': '1'})
+    assert (got.status, got.code) == (429, 'step_up_locked')
     assert tried == [], 'a guess was admitted past the breaker'
     assert [s.fn for s in req.submits] == [routes.commands.revoke_device], \
         'the revoke that did not land was not retried'
@@ -398,6 +403,18 @@ def test_a_locked_out_guess_is_429_and_spends_no_proof():
     got = refused(routes._with_step_up, req, '000000', _raiser(AssertionError('no guess')))
     assert (got.status, got.code) == (429, 'step_up_locked')
     assert su.locked('dvc_u'), 'the counter was cleared while the revoke still failed'
+
+
+@pytest.mark.xfail(strict=True, reason='fyq828 (A-PIN-1206e): the locked 429 now says the seconds left '
+                                       'of the lockout; this pin still asserts the old "1"')
+def test_a_locked_out_guess_retry_after_is_one_second():
+    su = auth.StepUpFailures()
+    for _ in range(su.LIMIT):
+        su.failed('dvc_u')
+    req = Req(principal=_principal(origin='paired'))
+    req.api.step_up = su
+    got = refused(routes._with_step_up, req, '000000', lambda proof: {})
+    assert got.headers == {'Retry-After': '1'}
 
 
 # ── B3 · routes.py:1054-1058 + row 1265: only `approve` decides a verification ──

@@ -136,7 +136,8 @@ def grant(**over):
 
 def step_up(record, *, fails=False):
     return SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: record.append(('failed', d)) or fails,
-                           reset=lambda d: record.append(('reset', d)))
+                           reset=lambda d: record.append(('reset', d)),
+                           lock_of=lambda d: (900.0, 900))
 
 
 # ── 1. `_one`: a repeated query parameter is answered by its LAST value ──
@@ -631,9 +632,10 @@ def test_a_wrong_proof_is_counted_and_the_fifth_revokes_resets_and_closes_the_st
         routes.rearm(req)
     assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
     assert req.runs.targets[0] == 'executions.rearm'            # the refused command
-    assert req.runs.targets[1:] == [routes.commands.revoke_device]
-    assert req.runs.last.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
-    assert req.runs.last.keyed is False, 'a replayed answer would revoke twice'
+    assert req.runs.targets[1:] == [routes.commands.revoke_device, routes.commands.record_step_up_lockout]
+    revoke = req.runs.calls[1]
+    assert revoke.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
+    assert revoke.keyed is False, 'a replayed answer would revoke twice'
 
 
 def test_a_right_proof_clears_the_count_and_lifts_the_sentinel(monkeypatch):
@@ -774,9 +776,11 @@ def test_a_paired_clients_fifth_wrong_proof_revokes_resets_and_closes_its_stream
                          sse=SimpleNamespace(close_device=lambda d: calls.append(('close', d)))))
     routes._step_up_failed(req)
     assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
-    assert req.runs.last.fn is routes.commands.revoke_device
-    assert req.runs.last.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
-    assert req.runs.last.keyed is False
+    revoke = req.runs.calls[0]
+    assert revoke.fn is routes.commands.revoke_device
+    assert revoke.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
+    assert revoke.keyed is False
+    assert req.runs.last.fn is routes.commands.record_step_up_lockout
 
 
 def test_a_paired_client_below_the_limit_is_counted_and_kept():
