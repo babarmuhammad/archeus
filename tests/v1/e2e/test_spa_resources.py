@@ -16,8 +16,6 @@ import re
 import subprocess
 import time
 
-import pytest
-
 from .conftest import wait
 from .test_spa_p16 import Checks, _go, _open
 
@@ -42,10 +40,6 @@ def _policy(tc, acc):
     return next(a for a in tc.http('GET', '/v1/accounts').json()['accounts'] if a['id'] == acc)['resource_policy']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: the cold start is fixed (fyq957), but a policy saved in Core elsewhere does not reach the form '
-    '(Priority stays old); the same step fails at 9c57c28d. Recommendation: check that resource_policy.updated '
-    'invalidates the /v1/accounts read the form holds'))
 def test_an_accounts_policy_is_a_form_over_cores_route(browser, core, archeus_home):
     check = Checks()
     acc = _account(core)
@@ -105,8 +99,15 @@ def test_an_accounts_policy_is_a_form_over_cores_route(browser, core, archeus_ho
     wait(page, lambda: form.get_attribute('data-version') == str(v), what='the form holds the version Core now has')
     r = core.http('POST', '/v1/resource-policies/' + acc, body={'priority': 7, 'idempotency_key': 'elsewhere'})
     assert r.status == 200, r.body
-    wait(page, lambda: field('Priority').input_value() == '7', what='a policy changed elsewhere reaches the form')
-    check(True, 'the form follows Core when the policy changes elsewhere')
+    # an open draft is kept on re-read (bc4e6db7): the form says the policy moved and Reload takes it
+    kept = field('Priority').input_value()
+    wait(page, lambda: form.get_attribute('data-version') == str(_policy(core, acc)['version']),
+         what='the form learns the policy changed elsewhere')
+    wait(page, lambda: form.get_by_text('the policy changed underneath you').count() == 1, what='the form says it moved')
+    check(field('Priority').input_value() == kept and kept != '7', 'the open draft is kept: %s' % kept)
+    form.get_by_role('button', name='Reload').click()
+    wait(page, lambda: field('Priority').input_value() == '7', what='Reload takes the policy changed elsewhere')
+    check(True, 'the form follows Core when the policy changes elsewhere, and Reload takes it')
 
     # Core's own refusal is shown where it happened
     field('Cost per day').fill('5')

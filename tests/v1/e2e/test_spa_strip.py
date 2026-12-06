@@ -101,9 +101,11 @@ def _agrees(page, tc):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'OWNER: the cold start is fixed (fyq957), but after a lost stream and a stream-open the node does not read '
-    'active again (the same step fails at 9c57c28d). Recommendation: check the presence after a re-open in '
-    'App.tsx and state/orbit.ts'))
+    'OWNER: fyq966 fixed the back step (the test never moved the frozen page clock, so the 4 s resynced notice '
+    'never ended; the app goes back to active). Left: the first reading is racy at cold start (about half the runs): '
+    'the client count moves after the first reading and the strip says that change ("1 client"). '
+    'Recommendation: decide if a client change in the first seconds is said; if not, the strip says nothing until '
+    'the first live state (App.tsx useSaid), then drop this xfail. Until then a run that misses the race XPASSes.'))
 def test_the_mark_the_strip_and_the_favicon_follow_what_archeus_is_doing(browser, slow):  # noqa: F811
     check = Checks()
     context, page, errors = _open(browser, slow)
@@ -219,7 +221,8 @@ def test_the_mark_the_strip_and_the_favicon_follow_what_archeus_is_doing(browser
     surface = page.evaluate("() => getComputedStyle(document.querySelector('.top')).backgroundColor")
     check(hollow == [surface, True], 'the node is hollow: %s vs %s' % (hollow, surface))
     hear(page, {'event': 'stream-open'})
-    wait(page, lambda: _presence(page) == 'active', what='back: the node is active again')
+    # the resynced notice lasts 4 s of page time (Store.signal's timer), and the frozen clock moves only on advance
+    wait(page, lambda: (advance(page, 500), _presence(page) == 'active')[1], what='back: the node is active again')
 
     # the strip's words: said when they change, at most once per 30 s
     said = page.locator('[data-strip-said]')
