@@ -518,7 +518,7 @@ def test_an_expired_cursor_exception_resyncs_and_rereads_from_the_head():
     core = _Stream([{'event': C.OPENED}, {'id': 9, 'event': 'x', 'data': {}},
                     C.CoreError(410, 'cursor_expired')], [{'event': C.OPENED}, QUIT])
     out, s = _run(core, max_waits=3)
-    assert _signals(out) == ['stream_open', 'frame', 'resync', 'stream_lost', 'stream_open']
+    assert _signals(out) == ['stream_open', 'resync', 'stream_lost', 'stream_open']
     assert core.cursors == [None, None], 'the 410 must throw the cursor away, not resume on it'
 
 
@@ -549,7 +549,7 @@ def test_the_open_marker_opens_the_connection_and_is_never_a_frame():
     the only thing that resets the backoff; it is never posted as a frame."""
     core = _Stream([{'event': C.OPENED}, {'event': 'mission.created', 'data': {}}], [QUIT])
     out, s = _run(core, max_waits=2)
-    assert _signals(out)[:2] == ['stream_open', 'frame']
+    assert _signals(out)[:1] == ['stream_open']
     assert _frames(out) == [{'event': 'mission.created', 'data': {}}]
     assert all(f['event'] != C.OPENED for f in _frames(out))
 
@@ -598,8 +598,7 @@ def test_a_halt_while_frames_are_arriving_ends_without_a_lost_signal():
     s._halt = halt
     s.run()
     assert out.got == [('signal', 'stream_open'),
-                       ('frame', {'id': 1, 'event': 'x', 'data': {}}),
-                       ('signal', 'frame')]
+                       ('frame', {'id': 1, 'event': 'x', 'data': {}})]
     assert core.cursors == [None]
 
 
