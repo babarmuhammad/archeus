@@ -232,9 +232,10 @@ def entity(cls):
 
 def rebuilt(stored, **changes):
     """dataclasses.replace of a stored entity. A _WRITE_CAP field the change does not
-    name keeps its stored length (owner Q148), so an old row stays updatable."""
+    move off its stored value keeps its stored length (owner Q148), so an old row stays
+    updatable, also when a form re-posts it whole."""
     type(stored).refuse_wrong_types(changes)
-    if set(changes) & set(type(stored)._WRITE_CAP):
+    if any(getattr(stored, k) != v for k, v in changes.items() if k in type(stored)._WRITE_CAP):
         return dataclasses.replace(stored, **changes)
     token = STORED.set(True)
     try:

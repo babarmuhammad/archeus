@@ -660,7 +660,7 @@ function ChatChange({ card, conversation }: { card: ChangeCard; conversation: st
         <p className="hint">This mission’s resources were set again since; say it again to get a new proposal.</p>
       ) : card.command.name === 'setMissionResources' ? (
         <div className="row">
-          <ActionButton label="Save preferences" scope="admin" run={(key) => api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version ?? null, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
+          <ActionButton label="Save preferences" scope="admin" disabled={typeof m.data?.version === 'number' ? null : 'This mission cannot be read now, so its version cannot be checked.'} run={(key) => api.setMissionResources(send(), card.command.id, { ...pickFields(body, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(card.command.id)]} />
         </div>
       ) : card.command.name === 'setResourcePolicy' ? (
         <div className="row">

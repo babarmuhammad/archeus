@@ -6,6 +6,7 @@ never assumed.
 """
 
 import contextlib
+import logging
 import queue
 import shutil
 import signal
@@ -531,6 +532,7 @@ class App:
                 try:
                     act['done'](out, values)
                 except Exception:
+                    logging.getLogger(__name__).exception('done callback failed for %s', act['ident'])
                     self.say('Sent, but this screen could not update: read it again.', error=True)
                     return
             self.say(act['sent'] or 'Sent — reading it again.')
