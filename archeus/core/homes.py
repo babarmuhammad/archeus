@@ -90,20 +90,24 @@ def _win_api(api):
 
 
 _win_names = {}
+WIN_NAMES_MAX = 4096            # ponytail: clear-when-full, not LRU; upgrade if churn shows up
 
 
 def _win_name(path, api):
     if sys.platform != 'win32':
         return None
-    if (path, api) not in _win_names:
-        import ctypes
-        f = _win_api(api)
-        buf = ctypes.create_unicode_buffer(32768)
-        n = f(path.replace('/', '\\'), buf, 32768)
-        if not 0 < n < 32768:
-            return None         # not cached: a failed lookup may succeed on the next call
-        _win_names[(path, api)] = buf.value
-    return _win_names[(path, api)]
+    if (path, api) in _win_names:
+        return _win_names[(path, api)]
+    import ctypes
+    f = _win_api(api)
+    buf = ctypes.create_unicode_buffer(32768)
+    n = f(path.replace('/', '\\'), buf, 32768)
+    if not 0 < n < 32768:
+        return None             # not cached: a failed lookup may succeed on the next call
+    if len(_win_names) >= WIN_NAMES_MAX:
+        _win_names.clear()      # paths come from node and log text: keep the cache bounded
+    _win_names[(path, api)] = buf.value
+    return buf.value
 
 
 def _comp(c, short=None):

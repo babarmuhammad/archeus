@@ -496,8 +496,8 @@ def _interpreter():
     to the captured pipe exactly the same way.
     """
     exe = sys.executable
-    if os.name != 'nt':
-        return exe
+    if os.name != 'nt' or not os.path.dirname(exe):
+        return exe      # a bare name would be looked up in the working directory, not beside the interpreter
     w = os.path.join(os.path.dirname(exe), 'pythonw.exe')
     return w if w != exe and os.path.isfile(w) else exe
 
