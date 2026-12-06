@@ -59,8 +59,8 @@ MUTATIONS = [
      [I + '::test_D13_only_a_user_device_with_admin_writes_or_enables_an_automation']),
     # ── what fires (§7, §9, §13) ──
     ('A04', 'a disabled or archived automation fires', [(APP,
-     "            if r.entity.state == 'ENABLED']",
-     "            if r.entity.state != 'DRAFT']")],
+     "    return [r.entity for r in rows.listed(conn, entities.Automation, state='ENABLED')]",
+     "    return [r.entity for r in rows.listed(conn, entities.Automation)]")],
      [I + '::test_E05_a_disabled_or_archived_automation_does_not_fire']),
     ('A05', "the envelope's scope is trusted over the mission's", [(APP,
      "    m = mission_of(conn, e.subject)\n    return (m.workspace_id, m.project_id) if m else",
