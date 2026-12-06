@@ -356,20 +356,47 @@ def fetch_all(manifest, dest, opener):
     return 0
 
 
+def _repo_root():
+    """Folder that holds .git (a file in a worktree, a folder in a clone), walking up from this script."""
+    here = pathlib.Path(__file__).resolve().parent
+    for folder in [here, *here.parents]:
+        if (folder / ".git").exists():
+            return folder
+    return None
+
+
+def _inside_repo(dest):
+    root = _repo_root()
+    if root is None:
+        return False
+    d, r = os.path.normcase(os.path.realpath(dest)), os.path.normcase(os.path.realpath(root))
+    try:
+        return os.path.commonpath([d, r]) == r
+    except ValueError:  # different drives on Windows: cannot be inside
+        return False
+
+
 def main(argv=None, opener=None):
     ap = argparse.ArgumentParser(description="V2-A0a clip fetch (the download needs owner approval A0A-1206).")
-    ap.add_argument("--dest", default="clips",
-                    help="folder for archives, clips, lock file, bench manifest and ATTRIBUTION.txt (outside git)")
+    ap.add_argument("--dest", default=None,
+                    help="folder for archives, clips, lock file, bench manifest and ATTRIBUTION.txt; "
+                         "required with --approved, must be outside the git work tree")
     ap.add_argument("--approved", default=None, metavar="ID", help=f"owner approval id, literally {APPROVAL}")
     a = ap.parse_args(argv)
-    _print_plan(plan(pathlib.PurePath(a.dest)))
+    if a.approved == APPROVAL and a.dest is None:
+        print("refused: --dest is required with --approved (a folder outside the repo)", file=sys.stderr)
+        return 2
+    if a.dest is not None and _inside_repo(a.dest):
+        print(f"refused: {a.dest} is inside the git work tree; the clips stay outside the repo", file=sys.stderr)
+        return 2
+    _print_plan(plan(pathlib.PurePath(a.dest or "clips")))
     if a.approved != APPROVAL:
         print(f"refused: the download needs owner approval {APPROVAL}; pass --approved {APPROVAL} only after it is given",
               file=sys.stderr)
         return 2
     if opener is None:
         opener = lambda req: urllib.request.urlopen(req, timeout=TIMEOUT_S)  # noqa: E731
-    return fetch_all(load(), pathlib.Path(a.dest), opener)
+    return fetch_all(load(), pathlib.Path(os.path.realpath(a.dest)), opener)
 
 
 if __name__ == "__main__":

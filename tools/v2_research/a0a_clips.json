@@ -1,6 +1,6 @@
 {
   "card": "fyq823",
-  "status": "Download approved by owner answer A-A0A-1206 (card fyq825): 10 LibriSpeech test-clean en, 10 FLEURS it_it test, 3 DEMAND noise. Lock file and sha256 come from the one approved run; copy them here in a later reviewed commit.",
+  "status": "Download approved by owner answer A-A0A-1206 (card fyq825): 10 LibriSpeech test-clean en, 10 FLEURS it_it test, 3 DEMAND noise. Bytes and sha256 of every archive and transcript file come from the one approved run A-A0A-1206 (fyq825 lock file); LibriSpeech was served from its OpenSLR mirror openslr.trmal.net. Clips are not committed.",
   "clip_folder": "clips",
   "entries": [
     {
@@ -12,15 +12,15 @@
       "kind": "archive",
       "url": "https://www.openslr.org/12",
       "file": "test-clean.tar.gz",
-      "bytes": null,
-      "bytes_note": "346 MB per OpenSLR page, HEAD not read",
+      "bytes": 346663984,
+      "bytes_note": "size and sha256 from approved run A-A0A-1206 (lock file)",
       "licence": "CC BY 4.0 (OpenSLR page field; LICENSE file not read)",
       "attribution": "LibriSpeech, OpenSLR SLR12, test-clean split, licensed CC BY 4.0. Credit wording UNVERIFIED.",
       "target": "librispeech/test-clean.tar.gz",
       "clips_wanted": 10,
       "selection": "10 utterances, 2 to 15 s, one per speaker where possible",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23"
     },
     {
       "id": "fleurs-it-test-tsv",
@@ -31,15 +31,15 @@
       "kind": "file",
       "url": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/it_it/test.tsv",
       "file": "test.tsv",
-      "bytes": null,
-      "bytes_note": "not sized; reference text for the picked FLEURS clips, added by card fyq825",
+      "bytes": 561609,
+      "bytes_note": "size and sha256 from approved run A-A0A-1206 (lock file)",
       "licence": "CC BY 4.0 (README text and YAML cc-by-4.0)",
       "attribution": "FLEURS (Google), it_it test transcripts, licensed CC BY 4.0. Cite arXiv:2205.12446 and arXiv:2106.03193.",
       "target": "fleurs/it_it/test.tsv",
       "clips_wanted": 0,
       "selection": "transcripts only, no clip",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "af1a6d7295547d283441e2ea2e6f24f41d9b26098b47fe3d588930cd053c7b08"
     },
     {
       "id": "fleurs-it-test",
@@ -58,7 +58,7 @@
       "clips_wanted": 10,
       "selection": "first 10 utterances of data/it_it/test.tsv sorted by id, 2 to 15 s",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "97dbaedbfa52f4fa4a7b380be90b343066330b8526e1a88f5ab9f82f71f1758e"
     },
     {
       "id": "demand-ohallway-noise",
@@ -77,7 +77,7 @@
       "clips_wanted": 1,
       "selection": "one WAV from the zip, reference empty",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "4d5ef858a05954f03340048131f60a2004b7b28afc65f7bd2301636a7002d6cb"
     },
     {
       "id": "demand-dliving-noise",
@@ -96,7 +96,7 @@
       "clips_wanted": 1,
       "selection": "one WAV from the zip, reference empty",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "2b1726fe06e41551ce2397f2aaf3e4fb692c912d81914b04708df0bbb5252338"
     },
     {
       "id": "demand-omeeting-noise",
@@ -115,7 +115,7 @@
       "clips_wanted": 1,
       "selection": "one WAV from the zip, reference empty",
       "selection_status": "PROPOSED",
-      "sha256": null
+      "sha256": "512016cad3a42511a0fb7e3c74d6924e6efde4921a6101361f1306bf90bf2e5a"
     },
     {
       "id": "owner-silence",

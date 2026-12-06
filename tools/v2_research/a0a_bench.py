@@ -8,6 +8,7 @@ import argparse
 import json
 import sys
 import time
+import unicodedata
 
 REQUIRED = ("audio", "reference", "language", "condition", "duration_s")
 
@@ -51,12 +52,23 @@ def word_edit_distance(ref, hyp):
     return prev[-1]
 
 
+def normalise(text):
+    """NFC, casefold, punctuation (category P*) to spaces, whitespace collapsed. An apostrophe
+    between two letters stays (Italian l'acqua is one token); curly U+2019 becomes "'"."""
+    s = unicodedata.normalize("NFC", text).casefold().replace("’", "'")
+    out = []
+    for i, ch in enumerate(s):
+        inner_apostrophe = ch == "'" and 0 < i < len(s) - 1 and s[i - 1].isalpha() and s[i + 1].isalpha()
+        out.append(ch if inner_apostrophe or not unicodedata.category(ch).startswith("P") else " ")
+    return " ".join("".join(out).split())
+
+
 def wer(reference, hypothesis):
-    ref = reference.split()
-    hyp = hypothesis.split()
+    ref = normalise(reference).split()
+    hyp = normalise(hypothesis).split()
     if not ref:
         # Convention, not from the V2 docs: no reference words -> 0.0 if nothing
-        # was heard, else 1.0. Text normalisation (case, punctuation) is not applied.
+        # was heard, else 1.0. Reference and hypothesis are normalised first.
         return 0.0 if not hyp else 1.0
     return word_edit_distance(ref, hyp) / len(ref)
 
