@@ -557,7 +557,7 @@ def _no_userinfo(url):
 
 
 _SCP_CRED_RE = re.compile(
-    r'^(?!(?:https?|ssh|git|git\+ssh|ssh\+git|file)://)[^\s/@:]+:\S+@(?=[^\s/:@]+:)')
+    r'^(?!(?:https?|ssh|git|git\+ssh|ssh\+git|file)://)[^\s/@:]*:\S+@(?=[^\s/:@]+[:/])')
 
 
 def _owned_stop(text, span):

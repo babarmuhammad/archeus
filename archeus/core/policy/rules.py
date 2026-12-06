@@ -296,7 +296,7 @@ def check_boundary(boundary, action, stage):
             continue
         if isinstance(allowed, str) and key != 'max_cost_band':
             allowed = [allowed]         # a bare string is one pattern, never its characters
-        if key == 'paths':
+        if key in _PATH_KEYS:
             ok = all(any(inside(v, a) for a in allowed) for v in vals)
         elif key == 'environments':
             ok = all(v in allowed for v in vals)

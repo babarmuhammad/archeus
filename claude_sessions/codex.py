@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 from . import harnesses as _harnesses
 from . import paths as _paths
 from . import transcripts as _t
+from .claude_md import _SCP_CRED_RE
 
 #: how long to wait for a lock before giving up. Codex holds the database open
 #: while it runs, and on Windows a concurrent write answers `database is
@@ -619,6 +620,7 @@ def doctor(home=None):
 
 def _no_userinfo(url):
     """The url with any user:password before its host removed."""
+    url = _SCP_CRED_RE.sub('', url, count=1)     # scp form: urlsplit would read the user as a scheme
     try:
         p = urlsplit(url)
     except ValueError:

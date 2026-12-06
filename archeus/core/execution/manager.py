@@ -611,7 +611,10 @@ class ExecutionManager:
                 if time.monotonic() - p.setdefault('gone_since', time.monotonic()) \
                         < (self.start_timeout if e.state == 'STARTING' else self.lost_after):
                     return True
-                self._progress(e, p)               # output read in the last second is kept
+                try:
+                    self._progress(e, p)           # output read in the last second is kept
+                except Exception as err:           # a refused report must not block the LOST below
+                    log.warning('execution %s: last progress not recorded: %s', e.id, err)
                 self._procs.pop(e.id, None)
                 self._tombstone(e)
                 self._do(X.lost, execution_id=e.id,
