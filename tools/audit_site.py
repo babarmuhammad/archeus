@@ -235,7 +235,7 @@ def _serve_www():
     if not npx:
         print('npx is not on PATH')
         return None, ''
-    proc = subprocess.Popen([npx, 'next', 'start', '-p', str(port)], cwd=WWW,
+    proc = subprocess.Popen([npx, 'next', 'start', '-p', str(port), '-H', '127.0.0.1'], cwd=WWW,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = 'http://127.0.0.1:%d' % port
     for _ in range(120):
@@ -263,7 +263,10 @@ MEASURED = [0]
 def _open(page, url, where, problems):
     """Load a page; a page that answers 4xx/5xx is a finding, not a layout to measure."""
     resp = page.goto(url, wait_until='load')
-    if resp is not None and resp.status >= 400:
+    if resp is None:
+        problems.append('%s answered nothing (navigation did not commit)' % where)
+        return False
+    if resp.status >= 400:
         problems.append('%s answered HTTP %d' % (where, resp.status))
         return False
     return True

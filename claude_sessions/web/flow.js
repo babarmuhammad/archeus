@@ -107,7 +107,7 @@ function draw() {
     cx.strokeStyle = '#2b3550';
     cx.beginPath(); cx.moveTo(x + .5, 0); cx.lineTo(x + .5, H); cx.stroke();
     cx.fillStyle = '#6c7086'; cx.font = '11px system-ui';
-    cx.fillText((EVS[i].text || '').slice(0, 60), x + 6, H - 10);
+    cx.fillText(String(EVS[i].text || '').slice(0, 60), x + 6, H - 10);
   }
 
   // edges: along a lane, and from a tool call to the result that closed it
@@ -155,7 +155,7 @@ function draw() {
     // An assistant node's name is its MODEL, which the header already carries
     // once — labelling every one of them printed `claude-opus-5` across the
     // whole spine and said nothing. A result is named by the call above it.
-    const key = TIER[e.type] || 0, lab = LABEL[e.type] ? LABEL[e.type](e) : '';
+    const key = TIER[e.type] || 0, lab = Object.hasOwn(LABEL, e.type) ? LABEL[e.type](e) : '';
     if (lab && x - (lastLab[key] || -1e9) > 76) {
       lastLab[key] = x;
       cx.globalAlpha = on ? .8 : .18;
