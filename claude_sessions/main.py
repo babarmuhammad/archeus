@@ -966,11 +966,8 @@ def _pick_provider_model(prof):
 
 
 def _write_choice_file(line):
-    # ponytail: no fsync; a crash mid-write leaves the .tmp, never a half-written choice file
-    tmp = choice_file + '.tmp'
-    with open(tmp, 'w', encoding='utf-8', newline='') as f:
-        f.write(line + '\r\n')
-    os.replace(tmp, choice_file)
+    if not _c.write_atomic(choice_file, line + '\r\n'):
+        raise OSError('could not write the choice file: %s' % choice_file)
 
 
 def build_choice_line(path, encoded_name, choice, opts):

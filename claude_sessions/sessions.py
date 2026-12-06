@@ -378,8 +378,8 @@ def save_name(proj_folder, sid, name):
         raise ValueError(f'not a plain session id: {sid!r}')
     path = os.path.join(proj_folder, f"{sid}.name")
     if name:
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(name)
+        if not _c.write_atomic(path, name):
+            raise OSError('could not write the session name: %s' % path)
     elif os.path.exists(path):
         os.remove(path)
 
