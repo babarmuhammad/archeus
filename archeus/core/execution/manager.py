@@ -340,9 +340,9 @@ class ExecutionManager:
             if INJECTION in opt_ins:
                 # the plan's package, recorded when it was proposed: a replan leaves the
                 # mission's own package stale (P20 fyq844)
-                plan_id = getattr(e, 'plan_id', None)   # the unit fakes carry no plan_id
+                plan_id = e.plan_id
                 plan = rows.get(r, entities.Plan, plan_id).entity if plan_id else None
-                pkg = getattr(plan, 'context_package_id', None) or m.context_package_id
+                pkg = (plan and plan.context_package_id) or m.context_package_id
                 if pkg:
                     memory = assemble.memory_text(r, pkg, resources.homes(
                         r, self.registry, self.db.writer.live[1]))
