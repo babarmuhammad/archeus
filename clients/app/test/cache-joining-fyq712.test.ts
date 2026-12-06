@@ -6,6 +6,7 @@ import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import type { Send } from '../src/api/generated.ts';
+import { CoreError } from '../src/api/transport.ts';
 
 type Cache = typeof import('../src/data/cache.ts');
 
@@ -47,6 +48,16 @@ function fakeSend() {
 
 const noop = () => undefined;
 
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+}
+
 beforeEach(() => {
   mock.timers.enable({ apis: ['setTimeout'] });
 });
@@ -68,4 +79,25 @@ test('stream_open that takes connecting to live re-reads what was read before th
   mock.timers.tick(50);
   await settle();
   assert.deepEqual(reads, [path, path]);
+});
+
+test('a read made while a 401 read is in flight is not re-sent after the sign-out', async () => {
+  const { store } = await load();
+  const gates = [deferred<string>(), deferred<string>()];
+  const reads: string[] = [];
+  const send: Send = async <T>(_method: string, path: string): Promise<T> => {
+    reads.push(path);
+    return (await gates[reads.length - 1].promise) as T;
+  };
+  store.configure(send);
+  const path = '/v1/fyq712/signout';
+  store.subscribe(path, noop);
+  store.signal('stream_open');
+  gates[0].resolve('v1');
+  await settle();
+  void store.fetch(path);
+  gates[1].reject(new CoreError(401, 'unauthorized', {}));
+  await settle();
+  assert.equal(store.conn.conn, 'unauthenticated');
+  assert.equal(reads.length, 2);
 });

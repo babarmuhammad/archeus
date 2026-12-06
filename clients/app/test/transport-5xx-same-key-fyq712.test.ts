@@ -41,3 +41,17 @@ test('a POST answered 502 with an HTML body keeps its key on the retry', async (
   const outcome = err.code === 'network' ? 'network' : 'refused';
   assert.equal(keyAfter('k-1', outcome, () => 'fresh'), 'k-1');
 });
+
+test('a POST answered 404 with a non-JSON body stays invalid_response (not an unknown outcome)', async () => {
+  fakeFetch(() => new Response('<html>404</html>', { status: 404 }));
+  const err = await failure(sender()('POST', '/v1/a', { x: 1 }));
+  assert.equal(err.status, 404);
+  assert.equal(err.code, 'invalid_response');
+});
+
+test('a GET answered 502 with a non-JSON body stays invalid_response', async () => {
+  fakeFetch(() => new Response('<html>502</html>', { status: 502 }));
+  const err = await failure(sender()('GET', '/v1/a'));
+  assert.equal(err.status, 502);
+  assert.equal(err.code, 'invalid_response');
+});

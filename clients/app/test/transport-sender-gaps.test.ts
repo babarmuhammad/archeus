@@ -91,11 +91,11 @@ test('an OK reply whose body is not JSON is a network error, never data', async 
   assert.deepEqual(err.detail, {});
 });
 
-test('a non-OK reply whose body is not JSON is a network error (fyq712: unknown outcome, same key)', async () => {
+test('a non-OK reply whose body is not JSON is invalid_response', async () => {
   fakeFetch(() => new Response('<html>502 Bad Gateway</html>', { status: 502 }));
   const err = await failure(sender()('GET', '/v1/a'));
-  assert.equal(err.status, 0);
-  assert.equal(err.code, 'network');
+  assert.equal(err.status, 502);
+  assert.equal(err.code, 'invalid_response');
   assert.deepEqual(err.detail, {});
 });
 
