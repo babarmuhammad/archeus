@@ -371,9 +371,11 @@ class Broker:
         limits = binding.limits
         if not _well_formed(limits):
             raise Refused(403, 'a malformed binding limit: the grant is refused')
-        if any(getattr(limits, f) > getattr(self.limits, f)
-               for f in _COUNT_LIMITS + _DURATION_LIMITS):
-            raise Refused(403, 'a binding ceiling above Core policy: the grant is refused')
+        over = [f for f in _COUNT_LIMITS + _DURATION_LIMITS
+                if getattr(limits, f) > getattr(self.limits, f)]
+        if over:
+            raise Refused(403, f'a binding ceiling above Core policy ({", ".join(over)}): '
+                               'the grant is refused')
         if not all(isinstance(v, str) and v for v in (
                 binding.principal, binding.execution_id, binding.account_id,
                 binding.harness_id, binding.model)):
