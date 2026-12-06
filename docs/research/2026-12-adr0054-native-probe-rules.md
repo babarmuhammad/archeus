@@ -4,6 +4,7 @@
 **Card:** fyq787 (phase P20, kind docs).
 **Owner answer:** A-ADR54-1206 (main checkout `D:\Archeus\.collab\runs\owner-answers-r52.md:424`, section "Owner answers 2026-12-06 18:00"). Text: "ADR-0054 native probes N-a..N-e run in one supervised session, one run per probe, with pass and fail rules committed to the repo before any run; nothing admitted to production dispatch."
 **Commit rule:** every run record must cite the commit hash of this file. A run made under a later edit of these rules is not valid under them.
+**Revision 2026-12-07:** section 6 now follows A-Q1-1206 (relay inside the container); section 8.1 now runs N-d0 first per A-ND0-1206; section 4.1 lists four open points (OPEN, not decided). No verdict rule changed.
 
 **Citation key.** `path:line` is a line the author read in this worktree (`ac2aa89f`). Files marked *(main checkout)* are under `D:\Archeus` and were read there, not in this worktree. UNVERIFIED means a claim the author did not check.
 
@@ -207,6 +208,15 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 - Creates a DACL on one probe-owned pipe object. No file, folder, registry or system ACL changes.
 - Undo: close the handle (the pipe goes away), delete both profiles, delete the temp root, compare the snapshot.
 
+### 4.1 Open points (owner)
+
+Rules are unchanged by these points. Each is OPEN until the owner decides it.
+
+- **OPEN, helper choice (section 2.1).** Recommendation: try `powershell.exe` (NamedPipeClientStream) first in the supervised session, hashed and refused on mismatch. If it does not start inside the container, approve a small probe-owned helper built from source and hashed.
+- **OPEN, exit-code mapping (section 2.1).** Recommendation: accept the raw exit code when stdout is empty, and add that sentence to section 2.1.
+- **OPEN, two INCONCLUSIVE cases (section 4).** (a) Helper A exits 0 but the server bytes or client PID do not match. (b) A connection is seen during B's attempt. Recommendation: keep both INCONCLUSIVE and write them into this section.
+- **OPEN, B after A (section 4).** Recommendation: disconnect A, re-listen on the same pipe with the same DACL, then start B, so B tests the DACL and not a busy pipe. Code 5 is PASS for B; 231 (pipe busy) is INCONCLUSIVE.
+
 ---
 
 ## 5. N-c: origin of a pipe client (client PID, Job membership)
@@ -265,9 +275,9 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 - The CLI version under test is recorded (UNVERIFIED which version is pinned now; ADR-0053 `:7` cites 2.1.312 for an earlier run).
 - The stub provider is host-side, reached only as the broker's upstream. Broker upstream rules: `archeus/node/broker.py:216-230` (exact loopback `http` for `provider_proxy`). The container never reaches the stub directly.
 
-**The variant is fixed before the run.** The owner names one variant in writing before N-d:
-- **V1.** The CLI given a non-TCP base URL, if the pinned CLI accepts one. UNVERIFIED that any such option exists.
-- **V2.** A relay inside the container, fed by Core over an inherited pipe handle. How the CLI reaches the relay without TCP is UNVERIFIED. If the CLI needs a loopback socket for this, V2 is the same as the loopback case and is a FAIL.
+**The variant is the owner's choice (A-Q1-1206).** N-d and the later build use the relay inside the AppContainer, fed by Core over an inherited pipe handle (build plan Q1 recommendation). FAIL if the relay itself needs loopback TCP. How the CLI reaches the relay without TCP is UNVERIFIED; if it needs a loopback socket, that is the loopback case and is a FAIL.
+- **Chosen:** the relay-in-container variant of A-Q1-1206.
+- **Not chosen, A-Q1-1206:** a CLI given a non-TCP base URL, if the pinned CLI accepts one (UNVERIFIED that any such option exists).
 
 **Setup.**
 1. One AppContainer profile, zero capability SIDs, `archeus.probe.nd.<random>`.
@@ -298,7 +308,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 **What an INCONCLUSIVE result looks like and what to do.** Record the cause and the codes. Do not rerun. Stop. The fixture root is kept.
 
 **What each outcome changes. This is the probe that can force a redesign.**
-- **PASS (V1 or V2).** Slice 7 may build the CLI hop on the proven non-TCP path. The TCP `Bridge` (`archeus/node/broker_bridge.py:245-267`) is replaced for the execution. Q1 is answered for this variant only. Owner still decides the design change.
+- **PASS (relay-in-container, A-Q1-1206).** Slice 7 may build the CLI hop on the proven non-TCP path. The TCP `Bridge` (`archeus/node/broker_bridge.py:245-267`) is replaced for the execution. Q1 is answered for this variant only. Owner still decides the design change.
 - **FAIL.** Isolated Claude Code executions stay closed. ADR-0053 R3 says so: "Until one of the two is viable, isolated Claude Code executions do not run (fail closed)" (`ADR-0053.md:169`). Slice 7 stops. The owner chooses one of:
   - a different CLI or CLI version that accepts a non-TCP path, with a new probe;
   - a loopback exception, which the ruling forbids (`owner-answers-r52.md:413`) and would need a new owner decision;
@@ -319,7 +329,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 **Purpose.** Answers the cheapest question before N-d: does the pinned Claude CLI start at all inside a zero-capability AppContainer. Section 6's INCONCLUSIVE branch ("the CLI crashes before any network call") would otherwise hide a start-up failure. N-d0 has no pipe, no broker and no network call, so it needs none of N-a to N-c. It does not replace N-d and does not count as a pass for it.
 
 **Preconditions.** Section 2, plus:
-- Owner's written word that N-d0 runs first. Section 8.1 fixes the order; this probe runs ahead of N-a only with that word.
+- Owner's written word that N-d0 runs first: A-ND0-1206. Section 8.1 fixes the order.
 - The CLI under test is named with `--cli` and recorded in the run record. The build host has two native installs: npm `@anthropic-ai/claude-code` 2.1.198 (`bin\claude.exe`, the file its npm shim runs) and `%USERPROFILE%\.local\bin\claude.exe` 2.1.337. Both are single native executables. Which one the harness resolves is UNVERIFIED.
 - Owner OK: the environment variable `ARCHEUS_ND0_OWNER_OK` holds the hash of the last commit that touches this file. Unset or different: the script refuses with exit 2 before any binding is built.
 
@@ -414,17 +424,16 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ### 8.1 Order
 
-1. **N-a** (loopback). First, because N-d's question depends on whether the container can reach loopback.
+0. **N-d0** (CLI starts in a new AppContainer, launch only). First, per A-ND0-1206 (the owner's written order change). Supervised, about 30 min, after the coordinator has reviewed the fyq889 script. It does not replace N-d and its PASS is not a pass for N-d.
+1. **N-a** (loopback). Because N-d's question depends on whether the container can reach loopback.
 2. **N-b** (pipe DACL). Gives the pipe that N-c and N-d use.
 3. **N-c** (pipe origin). Needs N-b PASS.
-4. **N-d** (CLI hop). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
+4. **N-d** (CLI hop, relay-in-container per A-Q1-1206). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
-
-N-d0 may run first if the owner writes so; it does not replace N-d.
 
 The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc_probe.py`). None has run; each `--run` path refuses without its owner env value.
 
-Build plan Q1 recommends N-d first (`:179`). This file does not follow that, for the reason in section 6. If the owner orders it differently, the owner writes the new order before the run.
+Build plan Q1 recommended N-d first (`:179`). The owner has not adopted that order: the order above follows A-ND0-1206, and N-d stays after N-a to N-c, for the reason in section 6. Any other order needs the owner's written word before the run.
 
 ### 8.2 Stop rules
 
