@@ -3,6 +3,7 @@
 Counts decodes through `rows.decode`, never times them.
 """
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,7 @@ from archeus.core.domain.values import Ref
 from archeus.infra.db import Database, rows
 
 NOW = resources._epoch('2026-09-16T10:00:00.000Z')
+NOW_ISO = '2026-09-16T10:00:00.000Z'
 
 
 @pytest.fixture
@@ -122,3 +124,25 @@ def test_events_without_a_limit_hold_one_page_at_a_time(db, actors, monkeypatch)
     monkeypatch.setattr(outbox, 'MAX_LIMIT', 2)
     with db.read() as c:
         assert len(queries.events(c)) <= outbox.MAX_LIMIT
+
+
+def _raw_snapshot(db, actors, account_id, *, window, body):
+    def run(tx, actor):
+        tx.conn.execute('INSERT INTO usage_snapshots (id, account_id, window, version, created_at, '
+                        'updated_at, created_by, updated_by, body) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)',
+                        (ids.new_id('usage_snapshot'), account_id, window, NOW_ISO, NOW_ISO,
+                         actor.id, actor.id, body))
+    db.writer.execute(run, {'actor': actors.system})
+
+
+def test_latest_usage_skips_a_snapshot_with_no_readable_or_far_future_observed_at(db, actors):
+    acc = _account(db, actors)
+    _snapshot(db, actors, acc, window='5h', pct=7.0, observed_at=NOW - 60)
+    _raw_snapshot(db, actors, acc, window='5h', body='{}')
+    _raw_snapshot(db, actors, acc, window='5h', body=json.dumps(
+        {'utilisation_pct': 99.0, 'source': 'scripted', 'observed_at': '2099-01-01T00:00:00Z'}))
+    _raw_snapshot(db, actors, acc, window='7d', body='{}')
+    with db.read() as c:
+        got = resources.latest_usage(c, acc)
+    assert got['windows'] == {'5h': 7.0}
+    assert got['observed_at'] == NOW - 60

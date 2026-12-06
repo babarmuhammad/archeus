@@ -1058,7 +1058,10 @@ def _step_up_failed(req):
     device = req.principal['device_id']
     if req.principal['paired'] and req.api.step_up.failed(device):
         _revoke_locked_out(req)
-        wait, left = req.api.step_up.lock_of(device)
+        lock = req.api.step_up.lock_of(device)
+        if lock is None:                    # a correct proof reset the count during the revoke
+            return
+        wait, left = lock
         req.run(commands.record_step_up_lockout,
                 {'device_id': device, 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': wait,
                  'ends_at': auth.iso_in(left)}, keyed=False)

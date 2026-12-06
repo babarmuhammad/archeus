@@ -166,3 +166,21 @@ def test_a_guess_during_the_lockout_is_refused_with_the_seconds_left_of_the_wait
         routes._with_step_up(req, PIN, lambda verdict: pytest.fail('a guess was admitted'))
     assert (got.value.status, got.value.code) == (429, 'step_up_locked')
     assert got.value.headers == {'Retry-After': '300'}
+
+
+def test_a_correct_proof_that_resets_while_the_revoke_runs_skips_the_lockout_record():
+    su = auth.StepUpFailures(clock=Clock())
+    req = _Req(su)
+    for _ in range(LIMIT - 1):
+        routes._step_up_failed(req)
+    run = req.run
+
+    def run_and_reset(fn, kwargs, keyed=True):
+        out = run(fn, kwargs, keyed)
+        if fn is commands.revoke_device:
+            su.reset('dvc_u')          # the in-flight correct proof lands before lock_of
+        return out
+    req.run = run_and_reset
+    routes._step_up_failed(req)
+    assert _runs(req, commands.revoke_device) == [{'device_id': 'dvc_u', 'reason': 'step_up_failures'}]
+    assert _runs(req, commands.record_step_up_lockout) == []
