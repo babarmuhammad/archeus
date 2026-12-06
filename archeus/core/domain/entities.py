@@ -166,7 +166,9 @@ class Entity:
                 if not (v is None and field in optional):
                     bad(field, 'must be a non-empty string')
         for field in self._ONE_LINE:
-            if _CONTROL.search(getattr(self, field)):
+            v = getattr(self, field)
+            if (v is not None and _CONTROL.search(v)
+                    and not (field in self._WRITE_CAP and STORED.get())):
                 bad(field, 'has a control character or line break')
         for field, most in self._MAX_LEN.items():
             if field in self._WRITE_CAP and STORED.get():
@@ -304,6 +306,7 @@ class Device(Entity):
     _ID = 'device'
     _STATE = ('state', 'device')
     _TEXT = ('name', 'host_label')
+    _ONE_LINE = ('host_label',)
     _MAX_LEN = {'name': 200, 'host_label': 200}
     _WRITE_CAP = ('host_label',)
     _CHOICES = {'platform': ('desktop', 'web', 'ios', 'android', 'tui'),
