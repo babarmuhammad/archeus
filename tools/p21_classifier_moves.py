@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -168,9 +169,19 @@ def automatic_outcome(decisions, held):
 
 
 def _write_atomic(path, text):
-    tmp = str(path) + '.tmp'
-    Path(tmp).write_text(text, encoding='utf-8')
-    os.replace(tmp, path)
+    # ponytail: stdlib tempfile, not claude_sessions.config.write_atomic: this tool runs against foreign
+    # checkouts (sys.path[0] is the baseline root) and that helper returns False instead of raising
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def classify(root, shapes_path, out_path, candidate=False):

@@ -56,7 +56,8 @@ const sx = i => PAD + AX[i] * pxPer() - panX;
    whitespace. Lanes are centred for the same reason. */
 const TIER = { tool: -34, spawn: -34, result: 34, error: 34 };
 const laneTop = () => Math.max(TOP, (H - (LANES - 1) * ROW) / 2);
-const sy = e => laneTop() + (e.lane || 0) * ROW + (TIER[e.type] || 0);
+const tierOf = t => (Object.hasOwn(TIER, t) ? TIER[t] : 0);
+const sy = e => laneTop() + (e.lane || 0) * ROW + tierOf(e.type);
 
 function clampPan() {
   const span = TOTAL * pxPer() + PAD * 2;
@@ -155,7 +156,8 @@ function draw() {
     // An assistant node's name is its MODEL, which the header already carries
     // once — labelling every one of them printed `claude-opus-5` across the
     // whole spine and said nothing. A result is named by the call above it.
-    const key = TIER[e.type] || 0, lab = Object.hasOwn(LABEL, e.type) ? LABEL[e.type](e) : '';
+    const key = tierOf(e.type), raw = Object.hasOwn(LABEL, e.type) ? LABEL[e.type](e) : '';
+    const lab = raw ? String(raw) : '';
     if (lab && x - (lastLab[key] || -1e9) > 76) {
       lastLab[key] = x;
       cx.globalAlpha = on ? .8 : .18;

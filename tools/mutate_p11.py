@@ -390,9 +390,10 @@ def _recover():
     except ValueError:    # killed while _journal was writing it: keep it, name the files, do not die
         print('journal %s is torn: a run was killed mid-write; its files may be mutated' % journal, file=sys.stderr)
         return
-    for rel, src in originals.items():
-        _write(os.path.join(ROOT, rel), src)
-        _drop_pyc(os.path.join(ROOT, rel))
+    bad = restore({os.path.join(ROOT, rel): (src, None) for rel, src in originals.items()})
+    if bad:    # the journal is the only copy of the originals: keep it, and do not run on a mutated tree
+        raise SystemExit('could not restore %s, still mutated; the journal %s is kept, fix the '
+                         'files and rerun' % (', '.join(sorted(bad)), journal))
     os.remove(journal)
     print('restored %s, left mutated by a killed run' % ', '.join(sorted(originals)), file=sys.stderr)
 
