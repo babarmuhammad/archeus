@@ -100,14 +100,14 @@ def foreground_elevation():
             try:
                 elevated, size = w.DWORD(), w.DWORD()
                 if not a.GetTokenInformation(tok, 20, ctypes.byref(elevated), ctypes.sizeof(elevated), ctypes.byref(size)):
-                    return "unknown"
+                    return "unknown (token information could not be read)"
                 return "foreground window is elevated" if elevated.value else "foreground window is not elevated"
             finally:
                 k.CloseHandle(tok)
         finally:
             k.CloseHandle(proc)
-    except Exception:
-        return "unknown"
+    except Exception as err:
+        return f"unknown (probe error: {type(err).__name__})"
 
 
 def run(u32, key, mode, seconds, *, last_error=lambda: 0, elevation=foreground_elevation,

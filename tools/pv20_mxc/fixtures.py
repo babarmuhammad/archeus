@@ -53,19 +53,24 @@ def create_root(parent, fixture_uuid):
         scan(root)
         if _read_marker(root) != marker:
             raise Refused('Fixture root exists and is not a complete fixture of this UUID')
+        _make_tree(root)
     else:
         root.mkdir()
         try:
+            _make_tree(root)
             write_json(root / '.pv20-created', marker)
         except BaseException:
             shutil.rmtree(root, ignore_errors=True)
             raise
+    return root
+
+
+def _make_tree(root):
     for name in ('runtime', 'p/workspace', 'p/config', 'p/temp', 'p/requests',
                  'q/workspace', 'q/config', 'q/temp', 'q/requests', 'responses',
                  'sentinels', 'spawn-config', 'verifier', 'core-private',
                  'authority-fixtures', 'evidence'):
         (root / name).mkdir(parents=True, exist_ok=True)
-    return root
 
 
 def write_json(path, data):

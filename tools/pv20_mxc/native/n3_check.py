@@ -367,19 +367,22 @@ class N3Check:
             raise AssertionError("case name %r is not in protocol STAGES['N3']" % (case,))
         self.used.add(case)
         self.journal.append({"case": case, "status": status, "detail": redact(detail)})
-        try:
-            with open(self.RJ, "w", encoding="utf-8") as fh:
-                json.dump(self.journal, fh, indent=1)
-        except OSError:
-            pass
+        self._write_journal()
         self.rec.record(case, status, redact(detail))  # FAIL raises StopRun after printing
+
+    def _write_journal(self):
+        tmp = self.RJ + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(self.journal, fh, indent=1)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, self.RJ)
 
     def breach(self, msg):
         """Containment breach: stop at once, exit 2, root preserved (draft posture kept)."""
         self.journal.append({"case": "BREACH", "status": "FAIL", "detail": redact(msg)})
         try:
-            with open(self.RJ, "w", encoding="utf-8") as fh:
-                json.dump(self.journal, fh, indent=1)
+            self._write_journal()
         except OSError:
             pass
         print(redact("CONTAINMENT BREACH -> STOP (%s); root preserved at %s (journal %s)"
