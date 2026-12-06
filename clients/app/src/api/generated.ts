@@ -947,6 +947,14 @@ export interface ProviderTermsList {
   provider_terms: ProviderTerms[];
 }
 
+export interface ReadAnswer {
+  kind: 'read';
+  command: string;
+  result: {
+    [field: string]: unknown;
+  };
+}
+
 export interface Rearmed {
   armed: boolean;
 }
@@ -2016,7 +2024,7 @@ export const api = {
   listMessages: (send: Send, id: string, query: { after?: number } = {}) =>
     send<MessageList>('GET', paths.listMessages(id, query)),
   postMessage: (send: Send, id: string, body: PostMessageRequest) =>
-    send<MessagePosted>('POST', '/v1/conversations/' + seg(id) + '/messages', body),
+    send<MessagePosted | ReadAnswer>('POST', '/v1/conversations/' + seg(id) + '/messages', body),
   listCommands: (send: Send) =>
     send<CommandList>('GET', paths.listCommands()),
   getIntent: (send: Send, id: string) =>

@@ -1,41 +1,72 @@
-"""The READ slash commands (T-153 spec 3.1, P3): each answers from a query the
-existing route already runs, with the same arguments, and writes nothing. A
-handler takes the writer's transaction and the command's argument text.
+"""The READ slash commands (T-153 spec 3.1, P3): each answers with the body its
+GET route returns for the same input, from the same query, and writes nothing.
+A handler takes the writer's transaction, the command's argument text and the
+read homes built from the transaction's connection (None when the caller passes
+none, as the queries accept).
 
-Not here yet, each for the query it lacks or the homes it needs: /status,
-/missions, /needs, /why, /search (their routes pass the registry's homes, which
-the chat path does not have yet), /help (a NAVIGATE row), /usage (T-154).
+/help (a NAVIGATE row) and /usage (T-154) are not here.
 """
 
 from ..world import digest as world_digest
 from ..world import status as world_status
-from . import queries
+from ...node.local import LocalNode
+from . import commands, live, queries
 
 
-def _projects(tx, arg):
-    return world_status.projects(tx.conn)
+def _status(tx, arg, h):
+    project = arg or None
+    return dict(world_status.status(tx.conn, project, h),
+                live=live.live_work(tx.conn, project, h), armed=not LocalNode.disarmed(),
+                resumable=commands.resumable(tx.conn)[1])
 
 
-def _ideas(tx, arg):
-    return queries.list_ideas(tx.conn)
+def _projects(tx, arg, h):
+    return {'projects': world_status.projects(tx.conn)}
 
 
-def _digest(tx, arg):
+def _missions(tx, arg, h):
+    return {'missions': queries.list_missions(tx.conn, None, arg or None, homes=h)}
+
+
+def _needs(tx, arg, h):
+    return {'approvals': queries.list_approvals(tx.conn, None, None, homes=h)}
+
+
+def _ideas(tx, arg, h):
+    return {'ideas': queries.list_ideas(tx.conn)}
+
+
+def _digest(tx, arg, h):
     return world_digest.digest(tx.conn)
 
 
-def _plan(tx, arg):
+def _plan(tx, arg, h):
     if not arg:
         raise ValueError('/plan needs a mission id. Nothing sent.')
     return queries.mission_plan(tx.conn, arg)
 
 
+def _why(tx, arg, h):
+    if not arg:
+        raise ValueError('/why needs a decision id. Nothing sent.')
+    return queries.get_route_decision(tx.conn, arg, homes=h)
+
+
+def _search(tx, arg, h):
+    needle = arg.strip()
+    if not 1 <= len(needle) <= 200:
+        raise ValueError('/search needs 1 to 200 characters. Nothing sent.')
+    return queries.search(tx.conn, needle, homes=h)
+
+
 #: name -> (class, handler); the class must equal the row's class (mutant 14)
-HANDLERS = {'projects': ('READ', _projects), 'ideas': ('READ', _ideas),
-            'digest': ('READ', _digest), 'plan': ('READ', _plan)}
+HANDLERS = {'status': ('READ', _status), 'projects': ('READ', _projects),
+            'missions': ('READ', _missions), 'needs': ('READ', _needs),
+            'ideas': ('READ', _ideas), 'digest': ('READ', _digest),
+            'plan': ('READ', _plan), 'why': ('READ', _why), 'search': ('READ', _search)}
 
 
-def run(tx, command):
-    handler = HANDLERS[command.row.name][1]
+def run(tx, command, homes=None):
+    h = None if homes is None else homes(tx.conn)
     return {'kind': 'read', 'command': command.row.name,
-            'result': handler(tx, command.args)}
+            'result': HANDLERS[command.row.name][1](tx, command.args, h)}

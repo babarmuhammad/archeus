@@ -891,6 +891,7 @@ def post_message(req):
               'in_reply_to': b.get('in_reply_to')}
         if b.get('command') is not None:
             kw['command'] = b['command']
+        kw['homes'] = lambda conn: _read_homes(req, conn)     # a READ command's homes (writer thread)
         return 200, req.run(conversation.post_message, kw)
     if 'approve' not in req.principal['scopes']:
         raise Refused(403, 'scope_required', {'scope': 'approve'})
@@ -1308,7 +1309,7 @@ ROUTES = (
     Route('GET', '/v1/conversations/{id}/messages', list_messages, 'observe', None, None,
           'MessageList'),
     Route('POST', '/v1/conversations/{id}/messages', post_message, 'control', 'required',
-          schemas.POST_MESSAGE, 'MessagePosted'),
+          schemas.POST_MESSAGE, 'MessagePosted | ReadAnswer'),
     Route('GET', '/v1/chat/commands', list_commands, 'observe', None, None, 'CommandList'),
     Route('GET', '/v1/intents/{id}', get_intent, 'observe', None, None, 'Intent'),
     Route('POST', '/v1/intents/{id}/clarify', clarify_intent, 'control', 'required',

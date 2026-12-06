@@ -827,6 +827,11 @@ TYPES = {
     'MessagePosted': {'type': 'object', 'properties': {
         'message_id': {'type': 'string'}, 'conversation_id': {'type': 'string'},
         'seq': {'type': 'integer'}}, 'required': ['message_id', 'conversation_id', 'seq']},
+    # T-153 / P28 S2: a READ slash command's answer, in place of MessagePosted
+    'ReadAnswer': {'type': 'object', 'properties': {
+        'kind': {'type': 'string', 'enum': ['read']}, 'command': {'type': 'string'},
+        'result': {'type': 'object', 'open': True, 'properties': {}}},
+        'required': ['kind', 'command', 'result']},
     'Intent': {'type': 'object', 'open': True, 'properties': {
         'id': {'type': 'string'}, 'message_id': {'type': 'string'},
         'kind': {'type': 'string', 'enum': list(entities.INTENT_KINDS)},

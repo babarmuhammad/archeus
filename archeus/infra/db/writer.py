@@ -95,13 +95,16 @@ def command_name(command):
 #: seconds. A repeat that differs only here is a replay - it is answered from the
 #: row and runs nothing, so no proof is weighed and no attempt is spent on it.
 PROOF_ARGS = frozenset({'step_up'})
+#: arguments a caller passes for the command's own use, not part of the request (a callable
+#: that builds the read homes): left out of the hash, which must be JSON
+SERVER_ARGS = frozenset({'homes'})
 #: the longest idempotency key the writer stores; a key is stored and compared per row. The API
 #: schema caps what a caller sends at 128, and the server prefixes the actor (`<actor id>:`).
 MAX_KEY_CHARS = 192
 
 
 def request_hash(name, kwargs):
-    args = {k: v for k, v in kwargs.items() if k not in PROOF_ARGS}
+    args = {k: v for k, v in kwargs.items() if k not in PROOF_ARGS | SERVER_ARGS}
     blob = json.dumps({'command': name, 'args': args}, sort_keys=True, default=_jsonable,
                       allow_nan=False)
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()

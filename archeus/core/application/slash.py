@@ -1,8 +1,8 @@
-"""The slash-command registry (T-153 spec, P28 S1): one row per command, as
-data. A row says its class, its grammar verb (if any), what it waits for, and
-its description. Parsing is pure. In S1 no row runs: each one is refused with
-the line that names the card or decision it waits for, so no command can act
-before its handler card lands.
+"""The slash-command registry (T-153 spec, P28): one row per command, as data. A
+row says its class, its grammar verb (if any), whether it is available and, if
+not, what it waits for. Parsing is pure. An unavailable row is refused with the
+line that names the card or decision it waits for, so no command can act before
+its handler lands.
 """
 
 import re
@@ -13,20 +13,18 @@ Command = namedtuple('Command', 'row args')
 Unknown = namedtuple('Unknown', 'name')
 Escaped = namedtuple('Escaped', 'text')
 
-#: the plan's S-cards (plan-fyq891-p28-slash.md section 3) name the handler card
-_R = 'P28-S2'
 ROWS = (
-    Row('help', ('?', 'aiuto'), 'NAVIGATE', '', None, False, 'waits for ' + _R,
+    Row('help', ('?', 'aiuto'), 'NAVIGATE', '', None, False, 'waits for the client help view',
         'List the commands', 'Elenca i comandi'),
-    Row('status', ('stato',), 'READ', '[mission or project]', 'status', False,
-        'waits for ' + _R, 'Core and mission status', 'Stato di Core e missioni'),
+    Row('status', ('stato',), 'READ', '[mission or project]', 'status', True,
+        '', 'Core and mission status', 'Stato di Core e missioni'),
     Row('usage', ('usa',), 'READ', '[account]', None, False, 'waits for T-154',
         'Account usage windows', 'Finestre di utilizzo degli account'),
     Row('projects', ('progetti',), 'READ', '', None, True, '',
         'List projects', 'Elenca i progetti'),
-    Row('missions', (), 'READ', '[project]', None, False, 'waits for ' + _R,
+    Row('missions', (), 'READ', '[project]', None, True, '',
         'List missions', 'Elenca le missioni'),
-    Row('needs', (), 'READ', '', None, False, 'waits for ' + _R,
+    Row('needs', (), 'READ', '', None, True, '',
         'Decisions waiting for you', 'Decisioni in attesa'),
     Row('digest', (), 'READ', '', None, True, '',
         'Since-you-left digest', 'Riepilogo dall ultima visita'),
@@ -34,13 +32,13 @@ ROWS = (
         'List ideas', 'Elenca le idee'),
     Row('plan', (), 'READ', '<mission>', None, True, '',
         'Open a mission plan', 'Apri il piano di una missione'),
-    Row('trace', (), 'NAVIGATE', '<mission>', None, False, 'waits for ' + _R,
+    Row('trace', (), 'NAVIGATE', '<mission>', None, False, 'waits for the client trace view',
         'Open a mission trace', 'Apri la traccia di una missione'),
     Row('replay', (), 'NAVIGATE', '[mission]', None, False, 'waits for the Replay view',
         'Open the replay view', 'Apri la vista replay'),
-    Row('why', (), 'READ', '<id>', 'why', False, 'waits for ' + _R,
+    Row('why', (), 'READ', '<id>', 'why', True, '',
         'Explain a route decision', 'Spiega una decisione di routing'),
-    Row('search', (), 'READ', '<text>', None, False, 'waits for ' + _R,
+    Row('search', (), 'READ', '<text>', None, True, '',
         'Search projects, missions and ideas', 'Cerca progetti, missioni e idee'),
     Row('open', (), 'NAVIGATE', '<name or id>', None, False, 'waits for the object view',
         'Open an object', 'Apri un oggetto'),
