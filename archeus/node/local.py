@@ -979,6 +979,8 @@ class LocalNode:
                 if f.read(1) != b'\n':      # a torn tail from a crash: this line starts its own
                     text = '\n' + text
             f.write(text.encode('utf-8'))
+            f.flush()
+            os.fsync(f.fileno())            # the kill sweep trusts this line after a crash
 
     @staticmethod
     def registry():
@@ -1206,12 +1208,14 @@ class LocalNode:
         answer only for the content it wrote."""
         paths = ExecPaths(execution_id)
         os.makedirs(paths.res, exist_ok=True)
-        config.write_json_atomic(
+        written = config.write_json_atomic(
             os.path.join(paths.res, '%d.res.json' % seq),
             {'decision': decision, 'reason': reason,
              'nonce': None if request is None else json.loads(_nonce_text(request.get('nonce'))),
              'digest': None if request is None else hook.request_digest(request)},
             indent=None)
+        if not written:                     # the request stays unanswered and is judged again
+            logging.getLogger(__name__).warning('answer %d of %s not written', seq, execution_id)
 
     # ── git reads the boundary checks need (outside any transaction) ──
 
