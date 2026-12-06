@@ -241,8 +241,10 @@ def _local(pkg):
 #: included: `npm --cache /tmp exec evil` must not read `exec` as the cache path
 _VALUE_OPTS = {'--cache', '--registry', '--userconfig', '--globalconfig', '--prefix',
                '-w', '--workspace', '--node-options', '--loglevel', '--script-shell'}
-#: launcher -> the verbs that run a package; the others are not fetches
-_VERBS = {'npm': ('exec', 'x'), 'pnpm': ('dlx',), 'yarn': ('dlx',), 'bun': ('x',)}
+#: launcher -> the verbs that run a package; the others are not fetches.
+#: create/init are the scaffolding aliases: `npm init foo` runs create-foo from the registry
+_VERBS = {'npm': ('exec', 'x', 'create', 'init'), 'pnpm': ('dlx', 'create'),
+          'yarn': ('dlx', 'create'), 'bun': ('x',)}
 #: npm's boolean flags: `--no` is `--no-yes`, and nopt takes a bare `true`/`false` after them as the value
 _BOOL_OPTS = {'--no', '--no-yes', '--no-install', '-y', '--yes'}
 

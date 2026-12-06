@@ -121,10 +121,15 @@ _iso_to_epoch = _t.iso_to_epoch
 
 
 def _cached_types_ok(st):
-    count = st['count']
-    num = (isinstance(count, int) and not isinstance(count, bool)) \
-        or (isinstance(count, float) and math.isfinite(count))
-    return isinstance(st['title'], str) and num
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    def whole(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+    # every field a reader uses without coercion: a hand-edited or old cache must miss, not feed garbage
+    return (isinstance(st['title'], str) and isinstance(st['preview'], str)
+            and num(st['count']) and whole(st['api_errors'])
+            and isinstance(st['models'], list)
+            and all(v is None or num(v) for v in (st['first_ts'], st['last_ts'])))
 
 
 def _disk_cache_hit(jsonl_path, key):
