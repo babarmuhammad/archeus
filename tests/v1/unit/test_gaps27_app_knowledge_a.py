@@ -175,3 +175,25 @@ def test_a_supersede_of_a_shown_item_with_no_source_is_flagged_not_crashed(db):
                sources={}, result={'items': [{'id': item, 'verdict': 'supersede',
                                               'title': 'New', 'quote': 'anything'}]})
     assert out == {'items': 0, 'kept': 0, 'flagged': [item], 'dropped': 0}
+
+
+def test_a_workers_lesson_is_not_swallowed_by_a_reviewers_twin(db):
+    """knowledge.py record_lessons: `_live` ignores `source_kind`, the field that decides
+    who may read the item, so an execution lesson matching a review item is never
+    created and stays invisible to every worker."""
+    pid = _project(db)
+    _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid), reviewed=True,
+         result={'lessons': [{'title': 'Run the linter first', 'from_review': True}]})
+    _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid), reviewed=False,
+         result={'lessons': [{'title': ' run the  LINTER First'}]})
+    assert sorted(i.source_kind for i in _all(db, entities.KnowledgeItem)) == [
+        'execution', 'review']
+
+
+def test_the_same_execution_lesson_from_two_missions_is_still_one_item(db):
+    """The audience split must not widen dedup within one audience."""
+    pid = _project(db)
+    for _ in range(2):
+        _run(db, K.record_lessons, called=_called(), mission_id=_mission(db, pid),
+             reviewed=False, result={'lessons': [{'title': 'Pin the formatter'}]})
+    assert [i.source_kind for i in _all(db, entities.KnowledgeItem)] == ['execution']
