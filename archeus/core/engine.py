@@ -44,6 +44,7 @@ from ..infra.db import rows
 from .application.commands import active_plan
 from .application import authorization, resources
 from .application import executions as X
+from .application import verification as V
 from .application.work import PolicyDenied
 from .domain import entities, states
 from .domain.values import Ref
@@ -260,7 +261,7 @@ class Engine:
             plan = active_plan(r, m.id)
             tasks = [t.entity for t in rows.where(r, entities.Task, plan_id=plan.entity.id)]
         for t in tasks:
-            if t.state == 'VERIFYING' and self.verifier is not None:
+            if t.state == 'VERIFYING' and self.verifier is not None and not self._judged(t):
                 v = self.verifier.verify(Ref('task', t.id))
                 self._do(self.work.record_task_verification, task_id=t.id, verdict=v.state,
                          verifier=v.verifier, independent=v.independent,
@@ -274,6 +275,16 @@ class Engine:
             if t.state == 'READY' and self._admit(m, t):
                 return self._start(m, t)
         return None
+
+    def _judged(self, t):
+        """A verdict already recorded for the execution that ended *t*: its open
+        criteria wait for the human (verification/worker.py `_task_due`), so the
+        engine judges once per round and does not add a row on every tick."""
+        with self.db.read() as r:
+            e = V.verified_execution(r, t)
+            return e is not None and any(
+                v.entity.subject == Ref('task', t.id) and v.entity.execution_id == e.id
+                for v in rows.where(r, entities.Verification, plan_id=t.plan_id))
 
     def _admit(self, m, t):
         """Admission (p11-design-gate §16): not disarmed, under the mission's
