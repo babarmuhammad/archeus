@@ -218,6 +218,12 @@ Scope: the three CONFLICT rows of the register, read from the owners' own licenc
 | 48 | 17:11:25 | 200 | https://riverbankcomputing.com/commercial/license-faq |
 | 49 | 17:11:25 | 200 | https://pypi.org/pypi/PyQt6/json |
 | 50 | 17:12:08 | 200 | https://www.riverbankcomputing.com/software/pyqt/ |
+| 51 | 17:21 (batch) | 200 | https://raw.githubusercontent.com/openai/whisper/main/LICENSE (card fyq799) |
+| 52 | 17:21 (batch) | 200 | https://raw.githubusercontent.com/openai/whisper/main/README.md (card fyq799) |
+| 53 | 17:21 (batch) | 200 | https://huggingface.co/openai/whisper-large-v3/raw/main/README.md (card fyq799, re-read of #16) |
+| 54 | 17:21 (batch) | 200 | https://huggingface.co/ggerganov/whisper.cpp/raw/main/README.md (card fyq799) |
+| 55 | 17:21 (batch) | 200 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/raw/main/README.md (card fyq799, re-read of #41) |
+| 56 | 17:21 (batch) | 200 | https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/ (card fyq799, re-read of #43) |
 
 Denials: none. No login, no form, no accept button was used. The dataset licence page (#46) contains an accept/reject form; it was read only, not submitted.
 
@@ -245,3 +251,23 @@ Only the repo note disagrees with the owner. The note is not changed in this car
 - The NVIDIA Open Model License page was read only to confirm its existence and the attribution wording. Whether it is the licence meant for Parakeet is not settled (register PARA:115).
 - No other Piper voice model card was read. One voice (lessac medium) was enough to show the dataset-licence pointer.
 - The Blizzard research agreement was not read in full; the accept/reject form was not submitted.
+
+### 9.5 Card fyq799 (2026-12-06): Whisper weights (row 2) and Parakeet scope (row 11)
+
+Read only. Fetches #51-#56 (§9.2), User-Agent `archeus-research/0.1`. No login, form or post. Denials: none. No fetched text gave instructions.
+
+| Row | Source (fetch no.) | Licence name as stated | Exact quote | Settles |
+|---|---|---|---|---|
+| 2 | openai/whisper README, `## License` (owner, #52) | MIT | "Whisper's code and model weights are released under the MIT License. See [LICENSE] for further details." | Owner states MIT for code and weights. Does not name a size. |
+| 2 | openai/whisper LICENSE (owner, #51) | MIT | "MIT License", copyright line present. | Confirms the README licence on the code. |
+| 2 | openai/whisper-large-v3 card, raw README.md (owner-org HF repo, #53) | apache-2.0 | YAML line 112: `license: apache-2.0`. No licence sentence in the body. | Disagrees with #52 on large-v3, the size the A0a survey names. |
+| 2 | ggerganov/whisper.cpp HF card (ggml conversion, #54) | MIT | `license: mit`; body: "OpenAI's Whisper models converted to ggml format for use with whisper.cpp". | Converted copy; agrees with the owner's MIT. |
+| 2 | Systran/faster-whisper-small card (CTranslate2 conversion, PRIM:24 #17) | MIT | `license: mit` (read earlier). | Converted copy; agrees with the owner's MIT. |
+| 11 | nvidia/parakeet-tdt-0.6b-v3 card (#55) | CC-BY-4.0 | YAML `license: cc-by-4.0`; "GOVERNING TERMS: Use of this model is governed by the [CC-BY-4.0] license." Still no mention of the NVIDIA Open Model License. | Same as #41. Unchanged. |
+| 11 | NVIDIA Open Model License page (#56) | NVIDIA Open Model License Agreement | Agreement text; attribution line "Licensed by NVIDIA Corporation under the NVIDIA Open Model License". No model is named. | Does not state which licence applies to Parakeet. |
+
+**Row 2 result: CONFLICT (narrowed, no status change).** The owner's README and LICENSE state MIT for code and weights. The large-v3 card (same owner org, same weights) says apache-2.0. §0 needs no disagreeing source for CLEAR, so the row stays CONFLICT. The two converted copies (Systran, ggml) both say MIT and so agree with the owner, but they do not settle the large-v3 card label. Which file each covers: owner README/LICENSE covers the original OpenAI weights (all sizes listed in the README); the apache-2.0 label is on the original weights in HF format (large-v3); the MIT labels on Systran and ggml cover CTranslate2 and ggml conversions.
+
+**Row 11 result: CONFLICT (no status change).** The NVIDIA Open Model License page (#56) names no model. The card (#55) names CC-BY-4.0 only. The build page (PARA:38, PARA:41) names the NVIDIA open model licence and the API Trial Terms. No source states which of these applies to parakeet-tdt-0.6b-v3. Missing to settle it: an NVIDIA statement naming one governing licence on both surfaces, or the counsel answer (PARA:124).
+
+**Not done (card fyq799):** the openai/whisper-large-v3 card history was not checked for when the apache-2.0 label was set. Whisper sizes other than large-v3 were not read individually: the README statement covers the code and all weights it lists, and no per-size card was read.
