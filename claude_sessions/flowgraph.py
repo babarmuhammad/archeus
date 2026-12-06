@@ -353,7 +353,7 @@ def _codex(path, offset, tail_bytes=None):
                        ('input_tokens', 'cached_input_tokens', 'output_tokens')}
                 if cur != prev and any(cur.values()):
                     i += 1
-                    yield _ev(o, t, 'assistant', name='usage',
+                    yield _ev(o, t, 'assistant', name='<token usage>',
                               tok_in=max(0, cur['input_tokens'] - prev.get('input_tokens', 0)),
                               tok_out=max(0, cur['output_tokens'] - prev.get('output_tokens', 0)))
                     prev = cur
