@@ -78,14 +78,19 @@ def test_the_mission_now_tab_is_its_thread_and_a_reply_reaches_a_row_there(brows
     time.sleep(1)
     check(_threads(page) == [], 'a reload draws nothing')
 
-    # a bare verb sent from the tab's own composer is about this mission
+    # a bare verb sent from the tab's own composer is about this mission; it asks
+    # with a card first (A-PAUSE-1206), and the card's own button pauses it
     page.locator('.mission-now textarea').fill('pause')
     page.locator('.mission-now').get_by_role('button', name='Send').click()
+    page.locator('.mission-now').get_by_role('button', name='Pause mission').wait_for(timeout=30000)
+    check(tc.http('GET', '/v1/missions/' + alpha).json()['state'] != 'PAUSED',
+          'the composer\'s "pause" only asked: nothing paused before the card')
+    page.locator('.mission-now').get_by_role('button', name='Pause mission').click()
     deadline = time.monotonic() + 30
     while tc.http('GET', '/v1/missions/' + alpha).json()['state'] != 'PAUSED':
-        assert time.monotonic() < deadline, 'the thread\'s "pause" never paused Alpha'
+        assert time.monotonic() < deadline, 'the pause card never paused Alpha'
         time.sleep(0.05)
-    check(True, 'the composer\'s "pause" paused Alpha')
+    check(True, 'the pause card paused Alpha')
     check(not errors, 'no console errors: %s' % errors)
     context.close()
     assert check.n >= 11, 'ran %d checks' % check.n
