@@ -272,7 +272,7 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
 _EXEC_FIRST_WORD = re.compile(
     r'(?:(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|doas|env|xargs|docker|npm|'
     r'powershell|pwsh|cmd|make|cmake|npx|pnpm|yarn|bun|deno|pip[\d.]*|pipx|uv|poetry|go|java|gcc|'
-    r'cargo|bundle|gem|fish|ksh|csh|tcsh|dash|ash|pythonw|dotnet|osascript|cscript|wscript|mshta)'
+    r'cargo|bundle|gem|fish|ksh|mksh|csh|tcsh|dash|ash|xonsh|rc|pythonw|dotnet|osascript|cscript|wscript|mshta)'
     r'(?:\.(?:exe|cmd|bat))?')
 
 
