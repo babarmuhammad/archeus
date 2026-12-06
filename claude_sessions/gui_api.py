@@ -2290,7 +2290,11 @@ def api_disk_gc(q, body):
     if not _GC_LOCK.acquire(blocking=False):
         raise Conflict({'ok': False, 'busy': True, 'error': 'gc already running'})
     try:
-        return diskgc.run(days=int(body.get('days') or 0),
+        try:
+            days = int(body.get('days') or 0)
+        except (TypeError, ValueError):
+            raise BadRequest('days must be a whole number')
+        return diskgc.run(days=days,
                           apply=body.get('apply') is True,
                           cfgdir=body.get('cfgdir') or None)
     finally:
@@ -3132,7 +3136,7 @@ def api_ctxaudit_protect(q, body):
 def api_deny_scan(q, body):
     from .denygen import scan_heavy
     return {'patterns': [{'pattern': p, 'why': w}
-                         for p, w in scan_heavy(q['path'])]}
+                         for p, w in scan_heavy(_known_project(q['path']))]}
 
 
 def api_deny_apply(q, body):

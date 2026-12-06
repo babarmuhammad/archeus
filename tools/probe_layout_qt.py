@@ -76,6 +76,7 @@ def main():
                 bad.append('card is not a container in this engine')
             print('\nVERDICT:', 'clean' if not bad
                   else 'MISSING ' + ', '.join(bad))
+            seen['bad'] = bad
             app.quit()
 
         def measure():
@@ -107,7 +108,7 @@ def main():
         wait_ready(False)
 
     run_desktop(on_ready=ready)
-    return 0 if seen else 1
+    return 0 if 'bad' in seen and not seen['bad'] else 1
 
 
 if __name__ == '__main__':

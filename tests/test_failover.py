@@ -261,7 +261,7 @@ def test_account_refusal_stops_the_candidate_loop(monkeypatch, status):
         up.close()
 
 
-@pytest.mark.parametrize('status', [403, 429])
+@pytest.mark.parametrize('status', [401, 403, 429])
 def test_single_candidate_refusal_starts_the_cooldown(monkeypatch, status):
     clock = _Clock(monkeypatch)
     up = _Upstream({'a': (status, b'{"error":{"message":"refused"}}', {})})

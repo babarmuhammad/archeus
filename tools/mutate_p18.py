@@ -387,6 +387,18 @@ def run(selected=()):
         return _suite(selected)
 
 
+def _restore(files):
+    unrestored = []
+    for path, (src, _mutated) in files.items():
+        try:
+            mutate_p11._write(path, src)
+        except OSError:
+            unrestored.append(path)
+        mutate_p11._drop_pyc(path)
+    if unrestored:
+        raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s' % ', '.join(unrestored))
+
+
 def _suite(selected):
     check = '--check' in selected
     selected = [s for s in selected if s != '--check']
@@ -423,9 +435,7 @@ def _suite(selected):
                 r'^(FAILED \S+|\s*not ok \d+ - .+|timed out)', out, re.M)]
             how = _attribution(mid, fails) if caught else ''
         finally:
-            for path, (src, _mutated) in files.items():
-                mutate_p11._write(path, src)
-                mutate_p11._drop_pyc(path)
+            _restore(files)
             if build:
                 _build()
         if out == TIMED_OUT:
