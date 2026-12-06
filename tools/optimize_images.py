@@ -249,7 +249,9 @@ def _write(out_rel, src_rel, data, stale, check, note):
 def main(check=False):
     stale, saved = [], 0
     targets = _targets()
-    for kind, rel in targets:
+    # WebP siblings first: check mode never rewrites the PNG, so a WebP decided
+    # after the PNG was optimised in a real run would be judged against other bytes
+    for kind, rel in sorted(targets, key=lambda t: t[0] != 'webp'):
         path = os.path.join(ROOT, rel)
         if kind == 'png':
             data = _optimized_png(path)

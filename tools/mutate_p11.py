@@ -416,7 +416,7 @@ def pytest_guard(tests, fail_fast=True, timeout=TIMEOUT_S):
                       cwd=ROOT, env=_ENV, encoding='utf-8', errors='replace')
     except subprocess.TimeoutExpired:
         return None, TIMED_OUT
-    return r.returncode, r.stdout[-3000:]
+    return r.returncode, (r.stdout + r.stderr)[-3000:]
 
 
 def _baseline(tests):

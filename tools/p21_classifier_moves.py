@@ -167,6 +167,12 @@ def automatic_outcome(decisions, held):
     return 'allow'
 
 
+def _write_atomic(path, text):
+    tmp = str(path) + '.tmp'
+    Path(tmp).write_text(text, encoding='utf-8')
+    os.replace(tmp, path)
+
+
 def classify(root, shapes_path, out_path, candidate=False):
     sys.path.insert(0, root)
     from archeus.core.execution import canonical
@@ -208,7 +214,7 @@ def classify(root, shapes_path, out_path, candidate=False):
         except Exception as error:
             errors += 1
             out.append({'error': repr(error)})
-    Path(out_path).write_text(json.dumps(out), encoding='utf-8')
+    _write_atomic(out_path, json.dumps(out))
     return int(bool(errors))
 
 
@@ -295,7 +301,7 @@ def main(argv):
                'context': {'workdir': str(fixture), 'cwd': str(fixture), 'branch': 'main',
                            'remotes': {'origin': 'github.com'}}}
     frozen = output / 'corpus.json'
-    frozen.write_text(json.dumps(payload, sort_keys=True), encoding='utf-8')
+    _write_atomic(frozen, json.dumps(payload, sort_keys=True))
     print('frozen-corpus', len(shapes), 'sha256', hashlib.sha256(frozen.read_bytes()).hexdigest(), flush=True)
     results = {}
     for name, root in [*roots.items(), ('candidate', REPO)]:
