@@ -149,7 +149,8 @@ def audit_items(project_path, proj_folder, settings=None):
             manual_warn.append(f"CLAUDE.md > {CLAUDE_MD_LINES_WARN} lines — compress it (c)")
         if COMPACT_HEADING.lower() not in md.lower():
             manual_warn.append("no '# Compact instructions' section — add one (i)")
-        add('CLAUDE.md · manual content', tokens_estimate(blocks['manual']),
+        add('CLAUDE.md · manual content',
+            tokens_estimate(_KEEP_RE.sub('', blocks['manual'])),
             md_path, warnings=manual_warn)
         # what AI compression is forbidden to touch. Reported as its own line
         # because "protected" is a fact about your file you should be able to
@@ -206,7 +207,7 @@ def audit_items(project_path, proj_folder, settings=None):
             if not nm.endswith('.md'):
                 continue
             txt = _read(os.path.join(rules_dir, nm))
-            add(f'rule {nm}', tokens_estimate(txt), os.path.join(rules_dir, nm),
+            add(f'rule {render.clean(nm)}', tokens_estimate(txt), os.path.join(rules_dir, nm),
                 lazy=_rule_is_lazy(txt))
 
     # ── per-project system prompt ──
@@ -245,8 +246,12 @@ def audit_items(project_path, proj_folder, settings=None):
     # ── MCP servers ──
     try:
         from . import mcp as mcp_mod
-        n = len(mcp_mod.mcp_servers) if getattr(mcp_mod, '_mcp_ready', False) else 0
-        if n:
+        ready = getattr(mcp_mod, '_mcp_ready', False)
+        n = len(mcp_mod.mcp_servers) if ready else 0
+        if not ready or getattr(mcp_mod, '_mcp_error', False):
+            add('MCP servers — status unknown', None,
+                warnings=['MCP check has not answered; its tool schemas are not counted'])
+        elif n:
             add(f'MCP servers ({n}) — rough estimate (tool schemas)',
                 n * MCP_TOKENS_PER_SERVER)
     except Exception:
