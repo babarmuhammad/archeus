@@ -486,6 +486,13 @@ def _core_or_say():
     return info
 
 
+def _no_answer(e):
+    from ..core.redact import redact
+    from .tui.view import clean
+    print('Core did not answer the e-stop: %s: %s'
+          % (type(e).__name__, clean(redact(str(e)))), file=sys.stderr)
+
+
 def estop():
     """The emergency stop (execution-architecture §10). Core running: Core's
     own e-stop (path 1). Core down or not answering: the STOP sentinel and the
@@ -510,10 +517,10 @@ def estop():
                 from ..core.redact import redact
                 print('Core did not accept the e-stop: %s' % clean(redact(sync.explain(e.refusal()))),
                       file=sys.stderr)
+            else:
+                _no_answer(e)
         except Exception as e:  # an answer that is not Core's is no stop: do it here
-            from ..core.redact import redact
-            print('Core did not answer the e-stop: %s: %s'
-                  % (type(e).__name__, clean(redact(str(e)))), file=sys.stderr)
+            _no_answer(e)
         else:
             print('emergency stop: %d execution(s) stopped; Core is disarmed until re-armed'
                   % stopped)

@@ -5,6 +5,7 @@ frame is handed on as it arrived. Loopback only: the address is 127.0.0.1 and
 the port the discovery file names, and the token goes nowhere else.
 """
 
+import contextlib
 import http.client
 import io
 import json
@@ -31,6 +32,8 @@ _DECIMAL = re.compile('[0-9]+')
 _ANSWER_MAX = 16 << 20
 #: one stream line, newline included; an over-long line is dropped, never handed on
 _LINE_MAX = 1 << 20
+#: the data lines of one stream frame, summed; a longer frame is MALFORMED, never buffered whole
+_FRAME_MAX = _ANSWER_MAX
 
 
 def _body(r, mutating=False):
@@ -159,6 +162,9 @@ def _error(e, deadline=None, clock=None):
         body = json.loads(raw or b'{}') if len(raw) <= _ANSWER_MAX else {}
     except (ValueError, RecursionError, OSError, http.client.HTTPException):
         body = {}
+    finally:
+        with contextlib.suppress(Exception):    # a body-less error object must not replace the refusal
+            e.close()    # a body over the cap is only part read: the pooled connection is done with
     if not isinstance(body, dict):
         body = {}
     if deadline is not None and (clock or time.monotonic)() >= deadline:
@@ -260,10 +266,10 @@ class Core:
             headers['Last-Event-ID'] = str(last_id)
         with self._open('GET', STREAM_PATH, headers=headers, timeout=STREAM_TIMEOUT_S) as r:
             yield {'event': OPENED}            # the stream answered 200, before any frame
-            frame, seen, comment, data, skip = {'event': 'message'}, False, False, [], False
+            frame, seen, comment, data, skip, size = {'event': 'message'}, False, False, [], False, 0
             for n, raw in enumerate(_lines(r)):
                 if raw is None:
-                    frame, seen, comment, skip = {'event': 'message'}, False, False, True
+                    frame, seen, comment, skip, size = {'event': 'message'}, False, False, True, 0
                     data.clear()
                     continue
                 line = raw.decode('utf-8', 'replace').rstrip('\r\n')
@@ -284,13 +290,15 @@ class Core:
                     elif k == 'event':
                         frame['event'] = v
                     elif k == 'data':
-                        data.append(v)
+                        size += len(v)
+                        if size <= _FRAME_MAX:
+                            data.append(v)
                     continue
                 if skip:
                     skip = False
                     continue
-                bad = False
-                if any(data):
+                bad = size > _FRAME_MAX
+                if any(data) and not bad:
                     try:
                         frame['data'] = json.loads('\n'.join(data))
                     except ValueError:
@@ -303,7 +311,7 @@ class Core:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
-                frame, seen, comment, data = {'event': 'message'}, False, False, []
+                frame, seen, comment, data, size = {'event': 'message'}, False, False, [], 0
             if any(data):    # a frame cut off before its blank line still fails as malformed, never handed on
                 json.loads('\n'.join(data))
 
