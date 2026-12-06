@@ -1164,9 +1164,10 @@ def _git_operands(sub, rest, ctx):
 
 
 def _find(args, tv, ctx):
-    """find -delete removes what it finds, and -exec, -execdir, -ok or -okdir running rm does the
-    same (the owner's answer): destructive. Any other program after one of them is a payload this
-    rule cannot see: unclassified. Otherwise a read."""
+    """find -delete removes what it finds, -fls, -fprint, -fprint0 and -fprintf write a file, and
+    -exec, -execdir, -ok or -okdir running rm does the same (the owner's answer): destructive. Any
+    other program after one of them is a payload this rule cannot see: unclassified. Otherwise a
+    read."""
     runs = [args[i + 1] if i + 1 < len(args) else '' for i, a in enumerate(args) if a in _FIND_RUN]
     if any(_norm(p) != 'rm' for p in runs):
         return [_unclassified('find', tv)], True

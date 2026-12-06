@@ -241,7 +241,8 @@ def _corrupt():
 
 
 def save_manifest(project_path, m, proj_folder=None):
-    """Write to the first writable candidate location. Returns True on success.
+    """Write to the first candidate location; a failed write falls through to the next one
+    only when the first does not exist yet. Returns True on success.
     A working dir that is gone is never recreated: the folder takes the manifest."""
     if project_path and not os.path.isdir(project_path):
         project_path = None
@@ -255,6 +256,8 @@ def save_manifest(project_path, m, proj_folder=None):
         # checked after the failed write: another writer may have created p meanwhile, and
         # load reads the first existing candidate, so a copy written to a later one would never be seen
         if os.path.isfile(p):
+            _c.log.warning('manifest not written: %s exists and could not be replaced, '
+                        'the fallback location is not used', p)
             return False
     return False
 
