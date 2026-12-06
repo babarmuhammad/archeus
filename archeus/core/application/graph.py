@@ -29,7 +29,9 @@ LIMIT_DEFAULT = 500
 EDGE_MAX = 4000
 
 log = logging.getLogger('archeus.core')
+MISSING_MAX = 512
 _MISSING = set()  # payload shas already reported missing (A5: logged once each)
+# ponytail: clear-on-full, so a sha seen again after the clear is logged again; FIFO eviction if that noise matters
 
 # kind -> (entity class, machine or None); order is the cap's kind rank (A6)
 KINDS = {
@@ -499,6 +501,8 @@ def repository_graph(conn, repository_id, read, focus='', depth=1, limit=LIMIT_D
         payload = _payload(i.payload_sha256, read)
     except (OSError, KeyError, ValueError, LookupError):
         if i.payload_sha256 not in _MISSING:
+            if len(_MISSING) >= MISSING_MAX:
+                _MISSING.clear()
             _MISSING.add(i.payload_sha256)
             log.warning('repository %s: its stored inspection payload %s is missing',
                         r.id, i.payload_sha256)

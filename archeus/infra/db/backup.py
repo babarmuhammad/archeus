@@ -32,6 +32,7 @@ from .. import paths
 from .connection import read_only_uri
 
 KEEP = 7
+TMP_GRACE_S = 3600                          # a temp younger than this is somebody's
 PATTERN = re.compile(r'archeus-(\d{8})\.db')
 MIGRATION_PATTERN = re.compile(r'migration-archeus-v(\d+)-to-v(\d+)-(\d{8}-\d{6})(-\d+)?\.db')
 
@@ -62,6 +63,22 @@ def backup(source, dest, *, replace=True):
     stale = dest + '.tmp'                  # debris a killed writer left under the old name
     with contextlib.suppress(OSError):      # debris that cannot be removed must not stop the backup
         os.remove(stale)
+    # and the debris under the *current* name: the `finally` below is the only other
+    # removal of it, and a SIGKILL, an OOM kill, a power loss or a Ctrl-C inside
+    # _replace_when_free's retry sleep never runs it; daily()'s retention matches
+    # PATTERN only, so nothing else would ever remove it either.
+    stem = os.path.basename(dest) + '.'
+    cutoff = time.time() - TMP_GRACE_S
+    with contextlib.suppress(OSError):                     # as above: debris never stops a backup
+        for name in os.listdir(os.path.dirname(os.path.abspath(dest))):
+            if not name.startswith(stem) or not name.endswith('.tmp'):
+                continue
+            if not re.fullmatch(r'\d+\.[0-9a-f]{16}', name[len(stem):-len('.tmp')]):
+                continue                                   # not today's temp-name shape
+            orphan = os.path.join(os.path.dirname(os.path.abspath(dest)), name)
+            with contextlib.suppress(OSError):
+                if os.stat(orphan).st_mtime < cutoff:       # a live writer's copy keeps its mtime
+                    os.remove(orphan)
     tmp = '%s.%d.%s.tmp' % (dest, os.getpid(), secrets.token_hex(8))
     # created private before sqlite opens it: the umask never decides who reads a snapshot
     os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
