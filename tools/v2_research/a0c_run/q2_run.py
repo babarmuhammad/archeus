@@ -124,6 +124,7 @@ async function runVad(b64) {
     while (!window.__stop) {
       for await (const s of v.run(audio, 16000)) {}
       window.__loopRuns++;
+      await new Promise((r) => setTimeout(r, 0));  // v.run awaits only microtasks: without a macrotask yield __stop and page evaluate never run
     }
   } catch (e) {
     out.error = String(e && e.message ? e.message : e).slice(0, 400);

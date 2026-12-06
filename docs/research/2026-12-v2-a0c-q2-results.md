@@ -150,3 +150,56 @@ Setup note: the first Chrome attempt used `py -m http.server`, which served `.mj
 ### Files
 
 Scratch fyq848 (not committed): `samples-qt-arm-a-base.json` (per-PID CPU samples), `qt-arm-a-base.json` and `.err` (probe result and log), `load-qt-arm-a-base.json`, `chrome-arm-a.json` and `chrome-arm-a.log`, `pytest.log`. Page and clip copies are in the same folder.
+
+## Q2 spinning loop, card fyq851 (2026-12-06)
+
+Base `5ef7f81f`, worktree `pv20-fyq851`. Headless Chrome, loopback only, `Debugger.pause` (answered on all three pauses, so the profiler was not needed).
+
+### Where it spins
+
+The spin is the page's soak loop after phase one, not the VAD frame loop and not an ORT call that never returns. `tools/v2_research/a0c_run/q2_run.py` PAGE_JS, before the fix (lines 124-127):
+
+```js
+while (!window.__stop) {
+  for await (const s of v.run(audio, 16000)) {}
+  window.__loopRuns++;
+}
+```
+
+Reads taken while paused (`Runtime.evaluate` on the paused page): `phase1_set: true`, `phase1_segments: [2112-8064]`, `loopRuns` 3, 6, 8 at 10.1, 12.1, 14.1 s, `stop: false`. So phase one returned and the loop is running. The call frames at each pause are `ort.min.js` `InferenceSession.run` (the `_OrtRun` await, line 2819) with ORT wasm frames below it (`ort-wasm-simd-threaded.wasm`, `$funcN`, no name section).
+
+Why it never yields: `v.run` awaits only promises that resolve as microtasks (ORT's wasm run resolves without a macrotask). A `while` whose awaits are all microtasks never returns to the event loop. The heartbeat timer, the CDP `page.evaluate` and the `window.__stop = true` call are all macrotasks, so they never run. That matches every symptom: heartbeat stops after the first segment, evaluate gets no reply, `__stop` is never set. In the earlier harness `phase1` read as null only because the read could not get in after the loop started, not because phase one did not return.
+
+### Change
+
+One line in the page code, after `window.__loopRuns++;` (now line 127):
+
+```js
+await new Promise((r) => setTimeout(r, 0));
+```
+
+No vendored bundle touched.
+
+### Results
+
+- Chrome, after the fix (one run, `chrome_control` harness): `phase1` yes, segment 2112-8064, model load 2008 ms, first yield 577 ms, page to first result 2637 ms, `run_ms` 591 ms, heartbeat 3 ticks, 0 unresponsive polls, stop reason `phase1 complete`, wall 7.1 s. Only console error: the same 404 at page start.
+- Qt, arm (a), one run (60 s listening window, off-screen, `BelowNormal`, load gate median 10 %, free RAM 6.26 GB): stop reason `hard time limit` (the 60 s window, by design). Phase one: segment 2112-8064, model load 767 ms, first yield 194 ms, page to first result 969 ms, `run_ms` 204 ms. No CSP violation in the console; `wasm: allowed`.
+- Process CPU while listening (2 s sampler over the run's own process tree): renderer 49.9 CPU-s over about 57 s, which is 85 % of one core. The whole tree is 51.2 CPU-s over 60 s, 3.05 % of the 28 logical cores.
+
+### Q2 rule applied
+
+`### Q2`, PASS line for arm (a), quoted: "arm (a) loads the model with no CSP violation, emits speech start and end on the fixed WAV, time to first frame under 1 s (PROPOSED), and mean process CPU under 10 % of total while listening (PROPOSED)."
+
+- Model loads, no CSP violation: met.
+- Speech start and end on the fixed WAV: met (2112-8064).
+- Time to first frame under 1 s: met (194 ms from run start, 969 ms from page start).
+- Mean process CPU under 10 % of total: met if "total" is machine capacity (3.05 %); not met if per core (85 %). The rule does not say which. The 85 % is the probe's own back-to-back re-runs of the clip in the listening loop, so it measures the probe, not a real listening cost. A real-time listening design is needed for that number.
+- PASS also needs arm (b) blocked with a named `script-src` violation. Arm (b) was not run on this card (brief: one Qt run of arm a), so no PASS. Q2 verdict stays INCONCLUSIVE until the arm (b) control runs.
+
+### Tests
+
+`py -m pytest tests/v2_research -q -p no:cacheprovider` with `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, scratch `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR`: `27 passed in 1.60 s` (log: scratch fyq851 `pytest.log`).
+
+### Files
+
+Scratch fyq851 (not committed): `pause.json`, `pause2.json`, `probe3.json`, `probe4.json` (CDP pauses, with and without the state probe), `fixed.json` and `fixed.log` (Chrome after the fix), `qt-arm-a-fixed.json`, `.err`, `.out`, `samples-qt-arm-a-fixed.json`, `load-qt-arm-a-fixed.json` (Qt run), `pytest.log`. Page copies and the clip are in the same folder.
