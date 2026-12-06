@@ -492,11 +492,15 @@ def limit_calls(monkeypatch):
     return calls
 
 
-def _limit(cwd, **extra):
+def _limit(cwd, transcript='/t.jsonl', **extra):
     data = {'hook_event_name': 'StopFailure', 'cwd': cwd, 'session_id': 'sid-1',
-            'transcript_path': '/t.jsonl'}
+            'transcript_path': transcript}
     data.update(extra)
     return _json(data)
+
+
+def _owned_transcript(tmp_path):
+    return os.path.join(str(tmp_path), 'claude', 'projects', 'p', 'sid-1.jsonl')
 
 
 def test_limit_is_quiet_on_empty_or_non_object_stdin(monkeypatch, limit_calls, capsys):
@@ -509,17 +513,18 @@ def test_limit_is_quiet_on_empty_or_non_object_stdin(monkeypatch, limit_calls, c
 
 def test_limit_latches_the_window_and_offers_a_successor(tmp_path, monkeypatch, limit_calls,
                                                          capsys):
-    _utf8(monkeypatch, _limit(str(tmp_path)))
+    transcript = _owned_transcript(tmp_path)
+    _utf8(monkeypatch, _limit(str(tmp_path), transcript))
     assert limit_hook.main() == 0
     assert limit_calls['note'] == [((str(tmp_path / 'claude'),), {'window': True})]
-    assert limit_calls['offer'] == [(str(tmp_path), '/t.jsonl', 'sid-1')]
+    assert limit_calls['offer'] == [(str(tmp_path), transcript, 'sid-1')]
     assert json.loads(capsys.readouterr().out) == {'terminalSequence': '\a'}
 
 
 def test_limit_inside_an_archeus_execution_latches_but_does_not_offer(tmp_path, monkeypatch,
                                                                       limit_calls, capsys):
     monkeypatch.setenv('ARCHEUS_EXECUTION_ID', 'exec-1')
-    _utf8(monkeypatch, _limit(str(tmp_path)))
+    _utf8(monkeypatch, _limit(str(tmp_path), _owned_transcript(tmp_path)))
     assert limit_hook.main() == 0
     assert len(limit_calls['note']) == 1
     assert limit_calls['offer'] == []
@@ -529,14 +534,14 @@ def test_limit_exits_quietly_when_the_offer_raises(tmp_path, monkeypatch, limit_
     def boom(*_a, **_k):
         raise OSError('disk')
     monkeypatch.setattr(rotate, 'offer', boom)
-    _utf8(monkeypatch, _limit(str(tmp_path)))
+    _utf8(monkeypatch, _limit(str(tmp_path), _owned_transcript(tmp_path)))
     assert limit_hook.main() == 0
     assert len(limit_calls['note']) == 1
     assert capsys.readouterr().out == ''
 
 
 def test_limit_latches_a_bom_prefixed_payload(tmp_path, monkeypatch, limit_calls):
-    _utf8(monkeypatch, BOM + _limit(str(tmp_path)))
+    _utf8(monkeypatch, BOM + _limit(str(tmp_path), _owned_transcript(tmp_path)))
     assert limit_hook.main() == 0
     assert len(limit_calls['note']) == 1
 

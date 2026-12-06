@@ -219,6 +219,14 @@ def test_the_hook_never_raises_and_never_blocks(tmp_path):
         p = subprocess.run([sys.executable, script], input=payload, env=env,
                            capture_output=True, text=True, timeout=60)
         assert p.returncode == 0, (payload, p.stderr[-400:])
+    # a refusal latches only the account its transcript sits in (limit_hook._owner_config_dir),
+    # so the latch case names a transcript under the redirected config dir
+    owned = home / '.claude' / 'projects' / 'p' / 's.jsonl'
+    p = subprocess.run([sys.executable, script], env=env, capture_output=True, text=True,
+                       timeout=60, input=json.dumps({'hook_event_name': 'StopFailure',
+                                                     'cwd': str(home), 'session_id': 's',
+                                                     'transcript_path': str(owned)}))
+    assert p.returncode == 0, p.stderr[-400:]
     # …and it stayed inside the redirect
     assert not os.path.isfile(os.path.join(
         os.path.dirname(_c.settings_file), 'archeus-limits.json'))

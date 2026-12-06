@@ -29,11 +29,21 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 from _rename_brand import HOLD, SKIP        # noqa: E402  (needs the path above)
 
+# Tests of the rename script itself: their fixtures write the bare old name on
+# purpose (the substitution has to see it). Only the bare-name scan exempts them;
+# they stay out of SKIP so the rename pass still rewrites their non-fixture text,
+# and their held-domain fixtures are still parked by HOLD.
+RENAME_FIXTURE_TESTS = {
+    'tests/test_fyq501_rows.py',
+    'tests/test_fyq673_domain_listing.py',
+}
+
 
 def _tracked():
     out = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True,
                          text=True, encoding='utf-8', check=True).stdout
-    return [r for r in out.splitlines() if r and r not in SKIP]
+    return [r for r in out.splitlines()
+            if r and r not in SKIP and r not in RENAME_FIXTURE_TESTS]
 
 
 def test_nothing_still_carries_the_old_name():
