@@ -43,6 +43,7 @@ from ..domain.values import Ref
 from ..planning import planner, validate
 from . import authorization, lifecycle, resources
 from .commands import active_plan
+from .verification import settle_task, verified_execution
 
 #: the task fields a plan spec may carry (its dispatch contract, P8 §7.1)
 _TASK_CONTRACT = frozenset(entities.Task.frozen_fields()) - {'plan_id', 'mission_id'}
@@ -376,12 +377,6 @@ class Work:
                    route.explanation or 'routed to %s' % route.selected)
         return new_execution(tx, actor, m, plan, t, route, auth, rd)
 
-    def _failed(self, tx, actor, t, retry, final, failure_class, why):
-        """Retry while charged attempts remain (a retry is a new Execution),
-        else FAILED — P3.5's rule with P11's count (D9)."""
-        from .executions import charged_failure
-        return charged_failure(tx, actor, t, retry, final, failure_class, why)
-
     # ── executions: the P3.5 entry points, over P11's one implementation ──
 
     def record_spawn(self, tx, *, actor, execution_id, pid, create_time):
@@ -424,23 +419,22 @@ class Work:
                           'verifier %s: %s' % (v.verifier, verdict)).entity
 
     def record_task_verification(self, tx, *, actor, task_id, verdict, verifier,
-                                 independent=False):
-        """A VERIFYING task's checks, recorded with its move: SUCCEEDED when they
-        pass; otherwise a retry (a new execution) or FAILED."""
+                                 independent=False, criteria=()):
+        """A VERIFYING task's checks, recorded with its move and settled by
+        verification.settle_task: SUCCEEDED when they pass and `criteria`
+        (`[{index, result}]`) covers every acceptance criterion (answer 214);
+        otherwise a retry (a new execution) or FAILED."""
         t = lifecycle.load(tx, entities.Task, task_id)
         _require('task', t, ('VERIFYING',), 'record_task_verification')
         t = t.entity
         m = lifecycle.load(tx, entities.Mission, t.mission_id).entity
+        e = verified_execution(tx.conn, t)
         v = self._verify(tx, actor, m, entities.Verification(
             id=ids.new_id('verification'), subject=Ref('task', task_id), verifier=verifier,
-            independent=independent, plan_id=t.plan_id), verdict)
-        if v.state == 'PASSED':
-            t = self._fire(tx, entities.Task, task_id, 'checks_passed', actor,
-                           'verification %s passed' % v.id).entity
-        else:
-            t = self._failed(tx, actor, t, 'checks_failed_retry', 'checks_failed_final',
-                             'verification', 'verification %s failed' % v.id).entity
-        return {'task_id': task_id, 'state': t.state, 'verification_id': v.id}
+            independent=independent, plan_id=t.plan_id, criteria=tuple(criteria),
+            execution_id=e.id if e else None), verdict)
+        state = settle_task(tx, actor=actor, task_id=task_id)['state']
+        return {'task_id': task_id, 'state': state, 'verification_id': v.id}
 
     def verify_mission(self, tx, *, actor, mission_id, verdicts):
         """A VERIFYING mission's automatic criteria — `verdicts` is

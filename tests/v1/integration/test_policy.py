@@ -616,7 +616,9 @@ def test_I_D2_a_policy_turned_ask_after_auto_approval_asks_for_the_task(r):
     assert r.decide(a)['mission']['state'] == 'EXECUTING'
     r.run_task(mid)                                         # covered by the task approval
     assert r.one(entities.Task, key='t1').state == 'VERIFYING'
-    r.do(r.work.record_task_verification, task_id=t1.id, verdict='PASSED', verifier='code')
+    r.do(r.work.record_task_verification, task_id=t1.id, verdict='PASSED', verifier='code',
+         criteria=[{'index': 0, 'text': 'it is done', 'check': 'automatic',
+                    'result': 'satisfied'}])
     r.do(r.work.ready_tasks, mission_id=mid)
     out = r.run_task(mid)                                   # t2: the approval was t1's only
     assert out['authorization']['outcome'] == 'asked'

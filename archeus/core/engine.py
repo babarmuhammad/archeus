@@ -263,7 +263,8 @@ class Engine:
             if t.state == 'VERIFYING' and self.verifier is not None:
                 v = self.verifier.verify(Ref('task', t.id))
                 self._do(self.work.record_task_verification, task_id=t.id, verdict=v.state,
-                         verifier=v.verifier, independent=v.independent)
+                         verifier=v.verifier, independent=v.independent,
+                         criteria=v.criteria)
                 return 'verify_task'
         if self._do(self.missions.advance, mission_id=m.id)['changed']:
             return 'advance'

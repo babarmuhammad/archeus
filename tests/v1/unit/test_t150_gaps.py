@@ -501,7 +501,9 @@ def test_check_dispatch_asks_once_and_an_approval_covers_exactly_its_item(rig):
     assert any(d.stage == 'dispatch' and d.outcome == 'covered'
                for d in rig.all(entities.PolicyDecision))
     # the approval is exactly t1's: t2, same class under the same plan, must ask itself
-    rig.do(rig.work.record_task_verification, task_id=t1.id, verdict='PASSED', verifier='code')
+    rig.do(rig.work.record_task_verification, task_id=t1.id, verdict='PASSED', verifier='code',
+           criteria=[{'index': 0, 'text': 'it is done', 'check': 'automatic',
+                      'result': 'satisfied'}])
     rig.do(rig.work.ready_tasks, mission_id=mid)
     out = rig.run_task(mid)
     assert out['authorization']['outcome'] == 'asked'

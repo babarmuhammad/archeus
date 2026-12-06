@@ -178,7 +178,9 @@ class Rig:
         `all_tasks_done`."""
         self.verifying_task(mid, key)
         self.do(self.work.record_task_verification, task_id=self.task(mid, key).id,
-                verdict='PASSED', verifier='code')
+                verdict='PASSED', verifier='code',
+                criteria=[{'index': 0, 'text': 'it is done', 'check': 'automatic',
+                           'result': 'satisfied'}])
         self.do(self.missions.advance, mission_id=mid)
         assert self.m(mid).state == 'VERIFYING', self.m(mid)
         return mid
