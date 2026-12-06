@@ -501,9 +501,9 @@ def _labels(item):
     §2.3 a conflicting item names the one preferred over it)."""
     out = ''
     if item.get('freshness') == 'stale':
-        out += ' [STALE: %s]' % item.get('reason', '')
+        out += ' [STALE: %s]' % _one_line(item.get('reason', ''))
     if item.get('conflicts_with'):
-        out += ' [conflicts with %s, which is preferred]' % ', '.join(item['conflicts_with'])
+        out += ' [conflicts with %s, which is preferred]' % _one_line(', '.join(item['conflicts_with']))
     return out
 
 
