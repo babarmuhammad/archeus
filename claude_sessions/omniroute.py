@@ -440,6 +440,11 @@ def _merge_dead(p, results, clear):
         if not isinstance(cur, dict):       # a wrong-type cache is moved aside, not overwritten
             from . import jsonstore
             cur = jsonstore.load(p, expect=dict)
+            if os.path.abspath(p) in jsonstore.unreadable:
+                from . import events
+                events.record('omniroute', 'dead-model cache could not be read; probe results dropped',
+                              level='warn')
+                return
     for r in results or []:
         if r.get('ok'):
             cur[r['id']] = {'status': 'works', 'ts': _t.time()}

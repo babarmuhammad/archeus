@@ -494,10 +494,21 @@ def update_manifest(project_path, proj_folder, op, **data):
         if m.get('_newer') or m.get('_unreadable'):
             return None
         if m.pop('_corrupt', None):
-            # the rewrite heals the file, so the unreadable bytes are kept first; a failed copy refuses the rewrite
+            # the rewrite heals the file, so the unparseable bytes are copied aside first; a failed
+            # copy leaves no partial backup and refuses the rewrite
             src = next((p for p in _candidate_paths(project_path, proj_folder) if os.path.isfile(p)), None)
             if src:
-                shutil.copyfile(src, f'{src}.corrupt-{time.time_ns()}')
+                backup = f'{src}.corrupt-{time.time_ns()}'
+                try:
+                    shutil.copyfile(src, backup)
+                except OSError as e:
+                    try:
+                        os.remove(backup)
+                    except OSError:
+                        pass
+                    events.record('workspace', 'corrupt manifest not moved aside; refresh refused',
+                                  detail=type(e).__name__)
+                    return None
         m['project_path'] = project_path or m.get('project_path', '')
         live = _gather_live(project_path, proj_folder)
         m['repo'] = live['repo']
