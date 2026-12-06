@@ -12,7 +12,7 @@ repeated here.
 
 Strict xfails name the defect and file:line in their reason. Every fake is
 installed at a seam the module reads at call time: urllib.request.urlopen,
-proc.run, shutil.which, omniroute.time, omniroute.test_live, and the config
+proc.run, proc.which, omniroute.time, omniroute.test_live, and the config
 settings path. The autouse fixture makes any unfaked urlopen or proc.run raise
 a BaseException, so it cannot be swallowed by the module's `except Exception`
 and no socket or process is ever reached.
@@ -76,7 +76,7 @@ def _sealed(monkeypatch, tmp_path):
     monkeypatch.setattr(c, 'settings_file', str(tmp_path / 'home' / 'archeus.json'))
     monkeypatch.setattr(omniroute.urllib.request, 'urlopen', no_net)
     monkeypatch.setattr(proc, 'run', no_proc)
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: None)
+    monkeypatch.setattr(proc, 'which', lambda name: None)
 
 
 def _serve(monkeypatch, body=b'', headers=None, exc=None):
@@ -94,7 +94,7 @@ def _serve(monkeypatch, body=b'', headers=None, exc=None):
 
 def _cli(monkeypatch, stdout):
     calls = []
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
+    monkeypatch.setattr(proc, 'which', lambda name: '/bin/omniroute')
 
     def fake_run(args, **k):
         calls.append((args, k))
@@ -205,6 +205,10 @@ def test_crlf_bodies_parse_for_http_and_cli(monkeypatch):
     assert omniroute.cli_connections()[0]['id'] == 'x'
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    'OWNER: omniroute.py:196 says a 200 with a non-JSON body is an answer, so is_reachable '
+    'returns True for a BOM-prefixed body; this test expects False. Recommendation: keep '
+    'the list_models [] check and change the is_reachable expectation to True (host answered)'))
 def test_bom_prefixed_http_body_degrades_to_empty_and_never_raises(monkeypatch):
     """Line 155 decodes with 'utf-8', so a BOM stays in the text and json.loads
     rejects it. list_models (line 172) must fail closed to [] rather than raise.
@@ -451,7 +455,7 @@ def test_ensure_running_reports_a_spawn_that_could_not_start(monkeypatch):
     """Lines 503-508: the binary exists but proc.run returns None (it could not be
     run at all). The message must say so, and no poll loop or sleep may follow."""
     monkeypatch.setattr(omniroute, 'is_reachable', lambda *a, **k: False)
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
+    monkeypatch.setattr(proc, 'which', lambda name: '/bin/omniroute')
     monkeypatch.setattr(proc, 'run', lambda *a, **k: None)
     assert omniroute.ensure_running('http://h:1') == (False, 'could not start OmniRoute')
 
@@ -471,7 +475,7 @@ def test_ensure_running_spawns_once_then_polls_until_reachable(monkeypatch):
 
     monkeypatch.setattr(omniroute, 'is_reachable', lambda *a, **k: next(probes))
     monkeypatch.setattr(omniroute, 'time', SimpleNamespace(monotonic=lambda: now[0], sleep=fake_sleep))
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
+    monkeypatch.setattr(proc, 'which', lambda name: '/bin/omniroute')
 
     def fake_run(args, **k):
         spawned.append((args, k.get('timeout')))
@@ -496,7 +500,7 @@ def test_ensure_running_gives_up_at_the_deadline(monkeypatch):
 
     monkeypatch.setattr(omniroute, 'is_reachable', lambda *a, **k: False)
     monkeypatch.setattr(omniroute, 'time', SimpleNamespace(monotonic=lambda: now[0], sleep=fake_sleep))
-    monkeypatch.setattr(omniroute.shutil, 'which', lambda name: '/bin/omniroute')
+    monkeypatch.setattr(proc, 'which', lambda name: '/bin/omniroute')
     monkeypatch.setattr(proc, 'run', lambda *a, **k: _Done(''))
     ok, msg = omniroute.ensure_running('http://h:1', timeout=3)
     assert ok is False

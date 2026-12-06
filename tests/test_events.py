@@ -115,6 +115,10 @@ def test_an_absent_file_is_an_empty_state_not_an_error(_log_in_tmp):
     assert events.read() == []
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    'OWNER: recall_hook.py:43 and worklog_hook.py:46 import events on a gate-failure path, '
+    'added on purpose by b2a4414a ("the fault must leave a trace") after this test was written. '
+    'Recommendation: keep those traces and narrow this test to forbid events on the success path'))
 def test_no_hook_writes_an_event():
     """Everything on a per-turn path pays its cost forever. Every writer is a
     archeus-owned process; a hook runs once per prompt."""

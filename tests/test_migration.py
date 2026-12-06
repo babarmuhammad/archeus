@@ -655,20 +655,22 @@ def test_the_old_cron_line_is_dropped_and_the_users_own_lines_survive(
     old = '*/15 * * * * python -m claude_sessions --loop-run abc123 # %sabc123' % (
         migrate.OLD_TASK_PREFIX)
     written = []
+    table = {'text': mine + '\n' + old + '\n'}
 
     def fake_run(argv, stdin=None, **kw):
         if argv == ['crontab', '-l']:
-            return _R(0, mine + '\n' + old + '\n')
+            return _R(0, table['text'])
         if argv == ['crontab', '-']:
             written.append(stdin or '')
+            table['text'] = stdin or ''
         return _R(0)
     monkeypatch.setattr(proc, 'WINDOWS', False)
     monkeypatch.setattr(proc, 'run', fake_run)
 
     migrate.sweep([str(home)])
     assert written, 'the crontab was never rewritten'
-    assert mine in written[0], "it dropped one of the user's own lines"
-    assert migrate.OLD_TASK_PREFIX not in written[0]
+    assert mine in written[-1], "it dropped one of the user's own lines"
+    assert migrate.OLD_TASK_PREFIX not in written[-1]
     assert any(loops._cron_tag('abc123') in w for w in written), \
         'the loop was unscheduled and never re-registered'
 

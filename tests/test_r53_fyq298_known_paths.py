@@ -134,13 +134,14 @@ def test_launch_refuses_a_config_dir_that_is_not_a_known_home(layout, monkeypatc
 
 
 def test_launch_refuses_a_permission_mode_outside_the_curated_list(layout, monkeypatch):
-    called = []
-    monkeypatch.setattr(gui, 'launch_session',
-                        lambda *a, **k: called.append(a) or (True, ''))
-    with pytest.raises(gui_api.BadRequest):
-        gui._api_launch({}, {'path': '', 'enc': '', 'choice': 'new',
+    _tmp, proj, _outside, _home = layout
+    spawned = []
+    monkeypatch.setattr('claude_sessions.proc.spawn_terminal',
+                        lambda *a, **k: spawned.append(a) or (None, ''))
+    with pytest.raises(gui_api.BadRequest, match='not a Claude Code value'):
+        gui._api_launch({}, {'path': str(proj), 'enc': '', 'choice': 'new',
                              'opts': {'perm': '--dangerously-skip'}})
-    assert called == []
+    assert spawned == []
 
 
 def test_launch_accepts_a_codex_permission_mode_for_a_codex_home(layout, monkeypatch):
@@ -156,10 +157,11 @@ def test_launch_accepts_a_codex_permission_mode_for_a_codex_home(layout, monkeyp
 
 
 def test_launch_refuses_an_effort_outside_the_curated_list(layout, monkeypatch):
-    called = []
-    monkeypatch.setattr(gui, 'launch_session',
-                        lambda *a, **k: called.append(a) or (True, ''))
-    with pytest.raises(gui_api.BadRequest):
-        gui._api_launch({}, {'path': '', 'enc': '', 'choice': 'new',
+    _tmp, proj, _outside, _home = layout
+    spawned = []
+    monkeypatch.setattr('claude_sessions.proc.spawn_terminal',
+                        lambda *a, **k: spawned.append(a) or (None, ''))
+    with pytest.raises(gui_api.BadRequest, match='not a Claude Code value'):
+        gui._api_launch({}, {'path': str(proj), 'enc': '', 'choice': 'new',
                              'opts': {'effort': 'extreme'}})
-    assert called == []
+    assert spawned == []
