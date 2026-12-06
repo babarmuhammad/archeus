@@ -13,7 +13,7 @@ and PV-15 (`:494`). r64 verdict: BLOCKED-DECISION (`docs/research/2026-12-v2-row
 ## 1. Scope
 
 In scope (what PV-4 is, V2:483 and V2:155-175):
-- client-side TTS of messages, cards and Attention text that Core already returned;
+- client-side TTS of messages, cards and Attention text that Core already returned (Attention text: open question R65F-01, section 7);
 - sentence-boundary chunking of the text before synthesis;
 - half-duplex first: the microphone is muted while speaking, if A1 is present;
 - the A2 acceptance measures: time to first audio, interruption latency, CPU while speaking,
@@ -32,7 +32,7 @@ Out of scope (owned by other rows):
 |---|---|---|
 | F1 | PV-4 is "Spoken output, sentence chunking, half-duplex first", phase V2-A2, depends on PV-18, XR-8, XR-9, status parked | V2:483 |
 | F2 | PV-11 (interrupting a streamed reply) and PV-15 (spoken Attention items) are parked behind PV-4 | V2:490, V2:494 |
-| F3 | V2-A2 prerequisite: "A0b reported" | V2:157 |
+| F3 | V2-A2 prerequisite: "A0b reported" | V2:158 |
 | F4 | Spoken output needs no A1; only spoken barge-in does. Voice output speaks text Core already returned, so it can serve typed conversations too | V2:158-160 |
 | F5 | A2 boundary: client-side TTS, sentence-boundary chunking, half-duplex (mic muted while speaking, if A1 present), playback stop client-local | V2:161-166 |
 | F6 | A2 security boundary: nothing spoken that the screen would not show | V2:168 |
@@ -46,7 +46,7 @@ Out of scope (owned by other rows):
 | F14 | The A0b survey exists and names a benchmark table (latency, quality, interruption and cancellation, streaming, offline, resources, APIs, licence) and "an engine shortlist for A2 and the cancellation facts XR-8 needs" | `docs/research/2026-12-v2-a0b-tts-survey.md` (table at V2:296-312 as cited by the r64 audit) |
 | F15 | PV-18 status "ready-to-research" is stale: the survey is written; the shortlist is blocked by LIC-G1 and LIC-G4 | r64 audit, row PV-18 (`docs/research/2026-12-v2-a0b-tts-survey.md:103-109`) |
 | F17 | Jarvis (X12): half-duplex (mute while speaking) is the simplest echo control; Fury (X13): interrupt keeps the partial, sentence-boundary stream, mid-stream errors raised, never truncated | V2:584-585 |
-| F18 | Code: no TTS, sentence chunker or playback code in `archeus/` (grep for `tts`, `text-to-speech`, `sentence`, `barge` in `*.py`: no hits; one unrelated match in `archeus/core/redact.py:97`) | repo grep, 2026-12-06 |
+| F18 | Code: no TTS, sentence chunker or playback code in `archeus/` (grep for `tts`, `text-to-speech`, `sentence`, `barge` in `archeus/**/*.py`: no speech code; prose-only matches, e.g. `archeus/cli/tui/present.py:95`, `archeus/cli/tui/screens.py:275`, `archeus/core/application/grammar.py:14`, `archeus/core/knowledge/passes.py:93`) | repo grep, 2026-12-06 |
 
 ## 3. Dependency chain
 
@@ -100,7 +100,7 @@ Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry
 
 1. **XR-8 (interruption scope).** Options (a) client-local playback stop only, (b) also cancel the
    own call as a recorded command distinct from `stop`. **Recommendation: (a)**, as the owner
-   index already recommends (F16). Under (b), PV-4 needs a cancel command in the V1 command set.
+   index already recommends (section 2.1, V2-XR8). Under (b), PV-4 needs a cancel command in the V1 command set.
 2. **XR-9 reading for A2.** Does the telemetry gate apply to the A2 engine as a production
    component? **Recommendation: yes, apply it to A2**, because V2:112 says "every production
    phase" and V2:421 is the list that omits A3a, not A2.
@@ -110,6 +110,12 @@ Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry
 4. **Engine selection timing.** Pick the A2 engine only after the A0b shortlist and licence
    clearance (F15)? **Recommendation: yes**, no engine work before the licence question is
    answered.
+
+5. **Open questions from the r65 audit** (`docs/research/2026-12-v2-notes-consistency-r65-fyq711.md`, section 1). Not decided here; each has one recommendation in the owner index under the same id (section 2.25 or 2.26). Constraints kept: ADR-0050 section 2 (push-to-talk, closes on release, `docs/architecture/decisions/ADR-0050.md:33-34`) and ADR-0054 (the Windows execution boundary, `docs/architecture/decisions/ADR-0054.md:21-29`).
+   - **R65F-01** (index 2.26): Attention text is in this note's scope (`:16`) while spoken Attention is opt-in in PV-15 (V2:195). Same id in PV-15 section 6.
+   - **R65F-02** (index 2.25): section 1 says an interruption stops playback in the client (ADR-0050 section 4) but names no trigger; does a key or button stop it? Same id in PV-5 section 6.
+   - **R65F-03** (index 2.25): does a hotkey press during playback open the microphone, given the mute at `:18`? Same id in PV-5 section 6.
+   - **R65F-06** (index 2.26): is an announcement cut off mid-phrase counted as announced, given the partial kept on interrupt (`:82`)? Same id in PV-15 section 6.
 
 ## 8. UNVERIFIED items
 
