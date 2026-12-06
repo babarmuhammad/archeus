@@ -102,7 +102,7 @@ anime.js (both MIT, served from `/vendor/`, never a CDN)"*).
 `docs/installation.md:152-159` — *"### GUI setup / The desktop app needs no
 extra dependencies for the Edge/browser shells. For the native window install PyQt6
 (optional): `pip install PyQt6 PyQt6-WebEngine`"* → the toolkit arrives through the **user's
-own pip install**, which is the easy LGPL case (F23).
+own pip install**, which is the easy LGPL case (F23). *(Corrected 2026-12-06: PyQt6 itself is GPL v3 or commercial, not LGPL, per Riverbank; the user-installs point still holds. See the licence register, row 35.)*
 
 `requirements-docs.txt:1-4` — *"Documentation site only. Deliberately NOT in pyproject.toml —
 archeus ships zero runtime dependencies…"* / `mkdocs-material>=9.5`. Docs tooling, not a

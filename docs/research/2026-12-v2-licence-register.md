@@ -1,6 +1,6 @@
 # V2 licence register
 
-Note 2026-12-06 (card fyq792): status and source updated for rows 2, 3, 6, 8, 10, 13, 18, 27, 40-44, 47 (settled by PRIM and A0a r2); rows 11, 16, 17, 19, 20, 24, 25, 28, 34, 38, 39, 45, 46 re-cited, status kept; rows 26 and 35 unchanged. Old status shown as "was X". PRIM = primary-sources file.
+Note 2026-12-06 (card fyq792): status and source updated for rows 2, 3, 6, 8, 10, 13, 18, 27, 40-44, 47 (settled by PRIM and A0a r2); rows 11, 16, 17, 19, 20, 24, 25, 28, 34, 38, 39, 45, 46 re-cited, status kept; rows 26 and 35 unchanged. Note 2026-12-06 (card fyq793): owner licence texts read for rows 11, 26 and 35 (PRIM §9); all three stay CONFLICT under §0, with narrowed quotes (row 35: owner text names GPL v3 or commercial and no LGPL; the T1082:105 repo note still disagrees). §2, §3, §4 and §6 stale sentences marked as superseded. Old status shown as "was X". PRIM = primary-sources file.
 
 Date: 2026-12-03. Base: commit b56a2756 (branch pv20-int36 base).
 
@@ -53,7 +53,7 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 | 8 | onnx-asr 0.12.0 | driver for Parakeet | MIT (LICENSE tag v0.12.0, PRIM:27 #8) | not applicable | CLEAR (was UNKNOWN; PRIM:27) | "MIT License", copyright line present (PRIM:27 #8); PyPI license_expression "MIT" (PRIM:27 #3). | PV-1 candidate (V2:256) | T1082:176; PRIM:27 |
 | 9 | onnxruntime (Python) | runtime under rows 7, 8 and 30 | MIT | not applicable | CLEAR | "MIT" (PyPI, 1.32.0); T1082 says ONNX runtime licence "not covered by the reports" | PV-1 runtime | A0a:125; T1082:176 |
 | 10 | onnxruntime-web | runtime for Silero WASM in the SPA | MIT (npm field, PRIM:28 #19) | not applicable | CLEAR (was UNKNOWN; PRIM:28) | npm "license":"MIT" for 1.22.0 (PRIM:28 #19) and 1.31.1 (PRIM:28 #18). Microsoft repo LICENSE not fetched (PRIM:28). | XR-4 option B (V2:373); PV-16 (V2:495) | A0c:71; PRIM:28 |
-| 11 | Parakeet TDT 0.6B v3 weights | STT model candidate | see status | see status | CONFLICT (no change; A0a:56, A0a:132 still open) | HF `license: cc-by-4.0` (PARA:29) vs "Use of this Parakeet-tdt-0.6b-v3 is governed by the NVIDIA open model licence agreement" (PARA:38). Full text in §2, C1 | PV-1 acceptance gate; PV-2 engine choice; NOTICE text; bundling (V2:78) | PARA:29, PARA:38, PARA:41, PARA:44; V2:78; A0a:56, A0a:132 |
+| 11 | Parakeet TDT 0.6B v3 weights | STT model candidate | see status | see status | CONFLICT (was CONFLICT; narrowed 2026-12-06: owner model card and CC-BY-4.0 text agree; NVIDIA build page still disagrees; A0a:56, A0a:132) | Owner model card: `license: cc-by-4.0` and "GOVERNING TERMS: Use of this model is governed by the [CC-BY-4.0] license" (PRIM §9 #41). Owner-linked CC-BY-4.0 text read: "Attribution 4.0 International" (PRIM §9 #42). NVIDIA build page: "Use of this Parakeet-tdt-0.6b-v3 is governed by the NVIDIA open model licence agreement" (PARA:38) and "Use of this model is governed by the NVIDIA API Trial Terms of Service" (PARA:41). NVIDIA Open Model License text read, not named by the card (PRIM §9 #43). Full text in §2, C1 | PV-1 acceptance gate; PV-2 engine choice; NOTICE text; bundling (V2:78) | PARA:29, PARA:38, PARA:41, PARA:44; V2:78; A0a:56, A0a:132 |
 | 12 | Parakeet EOU 120M | reference only (V2:78; A0a:61) | NVIDIA Open Model License (HF metadata) | not stated | CLEAR | "nvidia-open-model-license" (HF metadata, A0a:64); PARA:115 says the page version is not confirmed for this model | none: reference only; "no Windows path" (V2:78) | A0a:64; V2:78 |
 | 13 | Silero VAD model and silero-vad package | VAD candidate | MIT (LICENSE "MIT License", A0a:87) | MIT (same LICENSE, "silero_vad.onnx") | CLEAR (was CONFLICT; A0a:87, A0a:134) | MIT: repo LICENSE "MIT License" and PyPI 6.1.0 classifier (A0a:87). The "CC BY-NC 4.0" text was README badge alt text, not a licence statement (A0a:87). Gap 5 closed (A0a:134). Release-tag LICENSE not read (gate plan PV1-Q11). | PV-1 candidate (V2:249); PV-21 "licence-clean model" (V2:500); V2:78 names it an open item | A0a:85, A0a:87, A0a:134; A0c:65; V2:249 |
 | 14 | ricky0123/vad (browser VAD package) | SPA VAD candidate | ISC | not applicable | CLEAR | "ISC License" (LICENSE first line) | XR-4 option B (V2:373); PV-16 (V2:495) | A0c:64 |
@@ -73,7 +73,7 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 |---|---|---|---|---|---|---|---|---|
 | 24 | Windows speech synthesis (OneCore SpeechSynthesizer, SAPI voices) | TTS candidate, default voice route | OS component | natural voices: "no official licence text found"; Cosimo and Elsa are the Italian voices | UNKNOWN (no change; PRIM:33) | A0b:14 "no official licence text found" vs T1082:179 "default Windows voices: free, offline". PRIM:33: Microsoft terms page has 0 matches for speech, voice, synthes. | A2 engine shortlist (V2:312); PV-18 (V2:497); F14 default (T1082:179) | A0b:14; T1082:179; PRIM:33 |
 | 25 | Piper (piper-tts 1.8.0, OHF-Voice fork) | TTS candidate; sidecar only under T1082 §4(c) | GPL-3.0-or-later (successor PyPI, PRIM:46 #5; COPYING, PRIM:46 #9) vs MIT (archived repo) | see row 26 | CONFLICT (no change; PRIM:46) | "GPL-3.0-or-later" (PRIM:46 #5) and GPL v3 text (PRIM:46 #9) vs "MIT license" (archived rhasspy/piper sidebar, A0b:31, not re-fetched). Both named; not decided. | A2 shortlist (V2:312) via PV-18; T1082 §4(c) (T1082:228-237) | A0b:31; T1082:180; PRIM:46 |
-| 26 | Piper voice models (rhasspy/piper-voices) | voices for row 25 | not applicable | HF tag `license: mit` vs "separate files with their own licences" | CONFLICT | A0b:33 vs T1082:181. See §2, C6 | A2 shortlist (V2:312); T1082 §4(c) | A0b:33; T1082:181 |
+| 26 | Piper voice models (rhasspy/piper-voices) | voices for row 25 | not applicable | HF tag `license: mit` vs "separate files with their own licences" | CONFLICT (was CONFLICT; narrowed 2026-12-06) | Owner repo card: `license: mit` (PRIM §9 #44). Lessac voice card names a separate dataset licence, a "RESEARCH LICENCE AGREEMENT" (PRIM §9 #45, PRIM §9 #46). Voice-file licence not stated by any source read. Earlier 2026-12-03 record: HF tag `license: mit` vs "separate files with their own licences" (T1082:181). See §2, C6 | A2 shortlist (V2:312); T1082 §4(c) | A0b:33; T1082:181; PRIM §9 #44-#46 |
 | 27 | espeak-ng | phonemizer embedded in Piper; behind rows 29 and 30 | GPL-3.0 (COPYING, branch master, PRIM:34 #10) | not applicable | CLEAR (was UNKNOWN; PRIM:34) | GNU GENERAL PUBLIC LICENSE Version 3 (COPYING, PRIM:34 #10). Source headers not checked. | T1082 §4(c) (T1082:231-232) | T1082:182; A0b:32; PRIM:34 |
 | 28 | espeakng-loader | loader pulled by kokoro-onnx (row 29) | GPL (T1082 repo note, tagged [I]) vs PyPI null | not applicable | CONFLICT (no change; PRIM:47) | GPL (T1082:185, tagged [I]) vs MIT (LICENSE of thewh1teagle/espeakng-loader, main, PRIM:47 #14). PyPI info.license null (PRIM:47 #4). Link from the PyPI package to that repo not verified (PRIM Q14). | T1082 §4(c) (T1082:233); blocks kokoro-onnx in process (T1082:185) | T1082:185; A0b:51; PRIM:47 |
 | 29 | kokoro-onnx 0.6.1 | runner for Kokoro, in-process Python | MIT ("kokoro-onnx: MIT", README) | not applicable | CLEAR | "kokoro-onnx: MIT" (README); T1082:184 says "not stated in the reports" | A2 shortlist (V2:312); T1082 §4(c) (pulls row 28) | A0b:48; T1082:184 |
@@ -87,7 +87,7 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 
 | # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
 |---|---|---|---|---|---|---|---|---|
-| 35 | PyQt6 bindings (current gui extra) | desktop shell binding; tray and hotkey (A3a) | GPL-3.0-only (registry); commercial licence offered | not applicable | CONFLICT | "GPL-3.0-only" (PyPI) and "GPL v3 license and under a commercial license" vs "the easy LGPL case (F23)" (T1082:105) and "GPLv3 or commercial [?]" (T1082:149). See §2, C8 | PV-16 (V2:495); A1 option B (V2:134); A3a prerequisite (V2:179); owner item 97 (T1082:313) | A0c:38; T1082:105; T1082:149 |
+| 35 | PyQt6 bindings (current gui extra) | desktop shell binding; tray and hotkey (A3a) | GPL-3.0-only (registry); commercial licence offered | not applicable | CLEAR (was CONFLICT; settled 2026-12-06 by the owner text, PRIM §9 #50) | Owner (Riverbank): "PyQt is dual licensed on all supported platforms under the GNU GPL v3 and the Riverbank Commercial License. Unlike Qt, PyQt is not available under the LGPL." (PRIM §9 #50). Riverbank FAQ and PyPI field "GPL-3.0-only" agree (PRIM §9 #48, PRIM §9 #49). Only the T1082 repo note disagrees: "the easy LGPL case (F23)" (T1082:105, about PyQt6 installed by the user with pip, so the same binding); T1082:149 "GPLv3 or commercial [?]" agrees with the owner. T1082:105 is a repo note, not an owner statement (§0), and is corrected there. See §2, C8 | PV-16 (V2:495); A1 option B (V2:134); A3a prerequisite (V2:179); owner item 97 (T1082:313) | A0c:38; T1082:105; T1082:149; PRIM §9 #48-#50 |
 | 36 | PyQt6-WebEngine bindings | shell browser engine binding | GPL-3.0-only (registry) | not applicable | CLEAR | "license_expression GPL-3.0-only" (PyPI) | PV-16 (V2:495) | A0c:40; T1082:150 (not covered there) |
 | 37 | Qt libraries (PyQt6-Qt6 wheel) | runtime under rows 35 and 36 | LGPL v3 (registry) | not applicable | CLEAR | "info.license LGPL v3" (PyPI) | PV-16; packaging (T1082:266) | A0c:41 |
 | 38 | PySide6 (Qt for Python) | alternative binding (owner item 97) | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (registry) | not applicable | CLEAR (no change; PRIM:45) | registry expression (A0c:42); PRIM:45 #30 registry read; PRIM:45 #29: "some code that is not provided under the GNU Lesser General Public License" (Qt for Python page). | owner item 97 (T1082:313); not tested | A0c:42-43; T1082:262; PRIM:45 |
@@ -110,7 +110,7 @@ Count note: 47 rows in §1. The status totals are in §5.
 
 ## 2. Conflicts, quoted side by side
 
-Quotes are copied from the documents. Nothing here is resolved.
+Quotes are copied from the documents. Nothing here is resolved by this section; the current status is in §1 (superseded items are marked).
 
 **C1. Parakeet TDT v3 governing licence (row 11).**
 - PARA:29 (HF YAML): `license: cc-by-4.0`
@@ -118,46 +118,53 @@ Quotes are copied from the documents. Nothing here is resolved.
 - PARA:41 (NVIDIA build page, Licensing row, read 2026-12-06): "Use of this model is governed by the NVIDIA API Trial Terms of Service"
 - PARA:44 (NVIDIA build page, Use Case Restrictions row): "Abide by CC-BY-4.0 License"
 - PARA:81-85 records the same conflict inside the NVIDIA page.
+- 2026-12-06 (fyq793, PRIM §9): owner model card PRIM §9 #41 says CC-BY-4.0 in three places; NVIDIA build page PARA:38/41 says otherwise. Still a conflict under §0. Quotes above kept.
 
 **C2. Silero VAD model licence (row 13).**
 - A0c:65: "silero_vad.onnx" under MIT, "Copyright (c) 2020-present Silero Team" (LICENSE in ricky0123/vad)
 - A0a:85: "MIT per GitHub LICENSE shown as "MIT License"" vs "A PyPI 6.1.0 page showed "CC BY-NC 4.0" (search snippet), not confirmed on primary source."
+- Superseded by row 13 (CLEAR, MIT, A0a:87; 2026-12-03 record kept above): the CC BY-NC 4.0 text was README badge alt text, not a licence statement.
 
 **C3. Piper code licence (row 25).**
 - A0b:31: PyPI `info.license` "GPL-3.0-or-later" (successor repo) vs sidebar "MIT license" (archived rhasspy/piper repo, A0b:31)
 - T1082:180: "GPL-3.0-or-later (F11) ... the original MIT repository was archived 2025-08"
 
 **C4. Windows natural voices and default-voice terms (row 24).**
+- 2026-12-06 (PRIM §1 row 24 #25): the Microsoft terms page has no "speech", "voice" or "synthes". Status unchanged.
 - A0b:14: "no official licence text found"; a Microsoft Q&A community answer "says commercial use needs a commercial licence, flagged by Microsoft as not guaranteed"
 - T1082:179: "(default Windows voices: free, offline)"
 
 **C5. TEN VAD label (row 16).**
 - A0a:95: README "licensed pursuant to the Apache 2.0 with additional conditions"
 - A0a:95: "Gitee mirror says Apache-2.0 only: conflict."
+- 2026-12-06 (PRIM §1 row 16 #39): owner LICENSE says "licensed pursuant to the Apache License v2.0 ... with the following additional conditions." The Gitee claim is not re-read.
 
 **C6. Piper voice model licence (row 26).**
 - A0b:33: HF `rhasspy/piper-voices` card "`license: mit`"
+- 2026-12-06 (PRIM §9 #44-#46): the repo card says `license: mit`; the Lessac voice card names a dataset "RESEARCH LICENCE AGREEMENT" link. Voice-file licence still open.
 - T1082:181: "separate files with their own licences `[?]`"
 
 **C7. espeakng-loader licence (row 28).**
+- 2026-12-06 (PRIM §1 row 28 #4, #14): PyPI `info.license` null; repo LICENSE "MIT License". Link from the package to the repo not verified.
 - T1082:185: "GPL (F13, tagged `[I]` by the researcher)"
 - A0b:51: PyPI for `espeakng-loader` 0.2.4 "gives `info.license` null and no licence text"
 
-**C8. PyQt6 binding licence (row 35).**
+**C8. PyQt6 binding licence (row 35).** *(2026-12-06: settled by the owner text, row 35 CLEAR; T1082:105 corrected.)*
 - A0c:38: `license_expression` "GPL-3.0-only"; description "PyQt6 is released under the GPL v3 license and under a commercial license that"
 - T1082:105: "the easy LGPL case (F23)"
 - T1082:149: "GPLv3 **or** commercial `[?]`"
 - T1082 gives both readings in its own file (lines 105 and 149). A0c:44 records this as a conflict.
+- 2026-12-06 (fyq793, PRIM:50): the owner text says "Unlike Qt, PyQt is not available under the LGPL." T1082:105 is the only source that disagrees; it is a repo note and is not edited here.
 
 ## 3. Discrepancies between documents
 
 Facts where two documents differ on the same point (dates, names, terms, pointers). These are listed, not resolved.
 
-- **D1. Silero licence stated as settled in V2.** V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 called it "a separate open item (survey §8, open question 5)" before fyq592; it now reads "a separate open item" and points to A0a candidate 8 and Gaps item 5 at line 132. A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
+- **D1. (2026-12-03 record, superseded by row 13.)** Silero licence stated as settled in V2. V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 called it "a separate open item (survey §8, open question 5)" before fyq592; it now reads "a separate open item" and points to A0a candidate 8 and Gaps item 5 at line 132. A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
 - **D2. Piper archive date.** A0b:30 quotes the GitHub notice "archived by the owner on Oct 6, 2025". The same line says T-1082 gives "2025-08". T1082:180 says "the original MIT repository was archived 2025-08". A0b:30 gives 2025-10-06; T1082:180 gives 2025-08.
-- **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8).
+- **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8). *(2026-12-06: T1082:105 corrected; row 35.)*
 - **D4. Parakeet licence in T1082 predates the conflict.** T1082:175 (dated 2026-11-09, T1082:3) says "CC-BY-4.0 (F7)" with no conflict. PARA:38 and V2:78 (2026-12-03) record the NVIDIA conflict. T1082 does not reflect the later check.
-- **D5. Moonshine non-English terms.** T1082:178: "its non-English legacy models are **non-commercial** (F9)". A0a:73: "a "Moonshine AI Community License" applies to non-English models, non-commercial above $1M revenue ... Not seen on a primary source."
+- **D5. (2026-12-03 record, superseded by row 18.)** Moonshine non-English terms. Primary LICENSE (PRIM:30 #24) now read: legacy non-streaming non-English models are under the Moonshine Community License; the rest are MIT. T1082:178: "its non-English legacy models are **non-commercial** (F9)". A0a:73: "a "Moonshine AI Community License" applies to non-English models, non-commercial above $1M revenue ... Not seen on a primary source."
 - **D6. Windows speech research status.** V2:297 says "Windows' built-in speech synthesis (surveyed in `docs/research/2026-12-v2-a0b-tts-survey.md`, candidate 1)". V2:87 (row 22) says "Windows TTS was surveyed ...; tray and hotkey options were not researched". Coverage, not licence.
 - **D7. Facts T1082 left open and later surveys closed.** Not conflicts. T1082:173 says pywhispercpp is "not stated in the reports"; A0a:23 gives MIT. T1082:184 says kokoro-onnx is "not stated in the reports"; A0b:48 gives MIT. T1082:150 leaves PyQt6-WebEngine "[?]"; A0c:40 gives GPL-3.0-only (registry).
 - **D8. Not licence, noted only.** V2:76 says "onnxruntime 1.30 has no Windows wheel for Python 3.10". A0a:125 says onnxruntime 1.32.0 "requires_python >=3.11". A0b:52 repeats the 1.32.0 point.
@@ -167,23 +174,23 @@ Facts where two documents differ on the same point (dates, names, terms, pointer
 Authority is taken from the sources. None of them names a person. Each question has at most one recommendation, marked with its source. "None in sources" means no source gives one.
 
 0. **Who rules on licences?** Authority: none named. V2:78 says "a person with authority"; PARA:124 asks counsel and names no person; T1082 §7 and A0c:149 say "the owner". Recommendation: none in sources.
-1. **Which NVIDIA licence governs Parakeet TDT v3 (C1)?** Authority: "a person with authority" (V2:78); PARA:124 asks counsel. Blocks PV-1 acceptance, PV-2 engine choice, NOTICE text and bundling (V2:78). Recommendation from PARA:124: treat the licence as UNRESOLVED for any gate or shipping decision; an internal benchmark may run only if it ships nothing, and its result is not used to pass PV-1 or to choose PV-2.
+1. **Which NVIDIA licence governs Parakeet TDT v3 (C1)?** (2026-12-06: the owner card names CC-BY-4.0, PRIM §9; the NVIDIA build page disagrees; question still open.) Authority: "a person with authority" (V2:78); PARA:124 asks counsel. Blocks PV-1 acceptance, PV-2 engine choice, NOTICE text and bundling (V2:78). Recommendation from PARA:124: treat the licence as UNRESOLVED for any gate or shipping decision; an internal benchmark may run only if it ships nothing, and its result is not used to pass PV-1 or to choose PV-2.
 2. **May any GPL component run in the Archeus process, or only out of process (Piper, espeak-ng, espeakng-loader)?** Authority: "the owner" (T1082 §7). Rule: "never imported by Archeus's own Python code" (T1082:232-235). Recommendation from T1082 §4(c): the sidecar shape, GPL parts downloaded and not bundled (T1082:228-232).
-3. **Does kokoro-onnx run in process, given the GPL loader it pulls in (row 28)?** Authority: "the owner" (T1082 §7). Recommendation from T1082:185 (an [I] inference by its author): kokoro-onnx must run as a sidecar.
-4. **Which Qt binding ships: keep PyQt6 (GPL-3.0-only per registry) or swap to PySide6?** Authority: owner decision item 97 (T1082:313; A0c:123). Recommendation from T1082:262 (researcher verdict F1, not verified): "adopt, with an LGPL notice and a relink path" for PySide6.
+3. **Does kokoro-onnx run in process, given the GPL loader it pulls in (row 28)?** Authority: "the owner" (T1082 §7). Recommendation from T1082:185 (an [I] inference by its author): kokoro-onnx must run as a sidecar. (2026-12-03 record: row 28 is CONFLICT, GPL note vs MIT LICENSE at PRIM §1 #14; the question is still open.)
+4. **Which Qt binding ships: keep PyQt6 (GPL-3.0-only per registry) or swap to PySide6?** (2026-12-06: owner text, PRIM §9 #50: GPL v3 or commercial, no LGPL offered.) Authority: owner decision item 97 (T1082:313; A0c:123). Recommendation from T1082:262 (researcher verdict F1, not verified): "adopt, with an LGPL notice and a relink path" for PySide6.
 5. **Is an MIT repo with an optional user-installed GPL toolkit acceptable, or must the repo be GPL-free end to end?** Authority: "the owner" (T1082:316-318). Recommendation: none in sources ("Options only; no recommendation").
-6. **Which Silero licence applies to the model, MIT or CC BY-NC 4.0 (C2)?** Authority: none named. Recommendation from A0a:85: close the conflict against the repo's release file.
+6. **(2026-12-03 record, superseded by row 13.)** Which Silero licence applies to the model, MIT or CC BY-NC 4.0 (C2)? Row 13 is CLEAR (MIT, A0a:87). Authority: none named. Original recommendation from A0a:85 kept: close the conflict against the repo's release file.
 7. **Are Windows natural voices usable, and on what terms (C4)?** Authority: none named. Recommendation from A0b:119 (item 8): read the licence files for every voice used before any bundling or download is gated.
-8. **Are Moonshine non-English models in scope, given the licence (D5, row 18)?** Authority: none named. Recommendation from A0a:131 (gap 4): read the primary licence file and confirm the revenue term.
-9. **Which label applies to TEN VAD (C5)?** Authority: none named. Recommendation from A0a:95: "Read the LICENSE file before use."
+8. **Are Moonshine non-English models in scope, given the licence (D5, row 18)?** (2026-12-03 record, superseded in part by row 18: the primary LICENSE is read, PRIM:30 #24; the legacy non-English non-streaming models are non-commercial. Remaining question: owner decision on scope.) Authority: none named. Recommendation from A0a:131 (gap 4): read the primary licence file and confirm the revenue term (done: PRIM §1 row 18 #24 gives the US$1,000,000 term).
+9. **Which label applies to TEN VAD (C5)?** Authority: none named. Recommendation from A0a:95: "Read the LICENSE file before use." (2026-12-06: LICENSE read, PRIM §1 row 16 #39; the conditions still need the owner's reading, PRIM Q18.)
 10. **Is XTTS-v2 CPML non-commercial (row 34)?** Authority: none named. Recommendation: none in sources (the primary text was not readable, A0b:81).
 11. **Will the desktop shell be a frozen single-file build?** Authority: "the owner" (T1082:319-320). Condition from T1082 §7: if yes, the LGPL relink package and the packaging-tool licence must be settled first. Recommendation: none in sources.
 12. **Attribution text and sidecar boundary: fixed before or after the T-1082 engine benchmark?** Authority: "the owner" (T1082:323-325). Recommendation: none in sources.
 
 ## 5. Status counts
 
-- CLEAR: 33 rows (1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 21, 22, 23, 27, 29, 30, 31, 32, 33, 36, 37, 38, 40, 41, 42, 43, 44, 47)
-- CONFLICT: 7 rows (2, 11, 16, 25, 26, 28, 35)
+- CLEAR: 34 rows (1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 21, 22, 23, 27, 29, 30, 31, 32, 33, 35, 36, 37, 38, 40, 41, 42, 43, 44, 47)
+- CONFLICT: 6 rows (2, 11, 16, 25, 26, 28)
 - UNKNOWN: 7 rows (19, 20, 24, 34, 39, 45, 46)
 - Total: 47 rows.
 
@@ -191,18 +198,18 @@ Row numbers in §5 are the numbers in column 1 of §1.
 
 ## 6. Not covered by any source
 
-- Whisper model weights of any size (row 2): no source records a licence.
-- Full licence texts that the sources could not read: CC-BY-4.0 legalcode (PARA:118, not fetched); CPML (A0b:81, 404); Qt for Python licence page (A0c:43, cut); Piper successor-repo LICENSE (A0b:31, 404); TEN VAD LICENSE file (A0a:133); onnxruntime-web (A0c:71); ONNX runtime under onnx-asr (T1082:176); Moonshine primary licence (A0a:131).
-- Whether the NVIDIA Open Model License version on the page is the one meant for Parakeet (PARA:115).
+- (2026-12-03 record, superseded by row 2.) Whisper model weights of any size (row 2): no source records a licence. Now two cards read (PRIM:24 #16, #17), CONFLICT; whisper.cpp ggml card not read.
+- (2026-12-03 record; items now read are marked.) Full licence texts that the sources could not read: CC-BY-4.0 legalcode (PARA:118; now read, PRIM §9, #42); CPML (A0b:81, 404); Qt for Python licence page (A0c:43, cut; now read, PRIM §1 row 38 #29); Piper successor-repo LICENSE (A0b:31, 404; now read as COPYING, PRIM §1 row 25 #9); TEN VAD LICENSE file (A0a:133; now read, PRIM:29 #39); onnxruntime-web (A0c:71; npm field read, PRIM §1 row 10 #19); ONNX runtime under onnx-asr (T1082:176; still open); Moonshine primary licence (A0a:131; now read, PRIM:30 #24).
+- Whether the NVIDIA Open Model License version on the page is the one meant for Parakeet (PARA:115). Still open (PRIM §9.4); the owner card names CC-BY-4.0, not NVOL.
 - Windows built-in speech recognition licence (row 20), and the licence of the Windows voices beyond the terms quoted (row 24).
-- Transitive dependencies of kokoro-onnx other than espeakng-loader: numpy, phonemizer (A0b:50); misaki G2P (A0b:58). Their licences are not in any source.
+- Transitive dependencies of kokoro-onnx other than espeakng-loader: numpy, phonemizer (A0b:50); misaki G2P (A0b:58). Their licences were not in any source on 2026-12-03. 2026-12-06: phonemizer is GPL-3.0+ by PyPI field (PRIM §1 transitive row #40); numpy and misaki are still not read.
 - Blazing licence beyond the V2 claim (row 19).
-- Vosk licence: PyPI field empty (A0a:33).
+- (2026-12-03 record, superseded by row 6: COPYING read, Apache 2.0, PRIM §1 row 6 #15.) Vosk licence: PyPI field empty (A0a:33).
 - Silero v6 release date (A0a:86): not confirmed, so not used here.
 - The vendored web/vendor postprocessing and shaders files in the shipped package (T1082:153, :321). Not a V2 component; their licence status is recorded only in T1082 §0 and §4(d).
 - The MXC runtime licence notices (ADR-0053:105). Not a V2 speech component; not recorded here.
 - Legal effect of any of the above: no source gives a legal reading (PARA:126).
-- Licence of the CTranslate2 native build (row 3) and the faster-whisper CUDA path (T1082:171).
+- Licence of the CTranslate2 native build (row 3; LICENSE read, PRIM:25 #6, so no longer open) and the faster-whisper CUDA path (T1082:171; still open).
 
 ## 7. Primary-source follow-up
 
