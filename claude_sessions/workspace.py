@@ -624,7 +624,7 @@ def _evaluate(m, live):
         # `label` rides along rather than being looked up per surface: the TUI
         # and the GUI both render these rows, and a second lookup is a second
         # chance for one of them to print the identifier instead.
-        checks.append({'name': name, 'state': state, 'detail': detail,
+        checks.append({'name': name, 'state': state, 'detail': render.clean(detail),
                        'label': _LABELS.get(name, name.replace('_', ' ')),
                        'applicable': applicable})
 
