@@ -1,5 +1,7 @@
 # V2-A0c Q2 results: Silero VAD under the test CSP (card fyq841)
 
+Current answer: Q2 PASS, section "Q2 by the rule, card fyq857" below (line 207); the answer table is at the top of `docs/research/2026-12-v2-a0c-probe-results.md` (card fyq870). The INCONCLUSIVE verdicts in the earlier sections are superseded and kept for the record.
+
 Date 2026-12-06. Scope: diagnose the fyq830 hang (first `NonRealTimeVAD.run()` never returns under the `a0c://` scheme). Scratch build only, never the product, no microphone, no audio device.
 
 ## Verdict

@@ -492,7 +492,7 @@ resolved by XR-10.
 | PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | delivered 2026-10-07 (pv13 study) |
 | PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 | no | V2 | network capture + configuration proof | blocked-decision |
 | PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked |
-| PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | ready-to-research |
+| PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | probe run 2026-12-06: Q2 PASS (option B only), Q3 PASS, Q4 INCONCLUSIVE, Q5 FAIL (footprint); answer table in `docs/research/2026-12-v2-a0c-probe-results.md` |
 | PV-17 | Archeus MCP server tool design | F-24 | API | post-V1 (plan §33 Q13) | Q13 | **yes**, when scheduled | V2 | — | parked |
 | PV-18 | Windows TTS survey (§3.2) | research §23 | research | V2-A0b | — | no | R | dated report answering §3.2 | ready-to-research |
 | PV-19 | Observe one real execution per ADR-0049 source rule | ADR-0049 undocumented points | harnesses/execution | **P20** | ADR-0021 answered for one harness | no | **V1** | recorded inventory matches the flags; the login survives or the fallback is shown; exit-2 and halt behaviour observed | blocked (ADR-0021) |
