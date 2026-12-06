@@ -1,6 +1,8 @@
 """Queries: read-only views over one snapshot (`Database.read()`)."""
 
 import json
+import re
+import unicodedata
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
@@ -229,16 +231,22 @@ def list_knowledge(conn, project_id=None, state=None, type=None, *, homes=None):
 SEARCH_LIMIT = 20
 
 
+def _words(text):
+    """The Unicode words of *text* after NFKC and casefold (owner r51, answer 200d)."""
+    return set(re.findall(r'\w+', unicodedata.normalize('NFKC', text).casefold()))
+
+
 def search(conn, needle, limit=SEARCH_LIMIT, *, homes=None):
-    """Missions, projects and knowledge items whose title holds *needle*, case
-    ignored (p21-design-gate D7): the same rows `/v1/missions`, `/v1/projects` and
-    `/v1/knowledge` already answer, cut to what the command bar shows. Each title
-    is scrubbed under the homes, as the list reads are."""
-    n = needle.casefold()
+    """Missions, projects and knowledge items whose title holds every word of
+    *needle* as a whole word, case and NFKC form ignored (p21-design-gate D7): the
+    same rows `/v1/missions`, `/v1/projects` and `/v1/knowledge` already answer, cut
+    to what the command bar shows. Each title is scrubbed under the homes, as the
+    list reads are."""
+    n = _words(needle)
     h = _homes(conn, homes)
 
     def hits(cls, text, keys):
-        got = (view(r) for r in rows.listed(conn, cls) if n in getattr(r.entity, text).casefold())
+        got = (view(r) for r in rows.listed(conn, cls) if n <= _words(getattr(r.entity, text)))
         return [system_value({k: v[k] for k in keys}, h) for v in got][:max(limit, 0)]
     # ponytail: a scan of three tables in Python; an FTS index when titles reach the tens of thousands
     return {'missions': hits(entities.Mission, 'title', ('id', 'title', 'state', 'version')),
