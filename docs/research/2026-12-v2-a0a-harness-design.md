@@ -15,11 +15,11 @@ gate plan = `docs/research/2026-12-pv1-benchmark-gate-plan.md`. Anything without
 | Measure | Source | JSON field | Status in the skeleton |
 |---|---|---|---|
 | Final latency, end of speech to text, p50/p95/p99 | V2:266 (the percentile aggregation is not written yet) | `final_latency_s` | measured per clip (wall time of the callable) |
-| Time to first partial | V2:266 | `first_partial_s` | null: the callable returns text only; needs a streaming adapter |
+| Time to first partial | V2:266 | `first_partial_s` | measured when the callable is a generator: seconds from the call start to its first yielded string. Null for a plain-string engine (no partial was observed; it is not set to the final latency) |
 | Real-time factor | card fyq791 requirement; not in V2:264-275; the gate plan has RTFx at EXT:672 and asks for 5 s, 30 s and 5 min clips (`gate plan:180`, PV1-Q6) | `rtf` = elapsed / `duration_s` | measured per clip |
 | WER | V2:267 | `wer` | measured: word-level edit distance over whitespace-split words; CER and text normalisation are open (section 6) |
 | CPU while transcribing (process CPU seconds, all threads) | V2:268 asks for CPU; the seconds form is a card choice | `cpu_time_s` | measured with `time.process_time()` around the call |
-| Peak CPU %, peak RAM, VRAM | V2:268 | `peak_ram_mb` | `peak_ram_mb` null: stdlib has no RSS reader on Windows (UNVERIFIED: a ctypes helper may work); peak CPU % and VRAM not measured |
+| Peak CPU %, peak RAM, VRAM | V2:268 | `peak_ram_mb` | measured per clip as the whole-process peak so far, in MB: Windows PeakWorkingSetSize via ctypes (`GetProcessMemoryInfo`), POSIX `ru_maxrss` (kB on Linux, bytes on macOS). Peak CPU % and VRAM not measured |
 | VAD false start and false stop | V2:273 (false start, false stop, clipped onset, cost per chunk) | `false_start`, `false_stop` | text-level proxy, see below; segment-level rates and clipped onset not implemented |
 | Clipped onset, cost per chunk | V2:273 | none | not implemented: needs speech intervals in the manifest (UNVERIFIED how to label them; V2 gives no format) |
 | Offline proof, network capture | V2:269 | none | not implemented: needs an external capture tool |
@@ -63,7 +63,7 @@ The clip set itself does not exist yet. No clip has been recorded.
 One JSON object per clip per engine, written to `--out` as JSON lines:
 
 ```json
-{"engine": "faster-whisper", "audio": "clips/clean_001.wav", "language": "en", "condition": "clean", "audio_duration_s": 2.4, "hypothesis": "open the mission board", "wer": 0.0, "final_latency_s": 0.4123, "rtf": 0.1718, "cpu_time_s": 1.2, "false_start": null, "false_stop": false, "first_partial_s": null, "peak_ram_mb": null, "error": null}
+{"engine": "faster-whisper", "audio": "clips/clean_001.wav", "language": "en", "condition": "clean", "audio_duration_s": 2.4, "hypothesis": "open the mission board", "wer": 0.0, "final_latency_s": 0.4123, "rtf": 0.1718, "cpu_time_s": 1.2, "false_start": null, "false_stop": false, "first_partial_s": null, "peak_ram_mb": 812.4, "error": null}
 ```
 
 A failed clip keeps its line with `error` set (`ExceptionType: message`). The exit code is 1 if any clip failed.
@@ -71,10 +71,20 @@ The key set is pinned by `tests/v2_research/test_a0a_harness.py`.
 
 ## 4. Engine adapter shape
 
-One function per engine, signature `adapter(audio_path: str) -> str`, registered in `ENGINES` in
+One function per engine, signature `adapter(audio_path: str)` returning `str`, or a generator of `str` (see below), registered in `ENGINES` in
 `tools/v2_research/a0a_bench.py`. The skeleton has three stubs (`faster_whisper`, `whisper_cpp`, `sherpa_onnx`), each
-raising `NotImplementedError` with the engine name. A stub is a recorded error, not a silent pass. Streaming (first
-partial) and peak RAM need a richer return type; that is a later change.
+raising `NotImplementedError` with the engine name. A stub is a recorded error, not a silent pass.
+
+An adapter may instead be a generator of strings: each yield is a partial, the last yield is the final text. The
+harness times the first yield (`first_partial_s`) and takes the last one as the hypothesis. A plain `str` return still
+works and leaves `first_partial_s` null. Yielded strings are assumed cumulative (each one is the text so far).
+
+**Peak RAM definition.** `peak_ram_mb` is the whole process peak so far, read after each clip (also on failed clips), not a per-clip figure.
+Why: all clips of one run share one process, and a per-clip figure would need one subprocess per clip, which this card
+does not ask for. The value is monotonic within a run and includes the interpreter and any model loaded by the engine.
+The peak of a run is the value on its last line. One engine per invocation (`--engine`), so runs are comparable.
+Checked on Windows: a 64 MB `bytearray` raised the reading by 64.0 MB. The POSIX `resource` branch (Linux kB, macOS
+bytes) has not been executed on this machine.
 
 VAD adapters (Silero, webrtcvad, TEN) are not stubbed: the VAD measures in section 1 need labelled clips first.
 
@@ -111,7 +121,7 @@ shipping choice until the weights rows close.
 - Text normalisation for WER (case, punctuation, numbers) and CER: not specified in V2 or the survey (UNVERIFIED). Skeleton
   does no normalisation.
 - Empty-reference convention: skeleton returns 0.0 for empty hypothesis and 1.0 otherwise. This is a card choice, not from a source.
-- Peak RAM and VRAM on Windows without third-party modules: UNVERIFIED.
+- VRAM is not measured (no GPU reader in the stdlib harness).
 - Segment-level VAD false start, false stop and clipped onset, and the label format for speech intervals: not specified (UNVERIFIED).
 - Hardware matrix: no machine is named in any source (`gate plan:181`, PV1-Q7).
 - Survey gaps 1-10 (`docs/research/2026-12-v2-a0a-survey.md:130-139`) remain the measurement backlog. Gaps 4-6 are closed by survey r2 (lines 133-135).
