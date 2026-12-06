@@ -197,3 +197,10 @@ Gated." The gate is those counts. CPU is a recorded measure only: no CPU number 
 
 Hours, to build the real probes after this card: low 6 / likely 10 / high 16 (install and vendoring, five scratch runs,
 the owner's run window). This card: low 1.5 / likely 2.5 / high 4.
+
+## Run (2026-12-06, card fyq826)
+
+Phase A0 probes run on this PC against the rules above, without editing them. Results and verdicts (by the rule lines
+quoted there): `docs/research/2026-12-v2-a0c-probe-results.md`. Summary: Q3 PASS (page counters zero over 120 s, tray and no-tray);
+Q4 INCONCLUSIVE (second registration returns 1409; the WM_HOTKEY delivery leg was not run); Q5 FAIL on footprint (PySide6 6.12.1
+folder 646.4 MB against the 300 MB PROPOSED limit; warm start 0.911 s, PASS). Q1 and Q2 not run (later cards).
