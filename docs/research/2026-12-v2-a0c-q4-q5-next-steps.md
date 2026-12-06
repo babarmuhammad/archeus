@@ -1,5 +1,7 @@
 # V2-A0c Q4 and Q5: what would settle them (card fyq893)
 
+Status (card fyq901, 2026-12-06): owner answer A-A0C-1206b (`D:\Archeus\.collab\runs\owner-answers-r52.md` line 441) raises the desktop shell footprint limit to 700 MB, so Q5 is PASS under that limit (649.4 MB); Q4 may take window focus for one supervised run of about 1 minute, not yet run, Q4 stays INCONCLUSIVE. The options below are kept as written.
+
 Date: 2026-12-06. Phase A0, docs only. No run, no download, no code. No verdict and no measured number is changed here.
 Every proposal below is for the owner to decide. Nothing is applied.
 
