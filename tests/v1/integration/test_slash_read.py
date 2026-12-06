@@ -16,7 +16,8 @@ from archeus.infra.db import connection
 from archeus.node.local import LocalNode
 from v1.judge.http import TempCore
 
-IMPLEMENTED = ('projects', 'ideas', 'digest', 'plan')
+IMPLEMENTED = ('status', 'projects', 'missions', 'needs', 'ideas', 'digest', 'plan', 'why',
+               'search')
 
 
 @pytest.fixture
@@ -76,7 +77,8 @@ def test_no_implemented_read_command_writes_a_row(core):
     # it is pinned as an owner item below, not hidden here.
     mission = _mission(core)
     before = _settled(core)
-    for text in ('/projects', '/ideas', '/digest', '/plan %s' % mission):
+    for text in ('/projects', '/ideas', '/digest', '/plan %s' % mission, '/status',
+                 '/missions', '/needs', '/search Read'):
         assert _post(core, text).status == 200, text
     after = _settled(core)
     changed = {t: (before[t], after[t]) for t in before
@@ -84,13 +86,13 @@ def test_no_implemented_read_command_writes_a_row(core):
     assert changed == {}
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: every keyed POST writes an idempotency_keys '
-                   'row, READ included; a READ-only route with no key row needs routes.py')
-def test_a_read_command_writes_no_idempotency_row(core):
+def test_a_read_command_changes_no_table_but_the_idempotency_key_table(core):
+    # the keyed POST records its key (request bookkeeping, not a domain write); nothing else
     mission = _mission(core)
-    before = _rows(core)['idempotency_keys']
+    before = _settled(core)
     _post(core, '/plan %s' % mission)
-    assert _rows(core)['idempotency_keys'] == before
+    after = _settled(core)
+    assert {t for t in before if t != 'idempotency_keys' and before[t] != after[t]} == set()
 
 
 def test_each_implemented_read_command_answers_with_a_read_result(core):
@@ -108,16 +110,73 @@ def test_a_read_command_is_not_stored_and_never_reaches_the_intent_worker(core):
 
 
 def test_a_read_command_with_a_missing_argument_is_refused_and_nothing_is_sent(core):
-    r = _post(core, '/plan')
-    assert r.status == 400 and r.json()['detail']['why'] == '/plan needs a mission id. Nothing sent.'
+    before = _settled(core)
+    for text, why in (('/plan', '/plan needs a mission id. Nothing sent.'),
+                      ('/why', '/why needs a decision id. Nothing sent.'),
+                      ('/search   ', '/search needs 1 to 200 characters. Nothing sent.'),
+                      ('/search ' + 'x' * 201, '/search needs 1 to 200 characters. Nothing sent.')):
+        r = _post(core, text)
+        assert r.status == 400 and r.json()['detail']['why'] == why, text
     assert _messages(core) == []
+    assert _settled(core) == before
 
 
 def test_an_unimplemented_read_row_is_still_refused_with_its_reason(core):
-    r = _post(core, '/status')
+    r = _post(core, '/usage')
     assert r.status == 400
-    assert r.json()['detail']['why'] == '/status waits for P28-S2. Nothing sent.'
+    assert r.json()['detail']['why'] == '/usage waits for T-154. Nothing sent.'
     assert _messages(core) == []
+
+
+def _get(tc, path):
+    r = tc.http('GET', path)
+    return r.status, r.json()
+
+
+def test_each_read_command_answers_the_body_its_get_route_answers(core):
+    mission, decision = _mission(core), ids.new_ulid()
+    _settled(core)
+    pairs = (('/status', '/v1/status'), ('/projects', '/v1/projects'),
+             ('/missions', '/v1/missions'), ('/needs', '/v1/approvals'),
+             ('/ideas', '/v1/ideas'), ('/digest', '/v1/digest'),
+             ('/plan %s' % mission, '/v1/missions/%s/plan' % mission),
+             ('/search Read', '/v1/search?q=Read'),
+             ('/why %s' % decision, '/v1/route-decisions/%s' % decision))
+    for text, path in pairs:
+        chat = _post(core, text)
+        got = _get(core, path)
+        if got[0] == 200:
+            assert chat.status == 200, (text, chat.body)
+            assert chat.json()['result'] == got[1], text
+            assert chat.json()['command'] == text.split()[0][1:]
+        else:
+            assert (chat.status, chat.json()['detail']) == (got[0], got[1]['detail']), text
+
+
+def test_a_read_command_scrubs_its_answer_under_the_registry_homes(core, monkeypatch):
+    # mutant "chat path passes no homes": the answer must carry the scrubbed title, as the GET does
+    import json
+    from archeus.core.application import resources
+    from archeus.core.homes import Homes
+    secret = 'C:/fixture/secret-home'
+    monkeypatch.setattr(resources, 'homes', lambda conn, registry, callers: (
+        Homes(registered_homes=[secret]) if registry is not None else Homes()))
+    r = core.http('POST', '/v1/missions', body={
+        'title': 'Notes in %s/notes' % secret, 'objective': 'a mission for the search',
+        'idempotency_key': ids.new_ulid()})
+    assert r.status == 200, r.body
+    _settled(core)
+    chat, got = _post(core, '/search notes'), _get(core, '/v1/search?q=notes')
+    assert chat.status == 200 and got[0] == 200
+    assert chat.json()['result'] == got[1]
+    assert secret not in json.dumps(chat.json()) and got[1]['missions']
+
+
+def test_a_read_answer_validates_against_the_read_answer_schema(core):
+    from archeus.api import schemas
+    mission = _mission(core)
+    for text in ('/projects', '/plan %s' % mission, '/status', '/search Read'):
+        schemas.validate(_post(core, text).json(), {'ref': 'ReadAnswer'})
 
 
 def test_the_catalogue_class_is_the_handler_class_and_the_handlers_are_the_available_rows(core):

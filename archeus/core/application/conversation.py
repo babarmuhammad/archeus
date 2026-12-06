@@ -82,11 +82,13 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
 _BLANK_FILLERS = frozenset(map(chr, (0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)))
 
 
-def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None):
+def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None,
+                 homes=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
     worker); this only records it (api-and-realtime §2). A mission's id names
-    its thread (P19 S1). A leading slash is a command (slash.py): it is refused
-    until its card lands, and `//` sends the rest as plain text."""
+    its thread (P19 S1). A leading slash is a command (slash.py): a READ one
+    answers from its query (`homes` builds the read homes, as the GET routes
+    do), an unavailable one is refused, and `//` sends the rest as plain text."""
     if not (isinstance(text, str)
             and ''.join(c for c in text
                         if unicodedata.category(c) != 'Cf' and c not in _BLANK_FILLERS).strip()):
@@ -98,7 +100,7 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
     if isinstance(parsed, slash.Escaped):
         text = parsed.text
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
-        return slash_read.run(tx, parsed)
+        return slash_read.run(tx, parsed, homes)
     elif parsed is not None:
         slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':

@@ -117,6 +117,7 @@ def test_the_command_list_is_served_to_observers(core):
     assert r.status == 200
     rows = r.json()['commands']
     assert [x['name'] for x in rows] == [x.name for x in slash.ROWS]
-    implemented = {'projects', 'ideas', 'digest', 'plan'}
+    implemented = {'status', 'projects', 'missions', 'needs', 'ideas', 'digest', 'plan', 'why',
+                   'search'}
     assert all(x['available'] is (x['name'] in implemented) for x in rows)
     assert all(x['reason'] for x in rows if not x['available'])

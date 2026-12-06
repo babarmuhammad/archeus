@@ -100,7 +100,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | GET | `/v1/executions/{id}/checkpoints` | observe | — | — | — | `CheckpointList` |
 | POST | `/v1/executions/{id}/handoff` | control | required | — | `HandoffExecutionRequest` | `ExecutionStopped` |
 | GET | `/v1/conversations/{id}/messages` | observe | — | `after` | — | `MessageList` |
-| POST | `/v1/conversations/{id}/messages` | control | required | — | `PostMessageRequest` | `MessagePosted` |
+| POST | `/v1/conversations/{id}/messages` | control | required | — | `PostMessageRequest` | `MessagePosted \| ReadAnswer` |
 | GET | `/v1/chat/commands` | observe | — | — | — | `CommandList` |
 | GET | `/v1/intents/{id}` | observe | — | — | — | `Intent` |
 | POST | `/v1/intents/{id}/clarify` | control | required | — | `ClarifyIntentRequest` | `Replied` |
@@ -1496,6 +1496,18 @@ interface ProviderTermsDecided {
 ```ts
 interface ProviderTermsList {
   provider_terms: ProviderTerms[];
+}
+```
+
+### `ReadAnswer`
+
+```ts
+interface ReadAnswer {
+  kind: 'read';
+  command: string;
+  result: {
+    [field: string]: unknown;
+  };
 }
 ```
 

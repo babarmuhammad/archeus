@@ -320,7 +320,7 @@ def render_v1_reference():
         query = ', '.join('`%s`' % n for n in (routes.QUERY.get(r.path, ())
                                               if r.method == 'GET' else ())) or '—'
         req = ('`%s`' % _request_name(r)) if r.request_schema is not None else '—'
-        resp = ('`%s`' % r.response_schema) if r.response_schema else 'the built SPA'
+        resp = ('`%s`' % r.response_schema.replace('|', '\\|')) if r.response_schema else 'the built SPA'
         if r.path == routes.STREAM:
             resp = 'SSE: `id`, `event` and a `StreamFrame` per event'
         out.append('| %s | `%s` | %s | %s | %s | %s | %s |' % (
