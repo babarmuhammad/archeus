@@ -38,7 +38,10 @@ def key(title):
 def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None):
     """A CANDIDATE or CONFIRMED item of this type and scope with key *k* (and,
     when given, from *source_ref*), or None."""
-    for r in tx.where(entities.KnowledgeItem, type=type_):   # project None: `= NULL` is never
+    eq = {'type': type_, 'workspace_id': workspace_id}
+    if project_id is not None:          # `= NULL` never matches in SQL: a None project stays in Python
+        eq['project_id'] = project_id
+    for r in tx.where(entities.KnowledgeItem, **eq):
         e = r.entity
         if (e.project_id == project_id and e.state in ('CANDIDATE', 'CONFIRMED')
                 and e.workspace_id == workspace_id
