@@ -51,7 +51,7 @@ def _have():
                 continue
             p = os.path.join(root, n)
             out[os.path.relpath(p, DST)] = open(
-                p, encoding='utf-8').read().replace('\r\n', '\n')
+                p, encoding='utf-8-sig').read().replace('\r\n', '\n')
     return out
 
 
