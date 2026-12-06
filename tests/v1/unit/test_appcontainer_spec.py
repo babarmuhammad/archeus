@@ -60,9 +60,10 @@ def test_module_imports_no_native_or_socket_modules():
             names.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom):
             names.add(node.module or '')
+            names.update(f'{node.module}.{a.name}' if node.module else a.name for a in node.names)
     for name in names:
         assert name not in ('socket', 'ctypes'), name
-        assert not name.startswith('archeus.node.win32'), name
+        assert not name.startswith(('socket.', 'ctypes.', 'archeus.node.win32')), name
 
 
 def test_native_run_and_a4_stay_closed():
