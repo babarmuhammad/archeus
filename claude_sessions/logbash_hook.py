@@ -77,6 +77,8 @@ def main(argv=None):
         # blocked Read from a blocked Bash, and the reason is what tells you
         # which fix applies (an allow rule, or an autoMode.environment entry)
         from claude_sessions.automode import record
+        if not os.path.isdir(cwd):          # record() would create <cwd>/.archeus
+            return 0
         record(cwd, str(data.get('tool_name') or ''), _command_of(data),
                str(data.get('permission_decision_reason')
                    or data.get('reason') or ''))
