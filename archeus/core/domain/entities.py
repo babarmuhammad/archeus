@@ -1399,8 +1399,11 @@ class Verification(Entity):
             if sha is not None and not _hex64(sha):
                 raise ValueError('a check output is a sha256 artifact id: %r' % (sha,))
         for c in self.criteria:
+            index = c.get('index') if isinstance(c, dict) else None
             if not (isinstance(c, dict) and c.get('result') in CRITERION_RESULTS
-                    and c.get('check') in CRITERION_CHECKS):
+                    and c.get('check') in CRITERION_CHECKS and isinstance(c.get('text'), str)
+                    and (index is None or (isinstance(index, int) and not isinstance(index, bool)
+                                           and index >= 0))):
                 raise ValueError('a criterion reading is {index, text, check, result: %s}: %r'
                                  % ('|'.join(CRITERION_RESULTS), c))
         if not (isinstance(self.errors, int) and not isinstance(self.errors, bool)

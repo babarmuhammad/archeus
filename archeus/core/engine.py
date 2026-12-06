@@ -140,13 +140,13 @@ class Engine:
             if not ticked and not self._busy(mission_id):
                 return out
             now = time.monotonic()
-            if now > deadline:
-                raise RuntimeError('mission %s: its executions ran past %.0fs'
-                                   % (mission_id, timeout))
             handoffs = {x: handoffs.get(x, now) for x in self._handing_off(mission_id)}
             if any(now - since > cap for since in handoffs.values()):
                 raise RuntimeError('mission %s: a hand-off ran past its %.0fs cap'
                                    % (mission_id, cap))
+            if now > deadline:
+                raise RuntimeError('mission %s: its executions ran past %.0fs'
+                                   % (mission_id, timeout))
             if not ticked:
                 time.sleep(self.poll)
         raise RuntimeError('mission %s did not settle in %d steps' % (mission_id, max_steps))

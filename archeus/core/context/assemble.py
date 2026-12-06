@@ -531,6 +531,7 @@ def assemble(conn, subject_kind, subject_id, *, query=None, levels=P.LEVELS,
     """A context package, without an id: read, scored and budgeted, never
     written. `preview` returns it; a mission's `context_ready` records it."""
     try:
+        levels = tuple(levels)                      # a one-shot iterator is read once, here
         ok = set(levels) <= set(P.LEVELS)
     except TypeError:
         ok = False
