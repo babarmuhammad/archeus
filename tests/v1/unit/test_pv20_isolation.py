@@ -1873,6 +1873,17 @@ ACL_APIS = ('SetNamedSecurityInfo', 'SetSecurityInfo', 'SetFileSecurity',
             'SetSecurityObject', 'SetUserObjectSecurity', 'SetServiceObjectSecurity')
 PROFILE_APIS = ('CreateAppContainerProfile', 'DeleteAppContainerProfile')
 ISOLATION = 'archeus/node/isolation.py'
+#: Where the profile APIs may appear: exact file, and exact function or module-level
+#: name. The `win32_appcontainer` table is a name-only binding dict (ADR-0054 open point 5,
+#: design doc line 109); the probes' `native_bindings` creates and deletes their own
+#: profile per run (owner A-ADR54-1206, probe rules doc section 5). ACL names are never exempt.
+PROFILE_ALLOWED = {
+    ISOLATION: ('create_profile', 'delete_profile'),
+    'archeus/node/win32_appcontainer.py': ('SIGNATURES',),
+    'tools/pv20_appc/na_probe.py': ('native_bindings',),
+    'tools/pv20_appc/nc_probe.py': ('native_bindings',),
+    'tools/pv20_appc/nd0_probe.py': ('native_bindings',),
+}
 
 
 def _boundary_violations(tree, rel):
@@ -1882,11 +1893,13 @@ def _boundary_violations(tree, rel):
     prose = {id(n.value) for n in ast.walk(tree)
              if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)
              and isinstance(n.value.value, str)}
+    names = PROFILE_ALLOWED.get(rel, ())
     allowed = set()
-    if rel == ISOLATION:
-        for fn in ast.walk(tree):
-            if isinstance(fn, ast.FunctionDef) and fn.name in ('create_profile', 'delete_profile'):
-                allowed |= {id(n) for n in ast.walk(fn)}
+    for d in ast.walk(tree):
+        if isinstance(d, ast.FunctionDef) and d.name in names:
+            allowed |= {id(n) for n in ast.walk(d)}
+        elif isinstance(d, ast.Assign) and any(getattr(t, 'id', None) in names for t in d.targets):
+            allowed |= {id(n) for n in ast.walk(d)}
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose:
@@ -2180,6 +2193,24 @@ class TestPhaseAContainment:
               'def delete_profile(self, execution_id):\n'
               '    _DeleteAppContainerProfile(validated_profile(execution_id))\n')
         assert _boundary_violations(ast.parse(ok), ISOLATION) == []
+
+    def test_the_signature_table_may_name_the_profile_apis_but_not_acl_ones(self):
+        W32 = 'archeus/node/win32_appcontainer.py'
+        table = ("SIGNATURES = {'userenv': {'CreateAppContainerProfile': ([], 0),"
+                 " 'DeleteAppContainerProfile': ([], 0)}}\n")
+        assert _boundary_violations(ast.parse(table), W32) == []
+        acl = "SIGNATURES = {'advapi32': {'SetNamedSecurityInfoW': ([], 0)}}\n"
+        assert _boundary_violations(ast.parse(acl), W32)
+        call = 'def f(api):\n    api.CreateAppContainerProfile(a)\n'
+        assert _boundary_violations(ast.parse(call), W32)
+
+    def test_a_probe_may_create_its_profile_in_native_bindings_only(self):
+        probe = ('def native_bindings():\n'
+                 '    CreateAppContainerProfile = userenv.CreateAppContainerProfile\n'
+                 "    subprocess.run(['icacls', path])\n")
+        out = _boundary_violations(ast.parse(probe), 'tools/pv20_appc/na_probe.py')
+        assert [v[2] for v in out] == ['icacls']
+        assert _boundary_violations(ast.parse(probe), 'tools/pv20_appc/nb_probe.py')
 
     def test_no_acl_mutation_primitive_exists_in_production_code(self):
         found, scanned = [], 0
