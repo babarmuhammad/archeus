@@ -73,6 +73,16 @@ class Store {
     if (this.conn !== before) {
       this.connListeners.forEach((l) => l());
       if (this.conn.gen !== before.gen) this.invalidateAll();
+      // a stream opened while connecting goes live at the same generation: reads made before it opened are re-read now, as invalidate() does (fyq712)
+      if (sig === 'stream_open' && before.conn === 'connecting')
+        for (const [path, e] of this.entries) {
+          if (e.listeners.size) void this.fetch(path);
+          else if (e.inflight) e.again = true;
+          else {
+            this.entries.delete(path);
+            this.seqs.delete(path);
+          }
+        }
       if (this.conn.conn === 'resynced') {
         clearTimeout(this.settle); // a second resync restarts the 4 s "Back", never ends it early
         this.settle = setTimeout(() => this.signal('settled'), 4000);
@@ -155,7 +165,7 @@ class Store {
           if (this.entries.get(path) !== e) return;
           this.set(path, { ...e.snap, error, pending: false, gen });
         }
-      } while (e.again);
+      } while (e.again && this.conn.conn !== 'unauthenticated' && this.conn.conn !== 'revoked');
     } finally {
       e.inflight = false;
     }

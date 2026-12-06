@@ -89,8 +89,13 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
     if (seq !== null && onSeq && Number.isFinite(Number(seq))) onSeq(path, Number(seq));
     const data = await r.json().catch(() => undefined);
     // a body that never arrived whole (the connection dropped mid-read) is no
-    // answer: never data, which a read would show and the snapshot would keep
-    if (data === undefined || data === null) throw r.ok ? new CoreError(0, 'network', maybeApplied) : new CoreError(r.status, 'invalid_response', {});
+    // answer: never data, which a read would show and the snapshot would keep.
+    // A POST answered 5xx without JSON (a proxy's HTML 502/504) may have reached
+    // Core: an unknown outcome, so the retry reuses the key (fyq712)
+    if (data === undefined || data === null) {
+      if (r.ok || (method === 'POST' && r.status >= 500)) throw new CoreError(0, 'network', maybeApplied);
+      throw new CoreError(r.status, 'invalid_response', {});
+    }
     if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
     return data as T;
   };
