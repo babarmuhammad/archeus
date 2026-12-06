@@ -274,7 +274,7 @@ def test_state_is_stale_when_git_fails_and_nothing_is_cached(tmp_path, cfg, git)
     assert (st['dirty'], st['stale']) == (0, True)
 
 
-def test_corrupt_cache_file_is_left_as_it_is(tmp_path, cfg):
+def test_corrupt_cache_file_is_quarantined_byte_for_byte(tmp_path, cfg):
     corrupt = b'{"repos": {"torn'
     (cfg / 'archeus-repostate.json').write_bytes(corrupt)
     repo = make_repo(tmp_path / 'repo')
