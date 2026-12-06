@@ -477,7 +477,7 @@ def sessions_menu(sessions_in, proj_folder, project_name, project_path, extra_ac
         if search_focused:
             frame.append(f"  {C_SEL}▸{C_RESET} {C_SRCH}[ {render.clean(filter_str)}▌ ]{C_RESET}")
         elif filter_str:
-            frame.append(f"    {C_SRCH}[ {filter_str} ]{C_RESET}  {C_DIM}(↑ to edit, ESC to clear){C_RESET}")
+            frame.append(f"    {C_SRCH}[ {render.clean(filter_str)} ]{C_RESET}  {C_DIM}(↑ to edit, ESC to clear){C_RESET}")
         else:
             frame.append(f"    {C_DIM}[ search... ]{C_RESET}  {C_DIM}(↑ from top to search){C_RESET}")
         frame.append('')
