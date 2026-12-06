@@ -343,8 +343,10 @@ def _armed_window(tx, a):
     """*a*'s runs in the last hour for events after it was last armed: re-enabling
     starts the rate limit and the loop guard afresh (p20 H-F1, owner 2026-10-15)."""
     since = _ago(tx.now, matcher.WINDOW_S)
-    return [r.entity for r in tx.where(entities.AutomationRun, automation_id=a.id)
-            if r.created_at >= since and r.entity.triggering_event_seq > a.armed_seq]
+    sql = ('SELECT * FROM %s WHERE automation_id = ? AND created_at >= ? '
+           'AND triggering_event_seq > ? ORDER BY rowid' % rows.table(entities.AutomationRun))
+    return [rows.decode(entities.AutomationRun, r).entity for r in
+            tx.conn.execute(sql, (a.id, since, a.armed_seq))]
 
 
 def _guard(tx, actor, a, run_id):

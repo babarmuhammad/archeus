@@ -4,14 +4,26 @@ open. Its latest-inspection, empty-key, three-field, tie-break and commit-order 
 are not repeated; this file adds the live-state filter, the UTF-8 byte count, the
 exact-window boundary and the normalisation table.
 
-Fake rows only (monkeypatched rows.where / rows.get): no database, no clock, no subprocess.
+Fake rows (monkeypatched rows.where / rows.get) except the window test, which runs on a real
+database: no clock, no subprocess.
 """
 
 from types import SimpleNamespace
 
 import pytest
 
-from archeus.core.application import outcomes
+from archeus.core.application import commands, outcomes
+from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
+from v1.integration.test_policy import Rig, task
+
+
+def _put(tx, *, actor, entity, event, subject):
+    tx.insert(entity, actor=actor)
+    tx.append(new_event(event, subject, actor))
 
 
 def _fake_rows(monkeypatch, **tables):
@@ -57,22 +69,46 @@ def test_graph_size_counts_only_live_knowledge_of_a_project_in_utf8_bytes(monkey
          'ratio': None}]
 
 
-def test_the_recurrence_window_is_exactly_ten_reviews(monkeypatch):
+def test_the_recurrence_window_is_exactly_ten_reviews(db):
     """outcomes.py:277 (`[-RECUR_WINDOW:]`): with exactly RECUR_WINDOW (10) reviews every
     one counts, so a finding in the oldest of them still reaches three missions. An
     eleventh review pushes the oldest out and the finding drops to two missions. Change
     the slice to `[-RECUR_WINDOW + 1:]` and the first assertion fails; drop the slice and
     the second does."""
-    missions = [_mission(m) for m in ('m1', 'm2', 'm3', 'm4')]
-    reviews = [_review('m1', risks=('Edge finding',)), _review('m2', risks=('Edge finding',)),
-               _review('m3', risks=('Edge finding',))]
-    reviews += [_review('m4', risks=('filler %d' % i,)) for i in range(7)]
-    _fake_rows(monkeypatch, Mission=missions, Review=reviews)
-    got = outcomes.recurring_findings(None, 'p')
-    assert [(g['key'], g['missions']) for g in got] == [('edge finding', ['m1', 'm2', 'm3'])]
+    r = Rig(db)
+    pid = ids.new_id('project')
+    r.do(_put, entity=entities.Project(id=pid, workspace_id=ids.GLOBAL_WORKSPACE, name='p'),
+         event='project.created', subject=Ref('project', pid))
+    plans, names = {}, {}
+    for name in ('m1', 'm2', 'm3', 'm4'):
+        mid = r.do(commands.create_mission, who=r.user, title=name, objective='o',
+                   project_id=pid)['id']
+        for trig in ('start', 'understood'):
+            r.do(r.missions.fire, mission_id=mid, trigger=trig, reason='test')
+        r.do(r.missions.context_ready, mission_id=mid)
+        r.propose(mid, task('t1', 'deploy'))
+        plans[name] = (mid, r.all(entities.Plan, mission_id=mid)[0].id)
+        names[mid] = name
 
-    _fake_rows(monkeypatch, Mission=missions, Review=reviews + [_review('m4', risks=('new',))])
-    assert outcomes.recurring_findings(None, 'p') == []
+    def review(name, *risks):
+        mid, plan = plans[name]
+        rv = entities.Review(id=ids.new_id('review'), mission_id=mid, plan_id=plan,
+                             reviewer='model', risks=tuple(risks))
+        r.do(_put, entity=rv, event='review.requested', subject=Ref('review', rv.id))
+
+    review('m1', 'Edge finding')
+    review('m2', 'Edge finding')
+    review('m3', 'Edge finding')
+    for i in range(7):
+        review('m4', 'filler %d' % i)
+    with db.read() as conn:
+        got = outcomes.recurring_findings(conn, pid)
+    assert [(g['key'], sorted(names[m] for m in g['missions'])) for g in got] == [
+        ('edge finding', ['m1', 'm2', 'm3'])]
+
+    review('m4', 'new')
+    with db.read() as conn:
+        assert outcomes.recurring_findings(conn, pid) == []
 
 
 @pytest.mark.parametrize('text, key', [

@@ -7,9 +7,17 @@ Pure calls and fakes for the row readers and the lifecycle; no database.
 
 from types import SimpleNamespace
 
+import hashlib
+
 import pytest
 
 from archeus.core.application import authorization as A
+from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
+from v1.integration.test_policy import Rig
 
 NOW = '2026-06-01T00:00:00.000Z'
 
@@ -55,23 +63,30 @@ def test_an_approved_plan_approval_stays_usable_past_its_expiry_by_design(monkey
 
 
 def test_the_expiry_sweep_ends_pending_and_approved_action_approvals_and_keeps_approved_plans(
-        monkeypatch):
-    rows = [SimpleNamespace(entity=_approval(id='p_pending', kind='plan', state='PENDING',
-                                             expires_at=NOW)),
-            SimpleNamespace(entity=_approval(id='a_approved', kind='action', state='APPROVED',
-                                             expires_at=NOW)),
-            SimpleNamespace(entity=_approval(id='pl_approved', kind='plan', state='APPROVED',
-                                             expires_at=NOW)),
-            SimpleNamespace(entity=_approval(id='a_live', kind='action', state='APPROVED',
-                                             expires_at='2026-12-01T00:00:00.000Z'))]
+        db, monkeypatch):
+    r = Rig(db)
+    mid = r.mission()
+    specs = [('p_pending', 'plan', 'PENDING', NOW), ('a_approved', 'action', 'APPROVED', NOW),
+             ('pl_approved', 'plan', 'APPROVED', NOW),
+             ('a_live', 'action', 'APPROVED', '2099-01-01T00:00:00.000Z')]
+    names = {}
+
+    def put(tx, actor):
+        for name, kind, state, expires_at in specs:
+            a = entities.Approval(id=ids.new_id('approval'), subject=Ref('mission', mid),
+                                  kind=kind, action_hash=hashlib.sha256(name.encode()).hexdigest(),
+                                  requested_by=r.user.id, mission_id=mid, state=state,
+                                  expires_at=expires_at)
+            names[a.id] = name
+            tx.insert(a, actor=actor)
+            tx.append(new_event('approval.requested', Ref('approval', a.id), actor))
+    r.do(put)
     fired = []
-    monkeypatch.setattr(A.rows, 'where_not',
-                        lambda conn, cls, column, values: [r for r in rows if r.entity.state not in values])
     monkeypatch.setattr(A.lifecycle, 'fire',
-                        lambda tx, cls, eid, trigger, **kw: fired.append((eid, trigger)))
-    out = A.expire_due(SimpleNamespace(conn=None, now=NOW), actor=None)
+                        lambda tx, cls, eid, trigger, **kw: fired.append((names[eid], trigger)))
+    out = db.writer.execute(A.expire_due, {'actor': r.user})
     assert fired == [('p_pending', 'ttl_elapsed'), ('a_approved', 'ttl_elapsed')]
-    assert out == {'expired': ['p_pending', 'a_approved']}
+    assert {'expired': [names[i] for i in out['expired']]} == {'expired': ['p_pending', 'a_approved']}
 
 
 def test_the_action_ttl_is_two_hours_and_the_plan_and_task_ttl_are_a_day():

@@ -22,10 +22,10 @@ Selected branches, denial and fail-closed first:
 Not selected: `_guard` second-trip idempotency as a defect (see above), and the schedule trigger
 branches already asserted in tests/v1/unit/test_gaps_core_automation_worker.py.
 
-Seam: a fake transaction with a fixed `now` and a `where` that returns the rows it was given; the
+Seam: the window and guard tests read a real database (fyq784: `_armed_window` is SQL); the
 module's `_homes`, `_waiting`, `system_value` and `lifecycle.fire` are monkeypatched; `matcher` is
 the real module (WINDOW_S 3600, SUSPEND_AFTER 3) except where a test replaces `should_suspend`.
-No database, no clock, no network.
+No clock, no network.
 
 Each test names the source branch whose removal or inversion it catches.
 """
@@ -33,24 +33,43 @@ Each test names the source branch whose removal or inversion it catches.
 import pytest
 
 from archeus.core.application import automations as A
-from archeus.core.application import lifecycle
+from archeus.core.application import commands, lifecycle
 from archeus.core.automation import matcher
 from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
 from archeus.infra.db import rows
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
 
 NOW = '2026-11-14T12:00:00.000Z'
 SINCE = '2026-11-14T11:00:00.000Z'
 
 
-class FakeTx:
-    def __init__(self, stored=()):
-        self.now = NOW
-        self.stored = list(stored)
-        self.calls = []
+class ReadTx:
+    """The read seam `_armed_window` takes: a connection and the clock."""
 
-    def where(self, cls, **eq):
-        self.calls.append((cls, eq))
-        return [r for r in self.stored if all(getattr(r.entity, k) == v for k, v in eq.items())]
+    def __init__(self, conn):
+        self.conn, self.now = conn, NOW
+
+
+def _store(db, *items):
+    """Each (automation, [(triggering seq, created_at)]) written as rows; a run's created_at is
+    the clock the writer holds for its insert, so the window bounds are the test's own."""
+    actor = Ref('system', db.writer.execute(commands.register_principal, {
+        'kind': 'system', 'scopes': ['system']})['id'])
+
+    def run(tx, actor):
+        for a, seen in items:
+            tx.insert(a, actor=actor)
+            tx.append(new_event('automation.created', Ref('automation', a.id), actor))
+            for seq, created_at in seen:
+                tx.now = created_at
+                r = entities.AutomationRun(id=ids.new_id('automation_run'), automation_id=a.id,
+                                           triggering_event_seq=seq, state='CLAIMED')
+                tx.insert(r, actor=actor)
+                tx.append(new_event('automation_run.created', Ref('automation_run', r.id), actor))
+    db.writer.execute(run, {'actor': actor})
 
 
 def _automation(**kw):
@@ -60,46 +79,41 @@ def _automation(**kw):
     return entities.Automation(**base)
 
 
-def _run(a, seq, created_at, state='CLAIMED', reason_code=None):
-    run = entities.AutomationRun(id=ids.new_id('automation_run'), automation_id=a.id,
-                                 triggering_event_seq=seq, state=state, reason_code=reason_code)
-    return rows.Row(run, 1, created_at, created_at, 'p', 'p')
-
-
-def test_a_run_for_the_arming_event_itself_is_not_in_the_window_and_the_next_one_is():
+def test_a_run_for_the_arming_event_itself_is_not_in_the_window_and_the_next_one_is(db):
     # automations.py _armed_window: `triggering_event_seq > a.armed_seq` is strict; a re-enabled
     # automation must not inherit the run it had for the event that armed it (seq 10), but does
     # count the run for the event after it (seq 11)
     a = _automation(armed_seq=10)
-    tx = FakeTx([_run(a, 10, '2026-11-14T11:30:00.000Z'), _run(a, 11, '2026-11-14T11:30:00.000Z')])
-    got = A._armed_window(tx, a)
+    _store(db, (a, [(10, '2026-11-14T11:30:00.000Z'), (11, '2026-11-14T11:30:00.000Z')]))
+    with db.read() as conn:
+        got = A._armed_window(ReadTx(conn), a)
     assert [r.triggering_event_seq for r in got] == [11]
 
 
-def test_the_window_includes_a_run_created_at_since_and_excludes_one_just_before():
+def test_the_window_includes_a_run_created_at_since_and_excludes_one_just_before(db):
     # automations.py _armed_window: `created_at >= since` (inclusive); a run one millisecond
     # earlier is outside the hour, so removing the bound or inverting it changes this result
     a = _automation(armed_seq=0)
-    at_since = _run(a, 1, SINCE)
-    just_before = _run(a, 2, '2026-11-14T10:59:59.999Z')
-    tx = FakeTx([at_since, just_before])
-    got = A._armed_window(tx, a)
+    other = _automation(armed_seq=0)
+    _store(db, (a, [(1, SINCE), (2, '2026-11-14T10:59:59.999Z')]), (other, [(3, SINCE)]))
+    with db.read() as conn:
+        got = A._armed_window(ReadTx(conn), a)
     assert [r.triggering_event_seq for r in got] == [1]
-    assert tx.calls == [(entities.AutomationRun, {'automation_id': a.id})]
 
 
-def test_the_loop_guard_fires_nothing_when_the_matcher_says_no(monkeypatch):
+def test_the_loop_guard_fires_nothing_when_the_matcher_says_no(db, monkeypatch):
     # automations.py _guard: `if matcher.should_suspend(recent)` is the only way to fire; with
     # False no lifecycle event is recorded and the run id is returned unchanged
     a = _automation()
     fired = []
     monkeypatch.setattr(matcher, 'should_suspend', lambda recent: False)
     monkeypatch.setattr(lifecycle, 'fire', lambda *args, **kw: fired.append((args, kw)))
-    assert A._guard(FakeTx(), 'actor', a, 'automation_run_1') == 'automation_run_1'
+    with db.read() as conn:
+        assert A._guard(ReadTx(conn), 'actor', a, 'automation_run_1') == 'automation_run_1'
     assert fired == []
 
 
-def test_the_loop_guard_fires_the_trip_once_when_the_matcher_says_yes(monkeypatch):
+def test_the_loop_guard_fires_the_trip_once_when_the_matcher_says_yes(db, monkeypatch):
     # automations.py _guard: the trip fires `loop_guard_tripped` on this automation with the
     # matcher's count in the reason, and still returns the run id
     a = _automation()
@@ -107,7 +121,8 @@ def test_the_loop_guard_fires_the_trip_once_when_the_matcher_says_yes(monkeypatc
     monkeypatch.setattr(matcher, 'should_suspend', lambda recent: True)
     monkeypatch.setattr(lifecycle, 'fire', lambda tx, cls, eid, trigger, **kw: fired.append(
         (cls, eid, trigger, kw['reason'])))
-    assert A._guard(FakeTx(), 'actor', a, 'automation_run_2') == 'automation_run_2'
+    with db.read() as conn:
+        assert A._guard(ReadTx(conn), 'actor', a, 'automation_run_2') == 'automation_run_2'
     assert fired == [(entities.Automation, a.id, 'loop_guard_tripped',
                       '%d escalated or rate-limited runs in the last hour: suspended until you '
                       're-enable it' % matcher.SUSPEND_AFTER)]

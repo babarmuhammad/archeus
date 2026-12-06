@@ -16,9 +16,14 @@ from archeus.core.application import commands as C
 from archeus.core.application import outcomes as O
 from archeus.core.application import queries as Q
 from archeus.core.application import resources as RS
-from archeus.core.domain import entities
+from archeus.core.domain import entities, ids
+from archeus.core.domain.events import new_event
+from archeus.core.domain.values import Ref
 from archeus.harnesses import base
 from archeus.infra.db import rows
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
+from v1.integration.test_policy import Rig
 
 
 def _record(pin, n, algo='pbkdf2_sha256'):
@@ -40,11 +45,18 @@ def test_pin_matches_refuses_a_malformed_record():
     assert C.pin_matches('pbkdf2_sha256$x$zz$yy', '1234') is False
 
 
-def test_resumable_skips_a_mission_row_that_is_missing(monkeypatch):
-    batch = SimpleNamespace(id='pb1', mission_ids=('ghost',))
-    monkeypatch.setattr(rows, 'where', lambda *a, **k: [SimpleNamespace(entity=batch)])
-    monkeypatch.setattr(rows, 'get', lambda *a, **k: None)
-    assert C.resumable(object()) == ('pb1', [])
+def test_resumable_skips_a_mission_row_that_is_missing(db):
+    r = Rig(db)
+    bid = ids.new_id('pause_batch')
+    r.do(_put, entity=entities.PauseBatch(id=bid, mission_ids=(ids.new_id('mission'),)),
+         event='pause_batch.created', subject=Ref('pause_batch', bid))
+    with db.read() as conn:
+        assert C.resumable(conn) == (bid, [])
+
+
+def _put(tx, *, actor, entity, event, subject):
+    tx.insert(entity, actor=actor)
+    tx.append(new_event(event, subject, actor))
 
 
 def test_verification_evidence_degrades_on_a_malformed_sha(monkeypatch):

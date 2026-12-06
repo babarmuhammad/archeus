@@ -302,9 +302,10 @@ def ledger_totals(conn, account_id, today, now=None, counts=None):
             else counts).get(account_id, _NO_WORK)
     tokens = cost = 0
     complete = {'tokens': True, 'cost': True}
-    for r in rows.where(conn, entities.UsageLedger, account_id=account_id):
-        if r.created_at < today:
-            continue
+    sql = ('SELECT * FROM %s WHERE account_id = ? AND created_at >= ? ORDER BY rowid'
+           % rows.table(entities.UsageLedger))
+    rs = [rows.decode(entities.UsageLedger, x) for x in conn.execute(sql, (account_id, today))]
+    for r in rs:
         e = r.entity
         whole = e.basis == 'reported_total'
         for v in (e.tokens_in, e.tokens_out):
