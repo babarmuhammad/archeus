@@ -181,10 +181,12 @@ def test_a_read_answer_validates_against_the_read_answer_schema(core):
 
 def test_the_catalogue_class_is_the_handler_class_and_the_handlers_are_the_available_rows(core):
     # mutant 14
-    available = {r.name: r for r in slash.ROWS if r.available}
+    available = {r.name: r for r in slash.ROWS if r.available and r.cls == 'READ'}
     assert set(available) == set(IMPLEMENTED) == set(slash_read.HANDLERS)
     for name, row in available.items():
         assert slash_read.HANDLERS[name][0] == row.cls == 'READ', name
+    assert {r.name for r in slash.ROWS if r.available and r.cls != 'READ'} == {
+        'stop', 'pause', 'resume', 'cancel'}
 
 
 def test_plain_text_and_double_slash_behave_as_before(core):
