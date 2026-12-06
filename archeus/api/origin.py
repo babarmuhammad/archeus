@@ -86,6 +86,14 @@ class ConnectionContext:
     accept_generation: str
 
 
+#: A named-pipe client has no endpoints. Not a ConnectionContext, so the isinstance
+#: checks in CorePathRegistry and validate_evidence refuse it: no approval path.
+@dataclass(frozen=True)
+class PipeConnectionContext:
+    pipe_name: str
+    accept_generation: str
+
+
 @dataclass(frozen=True)
 class OriginEvidence:
     origin: OriginClass = OriginClass.UNDETERMINED

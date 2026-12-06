@@ -34,7 +34,7 @@ class ProcessInfo(NamedTuple):
 
 
 class ProcessBinding(NamedTuple):
-    remote_port: int
+    remote_port: "int | None"   # None for a named-pipe client, which has no port
     pid: int
     creation_time: "int | float"
     accepted_at: float
@@ -50,6 +50,7 @@ class AttestResult(NamedTuple):
 
 
 NO_OWNER = 'no_owner'
+UNKNOWN_PID = 'unknown_pid'   # not a process Core launched
 MALFORMED_OWNER = 'malformed_owner'
 READER_ERROR = 'reader_error'
 MALFORMED = 'malformed'
@@ -157,6 +158,61 @@ def _attest(
         accepted_at=accepted_at,
         core_job_at_accept=execution,
     )
+    return AttestResult(True, binding, ())
+
+
+def attest_pipe_client(
+    *,
+    client_pid: "Callable[[], object]",
+    read_process: "Callable[[int], ProcessInfo]",
+    clock: "Callable[[], float]",
+    launched: "dict",
+    launcher: str = DEFAULT_LAUNCHER,
+) -> AttestResult:
+    """Attest the client of a named pipe: an execution Core launched, still in its Job.
+
+    `launched` maps every PID Core started to the creation time read at launch. A PID
+    not in it is refused before any process read; the creation time must equal the
+    recorded one exactly, so a recycled PID fails closed. There is no user path here.
+    """
+    try:
+        accepted_at = clock()
+    except Exception:
+        return AttestResult(False, None, (READER_ERROR,))
+    if not _finite(accepted_at):
+        return AttestResult(False, None, (READER_ERROR,))
+    try:
+        pid = client_pid()
+    except Exception:
+        return AttestResult(False, None, (READER_ERROR,))
+    if pid is None:
+        return AttestResult(False, None, (NO_OWNER,))
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return AttestResult(False, None, (MALFORMED_OWNER,))
+    if pid not in launched:
+        return AttestResult(False, None, (UNKNOWN_PID,))
+    recorded = launched[pid]
+    if not _finite(recorded):
+        return AttestResult(False, None, (CREATION_TIME_UNREADABLE,))
+    try:
+        info = read_process(pid)
+    except Exception:
+        return AttestResult(False, None, (READER_ERROR,))
+    if not isinstance(info, ProcessInfo):
+        return AttestResult(False, None, (MALFORMED,))
+
+    failures = _alive_failures(info)
+    if CREATION_TIME_UNREADABLE not in failures and info.creation_time != recorded:
+        failures.append(CREATION_TIME_MISMATCH)
+    reason = _launcher_missing(info.ancestors, launcher)
+    if reason is not None:
+        failures.append(reason)
+    if info.in_core_job is not True:
+        failures.append(OUTSIDE_CORE_JOB)
+    if failures:
+        return AttestResult(False, None, tuple(failures))
+    binding = ProcessBinding(remote_port=None, pid=pid, creation_time=info.creation_time,
+                             accepted_at=float(accepted_at), core_job_at_accept=True)
     return AttestResult(True, binding, ())
 
 
