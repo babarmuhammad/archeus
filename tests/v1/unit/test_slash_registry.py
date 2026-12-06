@@ -103,8 +103,8 @@ def test_an_escaped_command_is_stored_as_plain_text_with_one_slash(core):
 
 
 def test_a_refused_command_stores_nothing_and_says_what_it_waits_for(core):
-    r = _post(core, '/usage nope')
-    assert r.status == 400 and r.json()['detail']['why'] == '/usage has no account nope. Nothing sent.'
+    r = _post(core, '/general x')
+    assert r.status == 400 and r.json()['detail']['why'] == '/general waits for T-149 G5 (P28-S9). Nothing sent.'
     assert _user_texts(core) == []
 
 

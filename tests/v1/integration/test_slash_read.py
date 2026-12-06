@@ -121,7 +121,7 @@ def test_a_read_command_with_a_missing_argument_is_refused_and_nothing_is_sent(c
     assert _settled(core) == before
 
 
-def test_an_unimplemented_read_row_is_still_refused_with_its_reason(core):
+def test_usage_answers_as_a_read_and_stores_no_message(core):
     r = _post(core, '/usage')
     assert r.status == 200
     assert r.json()['kind'] == 'read' and r.json()['command'] == 'usage'
