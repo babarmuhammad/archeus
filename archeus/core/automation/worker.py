@@ -67,7 +67,8 @@ class Automations:
         """What the thread's status adds (§16): held events and quarantines."""
         with self.db.read() as conn:
             q = len(A.quarantined(conn))
-        return {'retrying': {s: a for s, (a, _) in self.retrying.items()},
+        held = dict(self.retrying)      # copy first: the worker thread writes this map
+        return {'retrying': {s: a for s, (a, _) in held.items()},
                 'quarantined': q + len(self.schedule_faults)}
 
     def sweep(self):

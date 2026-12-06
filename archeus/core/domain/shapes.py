@@ -34,7 +34,9 @@ def validate(value, schema, field=None, types=None):
         if schema.get('nullable'):
             return
         raise Invalid(field, 'is required' if field else 'a JSON object is required')
-    t = schema['type']
+    t = schema.get('type')
+    if t not in _PY:
+        raise Invalid(field, 'the schema names no usable type: %r' % (t,))
     ok = isinstance(value, _PY[t]) and not (t in ('integer', 'number')
                                             and isinstance(value, bool))
     if not ok:
@@ -45,8 +47,13 @@ def validate(value, schema, field=None, types=None):
         raise Invalid(field, 'is not a finite number')
     if t == 'integer' and not -2 ** 63 <= value < 2 ** 63:
         raise Invalid(field, 'is outside the 64-bit integer range')
-    if t == 'integer' and not schema.get('minimum', value) <= value <= schema.get('maximum', value):
-        raise Invalid(field, 'is outside %s to %s' % (schema.get('minimum'), schema.get('maximum')))
+    if t == 'integer':
+        lo, hi = schema.get('minimum', value), schema.get('maximum', value)
+        if not (isinstance(lo, (int, float)) and isinstance(hi, (int, float))) \
+                or isinstance(lo, bool) or isinstance(hi, bool):
+            raise Invalid(field, 'the schema bounds are not numbers')
+        if not lo <= value <= hi:
+            raise Invalid(field, 'is outside %s to %s' % (schema.get('minimum'), schema.get('maximum')))
     if t == 'string':
         try:
             value.encode('utf-8')          # a lone surrogate is not text any file or process takes
@@ -55,6 +62,8 @@ def validate(value, schema, field=None, types=None):
         if 'maxLength' in schema and len(value) > schema['maxLength']:
             raise Invalid(field, 'is longer than %d characters' % schema['maxLength'])
     if t == 'array':
+        if 'items' not in schema:
+            raise Invalid(field, 'an array schema names no items')
         if 'maxItems' in schema and len(value) > schema['maxItems']:
             raise Invalid(field, 'has more than %d items' % schema['maxItems'])
         for i, item in enumerate(value):
