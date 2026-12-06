@@ -359,12 +359,12 @@ def test_an_event_whose_message_is_gone_fails_that_event_alone(make):
     assert r.pass_once()['changed'] is True
     got = r.effect(seq)
     assert got.startswith('error: AttributeError:') and got != 'error: '
-    assert r.effect(posted['seq']) == 'grammar:mission_updated'
+    assert r.effect(posted['seq']) == 'grammar:answered'
     assert r.calls.specs == []                             # the model was never reached
-    assert r.one(entities.Mission, m.id).state == 'CANCELLED'
+    assert r.one(entities.Mission, m.id).state == 'CREATED'     # asked with a card, not done
     r.settle()                                       # the rest of the batch, worker alive
     assert r.pass_once()['changed'] is False
-    assert r.reply(posted['message_id']).text.startswith('Cancelled "Ship it"')
+    assert r.reply(posted['message_id']).text.startswith('Cancel "Ship it"?')
 
 
 def test_a_failing_handler_says_so_in_the_effects_table_and_in_the_log(make, caplog):
@@ -506,10 +506,10 @@ def test_a_control_verb_never_reaches_the_model(make):
     posted = r.post(CANCEL)
     assert r.pass_once()['changed'] is True
     assert r.calls.specs == []
-    assert r.one(entities.Mission, m.id).state == 'CANCELLED'
+    assert r.one(entities.Mission, m.id).state == 'CREATED'
     it = r.intent(posted['message_id'])
     assert (it.kind, it.via, it.resolution, it.reason) == (
-        'control_verb', 'grammar', 'mission_updated', 'cancel')
+        'control_verb', 'grammar', 'answered', 'cancel')
     assert it.target_refs == ({'kind': 'mission', 'id': m.id},)
 
 
@@ -541,9 +541,9 @@ def test_a_bare_verb_in_a_mission_s_own_thread_is_about_that_mission(make):
     posted = r.post('cancel', into=m.id)
     assert r.pass_once()['changed'] is True
     assert r.calls.specs == []
-    assert r.one(entities.Mission, m.id).state == 'CANCELLED'
+    assert r.one(entities.Mission, m.id).state == 'CREATED'
     it = r.intent(posted['message_id'])
-    assert (it.via, it.resolution, it.reason) == ('grammar', 'mission_updated', 'cancel')
+    assert (it.via, it.resolution, it.reason) == ('grammar', 'answered', 'cancel')
     assert it.target_refs == ({'kind': 'mission', 'id': m.id},)
 
 
@@ -654,7 +654,7 @@ def test_an_ordinary_earlier_turn_does_not_shield_a_control_verb(make):
     posted = r.post(CANCEL, in_reply_to=said.id)
     assert r.pass_once()['changed'] is True
     assert r.calls.specs == []
-    assert r.one(entities.Mission, m.id).state == 'CANCELLED'
+    assert r.one(entities.Mission, m.id).state == 'CREATED'
     assert r.intent(posted['message_id']).via == 'grammar'
 
 
@@ -782,7 +782,7 @@ def test_a_worker_told_to_wait_for_nothing_waits_for_nothing(make):
     posted = r.post(CANCEL)
     assert r.pass_once()['changed'] is True
     assert r.waits == [] and r.intent(posted['message_id']) is not None
-    assert r.one(entities.Mission, m.id).state == 'CANCELLED'
+    assert r.one(entities.Mission, m.id).state == 'CREATED'
 
 
 def test_a_message_that_is_already_caught_up_waits_no_time(make):

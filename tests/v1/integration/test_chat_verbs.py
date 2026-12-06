@@ -138,7 +138,7 @@ def test_a_confirmation_must_name_a_stop_card_and_say_stop(core):
     assert _state(core, mid) == 'EXECUTING'
 
 
-def test_stop_on_a_mission_that_is_not_running_cancels_it_as_before(core):
+def test_stop_on_a_mission_that_is_not_running_asks_with_a_cancel_card(core):
     # under `careful` a mission waits in CREATED for its start (B6)
     assert core.http('POST', '/v1/policies/profile', body={
         'scope': 'user', 'profile': 'careful', 'idempotency_key': _key()}).status == 200
@@ -147,7 +147,9 @@ def test_stop_on_a_mission_that_is_not_running_cancels_it_as_before(core):
     time.sleep(0.5)
     assert _state(core, mid) == 'CREATED'
     reply = _say(core, 'stop Idle')
-    assert [c['type'] for c in reply['cards']] == ['mission']
+    assert [c['type'] for c in reply['cards']] == ['cancel']
+    assert _state(core, mid) == 'CREATED'
+    assert _confirm(core, reply['id'], text='cancel').status == 200
     assert _state(core, mid) == 'CANCELLED'
 
 

@@ -68,7 +68,9 @@ def test_mission_verb_declines_on_illegal_trigger_and_names_both_states(db, acto
         return convs()._mission_verb(tx, a, 'cancel', mid, _msg(tx, a, 'cancel Alpha'))
 
     text, resolution = _run(db, actor, ok)
-    assert (text, resolution) == ('Cancelled "Alpha": CREATED -> CANCELLED.', 'mission_updated')
+    assert (text, resolution) == ('Cancel "Alpha"? A cancelled mission does not come back. '
+                                  'Confirm it on the card.', 'answered')
+    _cancel(db, actor, mid)
 
     def again(tx, a):
         return convs()._mission_verb(tx, a, 'cancel', mid, _msg(tx, a, 'cancel Alpha'))

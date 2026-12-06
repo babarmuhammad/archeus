@@ -30,6 +30,7 @@ import unicodedata
 from ..domain import entities, ids, states
 from ..domain.events import new_event
 from ..domain.words import LABELS
+from ..domain.guards import PLAN_IN_FORCE
 from ..domain.values import Ref
 from . import calls as C
 from . import knowledge as K
@@ -176,6 +177,11 @@ def _card(type_, kind, id_, **extra):
     return dict(extra, type=type_, ref={'kind': kind, 'id': id_})
 
 
+def _can(state, verb):
+    to = states.targets('mission', state)
+    return 'CANCELLED' in to.values() if verb == 'cancel' else verb in to
+
+
 def _link(ref):
     return {'ref': {'kind': ref['kind'], 'id': ref['id']}}
 
@@ -247,7 +253,11 @@ class Conversations:
                     % (verb, 'its' if len(pending) == 1 else 'the approval\'s'))
         elif verb in ('pause', 'resume', 'cancel'):
             text, resolution = self._mission_verb(tx, actor, verb, target['id'], msg)
-            cards.append(_card('mission', 'mission', target['id']))
+            if resolution == 'answered':        # asked with its own card; nothing moved
+                based_on = lifecycle.load(tx, entities.Mission, target['id']).version
+                cards.append(_card(verb, 'mission', target['id'], says=text, based_on=based_on))
+            else:
+                cards.append(_card('mission', 'mission', target['id']))
         elif verb in ('use', 'dont_use'):
             ref = [arg['resource']]
             text, resolution, more, also = directive(
@@ -297,36 +307,62 @@ class Conversations:
         return _reply(tx, actor, msg, it, text, cards, links)
 
     def confirm_by_message(self, tx, *, actor, text, conversation_id, message_id):
-        """Confirm on a `stop` card (P19 B10, C-33): the turn, its reading and
-        the stop — pause if it runs, then cancel — in one transaction, by the
-        poster's principal. The mission is the card's, never the words'; a
-        mission that can no longer be cancelled writes nothing."""
+        """Confirm on a `stop`, `cancel` or `resume` card (P19 B10, C-33; T-151 G6):
+        the turn, its reading and the action in one transaction, by the poster's
+        principal. Each card confirms by its own word. The mission is the card's,
+        never the words'; a mission that can no longer take the action writes
+        nothing, and a cancel or resume card whose mission moved since is refused."""
         from .grammar import parse
         p = parse(text)
-        if p is None or p.verb != 'stop':
-            raise ValueError('a message confirming a stop card says stop')
+        if p is None or p.verb not in ('stop', 'cancel', 'resume'):
+            raise ValueError('a message confirming a card says stop, cancel or resume')
         row = tx.get(entities.Message, message_id)
-        stop = [c for c in (row.entity.cards if row else ()) if c['type'] == 'stop']
-        if row is None or row.entity.author != 'archeus' or not stop:
-            raise ValueError('confirm names an Archeus message carrying a stop card')
-        mid = stop[0]['ref']['id']
+        carried = [c for c in (row.entity.cards if row else ())
+                   if c['type'] in ('stop', 'cancel', 'resume')]
+        if row is None or row.entity.author != 'archeus' or not carried:
+            raise ValueError('confirm names an Archeus message carrying a stop card, '
+                             'or a cancel or resume card')
+        cards = [c for c in carried if c['type'] == p.verb]
+        if not cards:
+            raise ValueError('a message confirming a %s card says %s'
+                             % (carried[0]['type'], carried[0]['type']))
+        mid = cards[0]['ref']['id']
+        mrow = lifecycle.load(tx, entities.Mission, mid)
+        if p.verb != 'stop' and cards[0].get('based_on') != mrow.version:
+            raise ValueError('mission %s changed since this card; ask again' % mid)
         posted = post_message(tx, actor=actor, text=text, conversation_id=conversation_id)
         msg = tx.get(entities.Message, posted['message_id']).entity
         it = _intent(tx, actor, msg, kind='control_verb', via='grammar',
-                     target_refs=({'kind': 'mission', 'id': mid},), reason='stop')
-        m = lifecycle.load(tx, entities.Mission, mid).entity
-        why = 'stop: confirmed in message %s' % msg.id
-        if m.state == 'EXECUTING':
-            self.missions.pause(tx, actor=actor, mission_id=mid, reason=why)
-        self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)
+                     target_refs=({'kind': 'mission', 'id': mid},), reason=p.verb)
+        m = mrow.entity
+        why = '%s: confirmed in message %s' % (p.verb, msg.id)
+        if p.verb == 'resume':
+            self.missions.resume(tx, actor=actor, mission_id=mid, reason=why)
+            now = lifecycle.load(tx, entities.Mission, mid).entity.state
+        else:
+            if p.verb == 'stop' and m.state == 'EXECUTING':
+                self.missions.pause(tx, actor=actor, mission_id=mid, reason=why)
+            self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)
+            now = 'CANCELLED'
         it = _set(tx, actor, it, resolution='mission_updated')
-        r = _reply(tx, actor, msg, it, 'Stopped "%s": %s -> CANCELLED.' % (m.title, m.state),
+        said = {'stop': 'Stopped', 'cancel': 'Cancelled', 'resume': 'Resumed'}[p.verb]
+        r = _reply(tx, actor, msg, it, '%s "%s": %s -> %s.' % (said, m.title, m.state, now),
                    cards=[_card('mission', 'mission', mid)],
                    links=[{'ref': {'kind': 'mission', 'id': mid}}])
         return dict(r, message_id=msg.id, conversation_id=posted['conversation_id'])
 
     def _mission_verb(self, tx, actor, verb, mission_id, msg):
         m = lifecycle.load(tx, entities.Mission, mission_id).entity
+        if verb == 'cancel' or (verb == 'resume' and m.held_from in PLAN_IN_FORCE):
+            # chat asks first (T-151 G6): nothing moves until the card is confirmed
+            if not _can(m.state, verb):
+                return ('I cannot %s "%s": it is %s (no %s from here).'
+                        % (verb, m.title, m.state, verb), 'declined')
+            if verb == 'cancel':
+                return ('Cancel "%s"? A cancelled mission does not come back. '
+                        'Confirm it on the card.' % m.title, 'answered')
+            return ('Resume "%s": it dispatches work again. Confirm it on the card.'
+                    % m.title, 'answered')
         try:
             getattr(self.missions, verb)(tx, actor=actor, mission_id=mission_id,
                                          reason='%s: asked in message %s' % (verb, msg.id))
@@ -334,7 +370,7 @@ class Conversations:
             return ('I cannot %s "%s": it is %s (%s).' % (verb, m.title, m.state, e),
                     'declined')
         now = lifecycle.load(tx, entities.Mission, mission_id).entity.state
-        done = {'pause': 'Paused', 'resume': 'Resumed', 'cancel': 'Cancelled'}[verb]
+        done = {'pause': 'Paused', 'resume': 'Resumed'}[verb]
         return '%s "%s": %s -> %s.' % (done, m.title, m.state, now), 'mission_updated'
 
     def _all_verb(self, tx, actor, verb, msg):

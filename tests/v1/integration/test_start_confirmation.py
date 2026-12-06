@@ -124,8 +124,15 @@ def test_a_mission_cancelled_while_it_waits_leaves_its_approval_undecidable(core
     _profile(core, 'careful')
     mid = _mission(core)
     a = _start_approval(core, mid)
-    # a bare `cancel` in the mission's thread is about the mission (B3)
+    # a bare `cancel` in the mission's thread is about the mission (B3); it asks with a card
+    # first (T-151 G6), and the card's own word cancels it
     assert _post(core, '/v1/conversations/%s/messages' % mid, {'text': 'cancel'}).status == 200
+    card = _wait(lambda: next((m for m in core.http(
+        'GET', '/v1/conversations/%s/messages' % mid).json()['messages']
+        if any(c['type'] == 'cancel' for c in m['cards'])), None), 'the cancel card')
+    assert _state(core, mid) == 'CREATED'
+    assert _post(core, '/v1/conversations/%s/messages' % mid,
+                 {'text': 'cancel', 'confirm': {'message_id': card['id']}}).status == 200
     _wait(lambda: _state(core, mid) == 'CANCELLED', 'the mission is cancelled')
     got = core.http('GET', '/v1/approvals/' + a['id']).json()
     assert (got['state'], got['eligible']) == ('REJECTED', False)      # withdrawn (D15)
