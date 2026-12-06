@@ -66,7 +66,9 @@ def test_a_command_with_a_grammar_verb_names_a_verb_the_grammar_knows():
 def test_usage_and_the_effect_commands_name_what_they_wait_for():
     assert slash.by_name('usage').reason == 'waits for T-154'
     assert slash.by_name('stop').cls == 'PROPOSE'
-    assert 'P28-S6' in slash.by_name('stop').reason
+    assert slash.by_name('estop').reason == 'waits for P28-S6'
+    assert [slash.by_name(n).available for n in ('stop', 'pause', 'resume', 'cancel')] == [True] * 4
+    assert slash.by_name('rigioca') is slash.by_name('resume')
 
 
 @pytest.fixture
@@ -118,6 +120,6 @@ def test_the_command_list_is_served_to_observers(core):
     rows = r.json()['commands']
     assert [x['name'] for x in rows] == [x.name for x in slash.ROWS]
     implemented = {'status', 'projects', 'missions', 'needs', 'ideas', 'digest', 'plan', 'why',
-                   'search'}
+                   'search', 'stop', 'pause', 'resume', 'cancel'}
     assert all(x['available'] is (x['name'] in implemented) for x in rows)
     assert all(x['reason'] for x in rows if not x['available'])

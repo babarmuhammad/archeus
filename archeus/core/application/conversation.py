@@ -82,6 +82,24 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
 _BLANK_FILLERS = frozenset(map(chr, (0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)))
 
 
+def _proposal(tx, parsed, conversation_id):
+    """The plain-text verb a PROPOSE command stands for (T-153 section 3). It is recorded
+    and read as those words are, so the same card comes and nothing moves before it is
+    confirmed; words the grammar cannot resolve here are refused, nothing recorded."""
+    from .grammar import resolve
+    text = ' '.join(filter(None, (parsed.row.verb, parsed.args)))
+    if conversation_id is None or conversation_id == 'primary':
+        mission = None
+    elif ids.kind_of(conversation_id) == 'mission':
+        mission = conversation_id
+    else:
+        c = tx.get(entities.Conversation, conversation_id)
+        mission = c.entity.mission_id if c else None
+    if resolve(tx.conn, text, mission=mission) is None:
+        raise ValueError('/%s names no mission it can act on. Nothing sent.' % parsed.row.name)
+    return text
+
+
 def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None,
                  homes=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
@@ -101,6 +119,8 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
         text = parsed.text
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
         return slash_read.run(tx, parsed, homes)
+    elif isinstance(parsed, slash.Command) and parsed.row.cls == 'PROPOSE' and parsed.row.available:
+        text = _proposal(tx, parsed, conversation_id)
     elif parsed is not None:
         slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':
