@@ -10,6 +10,7 @@ import { paths, api, type KnowledgeList, type MissionList, type ProjectList, typ
 import { store, useConn, useRead } from '../data/cache.ts';
 import { CoreError } from '../api/transport.ts';
 import { explain, newKey, once, retryable } from '../data/commands.ts';
+import { readAnswerOf } from '../data/slash.ts';
 import { canCommand } from '../data/connection.ts';
 import { send } from '../data/core.ts';
 import { DESTINATIONS, href } from '../nav/destinations.ts';
@@ -82,8 +83,9 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
     // a retry of the same text reuses the key a network failure left; other text, or a new send, gets a fresh key
     const key = tellKey.current?.text === sent ? tellKey.current.key : newKey();
     try {
-      await api.postMessage(send(), 'primary', { text: sent, idempotency_key: key });
-      setMsg('Sent to Archeus — its reply appears on Now.');
+      const out = await api.postMessage(send(), 'primary', { text: sent, idempotency_key: key });
+      const read = readAnswerOf(out);
+      setMsg(read ? `/${read.command} was answered; read answers are not saved, so send it from the conversation on Now to see it.` : 'Sent to Archeus — its reply appears on Now.');
       setQ((cur) => (cur === sent ? '' : cur));
       store.invalidate((p) => p.startsWith(paths.listMessages('primary')));
     } catch (e) {
