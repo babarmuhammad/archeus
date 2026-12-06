@@ -58,3 +58,25 @@ def test_well_formed_limit_at_or_below_policy_still_issues(field, value):
     b, _ = P.broker()
     _, token, _ = P.issued(b, limits=B.BrokerLimits(**dict({'max_requests': 3}, **{field: value})))
     assert token
+
+
+POLICY = B.BrokerLimits(max_requests=100)
+
+
+@pytest.mark.parametrize('field', COUNTS + DURATIONS)
+def test_binding_above_core_policy_is_refused_naming_the_field(field):
+    b, _ = P.broker(limits=POLICY)
+    bd = P.binding(limits=B.BrokerLimits(**{'max_requests': 3, field: getattr(POLICY, field) * 2}))
+    with pytest.raises(B.Refused) as raised:
+        b.issue(bd)
+    assert raised.value.status == 403
+    assert field in str(raised.value), field
+    assert b.transport.created == [] and b._grants == {}
+
+
+@pytest.mark.parametrize('field', COUNTS + DURATIONS)
+def test_binding_at_core_policy_still_issues(field):
+    b, _ = P.broker(limits=POLICY)
+    _, token, _ = P.issued(b, limits=B.BrokerLimits(**{'max_requests': 3,
+                                                       field: getattr(POLICY, field)}))
+    assert token
