@@ -196,9 +196,16 @@ def latest_usage(conn, account_id):
         'SELECT DISTINCT window FROM usage_snapshots WHERE account_id = ?', (account_id,))]
     newest = {}
     for w in windows:                                       # the (account_id, window) index
-        rec = conn.execute('SELECT * FROM usage_snapshots WHERE account_id = ? AND window = ? '
-                           'ORDER BY rowid DESC LIMIT 1', (account_id, w)).fetchone()
-        newest[w] = rows.decode(entities.UsageSnapshot, rec).entity
+        # the newest reading wins, not the row stored last: a replayed or imported snapshot
+        # can land an older observed_at after a newer one. ponytail: full scan of the
+        # window's rows per call; add an observed_at column when the history grows.
+        best, rank = None, None
+        for rec in conn.execute('SELECT * FROM usage_snapshots WHERE account_id = ? '
+                                'AND window = ? ORDER BY rowid', (account_id, w)):
+            at = _epoch(json.loads(rec['body']).get('observed_at'))
+            if rank is None or at >= rank:
+                best, rank = rec, at
+        newest[w] = rows.decode(entities.UsageSnapshot, best).entity
     if not newest:
         return None
     return {'windows': {w: s.utilisation_pct for w, s in newest.items()},

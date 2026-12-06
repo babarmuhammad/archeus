@@ -286,6 +286,21 @@ def test_latest_usage_is_none_with_nothing_stored_and_keeps_the_newest_of_each_w
     assert read(db, resources.latest_usage, account(db, actors, label='other')) is None
 
 
+def test_the_newest_reading_wins_a_window_even_when_an_older_one_is_stored_after_it(db, actors):
+    """resources.py:206-213 — the per-window pick over the window's `ORDER BY rowid`
+    rows: the newest READING wins a window, never the row stored last. Two sources
+    here, the later write carrying the earlier instant."""
+    acc = account(db, actors)
+    snapshot_row(db, actors, acc, window='5h', pct=40.0, observed_at=NOW - 60,
+                 source='usage_api')
+    snapshot_row(db, actors, acc, window='5h', pct=10.0, observed_at=NOW - 3600,
+                 source='rollout_file')                     # an older reading, written later
+    got = read(db, resources.latest_usage, acc)
+    assert got['windows'] == {'5h': 40.0}                    # RED today: {'5h': 10.0}
+    assert got['observed_at'] == NOW - 60                    # already claims the newer reading
+    assert got['source'] == 'usage_api'                       # RED today: 'rollout_file'
+
+
 # ── 7. resources.py:266 — what was consumed before today is not today ────────
 
 def test_usage_recorded_before_today_never_counts_towards_today(db, actors):
