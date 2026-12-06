@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import pathlib
+import time
 
 import pytest
 
@@ -93,6 +94,43 @@ def test_vad_proxy_flags_on_silence_and_speech(tmp_path, monkeypatch):
     assert sil["false_start"] is False
     assert noise["false_start"] is True
     assert speech["false_stop"] is True and speech["false_start"] is None
+
+
+def test_streaming_engine_first_partial_before_final(tmp_path, monkeypatch):
+    def streaming(audio):
+        time.sleep(0.05)
+        yield "a b"
+        time.sleep(0.3)
+        yield "a b c"
+
+    manifest = _write_manifest(tmp_path / "m.jsonl", [_clip()])
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", streaming)
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", manifest, "--engine", "faster-whisper", "--out", str(out), "--limit", "0"])
+
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rc == 0
+    assert rec["hypothesis"] == "a b c"
+    assert rec["wer"] == 0.0
+    assert 0 < rec["first_partial_s"] < rec["final_latency_s"]
+    assert rec["peak_ram_mb"] > 0
+
+
+def test_plain_engine_first_partial_is_null(tmp_path, monkeypatch):
+    manifest = _write_manifest(tmp_path / "m.jsonl", [_clip()])
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", lambda audio: "a b c")
+    out = tmp_path / "out.jsonl"
+
+    bench.main(["--manifest", manifest, "--engine", "faster-whisper", "--out", str(out), "--limit", "0"])
+
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["first_partial_s"] is None
+    assert rec["peak_ram_mb"] > 0
+
+
+def test_peak_ram_is_positive_on_this_platform():
+    assert bench.peak_ram_mb() > 0
 
 
 def test_stub_engine_error_is_recorded_and_named(tmp_path):

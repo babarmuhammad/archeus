@@ -61,6 +61,48 @@ def wer(reference, hypothesis):
     return word_edit_distance(ref, hyp) / len(ref)
 
 
+def peak_ram_mb():
+    """Process peak RAM so far, MB: Windows PeakWorkingSetSize, POSIX ru_maxrss. None if unreadable."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class ProcessMemoryCounters(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        kernel32 = ctypes.WinDLL("kernel32")
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        get_info = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+        get_info.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessMemoryCounters), wintypes.DWORD]
+        get_info.restype = wintypes.BOOL
+        counters = ProcessMemoryCounters()
+        counters.cb = ctypes.sizeof(counters)
+        if not get_info(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            return None
+        return round(counters.PeakWorkingSetSize / (1024 * 1024), 1)
+    import resource
+
+    maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # kB on Linux, bytes on macOS
+    return round(maxrss / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
+
+
+def _consume(result, t0):
+    """Plain str -> (text, None). Iterable of str -> (last item, seconds from t0 to the first item)."""
+    if isinstance(result, str):
+        return result, None
+    first = None
+    text = ""
+    for piece in result:
+        if first is None:
+            first = round(time.perf_counter() - t0, 4)
+        text = piece  # last yielded item is the final text
+    return text, first
+
+
 def run_clip(engine_name, engine, clip):
     rec = {
         "engine": engine_name,
@@ -82,9 +124,10 @@ def run_clip(engine_name, engine, clip):
     t0 = time.perf_counter()
     c0 = time.process_time()
     try:
-        hyp = engine(clip["audio"])
+        hyp, first = _consume(engine(clip["audio"]), t0)
     except Exception as exc:  # recorded in the line and in the exit code, never hidden
         rec["error"] = f"{type(exc).__name__}: {exc}"
+        rec["peak_ram_mb"] = peak_ram_mb()
         return rec
     elapsed = time.perf_counter() - t0
     dur = clip["duration_s"]
@@ -95,6 +138,8 @@ def run_clip(engine_name, engine, clip):
         final_latency_s=round(elapsed, 4),
         rtf=round(elapsed / dur, 4) if dur else None,
         cpu_time_s=round(time.process_time() - c0, 4),
+        first_partial_s=first,
+        peak_ram_mb=peak_ram_mb(),
         # Text-level VAD proxy, not segment-level: silence/noise clips (empty
         # reference) false-start when any text comes back; speech clips
         # false-stop when no text comes back.
