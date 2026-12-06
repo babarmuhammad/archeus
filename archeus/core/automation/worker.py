@@ -21,7 +21,7 @@ nothing, so a restart's fresh budget can repeat nothing.
 import logging
 import time
 
-from ...infra.db.writer import WriterClosed
+from ...infra.db.writer import WriterBusy, WriterClosed
 from ...infra.eventlog import consumers, outbox
 from ..application import automations as A
 from ..domain import events as ev
@@ -98,6 +98,8 @@ class Automations:
                 fired = fired or bool(ran)
             except WriterClosed:
                 raise
+            except WriterBusy:
+                continue                    # queue full: retried on the next pass, no attempt charged
             except Exception as x:
                 attempts = (held[0] if held else 0) + 1
                 if MAX_ATTEMPTS <= attempts:
@@ -127,10 +129,14 @@ class Automations:
             raise consumers.Hold
         try:
             if not self._relevant(e):
+                self.retrying.pop(e.seq, None)
                 return ''
             out = self.db.writer.execute(A.react, {'actor': self.actor, 'seq': e.seq})
         except WriterClosed:
             raise                           # Core is stopping: not this event's fault
+        except WriterBusy as x:
+            log.info('automation: event %d deferred, writer busy: %s', e.seq, _reason(x))
+            raise consumers.Hold            # the queue is full, not the reaction: no attempt charged
         except Exception as x:
             attempts = (held[0] if held else 0) + 1
             if attempts >= MAX_ATTEMPTS:
