@@ -280,9 +280,11 @@ def recurring_findings(conn, project_id):
     in at least RECUR_MISSIONS distinct missions, most missions first, with the
     first wording seen. No model and no state change: the baseline the
     model-phrased review lessons are judged against (T-1106 step 1)."""
-    missions = {r.entity.id for r in rows.where(conn, entities.Mission, project_id=project_id)}
-    reviews = [r.entity for r in rows.where(conn, entities.Review)
-               if r.entity.mission_id in missions][-RECUR_WINDOW:]
+    sql = ('SELECT * FROM %s WHERE mission_id IN (SELECT id FROM %s WHERE project_id = ?) '
+           'ORDER BY rowid DESC LIMIT ?'
+           % (rows.table(entities.Review), rows.table(entities.Mission)))
+    reviews = [rows.decode(entities.Review, r).entity
+               for r in conn.execute(sql, (project_id, RECUR_WINDOW))][::-1]
     seen = {}
     for r in reviews:
         for f in ('requirements_missing', 'regressions', 'risks'):

@@ -24,6 +24,7 @@ from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
 from archeus.core.domain.values import Ref
 from archeus.infra.db import Database, rows
+from v1.integration.test_policy import Rig as PolicyRig, task as policy_task
 from v1.unit.test_gaps_core_application_work import AUTO, Rig, task
 
 ACTOR = Ref('system', ids.new_id('principal'))
@@ -278,15 +279,36 @@ def _review(mission_id, risks):
                            regressions=())
 
 
-def test_a_finding_split_by_newlines_or_tabs_is_the_same_finding(monkeypatch):
+def test_a_finding_split_by_newlines_or_tabs_is_the_same_finding(db):
     """outcomes._finding_key collapses every run of whitespace, so a newline inside a
     finding cannot start a second finding or split the count across two keys."""
-    missions = [SimpleNamespace(id=m, project_id='p') for m in ('m1', 'm2', 'm3')]
-    _fake_rows(monkeypatch, Mission=missions, Review=[
-        _review('m1', ('Risk one\n\nRisk two',)),
-        _review('m2', ('risk one\trisk two\r\n',)),
-        _review('m3', ('RISK ONE  risk two',)),
-    ])
-    assert outcomes.recurring_findings(None, 'p') == [{
+    r = PolicyRig(db)
+    pid = ids.new_id('project')
+    r.do(_put, entity=entities.Project(id=pid, workspace_id=ids.GLOBAL_WORKSPACE, name='p'),
+         event='project.created', subject=Ref('project', pid))
+    names, plans = {}, {}
+    for name in ('m1', 'm2', 'm3'):
+        mid = r.do(commands.create_mission, who=r.user, title=name, objective='o',
+                   project_id=pid)['id']
+        for trig in ('start', 'understood'):
+            r.do(r.missions.fire, mission_id=mid, trigger=trig, reason='test')
+        r.do(r.missions.context_ready, mission_id=mid)
+        r.propose(mid, policy_task('t1', 'deploy'))
+        plans[name] = (mid, r.all(entities.Plan, mission_id=mid)[0].id)
+        names[mid] = name
+    for name, risk in (('m1', 'Risk one\n\nRisk two'), ('m2', 'risk one\trisk two\r\n'),
+                       ('m3', 'RISK ONE  risk two')):
+        mid, plan = plans[name]
+        rv = entities.Review(id=ids.new_id('review'), mission_id=mid, plan_id=plan,
+                             reviewer='model', risks=(risk,))
+        r.do(_put, entity=rv, event='review.requested', subject=Ref('review', rv.id))
+    with db.read() as conn:
+        got = outcomes.recurring_findings(conn, pid)
+    assert [dict(g, missions=sorted(names[m] for m in g['missions'])) for g in got] == [{
         'finding': 'Risk one\n\nRisk two', 'key': 'risk one risk two',
         'missions': ['m1', 'm2', 'm3']}]
+
+
+def _put(tx, *, actor, entity, event, subject):
+    tx.insert(entity, actor=actor)
+    tx.append(new_event(event, subject, actor))

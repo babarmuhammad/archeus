@@ -10,6 +10,8 @@ import pytest
 
 from archeus.core.application import commands, graph, work
 from archeus.core.application.lifecycle import IllegalTrigger
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
 
 
 @pytest.mark.parametrize('depth,limit', [(True, 500), (1, True), (1.0, 500), (1, '5')],
@@ -46,9 +48,9 @@ def test_a_tree_focused_on_a_path_nothing_holds_is_not_found():
         graph._tree({'files': ['src/a.py']}, 'docs', 1, 10)
 
 
-def test_a_pause_batch_read_with_no_batch_holds_no_mission(monkeypatch):
-    monkeypatch.setattr(commands.rows, 'where', lambda conn, cls: [])
-    assert commands.resumable(None) == (None, [])
+def test_a_pause_batch_read_with_no_batch_holds_no_mission(db):
+    with db.read() as conn:
+        assert commands.resumable(conn) == (None, [])
 
 
 @pytest.mark.parametrize('pin', ['', None, 123456],

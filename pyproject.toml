@@ -168,6 +168,14 @@ select = [
 # These two import the pytest fixture `core` and take it as an argument, which ruff reads as a redefinition.
 "tests/v1/integration/test_p21_allowlist_hook.py" = ["F811"]
 "tests/v1/integration/test_t144_prompt_projection.py" = ["F811"]
+# fyq784: these take the `db` fixture as an argument (the same redefinition reading).
+"tests/test_fyq784_reads.py" = ["F811"]
+"tests/v1/unit/test_gaps10_core_application_automations_a.py" = ["F811"]
+"tests/v1/unit/test_gaps14_core_application_outcomes_a.py" = ["F811"]
+"tests/v1/unit/test_gaps27_app_authorization_automations_a.py" = ["F811"]
+"tests/v1/unit/test_r52_core_application_3.py" = ["F811"]
+"tests/v1/unit/test_r52_core_authorization_1.py" = ["F811"]
+"tests/v1/unit/test_r52_qwen2212_2.py" = ["F811"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

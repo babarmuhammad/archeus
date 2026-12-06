@@ -1,9 +1,10 @@
 """T-1936 (P20 probe): the V1 application layer's authorization, automation rules, resource
 accounting and lifecycle transitions, probed at their edges.
 
-Seams only: fake transactions over in-memory rows, `rows.get` / `rows.where` monkeypatched,
+Seams only: fake transactions over in-memory rows, `rows.get` / `rows.where` monkeypatched (the
+expiry sweep and the ledger totals read a real database, fyq784),
 `paths.stop_sentinel` pointed at tmp_path, the events and commands the code calls replaced where
-they would write. No database, no processes, no sockets, no real home directory.
+they would write. No processes, no sockets, no real home directory.
 
 Each strict xfail names the source line that is wrong. Every other test pins behaviour that is
 correct today; a probe that found a deliberate choice (for example D8 in `expire_due`) pins it.
@@ -12,6 +13,8 @@ correct today; a probe that found a deliberate choice (for example D8 in `expire
 from dataclasses import replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
+
+import hashlib
 
 import pytest
 
@@ -26,6 +29,9 @@ from archeus.core.domain.values import Ref
 from archeus.infra.db import rows
 from archeus.infra.db.writer import NotFound, VersionConflict
 from archeus.node import local, staging
+from v1.conftest import archeus_home                       # noqa: F401 (fixture)
+from v1.integration.conftest import db                     # noqa: F401 (fixture)
+from v1.integration.test_policy import Rig
 
 NOW = '2026-11-14T12:00:00.000Z'
 PAST = '2026-11-14T11:00:00.000Z'
@@ -354,7 +360,7 @@ def test_the_e_stop_holds_a_due_schedule_with_a_reason(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize('depth, escalated', [(2, False), (3, True)])
 def test_a_rule_reacting_at_its_depth_cap_escalates_instead_of_creating_another_mission(
-        monkeypatch, tmp_path, depth, escalated):
+        db, monkeypatch, tmp_path, depth, escalated):
     # automations.py:305 `depth >= a.max_depth`: a rule that fires on its own output runs out
     # of depth and escalates; one level below the cap still creates its mission
     _no_stop(monkeypatch, tmp_path)
@@ -368,8 +374,9 @@ def test_a_rule_reacting_at_its_depth_cap_escalates_instead_of_creating_another_
     monkeypatch.setattr(A, 'public_event', lambda env, shown: {'payload': {}})
     a = _automation(max_depth=3)
     e = _event('mission.created', seq=40, subject=('automation_run', 'run_parent'))
-    tx = FakeTx()
-    A._claim(tx, Ref('automation', a.principal_id), a, e, {'type': e.type, 'where': {}})
+    with db.read() as conn:
+        tx = FakeTx(conn=conn)
+        A._claim(tx, Ref('automation', a.principal_id), a, e, {'type': e.type, 'where': {}})
     states_seen = [t[2] for t in tx.transitions]
     if escalated:
         assert states_seen == ['ESCALATED']
@@ -445,20 +452,29 @@ def test_an_approval_at_or_past_its_expiry_is_not_eligible_whatever_the_mission_
     assert AZ.ineligible(None, a, now=NOW) == ('expired', 'expired at ' + NOW)
 
 
-def test_an_approved_plan_approval_is_not_swept_at_expiry_because_d8_says_so(monkeypatch):
+def test_an_approved_plan_approval_is_not_swept_at_expiry_because_d8_says_so(db, monkeypatch):
     # authorization.py:875 documents D8: an APPROVED plan or task approval does not expire; the
     # sweep moves only PENDING approvals and APPROVED action approvals
-    def approval(id_, kind, state):
-        return SimpleNamespace(id=id_, kind=kind, state=state, expires_at=PAST)
-    store = [approval('pl_ok', 'plan', 'APPROVED'), approval('tk_ok', 'task', 'APPROVED'),
-             approval('pl_pend', 'plan', 'PENDING'), approval('ac_ok', 'action', 'APPROVED')]
-    monkeypatch.setattr(rows, 'where_not',
-                        lambda conn, cls, column, values: [_row(x) for x in store if x.state not in values])
+    r = Rig(db)
+    mid = r.mission()
+    made, names = [('pl_ok', 'plan', 'APPROVED'), ('tk_ok', 'task', 'APPROVED'),
+                   ('pl_pend', 'plan', 'PENDING'), ('ac_ok', 'action', 'APPROVED')], {}
+
+    def put(tx, actor):
+        for name, kind, state in made:
+            a = entities.Approval(id=ids.new_id('approval'), subject=Ref('mission', mid),
+                                  kind=kind, action_hash=hashlib.sha256(name.encode()).hexdigest(),
+                                  requested_by=r.user.id, mission_id=mid, state=state,
+                                  expires_at=PAST)
+            names[a.id] = name
+            tx.insert(a, actor=actor)
+            tx.append(new_event('approval.requested', Ref('approval', a.id), actor))
+    r.do(put)
     fired = []
     monkeypatch.setattr(lifecycle, 'fire', lambda tx, cls, eid, trig, **kw: fired.append(eid))
-    out = AZ.expire_due(SimpleNamespace(conn=None, now=NOW), actor=Ref('user_device', DEV))
-    assert sorted(out['expired']) == ['ac_ok', 'pl_pend']
-    assert sorted(fired) == ['ac_ok', 'pl_pend']
+    out = db.writer.execute(AZ.expire_due, {'actor': r.user})
+    assert sorted(names[i] for i in out['expired']) == ['ac_ok', 'pl_pend']
+    assert sorted(names[i] for i in fired) == ['ac_ok', 'pl_pend']
 
 
 def test_the_e_stop_flag_is_a_file_check_on_the_stop_sentinel(monkeypatch, tmp_path):
@@ -483,28 +499,51 @@ def test_an_own_call_is_live_until_its_bound_or_its_outcome_ends_it():
     assert resources.own_call_live(_call(result='ask'), NOW_EPOCH) is False
 
 
-def _ledger(created_at, basis='reported_total', tokens_in=0, tokens_out=0, cost_usd=None):
-    e = SimpleNamespace(basis=basis, tokens_in=tokens_in, tokens_out=tokens_out, cost_usd=cost_usd)
-    return rows.Row(e, 1, created_at, created_at, 'p', 'p')
+def _account(db, actor):
+    return db.writer.execute(resources.register_account, {
+        'actor': actor, 'harness_id': 'fake', 'label': 'A', 'auth_kind': 'api_key',
+        'auth': {'ok': True, 'detail': 'the probe said so'}})['id']
 
 
-def test_unreported_usage_marks_the_total_incomplete_and_is_never_read_as_zero(monkeypatch):
+def _usage(db, actor, acc, created_at, **figures):
+    rd = entities.RouteDecision(id=ids.new_id('route_decision'),
+                                subject=Ref('archeus_call', 'brain'), result='selected',
+                                decided_by='router', requirements={}, input_snapshot={})
+    led = entities.UsageLedger(id=ids.new_id('usage_ledger'), route_decision_id=rd.id,
+                               account_id=acc, **figures)
+
+    def run(tx, actor):
+        tx.insert(rd, actor=actor)
+        tx.append(new_event('route.decided', Ref('route_decision', rd.id), actor))
+        tx.now = created_at
+        tx.insert(led, actor=actor)
+        tx.append(new_event('usage.observed', Ref('account', acc), actor))
+    db.writer.execute(run, {'actor': actor})
+
+
+def test_unreported_usage_marks_the_total_incomplete_and_is_never_read_as_zero(db):
     # ADR-0048 §3 (resources.py:270-275): an estimate, a missing figure or a missing cost makes
     # its measure incomplete; the sum of what was reported is still returned
-    led = [_ledger(NOW, tokens_in=10, tokens_out=5, cost_usd=None),
-           _ledger(NOW, basis='estimate', tokens_in=None, tokens_out=7, cost_usd=0.5),
-           _ledger('2026-11-13T23:00:00.000Z', tokens_in=999, tokens_out=999)]
-    monkeypatch.setattr(rows, 'where', lambda conn, cls, **eq: list(led))
-    got = resources.ledger_totals(None, 'acc', TODAY, now=NOW_EPOCH, counts={})
+    r = Rig(db)
+    acc = _account(db, r.user)
+    _usage(db, r.system, acc, NOW, basis='reported_total', tokens_in=10, tokens_out=5,
+           cost_usd=None)
+    _usage(db, r.system, acc, NOW, basis='partial', tokens_in=None, tokens_out=7, cost_usd=0.5)
+    _usage(db, r.system, acc, '2026-11-13T23:00:00.000Z', basis='reported_total',
+           tokens_in=999, tokens_out=999)
+    with db.read() as conn:
+        got = resources.ledger_totals(conn, acc, TODAY, now=NOW_EPOCH, counts={})
     assert got == {'tokens_today': 22, 'cost_today': 0.5, 'running': 0,
                    'complete': {'tokens': False, 'cost': False}}
 
 
-def test_an_account_with_a_lapsed_own_call_reports_both_measures_incomplete(monkeypatch):
-    clean = [_ledger(NOW, tokens_in=1, tokens_out=1, cost_usd=0.1)]
-    monkeypatch.setattr(rows, 'where', lambda conn, cls, **eq: list(clean))
-    counts = {'acc': {'running': 1, 'lapsed': True}}
-    got = resources.ledger_totals(None, 'acc', TODAY, now=NOW_EPOCH, counts=counts)
+def test_an_account_with_a_lapsed_own_call_reports_both_measures_incomplete(db):
+    r = Rig(db)
+    acc = _account(db, r.user)
+    _usage(db, r.system, acc, NOW, basis='reported_total', tokens_in=1, tokens_out=1, cost_usd=0.1)
+    counts = {acc: {'running': 1, 'lapsed': True}}
+    with db.read() as conn:
+        got = resources.ledger_totals(conn, acc, TODAY, now=NOW_EPOCH, counts=counts)
     assert got['running'] == 1
     assert got['complete'] == {'tokens': False, 'cost': False}
 
