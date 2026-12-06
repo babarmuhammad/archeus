@@ -12,7 +12,7 @@ from .sessions import (get_session_info, load_recent_sessions, save_last_session
                        format_age, scan_sessions, load_name, get_session_title)
 from .ui import menu, launch_options_menu, pause, help_screen, settings_menu, tour_screen
 from .session_menu import sessions_menu
-from .mcp import mcp_status_line, global_claude_md_menu, mcp_servers, mcp_manager_menu
+from .mcp import mcp_status_line, global_claude_md_menu, mcp_manager_menu
 from .usage import usage_status_line
 from .ui import _cls
 from . import render

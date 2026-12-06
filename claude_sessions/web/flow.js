@@ -316,7 +316,10 @@ $('#scrub').addEventListener('input', () => {
   cur = +$('#scrub').value / 1000 * TOTAL; keepInView(); syncScrub(); draw();
 });
 addEventListener('keydown', ev => {
-  if (ev.key === ' ') { ev.preventDefault(); playing ? stop() : start(); }
+  const t = ev.target || {};
+  const ownsSpace = t.tagName === 'SELECT'
+    || (t.tagName === 'INPUT' && (t.type === 'checkbox' || t.type === 'radio'));
+  if (ev.key === ' ' && !ownsSpace) { ev.preventDefault(); playing ? stop() : start(); }
   if (ev.key === 'Escape') inspect(null);
 });
 addEventListener('resize', size);

@@ -268,8 +268,11 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
 
 
 # an allow rule for a shell or interpreter lets any code run unprompted, so it is never proposed
-_EXEC_FIRST_WORD = re.compile(r'(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|env|xargs|docker|npm|'
-                              r'powershell|pwsh|cmd|make|cmake|npx|pnpm|yarn|bun|deno|pip[\d.]*|go|java|gcc')
+# the Windows suffix is part of the same command (`python.exe`), so it is matched too
+_EXEC_FIRST_WORD = re.compile(
+    r'(?:(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|doas|env|xargs|docker|npm|'
+    r'powershell|pwsh|cmd|make|cmake|npx|pnpm|yarn|bun|deno|pip[\d.]*|pipx|uv|poetry|go|java|gcc|'
+    r'cargo|bundle|gem|fish|ksh|csh|tcsh|dash|ash)(?:\.(?:exe|cmd|bat))?')
 
 
 def propose_allowlist(project_path, proj_folder):
