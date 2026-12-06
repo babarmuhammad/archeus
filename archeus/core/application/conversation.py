@@ -35,7 +35,7 @@ from ..domain.values import Ref
 from . import calls as C
 from . import knowledge as K
 from . import lifecycle
-from . import slash, slash_read
+from . import grammar, slash, slash_read
 from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
@@ -136,17 +136,25 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
     if command is not None and not (isinstance(parsed, slash.Command)
                                     and parsed.row.name == command['name']):
         raise ValueError('the command tag does not match the text')
-    idea_cmd = isinstance(parsed, slash.Command) and parsed.row.name == 'idea' and \
-        parsed.row.available
+    create = (parsed.row.name if isinstance(parsed, slash.Command) and parsed.row.cls == 'CREATE'
+              and parsed.row.available else None)
+    project = None
     if isinstance(parsed, slash.Escaped):
         text = parsed.text
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
         return slash_read.run(tx, parsed, homes)
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'PROPOSE' and parsed.row.available:
         text = _proposal(tx, parsed, conversation_id)
-    elif idea_cmd and _blank(parsed.args):
-        raise ValueError('/idea needs text. Nothing sent.')
-    elif parsed is not None and not idea_cmd:
+    elif create and _blank(parsed.args):
+        raise ValueError('/%s needs text. Nothing sent.' % create)
+    elif create == 'remember':
+        # read as the words it stands for, so the grammar's remember card comes, no brain call
+        if grammar.parse('remember ' + parsed.args) is None:
+            raise ValueError('/remember needs text. Nothing sent.')
+        text = 'remember ' + parsed.args
+    elif create == 'mission':
+        mission_text, project = _mission_args(tx, parsed.args)
+    elif parsed is not None and create is None:
         slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':
         conversation_id = primary(tx, actor)
@@ -160,10 +168,16 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
             raise ValueError('in_reply_to is a message of this conversation')
     m, e = _message(tx, actor, conversation_id=conversation_id, author='user', text=text,
                     in_reply_to=in_reply_to)
-    if idea_cmd:
+    if create == 'idea':
         # the Intent row is what keeps the intent worker from reading this turn with the brain
         _idea(tx, actor, m, _intent(tx, actor, m, kind='idea', via='grammar', reason='/idea'),
               {'project': None}, parsed.args)
+    elif create == 'mission':
+        p = {'target': None, 'project': project, 'title': mission_text,
+             'objective': mission_text, 'desired_outcome': '', 'constraints': [],
+             'requirements': [{'text': mission_text, 'origin': 'explicit'}]}
+        _new_mission(tx, actor, m, _intent(tx, actor, m, kind='new_work', via='grammar',
+                                           reason='/mission'), p, ())
     return {'message_id': m.id, 'conversation_id': conversation_id, 'seq': e.seq}
 
 
@@ -579,16 +593,7 @@ class Conversations:
         target = p['target']
         if target is not None:                             # an idea made into work
             return self._promote(tx, actor, msg, it, p, target['id'], extra_constraints, then)
-        project = None if p['project'] is None else p['project']['id']
-        m = _mission(tx, actor, p, project=project, origin='conversation', origin_ref=msg.id,
-                     msg=msg, extra_constraints=extra_constraints)
-        it = _set(tx, actor, it, resolution='mission_created')
-        links = [{'ref': {'kind': 'mission', 'id': m.id}}]
-        if project:
-            links.append({'ref': {'kind': 'project', 'id': project}})
-        return _reply(tx, actor, msg, it, *_with(then, m.id, it, (
-            'I have taken this on as a mission: "%s" (%s)%s.' % (m.title, m.id, _inferred(m)),
-            [_card('mission_proposal', 'mission', m.id)], links)))
+        return _new_mission(tx, actor, msg, it, p, extra_constraints, then)
 
     def _promote(self, tx, actor, msg, it, p, idea_id, extra_constraints, then=None):
         idea = lifecycle.load(tx, entities.Idea, idea_id).entity
@@ -788,6 +793,40 @@ def _mission(tx, actor, p, *, project, origin, origin_ref, msg, extra_constraint
                         payload={'title': m.title, 'origin': origin, 'origin_ref': origin_ref},
                         workspace=m.workspace_id, project=project))
     return m
+
+
+def _new_mission(tx, actor, msg, it, p, extra_constraints, then=None):
+    project = None if p['project'] is None else p['project']['id']
+    m = _mission(tx, actor, p, project=project, origin='conversation', origin_ref=msg.id,
+                 msg=msg, extra_constraints=extra_constraints)
+    it = _set(tx, actor, it, resolution='mission_created')
+    links = [{'ref': {'kind': 'mission', 'id': m.id}}]
+    if project:
+        links.append({'ref': {'kind': 'project', 'id': project}})
+    return _reply(tx, actor, msg, it, *_with(then, m.id, it, (
+        'I have taken this on as a mission: "%s" (%s)%s.' % (m.title, m.id, _inferred(m)),
+        [_card('mission_proposal', 'mission', m.id)], links)))
+
+
+_PROJECT_REF = re.compile(r'(?:^|\s)@(?:"([^"]+)"|(\S+))\s*\Z')
+
+
+def _mission_args(tx, args):
+    """`/mission <text> [@project]`: the text and the project it names, as the `p` a brain
+    reading would give. An `@name` that names no project is refused, nothing written."""
+    ref = _PROJECT_REF.search(args)
+    if ref is None:
+        text, project = args, None
+    else:
+        name = ref.group(1) or ref.group(2)
+        found = grammar._project(tx.conn, name)
+        if found is None:
+            raise ValueError('No project named "%s". Nothing sent.' % name)
+        text, project = args[:ref.start()], {'id': found.id}
+    text = ' '.join(text.split())
+    if not text:
+        raise ValueError('/mission needs text. Nothing sent.')
+    return text, project
 
 
 def _stale_target(tx, p):
