@@ -188,6 +188,9 @@ class _Stream:
     def __init__(self, *calls):
         self.calls, self.cursors, self.halt = list(calls), [], None
 
+    def rediscover(self):
+        pass
+
     def events(self, last):
         self.cursors.append(last)
         call = self.calls.pop(0) if self.calls else []

@@ -190,6 +190,12 @@ class Core:
             return None, 'no_token'
         return cls(info['port'], token), None
 
+    def rediscover(self):
+        """Point this transport at the Core discovery names now: a restart may bring another port."""
+        core, _ = Core.local()
+        if core is not None:
+            self.base, self._token = core.base, core._token
+
     def _open(self, method, path, body=None, headers=None, timeout=TIMEOUT_S, deadline=None,
               clock=None):
         data = json.dumps(body).encode('utf-8') if method == 'POST' else None
@@ -351,5 +357,6 @@ class Stream(threading.Thread):
             if self._halt.is_set():
                 return
             self.out.put(('signal', 'stream_lost'))
+            self.core.rediscover()
             self._halt.wait(delay)
             delay = min(delay * 2, 8.0)
