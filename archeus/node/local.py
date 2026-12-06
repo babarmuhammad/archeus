@@ -1488,11 +1488,16 @@ class LocalNode:
         if r is None:
             raise OSError('git merge could not run')
         if r.returncode == 0:
-            return 'merged', LocalNode.git_head(workdir)
+            head = LocalNode.git_head(workdir)
+            if head is None:      # a merge whose head is unknown must not be recorded as merged
+                raise OSError('git merge landed but its head could not be read')
+            return 'merged', head
         paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U']) or '').splitlines()
-        _project_git(workdir, ['merge', '--abort'])
+        ab = _project_git(workdir, ['merge', '--abort'])
         if not paths:
             raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
+        if ab is None or ab.returncode:   # a MERGE_HEAD left behind must not pass as a clean conflict
+            raise OSError('git merge --abort failed: the worktree is left mid-merge')
         return 'conflict', paths
 
     @staticmethod
