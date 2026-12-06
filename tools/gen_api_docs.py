@@ -125,6 +125,11 @@ def _ts(schema, indent):
     return t + (' | null' if schema.get('nullable') else '')
 
 
+def _is_flag(path, name):
+    # a boolean query flag: the server reads it as '1' when present, absent when not sent
+    return (QUERY_TYPES.get((path, name)) or QUERY_TYPES[name]) == 'boolean'
+
+
 def _ts_object(schema, indent):
     """`{ … }` with one member per line, closed at *indent* minus one level."""
     inner = indent + '  '
@@ -148,7 +153,7 @@ def _api_routes(routes):
 
 QUERY_TYPES = {'state': "Mission['state']", 'after': 'number', 'limit': 'number',
                'project': 'string', 'type': 'string', 'source': 'string',
-               'purpose': 'string', 'q': 'string', 'latest': "'1'",
+               'purpose': 'string', 'q': 'string', 'latest': 'boolean',
                # a parameter named like another route's is typed by its own route
                'mission': 'string', 'stage': 'string', 'days': 'number',
                'from': 'number', 'before': 'number', 'depth': 'number', 'focus': 'string',
@@ -216,7 +221,10 @@ def render_v1_client():
             params.append('query: { %s } = {}' % '; '.join(
                 '%s?: %s' % (n, QUERY_TYPES.get((r.path, n)) or QUERY_TYPES[n]) for n in query))
             args.append('query')
-            path += ' + qs(query)'
+            flags = [n for n in query if _is_flag(r.path, n)]
+            qobj = ('{ ...query, %s }' % ', '.join(
+                "%s: query.%s ? '1' : undefined" % (n, n) for n in flags)) if flags else 'query'
+            path += ' + qs(%s)' % qobj
         reads.append((r, params, args))
         out.append('  %s: (%s) => %s,' % (_camel(r.handler.__name__), ', '.join(params), path))
     out += ['};', '',
@@ -287,7 +295,9 @@ def render_v1_py_client():
         params = names + (['*'] + ['%s=None' % py[n] for n in query] if query else [])
         call = '_path(%r%s)' % (r.path, ', id_' if names else '')
         if query:
-            call += ' + _q((%s,))' % ', '.join('(%r, %s)' % (n, py[n]) for n in query)
+            call += ' + _q((%s,))' % ', '.join(
+                '(%r, %s)' % (n, "('1' if %s else None)" % py[n] if _is_flag(r.path, n) else py[n])
+                for n in query)
         out += ['', '    @staticmethod', '    def %s(%s):' % (r.handler.__name__, ', '.join(params)),
                 '        return %s' % call]
     return '\n'.join(out) + '\n'

@@ -217,7 +217,7 @@ class endpoints:
 
     @staticmethod
     def list_route_decisions(*, source=None, purpose=None, latest=None):
-        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose), ('latest', latest),))
+        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose), ('latest', ('1' if latest else None)),))
 
     @staticmethod
     def get_route_decision(id_):

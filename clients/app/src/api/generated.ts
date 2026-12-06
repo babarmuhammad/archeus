@@ -1832,7 +1832,7 @@ export const paths = {
   listKnowledge: (query: { project?: string; state?: KnowledgeItem['state']; type?: string } = {}) => '/v1/knowledge' + qs(query),
   searchTitles: (query: { q?: string } = {}) => '/v1/search' + qs(query),
   getKnowledge: (id: string) => '/v1/knowledge/' + seg(id),
-  listRouteDecisions: (query: { source?: string; purpose?: string; latest?: '1' } = {}) => '/v1/route-decisions' + qs(query),
+  listRouteDecisions: (query: { source?: string; purpose?: string; latest?: boolean } = {}) => '/v1/route-decisions' + qs({ ...query, latest: query.latest ? '1' : undefined }),
   getRouteDecision: (id: string) => '/v1/route-decisions/' + seg(id),
   listProviderTerms: () => '/v1/provider-terms',
   listHarnesses: () => '/v1/harnesses',
@@ -1963,7 +1963,7 @@ export const api = {
     send<FeedbackRecorded>('POST', '/v1/feedback', body),
   importMeeting: (send: Send, body: ImportMeetingRequest) =>
     send<MeetingImported>('POST', '/v1/meetings/import', body),
-  listRouteDecisions: (send: Send, query: { source?: string; purpose?: string; latest?: '1' } = {}) =>
+  listRouteDecisions: (send: Send, query: { source?: string; purpose?: string; latest?: boolean } = {}) =>
     send<RouteDecisionList>('GET', paths.listRouteDecisions(query)),
   getRouteDecision: (send: Send, id: string) =>
     send<RouteDecision>('GET', paths.getRouteDecision(id)),
