@@ -479,3 +479,120 @@ UNVERIFIED after part 7: pv23 sections 5, 8, 9, 10 (design, not code); pv28 miss
 ### Not done
 
 - No code change. No neighbour sweep. No re-base of any document. The brief's amendment file name is wrong (see top of this part).
+
+## Part 8 (fyq964)
+
+Base for this part: staging `f7f109f3` (worktree `pv20-fyq964`). Each document that declares a base is checked at that base with `git show <base>:<file>` or `git grep <pattern> <base> -- <path>`; a document with no declared base is checked at `f7f109f3`. Doc-to-doc cites are checked against the cited file at the citing note's base. Owner-answer ids: `owner-answers-r52.md:413` (outside the repo, read at `D:\Archeus\.collab\runs`). Cite-checker run: `C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq964\cites.py <doc> <base> <max>`.
+
+### Step 1: leftovers from part 7
+
+| document:line | claim | evidence (command at base) | verdict | fix |
+|---|---|---|---|---|
+| `2026-12-pv28-mission-cards-design-note.md:147` (base `d8f88e65`) | "Not a full read of the 112 test files." | `git ls-tree -r --name-only d8f88e65 -- clients/app/test \| wc -l` = 113 (110 named `*.test.*`, 3 fixtures and harness files). No command gives 112 | WRONG, FIXED | "112 test files" to "113 files in `clients/app/test`" |
+| same, :147 | "16 lines" of `TaskRow`, `data-task`, `PlanEditor`, `MissionPlan` in `clients/app/src` | `git grep -n -E 'TaskRow\|data-task\|PlanEditor\|MissionPlan' d8f88e65 -- clients/app/src \| wc -l` = 16 | OK | none |
+| same, :147 | no hit in `clients/app/test` | same grep on `clients/app/test` = 0 | OK | none |
+| `2026-12-pv28-code-evidence-addendum.md:131` (base `d463035b`) | no spawn or dispatch code reads `Task.base_revision` | `git grep base_revision d463035b -- archeus`: 12 hits, all on `Verification` or `Execution` (`entities.py:1347, 1360`, `worker.py:247-561`, `replay.py:188`, `verification.py:189-220`); `Task` has no such field (part 7 row 209) | OK | none |
+| same, :111-117 | a spec key outside `_TASK_CONTRACT` is dropped; `key` is frozen; `validate.problems` has no unknown-key rule; `order` reads only `depends_on` and `key`; `id` is in `_TASK_SKIP` | `work.py:48`, `work.py:176-178`, `entities.py:1050`, `validate.py:79-93` (`order`), `validate.py:178` (`problems`), `validate.py:256` (`_TASK_SKIP`) at `d463035b` | OK | none |
+| same, :120-130 | spawn reads the seed only on resume; first spawn takes base from `seed_base` or the mission branch; worktree mode uses mission branch or `HEAD` | Part 7 rows checked `executions.py:286-289`, `manager.py:551-584`; not re-read here | OK (part 7) | none |
+| same, :134-139 (C4) | `check_dispatch` writes an approval and blocks the mission before returning | `work.py:341-345` at `d463035b`; `authorization.py:540` `def check_dispatch`; `authorization.py:596-600` `request(...)` and `missions._fire(... 'block' ...)`; `work.py:343-345` return on non-covered | OK | none |
+| same, :141-143 | `dispatch_task` at `work.py:324`; `Work` holds no node (`work.py:110-111`); `git_is_ancestor` is a staticmethod at `local.py:1388-1389` | `work.py:324`, `work.py:106` (`class Work`), `work.py:110-111`, `local.py:1388-1389` at `d463035b` | OK | none |
+| same, :101 | `class LocalNode` at 792 | `local.py` `class LocalNode:` at 792 | OK | none |
+| same, :124-125 | `binding` is in `UNCHARGED` (`executions.py:46-48`) | `archeus/core/application/executions.py:46-48` at `d463035b` | OK | none |
+| same, :145-148 and :169-170 (C2) | `evidence.commands` picks the repo at `root`, else the only repository (`evidence.py:36-39`) | `archeus/core/verification/evidence.py:29-50` at `d463035b` | OK | none |
+| same, :152 | generic unknown-key guard in `Entity.from_dict` (`entities.py:218-221`) | `entities.py:218-221` at `d463035b` | OK | none |
+| same, :150 | `Task.from_dict` maps a legacy text `failure_class` to `'human'` (`entities.py:1110-1117`) | same lines at `d463035b` | OK | none |
+| same, :155-156 | `_HUMAN = 'generic_human'` at `worker.py:47`; `reviewer.py:93` acceptance loop | `worker.py:47`; `reviewer.py:93` `for c in t.acceptance:` at `d463035b` | OK | none |
+| same, :180-270 (section 6 and 7) | recommended options (A/B/C, "Recommended") | Design recommendations, not code claims. The code facts they rest on are the rows above | UNVERIFIED (design) | none |
+| `2026-12-adr-0053-native-appcontainer-amendment-proposal.md:58` (declared base `c4a51aee`) | "170 test files mention `mxc`" | `git grep -l 'mxc' c4a51aee -- tests \| wc -l` = 170 (case-insensitive 181) | OK | none |
+| same, :58 | "20 test files import `broker_listener`, `NativeTransport` or `loopback_broker`" | `git grep -l -E 'broker_listener\|NativeTransport\|loopback_broker' c4a51aee -- tests \| wc -l` = 20 | OK | none |
+| same, :60 (declared base) | "no native AppContainer code at all, only MXC scaffolding with no native run" | at `c4a51aee`, `git ls-tree -r --name-only c4a51aee -- archeus \| grep -i appcontainer` is empty | OK at its base | none (see owner question Q1) |
+| same, :60 (at `f7f109f3`) | same sentence | `archeus/node/win32_appcontainer.py`, `archeus/node/appcontainer_launch.py` (`AppContainerLauncher`), `archeus/node/appcontainer_spec.py` and `tests/v1/unit/test_appcontainer_launch.py` exist at `f7f109f3`. Native run still off (`mxc.py:24` `NATIVE_RUN_ENABLED = False`; `isolation.py:2221-2222` `available()` returns False) | OK at base, STALE at HEAD | owner question Q1 |
+| same, :60 | "a loopback listener, built behind fakes" | `broker_listener.py:33` `HOST = '127.0.0.1'`, `:40-44` `bind_loopback`, `:252-253` loopback check, `broker.py:17-20` and `:292-297` `NativeTransport` refuses, all at `c4a51aee` | OK (listener and refusal); "behind fakes" UNVERIFIED (not read) | none |
+
+Note: part 7 (`fyq959`) checked this proposal at `4f054df7`. The header declares base `c4a51aee`, so that check was at the wrong base. Part 8 rechecked at `c4a51aee`, which gives the same result for rows :58 and :60.
+
+### Step 2: V2 notes not checked by any audit part
+
+Mentions of each file name in this audit before part 8 (`grep -c`): 0 for pv14, pv2, pv20-probe-p6-plan, pv24-pv26-placement, pv5, pv8. 1 for pv13-confinement, pv15, pv17 (only in a table row). The other pv notes and ADR drafts have 2 or more mentions, and parts 2 to 7 checked their cites.
+
+| document:line | claim | evidence (command at base) | verdict | fix |
+|---|---|---|---|---|
+| `2026-12-pv14-telemetry-off-verification-design-note.md:42` (base `2df78c0d`) | "The repo never defines telemetry." | `git grep -i -c telemetry 2df78c0d -- archeus tools clients tests` = 50 hits; `archeus/node/mxc.py:171` `'telemetry': {'enabled': False}`, `:264-266` raises "unsafe UI or telemetry" | WRONG (overstated), FIXED | to "The repo has no telemetry gate; its only telemetry text is the MXC policy switch (`archeus/node/mxc.py:171`, checked at `:264-266`)." |
+| same, :111 | repo does not record `HF_HUB_OFFLINE` or `HF_HUB_DISABLE_TELEMETRY` | `git grep HF_HUB 2df78c0d -- archeus tools` = none | OK | none |
+| same, :118 | register "rows say 'not read' and 'ISC License'" for the runtime | `2026-12-v2-licence-register.md:52` row 10 onnxruntime-web: "not read". "ISC" is at :56, row 14, the `ricky0123/vad` package, not the runtime | WRONG (part), FIXED | "its row 10 says "not read"; "ISC License" is row 14, the VAD package, not the runtime" |
+| same, :253 | "(PV2R-Q2)" at `owner-decisions-index.md:376` | PV2R-Q2 row is at :372 (`grep -n '^\| PV2R-Q2'`); :376 is PV21R-Q1 | WRONG, FIXED | `:376` to `:372` |
+| same, :254 | "(PV7-Q10)" at `owner-decisions-index.md:312` | PV7-Q10 row is at :308; :312 is blank | WRONG, FIXED | `:312` to `:308` |
+| same, :255 | "(C10)" at `owner-decisions-index.md:500` | index is 497 lines; C10 is at :473 | WRONG, FIXED | `:500` to `:473` |
+| same, :19, :114, :251 | owner index `:42` is V2-XR9 | index :42 `V2-XR9` row | OK | none |
+| same, :12 and :493 | PV-14 row quoted from `ARCHEUS_V2_ASSISTANT_LAYER.md` | row 493 at `2df78c0d` matches the quote | OK | none |
+| same, :290 | `broker.py:214` `check_destination` does not see speech or browser traffic | `broker.py:214` is `check_destination` | OK (cite); the reading is design | none |
+| same, cites `mxc.py:168-171`, `:243-244`, `local.py:374` | network deny, telemetry false, unsafe network policy | read at `2df78c0d` | OK | none |
+| `2026-12-pv2-voice-capture-vad-stt-design-note.md:31` (base `f2c0ab08`) | `Message` at `entities.py:698` | `class Message(Entity):` at 698 | OK | none |
+| same, :33 | no `modality` field in `archeus/` or `claude_sessions/` | `git grep -i -c modality f2c0ab08 -- archeus claude_sessions` = 0 | OK | none |
+| same, :29 | "whisper" in prose only, `stage.js:1756`, `test_stage.py:1188` | `stage.js:1756` is a comment ("Real drag, not a whisper"); `test_stage.py:1188` is an assert message. `stage.js:2636` not read | OK (1756, 1188) | none |
+| same, :35 | CSP `script-src 'self'`, no `'wasm-unsafe-eval'` (`auth.py:41-42`) | `archeus/api/auth.py:41-42` at `f2c0ab08`; `git grep -c wasm-unsafe-eval f2c0ab08 -- archeus` = 0 | OK | none |
+| `2026-12-pv20-probe-p6-plan.md:11` (base `99ff336b`) | harness builds `ANTHROPIC_BASE_URL` and a broker token (`harnesses/base.py:127-142`) | `base.py:128` `class BrokerLaunch`, `:138-139` token check, `:142` `ANTHROPIC_BASE_URL` | OK | none |
+| same, :11 | named pipe between bridge and broker (`broker.py:4-6`) | `broker.py:4-6` docstring at `99ff336b` | OK | none |
+| same, :11 | owner ruling quote at `owner-answers-r52.md:413` | `D:\Archeus\.collab\runs\owner-answers-r52.md:413` matches the quote (outside the repo) | OK | none |
+| same, :17 | `NativeTransport` refuses `create` and `launch_bridge` with the quoted messages; `cancel` no-op (`broker.py:292-300`) | `broker.py:296-306` at `99ff336b` | OK | none |
+| same, :18 | MXC loopback on `127.0.0.1` (`broker_listener.py:33`; `broker.py:17-20`) | read at `99ff336b` | OK | none |
+| same, :19 | `check_destination` at `broker.py:214-220` | read at `99ff336b` | OK | none |
+| same, :20 | `PRODUCTION_DISPATCH_ENABLED` at `isolation.py:56`; `available()` at `isolation.py:2221-2222`; `NATIVE_RUN_ENABLED` at `mxc.py:24` | read at `99ff336b` | OK | none |
+| same, :22 | native-side tests are fake-backed (`tests/v1/unit/test_pv20_native_*.py`) | 6 files match the glob at `99ff336b`. "fake-backed" and "no test runs a real pipe" not read | OK (files); claim UNVERIFIED | none |
+| `2026-12-pv24-pv26-placement-note.md:18` (base `50425073`) | no claim or lease on Core tasks; `Task` at `entities.py:1040` | `class Task(Entity):` at 1040; `git grep -n -i 'claimed_by\|claimed_at\|\blease\b' 50425073 -- archeus` shows only `canonical.py:697` text and `mxc_native.py` leases, none on tasks | OK | none |
+| same, :18 | `depends_on` at `:1060` | `entities.py:1060` `depends_on: tuple = ()` | OK | none |
+| same, :19 | `ready_tasks` at `work.py:306-313` | `work.py` `def ready_tasks` at 306 | OK | none |
+| same, :63 | `Task` has no base field (`entities.py:1040-1088`); `Verification.base_revision` `:1360`; `Execution.seed_revision` `:1197`; dispatch `work.py:324` | 1360 `base_revision: str = None` (in `class Verification` at 1339); 1197 `seed_revision: str = None` (in `class Execution` at 1121); 324 `def dispatch_task` | OK | none |
+| `2026-12-pv5-tray-hotkey-design-note.md:44` (pv16 note cite) | `RegisterHotKey` not in `claude_sessions/gui_qt.py` or `archeus/` | `git grep -l RegisterHotKey f16e48fd -- archeus claude_sessions tools clients/app/src` = `tools/probe_hotkey.py` only | OK | none |
+| same, :39 | V2 spec: tray reads only the status mark via `GET /v1/status` (`ARCHEUS_V2_ASSISTANT_LAYER.md:180`); route at `routes.py:1197` | `:180` matches; `routes.py:1197` `Route('GET', '/v1/status', status, 'observe', ...)` at `f16e48fd` | OK | none |
+| same, :119-120 | cites into `2026-12-pv4-spoken-output-design-note.md:16, :18` | that note is not in the tree at `f16e48fd`, so the cite cannot be checked at the citing base | UNVERIFIED (file absent at base) | owner question Q2 |
+| `2026-12-pv8-skill-trust-design-note.md:33` (base `39e9139b`) | `agents.py:301-314`: lint findings "never stop the write" | `agents.py:301` returns lint findings; `:314` "never stop the write" | OK | none |
+| same, :37 | `skillscan` called only at `skills.py:532-588`, inside `install_from_git` (`:493`); `install_skill` `:408`, `install_personal` `:623`, `install_project` `:679`, `save_to_library` `:694` have no scanner call | `grep -n skillscan` at `39e9139b` gives 532-588 only; defs at those lines | OK | none |
+| same, :41 | CI `plugin` job lines 244-260; no skill scan in CI | `.github/workflows/ci.yml:244` `plugin:`; `:255-258` plugin validate and `gen_plugin --check`; no `skillscan` in `ci.yml` | OK | none |
+| same, :62 | no review metadata (`last-reviewed`, `reviewed_sha`) | `git grep -c -i 'last-reviewed\|last_reviewed\|reviewed_sha' 39e9139b -- claude_sessions` = 0 | OK | none |
+| same, :62 | `allowed-tools` at `skills.py:52, 141, 856` | `:52` comment, `:141` order list, `:856` meta | OK | none |
+| same, :57 | `sources.py:376-384` marks MCP server `mcp_changed` / `mcp_not_pinned` | `sources.py:384` `reason='mcp_changed' if n in pinned else 'mcp_not_pinned'` | OK | none |
+| `2026-12-pv13-confinement-status-note.md:42` (base `bf266bb8`) | `NATIVE_RUN_ENABLED = False` at `mxc.py:24` | line 24 at `bf266bb8` | OK | none |
+| same, :11 | PV-13 row at `ARCHEUS_V2_ASSISTANT_LAYER.md:492` | row 492 | OK (row exists; text not compared) | none |
+| `2026-12-pv15-spoken-attention-design-note.md:43-46` (base `dd306a96`) | cites `attention.py:1-3`, `routes.py:683-687` `attention_items` | both resolve at `dd306a96` | OK (cites); claims UNVERIFIED | none |
+| same, :40 | ADR-0050 §3: speech renders text Core already returned, never speaks what the screen would not show (`ADR-0050.md:39-40`) | lines match | OK | none |
+| `2026-12-pv17-mcp-server-tool-design-note.md:25` (base `602c8d81`) | "Archeus is an MCP server. Does not exist. No `archeus/` module serves MCP." | MCP server patterns (`FastMCP`, `from mcp`, `tools/list`, `JSON-RPC`) are absent under `archeus/`; hits are in `claude_sessions/` only | OK | none |
+| same, :25 | `OPT_IN_KINDS` includes `mcp` (`entities.py:1683`) | line 1683 | OK | none |
+| same, :29 | "No MCP opt-in is admitted to an isolated execution" (`ADR-0053.md:320`, `ADR-0049.md:173`) | both lines match | OK | none |
+| same, :33-37 | `ROUTES` at `routes.py:1146`; `SCOPES` at `auth.py:25`; scope check `server.py:529-530`; pipeline `server.py:4-16` | lines match | OK | none |
+| same, :108 | `PAIR_SCOPES` at `auth.py:36` | line 36 | OK | none |
+| same, :111 | origin enforcement off (`origin.py:17`) | `archeus/api/origin.py:17` `ORIGIN_ENFORCEMENT_ENABLED = False` | OK | none |
+| same, :97-99 | `_principal` at `authorization.py:613-618`; `devices` at `queries.py:176-180` | defs at those lines | OK | none |
+| same, :137-138 (PV17-Q4, Q5) | recommendations | design, not code claims | UNVERIFIED (design) | none |
+
+Contradictions with `ARCHEUS_V2_ASSISTANT_LAYER.md` rows PV-13, PV-14 and PV-17 (rows 492, 493, 496): the pv14 quoted row matches exactly; the pv13 and pv17 notes cite the rows and their wording agrees. No new contradiction found. PV-15 to PV-28 rows were not compared line by line in this part.
+
+Observations outside this card's scope (not edited): `2026-12-v2-seam-audit.md:50` cites `archeus/api/routes.py:1196` for `/v1/status`; at `2df78c0d` the route is at 1197 (`archeus/api/routes.py:1197`). `docs/architecture/pv20-execution-isolation-design.md:67-70` cites `NATIVE_RUN_ENABLED` at `archeus/node/mxc.py:23`; the line is 24 at `f7f109f3`, `c4a51aee` and `bf266bb8`.
+
+### Fixes applied in place (part 8, 6 items, 6 edits)
+
+1. `2026-12-pv28-mission-cards-design-note.md:147`: "the 112 test files" to "the 113 files in `clients/app/test`" (count evidence in the Step 1 table).
+2. `2026-12-pv14-telemetry-off-verification-design-note.md:42`: "The repo never defines telemetry." to "The repo has no telemetry gate; its only telemetry text is the MXC policy switch (`archeus/node/mxc.py:171`, checked at `:264-266`)."
+3. Same note, :118: "its rows say 'not read' and 'ISC License'" to "its row 10 says 'not read'; 'ISC License' is row 14, the VAD package, not the runtime".
+4. Same note, :253: `owner-decisions-index.md:376` to `:372` (PV2R-Q2).
+5. Same note, :254: `owner-decisions-index.md:312` to `:308` (PV7-Q10).
+6. Same note, :255: `owner-decisions-index.md:500` to `:473` (C10).
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq964 (V2 audit r69 part 8)")
+
+Q1. ADR-0053 amendment proposal :60 states "no native AppContainer code at all". That is true at its declared base `c4a51aee`. At `f7f109f3` there are `win32_appcontainer.py`, `appcontainer_launch.py` and `appcontainer_spec.py`, with fake-backed tests; native run is still off. Recommendation: add a dated "state at HEAD" line under section 2 and keep the base-dated sentence as it is.
+
+Q2. Doc-to-doc cites where the cited note is not in the tree at the citing note's base (pv5 :119-120 into the pv4 note at `f16e48fd`). Recommendation: check such cites at the citing base when the file exists there, otherwise at `HEAD`, and say which in the row.
+
+### Coverage
+
+Claims checked in part 8: about 95 rows (Step 1: 17 rows; Step 2: 78 rows, including negative claims checked by `git grep`). Verdicts: 6 WRONG (all fixed), about 8 UNVERIFIED (design or file absent at base), the rest OK.
+
+Fully audited after part 8: none of the six 0-mention files, and none of pv13-confinement, pv15, pv17 (cites and some negative claims only). pv28 code-evidence: all code claims and cites are checked; section 6 and 7 are design and stay UNVERIFIED as design text. pv28 mission: the test-count and client-grep claims are checked; TaskRow and CardRef bodies were already open from part 6.
+
+Still open: pv2, pv5, pv8, pv13-confinement, pv14 (licence and survey rows at :128-160), pv15 (claims), pv17 (design recommendations), pv20-probe (sections 2-3 claims), pv24-pv26 (sections 3-4 claims), amendment proposal (sections 3-6), and the rows already open from parts 1 to 7.
+
+### Checks run
+
+- Load gate before the run: CPU samples 26, 55, 45, 2, 2 (median 26 %), free RAM 5.86 GB.
+- Each cite row above quotes its command. Cite checker: `cites.py` in the scratch folder (split on `\n`).
