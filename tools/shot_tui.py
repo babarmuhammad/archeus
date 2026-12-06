@@ -251,7 +251,7 @@ def demoise(text, tmp):
     for base in (str(tmp), os.path.expanduser('~')):
         for form in (base, base.replace(os.sep, '/')):
             if form:
-                text = text.replace(form, DEMO_ROOT)
+                text = re.sub(re.escape(form), DEMO_ROOT, text, flags=re.IGNORECASE)
     # the tail of a rewritten path keeps the platform's separators, which reads
     # as a mangled path rather than a demo one
     return re.sub(re.escape(DEMO_ROOT) + r'[^\s\x1b]*',
