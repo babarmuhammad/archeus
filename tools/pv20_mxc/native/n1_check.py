@@ -300,10 +300,10 @@ def _list_pair(rec, case, label, work, granted_dir, ctl_file, denied_dir, denied
     if rc1 is None:
         rec.record(case, 'FAIL', '%s denial run did not complete: %s' % (label, _snip(out1)))
         return False
-    if rc1 == 0 and 'denied' not in (out1 or '').lower():
-        # A listing that ran and shows no denial proves absence, not denial: fail closed.
-        rec.record(case, 'FAIL', '%s denial not proven: the non-granted listing exited 0 with no '
-                   'denial named (%s)' % (label, _snip(out1)))
+    if 'denied' not in (out1 or '').lower():
+        # A listing that shows no denial proves absence (or a missing folder), not denial: fail closed.
+        rec.record(case, 'FAIL', '%s denial not proven: the non-granted listing (rc=%s) named no '
+                   'denial (%s)' % (label, rc1, _snip(out1)))
         return False
     rec.record(case, 'PASS', '%s not listed with same-form control passed (rc=%s %s)'
                % (label, rc1, _snip(out1)))
