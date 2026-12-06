@@ -1,7 +1,8 @@
-"""T-151 slice 2 (G6): a chat cancel, and a chat resume that would dispatch, ask
-with a card first. Nothing moves until the card is confirmed by its own word
-(`cancel`, `resume`); a stop card keeps `stop`. A confirmation whose mission
-changed since the card is refused. The API and SPA controls stay direct."""
+"""T-151 slice 2 (G6): a chat cancel and a chat resume ask with a card first (a
+resume now asks whether or not it dispatches, A-PAUSE-1206). Nothing moves until
+the card is confirmed by its own word (`cancel`, `resume`); a stop card keeps
+`stop`. A confirmation whose mission changed since the card is refused. The API
+and SPA controls stay direct."""
 
 import pytest
 
@@ -103,13 +104,13 @@ def test_chat_resume_that_dispatches_asks_first(make):
     assert _state(r, mid) == 'PAUSED'
 
 
-def test_chat_resume_before_plan_does_not_ask(make):
+def test_chat_resume_before_plan_asks_too(make):
     r = make([brain()])
     mid = _mission(r)
     _set(r, mid, state='PAUSED', held_from='PLANNING')
     _, reply = _say(r, 'resume Ship it')
-    assert 'resume' not in _card_types(reply)
-    assert _state(r, mid) != 'PAUSED'
+    assert _card_types(reply) == ['resume']
+    assert _state(r, mid) == 'PAUSED'
 
 
 def test_stale_cancel_card_is_refused(make):

@@ -682,10 +682,11 @@ class Conversation(Entity):
 #: clarification, knowledge, status) to the documented set; P19 B10 the two
 #: confirmations, `estop` and `stop` (a running mission: pause, then cancel),
 #: and `change`, a widening or standing directive proposed for a user device.
-#: T-151 G6 adds `cancel` and `resume`, the chat asks confirmed by their own words.
+#: T-151 G6 adds `cancel` and `resume`, the chat asks confirmed by their own words;
+#: A-PAUSE-1206 adds `pause` the same way.
 CARD_TYPES = ('mission_proposal', 'plan', 'approval', 'route_explanation', 'diff',
               'verification', 'digest', 'mission', 'idea', 'challenge', 'clarification',
-              'knowledge', 'status', 'estop', 'stop', 'change', 'cancel', 'resume')
+              'knowledge', 'status', 'estop', 'stop', 'change', 'cancel', 'resume', 'pause')
 
 
 def check_ref(r, what):
