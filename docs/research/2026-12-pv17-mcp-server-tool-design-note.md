@@ -1,6 +1,6 @@
 # PV-17: Archeus MCP server tool design (design note, research only)
 
-**Status:** research note for the owner, no decision. **Card:** fyq757 (phase A1). **Base:** `602c8d81`.
+**Status:** research note for the owner, no decision. **Card:** fyq757 (phase A1). **Base:** `602c8d81` when first written; every cite re-read on `a5854dfa` in the r68 consistency pass (card fyq760, see `docs/research/2026-12-v2-notes-consistency-r68.md`).
 **Scope:** what an Archeus MCP server would expose, mapped onto the Core API that exists today, and what it must never expose. No code, no tests, no change to architecture documents or ADRs.
 **Citations:** every `file:line` below was opened in this worktree. Items marked UNVERIFIED were not opened or not run.
 
@@ -22,7 +22,7 @@ Reading: the surface is deferred until after V1. When it is scheduled, an ADR is
 ## 2. Two different things named "MCP"
 
 - **Archeus reads MCP config today.** `claude_sessions/mcp.py:30` (`get_mcp_status`) runs `<cli> mcp list` (`claude_sessions/mcp.py:289` `mcp_cli`, `:325` `_list_servers`). The legacy GUI routes are `claude_sessions/gui_api.py:5172`, `:5174`, `:5255` (`/api/mcp`, `/api/mcp/detail`, `/api/mcp/add`). This is a client of other harnesses' MCP configuration. It is not a server.
-- **Archeus is an MCP server.** Does not exist. No `archeus/` module serves MCP. The only Core-side MCP mentions are in ADR-0049 and ADR-0053 for execution spawn config (`archeus/api/routes.py` mentions in the opt-in comments only).
+- **Archeus is an MCP server.** Does not exist. No `archeus/` module serves MCP. Core's MCP mentions are all inbound config: the opt-in kind `mcp` (`archeus/core/domain/entities.py:1683`, `archeus/core/application/optins.py:43-53`), the MCP config sweep (`archeus/core/execution/manager.py:1017`), the `.mcp.json` denylist entry (`archeus/core/execution/origin.py:16`) and the opt-in comment (`archeus/api/routes.py:636`). None of them serves MCP. The execution rule is in ADR-0049 and ADR-0053 (section 2, below).
 
 PV-17 is the second. Any work on the first must not be counted as progress on PV-17.
 
@@ -88,13 +88,13 @@ NEW items, all of them: the MCP transport adapter itself, the resource URI schem
 | `POST /v1/accounts`, `POST /v1/accounts/{id}/state` | `routes.py:1249`, `:1251` | admin; account homes |
 | `POST /v1/policies/*`, `POST /v1/opt-ins`, `POST /v1/automations*`, `POST /v1/provider-terms/{id}` | `routes.py:1303-1307`, `:1259`, `:1347-1349`, `:1244` | admin |
 | `POST /v1/estop`, `POST /v1/rearm` | `routes.py:1272`, `:1273` | control, but safety state; owner may add later (Q5) |
-| `POST /v1/meetings/import`, `POST /v1/projects`, `POST /v1/knowledge/forget` | `routes.py:1236`, `:1200`, `:1230` | admin or privileged, not needed for a first slice |
+| `POST /v1/meetings/import`, `POST /v1/projects`, `POST /v1/knowledge/forget` | `routes.py:1236`, `:1200`, `:1230` | `:1236` and `:1200` admin scope; `:1230` control scope with the privileged class (`routes.py:1365`). Not needed for a first slice |
 
 ## 4. What must never be exposed, and the code that enforces it today
 
 Each row says what must not reach an outside agent, the code that stops it now, and what the MCP layer must add.
 
-1. **Approval by the agent itself.** Only a user device may decide. `archeus/core/application/authorization.py:613-618` (`_principal`) requires `kind == 'user_device'` and the `approve` scope. `decide` calls it at `authorization.py:743`. The decide route needs the approve scope (`routes.py:1317`). **Gap:** `decide` never compares the approval's `requested_by` (`authorization.py:408`, field `entities.py:2022`) with the deciding actor. A device holding both `control` and `approve` can start a mission (gate_start records the ask with the starting actor, `authorization.py:936-970` and `request` at `:393-408`) and then approve its own start request. Traced in code; a run was not made (UNVERIFIED runtime). The MCP layer must never hold `approve`, and Core should also refuse self-approval (Q3).
+1. **Approval by the agent itself.** Only a user device may decide. `archeus/core/application/authorization.py:613-618` (`_principal`) requires `kind == 'user_device'` and the `approve` scope. `decide` calls it at `authorization.py:743`. The decide route needs the approve scope (`routes.py:1317`). **Gap:** `decide` never compares the approval's `requested_by` (`authorization.py:408`, field `archeus/core/domain/entities.py:2022`) with the deciding actor. A device holding both `control` and `approve` can start a mission (gate_start records the ask with the starting actor, `authorization.py:936-970` and `request` at `:393-408`) and then approve its own start request. Traced in code; a run was not made (UNVERIFIED runtime). The MCP layer must never hold `approve`, and Core should also refuse self-approval (Q3).
 2. **Step-up bypass.** Step-up is the PIN of a paired device. `authorization.py:652-660` (`_step_up_valid`): with no proof, it passes only when no paired device exists. `pin_verdict` at `authorization.py:640-650` is the only way a proof counts. `routes.py:1005-1030` (`_with_step_up`) says the guard is access control only and the decision is taken in the application layer. An MCP client must never satisfy step-up (Q4).
 3. **Secrets and token hashes.** `queries.devices` returns no PIN record and no token hash (`archeus/core/application/queries.py:176-180`, docstring). The token itself is returned once at mint (`routes.py:259`, `:330`) and is stored only as `token_hash` (`routes.py:249`, `auth.py:55`). `GET /v1/devices` (`routes.py:1194`, `:334-337`) is safe to expose but adds nothing an agent needs. Rule for the MCP layer: no route that returns a token, PIN hash or `token_hash` is wrapped.
 4. **Account homes.** `GET /v1/accounts` (`routes.py:1248`, `:590-592`) reads `resources.homes` (`archeus/core/application/resources.py:922-934`). Whether the response carries home paths: UNVERIFIED (`resources.accounts` was not opened). The MCP layer must not wrap accounts at all in the first slice.
