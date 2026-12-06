@@ -294,7 +294,7 @@ def job_cancel(jid):
             # status, but still kill any proc that thread left running and stop
             # its loop, which would otherwise start another billed call
             finished = True
-            if job.get('procs'):
+            if job.get('procs') or job['status'] == 'error':
                 job['cancelled'] = True
                 job['cancel_event'].set()
         else:
