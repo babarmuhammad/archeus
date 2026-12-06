@@ -196,9 +196,9 @@ function Shell({ token }: { token: string }) {
     addEventListener('offline', offLine);
     const stop = subscribe(token, (f) => {
       if (f.event === UNAUTHENTICATED) store.signal('unauthorized');
-      else if (f.event === OPENED) store.signal('stream_open');
+      else if (f.event === OPENED) store.open();
       else if (f.event === LOST) store.signal('stream_lost');
-      else if (f.event === RESYNC) store.signal('resync');
+      else if (f.event === RESYNC) store.resync();
       else {
         store.signal('frame');
         if (f.event !== HEARTBEAT) {

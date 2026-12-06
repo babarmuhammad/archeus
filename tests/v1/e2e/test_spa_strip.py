@@ -101,9 +101,9 @@ def _agrees(page, tc):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a cold start reads resynced, not live, for 4 s (stream.ts emits OPENED then RESYNC), so the mark '
-    'reads disconnected at idle. Recommendation: emit RESYNC before OPENED on the first open and update the '
-    'order pins in stream-lead-gaps.test.ts'))
+    'OWNER: the cold start is fixed (fyq957), but after a lost stream and a stream-open the node does not read '
+    'active again (the same step fails at 9c57c28d). Recommendation: check the presence after a re-open in '
+    'App.tsx and state/orbit.ts'))
 def test_the_mark_the_strip_and_the_favicon_follow_what_archeus_is_doing(browser, slow):  # noqa: F811
     check = Checks()
     context, page, errors = _open(browser, slow)
