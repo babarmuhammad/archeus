@@ -355,9 +355,10 @@ def mcp_manager_menu():
         if not sel:
             return
         if sel == '__refresh__':
-            global mcp_servers, _mcp_ready
+            global mcp_servers, _mcp_ready, _mcp_error
             mcp_servers = get_mcp_status(refresh=True)
             _mcp_ready = True
+            _mcp_error = False
             flash("Status refreshed")
         elif sel == '__docs__':
             global_claude_md_menu()
