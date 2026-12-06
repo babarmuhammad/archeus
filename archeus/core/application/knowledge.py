@@ -35,9 +35,9 @@ def key(title):
     return ' '.join(unicodedata.normalize('NFC', title.casefold()).split())
 
 
-def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None):
+def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None, source_kind=None):
     """A CANDIDATE or CONFIRMED item of this type and scope with key *k* (and,
-    when given, from *source_ref*), or None."""
+    when given, from *source_ref* and *source_kind*), or None."""
     eq = {'type': type_, 'workspace_id': workspace_id}
     if project_id is not None:          # `= NULL` never matches in SQL: a None project stays in Python
         eq['project_id'] = project_id
@@ -46,7 +46,8 @@ def _live(tx, *, type_, project_id, workspace_id, k, source_ref=None):
         if (e.project_id == project_id and e.state in ('CANDIDATE', 'CONFIRMED')
                 and e.workspace_id == workspace_id
                 and key(e.title) == k
-                and (source_ref is None or e.source_ref == Ref(**source_ref))):
+                and (source_ref is None or e.source_ref == Ref(**source_ref))
+                and (source_kind is None or e.source_kind == source_kind)):
             return r
     return None
 
@@ -405,9 +406,9 @@ def record_lessons(tx, *, actor, called, mission_id, result, reviewed=False):
     created, corroborated, confirmed = 0, 0, 0
     for les in result['lessons']:
         k = key(les['title'])
-        live = _live(tx, type_='LESSON', project_id=m.project_id, workspace_id=m.workspace_id,
-                     k=k)
         kind = 'review' if reviewed and les.get('from_review') is True else 'execution'
+        live = _live(tx, type_='LESSON', project_id=m.project_id, workspace_id=m.workspace_id,
+                     k=k, source_kind=kind)
         if live is None:
             item = new_item(tx, actor=actor, workspace_id=m.workspace_id,
                             project_id=m.project_id, type='LESSON', title=les['title'].strip(),
