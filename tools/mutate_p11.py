@@ -32,7 +32,14 @@ U = 'tests/v1/unit/test_execution_units.py'
 VER = 'tests/v1/integration/test_verification.py'
 B6 = 'tests/v1/unit/test_fix_batch6.py'
 AC = 'tests/v1/contract/test_adapter_contract.py'
-TIMEOUT_S = int(os.environ.get("MUTATE_TIMEOUT_S", "900"))
+def _timeout_from_env(name, default):
+    raw = os.environ.get(name, '').strip() or str(default)
+    if not raw.isdigit() or int(raw) <= 0:
+        raise SystemExit('%s must be a positive whole number of seconds, got %r' % (name, raw))
+    return int(raw)
+
+
+TIMEOUT_S = _timeout_from_env("MUTATE_TIMEOUT_S", 900)
 
 MUTATIONS = [
     # ── authorisation and the binding (§7, §10.4) ──

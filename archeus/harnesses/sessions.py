@@ -233,7 +233,7 @@ class PiSessions:
         folder = self._folder(home, cwd)
         p = pi.transcript_path(folder, ref)
         sdir = pi._dir_for(folder)                    # pi's own session dir, not our sidecar folder
-        if not p or not sdir or not base._inside(p, [sdir]) or not os.path.isfile(p):
+        if not p or not sdir or not os.path.isabs(sdir) or not base._inside(p, [sdir]) or not os.path.isfile(p):
             return None
         return Located(p)
 

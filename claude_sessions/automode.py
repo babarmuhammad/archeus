@@ -226,8 +226,8 @@ def record(project_path, tool, command, reason):
         with proc.file_lock(p + '.lock', wait=1.0):
             with open(p, 'a', encoding='utf-8') as f:
                 f.write(line + '\n')
-            rotated = _rotate(p)
-        return rotated
+            _rotate(p)      # housekeeping: a failed rotation is logged there, the denial is already written
+        return True
     except Exception as e:
         # the redactor may be the very import that failed: log the type only then
         try:

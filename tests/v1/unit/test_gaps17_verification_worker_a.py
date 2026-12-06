@@ -170,7 +170,8 @@ def test_record_review_ends_call_then_records(monkeypatch):
     res = {'harness_id': 'h', 'account': 'a', 'model': 'm'}
     monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
         entity=SimpleNamespace(id='P1')))
-    tx = SimpleNamespace(conn='CONN', where=lambda cls, **eq: ['review of P1'])
+    tx = SimpleNamespace(conn='CONN', where=lambda cls, **eq: ['review of P1'],
+                         get=lambda cls, eid: SimpleNamespace(entity=SimpleNamespace(state='REVIEWING')))
     W._record_review(tx, actor='A', missions='MS', mission_id='M1', called=called,
                      verdict='accept', summary='s', independent=True, reviewer_resource=res,
                      found={'risks': []}, generation=('P1', 1))
