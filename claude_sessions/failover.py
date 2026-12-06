@@ -121,6 +121,10 @@ def log_path():
 
 def _emit(line):
     with _print_lock:
+        # an upstream error body can echo the profile key (_brief): never print or log it
+        key = _SERVING and ((_c.provider_profile(_SERVING) or {}).get('api_key') or '')
+        if key:
+            line = line.replace(key, '[redacted]')
         try:
             print(line, flush=True)
         except Exception:
@@ -128,10 +132,13 @@ def _emit(line):
         try:
             p = log_path()
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            mode = 'a'
             if os.path.isfile(p) and os.path.getsize(p) > _LOG_MAX:
-                mode = 'w'
-            with open(p, mode, encoding='utf-8') as f:
+                # keep one generation: this log is the sole record of which model failed and why
+                try:
+                    os.replace(p, p + '.1')
+                except OSError:
+                    pass    # held open by another process: keep appending, retry on the next line
+            with open(p, 'a', encoding='utf-8') as f:
                 f.write(line + '\n')
         except Exception:
             pass
