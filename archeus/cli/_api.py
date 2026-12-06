@@ -216,9 +216,8 @@ class endpoints:
         return _path('/v1/meetings/import')
 
     @staticmethod
-    def list_route_decisions(*, source=None, purpose=None, latest=False):
-        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose),
-                                                  ('latest', '1' if latest else None)))
+    def list_route_decisions(*, source=None, purpose=None, latest=None):
+        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose), ('latest', latest),))
 
     @staticmethod
     def get_route_decision(id_):
@@ -339,6 +338,10 @@ class endpoints:
     @staticmethod
     def post_message(id_):
         return _path('/v1/conversations/{id}/messages', id_)
+
+    @staticmethod
+    def list_commands():
+        return _path('/v1/chat/commands')
 
     @staticmethod
     def get_intent(id_):

@@ -35,6 +35,7 @@ from ..domain.values import Ref
 from . import calls as C
 from . import knowledge as K
 from . import lifecycle
+from . import slash
 from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
@@ -81,14 +82,23 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
 _BLANK_FILLERS = frozenset(map(chr, (0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)))
 
 
-def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None):
+def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
     worker); this only records it (api-and-realtime §2). A mission's id names
-    its thread (P19 S1)."""
+    its thread (P19 S1). A leading slash is a command (slash.py): it is refused
+    until its card lands, and `//` sends the rest as plain text."""
     if not (isinstance(text, str)
             and ''.join(c for c in text
                         if unicodedata.category(c) != 'Cf' and c not in _BLANK_FILLERS).strip()):
         raise ValueError('a message has text')
+    parsed = slash.parse(text)
+    if command is not None and not (isinstance(parsed, slash.Command)
+                                    and parsed.row.name == command['name']):
+        raise ValueError('the command tag does not match the text')
+    if isinstance(parsed, slash.Escaped):
+        text = parsed.text
+    elif parsed is not None:
+        slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':
         conversation_id = primary(tx, actor)
     elif ids.kind_of(conversation_id) == 'mission':
