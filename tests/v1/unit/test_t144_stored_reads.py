@@ -320,6 +320,7 @@ def test_attention_scrubs_error_and_preserves_authored_reasons(homes, monkeypatc
         return [authored[cls]] if cls in authored else []
 
     monkeypatch.setattr(attention.rows, 'where', where)
+    monkeypatch.setattr(attention.rows, 'where_not', lambda conn, cls, column, values: where(conn, cls))
     monkeypatch.setattr(attention.rows, 'get', lambda *args: None)
     items = attention.attention(None, homes=homes)['items']
     assert next(i for i in items if i['kind'] == 'verification')['reason'] == 'failed at its home'
