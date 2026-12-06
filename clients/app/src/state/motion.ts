@@ -446,6 +446,34 @@ export const MOTIONS = {
     "replay": false,
     "reduced": "no fade: the chip appears and leaves at once",
     "equivalent": "the chip's text; a refused or held chip is also announced through the shared polite region"
+  },
+  "slash-menu": {
+    "status": "built",
+    "source": "T-153 spec section 4 (menu appears within 120 ms, no bounce)",
+    "trigger": "the composer text starts with a single slash: the command menu opens above the composer",
+    "driven_by": "user",
+    "runs_on": "css",
+    "css": [
+      "slash-in"
+    ],
+    "transition": null,
+    "max_ms": 120,
+    "token": null,
+    "ttl_ms": null,
+    "ttl_error_ms": null,
+    "easing": "ease",
+    "cap": null,
+    "cap_per": null,
+    "over_cap": null,
+    "min_interval_ms": null,
+    "interval_per": null,
+    "surfaces": [
+      "composer"
+    ],
+    "idle": "never",
+    "replay": false,
+    "reduced": "no fade: the menu opens at once",
+    "equivalent": "the listbox, its aria-activedescendant and the polite status line naming the selected row"
   }
 } as const;
 

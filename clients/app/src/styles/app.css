@@ -1393,7 +1393,7 @@ table.canonical {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface-1);
-  animation: slash-in 120ms ease-out;
+  animation: slash-in 120ms ease 1;
 }
 
 .slash-row {
