@@ -253,9 +253,9 @@ def _cancel_child(proc, *readers):
     grandchild holding the inherited stdout kept the readers blocked."""
     import subprocess
     from .proc import terminate_tree
-    terminate_tree(proc, proc.pid)
-    render.render_frame(['', '  stopping...'])
     deadline = time.monotonic() + 3
+    terminate_tree(proc, proc.pid, budget=max(0, deadline - time.monotonic()))
+    render.render_frame(['', '  stopping...'])
     try:
         proc.wait(timeout=max(0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
