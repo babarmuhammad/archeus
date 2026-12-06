@@ -4,12 +4,9 @@ answer, or one status call mixes two moments."""
 
 import os
 
-import pytest
-
 from claude_sessions import workspace
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: _evaluate reads CLAUDE.md mtime from disk; the fix (mtime in claude_md_files from _gather_live) changes the claude_md_files contract that test_gaps24_workspace_a.py::test_conflicts_needs_readme_strictly_newer pins. Recommend: owner allows the contract change and that test adds the key')
 def test_conflicts_use_the_claude_md_mtime_gathered_with_the_rest(tmp_path, monkeypatch):
     monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(tmp_path / 'cfg'))
     monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'home'))

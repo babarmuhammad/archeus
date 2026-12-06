@@ -124,6 +124,13 @@ def _sha256_file(path):
         return ''
 
 
+def _mtime_of(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
 def _file_meta(path):
     if not path or not os.path.isfile(path):
         return {'exists': False, 'sha256': '', 'size': 0, 'mtime': 0}
@@ -385,6 +392,7 @@ def _gather_live(project_path, proj_folder):
             claude_md_files.append({
                 'label': label, 'path': path, 'exists': exists,
                 'sha256': _sha256_file(path) if exists else '',
+                'mtime': _mtime_of(path) if exists else None,
             })
 
     # None means "not compared", which is a different fact from "compared and
@@ -718,10 +726,7 @@ def _evaluate(m, live):
 
     # conflicts: CLAUDE.md older than README
     if md_exists:
-        try:
-            md_t = os.path.getmtime(proj_md['path'])
-        except Exception:
-            md_t = None
+        md_t = proj_md.get('mtime')
         rm = live['file_hashes'].get('README.md', {})
         if md_t is None:
             add('conflicts', 'stale', 'CLAUDE.md mtime unreadable, a newer README cannot be ruled out')

@@ -169,7 +169,7 @@ def test_conflicts_needs_readme_strictly_newer(tmp_path, readme_mtime, state):
         file_hashes={'README.md': {'exists': True, 'sha256': '', 'size': 1,
                                    'mtime': readme_mtime}},
         claude_md_files=[{'label': 'project', 'path': str(md), 'exists': True,
-                          'sha256': ''}],
+                          'sha256': '', 'mtime': 1000.0}],
         mcp_ready=True)
     checks, _score, _safe = workspace._evaluate(workspace._empty_manifest(), live)
     got = next(c for c in checks if c['name'] == 'conflicts')
