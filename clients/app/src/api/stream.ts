@@ -203,7 +203,11 @@ export function subscribe(token: string, onFrame: (f: Frame) => void): () => voi
       await lead(token, (f) => {
         if (f.event === OPENED) open = true;
         else if (f.event === LOST || f.event === UNAUTHENTICATED) open = false;
-        onFrame(f);
+        try {
+          onFrame(f);
+        } catch (e) {
+          reportError(e); // a throwing consumer must not end the reconnect loop
+        }
         channel.postMessage(f);
       }, stop.signal);
     })

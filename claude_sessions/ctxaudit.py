@@ -15,7 +15,7 @@ from . import config as _c
 from . import render
 from .config import C_DIM, C_RESET, C_OK, C_WARN
 from .memory import tokens_estimate
-from .claude_md import block_span
+from .claude_md import _open_fence, block_span
 
 MCP_TOKENS_PER_SERVER = 800     # rough: tool schemas / listing per server
 BIG_ITEM_TOKENS = 1000
@@ -55,11 +55,16 @@ def protect_section(md_path, needle):
     idx = next((i for i, l in enumerate(lines) if needle in l), -1)
     if idx < 0:
         return False
+
+    def heading(i):
+        return (lines[i].lstrip().startswith('#')
+                and _open_fence(lines[:i]) is None)
+
     start = idx
-    while start > 0 and not lines[start].lstrip().startswith('#'):
+    while start > 0 and not heading(start):
         start -= 1
     end = start + 1
-    while end < len(lines) and not lines[end].lstrip().startswith('#'):
+    while end < len(lines) and not heading(end):
         end += 1
     eol = '\r\n' if lines[end - 1].endswith('\r\n') else '\n'
     if not lines[end - 1].endswith('\n'):
