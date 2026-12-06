@@ -108,9 +108,10 @@ MUTATIONS = [
      [U + '::test_a_review_is_independent_only_of_another_resource_or_model']),
     # ── restart (§19) ──
     ('Z12', 'the boot sweep leaves RUNNING rows alone', [(VER,
-     "        if r.entity.state != 'RUNNING':\n            continue\n"
+     "    for r in tx.where(entities.Verification, state='RUNNING'):\n"
      "        _fire(tx, entities.Verification, r.entity.id, 'verifier_crashed'",
-     "        if True:\n            continue\n"
+     "    for r in tx.where(entities.Verification, state='RUNNING'):\n"
+     "        continue\n"
      "        _fire(tx, entities.Verification, r.entity.id, 'verifier_crashed'")],
      [I + '::test_V08_a_verification_running_when_core_died_is_re_observed']),
     # ── merge-back (§12) ──

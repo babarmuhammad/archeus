@@ -51,10 +51,10 @@ def test_a_clock_that_is_not_a_number_ends_unverified(wire, reading):
 def test_a_ledger_that_cannot_be_read_at_the_end_still_ends_the_launch(wire):
     h = started(wire)
 
-    def journals():
+    def journal(execution_id):
         raise OSError('ledger unreadable')
 
-    h.journal.journals = journals
+    h.journal.journal = journal
     state = h.launch.cancel(outcome=0)
     assert state['state'] == ledger_mod.DEAD_UNVERIFIED
     assert h.launch.cancel() is state and h.launch.end_state is state
