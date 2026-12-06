@@ -258,13 +258,14 @@ def test_an_illegal_trigger_names_where_it_would_lead():
 
 
 def _state_spellings(name, src):
-    """The lines of an application module that set a state: the keyword `state=`
-    (no read takes it), or the dict spelling `**{'state'` unless the line is a read
-    (the argument of a `rows.where(` read) or planning.py's outcome dict, which carries an
-    outcome, not a state. Only the read's own dict is exempt: a second dict on the line is not."""
+    """The lines of an application module that set a state: the keyword `state=` or the
+    dict spelling `**{'state'` unless the line is a read (the argument of a `rows.where(`
+    read, or of a `tx.where(` read for the keyword) or planning.py's outcome dict, which
+    carries an outcome, not a state. Only the read's own argument is exempt: anything
+    else on the line is not."""
     out = []
     for line in src.splitlines():
-        if re.search(r'(?<!\w)state=(?!None)', line):      # `adapter_state=` is another field
+        if re.search(r'(?<!\w)state=(?!None)', _READ_CALL.sub('', line)):   # `adapter_state=` is another field
             out.append(line)
         elif "**{'state'" in line and not (
                 name == 'planning.py' and "**{'state': outcome}" in line) and (
@@ -274,6 +275,7 @@ def _state_spellings(name, src):
 
 
 _STATE_READ = re.compile(r"rows\.where\([^()]*\*\*\{'state'")
+_READ_CALL = re.compile(r"(?<!\w)(?:tx|rows)\.where\([^()]*\)")
 
 
 def test_no_state_is_set_outside_the_p2_primitive():
@@ -296,6 +298,13 @@ def test_the_state_guard_sees_the_dict_spelling_outside_a_read():
     assert _state_spellings('x.py', "_ = rows.where(None, E.Task), E.Task(**{'state': 'BLOCKED'})")
     assert _state_spellings('planning.py', "outcome=dict(detail, **{'state': outcome}),") == []
     assert _state_spellings('other.py', "outcome=dict(detail, **{'state': outcome}),")
+
+
+def test_the_state_guard_sees_the_keyword_outside_a_read():
+    assert _state_spellings('x.py', "for r in tx.where(entities.Idea, state='A'):") == []
+    assert _state_spellings('x.py', "x = Y(state='A')")
+    assert _state_spellings('x.py', "tx.where(X, state='A'); y = Z(state='B')")
+    assert _state_spellings('x.py', "tx.insert(E(state='X'), rows.where(conn, E.Task))")
 
 
 # ── P9: the mission's `approve` and `plan_denied` (p9-design-gate D10, D11) ──
