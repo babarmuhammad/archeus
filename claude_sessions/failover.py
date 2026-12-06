@@ -382,7 +382,7 @@ class _Handler(BaseHTTPRequestHandler):
                 'type': 'api_error',
                 'message': 'archeus failover: upstream unreachable: %s' % redact(str(e))}})
             return
-        if resp.status in _ACCOUNT_REFUSED:
+        if resp.status in _NOT_A_MODEL_VERDICT:
             _cooling[_SERVING] = time.monotonic() + _cooldown(resp.status, resp.getheader('Retry-After'))
         self._relay(resp, conn, {})
 

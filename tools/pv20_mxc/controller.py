@@ -45,7 +45,8 @@ def authorize(manifest, token_file, *, native):
 def verify_manifest(manifest):
     for key, size in (('candidate_sha', 40), ('protocol_hash', 64)):
         value = manifest.get(key, '')
-        if len(value) != size or any(char not in '0123456789abcdef' for char in value):
+        if not isinstance(value, str) or len(value) != size \
+                or any(char not in '0123456789abcdef' for char in value):
             raise Refused('Missing candidate or protocol hash')
     for key in ('batch_id', 'os_build', 'architecture', 'command_ids',
                 'runtime_hashes', 'approved_capability_inventory', 'fixture_inventory',

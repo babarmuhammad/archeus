@@ -83,10 +83,9 @@ def write_json(path, data):
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(tmp, path)
-    except BaseException:
+        os.link(tmp, path)
+    finally:
         tmp.unlink(missing_ok=True)
-        raise
 
 
 def _read_marker(root):
