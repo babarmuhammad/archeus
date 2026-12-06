@@ -18,9 +18,21 @@ def test_a_control_character_in_a_value_relayed_back_is_not_clean(text):
     assert not W.clean(text)
 
 
-@pytest.mark.parametrize('text', ['tab\there', 'plain value', 'café', '€'])
+@pytest.mark.parametrize('text', ['tab\there', 'plain value', 'café'])
 def test_tab_and_printable_values_are_clean(text):
     assert W.clean(text)
+
+
+@pytest.mark.parametrize('text', ['Ā', 'a€b', 'a\ud800b'])
+def test_a_value_the_latin1_writer_cannot_encode_is_not_clean(text):
+    assert not W.clean(text)
+
+
+def test_every_value_clean_accepts_encodes_as_latin1_in_the_writer():
+    for cp in range(0x10000):
+        text = 'v%cv' % cp
+        if W.clean(text):
+            ('X-Value: %s\r\n' % text).encode('latin-1')
 
 
 def test_a_header_line_with_an_empty_name_is_refused_before_it_is_kept():

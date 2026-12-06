@@ -89,8 +89,13 @@ def forwarded(name):
 
 
 def clean(text):
-    """True when *text* holds no control character (a header value relayed back must not)."""
-    return not CTL.search(text.encode('latin-1', 'replace'))
+    """True when *text* holds no control character and encodes as latin-1, the writer's codec
+    (a header value relayed back must be both; a strict encode in the writer would raise)."""
+    try:
+        data = text.encode('latin-1')
+    except UnicodeEncodeError:
+        return False
+    return not CTL.search(data)
 
 
 def _line(f, budget):
