@@ -199,8 +199,10 @@ class Rig:
             principal=PRINCIPAL, route_decision_id='rte_1', account_id='acc_1',
             harness_id='claude_code', model=MODEL, upstream=B.Upstream('https://api.example.com'),
             limits=B.BrokerLimits(max_requests=5)), **kw))
-        token, digest, endpoint, port = self.broker.issue(bd)
-        return SimpleNamespace(bd=bd, token=token, digest=digest, ep=endpoint, port=port)
+        token, digest, endpoint, address = self.broker.issue(bd)
+        port = int(address.rsplit(':', 1)[1])
+        return SimpleNamespace(bd=bd, token=token, digest=digest, ep=endpoint, port=port,
+                               address=address)
 
     def get(self, g, data=None, **kw):
         conn = Conn(g.port, http(g.token) if data is None else data, **kw)
@@ -227,9 +229,10 @@ def wait(cond):
 def test_a_grant_binds_a_loopback_listener_and_answers_its_port():
     rig = Rig()
     g = rig.grant()
-    assert g.port == rig.socks[0].port == rig.broker.reach(g.bd.execution_id)
+    assert g.port == rig.socks[0].port
+    assert g.address == rig.broker.reach(g.bd.execution_id) == 'http://127.0.0.1:%d' % g.port
     grant = rig.broker._grants[g.digest]
-    assert grant['port'] == g.port and grant['endpoint'] is g.ep
+    assert grant['address'] == g.address and grant['endpoint'] is g.ep
 
 
 def test_the_grant_is_bound_to_its_execution_process_route_account_and_model():
@@ -255,7 +258,7 @@ def test_two_grants_are_two_listeners_and_a_resume_replaces_the_first():
     assert a.port != b.port and not rig.socks[0].closed and not rig.socks[1].closed
     again = rig.grant(execution_id=a.bd.execution_id, process_seq=2)
     assert rig.socks[0].closed and not rig.socks[2].closed
-    assert rig.broker.reach(a.bd.execution_id) == again.port
+    assert rig.broker.reach(a.bd.execution_id) == again.address
 
 
 @pytest.mark.parametrize('host', ['0.0.0.0', '192.168.1.5', '::', '10.0.0.2'])
@@ -779,7 +782,7 @@ def test_the_listener_is_a_proxy_the_mxc_compiler_accepts(tmp_path):
     g = rig.grant()
     work = tmp_path / 'w'
     work.mkdir()
-    url = 'http://%s:%d' % (L.HOST, rig.broker.reach(g.bd.execution_id))
+    url = rig.broker.reach(g.bd.execution_id)
     policy = mxc.compile_policy(workspace=str(work), cwd=str(work), command_line='a.exe',
                                 env={'SYSTEMROOT': 'C:\\Windows', 'LOCALAPPDATA': 'C:\\h'},
                                 timeout_ms=1000, proxy_url=url)

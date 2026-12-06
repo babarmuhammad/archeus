@@ -226,7 +226,7 @@ class _Listener:
 
 class LoopbackTransport:
     """The `Broker` transport for MXC: `create` binds a loopback listener (refusing any
-    other address), `launch_bridge` starts serving it and answers its port, `close` ends
+    other address), `launch_bridge` starts serving it and answers its loopback URL, `close` ends
     it and cuts what it holds. *backend_of(port)* is the origin backend for connections to
     that port (its readers name the listener's port as Core's); *principal_of(evidence)*
     is the principal an attested execution process runs as, or None."""
@@ -277,7 +277,7 @@ class LoopbackTransport:
         if self.broker is None:
             raise B.BrokerUnavailable('the listener has no broker to serve')
         endpoint.start(binding)
-        return endpoint.port
+        return 'http://%s:%d' % (HOST, endpoint.port)
 
     def close(self, endpoint):
         with self._lock:

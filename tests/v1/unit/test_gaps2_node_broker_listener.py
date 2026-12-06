@@ -228,8 +228,10 @@ class Rig:
             principal=PRINCIPAL, route_decision_id='rte_1', account_id='acc_1',
             harness_id='claude_code', model=MODEL, upstream=B.Upstream('https://api.example.com'),
             limits=B.BrokerLimits(max_requests=5)), **kw))
-        token, digest, endpoint, port = self.broker.issue(bd)
-        return SimpleNamespace(bd=bd, token=token, digest=digest, ep=endpoint, port=port)
+        token, digest, endpoint, address = self.broker.issue(bd)
+        port = int(address.rsplit(':', 1)[1])
+        return SimpleNamespace(bd=bd, token=token, digest=digest, ep=endpoint, port=port,
+                               address=address)
 
     def get(self, g, data=None, conn=None):
         conn = conn or Conn(g.port, http(g.token) if data is None else data)
@@ -422,7 +424,7 @@ def test_an_ipv6_loopback_bind_is_a_real_grant():
     rig.broker.transport._backend_of = lambda port: (asked.append(port), rig.backend)[1]
     g = rig.grant()
     assert g.port == socks[0].port and asked == [g.port] and not socks[0].closed
-    assert rig.broker.reach(g.bd.execution_id) == g.port and g.ep.binding is g.bd
+    assert rig.broker.reach(g.bd.execution_id) == g.address and g.ep.binding is g.bd
 
 
 # 10. the re-check waits for the first byte and fires on it however it arrives

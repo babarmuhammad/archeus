@@ -357,7 +357,7 @@ class Broker:
     # ── grants ──
 
     def issue(self, binding):
-        """(token, digest, endpoint, port) for a new process generation, or Refused /
+        """(token, digest, endpoint, address) for a new process generation, or Refused /
         BrokerUnavailable: then the CLI must not start. Any earlier grant of the
         execution is revoked first: one live generation."""
         if binding.core_instance != self.core_instance:
@@ -415,7 +415,7 @@ class Broker:
             self.transport.close(endpoint)
             raise BrokerClosed('the broker is closed')
         try:
-            port = self.transport.launch_bridge(endpoint, binding)
+            address = self.transport.launch_bridge(endpoint, binding)
         except BaseException:
             with self._lock:
                 self._pending.pop(id(endpoint), None)
@@ -429,14 +429,14 @@ class Broker:
                 if g['binding'].execution_id == binding.execution_id]
             if not closed:
                 self._grants[d] = {'binding': binding, 'endpoint': endpoint, 'requests': 0,
-                                   'active': 0, 'port': port}
+                                   'active': 0, 'address': address}
         if closed:
             # A launch already in flight may finish after close drained its endpoint.
             self.transport.close(endpoint)
             raise BrokerClosed('the broker is closed')
         for g in stale:
             self.transport.close(g['endpoint'])
-        return token, d, endpoint, port
+        return token, d, endpoint, address
 
     def revoke(self, execution_id):
         with self._lock:
@@ -448,9 +448,9 @@ class Broker:
         return len(grants)
 
     def reach(self, execution_id):
-        """The port the live grant of *execution_id* is reached at, or None."""
+        """The address (the pipe name) the live grant of *execution_id* is reached at, or None."""
         with self._lock:
-            return next((g['port'] for g in self._grants.values()
+            return next((g['address'] for g in self._grants.values()
                          if g['binding'].execution_id == execution_id), None)
 
     def sweep(self, live_ids):
