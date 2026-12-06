@@ -4,7 +4,8 @@
 // the live map and the conversation. Composed from Core's reads (S5).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { paths, api, type Approval, type ApprovalList, type AccountList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
+import { paths, api, type Approval, type ApprovalList, type AccountList, type CommandList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
+import { commandBody, pickRow, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -319,6 +320,23 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
   const msgs = useRead<MessageList>(paths.listMessages(conversation));
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string | null>(null);
+  // the slash menu (T-153 S10): rows for a typed "/", the active one, Escape's close, and the last pick
+  const commands = useRead<CommandList>(paths.listCommands());
+  const [menuClosed, setMenuClosed] = useState(false);
+  const [at, setAt] = useState(-1);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [say, setSay] = useState('');
+  const prefix = slashPrefix(text);
+  const rows = prefix !== null && !menuClosed ? slashRows(commands.data?.commands ?? [], prefix) : [];
+  const sel = rows[at]?.available ? at : rows.findIndex((r) => r.available);
+  const menuId = `${composerId(conversation)}-menu`;
+  const pick = (i: number) => {
+    const fill = pickRow(rows[i]);
+    if (!fill) return;
+    setText(fill);
+    setPicked({ name: rows[i].name, text: fill });
+    setAt(-1);
+  };
   const list = msgs.data?.messages ?? [];
   const shown = list.slice(-100);
   const [line, setLine] = useState<{ key: string; to: Ref } | null>(null);
@@ -367,17 +385,71 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
         <label htmlFor={composerId(conversation)} className="sr">
           Tell Archeus what you want
         </label>
-        <textarea id={composerId(conversation)} rows={2} value={text} placeholder="Tell Archeus what you want…" onChange={(e) => setText(e.target.value)} />
+        {rows.length ? (
+          <ul className="slash-menu" role="listbox" id={menuId} aria-label="Commands">
+            {rows.map((c, i) => (
+              <li
+                key={c.name}
+                id={`${menuId}-${i}`}
+                role="option"
+                aria-selected={i === sel}
+                aria-disabled={c.available ? undefined : true}
+                className={i === sel ? 'slash-row on' : 'slash-row'}
+                onMouseDown={(e) => e.preventDefault()} // a tap picks; focus stays in the composer
+                onClick={() => pick(i)}
+              >
+                <span className="slash-name">/{c.name}</span>
+                {c.aliases.length ? <span className="slash-alias">{c.aliases.map((a) => `/${a}`).join(' ')}</span> : null}
+                <span className="slash-class">{c.class}</span>
+                <span className="slash-desc">{c.description.en}</span>
+                {c.available ? null : <span className="slash-reason">{c.reason}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="sr" role="status" aria-live="polite">{say}</p>
+        <textarea
+          id={composerId(conversation)}
+          rows={2}
+          value={text}
+          placeholder="Tell Archeus what you want…"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={rows.length > 0}
+          aria-controls={rows.length ? menuId : undefined}
+          aria-activedescendant={sel >= 0 ? `${menuId}-${sel}` : undefined}
+          onChange={(e) => {
+            setText(e.target.value);
+            setMenuClosed(false);
+            setAt(-1);
+          }}
+          onKeyDown={(e) => {
+            if (!rows.length) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const to = stepActive(rows, sel, e.key === 'ArrowDown' ? 1 : -1);
+              setAt(to);
+              if (rows[to]) setSay(`${rows[to].name}: ${rows[to].description.en}, ${rows[to].class}`);
+            } else if (e.key === 'Enter' && sel >= 0) {
+              e.preventDefault();
+              pick(sel);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setMenuClosed(true);
+            }
+          }}
+        />
         <ActionButton
           label="Send"
           scope="control"
           kind="primary"
           disabled={text.trim() ? null : 'Write a message first.'}
-          run={(key) => api.postMessage(send(), conversation, { text, idempotency_key: key })}
+          run={(key) => api.postMessage(send(), conversation, { text, idempotency_key: key, ...commandBody(picked, text, key) })}
           sig={text}
           reread={[paths.listMessages(conversation)]}
           onDone={() => {
             setSent(text);
+            setPicked(null);
             setText((cur) => (cur === text ? '' : cur));
           }}
         />
