@@ -314,11 +314,21 @@ def _is_home_row(r, name, d):
             == os.path.abspath(d))
 
 
+def _reloaded(s):
+    """The settings as they are on disk now, for an action that saves after a prompt. A file
+    that is there but does not read as a dict keeps the menu's copy, as the switch arm does."""
+    from . import config as _config, jsonstore
+    from .config import load_settings
+    fresh = jsonstore.load(_config.settings_file, expect=None)
+    return load_settings() if isinstance(fresh, dict) else s
+
+
 def _account_actions(s, name, hid=None, built_in=''):
     from . import harnesses
     from .config import load_settings, save_settings
     hid = harnesses.descriptor(hid)['id']
     claude = hid == harnesses.DEFAULT
+    key = name
     if claude:
         # '' is the built-in row's key when an account is also named 'default' (_homes_menu)
         row = None if name == '' else _claude_row(s, name)
@@ -378,6 +388,11 @@ def _account_actions(s, name, hid=None, built_in=''):
         new = text_input("New login name:", default=name)
         if not new or new == name:
             return
+        s = _reloaded(s)
+        row = _claude_row(s, key) if claude else None
+        if claude and row is None:
+            flash(f"No login named '{name}'", ok=False, secs=1.8)
+            return
         taken = ([a.get('name') for a in _roster(s)] + ['default']
                  if claude else [n for n, _dd in harnesses.homes(hid)])
         if new in taken:
@@ -397,6 +412,11 @@ def _account_actions(s, name, hid=None, built_in=''):
             return
         flash(f"Renamed '{name}' → '{new}' (its directory is unchanged)", secs=1.8)
     elif act == 'remove':
+        s = _reloaded(s)
+        row = _claude_row(s, key) if claude else None
+        if claude and row is None:
+            flash(f"No login named '{name}'", ok=False, secs=1.8)
+            return
         if claude:
             s['accounts'] = [a for a in _roster(s) if a is not row]
             if same_account_dir(d, s.get('claude_config_dir', '')):

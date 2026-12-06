@@ -440,7 +440,8 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       e.preventDefault();
       return drill(walk.at);
     }
-    const { walk: w, command } = step(walk, e.key, drawn, rootKey);
+    const seed = !walk.at && e.key.startsWith('Arrow') && keys[0] ? start(keys[0]) : walk;
+    const { walk: w, command } = step(seed, e.key, drawn, rootKey);
     if (w !== walk || command) e.preventDefault();
     if (w !== walk) setWalk(w);
     const c = camera(performance.now());
@@ -469,6 +470,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
         setImpact(false);
         return;
       case 'path-mark':
+        if (!w.at) return;
         return setPathEnds((p) => (p.length >= 2 ? [w.at] : [...p, w.at]));
       case 'pin':
         return pin(w.at);

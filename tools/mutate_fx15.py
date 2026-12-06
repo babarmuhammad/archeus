@@ -93,12 +93,12 @@ MUTATIONS = [
      r"""            if worker is not None and worker.join(max(0.0, end - time.monotonic())):""",
      r"""            if worker is not None and False:""")],
      [A + 'test_stop_joins_the_dispatch_workers_before_the_activation_closes']),
-    ('G15', 'a core with no activation waits for its workers', [(RUN,
+    ('G15', 'a core with no activation still quiesces its workers', [(RUN,
      r"""        if self.pv20 is not None:
             # nothing new is admitted""",
      r"""        if True:
             # nothing new is admitted""")],
-     [A + 'test_a_core_without_an_activation_does_not_wait_for_its_workers']),
+     [A + 'test_a_core_without_an_activation_joins_its_workers_under_the_budget']),
     ('G16', 'a worker that was never started cannot be joined', [(RUN,
      r"""        self._stop.set()
 
