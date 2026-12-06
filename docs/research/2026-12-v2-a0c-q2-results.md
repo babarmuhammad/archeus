@@ -94,3 +94,59 @@ Env line (all runs): `vis=visible hidden=false coi=false sab=undefined`. No CSP 
 - Frame path (run 4) zero-pads the last partial frame to a whole 1536-sample frame so the tail is fed; the probe's own resampler path is not used.
 - The progress log per 100 frames fired only at frame 0 (clip is 95 frames), so no per-frame progress was logged.
 - CPU/RAM over 60 s, arm (b) and first-frame timing were not measured (stop after step 4).
+
+## Q2 busy or frozen, card fyq848 (2026-12-06)
+
+Scope: decide whether the stalled renderer in the Q2 VAD probe is BUSY (one core burning) or FROZEN (no CPU), and whether the hang is Qt-specific (Chrome control). Scratch build only, arm (a) only in Qt, no microphone, no audio device, no downloads. Scripts and samples stay in the card's scratch folder (fyq848): `sample-qt.ps1`, `chrome_control.js`, `serve.py`; not committed.
+
+### Verdict
+
+**Q2: INCONCLUSIVE** (unchanged: no Qt run completed the VAD call under the rule). Reading of the hang: **BUSY** in the QtWebEngine renderer (CPU-bound, one core). The Chrome control hangs the same way, so the hang is not Qt-specific; it sits in the bundle or the page code path. The Chrome result is a control and is not a PASS/FAIL line for Q2.
+
+### Step 1: CPU of the Qt renderer (arm a, base flags, 60 s hard limit)
+
+Run tag `qt-arm-a-base`. Process tree of this run's Python (interpreter child, then the `QtWebEngineProcess` renderer). Sampled every 2 s with `Get-CimInstance Win32_Process` and `Get-Process` (cumulative `TotalProcessorTime`). Sampler tree contained 4 PIDs: the Python interpreter, the renderer, conhost, the launcher. No GPU or utility `QtWebEngineProcess` child was seen.
+
+| Process (`--type=`) | Cumulative CPU s at t=9.81 s | at t=59.85 s | CPU-s per wall-s over that window |
+|---|---|---|---|
+| renderer (`QtWebEngineProcess.exe`) | 15.359 | 65.406 | 1.00 |
+| Python interpreter (child) | about 0.47 (first sample) | 1.406 | about 0.02 |
+
+Renderer over the whole sampled span: 6.594 s at t=2.49 s, 65.406 s at t=59.85 s (1.03 CPU-s per wall-s, including start-up).
+
+- Heartbeat (500 ms `setInterval`): one tick at 680 ms (gap 674 ms), then none.
+- Segments: one, 2112-8064 ms. Then nothing.
+- Hard limit at 60.88 s, no phase1, no CPU measure in the page (the probe's own CPU block is only written after phase1, so the external sampler is the only CPU record).
+- Load gate before the run: 5 samples 51, 18, 27, 3, 1 %, median 18 %, free RAM 5.58 GB. Gate met.
+- Env line: `vis=visible hidden=false coi=false sab=undefined`. ORT web runs single-threaded without `SharedArrayBuffer` (ORT web behaviour, not measured here), so the busy thread is most likely the renderer main thread. The sampler reads per process, not per thread, so this is an inference, not a measurement.
+- Owner's own `QtWebEngineProcess` (not ours, not sampled, not touched) was still running afterwards; our renderer was gone after the run.
+
+Reading: **BUSY**. Renderer CPU is 1.00 core for 50 s after the heartbeat stops. The stall is a loop that does not yield, not a process with no CPU.
+
+### Step 2: Chrome control (same page, same bundles, no Qt)
+
+Headless Chrome (`channel: 'chrome'`, Playwright from the browser-tools install), loopback only (`127.0.0.1:8765`), no persistent profile, no login, 90 s script limit, 60 s run window. Same page as the Qt run, same CSP meta (arm a: `script-src 'self' 'wasm-unsafe-eval'`), same heartbeat code.
+
+- Heartbeat: one tick at 662 ms (gap 649 ms), then none (`chrome-arm-a.json`, `chrome-arm-a.log`).
+- Segments: one, 2112-8064 ms.
+- `run()` did not return in 60 s (no phase1).
+- Main-thread responsiveness: 33 `page.evaluate` polls got no reply within 1.5 s (about 50 s). The page main thread was not servicing tasks, the same signature as the Qt run.
+- Console errors: one `Failed to load resource: 404` at page start (not identified, likely a favicon request); no CSP violation logged; no WebAssembly refusal.
+- Chrome CPU was not sampled (not asked in step 2).
+- Step 3 (arm b in Chrome): not run, because step 2 did not complete.
+
+Setup note: the first Chrome attempt used `py -m http.server`, which served `.mjs` as `text/plain` on this PC and blocked the module script (no backend). The rerun used `serve.py`, the same loopback server with `.mjs`, `.js`, `.wasm` and `.onnx` MIME types added. Only the MIME map differs.
+
+### Reading
+
+- Qt renderer: BUSY, 1.00 CPU-s per wall-s after the heartbeat stops (step 1).
+- Chrome: the same stop after one segment, and the main thread stops answering (step 2). Chrome shows the hang is not specific to QtWebEngine.
+- So the hang is most likely a non-yielding loop in the bundle or in the page code path after the first segment (the VAD frame loop or the ORT wasm call), not a Qt timer or throttling issue. Not proven: which function spins. The next probe would split the renderer CPU per thread and sample Chrome's renderer CPU too.
+
+### Tests
+
+`py -m pytest tests/v2_research -q -p no:cacheprovider` with `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, scratch `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR`: `27 passed in 1.61 s` (log: scratch fyq848 `pytest.log`).
+
+### Files
+
+Scratch fyq848 (not committed): `samples-qt-arm-a-base.json` (per-PID CPU samples), `qt-arm-a-base.json` and `.err` (probe result and log), `load-qt-arm-a-base.json`, `chrome-arm-a.json` and `chrome-arm-a.log`, `pytest.log`. Page and clip copies are in the same folder.
