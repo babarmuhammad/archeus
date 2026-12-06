@@ -290,7 +290,13 @@ def stop(loop_id, cfgdir=None, anyway=False):
                     return None
 
                 def kill(self):
-                    pass
+                    # kill_group lands here for a child that is not a group leader: the
+                    # recorded pid is all there is, so send the TERM proc.kill_pid_tree
+                    # sends for the same case. Gone already is a win, not a failure.
+                    try:
+                        os.kill(self.pid, 15)
+                    except OSError:
+                        pass
 
                 def wait(self, timeout):
                     for _ in range(int(timeout * 10)):
@@ -299,7 +305,6 @@ def stop(loop_id, cfgdir=None, anyway=False):
                         time.sleep(0.1)
                     raise subprocess.TimeoutExpired(str(self.pid), timeout)
             proc.kill_tree(_P(pid))
-        # the old-row path has a no-op _P.kill, so its kill is only real when the group/taskkill path took it:
         # a dying process needs a moment, so poll for a bounded 3 s; only a proven exit stamps stopped
         gone = None
         for _ in range(30):

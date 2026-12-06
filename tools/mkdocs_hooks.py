@@ -47,6 +47,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INCLUDE = re.compile(r'^-{2}8<-{2}\s+"([^":]+)"\s*$', re.M)
 
 _PAGES = []
+_DIRTY = False
 
 
 def _expand(text):
@@ -164,7 +165,9 @@ def _derived_jsonld(md, page, config):
 
 
 def on_pre_build(config, **kw):
+    global _DIRTY
     _PAGES.clear()
+    _DIRTY = bool(kw.get('dirty'))
 
 
 def on_page_markdown(markdown, page, config, **kw):
@@ -189,5 +192,17 @@ def on_post_build(config, **kw):
     for title, url, body in _PAGES:
         parts.append('\n---\n\n# %s\n\nSource: %s\n\n%s' % (title, url, body.strip()))
     out = os.path.join(config['site_dir'], 'llms-full.txt')
-    with open(out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\n'.join(parts) + '\n')
+    # A dirty build only saw the changed pages: keep the complete manual already on disk.
+    if kw.get('dirty', _DIRTY) and os.path.exists(out):
+        return
+    if kw.get('dirty', _DIRTY):
+        print('llms-full.txt: partial build, only the changed pages')
+    # Temp + os.replace: a failed write must not truncate the published manual.
+    tmp = out + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(parts) + '\n')
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
