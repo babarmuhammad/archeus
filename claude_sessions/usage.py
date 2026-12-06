@@ -216,6 +216,8 @@ _stop = threading.Event()
 def _forget_departed(live):
     """Drop the cached row of every cfgdir that left the roster: its frozen numbers
     would otherwise still be drawn as live in the banner and used for rotation."""
+    if not live:      # an empty roster is a failed settings read, not every account leaving
+        return
     with _lock:
         for k in [k for k in _acct_state if k not in live]:
             del _acct_state[k]

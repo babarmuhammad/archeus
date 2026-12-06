@@ -384,6 +384,7 @@ def select(gathered, *, query=None, levels=P.LEVELS, limit_tokens=P.DEFAULT_BUDG
     """The package body for *gathered* candidates: scored, conflicts found, each
     level cut to its budget. Pure: no reads, no writes, no clock."""
     query = gathered['query'] if query is None else query
+    levels = tuple(levels)                  # read once: `in` and the filter below both need it
     cands = [dict(c) for c in gathered['candidates']]
     lex = bm25.normalised(query, {i: c['text'] for i, c in enumerate(cands)})
     # score on the raw query, but name in the reason only words that survive redaction

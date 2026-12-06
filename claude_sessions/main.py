@@ -429,7 +429,8 @@ def run():
         if _changed:
             save_settings(_s)
     except Exception:
-        pass          # a migration must never be the reason archeus won't start
+        # a migration must never be the reason archeus won't start, but it must not fail silently
+        _c.log.exception('startup: settings migration failed')
     try:
         # the private skill library moves into <account>/skills, which is the
         # only place Claude Code reads. Guarded by its own settings flag, so
@@ -437,7 +438,7 @@ def run():
         from .skills import migrate_library
         migrate_library()
     except Exception:
-        pass
+        _c.log.exception('startup: skill library migration failed')
 
     # ── is archeus itself out of date? ──────────────────────────
     # ABOVE the interface pick, so the GUI gets it too — that branch returns.

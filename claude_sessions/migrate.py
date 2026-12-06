@@ -651,8 +651,11 @@ def _sweep_loops(cfgdir, fixed, failed):
     # between them; loops.schedule takes the same lock, which is why it is re-entrant
     with loops._CRON_LOCK:
         first = read_lines()
-        lines = first or []
-        stale = [r for r in rows if any(ours(ln, r['id']) for ln in lines)]
+        if first is None:
+            # the stale ids are unknown without a first read: a rewrite now would drop lines
+            # unseen. Not a failure (the gate stays closed, see _mark_sweep_done), so nothing moves
+            return
+        stale = [r for r in rows if any(ours(ln, r['id']) for ln in first)]
         refused = set()
         for r in stale:
             ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
