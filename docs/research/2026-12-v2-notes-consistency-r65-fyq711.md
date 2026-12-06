@@ -1,3 +1,5 @@
+Applied in fyq716: R65F-07, R65F-08, R65F-10 to R65F-27; open: R65F-01 to R65F-06 (index sections 2.25 and 2.26), R65F-09 (carried, left), R65F-28 (R63-10 to R63-16 not indexed).
+
 # V2 notes consistency audit, round 65 (pv20-fyq711)
 
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network. No existing file edited.

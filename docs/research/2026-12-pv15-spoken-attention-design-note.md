@@ -25,6 +25,8 @@ Out of scope (owned by other rows):
 - the tray and its status mark (PV-5, V2-A3a; the tray reads `/v1/status` only, V2:180);
 - any new Core route or Core store for the setting (section 6, question 1).
 
+Open, not decided: which process speaks Attention items, the V2 tray or a separate observe-only reader (R65F-04, section 6).
+
 ## 2. Sourced facts
 
 | # | Fact | Source |
@@ -39,7 +41,7 @@ Out of scope (owned by other rows):
 | F8 | ADR-0050 §5: proactive speech comes only from Attention items and decided automations (ADR-0020) | `ADR-0050.md:44-45` |
 | F9 | ADR-0050 §2: the microphone opens only on an explicit user act. PV-15 is output only, so this clause does not gate it | `ADR-0050.md:31-37` |
 | F10 | Attention is a read over rows, not a store: each item names its row (kind and ref), the row's state and reason; order is kind, then oldest first; nothing is scored | `archeus/core/application/attention.py:1-3`, `:114` |
-| F11 | Seven kinds: approval, verification, mission, knowledge, drift, automation, account | `attention.py:18`; `docs/architecture/api-reference.md:221-236` |
+| F11 | Seven kinds: approval, verification, mission, knowledge, drift, automation, account | `attention.py:19`; `docs/architecture/api-reference.md:221-236` |
 | F12 | `AttentionItem` carries `reason` (free text or null), `reason_code`, `mission_id`, `project_id`, `since`, and an open `[field: string]: unknown` index | `api-reference.md:224-236` |
 | F13 | Route: `GET /v1/attention`, scope `observe`, returns `Attention { items, count }` | `api-reference.md:123`, `:212-218`; `archeus/api/routes.py:683-687` |
 | F14 | The tray reads `/v1/status` only; the seam audit found no Core seam for V2-A2 or V2-A3b opt-out and interruption (client-side) | V2:180; `docs/research/2026-12-v2-seam-audit.md:50` |
@@ -48,7 +50,7 @@ Out of scope (owned by other rows):
 | F17 | The phase graph puts A2 ─► PV-15 and A3b after A2; PV-15's table prerequisite column says only PV-4 | V2:643; V2:494 |
 | F18 | Code: no speech, TTS or spoken-output code in `archeus/` (grep `speech`, `tts`, `spoken` as whole words in `*.py`: no hits) | repo grep, 2026-12-06 |
 | F19 | PV-4 status: parked, blocked on XR-8 (open), XR-9 (open), PV-18 (survey written; shortlist blocked by LIC-G1 and LIC-G4) | r64 audit rows PV-4, PV-18; `docs/research/2026-12-v2-a0b-tts-survey.md:103-109` |
-| F20 | An item's `since` is its row's `updated_at`, so it moves on any row update, not only on entry to the actionable condition. A priority-only change moves it: `reprioritise` calls `tx.update` with `{'priority': ...}` alone (`commands.py:487`), and `writer.update` sets `updated_at = self.now` for any change (`writer.py:237`). Mission items take `since` from that row (`attention.py:87-88`, `:58`); the sort also uses it (`:114`) | code read in pv20-fyq708, 2026-12-06 |
+| F20 | An item's `since` is its row's `updated_at`, so it moves on any row update, not only on entry to the actionable condition. A priority-only change moves it: `reprioritise` calls `tx.update` with `{'priority': ...}` alone (`commands.py:487`), and `writer.update` sets `updated_at = self.now` for any change (`archeus/infra/db/writer.py:237`). Mission items take `since` from that row (`attention.py:87-88`, `:58`); the sort also uses it (`:114`) | code read in pv20-fyq708, 2026-12-06 |
 
 ## 3. Dependency chain
 
@@ -111,6 +113,12 @@ Spoken Attention moves on-screen text into the room. Residual risks to record in
 6. **Is A2 a formal prerequisite in the PV table?** PV-15's row lists only PV-4 (F17).
    Recommendation: add A2 to the prerequisite column so the table matches V2:192.
 
+Open questions from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r65-fyq711.md`, section 1; index section 2.26, same ids as PV-4 section 7 and PV-5 section 6). Not decided here.
+
+- **R65F-01**: is spoken Attention opt-in, default off, also for Attention text in the PV-4 scope (`docs/research/2026-12-pv4-spoken-output-design-note.md:16`)? V2:195 says opt-in; PV-4 lists Attention text with no opt-in.
+- **R65F-04**: which process speaks Attention items? The tray reads `/v1/status` only (V2:180). A separate observe-only reader would list `GET /v1/attention` in its scope (PV-5 section 6, question 5).
+- **R65F-06**: is an item cut off mid-phrase counted as announced, and does Attention wait behind the active utterance? No rule covers either. PV-4 keeps the partial on interrupt (`docs/research/2026-12-pv4-spoken-output-design-note.md:82`). Question 5 treats an item as announced once shown.
+
 ## 7. Risks without a mitigation yet
 
 - The TTS engine may not meet A2's latency target for short Attention phrases: no target
@@ -121,7 +129,7 @@ Spoken Attention moves on-screen text into the room. Residual risks to record in
 - No test exists for the Attention read model's `reason` contents under real data.
 - The entry moment is not in the feed (F20). The first-seen poll is a proxy: an item that enters
   and leaves between two polls is never announced, and a missed exit can merge two entries.
-  Fix needs a Core-side entry timestamp, an owner decision not yet recorded.
+  Fix needs a Core-side entry timestamp, an owner decision not yet recorded. It sits outside ADR-0050 Consequences, which lists only the message field and capability words (`docs/architecture/decisions/ADR-0050.md:110-111`); Decision 10 bars speech runs in Core, not a timestamp (`:65`). The client-side first poll (question 5) stays the default.
 
 ## 8. UNVERIFIED items
 

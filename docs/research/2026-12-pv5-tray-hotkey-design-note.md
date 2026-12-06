@@ -6,7 +6,7 @@ are written as questions with one recommendation each (section 6).
 ## 1. Gap this note fills
 
 V2-A3a (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:177`) is a production phase, and
-production readiness rule 3 (same file, line 103) needs a threat-model entry for its security
+production readiness rule 3 (same file, line 104) needs a threat-model entry for its security
 boundary. Three things were missing on base:
 
 - No design note for PV-5. Its source cell says "none (tray and hotkey not researched)".
@@ -18,7 +18,7 @@ boundary. Three things were missing on base:
   never opens the microphone without the key held or pressed") and an evidence line, but no tests.
 
 This note supplies the threat-model text, the acceptance test names, the risks with their
-mitigations and the questions the owner must answer.
+mitigations and the questions the owner must answer. The hotkey build also waits for V2-A1 (V2:181).
 
 ## 2. Scope
 
@@ -36,7 +36,7 @@ scope (section 3, row 1), and the proposed V2 reader, which this note designs.
 | Fact | Source |
 |---|---|
 | The V1 tray (the desktop shell, `archeus/cli/gui.py`) requests scopes `observe` and `control`, posts Pause all and reads event payloads | `archeus/cli/gui.py:28` (`SHELL_SCOPES`), `:188` (POST pause-all), `:215` (events read); `archeus/api/routes.py:1174` (pause-all needs `control`) |
-| The V2 spec says the tray reads only the status mark, `GET /v1/status` (`observe`); the V1 tray code does not do that | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:180`, `:187`; `archeus/api/routes.py:1196` (route exists, `observe`); `docs/research/2026-12-v2-seam-audit.md:50` (checked, no seam) |
+| The V2 spec says the tray reads only the status mark, `GET /v1/status` (`observe`); the V1 tray code does not do that | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:180`, `:187`; `archeus/api/routes.py:1197` (route exists, `observe`); `docs/research/2026-12-v2-seam-audit.md:50` (checked, no seam) |
 | The hotkey opens capture only on an explicit act (hotkey or button), visible while open, closed when the act ends; nothing captured between activations | `docs/architecture/decisions/ADR-0050.md` §2 |
 | An automation or model never opens the microphone | ADR-0050 §2 |
 | Tray idle pass line not yet fixed (zero wake-ups and zero CPU-time growth is the proposal) | `docs/research/2026-12-pv16-desktop-shell-probe-note.md:103`; index PV16R-Q3 |
@@ -113,6 +113,13 @@ Each name maps to one test. None exists on base. The fixtures would need the pro
   describes the tray as a status-mark reader (V2:180, V2:187). Recommendation: a separate process
   with an observe-only credential for the V2 tray, so the reader holds no control or approve scope,
   while the V1 shell keeps its own grant. This is an open design point.
+
+Open questions from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r65-fyq711.md`, section 1). Not decided here; one recommendation each in the owner index under the same ids (section 2.25 for R65F-02, R65F-03, R65F-05; section 2.26 for R65F-04).
+
+- **R65F-02**: does the push-to-talk hotkey stop playback? This note limits the hotkey to opening capture (section 4); PV-4 section 1 names no interrupt trigger (`docs/research/2026-12-pv4-spoken-output-design-note.md:16`), and ADR-0050 section 4 lets the client stop playback.
+- **R65F-03**: does a hotkey press during playback open the microphone? PV-4 section 1 mutes it while speaking when A1 is present (`docs/research/2026-12-pv4-spoken-output-design-note.md:18`). No rule is set here.
+- **R65F-04**: which process speaks Attention items, the tray or a separate observe-only reader? See PV-15 section 6.
+- **R65F-05**: hold only, or "held or pressed" (V2:187, V2:189)? Question 2 recommends hold, matching ADR-0050 section 2 (`docs/architecture/decisions/ADR-0050.md:33-34`); the V2 wording is the owner's to amend.
 
 ## 7. Risks without a mitigation yet
 
