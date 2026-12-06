@@ -134,7 +134,8 @@ class SessionService:
 
     def register(self, actor, key=None, **kw):
         kw['cwd'] = self._checked_cwd(kw['cwd'], kw.get('project_id'))
-        a, models, efforts = self.adapter(kw['harness_id'], need=())
+        a, models, efforts = self.adapter(kw['harness_id'], need=(),
+                                          account_id=kw.get('account_id'))
         return self._do(S.open_session, actor, key, mode='manual', models=models, efforts=efforts, **kw)
 
     def launch(self, actor, key=None, **kw):
