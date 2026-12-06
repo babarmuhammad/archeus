@@ -1,13 +1,15 @@
 """Q5 child: one QWebEngineView on about:blank, off-screen, exits on loadFinished. Run by q5_measure.py only."""
 import ctypes
 import json
+import os
 import sys
 import time
 from ctypes import wintypes
 
 T0 = time.perf_counter()
+SPAWN = float(os.environ.get("A0C_SPAWN", "0") or 0)
 
-from PySide6.QtCore import Qt, QUrl, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QUrl, QTimer
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
@@ -44,11 +46,25 @@ result = {"load_ok": None, "t_shown_s": None, "t_loaded_s": None}
 def finish(ok):
     result["load_ok"] = ok
     result["t_loaded_s"] = round(time.perf_counter() - T0, 3)
+    result["loaded_since_spawn_s"] = round(time.time() - SPAWN, 3) if SPAWN else None
+    if "first_paint_s" not in result:
+        result["first_paint_s"] = None
+        result["paint_source"] = "none seen; loadFinished used"
     result["peak_ws_mb"] = peak_working_set_mb()
     print("RESULT " + json.dumps(result), flush=True)
     app.quit()
 
 
+class PaintWatch(QObject):
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Paint and "first_paint_s" not in result:
+            result["first_paint_s"] = round(time.time() - SPAWN, 3) if SPAWN else None
+            result["paint_source"] = "QEvent.Paint on the view"
+        return False
+
+
+watch = PaintWatch()
+view.installEventFilter(watch)
 view.loadFinished.connect(finish)
 QTimer.singleShot(60000, lambda: finish("timeout"))
 view.show()

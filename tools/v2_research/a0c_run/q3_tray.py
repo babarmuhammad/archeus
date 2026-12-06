@@ -73,7 +73,8 @@ def main(tray_on, seconds, out_path):
         result["page_counts"] = json.loads(page_json) if page_json else None
         result["qt_timer_events"] = counter.timer
         result["qt_paint_events"] = counter.paint
-        result["cpu_process_s"] = round(time.process_time() - state["cpu0"], 3)
+        cpu0 = state.get("cpu0")
+        result["cpu_process_s"] = round(time.process_time() - cpu0, 3) if cpu0 is not None else None
         result["cpu_note"] = "main process only; the QtWebEngine renderer process is not included"
         if tray is not None:
             tray.hide()
@@ -96,10 +97,10 @@ def main(tray_on, seconds, out_path):
             return
         state["started"] = True
         result["page_load_ok"] = ok
-        state["cpu0"] = time.process_time()
         counter.active = True
         QTimer.singleShot(seconds * 1000, measure)
 
+    state["cpu0"] = time.process_time()
     view.loadFinished.connect(on_loaded)
     QTimer.singleShot((seconds + 90) * 1000, lambda: (result.update(hard_limit=True), finish()))
     view.show()

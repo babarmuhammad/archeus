@@ -124,3 +124,48 @@ So the design note's CONFLICT on the GPL-2.0-only option stays open; this run do
 `py D:\Archeus\.collab\testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider` with OMP_NUM_THREADS=2,
 PYTHONDONTWRITEBYTECODE=1, temp ARCHEUS_HOME and CLAUDE_CONFIG_DIR, run in the worktree: `27 passed in 1.59s` (testlock waited 151 s
 for its slot).
+
+## Card fyq830 (phase A0, second pass): status
+
+Date 2026-12-06. Status: PARTIAL. Q2 is not decided; Q5 completed-by-rule measures are not run.
+
+### Q2 Silero VAD under the test CSP: INCONCLUSIVE (run blocked, no verdict line applied)
+
+- Packages (stdlib download, sha512 checked against registry `dist.integrity`, lock in the download folder, not in git):
+  `@ricky0123/vad-web@0.0.31` (ISC, no LICENSE file in the tarball; `dist/bundle.min.js.LICENSE.txt` carries the notice),
+  `onnxruntime-web@1.31.1` (MIT). vad-web declares `^1.17.0`; the latest in range (1.31.1) was used, per the brief.
+- The vad-web bundle is a UMD that takes `ort` as an external global, so the page loads ort.min.js before the bundle.
+  The bundle's own comment names ONNX Runtime Web v1.22.0; the runtime used is 1.31.1 (the external global).
+- Scheme handler `a0c://page/` (QWebEngineUrlScheme, not file://), so 'self' is the scheme origin. Arm a
+  `script-src 'self' 'wasm-unsafe-eval'`, arm b `script-src 'self'`.
+- Measured so far (arm a, silence, smoke): WebAssembly.compile allowed; no CSP violation in the console; model load
+  (NonRealTimeVAD.new, legacy Silero model, the library default) about 1.5 s.
+- Blocked: the first `NonRealTimeVAD.run()` never returns in the renderer (no speech start/end, no first frame, no CPU
+  window). Neither the in-page 40 s / 60 s guards nor the Python hard limit produced a result until the hard limit, and
+  with `--disable-renderer-backgrounding` (added late) it still hangs after "vad is initialized". Not resolved in this card.
+- Arm b (control) not run. No speech clip: `D:\archeus-worktrees\_scratch\a0a-clips\librispeech` was empty, so the speech
+  start/end measure is INCONCLUSIVE ("no speech clip available") whatever the cause above.
+- Not measured: time to first VAD frame, CPU and RAM over 60 s, extra directives (none named yet).
+
+### Q5 footprint and start-up
+
+- Footprint: verdict unchanged, FAIL on the 300 MB PROPOSED limit (646.4 MB PySide6 folder, from card fyq826).
+- Loaded-module set (child process plus QtWebEngineProcess): not measured in this card.
+- Cold start (clear Qt cache folder, 3 runs): not run. The child has no application name, so its Qt cache folder is the
+  shared default for every Python app of this user; clearing it was not done. Needs a named scratch profile first.
+- Start-up measure from spawn to first paint: added to `q5_child.py` (QEvent.Paint on the view via an event filter,
+  time from the parent spawn passed as A0C_SPAWN; `paint_source` records whether a paint was seen or loadFinished was
+  used). Not yet measured: no new warm number exists, so the 0.911 s figure from card fyq826 is NOT yet superseded
+  (it is still the only warm number; it measured to t_shown, which precedes the event loop).
+
+### Tests
+
+`tests/v2_research`: 27 passed in 1.38 s (testlock slot after 42 s). Log: `<scratchpad>/fyq830/pytest.log`.
+
+### Fixes in this pass
+
+- `q3_tray.py`: the CPU baseline is set before the page loads, and `finish()` tolerates a missing baseline, so the
+  hard-limit path writes the failure record and quits. Red test: none; the path needs QtWebEngine and a window, so no
+  test reaches it without Qt.
+- `q5_measure.py`: the medians use `median_or_none` (null on empty input), and child errors are kept in `child_errors`.
+  Red test: none reachable without spawning the child.
