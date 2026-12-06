@@ -19,7 +19,7 @@ import { fit, layout, pinchCamera, type Point } from './layout.ts';
 import { browserHost, Loop } from './loop.ts';
 import { allExpanded, around, build, depthAlphas, haloed, hiddenStubs, hops, IMPACT_HOPS, impactOf, inFocus, keyOf, lift as liftKey, lifted, liveExecutions, markerFor, markerTarget, path as tracePathKeys, pathStatus, pulseEdge, pulseFor, search, toggle, visible, type GraphData, type Model, type Ref } from './model.ts';
 import { drawSwatch, frame, type Camera, type DrawStats, type Layer } from './render.ts';
-import { applyLegend, legendRows, type LegendRow } from './legend.ts';
+import { applyLegend, legendRows, liveHidden, type LegendRow } from './legend.ts';
 import { doubleTap, selected as selectedEdge, start, step, type Walk } from './keys.ts';
 import { edgeWords } from './relations.ts';
 import { mirrorRows, type Around } from './mirror.ts';
@@ -134,6 +134,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   const [expanded, setExpanded] = useState<Set<string>>(() => allExpanded(model));
   const [only, setOnly] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set()); // legend rows unticked: view state, never sent
+  useEffect(() => setHidden((h) => liveHidden(h, legendRows(model, reducedMotion()))), [model]);
   const [query, setQuery] = useState('');
   const [walk, setWalk] = useState<Walk>(() => start(rootKey));
   const [pathEnds, setPathEnds] = useState<string[]>([]);
@@ -212,7 +213,9 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
   }, [model, drawn]);
 
   const sel = selectedEdge(walk, drawn);
-  const context = useMemo(() => inFocus(drawn, walk.at || null), [drawn, walk.at]);
+  // a walk onto a node a legend row or chip has hidden is no focus: the context and the ring would name an undrawn node
+  const focusAt = walk.at && vis.has(walk.at) ? walk.at : null;
+  const context = useMemo(() => inFocus(drawn, focusAt), [drawn, focusAt]);
   const traced = useMemo(() => {
     if (pathEnds.length !== 2) return null;
     const p = tracePathKeys(model, pathEnds[0], pathEnds[1]);
@@ -266,7 +269,7 @@ function Canvas({ data, focus, modules, path, stale, map = false }: { data: Grap
       drawn,
       pos,
       cam: camera(now),
-      focus: walk.at || null,
+      focus: focusAt,
       root: rootKey || null,
       hover: hoverRef.current,
       selected: sel?.edge.id ?? null,

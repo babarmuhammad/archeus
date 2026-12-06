@@ -42,15 +42,21 @@ function db<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T
     const open = indexedDB.open(DB, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     open.onerror = () => reject(open.error);
+    open.onblocked = () => reject(new Error('snapshot database blocked'));
     open.onsuccess = () => {
-      const tx = open.result.transaction(STORE, mode);
-      const req = op(tx.objectStore(STORE));
-      let out: T;
-      req.onsuccess = () => (out = req.result);
-      req.onerror = () => reject(req.error);
-      // a write is kept when its transaction commits, not when the request succeeds
-      tx.oncomplete = () => (open.result.close(), resolve(out));
-      tx.onabort = () => (open.result.close(), reject(tx.error));
+      try {
+        const tx = open.result.transaction(STORE, mode);
+        const req = op(tx.objectStore(STORE));
+        let out: T;
+        req.onsuccess = () => (out = req.result);
+        req.onerror = () => reject(req.error);
+        // a write is kept when its transaction commits, not when the request succeeds
+        tx.oncomplete = () => (open.result.close(), resolve(out));
+        tx.onabort = () => (open.result.close(), reject(tx.error));
+      } catch (e) {
+        // thrown here, not in the executor: an unhandled throw would leave the promise pending forever
+        reject(e);
+      }
     };
   });
 }

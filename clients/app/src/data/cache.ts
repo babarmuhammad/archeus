@@ -62,6 +62,9 @@ class Store {
 
   configure(send: Send) {
     this.send = send;
+    // subscribe() reads while send is still null (child effects run before the root's): re-arm those
+    for (const [path, e] of this.entries)
+      if (e.listeners.size && (e.snap === EMPTY || e.snap.gen < this.conn.gen)) void this.fetch(path);
   }
 
   signal(sig: Signal) {

@@ -47,6 +47,13 @@ export function legendRows(m: Model, reduced = false): LegendRow[] {
   return rows;
 }
 
+/** The hidden keys that still have a row. A row that left the picture takes its key with it,
+ * so a kind that comes back is not invisible with no row left to restore it. */
+export function liveHidden(hidden: ReadonlySet<string>, rows: readonly LegendRow[]): Set<string> {
+  const live = new Set(rows.map((r) => r.key));
+  return new Set([...hidden].filter((k) => live.has(k)));
+}
+
 /** What the drawing shows once the unticked rows are hidden: the visible set
  * without the hidden kinds, and an edge filter that drops the hidden tiers and
  * every edge whose end is a hidden kind. */

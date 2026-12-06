@@ -60,6 +60,7 @@ function RelationList({ edges, of }: { edges: Edge[]; of: { kind: string; id: st
           ))}
         </div>
       ) : null}
+      {shown.length ? null : <Empty>No “{only}” relationships here.</Empty>}
       <ul className="rel-list">
         {shown.map((e, i) => (
           <li key={i} data-ref={`${e.to.kind}:${e.to.id}`} data-inactive={e.inactive ? '' : undefined} {...thread(changed(e.to.kind, e.to.id))}>
