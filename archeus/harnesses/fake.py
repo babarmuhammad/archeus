@@ -35,7 +35,7 @@ FAKE_MODEL = base.ModelInfo('fake-model', 'large', 200000)
 
 def _this_process(events):
     """Everything after the last `started`: the stream is appended to by every process."""
-    last = max((i for i, e in enumerate(events) if e.get('type') == 'started'), default=0)
+    last = max((i for i, e in enumerate(events) if e.get('type') == 'started'), default=len(events))
     return events[last:]
 
 
@@ -243,7 +243,9 @@ class FakeCaller:
         if spec.schema is not None and self.structured == 'prompted':
             prompt = base.prompted(prompt, spec.schema)
         self.sent.append((spec, prompt))
-        queue = self._replies.get(spec.purpose) or self._replies.get('*') or []
+        queue = self._replies.get(spec.purpose)
+        if queue is None:
+            queue = self._replies.get('*') or []
         recorded = [r for r in queue if 'when' in r]
         reply = next((r for r in recorded if r['when'] in spec.prompt), None)
         if reply is None:

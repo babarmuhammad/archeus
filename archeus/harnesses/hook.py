@@ -184,8 +184,10 @@ def _reserve(box, body):
         taken = []
         with os.scandir(box) as entries:       # the execution can fill the box: bound the listing too
             for i, e in enumerate(entries):
-                if i >= RESERVE_MAX_ENTRIES or time.monotonic() > deadline:
+                if i >= RESERVE_MAX_ENTRIES:
                     raise OSError('the request mailbox is too large; halted (fail closed)')
+                if time.monotonic() > deadline:
+                    raise OSError('the request mailbox listing timed out; halted (fail closed)')
                 if e.name.endswith('.req.part'):
                     _reap_part(os.path.join(box, e.name))
                 h = e.name.split('.')[0]

@@ -59,6 +59,10 @@ def read_notes(path, held_at=None, *, allow_undated=False):
     name = heading or _DATE.sub('', stem).strip(' -_') or stem
     if held_at == '':
         raise ValueError('held_at is empty; give a date or none')
+    if held_at is not None:
+        m = _DATE.fullmatch(held_at) if isinstance(held_at, str) else None
+        if m is None or not _real(m):
+            raise ValueError('held_at is not a real date: %r' % (held_at,))
     if held_at is None:
         m = next((x for x in [*_DATE.finditer(stem), *_DATE.finditer('\n'.join(text.splitlines()[:5]))]
                   if _real(x)), None)
