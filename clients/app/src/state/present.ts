@@ -400,7 +400,7 @@ export function firedText(w: { type?: unknown; where?: Record<string, { test: Te
 export function usageText(u: { windows?: Record<string, number | null>; resets_at?: Record<string, string>; observed_at?: number | null; source?: string } | null, now = Date.now()): string {
   if (!u) return 'not observed';
   const w = Object.entries(u.windows ?? {}).map(([k, pct]) => {
-    const at = u.resets_at?.[k];
+    const at = own(u.resets_at ?? {}, k);
     return `${words(k).toLowerCase()} ${pct === null || pct === undefined ? 'unknown' : `${pct}%`}${at ? ` (resets ${ago(at, now)})` : ''}`;
   });
   const at = typeof u.observed_at === 'number' && Number.isFinite(u.observed_at) ? new Date(u.observed_at * 1000) : null;

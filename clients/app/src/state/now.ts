@@ -5,6 +5,7 @@
 import { paths, SETTLED, type Approval, type Automation, type KnowledgeItem, type Mission, type RouteDecision } from '../api/generated.ts';
 import type { GEdge, GNode, GraphData, Hidden } from '../graph/model.ts';
 import { ago, present } from './present.ts';
+import { own } from './own.ts';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -57,7 +58,7 @@ export function recentDecisions(approvals: readonly Approval[], routes: readonly
   const out: Decided[] = [
     ...approvals
       .filter((a) => a.decided_at && typeof a.decision === 'string')
-      .map((a): Decided => ({ kind: 'approval', id: a.id, at: String(a.decided_at), words: DECISION_WORDS[a.decision as string] ?? String(a.decision), mission: a.mission_id })),
+      .map((a): Decided => ({ kind: 'approval', id: a.id, at: String(a.decided_at), words: own(DECISION_WORDS, a.decision as string) ?? String(a.decision), mission: a.mission_id })),
     ...routes.filter((r) => r.result === 'fallback').map((r): Decided => ({ kind: 'route_decision', id: r.id, at: String(r.created_at), words: 'fell back' })),
     ...knowledge
       .filter((k) => k.type === 'DECISION' && k.state === 'CONFIRMED')
