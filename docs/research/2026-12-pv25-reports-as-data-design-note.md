@@ -34,11 +34,11 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 | Check record | `domain/entities.py:1365-1367` (comment on `Verification.checks`) | `{name, kind: command\|git\|state, argv?, result: pass\|fail\|error\|skip, exit_code?, duration_ms?, output_sha256?, output_bytes?, truncated?, detail, findings?, baseline?}` |
 | Check kinds and results | `domain/entities.py:1332-1334` | `CHECK_KINDS = ('command','git','state')`; `CHECK_RESULTS = ('pass','fail','error','skip')` |
 | Check validation | `domain/entities.py:1393-1400` (`Verification._check`) | a check needs a name, a known kind and result; an output is a sha256 artifact id |
-| Check name | `evidence.py:109` (`check_name`) | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
+| Check name | `evidence.py:112` (`name` key of `check_of`) | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
 | Command result | `evidence.py:107-124` (`check_of`) | exit 0 is pass, other exit is fail, no run is error; output kept as an artifact (`store.put`, line 111), and only its sha256 goes in the row |
 | Command list | `evidence.py:29-48` (`commands`) | test and build commands of the latest COMPLETED repository inspection; the agent does not choose them |
 | Command run | `evidence.py:127-150` (`run_commands`) | one run per command, in the workspace; output tail kept up to `CHECK_OUTPUT_KEEP = 256 * 1024` (`node/local.py:87`) |
-| Diff facts | `node/local.py:1417-1427` (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
+| Diff facts | `node/local.py:1393-1404` (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
 | Change check | `evidence.py:183-197` (`changes_check`) | pass when the numstat is non-empty, fail when empty ("the task changed nothing"), error when there is no base; the file list (first 50) goes in the check's `files` |
 | Advisory test check | `evidence.py:333-369` (`weakening_check`) | findings about the test files of the diff; always `pass` (lines 339 and 359): it informs the review and never moves a verdict |
 | Reported model | `evidence.py:372-397` (`reported_model`) | the model named in the agent's stream, "corroborating evidence ... never trusted" (docstring 373-374) |
@@ -108,8 +108,8 @@ Unknown keys are refused. Fields are typed; a non-matching object is refused as 
 
 ### 3c. How a claim is checked
 
-1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1417`; the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:197`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
-2. **Commands.** Each claimed command must match the full check name of one of Core's checks (`evidence.py:109`, `check_name`: `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
+1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1394`; the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:191`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
+2. **Commands.** Each claimed command must match the full check name of one of Core's checks (`evidence.py:112`, the `name` key of `check_of`: `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
 3. **Output.** The test output text is not compared (PV25-Q6). Core keeps the artifact id only.
 
 ### 3d. What happens on mismatch

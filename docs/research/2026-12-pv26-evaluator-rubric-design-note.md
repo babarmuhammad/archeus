@@ -31,9 +31,9 @@ Source rows and notes: the PV-26 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 |---|---|---|
 | Mission reaches REVIEWING | `domain/states.py:107` (`VERIFYING -> REVIEWING`, trigger `verified`); guard `domain/guards.py:196-207` | every automatic success criterion PASSED and no human criterion open; at least one automatic criterion must exist |
 | Failed criteria go straight to replanning | `domain/states.py:108` (`VERIFYING -> REPLANNING`, trigger `verification_failed`) | no review call; the review step never runs for a failed criterion |
-| Review verdict recorded | `application/verification.py:574-613` (`record_review`), accept branch `:608-609`, changes branch `:610-611` | the verdict; a `reject` verdict is recorded as a Review row and does not move the mission (no branch acts on it) |
-| Mission accepted | `application/commands.py:547-555` (`accept`, guard `accepted`); guard `domain/guards.py:256-259` | the latest Review row of the plan in force, field `state` (`ACCEPTED`); `commands.py:263` builds it as `reviews[-1].entity.state` |
-| Changes requested | `application/commands.py:540-545` (`request_changes`); state `domain/states.py:111` (`REVIEWING -> REPLANNING`) | the verdict only |
+| Review verdict recorded | `application/verification.py:576-614` (`record_review`), accept branch `:610-611`, changes branch `:612-613` | the verdict; a `reject` verdict is recorded as a Review row and does not move the mission (no branch acts on it) |
+| Mission accepted | `application/commands.py:536-545` (`accept`, guard `accepted`); guard `domain/guards.py:256-259` | the latest Review row of the plan in force, field `state` (`ACCEPTED`); `commands.py:252` builds it as `reviews[-1].entity.state` |
+| Changes requested | `application/commands.py:529-534` (`request_changes`); state `domain/states.py:111` (`REVIEWING -> REPLANNING`) | the verdict only |
 | Replan budget | `domain/guards.py:220-225` (`replan_budget_exhausted`): used = plan_version - 1 against `Mission.max_replans`; default `domain/entities.py:829` (2); decision list `application/commands.py:262` (REPLANNING) | the plan version; which state the budget check ends in was not traced |
 
 The guard `accepted` reads one fact: the latest review's state. It does not read `independent`, the checks, the numstat or the review's lists. Searched: no guard in `domain/guards.py` or `application/commands.py` names `independent`.
@@ -45,7 +45,7 @@ The guard `accepted` reads one fact: the latest review's state. It does not read
 - **Fixed part.** `verification/reviewer.py:18-25` (`SCHEMA`): verdict in `accept | changes_requested | reject`; a `summary` of at most 2000 characters; five lists (`requirements_met`, `requirements_missing`, `risks`, `regressions`, `follow_up`), each at most 20 strings of 500 characters (`_LIST`, line 19). `PREFIX` (lines 27-35) is the fixed instruction: answer accept only when nothing required is missing.
 - **Core rule beyond the schema.** `reviewer.py:66-70` (`check`): an accept that lists a missing requirement is a problem. That is the only rule Core applies to the verdict. `calls.py:185-196` (`_problems`) runs the schema and then the rule.
 - **Retry on a bad answer.** `calls.py:44` (`ATTEMPTS = 2`) and the loop at `calls.py:141-162`: an answer with a problem is asked again once; after two invalid attempts the call ends `invalid`.
-- **Rules file (already exists, opt-in).** `reviewer.py:38-44`: `REVIEW.md`, read at the mission's base commit (`verification/worker.py:597-598`, through `node/local.py:1425` `git_file`, never from the head or a workspace); opt-in key `review_rules` (`reviewer.py:40`, `domain/entities.py:1685-1686`). `reviewer.py:47-63` (`rules`) adds those lines and up to ten CONFIRMED lessons whose source is a review (`reviewer.py:52-54`). The rules "may add requirements or risks; they never make a missing requirement acceptable" (header, lines 42-44).
+- **Rules file (already exists, opt-in).** `reviewer.py:38-44`: `REVIEW.md`, read at the mission's base commit (`verification/worker.py:597-598`, through `node/local.py:1407` `git_file`, never from the head or a workspace); opt-in key `review_rules` (`reviewer.py:40`, `domain/entities.py:1685-1686`). `reviewer.py:47-63` (`rules`) adds those lines and up to ten CONFIRMED lessons whose source is a review (`reviewer.py:52-54`). The rules "may add requirements or risks; they never make a missing requirement acceptable" (header, lines 42-44).
 - **Who can override.** A user device records a review with `Decisions.review` (`application/verification.py:411-416`, `user=True`, actor must be a user device, `:587-588`). Its verdict is always independent (`:595`). `request_changes` is the user's override of a model `changes_requested` path in the commands layer (`commands.py:529`).
 
 **Who answers and how it is routed.** `verification/worker.py:585-632` (`_review`): the review is a call with `purpose='review'`, `no_tools=True` (`:612-615`), and the accounts that ran the work are forbidden for it (`reviewer.forbidden`, `reviewer.py:134-136`). If no independent resource is free, the review runs anyway (`worker.py:617-619`). `reviewer.independent` (`reviewer.py:139-147`) computes the flag that is stored; no guard reads it (section 2a).
@@ -56,7 +56,7 @@ The guard `accepted` reads one fact: the latest review's state. It does not read
 
 `reviewer.py:73-118` (`prompt`): the objective, requirements, constraints and success criteria (lines 78-87); each task with its acceptance and each verification as **check name and result only** (lines 93-98), plus advisory findings from the weakening check (lines 99-102, at most 20 per check, JSON-quoted and scrubbed); the execution summary as `CLAIM by the agent`, JSON-quoted, cut to 500 characters (lines 103-107); the mission's own checks as criterion and state (lines 108-114); and the mission diff as `added deleted path` rows, **cut to 80 rows** (lines 115-117). The command output text is not in the prompt; only the artifact id is stored (`verification/evidence.py:107-124`).
 
-The mission diff is `git_numstat` (`worker.py:593`, `node/local.py:1412`). It is withheld for a guarded mission (`worker.py:593-594`, and the text at `:608-609`). The prompt carries file paths and counts, not file content.
+The mission diff is `git_numstat` (`worker.py:593`, `node/local.py:1394`). It is withheld for a guarded mission (`worker.py:593-594`, and the text at `:608-609`). The prompt carries file paths and counts, not file content.
 
 ### 2d. The mission-level checks the verdict sits after
 
@@ -90,7 +90,7 @@ So a mission result reaches the reviewer only after its automatic criteria passe
 
 ### 3b. Recommendation: option C
 
-**Format and location (PV26-Q1).** A JSON file `REVIEW_RUBRIC.json` at the repository root, read at the mission's base commit with `git_file` (`node/local.py:1425`), exactly as `REVIEW.md` is read (`worker.py:597-598`), under the existing `review_rules` opt-in (`reviewer.py:40`). Shape, fixed and closed:
+**Format and location (PV26-Q1).** A JSON file `REVIEW_RUBRIC.json` at the repository root, read at the mission's base commit with `git_file` (`node/local.py:1407`), exactly as `REVIEW.md` is read (`worker.py:597-598`), under the existing `review_rules` opt-in (`reviewer.py:40`). Shape, fixed and closed:
 
 ```
 {"version": 1,
