@@ -100,6 +100,29 @@ def _proposal(tx, parsed, conversation_id):
     return text
 
 
+def _blank(text):
+    return not ''.join(c for c in (text or '') if unicodedata.category(c) != 'Cf'
+                       and c not in _BLANK_FILLERS).strip()
+
+
+def _idea(tx, actor, msg, it, p, text):
+    project = None if p['project'] is None else p['project']['id']
+    idea = entities.Idea(id=ids.new_id('idea'), workspace_id=_workspace(tx, project),
+                         project_id=project, text=text,
+                         title=(p.get('title') or p.get('objective') or '').strip(),
+                         origin_message_id=msg.id)
+    tx.insert(idea, actor=actor)
+    tx.append(new_event('idea.created', Ref('idea', idea.id), actor,
+                        payload={'title': idea.title, 'message_id': msg.id},
+                        workspace=idea.workspace_id, project=project))
+    it = _set(tx, actor, it, resolution='answered', reason='captured idea %s' % idea.id)
+    return _reply(tx, actor, msg, it, 'Captured as an idea: "%s" (%s). It is not a '
+                  'commitment; ask me to make it a mission when you want it done.'
+                  % (idea.title or idea.text, idea.id),
+                  cards=[_card('idea', 'idea', idea.id)],
+                  links=[{'ref': {'kind': 'idea', 'id': idea.id}}])
+
+
 def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, command=None,
                  homes=None):
     """A user turn. Its interpretation arrives later, as the reply (the intent
@@ -107,21 +130,23 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
     its thread (P19 S1). A leading slash is a command (slash.py): a READ one
     answers from its query (`homes` builds the read homes, as the GET routes
     do), an unavailable one is refused, and `//` sends the rest as plain text."""
-    if not (isinstance(text, str)
-            and ''.join(c for c in text
-                        if unicodedata.category(c) != 'Cf' and c not in _BLANK_FILLERS).strip()):
+    if not isinstance(text, str) or _blank(text):
         raise ValueError('a message has text')
     parsed = slash.parse(text)
     if command is not None and not (isinstance(parsed, slash.Command)
                                     and parsed.row.name == command['name']):
         raise ValueError('the command tag does not match the text')
+    idea_cmd = isinstance(parsed, slash.Command) and parsed.row.name == 'idea' and \
+        parsed.row.available
     if isinstance(parsed, slash.Escaped):
         text = parsed.text
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
         return slash_read.run(tx, parsed, homes)
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'PROPOSE' and parsed.row.available:
         text = _proposal(tx, parsed, conversation_id)
-    elif parsed is not None:
+    elif idea_cmd and _blank(parsed.args):
+        raise ValueError('/idea needs text. Nothing sent.')
+    elif parsed is not None and not idea_cmd:
         slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':
         conversation_id = primary(tx, actor)
@@ -135,6 +160,10 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
             raise ValueError('in_reply_to is a message of this conversation')
     m, e = _message(tx, actor, conversation_id=conversation_id, author='user', text=text,
                     in_reply_to=in_reply_to)
+    if idea_cmd:
+        # the Intent row is what keeps the intent worker from reading this turn with the brain
+        _idea(tx, actor, m, _intent(tx, actor, m, kind='idea', via='grammar', reason='/idea'),
+              {'project': None}, parsed.args)
     return {'message_id': m.id, 'conversation_id': conversation_id, 'seq': e.seq}
 
 
@@ -497,7 +526,7 @@ class Conversations:
             return (self._new_work if kind == 'new_work' else self._continue)(
                 tx, actor, msg, it, p, extra_constraints, then)
         if kind == 'idea':
-            return self._idea(tx, actor, msg, it, p)
+            return _idea(tx, actor, msg, it, p, msg.text)
         return self._feedback(tx, actor, msg, it, p)
 
     def _directive_alone(self, tx, actor, msg, it, d):
@@ -610,23 +639,6 @@ class Conversations:
             'Added to mission "%s" (%s): %s.' % (m.title, mid,
                                                  '; '.join(c['text'] for c in req + con)),
             [_card('mission', 'mission', mid)], [{'ref': {'kind': 'mission', 'id': mid}}])))
-
-    def _idea(self, tx, actor, msg, it, p):
-        project = None if p['project'] is None else p['project']['id']
-        idea = entities.Idea(id=ids.new_id('idea'), workspace_id=_workspace(tx, project),
-                             project_id=project, text=msg.text,
-                             title=(p.get('title') or p.get('objective') or '').strip(),
-                             origin_message_id=msg.id)
-        tx.insert(idea, actor=actor)
-        tx.append(new_event('idea.created', Ref('idea', idea.id), actor,
-                            payload={'title': idea.title, 'message_id': msg.id},
-                            workspace=idea.workspace_id, project=project))
-        it = _set(tx, actor, it, resolution='answered', reason='captured idea %s' % idea.id)
-        return _reply(tx, actor, msg, it, 'Captured as an idea: "%s" (%s). It is not a '
-                      'commitment; ask me to make it a mission when you want it done.'
-                      % (idea.title or idea.text, idea.id),
-                      cards=[_card('idea', 'idea', idea.id)],
-                      links=[{'ref': {'kind': 'idea', 'id': idea.id}}])
 
     def _feedback(self, tx, actor, msg, it, p):
         """Feedback and preferences land on P6's `record_feedback`: history,

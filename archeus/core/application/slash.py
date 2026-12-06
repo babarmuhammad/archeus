@@ -52,7 +52,7 @@ ROWS = (
         'waits for the motion preference', 'Set motion level', 'Imposta il movimento'),
     Row('mission', ('missione',), 'CREATE', '<text> [@project]', None, False,
         'waits for the T-150 gate (P28-S4)', 'Create a mission', 'Crea una missione'),
-    Row('idea', (), 'CREATE', '<text>', None, False, 'waits for P28-S3',
+    Row('idea', (), 'CREATE', '<text>', None, True, '',
         'Capture an idea', "Registra un'idea"),
     Row('feedback', (), 'CREATE', '<text>', None, False, 'waits for P28-S3',
         'Save feedback as a candidate', 'Salva un feedback'),
