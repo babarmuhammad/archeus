@@ -476,9 +476,7 @@ def sweep(tx, *, actor):
     evidence was never recorded, so it is `verifier_crashed` and retried like
     any error — re-observed, never replayed."""
     out = []
-    for r in tx.where(entities.Verification):
-        if r.entity.state != 'RUNNING':
-            continue
+    for r in tx.where(entities.Verification, state='RUNNING'):
         _fire(tx, entities.Verification, r.entity.id, 'verifier_crashed', actor,
               'Core restarted while it ran', fields={'errors': r.entity.errors + 1,
                                                      'error': 'core_restarted'})

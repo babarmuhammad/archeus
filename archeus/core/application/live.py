@@ -47,9 +47,11 @@ def chain(conn, e):
     out, cur, seen = [], e.handoff_from, set()
     while cur is not None and cur not in seen:
         seen.add(cur)
-        prev = rows.get(conn, entities.Execution, cur).entity
-        out.append(prev)
-        cur = prev.handoff_from
+        row = rows.get(conn, entities.Execution, cur)
+        if row is None:
+            break
+        out.append(row.entity)
+        cur = row.entity.handoff_from
     return out
 
 
