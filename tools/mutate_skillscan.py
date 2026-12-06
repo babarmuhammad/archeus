@@ -319,6 +319,8 @@ if os.path.normcase('A') != 'A':        # only where file names fold case does a
          '    path = os.path.normpath(m.group(1))')],
          [TH + 'test_our_hook_is_ours_however_its_path_is_cased',
           TH + 'test_a_missing_script_is_ours_under_another_case_of_its_path']))
+else:
+    print('SK88 not run: this platform does not fold file-name case', file=sys.stderr)
 
 
 if __name__ == '__main__':

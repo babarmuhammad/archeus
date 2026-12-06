@@ -153,8 +153,11 @@ def _put(path, data):
     """Replace *path* with *data* through a temp file: an interrupted write leaves the
     old bytes in place, never a truncated master."""
     tmp = path + '.tmp'
+    # unlink first: a planted link or hard link at tmp must not be written through
+    if os.path.lexists(tmp):
+        os.remove(tmp)
     try:
-        with open(tmp, 'wb') as f:
+        with open(tmp, 'xb') as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
