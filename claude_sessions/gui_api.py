@@ -2537,6 +2537,8 @@ def api_mcp_add(q, body):
     from .mcp import mcp_cli, fence_operands
     from archeus.core.redact import redact
     name = body['name']
+    if any(v.startswith('-') for v in (*_lines(body.get('env')), *_lines(body.get('headers')))):
+        return {'ok': False, 'error': 'an env var or header cannot start with -'}
     args = ['add'] + (['-s', body['scope']] if body.get('scope') else [])
     if body.get('transport') in ('sse', 'http'):
         args += ['--transport', body['transport']]

@@ -185,8 +185,8 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     path      = _c.global_claude_md_for(cfgdir)
     start_tag = f'<!-- MCP:{mcp_name}:START -->'
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
-    if start_tag in tools_doc or end_tag in tools_doc:
-        return False   # the body would close or nest its own block
+    if '<!--' in tools_doc:
+        return False   # tools_doc comes from the server: it could close, nest or plant any block
     if not re.fullmatch(r'[\w.\-]+', mcp_name):
         return False   # the name is built into the marker comments: plain names only
     section   = f"{start_tag}\n## MCP: {mcp_name}\n{tools_doc}\n{end_tag}\n"
@@ -410,11 +410,17 @@ def _mcp_add_with_extras(args, transport, name):
         if env is None:
             return None, True
         for kv in env.split():
+            if kv.startswith('-'):
+                flash("An env var cannot start with -", ok=False, secs=1.4)
+                return None, False
             extra += ['-e', kv]
     else:
         hdr = text_input("Header 'Name: value' (blank = none):")
         if hdr is None:
             return None, True
+        if hdr.startswith('-'):
+            flash("A header cannot start with -", ok=False, secs=1.4)
+            return None, False
         if hdr:
             extra += ['-H', hdr]
     # insert extras before the trailing target/command

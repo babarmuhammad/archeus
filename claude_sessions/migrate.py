@@ -641,6 +641,11 @@ def _sweep_loops(cfgdir, fixed, failed):
         # the line ends with the tag: a substring test takes loop 12's line for loop 1
         return ln.rstrip().endswith(OLD_TASK_PREFIX + str(loop_id))
 
+    def old_entry(ln):
+        # an archeus entry runs --loop-run and ends with its tag; a user's own line that
+        # merely mentions the prefix does neither, and is carried through
+        return '--loop-run' in ln and ln.split()[-1].startswith(OLD_TASK_PREFIX)
+
     # the read and the rewrite share the cron lock, so a concurrent schedule cannot slip
     # between them; loops.schedule takes the same lock, which is why it is re-entrant
     with loops._CRON_LOCK:
@@ -653,7 +658,7 @@ def _sweep_loops(cfgdir, fixed, failed):
             if not ok:
                 refused.add(r['id'])
         lines = read_lines()
-        keep = [ln for ln in lines if OLD_TASK_PREFIX not in ln
+        keep = [ln for ln in lines if not old_entry(ln)
                 or any(ours(ln, i) for i in refused)]
         if len(keep) == len(lines):
             return

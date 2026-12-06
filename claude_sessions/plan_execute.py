@@ -58,6 +58,8 @@ def check_endpoint(base, label='OmniRoute/failover endpoint'):
     base = (base or '').rstrip('/')
     if not base:
         return
+    if not base.startswith(('http://', 'https://')):
+        raise RuntimeError('%s %s is not an http(s) endpoint' % (label, base))
     import urllib.request
     import urllib.error
     from . import netsafe

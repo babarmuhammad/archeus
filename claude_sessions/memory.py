@@ -2050,7 +2050,8 @@ def sync_to_claudemd(project_path, proj_folder, mem):
     try:
         from .claude_md import write_memory_block
         from . import diffview
-        ok, old, new = write_memory_block(project_path, build_digest_micro(mem))
+        from archeus.core.redact import redact
+        ok, old, new = write_memory_block(project_path, redact(build_digest_micro(mem)))
         if ok and old != new:
             diffview.record(project_path, proj_folder, 'claude_md', old, new)
     except Exception:
