@@ -274,7 +274,7 @@ def test_a_device_credential_never_reads_a_user_token_or_invents_a_device(monkey
 
     got = queries.credential(conn, SHA_A)
     assert got == {'token_hash': SHA_A, 'principal_id': PRN, 'device_id': DVC_A,
-                   'device_state': 'ACTIVE', 'device_origin': 'paired',
+                   'device_state': 'ACTIVE', 'device_origin': 'paired', 'device_paired': True,
                    'scopes': ('observe', 'write'),
                    'expires_at': '2027-01-01T00:00:00.000Z', 'revoked_at': None}
     sql, params = conn.calls[0]

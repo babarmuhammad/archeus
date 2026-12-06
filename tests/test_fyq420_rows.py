@@ -29,7 +29,7 @@ class _StepUp:
 
 
 class _Req:
-    principal = {'device_id': 'dev-fyq420', 'origin': 'paired'}
+    principal = {'device_id': 'dev-fyq420', 'origin': 'paired', 'paired': True}
 
     def __init__(self):
         self.api = types.SimpleNamespace(step_up=_StepUp())

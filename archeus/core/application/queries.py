@@ -158,8 +158,9 @@ def system_principal(conn):
 
 def credential(conn, token_hash):
     """The device a token hash belongs to: `{principal_id, device_id, scopes,
-    expires_at, revoked_at, device_state, device_origin}`, or None. Judging it (revoked,
-    expired, inactive) is the caller's."""
+    expires_at, revoked_at, device_state, device_origin, device_paired}`, or None. Judging
+    it (revoked, expired, inactive) is the caller's."""
+    from .authorization import is_paired
     t = conn.execute("SELECT * FROM tokens WHERE token_hash = ? AND kind = 'device'",
                      (token_hash,)).fetchone()
     if t is None:
@@ -169,6 +170,7 @@ def credential(conn, token_hash):
             'device_id': dev[0].entity.id if dev else None,
             'device_state': dev[0].entity.state if dev else None,
             'device_origin': dev[0].entity.origin if dev else None,
+            'device_paired': is_paired(dev[0].entity) if dev else None,
             'scopes': tuple(json.loads(t['scopes'])), 'expires_at': t['expires_at'],
             'revoked_at': t['revoked_at']}
 

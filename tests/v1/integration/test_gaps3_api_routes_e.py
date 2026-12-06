@@ -78,6 +78,7 @@ def _principal(**over):
     p = {'principal_id': 'prn_u', 'device_id': 'dvc_u', 'origin': 'local',
          'scopes': list(auth.SCOPES)}
     p.update(over)
+    p.setdefault('paired', p['origin'] == 'paired')
     return p
 
 

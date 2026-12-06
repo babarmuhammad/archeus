@@ -292,7 +292,8 @@ class Api:
         if not auth.live(cred, h):
             return None, None
         return {'principal_id': cred['principal_id'], 'device_id': cred['device_id'],
-                'scopes': cred['scopes'], 'origin': cred['device_origin']}, h
+                'scopes': cred['scopes'], 'origin': cred['device_origin'],
+                'paired': cred['device_paired']}, h
 
 
 def _no_dupes(pairs):

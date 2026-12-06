@@ -1011,7 +1011,7 @@ def _with_step_up(req, proof, call):
     proof, and whether this one was valid, is P9's guard; this is access control only."""
     from ..core.application import authorization
     device = req.principal['device_id']
-    counted = proof is not None and req.principal['origin'] == 'paired'
+    counted = proof is not None and req.principal['paired']
     if counted and not req.api.step_up.begin(device):
         if req.api.step_up.locked(device):
             try:
@@ -1040,7 +1040,7 @@ def _with_step_up(req, proof, call):
 
 def _step_up_failed(req):
     """A paired client's wrong PIN proof, counted; the 5th in a row revokes it."""
-    if req.principal['origin'] == 'paired' and req.api.step_up.failed(req.principal['device_id']):
+    if req.principal['paired'] and req.api.step_up.failed(req.principal['device_id']):
         _revoke_locked_out(req)
 
 

@@ -195,7 +195,7 @@ def Req(scopes=None, origin='local', body=None, params=None,
     return SimpleNamespace(
         body={} if body is None else body, params={} if params is None else params,
         query={}, headers={'Host': LOCAL_HOST}, peer=PEER, replayed=False, proven=False,
-        principal={'principal_id': principal_id, 'device_id': device_id, 'origin': origin,
+        principal={'principal_id': principal_id, 'device_id': device_id, 'origin': origin, 'paired': origin == 'paired',
                    'scopes': list(auth.SCOPES) if scopes is None else list(scopes)},
         api=_api(order), run=runs, runs=runs, order=order)
 
