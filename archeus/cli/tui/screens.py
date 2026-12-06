@@ -119,6 +119,10 @@ class Doc:
             else:
                 self.hint('Reading %s…' % what)
             return None
+        if e['error'] is not None:
+            self.add('  ' + self.st.paint('%s could not be refreshed, shown as last read: '
+                                          % what.capitalize(), 'state.attention')
+                     + self.st.t(S.explain(e['error'].refusal()), 'state.attention'))
         return e['data']
 
     def act(self, *a, **k):

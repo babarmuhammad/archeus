@@ -24,11 +24,25 @@ STATUS_S = 4                    # a status-line message lasts 4 s (design system
 SETTLE_MS = 4000                # "Back — read again" stays up this long (as the SPA)
 REREAD_MS = 2000                # a failed read of a transient error is asked again after this
                                 # ponytail: fixed 2 s retry per path, no backoff; add when Core flaps
+QUEUE_MAX = 256                 # stream items held for the next pump; a burst beyond this is one resync
+PUMP_MAX = 64                   # stream items worked per tick; the rest waits for the next tick
 MIN_WIDTH = 60
 ONCE_WAIT_S = 3
 # a step-up PIN is typed as bullets and never kept in App.keys (the field is
 # declared in screens.approval_card; the name is the only marker it carries)
 SECRET_FIELDS = frozenset({'step_up'})
+
+
+class _Pending(queue.Queue):
+    """What the stream hands the pump. Full, it drops frames and marks the overflow, so
+    the pump resyncs once; connection signals always wait for room."""
+    overflowed = False
+
+    def put(self, item, block=True, timeout=None):
+        if item[0] == 'frame' and self.qsize() >= QUEUE_MAX:
+            self.overflowed = True
+            return
+        super().put(item, block, timeout)
 
 
 def _transient(err):
@@ -42,7 +56,7 @@ class App:
         self.size = size or (lambda: tuple(shutil.get_terminal_size((100, 30))))
         self.conn = S.initial(self.now_ms())
         self.cache = {}
-        self.q = queue.Queue()
+        self.q = _Pending(maxsize=QUEUE_MAX)
         self.stream = C.Stream(core, self.q) if stream else None
         self.route, self.under = {'view': 'now'}, {'view': 'now'}
         self.cursor = 0
@@ -116,7 +130,13 @@ class App:
     def pump(self):
         """Apply what the stream said: signals move the connection machine, a
         frame only marks the reads it names stale. Returns whether to redraw."""
-        while True:
+        if self.q.overflowed:
+            self.q.overflowed = False
+            kept = self._drain()
+            self.signal('resync')
+            for v in kept:
+                self.signal(v)
+        for _ in range(PUMP_MAX):
             try:
                 kind, v = self.q.get_nowait()
             except queue.Empty:
@@ -125,6 +145,9 @@ class App:
                 self.signal(v)
             else:
                 self.invalidate(S.stale_by(v))
+                self.signal('frame')
+        if not self.q.empty():
+            self.dirty = True
         due = [(e['retry_at'], path) for path, e in self.cache.items() if self.retry_due(e)]
         if due:
             # one blocking retry per tick, the one waiting longest: cache order starved later paths
@@ -138,6 +161,18 @@ class App:
             self.status = None
             self.dirty = True
         return self.dirty
+
+    def _drain(self):
+        # frames go (the resync re-reads what they named); connection signals are kept in order:
+        # an 'unauthorized' is the stream's last item, and dropping it would leave the TUI connected
+        kept = []
+        while True:
+            try:
+                kind, v = self.q.get_nowait()
+            except queue.Empty:
+                return kept
+            if kind == 'signal':
+                kept.append(v)
 
     def say(self, text, error=False):
         self.status = (clean(text), self.now_ms() + STATUS_S * 1000, error)

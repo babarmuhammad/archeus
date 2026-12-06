@@ -290,7 +290,9 @@ class Core:
                     elif k == 'event':
                         frame['event'] = v
                     elif k == 'data':
-                        size += len(v)
+                        # the newline counts too, so empty data lines reach the cap
+                        # ponytail: an empty-line flood holds up to _FRAME_MAX list slots (~128 MB) before the cap trips; add a line-count cap if that matters
+                        size += len(v) + 1
                         if size <= _FRAME_MAX:
                             data.append(v)
                     continue
@@ -349,11 +351,10 @@ class Stream(threading.Thread):
                         if f.get('id') is not None:
                             last = f['id']
                         self.out.put(('frame', f))
-                        self.out.put(('signal', 'frame'))
                         delay = 0.25
             except CoreError as e:
                 if e.status == 401:
-                    self.out.put(('signal', 'unauthorized'))
+                    self.out.put(('signal', 'unauthorized'))    # the last item: waits for room, never dropped
                     return
                 if e.status == 410:
                     last = None
