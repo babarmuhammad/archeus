@@ -710,6 +710,7 @@ def test_a_plain_turn_is_posted_once_and_never_decides():
     status, _ = routes.post_message(req)
     assert status == 200
     assert req.runs.targets == [routes.conversation.post_message]
+    assert callable(req.runs.last.kwargs.pop('homes'))
     assert req.runs.last.kwargs == {'text': 'hello', 'conversation_id': 'cnv_1',
                                     'in_reply_to': None}
 

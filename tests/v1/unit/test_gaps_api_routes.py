@@ -396,6 +396,7 @@ def test_a_plain_message_posts_without_touching_the_approval_path():
     routes.post_message(req)
     (run,) = req.runs
     assert run.fn is routes.conversation.post_message
+    assert callable(run.kwargs.pop('homes'))
     assert run.kwargs == {'text': 'hello', 'conversation_id': 'cvs_1',
                           'in_reply_to': 'msg_2'}
 
