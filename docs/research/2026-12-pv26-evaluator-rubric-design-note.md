@@ -31,9 +31,9 @@ Source rows and notes: the PV-26 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 |---|---|---|
 | Mission reaches REVIEWING | `domain/states.py:107` (`VERIFYING -> REVIEWING`, trigger `verified`); guard `domain/guards.py:196-207` | every automatic success criterion PASSED and no human criterion open; at least one automatic criterion must exist |
 | Failed criteria go straight to replanning | `domain/states.py:108` (`VERIFYING -> REPLANNING`, trigger `verification_failed`) | no review call; the review step never runs for a failed criterion |
-| Review verdict recorded | `application/verification.py:576-614` (`record_review`), accept branch `:610-611`, changes branch `:612-613` | the verdict; a `reject` verdict is recorded as a Review row and does not move the mission (no branch acts on it) |
-| Mission accepted | `application/commands.py:536-545` (`accept`, guard `accepted`); guard `domain/guards.py:256-259` | the latest Review row of the plan in force, field `state` (`ACCEPTED`); `commands.py:252` builds it as `reviews[-1].entity.state` |
-| Changes requested | `application/commands.py:529-534` (`request_changes`); state `domain/states.py:111` (`REVIEWING -> REPLANNING`) | the verdict only |
+| Review verdict recorded | `application/verification.py:574-613` (`record_review`), accept branch `:608-609`, changes branch `:610-611` | the verdict; a `reject` verdict is recorded as a Review row and does not move the mission (no branch acts on it) |
+| Mission accepted | `application/commands.py:547-555` (`accept`, guard `accepted`); guard `domain/guards.py:256-259` | the latest Review row of the plan in force, field `state` (`ACCEPTED`); `commands.py:263` builds it as `reviews[-1].entity.state` |
+| Changes requested | `application/commands.py:540-545` (`request_changes`); state `domain/states.py:111` (`REVIEWING -> REPLANNING`) | the verdict only |
 | Replan budget | `domain/guards.py:220-225` (`replan_budget_exhausted`): used = plan_version - 1 against `Mission.max_replans`; default `domain/entities.py:829` (2); decision list `application/commands.py:262` (REPLANNING) | the plan version; which state the budget check ends in was not traced |
 
 The guard `accepted` reads one fact: the latest review's state. It does not read `independent`, the checks, the numstat or the review's lists. Searched: no guard in `domain/guards.py` or `application/commands.py` names `independent`.
