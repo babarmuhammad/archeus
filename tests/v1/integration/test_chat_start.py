@@ -102,6 +102,23 @@ def test_approve_starts_the_chat_mission_and_the_engine_plans_it(core):
     assert core.row(entities.Mission, mid).entity.state == 'EXECUTING'
 
 
+def test_approving_a_start_twice_starts_the_mission_once(core):
+    mid = _chat(core)
+    core.engine.run(mid)
+    a = core.pending(mid)
+    assert core.decide(mid)['mission']['state'] == 'UNDERSTANDING'
+    starts = [e for e in core.events()
+              if e['type'] == 'mission.state_changed' and e['payload'].get('to') == 'UNDERSTANDING']
+    again = core.do(authorization.decide, policy=core.policy, missions=core.missions,
+                    approval_id=a.id, decision='approve', action_hash=a.action_hash)
+    assert (again['state'], again['changed'], again['mission']) == ('APPROVED', False, None)
+    assert [e for e in core.events()
+            if e['type'] == 'mission.state_changed' and e['payload'].get('to') == 'UNDERSTANDING'
+            ] == starts and len(starts) == 1
+    assert [d.outcome for d in core.all(entities.PolicyDecision, mission_id=mid)
+            if d.stage == 'start'].count('approved') == 1
+
+
 def test_a_waiting_chat_mission_does_no_work_however_often_the_engine_passes(core):
     mid = _chat(core)
     for _ in range(3):
