@@ -186,7 +186,7 @@ def test_the_catalogue_class_is_the_handler_class_and_the_handlers_are_the_avail
     for name, row in available.items():
         assert slash_read.HANDLERS[name][0] == row.cls == 'READ', name
     assert {r.name for r in slash.ROWS if r.available and r.cls != 'READ'} == {
-        'stop', 'pause', 'resume', 'cancel', 'idea'}
+        'stop', 'pause', 'resume', 'cancel', 'idea', 'mission', 'remember'}
 
 
 def test_plain_text_and_double_slash_behave_as_before(core):
