@@ -496,6 +496,17 @@ def _one_line(s):
     return ' '.join(str(s).splitlines())
 
 
+def _labels(item):
+    """What an execution must see beside a package item (§11 stale items stay labelled;
+    §2.3 a conflicting item names the one preferred over it)."""
+    out = ''
+    if item.get('freshness') == 'stale':
+        out += ' [STALE: %s]' % item.get('reason', '')
+    if item.get('conflicts_with'):
+        out += ' [conflicts with %s, which is preferred]' % ', '.join(item['conflicts_with'])
+    return out
+
+
 def memory_text(conn, package_id, homes):
     """The knowledge items of package *package_id* that are still CONFIRMED, as prompt
     text in the package's order, or '' when there are none (T-1093: what a project's
@@ -507,8 +518,8 @@ def memory_text(conn, package_id, homes):
         k = (rows.get(conn, entities.KnowledgeItem, it['ref']['id'])
              if it['ref']['kind'] == 'knowledge_item' else None)
         if k is not None and k.entity.state == 'CONFIRMED':
-            lines.append('- %s %s: %s' % (k.entity.type, _one_line(k.entity.title),
-                                          _one_line(k.entity.text)))
+            lines.append('- %s %s: %s%s' % (k.entity.type, _one_line(k.entity.title),
+                                            _one_line(k.entity.text), _labels(it)))
     if not lines:
         return ''
     text = redact('\n'.join([MEMORY_HEADER % package_id] + lines))
