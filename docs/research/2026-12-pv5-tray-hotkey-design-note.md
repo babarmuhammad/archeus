@@ -26,13 +26,17 @@ In: a tray icon that shows the existing status mark; a global push-to-talk hotke
 capture only for the duration of the key act.
 
 Out: the capture path itself (V2-A1, PV-2); spoken output (V2-A2); spoken Attention (V2-A3b,
-PV-15); any new Core route. V2:180 and ADR-0050 §2 already say the tray reads `/v1/status` only.
+PV-15); any new Core route. V2:180 and V2:187 say the tray reads only the status mark. ADR-0050 §2
+says nothing about what the tray reads (`docs/architecture/decisions/ADR-0050.md:25` lists "a tray"
+as a client only). Two tray programs exist: the V1 shell in `archeus/cli/gui.py`, which holds control
+scope (section 3, row 1), and the proposed V2 reader, which this note designs.
 
 ## 3. Facts this note relies on (all sourced)
 
 | Fact | Source |
 |---|---|
-| The tray reads the status mark from `GET /v1/status`, scope `observe` | `archeus/api/routes.py:1196`; `docs/research/2026-12-v2-seam-audit.md:50` |
+| The V1 tray (the desktop shell, `archeus/cli/gui.py`) requests scopes `observe` and `control`, posts Pause all and reads event payloads | `archeus/cli/gui.py:28` (`SHELL_SCOPES`), `:188` (POST pause-all), `:215` (events read); `archeus/api/routes.py:1174` (pause-all needs `control`) |
+| The V2 spec says the tray reads only the status mark, `GET /v1/status` (`observe`); the V1 tray code does not do that | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:180`, `:187`; `archeus/api/routes.py:1196` (route exists, `observe`); `docs/research/2026-12-v2-seam-audit.md:50` (checked, no seam) |
 | The hotkey opens capture only on an explicit act (hotkey or button), visible while open, closed when the act ends; nothing captured between activations | `docs/architecture/decisions/ADR-0050.md` §2 |
 | An automation or model never opens the microphone | ADR-0050 §2 |
 | Tray idle pass line not yet fixed (zero wake-ups and zero CPU-time growth is the proposal) | `docs/research/2026-12-pv16-desktop-shell-probe-note.md:103`; index PV16R-Q3 |
@@ -46,8 +50,11 @@ PV-15); any new Core route. V2:180 and ADR-0050 §2 already say the tray reads `
 
 Add to the future-surfaces list at line 234:
 
-- **Tray and hotkey (V2-A3a).** The tray is a reader of `GET /v1/status` (observe scope) and has no
-  audio or transcript access by design. The hotkey is a trigger for the push-to-talk capture of
+- **Tray and hotkey (V2-A3a).** The V2 tray is a reader of the status mark, `GET /v1/status` (observe
+  scope, V2:187), and has no audio or transcript access by design. The V1 shell tray that exists today
+  holds `observe` and `control` and can pause all missions (`archeus/cli/gui.py:28`, `:188`;
+  `archeus/api/routes.py:1174`). This entry covers the V2 reader only; whether it gets its own process
+  and credential is open (PV5-Q5). The hotkey is a trigger for the push-to-talk capture of
   V2-A1 and nothing else. Risks: (a) a hotkey registration that fires without a key act opens the
   microphone; (b) a background process that keeps a global key listener sees keystrokes outside the
   hotkey, which is a keylogger shape and must not be used (see Q3); (c) a registration collision
@@ -86,12 +93,26 @@ Each name maps to one test. None exists on base. The fixtures would need the pro
 - **PV5-Q2. Hold to talk or press to toggle?** ADR-0050 §2 says capture "closes when the act ends",
   and V2:187 says "held or pressed". Recommendation: hold to talk, matching ADR-0050 §2 literally.
   Caveat: RegisterHotKey reports a key press (WM_HOTKEY); whether it also reports release is
-  UNVERIFIED (check the Microsoft RegisterHotKey page cited as S13). If it does not, hold-to-talk needs
-  a different mechanism and the recommendation falls back to press to toggle with an auto-close.
+  UNVERIFIED (check the Microsoft RegisterHotKey page cited as S13). If it does not, no toggle
+  fallback is proposed: a toggle keeps capture open after the key is released, which ADR-0050 §2
+  does not allow (`docs/architecture/decisions/ADR-0050.md:33-34`). The PV-16 probe's toggle mode
+  does exactly that (`tools/probe_hotkey.py:68-69` returns on release without closing; toggle is the
+  probe's default, `:142`); it is a probe mode, not a design. Hold-to-talk then waits for a release
+  source; see PV5-Q4.
 - **PV5-Q3. Which hotkey mechanism?** Options: `RegisterHotKey` from the shell (no new dependency),
   or `pynput` (a global key listener, licence status UNKNOWN per the register). Recommendation:
   `RegisterHotKey` from the shell, and no `pynput`, because a global key listener sees every
   keystroke and the register has no clean licence row for it. Verify after the PV-16 probe Q4 runs.
+- **PV5-Q4. Amend ADR-0050 §2 to allow a press-to-toggle mode?** ADR-0050 §2 requires capture to
+  close when the act ends (`docs/architecture/decisions/ADR-0050.md:33-34`), which a toggle does not
+  do. Recommendation: no amendment. Keep hold-to-talk; if RegisterHotKey reports no release, find a
+  release source (verify S13, then PV-16 probe Q4) before any hotkey build.
+- **PV5-Q5. Should the V2 tray reader share a process and credential with the V1 shell?** The V1
+  shell holds `observe` and `control` (`archeus/cli/gui.py:28`), posts Pause all (`:188`; the route
+  needs `control`, `archeus/api/routes.py:1174`) and reads event payloads (`:215`). The V2 spec
+  describes the tray as a status-mark reader (V2:180, V2:187). Recommendation: a separate process
+  with an observe-only credential for the V2 tray, so the reader holds no control or approve scope,
+  while the V1 shell keeps its own grant. This is an open design point.
 
 ## 7. Risks without a mitigation yet
 
@@ -107,6 +128,8 @@ Each name maps to one test. None exists on base. The fixtures would need the pro
   `docs/research/2026-12-v2-a0c-survey.md`, then run probe Q4.
 - Whether `pynput` is actually used anywhere. Verify: grep the repo for `pynput` (none found in
   `pyproject.toml`; the register row says "not named in V2").
+- Whether the V1 shell's `control` scope is meant to stay for the tray. Verify: owner answer to
+  PV5-Q5 (`archeus/cli/gui.py:28`).
 - Which file owns future-surface threat entries. Verify: the P20 owner.
 - The tray idle pass line. Verify: owner answer to PV16R-Q3, then the idle measurement on the
   owner's Windows build.
