@@ -1218,8 +1218,9 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
         from .memory import extract_model
         _mf = ['--model', extract_model()] if extract_model() else []
         from .proc import no_window_flags
+        from .llmcall import DISALLOWED_TOOLS
         argv = [claude_exe, '-p', *_mf, '--output-format', 'stream-json',
-                '--verbose', '--allowedTools', '']
+                '--verbose', '--allowedTools', '', '--disallowedTools', DISALLOWED_TOOLS]
         # This is the one `claude -p` that spawns itself instead of going
         # through ui.run_with_progress*, so it needs the quota guard by hand.
         from . import quota
