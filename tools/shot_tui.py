@@ -437,11 +437,11 @@ def _sessions_screen(H, mp, sb):
 
 
 def _catch(fn, *a):
+    # a screen quits by SystemExit on ESC; any other exception must reach the
+    # caller, or a broken screen is published as a good PNG
     try:
         return fn(*a)
     except SystemExit:
-        return None
-    except Exception:
         return None
 
 

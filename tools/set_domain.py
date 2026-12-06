@@ -29,8 +29,10 @@ and the order there matters.
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GIT_TIMEOUT_S = 60
@@ -142,6 +144,21 @@ def skipped_occurrences(host=CURRENT):
     return _named_in(sorted(SKIP), host)
 
 
+def _put(path, text):
+    """Replace through a temp file in the same folder: an interrupted write leaves
+    the tracked file whole, never truncated."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.tmp')
+    try:
+        with io.open(fd, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def rewrite(new_host, old_host=CURRENT):
     """Swap the host everywhere, and return the files changed."""
     changed = []
@@ -152,8 +169,7 @@ def rewrite(new_host, old_host=CURRENT):
         path = os.path.join(ROOT, rel.replace('/', os.sep))
         txt = src.replace(old_host, new_host)
         if txt != src:
-            with io.open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(txt)
+            _put(path, txt)
             changed.append(rel)
     return changed
 

@@ -147,8 +147,10 @@ MUTATIONS = [
      [T + 'test_the_backend_itself_never_attests_a_user_off_the_loopback_path']),
     ('MG37', 'the registry approves an unregistered port', [(ORIGIN,
      '                and direct_loopback(context)\n'
+     '                and len(context.local_endpoint) > 1\n'
      '                and context.local_endpoint[1] in self._ports)',
-     '                and direct_loopback(context))')], [REFUSED, REGISTRY]),
+     '                and direct_loopback(context)\n'
+     '                and len(context.local_endpoint) > 1)')], [REFUSED, REGISTRY]),
     ('MG38', 'the registry approves any origin', [(ORIGIN,
      '                and evidence.origin == OriginClass.USER\n'
      '                and evidence.path == PathClass.DIRECT_LOCAL',

@@ -167,6 +167,7 @@ def _put(path, text):
 
 def main():
     changed = []
+    unread = []
     for rel in tracked_text_files():
         path = os.path.join(ROOT, rel.replace('/', os.sep))
         try:
@@ -177,6 +178,7 @@ def main():
             with io.open(path, encoding='utf-8', newline='') as f:
                 src = f.read()
         except (OSError, UnicodeDecodeError):
+            unread.append(rel)
             continue
         if 'claudectl' not in src.lower():
             continue
@@ -187,7 +189,9 @@ def main():
     print('%d files rewritten' % len(changed))
     for rel in changed:
         print('  ' + rel)
-    return 0
+    for rel in unread:
+        print('  NOT READ, not rewritten, may still name the old brand: ' + rel)
+    return 1 if unread else 0
 
 
 if __name__ == '__main__':

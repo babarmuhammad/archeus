@@ -92,8 +92,10 @@ MUTATIONS = [
      [T + 'test_the_registry_never_approves_a_non_user_origin']),
     ('B19', 'the registry approves an unregistered port', [(ORIGIN,
      '                and direct_loopback(context)\n'
+     '                and len(context.local_endpoint) > 1\n'
      '                and context.local_endpoint[1] in self._ports)',
-     '                and direct_loopback(context))')],
+     '                and direct_loopback(context)\n'
+     '                and len(context.local_endpoint) > 1)')],
      [T + 'test_the_registry_refuses_an_unregistered_port_and_a_non_loopback_end']),
     ('B20', 'a hung call is not a timeout', [(ORIGIN,
      'if not done.wait(BACKEND_DEADLINE_S):',
