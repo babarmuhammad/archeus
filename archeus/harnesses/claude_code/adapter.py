@@ -240,7 +240,8 @@ class ClaudeCodeAdapter:
         home = spec.account.home_ref if spec.account else None
         if spec.isolation is not None:
             env['CLAUDE_CONFIG_DIR'] = base.ExecPaths(spec.execution_id).config
-        elif home:
+            return env      # built from nothing: a credential removal could only drop the broker's token
+        if home:
             env['CLAUDE_CONFIG_DIR'] = os.path.expanduser(home)
         env.update(dict.fromkeys(('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
                                   'CLAUDE_CODE_OAUTH_TOKEN')))
