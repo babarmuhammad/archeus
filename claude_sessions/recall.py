@@ -95,7 +95,9 @@ def _ep_files(e):
 def _path_segments(e):
     segs = set()
     for p in _strs(e.get('source_files')):
-        for part in str(p).replace('\\', '/').split('/'):
+        # On POSIX a backslash is a filename character: split on '/' only.
+        norm = str(p).replace('\\', '/') if os.sep == '\\' else str(p)
+        for part in norm.split('/'):
             segs.add(part.lower())
             stem = os.path.splitext(part)[0].lower()
             segs.add(stem)
