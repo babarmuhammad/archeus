@@ -192,9 +192,13 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
 
 def latest_usage(conn, account_id):
     """The newest stored snapshot of each window, as a feed reading, or None."""
+    windows = [w for (w,) in conn.execute(
+        'SELECT DISTINCT window FROM usage_snapshots WHERE account_id = ?', (account_id,))]
     newest = {}
-    for r in rows.where(conn, entities.UsageSnapshot, account_id=account_id):
-        newest[r.entity.window] = r.entity                  # oldest first: last wins
+    for w in windows:                                       # the (account_id, window) index
+        rec = conn.execute('SELECT * FROM usage_snapshots WHERE account_id = ? AND window = ? '
+                           'ORDER BY rowid DESC LIMIT 1', (account_id, w)).fetchone()
+        newest[w] = rows.decode(entities.UsageSnapshot, rec).entity
     if not newest:
         return None
     return {'windows': {w: s.utilisation_pct for w, s in newest.items()},
