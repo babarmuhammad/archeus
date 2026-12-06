@@ -136,9 +136,9 @@ judgement and not edited.
 | LR-11 | Row 8, T1082:176 (onnx-asr MIT, F7) | OK | Line matches |
 | LR-12 | Row 9, A0a:125 (onnxruntime MIT, 1.32.0) | OK | Line matches |
 | LR-13 | Row 10, A0c:71 (onnxruntime-web not read) | OK | Line matches |
-| LR-14 | Row 11, PARA:14, :27, :30 (conflict quotes) | OK | Each quote matches |
-| LR-15 | Row 11, PARA:43-46 (conflict inside NVIDIA page) | OK | Lines match |
-| LR-16 | Row 12, PARA:69 and A0a:64 | OK | Both match |
+| LR-14 | Row 11, PARA:29, :38, :41, :44 (conflict quotes) | OK (2026-12-03 text) | Re-pointed 2026-12-06: PARA:41 now names the NVIDIA API Trial Terms; CC-BY-4.0 is PARA:44 |
+| LR-15 | Row 11, PARA:81-85 (conflict inside NVIDIA page) | OK | Lines match |
+| LR-16 | Row 12, PARA:115 and A0a:64 | OK | Both match |
 | LR-17 | Row 13, A0c:65 (silero MIT in ricky0123 LICENSE) and A0a:85 | OK | Both match |
 | LR-18 | Row 14, A0c:64 (ISC) | OK | Line matches |
 | LR-19 | Row 16, A0a:95 and A0a:133 (TEN VAD) | OK | Both match |
@@ -174,9 +174,9 @@ judgement and not edited.
 | LR-49 | C2, A0c:65 and A0a:85 quotes | OK | Exact |
 | LR-50 | C4, A0b:14 and T1082:179 | OK | Exact |
 | LR-51 | C8, A0c:38, T1082:105, :149 | OK | Exact |
-| LR-52 | Section 4 Q0, PARA:62 and V2:78 "a person with authority" | OK | PARA:62 and V2:78 both contain it |
+| LR-52 | Section 4 Q0, PARA:124 and V2:78 "a person with authority" | OK | V2:78 contains it; PARA:124 no longer does (asks counsel, 2026-12-06 rewrite) |
 | LR-53 | Section 4 Q0, "the owner" at A0c:123 | WRONG, fixed | R62-04: real line is A0c:149 |
-| LR-54 | Section 4 Q1, PARA:62 | OK | Line matches |
+| LR-54 | Section 4 Q1, PARA:124 | OK | Line matches |
 | LR-55 | Section 4 Q2, T1082:232-235 rule and :228-232 recommendation | OK | Both match |
 | LR-56 | Section 4 Q4, T1082:262 verdict quote; item 97 at T1082:313 | OK | Both match |
 | LR-57 | Section 4 Q5, T1082:316-318 | OK | Lines match |
@@ -187,7 +187,7 @@ judgement and not edited.
 | LR-62 | Section 6, T1082:153 and :321 (vendored web files) | OK | Both match |
 | LR-63 | Section 6, T1082 section 0 (line 22) and section 4(d) (line 239) | OK | Headings match |
 | LR-64 | Section 6, ADR-0053:105 (MXC SDK/runtime) | OK | Line matches |
-| LR-65 | Section 6, PARA:67 and A0a:131, A0a:133, A0c:43, A0c:71, A0b:81, A0b:31 | OK | Each matches |
+| LR-65 | Section 6, PARA:118 and A0a:131, A0a:133, A0c:43, A0c:71, A0b:81, A0b:31 | OK | Each matches |
 | LR-66 | Section 6, A0a:86 (v6 release date not confirmed) | OK | Line matches |
 
 ### PV-13 confinement status note (`docs/research/2026-12-pv13-confinement-status-note.md`)

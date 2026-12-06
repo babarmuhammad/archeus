@@ -52,7 +52,7 @@ Other items from §6 of the register:
 
 | Item | Result |
 |---|---|
-| CC-BY-4.0 legalcode (PARA:67) | Not in this brief's list; not fetched. |
+| CC-BY-4.0 legalcode (PARA:118) | Not in this brief's list; not fetched. |
 | Piper successor LICENSE 404 | Resolved by COPYING read (#9); see row 25. |
 | TEN VAD LICENSE file | Read (#39); see row 16. |
 | onnxruntime-web | Read (#19); see row 10. |
