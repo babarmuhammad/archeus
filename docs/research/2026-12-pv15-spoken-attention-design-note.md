@@ -48,6 +48,7 @@ Out of scope (owned by other rows):
 | F17 | The phase graph puts A2 ─► PV-15 and A3b after A2; PV-15's table prerequisite column says only PV-4 | V2:643; V2:494 |
 | F18 | Code: no speech, TTS or spoken-output code in `archeus/` (grep `speech`, `tts`, `spoken` as whole words in `*.py`: no hits) | repo grep, 2026-12-06 |
 | F19 | PV-4 status: parked, blocked on XR-8 (open), XR-9 (open), PV-18 (survey written; shortlist blocked by LIC-G1 and LIC-G4) | r64 audit rows PV-4, PV-18; `docs/research/2026-12-v2-a0b-tts-survey.md:103-109` |
+| F20 | An item's `since` is its row's `updated_at`, so it moves on any row update, not only on entry to the actionable condition. A priority-only change moves it: `reprioritise` calls `tx.update` with `{'priority': ...}` alone (`commands.py:487`), and `writer.update` sets `updated_at = self.now` for any change (`writer.py:237`). Mission items take `since` from that row (`attention.py:87-88`, `:58`); the sort also uses it (`:114`) | code read in pv20-fyq708, 2026-12-06 |
 
 ## 3. Dependency chain
 
@@ -81,7 +82,9 @@ Spoken Attention moves on-screen text into the room. Residual risks to record in
 - `test_opt_out_applied_before_first_speech_byte` (V2:197)
 - `test_only_items_from_attention_read_model_are_spoken` (F7, F10)
 - `test_spoken_text_matches_the_on_screen_item` (V2:198, ADR-0050 §3)
-- `test_each_item_is_spoken_once_per_ref_and_since`
+- `test_each_item_is_spoken_once_per_ref_and_entry`
+- `test_reprioritising_an_announced_item_does_not_reannounce_it` (F20; `reprioritise` changes priority only)
+- `test_row_update_without_state_or_reason_change_does_not_reannounce` (F20)
 - `test_no_speech_source_other_than_attention_or_decided_automation` (F8)
 - `test_spoken_attention_writes_no_core_row` (F14, read-only)
 - `test_spoken_attention_respects_xr8_interruption_rule` (depends on XR-8, F19)
@@ -99,8 +102,12 @@ Spoken Attention moves on-screen text into the room. Residual risks to record in
    owner must confirm.
 4. **Is XR-9 a gate for A3b?** V2:112 says every production phase; V2:421 omits A3b (F16).
    Recommendation: treat A3b as gated by XR-9, because its engine is the A2 engine.
-5. **Which items speak, and when?** Recommendation: only items new since the last read, once per
-   `ref.id` and `since`, and only while the user has opted in.
+5. **Which items speak, and when?** Recommendation: announce each item once per identity, the pair
+   (`ref.id`, the moment the item entered its actionable condition), and only while the user has
+   opted in. Core does not expose that moment (`since` is not it, F20), so the client takes it as
+   the first poll that shows the item with its current `state` and `reason_code`. A change of
+   `state` or `reason_code`, or an item that leaves the feed and returns, starts a new entry. Row
+   updates that leave both unchanged (priority, title, any other field) do not re-announce.
 6. **Is A2 a formal prerequisite in the PV table?** PV-15's row lists only PV-4 (F17).
    Recommendation: add A2 to the prerequisite column so the table matches V2:192.
 
@@ -112,6 +119,9 @@ Spoken Attention moves on-screen text into the room. Residual risks to record in
 - Polling `/v1/attention` for "new" items is not designed: the route has no cursor or change
   feed (F13). A poll loop may repeat or miss items.
 - No test exists for the Attention read model's `reason` contents under real data.
+- The entry moment is not in the feed (F20). The first-seen poll is a proxy: an item that enters
+  and leaves between two polls is never announced, and a missed exit can merge two entries.
+  Fix needs a Core-side entry timestamp, an owner decision not yet recorded.
 
 ## 8. UNVERIFIED items
 
