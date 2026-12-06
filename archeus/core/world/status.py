@@ -17,13 +17,13 @@ from ..redact import redact
 _SETTLED = states.terminal('mission')
 
 
-def _last_inspection(conn, repository_id):
+def _last_inspection(conn, repository_id, homes=None):
     got = rows.where(conn, entities.RepositoryInspection, repository_id=repository_id)
     if not got:
         return None
     i = got[-1].entity
     return {'id': i.id, 'state': i.state, 'revision': i.revision, 'inspected_at': i.inspected_at,
-            'complete': i.complete, 'dirty': i.dirty, 'failure': i.failure,
+            'complete': i.complete, 'dirty': i.dirty, 'failure': _scrubbed(i.failure, homes),
             'attempts': i.attempts}
 
 
@@ -46,7 +46,7 @@ def status(conn, project_id=None, homes=None):
         repos = []
         for r in rows.where(conn, entities.Repository, project_id=p.entity.id):
             repo = r.entity
-            last = _last_inspection(conn, repo.id)
+            last = _last_inspection(conn, repo.id, homes)
             assessed = None
             if repo.last_inspection_id is not None:
                 a = rows.get(conn, entities.RepositoryInspection, repo.last_inspection_id)

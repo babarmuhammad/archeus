@@ -1003,13 +1003,21 @@ def drain_dirty(project_path):
     except Exception:
         pass
     # a drain that died mid-way (crash, kill) leaves its copy behind: take those too
-    for orphan in glob.glob(glob.escape(p) + '.*.draining'):
+    for orphan in _orphan_drains(p):
         try:
             out |= _read_dirty(orphan)
             os.remove(orphan)
         except OSError:
             pass
     return out
+
+
+def _orphan_drains(p):
+    # only the `<log>.<pid>.draining` names drain_dirty mints: a user's own
+    # `dirty.log.<anything>.draining` file is neither read nor removed
+    rx = re.compile(re.escape(os.path.basename(p)) + r'\.\d+\.draining\Z')
+    return [f for f in glob.glob(glob.escape(p) + '.*.draining')
+            if rx.match(os.path.basename(f))]
 
 
 def _read_dirty(path):
@@ -1041,7 +1049,7 @@ def has_dirty(project_path):
     staleness probe never eats the signal a refresh still needs."""
     try:
         p = dirty_log_path(project_path)
-        return os.path.isfile(p) and os.path.getsize(p) > 0
+        return (os.path.isfile(p) and os.path.getsize(p) > 0) or bool(_orphan_drains(p))
     except OSError:
         return False
 
@@ -1051,8 +1059,14 @@ def dirty_count(project_path):
     `drain_dirty` stays the only remover, or a display would eat the work."""
     try:
         p = dirty_log_path(project_path)
-        with open(p, encoding='utf-8', errors='replace') as f:
-            return sum(1 for line in f if line.strip())
+        n = 0
+        for q in [p] + _orphan_drains(p):
+            try:
+                with open(q, encoding='utf-8', errors='replace') as f:
+                    n += sum(1 for line in f if line.strip())
+            except OSError:
+                pass
+        return n
     except OSError:
         return 0
 
