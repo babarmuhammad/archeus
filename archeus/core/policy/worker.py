@@ -5,9 +5,7 @@ sweep only makes the state say what the clock already decided."""
 
 from datetime import datetime, timezone
 
-from ...infra.db import rows
 from ..application import authorization
-from ..domain import entities
 
 
 def _now():
@@ -24,7 +22,7 @@ class Expiry:
 
     def _due(self, conn):
         now = self.clock()
-        return [r for r in rows.where_not(conn, entities.Approval, 'state', authorization.SETTLED)
+        return [r for r in authorization._expirable(conn)
                 if r.entity.expires_at is not None and r.entity.expires_at <= now and (
                     r.entity.state == 'PENDING'
                     or (r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]

@@ -123,18 +123,12 @@ def swap_rows(monkeypatch, *items, raise_exc=None):
     with *raise_exc* (a synthetic DB fault, never a real OS error)."""
     seen = []
 
-    def where(conn, cls, **eq):
+    def expirable(conn):
         if raise_exc is not None:
             raise raise_exc
-        seen.append((conn, cls, eq))
+        seen.append((conn, entities.Approval, {'not': 'state'}))
         return list(items)
-
-    def where_not(conn, cls, column, values):
-        if raise_exc is not None:
-            raise raise_exc
-        seen.append((conn, cls, {'not': column}))
-        return list(items)
-    monkeypatch.setattr(W, 'rows', SimpleNamespace(where=where, where_not=where_not))
+    monkeypatch.setattr(authorization, '_expirable', expirable)
     return seen
 
 
