@@ -336,9 +336,16 @@ class ExecutionManager:
         with self.db.read() as r:
             opt_ins = optins.effective(r, account_id=e.account_id, project_id=m.project_id)
             opt_pins = optins.pins(r, account_id=e.account_id, project_id=m.project_id)
-            memory = (assemble.memory_text(r, m.context_package_id, resources.homes(
-                r, self.registry, self.db.writer.live[1]))
-                if INJECTION in opt_ins and m.context_package_id else '')
+            memory = ''
+            if INJECTION in opt_ins:
+                # the plan's package, recorded when it was proposed: a replan leaves the
+                # mission's own package stale (P20 fyq844)
+                plan_id = getattr(e, 'plan_id', None)   # the unit fakes carry no plan_id
+                plan = rows.get(r, entities.Plan, plan_id).entity if plan_id else None
+                pkg = getattr(plan, 'context_package_id', None) or m.context_package_id
+                if pkg:
+                    memory = assemble.memory_text(r, pkg, resources.homes(
+                        r, self.registry, self.db.writer.live[1]))
         prompt, continuation = '%s\n\n%s\n' % (m.objective, t.title), 0
         if memory:
             prompt += '\n%s\n' % memory
