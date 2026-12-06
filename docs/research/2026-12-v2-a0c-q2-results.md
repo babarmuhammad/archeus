@@ -55,3 +55,42 @@ Step 3 (stop): last message before the hang in every run is `Q2 stage: running`,
 - Load gate: met before each run (above). The wrapper's `Start-Process -PriorityClass` was not valid in Windows PowerShell 5.1; the first attempt failed before the probe started, and the priority is now set after start.
 - Denials: none.
 - Process exit code is not captured by the wrapper (`exit_code: null`); the run JSON is written before `os._exit`, so the result file is the record.
+
+## Q2 hang diagnosis, card fyq845 (2026-12-06)
+
+Scope: find out whether the fyq841 hang is Chromium timer throttling of the off-screen page (brief steps 1 to 4). Scratch build only, arm (a) only, no microphone, no audio device, ORT 1.22.0 vendored in the scratch folder.
+
+### Verdict
+
+**Q2: INCONCLUSIVE.** Applied line, design doc Q2, as written: "**INCONCLUSIVE:** arm (b) is not blocked (...); or the vendored bundle cannot be obtained without a network call the owner did not approve." Neither clause covers this case: the bundle was obtained and arm (b) was not run. The verdict rests on brief step 4 ("Then stop: INCONCLUSIVE with the evidence"). Arm (a): INCONCLUSIVE (no result). Arm (b): not run.
+
+### Runs (all arm a, 60 s hard limit, off-screen window)
+
+| Run | Change | Heartbeat | Segments | Result |
+|---|---|---|---|---|
+| 1 | step 1: logging, base flags | 1 tick at 769 ms (gap 764), then none | 2112-8064 | hard limit at 60.98 s, no phase1 |
+| 2 | step 2: full flag string | 1 tick at 852 ms, then none | 2112-8064 | hard limit at 60.64 s |
+| 3 | step 3: full flags + lifecycle Active + setVisible(True) | 1 tick at 897 ms, then none | 2112-8064 | hard limit at 60.63 s |
+| 4 | step 4: whole clip through `vad.NonRealTimeVAD.frameProcessor`, one frame at a time, no timers in the feed (`Q2_FRAMES=1`), full flags | 1 tick at 962 ms, then none | 2112-8064 (frame 0 logged) | hard limit at 61.17 s |
+
+Env line (all runs): `vis=visible hidden=false coi=false sab=undefined`. No CSP violation and no WebAssembly refusal logged. "VAD | debug > vad is initialized" logged in runs 1 and 4.
+
+### What the runs show
+
+- The fix candidates tried (step 2 flags, step 3 lifecycle, step 4 frame path) did not change the hang. The timer-throttling hypothesis is not confirmed by these runs.
+- The page's `setInterval` heartbeat (500 ms) fired once after the stage "running" and then not again in any run. Either the page's event loop stalls after the first segment or the renderer is frozen. The runs do not tell which.
+- The first segment (2112-8064 ms) is emitted in every run, then no further progress. `NonRealTimeVAD.run()` in vad-web 0.0.31 has no timers: it awaits `frameProcessor.process()` per 1536-sample frame, which awaits the ORT session call. So the stall is in or below the ORT promise, or in the renderer, not in a timer between frames.
+- Not measured: arm (b), speech start and end against the padded clip, time to first frame, process CPU and RAM over 60 s. The runs never reached the measure window, and brief step 4 stops the card.
+
+### Load and tests
+
+- Load gate before each run (5 CPU samples, 2 s apart, median under 60 %, free RAM over 4 GB): run 1 median 58 %, 5.74 GB; run 2 median 42 %, 5.74 GB; run 3 median 58 %, 5.63 GB; run 4 median 51 %, 5.03 GB. Runs 2 to 4 waited for the gate (other test jobs on the machine, up to about 20 min).
+- `py -m pytest tests/v2_research -q -p no:cacheprovider`: 27 passed in 1.37 s (log: scratchpad `fyq845/pytest.log`). OMP_NUM_THREADS=2, scratch ARCHEUS_HOME and CLAUDE_CONFIG_DIR.
+- Denials: none. Owner's QtWebEngineProcess (pythonw claude-sessions, created 12/04) left untouched; no process of ours left behind.
+
+### Deviations from the brief
+
+- Run 1 used the `base` flag string (the three switches already in the script), not the full string; the full string is run 2.
+- Frame path (run 4) zero-pads the last partial frame to a whole 1536-sample frame so the tail is fed; the probe's own resampler path is not used.
+- The progress log per 100 frames fired only at frame 0 (clip is 95 frames), so no per-frame progress was logged.
+- CPU/RAM over 60 s, arm (b) and first-frame timing were not measured (stop after step 4).

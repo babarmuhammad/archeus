@@ -31,6 +31,13 @@ HARD_LIMIT_MS = int(os.environ.get("Q2_HARD_MS", "240000"))
 
 CSP = {"a": "script-src 'self' 'wasm-unsafe-eval'", "b": "script-src 'self'"}
 
+FLAGS = {
+    "base": "--disable-renderer-backgrounding --disable-background-timer-throttling "
+            "--disable-backgrounding-occluded-windows",
+    "full": "--disable-background-timer-throttling --disable-backgrounding-occluded-windows "
+            "--disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion",
+}
+
 PAGE_JS = r"""
 window.__phase1 = null; window.__stop = false; window.__loopRuns = 0; window.__pageT0 = performance.now();
 function setStage(s) { window.__stage = s; console.log("Q2 stage: " + s); }
@@ -52,7 +59,34 @@ async function wasmProbe() {
   try { await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return "allowed"; }
   catch (e) { return "refused: " + e.name + ": " + String(e.message).slice(0, 200); }
 }
+async function* frameRun(v, audio) {
+  const N = 1536, fp = v.frameProcessor;
+  const total = Math.ceil(audio.length / N) * N;
+  const padded = new Float32Array(total); padded.set(audio);
+  let start = 0, end = 0, fi = 0;
+  for (; fi * N < total; fi++) {
+    const msgs = [];
+    await fp.process(padded.subarray(fi * N, (fi + 1) * N), (e) => msgs.push(e));
+    for (const e of msgs) {
+      if (e.msg === vad.Message.SpeechStart) start = (fi * N) / 16;
+      else if (e.msg === vad.Message.SpeechEnd) { end = ((fi + 1) * N) / 16; yield {audio: e.audio, start, end}; }
+    }
+    if (fi % 100 === 0) console.log("Q2 frame " + fi + "/" + total / N);
+  }
+  const msgs = [];
+  fp.endSegment((e) => msgs.push(e));
+  for (const e of msgs) if (e.msg === vad.Message.SpeechEnd) yield {audio: e.audio, start, end: (fi * N) / 16};
+}
 async function runVad(b64) {
+  console.log("Q2 env vis=" + document.visibilityState + " hidden=" + document.hidden +
+              " coi=" + self.crossOriginIsolated + " sab=" + typeof SharedArrayBuffer);
+  let hbLast = performance.now();
+  window.__hb = setInterval(() => {
+    const now = performance.now();
+    console.log("Q2 hb t=" + Math.round(now - window.__pageT0) + " gap=" + Math.round(now - hbLast) +
+                " stage=" + window.__stage + " vis=" + document.visibilityState);
+    hbLast = now;
+  }, 500);
   const out = {wasm: await wasmProbe(), error: null, segments: []};
   out.env = {crossOriginIsolated: self.crossOriginIsolated, SharedArrayBuffer: typeof SharedArrayBuffer,
              ort_version: (typeof ort !== "undefined" && ort.env && ort.env.versions) ? ort.env.versions.web : null,
@@ -74,12 +108,14 @@ async function runVad(b64) {
     out.model_load_ms = Math.round(performance.now() - t0);
     const t1 = performance.now(); out.first_yield_ms = null; out.page_to_first_result_ms = null;
     await guard((async () => {
-      for await (const s of v.run(audio, 16000)) {
+      const it = window.Q2_FRAMES ? frameRun(v, audio) : v.run(audio, 16000);
+      for await (const s of it) {
         if (out.first_yield_ms === null) {
           out.first_yield_ms = Math.round(performance.now() - t1);
           out.page_to_first_result_ms = Math.round(performance.now() - window.__pageT0);
         }
         out.segments.push({start: s.start, end: s.end});
+        console.log("Q2 segment " + s.start + "-" + s.end);
       }
     })(), 60000);
     out.run_ms = Math.round(performance.now() - t1);
@@ -227,7 +263,9 @@ def main(arm, page_dir, clip, out_path, seconds):
         fh.write(PAGE_JS)
     # WHY: a flag file, not an inline script: 'self' without 'unsafe-inline' would block an inline one.
     with open(os.path.join(page_dir, "flags.js"), "w", encoding="utf-8") as fh:
-        fh.write("window.Q2_THREADS_FIX = %s;\n" % ("true" if fix == "threads" else "false"))
+        fh.write("window.Q2_THREADS_FIX = %s;\nwindow.Q2_FRAMES = %s;\n"
+                 % ("true" if fix == "threads" else "false",
+                    "true" if os.environ.get("Q2_FRAMES") == "1" else "false"))
     html = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             "<meta http-equiv=\"Content-Security-Policy\" content=\"%s\"></head><body>"
             "<script src=\"./flags.js\"></script>"
@@ -325,6 +363,9 @@ def main(arm, page_dir, clip, out_path, seconds):
         if not ok:
             finish("page load failed")
             return
+        if os.environ.get("Q2_LIFECYCLE") == "1":
+            view.page().setLifecycleState(QWebEnginePage.LifecycleState.Active)
+            view.setVisible(True)
         view.page().runJavaScript("runVad('%s')" % payload)
         poll_timer.start()
 
@@ -347,9 +388,7 @@ def main(arm, page_dir, clip, out_path, seconds):
 if __name__ == "__main__":
     # WHY: an off-screen, never-focused view is treated as background, so Chromium freezes its timers and
     # the first await never resumes (fyq830 debug runs). These switches keep the page running (same as session.mjs).
-    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = ("--disable-renderer-backgrounding "
-                                                "--disable-background-timer-throttling "
-                                                "--disable-backgrounding-occluded-windows")
+    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = FLAGS[os.environ.get("Q2_FLAGS", "base")]
     arm_arg, page_arg, clip_arg, out_arg = sys.argv[1:5]
     secs = int(sys.argv[5]) if len(sys.argv) > 5 else 60
     if arm_arg not in CSP:
