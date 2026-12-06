@@ -66,7 +66,8 @@ def test_json_line_shape_with_fake_engine(tmp_path, monkeypatch):
     assert len(lines) == 2
     expected_keys = {"engine", "audio", "language", "condition", "audio_duration_s",
                      "hypothesis", "wer", "processing_time_s", "rtf", "cpu_time_s",
-                     "false_start", "false_stop", "first_partial_s", "peak_ram_mb", "error"}
+                     "false_start", "false_stop", "first_partial_s", "peak_ram_mb", "load_s", "decode_s",
+                     "error"}
     for rec in lines:
         assert set(rec) == expected_keys
         assert rec["engine"] == "faster-whisper"
