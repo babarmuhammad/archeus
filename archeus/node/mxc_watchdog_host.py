@@ -88,13 +88,18 @@ class WatchdogHost:
         # A damaged channel is reported, not acted on: Core liveness is judged by the Core
         # identity read and the dog's own deadline, so a bad line never ends a live Core.
         try:
-            for message in self.channel.read():
-                getattr(self, '_' + message['kind'])(message)
+            messages = self.channel.read()
         except Exception as err:
             self.channel_fault = 'channel read failed: %s' % type(err).__name__
-        else:
-            self.channel_fault = ('channel lines damaged: %d skipped' % self.channel.damaged
-                                  if self.channel.damaged else None)
+            return
+        fault = None
+        for message in messages:            # one message that fails must not drop the ones after it
+            try:
+                getattr(self, '_' + message['kind'])(message)
+            except Exception as err:
+                fault = 'channel message failed: %s' % type(err).__name__
+        self.channel_fault = fault or ('channel lines damaged: %d skipped' % self.channel.damaged
+                                       if self.channel.damaged else None)
 
     def _advance(self):
         self._read_channel()

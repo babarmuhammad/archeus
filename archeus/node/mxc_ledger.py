@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -9,6 +10,8 @@ from claude_sessions import config
 from ..infra import jsonstrict
 from ..infra.paths import VERIFY_KEY, verify_key_parts
 from .mxc_cancel import accepts_deadline
+
+log = logging.getLogger(__name__)
 
 
 DEAD_CLEAN = 'DEAD_CLEAN'
@@ -341,5 +344,8 @@ class Ledger:
             records, _ = read_records(journals[execution_id], execution_id)
             if state == DEAD_UNVERIFIED and not any(
                     r['op'] == 'quarantine' for r in records):
-                self.append(execution_id, 'quarantine', reason='restart_unverified')
+                try:
+                    self.append(execution_id, 'quarantine', reason='restart_unverified')
+                except Exception:       # one bad anchor must not end the sweep for the journals after it
+                    log.warning('journal %s: quarantine not written', execution_id, exc_info=True)
         return results

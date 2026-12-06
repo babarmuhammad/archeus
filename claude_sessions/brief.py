@@ -330,7 +330,8 @@ def save_scan(project_path, proj_folder, items):
         # said no to is how a suggestion list stops being read
         'dismissed': list(prev.get('dismissed') or []),
     }
-    memory.save_memory(project_path, proj_folder, mem)
+    if memory.save_memory(project_path, proj_folder, mem) is False:
+        raise RuntimeError('scan results not saved: the memory graph is unwritable')
     _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return mem[SCAN_KEY]
 
@@ -343,7 +344,8 @@ def dismiss_scan_item(project_path, proj_folder, text):
         d.append(text)
     rec['dismissed'] = d[-200:]
     mem[SCAN_KEY] = rec
-    memory.save_memory(project_path, proj_folder, mem)
+    if memory.save_memory(project_path, proj_folder, mem) is False:
+        raise RuntimeError('dismissal not saved: the memory graph is unwritable')
     _suggestions_cache.pop(_suggestions_key(project_path, proj_folder), None)
     return len(d)
 

@@ -979,6 +979,8 @@ class LocalNode:
                 if f.read(1) != b'\n':      # a torn tail from a crash: this line starts its own
                     text = '\n' + text
             f.write(text.encode('utf-8'))
+            f.flush()
+            os.fsync(f.fileno())            # the kill sweep trusts this line after a crash
 
     @staticmethod
     def registry():
@@ -1206,12 +1208,14 @@ class LocalNode:
         answer only for the content it wrote."""
         paths = ExecPaths(execution_id)
         os.makedirs(paths.res, exist_ok=True)
-        config.write_json_atomic(
+        written = config.write_json_atomic(
             os.path.join(paths.res, '%d.res.json' % seq),
             {'decision': decision, 'reason': reason,
              'nonce': None if request is None else json.loads(_nonce_text(request.get('nonce'))),
              'digest': None if request is None else hook.request_digest(request)},
             indent=None)
+        if not written:                     # the request stays unanswered and is judged again
+            logging.getLogger(__name__).warning('answer %d of %s not written', seq, execution_id)
 
     # ── git reads the boundary checks need (outside any transaction) ──
 
@@ -1488,11 +1492,16 @@ class LocalNode:
         if r is None:
             raise OSError('git merge could not run')
         if r.returncode == 0:
-            return 'merged', LocalNode.git_head(workdir)
+            head = LocalNode.git_head(workdir)
+            if head is None:      # a merge whose head is unknown must not be recorded as merged
+                raise OSError('git merge landed but its head could not be read')
+            return 'merged', head
         paths = (_project_git_text(workdir, ['diff', '--name-only', '--diff-filter=U']) or '').splitlines()
-        _project_git(workdir, ['merge', '--abort'])
+        ab = _project_git(workdir, ['merge', '--abort'])
         if not paths:
             raise OSError('git merge failed: %s' % (r.stderr or r.stdout or '').strip())
+        if ab is None or ab.returncode:   # a MERGE_HEAD left behind must not pass as a clean conflict
+            raise OSError('git merge --abort failed: the worktree is left mid-merge')
         return 'conflict', paths
 
     @staticmethod

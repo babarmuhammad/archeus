@@ -4163,8 +4163,8 @@ def api_job_start(q, body):
             prof = _via_profile(body)
             prov_env = provider_env(prof, model='_') if prof else {}
             # write user-edited plan text before launching
-            if plan_text:
-                write_plan_file(path, task, plan_text)
+            if plan_text and not write_plan_file(path, task, plan_text):
+                raise RuntimeError('Could not save the edited plan; the session was not started')
             if body.get('model'):
                 model = body['model']
             elif prov_env:
