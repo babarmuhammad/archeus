@@ -18,7 +18,7 @@ How to read it:
 - "Native AppContainer" reads as "not MXC", but the ruling does not say so. That MXC is dropped as the backend is an inference, and the owner should confirm it (question Q1).
 - "No loopback exemption" is stronger than the ADR. ADR-0053 line 101 only forbids a *silent* loopback exemption. The ruling forbids the exemption outright.
 - "No admin step" is not defined anywhere in the ADR or the research notes. Its meaning is taken as no elevation at install or run time (question Q6).
-- The ruling sits after the research recommendation. `docs/research/2026-12-v2-seam-audit.md` (last committed 2026-12-03 11:43 +0100) recommends accepting the loopback listener (line 91). That recommendation contradicts the ruling and was written after it.
+- The ruling sits after the research recommendation. `docs/research/2026-12-v2-seam-audit.md` (commit `7ede114c`, 2026-12-03 11:40 +0100) recommended accepting the loopback listener (line 87 at `7ede114c`). The audit now marks that recommendation withdrawn (line 105). The recommendation contradicts the ruling and was written after it.
 
 ## 2. What ADR-0053 and the code say today
 
@@ -37,7 +37,7 @@ How to read it:
 ### Research
 
 - `docs/architecture/pv13-windows-os-confinement-study.md`, section 5 (line 238): recommends AppContainer as the primary identity and ACL boundary, wrapped in a Job object. The study has no text on named pipes or loopback. It states that its recommendation is unproven (line 282).
-- No file in `docs/research` covers the named-pipe or no-loopback reasoning behind the ruling. The ruling's reasoning is not written down anywhere in the tree.
+- `docs/architecture/decisions/ADR-0054.md` (DECIDED, accepted by the 2026-12-02 ruling) gives the reasoning: no admin step, no loopback exemption (an execution must not reach any local TCP port Archeus opens), named-pipe broker. `docs/research/2026-12-adr0054-native-probe-rules.md` cites that basis (lines 55 and 159).
 
 ### Code (this worktree)
 

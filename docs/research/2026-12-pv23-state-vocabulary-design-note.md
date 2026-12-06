@@ -10,7 +10,7 @@ Research change 7 (`docs/research/2026-12-agent-coordination-research.md:65`) ad
 
 Three facts shape the answer:
 
-- No Core state carries an A2A name. A search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds nothing.
+- No Core state carries an A2A name. A search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds no such state name; the one `a2a` hit in `tests/` is a docstring at `tests/v1/unit/test_v2_seams_pin.py:158`.
 - Core states are per machine, from one edge table (`archeus/core/domain/states.py:52-366`). "Waiting on the user" is not a stored state. It is derived from pending rows (`archeus/core/application/attention.py:61-115`).
 - Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:218-246`); callers check it (`archeus/core/application/commands.py:481`, `archeus/core/application/conversation.py:716`).
 

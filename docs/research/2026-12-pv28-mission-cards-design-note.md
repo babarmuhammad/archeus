@@ -35,7 +35,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 - The chat reply card is `{type, ref, ...}` on a Message (`archeus/core/domain/entities.py:684-686` lists `CARD_TYPES`; `Message.cards` is at `:711`, validated at `:717-723`).
 - The helper is `_card(type_, kind, id_, **extra)` (`archeus/core/application/conversation.py:175-176`). An approval card is built at `conversation.py:116-131` and holds the ref only.
 - A mission reply card is `_card('mission', 'mission', ...)`, used at `conversation.py:250`, `:527` and `:540`. The V1 docs call it "mission card" (`docs/architecture/ARCHEUS_V1_CONVERSATIONAL_ORCHESTRATION.md:374` and `:608`).
-- Client rendering: `CardRef` (`clients/app/src/surfaces/Now.tsx:454-487`) turns a card into a link to the live object, labelled by type (`:484-485`). Kind `mission` renders `LiveMission` (`Now.tsx:638`). Cards hold refs, never copies (`Now.tsx:317`).
+- Client rendering: `CardRef` (`clients/app/src/surfaces/Now.tsx:454-489`) turns a generic card into a link to the live object, labelled by type (`:484-485`). Challenge, clarification, approval, estop, stop, route_explanation and change cards render inline action panels instead (`:456-482`). Kind `mission` renders `LiveMission` (`Now.tsx:638`). Cards hold refs, never copies (`Now.tsx:317`).
 - Decision: the task card is not a chat card. It lives in the mission's Plan view. Adding a `task` card type to `CARD_TYPES` would add a Message shape the chat and the TUI would have to render. The row does not ask for that.
 
 ### 2d. Events and state
@@ -144,7 +144,7 @@ UNVERIFIED:
 - The response schema (`archeus/api/schemas.py`) passes every Task field through to the client. Not traced.
 - Whether `generated.ts` comes from a Python schema or an OpenAPI file, and how it is regenerated. Not traced.
 - The coordinator card format (the card file outside git, as the row says). Not read. Its field names `scope, accept, verify, review` come from the row (`ARCHEUS_V2_ASSISTANT_LAYER.md:507`), not from the file.
-- Whether any client test names `TaskRow`, `data-task`, `PlanEditor` or `MissionPlan`. A grep of `clients/app/test` and `clients/app/src` for those names found none. Not a full read of the 112 test files.
+- Whether any client test names `TaskRow`, `data-task`, `PlanEditor` or `MissionPlan`. A grep of `clients/app/test` for those names found none; the names occur only in `clients/app/src` (`Mission.tsx`, `generated.ts`), 16 lines at `d8f88e65`. Not a full read of the 112 test files.
 - The sizing hours. Judgement only, no build attempted.
 
 No denials. No network access used. No personal data in this note.
