@@ -22,7 +22,7 @@ NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 def test_an_approved_route_approval_past_its_expiry_is_swept(monkeypatch):
     a = SimpleNamespace(id='ap1', kind='route', state='APPROVED', expires_at=NOW - timedelta(hours=1))
     fired = []
-    monkeypatch.setattr(A.rows, 'where_not', lambda conn, cls, field, value: [SimpleNamespace(entity=a)])
+    monkeypatch.setattr(A, '_expirable', lambda conn: [SimpleNamespace(entity=a)])
     monkeypatch.setattr(A.lifecycle, 'fire', lambda tx, cls, id_, trigger, **kw: fired.append(id_))
     A.expire_due(SimpleNamespace(conn=None, now=NOW), actor=None)
     assert fired == ['ap1']

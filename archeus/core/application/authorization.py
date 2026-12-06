@@ -989,8 +989,8 @@ def expire_due(tx, *, actor):
     done = []
     for r in _expirable(tx.conn):
         a = r.entity
-        if a.expires_at <= tx.now and (a.state == 'PENDING'
-                                       or (a.state == 'APPROVED' and a.kind == 'action')):
+        if a.expires_at is not None and a.expires_at <= tx.now and (
+                a.state == 'PENDING' or (a.state == 'APPROVED' and a.kind == 'action')):
             lifecycle.fire(tx, entities.Approval, a.id, 'ttl_elapsed', actor=actor,
                            reason='expired at %s' % a.expires_at)
             done.append(a.id)
@@ -999,8 +999,8 @@ def expire_due(tx, *, actor):
 
 def next_expiry(conn):
     due = [r.entity.expires_at for r in _expirable(conn)
-           if r.entity.state == 'PENDING' or (r.entity.state == 'APPROVED'
-                                              and r.entity.kind == 'action')]
+           if r.entity.expires_at is not None and (r.entity.state == 'PENDING' or (
+               r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]
     return min(due, default=None)
 
 
