@@ -211,9 +211,9 @@ def build_launch_command(path, encoded_name, choice, opts):
         fb = [fb]
     fbs = [m for m in fb if isinstance(m, str) and m] if isinstance(fb, list) else []
     if fbs:
-        args += ['--fallback-model', ','.join(fbs)]
+        args += ['--fallback-model', ','.join(_value('fallback model', m) for m in fbs)]
     if settings.get('launch_autocompact'):
-        args += ['--autocompact', str(settings['launch_autocompact'])]
+        args += ['--autocompact', _value('autocompact', str(settings['launch_autocompact']))]
     if opts.get('agent'):
         args += ['--agent', _value('agent', opts['agent'])]
     # Selected library agents are NOT passed inline (--agents JSON overruns the

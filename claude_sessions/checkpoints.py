@@ -158,7 +158,10 @@ def diff_versions(sid, path, a, b, cfgdir=None):
         return ''
     # autojunk=False: unified_diff() cannot turn it off, and with it on any line
     # repeated in >1% of a 200+ line file is never matched (spurious -/+ pairs)
-    x, y = ta.splitlines(True), tb.splitlines(True)
+    import io
+    # newline='\n' only: splitlines() also breaks on form feed and U+2028, which made a
+    # content line look unterminated
+    x, y = (list(io.StringIO(t, newline='\n')) for t in (ta, tb))
     groups = list(difflib.SequenceMatcher(None, x, y, autojunk=False).get_grouped_opcodes(3))
     if not groups:
         return ''
