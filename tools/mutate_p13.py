@@ -131,10 +131,10 @@ MUTATIONS = [
      "            model=(provenance or {}).get('reported_model') or e.model)")],
      [P + '::test_M06_a_reported_model_other_than_the_routed_one_is_recorded_not_failed']),
     # ── the advisory test-weakening check (T-1067) ──
-    ('Z17', 'a test moved to another file is reported as removed', [(EVD,
+    ('Z17', 'a test re-added in the same file is reported as removed', [(EVD,
      "            if m and m.group('name') not in added_names:",
      "            if m:")],
-     [W + '::test_a_removed_test_function_is_named_and_a_moved_one_is_not']),
+     [W + '::test_a_renamed_test_is_not_a_removed_one']),
     ('Z18', 'a file with as many assertions as before is reported', [(EVD,
      "        if net > 0:", "        if net >= 0:")],
      [W + '::test_assertions_removed_are_counted_net_per_file']),

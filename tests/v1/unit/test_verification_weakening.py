@@ -48,12 +48,12 @@ def test_a_deleted_test_file_is_one_finding_not_one_per_test():
     assert evidence.weakening(d) == ['test file deleted: tests/test_a.py']
 
 
-def test_a_removed_test_function_is_named_and_a_moved_one_is_not():
+def test_a_removed_test_function_is_named_and_a_moved_one_is_judged_per_file():
     gone = _find('tests/test_a.py', (['def test_old():', '    pass'], []))
     assert gone == ['test removed: tests/test_a.py::test_old']
     d = (_diff('tests/test_a.py', (['def test_moved():'], []))
          + _diff('tests/test_b.py', ([], ['def test_moved():']), new=False))
-    assert evidence.weakening(d) == []
+    assert evidence.weakening(d) == ['test removed: tests/test_a.py::test_moved']   # owner A-WEAK-1206
 
 
 def test_a_renamed_test_is_not_a_removed_one():
