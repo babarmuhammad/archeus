@@ -11,9 +11,9 @@ Raw outputs (session scratch folder, file names): `q5.json` (run 2, the reported
 
 | Probe | Verdict | Key numbers |
 |---|---|---|
-| Q3 tray idle | PASS | page rAF / setInterval / setTimeout / running animations all 0 over 120 s, both arms; icon visible after re-show |
+| Q3 tray idle | PASS | page rAF / setInterval / setTimeout / running animations all 0 over 120 s, both arms; icon visible after re-show. Rerun on the whole interval (card fyq853): PASS, see "Q3 and Q5 rerun, card fyq853" |
 | Q4 hotkey collision | INCONCLUSIVE | first registration OK; second registration fails with 1409 (same thread and other thread); WM_HOTKEY delivery leg not run |
-| Q5 footprint and start-up | FAIL (footprint) | PySide6 folder 646.4 MB (limit 300 MB); warm start 0.911 s (limit 3 s, PASS) |
+| Q5 footprint and start-up | FAIL (footprint) | PySide6 folder 646.4 MB (limit 300 MB); warm start 0.911 s (limit 3 s, PASS). Rerun by the rule (card fyq853, 3 cold + 3 warm, timed to load finished, first paint not observable): FAIL (footprint), warm median 1.147 s; see "Q3 and Q5 rerun, card fyq853" |
 
 ## Q3. Does the tray icon keep the ADR-0024 idle rule?
 
@@ -169,3 +169,82 @@ Date 2026-12-06. Status: PARTIAL. Q2 is not decided; Q5 completed-by-rule measur
   test reaches it without Qt.
 - `q5_measure.py`: the medians use `median_or_none` (null on empty input), and child errors are kept in `child_errors`.
   Red test: none reachable without spawning the child.
+
+## Q3 and Q5 rerun, card fyq853 (2026-12-06)
+
+Rules of the design note unchanged (Q3 and Q5 sections). Same scratch venv (Python 3.10.6, PySide6 6.12.1), outside the
+repo. Every window off-screen at (-3000,-3000), `WA_ShowWithoutActivating` and `WindowDoesNotAcceptFocus`; no window
+took focus, no key or mouse event was sent. Raw files in the session scratch folder `fyq853/`:
+`q3/q3_tray1_rerun.json`, `q3/q3_rerun.log`, `q5/q5_rerun.json`, `q5/q5_rerun.log`, `pytest.log`.
+Scripts changed in this card: `tools/v2_research/a0c_run/q3_tray.py`, `q5_child.py`, `q5_measure.py`.
+
+### Q3 rerun: counts over the whole 120 s idle, tray arm
+
+- Probe change: the wrapper (installed at document creation, before any page script) counts from page start every
+  `requestAnimationFrame` call, every `setInterval` call, and every `setTimeout` call made from inside a timer callback
+  (a re-armed chain). Top-level one-shot `setTimeout` calls are recorded separately and not gated. Python samples
+  `document.getAnimations().length` and the counters once per second (121 samples, all with the counter present).
+- Measured, tray shown, 120 s idle: page-start totals and idle-window deltas are both 0 for rAF, `setInterval` and
+  re-armed `setTimeout`; running animations 0 at every sample (max 0); one-shot `setTimeout` 0.
+- Recorded only: Qt timer events app-wide 302, Qt paint events 0, process CPU 0.281 s (main process only).
+  Icon visible after hide and re-show: true.
+- Verdict, rule line quoted: "PASS: zero animation frames, zero running animations and zero repeating timers over 120 s
+  idle with the tray shown; the icon is present after re-show." Applied: PASS. This run replaces the end-only sample of
+  card fyq826 as the Q3 evidence.
+- Not run: the no-tray arm (the brief asks for one run); the real Explorer restart (owner approval).
+- Load gate before the run: 5 CPU samples 2 s apart, 5 / 8 / 6 / 8 / 16 % (median 8 %), free RAM 5.27 GB. The RAM
+  comparison in the shell was not reliable (comma decimal), checked by hand.
+- Not done: a positive control (a page that schedules a frame or timer and must count it). The counter was confirmed
+  present in the page, not that it counts a real call.
+
+### Q5 rerun: start-up by the rule, footprint and loaded modules
+
+- Probe changes (rules unchanged): named scratch application `archeus-a0c-q5-scratch` (organisation
+  `archeus-a0c-scratch`); the cache folder is `QStandardPaths` CacheLocation for that name
+  (`archeus-a0c-scratch\archeus-a0c-q5-scratch\cache` relative to LOCALAPPDATA), and only that folder is removed before
+  each cold start. Sequence: clear, cold start, warm start (the second start), three times. Load gate before every start.
+  The loaded-module sum is taken in the child, before exit, over its own process and its QtWebEngineProcess children,
+  distinct files under the venv.
+- Timing measure: spawn (time just before `Popen`) to the window's first paint was NOT observable. The window is
+  visible but never exposed when placed off-screen: `window_exposed` false in all six runs, and no Paint or Expose
+  event reached the window in any run (diagnosed with `QWindow.isExposed()`). The timing is therefore spawn to
+  `loadFinished` (plus a 2 s grace, no paint seen). This is a proxy for the first paint the brief names, not that
+  measure. First paint stays not measured until a window can be exposed without breaking the off-screen rule.
+
+| Run | Load median (%) | Load samples (%) | Free RAM (GB) | Spawn to load finished (s) | Spawn to exit (s) | Peak WS (MB) | Venv modules (MB) |
+|---|---|---|---|---|---|---|---|
+| cold 1 | 11 | 9, 13, 10, 14, 11 | 5.26 | 1.335 | 3.498 | 190.9 | 255.9 |
+| warm 1 | 14 | 9, 14, 5, 20, 18 | 6.40 | 1.147 | 3.300 | 190.5 | 255.9 |
+| cold 2 | 10 | 7, 20, 9, 14, 10 | 6.52 | 1.163 | 3.339 | 190.6 | 255.9 |
+| warm 2 | 11 | 11, 12, 5, 7, 17 | 6.43 | 1.177 | 3.339 | 190.7 | 255.9 |
+| cold 3 | 12 | 12, 20, 10, 14, 2 | 6.45 | 1.159 | 3.299 | 191.0 | 255.9 |
+| warm 3 | 8 | 8, 9, 5, 7, 11 | 6.44 | 1.145 | 3.305 | 191.5 | 255.9 |
+
+- Medians (3 cold, 3 warm): spawn to load finished cold 1.163 s, warm 1.147 s; spawn to exit cold 3.339 s, warm 3.305 s;
+  peak working set 190.8 MB; load median across runs 11 % (cold and warm). No run waited on the load gate (each
+  gate sample was the first one). No child error.
+- Cache folder: absent at the start of all three cold runs, present at the start of all three warm runs.
+- Loaded-module sum (measure, not a verdict): 255.9 MB, 37 distinct venv files, from the child (159 modules) and one
+  QtWebEngineProcess (98 modules). That is about 40 % of the 646.4 MB PySide6 folder.
+- Footprint: PySide6 folder 646.4 MB, shiboken6 3.0 MB, total 649.4 MB (unchanged from card fyq826).
+- Verdict, rule lines quoted: "PASS (PROPOSED): installed Qt footprint under 300 MB and warm start-up to a visible window
+  under 3 s on this machine." and "FAIL: either limit above the PROPOSED value." Applied: footprint 646.4 MB is above
+  300 MB; warm median 1.147 s is under 3 s (reported against 3 s as asked; the measure is load finished, not a visible
+  window). Verdict: FAIL (footprint). Q5 stays FAIL.
+- Caveat on "cold": only the Qt cache folder is cleared. The Windows file cache is not cleared (no admin rights), and the
+  machine was not rebooted, so the cold and warm medians are close (1.163 s and 1.147 s). These are not reboot-cold
+  numbers.
+
+### Deviations (card fyq853)
+
+- Two failed child attempts before the measure ran; no result from them is used. First: a ctypes call in the child's
+  memory read raised, and the child hung to the parent's 90 s limit (the parent killed the child only; no venv Qt
+  process was left behind, checked by process list). Fixed by typing the call. Second: the child waited 30 s for a paint
+  that never came off-screen. Fixed by stopping 2 s after load (the first-paint measure is now reported as not observable).
+- Timing measure changed from the brief's first paint to load finished (above); this is the only measure change.
+- Q3 ran once, tray arm only (no-tray arm not rerun).
+
+### Tests
+
+`py -m pytest tests/v2_research -q -p no:cacheprovider` with `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, empty
+temp `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR`: `27 passed in 1.61s`. Log: `fyq853/pytest.log` (session scratch folder).
