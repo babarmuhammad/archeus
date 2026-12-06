@@ -8,12 +8,15 @@ exist before the POSIX port rather than after it.
 """
 
 import contextlib
+import logging
 import os
 import re as _re
 import subprocess
 import sys
 import threading
 import time
+
+_log = logging.getLogger('archeus')
 
 __all__ = ['run', 'run_capped', 'git', 'pid_alive', 'kill_tree', 'spawn_terminal',
            'spawn_detached', 'wait_and_run', 'python_exe', 'new_console_flags',
@@ -756,23 +759,39 @@ def kill_tree(proc):
     terminate_tree(proc)
 
 
-def terminate_tree(proc, group=None):
+def _left(end, cap=None):
+    """Seconds left until *end* (None = no end), at most *cap*, never negative."""
+    if end is None:
+        return cap
+    left = max(0.0, end - time.monotonic())
+    return left if cap is None else min(cap, left)
+
+
+def terminate_tree(proc, group=None, *, budget=None):
     """kill_tree without the has-exited shortcut: a direct child that already exited
     can still have a grandchild holding its stdout pipe, and that one must die too.
     TERM first; KILL when the leader is still up after a bounded wait. *group* is the
     process-group id taken while the leader was alive, since a reaped leader has none
-    to ask for."""
-    kill_group(proc, 15, group)
+    to ask for. *budget* seconds caps the whole teardown (None = unbounded)."""
+    end = None if budget is None else time.monotonic() + budget
+
+    def _kill(sig):
+        if end is None:
+            kill_group(proc, sig, group)
+        else:
+            kill_group(proc, sig, group, budget=_left(end))
+
+    _kill(15)
     try:
-        proc.wait(2)
+        proc.wait(_left(end, 2))
     except subprocess.TimeoutExpired:
-        kill_group(proc, 9, group)
+        _kill(9)
         return
     if group is None or WINDOWS:
         return
     # a leader that exited on TERM can leave grandchildren that ignore it: give the
     # group the same bounded grace, then KILL whatever still answers signal 0
-    deadline = time.monotonic() + 2
+    deadline = time.monotonic() + _left(end, 2)
     while time.monotonic() < deadline:
         try:
             os.killpg(group, 0)
@@ -781,18 +800,25 @@ def terminate_tree(proc, group=None):
         except PermissionError:
             break
         time.sleep(0.1)
-    kill_group(proc, 9, group)
+    _kill(9)
 
 
-def kill_group(proc, sig=15, group=None):
+def kill_group(proc, sig=15, group=None, budget=None):
     """Signal the process group of *proc*. sig is the POSIX signal sent when *proc*
     leads its own group (15 TERM, 9 KILL). On Windows the tree is killed with taskkill
-    /F, whatever sig, and a child that does not lead its group is killed outright."""
+    /F, whatever sig, and a child that does not lead its group is killed outright.
+    *budget* seconds caps the taskkill call; past it only the direct child is killed."""
     try:
         if WINDOWS:
-            r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
-                               capture_output=True,
-                               creationflags=no_window_flags)
+            try:
+                r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
+                                   capture_output=True,
+                                   creationflags=no_window_flags, timeout=budget)
+            except subprocess.TimeoutExpired:
+                _log.warning('taskkill of pid %s did not finish in %.1f s; killed the '
+                             'direct child only', proc.pid, budget)
+                proc.kill()
+                return
             if r.returncode:      # no such pid, or access denied — try direct
                 proc.kill()
         elif (group if group is not None else os.getpgid(proc.pid)) == proc.pid:

@@ -70,7 +70,7 @@ class _FakeProc:
 def test_esc_cancel_kills_the_tree_and_reaps_the_child(runner, monkeypatch):
     fake = _FakeProc()
 
-    def tree_kill(p, group=None):
+    def tree_kill(p, group=None, budget=None):
         p.calls.append('terminate_tree')
         p.alive = False
     monkeypatch.setattr(_proc, 'terminate_tree', tree_kill)

@@ -216,7 +216,8 @@ MUTATIONS = [
      "if False:")],
      [T2221 + 'test_f5_a_204_is_relayed_without_content_length']),
     ('F26', 'a cancelled progress child killed without its tree (ui._cancel_child)', [(UI,
-     "    terminate_tree(proc, proc.pid)\n    render.render_frame(['', '  stopping...'])\n",
+     "    terminate_tree(proc, proc.pid, budget=max(0, deadline - time.monotonic()))\n"
+     "    render.render_frame(['', '  stopping...'])\n",
      "    proc.kill()\n    render.render_frame(['', '  stopping...'])\n")],
      [U_CODEX4B + 'test_esc_cancel_kills_the_tree_and_reaps_the_child']),
     ('F27', 'settings.json edits run without the shared lock (config.edits_settings)', [(CONFIG,
