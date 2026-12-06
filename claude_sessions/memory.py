@@ -161,16 +161,20 @@ def save_scan(project_path, proj_folder, m):
     """save_memory for a scan, whose copy was loaded before the scan started:
     lesson statuses written since (a pin from the review screen) win over it, and
     a pinned lesson that the scan's decay evicted from its stale copy comes back."""
-    lessons = [e for e in load_memory(project_path, proj_folder).get('entities', [])
-               if e.get('type') == 'lesson']
-    persisted = {e.get('id'): e.get('status') for e in lessons}
+    lessons = [e for e in load_memory(project_path, proj_folder).get('entities') or []
+               if isinstance(e, dict) and e.get('type') == 'lesson'
+               and isinstance(e.get('id'), str)]
+    persisted = {e['id']: e.get('status') for e in lessons}
     ents = m.setdefault('entities', [])
     for e in ents:
         st = persisted.get(e.get('id'))
         if e.get('type') == 'lesson' and st:
             e['status'] = st
-    have = {e.get('id') for e in ents}
-    ents.extend(e for e in lessons if e.get('status') == 'pinned' and e.get('id') not in have)
+    seen = {e.get('id') for e in ents}
+    for e in lessons:
+        if e.get('status') == 'pinned' and e['id'] not in seen:
+            seen.add(e['id'])
+            ents.append(e)
     return save_memory(project_path, proj_folder, m)
 
 

@@ -61,9 +61,9 @@ def build_index(mem):
             rel_adj.setdefault(t, []).append((s, r.get('rel', 'relates')))
 
     mod_adj = {}
-    for e in mem.get('module_edges', []):
+    for e in _objs(mem.get('module_edges')):
         s, t = e.get('source'), e.get('target')
-        if s and t:
+        if isinstance(s, str) and isinstance(t, str) and s and t:
             mod_adj.setdefault(s, []).append(t)
             mod_adj.setdefault(t, []).append(s)
 
@@ -77,7 +77,9 @@ def _objs(value):
 
 
 def _strs(value):
-    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        return []
+    return [v for v in value if isinstance(v, str)]
 
 
 def _ep_files(e):
@@ -151,7 +153,7 @@ def score_episodes(entries, index, query, top_k=EPISODE_TOP_K):
             s *= 1.15
         if s > 0:
             out.append((s, e))
-    out.sort(key=lambda x: (-x[0], x[1].get('ended_at') or ''))
+    out.sort(key=lambda x: (-x[0], str(x[1].get('ended_at') or '')))
     return out[:top_k]
 
 
@@ -306,7 +308,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
             lessons.append(line)
         else:
             lines.append(line)
-        included.append(e.get('name'))
+        included.append(e.get('name') if isinstance(e.get('name'), str) else None)
 
     inc = set(included)
     rel_lines = []
