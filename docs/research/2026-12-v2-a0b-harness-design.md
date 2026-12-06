@@ -22,7 +22,7 @@ automates the timing and resource part. The rest is listed in section 2.
 | Real-time factor | card brief; not in V2:303-310. The A0a design uses the same definition for STT (`docs/research/2026-12-v2-a0a-harness-design.md:19`) | `rtf` | `total_synthesis_s / audio_duration_s`. Below 1.0 means faster than real time |
 | Output sample rate | card brief; V2 names no format (UNVERIFIED) | `sample_rate` | returned by the adapter |
 | Output duration | card brief | `audio_duration_s` | `audio_bytes / (sample_rate * 2)`: 16-bit mono PCM, 2 bytes per sample. The harness refuses an odd byte count. No decoder, no audio library |
-| Process peak RAM | V2:308 ("CPU and RAM while speaking"); survey:116 | `peak_ram_mb` | whole-process peak so far, read after each sentence, from `peak_ram_mb()` imported from `tools/v2_research/a0a_bench.py` (same definition as `docs/research/2026-12-v2-a0a-harness-design.md` section 4) |
+| Process peak RAM, HARNESS PROCESS ONLY (engine subprocesses are not counted) | V2:308 ("CPU and RAM while speaking"); survey:116 | `peak_ram_mb` | whole-process peak so far of the harness, read after each sentence (`tools/v2_research/a0b_bench.py:108`), from `peak_ram_mb()` imported from `tools/v2_research/a0a_bench.py` (same definition as `docs/research/2026-12-v2-a0a-harness-design.md` section 4) |
 
 Not automated by this card (each is a named A0b item with no measure in the card):
 
@@ -108,6 +108,9 @@ The adapter is registered in `ENGINES` in `tools/v2_research/a0b_bench.py`. Ther
 
 **Peak RAM definition.** Same as the A0a design (section 4): process peak so far, monotonic within
 a run, includes the interpreter and any model loaded by the adapter. One engine per invocation (`--engine`).
+The number covers the harness process only. `peak_ram_mb()` reads the current process
+(`tools/v2_research/a0a_bench.py:84`, `GetProcessMemoryInfo` on `GetCurrentProcess()`). A real Piper or
+Kokoro adapter runs in a child process (rule below), so its memory is NOT in this number. Engine RAM is unmeasured.
 
 **Sub-process rule for real adapters.** The Piper and Kokoro adapters, when written, must call a
 separate process and must not `import` the engine into this harness or into Archeus. T-1082 §4(c)
@@ -152,6 +155,7 @@ The stub harness itself is light (no model, no audio). The unit tests were run u
 - Audio output location for the listening check is not set.
 - Paragraph input for total synthesis (survey:112) is not in the manifest.
 - Voices, sample rates and resource numbers: none measured.
+- Engine-process resource accounting is open. Required by `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:308` (CPU and RAM while speaking) for an engine compared across subprocess adapters. Rule needed before any engine RAM number is quoted: sum the peak RSS of the engine subprocess tree by PID (the harness PID and every child PID it starts), per sentence, and label the result as engine RAM. Not written, not built.
 
 ## 8. Commands
 
