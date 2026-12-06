@@ -97,30 +97,30 @@ At the capability level, and with no procedure given:
 designed; the gap is that nothing below the per-tool hook confines what a process with the user's
 identity can physically reach. This framing is load-bearing and must not be rewritten as a P11 bug.
 
-## 2. Mechanism (confirmed, §6.1)
+## 2. Mechanism (ADR-0054, as built on this base)
 
-**Mechanism replacement:** The PV-20 baseline remains the owner's 2026-10-07 mechanism decision: an
-  isolated execution identity plus a Core-held Job object (the 2026-10-29 wording named it "AppContainer +
-  Core-held Job object"; on the selected backend there is no AppContainer principal to point at, as the
-  amendment immediately below records). Following the owner’s 2026-10-29 decision, Microsoft MXC’s `processcontainer` backend, on the **`base-container`** tier, supplies the isolated boundary and the isolated launch. **Amended 2026-10-30 on F1a:** on that tier the boundary a workload runs inside is a Windows **process security environment** (PSEC, `processmodel.dll`) whose token User is still the **host user's own SID**, with Groups identical across instances and no S-1-15-2 package SID — there is **no AppContainer identity and no AppContainer SID** to point at. Executions are therefore separated **by observed behaviour** (instance B could not read instance A's folder), not by a token-level principal, and the from-inside token read that would name that principal is **OPEN**. The boundary is named **"isolated by the MXC process security environment"** and never "an AppContainer SID"; the 2026-10-29 name "AppContainer" is retained only where it records that earlier ruling. Core supplies and exclusively holds the outer kill-on-close Job. MXC replaces the hand-built profile/token/AppContainer-spawn implementation, not the identity, authority, resource or lifecycle contracts. ADR-0053 §1 governs policy, network, UI and dependency constraints. **Superseded 2026-12-02 by [ADR-0054](decisions/ADR-0054.md):** the Windows boundary is a native AppContainer with a named-pipe broker; the MXC selection in this paragraph no longer applies. This document is not rewritten.
+**Superseded 2026-12-02 by [ADR-0054](decisions/ADR-0054.md).** The MXC `processcontainer` / `base-container` selection and the process-security-environment wording of 2026-10-29 and 2026-10-30 no longer describe the Windows boundary. The Core-held kill-on-close Job stays. Read ADR-0054 for the decision; this section records what the code does.
 
-- **A separate standard user** remains the later escalation/fallback design path, used only if
-  evidence about the identity boundary later proves insufficient — on the MXC backend that means
-  evidence about the process security environment and Core's grants over it (F1a, F2c/F2d), **not**
-  evidence about an AppContainer SID, which the 2026-10-30 probes found the backend does not provide
-  (wording corrected 2026-10-30) — and only by a **new owner decision** (ADR-0053 §1); every boundary
-  below is expressed so it can be substituted without re-deciding the contracts.
-- **Windows Sandbox** remains an optional maximum-isolation tier, not the V1.x baseline.
+**Built (slices 1 to 5a, pure or fake-driven; no native run):**
+- Launch and pipe spec as data: `archeus/node/appcontainer_spec.py` (`CAPABILITIES = ()` :8, `ENV_ALLOWLIST` :9, `pipe_path` :12 over `broker.pipe_name`, `pipe_acl` :16 names the admit SID but derives nothing, `launch_spec` :21 sets `kill_on_close`, `start_suspended`, assign-then-resume :26-28). Imports only `broker` (:6).
+- Pipe transport seam: `archeus/node/pipe_transport.py` `PipeTransport` :27; `_refuse_tcp` :16 and `create` :34-35 refuse TCP-shaped names. Every OS call is injected (:28); the module opens no pipe itself.
+- Pipe-client attestation: `archeus/node/attest.py` `attest_pipe_client` :164 (client must be a PID Core launched, creation time must match exactly, no user path). Its default `DEFAULT_LAUNCHER = 'wxc-exec'` :73 is a leftover MXC launcher name, not checked for AppContainer use (UNVERIFIED).
+- Origin type: `archeus/api/origin.py` `PipeConnectionContext` :92 (`pipe_name`, `accept_generation`), deliberately not a `ConnectionContext` (comment :89-90) so the isinstance checks refuse it. Only `tests/v1/unit/test_pipe_origin.py:123` builds it; grep finds no pipe use in `origin.py` beyond :89-93.
+- Win32 definitions: `archeus/node/win32_appcontainer.py` `SIGNATURES` :45 (userenv profile calls; Job, `CreateProcessW`, `ResumeThread`, proc-thread attributes), bound lazily by `api()` :69, `ATTR_SECURITY_CAPABILITIES = 0x00020009` :14. Definitions only; no call at import.
+- Launch order: `archeus/node/appcontainer_launch.py` `AppContainerLauncher.run` :15 creates the profile and Job, starts suspended, assigns to the Job, checks `is_in_job`, resumes, waits; `finally` closes the Job and deletes the profile. All Win32 calls go through injected bindings (:3).
+- N-d0 probe script: `tools/pv20_appc/nd0_probe.py`, `native_bindings` :203, `main` :460, gated by `ARCHEUS_ND0_OWNER_OK` (:22). Scripted only; no run log in this worktree (UNVERIFIED).
 
-Whether AppContainer can run a legitimate code-change turn under deny-by-default is the open
-empirical question of §3.1: **DESIGN PROPOSAL — UNVERIFIED.** **Added 2026-10-30:** on the MXC backend
-this question asks whether the process security environment, Core's grants and the hardlink gate
-(§3.4) can do it; the 2026-10-30 probes made it harder, not easier, because F2c/F2d shows the grant is
-enforced **by path** and a second name for the same file object defeats it, and F1a shows the token is
-the host user's own.
+**Not built:**
+- Slice 5b wiring: `archeus/core/pv20.py` still follows MXC: refuses unless `enabled is True` (:107), calls `staging.mxc_sdk_pins()` and `verify_mxc` (:135-136), builds `broker_listener.loopback_broker` (:163-164). No non-test module imports `pipe_transport`, `appcontainer_launch` or `attest_pipe_client` (grep).
+- Slice 6 probes: only N-d0 is scripted (above); N-a to N-f are not built or run. Loopback is still the transport: `broker_listener.py:33` `HOST = '127.0.0.1'`, `:40` `bind_loopback()`, and `mxc_boundary.py:261` passes `proxy_url`.
+- Slice 7 CLI hop: the CLI is pointed at `http://127.0.0.1` (`archeus/harnesses/base.py:142`) and the bridge is a TCP server (`broker_bridge.py:267`). Owner answer A-Q1-1206 (`.collab/runs/owner-answers-r52.md:435`): "probe N-d and the later build use the relay inside the AppContainer, fed by Core over an inherited pipe handle (build plan Q1 recommendation). FAIL if the relay itself needs loopback TCP." This answers slice 7 only; nothing is built.
+- Slices 8 and 9: not built. Slice 8 (`broker_bridge.clean()`) waits on fyq726 per the build plan; slice 9 (delete superseded code) waits on slices 2 to 5. The MXC modules and the loopback listener are still in place.
+- UNVERIFIED, no native run recorded: the pipe DACL, origin on a real pipe, the AppContainer SID, and loopback denial for an AppContainer.
+- Escalation paths still in force (ADR-0054 Consequences): a separate standard user (needs a new owner decision) and Windows Sandbox (optional tier).
 
-OS isolation and Core effect-bounding (§3.6) are **complementary layers**; neither substitutes for
-the other, and both are required.
+Whether AppContainer can run a legitimate code-change turn under deny-by-default is still the open question of §3.1: **DESIGN PROPOSAL — UNVERIFIED.** The grant is enforced by path (§3.4) and is not yet shown on the native AppContainer.
+
+OS isolation and Core effect-bounding (§3.6) are **complementary layers**; neither substitutes for the other, and both are required.
 
 ## 3. The boundaries PV-20 must define
 
