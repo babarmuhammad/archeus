@@ -566,6 +566,7 @@ def _sigterm_quits(sig=signal):
         return
 
     def quit_(signum, frame):
+        sig.signal(sig.SIGTERM, signal.SIG_IGN)    # a second TERM must not cut the restore short
         raise SystemExit(128 + signum)
     previous = sig.signal(sig.SIGTERM, quit_)
     try:

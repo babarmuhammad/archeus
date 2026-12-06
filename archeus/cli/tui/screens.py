@@ -1509,7 +1509,7 @@ def timeline(app, doc, m, mp):
         nb = t.get('next_before')
     if nb:
         doc.act('L', 'Load older events', 'observe',
-                lambda k, v: pages.append(nb), sent='Older events read.',
+                lambda k, v: pages.append(nb) if nb not in pages else None, sent='Older events read.',
                 ident='older:' + m['id'])
 
 
