@@ -203,3 +203,67 @@ No vendored bundle touched.
 ### Files
 
 Scratch fyq851 (not committed): `pause.json`, `pause2.json`, `probe3.json`, `probe4.json` (CDP pauses, with and without the state probe), `fixed.json` and `fixed.log` (Chrome after the fix), `qt-arm-a-fixed.json`, `.err`, `.out`, `samples-qt-arm-a-fixed.json`, `load-qt-arm-a-fixed.json` (Qt run), `pytest.log`. Page copies and the clip are in the same folder.
+
+## Q2 by the rule, card fyq857 (2026-12-06)
+
+Scope: the Q2 rule (design doc, Q2) with listening at real-time pace: the padded clip is fed one 1536-sample frame (96 ms) per slot for 60 s. Scratch build only, PySide6 scratch venv, Qt off-screen and never focused, no microphone, no audio device, no network, no downloads. Scratch files are in the card's scratch folder (fyq857), not committed.
+
+### Verdict
+
+**Q2: PASS**, on both CPU readings. Applied line, design doc Q2, quoted:
+
+> **PASS:** arm (a) loads the model with no CSP violation, emits speech start and end on the fixed WAV, time to first frame under 1 s (PROPOSED), and mean process CPU under 10 % of total while listening (PROPOSED); arm (b) is blocked with a named `script-src` violation (the control confirms the blocker).
+
+- Reading (i), percent of one core: mean CPU 2.03 %, under 10 %: PASS.
+- Reading (ii), percent of the whole machine (28 logical cores): mean CPU 0.07 %, under 10 %: PASS.
+
+Not applied:
+- **FAIL** ("arm (a) still blocked, or a directive other than `script-src` must widen ... or CPU or first-frame time above the PROPOSED limits"): none of the clauses holds.
+- **INCONCLUSIVE** ("arm (b) is not blocked ... or the vendored bundle cannot be obtained ..."): arm (b) is blocked and the bundle was already vendored.
+
+Caveats: one run per arm (the card asked for one arm (a) run and one arm (b) run). The clip is 5.08 s, padded to 9.08 s (the design doc says a 10 s WAV). The PASS is applied to the clip the probe already uses; this is recorded as a deviation.
+
+### Arm (a), paced, 60 s window
+
+- Load gate before the run: 5 CPU samples 45, 35, 36, 32, 30 %; median 35 %; free RAM 5.42 GB (`load-qt-arm-a-paced.json`).
+- Result: stop reason `measured`; `wasm: allowed`; no CSP violation (none in the console or the `securitypolicyviolation` events).
+- Model load 591 ms. First frame result 57 ms after feed start, 666 ms after page start.
+- Speech: 2.112-8.064 s, identical in all 7 passes (1 phase-one pass plus 6 loop passes, stopped at the measure).
+- Pacing: 95 frames per pass, pass wall 9027-9040 ms (95 frames at 96 ms = 9024 ms to the last slot). Max lateness 0 ms in every pass, so the feed stayed real-time.
+- CPU, python tree, exact 60.03 s window: 1.22 CPU-s total = python child 0.17 s + `QtWebEngineProcess` renderer 1.05 s. No GPU or utility child. That is 2.03 % of one core and 0.07 % of 28 cores.
+- CPU, external sampler (2 s, 31 samples, 4 PIDs, 71.2 s span): python child 1.45 s; renderer 2.30 s from first sight at 4.8 s. The window figure is a subset of the sampler figures, so the two agree.
+- Peak RAM (`PeakWorkingSet64`): renderer 371.6 MB; python child 230.2 MB; conhost 9.9 MB; launcher 4.2 MB. Sum of peaks about 616 MB (an upper bound, the peaks do not coincide in time).
+- Earlier fyq851 soak reading of 85 % of one core was the probe re-running the clip back to back. It is not comparable with these paced numbers.
+
+### Arm (b), `script-src 'self'`, one run
+
+- Load gate: 5 samples 53, 36, 27, 37, 54 %; median 37 %; free RAM 4.59 GB (`load-qt-arm-b-paced.json`).
+- `wasm: refused: CompileError: WebAssembly.compile(): Refused to compile or instantiate WebAssembly module because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self'"`.
+- Console (exact, first error line): `wasm streaming compile failed: CompileError: WebAssembly.instantiateStreaming(): Refused to compile or instantiate WebAssembly module because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: "script-src 'self'"`.
+- Three `securitypolicyviolation` events: `violatedDirective` `script-src`, `blockedURI` `wasm-eval`.
+- Model load fails with `no available backend found`; stop reason `model or run error`; wall 0.94 s.
+
+### Extra directives
+
+Named by the console and by the violation events: `script-src` only. `connect-src`, `worker-src` and `img-src` were not named: none.
+
+### Code changes in this card
+
+- `tools/v2_research/a0c_run/q2_run.py`: `Q2_PACED=1` switch (flag in `flags.js`, page `index-<arm>-<fix>-paced.html`). `pacedPass` feeds the clip frame by frame on `performance.now` slots with `setTimeout`, records start and end events with audio ms and wall ms, first-frame time, max lateness; the loop runs passes until the measure stops it. `cpu_end` adds `cpu_pct_of_one_core` and `cpu_s_by_pid`; a child spawned inside the window counts its full CPU. `wasmProbe` error slice raised 200 to 600 characters. Page records `securitypolicyviolation` events in `csp`.
+- The external sampler (`sample-qt.ps1`, scratch) adds working set and peak per PID and a `finally` kill.
+
+### Owner question (one)
+
+The rule's "10 % of total" does not say one core or the whole machine. Both readings pass here (2.03 % and 0.07 %), so the choice only matters for a future run with more load. Which reading is the gate? Recommendation: the whole machine (the total Task Manager shows), with the one-core figure recorded beside it. The owner decides.
+
+### Tests
+
+`py -m pytest tests/v2_research -q -p no:cacheprovider` with `OMP_NUM_THREADS=2`, `PYTHONDONTWRITEBYTECODE=1`, scratch `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR`: `27 passed in 1.29 s` (log: scratch fyq857 `pytest.log`).
+
+### Files (scratch fyq857, not committed)
+
+`load-qt-arm-a-paced.json`, `qt-arm-a-paced.json`, `qt-arm-a-paced.out`, `qt-arm-a-paced.err`, `samples-qt-arm-a-paced.json`; `load-qt-arm-b-paced.json`, `qt-arm-b-paced.json`, `qt-arm-b-paced.out`, `qt-arm-b-paced.err`, `samples-qt-arm-b-paced.json`; `pytest.log`.
+
+### Estimate and time
+
+Estimate for this card: low 1.5 h / likely 2.5 h / high 4 h. Active time about 1.3 h.

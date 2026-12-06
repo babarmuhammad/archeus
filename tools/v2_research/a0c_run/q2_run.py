@@ -39,7 +39,8 @@ FLAGS = {
 }
 
 PAGE_JS = r"""
-window.__phase1 = null; window.__stop = false; window.__loopRuns = 0; window.__pageT0 = performance.now();
+window.__phase1 = null; window.__stop = false; window.__loopRuns = 0; window.__pageT0 = performance.now(); window.__csp = [];
+document.addEventListener("securitypolicyviolation", (e) => window.__csp.push({directive: e.violatedDirective, effective: e.effectiveDirective, blocked: e.blockedURI, sample: e.sample}));
 function setStage(s) { window.__stage = s; console.log("Q2 stage: " + s); }
 setStage("start");
 function b64u8(b64) {
@@ -57,7 +58,36 @@ async function prepAudio(b64) {
 }
 async function wasmProbe() {
   try { await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return "allowed"; }
-  catch (e) { return "refused: " + e.name + ": " + String(e.message).slice(0, 200); }
+  catch (e) { return "refused: " + e.name + ": " + String(e.message).slice(0, 600); }
+}
+const FRAME_MS = 1536 / 16;
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function pacedPass(v, audio) {
+  const N = 1536, fp = v.frameProcessor;
+  const total = Math.ceil(audio.length / N) * N;
+  const padded = new Float32Array(total); padded.set(audio);
+  const pass = {events: [], segments: [], first_frame_ms: null, page_t0: null, frames: 0, max_late_ms: 0, wall_ms: 0, audio_s: audio.length / 16000};
+  const t0 = performance.now();
+  pass.page_t0 = Math.round(t0 - window.__pageT0);
+  let start = 0;
+  const ev = (msg, audioS) => pass.events.push({msg, audio_ms: Math.round(audioS * 1000), at_ms: Math.round(performance.now() - t0)});
+  for (let fi = 0; fi * N < total; fi++) {
+    const late = performance.now() - (t0 + fi * FRAME_MS);
+    if (late < 0) await sleepMs(-late); else pass.max_late_ms = Math.max(pass.max_late_ms, Math.round(late));
+    const msgs = [];
+    await fp.process(padded.subarray(fi * N, (fi + 1) * N), (e) => msgs.push(e));
+    if (pass.first_frame_ms === null) pass.first_frame_ms = Math.round(performance.now() - t0);
+    pass.frames++;
+    for (const e of msgs) {
+      if (e.msg === vad.Message.SpeechStart) { start = fi * N / 16000; ev("start", start); }
+      else if (e.msg === vad.Message.SpeechEnd) { const end = (fi + 1) * N / 16000; ev("end", end); pass.segments.push({start, end}); }
+    }
+  }
+  const msgs = [];
+  fp.endSegment((e) => msgs.push(e));
+  for (const e of msgs) if (e.msg === vad.Message.SpeechEnd) { ev("end", audio.length / 16000); pass.segments.push({start, end: audio.length / 16000}); }
+  pass.wall_ms = Math.round(performance.now() - t0);
+  return pass;
 }
 async function* frameRun(v, audio) {
   const N = 1536, fp = v.frameProcessor;
@@ -106,6 +136,19 @@ async function runVad(b64) {
     out.clip_s = prep.clip_s; out.padded_s = audio.length / 16000;
     setStage("running");
     out.model_load_ms = Math.round(performance.now() - t0);
+    if (window.Q2_PACED) {
+      window.__paced = [];
+      const p0 = await guard(pacedPass(v, audio), 60000);
+      window.__paced.push(p0);
+      Object.assign(out, {segments: p0.segments, first_yield_ms: p0.first_frame_ms,
+        page_to_first_result_ms: p0.page_t0 + p0.first_frame_ms, run_ms: p0.wall_ms, audio_s: audio.length / 16000});
+      window.__phase1 = out;
+      while (!window.__stop) {
+        window.__paced.push(await pacedPass(v, audio));
+        window.__loopRuns++;
+      }
+      return;
+    }
     const t1 = performance.now(); out.first_yield_ms = null; out.page_to_first_result_ms = null;
     await guard((async () => {
       const it = window.Q2_FRAMES ? frameRun(v, audio) : v.run(audio, 16000);
@@ -128,6 +171,7 @@ async function runVad(b64) {
     }
   } catch (e) {
     out.error = String(e && e.message ? e.message : e).slice(0, 400);
+    window.__loop_error = out.error;
     window.__phase1 = out;
   }
 }
@@ -260,24 +304,26 @@ def main(arm, page_dir, clip, out_path, seconds):
         payload = base64.b64encode(fh.read()).decode("ascii")
     csp = CSP[arm]
     fix = os.environ.get("Q2_FIX", "none")
+    paced = os.environ.get("Q2_PACED") == "1"
     with open(os.path.join(page_dir, "run.js"), "w", encoding="utf-8") as fh:
         fh.write(PAGE_JS)
     # WHY: a flag file, not an inline script: 'self' without 'unsafe-inline' would block an inline one.
     with open(os.path.join(page_dir, "flags.js"), "w", encoding="utf-8") as fh:
-        fh.write("window.Q2_THREADS_FIX = %s;\nwindow.Q2_FRAMES = %s;\n"
+        fh.write("window.Q2_THREADS_FIX = %s;\nwindow.Q2_FRAMES = %s;\nwindow.Q2_PACED = %s;\n"
                  % ("true" if fix == "threads" else "false",
-                    "true" if os.environ.get("Q2_FRAMES") == "1" else "false"))
+                    "true" if os.environ.get("Q2_FRAMES") == "1" else "false",
+                    "true" if paced else "false"))
     html = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             "<meta http-equiv=\"Content-Security-Policy\" content=\"%s\"></head><body>"
             "<script src=\"./flags.js\"></script>"
             "<script src=\"./ort/ort.min.js\"></script><script src=\"./vad/bundle.min.js\"></script>"
             "<script src=\"./run.js\"></script></body></html>" % csp)
-    page_name = "index-%s-%s.html" % (arm, fix)
+    page_name = "index-%s-%s%s.html" % (arm, fix, "-paced" if paced else "")
     with open(os.path.join(page_dir, page_name), "w", encoding="utf-8") as fh:
         fh.write(html)
 
     result = {"arm": arm, "csp": csp, "fix": fix, "audio": os.path.basename(clip),
-              "seconds_requested": seconds, "page": "a0c://page/" + page_name, "phase1": None,
+              "seconds_requested": seconds, "page": "a0c://page/" + page_name, "paced_mode": paced, "phase1": None,
               "cpu": None, "stop_reason": None}
     t_start = time.perf_counter()
     app = QApplication(sys.argv)
@@ -313,15 +359,18 @@ def main(arm, page_dir, clip, out_path, seconds):
         window = time.perf_counter() - state["t_cpu"]
         delta = {}
         for pid, c1 in end.items():
-            c0 = state["cpu_start"].get(pid)
-            if c1 is not None and c0 is not None:
+            # WHY: a child spawned after cpu_begin is not in cpu_start; its whole CPU time is inside the window.
+            c0 = state["cpu_start"].get(pid, 0.0)
+            if c1 is not None:
                 delta[pid] = c1 - c0
         cores = os.cpu_count() or 1
         total = sum(delta.values())
         result["cpu"] = {
             "window_s": round(window, 2), "cores": cores,
             "cpu_seconds_total": round(total, 2),
+            "cpu_pct_of_one_core": round(100 * total / window, 2),
             "cpu_pct_of_total_machine": round(100 * total / (window * cores), 2),
+            "cpu_s_by_pid": {str(pid): round(d, 2) for pid, d in delta.items()},
             "pids_start": state["pids_start"], "pids_end": pids_end,
             "rss_mb_end": {str(pid): working_set_mb(pid) for pid in pids_end},
             "rss_mb_sum_end": round(sum(v or 0 for v in (working_set_mb(p) for p in pids_end)), 1),
@@ -348,16 +397,23 @@ def main(arm, page_dir, clip, out_path, seconds):
                 return
             result["phase1"] = parsed
             if result["phase1"].get("error"):
-                finish("model or run error")
+                collect_then("model or run error")
                 return
             cpu_begin()
             QTimer.singleShot(seconds * 1000, measure_end)
 
+    def collect_then(reason):
+        def got(text):
+            if text:
+                result.update(json.loads(text))
+            finish(reason)
+        view.page().runJavaScript("JSON.stringify({paced: window.__paced || null, csp: window.__csp || [], "
+                                  "loop_error: window.__loop_error || null})", got)
+
     def measure_end():
         view.page().runJavaScript("window.__loopRuns", lambda n: (result.update(loop_runs_so_far=n)))
         cpu_end()
-        view.page().runJavaScript("window.__stop = true; window.__loopRuns", lambda n: (
-            result["cpu"].update(loop_runs=n) if result.get("cpu") else None, finish("measured")))
+        view.page().runJavaScript("window.__stop = true", lambda _: collect_then("measured"))
 
     def on_load(ok):
         result["load_ok"] = ok
