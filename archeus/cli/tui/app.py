@@ -125,11 +125,11 @@ class App:
                 self.signal(v)
             else:
                 self.invalidate(S.stale_by(v))
-        for path, e in list(self.cache.items()):
-            if self.retry_due(e):
-                self.read(path)
-                self.dirty = True
-                break       # one blocking retry per tick: with Core down, every path is due at once
+        due = [(e['retry_at'], path) for path, e in self.cache.items() if self.retry_due(e)]
+        if due:
+            # one blocking retry per tick, the one waiting longest: cache order starved later paths
+            self.read(min(due)[1])
+            self.dirty = True
         now = self.now_ms()
         if self.settle_at is not None and now >= self.settle_at and not self.reads_pending():
             self.settle_at = None
