@@ -48,7 +48,7 @@ Open, not decided: which process speaks Attention items, the V2 tray or a separa
 | F15 | The existing opt-in module records settings-source opt-ins for executions (ADR-0049 §2), not speech or notifications; not reusable as a speech setting | `archeus/core/application/optins.py:1-12` |
 | F16 | Gates: XR-9 "every production phase" (V2:112). The explicit list at V2:421 names A1, A2, A4 and A5, not A3b | V2:112, V2:421 |
 | F17 | The phase graph puts A2 ─► PV-15 and A3b after A2; PV-15's table prerequisite column says only PV-4 | V2:643; V2:494 |
-| F18 | Code: no speech, TTS or spoken-output code in `archeus/` (grep `speech`, `tts`, `spoken` as whole words in `*.py`: no hits) | repo grep, 2026-12-06 |
+| F18 | Code: no speech, TTS or spoken-output code in `archeus/` (grep `speech`, `tts`, `spoken` as whole words in `*.py`: no hits in `archeus/`; the three hits are prose in `tests/`) | repo grep, 2026-12-06 |
 | F19 | PV-4 status: parked, blocked on XR-8 (open), XR-9 (open), PV-18 (survey written; shortlist blocked by LIC-G1 and LIC-G4) | r64 audit rows PV-4, PV-18; `docs/research/2026-12-v2-a0b-tts-survey.md:103-109` |
 | F20 | An item's `since` is its row's `updated_at`, so it moves on any row update, not only on entry to the actionable condition. A priority-only change moves it: `reprioritise` calls `tx.update` with `{'priority': ...}` alone (`commands.py:487`), and `writer.update` sets `updated_at = self.now` for any change (`archeus/infra/db/writer.py:237`). Mission items take `since` from that row (`attention.py:87-88`, `:58`); the sort also uses it (`:114`) | code read in pv20-fyq708, 2026-12-06 |
 

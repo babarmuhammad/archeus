@@ -34,7 +34,7 @@ The section 9 rule (V2, "What must never enter V1") already forbids "any third-p
 
 ### 2b. Local skill installs do not reach the scanner
 
-`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen. The callers are `claude_sessions/gui_api.py:2399`, `:2404` and `:2472`, and `claude_sessions/provision.py:355`; neither file calls `review_gate`.
+`grep skillscan claude_sessions/skills.py` returns calls only at lines 532 to 588, all inside `install_from_git`. The local-copy installers `install_skill` (skills.py:408), `install_personal` (skills.py:623) and `install_project` (skills.py:679) have no scanner call. `save_to_library` (skills.py:694) is the same. Some of these accept a source folder that a user chose, so any skill content from them skips the review screen. The callers are `claude_sessions/gui_api.py:2399`, `:2404` and `:2472`, and `claude_sessions/provision.py:353`; neither file calls `review_gate`.
 
 ### 2c. CI does not scan skills
 
@@ -98,7 +98,7 @@ Test 7 checks a property that already holds by configuration. It should fail if 
 
 ## 6. Owner questions
 
-Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:365-369`).
+Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:370-374`).
 
 - **PV8R-Q1:** May the CI-scan and review-record parts (option B, steps 1 to 3) start before XR-3 is answered, on the condition that no third-party script runs? **Recommendation: yes, with the V2-XR3 "no third-party script execution" rule kept as written.** The row lists XR-3 as a prerequisite, so this is an exception to the row, and the owner should grant it on purpose.
 - **PV8R-Q2:** Should a confirmed bundle be pinned by hash, so that a changed bundle needs a new review at run time (option C)? **Recommendation: yes, later, reusing the `_pinned_json` pattern (sources.py:140-145); decide it with XR-3, not before.**
