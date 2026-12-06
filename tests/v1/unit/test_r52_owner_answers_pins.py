@@ -97,6 +97,11 @@ def test_search_matches_whole_unicode_words_only(monkeypatch):
     assert _search_hits(monkeypatch, 'cat', 'concatenate', 'Cat food') == ['Cat food']
 
 
+def test_search_with_no_word_in_the_needle_finds_nothing(monkeypatch):
+    # an empty word set is a subset of every title: it must not match them all
+    assert _search_hits(monkeypatch, '!!!', 'Cat food', '!!! alert') == []
+
+
 @pytest.mark.xfail(strict=True, reason='outcomes.py:64 by_model skips every charged=False row, so '
                    'a failure before spawn is in no group; owner r51 batch 6 says it counts as '
                    'a failure but not as a call')
