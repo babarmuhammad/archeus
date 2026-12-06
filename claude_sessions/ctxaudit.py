@@ -160,10 +160,10 @@ def audit_items(project_path, proj_folder, settings=None):
         # what AI compression is forbidden to touch. Reported as its own line
         # because "protected" is a fact about your file you should be able to
         # SEE before you press compress, not one you find out afterwards.
-        n_keep = keep_regions(md)
-        if n_keep:
-            add(f'CLAUDE.md · protected ({n_keep} fenced)',
-                tokens_estimate(''.join(_KEEP_RE.findall(md))), md_path)
+        kept = _KEEP_RE.findall(blocks['manual'])
+        if kept:
+            add(f'CLAUDE.md · protected ({len(kept)} fenced)',
+                tokens_estimate(''.join(kept)), md_path)
         if blocks['autogen']:
             add('CLAUDE.md · autogen (repos/commits)', tokens_estimate(blocks['autogen']),
                 md_path)
