@@ -7,8 +7,7 @@ after the statusline fast path, so a conversation turn never pays for them.
 local token only once discovery has proved the port belongs to our Core (A5).
 
 `status` reports Core LIVENESS. It is not `CoreClient.status()` — the
-cross-project status of S13, which arrives with P4 — and there is no
-`/v1/status` route.
+cross-project status of S13 (`GET /v1/status`, P4), which this command does not consult.
 
 Standard library only at import: a deferred verb must cost nothing.
 """

@@ -316,7 +316,7 @@ def record(tx, *, actor, stage, mission, decision, outcome, items, reason, plan=
 
 
 def _overall(items):
-    return max((i['decision'] for i in items), key=R.STRICTNESS.get, default='ALLOW')
+    return max((i['decision'] for i in items), key=R.STRICTNESS.__getitem__, default='ALLOW')
 
 
 def _presented_start(conn, mission, items, why):
