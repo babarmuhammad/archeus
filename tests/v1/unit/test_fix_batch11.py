@@ -119,7 +119,7 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
             raise RuntimeError('writer busy')
         revoked.append('landed')
 
-    req = SimpleNamespace(principal={'principal_id': 'prn1', 'device_id': 'dev1', 'origin': 'paired'},
+    req = SimpleNamespace(principal={'principal_id': 'prn1', 'device_id': 'dev1', 'origin': 'paired', 'paired': True},
                           replayed=False, proven=False, run=run,
                           api=SimpleNamespace(step_up=su, sse=SimpleNamespace(close_device=lambda d: None),
                                               db=SimpleNamespace(read=lambda: nullcontext(None))))

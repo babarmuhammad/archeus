@@ -69,7 +69,7 @@ def Req(**over):
     req = SimpleNamespace(body={}, params={}, query={}, headers={'Host': '127.0.0.1:7337'},
                           peer='127.0.0.1', replayed=False, proven=False,
                           principal={'principal_id': 'prn_1', 'device_id': 'dvc_1',
-                                     'origin': 'local', 'scopes': list(auth.SCOPES)})
+                                     'origin': 'local', 'paired': False, 'scopes': list(auth.SCOPES)})
     req.api = api()
     runs = Runs(out=over.pop('out', None), raising=over.pop('raising', None))
     req.runs, req.run = runs, runs
@@ -123,7 +123,7 @@ def api(**over):
 def paired(**over):
     """A principal from a paired client (the only kind that holds a PIN)."""
     over.setdefault('principal', {'principal_id': 'prn_1', 'device_id': 'dvc_p',
-                                 'origin': 'paired', 'scopes': list(auth.SCOPES)})
+                                 'origin': 'paired', 'paired': True, 'scopes': list(auth.SCOPES)})
     return Req(**over)
 
 
@@ -197,7 +197,7 @@ def test_a_launch_code_cannot_hold_a_scope_its_minter_does_not_have():
     mints a code holding `admin` — which the redeem then hands out."""
     minted = []
     req = Req(body={'scopes': ['observe', 'admin']},
-              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'local',
+              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'local', 'paired': False,
                          'scopes': ['observe', 'control']},
               api=api(launch=SimpleNamespace(mint=lambda *a, **k: minted.append(a) or 'CODE')))
     with pytest.raises(Refused) as got:
@@ -213,7 +213,7 @@ def test_a_launch_code_mints_what_was_asked_once_and_answers_in_the_canonical_or
     it, duplicates and all; two mints would be two live codes for one call."""
     minted = []
     req = Req(body={'scopes': ['control', 'observe', 'control']},
-              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'local',
+              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'local', 'paired': False,
                          'scopes': ['observe', 'control']},
               api=api(launch=SimpleNamespace(
                   mint=lambda *a, **k: minted.append(a) or 'CODE')))
@@ -692,7 +692,7 @@ def test_a_stop_cards_confirmation_needs_no_approve_scope_and_decides_nothing():
     req = Req(params={'id': 'cnv_1'},
               body={'text': 'stop it', 'confirm': {'message_id': 'msg_2'},
                     'idempotency_key': 'k'}, out={'ok': True},
-              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'paired',
+              principal={'principal_id': 'prn_1', 'device_id': 'dvc_1', 'origin': 'paired', 'paired': True,
                          'scopes': ['observe', 'control']})
     status, out = routes.post_message(req)
     assert status == 200
