@@ -309,7 +309,9 @@ def test_S10_real_review_reader_preserves_authored_content_and_stored_identity(
     out = r.dispatch(mid)
     r.finish(out)
     task = r.one(entities.Task, mission_id=mid)
-    r.do(r.work.record_task_verification, task_id=task.id, verdict='PASSED', verifier='code')
+    r.do(r.work.record_task_verification, task_id=task.id, verdict='PASSED', verifier='code',
+         criteria=[{'index': 0, 'text': 'it is done', 'check': 'automatic',
+                    'result': 'satisfied'}])
     r.do(r.missions.advance, mission_id=mid)
     r.do(r.work.verify_mission, mission_id=mid,
          verdicts=[{'criterion': 0, 'verdict': 'PASSED', 'verifier': 'code'}])

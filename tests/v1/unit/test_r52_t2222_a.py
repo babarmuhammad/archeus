@@ -137,8 +137,6 @@ def r(archeus_home):
     d.close()
 
 
-@pytest.mark.xfail(strict=True, reason='F3: record_task_verification succeeds the task on a '
-                   'PASSED verdict without the uncovered-criteria check settle_task makes')
 def test_r52_t2222_f3_passed_verdict_does_not_succeed_an_uncovered_task(r):
     mid = r.mission()
     r.propose(mid, task('t1'))
