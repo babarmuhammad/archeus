@@ -307,3 +307,101 @@ UNVERIFIED after part 5: the claim text of pv1, pv4, pv13 (both), pv16, pv18, pv
 ### Not done
 
 - No code change. No neighbour sweep. No contract or design tests (docs only).
+
+## Part 6 (fyq952)
+
+Base for this part: staging `1c37917e` (worktree `pv20-fyq952`). Scope: the claim text (not only the cites) of the notes left UNVERIFIED by part 5: pv1, pv4, pv13 (status note and readiness checklist), pv16, pv18, pv19, pv21, the pv23 design note, the pv28 mission-cards note and code-evidence addendum (`pv28-code-evidence-addendum.md:101, 142`), and pv24 line 126. Each claim was checked at the note's declared base with `git show <base>:<file>` (pv1 `efd8a81a`, pv4 `3d7b8a74`, pv13 status `bf266bb8`, pv13 readiness `6076c5d7`, pv16 `174a73e3`, pv18 `d6c23553`, pv19 `131cf2b5`, pv21 `a17297dd`, pv23 design `aea88f21`, pv28 mission `d8f88e65`, pv28 code-evidence `d463035b`, pv24 `a4475671`). V2 cites in a note were read at the note's base. Owner-answer ids: none cited in these notes except the owner index rows, which were read at the cited lines.
+
+| # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
+|---|---|---|---|---|---|
+| 130 | `2026-12-pv4-spoken-output-design-note.md:34` (F2) | PV-11 and PV-15 are "parked behind PV-4" | V2:490 lists XR-8 as PV-11's dependency; V2:494 lists PV-4 for PV-15 (`3d7b8a74`) | WRONG, FIXED | F2: PV-15 behind PV-4; PV-11 depends on XR-8 and cross-refs PV-4 |
+| 131 | `2026-12-pv4-spoken-output-design-note.md:9` | PV-4 "gates PV-11 (:490)" | Same as 130 | WRONG, FIXED | "gates PV-15 (:494); PV-11 (:490) depends on XR-8 and cross-refs PV-4" |
+| 132 | `2026-12-pv4-spoken-output-design-note.md` section 3 diagram | "PV-4 ─► V2-A2 acceptance ─► PV-11, PV-15" | Same as 130 | WRONG (minor), not changed | Next pass: draw PV-11 from XR-8 |
+| 133 | `2026-12-pv4-spoken-output-design-note.md:45, 96, 105` (F13, section 6, Q2) | "V2:112 says every production phase" | V2:109 is "Every production phase also carries the shared gates"; V2:112 is the XR-9 bullet | WRONG (cite), FIXED | V2:109 (F13: V2:109-112) |
+| 134 | pv4 F1-F8, F11, F12, F17 cites (V2:157-174, 405-421, 483, 490, 494, 584-585) | Cited V2 lines and content | Read at `3d7b8a74`: match | OK | none |
+| 135 | pv4 F9, F10 (`ADR-0050.md:38-40, 41-43`) | Speech out section 3, interrupt section 4 | §3 at 39-40, §4 at 41-43 | OK | none |
+| 136 | pv4 F18, section 4 (repo grep) | No TTS, sentence or barge code in `archeus/**/*.py`; prose matches at present.py:95, screens.py:275, grammar.py:14, passes.py:93 | Grep at `3d7b8a74`: same hits | OK | none |
+| 137 | pv4:75 | No TTS entry in `pv20-threat-model.md` or ADR-0051 | Threat-model file absent at base; ADR-0051 has 0 "speech" hits | OK | none |
+| 138 | pv4 section 7 Q2, U5 (index :182, :185) | LIC-G1 at :182, LIC-G4 at :185 | Read at `3d7b8a74` | OK | none |
+| 139 | pv4 F14, F15, U1, U2 (A0b survey content) | Survey table and shortlist | Not re-read in full (survey 157 lines, not opened) | UNVERIFIED | Next pass |
+| 140 | `2026-12-pv13-confinement-status-note.md:24-48` | Study DELIVERED 2026-10-07; AppContainer plus Job; ADR-0051 DECIDED, records PV-13 delivered; ADR-0053 DECIDED, MXC, prerequisite PV-13; `NATIVE_RUN_ENABLED = False` (mxc.py:24); mxc_pins UNSET; available() at mxc_boundary.py:82; V2:492 and :636 | Read at `bf266bb8`: each matches (study :3, :5-8; ADR-0051 :3, :110-114, :133-137, :142-144; ADR-0053 :3, :53, :489-492) | OK | none |
+| 141 | pv13 status section 3A | "ADR-0051's 2026-10-07 note says no native run is authorised" | ADR-0051:141 is the "Amended 2026-11-01" note; no 2026-10-07 "no run" line checked | UNVERIFIED | Next pass |
+| 142 | `2026-12-pv13-readiness-checklist-note.md:36` | `mxc.py:321` and `:344` raise MxcUnavailable | Raise lines are 322 and 345; 321 and 344 are the condition lines (`6076c5d7`) | WRONG (cite), FIXED | :322 and :345 |
+| 143 | pv13 readiness PV13R-Q4 | 2026-10-07 launch "discarded for lacking an SID, study :267-276" | Evidence is study :276-282 (the discard sentence) | WRONG (cite), FIXED | :276-282 |
+| 144 | pv13 readiness section 3 (mxc.py 298-313, mxc_boundary:82, isolation 983 and 2433, test gate 27-44 and 41-42, tests 141, 244, 722, mxc_pins UNSET) | Code state | Read at `6076c5d7`: match | OK | none |
+| 145 | pv13 readiness section 1 and 3 ("SECURITY_CAPABILITIES appears only in study and pv20 design; no spike harness") | Repo search | `git grep` at `6076c5d7`: only the study and `pv20-execution-isolation-design.md` | OK | none |
+| 146 | pv13 readiness section 1 (r64 READY; READY rule at r64:11; index :169, :170 for PV13-Q1, Q2) | Audit rule and index rows | r64:11 and r64:36 read; index rows 169 and 170 match | OK | none |
+| 147 | pv13 readiness section 1 (ADR-0053 names MXC; 2026-12-02 ruling in amendment proposal :11) | Owner ruling and ADR | ADR-0053:3 matches; proposal :11 not opened at `6076c5d7` | OK (ADR); ruling text UNVERIFIED | Next pass |
+| 148 | pv13 readiness, Q-R60-CODEX45 "not in any tracked file" | Repo search | `git grep` at `6076c5d7`: no hit | OK | none |
+| 149 | `2026-12-pv16-desktop-shell-probe-note.md:31-40, 45, 51, 56` | pyproject:81 gui extra; gui_qt.py imports, tray at :197 and :294; no permission handler or hotkey code; CSP at auth.py:41-42 without wasm-unsafe-eval; ADR-0024:13-14 | Read at `174a73e3`: match; `git grep` for RegisterHotKey and permissionRequested in archeus and claude_sessions: no hit | OK | none |
+| 150 | pv16:35, 36 (archeus/cli/gui.py:230-233; config.py:106-109; gui.py:756) | Import check and optional-import comments | Read at `174a73e3`: match | OK | none |
+| 151 | pv16:23, 73, 96, 101-104 (V2:98-100, :125-128, :134, :180, :369, :373-374, :495; A0c survey :17, :46, :52-55, :90-95, :102-103, :119, :124, :126, :145) | Row text, research may run before P26, survey content | Read at `174a73e3`: match | OK | none |
+| 152 | pv16:65-68 (register row 35, T1082:105, :149, :313; index :183) | Licence rows and owner item 97 | Read at `174a73e3`: match | OK | none |
+| 153 | pv16:7 (r64 STALE-STATUS with BLOCKED-DECISION on LIC-G2) | Audit verdict | STALE-STATUS list includes PV-16 (r64 line 60); section 2 not opened | OK (list); section 2 UNVERIFIED | none |
+| 154 | `2026-12-pv18-windows-tts-survey-note.md:7, 15, 17` (V2:294-313, :312-313, :121-123, :405, :682; rows 22, 23 at index-of-V2 :87-88 under :59; V2:497) | Section 3.2, output, XR-8 open, gate table, do-not-forget rows | Read at `d6c23553`: match | OK | none |
+| 155 | pv18:23, 25, 38-40 (survey :9-24, :17-22, :85-87, :103-109, :111-119, :121-122, :19, :81) | Survey facts (UNKNOWN latency, CPU and RAM; XTTS "<200ms"; what blocks a choice; benchmark list; recommendation None) | Read at `d6c23553`: match | OK | none |
+| 156 | pv18:27-31, 34 (register rows 24-26 at :71-73, row 34 at :81; index :182, :185; ADR-0050:39-40, :55-56, :65-66; omniroute.py:246; notify.py:12-13, :53; pv28 addendum :249-253; r64:41) | Register, index, ADR, code and audit cites | Read at `d6c23553`: match | OK | none |
+| 157 | `2026-12-pv19-adr0049-observed-run-design-note.md:5, 7` ("P20 ... is scheduled (V2 line 66)"; "V2:66 is the P20 status row") | P20 scheduled status at V2:66 | V2:66 is row 1 of the findings table. The P20 sequencing rule is V2:56-57 (P20 does not start until P19.5 is finished); no "P20 scheduled" text in V2 at `131cf2b5` | WRONG (cite and wording), FIXED | V2:56-57, "starts only after P19.5 is finished" |
+| 158 | pv19 section 2a code cites (sources.py 21-23, 64, 268, 461, 464; adapter 48, 173, 227; manager 261, 364-372, 476; entities 1189-1190; optins 1, 37; hook 75, 86, 90-98; fake_agent 21-26; resources 731; calls 66; test E10 205 and 210; test_claude_code_live 4, 21, 39, 50) | Code cites and content | Read at `131cf2b5`: match. `guarded()` at hook.py:324 matches | OK | none |
+| 159 | pv19 section 2b (gate:1141-1146, 1150 (25 runs), 1389 (27 runs), 1404 (V3f 7/7), 1409 (V5c 4/4), 1453 (item 74)) | Gate records | Read at `131cf2b5`: match | OK | none |
+| 160 | pv19 section 1 (gate:356 D15 quote; plan 1154-1161; ADR-0049 122-131 "must be observed, not assumed") | Quoted text | Read at `131cf2b5`: match | OK | none |
+| 161 | pv19:44 (V2:489 "PV-19 run partly failing (O4, O5 open)") | PV-10 status text | Matches V2:489 at `131cf2b5` | OK | none |
+| 162 | pv19:48, 49, 53 (index :44 V2-ADR21, :160 R61-09; ADR-0021:3 OPEN; no PV-19 name in tests/v1/integration) | Owner rows, ADR status, test search | Read at `131cf2b5`: match; `git grep` for PV-19 in tests/v1/integration: no hit | OK | none |
+| 163 | pv19:43-44 (r64 :31, :33, :42, :80, :82) | Audit lines | Read at `131cf2b5`: match | OK | none |
+| 164 | `2026-12-pv21-wake-word-design-note.md:19-21, 45, 46` (V2:424-426, :118-119, :291, :500; index:47; ADR-0050:37-38; pv1 plan :60, :202) | Row text, XR-10 push-to-talk, amendment needed, detector candidates | Read at `a17297dd`: match | OK | none |
+| 165 | pv21:29-31 (repo grep, excluding docs: 3 hits in `tests/v1/unit/test_v2_seams_pin.py` at 46, 76, 80; no audio or ONNX dependency in pyproject) | No wake-word or audio code | `git grep` at `a17297dd`: exactly those 3 hits; pyproject has no onnx, audio or sound term | OK | none |
+| 166 | pv21:33-35 (`entities.py:698-716` Message has no modality field; V2:77; index:40) | Message fields | Read at `a17297dd`: no "modality" in 698-716 | OK | none |
+| 167 | pv21:39-41 (ADR-0050:30, 32, 33-38; reg:55, reg:63-65; a0a:113-115, :120-121; index :184, :232; pv2 note :85) | Owner clauses, register rows, survey lines | Read at `a17297dd`: match | OK | none |
+| 168 | pv21 section 1 row text (V2:500 acceptance and rules) | Prerequisites and acceptance | Read at `a17297dd`: match in substance | OK | none |
+| 169 | `2026-12-pv23-state-vocabulary-design-note.md:15` (conversation.py:718) | Callers check the terminal state at `commands.py:481` and `conversation.py:718` | At `aea88f21` the terminal check is conversation.py:716 (`if m.state in states.terminal('mission')`); 718 is a kind test | WRONG (cite), FIXED | conversation.py:716 |
+| 170 | pv23:15 (commands.py:481; writer.py:218-246) | Terminal check and update path | commands.py:481 matches; writer.py:218-222 docstring says state moves go through `transition`; body only partly read | OK (partial) | none |
+| 171 | pv23:13, 20-21 (states.py:52-366, :426-428, :78-79; entities.py:861) | Edge table, terminal(), initial CREATED, Mission state field | Read at `aea88f21`: match | OK | none |
+| 172 | pv23 code cites spot-checked (attention 61-115; executions 46-48, 345-380, 733, 830; actions 120-127; manager 311, 664, 723, 958; writer 302-303; events 24; entities 1013, 1050-1053, 1210, 1375, 2041) | Named code at those lines | 25 cites read at `aea88f21`: match | OK | none |
+| 173 | pv23 design note, remaining code cites (about 75) and claims in sections 3 onward | Behaviour claims | Not reached in this part | UNVERIFIED | Next pass |
+| 174 | `2026-12-pv28-mission-cards-design-note.md:21-53` (entities 684, 711, 717-723, 859-860, 1042, 1065-1079, 1339, 1360, 1412; queries 53, 56, 464, 466-472, 486-495; events 37-38, 86-87; conversation 116, 175, 250, 527, 540; verification 560-566; evidence 29; planner 49, 66, 350; routes 144-146) | Cited lines and what they hold | Read at `d8f88e65`: match | OK | none |
+| 175 | pv28 mission:24, :29-30, :38 (`generated.ts:1266-1276`; Mission.tsx 348, 355, 400, 413, 472-481; Now.tsx 317, 454-487, 638) | Client types and components | Cited lines read at `d8f88e65`: match. TaskRow body and CardRef body beyond the first line not read | OK (cites); body UNVERIFIED | Next pass |
+| 176 | `2026-12-pv28-code-evidence-addendum.md:101, 142` (`LocalNode.git_is_ancestor` at local.py:1388-1389, staticmethod) | Cite and claim | Read at `d463035b`: 1388 `@staticmethod`, 1389 `def git_is_ancestor` | OK | none |
+| 177 | pv28 code-evidence:87, 123 (executions 270-272 seed check; 286-289 seed compare when `process_seq >= 1`) | Seed refusal on resume | Read at `d463035b`: 270-272 and 287-289 match | OK | none |
+| 178 | pv28 code-evidence:77, 217 (validate.py order 79-93, serialise 137, problems 178-252; entities 218-221 unknown keys refused) | Validators and entity load | Read at `d463035b`: match | OK | none |
+| 179 | pv28 code-evidence:131 (no code reads `Task.base_revision` at dispatch) | Negative claim | Not searched in this part | UNVERIFIED | Next pass (git grep base_revision) |
+| 180 | pv28 code-evidence, remaining claims and cites | Behaviour and cites | About 6 cites spot-checked (rows 176-178) | UNVERIFIED | Next pass |
+| 181 | `2026-12-pv24-claim-lock-board-design-note.md:126` (ready_tasks releases on done dependencies, work.py:312-313) | Release rule | `archeus/core/application/work.py:306-313` at `a4475671`: ready when `depends_on` is within the DONE set | OK | none. Note: the file is `archeus/core/application/work.py`, not `planning/`. Cite text unchanged |
+| 182 | pv24:126 (`_respond` executions.py:705-708 ENDED_REJECTED to `failure_class` human) | Failure class mapping | `archeus/core/application/executions.py:705-708` at `a4475671`: match | OK | none |
+| 183 | pv24:126 (`unrecoverable` guards.py:263-271; `task_failed_retryable` outside NOT_RETRYABLE) | Guard rules | `guards.py:263-271` and `:231` match; NOT_RETRYABLE at :23 | OK | none |
+| 184 | `2026-12-pv1-benchmark-gate-plan.md:4, 62, 78, 79` (V2:101-107, :107 "approval of this plan is not a go-ahead", :78 Parakeet rule, pyproject:14) | Production gate, Parakeet rule, Python floor | Read at `efd8a81a`: match | OK | none |
+| 185 | pv1 sections 1 and 2 (V2:111-112, :118-119, :150, :245, :249, :254-257, :262-285, :287-292, :480-481) | Report outputs, decisions fed, A1 target, PV-2 blocked-decision, candidate list | Read at `efd8a81a`: match | OK | none |
+| 186 | pv1 sections 3 and 4 repo claims (no audio file tracked; tools/probe_hotkey.py docstring lines 1-3 "stdlib only, no audio, no network"; tests/v1/unit/test_memory_eval.py and its cases file exist; no tracked benchmark, WER or eval file under tools, archeus, tests, docs) | Repo search | `git ls-tree` and `git grep` at `efd8a81a`: match (grep hits are architecture docs and ADR prose only) | OK | none |
+| 187 | pv1 licence and vendor figures (REG rows, PRIM, A0a and EXT cites, T1082) | Licence statuses and vendor numbers | Not re-read in this part | UNVERIFIED | Next pass |
+
+### Fixes applied in place (part 6, 7 items, 10 edits)
+
+1. `2026-12-pv4-spoken-output-design-note.md` F2 row (line 34): "PV-11 (interrupting a streamed reply) and PV-15 (spoken Attention items) are parked behind PV-4" to "PV-15 (spoken Attention items) is parked behind PV-4; PV-11 (interrupting a streamed reply) depends on XR-8 and cross-refs PV-4" (row 130).
+2. `2026-12-pv4-spoken-output-design-note.md` line 9: "gates PV-11 (`:490`) and PV-15 (`:494`)" to "gates PV-15 (`:494`); PV-11 (`:490`) depends on XR-8 and cross-refs PV-4" (row 131).
+3. `2026-12-pv4-spoken-output-design-note.md` F13 row, section 6 row and section 7 Q2: "V2:112 says every production phase" to "V2:109 ... Every production phase also carries the shared gates" (3 edits, row 133).
+4. `2026-12-pv13-readiness-checklist-note.md` PV13R-Q4: "study `:267-276`" to "study `:276-282`" (row 143).
+5. `2026-12-pv13-readiness-checklist-note.md` section 3: "`archeus/node/mxc.py:321` and `:344`" to "`:322` and `:345`" (row 142).
+6. `2026-12-pv19-adr0049-observed-run-design-note.md` lines 5 and 7: "P20 ... is scheduled (V2 line 66)" and "V2:66 is the P20 status row" to the P20 sequencing rule at V2:56-57 (2 edits, row 157).
+7. `2026-12-pv23-state-vocabulary-design-note.md` line 15: "conversation.py:718" to "conversation.py:716" (row 169).
+
+(Limit was 12 items; 7 used.)
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq952 (V2 audit r69 part 6)")
+
+- Q1. PV-11 prerequisite (V2:490, "Interrupting a streamed text reply"). V2 names XR-8 only; the PV-4 note treats PV-11 as behind PV-4. Recommendation: keep V2:490 as XR-8 only, and keep PV-4 as a cross-reference (the fix in rows 130 and 131).
+- Q2. P20 gate. V2:56-57 says P20 does not start until P19.5 is explicitly finished; the r64 audit and the PV-19 note use "P20 scheduled". Recommendation: the owner states whether P19.5 is finished, so the PV-19 status can be written from that fact (row 157).
+
+### Documents and claims checked in part 6
+
+12 documents (pv1, pv4, pv13 status, pv13 readiness, pv16, pv18, pv19, pv21, pv23 design note, pv28 mission-cards, pv28 code-evidence (part), pv24 line 126), 58 rows (130-187). Rows marked OK are claims checked against the code or document at the note's base; the others are listed as UNVERIFIED.
+
+UNVERIFIED after part 6: pv4 A0b survey content (F14, F15, U1, U2; row 139); pv13 status "2026-10-07 no native run" wording (row 141); pv13 readiness ruling text in the amendment proposal (row 147); pv16 r64 section 2 (row 153); pv23 design note remaining ~75 code cites and claims beyond section 2 (rows 173); pv28 mission TaskRow and CardRef bodies (row 175); pv28 code-evidence remaining claims and the `Task.base_revision` negative claim (rows 179-180); the pv1 claims that rest on A0a, EXT, REG and PRIM cites (not reopened); the pv18 survey sources S1 to S24; the pv21 licence rows beyond reg:55 and reg:63-65. The 133 ambiguous bare cites (part 5, row 127) are unchanged.
+
+### Checks run
+
+- Worktree `pv20-fyq952` at `1c37917e`. File claims: `git status` and `git diff --name-only 1c37917e...HEAD` of pv20-fyq945 to fyq951: none touch the six edited files (fyq947 touches `conversation.py` and `slash.py` code, not the pv23 note).
+- Per-document base reads with `git show <base>:<file>` (list above). Grep checks: pv19 PV-19 in tests (none), pv21 wake-word terms outside docs (3 hits), pv13 SECURITY_CAPABILITIES (2 docs), pv18 TTS terms (1 comment).
+- Load gate and tests: see the TIME-RECORD and the triage file.
+
+### Not done
+
+- No code change. No neighbour sweep. Docs only; no re-base of any document (owner rule, part 5 Q3).

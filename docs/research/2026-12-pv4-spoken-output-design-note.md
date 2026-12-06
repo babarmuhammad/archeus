@@ -7,8 +7,7 @@ repo does not show is marked UNVERIFIED with what would verify it. Owner questio
 with one recommendation each and are not decided here.
 
 Why PV-4: of the parked V2 phases with no design note, PV-4 has the most direct dependencies
-(PV-18, XR-8, XR-9; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:483`) and gates PV-11 (`:490`)
-and PV-15 (`:494`). r64 verdict: BLOCKED-DECISION (`docs/research/2026-12-v2-row-status-audit-r64.md`).
+(PV-18, XR-8, XR-9; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:483`) and gates PV-15 (`:494`); PV-11 (`:490`) depends on XR-8 and cross-refs PV-4. r64 verdict: BLOCKED-DECISION (`docs/research/2026-12-v2-row-status-audit-r64.md`).
 
 ## 1. Scope
 
@@ -31,7 +30,7 @@ Out of scope (owned by other rows):
 | # | Fact | Source |
 |---|---|---|
 | F1 | PV-4 is "Spoken output, sentence chunking, half-duplex first", phase V2-A2, depends on PV-18, XR-8, XR-9, status parked | V2:483 |
-| F2 | PV-11 (interrupting a streamed reply) and PV-15 (spoken Attention items) are parked behind PV-4 | V2:490, V2:494 |
+| F2 | PV-15 (spoken Attention items) is parked behind PV-4; PV-11 (interrupting a streamed reply) depends on XR-8 and cross-refs PV-4 | V2:490, V2:494 |
 | F3 | V2-A2 prerequisite: "A0b reported" | V2:158 |
 | F4 | Spoken output needs no A1; only spoken barge-in does. Voice output speaks text Core already returned, so it can serve typed conversations too | V2:158-160 |
 | F5 | A2 boundary: client-side TTS, sentence-boundary chunking, half-duplex (mic muted while speaking, if A1 present), playback stop client-local | V2:161-166 |
@@ -42,7 +41,7 @@ Out of scope (owned by other rows):
 | F10 | ADR-0050 §4: interrupting speech stops playback in the client; it is not a stop verb; what else an interruption cancels is XR-8 (open) | `ADR-0050.md:41-43` |
 | F11 | XR-8 options: (a) client-local playback stop only; (b) also cancel the producing own call. Index recommendation (a) | V2:405-412; `docs/research/2026-12-xr8-design-note.md`; owner index V2-XR8 |
 | F12 | XR-9 (telemetry off and verified before adopting a third-party component) blocks A1, A2, A4, A5 | V2:414-421 |
-| F13 | Shared XR-9 gate text at V2:112 says "every production phase"; V2:421 lists A1, A2, A4, A5. A2 is in both | V2:112, V2:421 |
+| F13 | Shared gate list at V2:109 says "Every production phase also carries the shared gates"; XR-9 is its bullet at V2:112; V2:421 lists A1, A2, A4, A5. A2 is in both | V2:109-112, V2:421 |
 | F14 | The A0b survey exists and names a benchmark table (latency, quality, interruption and cancellation, streaming, offline, resources, APIs, licence) and "an engine shortlist for A2 and the cancellation facts XR-8 needs" | `docs/research/2026-12-v2-a0b-tts-survey.md` (table at V2:296-312 as cited by the r64 audit) |
 | F15 | PV-18 status "ready-to-research" is stale: the survey is written; the shortlist is blocked by LIC-G1 and LIC-G4 | r64 audit, row PV-18 (`docs/research/2026-12-v2-a0b-tts-survey.md:103-109`) |
 | F17 | Jarvis (X12): half-duplex (mute while speaking) is the simplest echo control; Fury (X13): interrupt keeps the partial, sentence-boundary stream, mid-stream errors raised, never truncated | V2:584-585 |
@@ -93,7 +92,7 @@ Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry
 | Engine licence blocks the A0b shortlist (LIC-G1, LIC-G4) | A2 cannot pick an engine, so PV-4 has no synthesis code to test | Owner: the licence register rows (`docs/research/2026-12-v2-licence-register.md`) |
 | XR-8 undecided | Cancel path and PV-11 wait on it | Owner question below |
 | Echo without A1 | Without the mic, half-duplex is moot; echo risk exists only once A1 is in | Mitigation text in §4; no test of it exists |
-| XR-9 scope for A2 unclear | V2:112 says every production phase; V2:421 omits A3a but includes A2 | Owner to confirm the reading; the r64 audit flags the same |
+| XR-9 scope for A2 unclear | V2:109 says every production phase; V2:421 omits A3a but includes A2 | Owner to confirm the reading; the r64 audit flags the same |
 | Sentence chunking on mixed-language text (English, Italian) | Italian boundaries are UNVERIFIED | UNVERIFIED (§8, U3) |
 
 ## 7. Owner questions (one recommendation each, not decided)
@@ -102,8 +101,8 @@ Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry
    own call as a recorded command distinct from `stop`. **Recommendation: (a)**, as the owner
    index already recommends (section 2.1, V2-XR8). Under (b), PV-4 needs a cancel command in the V1 command set.
 2. **XR-9 reading for A2.** Does the telemetry gate apply to the A2 engine as a production
-   component? **Recommendation: yes, apply it to A2**, because V2:112 says "every production
-   phase" and V2:421 is the list that omits A3a, not A2.
+   component? **Recommendation: yes, apply it to A2**, because V2:109 says "Every production
+   phase also carries the shared gates" and V2:421 is the list that omits A3a, not A2.
 3. **Half-duplex without A1.** Should PV-4 ship speech output with no microphone mute at all until
    A1 exists? **Recommendation: yes**, ship output without mute and gate half-duplex on A1, since
    F4 says output does not need A1.

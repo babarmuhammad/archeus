@@ -27,14 +27,14 @@ New questions, not in the index (checked: no `PV13R` id exists):
 - **PV13R-Q1.** Should the r64 verdict for PV-13 become BLOCKED-DECISION? Recommendation: BLOCKED-DECISION on PV13-Q1 under the audit's own §1 rule. PV13-Q2 is answered by the 2026-12-02 ruling, so it no longer blocks; READY would hold once PV13-Q1 is ruled a PV-20 question.
 - **PV13R-Q2.** On which host may the proof run? Recommendation: the owner's Windows machine, only after the CPU, free-RAM and running-process check in the user CLAUDE.md passes, and with `ARCHEUS_REAL_BOUNDARY=1` set for that run only (the gate at `tests/v1/integration/test_pv20_isolation_windows.py:41-42`).
 - **PV13R-Q3.** Which pins for the MXC path? Conditional: applies only if the owner reinstates MXC by reversing the 2026-12-02 ruling. Not needed on the native path. `archeus/node/mxc_pins.json` holds `UNSET` for the `claude.exe` version and hash, and for the `bin/x64/wxc-exec.exe` and `package.json` files; the SDK version is `1.0.1`. Recommendation: record the exact versions and hashes the proof ran with in the proof report, and write them to `mxc_pins.json` in the same card.
-- **PV13R-Q4.** What is the go/no-go set? Recommendation: the four booleans of study §5 (child shell spawns, both processes confined, worktree writable, sentinel and local-token read denied), plus an AppContainer SID check on the child token (the 2026-10-07 launch was discarded for lacking one, study `:267-276`), plus an unconfined baseline that reads the same sentinel.
+- **PV13R-Q4.** What is the go/no-go set? Recommendation: the four booleans of study §5 (child shell spawns, both processes confined, worktree writable, sentinel and local-token read denied), plus an AppContainer SID check on the child token (the 2026-10-07 launch was discarded for lacking one, study `:276-282`), plus an unconfined baseline that reads the same sentinel.
 - **PV13R-Q5.** How many attempts per card? Recommendation: one timeboxed attempt per card. If `ERROR_NOT_APPCONTAINER` appears again for every identity, stop and return to the owner; do not patch the harness again without a new card.
 - **PV13R-Q6.** Where does the synthetic sentinel live? Recommendation: created by the test inside a disposable home, never the real `run/local-token` or any real store, as the PV-20 §7.3 review did (`pv20-execution-isolation-design.md:943-955`).
 
 ## 3. Code evidence (re-read on base `6076c5d7`)
 
 - `archeus/node/mxc.py:24`: `NATIVE_RUN_ENABLED = False`. The proof must not flip it.
-- `archeus/node/mxc.py:321` and `:344`: native MXC execution raises `MxcUnavailable('native MXC execution disabled')` unless the flag or the native switch is on.
+- `archeus/node/mxc.py:322` and `:345`: native MXC execution raises `MxcUnavailable('native MXC execution disabled')` unless the flag or the native switch is on.
 - `archeus/node/mxc.py:298-313`: the token report carries `is_appcontainer` and `ac_sid`, the fields the proof must assert.
 - `archeus/node/mxc_boundary.py:82`: `available()` returns False unless native run is enabled and the SDK verifies.
 - `archeus/node/mxc_pins.json`: `UNSET` for `claude_code` version and `claude.exe`; `mxc_sdk` version `1.0.1` with `UNSET` file hashes; `policy_schema.path` `UNSET`.
