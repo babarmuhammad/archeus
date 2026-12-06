@@ -111,6 +111,9 @@ def _review_capture(monkeypatch, parsed):
     monkeypatch.setattr(optins, 'effective', lambda conn, account_id, project_id: [])
     monkeypatch.setattr(resources, 'bound_homes', lambda conn, live: NO_HOMES)
     monkeypatch.setattr(reviewer, 'prompt', lambda *a, **k: 'PROMPT')
+    monkeypatch.setattr(W, 'active_plan', lambda conn, mid: SimpleNamespace(
+        entity=SimpleNamespace(id='P')))
+    monkeypatch.setattr(W, '_rows', lambda conn, cls, **eq: [])
     monkeypatch.setattr(reviewer, 'resource_of', lambda conn, rd: {
         'harness_id': 'h', 'account': 'a', 'model': 'm'})
     monkeypatch.setattr(reviewer, 'independent', lambda res, executed: True)
