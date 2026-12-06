@@ -122,7 +122,10 @@ def parent_ok(parent):
     parts = parent.split('\\')
     if any(p in ('', '.', '..') or p.endswith('.') for p in parts[1:]):
         return False
-    low, base = ntpath.normcase(parent), ntpath.normcase(fixture_base())
+    low = ntpath.normcase(parent)
+    base = ntpath.normcase(fixture_base()).rstrip('\\')
+    if not SAFE_PARENT.match(base):
+        return False
     return low == base or low.startswith(base + '\\')
 
 
@@ -533,7 +536,7 @@ class _Rec(Recorder):
         finally:
             if (self.journal and status in ('PASS', 'FAIL', 'INCONCLUSIVE')
                     and case in STAGES[STAGE].cases):
-                with open(self.journal, 'a', encoding='utf-8') as fh:
+                with open(self.journal, 'a', encoding='utf-8', newline='\n') as fh:
                     fh.write(json.dumps({'case': case, 'status': status,
                                          'detail': redact(detail)}) + '\n')
 
@@ -1301,7 +1304,7 @@ def write_results(root, doc):
     """Create the results file exclusively and never overwrite one. False when it was not written."""
     try:
         text = json.dumps(_redact_strings(doc), indent=2, sort_keys=True) + '\n'
-        with open(os.path.join(root, RESULTS), 'x', encoding='utf-8') as fh:
+        with open(os.path.join(root, RESULTS), 'x', encoding='utf-8', newline='\n') as fh:
             fh.write(text)
     except BaseException as ex:
         _say(lambda ex=ex: 'pv20 N2 results not written: %s %s' % (type(ex).__name__, _snip(str(ex))))
