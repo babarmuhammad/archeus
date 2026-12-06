@@ -210,6 +210,8 @@ Scratch fyq851 (not committed): `pause.json`, `pause2.json`, `probe3.json`, `pro
 
 Scope: the Q2 rule (design doc, Q2) with listening at real-time pace: the padded clip is fed one 1536-sample frame (96 ms) per slot for 60 s. Scratch build only, PySide6 scratch venv, Qt off-screen and never focused, no microphone, no audio device, no network, no downloads. Scratch files are in the card's scratch folder (fyq857), not committed.
 
+ONNX Runtime Web version used: 1.22.0, read at run time from `ort.env.versions.web` (`"ort_version": "1.22.0"` in `qt-arm-a-paced.json` and `qt-arm-b-paced.json`, scratch fyq857); the vendored `ort/ort.min.js` in the scratch page folder also has `version = "1.22.0"`. This conflicts with 1.31.1 named in `docs/research/2026-12-v2-a0c-probe-results.md` (line 163) and in owner-questions-r55 (line 708); not decided here.
+
 ### Verdict
 
 **Q2: PASS**, on both CPU readings. Applied line, design doc Q2, quoted:
