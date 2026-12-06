@@ -25,7 +25,7 @@ class Expiry:
     def _due(self, conn):
         now = self.clock()
         return [r for r in rows.where_not(conn, entities.Approval, 'state', authorization.SETTLED)
-                if r.entity.expires_at <= now and (
+                if r.entity.expires_at is not None and r.entity.expires_at <= now and (
                     r.entity.state == 'PENDING'
                     or (r.entity.state == 'APPROVED' and r.entity.kind == 'action'))]
 
