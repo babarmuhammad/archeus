@@ -42,3 +42,10 @@ def test_check_and_run_agree_on_the_webp_sibling(tmp_path, monkeypatch, capsys):
     mod = _load(monkeypatch, run_root)
     mod.main(check=False)
     assert flagged == os.path.isfile(str(run_root / 'shots' / 'a.webp'))
+
+
+def test_check_after_a_run_is_clean(tmp_path, monkeypatch):
+    _tree(tmp_path)
+    mod = _load(monkeypatch, tmp_path)
+    mod.main(check=False)
+    assert mod.main(check=True) == 0

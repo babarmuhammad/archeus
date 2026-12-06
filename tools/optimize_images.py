@@ -186,13 +186,14 @@ def _optimized_png(path):
     return buf.getvalue()
 
 
-def _webp_sibling(path):
-    """The screenshot as WebP, or None if the PNG beside it is already smaller."""
-    src = _open(path)
+def _webp_sibling(path, png=None):
+    """The screenshot as WebP, or None if the PNG beside it is already smaller.
+    *png* is the bytes the PNG is about to get, when it gets new ones."""
+    src = _open(io.BytesIO(png) if png else path)
     im = src.convert('RGBA' if _has_alpha(src) else 'RGB')
     buf = io.BytesIO()
     im.save(buf, 'WEBP', quality=WEBP_QUALITY, method=6)
-    return buf.getvalue() if buf.tell() < os.path.getsize(path) else None
+    return buf.getvalue() if buf.tell() < (len(png) if png else os.path.getsize(path)) else None
 
 
 def _targets():
@@ -248,15 +249,17 @@ def _write(out_rel, src_rel, data, stale, check, note):
 
 def main(check=False):
     stale, saved = [], 0
+    # check mode never rewrites a PNG, so its WebP is built from the bytes a real
+    # run would have written first, or check and run would disagree
+    planned = {}
     targets = _targets()
-    # WebP siblings first: check mode never rewrites the PNG, so a WebP decided
-    # after the PNG was optimised in a real run would be judged against other bytes
-    for kind, rel in sorted(targets, key=lambda t: t[0] != 'webp'):
+    for kind, rel in targets:
         path = os.path.join(ROOT, rel)
         if kind == 'png':
             data = _optimized_png(path)
             if data is None:
                 continue
+            planned[rel] = data
             before = os.path.getsize(path)
             stale.append(rel)
             saved += before - len(data)
@@ -264,7 +267,7 @@ def main(check=False):
                 _put(path, data)
                 print('%-34s %6d -> %6d KB' % (rel, before // 1024, len(data) // 1024))
         elif kind == 'webp':
-            saved += _write(rel[:-4] + '.webp', rel, _webp_sibling(path),
+            saved += _write(rel[:-4] + '.webp', rel, _webp_sibling(path, planned.get(rel)),
                             stale, check, 'q%d' % WEBP_QUALITY)
         else:
             with open(path, 'rb') as f:
