@@ -467,10 +467,10 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     env['CLAUDE_CONFIG_DIR'] = cfgdir or config_dir
     env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     extra = read_extra_paths(proj_folder)
-    if extra:
-        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
     if prov_env:
         env.update(prov_env)
+    if extra:
+        env['PATH'] = prepend_path(extra, env.get('PATH', ''))
 
     pointer = (f"An approved implementation plan for this task is saved at "
                f"{PLAN_FILE.replace(os.sep, '/')}. Read it first, then execute it "

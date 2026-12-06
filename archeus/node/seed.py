@@ -136,18 +136,23 @@ def _copy(src, dst, rel):
         raise SeedError('refusing to overwrite: %s' % rel) from err
     except OSError as err:
         raise SeedError('the copy cannot be created: %s' % rel) from err
-    with out:
-        try:
-            for chunk in _read(src):
-                h.update(chunk)
-                out.write(chunk)
-        except OSError as err:
-            raise SeedError('the copy cannot be read or written: %s' % rel) from err
-        try:
-            out.flush()
-            os.fsync(out.fileno())
-        except OSError as err:
-            raise SeedError('the copy cannot be flushed: %s' % rel) from err
+    try:
+        with out:
+            try:
+                for chunk in _read(src):
+                    h.update(chunk)
+                    out.write(chunk)
+            except OSError as err:
+                raise SeedError('the copy cannot be read or written: %s' % rel) from err
+            try:
+                out.flush()
+                os.fsync(out.fileno())
+            except OSError as err:
+                raise SeedError('the copy cannot be flushed: %s' % rel) from err
+    except SeedError:
+        raise
+    except OSError as err:
+        raise SeedError('the copy cannot be closed: %s' % rel) from err
     try:
         written = _sha(dst)
     except OSError as err:
