@@ -14,7 +14,7 @@ gate plan = `docs/research/2026-12-pv1-benchmark-gate-plan.md`. Anything without
 
 | Measure | Source | JSON field | Status in the skeleton |
 |---|---|---|---|
-| Processing time, per clip: wall time of the adapter call, call start to final text | V2:266 does not define it; the bench records it at `tools/v2_research/a0a_bench.py:124-138` | `final_latency_s` (field name kept; it is processing time) | measured per clip. NOT end-of-speech latency: the whole clip is passed in at once, so no speech-end time is taken |
+| Processing time, per clip: wall time of the adapter call, call start to final text | V2:266 does not define it; the bench records it at `tools/v2_research/a0a_bench.py:124-138` | `processing_time_s` | measured per clip. NOT end-of-speech latency: the whole clip is passed in at once, so no speech-end time is taken |
 | Endpoint latency, end of speech to final text, p50/p95/p99 | V2:266 ("end of speech to final text"; the percentile aggregation is not written yet) | none | NOT MEASURED. Needs a speech-end timestamp per clip, which the manifest does not carry (section 2). Until then no endpoint latency number may be quoted |
 | Time to first partial | V2:266 | `first_partial_s` | measured when the callable is a generator: seconds from the call start to its first yielded string. Null for a plain-string engine (no partial was observed; it is not set to the final latency) |
 | Real-time factor | card fyq791 requirement; not in V2:264-275; the gate plan has RTFx at EXT:672 and asks for 5 s, 30 s and 5 min clips (`gate plan:180`, PV1-Q6) | `rtf` = elapsed / `duration_s` | measured per clip |
@@ -64,7 +64,7 @@ The clip set itself does not exist yet. No clip has been recorded.
 One JSON object per clip per engine, written to `--out` as JSON lines:
 
 ```json
-{"engine": "faster-whisper", "audio": "clips/clean_001.wav", "language": "en", "condition": "clean", "audio_duration_s": 2.4, "hypothesis": "open the mission board", "wer": 0.0, "final_latency_s": 0.4123, "rtf": 0.1718, "cpu_time_s": 1.2, "false_start": null, "false_stop": false, "first_partial_s": null, "peak_ram_mb": 812.4, "error": null}
+{"engine": "faster-whisper", "audio": "clips/clean_001.wav", "language": "en", "condition": "clean", "audio_duration_s": 2.4, "hypothesis": "open the mission board", "wer": 0.0, "processing_time_s": 0.4123, "rtf": 0.1718, "cpu_time_s": 1.2, "false_start": null, "false_stop": false, "first_partial_s": null, "peak_ram_mb": 812.4, "error": null}
 ```
 
 A failed clip keeps its line with `error` set (`ExceptionType: message`). The exit code is 1 if any clip failed.

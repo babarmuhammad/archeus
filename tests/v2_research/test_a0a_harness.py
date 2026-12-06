@@ -65,13 +65,13 @@ def test_json_line_shape_with_fake_engine(tmp_path, monkeypatch):
     lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert len(lines) == 2
     expected_keys = {"engine", "audio", "language", "condition", "audio_duration_s",
-                     "hypothesis", "wer", "final_latency_s", "rtf", "cpu_time_s",
+                     "hypothesis", "wer", "processing_time_s", "rtf", "cpu_time_s",
                      "false_start", "false_stop", "first_partial_s", "peak_ram_mb", "error"}
     for rec in lines:
         assert set(rec) == expected_keys
         assert rec["engine"] == "faster-whisper"
         assert rec["error"] is None
-        assert rec["final_latency_s"] >= 0
+        assert rec["processing_time_s"] >= 0
         assert rec["cpu_time_s"] >= 0
     assert lines[0]["wer"] == 0.0
     assert lines[1]["wer"] == pytest.approx(0.5)
@@ -113,7 +113,7 @@ def test_streaming_engine_first_partial_before_final(tmp_path, monkeypatch):
     assert rc == 0
     assert rec["hypothesis"] == "a b c"
     assert rec["wer"] == 0.0
-    assert 0 < rec["first_partial_s"] < rec["final_latency_s"]
+    assert 0 < rec["first_partial_s"] < rec["processing_time_s"]
     assert rec["peak_ram_mb"] > 0
 
 
