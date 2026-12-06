@@ -17,6 +17,7 @@ export function limiter(every = POLITE_EVERY_MS): Limiter {
   let pending: string | null = null;
   return {
     offer(text, now) {
+      if (!text) return null; // nothing to say must not spend the slot or drop the pending text
       if (now - last >= every) {
         last = now;
         pending = null;
