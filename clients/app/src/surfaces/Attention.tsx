@@ -99,6 +99,8 @@ export function ApprovalCard({ id }: { id: string }) {
   useRefresh(paths.getApproval(id), 30000); // eligibility moves with the clock (expiry)
   const { can } = useMe();
   const [pin, setPin] = useState('');
+  // ActionButton shows no error of its own once it has a report: a refusal, a wrong PIN or a network failure shows here
+  const [approveSaid, setApproveSaid] = useState<string | null>(null);
   useEffect(() => {
     if (snap.data?.state === 'PENDING') announceApproval(id, `An approval waits for you: ${String((snap.data.presented as { scope?: string })?.scope ?? snap.data.kind)}.`);
   }, [id, snap.data?.state]);
@@ -132,7 +134,10 @@ export function ApprovalCard({ id }: { id: string }) {
             run={(key) => api.decideApproval(send(), a.id, decideBody(a, 'approve', key, extra()))}
             sig={needsPin ? pin : undefined}
             reread={reread}
-            report={() => setPin('')}
+            report={(o) => {
+              setPin('');
+              setApproveSaid(o.ok ? null : o.why);
+            }}
           />
         );
         const reject = (
@@ -204,6 +209,7 @@ export function ApprovalCard({ id }: { id: string }) {
             ) : null}
             {decided ? <p className="decided">{decided}</p> : null}
             <div className="row decide">{destructive ? [reject, approve] : [approve, reject]}</div>
+            {approveSaid ? <p className="err" role="alert">{approveSaid}</p> : null}
             {a.kind === 'plan' && a.state === 'PENDING' && can('approve') ? (
               <RequestChanges approval={a} />
             ) : null}
