@@ -100,12 +100,13 @@ def _agrees(page, tc):
     return [_fact(page, k) for k in ('running', 'needs', 'clients')] == want
 
 
-@pytest.mark.xfail(strict=True, reason=(
+# not strict: the race is lost in about half the runs, and a strict mark turns every won race red (owner Q17)
+@pytest.mark.xfail(strict=False, reason=(
     'OWNER: fyq966 fixed the back step (the test never moved the frozen page clock, so the 4 s resynced notice '
     'never ended; the app goes back to active). Left: the first reading is racy at cold start (about half the runs): '
     'the client count moves after the first reading and the strip says that change ("1 client"). '
     'Recommendation: decide if a client change in the first seconds is said; if not, the strip says nothing until '
-    'the first live state (App.tsx useSaid), then drop this xfail. Until then a run that misses the race XPASSes.'))
+    'the first live state (App.tsx useSaid), then drop this xfail.'))
 def test_the_mark_the_strip_and_the_favicon_follow_what_archeus_is_doing(browser, slow):  # noqa: F811
     check = Checks()
     context, page, errors = _open(browser, slow)
