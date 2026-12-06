@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { CoreError } from '../src/api/transport.ts';
 import type { Send } from '../src/api/generated.ts';
+import { canCommand } from '../src/data/connection.ts';
 
 type Cache = typeof import('../src/data/cache.ts');
 
@@ -275,4 +276,32 @@ test('a read nobody shows any more is evicted, not kept until a frame matches it
   off();
   await settle();
   assert.equal(store.snapshot(path).data, undefined);
+});
+
+test('a cold start open is live at once: the RESYNC straight after the first OPENED is not a resync', async () => {
+  const { store } = await load();
+  store.configure(fakeSend(async () => 'v1').send);
+  store.open(); // connecting -> live (stream.ts emits RESYNC right after the first OPENED)
+  store.resync();
+  assert.equal(store.conn.conn, 'live');
+  assert.equal(canCommand(store.conn.conn), true);
+  mock.timers.tick(4000);
+  assert.equal(store.conn.conn, 'live', 'no settle timer: nothing was resynced');
+});
+
+test('a RESYNC after a drop, or from a live stream that already opened, still resyncs and is not commandable until settled', async () => {
+  const { store } = await load();
+  store.configure(fakeSend(async () => 'v1').send);
+  store.open();
+  store.resync();
+  store.signal('stream_lost');
+  store.open(); // reconnecting -> resynced
+  store.resync();
+  assert.equal(store.conn.conn, 'resynced');
+  assert.equal(canCommand(store.conn.conn), false);
+  mock.timers.tick(4000);
+  assert.equal(store.conn.conn, 'live');
+  store.signal('frame');
+  store.resync(); // a takeover from a live stream
+  assert.equal(store.conn.conn, 'resynced');
 });

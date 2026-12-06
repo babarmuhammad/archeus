@@ -43,9 +43,9 @@ def _policy(tc, acc):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a cold start reads resynced, not live, for 4 s (stream.ts emits OPENED then RESYNC), so Save says '
-    '"Not connected" instead of the ceiling reason. Recommendation: emit RESYNC before OPENED on the first open '
-    'and update the order pins in stream-lead-gaps.test.ts'))
+    'OWNER: the cold start is fixed (fyq957), but a policy saved in Core elsewhere does not reach the form '
+    '(Priority stays old); the same step fails at 9c57c28d. Recommendation: check that resource_policy.updated '
+    'invalidates the /v1/accounts read the form holds'))
 def test_an_accounts_policy_is_a_form_over_cores_route(browser, core, archeus_home):
     check = Checks()
     acc = _account(core)

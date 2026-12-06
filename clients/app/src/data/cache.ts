@@ -67,7 +67,25 @@ class Store {
       if (e.listeners.size && (e.snap === EMPTY || e.snap.gen < this.conn.gen)) void this.fetch(path);
   }
 
+  // OPENED, then RESYNC from stream.ts with nothing in between: that pair is the first open of a cold start
+  private firstOpen = false;
+
+  open() {
+    const cold = this.conn.conn === 'connecting';
+    this.signal('stream_open');
+    this.firstOpen = cold;
+  }
+
+  // the first open already re-reads what was read before it (the connecting -> live branch of signal), so its RESYNC
+  // is skipped: a second re-read would show "Back" and hold commands for 4 s on a fresh start
+  resync() {
+    const cold = this.firstOpen;
+    this.firstOpen = false;
+    if (!cold) this.signal('resync');
+  }
+
   signal(sig: Signal) {
+    this.firstOpen = false;
     const before = this.conn;
     this.conn = next(this.conn, sig);
     // a signed-out or revoked client shows no rows it read before (fyq292)
