@@ -20,6 +20,7 @@ import { lineBetween, linksOf, messageHeard, targetOf, threadWords, type Ref } f
 import { timeline } from '../state/timeline.ts';
 import { ActionButton, Changed, Empty, Fresh, Loadable, RefLabel, Section, StateBadge, refName, thread, useChanged } from '../components/ui.tsx';
 import { AttentionView, MACHINE } from './Attention.tsx';
+import { own } from '../state/own.ts';
 import { MissionRow } from './Work.tsx';
 import type { Attention as AttentionT } from '../api/generated.ts';
 import { NOW_READS, asOf, type Kept } from '../data/snapshot.ts';
@@ -214,7 +215,7 @@ export function OfflineNow({ kept }: { kept: Kept[] }) {
                 const title = titleOf(i.ref, i.mission_id);
                 return (
                   <li key={i.kind + i.ref.id} className="row-item" data-ref={i.ref.kind + ':' + i.ref.id}>
-                    <StateBadge machine={MACHINE[i.kind]} state={i.state} /> {attentionLabel(i)}
+                    <StateBadge machine={own(MACHINE, i.kind) ?? ''} state={i.state} /> {attentionLabel(i)}
                     {title ? <span className="title"> · {title}</span> : null}
                     {i.reason ? ` · ${i.reason}` : null}
                   </li>

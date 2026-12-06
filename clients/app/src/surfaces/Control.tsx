@@ -35,6 +35,7 @@ import { browserStorage, notifyState, notifyWanted, setNotifyWanted, type Notify
 import { ago, armedText, attentionLabel, consumersText, consumptionText, estopSaid, known, pct, presenceLabel, selectedClass, spanText, stepUpBlocked, templateText, triggerText, usageText } from '../state/present.ts';
 import { BUDGETS, draftBudgets, policyProblem, type PolicyDraft } from '../state/policy.ts';
 import { LINK, MACHINE } from './Attention.tsx';
+import { own } from '../state/own.ts';
 import { QR } from '../components/QR.tsx';
 import { Relations } from '../components/Relations.tsx';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, RefLabel, Resources, Section, StateBadge, Tabs, thread, useChanged, useMe } from '../components/ui.tsx';
@@ -998,7 +999,7 @@ function HealthSection() {
             <ul className="rows" data-health-attention="">
               {mine.map((i) => (
                 <li key={i.kind + i.ref.id} className="row-item">
-                  <StateBadge machine={MACHINE[i.kind]} state={i.state} /> <a href={Object.hasOwn(LINK, i.kind) ? LINK[i.kind](i) : '#/attention'}>{attentionLabel(i)}</a>
+                  <StateBadge machine={own(MACHINE, i.kind) ?? ''} state={i.state} /> <a href={Object.hasOwn(LINK, i.kind) ? LINK[i.kind](i) : '#/attention'}>{attentionLabel(i)}</a>
                   {i.reason ? ` · ${i.reason}` : null}
                 </li>
               ))}
@@ -1082,7 +1083,7 @@ function Estop({ health }: { health: Snapshot<Health> }) {
           {stepUp === 'pin' ? (
             <label className="pin">
               This client’s PIN (re-arming from a paired client needs it)
-              <input inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
+              <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
             </label>
           ) : null}
           <div className="row">

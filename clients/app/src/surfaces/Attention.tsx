@@ -8,6 +8,7 @@ import { decideBody, tupleKey } from '../data/commands.ts';
 import { send } from '../data/core.ts';
 import { useRead, useRefresh } from '../data/cache.ts';
 import { href, objectHref } from '../nav/destinations.ts';
+import { own } from '../state/own.ts';
 import { ago, attentionLabel, resetText, stepUpBlocked } from '../state/present.ts';
 import { ActionButton, Changed, Details, Empty, Fresh, KV, Loadable, Prose, StateBadge, thread, useChanged, useMe } from '../components/ui.tsx';
 
@@ -52,7 +53,7 @@ function AttentionEntry({ item }: { item: AttentionItem }) {
   return (
     <article className="att" aria-label={title} data-kind={item.kind}>
       <header>
-        <StateBadge machine={MACHINE[item.kind]} state={item.state} />
+        <StateBadge machine={own(MACHINE, item.kind) ?? ''} state={item.state} />
         <span className="att-kind">{title}</span>
         <span className="age">{ago(item.since)}</span>
       </header>
@@ -131,6 +132,7 @@ export function ApprovalCard({ id }: { id: string }) {
             run={(key) => api.decideApproval(send(), a.id, decideBody(a, 'approve', key, extra()))}
             sig={needsPin ? pin : undefined}
             reread={reread}
+            report={() => setPin('')}
           />
         );
         const reject = (
@@ -197,7 +199,7 @@ export function ApprovalCard({ id }: { id: string }) {
             {needsPin && a.state === 'PENDING' ? (
               <label className="pin">
                 This client’s PIN (step-up)
-                <input inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
+                <input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} maxLength={12} />
               </label>
             ) : null}
             {decided ? <p className="decided">{decided}</p> : null}
