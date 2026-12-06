@@ -190,11 +190,14 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
 
 # ── usage (resource-router §4) ─────────────────────────────────────────────
 
+USAGE_FUTURE_S = 300        # clock skew allowed on an observed_at before the row counts as bad
+
+
 def latest_usage(conn, account_id):
     """The newest stored snapshot of each window, as a feed reading, or None."""
     windows = [w for (w,) in conn.execute(
         'SELECT DISTINCT window FROM usage_snapshots WHERE account_id = ?', (account_id,))]
-    newest = {}
+    newest, cap = {}, time.time() + USAGE_FUTURE_S
     for w in windows:                                       # the (account_id, window) index
         # the newest reading wins, not the row stored last: a replayed or imported snapshot
         # can land an older observed_at after a newer one. ponytail: full scan of the
@@ -202,9 +205,16 @@ def latest_usage(conn, account_id):
         best, rank = None, None
         for rec in conn.execute('SELECT * FROM usage_snapshots WHERE account_id = ? '
                                 'AND window = ? ORDER BY rowid', (account_id, w)):
-            at = _epoch(json.loads(rec['body']).get('observed_at'))
+            try:
+                at = _epoch(json.loads(rec['body']).get('observed_at'))
+            except ValueError:                              # skipped, as observe skips a bad feed value
+                continue
+            if at > cap:                                    # a future-dated row would pin "newest"
+                continue
             if rank is None or at >= rank:
                 best, rank = rec, at
+        if best is None:
+            continue
         newest[w] = rows.decode(entities.UsageSnapshot, best).entity
     if not newest:
         return None
