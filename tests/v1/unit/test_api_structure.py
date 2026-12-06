@@ -71,7 +71,7 @@ def test_the_only_mutation_is_one_writer_submit_of_an_application_command():
     targets = sorted({ast.unparse(n.args[0]) for n in handlers})
     assert targets == ['automations.create', 'automations.set_state',
                        'commands.create_mission', 'commands.record_connection',
-                       'commands.register_device',
+                       'commands.record_step_up_lockout', 'commands.register_device',
                        'commands.revoke_device', 'conversation.post_message',
                        'executions.handoff_execution',
                        'knowledge.confirm', 'knowledge.forget',

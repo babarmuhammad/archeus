@@ -149,6 +149,8 @@ TYPES = (
     ('device.state_changed', 'device', 'system', False, 'a device moved state (redeemed, revoked)'),
     ('device.stream_opened', 'device', 'system', False, 'a device opened the event stream'),
     ('device.stream_closed', 'device', 'system', False, 'a device closed the event stream'),
+    ('device.step_up_locked', 'device', 'system', False,
+     'a paired device was locked out of step-up after wrong PIN proofs (payload: attempts, wait_s, ends_at)'),
     ('principal.created', 'principal', 'system', False, 'an actor was registered'),
     ('legacy.worklog', 'project', 'system', False, 'a legacy worklog entry, imported as history'),
 )

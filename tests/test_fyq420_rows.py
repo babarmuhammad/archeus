@@ -27,6 +27,9 @@ class _StepUp:
     def locked(self, device):
         return True
 
+    def lock_of(self, device):
+        return 900.0, 900
+
 
 class _Req:
     principal = {'device_id': 'dev-fyq420', 'origin': 'paired', 'paired': True}

@@ -1019,6 +1019,8 @@ def _with_step_up(req, proof, call):
             except Exception as exc:
                 log.warning('step-up lockout: revoke for %s failed, retried on the next request: %s',
                             device, exc)
+            left = req.api.step_up.lock_of(device)
+            raise Refused(429, 'step_up_locked', headers={'Retry-After': str(left[1] if left else 1)})
         raise Refused(429, 'step_up_locked', headers={'Retry-After': '1'})
     try:
         try:
@@ -1039,9 +1041,15 @@ def _with_step_up(req, proof, call):
 
 
 def _step_up_failed(req):
-    """A paired client's wrong PIN proof, counted; the 5th in a row revokes it."""
-    if req.principal['paired'] and req.api.step_up.failed(req.principal['device_id']):
+    """A paired client's wrong PIN proof, counted; the 5th in a row revokes it and
+    writes the lockout to the audit log (A-PIN-1206e)."""
+    device = req.principal['device_id']
+    if req.principal['paired'] and req.api.step_up.failed(device):
         _revoke_locked_out(req)
+        wait, left = req.api.step_up.lock_of(device)
+        req.run(commands.record_step_up_lockout,
+                {'device_id': device, 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': wait,
+                 'ends_at': auth.iso_in(left)}, keyed=False)
 
 
 def _revoke_locked_out(req):

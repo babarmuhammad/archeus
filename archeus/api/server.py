@@ -249,7 +249,7 @@ class Api:
         # what this process has seen of each client — presence is transport
         # observation, per Core process, and nothing in core reads it
         self.pairing = auth.PairingCodes(clock=launch_clock)
-        self.step_up = auth.StepUpFailures()
+        self.step_up = auth.StepUpFailures(clock=launch_clock)
         self.instance = secrets.token_hex(8)
         self.started_at = auth.now_iso()
         self.seen = {}                  # device id -> (monotonic, iso) of its last request

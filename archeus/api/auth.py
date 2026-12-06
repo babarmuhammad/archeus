@@ -14,11 +14,12 @@ rest is `run/local-token`. A launch code lives in this process's memory for
 import hashlib
 import hmac
 import ipaddress
+import math
 import re
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from ..core.domain import ids
 
@@ -71,6 +72,10 @@ def iso(dt):
 
 def now_iso():
     return iso(datetime.now(timezone.utc))
+
+
+def iso_in(seconds):
+    return iso(datetime.now(timezone.utc) + timedelta(seconds=seconds))
 
 
 def live(cred, presented_hash, now=None):
@@ -270,21 +275,35 @@ class PairingCodes(LaunchCodes):
 
 
 class StepUpFailures:
-    """Consecutive wrong step-up PIN proofs per client, in memory (p15 D19):
-    the `LIMIT`th revokes the client. A correct proof resets the count. A proof
-    in flight is reserved by `begin`, under the same lock as the count it is
-    checked against, so failures plus proofs under way never pass `LIMIT`."""
+    """Wrong step-up PIN proofs per client, in memory (p15 D19, A-PIN-1206e): the
+    `LIMIT`th in a row revokes the client and locks its proofs out for `WAIT_S`,
+    doubled on each repeat lockout of the same device (no cap). When the wait has
+    passed the count is cleared and proofs are admitted again. A correct proof
+    resets the count and the lockout. A proof in flight is reserved by `begin`,
+    under the same lock as the count it is checked against, so failures plus
+    proofs under way never pass `LIMIT`."""
 
     LIMIT = 5
+    WAIT_S = 900.0
 
-    def __init__(self):
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
         self._n = {}
         self._live = {}
+        self._until = {}
+        self._repeats = {}
         self._lock = threading.Lock()
+
+    def _lift(self, device_id):
+        """Clear the lockout once its wait has passed. Call under the lock."""
+        if device_id in self._until and self.clock() >= self._until[device_id][0]:
+            del self._until[device_id]
+            self._n.pop(device_id, None)
 
     def begin(self, device_id):
         """True when a proof may run now; it must be paired with `end`."""
         with self._lock:
+            self._lift(device_id)
             if self._n.get(device_id, 0) + self._live.get(device_id, 0) >= self.LIMIT:
                 return False
             self._live[device_id] = self._live.get(device_id, 0) + 1
@@ -299,14 +318,31 @@ class StepUpFailures:
     def failed(self, device_id):
         """True when this failure is the one that must revoke."""
         with self._lock:
+            self._lift(device_id)
             self._n[device_id] = self._n.get(device_id, 0) + 1
+            if self._n[device_id] == self.LIMIT:
+                repeats = self._repeats.get(device_id, 0) + 1
+                self._repeats[device_id] = repeats
+                wait = self.WAIT_S * 2 ** (repeats - 1)
+                self._until[device_id] = (self.clock() + wait, wait)
             return self._n[device_id] >= self.LIMIT
 
     def reset(self, device_id):
         with self._lock:
             self._n.pop(device_id, None)
+            self._until.pop(device_id, None)
 
     def locked(self, device_id):
-        """True while the count stands at LIMIT: the revoke has not landed yet."""
+        """True while the count stands at LIMIT: the revoke has not landed yet, or the wait runs."""
         with self._lock:
+            self._lift(device_id)
             return self._n.get(device_id, 0) >= self.LIMIT
+
+    def lock_of(self, device_id):
+        """(wait_s, whole seconds left) of the device's lockout, or None."""
+        with self._lock:
+            self._lift(device_id)
+            if device_id not in self._until:
+                return None
+            until, wait = self._until[device_id]
+            return wait, math.ceil(until - self.clock())

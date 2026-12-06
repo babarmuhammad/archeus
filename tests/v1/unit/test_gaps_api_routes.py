@@ -434,13 +434,15 @@ def test_a_step_up_failure_on_an_approval_counts_towards_revocation():
     req = _Req(params={'id': 'apr_1'},
                body={'decision': 'approve', 'action_hash': 'a' * 64, 'step_up': '999999'},
                principal=_principal(origin='paired'), raises=_guard_failed('step-up wrong'))
-    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda device: True, reset=_Rec())
+    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda device: True, reset=_Rec(),
+                                      lock_of=lambda d: (900.0, 900))
     with pytest.raises(errors.GuardFailed):
         routes.decide_approval(req)
-    (_decide, revoke) = req.runs
+    (_decide, revoke, record) = req.runs
     assert revoke.fn is routes.commands.revoke_device
     assert revoke.kwargs == {'device_id': 'dvc_u', 'reason': 'step_up_failures'}
     assert revoke.keyed is False
+    assert record.fn is routes.commands.record_step_up_lockout
     assert req.api.step_up.reset.calls == []                    # the count stays at LIMIT until the revoke is gone
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
@@ -471,12 +473,14 @@ def test_only_a_paired_client_with_a_counted_failure_is_revoked_and_its_streams_
         seen.append(device)
         return True
 
-    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=failed, reset=_Rec())
+    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=failed, reset=_Rec(),
+                                      lock_of=lambda d: (900.0, 900))
     routes._step_up_failed(req)
     assert seen == ['dvc_u']
-    (run,) = req.runs
+    (run, record) = req.runs
     assert run.fn is routes.commands.revoke_device and run.keyed is False
     assert run.kwargs == {'device_id': 'dvc_u', 'reason': 'step_up_failures'}
+    assert record.fn is routes.commands.record_step_up_lockout
     assert req.api.step_up.reset.calls == []
     assert req.api.sse.close_device.calls == [(('dvc_u',), {})]
 
@@ -516,11 +520,13 @@ def test_a_replayed_rearm_answers_what_core_really_is_and_clears_nothing(monkeyp
 def test_a_rearm_with_a_wrong_proof_counts_and_reraises():
     req = _Req(body={'step_up': '000000'}, principal=_principal(origin='paired'),
                raises=_guard_failed('the step-up proof is wrong'))
-    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: True, reset=_Rec())
+    req.api.step_up = SimpleNamespace(begin=lambda d: True, end=lambda d: None, failed=lambda d: True, reset=_Rec(),
+                                      lock_of=lambda d: (900.0, 900))
     with pytest.raises(errors.GuardFailed):
         routes.rearm(req)
     assert [r.fn for r in req.runs] == [req.api.executions.rearm,
-                                        routes.commands.revoke_device]
+                                        routes.commands.revoke_device,
+                                        routes.commands.record_step_up_lockout]
 
 
 def test_a_rearm_with_a_good_proof_resets_the_count_and_clears_the_sentinel(monkeypatch):
