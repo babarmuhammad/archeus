@@ -826,17 +826,22 @@ def _ensure_dir(d):
         # left alone, never written through. ASCII: this file lands in other people's repositories
         with open(ign, 'x', encoding='utf-8') as f:
             f.write(_MARKER)
+            f.flush()
+            os.fsync(f.fileno())    # a crash must not leave an empty marker that is never rewritten
     except OSError:
         # a dangling link is not a file: replace the link itself (os.replace never writes
         # through it), so the marker still lands and nothing is written to its target
         if os.path.islink(ign) and not os.path.exists(ign):
+            _prune_stale_temps(ign)
             # exclusive, unique temp: a planted link or hard link at a fixed name is never written through
-            tmp = '%s.%d.%s.tmp' % (ign, os.getpid(), secrets.token_hex(4))
+            tmp = '%s.%d.%d.%s.tmp' % (ign, os.getpid(), threading.get_ident(), secrets.token_hex(4))
             created = False
             try:
                 with open(tmp, 'x', encoding='utf-8') as f:
                     created = True
                     f.write(_MARKER)
+                    f.flush()
+                    os.fsync(f.fileno())
                 os.replace(tmp, ign)
             except OSError:
                 if created:

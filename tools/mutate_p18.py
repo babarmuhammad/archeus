@@ -395,6 +395,14 @@ def _restore(files):
     mutate_p11._unjournal()
 
 
+def _settle(files, build):
+    try:
+        _restore(files)
+    finally:
+        if build:
+            _build()
+
+
 def _suite(selected):
     check = '--check' in selected
     selected = [s for s in selected if s != '--check']
@@ -432,9 +440,7 @@ def _suite(selected):
                 r'^(FAILED \S+|\s*not ok \d+ - .+|timed out)', out, re.M)]
             how = _attribution(mid, fails) if caught else ''
         finally:
-            _restore(files)
-            if build:
-                _build()
+            _settle(files, build)
         if out == TIMED_OUT:
             verdict = 'TIMEOUT'
             timeouts.append(mid)

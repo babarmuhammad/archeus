@@ -319,14 +319,13 @@ def now(app, doc):
             logging.getLogger(__name__).warning('digest groups skipped (no ref): %d', skipped)
             doc.hint('%d rows could not be shown' % skipped)
     doc.h('Happening now' + fresh(app, endpoints.list_missions()))
-    if doc.load(endpoints.list_missions(), 'the missions') is not None:
-        if active is None:
-            doc.hint('The missions are unavailable.')
-        elif active:
-            for m in active:
-                mission_row(app, doc, m)
-        else:
-            doc.empty('Nothing is in progress. Tell Archeus what you want: [M] Message.')
+    if active is None:
+        doc.hint('The missions could not be shown.')
+    elif active:
+        for m in active:
+            mission_row(app, doc, m)
+    else:
+        doc.empty('Nothing is in progress. Tell Archeus what you want: [M] Message.')
     doc.h('Needs you')
     attention_items(app, doc, limit=3)
     conversation(app, doc)

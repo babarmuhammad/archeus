@@ -363,6 +363,9 @@ class Stream(threading.Thread):
             if self._halt.is_set():
                 return
             self.out.put(('signal', 'stream_lost'))
-            self.core.rediscover()
+            try:
+                self.core.rediscover()
+            except Exception:   # a failed discovery read keeps the last endpoint; it must not end the thread
+                pass
             self._halt.wait(delay)
             delay = min(delay * 2, 8.0)

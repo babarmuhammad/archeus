@@ -58,6 +58,8 @@ def verify_manifest(manifest):
     artifacts = manifest.get('executed_file_hashes')
     if not isinstance(artifacts, dict) or not artifacts:
         raise Refused('Missing frozen executed-file inventory')
+    if not isinstance(manifest['fixture_parent'], str):
+        raise Refused('Missing frozen evidence metadata')
     parent = ancestors(manifest['fixture_parent'])
     if manifest.get('runtime_hashes') and not set(manifest['runtime_hashes'].values()).issubset(
             set(artifacts.values())):
