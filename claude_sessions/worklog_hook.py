@@ -55,6 +55,9 @@ def _enabled_for(cwd):
 def _capture(cwd, data):
     tp = data.get('transcript_path')
     if not isinstance(tp, str) or not os.path.isfile(tp):
+        from claude_sessions import events
+        events.record('worklog', 'session not captured: missing or unreadable transcript',
+                      detail=str(tp)[:200])
         return 0
     from claude_sessions import worklog
     worklog.capture_session(cwd, data.get('session_id', ''), tp)
@@ -89,7 +92,10 @@ def main():
         return 0
     if not isinstance(data, dict):
         return 0
+    # absolute once: the inject gate's literal path and worklog_path (abspath) must name the same file
     cwd = data.get('cwd') or os.getcwd()
+    if isinstance(cwd, str):
+        cwd = os.path.abspath(cwd)
     if not _enabled_for(cwd):
         return 0
     event = data.get('hook_event_name', '')

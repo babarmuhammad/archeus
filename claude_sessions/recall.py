@@ -68,7 +68,13 @@ def build_index(mem):
             mod_adj.setdefault(t, []).append(s)
 
     return {'idf': idf, 'ent_tokens': toks, 'rel_adj': rel_adj, 'mod_adj': mod_adj,
-            'ent_lens': lens, 'avg_len': (sum(lens) / len(lens)) if lens else 1.0}
+            'ent_lens': lens, 'avg_len': _avg_live_len(lens, ents)}
+
+
+def _avg_live_len(lens, ents):
+    # same population as df: an invalidated entity is never scored, so its length must not pull the average
+    live = [n for n, e in zip(lens, ents) if e.get('valid', True)]
+    return sum(live) / len(live) if live else 1.0
 
 
 def _objs(value):

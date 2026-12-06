@@ -655,7 +655,11 @@ def main(argv=None):
         out = render(data)
     except Exception:
         out = ''
-    sys.stdout.write(out + '\n')
+    try:
+        sys.stdout.write(out + '\n')
+    except Exception:
+        # Claude Code cancels and re-runs the statusline; a closed pipe is the normal case
+        pass
     return 0
 
 
