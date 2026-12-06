@@ -813,7 +813,9 @@ def _ensure_dir(d):
     """
     os.makedirs(d, exist_ok=True)
     work = os.path.abspath(d)
-    while os.path.basename(work) != WORKDIR:
+    # Windows folds case: `.Archeus` is the same folder as the workdir there
+    want = os.path.normcase(WORKDIR)
+    while os.path.normcase(os.path.basename(work)) != want:
         parent = os.path.dirname(work)
         if parent == work:
             return
