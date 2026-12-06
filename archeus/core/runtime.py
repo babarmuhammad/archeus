@@ -385,6 +385,7 @@ class WorldLoop:
         except Exception:
             if self._stop.is_set():
                 self.state = 'stopped'
+                log.exception('the %s thread crashed while Core was stopping', self.name)
             else:
                 self._failed()
 
