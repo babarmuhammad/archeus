@@ -22,5 +22,5 @@ test('the approval PIN input is masked', () => {
 
 test('the approval PIN is cleared once the decision is reported', () => {
   const src = read('surfaces/Attention.tsx');
-  assert.match(src, /report=\{\(\) => setPin\(''\)\}/);
+  assert.match(src, /report=\{\(\w*\) => \{?\s*setPin\(''\)/);
 });
