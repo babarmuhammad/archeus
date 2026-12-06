@@ -3,7 +3,7 @@
 State: 2026-12-06. Research design only. No probe is run, no Qt is imported, nothing is installed or
 downloaded, and no hotkey, tray icon or microphone is opened on this machine. The skeleton
 `tools/v2_research/a0c_probe.py` records facts and the plan as data; the real probes are a later card
-that needs owner approval (section 5). Card fyq811.
+that needs owner approval (section 5). Card fyq811; licence and Q3 rule updated by card fyq814.
 
 Sources: V2 = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`; survey = `docs/research/2026-12-v2-a0c-survey.md`;
 register = `docs/research/2026-12-v2-licence-register.md`; A0b design = `docs/research/2026-12-v2-a0b-harness-design.md`.
@@ -14,8 +14,11 @@ Anything without a source is marked UNVERIFIED.
 1. **Probe binding: PySide6** (not PyQt6). Register row 38: PySide6 is "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only".
    Register row 35 (owner text, PRIM §9 #50): PyQt is "not available under the LGPL", only GPL v3 or the
    Riverbank commercial licence. A scratch probe must not start a GPL-only path that a later shipping
-   decision would have to unwind. Caveat: the PySide6 LGPL licence text was not read (register row 38,
-   survey S6 truncated), so the probe checks the installed package's LICENSE before any result is used.
+   decision would have to unwind. Caveat (fyq814, 2026-12-06): the PyPI registry expression is
+   "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only" with a null `license` field and no License classifier,
+   while the Qt docs say "LGPLv3/GPLv3 and the Qt commercial license" and name no GPL-2.0 option. Row 38
+   is CONFLICT on the GPL-2.0-only option (register §1 row 38; PRIM §9.6). No licence text for PySide6
+   itself was located, so the probe still checks the installed package's LICENSE before any result is used.
    The legacy shell uses PyQt6 (`claude_sessions/gui_qt.py:76-79`, `:166-169`). A PyQt6 arm is a
    comparison only, if the owner asks for it, and is never shipped from a probe build.
 2. **The probe never changes the product CSP.** `archeus/api/auth.py:41` stays as it is. Q2 runs under a
@@ -88,25 +91,28 @@ written now, before any run. "Needs" lists what this machine does not have.
 - **Needs:** approved download of the VAD bundle and ONNX Runtime web files into a scratch folder (Q-B); a browser that
   runs the page (QtWebEngine in the scratch window, same engine as Q1); a fixed test WAV made by the probe.
 
-### Q3. Does `QSystemTrayIcon` meet the idle invariant?
+### Q3. Does the tray icon keep the ADR-0024 idle rule?
 
-- **Probe.** The scratch PySide6 window adds a `QSystemTrayIcon` with a plain icon and hides the main window. Measure
-  process CPU and timer or wake events over 120 s of idle, with the tray icon shown, against the same process with the tray
-  icon not created. Then close and recreate the tray with the Explorer shell restarted (`taskkill` of `explorer.exe` is NOT
-  used: the probe does not touch the owner's desktop shell; restart of the tray is simulated by `QSystemTrayIcon` hide and
-  re-show, and the real Explorer restart is left to owner approval).
-- **Measures.** Process CPU delta against the no-tray arm; wake count from a `QTimer`-free process (the probe has no timer
-  of its own; Qt's internal wakes are read as the difference); the tray's behaviour when `isSystemTrayAvailable()` is false.
-- **The idle invariant text is UNVERIFIED here.** ADR-0024 item 2 (`docs/architecture/decisions/ADR-0024.md`, cited at
-  `V2:113` as "the idle invariant (ADR-0024, item 2)") was not read in this card. The rule below uses PROPOSED numbers that
-  are replaced by the ADR wording before the run (Q-D).
-- **PASS (PROPOSED):** mean CPU of the tray arm minus the no-tray arm under 0.5 % of one core over 120 s, and no
-  repeated wakes over the no-tray arm beyond the first show.
-- **FAIL:** the difference is above 0.5 % of one core, or the icon is lost after the tray is re-shown.
-- **INCONCLUSIVE:** ADR-0024 item 2 is not read or does not state a measurable invariant; `isSystemTrayAvailable()` is false
-  on the test machine; the Explorer restart case was not run (it is named in the answer, not guessed).
-- **Needs:** ADR-0024 item 2 text read and the PROPOSED limits confirmed (Q-D); a PySide6 install (Q-A); the test runs
-  in the foreground on this machine for 120 s while the owner is not using it heavily.
+The rule is ADR-0024 item 2 (`docs/architecture/decisions/ADR-0024.md:13-14`, read 2026-12-06): "With no live execution,
+no arriving change and no user input, the client schedules **zero** animation frames and runs **zero** animations.
+Gated." The gate is those counts. CPU is a recorded measure only: no CPU number is a pass or fail condition.
+
+- **Probe.** The scratch PySide6 window adds a `QSystemTrayIcon` with a plain icon and hides the main window. A
+  wrapper installed before any page script counts, for 120 s of idle with the tray shown: `requestAnimationFrame`
+  calls, running animations (`document.getAnimations()`), and repeating timers (`setInterval` calls and `setTimeout`
+  chains that re-arm). The same counts are taken in a no-tray arm. Then hide and re-show the tray; the real Explorer
+  restart is left to owner approval (`taskkill` of `explorer.exe` is NOT used).
+- **Measures.** Animation frames scheduled while idle (count); running animations while idle (count); repeating timers
+  while idle (count); process CPU delta against the no-tray arm (recorded, not gated); icon present after re-show; the
+  tray's behaviour when `isSystemTrayAvailable()` is false.
+- **PASS:** zero animation frames, zero running animations and zero repeating timers over 120 s idle with the tray shown;
+  the icon is present after re-show.
+- **FAIL:** any animation frame, running animation or repeating timer while idle; or the icon is lost after re-show.
+- **INCONCLUSIVE:** the counter cannot be installed in the scratch page (the count is then unknown, not zero);
+  `isSystemTrayAvailable()` is false on the test machine; the Explorer restart case was not run (named in the answer,
+  not guessed).
+- **Needs:** a PySide6 install (Q-A); the 120 s run in the foreground on this machine while the owner is not using it heavily.
+  The ADR text is read; no owner confirmation of a number is needed.
 
 ### Q4. Can a Win32 global hotkey (`RegisterHotKey`) be bound from the shell, and what happens on a collision?
 
@@ -151,7 +157,7 @@ written now, before any run. "Needs" lists what this machine does not have.
 | A scratch shell build (a `gui`-like window with the probe's own handlers) | Q1, Q3, Q4 | not built; the product shell is not touched |
 | Vendored `@ricky0123/vad-web` and ONNX Runtime web files | Q2 | not downloaded |
 | A microphone and an approved 10 s capture | Q1, Q2 | not opened |
-| The ADR-0024 item 2 text | Q3 | not read in this card (UNVERIFIED) |
+| The ADR-0024 item 2 text | Q3 | read 2026-12-06 (`ADR-0024.md:13-14`); no longer needed |
 | A foreground run window, owner aware | Q1, Q3, Q4 | not scheduled |
 
 ## 5. Owner questions, each with one recommendation
@@ -163,8 +169,9 @@ written now, before any run. "Needs" lists what this machine does not have.
   `onnxruntime-web@1.22.0`), no product CSP change.
 - **Q-C. Approve opening the microphone for at most 10 s per run in Q1 and Q2, only after a button press, with the
   indicator visible.** Recommendation: yes; it is the only way to answer Q1 and Q2.
-- **Q-D. Confirm the idle-invariant wording from ADR-0024 item 2 and the PROPOSED 0.5 % limit for Q3.** Recommendation:
-  read ADR-0024 item 2 first and replace the PROPOSED limit with its wording; if it gives no number, keep 0.5 %.
+- **Q-D. Idle-invariant wording for Q3. ANSWERED by the ADR text (2026-12-06, fyq814).** ADR-0024 item 2 states zero
+  animation frames and zero animations while idle, with no CPU number. Q3 now gates on those counts; the PROPOSED
+  0.5 % CPU limit is removed and CPU is recorded only. No owner decision is needed unless the owner wants a CPU gate added.
 - **Q-E. Approve a foreground run on this machine for Q1, Q3 and Q4 (run time estimated, not measured; the owner's
   own applications are not touched).** Recommendation: yes, run when the owner is not in a call, and only on this machine (no .24 server: it has no
   desktop session for the tray or the hotkey).
@@ -176,11 +183,13 @@ written now, before any run. "Needs" lists what this machine does not have.
 
 ## 6. Conflicts and unknowns (for the record)
 
-- PySide6 licence text: UNKNOWN (survey S6 truncated; register row 38). The probe reads the installed LICENSE before use.
+- PySide6 licence: CONFLICT on the GPL-2.0-only option (register row 38; PRIM §9.6). PyPI registry expression lists
+  LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only; the Qt docs list LGPLv3/GPLv3 and the commercial licence only. No PySide6
+  licence file was read. The probe reads the installed LICENSE before use.
 - PyQt6 licence: settled GPL v3 or commercial by owner text (register row 35, PRIM §9 #50); T1082:105 "the easy LGPL case" is
   a repo note that conflicts with it and is not used here.
 - Binding names for `permissionRequested` and `QWebEnginePermission` in PySide6: UNVERIFIED; the probe records the name it finds.
-- ADR-0024 item 2: UNVERIFIED in this card (not read).
+- ADR-0024 item 2: read 2026-12-06 (`ADR-0024.md:13-14`). Zero animation frames and zero animations while idle is the gate for Q3.
 - Error code of a hotkey collision: UNVERIFIED (survey §3.5, `1409` from winerror.h not checked against a source here).
 - Tray behaviour when the Explorer shell restarts: UNKNOWN (no source); answered only if the owner approves a real restart.
 
