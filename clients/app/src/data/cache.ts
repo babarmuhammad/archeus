@@ -73,6 +73,12 @@ class Store {
     if (this.conn !== before) {
       this.connListeners.forEach((l) => l());
       if (this.conn.gen !== before.gen) this.invalidateAll();
+      // a stream opened while connecting goes live at the same generation: reads made before it opened are re-read now (fyq712)
+      if (sig === 'stream_open' && before.conn === 'connecting')
+        for (const [path, e] of this.entries) {
+          if (e.listeners.size) void this.fetch(path);
+          else this.entries.delete(path);
+        }
       if (this.conn.conn === 'resynced') {
         clearTimeout(this.settle); // a second resync restarts the 4 s "Back", never ends it early
         this.settle = setTimeout(() => this.signal('settled'), 4000);

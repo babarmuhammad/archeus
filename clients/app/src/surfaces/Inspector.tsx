@@ -35,7 +35,7 @@ export function Inspector({ kind, id, tab, onTab }: { kind: string; id: string; 
     return (
       <div className="inspector-body">
         <h1 tabIndex={-1}>Approval</h1>
-        <ApprovalCard id={id} />
+        <ApprovalCard key={id} id={id} />
       </div>
     );
   if (!Object.hasOwn(PATH, kind))
