@@ -1960,7 +1960,9 @@ def api_hooks_template(q, body):
         if _template_installed(hooks, d, t):
             continue
         d.setdefault('hooks', {}).setdefault(t['event'], []).append(t['entry'])
-        hooks._save(d, cfgdir)
+        if hooks._save(d, cfgdir) is False:
+            return {'ok': False, 'accounts': done,
+                    'error': f'settings.json could not be written for {name}'}
         done.append(name)
     if not done:
         return {'ok': True, 'already': True,
@@ -2045,7 +2047,9 @@ def api_hooks_purge(q, body):
                     d[key][event] = keep
                 else:
                     d[key].pop(event)
-        hooks._save(d, cfgdir)
+        if hooks._save(d, cfgdir) is False:
+            return {'ok': False, 'removed': removed,
+                    'error': f'settings.json could not be written for {_name}'}
     return {'ok': True, 'removed': removed}
 
 
@@ -2356,33 +2360,36 @@ def api_memory_toggles(q, body):
     from .config import load_settings, save_settings
     from . import hooks, memhub
     enc = body.get('enc', '')
-    # all three values are parsed before the first write, so a bad one leaves nothing changed
+    # all three values are checked before the first write, so a bad one leaves nothing changed
     budget = None
     if 'budget' in body:
         try:
             budget = int(body['budget'] or 0)
         except (TypeError, ValueError, OverflowError):
             raise BadRequest('budget must be a whole number')
+    for flag in ('hook', 'rules'):
+        if flag in body and not isinstance(body[flag], bool):
+            raise BadRequest(f'memory {flag} flag is a boolean')
     if 'hook' in body:
-        try:
-            memhub.set_prompt_hook(enc, body['hook'])
-        except ValueError as e:
-            raise BadRequest(str(e))
+        memhub.set_prompt_hook(enc, body['hook'])
     if 'rules' in body:
-        try:
-            memhub.set_memory_rules(body['rules'], body.get('path'),
-                                    _folder(body.get('cfgdir'), enc) if enc else None)
-        except ValueError as e:
-            raise BadRequest(str(e))
+        memhub.set_memory_rules(body['rules'], body.get('path'),
+                                _folder(body.get('cfgdir'), enc) if enc else None)
     if budget is not None:
         s = load_settings()
         s['memory_budget'] = max(0, min(20000, budget))
         save_settings(s)
     s = load_settings()
     proj = (s.get('project_defaults') or {}).get(enc) or {}
+    hook_on = proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True
+    rules_on = s.get('memory_rules', True) is True
+    # the setters return False both for a refused save and for a flag that is off, so
+    # the saved settings are read back: a flag that did not stick is an error, not ok
+    if ('hook' in body and hook_on != body['hook']) or ('rules' in body and rules_on != body['rules']):
+        raise BadRequest('settings.json could not be saved')
     return {'ok': True,
-            'hook_on': proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True,
-            'rules_on': s.get('memory_rules', True) is True,
+            'hook_on': hook_on,
+            'rules_on': rules_on,
             'budget': s.get('memory_budget', 600),
             'installed': hooks.across_accounts(hooks.memory_hook_installed)}
 

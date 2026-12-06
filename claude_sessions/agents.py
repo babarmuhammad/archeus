@@ -821,14 +821,14 @@ def _sync_locked(project_path, refs, routed):
             if new:
                 # 'x' raises FileExistsError for a user file that appeared after the check, which
                 # the handler below records as a collision; a partly written file of ours is removed
-                with open(dest_path, 'x', encoding='utf-8', errors='surrogateescape',
-                          newline='') as f:
-                    try:
-                        f.write(content)
-                    except Exception:
-                        f.close()
-                        os.remove(dest_path)
-                        raise
+                fh = open(dest_path, 'x', encoding='utf-8', errors='surrogateescape',
+                          newline='')
+                try:
+                    with fh:
+                        fh.write(content)     # a refused flush at close is a failed write too
+                except Exception:
+                    os.remove(dest_path)
+                    raise
             elif not _c.write_atomic(dest_path, content, errors='surrogateescape'):
                 # a managed file is replaced whole, so a write that fails keeps the old file
                 continue
@@ -939,7 +939,13 @@ def write_agent_index(project_path):
         except OSError:
             pass
         return 0
-    _c.write_atomic(path, json.dumps({'agents': rows}, indent=1))
+    if not _c.write_atomic(path, json.dumps({'agents': rows}, indent=1)):
+        # the old index names agents that may be gone: no index beats a stale one
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return 0
     return len(rows)
 
 

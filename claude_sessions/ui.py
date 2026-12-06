@@ -242,6 +242,7 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
+        errdr.join(timeout=5)     # the kill closes this pipe too; its reader must not outlive the call
         return None, False
     return (chunks[0] if chunks else ''), False
 
@@ -371,6 +372,7 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
+        errdr.join(timeout=5)
         return None, False
     return (chunks[0] if chunks else ''), False
 
