@@ -268,7 +268,8 @@ def frequent_bash_commands(proj_folder, min_count=3, top_k=10):
 
 
 # an allow rule for a shell or interpreter lets any code run unprompted, so it is never proposed
-_EXEC_FIRST_WORD = re.compile(r'(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|env|xargs|docker|npm')
+_EXEC_FIRST_WORD = re.compile(r'(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|env|xargs|docker|npm|'
+                              r'powershell|pwsh|cmd|make|cmake|npx|pnpm|yarn|bun|deno|pip[\d.]*|go|java|gcc')
 
 
 def propose_allowlist(project_path, proj_folder):
