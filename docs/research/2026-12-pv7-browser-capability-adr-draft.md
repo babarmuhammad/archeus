@@ -11,7 +11,7 @@
 
 1. **What the V2 document requires before A4.** The browser word, its policy action class and the XR-2 boundary are designed together in one ADR, "as a prerequisite of V2-A4" (`docs/architecture/decisions/ADR-0037.md:77-81`). V2-A4's prerequisites are ADR-0037 approved and implemented, the browser capability ADR, and "PV-20 considered (ADR-0051 section 5)" (`ARCHEUS_V2_ASSISTANT_LAYER.md:203-207`). The security boundary is an isolated profile never the user's real one, a request-level domain filter ("navigation-only is insufficient: F-5"), credentials only as placeholders, and "page text is never a command (ADR-0042 section 6)" (`ARCHEUS_V2_ASSISTANT_LAYER.md:208-212`). Acceptance is named at `:213-217`. ADR-0037 is still PROPOSED (`ADR-0037.md:3`), so its prerequisite is not met.
 
-2. **The `browser` word is withdrawn from V1.** ADR-0037 "Amended" removes `browser` from P22 and records that nothing named `browser` exists in V1 that a harness could declare (`ADR-0037.md:81-82`). `CAPABILITIES` holds `code_edit`, `shell`, `web`, `long_context`, `vision` only (`archeus/core/domain/entities.py:1007`). `IMPLIED` maps `web` to the `web` class and has no browser row (`archeus/core/policy/rules.py:25`). Action classes are closed (`archeus/core/domain/actions.py:15-18`).
+2. **The `browser` word is withdrawn from V1.** ADR-0037 "Amended" removes `browser` from P22 and records that nothing named `browser` exists in V1 that a harness could declare (`ADR-0037.md:81-82`). `CAPABILITIES` holds `code_edit`, `shell`, `web`, `long_context`, `vision` only (`archeus/core/domain/entities.py:1013`). `IMPLIED` maps `web` to the `web` class and has no browser row (`archeus/core/policy/rules.py:25`). Action classes are closed (`archeus/core/domain/actions.py:15-18`).
 
 3. **Default policy.** Every class defaults to ASK; `read` and `web` are ALLOW in every profile (`archeus/core/policy/rules.py:37-39`). A new `browser` class would therefore be ASK by default, but `web` (where a browser would most likely sit today) is ALLOW. Host matching on an action exists (`rules.py:234-235`).
 
@@ -65,7 +65,7 @@ Why: it makes XR-2 answerable without asking for code, it matches the owner inde
 
 ## Consequences
 
-- No code, schema, policy row or test changes under this draft. `CAPABILITIES` (`entities.py:1007`), `ACTION_CLASSES` (`actions.py:15-18`) and `IMPLIED` (`rules.py:25`) stay as they are until a later build.
+- No code, schema, policy row or test changes under this draft. `CAPABILITIES` (`entities.py:1013`), `ACTION_CLASSES` (`actions.py:15-18`) and `IMPLIED` (`rules.py:25`) stay as they are until a later build.
 - If option 2 is accepted, the browser word and action class are added in the same change as ADR-0052 mapping rows (`ADR-0052.md:97-98`), and the ADR-0037 "Amended" text is cited, not edited.
 - PV-14 (telemetry-off verification, index item 1) depends on the same component and waits on XR-9.
 - The `A4` label clash in ADR-0053 (`ADR-0053.md:221-232`) should be renamed in the ADR text, as the r62 contradictions note recommends (`docs/research/2026-12-v2-contradictions-r62.md:141-142`). This draft does not edit ADR-0053.
