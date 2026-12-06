@@ -80,7 +80,7 @@ Note: the LGPL in [S4] is for the Qt libraries. The bindings in [S1] and [S3] ar
 | Availability | `isSystemTrayAvailable()`; an icon constructed while no tray is present is added later when one appears | VENDOR-CLAIM | [S12] |
 | Lifetime | Icon invisible after construction; the destructor removes it; the icon "does not take ownership of the menu" | VENDOR-CLAIM | [S12] |
 | Balloon messages | "display of messages are dependent on the system configuration and user preferences"; "should not be relied upon as the sole means for providing critical information" | VENDOR-CLAIM | [S12] |
-| Idle invariant (ADR-0024 item 2) | Not defined in the Qt page. ADR-0024 item 2 text not read in this survey | UNKNOWN | — |
+| Idle invariant (ADR-0024 item 2) | Not defined in the Qt page. ADR-0024 item 2 read 2026-12-06 (`docs/architecture/decisions/ADR-0024.md:13-14`: zero animation frames and zero animations while idle); whether Qt meets it is UNKNOWN until probe Q3 runs | UNKNOWN | — |
 | CPU and idle cost on Windows | Not in any source | UNKNOWN (probe Q3) | — |
 
 ### 3.5 Global hotkey (probe Q4)
@@ -123,7 +123,7 @@ No candidate is recommended.
 - **Qt binding licence (conflict).** The registry gives GPL-3.0-only for PyQt6 and PyQt6-WebEngine; the repo note calls the installed toolkit "the easy LGPL case" (`T-1082:105`). Both quotes stand. The Qt libraries are LGPL v3 (`[S4]`). The choice of binding is an owner decision and is not made here. T-1082 `:149` links it to owner decision item 97.
 - **Measured answers need a scratch build.** Probes Q1 to Q5 cannot be answered from documents. Q1 and Q4 are the most decisive; Q2 depends on the CSP change that XR-4 option B would require (not decided).
 - **XR-4 is open** (`ARCHEUS_V2_ASSISTANT_LAYER.md:369`). A0c is required for A1 only if option B is chosen (`:134`). A3a needs A0c regardless (`:179`), so the tray and hotkey probes are needed either way.
-- **Idle invariant undefined in sources.** ADR-0024 item 2 was not read; the tray test has no written pass line yet.
+- **Idle invariant defined by ADR-0024 item 2** (read 2026-12-06, `docs/architecture/decisions/ADR-0024.md:13-14`); the Q3 pass line is in `docs/research/2026-12-v2-a0c-probe-design.md:108`. Whether Qt meets it is unknown until the probe runs.
 
 ## 6. What a later probe must measure
 

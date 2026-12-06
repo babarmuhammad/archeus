@@ -25,7 +25,7 @@ Premise: V2 sends the transcript as the `text` of an ordinary `POST /v1/conversa
 
 Two side notes, not in the requested list, that a later audit must not miss:
 - Non-plan `pause` and `resume` written in words act at once (`conversation.py:356-374`, `missions.pause`/`resume` at `:367`). They are not destructive, so this does not break the rule, but it is the same entry point.
-- Narrowing (`don't use X`) applies at once from the words (`conversation.py:874` writes `resource_preferences`). ADR-0042 §3 allows narrowing without a card (cite the ADR section in the audit, not verified here); owner Q3.
+- Narrowing (`don't use X`) applies at once from the words when it blocks no work and no model proposed it (`conversation.py:878-881`; the write is at `:899`). When it blocks work, or a model proposes it, the code asks on a `change` card instead (`:864-877`; fixed 2026-12-06, card fyq819, seam S27). ADR-0042 §3 allows narrowing without a card (cite the ADR section in the audit, not verified here); owner Q3.
 
 Summary: four paths break the rule by accepting a spoken word for a destructive or approval action: **decision (approve/reject with hash)**, **stop**, **cancel**, and, if Q1 says so, **resume**. The rest do not accept a word for confirm.
 
