@@ -1,6 +1,6 @@
 # PV-28 design note: mission cards (client view of a plan's tasks)
 
-Checkout for every file:line in this note: branch `pv20-int36` at base `d8f88e65`, read in a card worktree of that commit (`pv20-fyq742`). Every line number below was opened on that base. Where another PV-28 note cites a different line for the same code, that note used an older checkout.
+Checkout for every file:line in this note: branch `pv20-int36` at base `d8f88e65`, read in a card worktree of that commit (`pv20-fyq742`). Every line number below was opened on that base. Where another PV-28 note cites a different line for the same code, that note used an older checkout. Re-read in r67 (card fyq752) on base `5f52bb6d`: the code, doc and client cites in sections 2 to 8 hold the cited content there (sampled, see `docs/research/2026-12-v2-notes-consistency-r67.md`).
 
 Status: design note only. No code, no tests run, no network. Nothing in V2 production phases is authorised by this note. A build needs its own card and red tests first.
 
@@ -69,14 +69,14 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 Each has one recommendation. Nothing here is accepted.
 
 1. **Q1. Plan tab view, or a new chat card type?** Recommend: the plan tab view only (section 2c). No `task` entry in `CARD_TYPES` (`entities.py:684`).
-2. **Q2. Name: "mission card" or "task card"?** The word "mission card" already means the chat reply card (`conversation.py:250`). Recommend: "task card" for the new view, in the UI and in new docs. Keep "mission card" for the chat reply.
+2. **Q2. Name: "mission card" or "task card"?** The word "mission card" already means the chat reply card (`conversation.py:250`). Recommend: "task card" for the new view, in the UI and in new docs. Keep "mission card" for the chat reply. The V2 row is titled "Mission cards" (`ARCHEUS_V2_ASSISTANT_LAYER.md:507`), so renaming the row is also the owner's call.
 3. **Q3. Which fields show now?** Recommend: `objective`, `expected_output`, `boundaries`, `touches`, `acceptance`, `kind`, `depends_on`. These exist today (section 2a). The base revision, verification command and review gate show only after the task-fields Core card lands (PV28-Q1 to PV28-Q4).
 4. **Q4. Read only, or editable on the card?** Recommend: read only. Edits stay in `PlanEditor` (`Mission.tsx:355`), which already writes the plan. No second write path.
 5. **Q5. Which plan does the card show?** Recommend: the plan in force from `mission_plan` (`queries.py:486-495`), with its `plan_version`. Older versions are not shown as cards.
 6. **Q6. Raw state or display state on the card?** Recommend: the raw `state` until PV-23's display value is accepted. Then the display value, with the raw state in a tooltip or a detail line.
 7. **Q7. Where does the card appear?** Recommend: the mission's Plan tab only. Not in the Now thread, which is the chat (`Now.tsx`).
 8. **Q8. Stale-base line on the card now?** Recommend: no git-base line until PV28-Q1 and PV28-Q10 are decided. Show the existing context `current`/`why` from `get_plan` (`queries.py:466-472`) and label it as context, not as the git base.
-9. **Q9. Confirm V2 for the client view.** Recommend: V2, as PV28-Q7 already says (index line 70). This note does not move it into V1.x.
+9. **Q9. Confirm V2 for the client view.** Recommend: V2, as PV28-Q7 already says (index line 70). PV28-Q7 also says the card view comes after the Core fields land, while Q3 above would show the existing fields first. The owner picks that order. This note does not move the card into V1.x.
 
 ## 5. Risks and failure modes
 

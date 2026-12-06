@@ -121,7 +121,7 @@ Our use: a local, offline speech-to-text model that is either shipped inside, or
 
 ## Recommendation (one, for the owner)
 
-Keep Parakeet TDT v3 blocked as a PV-1 gate input, PV-2 engine choice, NOTICE text and bundled weight, as row 13 and V2:78 already do. Ask counsel to read the two licence texts against this model (questions in "Open points" 1 to 3) and to confirm which one governs the weights before any Parakeet result is used. Until then, a local internal benchmark may run only if it ships nothing and its result is not used for any gate.
+Keep Parakeet TDT v3 blocked as a PV-1 gate input, PV-2 engine choice, NOTICE text and bundled weight, as row 13 and V2:78 already do. Ask counsel to read the two licence texts against this model (questions in "Open points" 1 to 3) and to confirm which one governs the weights before any Parakeet result is used. V2:78 asks for "a person with authority" to settle the conflict; the owner names that person (r67: this sentence added, the earlier text named counsel only; PV-1 plan PV1-Q14 gives the same rule). Until then, a local internal benchmark may run only if it ships nothing and its result is not used for any gate.
 
 This is a research finding, not legal advice. A lawyer would need to confirm: which licence governs the weights; whether both licences' conditions apply at once; what the Notice-file and copy-of-licence duties mean for a desktop installer; whether the guardrail and litigation termination clauses are acceptable; and the status of the NGC container terms.
 
