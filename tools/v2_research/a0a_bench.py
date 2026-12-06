@@ -124,7 +124,7 @@ def run_clip(engine_name, engine, clip):
         "audio_duration_s": clip["duration_s"],
         "hypothesis": None,
         "wer": None,
-        "final_latency_s": None,
+        "processing_time_s": None,
         "rtf": None,
         "cpu_time_s": None,
         "false_start": None,
@@ -147,7 +147,7 @@ def run_clip(engine_name, engine, clip):
     rec.update(
         hypothesis=hyp,
         wer=round(wer(clip["reference"], hyp), 4),
-        final_latency_s=round(elapsed, 4),
+        processing_time_s=round(elapsed, 4),
         rtf=round(elapsed / dur, 4) if dur else None,
         cpu_time_s=round(time.process_time() - c0, 4),
         first_partial_s=first,
