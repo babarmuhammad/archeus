@@ -1148,7 +1148,7 @@ def select_session_agents(project_name, preselected=None, project_path=None,
                   ('✗  Clear all', '__clear__')]
         sel = menu(items, f"SESSION AGENTS  /  {project_name}")
         if sel is None:
-            return sorted(chosen) if chosen else []
+            return None
         if sel == '__done__':
             if over:
                 flash(f"{len(chosen)} agents selected — over the safe limit of "

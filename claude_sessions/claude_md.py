@@ -823,7 +823,7 @@ def ai_compress_claude_md(project_path, proj_folder=None):
         "command, constraint and preference, drop filler, marketing tone, "
         "restatements of things obvious from the code, and meeting-notes-style "
         "history. Keep the # title. Do not invent new facts.\n\n"
-        + ("Reproduce every @@ARCHEUS_KEEP_n@@ marker exactly as it appears, "
+        + (f"Reproduce every {stem}<n>@@ marker exactly as it appears, "
            "each on its own line, in the same order. They stand for protected "
            "sections you are not being shown.\n\n" if kept else "")
         + "Output ONLY the raw markdown of the compressed file — no preamble, no "
@@ -1286,20 +1286,22 @@ def ai_scaffold_claude_md(project_path, proj_folder=None):
                         ev = json.loads(raw)
                     except Exception:
                         continue
+                    if not isinstance(ev, dict):
+                        continue
                     etype = ev.get('type', '')
 
                     # Collect candidate text from all known locations
                     candidates = []
                     # ev.message.content[].text  (standard API format)
-                    for block in ev.get('message', {}).get('content', []):
+                    for block in (ev.get('message') or {}).get('content') or []:
                         if isinstance(block, dict) and block.get('type') == 'text':
                             candidates.append(block.get('text', ''))
                     # ev.content[].text
-                    for block in ev.get('content', []):
+                    for block in ev.get('content') or []:
                         if isinstance(block, dict) and block.get('type') == 'text':
                             candidates.append(block.get('text', ''))
                     # ev.delta.text  (streaming delta format)
-                    candidates.append(ev.get('delta', {}).get('text', ''))
+                    candidates.append((ev.get('delta') or {}).get('text', ''))
                     # ev.text  (direct)
                     candidates.append(ev.get('text', ''))
                     # ev.result / ev.output  (result event)
