@@ -86,7 +86,7 @@ MUTATIONS = [
      [I + '::test_R1_five_wrong_pins_revoke_the_client_and_no_pin_means_no_step_up',
       U + '::test_a_pin_is_stored_as_pbkdf2_and_only_matches_itself']),
     ('M10', 'wrong PINs never revoke', [(RTS,
-     "    if req.principal['origin'] == 'paired' and req.api.step_up.failed(req.principal['device_id']):",
+     "    if req.principal['paired'] and req.api.step_up.failed(device):",
      "    if False:")],
      [I + '::test_R1_five_wrong_pins_revoke_the_client_and_no_pin_means_no_step_up']),
     # ── offline intent and conflicts (§12, §14) ──
