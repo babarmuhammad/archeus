@@ -72,20 +72,20 @@ def test_long_rule_filename_is_cut_to_sixty_characters_plus_a_digest():
     assert memrules.rule_filename('r' * 120, 'module') == name
 
 
-# Q-30: on POSIX the directories fresh_call_dir creates are chmod 0700 after create (umask
-# cannot leave them wider); Windows has no mode bits, so no chmod there
-def test_fresh_call_dir_chmods_its_new_directories_to_0700_on_posix(tmp_path, monkeypatch):
+# Q-30: the directories fresh_call_dir creates are made with mode 0700 (umask can only
+# narrow that; no chmod, which the policy in test_p20_secrets reserves for discovery.py)
+def test_fresh_call_dir_creates_its_new_directories_with_mode_0700(tmp_path, monkeypatch):
     monkeypatch.setenv('ARCHEUS_HOME', str(tmp_path / 'archeus-home'))
     os.makedirs(str(tmp_path / 'archeus-home'))
     from archeus.infra import paths
     from archeus.core.domain import ids
     rid = ids.new_id('route_decision')
-    calls = []
-    monkeypatch.setattr(paths, '_POSIX', True)
-    monkeypatch.setattr(paths.os, 'chmod', lambda p, m, *a, **k: calls.append((os.path.basename(p), m)))
+    made, real_mkdir = [], os.mkdir
+    monkeypatch.setattr(paths.os, 'mkdir', lambda p, m=0o777, *a, **k: (
+        made.append((os.path.basename(p), m)), real_mkdir(p, m, *a, **k))[1])
     leaf = paths.fresh_call_dir(rid)
-    assert ('run', 0o700) in calls
-    assert ('calls', 0o700) in calls
+    assert ('run', 0o700) in made
+    assert ('calls', 0o700) in made
     assert os.path.isdir(leaf)
 
 

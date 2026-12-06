@@ -13,7 +13,7 @@ def test_glob_of_a_rooted_pattern_never_reaches_the_filesystem(monkeypatch, tmp_
 
 
 def test_glob_over_the_entry_cap_is_unclassified_not_truncated(monkeypatch, tmp_path):
-    monkeypatch.setattr(C, '_GLOB_CAP', 3)
+    monkeypatch.setattr(C, '_GLOB_STAR_CAP', 3)
     for i in range(5):
         (tmp_path / ('f%d' % i)).write_text('x', encoding='utf-8')
     _actions, unclassified = C.canonicalise('Glob', {'path': '.', 'pattern': '**/*'},

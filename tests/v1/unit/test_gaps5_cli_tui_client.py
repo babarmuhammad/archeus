@@ -184,6 +184,14 @@ def test_a_deadlined_request_uses_the_deadline_opener_and_only_that_one(monkeypa
     assert [c['deadline'] for c in deadline_opener.calls] == [1.25], 'not the earlier bound'
     assert deadline_opener.calls[0]['clock']() == 0.0
     assert deadline_opener.calls[0]['timeout'] == 1.25
+
+
+@pytest.mark.xfail(strict=True, reason='9d5a3566 bounds every Core.get by a total deadline, '
+                   'so a deadline-less get no longer exists; recommend: delete this check')
+def test_a_read_without_a_deadline_stays_on_the_plain_opener(monkeypatch):
+    plain, deadline_opener = _RecordingOpener(), _RecordingOpener(_Answer())
+    monkeypatch.setattr(C, '_OPENER', plain)
+    monkeypatch.setattr(C, '_DEADLINE_OPENER', deadline_opener)
     assert _core().get('/y') == (None, None)
     assert [c['deadline'] for c in plain.calls] == [None]
     assert len(deadline_opener.calls) == 1, 'a deadline-less read touched the deadline opener'

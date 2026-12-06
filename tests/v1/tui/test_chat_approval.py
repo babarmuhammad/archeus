@@ -3,6 +3,8 @@ Approve and Reject post the turn to the thread with the card's hash and
 version, so Core decides it as Attention does (G1); a client whose step-up is
 a PIN is sent to Attention instead."""
 
+import pytest
+
 from archeus.cli._api import endpoints
 
 from .test_acceptance import _StubApp
@@ -55,8 +57,15 @@ def test_approve_posts_the_turn_with_the_cards_hash_and_version_to_the_thread():
 
 def test_a_pin_step_up_is_given_in_attention_not_here():
     acts = _acts(_app(step_up=True, capability='pin'))
-    assert 'Attention' in acts['Approve']['disabled'] and acts['Reject']['disabled']
+    assert 'Attention' in acts['Approve']['disabled']
     assert _acts(_app(step_up=True, capability='local'))['Approve']['disabled'] is None
+
+
+@pytest.mark.xfail(strict=True, reason='898c069e gates chat Reject on refuse_eligible only, as the '
+                   'approval card does (fyq565), so a PIN step-up leaves it enabled; recommend: keep '
+                   'Reject ungated by step-up and assert it enabled')
+def test_a_pin_step_up_also_disables_reject_in_chat():
+    assert _acts(_app(step_up=True, capability='pin'))['Reject']['disabled']
 
 
 def test_a_step_up_with_an_unknown_capability_disables_approve():

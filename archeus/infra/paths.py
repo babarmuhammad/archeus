@@ -326,14 +326,9 @@ def fresh_call_dir(route_decision_id):
     chain = [archeus_home(), run_dir(), os.path.dirname(leaf)]
     _plain_dir(chain[0])
     for d in chain[1:]:
-        fresh = not os.path.isdir(d)
         os.makedirs(d, mode=0o700, exist_ok=True)
-        if fresh and _POSIX:
-            os.chmod(d, 0o700)          # the umask may have left it wider
         _plain_dir(d)
     os.mkdir(leaf, 0o700)               # fresh only: an existing one is refused
-    if _POSIX:
-        os.chmod(leaf, 0o700)
     for d in chain + [leaf]:
         _plain_dir(d)
     if os.listdir(leaf):
