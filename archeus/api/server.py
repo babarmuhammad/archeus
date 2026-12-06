@@ -55,6 +55,9 @@ MAX_BODY = 1 << 20
 LINGER_S = 2.0
 LINGER_BYTES = 16 << 20
 REQUEST_SLOTS = 32
+#: connections, not requests: a body is read before a request slot is taken, so
+#: each open connection holds a thread until its body arrives or it times out
+MAX_CONNECTIONS = 64
 #: the one authority route a tunnel reaches without a credential: the phone
 #: pairs itself before it has one (the code is the credential)
 TUNNEL_BOOTSTRAP = ('POST', '/v1/devices/pair/redeem')
@@ -610,7 +613,24 @@ class Server(ThreadingHTTPServer):
     def __init__(self, api, port):
         self.api = api
         self.accept_generations = itertools.count()
+        self._connections = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__(('127.0.0.1', port), Handler)
+
+    def process_request(self, request, client_address):
+        if not self._connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._connections.release()     # no thread started, so its finally never releases
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._connections.release()
 
     def server_bind(self):
         if sys.platform.startswith('win'):
