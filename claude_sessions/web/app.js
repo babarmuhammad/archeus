@@ -2356,10 +2356,9 @@ async function drawSessions(archived){
      The TUI's archived tab has always merged them. */
   const d=archived?await api('/api/session/archived?enc='+encodeURIComponent(CUR.encoded))
                   :await api('/api/sessions?enc='+encodeURIComponent(CUR.encoded));
-  SESS=d.sessions||[];
+  const list=d.sessions||[];
   const tagsD=await api('/api/session/tags?'+qs({enc:CUR.encoded,cfgdir:CUR.primary_cfgdir}));
   const tags=tagsD.tags||{};
-  SESSTAGS=tags;SESSARCH=!!archived;
   /* The TUI's `!` badge condition, verbatim: no CLAUDE.md AND no memory graph.
      Both halves of the action existed in the GUI (scaffold, then build memory)
      and were never chained into one, which is what the ACTIONS row said. */
@@ -2385,15 +2384,16 @@ async function drawSessions(archived){
       </div>`;};
   if(!shell(nav,`
     <div class="card"><h3>${archived?'Archived':'Sessions'}
-      <span class="tag">${SESS.length}</span><span class="sp"></span>
+      <span class="tag">${list.length}</span><span class="sp"></span>
       <button class="btn sm" onclick="drawSessions(${archived?'false':'true'})">
         ${archived?'← Active sessions':ic('archive')+' Archived'}</button></h3>
       ${setup}
-      ${SESS.length?`<div class="fld" style="margin:0 0 4px"><input id="seQ" placeholder="Filter by title, account or id…" spellcheck="false">
+      ${list.length?`<div class="fld" style="margin:0 0 4px"><input id="seQ" placeholder="Filter by title, account or id…" spellcheck="false">
         <div style="color:var(--dim2);font-size:12px;margin-top:4px" id="seCount"></div></div>
-      <div class="tbody">${SESS.map(row).join('')}</div>`
+      <div class="tbody">${list.map(row).join('')}</div>`
       :`<div class="empty">${archived?'Nothing archived here yet.':'No sessions yet — start one with New session.'}</div>`}</div>
     <div class="card tdet" id="seDet">${SESSINTRO}</div>`))return;
+  SESS=list;SESSTAGS=tags;SESSARCH=!!archived;
   bindFilter('seQ','.sess','seCount');
   if(SESS.length)seSel(0);
   // a worklog line asked for this session by id; SESS only exists now
@@ -3352,8 +3352,8 @@ function drawTools(){
         <div id="bOut"><span class="spin"></span></div></div>
     </div>`);
   drawAgentPicker();
-  api('/api/extra-paths?'+qs(C())).then(d=>dirRows('xpaths',d.paths||[]));
-  api('/api/add-dirs?'+qs(C())).then(d=>dirRows('xdirs',d.dirs||[]));
+  api('/api/extra-paths?'+qs(C())).then(d=>Array.isArray(d.paths)&&dirRows('xpaths',d.paths));
+  api('/api/add-dirs?'+qs(C())).then(d=>Array.isArray(d.dirs)&&dirRows('xdirs',d.dirs));
   // one chip per command with its count, instead of a dot-separated run of
   // monospace text that reads as a single unbreakable line
   api('/api/health?'+qs(C())).then(d=>{const h=$('#cmdOut');if(!h)return;
@@ -3433,15 +3433,20 @@ async function allowlistApply(){
 /* one input row per directory */
 function _dirRow(v){return `<div class="lrow"><input value="${esc(v)}" placeholder="C:\\path\\to\\dir">
   <button class="btn sm danger" title="Remove" onclick="this.parentElement.remove()">${ic('del')}</button></div>`;}
-function dirRows(id,items){$('#'+id).innerHTML=(items.length?items:['']).map(_dirRow).join('');}
+function dirRows(id,items){$('#'+id).dataset.loaded='1';$('#'+id).innerHTML=(items.length?items:['']).map(_dirRow).join('');}
 function dirAdd(id){$('#'+id).insertAdjacentHTML('beforeend',_dirRow(''));
   const inp=$('#'+id).lastElementChild.querySelector('input');if(inp)inp.focus();}
 function dirVals(id){return [...document.querySelectorAll('#'+id+' input')].map(i=>i.value);}
+/* a list whose read failed is never saved back: its DOM is empty, so the save would erase the file */
 async function savePaths(){
-  await post('/api/extra-paths',{...C(),paths:dirVals('xpaths')});
+  if(!$('#xpaths').dataset.loaded)return toast('Could not read the list: nothing saved','err');
+  const r=await post('/api/extra-paths',{...C(),paths:dirVals('xpaths')});
+  if(!r.ok)return toast(r.error||'Extra PATH not saved','err');
   toast('Extra PATH saved','ok');}
 async function saveDirs(){
-  await post('/api/add-dirs',{...C(),dirs:dirVals('xdirs')});
+  if(!$('#xdirs').dataset.loaded)return toast('Could not read the list: nothing saved','err');
+  const r=await post('/api/add-dirs',{...C(),dirs:dirVals('xdirs')});
+  if(!r.ok)return toast(r.error||'Add directories not saved','err');
   toast('Add directories saved','ok');}
 /* ── Hand off ──
    Was a card in the Tools tab that asked you to pick a source session out of a

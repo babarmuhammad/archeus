@@ -272,6 +272,7 @@ function ResourcePreferences({ m }: { m: Mission }) {
         run={(key) =>
           api.setMissionResources(send(), m.id, {
             idempotency_key: key,
+            expected_version: m.version,
             preferred_harnesses: list(f.preferred_harnesses),
             forbidden_harnesses: list(f.forbidden_harnesses),
             preferred_accounts: list(f.preferred_accounts),
