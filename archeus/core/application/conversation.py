@@ -287,8 +287,11 @@ class Conversations:
                 cards.append(_card('route_explanation', 'route_decision', rd))
                 links.append({'ref': {'kind': 'route_decision', 'id': rd}})
         else:                                               # remember
-            text, k = _remember(tx, actor, arg, msg)
-            cards.append(_card('knowledge', 'knowledge_item', k))
+            conv = tx.get(entities.Conversation, msg.conversation_id).entity
+            pid = (lifecycle.load(tx, entities.Mission, conv.mission_id).entity.project_id
+                   if conv.mission_id else None)
+            text, k, scope = _remember(tx, actor, arg, msg, project_id=pid)
+            cards.append(_card('knowledge', 'knowledge_item', k, scope=scope, says=text))
             links.append({'ref': {'kind': 'knowledge_item', 'id': k}})
         it = _set(tx, actor, it, resolution=resolution)
         return _reply(tx, actor, msg, it, text, cards, links)
@@ -964,12 +967,13 @@ def _why(tx, target, bare=False):
     return got[-1].explanation, got[-1].id
 
 
-def _remember(tx, actor, text, msg):
+def _remember(tx, actor, text, msg, project_id=None):
     """`remember …` is the user's explicit statement (§3): a PREFERENCE with
-    origin explicit that confirms itself, citing the message. Only the grammar
-    makes one — a model's reading never does."""
-    k = K.new_item(tx, actor=actor, workspace_id=ids.GLOBAL_WORKSPACE, type='PREFERENCE',
-                   title=text[:200], origin='explicit', source_kind='user',
-                   source_ref=Ref('message', msg.id))
-    K.confirm(tx, actor=actor, knowledge_item_id=k.id, reason='stated by you (remember)')
-    return 'Remembered: "%s" (%s).' % (k.title, k.id), k.id
+    origin explicit, a CANDIDATE until its card is confirmed, citing the
+    message. Only the grammar makes one — a model's reading never does."""
+    scope = ('all projects' if project_id is None
+             else lifecycle.load(tx, entities.Project, project_id).entity.name)
+    k = K.new_item(tx, actor=actor, workspace_id=_workspace(tx, project_id), type='PREFERENCE',
+                   title=text[:200], origin='explicit', source_kind='user', state='CANDIDATE',
+                   project_id=project_id, source_ref=Ref('message', msg.id))
+    return 'Remember "%s" for %s? Confirm on the card.' % (k.title, scope), k.id, scope

@@ -524,9 +524,9 @@ def test_a_remembered_preference_is_stated_as_the_user_said_it_within_a_bound(ri
     out = _control(rig, 'remember that', 'remember', arg=words)
     assert out['resolution'] == 'answered'
     (k,) = rig.all(entities.KnowledgeItem)
-    assert (k.state, k.origin, k.type) == ('CONFIRMED', 'explicit', 'PREFERENCE')
+    assert (k.state, k.origin, k.type) == ('CANDIDATE', 'explicit', 'PREFERENCE')
     assert k.title == words[:200] and len(k.title) == 200
-    assert rig.reply(out).text.startswith('Remembered: "%s"' % words[:200])
+    assert rig.reply(out).text.startswith('Remember "%s"' % words[:200])
 
 
 # --- resources, status, meetings and the mission thread ----------------------
