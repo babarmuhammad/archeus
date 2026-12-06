@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GIT_TIMEOUT_S = 60
@@ -150,9 +151,9 @@ def substitute(src):
 def _put(path, text):
     """Replace *path* through a temp file, keeping its mode: an interrupted rewrite
     leaves the tracked file whole, never truncated."""
-    tmp = path + '.tmp'
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix='.tmp')
     try:
-        with io.open(tmp, 'w', encoding='utf-8', newline='') as f:
+        with io.open(fd, 'w', encoding='utf-8', newline='') as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
