@@ -153,3 +153,19 @@ test('untrusted text is written as text only, never as markup', () => {
   assert.deepEqual(assertive.texts, ['', payload]);
   assert.deepEqual(assertive.html, []);
 });
+
+// OWNER: the polite region keeps only the latest held offer (pinned above), so an
+// arrival held behind a thread update in the same 5 s window is never written.
+test(
+  'OWNER: a polite offer held behind a newer one is still said, not dropped',
+  { todo: 'OWNER: latest-wins polite policy (p16 §17) drops the arrival; recommend a FIFO queue, 5 s apart' },
+  () => {
+    const polite = regions['live-polite'];
+    announce('0 things need you');
+    at(30);
+    at(1000, () => announce('1 thing needs you'));
+    at(2000, () => announce('Archeus updated mission Alpha'));
+    at(10000);
+    assert.ok(polite.texts.includes('1 thing needs you'), polite.texts.join(' | '));
+  },
+);
