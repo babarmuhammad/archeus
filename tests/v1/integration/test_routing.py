@@ -28,6 +28,10 @@ from archeus.infra.db.writer import InvalidTransition
 from v1.integration.test_policy import Rig as PolicyRig, task
 
 
+SATISFIED = ({'index': 0, 'text': 'the work is done', 'check': 'automatic',
+             'result': 'satisfied'},)
+
+
 class Rig(PolicyRig):
     """test_policy's rig on the real router: the registry's fake harness, a
     scripted usage feed, and a user device for resource changes."""
@@ -275,7 +279,7 @@ def test_I_T2_terms_revoked_between_routing_and_the_adapter_block_the_start(db, 
         return out
     r.work.dispatch_task = dispatch_then_revoke
     eng = engine.Engine(db, actor=r.system, work=r.work, brain=None, registry=r.registry,
-                        verifier=ports.ScriptedVerifier(), reviewer=ports.ScriptedReview())
+                        verifier=ports.ScriptedVerifier(criteria=SATISFIED), reviewer=ports.ScriptedReview())
     assert eng.step(mid)['did'] == 'dispatch_task'
     assert eng.manager.tick()                              # P11: the manager's spawn
     assert started == []                                   # the second check held

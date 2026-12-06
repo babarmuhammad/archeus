@@ -133,8 +133,8 @@ class Verifier(ports.ScriptedVerifier):
     """The verifier stub of `archeus.core.ports`, extended by recording who was
     asked, in order."""
 
-    def __init__(self, failing=()):
-        super().__init__(failing=failing)
+    def __init__(self, failing=(), criteria=()):
+        super().__init__(failing=failing, criteria=criteria)
         self.subjects = []
 
     def verify(self, subject):
@@ -651,17 +651,16 @@ def test_releasing_ready_tasks_is_the_whole_pass():
         rig.close()
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: the engine now passes the verifier\'s criteria '
-                   '(answer 214); ports.ScriptedVerifier returns none, so a task with '
-                   'acceptance stays VERIFYING. Recommend the fake carries criteria.')
 def test_a_verifying_task_is_judged_before_the_mission_advances():
     """engine.py:252-257 — the VERIFYING loop comes FIRST, and returns: a task whose
     checks are not recorded yet is judged before `advance` is asked whether the
     mission is done, so `all_tasks_done` is never answered on an undecided task."""
-    rig = Rig(verifier=Verifier())
+    rig = Rig(verifier=Verifier(criteria=[{'index': 0, 'text': 'it is done',
+                                           'check': 'automatic', 'result': 'satisfied'}]))
     try:
         mid = rig.mission(state='EXECUTING')
         pid, tid = rig.plan_with_tasks(mid, 'work', work={'state': 'VERIFYING'})
+        rig.execution(mid, tid['work'], state='ENDED_OK', plan_id=pid, exit_reason='ok')
         assert rig.engine.step(mid)['did'] == 'verify_task'
         assert rig.commands == ['record_task_verification']
         assert rig.row(entities.Task, tid['work']).state == 'SUCCEEDED'

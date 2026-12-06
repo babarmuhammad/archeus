@@ -37,6 +37,10 @@ TOOL = lambda name, inp: {'emit': {'type': 'tool', 'name': name, 'input': inp}} 
 DONE = {'emit': {'type': 'result', 'summary': 'done'}}
 
 
+SATISFIED = ({'index': 0, 'text': 'the work is done', 'check': 'automatic',
+             'result': 'satisfied'},)
+
+
 class Rig(RoutingRig):
     """The P10 rig with the engine and the execution manager on top."""
 
@@ -49,7 +53,7 @@ class Rig(RoutingRig):
                                         work=self.work, usage=self.feed,
                                         scenarios=self.scenarios, **kw)
         self.engine = engine.Engine(db, actor=self.system, work=self.work, brain=None,
-                                    registry=self.registry, verifier=ports.ScriptedVerifier(),
+                                    registry=self.registry, verifier=ports.ScriptedVerifier(criteria=SATISFIED),
                                     reviewer=ports.ScriptedReview(), scenarios=self.scenarios,
                                     manager=self.manager)
 
