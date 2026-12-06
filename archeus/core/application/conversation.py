@@ -35,7 +35,7 @@ from ..domain.values import Ref
 from . import calls as C
 from . import knowledge as K
 from . import lifecycle
-from . import slash
+from . import slash, slash_read
 from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
@@ -97,6 +97,8 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
         raise ValueError('the command tag does not match the text')
     if isinstance(parsed, slash.Escaped):
         text = parsed.text
+    elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
+        return slash_read.run(tx, parsed)
     elif parsed is not None:
         slash.refuse(parsed)
     if conversation_id is None or conversation_id == 'primary':
