@@ -18,7 +18,7 @@ ROWS = (
         'List the commands', 'Elenca i comandi'),
     Row('status', ('stato',), 'READ', '[mission or project]', 'status', True,
         '', 'Core and mission status', 'Stato di Core e missioni'),
-    Row('usage', ('usa',), 'READ', '[account]', None, False, 'waits for T-154',
+    Row('usage', ('usa',), 'READ', '[account]', None, True, '',
         'Account usage windows', 'Finestre di utilizzo degli account'),
     Row('projects', ('progetti',), 'READ', '', None, True, '',
         'List projects', 'Elenca i progetti'),

@@ -14,7 +14,7 @@ import urllib.request
 
 import pytest
 
-from archeus.core.application import resources, work
+from archeus.core.application import conversation, resources, work
 from archeus.core.routing import usage as U
 from archeus.harnesses.fake import FakeHarness
 from claude_sessions import usage as poller
@@ -108,6 +108,37 @@ def test_token_absent_from_routing_rows_logs_and_api_view(r_boundary, poll, capl
 @pytest.fixture
 def r_boundary(db):
     return Rig(db)
+
+
+def test_usage_answer_and_stored_rows_never_carry_the_token(r_boundary, poll, caplog):
+    r = r_boundary
+    caplog.set_level(logging.DEBUG)
+    home, _ = poll
+    r.account('A', harness_id='claude_code', home_ref=home)
+    r.dispatch(r.ready())
+    answer = r.do(conversation.post_message, text='/usage')
+    text = json.dumps(answer, default=str)
+    assert answer['command'] == 'usage' and '42.0' in text
+    assert 'claude-home' not in text                    # no account home in the answer
+    with r.db.read() as conn:
+        dump = '\n'.join(conn.iterdump())
+        api = json.dumps(resources.accounts(conn), default=str)
+    assert SENTINEL not in text and SENTINEL not in dump
+    assert SENTINEL not in api and SENTINEL not in caplog.text
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER: LegacyUsageFeed passes a poller reset string '
+                   'through unchecked (pinned by test_gaps_core_routing_usage: "in 40m"); '
+                   'recommend narrowing resets_at to an instant so no free text reaches the Core')
+def test_a_planted_path_in_a_poller_reset_never_reaches_the_usage_answer(r_boundary, monkeypatch):
+    from claude_sessions import usage as cs_usage
+    monkeypatch.setattr(cs_usage, 'windows_snapshot', lambda cfgdir=None, poll=False: (
+        [('session', 42.0, 'C:/fixture/planted-home')], time.time(), 'ok'))
+    r = r_boundary
+    r.account('A', harness_id='claude_code', home_ref='~/acct')
+    r.dispatch(r.ready())
+    answer = r.do(conversation.post_message, text='/usage')
+    assert 'planted-home' not in json.dumps(answer, default=str)
 
 
 def test_core_reaches_the_usage_poller_only_through_the_feed():
