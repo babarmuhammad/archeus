@@ -28,7 +28,7 @@ export class Arrival {
   }
   /** A read of Attention's *count*, taken at Core's *seq*. */
   read(count: number, seq: number | undefined) {
-    if (seq === undefined || seq <= this.at) return;
+    if (seq === undefined || !Number.isSafeInteger(seq) || seq <= this.at) return;
     const rose = this.count !== undefined && count > this.count;
     this.count = count;
     this.at = seq;

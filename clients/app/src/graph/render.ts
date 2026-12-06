@@ -81,7 +81,7 @@ export interface Layer {
 /** What the static layer shows: when none of it changed, the layer is reused.
  * The pulse map is deliberately not in it. */
 export function staticSig(s: Scene): unknown[] {
-  return [s.model, s.keys, s.drawn, s.pos, s.cam.x, s.cam.y, s.cam.k, s.focus, s.root ?? null, s.hover ?? null, s.selected ?? null, s.context, s.path ?? null, s.live, s.liveStatic, s.halo, !!s.opaque, s.depth ?? null, !!s.degraded, s.width, s.height, s.dpr, s.colour('--bg'), ...['--text', '--text-2', '--text-3', '--line', '--line-strong', '--focus', '--state-active', '--thread'].map((v) => s.colour(v))];
+  return [s.model, s.keys, s.drawn, s.pos, s.cam.x, s.cam.y, s.cam.k, s.focus, !!s.world, s.root ?? null, s.hover ?? null, s.selected ?? null, s.context, s.path ?? null, s.live, s.liveStatic, s.halo, !!s.opaque, s.depth ?? null, !!s.degraded, s.width, s.height, s.dpr, s.colour('--bg'), ...['--text', '--text-2', '--text-3', '--line', '--line-strong', '--focus', '--state-active', '--thread'].map((v) => s.colour(v))];
 }
 
 /** One frame of the view: redraw the static layer only if it changed, copy it,

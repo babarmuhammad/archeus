@@ -49,7 +49,7 @@ export class Notifier {
 
   /** A read of Attention's *items*, taken at Core's *seq*. */
   read(items: readonly AttentionItem[], seq: number | undefined) {
-    if (seq === undefined || seq <= this.at) return;
+    if (seq === undefined || !Number.isSafeInteger(seq) || seq <= this.at) return;
     this.at = seq;
     const baseline = this.seen === undefined;
     const seen = (this.seen ??= new Set());

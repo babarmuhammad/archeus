@@ -100,6 +100,8 @@ export function presenceLabel(p: { state: PresenceState; connections: number }):
       return 'not connected';
     case 'revoked':
       return 'revoked';
+    default:
+      return 'presence unknown';
   }
 }
 
@@ -472,8 +474,11 @@ export function armedText(armed: boolean | undefined): string {
 export function estopSaid(act: 'estop' | 'rearm', o: Outcome): { text: string; alert: boolean; when?: boolean } {
   if (o.ok) {
     const out = (o.out ?? {}) as { stopped?: unknown[]; armed?: boolean };
-    if (act === 'estop')
-      return { text: `Emergency stop: ${out.stopped?.length ?? 0} execution(s) stopped; Core is disarmed until re-armed.`, alert: false, when: out.armed };
+    if (act === 'estop') {
+      if (!Array.isArray(out.stopped))
+        return { text: 'Emergency stop: Core did not report what it stopped; Core is disarmed until re-armed.', alert: true, when: out.armed };
+      return { text: `Emergency stop: ${out.stopped.length} execution(s) stopped; Core is disarmed until re-armed.`, alert: false, when: out.armed };
+    }
     return out.armed
       ? { text: 'Re-armed: Core accepts new work again.', alert: false, when: true }
       : { text: 'Core answered, but it is still disarmed.', alert: true, when: false };

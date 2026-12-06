@@ -74,6 +74,11 @@ def _git(*args):
     return r.stdout.strip() if r.returncode == 0 else ''
 
 
+def _count(*args):
+    out = _git(*args)
+    return int(out) if out else None
+
+
 def _n(v):
     """1234 -> '1,234'. None stays an em-dash so a missing source is visible."""
     return '—' if v is None else '{:,}'.format(v)
@@ -142,8 +147,8 @@ def repo_facts():
         'docs_pages': len([f for f in os.listdir(os.path.join(ROOT, 'docs'))
                            if f.endswith('.md')]) if os.path.isdir(os.path.join(ROOT, 'docs'))
         else 0,
-        'commits': int(_git('rev-list', '--count', 'HEAD') or 0),
-        'commits_30d': int(_git('rev-list', '--count', '--since=30 days ago', 'HEAD') or 0),
+        'commits': _count('rev-list', '--count', 'HEAD'),
+        'commits_30d': _count('rev-list', '--count', '--since=30 days ago', 'HEAD'),
         'last_commit': _day(_git('log', '-1', '--format=%cI')),
     }
 

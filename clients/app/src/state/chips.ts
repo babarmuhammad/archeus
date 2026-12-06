@@ -183,7 +183,8 @@ export class Chips {
   private async read(x: string) {
     let t: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<null>((r) => {
-      t = setTimeout(() => r(null), this.host.readMs ?? READ_MS);
+      const ms = this.host.readMs;
+      t = setTimeout(() => r(null), ms !== undefined && Number.isFinite(ms) && ms > 0 ? ms : READ_MS);
     });
     try {
       return await Promise.race([this.host.read(x).catch(() => null), late]);
