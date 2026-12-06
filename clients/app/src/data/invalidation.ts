@@ -28,7 +28,10 @@ function compile(pattern: string, id: string): RegExp {
 /** A predicate over cache keys (read paths) for one frame. */
 export function staleBy(frame: { event: string; data?: unknown }): (path: string) => boolean {
   const subject = (frame.data as { subject?: { kind?: string; id?: string } } | undefined)?.subject;
-  const id = typeof subject?.id === 'string' ? subject.id : '';
+  // mirrors archeus/cli/tui/sync.py: a non-string or over-long id stales nothing (no '' pattern matching all)
+  const raw = subject?.id || '';
+  if (typeof raw !== 'string' || raw.length > 200) return () => false;
+  const id = raw;
   const rules = subject?.kind && Object.hasOwn(RULES, subject.kind) ? RULES[subject.kind] : [];
   // a dot-only id names no object, so no read path can carry it (seg refuses it)
   const rx = /^\.+$/.test(id) ? [] : rules.map((p) => compile(p, id));

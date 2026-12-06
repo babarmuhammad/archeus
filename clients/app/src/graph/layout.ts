@@ -55,7 +55,6 @@ export function layout(inp: LayoutInput): Map<string, Point> {
       fixed.add(k);
     }
   }
-  for (const k of inp.pinned ?? []) if (pos.has(k)) fixed.add(k);
   // top level on a ring, sized by population (the legacy zones)
   const tops = inp.keys.filter((k) => !inp.parentOf(k));
   const kids = new Map<string, string[]>();
@@ -85,6 +84,7 @@ export function layout(inp: LayoutInput): Map<string, Point> {
       queue.push(c);
     });
   }
+  for (const k of inp.pinned ?? []) if (pos.has(k)) fixed.add(k);
   const moving = inp.keys.filter((k) => !fixed.has(k));
   if (!moving.length) return pos;
   const vel = new Map<string, Point>(inp.keys.map((k) => [k, { x: 0, y: 0 }]));
