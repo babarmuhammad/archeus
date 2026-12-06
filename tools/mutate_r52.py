@@ -55,10 +55,10 @@ MUTATIONS = [
      r"""        body = json.dumps(obj).encode('utf-8')""")],
      ['tests/test_r52_claude_sessions_13.py::test_a_relayed_reply_with_a_non_finite_number_is_strict_json_or_a_server_error']),
     ('X06', 'listing the migrations leaves the file open', [(MIG,
-     r"""    with open(path, encoding='utf-8') as fh:
+     r"""    with open(path, encoding='utf-8-sig') as fh:
         return fh.read()
 """,
-     r"""    fh = open(path, encoding='utf-8')
+     r"""    fh = open(path, encoding='utf-8-sig')
     return fh.read()
 """)],
      ['tests/v1/unit/test_r52_unclosed_1.py::test_listing_the_migrations_leaves_no_file_open']),

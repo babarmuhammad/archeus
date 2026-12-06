@@ -1221,7 +1221,7 @@ MUTATIONS = [
      "    document.title = tabTitle(count);\n", "    document.title = tabTitle(0);\n")],
      [ARRIVAL_TS, ARRIVAL_E2E, ARRIVAL_RM]),
     ('N301', 'the arrival never reads Core', [(APP,
-     "    if (att.data) arrival.read(att.data.count, att.seq);\n", "")],
+     "    if (att.data) arrival.read(count, att.seq);\n", "")],
      [ARRIVAL_E2E]),
     ('N302', 'the pulse loops', [(CSS,
      "  animation: attention-arrival var(--dur-pulse) var(--ease) 1;\n",
