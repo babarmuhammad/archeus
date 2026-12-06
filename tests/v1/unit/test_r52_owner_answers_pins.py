@@ -74,11 +74,27 @@ def test_origin_enforcement_is_on_by_default():
     assert origin.ORIGIN_ENFORCEMENT_ENABLED is True
 
 
-@pytest.mark.xfail(strict=True, reason='queries.py:214-228 search is a casefold substring scan: '
-                   'no NFKC normalisation and no tokenisation (owner r51 batch 4)')
-def test_search_normalises_with_nfkc_before_matching():
-    import inspect
-    assert "normalize('NFKC'" in inspect.getsource(queries.search)
+def _search_hits(monkeypatch, needle, *titles):
+    rows = [SimpleNamespace(entity=SimpleNamespace(title=t), view={'id': 'k%d' % i, 'title': t})
+            for i, t in enumerate(titles)]
+    monkeypatch.setattr(queries.rows, 'listed',
+                        lambda conn, cls: rows if cls is entities.KnowledgeItem else [])
+    monkeypatch.setattr(queries, 'view', lambda r: r.view)
+    return [k['title'] for k in queries.search(None, needle, homes=Homes())['knowledge']]
+
+
+def test_search_finds_fullwidth_and_ligature_forms_by_their_plain_form(monkeypatch):
+    # owner r51 batch 4, answer 200d: NFKC on the needle and on the stored title
+    assert _search_hits(monkeypatch, 'ｆｉｌｅ', 'file') == ['file']
+    assert _search_hits(monkeypatch, 'file', 'ﬁle') == ['ﬁle']
+
+
+def test_search_casefolds_so_eszett_matches_its_upper_case_form(monkeypatch):
+    assert _search_hits(monkeypatch, 'STRASSE', 'Straße map') == ['Straße map']
+
+
+def test_search_matches_whole_unicode_words_only(monkeypatch):
+    assert _search_hits(monkeypatch, 'cat', 'concatenate', 'Cat food') == ['Cat food']
 
 
 @pytest.mark.xfail(strict=True, reason='outcomes.py:64 by_model skips every charged=False row, so '
