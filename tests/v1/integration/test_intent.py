@@ -382,8 +382,8 @@ def test_i18_control_verbs_never_call_the_model(make):
     r = make([fake])
     m = r.run(commands.create_mission, title='Ship it', objective='o')
     _reply, it = r.say('cancel Ship it')
-    assert (it.via, it.kind, it.resolution) == ('grammar', 'control_verb', 'mission_updated')
-    assert r.all(entities.Mission)[0].state == 'CANCELLED'
+    assert (it.via, it.kind, it.resolution) == ('grammar', 'control_verb', 'answered')
+    assert r.all(entities.Mission)[0].state == 'CREATED'
     reply, it = r.say('status')
     assert it.resolution == 'answered' and reply['cards'][0]['type'] == 'status'
     reply, it = r.say('why %s' % m['id'])

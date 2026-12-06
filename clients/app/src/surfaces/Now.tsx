@@ -478,6 +478,7 @@ function CardRef({ type, kind, id, intent, changed, conversation, message, card 
   if (type === 'approval' && kind === 'approval') return <ChatApproval id={id} conversation={conversation} />;
   if (type === 'estop') return <ChatEstop />;
   if (type === 'stop' && kind === 'mission') return <ChatStop id={id} conversation={conversation} message={message} />;
+  if ((type === 'cancel' || type === 'resume') && kind === 'mission') return <ChatAsk type={type} id={id} conversation={conversation} message={message} says={(card as { says?: string }).says ?? ''} />;
   if (type === 'route_explanation' && kind === 'route_decision') return <ChatRouteExplanation id={id} />;
   if (type === 'change') return <ChatChange card={card as ChangeCard} conversation={conversation} />;
   if (type === 'knowledge' && kind === 'knowledge_item' && typeof (card as { scope?: unknown }).scope === 'string') return <ChatRemember id={id} card={card as RememberCard} conversation={conversation} />;
@@ -573,6 +574,19 @@ function ChatStop({ id, conversation, message }: { id: string; conversation: str
           <ActionButton label="Stop mission" scope="control" kind="danger" run={(key) => api.postMessage(send(), conversation, { text: 'stop', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
         </div>
       )}
+    </article>
+  );
+}
+
+/** A `cancel` or `resume` ask (T-151 G6): Core said what it would do and changed nothing.
+ * Its own word confirms it, through the same chat confirm the `stop` card uses. */
+function ChatAsk({ type, id, conversation, message, says }: { type: 'cancel' | 'resume'; id: string; conversation: string; message: string; says: string }) {
+  return (
+    <article className="card" aria-label={`${type} mission`} data-ref={`mission:${id}`}>
+      <p>{says}</p>
+      <div className="row">
+        <ActionButton label={type === 'cancel' ? 'Cancel mission' : 'Resume mission'} scope="control" kind={type === 'cancel' ? 'danger' : 'secondary'} run={(key) => api.postMessage(send(), conversation, { text: type, confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
+      </div>
     </article>
   );
 }

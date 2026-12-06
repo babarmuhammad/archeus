@@ -51,7 +51,7 @@ def test_a_bare_mission_verb_in_a_thread_is_about_its_mission_and_answered_there
     (it,) = r.all(entities.Intent, message_id=posted['message_id'])
     assert (it.via, it.kind, [t['id'] for t in it.target_refs]) == ('grammar', 'control_verb', [mid])
     states = {m.id: m.state for m in r.all(entities.Mission)}
-    assert states[mid] == 'CANCELLED' and states[other] != 'CANCELLED'
+    assert states[mid] == 'CREATED' and states[other] != 'CANCELLED'
     # the same word in the primary conversation names no mission: not the grammar's
     p = r.run(post_message, text='stop')
     r.settle()
