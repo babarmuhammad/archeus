@@ -2709,6 +2709,28 @@ def test_T106r5_a_naive_limit_reset_releases_the_account_at_one_instant_in_every
     assert (got['legacy_before'], got['legacy_after']) == (False, True)   # local, as before r5
 
 
+_EPOCH_LEGACY_PROBE = r'''
+import json
+from archeus.core.application import executions as X
+
+print(json.dumps({'passed': X.limit_passed('1970-01-01T00:30:00', 0.0)}))
+'''
+
+
+@pytest.mark.parametrize('tz', ['XYZ-2', 'XYZ+5'])
+def test_T106r7_a_naive_limit_just_after_the_epoch_off_utc_releases_without_raising(tz):
+    # Read in local time this value is near 1970: Windows raises OSError from astimezone(),
+    # which the guard in limit_passed must catch (Q173). Under UTC the guard is not reached.
+    env = dict(os.environ, TZ=tz, PYTHONPATH=_ROOT)
+    out = subprocess.run([sys.executable, '-c', _EPOCH_LEGACY_PROBE], cwd=_ROOT, env=env,
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    passed = json.loads(out.stdout.strip().splitlines()[-1])['passed']
+    assert isinstance(passed, bool)
+    if sys.platform == 'win32':     # POSIX makes the instant and the rule decides; Windows cannot
+        assert passed is True
+
+
 def test_an_approval_whose_expiry_does_not_parse_is_refused_not_a_type_error():
     now = '2026-09-26T10:00:00Z'
     assert X._granted(SimpleNamespace(state='APPROVED', expires_at='not-a-time'), now) is False
