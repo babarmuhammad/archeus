@@ -52,6 +52,8 @@ ATTENTION_MACHINE = {'approval': 'approval', 'verification': 'verification',
                      'drift': 'architecture', 'automation': 'automation',
                      'account': 'account_health'}
 TAIL = 200
+TIMELINE_PAGES = 8              # the first page plus the newest older pages; the middle ones are dropped
+# ponytail: a dropped middle page leaves a gap with no marker; add one if a long timeline is read this way
 KNOWLEDGE_STATES = ('', 'CANDIDATE', 'CONFIRMED', 'SUPERSEDED', 'RETRACTED', 'EXPIRED')
 
 
@@ -1483,6 +1485,12 @@ def why(app, doc, m, mp):
         doc.para(d.get('explanation') or '', indent=4, role='text-2')
 
 
+def _older(pages, nb):
+    if nb not in pages:
+        pages.append(nb)
+        del pages[1:-(TIMELINE_PAGES - 1)]
+
+
 def timeline(app, doc, m, mp):
     pages = app.ui.setdefault('timeline:' + m['id'], [None])
     nb = None
@@ -1512,7 +1520,7 @@ def timeline(app, doc, m, mp):
         nb = t.get('next_before')
     if nb:
         doc.act('L', 'Load older events', 'observe',
-                lambda k, v: pages.append(nb) if nb not in pages else None, sent='Older events read.',
+                lambda k, v: _older(pages, nb), sent='Older events read.',
                 ident='older:' + m['id'])
 
 

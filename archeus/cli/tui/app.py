@@ -27,6 +27,8 @@ REREAD_MS = 2000                # a failed read of a transient error is asked ag
                                 # ponytail: fixed 2 s retry per path, no backoff; add when Core flaps
 QUEUE_MAX = 256                 # stream items held for the next pump; a burst beyond this is one resync
 PUMP_MAX = 64                   # stream items worked per tick; the rest waits for the next tick
+CACHE_MAX = 256                 # read paths held; the oldest one out, read again when shown
+# ponytail: oldest-inserted out, not least recently used; add LRU if a screen re-reads evicted paths often
 MIN_WIDTH = 60
 ONCE_WAIT_S = 3
 # a step-up PIN is typed as bullets and never kept in App.keys (the field is
@@ -93,6 +95,8 @@ class App:
                 e = {'data': (e or {}).get('data'), 'error': err, 'gen': gen,
                      'seq': (e or {}).get('seq'), 'stale': False,
                      'retry_at': self.now_ms() + REREAD_MS}
+            if path not in self.cache and len(self.cache) >= CACHE_MAX:
+                del self.cache[next(iter(self.cache))]
             self.cache[path] = e
         return e
 

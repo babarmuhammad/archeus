@@ -34,6 +34,8 @@ _ANSWER_MAX = 16 << 20
 _LINE_MAX = 1 << 20
 #: the data lines of one stream frame, summed; a longer frame is MALFORMED, never buffered whole
 _FRAME_MAX = _ANSWER_MAX
+#: the data lines of one stream frame, counted: an empty line costs a list slot, so bytes alone do not bound them
+_FRAME_LINES_MAX = 1 << 16
 
 
 def _body(r, mutating=False):
@@ -266,10 +268,10 @@ class Core:
             headers['Last-Event-ID'] = str(last_id)
         with self._open('GET', STREAM_PATH, headers=headers, timeout=STREAM_TIMEOUT_S) as r:
             yield {'event': OPENED}            # the stream answered 200, before any frame
-            frame, seen, comment, data, skip, size = {'event': 'message'}, False, False, [], False, 0
+            frame, seen, comment, data, skip, size, lines = {'event': 'message'}, False, False, [], False, 0, 0
             for n, raw in enumerate(_lines(r)):
                 if raw is None:
-                    frame, seen, comment, skip, size = {'event': 'message'}, False, False, True, 0
+                    frame, seen, comment, skip, size, lines = {'event': 'message'}, False, False, True, 0, 0
                     data.clear()
                     continue
                 line = raw.decode('utf-8', 'replace').rstrip('\r\n')
@@ -291,15 +293,15 @@ class Core:
                         frame['event'] = v
                     elif k == 'data':
                         # the newline counts too, so empty data lines reach the cap
-                        # ponytail: an empty-line flood holds up to _FRAME_MAX list slots (~128 MB) before the cap trips; add a line-count cap if that matters
                         size += len(v) + 1
-                        if size <= _FRAME_MAX:
+                        lines += 1
+                        if size <= _FRAME_MAX and lines <= _FRAME_LINES_MAX:
                             data.append(v)
                     continue
                 if skip:
                     skip = False
                     continue
-                bad = size > _FRAME_MAX
+                bad = size > _FRAME_MAX or lines > _FRAME_LINES_MAX
                 if any(data) and not bad:
                     try:
                         frame['data'] = json.loads('\n'.join(data))
@@ -313,7 +315,7 @@ class Core:
                     yield frame
                 elif comment:
                     yield {'event': 'heartbeat'}
-                frame, seen, comment, data, size = {'event': 'message'}, False, False, [], 0
+                frame, seen, comment, data, size, lines = {'event': 'message'}, False, False, [], 0, 0
             if any(data):    # a frame cut off before its blank line still fails as malformed, never handed on
                 json.loads('\n'.join(data))
 
