@@ -922,6 +922,11 @@ def clarify_intent(req):
     if b.get('choice') is not None:
         return 200, req.run(req.api.conversations.choose, {'intent_id': req.params['id'],
                                                            'choice': b['choice']})
+    # a clarification is plain text: a READ command's answer has no message_id to return
+    p = slash.parse(b['text']) if isinstance(b['text'], str) else None
+    if p is not None and not isinstance(p, slash.Escaped):
+        raise Invalid('text', 'a clarification is plain text; send the command as its own '
+                              'message, or start with // to send the rest as text')
     with req.api.db.read() as conn:
         asked = queries.question_of(conn, req.params['id'])
     out = req.run(conversation.post_message, {
