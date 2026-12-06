@@ -171,3 +171,25 @@ def test_types_sorted_by_name_with_description_comment(monkeypatch, tool):
     text = _render(monkeypatch, tool, [], types_=types_)
     assert text.index('export interface Alpha') < text.index('export interface Zeta')
     assert '/** A thing */\nexport interface Alpha {' in text
+
+
+def _latest_route(monkeypatch, tool):
+    routes = [_route('GET', '/v1/route-decisions', 'list_route_decisions', response='L')]
+    query = {'/v1/route-decisions': ('source', 'purpose', 'latest')}
+    _fake_v1(monkeypatch, tool, routes, query=query)
+    return tool
+
+
+def test_latest_query_is_a_boolean_flag_in_ts_and_python(monkeypatch, tool):
+    """Owner answer 402 (23 Nov): `latest` is a flag. TS takes a boolean and sends
+    latest=1 only when true; the Python builder does the same, so absent sends nothing."""
+    _latest_route(monkeypatch, tool)
+    ts = tool.render_v1_client()
+    assert 'latest?: boolean' in ts
+    assert "latest: query.latest ? '1' : undefined" in ts
+    py = tool.render_v1_py_client()
+    assert 'def list_route_decisions(*, source=None, purpose=None, latest=None):' in py
+    ns = {}
+    exec(py, ns)
+    assert ns['endpoints'].list_route_decisions(latest=True) == '/v1/route-decisions?latest=1'
+    assert ns['endpoints'].list_route_decisions() == '/v1/route-decisions'
