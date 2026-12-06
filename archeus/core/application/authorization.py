@@ -977,11 +977,20 @@ def withdraw(tx, *, actor, mission_id, reason):
                            reason=reason, fields=_decided(tx, actor, 'reject', reason))
 
 
+def _expirable(conn):
+    """The approvals a sweep can end: PENDING, and APPROVED action approvals (D8).
+    SQL narrows the decode so an APPROVED plan never costs a decode; the predicate
+    in each caller stays the check."""
+    sql = ("SELECT * FROM %s WHERE state = 'PENDING' OR (state = 'APPROVED' AND kind = 'action') "
+           "ORDER BY rowid" % rows.table(entities.Approval))
+    return [rows.decode(entities.Approval, r) for r in conn.execute(sql)]
+
+
 def expire_due(tx, *, actor):
     """Every approval past its expiry ends EXPIRED (the policy worker's sweep).
     An APPROVED plan or task approval does not expire (D8)."""
     done = []
-    for r in rows.where_not(tx.conn, entities.Approval, 'state', SETTLED):
+    for r in _expirable(tx.conn):
         a = r.entity
         if a.expires_at <= tx.now and (a.state == 'PENDING'
                                        or (a.state == 'APPROVED' and a.kind == 'action')):
@@ -992,7 +1001,7 @@ def expire_due(tx, *, actor):
 
 
 def next_expiry(conn):
-    due = [r.entity.expires_at for r in rows.where_not(conn, entities.Approval, 'state', SETTLED)
+    due = [r.entity.expires_at for r in _expirable(conn)
            if r.entity.state == 'PENDING' or (r.entity.state == 'APPROVED'
                                               and r.entity.kind == 'action')]
     return min(due, default=None)

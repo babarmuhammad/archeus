@@ -78,7 +78,9 @@ def attention(conn, now=None, *, homes=None):
                                'acceptance' if state == 'AWAITING_HUMAN' else 'verifier_error',
                                system_value(v.error, homes) if state == 'ERROR' else None,
                                mid, _project(conn, mid)))
-    for r in rows.where(conn, entities.Mission):
+    # a terminal mission matches neither branch below: skip its decode
+    for r in rows.where_not(conn, entities.Mission, 'state',
+                            ('COMPLETED', 'CANCELLED', 'FAILED')):
         pb, m = r.entity.planning_blocked, r.entity
         # a planning round that asked a question or was denied waits for the user,
         # in BLOCKED or in place in PLANNING/REPLANNING (P8 D6, P9)

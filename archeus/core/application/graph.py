@@ -11,10 +11,10 @@ onto this module). A few STRUCTURAL edges are the containment columns no list
 function shows (p18 V8); they carry the hierarchy the renderer collapses by.
 """
 
-import functools
 import json
 import logging
 import posixpath
+import threading
 
 from ...infra.db import rows
 from ...infra.db.writer import NotFound
@@ -457,9 +457,24 @@ def _counts(conn, project_id):
 
 # ── GET /v1/repositories/{id}/graph (A5) ────────────────────────────────────
 
-@functools.lru_cache(maxsize=4)
+_PAYLOADS = {}  # (sha, read) -> parsed payload; ponytail: 4 small ones, big ones re-parse per request
+_PAYLOADS_LOCK = threading.Lock()   # request threads share it: two evictions must not race
+PAYLOAD_CACHE_BYTES = 4 << 20
+
+
 def _payload(sha, read):
-    return json.loads(read(sha))
+    key = (sha, read)
+    with _PAYLOADS_LOCK:
+        if key in _PAYLOADS:
+            return _PAYLOADS[key]
+    raw = read(sha)
+    data = json.loads(raw)
+    if len(raw) <= PAYLOAD_CACHE_BYTES:
+        with _PAYLOADS_LOCK:
+            if len(_PAYLOADS) >= 4:
+                del _PAYLOADS[next(iter(_PAYLOADS))]
+            _PAYLOADS[key] = data
+    return data
 
 
 def repository_graph(conn, repository_id, read, focus='', depth=1, limit=LIMIT_DEFAULT):
@@ -520,11 +535,15 @@ def _tree(payload, focus, depth, limit):
             return f
         return '/'.join(parts[:base_parts + depth])
 
-    ids_ = {}
+    ids_, below = {}, {}     # below: directory -> files under it, one pass over `under`
     for f in under:
         v = visible(f)
         ids_.setdefault(v, {'files': 0})
         ids_[v]['files'] += 1
+        parts = f.split('/')
+        for n in range(base_parts + 1, len(parts)):
+            d = '/'.join(parts[:n])
+            below[d] = below.get(d, 0) + 1
     # every directory between the focus and a visible node is a node too
     for v in list(ids_):
         parts = v.split('/')
@@ -541,7 +560,7 @@ def _tree(payload, focus, depth, limit):
                 'parent': {'kind': 'directory', 'id': parent} if parent and parent != focus
                 and parent in kept_set else None}
         if p not in fileset:
-            node['counts'] = {'files': sum(1 for f in under if f.startswith(p + '/'))}
+            node['counts'] = {'files': below.get(p, 0)}
         nodes.append(node)
 
     def lift(f):

@@ -648,7 +648,7 @@ class Conversations:
         `mission_completed` / `mission_cancelled` are event-driven)."""
         trigger = {'COMPLETED': 'mission_completed', 'CANCELLED': 'mission_cancelled'}[to]
         moved = []
-        for r in tx.where(entities.Idea):
+        for r in tx.where(entities.Idea, state='IMPLEMENTING'):
             if (r.entity.promoted_mission_id == mission_id
                     and r.entity.state == 'IMPLEMENTING'):
                 lifecycle.fire(tx, entities.Idea, r.entity.id, trigger, actor=actor,
