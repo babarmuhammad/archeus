@@ -114,5 +114,19 @@ def main(dest_root):
             print(k, v["version"], v["sha512_hex"][:16], v["tarball_bytes"], v["spdx_license"], v["licence_files"])
 
 
+def fetch_pinned(dest_root, version):
+    """Add one exact onnxruntime-web version to an existing lock.json (diagnosis step 2)."""
+    lock_path = os.path.join(dest_root, "lock.json")
+    with open(lock_path, encoding="utf-8") as fh:
+        lock = json.load(fh)
+    fetch_pkg(ORT, version, dest_root, lock)
+    with open(lock_path, "w", encoding="utf-8") as fh:
+        json.dump(lock, fh, indent=2)
+    print(json.dumps(lock["%s@%s" % (ORT, version)], indent=2))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if len(sys.argv) == 3:
+        fetch_pinned(sys.argv[1], sys.argv[2])
+    else:
+        main(sys.argv[1])

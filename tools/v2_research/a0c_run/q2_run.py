@@ -1,14 +1,15 @@
 """Q2 runner: Silero VAD (vad-web NonRealTimeVAD) in QtWebEngine under a test CSP. Run ONLY with the scratch venv python.
 
-Usage: q2_run.py <arm a|b> <page dir> <clip.wav|silence> <out.json> [seconds=60]
+Usage: [Q2_FIX=threads] [Q2_HARD_MS=ms] q2_run.py <arm a|b> <page dir> <clip.flac> <out.json> [seconds=60]
   arm a: script-src 'self' 'wasm-unsafe-eval'   (test arm)
   arm b: script-src 'self'                       (control, product shape)
+  Q2_FIX=threads: ort.env.wasm.numThreads = 1 and proxy = false before the session (diagnosis step 1).
 The page is served by a custom scheme handler (a0c://page/), not file://, so 'self' is the scheme origin and
 the CSP meta tag is enforced (file:// origins are not a reliable 'self' in Chromium). Page dir holds
 vad/ (vad-web dist + model) and ort/ (onnxruntime-web dist), copied there by the caller.
-No microphone: samples come from the WAV file or from silence. Off-screen window, never takes focus.
+The clip is a LibriSpeech FLAC: its bytes go to the page, which decodes it, pads 2 s of silence each side and
+resamples to 16 kHz with OfflineAudioContext. No microphone. Off-screen window, never takes focus.
 """
-import array
 import base64
 import ctypes
 import json
@@ -16,7 +17,6 @@ import os
 import re
 import sys
 import time
-import wave
 from ctypes import wintypes
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QTimer, Qt, QUrl
@@ -27,17 +27,26 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 SCHEME = b"a0c"
 SAMPLE_RATE = 16000
-SILENCE_SECONDS = 10
 HARD_LIMIT_MS = int(os.environ.get("Q2_HARD_MS", "240000"))
 
 CSP = {"a": "script-src 'self' 'wasm-unsafe-eval'", "b": "script-src 'self'"}
 
 PAGE_JS = r"""
-window.__phase1 = null; window.__stop = false; window.__loopRuns = 0;
-function b64f32(b64) {
+window.__phase1 = null; window.__stop = false; window.__loopRuns = 0; window.__pageT0 = performance.now();
+function setStage(s) { window.__stage = s; console.log("Q2 stage: " + s); }
+setStage("start");
+function b64u8(b64) {
   const bin = atob(b64); const u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Float32Array(u8.buffer);
+  return u8;
+}
+const PAD = 2;
+async function prepAudio(b64) {
+  const dec = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(b64u8(b64).buffer);
+  if (dec.duration < 2 || dec.duration > 15) throw new Error("clip duration out of range: " + dec.duration);
+  const oc = new OfflineAudioContext(1, Math.ceil((dec.duration + 2 * PAD) * 16000), 16000);
+  const src = oc.createBufferSource(); src.buffer = dec; src.connect(oc.destination); src.start(PAD);
+  return {samples: (await oc.startRendering()).getChannelData(0), clip_s: dec.duration};
 }
 async function wasmProbe() {
   try { await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return "allowed"; }
@@ -45,21 +54,31 @@ async function wasmProbe() {
 }
 async function runVad(b64) {
   const out = {wasm: await wasmProbe(), error: null, segments: []};
+  out.env = {crossOriginIsolated: self.crossOriginIsolated, SharedArrayBuffer: typeof SharedArrayBuffer,
+             ort_version: (typeof ort !== "undefined" && ort.env && ort.env.versions) ? ort.env.versions.web : null,
+             threads_fix: !!window.Q2_THREADS_FIX};
   try {
     const t0 = performance.now();
-    window.__stage = "loading model";
+    setStage("loading model");
     const guard = (p, ms) => Promise.race([p, new Promise((_, rej) =>
       setTimeout(() => rej(new Error("timeout after " + ms + " ms at stage: " + window.__stage)), ms))]);
+    if (window.Q2_THREADS_FIX) { ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; }
     const v = await guard(vad.NonRealTimeVAD.new({
       baseAssetPath: "./vad/", onnxWASMBasePath: "./ort/"
     }), 40000);
-    window.__stage = "running";
+    setStage("decoding clip");
+    const prep = await guard(prepAudio(b64), 30000);
+    const audio = prep.samples;
+    out.clip_s = prep.clip_s; out.padded_s = audio.length / 16000;
+    setStage("running");
     out.model_load_ms = Math.round(performance.now() - t0);
-    const audio = b64f32(b64);
-    const t1 = performance.now(); out.first_yield_ms = null;
+    const t1 = performance.now(); out.first_yield_ms = null; out.page_to_first_result_ms = null;
     await guard((async () => {
       for await (const s of v.run(audio, 16000)) {
-        if (out.first_yield_ms === null) out.first_yield_ms = Math.round(performance.now() - t1);
+        if (out.first_yield_ms === null) {
+          out.first_yield_ms = Math.round(performance.now() - t1);
+          out.page_to_first_result_ms = Math.round(performance.now() - window.__pageT0);
+        }
         out.segments.push({start: s.start, end: s.end});
       }
     })(), 60000);
@@ -76,20 +95,6 @@ async function runVad(b64) {
   }
 }
 """
-
-
-def load_audio(spec):
-    if spec == "silence":
-        samples = array.array("f", [0.0]) * (SAMPLE_RATE * SILENCE_SECONDS)
-        return samples, "silence %d s (no speech clip)" % SILENCE_SECONDS
-    with wave.open(spec, "rb") as wav:
-        if wav.getframerate() != SAMPLE_RATE or wav.getnchannels() != 1 or wav.getsampwidth() != 2:
-            raise SystemExit("clip must be 16 kHz mono 16-bit PCM")
-        raw = wav.readframes(wav.getnframes())
-    ints = array.array("h")
-    ints.frombytes(raw)
-    samples = array.array("f", (v / 32768.0 for v in ints))
-    return samples, os.path.basename(spec)
 
 
 MIME = {".html": "text/html", ".js": "application/javascript", ".mjs": "text/javascript",
@@ -214,20 +219,25 @@ def sample(pids):
 
 def main(arm, page_dir, clip, out_path, seconds):
     page_dir = os.path.abspath(page_dir)
-    audio, audio_name = load_audio(clip)
-    payload = base64.b64encode(audio.tobytes()).decode("ascii")
+    with open(clip, "rb") as fh:
+        payload = base64.b64encode(fh.read()).decode("ascii")
     csp = CSP[arm]
+    fix = os.environ.get("Q2_FIX", "none")
     with open(os.path.join(page_dir, "run.js"), "w", encoding="utf-8") as fh:
         fh.write(PAGE_JS)
+    # WHY: a flag file, not an inline script: 'self' without 'unsafe-inline' would block an inline one.
+    with open(os.path.join(page_dir, "flags.js"), "w", encoding="utf-8") as fh:
+        fh.write("window.Q2_THREADS_FIX = %s;\n" % ("true" if fix == "threads" else "false"))
     html = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             "<meta http-equiv=\"Content-Security-Policy\" content=\"%s\"></head><body>"
+            "<script src=\"./flags.js\"></script>"
             "<script src=\"./ort/ort.min.js\"></script><script src=\"./vad/bundle.min.js\"></script>"
             "<script src=\"./run.js\"></script></body></html>" % csp)
-    page_name = "index-%s.html" % arm
+    page_name = "index-%s-%s.html" % (arm, fix)
     with open(os.path.join(page_dir, page_name), "w", encoding="utf-8") as fh:
         fh.write(html)
 
-    result = {"arm": arm, "csp": csp, "audio": audio_name, "audio_seconds": round(len(audio) / SAMPLE_RATE, 3),
+    result = {"arm": arm, "csp": csp, "fix": fix, "audio": os.path.basename(clip),
               "seconds_requested": seconds, "page": "a0c://page/" + page_name, "phase1": None,
               "cpu": None, "stop_reason": None}
     t_start = time.perf_counter()
