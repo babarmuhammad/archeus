@@ -134,3 +134,46 @@ Not changed (WRONG, needs a decision or the old revision): the index rows S14, S
 Line-by-line on cited claims (13): `2026-12-pv26-evaluator-rubric-design-note.md`, `2026-12-v2-owner-decisions-index.md` (rows QA to QG, Q5S, ADR53-Q1/Q2, SEAM-Q2, PV13-Q2, S14, S15, C6, C7), `2026-12-pv24-claim-lock-board-design-note.md` (line 157), `2026-12-adr0054-native-probe-rules.md`, `ADR-0054.md` (line 93), `pv20-execution-isolation-design.md` (line 116), `2026-12-v2-chat-confirm-voice-note.md`, `2026-12-v2-notes-consistency-r65.md` (line 29), `2026-12-v2-a0c-probe-design.md` (lines 167-169, 178-179), `2026-12-v2-a0c-q2-results.md` (lines 27-29, 213), `2026-12-v2-a0c-probe-results.md` (lines 161-165, 263-266), `tools/v2_research/a0a_clips.json` against the manifest.
 
 UNVERIFIED after part 2: the other ~45 changed documents (pv1 to pv28 notes and ADR drafts except pv24, pv26, pv27 cites; a0b survey and harness; licence register and primary sources; cite-sweep; notes-consistency r63, r66 to r69; contradictions-r62; seam audit; xr8 and xr9 notes; a0c survey; T-1082 notes), plus the unresolved cites in rows 56, 57, 61, 62 and 63.
+
+## Part 3 (fyq929)
+
+Base: staging `ffc67173` (worktree `pv20-fyq929`). Scope: the ADR drafts first (pv6, pv7, pv23, pv27), then the owner-index and pv24 cites that part 2 left open. Checks: every `file:line` cite resolved with `git ls-files` and range-checked, the line text read at each cite that carries a claim, owner answer ids (none in these four drafts), and the V2 doc rows. Design notes and surveys after the ADR drafts were not reached in this part.
+
+| # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
+|---|---|---|---|---|---|
+| 64 | `2026-12-pv6-desktop-control-adr-draft.md:25, 99` | `CAPABILITIES` tuple at `archeus/core/domain/entities.py:1007` | `CAPABILITIES = (...)` is at line 1013 at this base; line 1007 is a loop | WRONG, FIXED | Before `entities.py:1007`. After `entities.py:1013` |
+| 65 | `2026-12-pv6-desktop-control-adr-draft.md:25` | unknown capability word refused at `entities.py:1096-1097` | Refusal is `unknown = set(...)` 1102, `raise ValueError('unknown capabilities')` 1104; line 1096-1097 is `state: str = None` | WRONG, FIXED | Before `1096-1097`. After `1102-1104` |
+| 66 | `2026-12-pv6-desktop-control-adr-draft.md:13, 21-22, 27-35, 58, 64-75` | `actions.py:15-18`, `rules.py:23, 25, 37-39, 46-55, 104-114`, `engine.py:129`, `authorization.py:376-408`, `routes.py:1005-1011`, `auth.py:278`, `canonical.py:131, 424, 585-586`, `mxc.py:24, 25-26, 170`, `isolation.py:56, 456`, `ADR-0051/0053/0054` ranges | Each resolved and in range; line text read at each claim: all match (`_stale` 376, `_unclassified` 585, `_with_step_up` def 1011, `mxc.py:170` policy block, `isolation.py:56/456` flags) | OK | none |
+| 67 | `2026-12-pv6-desktop-control-adr-draft.md:43-50, 46` (`external-research.md:216-217`) | research X3 surface, SendInput takes foreground | Shorthand for `docs/research/2026-10-external-research.md:215-217`: the range holds the X3 Windows Harness list. Line 216 text on foreground not re-read | OK (215-217); the foreground claim UNVERIFIED (research claim, [S]) | none |
+| 68 | `2026-12-pv6-desktop-control-adr-draft.md:16` (`external-research.md:504, 571`) | F-51 used for "narrow integrations" and "plaintext token files" | Not opened in this part. The shorthand path resolves to `docs/research/2026-10-external-research.md` | UNVERIFIED | Owner question Q2 (fyq929) |
+| 69 | `2026-12-pv6-desktop-control-adr-draft.md:19-20` (ADR-0050 section 11, ADR-0051 sections 3, 5) | cited ranges | Ranges resolve; the ADR-0051 section 5 text matches (`ADR-0051.md:73-76`) | OK | none |
+| 70 | `2026-12-pv7-browser-capability-adr-draft.md:2, 14` | `CAPABILITIES` at `entities.py:1007` | Same as row 64 | WRONG, FIXED | `entities.py:1007` to `entities.py:1013` (2 occurrences) |
+| 71 | `2026-12-pv7-browser-capability-adr-draft.md:14-24` | `rules.py:25, 37-39, 234-235`; `adapter.py:113-117, 193-196`; `canonical.py:413-420, 922`; `broker.py:69, 214-215`; `mxc.py:168`; `origin.py:17`; `server.py:511-514`; `broker_bridge.py:45`; `ADR-0049.md:163-166`; `ADR-0042.md:47-48` | Ranges resolve. Read at claim: `broker_bridge.py:45` NEVER tuple, `broker.py:69` dispatch flag, `origin.py:17` enforcement flag, `canonical.py:922` url pick. Others not read in this part | OK (checked 6); the rest UNVERIFIED (range only) | none |
+| 72 | `2026-12-pv23-state-vocabulary-adr-draft.md` (about 150 cites) | code, test and doc cites | Mechanical pass only: every cite resolves and is in range; cites into `entities.py`, `states.py`, `executions.py`, `manager.py`, `attention.py` and `authorization.py` are not compared with the claims. Two bare cites are unresolved in the checker (`engine.py`) | UNVERIFIED (claims) | next pass |
+| 73 | `2026-12-pv27-resource-gate-adr-draft.md` | cites into `work.py`, `engine.py`, `manager.py`, `executions.py`, `hook.py`, `local.py` | Mechanical pass: all resolve and are in range. `review-v2-pv23-28.md:27` is a run file in `D:\Archeus\.collab\runs\` (exists; line not read) | UNVERIFIED (claims) | next pass |
+| 74 | `2026-12-v2-owner-decisions-index.md:165, 166, 543, 544` (rows S14, S15, C6, C7) | `ARCHEUS_V2_ASSISTANT_LAYER.md:764`, `:765`, `:764`, `:766` | Lines not at this base (686 lines). At commit `77c84b83` lines 764-766 hold the Task base, claim and verify rows (`git show 77c84b83:...`). Cites rewritten with "at 77c84b83" | WRONG (stale), FIXED | Before `:764` (and `:765`, `:766`). After `:764` at 77c84b83 (and the same for `:765` and `:766`). Row text kept |
+| 75 | `2026-12-v2-owner-decisions-index.md:167` (row S16) | `ARCHEUS_V2_ASSISTANT_LAYER.md:766` | Same stale cite; not in the brief's list | WRONG (stale), owner question | Q3 (fyq929). Not changed |
+| 76 | `2026-12-pv24-claim-lock-board-design-note.md:157` | index rows S14, S15 at `:153-154`; V2 `:764`, `:765` | Index rows are at 165-166 at this base (153-154 are other rows). The V2 cites lack the commit | WRONG, FIXED | `index.md:153-154` to `:165-166`; `:764` and `:765` now "at 77c84b83" |
+
+### Fixes applied in place (part 3, 8 items, 9 edits)
+
+1. `2026-12-pv6-desktop-control-adr-draft.md` lines 25 and 99: `entities.py:1007` to `entities.py:1013` (rows 64).
+2. `2026-12-pv6-desktop-control-adr-draft.md` line 25: `entities.py:1096-1097` to `entities.py:1102-1104` (row 65).
+3. `2026-12-pv7-browser-capability-adr-draft.md` lines 2 and 14: `entities.py:1007` to `entities.py:1013` (row 70).
+4. `2026-12-v2-owner-decisions-index.md` row S14 (line 165): `ARCHEUS_V2_ASSISTANT_LAYER.md:764` to `...:764` at 77c84b83 (row 74).
+5. Same row S15 (line 166): `:765` to `:765` at 77c84b83 (row 74).
+6. Same row C6 (line 543): `:764` to `:764` at 77c84b83 (row 74).
+7. Same row C7 (line 544): `:766` to `:766` at 77c84b83 (row 74).
+8. `2026-12-pv24-claim-lock-board-design-note.md` line 157: index rows `:153-154` to `:165-166`; V2 `:764`, `:765` now "at 77c84b83" (row 76).
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq929 (V2 audit r69 part 3)")
+
+- Q1. PV-6 desktop-control direction: option 2 (narrow allow-listed integrations, ASK, step-up, read-only first) as the direction; no build before the PV20-ID ruling, ADR-0037 and ADR-0054 open points 1, 2, 6.
+- Q2. F-51 meaning (desktop integrations versus plaintext token files) in the research file.
+- Q3. Index row S16 stale cite at `:766` (same fix as S14, S15, C6, C7).
+
+### Documents checked in part 3
+
+Cite-checked (resolution, range, and line text at the claims listed above): `2026-12-pv6-desktop-control-adr-draft.md` (most cites), `2026-12-pv7-browser-capability-adr-draft.md` (most cites), `2026-12-pv23-state-vocabulary-adr-draft.md` and `2026-12-pv27-resource-gate-adr-draft.md` (mechanical only), `2026-12-v2-owner-decisions-index.md` (rows S14, S15, S16, C6, C7), `2026-12-pv24-claim-lock-board-design-note.md` (line 157). Owner answer ids: none cited in the four ADR drafts.
+
+UNVERIFIED after part 3: the claims in the pv23 and pv27 ADR drafts; the other ~40 changed documents (pv1 to pv28 design notes, a0b survey and harness, licence register, cite-sweep, notes-consistency r63 and r66 to r69, contradictions-r62, seam audit, xr8 and xr9 notes, a0c survey, T-1082 notes); the rows 56, 57, 61, 62 and 63 of part 1 still open; and the pv6 F-51 cites (row 68).
