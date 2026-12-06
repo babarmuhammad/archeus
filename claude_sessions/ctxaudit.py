@@ -246,7 +246,8 @@ def audit_items(project_path, proj_folder, settings=None):
                     add(f'hook SessionStart: {render.clean(cmd)[:40]}', None,
                         warnings=['injection size unknown'])
     except Exception:
-        pass
+        add('hook SessionStart (settings unreadable)', None,
+            warnings=['could not read the SessionStart hooks; their injection is not counted'])
 
     # ── MCP servers ──
     try:
