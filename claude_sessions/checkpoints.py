@@ -163,6 +163,11 @@ def diff_versions(sid, path, a, b, cfgdir=None):
     if not groups:
         return ''
     from . import render
+    def line(prefix, l):
+        # a last line without a newline would weld onto the next emitted line
+        if l.endswith('\n'):
+            return prefix + l
+        return prefix + l + '\n\\ No newline at end of file\n'
     out = [f'--- {render.clean(os.path.basename(path) + "@v%s" % a)}\n',
            f'+++ {render.clean(os.path.basename(path) + "@v%s" % b)}\n']
     for g in groups:
@@ -170,12 +175,12 @@ def diff_versions(sid, path, a, b, cfgdir=None):
                                        _hunk_range(g[0][3], g[-1][4])))
         for tag, i1, i2, j1, j2 in g:
             if tag == 'equal':
-                out.extend(' ' + l for l in x[i1:i2])
+                out.extend(line(' ', l) for l in x[i1:i2])
                 continue
             if tag in ('replace', 'delete'):
-                out.extend('-' + l for l in x[i1:i2])
+                out.extend(line('-', l) for l in x[i1:i2])
             if tag in ('replace', 'insert'):
-                out.extend('+' + l for l in y[j1:j2])
+                out.extend(line('+', l) for l in y[j1:j2])
     return ''.join(out)
 
 
