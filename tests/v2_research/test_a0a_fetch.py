@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import struct
 import tarfile
 import zipfile
@@ -62,7 +63,7 @@ def test_manifest_loads_and_every_entry_has_licence():
     for e in entries:
         assert e["licence"].strip(), e["id"]
         assert e["attribution"].strip(), e["id"]
-        assert e["sha256"] is None, e["id"]
+        assert e["sha256"] is None or re.fullmatch(r"[0-9a-f]{64}", e["sha256"]), e["id"]
 
 
 def test_plan_lists_every_entry_under_dest():
@@ -215,3 +216,33 @@ def test_wav_duration_reads_the_riff_header_including_float_wav(tmp_path):
     fmt = struct.pack("<HHIIHH", 3, 1, rate, rate * 4, 4, 32)  # format 3 = IEEE float, 1 channel, 32 bit
     body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt[:16] + b"data" + struct.pack("<I", len(pcm)) + pcm
     assert fetch.wav_duration(b"RIFF" + struct.pack("<I", len(body)) + body) == pytest.approx(0.5)
+
+
+class _Reached(Exception):
+    pass
+
+
+def _refuse_opener(req):
+    raise AssertionError(f"no fetch expected, got {req.full_url}")
+
+
+def _stop_opener(req):
+    raise _Reached(req.full_url)
+
+
+def test_approved_run_without_dest_is_refused(capsys):
+    fetch = _import_fetch()
+    assert fetch.main(["--approved", "A0A-1206"], opener=_refuse_opener) == 2
+    assert "--dest" in capsys.readouterr().err
+
+
+def test_dest_inside_the_repo_is_refused():
+    fetch = _import_fetch()
+    inside = _ROOT / "clips"
+    assert fetch.main(["--approved", "A0A-1206", "--dest", str(inside)], opener=_refuse_opener) == 2
+
+
+def test_dest_outside_the_repo_is_accepted(tmp_path):
+    fetch = _import_fetch()
+    with pytest.raises(_Reached):
+        fetch.main(["--approved", "A0A-1206", "--dest", str(tmp_path / "clips")], opener=_stop_opener)
