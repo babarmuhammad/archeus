@@ -430,7 +430,8 @@ def render_tokens_py(t):
 
 def tokens_problems(t):
     """Numbers the CSS renderer formats with %d: checked before any renderer runs,
-    so a bad entry is a report, not a TypeError."""
+    so a bad entry is a report, not a TypeError. The (size, line) pairs of
+    `type.desktop`/`type.phone` are checked too: they are divided by 16 for %.4f."""
     bad = []
     named = {'space': dict(enumerate(t['space'])), 'radius': t['radius'], 'motion': t['motion'],
              'layout': t['layout'], 'targets': t['targets'], 'breakpoints': t['breakpoints']}
@@ -438,6 +439,15 @@ def tokens_problems(t):
         for key, v in vals.items():
             if isinstance(v, bool) or not isinstance(v, int):
                 bad.append('%s %s is not a whole number: %r' % (name, key, v))
+    # render_css:86 and :112-113 unpack each (size, line) pair and divide it by 16
+    # for '%.4f': a non-number there is a TypeError from inside the generator, and a
+    # bool would print as 0.0000rem. A float is fine here, unlike the %d families.
+    for where in ('desktop', 'phone'):
+        for key, pair in t['type'][where].items():
+            nums = list(pair) if isinstance(pair, (list, tuple)) else []
+            if len(nums) != 2 or any(isinstance(n, bool) or not isinstance(n, (int, float))
+                                     for n in nums):
+                bad.append('type.%s.%s is not a number: %r' % (where, key, pair))
     return bad
 
 
