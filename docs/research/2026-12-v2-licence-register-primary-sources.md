@@ -271,3 +271,15 @@ Read only. Fetches #51-#56 (§9.2), User-Agent `archeus-research/0.1`. No login,
 **Row 11 result: CONFLICT (no status change).** The NVIDIA Open Model License page (#56) names no model. The card (#55) names CC-BY-4.0 only. The build page (PARA:38, PARA:41) names the NVIDIA open model licence and the API Trial Terms. No source states which of these applies to parakeet-tdt-0.6b-v3. Missing to settle it: an NVIDIA statement naming one governing licence on both surfaces, or the counsel answer (PARA:124).
 
 **Not done (card fyq799):** the openai/whisper-large-v3 card history was not checked for when the apache-2.0 label was set. Whisper sizes other than large-v3 were not read individually: the README statement covers the code and all weights it lists, and no per-size card was read.
+
+### 9.6 Card fyq814 (2026-12-06): PySide6 licence (row 38)
+
+Read only. Fetches #57-#59, User-Agent `archeus-research/0.1`, no cookies, no login, no form or post, no personal data in any header, URL or query string. Denials: none. No fetched text gave instructions. Read at about 18:16 UTC.
+
+| No. | Source | Licence name as stated | Exact quote | Settles |
+|---|---|---|---|---|
+| 57 | PyPI JSON, https://pypi.org/pypi/PySide6/json (registry, PySide6 6.12.1, latest release uploaded 2026-12-01) | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (`license_expression`) | `"license": null`; `"license_expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"`; `"license_files": null`; no `License ::` classifier | Registry field only. Names GPL-2.0-only. |
+| 58 | Qt for Python licences page, https://doc.qt.io/qtforpython-6/licenses.html (Qt documentation) | not named for PySide6 | "Qt for Python contains some code that is not provided under the GNU Lesser General Public License (LGPL) or the Qt Commercial License, but rather under specific licenses from the original authors." | Third-party code note. Does not name the PySide6 package licence. |
+| 59 | Qt for Python docs root, https://doc.qt.io/qtforpython-6/ | LGPLv3/GPLv3 and the Qt commercial license | "This project is available under the LGPLv3/GPLv3 and the Qt commercial license." | Names no GPL-2.0 option. |
+
+**Row 38 result: CONFLICT (was CLEAR; supersedes the RESOLVED-CLEAR entry in §1 row 38).** The registry expression (#57) lists GPL-2.0-only; the Qt documentation (#59) lists LGPLv3/GPLv3 and the commercial licence only. Neither source names a licence file for the PySide6 package, and the registry's `license` field is null. The register keeps the row as CONFLICT until the Qt Company or a PySide6 LICENSE file states which applies.
