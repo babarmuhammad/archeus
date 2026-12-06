@@ -388,15 +388,11 @@ def run(selected=()):
 
 
 def _restore(files):
-    unrestored = []
-    for path, (src, _mutated) in files.items():
-        try:
-            mutate_p11._write(path, src)
-        except OSError:
-            unrestored.append(path)
-        mutate_p11._drop_pyc(path)
+    unrestored = mutate_p11.restore(files)
     if unrestored:
-        raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s' % ', '.join(unrestored))
+        raise SystemExit('NOT RESTORED, the tree still holds a mutant: %s (the next run restores '
+                         'it from %s)' % (', '.join(unrestored), mutate_p11.JOURNAL))
+    mutate_p11._unjournal()
 
 
 def _suite(selected):
@@ -424,6 +420,7 @@ def _suite(selected):
     for mid, what, edits, tests in chosen:
         files = mutate_p11._apply(edits)
         build = _needs_build(tests)
+        mutate_p11._journal(files)
         try:
             for path, (_src, mutated) in files.items():
                 mutate_p11._write(path, mutated)

@@ -98,3 +98,4 @@ docs/architecture/reference
 .pytest_cache/
 time-log.jsonl
 .mutation-run.lock
+.mutation-run.journal
