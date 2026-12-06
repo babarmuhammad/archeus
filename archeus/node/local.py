@@ -1326,10 +1326,9 @@ class LocalNode:
                      os.path.normcase(os.path.abspath(path))
                      for line in (_project_git_text(root, ['worktree', 'list', '--porcelain'])
                                   or '').splitlines() if line.startswith('worktree '))
-        if not listed:
-            return False
-        return _project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path],
-                                 timeout=60) is not None
+        if listed:
+            _project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path], timeout=60)
+        return listed
 
     @staticmethod
     def base_checkout(root, path, rev):
