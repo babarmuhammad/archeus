@@ -344,7 +344,7 @@ def sync(req):
         head, floor = outbox.head(conn), outbox.floor(conn)
         mine = [d for d in queries.devices(conn) if d['id'] == req.principal['device_id']]
         if not mine:
-            raise Refused(404, 'not_found')
+            raise Refused(404, 'not_found', {'why': 'device not found'})
         me = mine[0]
     return 200, {'client': dict(me, presence=presence.of(req.api, me)),
                  'core': {'instance': req.api.instance, 'started_at': req.api.started_at,
