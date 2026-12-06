@@ -671,6 +671,25 @@ def test_a_verifying_task_is_judged_before_the_mission_advances():
         rig.close()
 
 
+def test_a_task_with_an_uncovered_verdict_is_verified_once_not_on_every_tick():
+    """engine.py `_execute`: a verdict that covers no criterion leaves the task
+    VERIFYING (waiting, as verification/worker.py `_task_due` waits for the human
+    criteria); the engine must not record a new Verification on every tick."""
+    rig = Rig(verifier=Verifier(criteria=()))
+    try:
+        mid = rig.mission(state='EXECUTING')
+        pid, tid = rig.plan_with_tasks(mid, 'work', work={'state': 'VERIFYING'})
+        rig.execution(mid, tid['work'], state='ENDED_OK', plan_id=pid, exit_reason='ok')
+        assert rig.engine.step(mid)['did'] == 'verify_task'
+        once = len(rig.all(entities.Verification, plan_id=pid))
+        for _ in range(20):
+            rig.engine.step(mid)
+        assert len(rig.all(entities.Verification, plan_id=pid)) == once
+        assert rig.row(entities.Task, tid['work']).state == 'VERIFYING'
+    finally:
+        rig.close()
+
+
 def test_the_engine_judges_no_task_when_the_verification_worker_verifies():
     """engine.py:253 — `and self.verifier is not None`: with no verifier injected
     (P13 D15) the engine verifies nothing itself, and asks only the mission's
