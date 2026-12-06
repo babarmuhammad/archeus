@@ -299,7 +299,7 @@ def check_boundary(boundary, action, stage):
             allowed = [allowed]         # a bare string is one pattern, never its characters
         if key in _PATH_KEYS:
             ok = all(any(inside(v, a) for a in allowed) for v in vals)
-        elif key == 'environments':
+        elif key in ('environment', 'environments'):
             ok = all(v in allowed for v in vals)
         elif key == 'max_cost_band':
             ok = all(COST_BANDS.index(v) <= COST_BANDS.index(allowed) for v in vals)

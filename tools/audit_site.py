@@ -262,7 +262,11 @@ MEASURED = [0]
 
 def _open(page, url, where, problems):
     """Load a page; a page that answers 4xx/5xx is a finding, not a layout to measure."""
-    resp = page.goto(url, wait_until='load')
+    try:
+        resp = page.goto(url, wait_until='load')
+    except Exception as x:    # a refused or timed-out navigation is a finding, not a crash of the audit
+        problems.append('%s did not load (%s)' % (where, x))
+        return False
     if resp is None:
         problems.append('%s answered nothing (navigation did not commit)' % where)
         return False
