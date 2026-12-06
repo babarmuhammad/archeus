@@ -189,9 +189,6 @@ out.hasTitle = tour.innerHTML.includes('Step one');
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason=(
-    'tour.js show(): the await before paint() is not guarded by TOUR.on, so an '
-    'Esc (stop()) during that turn repaints the card after #tour was hidden'))
 def test_tour_card_stays_hidden_after_esc_during_show():
     got = _node(_script(_TOUR_HARNESS + r"""
 const { TOUR, tour } = newTour();

@@ -147,6 +147,7 @@ const TOUR = {
       openTab(s.tab);
     }
     await new Promise(r => setTimeout(r, 0));
+    if (!this.on) return;
     const el = this._target(s);
     /* PAINT first: the card is placed against its own height, and an unpainted
        card has none. Then ring, then place — and bring the target into view
