@@ -239,8 +239,9 @@ _PROSE = re.compile(r'^(?![ \t]*[A-Za-z][A-Za-z0-9-]*:)[ \t]*\S+[ \t]+\S+[ \t]+\
 
 def last_mark(text):
     """'BEGIN', 'END' or None: the last key marker in *text*."""
+    folded = _folded(text)
     last = None
-    for last in _PEM_MARK.finditer(text):
+    for last in _PEM_MARK.finditer(text if folded is None else folded[0]):
         pass
     return last and last.group(1).upper()
 

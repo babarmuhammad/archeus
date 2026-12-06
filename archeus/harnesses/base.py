@@ -678,8 +678,9 @@ _SEEN_MAX = 256
 
 
 def _quiet(raw):
-    # nothing that could be a key marker: such lines leave a stderr key or no key as it is
-    return b'----' not in raw and b'\\u' not in raw
+    # nothing that could be a key marker: such lines leave a stderr key or no key as it is.
+    # A non-ASCII line may spell its dashes as look-alikes that fold to `-`, so it is read
+    return raw.isascii() and b'----' not in raw and b'\\u' not in raw
 
 
 # What a JSON string may spell a marker with: an ASCII character or a blank as an
