@@ -17,6 +17,7 @@ from archeus.core.redact import redact
 from .memory import tokens_estimate
 
 RULE_PREFIX = 'archeus-mem-'
+RULE_MARK = 'archeus memory: '
 RULE_MAX_TOKENS = 400
 RULE_STEM_MAX = 60
 RULE_SUMMARY_MAX = 200
@@ -120,7 +121,7 @@ def render_rule(repo, module, summary, entities, relations):
     heading = _one_line(summary)[:RULE_SUMMARY_MAX]
     lines = [
         '---',
-        'description: ' + json.dumps(f'archeus memory: {repo}/{module}'),
+        'description: ' + json.dumps(RULE_MARK + f'{repo}/{module}'),
         'paths:',
         '  - ' + json.dumps(glob),
         '---',
@@ -142,13 +143,37 @@ def render_rule(repo, module, summary, entities, relations):
     return redact(text) + '\n'
 
 
+def _owned(path):
+    try:
+        with open(path, encoding='utf-8', errors='ignore') as f:
+            return f.readline() == '---\n' and f.readline().startswith(
+                'description: ' + json.dumps(RULE_MARK)[:-1])
+    except OSError:
+        return False
+
+
+def _prune_owned(rules_dir):
+    try:
+        names = os.listdir(rules_dir)
+    except OSError:
+        return
+    for nm in names:
+        p = os.path.join(rules_dir, nm)
+        if nm.startswith(RULE_PREFIX) and _owned(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
 def sync_rules(project_path, proj_folder, mem):
     """Write one rule per unit with >=2 entities; prune stale archeus-mem-*
     files. Returns list of written filenames. Best-effort."""
     from .config import load_settings
-    if load_settings().get('memory_rules', True) is not True:
-        return []
     rules_dir = os.path.join(project_path, '.claude', 'rules')
+    if load_settings().get('memory_rules', True) is not True:
+        _prune_owned(rules_dir)
+        return []
     by_unit = {}
     for e in mem.get('entities') or []:
         if not isinstance(e, dict) or e.get('type') == 'lesson' or not e.get('valid', True) \
