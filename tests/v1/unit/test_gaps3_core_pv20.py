@@ -138,8 +138,8 @@ def test_quiesce_closes_admission_when_a_grant_listener_refuses_to_close(candida
     held.transport.close = close
     grant = binding(core_instance='fixture')
     token, _d, endpoint, port = held.issue(grant)
-    assert created == ['created'] and port == 7339
-    assert held.reach(grant.execution_id) == 7339              # the grant is live
+    assert created == ['created'] and port == 'http://127.0.0.1:7339'
+    assert held.reach(grant.execution_id) == 'http://127.0.0.1:7339'              # the grant is live
     with pytest.raises(OSError, match='the listener will not close'):
         core.pv20.quiesce()
     assert authority.closed is True                            # denial fell anyway

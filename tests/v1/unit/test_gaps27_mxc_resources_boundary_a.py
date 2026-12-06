@@ -132,7 +132,7 @@ def test_a_grant_the_scan_refuses_is_not_established_and_leaves_no_row(tmp_path,
 def test_a_broker_port_becomes_the_loopback_proxy_url_and_the_broker_gets_the_key(tmp_path):
     calls = []
     boundary = make(tmp_path, broker=SimpleNamespace(
-        reach=lambda key: calls.append(key) or 4321))
+        reach=lambda key: calls.append(key) or 'http://127.0.0.1:4321'))
     workspace = tmp_path / 'work'
     workspace.mkdir()
     sid = boundary.create_profile(EXEC)['sid']

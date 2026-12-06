@@ -156,7 +156,8 @@ class Harness(n2.Harness):
             upstream=B.Upstream('http://127.0.0.1:1', 'provider_proxy'),
             limits=B.BrokerLimits(max_requests=max_requests, max_body=max_body,
                                   max_response=max_response))
-        token, digest, endpoint, port = self.broker.issue(binding)
+        token, digest, endpoint, address = self.broker.issue(binding)
+        port = int(address.rsplit(':', 1)[1])
         return SimpleNamespace(eid=eid, token=token, endpoint=endpoint, port=port)
 
     def start(self, tag, argv, *, port=None, principal=None):

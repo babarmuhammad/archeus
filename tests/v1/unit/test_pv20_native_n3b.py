@@ -46,7 +46,8 @@ def rig(tmp_path, monkeypatch):
         inspect.signature(script.Harness.start).bind(h, tag, argv, port=port, principal=principal)
         starts.append(argv)
         h.eid(tag)
-        endpoint = next(g['endpoint'] for g in h.broker._grants.values() if g['port'] == port)
+        endpoint = next(g['endpoint'] for g in h.broker._grants.values()
+                        if g['address'].endswith(':%d' % port))
         token = argv[argv.index('-H') + 1].removeprefix('Authorization: Bearer ')
         target = argv[argv.index('--request-target') + 1]
         path = argv[argv.index('--data-binary') + 1][1:]
