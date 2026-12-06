@@ -17,7 +17,7 @@ from archeus.node.local import LocalNode
 from v1.judge.http import TempCore
 
 IMPLEMENTED = ('status', 'projects', 'missions', 'needs', 'ideas', 'digest', 'plan', 'why',
-               'search')
+               'search', 'usage')
 
 
 @pytest.fixture
@@ -123,8 +123,8 @@ def test_a_read_command_with_a_missing_argument_is_refused_and_nothing_is_sent(c
 
 def test_an_unimplemented_read_row_is_still_refused_with_its_reason(core):
     r = _post(core, '/usage')
-    assert r.status == 400
-    assert r.json()['detail']['why'] == '/usage waits for T-154. Nothing sent.'
+    assert r.status == 200
+    assert r.json()['kind'] == 'read' and r.json()['command'] == 'usage'
     assert _messages(core) == []
 
 

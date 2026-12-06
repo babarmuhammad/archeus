@@ -64,7 +64,7 @@ def test_a_command_with_a_grammar_verb_names_a_verb_the_grammar_knows():
 
 
 def test_usage_and_the_effect_commands_name_what_they_wait_for():
-    assert slash.by_name('usage').reason == 'waits for T-154'
+    assert slash.by_name('usage').available and slash.by_name('usage').reason == ''
     assert slash.by_name('stop').cls == 'PROPOSE'
     assert slash.by_name('estop').reason == 'waits for P28-S6'
     assert [slash.by_name(n).available for n in ('stop', 'pause', 'resume', 'cancel')] == [True] * 4
@@ -103,8 +103,8 @@ def test_an_escaped_command_is_stored_as_plain_text_with_one_slash(core):
 
 
 def test_a_refused_command_stores_nothing_and_says_what_it_waits_for(core):
-    r = _post(core, '/usage')
-    assert r.status == 400 and r.json()['detail']['why'] == '/usage waits for T-154. Nothing sent.'
+    r = _post(core, '/usage nope')
+    assert r.status == 400 and r.json()['detail']['why'] == '/usage has no account nope. Nothing sent.'
     assert _user_texts(core) == []
 
 
@@ -120,6 +120,6 @@ def test_the_command_list_is_served_to_observers(core):
     rows = r.json()['commands']
     assert [x['name'] for x in rows] == [x.name for x in slash.ROWS]
     implemented = {'status', 'projects', 'missions', 'needs', 'ideas', 'digest', 'plan', 'why',
-                   'search', 'stop', 'pause', 'resume', 'cancel', 'idea'}
+                   'search', 'usage', 'stop', 'pause', 'resume', 'cancel', 'idea'}
     assert all(x['available'] is (x['name'] in implemented) for x in rows)
     assert all(x['reason'] for x in rows if not x['available'])

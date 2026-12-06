@@ -4,13 +4,13 @@ A handler takes the writer's transaction, the command's argument text and the
 read homes built from the transaction's connection (None when the caller passes
 none, as the queries accept).
 
-/help (a NAVIGATE row) and /usage (T-154) are not here.
+/help (a NAVIGATE row) is not here.
 """
 
 from ..world import digest as world_digest
 from ..world import status as world_status
 from ...node.local import LocalNode
-from . import commands, live, queries
+from . import commands, live, queries, resources
 
 
 def _status(tx, arg, h):
@@ -59,11 +59,21 @@ def _search(tx, arg, h):
     return queries.search(tx.conn, needle, homes=h)
 
 
+def _usage(tx, arg, h):
+    want = arg.strip()
+    got = [{'id': a['id'], 'label': a['label'], 'usage': a['usage']}
+           for a in resources.accounts(tx.conn, h) if not want or want in (a['id'], a['label'])]
+    if want and not got:
+        raise ValueError('/usage has no account %s. Nothing sent.' % want)
+    return {'accounts': got}
+
+
 #: name -> (class, handler); the class must equal the row's class (mutant 14)
 HANDLERS = {'status': ('READ', _status), 'projects': ('READ', _projects),
             'missions': ('READ', _missions), 'needs': ('READ', _needs),
             'ideas': ('READ', _ideas), 'digest': ('READ', _digest),
-            'plan': ('READ', _plan), 'why': ('READ', _why), 'search': ('READ', _search)}
+            'plan': ('READ', _plan), 'why': ('READ', _why), 'search': ('READ', _search),
+            'usage': ('READ', _usage)}
 
 
 def run(tx, command, homes=None):
