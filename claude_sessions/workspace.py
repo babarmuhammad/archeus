@@ -553,9 +553,13 @@ def update_manifest(project_path, proj_folder, op, **data):
         # operations['memory']['head_at_gen'], and old manifests only have it
         # there.
         if op in _BASELINE_OPS:
-            base = {'head_at_gen': live['repo']['head_sha'],
-                    'readme_hash': (live['file_hashes']
-                                    .get('README.md', {}).get('sha256', '')),
+            # an unmeasured read ('' from git or an unreadable README) keeps the prior baseline:
+            # an empty stored value would read as "nothing to compare" and report fresh forever
+            prior = m.get('baseline') or {}
+            readme = live['file_hashes'].get('README.md', {})
+            base = {'head_at_gen': live['repo']['head_sha'] or prior.get('head_at_gen', ''),
+                    'readme_hash': readme.get('sha256') or (
+                        prior.get('readme_hash', '') if readme.get('exists') else ''),
                     'sessions_at_gen': live['sessions']['analyzed_count']}
             m['operations'][op].update(base)
             m['baseline'] = dict(base, op=op, last_run=m['operations'][op]['last_run'])

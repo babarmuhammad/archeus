@@ -50,28 +50,34 @@ finally:
 '''
 
 
+def _require(ok, msg):
+    # not `assert`: python -O strips asserts and the archive gate would pass an empty wheel
+    if not ok:
+        raise AssertionError(msg)
+
+
 def check_archive(path):
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         unsafe = [n for n in names if n.startswith('/') or ':' in n
                   or '..' in n.replace('\\', '/').split('/')]
-        assert not unsafe, 'unsafe member names in the wheel: %s' % unsafe[:5]
+        _require(not unsafe, 'unsafe member names in the wheel: %s' % unsafe[:5])
         bad = [n for n in names if n.endswith(('.map', '.ts', '.tsx', '/.gitignore'))
                or 'node_modules' in n or n.startswith('clients/')]
-        assert not bad, 'the wheel ships sources, maps or node_modules: %s' % bad[:5]
-        assert STATIC + 'index.html' in names, 'the wheel has no %sindex.html' % STATIC
+        _require(not bad, 'the wheel ships sources, maps or node_modules: %s' % bad[:5])
+        _require(STATIC + 'index.html' in names, 'the wheel has no %sindex.html' % STATIC)
         html = z.read(STATIC + 'index.html').decode('utf-8')
         for root in ('sw.js', 'manifest.webmanifest'):
-            assert STATIC + root in names, 'the wheel has no %s%s' % (STATIC, root)
+            _require(STATIC + root in names, 'the wheel has no %s%s' % (STATIC, root))
         icons = [i['src'].lstrip('/') for i in
                  json.loads(z.read(STATIC + 'manifest.webmanifest'))['icons']]
     lost = [i for i in icons if STATIC + i not in names]
-    assert not lost, 'the manifest names icons the wheel lacks: %s' % lost
+    _require(not lost, 'the manifest names icons the wheel lacks: %s' % lost)
     refs = sorted(set(REFS.findall(html)))
-    assert any(r.endswith('.js') for r in refs), 'index.html references no script'
+    _require(any(r.endswith('.js') for r in refs), 'index.html references no script')
     missing = [r for r in refs if STATIC + 'assets/' + r not in names]
-    assert not missing, 'index.html references assets the wheel lacks: %s' % missing
-    assert not re.search(r'<script\b[^>]*>\s*[^<\s]', html), 'inline script in index.html'
+    _require(not missing, 'index.html references assets the wheel lacks: %s' % missing)
+    _require(not re.search(r'<script\b[^>]*>\s*[^<\s]', html), 'inline script in index.html')
     print('%s: index.html and its %d assets, no maps, sources or node_modules'
           % (os.path.basename(path), len(refs)))
     return refs

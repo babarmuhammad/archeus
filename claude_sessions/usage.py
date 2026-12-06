@@ -213,6 +213,14 @@ def _poll_account(name, d, active):
 _stop = threading.Event()
 
 
+def _forget_departed(live):
+    """Drop the cached row of every cfgdir that left the roster: its frozen numbers
+    would otherwise still be drawn as live in the banner and used for rotation."""
+    with _lock:
+        for k in [k for k in _acct_state if k not in live]:
+            del _acct_state[k]
+
+
 def _background(gen=None):
     """Poll every configured account until told to stop, recording each one's
     health. A poller from an earlier start exits even after _ensure_started has
@@ -227,13 +235,15 @@ def _background(gen=None):
     while current():
         active = os.path.normcase(os.path.abspath(_c.config_dir))
         any_ok = False
-        for name, d in _targets():
+        targets = _targets()
+        for name, d in targets:
             if not current():
                 return
             with _refresh_lock:      # one fetch in flight, whoever started it
                 ok = _poll_account(name, d, active)
             any_ok = ok or any_ok
             _stop.wait(1)           # small gap between accounts (avoid a burst)
+        _forget_departed({d for _, d in targets})
         if any_ok:
             fails = 0
             sleep = _REFRESH_SEC
@@ -278,10 +288,12 @@ def refresh_now():
         except RuntimeError:
             pass    # no poller thread: this pass still fetches; the next start retries
         active = os.path.normcase(os.path.abspath(_c.config_dir))
-        for name, d in _targets():
+        targets = _targets()
+        for name, d in targets:
             with _lock:
                 _acct_state.setdefault(d, {}).pop('retry_at', None)
             _poll_account(name, d, active)
+        _forget_departed({d for _, d in targets})
     finally:
         _refresh_lock.release()
 
