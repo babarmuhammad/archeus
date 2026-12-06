@@ -1,5 +1,7 @@
 # V2 licence register
 
+Note 2026-12-06 (card fyq792): status and source updated for rows 2, 3, 6, 8, 10, 13, 18, 27, 40-44, 47 (settled by PRIM and A0a r2); rows 11, 16, 17, 19, 20, 24, 25, 28, 34, 38, 39, 45, 46 re-cited, status kept; rows 26 and 35 unchanged. Old status shown as "was X". PRIM = primary-sources file.
+
 Date: 2026-12-03. Base: commit b56a2756 (branch pv20-int36 base).
 
 Not legal advice. This register records what the repo documents say. It does not decide which licence applies.
@@ -21,8 +23,9 @@ Short keys used in the tables and quotes. Each points to a repo-relative file.
 | ADR-0003 | docs/architecture/decisions/ADR-0003.md |
 | ADR-0050 | docs/architecture/decisions/ADR-0050.md |
 | ADR-0053 | docs/architecture/decisions/ADR-0053.md |
+| PRIM | docs/research/2026-12-v2-licence-register-primary-sources.md |
 
-Rows resolved or re-statused by `docs/research/2026-12-v2-licence-register-primary-sources.md` are listed in section 7 below with their status there; no status in section 1 is changed.
+Rows resolved or re-statused by `docs/research/2026-12-v2-licence-register-primary-sources.md` (key PRIM) and by the survey revision r2 (key A0a) are updated in section 1 as of 2026-12-06; the 2026-12-03 status is kept as "was X". Section 7 keeps the 2026-12-03 record.
 
 Status key:
 
@@ -41,25 +44,25 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 | # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
 |---|---|---|---|---|---|---|---|---|
 | 1 | faster-whisper 1.2.1 | STT candidate | MIT | not stated (see row 2) | CLEAR | "MIT (PyPI)" (registry field) | PV-1 candidate (V2:255) | A0a:12 |
-| 2 | Whisper model weights (faster-whisper and whisper.cpp) | model for rows 1 and 4 | not applicable | not stated; "Whisper sizes not fetched" | UNKNOWN | no source records a weights licence | PV-1 gate (V2:480); per-model NOTICE gate (V2:111) | A0a:13; A0a:24 |
-| 3 | CTranslate2 4.9.1 | native dependency of row 1 | not stated | not applicable | UNKNOWN | "win_amd64 cp310 wheel not verified (ctranslate2 4.9.1 listing truncated)"; licence not recorded | PV-1 install check (V2:255) | A0a:11 |
+| 2 | Whisper model weights (faster-whisper and whisper.cpp) | model for rows 1 and 4 | not applicable | apache-2.0 (openai/whisper-large-v3 card, PRIM:24 #16) vs mit (Systran/faster-whisper-small card, PRIM:24 #17); whisper.cpp ggml card not read | CONFLICT (was UNKNOWN; PRIM:24, PRIM:77-80) | "apache-2.0" (PRIM:24 #16) vs "mit" (PRIM:24 #17); two different weight files, no link between them (PRIM:80). Owner Q13 (PRIM:179). | PV-1 gate (V2:480); per-model NOTICE gate (V2:111) | A0a:13; A0a:24; PRIM:24, PRIM:77-80 |
+| 3 | CTranslate2 4.9.1 | native dependency of row 1 | MIT (PyPI, PRIM:25 #1; LICENSE tag v4.9.1, PRIM:25 #6) | not applicable | CLEAR (was UNKNOWN; PRIM:25) | "MIT" (PyPI, PRIM:25 #1); first line of LICENSE at v4.9.1 is "MIT License" (PRIM:25 #6). The Windows wheel check is not a licence question. | PV-1 install check (V2:255) | A0a:11; PRIM:25 |
 | 4 | whisper.cpp | STT candidate, sidecar shape | MIT | not applicable | CLEAR | "MIT (GitHub page)" (A0a); "MIT (F6)" (T1082, repo note) | PV-1 candidate (V2:254); sidecar (T1082:172) | A0a:20; T1082:172 |
 | 5 | pywhispercpp 1.5.1 | binding for row 4 | MIT | not applicable | CLEAR | "MIT" (PyPI metadata); T1082 says "not stated in the reports" (see §4 coverage) | PV-1 candidate | A0a:23; T1082:173 |
-| 6 | Vosk 0.3.45 | STT baseline, marked stale in A0a | Apache (classifier only) | not stated | UNKNOWN | "Apache (PyPI classifier; info.license field empty)" | not named in V2 §3.1 | A0a:33 |
+| 6 | Vosk 0.3.45 | STT baseline, marked stale in A0a | Apache 2.0 (COPYING, branch master, PRIM:26 #15) | not stated | CLEAR (was UNKNOWN; PRIM:26) | "Apache License, Version 2.0" (COPYING, PRIM:26 #15); PyPI info.license empty, classifier Apache (PRIM:26 #2). Branch master, not pinned. | not named in V2 §3.1 | A0a:33; PRIM:26 |
 | 7 | sherpa-onnx 2.0.3 | runtime for Parakeet and other models | Apache | not applicable | CLEAR | "Apache licensed, as found in LICENSE" (PyPI); "Apache-2.0 (F8)" (T1082) | PV-1 candidate (V2:256); PV-2 | A0a:42; T1082:177 |
-| 8 | onnx-asr 0.12.0 | driver for Parakeet | MIT (repo note) | not applicable | UNKNOWN | "MIT (F7)" in T1082; not read in A0a or A0b | PV-1 candidate (V2:256) | T1082:176 |
+| 8 | onnx-asr 0.12.0 | driver for Parakeet | MIT (LICENSE tag v0.12.0, PRIM:27 #8) | not applicable | CLEAR (was UNKNOWN; PRIM:27) | "MIT License", copyright line present (PRIM:27 #8); PyPI license_expression "MIT" (PRIM:27 #3). | PV-1 candidate (V2:256) | T1082:176; PRIM:27 |
 | 9 | onnxruntime (Python) | runtime under rows 7, 8 and 30 | MIT | not applicable | CLEAR | "MIT" (PyPI, 1.32.0); T1082 says ONNX runtime licence "not covered by the reports" | PV-1 runtime | A0a:125; T1082:176 |
-| 10 | onnxruntime-web | runtime for Silero WASM in the SPA | not read | not applicable | UNKNOWN | "onnxruntime-web licence: Not read in this survey" | XR-4 option B (V2:373); PV-16 (V2:495) | A0c:71 |
-| 11 | Parakeet TDT 0.6B v3 weights | STT model candidate | see status | see status | CONFLICT | HF `license: cc-by-4.0` (PARA:29) vs "Use of this Parakeet-tdt-0.6b-v3 is governed by the NVIDIA open model licence agreement" (PARA:38). Full text in §2, C1 | PV-1 acceptance gate; PV-2 engine choice; NOTICE text; bundling (V2:78) | PARA:29, PARA:38, PARA:41, PARA:44; V2:78 |
+| 10 | onnxruntime-web | runtime for Silero WASM in the SPA | MIT (npm field, PRIM:28 #19) | not applicable | CLEAR (was UNKNOWN; PRIM:28) | npm "license":"MIT" for 1.22.0 (PRIM:28 #19) and 1.31.1 (PRIM:28 #18). Microsoft repo LICENSE not fetched (PRIM:28). | XR-4 option B (V2:373); PV-16 (V2:495) | A0c:71; PRIM:28 |
+| 11 | Parakeet TDT 0.6B v3 weights | STT model candidate | see status | see status | CONFLICT (no change; A0a:56, A0a:132 still open) | HF `license: cc-by-4.0` (PARA:29) vs "Use of this Parakeet-tdt-0.6b-v3 is governed by the NVIDIA open model licence agreement" (PARA:38). Full text in §2, C1 | PV-1 acceptance gate; PV-2 engine choice; NOTICE text; bundling (V2:78) | PARA:29, PARA:38, PARA:41, PARA:44; V2:78; A0a:56, A0a:132 |
 | 12 | Parakeet EOU 120M | reference only (V2:78; A0a:61) | NVIDIA Open Model License (HF metadata) | not stated | CLEAR | "nvidia-open-model-license" (HF metadata, A0a:64); PARA:115 says the page version is not confirmed for this model | none: reference only; "no Windows path" (V2:78) | A0a:64; V2:78 |
-| 13 | Silero VAD model and silero-vad package | VAD candidate | MIT (LICENSE text, per A0c and A0a) | MIT (same LICENSE, "silero_vad.onnx") | CONFLICT | "CC BY-NC 4.0" (PyPI 6.1.0 snippet, A0a) vs MIT (A0c:65, A0a:85). Full text in §2, C2 | PV-1 candidate (V2:249); PV-21 "licence-clean model" (V2:500); V2:78 names it an open item | A0a:85; A0c:65; V2:249 |
+| 13 | Silero VAD model and silero-vad package | VAD candidate | MIT (LICENSE "MIT License", A0a:87) | MIT (same LICENSE, "silero_vad.onnx") | CLEAR (was CONFLICT; A0a:87, A0a:134) | MIT: repo LICENSE "MIT License" and PyPI 6.1.0 classifier (A0a:87). The "CC BY-NC 4.0" text was README badge alt text, not a licence statement (A0a:87). Gap 5 closed (A0a:134). Release-tag LICENSE not read (gate plan PV1-Q11). | PV-1 candidate (V2:249); PV-21 "licence-clean model" (V2:500); V2:78 names it an open item | A0a:85, A0a:87, A0a:134; A0c:65; V2:249 |
 | 14 | ricky0123/vad (browser VAD package) | SPA VAD candidate | ISC | not applicable | CLEAR | "ISC License" (LICENSE first line) | XR-4 option B (V2:373); PV-16 (V2:495) | A0c:64 |
 | 15 | webrtcvad 2.0.10 | VAD baseline (Jarvis) | MIT | not applicable | CLEAR | "MIT" (PyPI) | PV-1 candidate (V2:252) | A0a:106 |
-| 16 | TEN VAD | VAD candidate, not in V2 §3.1 list | Apache 2.0 with conditions (README); Apache-2.0 only (Gitee mirror) | not stated | CONFLICT | "licensed pursuant to the Apache 2.0 with additional conditions" vs "Gitee mirror says Apache-2.0 only". Full text in §2, C5 | not named in V2 §3.1 (V2:249-257); A0a gap 6 | A0a:95; A0a:133 |
-| 17 | Moonshine small streaming (English) | STT candidate, not in V2 §3.1 list | MIT (HF metadata) | not stated | CLEAR | "MIT in HF metadata; text not shown" | none named in V2 | A0a:72 |
-| 18 | Moonshine non-English models | not named in V2 | "Moonshine AI Community License" (secondary article) | not applicable | UNKNOWN | T1082 says "non-commercial (F9)" (T1082:178); A0a says non-commercial above $1M revenue, unverified (A0a:73). See §3 D5 | none named in V2 | A0a:73; T1082:178 |
-| 19 | Blazing endpointing parameters | endpointing ideas (V2:74) | MIT, from V2 only | not applicable | UNKNOWN | V2:74 says "ideas only (MIT; macOS-only code)"; A0a:149 says "Blazing not researched here" | PV-1 parameters (V2:74) | V2:74; A0a:149 |
-| 20 | Windows built-in speech recognition | STT baseline, conditional | OS component (not checked) | not applicable | UNKNOWN | "[I: not researched; include only if available on the test machines]" | PV-1 baseline (V2:257) | V2:257; A0a:142 |
+| 16 | TEN VAD | VAD candidate, not in V2 §3.1 list | Apache 2.0 with additional conditions (LICENSE main, PRIM:29 #39); Gitee mirror claim not re-fetched | not stated | CONFLICT (no change; PRIM:29) | "licensed pursuant to the Apache License v2.0 ... with the following additional conditions" (LICENSE main, PRIM:29 #39) vs "Gitee mirror says Apache-2.0 only" (A0a:95, register claim, not re-fetched). A0a:97 calls the Gitee label wrong; that is survey reasoning, not a primary read, so the row stays CONFLICT. | not named in V2 §3.1 (V2:249-257); A0a gap 6 | A0a:95; A0a:97, A0a:135; PRIM:29 |
+| 17 | Moonshine small streaming (English) | STT candidate, not in V2 §3.1 list | MIT (HF metadata) | not stated | CLEAR | MIT in HF metadata (A0a:74); LICENSE main says the streaming models are MIT (PRIM:30 #24). | none named in V2 | A0a:72; A0a:74; PRIM:30 |
+| 18 | Moonshine non-English models | not named in V2 | MIT (default); Moonshine Community License for the legacy non-English non-streaming models (PRIM:30 #24) | not applicable | CLEAR (was UNKNOWN; PRIM:30) | LICENSE main (PRIM:30 #24): "released under the MIT License by default"; legacy non-streaming non-English models "remain under the Moonshine Community License, a non-commercial license" (languages per A0a:75: Arabic, Japanese, Korean, Mandarin, Spanish, Ukrainian, Vietnamese). Revenue term: free for organisations under US$1,000,000 annual revenue. Not MIT. Register name "Moonshine AI Community License" differs from the file name. CLEAR here means recorded, not permissive. | none named in V2 | A0a:73; A0a:75; T1082:178; PRIM:30 |
+| 19 | Blazing endpointing parameters | endpointing ideas (V2:74) | MIT, from V2 only | not applicable | UNKNOWN (no change; PRIM:31) | V2:74 says "ideas only (MIT; macOS-only code)"; A0a:149 says "Blazing not researched here" | PV-1 parameters (V2:74) | V2:74; A0a:149; PRIM:31 |
+| 20 | Windows built-in speech recognition | STT baseline, conditional | OS component (not checked) | not applicable | UNKNOWN (no change; PRIM:32) | "[I: not researched; include only if available on the test machines]" (A0a:142). PRIM:32: Microsoft terms page has no speech content. | PV-1 baseline (V2:257) | V2:257; A0a:142; PRIM:32 |
 | 21 | openWakeWord code | wake-word candidate (PV-21) | Apache 2.0 | not applicable | CLEAR | "Apache 2.0" (GitHub, vendor claim) | PV-21 (V2:500); out of scope XR-10 | A0a:113 |
 | 22 | openWakeWord pre-trained models | wake-word candidate (PV-21) | not applicable | CC BY-NC-SA 4.0 | CLEAR | "CC BY-NC-SA 4.0 (non-commercial)" | PV-21 "licence-clean model" (V2:500) | A0a:114-115 |
 | 23 | Porcupine SDK | wake-word candidate (PV-21) | Apache-2.0 | not applicable | CLEAR | "Apache-2.0" (SDK); "AccessKey from Picovoice Console required" | PV-21 (V2:500, V2:78) | A0a:120-121 |
@@ -68,17 +71,17 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 
 | # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
 |---|---|---|---|---|---|---|---|---|
-| 24 | Windows speech synthesis (OneCore SpeechSynthesizer, SAPI voices) | TTS candidate, default voice route | OS component | natural voices: "no official licence text found"; Cosimo and Elsa are the Italian voices | UNKNOWN | A0b:14 "no official licence text found" vs T1082:179 "default Windows voices: free, offline". See §2, C4 | A2 engine shortlist (V2:312); PV-18 (V2:497); F14 default (T1082:179) | A0b:14; T1082:179 |
-| 25 | Piper (piper-tts 1.8.0, OHF-Voice fork) | TTS candidate; sidecar only under T1082 §4(c) | GPL-3.0-or-later (successor PyPI) vs MIT (archived repo) | see row 26 | CONFLICT | "GPL-3.0-or-later" (A0b:31) vs "MIT license" (archived repo sidebar, A0b:31). See §2, C3 | A2 shortlist (V2:312) via PV-18; T1082 §4(c) (T1082:228-237) | A0b:31; T1082:180 |
+| 24 | Windows speech synthesis (OneCore SpeechSynthesizer, SAPI voices) | TTS candidate, default voice route | OS component | natural voices: "no official licence text found"; Cosimo and Elsa are the Italian voices | UNKNOWN (no change; PRIM:33) | A0b:14 "no official licence text found" vs T1082:179 "default Windows voices: free, offline". PRIM:33: Microsoft terms page has 0 matches for speech, voice, synthes. | A2 engine shortlist (V2:312); PV-18 (V2:497); F14 default (T1082:179) | A0b:14; T1082:179; PRIM:33 |
+| 25 | Piper (piper-tts 1.8.0, OHF-Voice fork) | TTS candidate; sidecar only under T1082 §4(c) | GPL-3.0-or-later (successor PyPI, PRIM:46 #5; COPYING, PRIM:46 #9) vs MIT (archived repo) | see row 26 | CONFLICT (no change; PRIM:46) | "GPL-3.0-or-later" (PRIM:46 #5) and GPL v3 text (PRIM:46 #9) vs "MIT license" (archived rhasspy/piper sidebar, A0b:31, not re-fetched). Both named; not decided. | A2 shortlist (V2:312) via PV-18; T1082 §4(c) (T1082:228-237) | A0b:31; T1082:180; PRIM:46 |
 | 26 | Piper voice models (rhasspy/piper-voices) | voices for row 25 | not applicable | HF tag `license: mit` vs "separate files with their own licences" | CONFLICT | A0b:33 vs T1082:181. See §2, C6 | A2 shortlist (V2:312); T1082 §4(c) | A0b:33; T1082:181 |
-| 27 | espeak-ng | phonemizer embedded in Piper; behind rows 29 and 30 | GPL (T1082 repo note, F12) | not applicable | UNKNOWN | "GPL (F12)" (T1082:182, not re-checked per A0b:32); Piper "embeds espeak-ng for phonemization" (A0b:32, vendor claim) | T1082 §4(c) (T1082:231-232) | T1082:182; A0b:32 |
-| 28 | espeakng-loader | loader pulled by kokoro-onnx (row 29) | GPL (T1082 repo note, tagged [I]) vs PyPI null | not applicable | CONFLICT | "GPL (F13, tagged `[I]` by the researcher)" vs PyPI "info.license null and no licence text". See §2, C7 | T1082 §4(c) (T1082:233); blocks kokoro-onnx in process (T1082:185) | T1082:185; A0b:51 |
+| 27 | espeak-ng | phonemizer embedded in Piper; behind rows 29 and 30 | GPL-3.0 (COPYING, branch master, PRIM:34 #10) | not applicable | CLEAR (was UNKNOWN; PRIM:34) | GNU GENERAL PUBLIC LICENSE Version 3 (COPYING, PRIM:34 #10). Source headers not checked. | T1082 §4(c) (T1082:231-232) | T1082:182; A0b:32; PRIM:34 |
+| 28 | espeakng-loader | loader pulled by kokoro-onnx (row 29) | GPL (T1082 repo note, tagged [I]) vs PyPI null | not applicable | CONFLICT (no change; PRIM:47) | GPL (T1082:185, tagged [I]) vs MIT (LICENSE of thewh1teagle/espeakng-loader, main, PRIM:47 #14). PyPI info.license null (PRIM:47 #4). Link from the PyPI package to that repo not verified (PRIM Q14). | T1082 §4(c) (T1082:233); blocks kokoro-onnx in process (T1082:185) | T1082:185; A0b:51; PRIM:47 |
 | 29 | kokoro-onnx 0.6.1 | runner for Kokoro, in-process Python | MIT ("kokoro-onnx: MIT", README) | not applicable | CLEAR | "kokoro-onnx: MIT" (README); T1082:184 says "not stated in the reports" | A2 shortlist (V2:312); T1082 §4(c) (pulls row 28) | A0b:48; T1082:184 |
 | 30 | Kokoro-82M weights | TTS model candidate, downloaded | not applicable | Apache-2.0 | CLEAR | HF metadata "License: apache-2.0"; "Apache-2.0 (F13)" (T1082:183) | A2 shortlist (V2:312); attribution (T1082:270) | A0b:46; T1082:183 |
 | 31 | MeloTTS code | reference only (V2:299) | MIT | not applicable | CLEAR | "free for both commercial and non-commercial use" (README) | none (reference) | A0b:65 |
 | 32 | MeloTTS-English weights | reference only | not applicable | MIT (HF tag; no separate weights text) | CLEAR | "License: mit" (HF header) | none (reference) | A0b:66 |
 | 33 | XTTS-v2 code (coqui-tts 0.28.0) | TTS candidate named in the brief, not in V2 | MPL-2.0 | not applicable | CLEAR | "MPL-2.0 license" (GitHub sidebar); "MPL-2.0" (PyPI) | A2 shortlist (V2:312) if used | A0b:79 |
-| 34 | XTTS-v2 weights | TTS model candidate | not applicable | Coqui Public Model License (CPML); full text not readable | UNKNOWN | "licensed under Coqui Public Model License" (HF); CPML 404 (A0b:81); mirror says non-commercial (secondary) | A2 shortlist (V2:312) if used | A0b:80-81 |
+| 34 | XTTS-v2 weights | TTS model candidate | not applicable | Coqui Public Model License (CPML); full text not readable | UNKNOWN (no change; PRIM:35) | "licensed under Coqui Public Model License" (HF card). PRIM:35: card license "other", license_name coqui-public-model-license (#26); coqui.ai/cpml 404 (#31); cpml.txt TLS revocation error, not retried (#27). | A2 shortlist (V2:312) if used | A0b:80-81; PRIM:35 |
 
 ### 1.3 Qt shell and Qt libraries
 
@@ -87,21 +90,21 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 | 35 | PyQt6 bindings (current gui extra) | desktop shell binding; tray and hotkey (A3a) | GPL-3.0-only (registry); commercial licence offered | not applicable | CONFLICT | "GPL-3.0-only" (PyPI) and "GPL v3 license and under a commercial license" vs "the easy LGPL case (F23)" (T1082:105) and "GPLv3 or commercial [?]" (T1082:149). See §2, C8 | PV-16 (V2:495); A1 option B (V2:134); A3a prerequisite (V2:179); owner item 97 (T1082:313) | A0c:38; T1082:105; T1082:149 |
 | 36 | PyQt6-WebEngine bindings | shell browser engine binding | GPL-3.0-only (registry) | not applicable | CLEAR | "license_expression GPL-3.0-only" (PyPI) | PV-16 (V2:495) | A0c:40; T1082:150 (not covered there) |
 | 37 | Qt libraries (PyQt6-Qt6 wheel) | runtime under rows 35 and 36 | LGPL v3 (registry) | not applicable | CLEAR | "info.license LGPL v3" (PyPI) | PV-16; packaging (T1082:266) | A0c:41 |
-| 38 | PySide6 (Qt for Python) | alternative binding (owner item 97) | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (registry) | not applicable | CLEAR | registry expression (A0c:42); licence page cut, text UNKNOWN (A0c:43); T1082:262 "LGPL-3.0-only OR GPL-2.0/3.0" | owner item 97 (T1082:313); not tested | A0c:42-43; T1082:262 |
-| 39 | Qt WebEngine and Chromium notices | notices if the shell is bundled | UNKNOWN | not applicable | UNKNOWN | "the WebEngine/Chromium licences are not covered by the reports" | blocks shipping until read from an installed wheel (T1082:150) | T1082:150, :272 |
+| 38 | PySide6 (Qt for Python) | alternative binding (owner item 97) | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (registry) | not applicable | CLEAR (no change; PRIM:45) | registry expression (A0c:42); PRIM:45 #30 registry read; PRIM:45 #29: "some code that is not provided under the GNU Lesser General Public License" (Qt for Python page). | owner item 97 (T1082:313); not tested | A0c:42-43; T1082:262; PRIM:45 |
+| 39 | Qt WebEngine and Chromium notices | notices if the shell is bundled | LGPL v3 (PyPI wheel field, PRIM:36 #28) | not applicable | UNKNOWN (no change; partial, PRIM:36) | Wheel field "LGPL v3" read (PRIM:36 #28); Chromium notices inside the wheel not read. | blocks shipping until read from an installed wheel (T1082:150) | T1082:150, T1082:272; PRIM:36 |
 
 ### 1.4 Other tools and reference repos
 
 | # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
 |---|---|---|---|---|---|---|---|---|
-| 40 | pynput 1.8.2 | push-to-talk key listener (T1082 Table B) | LGPLv3 (repo note, F3) | not applicable | UNKNOWN | "LGPLv3 (F3)" (T1082:168); F3 not re-checked | A3a hotkey; not named in V2 | T1082:168 |
-| 41 | keyboard library | alternative hotkey library | not stated | not applicable | UNKNOWN | "not stated in the reports `[?]`" | not named in V2 | T1082:169 |
-| 42 | PyInstaller | packaging, frozen build | bootloader exception unread | not applicable | UNKNOWN | "shows NOASSERTION on GitHub (F18); its bootloader exception comes from the researcher's background knowledge [?]" | frozen single-file build (T1082:266-268, :319-320) | T1082:190 |
-| 43 | Nuitka | packaging | AGPL-3.0 (repo note, F18) | not applicable | UNKNOWN | "no Nuitka without a licence review (F18)" | packaging choice (T1082:191) | T1082:191 |
-| 44 | Briefcase | packaging, build tool | BSD-3-Clause (repo note, F18) | not applicable | UNKNOWN | "BSD-3-Clause (F18)" | packaging (T1082:189) | T1082:189 |
-| 45 | VoiceStudio | reference only | AGPL-3.0-only (repo note, F17) | not applicable | UNKNOWN | "do not embed or link" (T1082:188) | rule: no embed or link (T1082:188) | T1082:188 |
-| 46 | OpenWhispr | reference only | MIT (repo note, F15) | bundled third-party binaries not checked | UNKNOWN | "MIT (F15)" (T1082:186); bundled binaries "not checked `[?]`" | reference only (T1082:186) | T1082:186 |
-| 47 | Handy | reference only | MIT (repo note, F16) | not applicable | UNKNOWN | "MIT (F16)" (T1082:187) | reference only | T1082:187 |
+| 40 | pynput 1.8.2 | push-to-talk key listener (T1082 Table B) | LGPLv3 (PyPI field, PRIM:37 #32) | not applicable | CLEAR (was UNKNOWN; PRIM:37) | "LGPLv3" (PyPI, PRIM:37 #32); classifier LGPL v3. Repo COPYING not read. | A3a hotkey; not named in V2 | T1082:168; PRIM:37 |
+| 41 | keyboard library | alternative hotkey library | MIT (PyPI field, PRIM:38 #33) | not applicable | CLEAR (was UNKNOWN; PRIM:38) | "MIT" (PyPI, PRIM:38 #33); classifier MIT. | not named in V2 | T1082:169; PRIM:38 |
+| 42 | PyInstaller | packaging, frozen build | GPL-2.0-or-later WITH Bootloader-exception (COPYING.txt, branch develop, PRIM:39 #34) | not applicable | CLEAR (was UNKNOWN; PRIM:39) | SPDX "GPL-2.0-or-later WITH Bootloader-exception"; "unlimited permission to link or embed compiled bootloader" (PRIM:39 #34). Branch develop, not a tag. | frozen single-file build (T1082:266-268, :319-320) | T1082:190; PRIM:39 |
+| 43 | Nuitka | packaging | AGPL-3.0 (LICENSE.txt, main, PRIM:40 #35) | not applicable | CLEAR (was UNKNOWN; PRIM:40) | GNU AFFERO GENERAL PUBLIC LICENSE Version 3 (PRIM:40 #35). Main-branch file only. | packaging choice (T1082:191) | T1082:191; PRIM:40 |
+| 44 | Briefcase | packaging, build tool | BSD-style text; file names no licence (PRIM:41 #36) | not applicable | CLEAR (was UNKNOWN; PRIM:41) | copyright line present; BSD redistribution text with "Neither the name" clause (PRIM:41 #36). Label BSD-3-Clause (T1082:189) is consistent. | packaging (T1082:189) | T1082:189; PRIM:41 |
+| 45 | VoiceStudio | reference only | AGPL-3.0-only (repo note, F17) | not applicable | UNKNOWN (no change; PRIM:42) | Not searched: no URL in the register (PRIM:42). | rule: no embed or link (T1082:188) | T1082:188; PRIM:42 |
+| 46 | OpenWhispr | reference only | MIT (LICENSE, main, PRIM:43 #37) | bundled third-party binaries not checked | UNKNOWN (no change; repo code CLEAR, bundled binaries open; PRIM:43) | Repo LICENSE "MIT License", Copyright (c) 2024 OpenWhispr Team (PRIM:43 #37). Bundled third-party binaries not read (PRIM:43). | reference only (T1082:186) | T1082:186; PRIM:43 |
+| 47 | Handy | reference only | MIT (LICENSE, main, PRIM:44 #38) | not applicable | CLEAR (was UNKNOWN; PRIM:44) | "MIT License" with copyright line (PRIM:44 #38). | reference only | T1082:187; PRIM:44 |
 
 Count note: 47 rows in §1. The status totals are in §5.
 
@@ -179,9 +182,9 @@ Authority is taken from the sources. None of them names a person. Each question 
 
 ## 5. Status counts
 
-- CLEAR: 20 rows (1, 4, 5, 7, 9, 12, 14, 15, 17, 21, 22, 23, 29, 30, 31, 32, 33, 36, 37, 38)
-- CONFLICT: 7 rows (11, 13, 16, 25, 26, 28, 35)
-- UNKNOWN: 20 rows (2, 3, 6, 8, 10, 18, 19, 20, 24, 27, 34, 39, 40, 41, 42, 43, 44, 45, 46, 47)
+- CLEAR: 33 rows (1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 21, 22, 23, 27, 29, 30, 31, 32, 33, 36, 37, 38, 40, 41, 42, 43, 44, 47)
+- CONFLICT: 7 rows (2, 11, 16, 25, 26, 28, 35)
+- UNKNOWN: 7 rows (19, 20, 24, 34, 39, 45, 46)
 - Total: 47 rows.
 
 Row numbers in §5 are the numbers in column 1 of §1.
@@ -205,7 +208,7 @@ Row numbers in §5 are the numbers in column 1 of §1.
 
 Source: `docs/research/2026-12-v2-licence-register-primary-sources.md` (sections 1 and 2). The rows below are the 23 rows that file attempted. The third column is that file's result. Row numbers are the column 1 numbers of section 1 here.
 
-| Register row | Status in this register | Status in the primary-sources file |
+| Register row | Status in this register (2026-12-03) | Status in the primary-sources file |
 |---|---|---|
 | 2 | UNKNOWN | RESOLVED-CONFLICT |
 | 3 | UNKNOWN | RESOLVED-CLEAR |
