@@ -280,6 +280,9 @@ def test_an_expired_cursor_is_a_resync(core):
     class Once:
         calls = 0
 
+        def rediscover(self):
+            pass
+
         def events(self, last):
             Once.calls += 1
             if Once.calls == 1:

@@ -52,6 +52,9 @@ class _Halt:
 
 
 class _Down:
+    def rediscover(self):
+        pass
+
     def events(self, _last):
         raise OSError('core down')
         yield

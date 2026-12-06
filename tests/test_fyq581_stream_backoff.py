@@ -25,6 +25,9 @@ class _Core:
     def __init__(self, frames):
         self.frames = frames
 
+    def rediscover(self):
+        pass
+
     def events(self, last_id=None):
         yield {'event': C.OPENED}
         yield from self.frames
