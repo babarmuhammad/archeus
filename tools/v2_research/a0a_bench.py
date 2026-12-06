@@ -6,19 +6,111 @@ docs/research/2026-12-v2-a0a-harness-design.md
 """
 import argparse
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 
 REQUIRED = ("audio", "reference", "language", "condition", "duration_s")
+WHISPER_CPP_TIMEOUT_S = 900
+# Set by main(): model folder (faster-whisper) or ggml file (whisper.cpp), threads, explicit
+# whisper.cpp binary, and the manifest language of each clip path.
+OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}}
+_MODELS = {}
+
+
+def _threads():
+    return OPTS["threads"] or max(1, (os.cpu_count() or 2) // 2)
 
 
 def faster_whisper(audio_path):
-    raise NotImplementedError("faster-whisper adapter is a stub (V2-A0a, not implemented)")
+    """Adapter sets faster_whisper.last_timing = {load_s, decode_s}; the JSON line has no such keys yet."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        raise NotImplementedError("needs package faster-whisper") from None
+    model = OPTS["model"]
+    if not model or not os.path.isdir(model):
+        raise NotImplementedError("needs a local model folder (--model), never a download by name")
+    key = (model, _threads())
+    t0 = time.perf_counter()
+    if key not in _MODELS:
+        _MODELS[key] = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=key[1])
+    load_s = time.perf_counter() - t0
+    t1 = time.perf_counter()
+    segments, _info = _MODELS[key].transcribe(audio_path, language=OPTS["languages"].get(audio_path))
+    text = "".join(seg.text for seg in segments).strip()
+    faster_whisper.last_timing = {"load_s": round(load_s, 4), "decode_s": round(time.perf_counter() - t1, 4)}
+    return text
+
+
+faster_whisper.last_timing = None
+
+
+def _launch(binary):
+    return [binary]
+
+
+def _watch(proc, timeout):
+    """Wait for proc; sample its peak working set with psutil when installed, else "UNVERIFIED"."""
+    try:
+        import psutil
+    except ImportError:
+        psutil = None
+    ps = None
+    if psutil is not None:
+        try:
+            ps = psutil.Process(proc.pid)
+        except psutil.Error:
+            ps = None
+    peak = 0
+    deadline = time.monotonic() + timeout
+    while proc.poll() is None:
+        if time.monotonic() > deadline:
+            proc.kill()
+            proc.wait()
+            raise TimeoutError(f"whisper.cpp ran over {timeout} s and was killed")
+        if ps is not None:
+            try:
+                mi = ps.memory_info()
+                peak = max(peak, mi.rss, getattr(mi, "peak_wset", 0))
+            except psutil.Error:
+                pass
+        time.sleep(0.05)
+    return round(peak / (1024 * 1024), 1) if ps is not None else "UNVERIFIED"
 
 
 def whisper_cpp(audio_path):
-    raise NotImplementedError("whisper-cpp adapter is a stub (V2-A0a, not implemented)")
+    """Explicit binary only (no PATH search, no download). Flags are from the upstream whisper.cpp CLI
+    README and UNVERIFIED offline: -m -f -t -l -np -otxt -of. Input must be the 16 kHz WAV the upstream CLI expects."""
+    whisper_cpp.last_peak_mb = None
+    binary, model = OPTS["whisper_cpp"], OPTS["model"]
+    if not binary or not os.path.isfile(binary):
+        raise NotImplementedError("needs whisper.cpp binary: pass --whisper-cpp PATH")
+    if not model or not os.path.isfile(model):
+        raise NotImplementedError("needs a local ggml model file (--model)")
+    with tempfile.TemporaryDirectory() as tmp:
+        base = os.path.join(tmp, "out")
+        cmd = _launch(binary) + ["-m", model, "-f", audio_path, "-t", str(_threads()), "-np", "-otxt", "-of", base]
+        lang = OPTS["languages"].get(audio_path)
+        if lang:
+            cmd += ["-l", lang]
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+        err_path = os.path.join(tmp, "stderr.log")
+        with open(err_path, "w", encoding="utf-8") as err:
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=err, creationflags=flags)
+            whisper_cpp.last_peak_mb = _watch(proc, WHISPER_CPP_TIMEOUT_S)
+        if proc.returncode != 0:
+            with open(err_path, encoding="utf-8", errors="replace") as fh:
+                raise RuntimeError(f"whisper.cpp exit {proc.returncode}: {fh.read()[-300:].strip()}")
+        with open(base + ".txt", encoding="utf-8") as fh:
+            return fh.read().strip()
+
+
+whisper_cpp.last_peak_mb = None
+whisper_cpp.reports_child_peak = True
 
 
 def sherpa_onnx(audio_path):
@@ -115,6 +207,11 @@ def _consume(result, t0):
     return text, first
 
 
+def _peak_for(engine):
+    # A subprocess engine's memory is not in this process: use the child's peak, not ours.
+    return engine.last_peak_mb if getattr(engine, "reports_child_peak", False) else peak_ram_mb()
+
+
 def run_clip(engine_name, engine, clip):
     rec = {
         "engine": engine_name,
@@ -139,7 +236,7 @@ def run_clip(engine_name, engine, clip):
         hyp, first = _consume(engine(clip["audio"]), t0)
     except Exception as exc:  # recorded in the line and in the exit code, never hidden
         rec["error"] = f"{type(exc).__name__}: {exc}"
-        rec["peak_ram_mb"] = peak_ram_mb()
+        rec["peak_ram_mb"] = _peak_for(engine)
         return rec
     elapsed = time.perf_counter() - t0
     dur = clip["duration_s"]
@@ -151,7 +248,7 @@ def run_clip(engine_name, engine, clip):
         rtf=round(elapsed / dur, 4) if dur else None,
         cpu_time_s=round(time.process_time() - c0, 4),
         first_partial_s=first,
-        peak_ram_mb=peak_ram_mb(),
+        peak_ram_mb=_peak_for(engine),
         # Text-level VAD proxy, not segment-level: silence/noise clips (empty
         # reference) false-start when any text comes back; speech clips
         # false-stop when no text comes back.
@@ -167,10 +264,15 @@ def main(argv=None):
     p.add_argument("--engine", required=True, choices=sorted(ENGINES))
     p.add_argument("--out", required=True)
     p.add_argument("--limit", type=int, default=10, help="clips to run; 0 = all (default 10: small sample first)")
+    p.add_argument("--model", help="local model: faster-whisper folder or whisper.cpp ggml file; never downloaded")
+    p.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
+    p.add_argument("--whisper-cpp", help="explicit path to the whisper.cpp binary; never searched on PATH")
     a = p.parse_args(argv)
     clips = load_manifest(a.manifest)
     if a.limit:
         clips = clips[: a.limit]
+    OPTS.update(model=a.model, threads=a.threads, whisper_cpp=a.whisper_cpp,
+                languages={c["audio"]: c["language"] for c in clips})
     failed = 0
     with open(a.out, "w", encoding="utf-8") as fh:
         for clip in clips:
