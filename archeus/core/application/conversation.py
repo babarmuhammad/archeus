@@ -1039,6 +1039,6 @@ def _remember(tx, actor, text, msg, project_id=None):
     scope = ('all projects' if project_id is None
              else lifecycle.load(tx, entities.Project, project_id).entity.name)
     k = K.new_item(tx, actor=actor, workspace_id=_workspace(tx, project_id), type='PREFERENCE',
-                   title=text[:200], origin='explicit', source_kind='user', state='CANDIDATE',
+                   title=text[:200], origin='explicit', source_kind='user',
                    project_id=project_id, source_ref=Ref('message', msg.id))
     return 'Remember "%s" for %s? Confirm on the card.' % (k.title, scope), k.id, scope
