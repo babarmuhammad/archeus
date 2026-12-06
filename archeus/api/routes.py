@@ -62,7 +62,7 @@ from datetime import datetime, timedelta, timezone
 
 from ..core.application import commands, errors, graph, queries, world
 from ..core.application import calls as own_calls
-from ..core.application import conversation, executions, knowledge, resources
+from ..core.application import conversation, executions, knowledge, resources, slash
 from ..core.application import automations, live, optins, sessions
 from ..core.application import verification
 from ..core.application.public import public_context, public_output, system_value
@@ -869,6 +869,10 @@ def list_messages(req):
                                                   homes=_read_homes(req, conn))}
 
 
+def list_commands(req):
+    return 200, {'commands': slash.catalogue()}
+
+
 def post_message(req):
     """A user turn. One carrying the displayed approval card's `decision` is
     the card's decision (P19 S3, G1): the `approve` scope, the step-up and the
@@ -883,9 +887,11 @@ def post_message(req):
             'text': b['text'], 'conversation_id': req.params['id'],
             'message_id': b['confirm']['message_id']})
     if d is None:
-        return 200, req.run(conversation.post_message, {
-            'text': b['text'], 'conversation_id': req.params['id'],
-            'in_reply_to': b.get('in_reply_to')})
+        kw = {'text': b['text'], 'conversation_id': req.params['id'],
+              'in_reply_to': b.get('in_reply_to')}
+        if b.get('command') is not None:
+            kw['command'] = b['command']
+        return 200, req.run(conversation.post_message, kw)
     if 'approve' not in req.principal['scopes']:
         raise Refused(403, 'scope_required', {'scope': 'approve'})
     out = _with_step_up(req, b.get('step_up'), lambda verdict: req.run(
@@ -1303,6 +1309,7 @@ ROUTES = (
           'MessageList'),
     Route('POST', '/v1/conversations/{id}/messages', post_message, 'control', 'required',
           schemas.POST_MESSAGE, 'MessagePosted'),
+    Route('GET', '/v1/chat/commands', list_commands, 'observe', None, None, 'CommandList'),
     Route('GET', '/v1/intents/{id}', get_intent, 'observe', None, None, 'Intent'),
     Route('POST', '/v1/intents/{id}/clarify', clarify_intent, 'control', 'required',
           schemas.CLARIFY, 'Replied'),

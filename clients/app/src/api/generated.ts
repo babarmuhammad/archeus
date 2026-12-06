@@ -182,6 +182,23 @@ export interface Client {
   presence: Presence;
 }
 
+export interface Command {
+  name: string;
+  aliases: string[];
+  class: 'READ' | 'CREATE' | 'PROPOSE' | 'NAVIGATE';
+  args: string;
+  description: {
+    en: string;
+    it: string;
+  };
+  available: boolean;
+  reason: string;
+}
+
+export interface CommandList {
+  commands: Command[];
+}
+
 export interface CommandResult {
   id: string;
   state: string;
@@ -1670,6 +1687,10 @@ export interface HandoffExecutionRequest {
 export interface PostMessageRequest {
   text: string;
   in_reply_to?: string | null;
+  command?: {
+    name: string;
+    command_id: string;
+  } | null;
   decision?: {
     approval_id: string;
     action_hash: string;
@@ -1817,6 +1838,7 @@ export const paths = {
   sessionBrief: (id: string) => '/v1/sessions/' + seg(id) + '/brief',
   listCheckpoints: (id: string) => '/v1/executions/' + seg(id) + '/checkpoints',
   listMessages: (id: string, query: { after?: number } = {}) => '/v1/conversations/' + seg(id) + '/messages' + qs(query),
+  listCommands: () => '/v1/chat/commands',
   getIntent: (id: string) => '/v1/intents/' + seg(id),
   listIdeas: (query: { state?: Idea['state'] } = {}) => '/v1/ideas' + qs(query),
   getPolicies: () => '/v1/policies',
@@ -1995,6 +2017,8 @@ export const api = {
     send<MessageList>('GET', paths.listMessages(id, query)),
   postMessage: (send: Send, id: string, body: PostMessageRequest) =>
     send<MessagePosted>('POST', '/v1/conversations/' + seg(id) + '/messages', body),
+  listCommands: (send: Send) =>
+    send<CommandList>('GET', paths.listCommands()),
   getIntent: (send: Send, id: string) =>
     send<Intent>('GET', paths.getIntent(id)),
   clarifyIntent: (send: Send, id: string, body: ClarifyIntentRequest) =>

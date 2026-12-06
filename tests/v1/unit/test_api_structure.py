@@ -305,6 +305,10 @@ P20 = {
 T150 = {
     ('POST', '/v1/missions/{id}/start', 'control', 'required'),
 }
+#: P28 S1 (T-153): the chat's command list, a read under `observe`
+P28 = {
+    ('GET', '/v1/chat/commands', 'observe', None),
+}
 #: P21 slice F (p21-design-gate D7): the command bar's search, a read under the
 #: same `observe` as the three lists it cuts; slice C (D3, D14): a mission's trace,
 #: a read like its timeline; slice D Health (D2, D12): metrics_daily's rows,
@@ -326,7 +330,7 @@ def test_the_route_table_is_exactly_the_p35b_to_p18_tables():
     reads are the only paths that may name a graph."""
     got = {(r.method, r.path, r.scope, r.idempotent) for r in routes.ROUTES}
     tables = (EXPECTED | P4 | P5 | P6 | P7 | P8 | P9 | P10 | P11 | P12 | P13 | P14 | P15 | P16
-              | P18 | P195 | P20 | P21 | T150)
+              | P18 | P195 | P20 | P21 | T150 | P28)
     assert got == tables
     assert len(routes.ROUTES) == len(tables)
     # P15: the only pairing paths are start and redeem; no route pairs a node

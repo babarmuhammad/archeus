@@ -416,6 +416,16 @@ TYPES = {
         'required': ['id', 'name', 'state', 'root_paths', 'version']},
     'ProjectList': {'type': 'object', 'properties': {
         'projects': {'type': 'array', 'items': {'ref': 'Project'}}}, 'required': ['projects']},
+    'Command': {'type': 'object', 'properties': {
+        'name': {'type': 'string'}, 'aliases': {'type': 'array', 'items': {'type': 'string'}},
+        'class': {'type': 'string', 'enum': ['READ', 'CREATE', 'PROPOSE', 'NAVIGATE']},
+        'args': {'type': 'string'},
+        'description': {'type': 'object', 'properties': {
+            'en': {'type': 'string'}, 'it': {'type': 'string'}}, 'required': ['en', 'it']},
+        'available': {'type': 'boolean'}, 'reason': {'type': 'string'}},
+        'required': ['name', 'aliases', 'class', 'args', 'description', 'available', 'reason']},
+    'CommandList': {'type': 'object', 'properties': {
+        'commands': {'type': 'array', 'items': {'ref': 'Command'}}}, 'required': ['commands']},
     'ProjectCreated': {'type': 'object', 'properties': {
         'project': {'ref': 'Project'},
         'repositories': {'type': 'array', 'items': {'ref': 'Repository'}}},
@@ -1116,6 +1126,10 @@ IMPORT_MEETING = {'type': 'object', 'properties': {
     'required': ['path', 'idempotency_key']}
 POST_MESSAGE = {'type': 'object', 'properties': {
     'text': {'type': 'string'}, 'in_reply_to': {'type': 'string', 'nullable': True},
+    # T-153 / P28 S1: the command the composer sent, as a hint; Core re-parses the text
+    'command': {'type': 'object', 'nullable': True, 'properties': {
+        'name': {'type': 'string'}, 'command_id': {'type': 'string'}},
+        'required': ['name', 'command_id']},
     # P19 S3 (p19-design-gate B5): the approval card the user is looking at; a
     # message carrying it needs the `approve` scope and the approval's step-up
     'decision': {'type': 'object', 'nullable': True, 'properties': {

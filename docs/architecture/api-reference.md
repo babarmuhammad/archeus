@@ -101,6 +101,7 @@ given trigger on a given subject is decided in the application layer (P9), never
 | POST | `/v1/executions/{id}/handoff` | control | required | — | `HandoffExecutionRequest` | `ExecutionStopped` |
 | GET | `/v1/conversations/{id}/messages` | observe | — | `after` | — | `MessageList` |
 | POST | `/v1/conversations/{id}/messages` | control | required | — | `PostMessageRequest` | `MessagePosted` |
+| GET | `/v1/chat/commands` | observe | — | — | — | `CommandList` |
 | GET | `/v1/intents/{id}` | observe | — | — | — | `Intent` |
 | POST | `/v1/intents/{id}/clarify` | control | required | — | `ClarifyIntentRequest` | `Replied` |
 | GET | `/v1/ideas` | observe | — | `state` | — | `IdeaList` |
@@ -381,6 +382,31 @@ interface Client {
     step_up: 'local' | 'pin' | 'none';
   };
   presence: Presence;
+}
+```
+
+### `Command`
+
+```ts
+interface Command {
+  name: string;
+  aliases: string[];
+  class: 'READ' | 'CREATE' | 'PROPOSE' | 'NAVIGATE';
+  args: string;
+  description: {
+    en: string;
+    it: string;
+  };
+  available: boolean;
+  reason: string;
+}
+```
+
+### `CommandList`
+
+```ts
+interface CommandList {
+  commands: Command[];
 }
 ```
 
@@ -2576,6 +2602,10 @@ interface HandoffExecutionRequest {
 interface PostMessageRequest {
   text: string;
   in_reply_to?: string | null;
+  command?: {
+    name: string;
+    command_id: string;
+  } | null;
   decision?: {
     approval_id: string;
     action_hash: string;
