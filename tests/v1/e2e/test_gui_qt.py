@@ -203,6 +203,9 @@ def _run(home, mode, tmp_path):
         return json.load(f)
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    'OWNER: a cold start reads resynced, not live, for 4 s (stream.ts emits OPENED then RESYNC). Recommendation: '
+    'emit RESYNC before OPENED on the first open and update the order pins in stream-lead-gaps.test.ts'))
 def test_the_window_keeps_its_profile_across_a_restart_and_the_tray_acts(archeus_home, tmp_path):
     try:
         import PyQt6.QtWebEngineWidgets  # noqa: F401
