@@ -80,10 +80,10 @@ MUTATIONS = [
      'if not origin.direct_loopback(context):', 'if False:')],
      [T + 'test_no_user_without_the_direct_loopback_path']),
     ('B17', 'a re-attest accepts the other kind of process', [(BACKEND,
-     '                bound.pid, bound.creation_time, bound.core_job_at_accept) != (\n'
-     '                first.pid, first.creation_time, first.core_job_at_accept):',
-     '                bound.pid, bound.creation_time) != (\n'
-     '                first.pid, first.creation_time):')],
+     '                bound.pid, bound.creation_time, bound.core_job_at_accept) == (\n'
+     '                first.pid, first.creation_time, first.core_job_at_accept)',
+     '                bound.pid, bound.creation_time) == (\n'
+     '                first.pid, first.creation_time)')],
      [T + 'test_a_reattest_that_finds_another_kind_of_process_is_refused']),
     ('B18', 'the registry approves any origin', [(ORIGIN,
      '                and evidence.origin == OriginClass.USER\n'
