@@ -340,12 +340,16 @@ class Ledger:
             journals = self.journals()
         journals = {name: data for name, data in journals.items() if name not in skip}
         results = reconcile(journals, process_reader, resource_reader, deadline=deadline)
+        failure = None
         for execution_id, state in results.items():
             records, _ = read_records(journals[execution_id], execution_id)
             if state == DEAD_UNVERIFIED and not any(
                     r['op'] == 'quarantine' for r in records):
                 try:
                     self.append(execution_id, 'quarantine', reason='restart_unverified')
-                except Exception:       # one bad anchor must not end the sweep for the journals after it
+                except Exception as exc:  # one bad anchor must not end the sweep for the journals after it
                     log.warning('journal %s: quarantine not written', execution_id, exc_info=True)
+                    failure = failure or exc
+        if failure is not None:
+            raise failure
         return results
