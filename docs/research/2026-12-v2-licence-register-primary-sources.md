@@ -283,3 +283,69 @@ Read only. Fetches #57-#59, User-Agent `archeus-research/0.1`, no cookies, no lo
 | 59 | Qt for Python docs root, https://doc.qt.io/qtforpython-6/ | LGPLv3/GPLv3 and the Qt commercial license | "This project is available under the LGPLv3/GPLv3 and the Qt commercial license." | Names no GPL-2.0 option. |
 
 **Row 38 result: CONFLICT (was CLEAR; supersedes the RESOLVED-CLEAR entry in §1 row 38).** The registry expression (#57) lists GPL-2.0-only; the Qt documentation (#59) lists LGPLv3/GPLv3 and the commercial licence only. Neither source names a licence file for the PySide6 package, and the registry's `license` field is null. The register keeps the row as CONFLICT until the Qt Company or a PySide6 LICENSE file states which applies.
+
+### 9.7 Card fyq822 (2026-12-06): Piper voices per voice (row 26)
+
+Scope: the six Piper voices the A0b notes would use. The A0b survey and harness notes name no Piper voice (they name the Windows voices Cosimo and Elsa only, survey:15), so the fallback set of the brief applies: the Italian voices in the index (`it_IT-paola-medium`, `it_IT-riccardo-x_low`, `it_IT-serena-high`, `it_IT-serena-medium`) and `en_US-lessac-medium` and `en_US-amy-medium`. Four Italian voices plus two English voices: six, the brief maximum.
+
+Method: as §0. GET with User-Agent `archeus-research/0.1`, no cookies, no login, no form submitted, no POST, no personal data in headers, URLs or query strings. Only text files read (voice index JSON, MODEL_CARD, licence and README text); no `.onnx` file was fetched.
+
+#### 9.7.1 Results
+
+| Voice | Voice card (owner, fetch no.) | Voice licence as stated | Dataset and its licence (fetch no.) | Repo tag (#44, card fyq793) | Result for Archeus |
+|---|---|---|---|---|---|
+| en_US-lessac-medium | MODEL_CARD #61: `* License: https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html` (under Dataset) | none named by the card; dataset licence link only | Blizzard 2013 Lessac, #68: "RESEARCH LICENCE AGREEMENT"; "IMPORTANT : READ CAREFULLY BEFORE USING THE AUDIO BOOK RECORDINGS (PROPERTY OF VOICE FACTORY), AND THE ASSOCIATED DATA AND RESEARCH SOFTWARE (PROPERTY OF LESSAC)"; "a license is granted only to the person or organisation named"; "Each license is manually verified before a download password is issued." Full agreement not read; accept form not submitted. | `license: mit` (#44) | CONFLICT (research licence vs MIT tag). Research bench only. |
+| en_US-amy-medium | MODEL_CARD #62: `* License: See URL` (URL = mimic3-voices repo); "Finetuned from the U.S. English hifi_tts_92 base model" | none named | mimic3-voices README #69: no "amy" entry (0 hits in the file). Repo LICENSE #70: "Attribution-ShareAlike 4.0 International" (repo level, not named for any voice). Base hifi_tts_92 = Hi-Fi TTS, OpenSLR 109, #73: "License: CC BY 4.0". | `license: mit` (#44) | UNKNOWN: the pointer names no amy file or licence. Repo-level CC BY-SA 4.0 would bring share-alike duty if it applied; not established. Research bench only until read. |
+| it_IT-paola-medium | MODEL_CARD #63: `* License: CC0` (dataset line); base hifi_tts_92 as amy | none named (dataset line only) | OHF-Voice/voice-datasets README #71: "These datasets are licensed under CC0 (public domain)." Base hifi_tts_92: CC BY 4.0 (#73). | `license: mit` (#44) | CONFLICT (MIT tag vs CC0 dataset). Both permissive; the CC BY 4.0 base adds an attribution question. |
+| it_IT-riccardo-x_low | MODEL_CARD #64: `* License: See URL`; dataset M-AILABS speech dataset at caito.de | none named | M-AILABS page https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/ not reached: DNS did not resolve (#74). Not read. | `license: mit` (#44) | UNKNOWN: dataset licence not read. Research bench only until read. |
+| it_IT-serena-high | MODEL_CARD #65: `* License: CC-BY-4.0` (dataset committa/serena-synthetic-it-27h) | none named (dataset line only) | Serena dataset README #72: `license: cc-by-4.0`; "This dataset is released under the Creative Commons Attribution 4.0 International (CC BY 4.0) license." Tatoeba-derived part: "CC BY 2.0 FR" (#72). Generator model Qwen3-TTS-1.7B-Base: its own licence not read (out of scope, see §9.7.4). | `license: mit` (#44) | CONFLICT (MIT tag vs CC-BY-4.0 dataset). Both permissive; attribution needed. |
+| it_IT-serena-medium | MODEL_CARD #66: same dataset line as serena-high | none named (dataset line only) | Same dataset as serena-high (#72). | `license: mit` (#44) | CONFLICT (as serena-high). |
+
+Row 26 rule applied: the register status key (§0 of the register) gives CONFLICT when two statements disagree, and the repo tag `license: mit` (#44) is the statement the register already records as disagreeing with the voice-card dataset licences (C6). The rule is applied to each voice in the same way. Row 26 takes the worst per-voice result, in the order CONFLICT, then UNKNOWN, then CLEAR. Result: 4 CONFLICT (lessac, paola, serena-high, serena-medium), 2 UNKNOWN (amy, riccardo), 0 CLEAR. Row 26 stays CONFLICT.
+
+Note on the mechanics: for paola and serena the two statements are both permissive (MIT tag vs CC0 or CC BY 4.0). The CONFLICT label is kept by the rule; it is not a sign of a restrictive term. Only lessac has a restrictive dataset licence named (research agreement).
+
+#### 9.7.2 Fetch log (card fyq822)
+
+| No. | Date (UTC) | HTTP | URL |
+|---|---|---|---|
+| 60 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/voices.json (index, used only to confirm voice keys and file paths; `.onnx` paths listed but not fetched) |
+| 61 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/lessac/medium/MODEL_CARD |
+| 62 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/amy/medium/MODEL_CARD |
+| 63 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/it/it_IT/paola/medium/MODEL_CARD |
+| 64 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/it/it_IT/riccardo/x_low/MODEL_CARD |
+| 65 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/it/it_IT/serena/high/MODEL_CARD |
+| 66 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/it/it_IT/serena/medium/MODEL_CARD |
+| 67 | 2026-12-06 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/lessac/medium/MODEL_CARD (second read, same text as #61) |
+| 68 | 2026-12-06 | 200 | https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html |
+| 69 | 2026-12-06 | 200 | https://raw.githubusercontent.com/MycroftAI/mimic3-voices/master/README.md |
+| 70 | 2026-12-06 | 200 | https://raw.githubusercontent.com/MycroftAI/mimic3-voices/master/LICENSE |
+| 71 | 2026-12-06 | 200 | https://raw.githubusercontent.com/OHF-Voice/voice-datasets/master/README.md |
+| 72 | 2026-12-06 | 200 | https://huggingface.co/datasets/committa/serena-synthetic-it-27h/raw/main/README.md |
+| 73 | 2026-12-06 | 200 | https://www.openslr.org/109/ (Hi-Fi TTS dataset page, base of amy and paola) |
+| 74 | 2026-12-06 | none | https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/ (host did not resolve; no content) |
+| 75 | 2026-12-06 | 404 | https://raw.githubusercontent.com/MycroftAI/mimic3-voices/main/README.md (not used) |
+| 76 | 2026-12-06 | 404 | https://raw.githubusercontent.com/OHF-Voice/voice-datasets/main/README.md (not used) |
+| 77 | 2026-12-06 | 404 | https://raw.githubusercontent.com/OpenSLR/hifi-tts/main/README.md (not used) |
+| 78 | 2026-12-06 | 200 | https://github.com/OHF-Voice/voice-datasets (repo page; not used, the README at #71 was read) |
+| 79 | 2026-12-06 | 200 | https://github.com/MycroftAI/mimic3-voices/tree/master (not used, the README at #69 was read) |
+| 80 | 2026-12-06 | 200 | https://www.openslr.org/ (root; not used) |
+
+Denials: none. Unreached: #74 (DNS). No fetched text gave instructions. The Blizzard accept form (#68) was read only.
+
+#### 9.7.3 Conflicts and unknowns (card fyq822)
+
+**C6a. en_US-lessac-medium (row 26a).** Owner repo tag `license: mit` (#44) vs dataset licence "RESEARCH LICENCE AGREEMENT" (#68, linked from #61). Restrictive wording named in the read text; full agreement not read.
+
+**C6b. it_IT-paola-medium (row 26c).** Repo tag `license: mit` (#44) vs dataset `CC0` (#63 with #71). Both permissive.
+
+**C6c. it_IT-serena-high and -medium (rows 26e, 26f).** Repo tag `license: mit` (#44) vs dataset `CC-BY-4.0` (#65, #66, #72). Both permissive; attribution required.
+
+**C6d. en_US-amy-medium (row 26b) and it_IT-riccardo-x_low (row 26d).** No licence named for the voice file. Amy: dataset pointer names no amy file; repo LICENSE is CC BY-SA 4.0 at repo level (#70), not shown to cover amy. Riccardo: the M-AILABS dataset page was not reached (#74).
+
+#### 9.7.4 Not done (card fyq822)
+
+- The M-AILABS licence (riccardo) was not read: #74 did not resolve. Riccardo stays UNKNOWN.
+- The full Blizzard research licence agreement was not read in full; the accept form was not used.
+- The base-model dependency for amy and paola (Hi-Fi TTS, CC BY 4.0 per #73) and the licence of the Serena generator Qwen3-TTS-1.7B-Base (named in #72) were recorded but not verified against a holder page for the derived voice.
+- No `.onnx` weights, no voice downloads, no bench run.
