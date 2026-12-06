@@ -120,6 +120,10 @@ def main(argv):
         for attempt in (1, 2):
             try:
                 status, text = submit(host, urls)
+                if status not in (200, 202):
+                    print('  unexpected answer: HTTP %s %s' % (status, text.strip()))
+                    bad += 1
+                    break
                 print('  submitted: HTTP %s %s' % (status, text.strip()))
                 break
             except urllib.error.HTTPError as e:
