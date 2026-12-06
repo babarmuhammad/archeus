@@ -325,27 +325,27 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 **Setup.** `tools/pv20_appc/nd0_probe.py --run --cli <native claude.exe>`:
 1. One AppContainer profile, zero capability SIDs, `archeus.probe.nd0.<random>`. The SID is recorded.
-2. Probe root = the profile folder from `GetAppContainerFolderPath` (UNVERIFIED that the container can write there without an ACE). `tmp` and `config` are created under it. No ACE, ACL or capability is written.
+2. Probe root = the profile folder from `GetAppContainerFolderPath` (UNVERIFIED that the container can write there without an ACE). `tmp`, `config`, `home`, `appdata`, `localappdata` and `bin` are created under it. The CLI is copied into `bin` and only the copy is launched: the source is read (SHA-256 before and after the run), never moved, renamed, changed or deleted. No ACE, ACL or capability is written.
 3. One kill-on-close Job, unnamed.
 4. Child 1: `claude.exe --version`, stdout to a file under the probe root. Child 2: `claude.exe -p hi`.
 5. Each child: create suspended, assign to the Job, resume, wait 60 s.
-6. Explicit environment block, no inherited variables: `SystemRoot`, `LOCALAPPDATA`, `TEMP` and `TMP` (probe root `tmp`), `CLAUDE_CONFIG_DIR` (empty probe root `config`), `ANTHROPIC_BASE_URL` (closed 127.0.0.1 port), `ANTHROPIC_AUTH_TOKEN` (a synthetic string), `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_AUTOUPDATER=1`. The synthetic token is added because it is not confirmed that `-p` exits on auth before any network call (UNVERIFIED).
+6. Explicit environment block, no inherited variables: `SystemRoot`, `PATH` (the staged `bin` folder, then `SystemRoot\System32`), `USERPROFILE` and `HOME` (probe root `home`), `APPDATA` and `LOCALAPPDATA` (probe root `appdata` and `localappdata`), `TEMP` and `TMP` (probe root `tmp`), `CLAUDE_CONFIG_DIR` (empty probe root `config`), `ANTHROPIC_BASE_URL` (closed 127.0.0.1 port), `ANTHROPIC_AUTH_TOKEN` (a synthetic string), `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_AUTOUPDATER=1`. The synthetic token is added because it is not confirmed that `-p` exits on auth before any network call (UNVERIFIED).
 7. One JSON record (codes and verdicts only, no prompt, no output body), written to `%TEMP%` outside the probe root before cleanup.
 8. Cleanup in a `finally`: close the Job (this kills any child), delete the profile.
 
 **Verdicts (by exit code, never by message text).**
 - `--version`: PASS if the exit code is 0 and stdout holds a dotted version number. FAIL if the exit code is in the NTSTATUS failure set (0xC0000005 access violation, 0xC0000135 runtime or DLL not found, 0xC0000022 access denied), or if `CreateProcessW` refuses the child. Timeout: INCONCLUSIVE.
-- `-p hi`: PASS if the exit code is a small value (below 0xC0000000, not in the set) and the config dir gained at least one file. FAIL if the exit code is in the NTSTATUS set. Timeout, or a small code with no config-dir write: INCONCLUSIVE, because the probe root itself is not proven writable. The small network-error code is expected; its value is UNVERIFIED until a run.
+- `-p hi`: PASS if the exit code is a small value (below 0xC0000000, not in the set) and the config dir gained at least one file. FAIL if the exit code is in the NTSTATUS set. Timeout with no config-dir write, or a small code with no write: INCONCLUSIVE, because the probe root itself is not proven writable. The small network-error code is expected; its value is UNVERIFIED until a run.
 - Overall: FAIL if either is FAIL; otherwise INCONCLUSIVE if either is; otherwise PASS.
 
-**PASS (all of these):** both children start. `--version` exits 0 with the version. `-p` exits on a small code, with config-dir writes, and shows no access-denied or runtime-missing code.
+**PASS (all of these):** both children start. `--version` exits 0 with the version. `-p` exits on a small code, with config-dir writes, and shows no access-denied or runtime-missing code. A `-p` child that times out at 60 s after writing into the config dir has started (it is waiting on the network): PASS for the start question, recorded as timeout true.
 
 **FAIL (any one):** the CLI cannot start in the container (access denied on its own files, runtime unreadable, the NTSTATUS codes above), or `CreateProcessW` or profile creation is refused.
 
 **INCONCLUSIVE:**
-- A child times out at 60 s. Retry counts against a closed port were not checked (UNVERIFIED), so a retrying CLI can time out without a fault.
+- The `--version` child times out at 60 s. Retry counts against a closed port were not checked (UNVERIFIED), so a retrying CLI can time out without a fault. (A `-p` timeout with no config-dir write is also INCONCLUSIVE.)
 - A child exits with a small code and no config-dir write. The cause may be the probe root, not the CLI.
-- The profile folder cannot be found, or the probe fails before a child starts.
+- The profile folder cannot be found, or the probe fails before a child starts. A failed copy of the CLI into `bin` is INCONCLUSIVE; a `CreateProcessW` failure on the staged copy stays FAIL.
 
 **What an INCONCLUSIVE result looks like and what to do.** Record the codes, the step and the Win32 error. Do not rerun. Stop. A rerun needs the owner's word.
 
