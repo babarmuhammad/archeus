@@ -16,6 +16,9 @@ ever read `tool_input.command`. Run with `--denied` for the second binding.
 import sys
 import os
 import json
+import contextlib
+import secrets
+import threading
 
 # Runs as a plain script (hooks.py spawns `"<python>" "<abs path>"`), so there
 # is no package context — the path bootstrap is what makes `from claude_sessions
@@ -122,10 +125,18 @@ def _rotate(path):
             tail = f.read()
         # the seek lands mid-line; drop that partial first line
         tail = tail.split(b'\n', 1)[1] if b'\n' in tail else tail
-        tmp = path + '.tmp'
-        with open(tmp, 'wb') as f:
-            f.write(tail)
-        os.replace(tmp, path)
+        # one temp name per call: rotations of this log run in parallel from the
+        # bound hooks, and a shared `<path>.tmp` let one writer truncate another's tail
+        tmp = '%s.%d.%d.%s.tmp' % (path, os.getpid(), threading.get_ident(),
+                                   secrets.token_hex(4))
+        try:
+            with open(tmp, 'wb') as f:
+                f.write(tail)
+            os.replace(tmp, path)
+        finally:
+            # a failed rotation must not leave its temp behind
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
     except Exception:
         pass
 

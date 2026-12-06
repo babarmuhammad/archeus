@@ -924,8 +924,16 @@ def write_atomic(path, text, mode=None, errors='strict'):
         if d:
             _ensure_dir(d)
         tmp = f'{path}.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}.tmp'
+        # born no wider than the target: a reader that opens a wider temp before the
+        # chmod below keeps its fd and reads the content written after it (T-3188)
+        create_mode = mode
+        if create_mode is None:
+            try:
+                create_mode = os.stat(path).st_mode & 0o777
+            except OSError:
+                create_mode = 0o666
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0),
-                     0o666 if mode is None else mode)
+                     create_mode)
         created = True
         try:
             f = os.fdopen(fd, 'w', encoding='utf-8', errors=errors, newline='')

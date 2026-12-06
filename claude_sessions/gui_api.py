@@ -1329,16 +1329,40 @@ def api_usage_project(q, body):
     return {'sessions': assemble_session_usage(_folder(q.get('cfgdir'), q['enc']))}
 
 
+# One refresh pass at a time: every open tab asks for ?refresh=1, and unjoined
+# threads per request would run the network fetch concurrently (T-3199).
+_usage_refresh_lock = threading.Lock()
+
+
+def _usage_refresh_pass(usage_mod):
+    try:
+        usage_mod.refresh_now()
+    finally:
+        _usage_refresh_lock.release()   # a raising pass must not wedge refreshes off
+
+
+def _start_usage_refresh(usage_mod):
+    """Start one refresh pass unless one is in flight; never block or raise."""
+    if not _usage_refresh_lock.acquire(blocking=False):
+        return
+    started = False
+    try:
+        threading.Thread(target=_usage_refresh_pass, args=(usage_mod,), daemon=True).start()
+        started = True
+    except RuntimeError:
+        pass    # no thread: the rows below are the cache as it stands
+    finally:
+        if not started:
+            _usage_refresh_lock.release()
+
+
 def api_usage_plan(q, body):
     from . import usage as usage_mod
     if q.get('refresh'):
         # one network round-trip per account, so never inline: it would hold the
         # request thread (and the clicked button) for as long as the slowest or
         # most-expired account takes. The client short-polls for the result.
-        try:
-            threading.Thread(target=usage_mod.refresh_now, daemon=True).start()
-        except RuntimeError:
-            pass    # no thread: the rows below are the cache as it stands
+        _start_usage_refresh(usage_mod)
     else:
         try:
             usage_mod._ensure_started()
