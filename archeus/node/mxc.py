@@ -399,7 +399,9 @@ class FakeProcess:
     def is_alive(self):
         return self._alive
 
-    def wait(self, timeout=None):
+    def wait(self, timeout=None, *, cancelled=lambda: False):
+        if cancelled():
+            raise MxcUnavailable('launcher cancelled during drain')
         self._alive = False
         return self._exit
 
