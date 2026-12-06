@@ -174,7 +174,7 @@ def test_a_pin_client_re_arms_only_with_six_digits_and_the_pin_never_stays(brows
     pin = _section(page).locator('label.pin input')
     rearm = _section(page).get_by_role('button', name='Re-arm')
     pin.wait_for()
-    check(rearm.is_disabled() and 'Enter this client’s PIN first.' in _section(page).inner_text(),
+    check(rearm.is_disabled() and 'Enter this client’s PIN first (6 to 12 digits).' in _section(page).inner_text(),
           'no PIN typed: Re-arm is not offered')
     pin.fill('48291')
     check(rearm.is_disabled(), 'five digits: Re-arm is not offered')
