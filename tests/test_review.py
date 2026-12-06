@@ -128,5 +128,5 @@ def test_a_base_that_is_an_option_is_refused_not_passed_to_git(tmp_path):
     repo.mkdir()
     subprocess.run(['git', 'init'], cwd=str(repo), capture_output=True)
     target = tmp_path / 'written_by_git_diff'
-    assert review.get_diff(str(repo), base='--output=%s' % target) == ''
+    assert review.get_diff(str(repo), base='--output=%s' % target) is None
     assert not [p for p in tmp_path.iterdir() if p.name.startswith('written_by_git_diff')]

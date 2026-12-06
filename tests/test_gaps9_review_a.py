@@ -67,20 +67,20 @@ def _install_git(monkeypatch, reply):
 
 def test_get_diff_refuses_option_shaped_base_without_calling_git(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, 'should not be used')
-    assert review.get_diff(str(tmp_path), base='--output=evil.diff') == ''
+    assert review.get_diff(str(tmp_path), base='--output=evil.diff') is None
     assert rec.calls == []
 
 
 def test_get_diff_base_builds_one_three_dot_argv_word(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, 'diff text')
     assert review.get_diff(str(tmp_path), base='main') == 'diff text'
-    assert rec.calls == [['diff', 'main...HEAD']]
+    assert rec.calls == [['diff', '--no-ext-diff', '--no-textconv', 'main...HEAD']]
 
 
 def test_get_diff_staged_runs_only_diff_staged(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, 'staged text')
     assert review.get_diff(str(tmp_path), staged=True) == 'staged text'
-    assert rec.calls == [['diff', '--staged']]
+    assert rec.calls == [['diff', '--no-ext-diff', '--no-textconv', '--staged']]
 
 
 def test_get_diff_default_diffs_the_empty_tree_only_when_there_is_no_head(monkeypatch, tmp_path):
@@ -94,13 +94,13 @@ def test_get_diff_default_diffs_the_empty_tree_only_when_there_is_no_head(monkey
     rec = _install_git(monkeypatch, reply)
     assert review.get_diff(str(tmp_path)) == 'plain diff'
     assert rec.calls == [HEAD_CHECK, SYMREF_CHECK, REFS_CHECK, ['mktree'],
-                         ['diff', '4b825dc642cb6eb9a060e54bf8d69288fbee4904']]
+                         ['diff', '--no-ext-diff', '--no-textconv', '4b825dc642cb6eb9a060e54bf8d69288fbee4904']]
 
 
 def test_get_diff_default_keeps_head_diff_when_non_empty(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, '+changed line')
     assert review.get_diff(str(tmp_path)) == '+changed line'
-    assert rec.calls == [HEAD_CHECK, ['diff', 'HEAD']]
+    assert rec.calls == [HEAD_CHECK, ['diff', '--no-ext-diff', '--no-textconv', 'HEAD']]
 
 
 def test_get_diff_reports_failed_git_as_none_not_empty_text(monkeypatch, tmp_path):
@@ -175,5 +175,5 @@ def test_gather_guidance_survives_load_memory_failure(monkeypatch, tmp_path):
 def test_get_diff_empty_base_is_treated_as_no_base(monkeypatch, tmp_path):
     rec = _install_git(monkeypatch, '')
     review.get_diff(str(tmp_path), base='')
-    assert rec.calls == [HEAD_CHECK, ['diff', 'HEAD']]
+    assert rec.calls == [HEAD_CHECK, ['diff', '--no-ext-diff', '--no-textconv', 'HEAD']]
     assert not any('...HEAD' in a for call in rec.calls for a in call)

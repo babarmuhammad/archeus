@@ -36,19 +36,21 @@ def _git(cwd, args, timeout=15):
 
 def _diff(project_path, args):
     """git diff text capped at MAX_DIFF_CHARS bytes, or None when git failed or
-    timed out: a failed run must not read as an empty diff."""
+    timed out: a failed run must not read as an empty diff. The reviewed repo's
+    own config must not run programs, so textconv and external diff are off."""
     from . import proc
-    d = proc.git(args, project_path, max_bytes=MAX_DIFF_CHARS)
+    d = proc.git(['diff', '--no-ext-diff', '--no-textconv', *args[1:]], project_path,
+                 max_bytes=MAX_DIFF_CHARS)
     return None if d is None else d[:MAX_DIFF_CHARS]
 
 
 def get_diff(project_path, staged=False, base=None):
     """The changes to review. base → `git diff base...HEAD`; staged → index vs
     HEAD; default → working tree vs HEAD (staged + unstaged). Truncated. None when
-    git failed or timed out."""
+    git failed or timed out, or when base is refused."""
     if base:
         if base.startswith('-'):            # `--output=<path>` would make git write a file
-            return ''
+            return None
         return _diff(project_path, ['diff', f'{base}...HEAD'])
     if staged:
         return _diff(project_path, ['diff', '--staged'])
@@ -282,8 +284,8 @@ def review_cli(argv):
     for a in it:
         if a == '--branch':
             base = next(it, None)
-            if base is None:
-                print("  --branch needs a BASE ref")
+            if base is None or base.startswith('-'):
+                print("  --branch needs a BASE ref that does not start with '-'")
                 return 1
         elif a == '--min-confidence':
             try:

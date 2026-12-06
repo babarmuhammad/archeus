@@ -36,9 +36,6 @@ def test_managed_mark_is_not_a_public_hash_of_the_name():
     assert agents._mark('rev.md') != public
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: review diffs do not switch off textconv and external diff drivers; the argv is '
-    'pinned in tests/test_gaps9_review_a.py and tests/v1/unit/test_gaps27_cs_review_conventions_a.py'))
 def test_review_diff_switches_off_textconv_and_external_diff(monkeypatch, tmp_path):
     from claude_sessions import proc, review
     seen = {}
@@ -52,9 +49,6 @@ def test_review_diff_switches_off_textconv_and_external_diff(monkeypatch, tmp_pa
     assert '--no-textconv' in seen['args'] and '--no-ext-diff' in seen['args']
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a base starting with "-" reads as an empty diff; the pins in '
-    'tests/test_review.py and tests/test_gaps9_review_a.py assert the empty string'))
 def test_option_shaped_review_base_is_a_failed_diff_not_an_empty_one(tmp_path):
     from claude_sessions import review
     assert review.get_diff(str(tmp_path), base='--output=x') is None
