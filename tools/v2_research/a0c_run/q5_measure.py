@@ -24,9 +24,14 @@ def tree_mb(path):
     return round(total / 2 ** 20, 1)
 
 
+def median_or_none(values, digits):
+    return round(statistics.median(values), digits) if values else None
+
+
 def run_child():
     start = time.perf_counter()
-    proc = subprocess.run([sys.executable, CHILD], capture_output=True, text=True, timeout=90,
+    env = dict(os.environ, A0C_SPAWN=repr(time.time()))
+    proc = subprocess.run([sys.executable, CHILD], capture_output=True, text=True, timeout=90, env=env,
                           creationflags=CREATE_NO_WINDOW | BELOW_NORMAL)
     wall = round(time.perf_counter() - start, 3)
     line = [ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT ")]
@@ -65,10 +70,12 @@ def main(out_path):
         "sizes_total_MB": round(sizes["PySide6_MB"] + sizes["shiboken6_MB"], 1),
         "cold_run": runs[0],
         "warm_runs": warm,
-        "warm_median_t_shown_s": round(statistics.median(shown), 3) if shown else None,
-        "warm_median_wall_s": round(statistics.median(r["wall_s"] for r in warm), 3),
-        "peak_ws_mb_median": round(statistics.median(
-            r["peak_ws_mb"] for r in runs if r.get("peak_ws_mb") is not None), 1),
+        "warm_median_t_shown_s": median_or_none(shown, 3),
+        "warm_median_wall_s": median_or_none([r["wall_s"] for r in warm], 3),
+        "warm_median_first_paint_s": median_or_none([r.get("first_paint_s") for r in warm
+                                                      if r.get("first_paint_s") is not None], 3),
+        "peak_ws_mb_median": median_or_none([r["peak_ws_mb"] for r in runs if r.get("peak_ws_mb") is not None], 1),
+        "child_errors": [r for r in runs if "error" in r],
     }
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2)
