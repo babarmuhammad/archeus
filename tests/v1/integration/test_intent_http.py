@@ -137,3 +137,34 @@ def test_h04_a_clarification_is_answered_with_text_through_the_same_route(archeu
         assert it['answers_intent_id'] == reply['intent_id']
     finally:
         tc.stop()
+
+
+def test_h05_a_clarification_starting_with_a_read_command_is_refused_and_nothing_is_written(
+        archeus_home):
+    ask = {'kind': 'new_work', 'title': 'Redo it', 'objective': 'redo the dashboard',
+           'ambiguities': [{'question': 'Web or TUI?', 'material': True}]}
+    fake = FakeCaller('fake', replies={'brain': [
+        {'when': 'This message answers', 'parsed': dict(ask, ambiguities=[])},
+        {'parsed': ask}]})
+    tc = _core(archeus_home, [fake])
+    try:
+        a = tc.http('POST', '/v1/conversations/primary/messages', body={
+            'text': 'Redo the dashboard.', 'idempotency_key': 'e1'}).json()
+        reply = _reply(tc, a['message_id'])
+        assert reply['cards'][0]['type'] == 'clarification'
+        iid = reply['intent_id']
+
+        def messages():
+            return tc.http('GET', '/v1/conversations/primary/messages').json()['messages']
+
+        before = len(messages())
+        r = tc.http('POST', '/v1/intents/%s/clarify' % iid, body={
+            'text': '/status', 'idempotency_key': 'e2'})
+        assert r.status == 400, r.body
+        assert len(messages()) == before
+        out = tc.http('POST', '/v1/intents/%s/clarify' % iid, body={
+            'text': '//status', 'idempotency_key': 'e3'})
+        assert out.status == 200 and out.json()['message_id']
+        assert [m['text'] for m in messages() if m['text'].endswith('status')] == ['/status']
+    finally:
+        tc.stop()
