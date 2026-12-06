@@ -234,13 +234,13 @@ def check(parsed, facts):
     if fb is not None and fb.get('supersedes') is not None:
         known(fb['supersedes'], 'feedback.supersedes', lambda f: superseded(f) is not None,
               'a preference or lesson, or the earlier message that stated one')
-    claims = p.get('answer') or []
+    claims = p.get('answer') or ()
     if kind == 'question' and not claims:
         bad.append('a question is answered in claims')
     for i, c in enumerate(claims):
-        if kind == 'question' and not c['refs']:
+        if kind == 'question' and not (c.get('refs') or ()):
             bad.append('answer[%d] cites nothing' % i)
-        for h in c['refs']:
+        for h in c.get('refs') or ():
             known(h, 'answer[%d].refs' % i)
     c = p.get('confidence')
     if c is not None and not 0 <= c <= 1:
