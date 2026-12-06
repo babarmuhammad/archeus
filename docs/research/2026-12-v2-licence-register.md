@@ -87,7 +87,7 @@ Counts are in §5. "Blocks" names the phase or PV row that the sources tie to th
 
 | # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
 |---|---|---|---|---|---|---|---|---|
-| 35 | PyQt6 bindings (current gui extra) | desktop shell binding; tray and hotkey (A3a) | GPL-3.0-only (registry); commercial licence offered | not applicable | CONFLICT (was CONFLICT; narrowed 2026-12-06) | Owner (Riverbank): "PyQt is dual licensed on all supported platforms under the GNU GPL v3 and the Riverbank Commercial License. Unlike Qt, PyQt is not available under the LGPL." (PRIM §9 #50). Riverbank FAQ and PyPI field "GPL-3.0-only" agree (PRIM §9 #48, PRIM §9 #49). Only the T1082 repo note disagrees: "the easy LGPL case (F23)" (T1082:105, about PyQt6 installed by the user with pip, so the same binding); T1082:149 "GPLv3 or commercial [?]" agrees with the owner. Row stays CONFLICT under §0 until T1082:105 is corrected. See §2, C8 | PV-16 (V2:495); A1 option B (V2:134); A3a prerequisite (V2:179); owner item 97 (T1082:313) | A0c:38; T1082:105; T1082:149; PRIM §9 #48-#50 |
+| 35 | PyQt6 bindings (current gui extra) | desktop shell binding; tray and hotkey (A3a) | GPL-3.0-only (registry); commercial licence offered | not applicable | CLEAR (was CONFLICT; settled 2026-12-06 by the owner text, PRIM §9 #50) | Owner (Riverbank): "PyQt is dual licensed on all supported platforms under the GNU GPL v3 and the Riverbank Commercial License. Unlike Qt, PyQt is not available under the LGPL." (PRIM §9 #50). Riverbank FAQ and PyPI field "GPL-3.0-only" agree (PRIM §9 #48, PRIM §9 #49). Only the T1082 repo note disagrees: "the easy LGPL case (F23)" (T1082:105, about PyQt6 installed by the user with pip, so the same binding); T1082:149 "GPLv3 or commercial [?]" agrees with the owner. T1082:105 is a repo note, not an owner statement (§0), and is corrected there. See §2, C8 | PV-16 (V2:495); A1 option B (V2:134); A3a prerequisite (V2:179); owner item 97 (T1082:313) | A0c:38; T1082:105; T1082:149; PRIM §9 #48-#50 |
 | 36 | PyQt6-WebEngine bindings | shell browser engine binding | GPL-3.0-only (registry) | not applicable | CLEAR | "license_expression GPL-3.0-only" (PyPI) | PV-16 (V2:495) | A0c:40; T1082:150 (not covered there) |
 | 37 | Qt libraries (PyQt6-Qt6 wheel) | runtime under rows 35 and 36 | LGPL v3 (registry) | not applicable | CLEAR | "info.license LGPL v3" (PyPI) | PV-16; packaging (T1082:266) | A0c:41 |
 | 38 | PySide6 (Qt for Python) | alternative binding (owner item 97) | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (registry) | not applicable | CLEAR (no change; PRIM:45) | registry expression (A0c:42); PRIM:45 #30 registry read; PRIM:45 #29: "some code that is not provided under the GNU Lesser General Public License" (Qt for Python page). | owner item 97 (T1082:313); not tested | A0c:42-43; T1082:262; PRIM:45 |
@@ -149,7 +149,7 @@ Quotes are copied from the documents. Nothing here is resolved by this section; 
 - T1082:185: "GPL (F13, tagged `[I]` by the researcher)"
 - A0b:51: PyPI for `espeakng-loader` 0.2.4 "gives `info.license` null and no licence text"
 
-**C8. PyQt6 binding licence (row 35).**
+**C8. PyQt6 binding licence (row 35).** *(2026-12-06: settled by the owner text, row 35 CLEAR; T1082:105 corrected.)*
 - A0c:38: `license_expression` "GPL-3.0-only"; description "PyQt6 is released under the GPL v3 license and under a commercial license that"
 - T1082:105: "the easy LGPL case (F23)"
 - T1082:149: "GPLv3 **or** commercial `[?]`"
@@ -162,7 +162,7 @@ Facts where two documents differ on the same point (dates, names, terms, pointer
 
 - **D1. (2026-12-03 record, superseded by row 13.)** Silero licence stated as settled in V2. V2:249 says "Silero VAD v6 (MIT) natively". A0a:85 says the licence is a conflict and "Treat as a conflict to close with the repo's release file." V2:78 called it "a separate open item (survey §8, open question 5)" before fyq592; it now reads "a separate open item" and points to A0a candidate 8 and Gaps item 5 at line 132. A0a §8 is the Silero VAD candidate (A0a:81) and the open question is A0a:132 under "Gaps"; the V2:78 pointer is not wrong, only imprecise (fixed in V2 by fyq592).
 - **D2. Piper archive date.** A0b:30 quotes the GitHub notice "archived by the owner on Oct 6, 2025". The same line says T-1082 gives "2025-08". T1082:180 says "the original MIT repository was archived 2025-08". A0b:30 gives 2025-10-06; T1082:180 gives 2025-08.
-- **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8).
+- **D3. PyQt6 licence inside T1082.** T1082:105 says "the easy LGPL case (F23)". T1082:149 says "GPLv3 **or** commercial `[?]`". Same file, two readings (also C8). *(2026-12-06: T1082:105 corrected; row 35.)*
 - **D4. Parakeet licence in T1082 predates the conflict.** T1082:175 (dated 2026-11-09, T1082:3) says "CC-BY-4.0 (F7)" with no conflict. PARA:38 and V2:78 (2026-12-03) record the NVIDIA conflict. T1082 does not reflect the later check.
 - **D5. (2026-12-03 record, superseded by row 18.)** Moonshine non-English terms. Primary LICENSE (PRIM:30 #24) now read: legacy non-streaming non-English models are under the Moonshine Community License; the rest are MIT. T1082:178: "its non-English legacy models are **non-commercial** (F9)". A0a:73: "a "Moonshine AI Community License" applies to non-English models, non-commercial above $1M revenue ... Not seen on a primary source."
 - **D6. Windows speech research status.** V2:297 says "Windows' built-in speech synthesis (surveyed in `docs/research/2026-12-v2-a0b-tts-survey.md`, candidate 1)". V2:87 (row 22) says "Windows TTS was surveyed ...; tray and hotkey options were not researched". Coverage, not licence.
@@ -189,8 +189,8 @@ Authority is taken from the sources. None of them names a person. Each question 
 
 ## 5. Status counts
 
-- CLEAR: 33 rows (1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 21, 22, 23, 27, 29, 30, 31, 32, 33, 36, 37, 38, 40, 41, 42, 43, 44, 47)
-- CONFLICT: 7 rows (2, 11, 16, 25, 26, 28, 35)
+- CLEAR: 34 rows (1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 21, 22, 23, 27, 29, 30, 31, 32, 33, 35, 36, 37, 38, 40, 41, 42, 43, 44, 47)
+- CONFLICT: 6 rows (2, 11, 16, 25, 26, 28)
 - UNKNOWN: 7 rows (19, 20, 24, 34, 39, 45, 46)
 - Total: 47 rows.
 
