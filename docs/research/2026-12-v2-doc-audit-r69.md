@@ -177,3 +177,63 @@ Base: staging `ffc67173` (worktree `pv20-fyq929`). Scope: the ADR drafts first (
 Cite-checked (resolution, range, and line text at the claims listed above): `2026-12-pv6-desktop-control-adr-draft.md` (most cites), `2026-12-pv7-browser-capability-adr-draft.md` (most cites), `2026-12-pv23-state-vocabulary-adr-draft.md` and `2026-12-pv27-resource-gate-adr-draft.md` (mechanical only), `2026-12-v2-owner-decisions-index.md` (rows S14, S15, S16, C6, C7), `2026-12-pv24-claim-lock-board-design-note.md` (line 157). Owner answer ids: none cited in the four ADR drafts.
 
 UNVERIFIED after part 3: the claims in the pv23 and pv27 ADR drafts; the other ~40 changed documents (pv1 to pv28 design notes, a0b survey and harness, licence register, cite-sweep, notes-consistency r63 and r66 to r69, contradictions-r62, seam audit, xr8 and xr9 notes, a0c survey, T-1082 notes); the rows 56, 57, 61, 62 and 63 of part 1 still open; and the pv6 F-51 cites (row 68).
+
+## Part 4 (fyq938)
+
+Base for this part: staging `46590891` (worktree `pv20-fyq938`). Scope: (1) the claims of the pv23 and pv27 ADR drafts; (2) the design notes with repo `file:line` cites (listed by grep, most recent first; only the pv23 and pv27 drafts, the index rows they use, and `2026-12-adr0054-native-probe-rules.md` lines 14 to 62 were reached in this part); (3) part 1 rows 56, 57, 61 to 63.
+
+Base finding (applies to every row below): the two ADR drafts state their own checkout bases (pv23 at `85252c83`, pv27 at `aea88f21`). Every code cite in the pv23 draft holds at `85252c83`, and every code cite in the pv27 draft holds at `aea88f21` (checked with `git show <base>:<file>`). At this base (`46590891`) the same cites are stale: `manager.py` (107 lines changed since `85252c83`, 120 since `aea88f21`), `entities.py` (62), `executions.py` (16), `resources.py` (41), `attention.py` (15), `writer.py` (22). The index rows moved too (PV27-Q3 94 to 102, R61-02 149 to 161). The drafts are not wrong for their stated base, but a reader at this base gets off-by-6 to off-by-9 cites. Recommendation in owner question Q1 (fyq938).
+
+| # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
+|---|---|---|---|---|---|
+| 77 | `2026-12-pv27-resource-gate-adr-draft.md` Context 6 | `node.run_check`, defined at `archeus/node/local.py:1499` | At `aea88f21` `def run_check` is at 1476; 1499 is `start_new_session=` inside its body. At this base it is 1508 | WRONG, FIXED | `1499` to `1476` (draft base) |
+| 78 | `2026-12-pv27-resource-gate-adr-draft.md` Context 1-6, Decision 1-6 (about 50 cites) | Start path, refusal machinery, resume, ceiling, precedents, signals, verification cites | All resolve at `aea88f21` and read the claimed text (`_resume` 895, `_paused` 870, `_awaiting` 880, `_ceilings` 928, `STOP_REASONS` 1013-1026, `UNCHARGED` 46-48, `BLOCKING` 51, `refuse` 345, `spawn_wait` 205/211, `ResourcePolicy` 1644, `PolicyRule` 1898, `WINDOWS` proc.py:23, `/proc` opens 391 and 419, `run_commands` evidence.py:133, `disarmed` local.py:1059-1060) | OK at `aea88f21`; STALE at this base | Owner Q1 (re-base) |
+| 79 | `2026-12-pv27-resource-gate-adr-draft.md` Context 5 | psutil "imported only in a test" | At `aea88f21`: `psutil` appears in `tests/v1/unit/test_r53_fyq308_mutate.py` (import) and in `archeus/node/isolation.py` (comment only). Now also in `tools/v2_research` and `tests/v2_research` (added later) | OK at `aea88f21`; the wording is stale at this base | Owner Q1 (re-base) |
+| 80 | `2026-12-pv27-resource-gate-adr-draft.md` Context 5 | No CPU or RAM reader exists; `os.getloadavg` unused | `git grep` for `GetSystemTimes|GlobalMemoryStatusEx|MemAvailable` in `archeus/` and `claude_sessions/` is empty; `getloadavg` unused at this base | OK | none |
+| 81 | `2026-12-pv27-resource-gate-adr-draft.md` Relates to | ARCHEUS_V2 `:506`, coordination research `:61`, review `review-v2-pv23-28.md:27,39`, ADR-0049 `:122-128` | V2 row PV-27 at 506; research row 3 at 61; review finding 9 at 27, Q3 at 39; ADR-0049 section 3 at 122-128 | OK | none |
+| 82 | `2026-12-pv27-resource-gate-adr-draft.md` Open Q 4 and Decision 1 | Resumes held, not refused | Consistent with `_resume` (`manager.py` 918 at this base, 895 at `aea88f21`) calling `_spawn` (908 at `aea88f21`) | OK | none |
+| 83 | `2026-12-pv23-state-vocabulary-adr-draft.md` header | Checkout `85252c83`, read only | Every cite in the draft re-run at `85252c83`: `states.py` (unchanged since), `entities.py` state fields 861/986/1088/1210/1379/2041, `holds_mission` 1375, `_STATE` 801/945/1042/1123/1341/2007, `STOP_REASONS` 1013-1026, `choices` 1131, `resources.py:548`, `attention.py` 19/22/61/64/71-75/85-96, `writer.py` 217-247, `manager.py` 268/274/422/442/902 | OK at `85252c83`; STALE at this base (see base finding) | Owner Q1 (re-base) |
+| 84 | `2026-12-pv23-state-vocabulary-adr-draft.md` Context 6, `:66` | `STOP_REASONS` count is 15 | Tuple at `85252c83` lists 15 values (user, estop, ceiling, limit, breaker, pause_timeout, cancel, binding, disarmed, workspace, pressure, handoff_user, path_too_long, spawn, policy_missing) | OK | none |
+| 85 | `2026-12-pv23-state-vocabulary-adr-draft.md` line 24, and `2026-12-v2-owner-decisions-index.md:71` (row PV28-Q8) | PV28-Q8 at `pv28-task-fields-design-note.md:145` | Line 145 is item 6 (rollout rule). PV28-Q8 ("PV-23 before PV-28 field work?") is item 8 at line 147 | WRONG, FIXED | `:145` to `:147` in both places |
+| 86 | `2026-12-pv23-state-vocabulary-adr-draft.md` line 24, Context 4 | PV23-Q1 to Q10 at design note `:233-242` (index rows) | Design note lines 233-242 are items 1 to 10 in order | OK | none |
+| 87 | `2026-12-pv23-state-vocabulary-adr-draft.md` line 16 | Index rows `:94` (PV27-Q3), `:149` (R61-02) | At `85252c83` those rows were at 94 and 149. At this base they are at 102 and 161 (`:94` is now a heading, `:149` now blank) | OK at `85252c83`; STALE at this base | Owner Q1 (re-base) |
+| 88 | `2026-12-pv23-state-vocabulary-adr-draft.md` line 7 | ARCHEUS_V2 `:502`, `:503`, `:507`; research `:65`, F10 `:44-45`, `:75` | V2 rows 502, 503, 507 (PV-23, PV-24, PV-28); research 44-45 (F10), 65 (change 7), 75 (no A2A transport) | OK | none |
+| 89 | `2026-12-pv23-state-vocabulary-adr-draft.md` Context 10 | ADR-0050 `:24-29`, `:46-52`, `:112-113` | Lines hold section 1, section 6, consequences as quoted | OK | none |
+| 90 | `2026-12-pv23-state-vocabulary-adr-draft.md` Context 5 and 7 | Writer `transition()` at `writer.py:266` | `def transition` is at 266 at `85252c83`; at this base it is at 269 | OK at `85252c83`; STALE at this base | Owner Q1 (re-base) |
+| 91 | `2026-12-pv23-state-vocabulary-adr-draft.md` Context 5 | Callers `commands.py:481`, `conversation.py:716`, `events.py:24` | Lines hold `reprioritise`, the SCHEDULED map entry, and the `mission.state_changed` event type | OK | none |
+| 92 | `2026-12-adr0054-native-probe-rules.md:14, 43` | `.collab/BOARD.md:836-842` (T-064 pipe record, run 2026-10-14 on `9fdb897`) | `BOARD.md:836` is the T-064 heading; `:842` says "RAN 2026-10-14 on 9fdb897" | OK | none |
+| 93 | `2026-12-adr0054-native-probe-rules.md:14, 43, 62, 79, 119, 216, 457` | `.collab/BOARD.md:905` (cited in the same group) | `BOARD.md:905` is a CORRECTION note (cc46cb2, finding 1, AppContainer test). The claim that cites it was not compared line by line | UNVERIFIED (905 claim) | next pass |
+| 94 | `2026-12-adr0054-native-probe-rules.md:468` | `ADR-0054-build-plan.md:14` | No `build-plan` file is tracked in this repo | UNVERIFIED (outside repo) | none |
+| 95 | `2026-12-v2-contradictions-r62.md:137` | Owner digest `owner-digest-r60.md:104` (Q-R60-XR2) quoted as "ADR-0053 (lines ~221...)" | `owner-digest-r60.md:104` is the XR-2 row; it does not mention ADR-0053. ADR-0053 appears at digest lines 20, 26, 29 | WRONG (cite target), not fixed: the right line is not certain | Next pass to find the quoted line, or drop the cite |
+| 96 | `2026-12-pv27-resource-gate-adr-draft.md` (part 1 row 61) | `review-v2-pv23-28.md:27` | Line 27 is finding 9 (PV-27 prerequisite). Line 39 is Q3 | OK | none |
+| 97 | `2026-12-v2-notes-consistency-r63.md:219` (part 1 row 62) | `ORCHESTRATION_PLAN.md:531`, `:650` | Read as `ARCHEUS_V1_ORCHESTRATION_PLAN.md`: 531 is the Attention gap row, 650 is D-11 | OK | none |
+| 98 | `2026-12-v2-a0c-survey.md:43, 52, 53` (part 1 row 62) | Qt licence and permission claims | Cites into a web page; the page is not in the repo | UNVERIFIED (outside repo) | none |
+| 99 | Part 1 row 63: 129 bare basename cites (`worker.py`, `engine.py`, `calls.py`, `events.py`, `sessions.py`) | Code cites | Not resolved in this part | UNVERIFIED | next pass |
+| 100 | Design notes pv1 to pv28 with repo cites (about 60 files, list by `grep -l '\.py:[0-9]\|\.ts:[0-9]'`) | Cites and claims | Not reached in this part, apart from the pv28 line noted in row 85 | UNVERIFIED | next pass |
+
+### Fixes applied in place (part 4, 2 items, 3 edits)
+
+1. `2026-12-pv27-resource-gate-adr-draft.md` Context 6: `archeus/node/local.py:1499` to `archeus/node/local.py:1476` (row 77).
+2. `2026-12-pv23-state-vocabulary-adr-draft.md` line 24 and `2026-12-v2-owner-decisions-index.md` line 71 (row PV28-Q8): `pv28-task-fields-design-note.md:145` to `:147` (row 85).
+
+Not changed: the stale base cites (rows 78, 79, 83, 87, 90). Re-basing is an owner choice (owner question Q1 under "fyq938"), not a plain error.
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq938 (V2 audit r69 part 4)")
+
+- Q1. Re-base the pv23 and pv27 ADR drafts (and the index rows that cite them) to `46590891`. Recommendation: yes, in one mechanical pass after the current V2 batch merges, and rewrite each draft's "checkout read" line to name the new base. Without it, a reader at this base gets off-by-6 to off-by-9 cites.
+
+### Documents checked in part 4
+
+Line-by-line on cited claims: `2026-12-pv27-resource-gate-adr-draft.md` (all cites and claims, at `aea88f21`), `2026-12-pv23-state-vocabulary-adr-draft.md` (all cites, at `85252c83`; claims read in full), `2026-12-v2-owner-decisions-index.md` (rows PV28-Q8, PV27-Q3, R61-02 positions), `2026-12-pv28-task-fields-design-note.md:145-147`, `2026-12-adr0054-native-probe-rules.md` (cites at 14, 43, 62, 468), `2026-12-v2-contradictions-r62.md:137`, `2026-12-v2-notes-consistency-r63.md:219`. Owner answer ids: none cited in the two ADR drafts (no `A-...` ids), so none to compare against `owner-answers-r52.md` or `owner-answers-r59.md`.
+
+UNVERIFIED after part 4: the owner-digest :104 claim (row 95, wrong target), BOARD.md:905 (row 93), `ADR-0054-build-plan.md` (outside repo), the Qt web cites (row 98), part 1 row 63 (129 bare basename cites), and the design notes pv1 to pv28 with repo cites (row 100), plus the other ~40 changed docs from parts 1 to 3.
+
+### Checks run
+
+- Worktree `pv20-fyq938` at `46590891`. File claims: `git status` and `git diff --name-only 46590891...HEAD` of pv20-fyq930 to 937: no card touches the pv23 draft, the pv27 draft, or the index. The only overlap is pv20-fyq930 on `2026-12-adr0054-native-probe-rules.md`, which this card did not edit.
+- Load gate: CPU samples 18, 23, 29, 23, 7 (median 23 %), free RAM 6.22 GB.
+- `py D:/Archeus/.collab/testlock.py -- py -m pytest tests/v2_research -q -p no:cacheprovider`: 77 passed in 3.32 s.
+
+### Not done
+
+- No code change. No neighbour sweep. No contract or design tests (docs only).

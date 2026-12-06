@@ -68,7 +68,7 @@ The audit's gap items G1 to G9 and X1 are not questions. This worktree's V2 docu
 | PV28-Q5 | Stale spawn refusal with the existing `binding` stop reason? | Yes, so the stop-reason list does not change for this case. See conflict C3. | PV-28 spawn check | `docs/research/2026-12-pv28-task-fields-design-note.md:142` | Note: same as Source, §9 |
 | PV28-Q6 | Rollout rule: tolerant reader first, plans write the names one release later. | Accept it. | PV-28 release plan | `docs/research/2026-12-pv28-task-fields-design-note.md:143` | Note: same as Source, §9 |
 | PV28-Q7 | Client card view. | A separate V2 card, after the Core fields land. | V2 card view | `docs/research/2026-12-pv28-task-fields-design-note.md:144` | Note: same as Source, §9. Same order question as PV28C-Q3 (section 2.29); the owner picks the order (R67-K4). |
-| PV28-Q8 | Does PV-23 come before PV-28 field work? | Yes, so the stale and refusal wording matches the chosen state names. | PV-28 wording | `docs/research/2026-12-pv28-task-fields-design-note.md:145` | Note: same as Source, §9 |
+| PV28-Q8 | Does PV-23 come before PV-28 field work? | Yes, so the stale and refusal wording matches the chosen state names. | PV-28 wording | `docs/research/2026-12-pv28-task-fields-design-note.md:147` | Note: same as Source, §9 |
 
 ### 2.4 PV-23 state vocabulary design note (`docs/research/2026-12-pv23-state-vocabulary-design-note.md`, section 10) and ADR draft (`docs/research/2026-12-pv23-state-vocabulary-adr-draft.md`, NEW questions): 16 questions, 10 Q and 6 N
 

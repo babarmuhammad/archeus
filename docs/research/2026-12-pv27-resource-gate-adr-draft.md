@@ -27,7 +27,7 @@
 
 5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` is imported only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`); `archeus/node/isolation.py:2324` names it in a comment only. The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
 
-6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1499`). A gate only on `_spawn` misses them.
+6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1476`). A gate only on `_spawn` misses them.
 
 ## Decision proposed
 

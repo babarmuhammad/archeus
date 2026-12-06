@@ -21,7 +21,7 @@ Open owner decisions this draft records (none is a prerequisite that gates the d
 - The rest of PV23-Q1 to Q10 are open and listed in section "Open questions for the owner".
 - Conditional: the `resource` row of the ENDED_KILLED table (PV23-Q7) exists only if PV-27 is accepted. PV-27 is PROPOSED (`docs/research/2026-12-pv27-resource-gate-adr-draft.md:3`) and has its own open questions. The stop-reason table can be accepted without that row, and the row is added when PV-27 is decided.
 
-Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/2026-12-pv28-task-fields-design-note.md:145`, read on this base). PV-24 lists PV-23 as its prerequisite (`:503`).
+Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/2026-12-pv28-task-fields-design-note.md:147`, read on this base). PV-24 lists PV-23 as its prerequisite (`:503`).
 
 ## Context
 
