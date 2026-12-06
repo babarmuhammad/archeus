@@ -29,7 +29,7 @@ from ...node import staging
 from ...node.local import LocalNode, PathTooLong
 from ...node.pv20_switches import checked
 from ..application import calls as C
-from ..application import errors, optins, resources, verification as V
+from ..application import errors, lifecycle, optins, resources, verification as V
 from ..application.commands import active_plan
 from ..domain import entities
 from ..domain.values import Ref
@@ -638,8 +638,10 @@ def _record_review(tx, *, actor, missions, mission_id, called, verdict, summary,
     a plan with its call's end, P8). An answer whose plan or reviews changed while
     the call ran is superseded: its call's end and usage are kept, no Review row."""
     plan_id, seen = generation
-    if (active_plan(tx.conn, mission_id).entity.id,
-            len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen):
+    mission = lifecycle.load(tx, entities.Mission, mission_id).entity
+    plan = active_plan(tx.conn, mission_id)
+    if (mission.state != 'REVIEWING' or plan is None
+            or (plan.entity.id, len(tx.where(entities.Review, plan_id=plan_id))) != (plan_id, seen)):
         # ponytail: ends as ok with a reason; a 'superseded' OUTCOMES state is the owner's call
         C.end_call(tx, actor=actor, route_decision_id=called.route_decision_id,
                    outcome={'state': 'ok', 'attempts': called.attempts,
