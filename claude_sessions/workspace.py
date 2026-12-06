@@ -788,7 +788,8 @@ def _status_lines(project_path, proj_folder):
     lines = [
         field('Repo HEAD', head),
         field('Sessions analyzed', str(live['sessions']['analyzed_count'])),
-        field('MCP servers', str(len(live['mcp_live']))),
+        field('MCP servers', str(len(live['mcp_live'])) if live.get('mcp_ready', True)
+              else f"{_c.C_DIM}not read yet{R}"),
         field('CLAUDE.md status', '', md_state),
         field('MCP docs status', '', mcp_state),
         field('Repo changed', f"{_c.C_WARN}Yes{R}" if repo_changed else f"{_c.C_OK}No{R}"),

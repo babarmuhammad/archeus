@@ -39,7 +39,7 @@ export function step(w: Walk, key: string, drawn: readonly Drawn[], root: string
       if (!w.trail.length) return { walk: w, command: null };
       const back = w.trail[w.trail.length - 1];
       const i = around(drawn, back).findIndex((x) => x.other === w.at);
-      return { walk: { at: back, sel: Math.max(0, i), trail: w.trail.slice(0, -1) }, command: null };
+      return { walk: { at: back, sel: i, trail: w.trail.slice(0, -1) }, command: null };
     }
     case 'Home':
       return { walk: start(root), command: null };
