@@ -60,6 +60,10 @@ def main(argv):
     if not wanted:
         print('no templates found in', SRC)
         return 1
+    for name in os.listdir(SRC):
+        if os.path.isdir(os.path.join(SRC, name)) and not os.path.isfile(os.path.join(SRC, name, 'SKILL.md')):
+            print('template folder has no SKILL.md, sync stopped:', name)
+            return 1
     if '--check' in argv:
         if _have() != wanted:
             print('plugin/skills is out of sync — run tools/gen_plugin.py')
