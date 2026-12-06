@@ -79,3 +79,58 @@ Not changed: the Q5 recommendation text in the index QF row ("Keep them.") and i
 
 - No code change. No runs except the test below.
 - No neighbour sweep. No contract or design tests needed (docs only).
+
+## Part 2 (fyq923)
+
+Base for this part: staging `66ea9590` (worktree `pv20-fyq923`). Scope: the ~50 UNVERIFIED documents of part 1, taken in order of risk: owner-decision index rows first, then design notes that cite code, then the rest. Checks: every owner answer id against `D:\Archeus\.collab\runs\owner-answers-r52.md` and `owner-answers-r59.md`; every `file:line` cite against the file at this base; a mechanical pass over all changed docs in `docs/research` and `docs/architecture` (every cite that resolves to a repo file is range-checked, every run-file cite is printed with its line text); contradictions with `ARCHEUS_V2_ASSISTANT_LAYER.md`. Numbers were not re-derived in this part (part 1 did the model and clip hashes).
+
+| # | Document:line | Claim | Evidence | Verdict | Proposed fix / action |
+|---|---|---|---|---|---|
+| 35 | `tools/v2_research/a0a_clips.json` vs `a0a_bench_manifest.jsonl` (part 1 open point) | "7 entries vs 23 manifest lines" | The JSON has 7 **source** entries (LibriSpeech archive, FLEURS it TSV, FLEURS it archive, 3 DEMAND zips, owner silence), not 23 clips. The manifest has 23 clip rows: 10 en clean, 10 it, 3 noise (counted by corpus). The JSON status line "10 LibriSpeech, 10 FLEURS, 3 DEMAND" matches the manifest. Both are current; no document is wrong. Gap: the owner-silence entry asks for 2 clips (`clips_wanted`) and the manifest has none | OK (both current); silence gap = owner question | owner Q1 in `owner-questions-r55.md` under "fyq923" |
+| 37 | `2026-12-v2-a0a-results.md:8` | owner answer A-A0A-1206b line 437 | `owner-answers-r52.md:437` holds A-A0A-1206b (fixed in part 1) | OK | none |
+| 38 | `2026-12-v2-owner-decisions-index.md:505-507, 509` | A-A0C-1206 at owner-answers line 430 | Line 430 is A-A0C-1206 (QA, QB, QC, QE scope) | OK | none |
+| 39 | `2026-12-v2-owner-decisions-index.md:506` (A0C-QB) | "Yes, pinned to @ricky0123/vad-web@0.0.31 and onnxruntime-web@1.22.0" | The approval text (line 430) names no version. The row's own note says the pin comes from the probe design. vad-web 0.0.31 sha512 at `a0c-probe-results.md:161-164` (verified). The only Q2 PASS ran 1.22.0 (`a0c-q2-results.md:213`, verified); fyq830 ran 1.31.1 (`a0c-probe-results.md:164`, verified) | OK as written (note is explicit); version choice open | owner Q2 in `owner-questions-r55.md` under "fyq923" |
+| 40 | `2026-12-v2-owner-decisions-index.md:506, 510` cites `a0c-probe-design.md:167-169, 178-179` | design Q-B and Q-F | Q-B at 167-169 (pins 1.22.0), Q-F at 178-179 (keep limits): both match | OK | none |
+| 41 | `2026-12-v2-owner-decisions-index.md:505-524` (A0C-QA..QG, Q5S) | status and refs | Re-checked after part 1: verdict and rerun refs 263-266 match the FAIL record under 300 MB (`a0c-probe-results.md:263-266`); the 700 MB PASS is the header at line 19 and the answer at owner-answers line 441 | OK | none |
+| 42 | `2026-12-v2-owner-decisions-index.md:115-116, 140, 174, 538, 558` | ADR53-Q1/Q2, SEAM-Q2, PV13-Q2 cite owner-answers line 413 | Line 413 sits in the "2026-12-02 (asked in session)" block; it quotes the native AppContainer, named-pipe, no loopback ruling | OK | none |
+| 43 | `2026-12-v2-owner-decisions-index.md:165-167, 543-544` (S14, S15, C6, C7) | `ARCHEUS_V2_ASSISTANT_LAYER.md:764, 765, 766` | The V2 doc has 686 lines at this base. `2026-12-pv24-claim-lock-board-design-note.md` section 7 item 1 already says these lines are from commit `77c84b83` and not in this base. The index was not updated | WRONG (stale cite), not fixed: no line exists at base to put in its place | Cite commit `77c84b83` (the revision the missing-seams note quotes) instead of `:764-766`; keep the row text. Next audit or the index owner to apply |
+| 44 | `2026-12-pv24-claim-lock-board-design-note.md:157` | `ARCHEUS_V2_ASSISTANT_LAYER.md:764` | Same as row 43 | WRONG (stale), not fixed | Same as row 43 |
+| 45 | `2026-12-pv26-evaluator-rubric-design-note.md:34` | `verification.py:576-614` (`record_review`), accept `:610-611`, changes `:612-613` | `def record_review` at 574; file ends at 613. The accept branch (`if verdict == 'accept'`) is 608-609; the changes branch is 610-611 | WRONG, FIXED | Before: `576-614`, `610-611`, `612-613`. After: `574-613`, `608-609`, `610-611` |
+| 46 | `2026-12-pv26-evaluator-rubric-design-note.md:35` | `commands.py:536-545` (`accept`) | `def accept` at 547; body 547-555 | WRONG, FIXED | Before: `536-545`. After: `547-555` |
+| 47 | `2026-12-pv26-evaluator-rubric-design-note.md:35` | `commands.py:252` builds `reviews[-1].entity.state` | The line is 263 (`review=reviews[-1].entity.state if reviews else None`) | WRONG, FIXED | Before: `252`. After: `263` |
+| 48 | `2026-12-pv26-evaluator-rubric-design-note.md:35` | `guards.py:256-259` (`accepted`) | `def accepted` at 256; return at 258-259 | OK | none |
+| 49 | `2026-12-pv26-evaluator-rubric-design-note.md:36` | `commands.py:529-534` (`request_changes`) | `def request_changes` at 540; body 540-545 | WRONG, FIXED | Before: `529-534`. After: `540-545` |
+| 50 | `2026-12-pv26-evaluator-rubric-design-note.md:34, 36` | `domain/states.py:107, 108, 111` | 107 `VERIFYING->REVIEWING verified`, 108 `VERIFYING->REPLANNING verification_failed`, 111 `REVIEWING->REPLANNING changes_requested` | OK | none |
+| 51 | `2026-12-pv26-evaluator-rubric-design-note.md:64` | `verification.py:56-68` (`verdict_of`) | `def verdict_of` at 56; end of the body not read | OK (start line); end UNVERIFIED | none |
+| 52 | `2026-12-pv26-evaluator-rubric-design-note.md:34` | `domain/guards.py:196-207` (`verified`) | `def verified` at 196 | OK (start line) | none |
+| 53 | `2026-12-adr0054-native-probe-rules.md:5, 483` | A-ADR54-1206 at owner-answers line 424 | Line 424 is A-ADR54-1206; the text quoted matches | OK | none |
+| 54 | `2026-12-adr0054-native-probe-rules.md:54, 302` | owner ruling "no loopback exemption" at owner-answers line 413 | Line 413 matches | OK | none |
+| 55 | `2026-12-adr0054-native-probe-rules.md:457` | `owner-questions-r55.md:144` (WSL2 vs AppContainer question) | Line 144 holds that question text | OK | none |
+| 56 | `2026-12-adr0054-native-probe-rules.md:14, 43, 62, 79, 119, 216, 457` | `.collab/BOARD.md:836, 842, 905` | Lines 836 and 842 are T-064 entries (`D:\Archeus\.collab\BOARD.md`); the claims that cite them were not compared. Line 905 not read | UNVERIFIED | next pass |
+| 57 | `2026-12-adr0054-native-probe-rules.md:468` | `ADR-0054-build-plan.md:14` | File not in the repo (not resolved) | UNVERIFIED | next pass |
+| 58 | `ADR-0054.md:93` and `pv20-execution-isolation-design.md:116` | A-Q1-1206 at owner-answers line 435 | Line 435 is A-Q1-1206 (relay in the AppContainer) | OK | none |
+| 59 | `2026-12-v2-chat-confirm-voice-note.md:28, 64` | A-T151-Q1 at owner-answers line 425 | Line 425 holds A-T151-Q1 (G3 narrowing) | OK | none |
+| 60 | `2026-12-v2-notes-consistency-r65.md:29` | owner-answers line 413 | Line 413 matches | OK | none |
+| 61 | `2026-12-pv27-resource-gate-adr-draft.md:5`, `2026-12-v2-contradictions-r62.md:137` | `review-v2-pv23-28.md:27`, `owner-digest-r60.md:104` | Run files not resolved by the checker; not opened | UNVERIFIED | next pass |
+| 62 | `2026-12-v2-notes-consistency-r63.md:219`, `2026-12-pv6-desktop-control-adr-draft.md`, `2026-12-pv7-browser-capability-adr-draft.md`, `2026-12-v2-a0c-survey.md:43, 52, 53` | `ORCHESTRATION_PLAN.md:531`, `external-research.md:*`, `doc.qt.io ...:2026` | `ORCHESTRATION_PLAN.md` and `external-research.md` are outside the repo; the `:2026` and `README.md:2026-12` hits are dates or URLs, not line cites | UNVERIFIED (outside repo) / false positive | none |
+| 63 | Mechanical pass, all changed docs in `docs/research` and `docs/architecture` (64 files) | `file:line` cites into repo files | Ranges checked for every cite that resolves to one repo file. Out of range: the 4 rows above (43, 44, 45) and `licence-register-primary-sources` and `row-status-audit-r64` only hit false positives. 129 cites to bare code basenames (`worker.py`, `engine.py`, `calls.py`, `events.py`, `sessions.py`) are ambiguous across the tree and were not resolved in this part | UNVERIFIED (ambiguous cites) | next pass: resolve each to a path, then compare the line text |
+
+### Fixes applied in place (part 2, 4 edits, all in `2026-12-pv26-evaluator-rubric-design-note.md`)
+
+1. Line 34 `verification.py:576-614` to `574-613`; accept branch `610-611` to `608-609`; changes branch `612-613` to `610-611` (row 45).
+2. Line 35 `commands.py:536-545` to `547-555` (row 46).
+3. Line 35 `commands.py:252` to `263` (row 47).
+4. Line 36 `commands.py:529-534` to `540-545` (row 49).
+
+Not changed (WRONG, needs a decision or the old revision): the index rows S14, S15, C6, C7 and `pv24:157` (row 43 and 44).
+
+### Owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq923 (V2 audit r69 part 2)")
+
+- Q1. Silence clips of `a0a_clips.json` (2 clips, not in the 23-line manifest). Recommendation: keep silence out of the bench and say so in the a0a results.
+- Q2. A0C-QB version pin (1.22.0 from the probe design; PASS on 1.22.0). Recommendation: pin 1.22.0 for the Q2 record; re-run on 1.31.1 only if you want the latest proven.
+
+### Documents checked in part 2
+
+Line-by-line on cited claims (13): `2026-12-pv26-evaluator-rubric-design-note.md`, `2026-12-v2-owner-decisions-index.md` (rows QA to QG, Q5S, ADR53-Q1/Q2, SEAM-Q2, PV13-Q2, S14, S15, C6, C7), `2026-12-pv24-claim-lock-board-design-note.md` (line 157), `2026-12-adr0054-native-probe-rules.md`, `ADR-0054.md` (line 93), `pv20-execution-isolation-design.md` (line 116), `2026-12-v2-chat-confirm-voice-note.md`, `2026-12-v2-notes-consistency-r65.md` (line 29), `2026-12-v2-a0c-probe-design.md` (lines 167-169, 178-179), `2026-12-v2-a0c-q2-results.md` (lines 27-29, 213), `2026-12-v2-a0c-probe-results.md` (lines 161-165, 263-266), `tools/v2_research/a0a_clips.json` against the manifest.
+
+UNVERIFIED after part 2: the other ~45 changed documents (pv1 to pv28 notes and ADR drafts except pv24, pv26, pv27 cites; a0b survey and harness; licence register and primary sources; cite-sweep; notes-consistency r63, r66 to r69; contradictions-r62; seam audit; xr8 and xr9 notes; a0c survey; T-1082 notes), plus the unresolved cites in rows 56, 57, 61, 62 and 63.
