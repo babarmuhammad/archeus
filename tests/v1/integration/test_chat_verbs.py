@@ -135,7 +135,7 @@ def test_a_confirmation_must_name_a_stop_card_and_say_stop(core):
     stop = _say(core, 'stop Keep me')
     wrong = _confirm(core, stop['id'], text='approve')          # a verb other than stop
     assert (wrong.status, wrong.json()['detail']['why']) == (
-        400, 'a message confirming a card says stop, cancel or resume')
+        400, 'a message confirming a card says stop, cancel, pause or resume')
     assert len(_messages(core)) == before + 2                   # only the `stop` turn and reply
     assert _state(core, mid) == 'EXECUTING'
 

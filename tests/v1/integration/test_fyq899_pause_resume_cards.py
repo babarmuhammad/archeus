@@ -122,3 +122,33 @@ def test_stale_resume_card_is_refused(make):
     with pytest.raises(ValueError):
         _confirm(r, reply['id'], 'resume', posted['conversation_id'])
     assert _state(r, mid) == 'PAUSED'
+
+
+def test_chat_resume_on_a_blocked_mission_asks_and_changes_nothing(make):
+    r = make([brain()])
+    mid = _mission(r)
+    _set(r, mid, state='BLOCKED', held_from='EXECUTING')
+    _, reply = _say(r, 'resume Ship it')
+    assert _card_types(reply) == ['resume']
+    assert _state(r, mid) == 'BLOCKED'
+
+
+def test_resume_card_on_a_blocked_mission_takes_it_out_of_blocked(make):
+    r = make([brain()])
+    mid = _mission(r)
+    _set(r, mid, state='BLOCKED', held_from='EXECUTING')
+    posted, reply = _say(r, 'resume Ship it')
+    _confirm(r, reply['id'], 'resume', posted['conversation_id'])
+    # BLOCKED -unblock-> RESUMED -redispatch-> EXECUTING (held_from EXECUTING is in force)
+    assert _state(r, mid) == 'EXECUTING'
+
+
+def test_stale_resume_card_on_a_blocked_mission_is_refused(make):
+    r = make([brain()])
+    mid = _mission(r)
+    _set(r, mid, state='BLOCKED', held_from='EXECUTING')
+    posted, reply = _say(r, 'resume Ship it')
+    _set(r, mid, objective='changed since the card')
+    with pytest.raises(ValueError):
+        _confirm(r, reply['id'], 'resume', posted['conversation_id'])
+    assert _state(r, mid) == 'BLOCKED'

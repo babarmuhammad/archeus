@@ -180,7 +180,10 @@ def _card(type_, kind, id_, **extra):
 
 def _can(state, verb):
     to = states.targets('mission', state)
-    return 'CANCELLED' in to.values() if verb == 'cancel' else verb in to
+    if verb == 'cancel':
+        return 'CANCELLED' in to.values()
+    # a BLOCKED mission leaves by `unblock`, the trigger commands.resume fires there
+    return verb in to or (verb == 'resume' and 'unblock' in to)
 
 
 def _link(ref):
@@ -316,7 +319,7 @@ class Conversations:
         from .grammar import parse
         p = parse(text)
         if p is None or p.verb not in ('stop', 'cancel', 'pause', 'resume'):
-            raise ValueError('a message confirming a card says stop, cancel or resume')
+            raise ValueError('a message confirming a card says stop, cancel, pause or resume')
         row = tx.get(entities.Message, message_id)
         carried = [c for c in (row.entity.cards if row else ())
                    if c['type'] in ('stop', 'cancel', 'pause', 'resume')]
