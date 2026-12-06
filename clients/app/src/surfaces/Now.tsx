@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { paths, api, type Approval, type ApprovalList, type AccountList, type CommandList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
-import { commandBody, pickRow, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
+import { commandBody, pickRow, readAnswerOf, readRows, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -320,6 +320,8 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
   const msgs = useRead<MessageList>(paths.listMessages(conversation));
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string | null>(null);
+  // P28 S10b: a READ command's answer, kept in this session only (the server writes nothing to the thread)
+  const [answers, setAnswers] = useState<{ command: string; rows: [string, string][] }[]>([]);
   // the slash menu (T-153 S10): rows for a typed "/", the active one, Escape's close, and the last pick
   const commands = useRead<CommandList>(paths.listCommands());
   const [menuClosed, setMenuClosed] = useState(false);
@@ -376,6 +378,27 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
       </Loadable>
       {line ? <ThreadLine key={line.key} from={line.key} to={line.to} scope={scope} onEnd={endLine} /> : null}
       {sent ? <p className="hint" role="status">Sent — Archeus is reading it.</p> : null}
+      {answers.length ? (
+        <>
+          <p className="hint">Read answers are not saved to the conversation; they stay on this screen for this session.</p>
+          <ol className="messages">
+            {answers.map((a, i) => (
+              <li key={i} className="msg archeus" data-read={a.command}>
+                <span className="who">Archeus</span>
+                <p className="text">/{a.command}</p>
+                <dl className="read-answer">
+                  {a.rows.map(([k, v], j) => (
+                    <div key={j}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
       <form
         className="composer"
         onSubmit={(e) => {
@@ -447,8 +470,10 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           run={(key) => api.postMessage(send(), conversation, { text, idempotency_key: key, ...commandBody(picked, text, key) })}
           sig={text}
           reread={[paths.listMessages(conversation)]}
-          onDone={() => {
-            setSent(text);
+          onDone={(out) => {
+            const read = readAnswerOf(out);
+            if (read) setAnswers((cur) => [...cur, { command: read.command, rows: readRows(read.result) }]);
+            else setSent(text);
             setPicked(null);
             setText((cur) => (cur === text ? '' : cur));
           }}

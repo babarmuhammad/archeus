@@ -1349,6 +1349,27 @@ table.canonical {
   color: var(--text-2);
 }
 
+.read-answer {
+  margin: var(--space-1) 0 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.read-answer > div {
+  display: grid;
+  grid-template-columns: minmax(8em, max-content) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+}
+
+.read-answer dt {
+  font-weight: 600;
+}
+
+.read-answer dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .msg .text {
   margin: var(--space-1) 0;
   max-width: var(--measure-ch);
