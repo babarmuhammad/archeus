@@ -151,7 +151,7 @@ def _inside(path, root):
     try:
         a, b = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(root))
         return os.path.commonpath([a, b]) == b
-    except ValueError:
+    except (ValueError, OSError):  # OSError: realpath on a symlink loop or unreadable parent
         return False
 
 

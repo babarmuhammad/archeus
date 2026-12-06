@@ -130,6 +130,7 @@ def _clean(s):
     p = re.sub(r'/+', '/', _norm(s))
     while p.startswith('./'):
         p = p[2:]
+    p = re.sub(r'/\.(?=/|$)', '', p)
     if os.name == 'nt':
         p = '/'.join(_nt_segment(seg) for seg in p.split('/'))
     return re.sub(r'/+', '/', p)
