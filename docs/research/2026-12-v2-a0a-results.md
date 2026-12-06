@@ -5,15 +5,15 @@ load time or peak RAM number exists for any engine or clip set. Each missing num
 
 Sources: harness design `docs/research/2026-12-v2-a0a-harness-design.md`; survey `docs/research/2026-12-v2-a0a-survey.md`;
 clip sources `docs/research/2026-12-v2-a0a-clip-sources.md`. Owner approval for the model download: A-A0A-1206b
-(`D:\Archeus\.collab\runs\owner-answers-r52.md`, line 431). Logs and scratch files are in the card scratch folder
+(`D:\Archeus\.collab\runs\owner-answers-r52.md`, line 437). Logs and scratch files are in the card scratch folder
 `C:\windows\TEMP\claude\5e57ddcea4c1c25c\6c343f6d-e3cb-4b8a-b479-f055457484bc\scratchpad\fyq900\`.
 
 ## 1. Why nothing was measured
 
 | Engine | Verdict | Reason | Evidence |
 |---|---|---|---|
-| faster-whisper (small, base) | NOT-TAKEN | Needs package `faster-whisper` (and its native `ctranslate2`), not installed. Adapter is also a stub: `tools/v2_research/a0a_bench.py` raises `NotImplementedError` in `faster_whisper()`. Installing was not allowed by the run rules; the stub may not be edited by this card | `py -c "import faster_whisper"` → ModuleNotFoundError; stub run log `fw_stub_2clips.log` (2 of 2 clips error, peak RAM 14.7 MB) |
-| whisper.cpp (base) | NOT-TAKEN | Needs a whisper.cpp binary (`whisper-cli`/`main`), not on PATH; adapter `whisper_cpp()` is also a stub | `where whisper-cli main` → no match. Not run |
+| faster-whisper (small, base) | NOT-TAKEN | Needs package `faster-whisper` (and its native `ctranslate2`), not installed. The stub run was on the pre-fyq909 adapter. Current `tools/v2_research/a0a_bench.py` `faster_whisper()` (aba5301f) is real and raises `NotImplementedError` only when the package or a `--model` folder is missing. Installing was not allowed by the run rules | `py -c "import faster_whisper"` → ModuleNotFoundError; stub run log `fw_stub_2clips.log` (2 of 2 clips error, peak RAM 14.7 MB) |
+| whisper.cpp (base) | NOT-TAKEN | Needs a whisper.cpp binary (`whisper-cli`/`main`), not on PATH; adapter `whisper_cpp()` (aba5301f) needs an explicit `--whisper-cpp` binary and `--model` file, else `NotImplementedError` | `where whisper-cli main` → no match. Not run |
 | sherpa-onnx | NOT-TAKEN | No model was approved or downloaded for it in this run; adapter is a stub | Not run |
 
 Stub run, 2 clips, engine `faster-whisper`, through testlock, OMP_NUM_THREADS=2, `--limit 2`:
