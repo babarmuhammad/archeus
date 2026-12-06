@@ -26,13 +26,15 @@ one reaches:
 The rows are real `events` rows written with raw SQL through the writer (as in
 test_gaps3_infra_eventlog_outbox.py), so the decode path is the real one. The retention
 probes use real commands and the module's own consumers seams. Every instant is a
-literal: prune runs at 2099-01-01 with keep_days=0, so the whole log is outside the window
-and no wall clock is read. A crash is injected through the same `consumers._advance` seam
+wall-clock instant: prune runs two days after now with keep_days=0, so the whole log is
+outside the window, and the effects the test writes (stamped with now) fall inside the
+30-day retired window the orphan guard reads. A crash is injected through the same `consumers._advance` seam
 the existing tests monkeypatch. Nothing sleeps, spawns or touches a host path; all files
 are SQLite under the test's own ARCHEUS_HOME.
 """
 
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -43,7 +45,7 @@ from archeus.core.domain.values import Ref
 from archeus.infra.db import Database
 from archeus.infra.eventlog import consumers, outbox, retention
 
-FUTURE = '2099-01-01T00:00:00.000Z'
+LATER = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
 OLD = '2001-01-01T00:00:00.000Z'
 COLUMNS = ('id', 'type', 'at', 'actor_kind', 'actor_id', 'cause_chain', 'subject_kind',
            'subject_id', 'workspace_id', 'project_id', 'visibility', 'payload')
@@ -162,9 +164,9 @@ def test_p4_an_effects_only_consumer_stops_holding_retention_once_it_has_its_cur
     with pytest.raises(OSError):
         consumers.deliver(db, 'owed', lambda e: 'ok')
     monkeypatch.setattr(consumers, '_advance', real)
-    assert _prune(db, now=FUTURE, keep_days=0)['events'] == 0      # held
+    assert _prune(db, now=LATER, keep_days=0)['events'] == 0      # held
     assert consumers.deliver(db, 'owed', lambda e: 'ok') == 3
-    got = _prune(db, now=FUTURE, keep_days=0)
+    got = _prune(db, now=LATER, keep_days=0)
     assert got == {'events': 3, 'through': made[-1], 'idempotency_keys': 0}
     assert _seqs(db) == []
 
@@ -183,6 +185,6 @@ def test_p5_a_held_prune_still_expires_old_idempotency_keys(db, new_mission, mon
     monkeypatch.setattr(consumers, '_advance', real)
     db.writer.execute(_key, {})
     assert _keys(db) == ['old-key']
-    got = _prune(db, now=FUTURE, keep_days=0)
+    got = _prune(db, now=LATER, keep_days=0)
     assert got == {'events': 0, 'through': 0, 'idempotency_keys': 1}
     assert _keys(db) == []
