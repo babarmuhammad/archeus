@@ -1205,8 +1205,10 @@ def api_session_meta(q, body):
 
 def api_session_export(q, body):
     from .transcript import export_transcript
+    # an empty path has no project folder: export_transcript falls back to the account folder
+    path = _known_project(body['path']) if body['path'] else None
     ok, msg = export_transcript(_folder(body.get('cfgdir'), body['enc']),
-                                body['sid'], body['path'])
+                                body['sid'], path)
     return {'ok': ok, 'message': msg}
 
 
@@ -2198,7 +2200,7 @@ def api_health(q, body):
     derived from what this project's transcripts actually ran."""
     from . import health
     folder = _folder(q.get('cfgdir'), q['enc']) if q.get('enc') else None
-    issues = health.check_project(q['path'], folder)
+    issues = health.check_project(_known_project(q['path']), folder)
     return {'issues': [{'severity': s, 'message': m, 'hint': h}
                        for s, m, h in issues],
             'bash': [{'command': c, 'count': n}
@@ -2238,7 +2240,7 @@ def api_brief(q, body):
 def api_brief_dismiss(q, body):
     """Stop showing one scan finding. Remembered across re-scans."""
     from . import brief
-    n = brief.dismiss_scan_item(body['path'],
+    n = brief.dismiss_scan_item(_known_project(body['path']),
                                 _folder(body.get('cfgdir'), body['enc']),
                                 body.get('text', ''))
     return {'ok': True, 'dismissed': n}
