@@ -45,7 +45,8 @@ def prune(tx, *, now=None, keep_days=EVENT_DAYS):
     if slowest is not None:
         through = min(through, slowest)
     if tx.execute('SELECT 1 FROM consumer_effects WHERE consumer NOT IN '
-                  '(SELECT name FROM consumer_cursors) LIMIT 1').fetchone():
+                  '(SELECT name FROM consumer_cursors) AND at >= ? LIMIT 1',
+                  (retired,)).fetchone():
         through = 0          # a consumer with effects and no cursor row reads cursor 0
     events = tx.execute('DELETE FROM events WHERE seq <= ?', (through,)).rowcount
     tx.execute('DELETE FROM consumer_effects WHERE event_seq <= ?', (through,))

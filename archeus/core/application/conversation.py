@@ -163,7 +163,9 @@ def decide_by_message(tx, *, actor, decide, text, conversation_id, approval_id, 
 
 
 def _pending_approvals(tx, mission_id=None):
-    return [r.entity for r in tx.where(entities.Approval) if r.entity.state == 'PENDING'
+    # SQL narrows the decode; the predicate below stays the check
+    eq = {'state': 'PENDING'} if mission_id is None else {'state': 'PENDING', 'mission_id': mission_id}
+    return [r.entity for r in tx.where(entities.Approval, **eq) if r.entity.state == 'PENDING'
             and (mission_id is None or r.entity.mission_id == mission_id)]
 
 
