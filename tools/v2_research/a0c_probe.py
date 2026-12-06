@@ -1,0 +1,108 @@
+"""V2-A0c desktop shell probe skeleton: stdlib only. Records facts and the probe plan; never imports Qt
+and never touches the desktop. Design: docs/research/2026-12-v2-a0c-probe-design.md
+"""
+import importlib.util
+import json
+import pathlib
+import shutil
+import struct
+import sys
+
+QT_PACKAGES = ("PySide6", "PyQt6")
+WEBVIEW2_KEYS = (
+    ("HKEY_LOCAL_MACHINE", r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+    ("HKEY_CURRENT_USER", r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+)
+
+
+def _find(name):
+    return importlib.util.find_spec(name)
+
+
+def _has_webengine(spec):
+    # Top-level spec only: find_spec("PyQt6.QtWebEngineCore") would import PyQt6 to resolve the parent.
+    if spec is None:
+        return False
+    return any(any(pathlib.Path(loc).glob("QtWebEngineCore*")) for loc in spec.submodule_search_locations or [])
+
+
+def _webview2_version():
+    try:
+        import winreg
+    except ImportError:
+        return None
+    for hive_name, path in WEBVIEW2_KEYS:
+        try:
+            with winreg.OpenKey(getattr(winreg, hive_name), path) as key:
+                return winreg.QueryValueEx(key, "pv")[0]
+        except OSError:
+            continue
+    return None
+
+
+def facts():
+    specs = {name: _find(name) for name in QT_PACKAGES}
+    return {
+        "python": {"version": ".".join(map(str, sys.version_info[:3])),
+                   "bits": struct.calcsize("P") * 8},
+        "qt_modules": {"PySide6": specs["PySide6"] is not None,
+                       "PyQt6": specs["PyQt6"] is not None,
+                       "QtWebEngine": any(_has_webengine(s) for s in specs.values())},
+        "webview2_runtime": _webview2_version(),
+        "free_disk_gb": round(shutil.disk_usage(pathlib.Path(__file__).resolve().parent).free / 2 ** 30, 2),
+    }
+
+
+def plan():
+    return [
+        {"id": "Q1",
+         "question": "Does QtWebEngine grant getUserMedia microphone access through a permission handler, and how is it shown?",
+         "probe": "scratch page, getUserMedia on a button press, permissionRequested handler grant/deny on two runs",
+         "measures": ["signal fires for MediaAudioCapture", "grant and deny outcome", "audio frames", "re-ask after restart", "screenshot"],
+         "pass": "signal fires; grant gives live audio frames; deny gives NotAllowedError with no frames; prompt or indicator visible",
+         "fail": "no signal; grant gives no frames; deny still gives frames; re-ask without user action after restart",
+         "inconclusive": "no input device; binding lacks the class; scratch window cannot show a prompt",
+         "needs": ["PySide6 in a scratch venv", "a microphone", "owner approval to open the microphone"]},
+        {"id": "Q2",
+         "question": "Does Silero WASM run under a test CSP with 'wasm-unsafe-eval', and at what cost?",
+         "probe": "scratch page with a test CSP meta tag: arm a with 'wasm-unsafe-eval', arm b without (control)",
+         "measures": ["CSP violations and directive names", "WASM refused or allowed", "speech start and end on a fixed WAV",
+                      "time to first frame", "process CPU and RAM over 60 s", "directives needed beyond script-src"],
+         "pass": "arm a loads with no violation and detects speech; first frame under 1 s and mean CPU under 10 % (PROPOSED); arm b blocked by script-src",
+         "fail": "arm a still blocked; a directive beyond script-src must widen; CPU or first frame above PROPOSED limits",
+         "inconclusive": "arm b not blocked (control fails, re-read MDN claim); vendored bundle not obtainable without approved download",
+         "needs": ["approved download of ricky0123/vad-web and onnxruntime-web into a scratch folder", "QtWebEngine page runner", "fixed test WAV"]},
+        {"id": "Q3",
+         "question": "Does QSystemTrayIcon meet the idle invariant?",
+         "probe": "tray icon shown vs not created, 120 s idle each, CPU and wake delta",
+         "measures": ["process CPU delta", "wake count delta", "behaviour when tray unavailable", "re-show after hide"],
+         "pass": "CPU delta under 0.5 % of one core over 120 s (PROPOSED, replace with ADR-0024 item 2 wording); no extra repeated wakes",
+         "fail": "CPU delta above the limit; icon lost after re-show",
+         "inconclusive": "ADR-0024 item 2 unread or not measurable; isSystemTrayAvailable() false; Explorer restart not run",
+         "needs": ["ADR-0024 item 2 text and owner confirmation of the limit", "PySide6 in a scratch venv", "120 s foreground run"]},
+        {"id": "Q4",
+         "question": "Can a Win32 global hotkey be bound from the shell, and what happens on a collision?",
+         "probe": "RegisterHotKey Ctrl+Alt+Shift+F24 with NULL hWnd; second registration from another thread provokes the collision",
+         "measures": ["return values", "GetLastError on the failed registration", "WM_HOTKEY delivery after SendInput", "cross-thread window case", "shell fallback on failure"],
+         "pass": "first registration succeeds; WM_HOTKEY delivered within 1 s; second returns zero with code recorded; shell shows error and keeps running; both released on exit",
+         "fail": "first registration fails on a free combination; no WM_HOTKEY on the registering thread; second registration succeeds silently; shell crash",
+         "inconclusive": "another process holds the combination (probe stops, kills nothing); collision code undocumented",
+         "needs": ["PySide6 in a scratch venv", "approved foreground run on this machine"]},
+        {"id": "Q5",
+         "question": "What are the packaging size and the start-up cost?",
+         "probe": "scratch venv install of PySide6; installed size of Qt packages; cold and warm start to first visible window, three runs each",
+         "measures": ["installed size in MB", "cold start seconds", "warm start seconds", "wheel set installs on Python 3.10 without a build"],
+         "pass": "installed Qt footprint under 300 MB and warm start under 3 s (PROPOSED, owner to confirm)",
+         "fail": "either limit above its PROPOSED value",
+         "inconclusive": "install not approved or unfinished; one start only; wheel needs a build tool",
+         "needs": ["approved install into a scratch venv", "owner confirmation of the two limits"]},
+    ]
+
+
+def main():
+    print(json.dumps({"facts": facts(), "plan": plan()}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
