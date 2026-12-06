@@ -556,7 +556,7 @@ def _no_userinfo(url):
     return redact(urlunsplit(parts._replace(netloc=netloc, query='', fragment='')))
 
 
-_SCP_CRED_RE = re.compile(r'^(?![^\s/@:]+://)[^\s/@:]+:[^\s@]+@(?=[^\s/:@]+:)')
+_SCP_CRED_RE = re.compile(r'^(?![^\s/@:]+://)[^\s/@:]*:[^\s@]+@(?=[^\s/@:]+[:/])')
 
 
 def _owned_stop(text, span):

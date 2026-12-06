@@ -1075,7 +1075,10 @@ class LocalNode:
             with os.fdopen(fd, 'w', encoding='utf-8') as f:
                 f.write(json.dumps({'at': time.time(), 'nonce': nonce}))
                 f.flush()
-                os.fsync(f.fileno())
+                try:
+                    os.fsync(f.fileno())    # best effort: the rename disarms, a failed fsync must not refuse the stop
+                except OSError:
+                    pass
             os.replace(tmp, stop_sentinel())
         except BaseException:
             try:
@@ -1135,6 +1138,8 @@ class LocalNode:
         try:
             with open(aside, encoding='utf-8') as f:
                 held = f.read()
+        except OSError:                     # unreadable: restored below, the stop stays engaged
+            pass
         finally:                            # a failed read must not leave the e-stop moved aside
             if held != expected:
                 os.replace(aside, path)

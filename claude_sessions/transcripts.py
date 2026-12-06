@@ -60,11 +60,12 @@ def iter_json(path, *, limit=None, offset=0, max_bytes=None, prefilter=None, tai
         if tail_bytes is not None:
             size = os.fstat(fh.fileno()).st_size
             if size > tail_bytes:
-                fh.seek(size - tail_bytes)
-                # the cut line belongs to the read before this one; bounded reads, a record can be tens of MB
-                rest = fh.readline(MAX_LINE + 1)
-                while rest and not rest.endswith('\n'):
+                fh.seek(size - tail_bytes - 1)
+                # skip the cut line only when the byte before the window is not a line end
+                if fh.read(1) != '\n':
                     rest = fh.readline(MAX_LINE + 1)
+                    while rest and not rest.endswith('\n'):
+                        rest = fh.readline(MAX_LINE + 1)
         for line in capped_lines(fh):
             if max_bytes is not None:
                 read += len(line.encode('utf-8'))
