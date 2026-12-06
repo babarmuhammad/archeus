@@ -194,6 +194,7 @@ class CorePathRegistry:
                 and evidence.origin == OriginClass.USER
                 and evidence.path == PathClass.DIRECT_LOCAL
                 and direct_loopback(context)
+                and len(context.local_endpoint) > 1
                 and context.local_endpoint[1] in self._ports)
 
 

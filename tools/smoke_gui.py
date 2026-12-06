@@ -905,6 +905,7 @@ class H(BaseHTTPRequestHandler):
         # project list every five seconds and the SPA swaps it in wholesale — a
         # stub that forgot the flag would revert the row mid-check and report a
         # bug in the app that only exists in the fixture.
+        ok = True
         if path == '/api/project/hide':
             try:
                 b = json.loads(raw or b'{}')
@@ -912,10 +913,10 @@ class H(BaseHTTPRequestHandler):
                     if p['encoded'] == b.get('enc'):
                         p['hidden'] = bool(b.get('hidden'))
             except Exception:
-                pass
+                ok = False      # a garbled request must not be acked as applied
         # /api/job answers with a job id so the client enters the poll loop and
         # reaches jobFinish; anything else keeps the bare ack it always sent.
-        self._j({'ok': True, 'job': 'j1'} if path == '/api/job' else {'ok': True})
+        self._j({'ok': ok, 'job': 'j1'} if path == '/api/job' else {'ok': ok})
 
 
 NL = chr(10)

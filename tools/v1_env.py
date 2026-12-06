@@ -320,7 +320,8 @@ def main(argv=None, *, opener=webbrowser.open):
     finally:
         env.stop()
         for s, h in before.items():
-            signal.signal(s, h)
+            if h is not None:       # None: no Python handler to restore (SIGBREAK on Windows)
+                signal.signal(s, h)
     return 0 if env.child is None or env.child.returncode == 0 else 1
 
 

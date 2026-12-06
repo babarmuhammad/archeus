@@ -4,9 +4,9 @@ workspace (H5, H6), run the tests written for it, and require them to fail.
     py tools/mutate_planted.py            every mutation
     py tools/mutate_planted.py PL01 PL03  only these
 
-Same runner as tools/mutate_p11.py; it edits archeus/node/local.py and
-archeus/core/verification/evidence.py and restores them whatever happens: run it
-with nothing else against the tree.
+Same runner as tools/mutate_p11.py; it edits archeus/node/local.py,
+archeus/core/verification/evidence.py and claude_sessions/proc.py and restores
+them whatever happens: run it with nothing else against the tree.
 """
 
 import os
