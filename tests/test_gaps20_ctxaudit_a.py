@@ -7,7 +7,6 @@ expression only), test_audit_screen_smoke_and_prune_flow (real files, confirm
 yes), test_append_compact_section (exact heading, idempotent second call).
 """
 
-import builtins
 import os
 
 from claude_sessions import claude_md
@@ -50,15 +49,7 @@ def test_compact_section_appends_after_text_without_trailing_newline(tmp_path):
 
 def test_compact_section_write_failure_returns_false(monkeypatch, tmp_path):
     project = _md(tmp_path, b'# alpha\nnotes\n')
-    real_open = builtins.open
-    target = os.path.join(project, 'CLAUDE.md')
-
-    def failing_open(file, mode='r', *args, **kwargs):
-        if os.fspath(file) == target and 'a' in mode:
-            raise PermissionError('denied')
-        return real_open(file, mode, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, 'open', failing_open)
+    monkeypatch.setattr(ctxaudit._c, 'write_atomic', lambda path, text, **kw: False)
     assert ctxaudit.append_compact_section(project) is False
     assert (tmp_path / 'CLAUDE.md').read_bytes() == b'# alpha\nnotes\n'
 

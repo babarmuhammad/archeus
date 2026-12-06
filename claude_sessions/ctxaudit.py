@@ -279,19 +279,18 @@ def append_compact_section(project_path):
     """Add the default '# Compact instructions' section to CLAUDE.md (steers
     Claude Code's auto-compaction). Returns True if written."""
     md_path = os.path.join(project_path, 'CLAUDE.md')
-    md = _read(md_path)
+    try:
+        md = open(md_path, encoding='utf-8', newline='').read()
+    except Exception:
+        return False
     if not md or COMPACT_HEADING.lower() in md.lower():
         return False
     section = (f"\n{COMPACT_HEADING}\n\n"
                "When compacting, preserve: the current task and its state, recent "
                "code changes with file paths, test results, and decisions made. "
                "Drop: exploration dead-ends, old tool output, and resolved errors.\n")
-    try:
-        with open(md_path, 'a', encoding='utf-8') as f:
-            f.write(section)
-        return True
-    except Exception:
-        return False
+    # whole-file atomic publish: a failed write must not leave CLAUDE.md half-appended
+    return _c.write_atomic(md_path, md + section)
 
 
 def audit_screen(project_path, proj_folder, project_name):
