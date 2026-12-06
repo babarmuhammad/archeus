@@ -27,7 +27,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** A mission result whose claims the diff does not back would be refused. Today the user sees only the verdict.
 - **Consumers.** The V2 row names verification (evidence, reviewer), which is Core product. Research change 8 is about builder reports the coordinator reads, which is process.
 - **Evidence.**
-  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:127` (`run_commands`), `:183` (`git_numstat`); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
+  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:133` (`run_commands`), `:189` (`git_numstat`); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
   - The reviewer output is parsed against a schema and a Core rule: `archeus/core/verification/worker.py:601-629` calls `reviewer.prompt`, `reviewer.check` and `reviewer.independent`; `archeus/core/verification/reviewer.py:66-70` (`check`) refuses an accept that lists missing requirements.
   - Not shown: that the reviewer compares its verdict with the diff stat. Only `check` was read.
 - **Gap.** The product part mostly exists in V1. The new part is the builder-report check on the coordinator side.

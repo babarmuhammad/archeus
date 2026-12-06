@@ -1,4 +1,4 @@
-Applied in fyq716: R65F-07, R65F-08, R65F-10 to R65F-27; open: R65F-01 to R65F-06 (index sections 2.25 and 2.26), R65F-09 (carried, left), R65F-28 (R63-10 to R63-16 not indexed).
+Applied in fyq716: R65F-07, R65F-08, R65F-10 to R65F-27; open: R65F-01 to R65F-06 (index sections 2.25 and 2.26), R65F-09 (carried, left), R65F-28 (R63-10 is now indexed in section 2.28; R63-11 to R63-16 are applied to notes, not indexed rows).
 
 # V2 notes consistency audit, round 65 (pv20-fyq711)
 
@@ -48,7 +48,7 @@ Base: branch `pv20-fyq711` at `aa725635`, equal to the card base (not stale). Wo
 | R65F-25 | Index rows PV5-Q3, Q4, Q5 | They cite PV-5 lines 111, 101, 105. Those sit inside the text of Q5, Q2 and Q3. The questions start at 102 (Q3), 106 (Q4) and 110 (Q5). | index lines 401-403 | Change to `pv5:102`, `:106`, `:110`. | LOW |
 | R65F-26 | Index rows PV26-N1 to N4 | They cite PV-26 lines 166-169. The findings sit at 167-170 (166 is blank). | index lines 290-293 | Change to `pv26:167` to `:170`. | LOW |
 | R65F-27 | Index line 277 | "Rows PV26-Q1 to Q8" but section 2.18 also holds PV26-Q9 (index line 289). | index line 277 | Change to "Q1 to Q9". | LOW |
-| R65F-28 | Index 2.28 | r63 has three more findings (R63-07 to R63-09, `r63:41-43`) that the index does not list. The intro (index line 429) says "R63-01 to R63-06 are tracked". | index line 429; `r63:41-43` | Add the three rows, or state in the intro that R63-07 to R63-09 are not indexed and why. | LOW |
+| R65F-28 | Index 2.28 | r63 has three more findings (R63-07 to R63-09, `r63:41-43`) that the index does not list. Resolved: index section 2.28 (line 433) now lists R63-01 to R63-10. | index line 429; `r63:41-43` | Add the three rows, or state in the intro that R63-07 to R63-09 are not indexed and why. | LOW |
 
 Checked and consistent: PV-4 and PV-15 on the microphone (both say output needs no A1; the mute applies only with A1); PV-4 Q2, PV-15 Q4 and PV-5 Q1 on XR-9 (all follow V2 `:112`); PV-5 hold-to-talk against ADR-0050 section 2 (close on release, `ADR-0050.md:33-34`); PV-5 "tray reads status only" against V2 `:180`, `:187`; PV-15 "nothing spoken that the screen would not show" against ADR-0050 section 3 (`:39-40`); PV-15 "proactive speech only from Attention" against ADR-0050 section 5 (`:44-45`); PV-28 and PV-26 on the review gate (`none` or `human`); PV-28 tolerant-reader rule against ADR-0050 Consequences.
 
