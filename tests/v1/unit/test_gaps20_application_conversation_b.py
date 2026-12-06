@@ -53,16 +53,15 @@ def test_remember_confirms_the_explicit_preference_and_cites_the_message(monkeyp
     monkeypatch.setattr(K, 'new_item', new_item)
     monkeypatch.setattr(K, 'confirm', confirm)
     text = 'prefer tabs over spaces. ' * 12
-    reply, kid = C._remember(None, 'actor_1', text, SimpleNamespace(id='msg_9'))
+    reply, kid, scope = C._remember(None, 'actor_1', text, SimpleNamespace(id='msg_9'))
     assert seen['new']['type'] == 'PREFERENCE' and seen['new']['origin'] == 'explicit'
     assert seen['new']['source_kind'] == 'user'
     assert seen['new']['source_ref'] == Ref('message', 'msg_9')
     assert seen['new']['workspace_id'] == ids.GLOBAL_WORKSPACE
     assert seen['new']['title'] == text[:200]
-    assert seen['confirm'] == {'actor': 'actor_1', 'knowledge_item_id': 'kn_1',
-                               'reason': 'stated by you (remember)'}
-    assert kid == 'kn_1'
-    assert reply == 'Remembered: "%s" (kn_1).' % text[:200]
+    assert 'confirm' not in seen
+    assert kid == 'kn_1' and scope == 'all projects'
+    assert reply == 'Remember "%s" for all projects? Confirm on the card.' % text[:200]
 
 
 @pytest.mark.parametrize('origin,want', [

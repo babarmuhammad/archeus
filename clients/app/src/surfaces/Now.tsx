@@ -4,7 +4,7 @@
 // the live map and the conversation. Composed from Core's reads (S5).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { paths, api, type Approval, type ApprovalList, type AccountList, type Sync, type AutomationList, type Digest, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
+import { paths, api, type Approval, type ApprovalList, type AccountList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -480,6 +480,7 @@ function CardRef({ type, kind, id, intent, changed, conversation, message, card 
   if (type === 'stop' && kind === 'mission') return <ChatStop id={id} conversation={conversation} message={message} />;
   if (type === 'route_explanation' && kind === 'route_decision') return <ChatRouteExplanation id={id} />;
   if (type === 'change') return <ChatChange card={card as ChangeCard} conversation={conversation} />;
+  if (type === 'knowledge' && kind === 'knowledge_item' && typeof (card as { scope?: unknown }).scope === 'string') return <ChatRemember id={id} card={card as RememberCard} conversation={conversation} />;
   return (
     <a className="card" href={objectHref(kind, id)} data-ref={`${kind}:${id}`} {...thread(changed)}>
       <span className="card-type">{type.replace('_', ' ')}</span> {kind === 'mission' ? <LiveMission id={id} /> : <RefLabel kind={kind} id={id} />}
@@ -598,6 +599,27 @@ const MISSION_FIELDS = ['preferred_accounts', 'preferred_harnesses', 'forbidden_
 const POLICY_FIELDS = ['consumption'];
 /** Only the fields Core names: a card's body is data, never spread into a write. */
 const pickFields = (body: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in body).map((k) => [k, body[k]]));
+
+type RememberCard = { says: string; scope: string };
+
+/** A remembered preference is a candidate until its card is confirmed (T-151 G4).
+ * Confirm is one call to POST /v1/knowledge/{id}/confirm; the item keeps the scope the card named. */
+function ChatRemember({ id, card, conversation }: { id: string; card: RememberCard; conversation: string }) {
+  const k = useRead<KnowledgeDetail>(paths.getKnowledge(id));
+  const candidate = k.data?.state === 'CANDIDATE';
+  return (
+    <article className="card" aria-label="remember" data-scope={card.scope}>
+      <p>{card.says}</p>
+      {candidate ? (
+        <div className="row">
+          <ActionButton label="Confirm" scope="control" run={(key) => api.confirmKnowledge(send(), id, { idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getKnowledge(id), paths.listKnowledge()]} />
+        </div>
+      ) : k.data ? (
+        <p className="hint">This preference is {k.data.state.toLowerCase()}.</p>
+      ) : null}
+    </article>
+  );
+}
 
 /** A widening or standing directive (P19 B10, ADR-0042 §3): Core proposed it;
  * confirming runs the existing `admin` route with Core's own body. A mission's

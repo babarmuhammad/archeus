@@ -266,7 +266,7 @@ def test_i08b_remember_is_the_explicit_path_and_confirms_itself(make):
     reply, it = r.say('remember that releases go out on Fridays')
     (k,) = r.all(entities.KnowledgeItem)
     assert (k.state, k.origin, k.title, it.via) == (
-        'CONFIRMED', 'explicit', 'releases go out on Fridays', 'grammar')
+        'CANDIDATE', 'explicit', 'releases go out on Fridays', 'grammar')
     assert fake.sent == []                                       # no model call
 
 
