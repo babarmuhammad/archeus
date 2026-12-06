@@ -24,7 +24,7 @@ import { GraphView } from './graph/GraphView.tsx';
 import { reducedMotion } from './graph/loop.ts';
 import { ActionButton, Fresh, useMe } from './components/ui.tsx';
 import { NOW_READS, clearSnapshot, keep, loadSnapshot, mayKeep, type Kept } from './data/snapshot.ts';
-import { Arrival, needsYou, tabTitle } from './state/arrival.ts';
+import { Arrival, countOf, needsYou, tabTitle } from './state/arrival.ts';
 import { Notifier, browserStorage, mayNotify, notifyWanted } from './state/notify.ts';
 import { MARK, Orbit, favicon, presence, runningUnits, type Presence } from './state/orbit.ts';
 import { timeline } from './state/timeline.ts';
@@ -175,9 +175,9 @@ function Shell({ token }: { token: string }) {
 
   // A-08: a rise in Core's count pulses the badge once and is announced; the
   // tab's name carries the count (rulebook §20)
-  const count = att.data?.count ?? 0;
+  const count = countOf(att.data?.count);
   useEffect(() => {
-    if (att.data) arrival.read(att.data.count, att.seq);
+    if (att.data) arrival.read(count, att.seq);
     if (att.data) notifier.read(att.data.items, att.seq);
     document.title = tabTitle(count);
   }, [att.data, att.seq, count]);
@@ -349,7 +349,7 @@ function Shell({ token }: { token: string }) {
           <button type="button" className="btn secondary close" onClick={closeInspector}>
             Close <span className="sr">inspector</span>
           </button>
-          <Inspector kind={route.kind} id={route.id} tab={route.tab} onTab={(t) => location.replace(`#/o/${route.kind}/${encodeURIComponent(route.id)}/${t}`)} />
+          <Inspector kind={route.kind} id={route.id} tab={route.tab} onTab={(t) => location.replace(objectHref(route.kind, route.id, t))} />
         </aside>
       ) : null}
       <CommandBar open={cmd} onClose={() => setCmd(false)} />
