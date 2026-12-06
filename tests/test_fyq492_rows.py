@@ -5,6 +5,7 @@ tmp folder, and CLAUDE_CONFIG_DIR is never read because the global CLAUDE.md is 
 explicitly as a tmp cfgdir.
 """
 
+import errno
 import os
 import subprocess
 import threading
@@ -69,12 +70,16 @@ def test_g67_dangling_link_in_pruned_dir_is_removed(tmp_path, monkeypatch):
     dead = tree / 'dead.bin'
     dead.write_bytes(b'x')
     # creating a real symlink needs Windows developer mode or admin, so the dangling
-    # link is stood in for: a link whose stat fails and whose exists() is False
+    # link is stood in for: a link whose os.stat fails with ENOENT
     gone = str(dead)
-    real_islink, real_exists, real_stat = os.path.islink, os.path.exists, os.stat
+    real_islink, real_stat = os.path.islink, os.stat
+
+    def stat_gone(p, *a, **k):
+        if str(p) == gone:
+            raise FileNotFoundError(errno.ENOENT, 'gone', str(p))
+        return real_stat(p, *a, **k)
     monkeypatch.setattr(diskgc.os.path, 'islink', lambda p: str(p) == gone or real_islink(p))
-    monkeypatch.setattr(diskgc.os.path, 'exists', lambda p: False if str(p) == gone else real_exists(p))
-    monkeypatch.setattr(diskgc, '_stat', lambda p: None if str(p) == gone else real_stat(p))
+    monkeypatch.setattr(diskgc.os, 'stat', stat_gone)
     diskgc._prune_tree(str(cfg / 'file-history'), time.time(), True, str(cfg), set())
     assert not os.path.lexists(gone)
 

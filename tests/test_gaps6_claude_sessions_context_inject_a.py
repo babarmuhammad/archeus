@@ -248,10 +248,10 @@ def test_context_write_failure_propagates_and_leaves_no_file(monkeypatch, tmp_pa
     monkeypatch.setattr(stats, 'get_session_stats_cached', lambda p: {})
     opened = []
 
-    def failing_open(path, *a, **k):
+    def failing_write(path, text, **k):
         opened.append(path)
-        raise OSError('disk full')
-    monkeypatch.setattr(ci, 'open', failing_open, raising=False)
+        return False
+    monkeypatch.setattr(ci, 'write_atomic', failing_write)
     with pytest.raises(OSError):
         ci._write_context_file(proj, folders['src'], SID, 'src')
     assert len(opened) == 1 and opened[0].startswith(str(tmp_path))

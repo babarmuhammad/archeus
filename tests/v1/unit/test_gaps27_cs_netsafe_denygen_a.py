@@ -203,7 +203,7 @@ def test_a_malformed_capabilities_field_in_the_api_answer_does_not_abort_the_fet
     body = json.dumps({'data': [{'id': 'claude-haiku-4-5', 'capabilities': ['effort']}]}).encode()
 
     class _Resp:
-        def read(self):
+        def read(self, *_):
             return body
 
         def __enter__(self):
