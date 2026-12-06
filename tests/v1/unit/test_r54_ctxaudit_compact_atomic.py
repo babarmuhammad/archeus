@@ -1,31 +1,13 @@
-"""T-3187 · `append_compact_section` must publish CLAUDE.md through
-`config.write_atomic` — it was the one CLAUDE.md writer using a plain
-`open(md_path, 'a', encoding='utf-8')` (finding F4 of
-.collab/QWEN-REVIEW-T-9242-qwen, second defect; the rule itself is quoted at
-claude_sessions/config.py:832-841).
-
-The property under test is the repo's own invariant: everything Claude Code
-parses goes through the atomic publisher, so a full disk or a crash mid-write
-leaves the user's CLAUDE.md byte-for-byte alone instead of handing Claude a
-half-written file on every turn. The splice is read with `newline=''` and
-strict UTF-8 — the shape `protect_section` already uses at ctxaudit.py:47 and
-conventions.py:258-261 uses — and never through this module's lossy `_read`
-(ctxaudit.py:101-106, `errors='ignore'`), whose round trip through
-`write_atomic` would silently drop bytes and translate CRLF to LF.
-
-Everything lives under tmp_path; no real project, account home or ~/.claude is
-opened, no subprocess, thread or sleep. The TOCTOU half of F4 (two writers
-both passing the heading check and both appending) is F3's fix — one lock held
-by every CLAUDE.md writer — and is deliberately NOT probed here; this card
-introduces no lock.
-"""
+"""T-3187: append_compact_section publishes CLAUDE.md through config.write_atomic,
+reading it strictly with newline='' (as protect_section does), so a failed write
+leaves the file byte-for-byte alone and CRLF and non-ASCII bytes survive. The
+two-writer race (both pass the heading check) is not probed here: no lock is added."""
 
 from claude_sessions import config as _c
 from claude_sessions import ctxaudit
 from claude_sessions.config import _MEMORY_END, _MEMORY_START
 
-#: copied verbatim from ctxaudit.py:273-276 — the card pins this text, and
-#: re-wording it would stop tests/test_ctxaudit.py:175-179 proving anything.
+#: copied verbatim from append_compact_section: the card pins this text
 SECTION = (f"\n{ctxaudit.COMPACT_HEADING}\n\n"
            "When compacting, preserve: the current task and its state, recent "
            "code changes with file paths, test results, and decisions made. "
