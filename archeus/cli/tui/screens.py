@@ -320,7 +320,9 @@ def now(app, doc):
             doc.hint('%d rows could not be shown' % skipped)
     doc.h('Happening now' + fresh(app, endpoints.list_missions()))
     if doc.load(endpoints.list_missions(), 'the missions') is not None:
-        if active:
+        if active is None:
+            doc.hint('The missions are unavailable.')
+        elif active:
             for m in active:
                 mission_row(app, doc, m)
         else:

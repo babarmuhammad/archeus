@@ -828,13 +828,20 @@ def _ensure_dir(d):
         # a dangling link is not a file: replace the link itself (os.replace never writes
         # through it), so the marker still lands and nothing is written to its target
         if os.path.islink(ign) and not os.path.exists(ign):
-            tmp = '%s.%d.tmp' % (ign, os.getpid())
+            # exclusive, unique temp: a planted link or hard link at a fixed name is never written through
+            tmp = '%s.%d.%s.tmp' % (ign, os.getpid(), secrets.token_hex(4))
+            created = False
             try:
-                with open(tmp, 'w', encoding='utf-8') as f:
+                with open(tmp, 'x', encoding='utf-8') as f:
+                    created = True
                     f.write(_MARKER)
                 os.replace(tmp, ign)
             except OSError:
-                pass
+                if created:
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        pass
 
 
 _MARKER = '# archeus keeps machine-local state here. Never commit it.\n*\n'
