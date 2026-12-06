@@ -36,5 +36,6 @@ CONCISE = (
 
 def read_stdin_json(stream):
     # raw bytes: the text stream decodes in the locale codepage, and json rejects a BOM
-    raw = stream.buffer.read() if hasattr(stream, 'buffer') else stream.read().encode('utf-8')
-    return json.loads(raw.decode('utf-8-sig'))
+    if hasattr(stream, 'buffer'):
+        return json.loads(stream.buffer.read().decode('utf-8-sig'))
+    return json.loads(stream.read().lstrip('﻿'))
