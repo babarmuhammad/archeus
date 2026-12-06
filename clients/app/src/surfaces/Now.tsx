@@ -585,7 +585,9 @@ function ChatAsk({ type, id, conversation, message, says }: { type: 'cancel' | '
     <article className="card" aria-label={`${type} mission`} data-ref={`mission:${id}`}>
       <p>{says}</p>
       <div className="row">
-        <ActionButton label={type === 'cancel' ? 'Cancel mission' : 'Resume mission'} scope="control" kind={type === 'cancel' ? 'danger' : 'secondary'} run={(key) => api.postMessage(send(), conversation, { text: type, confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
+        {type === 'cancel'
+          ? <ActionButton label="Cancel mission" scope="control" kind="danger" run={(key) => api.postMessage(send(), conversation, { text: 'cancel', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />
+          : <ActionButton label="Resume mission" scope="control" kind="secondary" run={(key) => api.postMessage(send(), conversation, { text: 'resume', confirm: { message_id: message }, idempotency_key: key })} reread={[paths.listMessages(conversation), paths.getMission(id), paths.listMissions()]} />}
       </div>
     </article>
   );
