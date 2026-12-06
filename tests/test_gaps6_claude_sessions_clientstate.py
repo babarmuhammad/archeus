@@ -198,5 +198,5 @@ def test_failed_cache_write_recomputes(activity):
     assert activity.cache == {}
     path, value = activity.write.call_args.args
     assert path == os.path.join(activity.account, 'archeus-activity.json')
-    assert value == dict(second, at=activity.now)
+    assert value == dict(second, at=activity.now, limit=clientstate.ACTIVITY_SESSIONS)
 

@@ -152,9 +152,11 @@ def _hook_activity(cfgdir, limit, refresh):
     """
     cache = jsonstore.load(_activity_cache(cfgdir), expect=dict)
     at = cache.get('at')
+    cached_limit = cache.get('limit', ACTIVITY_SESSIONS)
     if (not refresh and isinstance(at, (int, float))
             and 0 <= time.time() - at < ACTIVITY_TTL
-            and isinstance(cache.get('hits'), dict)):
+            and isinstance(cache.get('hits'), dict)
+            and isinstance(cached_limit, int) and cached_limit >= limit):
         return {'sessions': cache.get('sessions', 0), 'hits': cache.get('hits', {})}
 
     from . import store
@@ -190,7 +192,7 @@ def _hook_activity(cfgdir, limit, refresh):
                         'last_days': int((now - v['last']) // 86400)}
                     for t, v in hits.items()}}
     _c.write_json_atomic(_activity_cache(cfgdir),
-                         dict(out, at=now))
+                         dict(out, at=now, limit=limit))
     return out
 
 

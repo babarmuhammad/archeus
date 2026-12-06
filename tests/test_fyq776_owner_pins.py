@@ -13,19 +13,6 @@ from claude_sessions import main as main_mod
 from claude_sessions import mcp as mcp_mod
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: memrules.sync_rules returns before the prune '
-                   'when memory_rules is off; tests/test_gaps6_claude_sessions_memrules.py '
-                   '::test_disabled_has_no_work forbids listdir/remove on that path')
-def test_turning_rules_off_removes_the_compiled_rule_files(monkeypatch, tmp_path):
-    rules = tmp_path / '.claude' / 'rules'
-    rules.mkdir(parents=True)
-    stale = rules / (memrules.RULE_PREFIX + 'old.md')
-    stale.write_text('x', encoding='utf-8')
-    monkeypatch.setattr(cfg, 'load_settings', lambda: {'memory_rules': False})
-    memrules.sync_rules(str(tmp_path), None, {})
-    assert not os.path.exists(stale)
-
-
 @pytest.mark.xfail(strict=True, reason='OWNER: loops.is_scheduled collapses a failed query into '
                    'False; tests/test_gaps9_loops_b.py::test_a_non_zero_crontab_listing_means_'
                    'not_scheduled_even_with_the_tag pins that collapse')

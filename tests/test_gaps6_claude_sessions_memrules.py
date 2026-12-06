@@ -11,6 +11,7 @@
 10 :147/:157 test_failed_write_does_not_prune; test_sync_prunes_only_own_files has no write failure.
 """
 
+import os
 from unittest.mock import Mock
 
 import pytest
@@ -51,12 +52,16 @@ def test_foreign_directory_survives(tmp_path):
 def test_disabled_has_no_work(monkeypatch, tmp_path):
     monkeypatch.setattr(config, 'load_settings', lambda: {'memory_rules': False})
     forbidden = Mock(side_effect=AssertionError('disabled work'))
+    listing = Mock(return_value=['user.md'])
+    remove = Mock()
     monkeypatch.setattr(memrules.os, 'makedirs', forbidden)
-    monkeypatch.setattr(memrules.os, 'listdir', forbidden)
-    monkeypatch.setattr(memrules.os, 'remove', forbidden)
+    monkeypatch.setattr(memrules.os, 'listdir', listing)
+    monkeypatch.setattr(memrules.os, 'remove', remove)
     monkeypatch.setattr(memrules, 'open', forbidden, raising=False)
     monkeypatch.setattr(memrules, 'render_rule', forbidden)
     assert memrules.sync_rules(str(tmp_path), None, {'entities': entities()}) == []
+    listing.assert_called_once_with(os.path.join(str(tmp_path), '.claude', 'rules'))
+    remove.assert_not_called()
     forbidden.assert_not_called()
 
 

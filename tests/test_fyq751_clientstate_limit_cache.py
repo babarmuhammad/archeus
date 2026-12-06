@@ -29,11 +29,6 @@ def transcripts(tmp_path, monkeypatch):
     return str(account)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER fyq751 F-367-4: clientstate.py _hook_activity caches one walk per account whatever '
-    'limit it used. Fixing it changes the cache payload that the pinned '
-    'tests/test_gaps6_claude_sessions_clientstate.py::test_failed_cache_write_recomputes asserts '
-    'exactly. Owner decision: store the bound and update that pin.'))
 def test_a_warm_cache_is_not_an_answer_to_a_different_limit(transcripts):
     assert clientstate.hook_activity(transcripts, limit=2)['sessions'] == 2
     out = clientstate.hook_activity(transcripts, limit=5)
