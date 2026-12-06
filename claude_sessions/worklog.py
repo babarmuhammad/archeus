@@ -86,6 +86,7 @@ def add_entry(project_path, entry):
             why = ('worklog.json is unreadable' if os.path.abspath(path) in jsonstore.unreadable
                    else 'worklog.json could not be written')
             events.record('worklog', 'episode not saved: ' + why, detail=path)
+            return load_worklog(project_path)
         return entries
 
 
@@ -130,6 +131,7 @@ def apply_ttl(project_path):
         return 0
     with lock:
         if not term.lock_file(lock):
+            events.record('worklog', 'ttl skipped: worklog.json is locked by another writer', detail=path)
             return 0
         entries = load_worklog(project_path)
         kept = _fresh(entries)

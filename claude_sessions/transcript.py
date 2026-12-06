@@ -251,7 +251,7 @@ def export_transcript(proj_folder, sid, project_path):
         try:
             with f:
                 f.write('\n'.join(header) + '\n')
-                for m in msgs:                       # each message goes to disk as it is read
+                for m in msgs:                       # written in file order; msgs is already fully parsed
                     f.write('\n'.join([
                         f"### {'User' if m['role'] == 'user' else 'Assistant'}", '',
                         redact(render.clean_block(redact(m['text']))), '']) + '\n')
