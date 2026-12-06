@@ -191,3 +191,57 @@ Authority for each question is named in the register (§4) or is "none in source
 - Still unknown: 7 (plus extra row 28).
 - Fetches: 40 of 40.
 - Denials: 0.
+
+## 9. Card fyq793 (2026-12-06): owner licence texts for rows 11, 26 and 35
+
+Scope: the three CONFLICT rows of the register, read from the owners' own licence statements. Same method as §0: GET with User-Agent `archeus-research/0.1`, no cookies, no login, no POST, no personal data in headers, URLs or query strings. Times are file write times, UTC.
+
+### 9.1 Results
+
+| Row | Component | Primary source(s) read (fetch no.) | Licence name as stated | Exact quote | Result |
+|---|---|---|---|---|---|
+| 11 | Parakeet TDT 0.6B v3 weights | HF model card nvidia/parakeet-tdt-0.6b-v3, raw README.md, 2026-12-06 (#41). CC-BY-4.0 legalcode, 2026-12-06 (#42). NVIDIA Open Model License page, 2026-12-06 (#43). | CC-BY-4.0 (model card, owner); NVIDIA Open Model License (second NVIDIA text, not named by the card) | #41 YAML line 2: `license: cc-by-4.0`. #41 body: `GOVERNING TERMS: Use of this model is governed by the [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en) license.` Same sentence in the Licensing row of the model card table (#41). #42 title: `Attribution 4.0 International`. #43: `NVIDIA Open Model License Agreement`; attribution term: `Licensed by NVIDIA Corporation under the NVIDIA Open Model License`. | RESOLVED-CONFLICT (no change). The owner's model card and the CC-BY-4.0 text agree with each other. The NVIDIA build page (PARA:38, PARA:41, PARA:44) still names the NVIDIA open model licence and the NVIDIA API Trial Terms of Service, so the disagreement stays open (see §9.3 C9). |
+| 26 | Piper voice models (rhasspy/piper-voices) | HF repo card rhasspy/piper-voices, raw README.md, 2026-12-06 (#44). Model card en_US/lessac/medium, raw MODEL_CARD, 2026-12-06 (#45). Dataset licence page linked by that card, 2026-12-06 (#46). | MIT (repo card, owner); the voice card names a separate dataset licence | #44 YAML line 2: `license: mit`; body: `Voices for [Piper](https://github.com/rhasspy/piper) text to speech system.` #45: `* License: https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html` (under Dataset). #46: `IMPORTANT : READ CAREFULLY BEFORE USING THE AUDIO BOOK RECORDINGS (PROPERTY OF VOICE FACTORY), AND THE ASSOCIATED DATA AND RESEARCH SOFTWARE (PROPERTY OF LESSAC)` and `RESEARCH LICENCE AGREEMENT`. | RESOLVED-CONFLICT (no change). The repo card says MIT. The lessac voice card does not state its own licence; it points to a research licence agreement for the training data. Whether that agreement binds the voice file is not settled by any source read here (see §9.3 C10). |
+| 35 | PyQt6 bindings | Riverbank PyQt page, https://www.riverbankcomputing.com/software/pyqt/, 2026-12-06 (#50). Riverbank licence FAQ, https://riverbankcomputing.com/commercial/license-faq, 2026-12-06 (#48). PyPI PyQt6 JSON, latest 6.12.1, 2026-12-06 (#49). Non-www licence path returned 404 (#47). | GPL v3 or Riverbank Commercial License; LGPL not offered (owner page). PyPI field GPL-3.0-only. | #50: `PyQt is dual licensed on all supported platforms under the GNU GPL v3 and the Riverbank Commercial License. Unlike Qt, PyQt is not available under the LGPL.` #48: `Why don't you license PyQt under the LGPL rather than the GPL like The Qt Company does with Qt?` and `Riverbank Computing derives all its income from commercial sales of PyQt.` and `it is not a decision that can be reversed once made.` #49: `"license":null`, `"license_expression":"GPL-3.0-only"`. | RESOLVED-CONFLICT, narrowed. The owner says GPL v3 or commercial and says LGPL is not offered. The only text that disagrees is the T1082 repo note (T1082:105, "the easy LGPL case (F23)"). T1082:149 says "GPLv3 or commercial [?]", which agrees with the owner. Under the §0 rule the row stays CONFLICT until T1082:105 is corrected (see §9.3 C11). |
+
+### 9.2 Fetch log (card fyq793)
+
+| No. | Time (UTC) | HTTP | URL |
+|---|---|---|---|
+| 41 | 17:10:38 | 200 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/raw/main/README.md |
+| 42 | 17:11:01 | 200 | https://creativecommons.org/licenses/by/4.0/legalcode.txt |
+| 43 | 17:11:12 | 200 | https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/ |
+| 44 | 17:11:12 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/README.md |
+| 45 | 17:11:12 | 200 | https://huggingface.co/rhasspy/piper-voices/raw/main/en/en_US/lessac/medium/MODEL_CARD |
+| 46 | 17:11:56 | 200 | https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html |
+| 47 | 17:11:24 | 404 | https://riverbankcomputing.com/software/pyqt/license (guessed path) |
+| 48 | 17:11:25 | 200 | https://riverbankcomputing.com/commercial/license-faq |
+| 49 | 17:11:25 | 200 | https://pypi.org/pypi/PyQt6/json |
+| 50 | 17:12:08 | 200 | https://www.riverbankcomputing.com/software/pyqt/ |
+
+Denials: none. No login, no form, no accept button was used. The dataset licence page (#46) contains an accept/reject form; it was read only, not submitted.
+
+### 9.3 Conflicts, quoted side by side (card fyq793)
+
+**C9. Parakeet governing licence (row 11).**
+- Owner model card (#41): `license: cc-by-4.0` and `GOVERNING TERMS: ... CC-BY-4.0 ... license.`
+- NVIDIA build page (PARA:41): `Use of this model is governed by the NVIDIA API Trial Terms of Service`
+- NVIDIA build page (PARA:38): `governed by the NVIDIA open model licence agreement`
+Two NVIDIA surfaces name different governing terms. The model card's own CC-BY-4.0 text was read (#42).
+
+**C10. Piper voice licence (row 26).**
+- Owner repo card (#44): `license: mit`
+- Voice model card (#45): dataset licence link to the Blizzard 2013 Lessac page, which holds a `RESEARCH LICENCE AGREEMENT` (#46).
+The repo card does not say which of these governs the voice file.
+
+**C11. PyQt6 LGPL (row 35).**
+- Owner (#50): `Unlike Qt, PyQt is not available under the LGPL.`
+- T1082:105 (register repo note): `the easy LGPL case (F23)`
+- T1082:149 (register repo note): `GPLv3 **or** commercial [?]`
+Only the repo note disagrees with the owner. The note is not changed in this card. T1082:105 is about PyQt6 installed by the user with pip, so it is the same binding.
+
+### 9.4 Not done (card fyq793)
+
+- The NVIDIA Open Model License page was read only to confirm its existence and the attribution wording. Whether it is the licence meant for Parakeet is not settled (register PARA:115).
+- No other Piper voice model card was read. One voice (lessac medium) was enough to show the dataset-licence pointer.
+- The Blizzard research agreement was not read in full; the accept/reject form was not submitted.
