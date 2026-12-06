@@ -297,6 +297,8 @@ def weakening(diff):
     and timeouts or thresholds raised, and how many changed lines were too long to
     inspect. Pure; a finding is a claim to check, not a verdict."""
     kept = [(f, _shape_of(f['path'])) for f in _parse_diff(diff)]
+    added_names = {m.group('name') for f, s in kept if s and not f['deleted']
+                   for _r, adds in f['hunks'] for a in adds if (m := s['test'].match(a))}
     found = []
     for f, s in kept:
         if s is None:
@@ -305,8 +307,6 @@ def weakening(diff):
         if f['deleted']:
             found.append('test file deleted: %s' % f['path'])
             continue
-        added_names = {m.group('name') for _r, adds in f['hunks'] for a in adds
-                       if (m := s['test'].match(a))}
         if f['skipped']:
             found.append('%d changed line(s) too long to inspect: %s' % (f['skipped'], f['path']))
         removed = [r for rs, _a in f['hunks'] for r in rs]
