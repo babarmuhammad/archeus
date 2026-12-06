@@ -2204,7 +2204,7 @@ def api_health(q, body):
 def api_health_allowlist(q, body):
     from . import health
     folder = _folder(body.get('cfgdir'), body['enc']) if body.get('enc') else None
-    n, err = health.propose_allowlist(body['path'], folder)
+    n, err = health.propose_allowlist(_known_project(body['path']), folder)
     if err:
         raise BadRequest(err)
     return {'ok': True, 'added': n}
@@ -2874,6 +2874,7 @@ def api_memory_autoscan(q, body):
     folder = _folder(body.get('cfgdir'), body.get('enc', ''))
     if not path or not folder:
         return {'running': False, 'stale': False}
+    path = _known_repo(path)          # becomes a subprocess cwd in _refresh_async
     running = memory.scan_lock_status(path) is not None
     if running:
         return {'running': True, 'stale': True}

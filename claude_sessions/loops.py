@@ -55,6 +55,7 @@ from . import jsonstore
 from . import proc
 from . import render
 from . import store
+from archeus.core.redact import redact
 
 __all__ = ['registry_path', 'record', 'listing', 'stop', 'loop_prompt',
            'schedule', 'unschedule', 'run_once', 'renew', 'task_name',
@@ -556,8 +557,8 @@ def run_once(loop_id, cfgdir=None):
     row['runs'] = int(row.get('runs') or 0) + 1
     row['last_run'] = time.time()
     row['last_cost'] = cost
-    row['last_result'] = (result or '').strip()[:400]
-    row['last_error'] = '' if code == 0 else (err or 'exit %s' % code)[:200]
+    row['last_result'] = redact((result or '').strip())[:400]
+    row['last_error'] = '' if code == 0 else redact(err or 'exit %s' % code)[:200]
     row['session'] = sid or row.get('session', '')
     entry = {'at': row['last_run'], 'ok': code == 0, 'cost': cost,
              'secs': int(time.time() - started),

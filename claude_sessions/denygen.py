@@ -125,7 +125,7 @@ def deny_rules_screen(project_path, project_name):
             pass
         return
     for pat, why in found:
-        frame.append(f"  {C_WARN}{pat}{C_RESET}  {C_DIM}— {why}{C_RESET}")
+        frame.append(f"  {C_WARN}{render.clean(pat)}{C_RESET}  {C_DIM}— {render.clean(why)}{C_RESET}")
     frame += ['', render.hint_keys([('ENTER', f'write {len(found)} rules'),
                                     ('ESC', 'cancel')])]
     render.render_frame(frame)
