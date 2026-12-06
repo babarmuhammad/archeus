@@ -14,6 +14,7 @@ from . import config as _c
 from . import transcripts as _t
 from . import harnesses as _harnesses
 from . import store as _store
+from . import jsonstore as _jsonstore
 
 
 # ── session parsing ──────────────────────────────────────────
@@ -687,11 +688,11 @@ def _well_formed(e):
 
 
 def _read_store(path):
-    try:
-        with open(path, 'r', encoding='utf-8') as f:
-            d = json.load(f)
-    except Exception:
-        return []
+    # a corrupt store is moved aside by jsonstore; None means it could be neither
+    # read nor moved, so a writer must not replace it
+    d = _jsonstore.load(path, default=[], expect=None)
+    if os.path.abspath(path) in _jsonstore.unreadable:
+        return None
     if isinstance(d, dict):   # old single-entry format
         d = [d]
     if not isinstance(d, list):
@@ -712,7 +713,7 @@ def load_recent_sessions(n=5):
             stores.append(p)
     data = []
     for store in stores:
-        data.extend(_read_store(store))
+        data.extend(_read_store(store) or [])
     data.sort(key=lambda e: e.get('timestamp', 0), reverse=True)
     seen = set()
     valid = []
@@ -756,6 +757,8 @@ def save_last_session(project_path, encoded_name, session_id, preview='', cfgdir
             'cfgdir':       cfgdir or config_dir,
         }
         existing = _read_store(last_session_file)
+        if existing is None:
+            return
         merged = [new_entry] + [e for e in existing if e.get('session_id') != session_id]
         _c.write_json_atomic(last_session_file, merged[:5], indent=None)
     except Exception:

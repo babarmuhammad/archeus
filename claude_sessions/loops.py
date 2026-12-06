@@ -324,8 +324,7 @@ def stop(loop_id, cfgdir=None, anyway=False):
 def forget(loop_id, cfgdir=None):
     """Drop a finished loop from the board. Never touches the session."""
     rows = [r for r in _load(cfgdir) if r.get('id') != loop_id]
-    _save(rows, cfgdir)
-    return True
+    return bool(_save(rows, cfgdir))
 
 
 def renew(loop_id, cfgdir=None, ttl=DEFAULT_TTL):
@@ -337,7 +336,8 @@ def renew(loop_id, cfgdir=None, ttl=DEFAULT_TTL):
     for row in rows:
         if row.get('id') == loop_id:
             row['expires'] = time.time() + ttl
-            _save(rows, cfgdir)
+            if not _save(rows, cfgdir):
+                return False, 'Could not save the renewal: the loop keeps its old expiry'
             return True, 'Renewed for %d days' % (ttl // 86400)
     return False, 'No such loop'
 
@@ -534,6 +534,14 @@ def run_once(loop_id, cfgdir=None):
         unschedule(loop_id)
         return 0
     exp = _num(row.get('expires'))
+    if row.get('expires') is not None and exp is None:
+        # an expiry that cannot be read must stop the loop, not leave it without a limit
+        _c.log.warning('loops: %s has an unreadable expires (%r): not running', loop_id, row.get('expires'))
+        unschedule(loop_id)
+        row['stopped'] = time.time()
+        row['last_error'] = 'expiry unreadable'
+        _save(rows, cfgdir)
+        return 0
     if exp and time.time() >= exp:
         unschedule(loop_id)
         row['stopped'] = time.time()

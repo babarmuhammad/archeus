@@ -48,8 +48,8 @@ def save_disk_cache():
     # raised "dictionary changed size during iteration" and lost the whole save
     snapshot = dict(_disk_cache)
     pruned = {p: v for p, v in snapshot.items() if os.path.exists(p)}
-    _c.write_json_atomic(cache_file, pruned)
-    _cache_dirty = False
+    if _c.write_json_atomic(cache_file, pruned):
+        _cache_dirty = False
 
 
 def get_session_stats_cached(jsonl_path):
