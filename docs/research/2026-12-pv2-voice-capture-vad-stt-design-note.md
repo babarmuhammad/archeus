@@ -18,7 +18,7 @@ The row is a set of decisions followed by one build. The five parts are:
 
 1. **Activation (settled).** XR-10 is decided: push-to-talk only (V2:424-425). ADR-0050 section 2 says the microphone opens only on an explicit user act (`docs/architecture/decisions/ADR-0050.md` lines 33-37). Speech in is a user `Message` with its input modality recorded (ADR-0050.md line 30).
 2. **Where capture and speech-to-text run (XR-4, OPEN).** Options A, B and C are listed at V2:369 onward. The owner index says "Leave open. Decide after the A0a and A0c reports. No CSP change before then." (index:37).
-3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 81-85). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).
+3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 41-66). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).
 4. **Telemetry gate (XR-9, OPEN).** Every component must be telemetry-off and verified before adoption (V2:414). The index records the recommendation "option (a), a uniform gate" (index:42), which the owner has not yet taken.
 5. **The build itself (V2-A1).** Acceptance is "section 2 A1 acceptance" (V2:481). V2-A1 also needs P26 (V2:134).
 
@@ -76,7 +76,7 @@ Proposed location: new test modules beside the existing voice-free tests. Names 
 
 ## 6. Owner questions
 
-Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:370-374`).
+Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:375-379`).
 
 - **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** This follows V2:134 and V2:481, which make A0c conditional on option B. It differs from the index row V2-XR4 (index:37), which says "Decide after the A0a and A0c reports" with no condition.
 - **PV2R-Q2:** Does the XR-9 uniform gate (index:42, option a) apply to every voice engine, including Silero, whisper.cpp and sherpa-onnx? **Recommendation: yes, every voice engine passes the same telemetry-off check before adoption.**
@@ -105,7 +105,7 @@ Each has one recommendation. The owner decides. The ids are in index section 2.2
 - `docs/research/2026-12-v2-owner-decisions-index.md`: lines 37 (V2-XR4), 42 (V2-XR9), 129 (PAR-1).
 - `docs/research/2026-12-v2-row-status-audit-r64.md`: lines 25 (PV-2), 44 (PV-21), 24 (PV-1).
 - `docs/research/2026-10-external-research.md`: lines 323, 331-335.
-- `docs/research/2026-12-parakeet-licence-check.md`: lines 81-85.
+- `docs/research/2026-12-parakeet-licence-check.md`: lines 41-66.
 - `docs/research/2026-12-v2-a0a-survey.md`, `docs/research/2026-12-v2-a0c-survey.md`, `docs/research/2026-12-xr9-telemetry-gate-design-note.md`.
 - `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`: line 11.
 - `docs/architecture/decisions/ADR-0053.md`: line 3.

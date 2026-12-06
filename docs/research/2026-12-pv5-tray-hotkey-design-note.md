@@ -87,7 +87,7 @@ Each name maps to one test. None exists on base. The fixtures would need the pro
 ## 6. Owner questions (one recommendation each; not decided here)
 
 - **PV5-Q1. Does the XR-9 telemetry gate apply to A3a?** The index and V2:421 list A1, A2, A4, A5;
-  the shared gate text (V2:112) says "every production phase". Recommendation: yes, treat A3a as
+  the shared gate text (V2:114) says "every production phase". Recommendation: yes, treat A3a as
   gated by XR-9, because it costs one more confirmation and avoids an unreviewed component in the
   desktop client.
 - **PV5-Q2. Hold to talk or press to toggle?** ADR-0050 §2 says capture "closes when the act ends",

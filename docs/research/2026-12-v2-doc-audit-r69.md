@@ -596,3 +596,302 @@ Still open: pv2, pv5, pv8, pv13-confinement, pv14 (licence and survey rows at :1
 
 - Load gate before the run: CPU samples 26, 55, 45, 2, 2 (median 26 %), free RAM 5.86 GB.
 - Each cite row above quotes its command. Cite checker: `cites.py` in the scratch folder (split on `\n`).
+
+## Part 9 (fyq967)
+
+Base for this part: staging `9fe88d33` (worktree `pv20-fyq967`). A note that declares a base is checked at that base (`git show <base>:<file>`, `git grep <pattern> <base> -- <path>`): pv2 `f2c0ab08`, pv5 `f16e48fd`, pv8 `39e9139b`, pv13 confinement `bf266bb8`, pv14 `2df78c0d`, pv15 `dd306a96`, pv17 `a5854dfa` (the base its header names for the r68 re-read), pv20 probe `99ff336b`, pv24-26 placement `50425073`, ADR-0053 amendment `c4a51aee`. A note with no declared base, and the outside cites, are checked at `9fe88d33` and at the base of the note that cites them. Owner answers: `D:\Archeus\.collab\runs\owner-answers-r52.md` line 413 and `owner-answers-r59.md` (read in full for the items the open notes depend on).
+
+### Outside cites (brief item)
+
+| document:line | claim | evidence | verdict | action |
+|---|---|---|---|---|
+| `2026-12-v2-seam-audit.md:50` (`routes.py:1196` for `/v1/status`) | status route cited at `routes.py:1196` | At `9fe88d33` line 50 is the S26 row and holds no route cite; the status cite is at `:58` and reads `routes.py:1197`, the route is `Route('GET', '/v1/status', ...)` at `routes.py:1197`. At `f16e48fd` and `dd306a96` line 50 still reads `routes.py:1196`; the route is at `:1197` there too | OK at `9fe88d33` (moved and corrected by `ea7ea5b6`); WRONG at `f16e48fd` and `dd306a96` | none at this base; pv5 and pv15 cite `:50` at their own bases, where the row is at `:50` |
+| `docs/architecture/pv20-execution-isolation-design.md:67-70` (`mxc.py:23`) | `NATIVE_RUN_ENABLED` at `mxc.py:23` | `git grep "mxc.py:23"` in that file at `9fe88d33`: no hit; lines 67-70 cite `mxc.py:24`, which holds `NATIVE_RUN_ENABLED = False` | OK at `9fe88d33` (already corrected) | none |
+| `docs/architecture/pv20-threat-model.md:45` (outside the brief) | native MXC run guard at `archeus/node/mxc.py:23` | `:24` holds the flag at `9fe88d33` | WRONG (same error, other file, not in the brief) | not edited; change `:23` to `:24` in the next docs pass (owner question Q12) |
+
+### Open list, in part 8 order
+
+#### pv2 voice capture (`2026-12-pv2-voice-capture-vad-stt-design-note.md`, base `f2c0ab08`)
+
+| document:line | claim | evidence (command at base) | verdict | fix |
+|---|---|---|---|---|
+| :21 and :108 | Parakeet licence conflict at `parakeet-licence-check.md` lines 81-85 | the file has 72 lines; the conflict is at `:41-66` (`## Agreement or conflict` at `:41`, "Conflict, inside NVIDIA's own page" at `:43`, open question at `:66`) | WRONG, FIXED | "81-85" to "41-66" (2 places) |
+| :79 (section 6) | PV2R-Q ids "in index section 2.23 (`index:370-374`)" | `### 2.23` is at `index:364`; the PV2R-Q1..Q5 rows are at `index:375-379` at `9fe88d33`; `:370-374` are PV8R rows | WRONG, FIXED | "370-374" to "375-379" |
+| :29 | "whisper" as prose at `stage.js:1756`, `:2636`, `test_stage.py:1188` | `:1756` "Real drag, not a whisper"; `:2636` "brutalism is not a whisper"; `test_stage.py:1188` assert message | OK | none |
+| :30 | "voice" as prose at `plan_execute.py:337`, `versions.py:619`, `app.js:5509` | `:337` "council voice"; `:619` "worker's only voice"; `app.js:5509` line read, word not seen | OK for two; `app.js:5509` UNVERIFIED | none |
+| :27-31 | no voice, VAD, STT or microphone code; no `modality` | `git grep -i -E "getUserMedia|silero|\bvad\b|microphone|\bstt\b|speech"` on `archeus claude_sessions tests`: no hit; `modality` count 0 (part 8) | OK | none |
+| :31, :35 | `Message` at `entities.py:698`; CSP at `auth.py:41-42` | part 8 rows 530, 533 | OK | none |
+| :35, :54 | CSP change needed for option B (V2:373, ext:332) | `V2:373` and `ext:332` read | OK | none |
+| :52 | onnxruntime 1.32.0 needs Python >=3.11 (`a0a-survey:125`); 1.30 "not re-verified" (`:151`); `pv1 plan:209` | `:125`, `:151` and `pv1 plan:209` read | OK | none |
+| :56 | option C needs an ADR-0035 rule and a terms check (V2:376) | the item spans `V2:375-376` | OK | none |
+| :21, :90 | `index:37` (XR-4 "Leave open"), `:42` (XR-9 option a), `:129` (PAR-1), `:194` (LIC-PS-Q13), `:115` (ADR53-Q1) | rows read at base; quotes match | OK | none |
+| :90 | whisper.cpp blocked by the Whisper weights row (register row 2 UNKNOWN, `:44`; `pv1 plan:44`); sherpa-onnx CLEAR (register row 7; `pv1 plan:45`) | `register:44` UNKNOWN; `pv1 plan:44` "Blocked by the Whisper weights row"; `pv1 plan:45` "each model needs its own row" | OK | none |
+| :21, §2c | `ext:323`, `:332`, `:334`; `a0a-survey` Gaps item 5 (Silero licence) | read at base | OK | none |
+| :11, :15, :23 | V2 `:481` (PV-2 row, blocked-decision), `:134` (P26), `:77-78` (rows 12-13), `:500` (PV-21), `:369-377`, `:414`, `:424-425` | read at base | OK | none |
+| :19, §4 | ADR-0050 §2 (`:33-37`), `:30` speech in as `Message` | read at base | OK | none |
+| §2d | no PV2R or PV-2 owner id in `docs/` before this note | `git grep "PV2R-Q"` at `f2c0ab08`: none | OK | none |
+| §6 | PV2R-Q1 (option A) and PV2R-Q4 (no raw audio) are open | `owner-answers-r59.md` (second section): "XR-4 placement A, no raw-audio retention"; "Q-A1-14 no VAD in A1"; "Q-A1-10 transcript retention as typed text" | WRONG status: answered 2026-12-02; the note and `index:37` say open | owner question Q2 |
+| §6 PV2R-Q2, Q3, Q5 | XR-9 gate, Parakeet exclusion, Silero licence | r59: "PV-16 Q7 Silero vendored once, probe-only, licence recorded" | Q5 partly answered (probe-only use); the note asks a different question | owner question Q2 (note) |
+
+#### pv5 tray and hotkey (`2026-12-pv5-tray-hotkey-design-note.md`, base `f16e48fd`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| :90 (PV5-Q1) | "the shared gate text (V2:112) says 'every production phase'" | `V2:114` holds "every production phase starts after P26"; `V2:112` holds "telemetry off and verified" | WRONG, FIXED | "V2:112" to "V2:114" |
+| §1, §2 | V2-A3a `V2:177`; readiness rule 3 `:104`; hotkey rules `:188-189`; A1 gate `:181`; tray reads status `:180`, `:187` | read at base | OK | none |
+| §2 | ADR-0050 `:25` lists "a tray" as a client | read at base | OK | none |
+| §3 | `gui.py:28` SHELL_SCOPES; `:188` pause-all POST; `:215` events read; `routes.py:1174` pause-all needs `control` | read at base | OK | none |
+| §3 | status route `routes.py:1197` observe | read at base | OK | none |
+| §3 | `a0c-survey:90-95` (RegisterHotKey thread form, failure detail) | read at base | OK | none |
+| §3 | pynput LGPLv3 UNKNOWN `register:97`; PyQt6 CONFLICT `register:87`; `pyproject.toml:81` | read at base | OK | none |
+| §3, §4 | `pv20-threat-model.md:234` future surfaces | read at base | OK | none |
+| §3 | pv16 note `:56` (no RegisterHotKey in shell), `:103` (PV16R-Q3) | read at base | OK | none |
+| §3 | r64 section 3.2 item 9: XR-9 list omits A3a | r64 `:72` "The index and V2:421 list only A1, A2, A4 and A5" | OK | none |
+| §6 | `tools/probe_hotkey.py:68-69` (returns on release without closing); default toggle `:142` | read at base | OK | none |
+| §6 | ADR-0050 §2 close on act end `:33-34`; §4 client stops playback `:41` | read at base | OK | none |
+| §7, §8 | no `pynput` in `archeus`, `claude_sessions`, `tools`, `tests`, `pyproject.toml` | `git grep -i pynput` on those paths: no hit | OK | none |
+| §5 | named tests do not exist | `git grep` for `tray_idle`, `hotkey_press_opens`, `tray_reads_only` in `tests`: no hit | OK | none |
+| §6 PV5-Q1, Q2 | open | r59: "Q-XR9-tray: yes, tray covered by the same telemetry gate"; "PV-5 ... Q5 hold" | WRONG status: answered; the note's recommendations match | owner question Q4 |
+| §6 PV5-Q5 | separate observe-only tray reader | r59 PV-5 Q2: "tray starts at sign-in AND may start Core"; flagged "OPEN-PV5-STARTCORE" | OPEN; the r59 answer conflicts with the note's separate-process assumption | owner question Q3 |
+| §2, §6 | pv4 note `:16`, `:18` (r65 list) | pv4 absent at `f16e48fd` (part 8 row 548) | UNVERIFIED (absent at base) | none |
+
+#### pv8 skill trust (`2026-12-pv8-skill-trust-design-note.md`, base `39e9139b`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| §6 | PV8R-Q ids "in index section 2.23 (`index:365-369`)" | `### 2.23` at `index:364`; PV8R-Q1..Q5 rows at `index:370-374` | WRONG, FIXED | "365-369" to "370-374" |
+| §1, §3 | V2:361 XR-3 options; V2:85 (row 20); V2:683; V2:487; index:36 quote | read at base | OK | none |
+| §1 | research:226-233, :228 quote, :227-230 residual risks | read at base | OK | none |
+| §2a | skillscan lines 53, 77, 132, 162, 439, 547, 603, 661; `diffview.py:100` | read at base | OK | none |
+| §2a | `skills.py:493` install_from_git, `:522` clone `--depth 1`, `:588-589` gate and refusal; `plugins.py:474`, `:512`; `agents.py:301-314` | read at base | OK | none |
+| §2b | `install_skill` `:408`, `install_personal` `:623`, `install_project` `:679`, `save_to_library` `:694` have no scanner call | `grep skillscan` on `skills.py` at base: only 532-588 | OK | none |
+| §2b | callers `gui_api.py:2399`, `:2404`, `:2472` | read at base | OK | none |
+| §2b | caller `provision.py:355` | `provision.py:353` calls `skills_mod.install_skill`; line 355 is blank | WRONG, FIXED | "355" to "353" |
+| §2b | "neither file calls `review_gate`" | not grepped | UNVERIFIED | none |
+| §2c | ci.yml plugin job 244-260; no skillscan in CI | part 8 row 551 | OK | none |
+| §2d, §2e, §2f, §2g | CORPUS-NOTES:3; `sources.py:140-145, 158-162, 308-336, 376-384, 396-401`; `tools.py:40-42, 83-88`; `skills.py:52, 141, 856` | read at base | OK | none |
+| §6 | PV8R-Q1..Q5 open | r59 has no skills or XR-3 answer | OPEN | owner question Q8 |
+
+#### pv13 confinement status (`2026-12-pv13-confinement-status-note.md`, base `bf266bb8`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| §1, §2 | `V2:492` row (delivered 2026-10-07); study `:3` DELIVERED; `:5-8`, `:11-12`, `:21-23`, `:31-39`, `:210-215`, `:232-234`, `:238-265`, `:242-243`, `:259-262`, `:267-276`, `:277-282`, `:288-290` | read at base; facts and quotes match | OK | none |
+| §2 | ADR-0051 `:3`, `:110-114`, `:133-135`, `:136-137`, `:141`, `:142-144` | read at base | OK | none |
+| §2 | ADR-0053 `:3`, `:53`, `:480-486`, `:489-492` | read at base | OK | none |
+| §2 | `mxc.py:24`; `mxc_pins.json` UNSET; `mxc_boundary.py:82` `available`; PV-20 design `:67-70` | read at base | OK | none |
+| §2 | amendment `:11` and `:88` | read at base | OK | none |
+| §2 | R61-05 "already applied" | `V2:492` reads "delivered 2026-10-07 (pv13 study)" and `V2:636` reads "delivered" | OK | none |
+| §2 | no index row names the study | `grep "pv13-windows"` in the index at `9fe88d33`: no hit; section 2.11 at `index:169` | OK | none |
+| §3, §4 | PV13-Q1 (wait), Q2 (keep ADR-0053 until ruling) | r59 Q-MXC-1: "defer, run probe P6 first"; "ADR-0053 (MXC) and the 2026-12-02 AppContainer ruling stay both parked" | OK, consistent | none |
+| §4 PV13-Q4, Q5 | B2 trigger; file tools outside sandbox | r59 PV-13: "Q4 stays with Q-MXC-1; Q5 accept built-in Claude Code file tools outside any sandbox as a known gap (sugg)" | Q5 answered (suggestion) | owner question Q7 |
+
+#### pv14 telemetry off (`2026-12-pv14-telemetry-off-verification-design-note.md`, base `2df78c0d`)
+
+Checked: section 3 classes A to F (spot cites). Sections 4 to 7 not read in this part.
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| :128 (class B) | register row 24 quoted at `register:74` | row 24 is at `:71`; `:74` is row 27 (espeak-ng) | WRONG, FIXED | "74" to "71" |
+| :128 | a0b-survey `:14` "No separate licence text ... primary page" | read at base | OK | none |
+| :128 | "Narrator natural voices" wording | a0b `:14` does not use "Narrator"; register row 24 has "natural voices: no official licence text found" | UNVERIFIED wording | none |
+| class C, E | `gui_qt.py:72`; `probe_qt.py:443-446` | read at base | OK | none |
+| class D | Porcupine AccessKey `a0a-survey:120-121`; rows 21-23 | read at base | OK | none |
+| class E | rows 35-38 | read at base | OK | none |
+| class B | espeakng-loader (row 28) "a GPL dependency" | register row 28 says CONFLICT (GPL against PyPI null) | wording gap, noted | none |
+| §3 open items | r59 PV-14: "Q2 keep interactive launch as is; Q3 proof runs use otel_enabled false; Q4+Q6+Q7 accepted" | the pv14 question ids are not mapped in this part | answered; mapping open | owner question Q5 |
+
+#### pv15 spoken Attention (`2026-12-pv15-spoken-attention-design-note.md`, base `dd306a96`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| F1, F4 | V2:494 row; V2:197-198 | read at base | OK | none |
+| F2 | V2:192-195 | `V2:195` read; `:192-194` not read | OK (195); rest UNVERIFIED | none |
+| F5 | V1 plan `:1573` | read at base | OK | none |
+| F6 | external-research `:473-490`, `:478` opt-in | read at base | OK | none |
+| F7-F9 | ADR-0050 `:39-40`, `:44-45`, `:31-37` | read at base | OK | none |
+| F10, F11 | attention.py `:1-3`, `:19`, `:114`; api-reference `:221-236` | read at base | OK | none |
+| F12, F13 | api-reference `:123`, `:212-218`, `:224-236`; `routes.py:683-687` | read at base | OK | none |
+| F14 | seam audit `:50` (no Core seam) | `:50` holds that row at `dd306a96` | OK at its base | none |
+| F15 | `optins.py:1-12` | read at base | OK | none |
+| F16 | "V2:112 says every production phase" | "every production phase" is at `V2:114` | WRONG, not edited (same error as pv5) | proposed: "V2:112" to "V2:114" (owner question Q9 note) |
+| F17 | V2:643 phase graph | read at base | OK | none |
+| F18 | "no speech, TTS or spoken-output code in `archeus/` (grep ... no hits)" | `git grep -w -E "speech|tts|spoken"` at base: hits only in `tests/` prose; none in `archeus/` | WRONG as written ("no hits" overstated), FIXED | "no hits" to "no hits in `archeus/`; the three hits are prose in `tests/`" |
+| F19 | a0b-survey `:103-109` | not read | UNVERIFIED | none |
+| F20 | `commands.py:487`; `writer.py:237`; `attention.py:58`, `:87-88` | read at base | OK | none |
+| §6 Q3 | opt-in (V2:195) vs opt-out (V2:197) wording | V2:195 "opt-in client rendering"; V2:197 "the opt-out is applied in the client" | conflict real | owner question Q9 |
+| §6 R65F-01, 04, 06 | open | r59 has no PV-15 or Attention answer | OPEN | owner question Q9 |
+| §8 | `gui.py:35-60`, `:200-215`, `:38` | `:38` "how often the tray reads Core's events while the window is hidden"; `:200`; `:215` | OK | none |
+
+#### pv17 MCP server (`2026-12-pv17-mcp-server-tool-design-note.md`, base `a5854dfa`)
+
+Sections 1 to 6 cites checked (about 75). Design text (sections 6 to 9) UNVERIFIED as design.
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| :11-14 | V2 rows 496, 89, 548, 628 | read at base | OK | none |
+| :15-16 | V1 plan `:1617` Q13; `:1474` "Deferred past V1 ... Archeus-as-MCP-server" | `:1474` holds "Deferred past V1", the MCP item is on `:1475` | OK | none |
+| :17 | ADR-0006 `:7` "Exposing Archeus as an MCP server to a harness is deferred." | the sentence is on line 7 | OK | none |
+| :18 | ADR-0006 `:11` quote | line 11 holds it | OK | none |
+| :20 | CON-C02 at `index:235` | row read | OK | none |
+| :25 | `entities.py:1683` `OPT_IN_KINDS` with `mcp`; `optins.py:43-53`; `manager.py:1017`; `origin.py:16`; `routes.py:636` | read at base | OK | none |
+| :24 | `mcp.py:30`, `:289`; `gui_api.py:5172` | read at base | OK; `gui_api.py:5174`, `:5255` UNVERIFIED | none |
+| :29 | ADR-0053 `:320`, ADR-0049 `:173` | part 8 | OK | none |
+| §3 | `routes.py:1146`; `auth.py:25`; `server.py:529-530`, `:4-16` | read at base | OK | none |
+| §3.1, §3.2 | route lines 1156-1199, 1210, 1215, 1218-1220, 1234, 1262, 1268-1273, 1296, 1315-1317, 1324, 1328, 1335, 1339-1340, 1347, 1162, 1182-1192, 1194, 1200, 1236, 1244, 1248-1251, 1259, 1303-1307; classes `:1361`, `:1365`, `:1390`, `:1392` | read at base (the ROUTES table) | OK | none |
+| §4 | `authorization.py:613-618`; `queries.py:176-180`; `routes.py:669-677`, `:1005-1030`; `resources.py:922-934` | read at base | OK | none |
+| §4 | `resources.py:981` accounts | def exists; behaviour UNVERIFIED as the note says | OK | none |
+| §5 | `routes.py:249`, `:259`, `:272`, `:299`, `:330`; `auth.py:36`, `:37` (180 days), `:59`, `:76-87`, `:94-97`; `server.py:8`, `:350`, `:496`, `:506-507`, `:530-544`, `:555`; `origin.py:17` | read at base | OK | none |
+| §6 | `routes.py:106-111` `_loopback`; `:1416` REPLAYABLE | read at base | OK | none |
+| §7 | PV17-Q1..Q6 | r59 has no MCP answer; index has only CON-C02 | OPEN | owner question Q10 |
+
+#### pv20 probe P6 plan (`2026-12-pv20-probe-p6-plan.md`, base `99ff336b`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| §1 | `base.py:127-142` BrokerLaunch, env, port check `:135-137`; `broker.py:4-6` | read at base | OK | none |
+| §1 | owner ruling `owner-answers-r52.md:413` | exact match | OK | none |
+| §2 | `Broker` takes `transport=`, default at `broker.py:344` (init `:338`) | read at base | OK | none |
+| §2 | `create` `:408`, `launch_bridge` `:418`, `close` `:415, :422, :435, :438, :447, :482`, `cancel` `:473` | each line is the `self.transport.<method>` call | OK | none |
+| §2 | NativeTransport refusals `:292-300`; cancel `:302`, close `:305` | read at base | OK | none |
+| §2 | "module docstring says there is no TCP fallback (`:12-14`)" | the words are on `:15-16` | WRONG, FIXED | "`:12-14`" to "`:15-16`" |
+| §2 | MXC loopback `broker_listener.py:33`; `broker.py:17-20`; `check_destination` `:214-220` | read at base | OK | none |
+| §2 | `isolation.py:56`, `:2221-2222`; `mxc.py:24` | read at base | OK | none |
+| §2 | `tools/pv20_mxc/native/common.py` `safe_root` (`:260`); `n3_check.py` | `safe_root` read; `n3_check.py` not read | OK; n3_check UNVERIFIED | none |
+| §3 | ADR-0053 `:159-170`; design `:748`; amendment `:81`; R3-A `ADR-0053.md:387`, `:407`; seam note `:78` | read at base | OK | none |
+| §6 | ADR-0053 `:439` and design `:921` conflict on R3 | read at base | OK | none |
+| §4, §6 | P6 needs the owner's go-ahead | r59 Q-MXC-1 "defer, run probe P6 first (rec)" | ambiguous: the answer may be the go-ahead | owner question Q6 |
+| §7 | design doc has no P1-P6 probe list | not grepped | UNVERIFIED | none |
+
+#### pv24 to pv26 placement (`2026-12-pv24-pv26-placement-note.md`, base `50425073`)
+
+| document:line | claim | evidence | verdict | fix |
+|---|---|---|---|---|
+| §1 PV-25 evidence (:30) | `evidence.py:133` `run_commands`; `:189` `git_numstat` | `run_commands` at `evidence.py:127`; `:133` is a path line; `:189` is in the "changed nothing" text; `git_numstat` defined at `archeus/node/local.py:1394`, called at `evidence.py:183` | WRONG, FIXED | "`:133` ... `:189`" to "`:127` ... `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1394`)" |
+| §1 PV-25 (:31) | reviewer parsed by `verification/worker.py:601-629` (`reviewer.prompt`, `reviewer.check`) | `:601` `reviewer.prompt`; `:629` `reviewer.independent` | OK | none |
+| §1 PV-26 (:41) | `reviewer.py:47` rules | read at base | OK | none |
+| §4 | `work.py:306` `ready_tasks`, `:313` dependency release; `reviewer.py:66` `check`; `verification/worker.py:593`; `ADR-0050.md:28` | read at base | OK | none |
+| §2 | V2 rows 503-505 | read at `9fe88d33` | OK | none |
+| §2 | `engine.py:82-88` `_conflict` | not read | UNVERIFIED | none |
+| §3 | "V2 backlog count drops from 28 to 25" | not counted | UNVERIFIED | none |
+| §4 | Option 2 (move PV-24 to PV-26 to the coordinator backlog) | r59: "PV-25: Q1-Q6 all accepted"; "PV-25 Q7 and PV-26 Q8: add the rows to layer doc §13"; "PV-26 Q1-Q7, Q9: all accepted"; "PV-27 Q1-Q7 accepted" | WRONG as a live recommendation: the owner keeps PV-25 and PV-26 in the V2 document | owner question Q1 |
+
+#### ADR-0053 amendment proposal (`2026-12-adr-0053-native-appcontainer-amendment-proposal.md`, base `c4a51aee`)
+
+Sections 3 to 6 checked. Sections 1 and 2 were checked in parts 7 and 8.
+
+| document:line | claim | evidence (base `c4a51aee`) | verdict | fix |
+|---|---|---|---|---|
+| §3 | MXC seam, native run off (`mxc.py:24`); `WindowsBoundary.available()` False (`isolation.py:2221`) | read at base | OK | none |
+| §3 | derive refuses as an AppContainer SID (`isolation.py:2241`) | `:2241` raise "PSEC identity cannot be derived as an AppContainer SID" | OK | none |
+| §3 | AppContainer SID bindings only in history (`2664355c^`) | commit exists; `2664355c^:archeus/node/isolation.py:1928` holds `_CreateAppContainerProfile` | OK | none |
+| §3 | pipe refused `broker.py:292-297`; loopback listener `broker_listener.py` | read at base | OK | none |
+| §3 | ADR-0053 lines 3, 62, 101, 202 | read at base | OK | none |
+| §4 | owner ruling quote | matches `owner-answers-r52.md:413` | OK | none |
+| §5 Card A | restore from `2664355c^:...isolation.py:1928-1976` | `:1928` and `:1976` read | OK | none |
+| §5 Card B | `NativeTransport` at `broker.py:292`; 20 broker test files (part 8) | read at base | OK | none |
+| §5 Card C | MXC spawn `isolation.py:2586-2594`; 170 files (part 8) | `:2586` `mxc_policy_required`; `:2594` `mxc` | OK | none |
+| §5 Card D | seam audit S20, S21 at `:41`, `:56`, `:57`, `:91` | `seam-audit.md` at `c4a51aee`: `:41` S20 row; `:56`, `:57` replacement text; `:91` loopback recommendation | OK | none |
+| §5 Card E | probes P1, P6, N3; `test_pv20_isolation_windows.py` | the integration test file exists; P1 and N3 scripts not read | OK (file); scripts UNVERIFIED | none |
+| §6 Q2 | `broker.py:17-20` | read at base | OK | none |
+| §6 Q3 | `base.py:142` URL | read at base | OK | none |
+| §6 Q5 | hardlink gate ADR-0053 lines 79-96 | `:79`, `:96` read | OK | none |
+| §6 Q7 | A6 in ADR-0053 §7 | `:131` "Completed by A6 (§7)"; `:291` "A6 — verifier" | OK | none |
+| §7 | no native AppContainer code at base | `git ls-tree -r --name-only c4a51aee -- archeus/node \| grep -c appcontainer` = 0 | OK at base | none |
+| §6 Q1 | does the ruling replace MXC? | r59: both "parked" | OPEN | owner question Q7 |
+| §6 Q3 | probe P6 before Card B | r59 Q-MXC-1 "run probe P6 first" | direction answered; go-ahead ambiguous | owner question Q6 |
+| §4 Decisions 1-5 | amendment text | design text | UNVERIFIED (design) | none |
+
+#### V2 rows PV-15 to PV-28 against their notes (brief item)
+
+Compared: phase, prerequisite and status of `ARCHEUS_V2_ASSISTANT_LAYER.md:494-507` with the note headers. No contradiction in phase, prerequisite or status.
+
+| row | note | row says | note says | verdict |
+|---|---|---|---|---|
+| PV-15 (:494) | pv15 | V2-A3b, prereq PV-4, parked | F1 same | OK |
+| PV-17 (:496) | pv17 | post-V1, Q13, parked | §1 same | OK |
+| PV-18 (:497) | pv18 | V2-A0b, prereq "-", ready-to-research | quotes "-"; r64 flag says blocked by LIC-G1 and LIC-G4 | OK (the note disputes the "-") |
+| PV-19 (:498) | pv19 | P20, prereq "ADR-0021 answered for one harness", class V1 | same | OK |
+| PV-21 (:500) | pv21 | after V2-A1 | row quoted | OK |
+| PV-23 (:502) | pv23 | state vocabulary, AUTH_REQUIRED left out | research F10 and change 7 (part 7) | OK |
+| PV-24 (:503) | pv24 | V1.x, prereq PV-23, parked | same | OK |
+| PV-25 (:504) | pv25 | V1.x, prereq none | row quoted | OK |
+| PV-26 (:505) | pv26 | V1.x, prereq PV-25 | same | OK |
+| PV-27 (:506) | pv27 | V1.x, prereq ADR-0049 hook rule (PV-10) | draft says the prerequisite should change | OK, change pending in the draft |
+| PV-28 (:507) | pv28 | row text | notes quote it | OK |
+| status | pv21, pv25, pv26, pv27 notes | notes DRAFT or PROPOSED; rows parked | r59 accepted their questions on 2026-12-02 | STALE (owner question Q13) |
+
+### Step 2: fixes applied in place (part 9: 9 items, 10 edits; limit 12)
+
+1. pv2 :21 and :108: "lines 81-85" to "lines 41-66" (Parakeet conflict; the file has 72 lines).
+2. pv2 :79: "`index:370-374`" to "`index:375-379`" (PV2R-Q1..Q5 rows).
+3. pv5 :90: "V2:112" to "V2:114" (the "every production phase" text).
+4. pv8 :101: "`index:365-369`" to "`index:370-374`" (PV8R-Q1..Q5 rows).
+5. pv8 :37: "`provision.py:355`" to "`provision.py:353`" (the `install_skill` call).
+6. pv14 :128: "`licence-register.md:74`" to "`licence-register.md:71`" (row 24).
+7. pv15 :51 (F18): "no hits" to "no hits in `archeus/`; the three hits are prose in `tests/`".
+8. pv20 probe :17: "`:12-14`" to "`:15-16`" (the no-TCP-fallback text in `broker.py`).
+9. pv24-26 placement :30: "`evidence.py:133` (`run_commands`), `:189` (`git_numstat`)" to "`evidence.py:127` (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1394`)".
+
+Not edited (found, left): pv15 F16 "V2:112" (same error as pv5; one more docs edit, left to the pv15 owner); `docs/architecture/pv20-threat-model.md:45`; the seam audit `:50` at the two older bases; the placement note's Option 2 as a live recommendation (owner question Q1).
+
+### Step 3: owner questions (appended to `D:\Archeus\.collab\runs\owner-questions-r55.md` under "fyq967 (V2 audit r69 part 9)")
+
+- Q1. Placement note Option 2 (move PV-24 to PV-26 to the coordinator backlog) is superseded by the 2026-12-02 answers (PV-25 rows added to layer doc §13; PV-26 and PV-27 accepted). Recommendation: record the answers as the decision and keep PV-24 to PV-27 in the V2 document; the placement note then needs a status line only.
+- Q2. XR-4 and raw audio: r59 says "XR-4 placement A, no raw-audio retention" and "Q-A1-14 no VAD in A1", but `index:37` (V2-XR4) still says "Leave open" and the PV-2 note says PV2R-Q1 and Q4 are open. Recommendation: record XR-4 = option A and no raw-audio retention in the index row and the PV-2 note.
+- Q3. Tray may start Core at sign-in (r59, PV-5 Q2) against the PV-5 note's separate observe-only reader (PV5-Q5). Recommendation: a launcher path that starts Core without handing the tray a control token, plus an observe-only tray credential (the r59 flag, OPEN-PV5-STARTCORE).
+- Q4. PV5-Q1 (XR-9 gate covers the tray) and PV5-Q2 (hold to talk) are answered in r59 (Q-XR9-tray yes; PV-5 Q5 hold). Recommendation: mark both decided in the PV-5 note; its recommendations already match.
+- Q5. PV-14 answers in r59 (Q2, Q3, Q4, Q6, Q7) are not mapped to the PV-14 question list. Recommendation: map the ids and mark them decided (mapping not done in this part).
+- Q6. Probe P6: r59 Q-MXC-1 says "defer, run probe P6 first"; the P6 plan says it needs the owner's go-ahead before it runs. Recommendation: the owner states whether Q-MXC-1 is the go-ahead. If yes, the plan records it; if not, P6 stays unrun.
+- Q7. ADR-0053 amendment Q1 (does the 2026-12-02 ruling replace MXC?) is open; r59 keeps both parked. Recommendation: keep ADR-0053 as the record; add the one-sentence statement after probe P6, as the amendment recommends.
+- Q8. Skills trust (PV8R-Q1 to Q5, XR-3): no answer in r59. Recommendation: option B (CI scan, install gate on every path, review record) with the "no third-party script execution" rule kept (PV8R-Q1 yes).
+- Q9. Spoken Attention (PV-15): opt-in against opt-out wording (V2:195 vs V2:197), R65F-01, and which text may be spoken. No answer in r59. Recommendation: opt-in, default off; speak only the kind and a fixed phrase per `reason_code`. Also fix pv15 F16 (`V2:112` to `V2:114`).
+- Q10. MCP server (PV-17 Q1 to Q6): no answer in r59. Recommendation: Q1 read-only first; Q2 `mcp` grant, `observe` only, 30-day expiry; Q5 origin gate before any MCP server ships.
+- Q11. Seam audit `:50` (route `:1196`): moved and corrected at `9fe88d33` (`ea7ea5b6`); the pv5 and pv15 bases still show `:1196`. Recommendation: none for the notes; they cite the file at their own bases, where the row is at `:50`.
+- Q12. `docs/architecture/pv20-threat-model.md:45` cites `mxc.py:23` (the flag is at `:24`). Recommendation: change the cite to `:24` in the next docs pass.
+- Q13. Notes and rows lag the owner answers: the PV-21, PV-25, PV-26 and PV-27 notes say DRAFT or PROPOSED, and rows say parked, though r59 accepted their questions on 2026-12-02. Recommendation: a status line in each note citing `owner-answers-r59.md`; keep the open ones open (PV-21 Q5, PV-28 Q1, Q2, Q3, Q6, Q8, Q10).
+
+### Step 4: coverage
+
+About 230 claims in this part. WRONG and fixed: 9 cites (10 edits). WRONG not edited: pv15 F16, threat model `:45`, seam audit `:50` at two older bases, placement Option 2 as a live recommendation, and the owner-answer status rows (PV2R-Q1/Q4, PV5-Q1/Q2, PV-14, PV-21/25/26/27). UNVERIFIED: about 20 (design text, ranges and files not read).
+
+### Step 5: state of every V2 note after part 9
+
+| note | audit state |
+|---|---|
+| pv1 benchmark gate plan | open: rows 44, 45, 209 cited in parts 6 and 8 and checked; the rest not read |
+| pv2 voice capture, VAD, STT | code claims and cites fully checked (part 9); design sections 3 to 5 UNVERIFIED (design); owner answers open (Q2) |
+| pv4 spoken output | open (cites in parts 6 and 7 only) |
+| pv5 tray and hotkey | code claims and cites fully checked (part 9); PV5-Q1, Q2 answered (Q4); PV5-Q5 open (Q3) |
+| pv6 desktop control ADR draft | open (earlier parts only) |
+| pv7 browser capability ADR draft | open (earlier parts only) |
+| pv8 skill trust | code claims and cites checked (part 9); PV8R-Q1 to Q5 open (Q8); one UNVERIFIED caller claim |
+| pv13 confinement status | cites and claims fully checked (part 9); questions consistent with r59 |
+| pv13 readiness checklist | parts 6 and 7 cites; open for the rest |
+| pv14 telemetry off | licence classes A to F spot-checked, one cite fixed (part 9); sections 4 to 7 open; owner answers to map (Q5) |
+| pv15 spoken Attention | cites and code claims checked (part 9); F16 cite not fixed (Q9); owner questions open (Q9) |
+| pv16 desktop shell probe | open (one mention in the audit) |
+| pv17 MCP server | sections 1 to 6 cites checked (part 9); sections 6 to 9 design UNVERIFIED; owner questions open (Q10) |
+| pv18 Windows TTS survey | open (row and prerequisite flag only; sources S1 to S24 UNVERIFIED) |
+| pv19 ADR-0049 observed run | parts 6 and 7 cites; open for the rest |
+| pv20 probe P6 plan | sections 1 to 3 checked (part 9); sections 4 to 7 design, UNVERIFIED; go-ahead open (Q6) |
+| pv21 wake word | open (row quoted; DRAFT stale vs r59, Q13) |
+| pv23 state vocabulary (design note and ADR draft) | state table and code cites fully checked (part 7); sections 5, 8, 9, 10 UNVERIFIED (design) |
+| pv24 claim-lock board | open for sections 3 and 4 |
+| pv24-26 placement | cites fully checked (part 9); recommendation superseded by r59 (Q1) |
+| pv25 reports as data | open (cites in parts 6 and 8); owner answers accepted (Q13) |
+| pv26 evaluator rubric | open (cites in part 8); owner answers accepted (Q13) |
+| pv27 resource gate ADR draft | open (cites in part 8); owner answers accepted (Q13) |
+| pv28 mission cards | test count and client grep checked (part 8); TaskRow and CardRef bodies (part 6); design UNVERIFIED |
+| pv28 task fields | open (cites not reopened) |
+| pv28 code-evidence addendum | code claims and cites checked (parts 7 and 8); sections 6 and 7 design, UNVERIFIED |
+| ADR-0053 amendment proposal | sections 1 to 6 checked (parts 7, 8, 9); section 7 partly; owner questions Q1, Q6, Q7 open |
+| ADR-0054 probe rules | excluded by the brief, not touched |
+| V2 seam audit | line 50 cite moved at `9fe88d33` (OK there); S20, S21 checked for card D |
+| licence register | rows read as cited by the notes; not audited as a whole |
+
+### Checks run
+
+- Worktree `pv20-fyq967` at `9fe88d33`. File claims: `git status` and `git diff --name-only 9fe88d33...HEAD` for the other cards: fyq958 (`ports.py`, integration tests), fyq961 (`slash.py`, `slash_read.py`, slash tests), fyq962 (`conversation.py`, `slash.py`, slash tests), fyq963 (`failover.py`, one new test). None touches the seven edited note files.
+- Docs only: `docs/research/**` edited as the card brief names. `tools/v2_research/**` not touched.
+- No neighbour sweep. No process started by this part.
