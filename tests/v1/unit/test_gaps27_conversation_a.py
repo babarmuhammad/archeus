@@ -224,10 +224,10 @@ def test_an_ambiguous_forbid_of_an_account_also_offers_a_standing_change(rig):
     iid = _intent_row(rig, msg_id)
     text, resolution, cards, _ = _directive(rig, msg_id, iid, mid, scope='ambiguous',
                                             forbid=[{'kind': 'account', 'id': acct}])
-    assert resolution == 'mission_updated'
-    assert text == ('For "Work": no longer using account "Normal". To make it standing, '
-                    'confirm it on the card.')
-    assert [c['type'] for c in cards] == ['mission', 'change']
+    assert resolution == 'answered'                  # T-151 G3: no other account is left, asked
+    assert text.endswith('To make it standing, confirm it on the card.')
+    assert [c['type'] for c in cards] == ['change', 'change']
+    assert cards[0]['command']['body']['forbidden_accounts'] == [acct]
     standing = cards[1]
     assert standing['scope'] == 'standing'
     assert standing['command'] == {'name': 'setResourcePolicy', 'id': acct,

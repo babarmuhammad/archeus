@@ -35,6 +35,7 @@ from ..domain.values import Ref
 from . import calls as C
 from . import knowledge as K
 from . import lifecycle
+from .narrowing import blocks_work
 
 #: resolvable world kinds: one of these named and not found is never guessed
 RESOLVABLE = ('project', 'mission', 'idea')
@@ -460,7 +461,7 @@ class Conversations:
             d = resolve_directive(tx, p.get('resource_directive'), self.harnesses())[0]
             then = None if d is None else (lambda mid, it: directive(
                 tx, actor, msg, it, mid, prefer=d['prefer'], forbid=d['forbid'],
-                scope=d['scope']))
+                scope=d['scope'], brain=True))
             return (self._new_work if kind == 'new_work' else self._continue)(
                 tx, actor, msg, it, p, extra_constraints, then)
         if kind == 'idea':
@@ -477,7 +478,7 @@ class Conversations:
             return self._clarify(tx, actor, msg, it, [], [], [q])
         text, resolution, cards, links = directive(
             tx, actor, msg, it, conv.mission_id, prefer=d['prefer'], forbid=d['forbid'],
-            scope=d['scope'])
+            scope=d['scope'], brain=True)
         it = _set(tx, actor, it, resolution=resolution)
         return _reply(tx, actor, msg, it, text, cards, links)
 
@@ -816,13 +817,16 @@ def _name(tx, ref):
     return 'harness %s' % ref['id']
 
 
-def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope='mission'):
-    """A directive from the user's own message (ADR-0042 §3): narrowing and
-    preference apply to the mission now, recorded with the message and intent
-    they came from; widening (a protected account, or lifting a forbid) and
-    standing changes are proposed on a `change` card that runs the existing
-    `admin` route when a user device confirms it. Nothing here removes an
-    elimination. (text, resolution, cards, links)."""
+def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope='mission',
+              brain=False):
+    """A directive from the user's own message (ADR-0042 §3): preference applies
+    to the mission now, recorded with the message and intent they came from.
+    Narrowing applies at once unless it blocks work (T-151 G3: a live execution
+    of the mission uses the account, or no eligible account is left), or the
+    brain proposed it (Q6); then it is proposed on a `change` card. Widening (a
+    protected account, or lifting a forbid) and standing changes are proposed on
+    a `change` card that runs the existing `admin` route when a user device
+    confirms it. Nothing here removes an elimination. (text, resolution, cards, links)."""
     p = tx.get(entities.Principal, msg.principal_id) if msg.principal_id else None
     if p is None or p.entity.kind != 'user_device':
         return ('Only a message from your own device can change what work may use; nothing '
@@ -847,15 +851,36 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
                 'declined', [], [])
     rp = dict(m.resource_preferences or {})
     lists = {k: list(rp.get(k) or ()) for k in entities.RESOURCE_PREFERENCE_KEYS[:4]}
-    applied, widen = [], []
-    for ref in forbid:                                   # narrowing: always, at once
+    applied, widen, narrow = [], [], []
+    proposed = {k: list(v) for k, v in lists.items()}   # the lists with every forbid applied
+    for ref in forbid:
         fk, pk = 'forbidden_' + _PLURAL[ref['kind']], 'preferred_' + _PLURAL[ref['kind']]
-        if ref['id'] in lists[pk]:
-            lists[pk].remove(ref['id'])
-        if ref['id'] not in lists[fk]:
-            lists[fk].append(ref['id'])
+        if ref['id'] in proposed[pk]:
+            proposed[pk].remove(ref['id'])
+        if ref['id'] not in proposed[fk]:
+            proposed[fk].append(ref['id'])
+            narrow.append((fk, ref))
+    why = None
+    if narrow:
+        why = ('it is proposed from your message' if brain else
+               blocks_work(tx, m, forbid, proposed))
+    if why:                                              # narrowing that blocks work: asked
+        names = ', '.join(_name(tx, r) for _, r in narrow)
+        says = 'Do not use %s for "%s": %s, so this narrows what it may use.' % (
+            names, m.title, why)
+        body = dict(proposed)
+        if rp.get('max_cost_band'):
+            body['max_cost_band'] = rp['max_cost_band']
+        cards.append(dict(_card('change', 'mission', m.id), scope='mission', says=says,
+                          command={'name': 'setMissionResources', 'id': m.id, 'body': body},
+                          based_on=rp.get('since')))
+        asked = says
+    else:                                                # narrowing: at once
+        lists = proposed
+        for fk, ref in narrow:
             applied.append((fk, ref))
             said.append('no longer using %s' % _name(tx, ref))
+        asked = None
     for ref in prefer:
         fk, pk = 'forbidden_' + _PLURAL[ref['kind']], 'preferred_' + _PLURAL[ref['kind']]
         if ref['id'] in lists[fk] or _consumption(tx, ref) in PROTECTED:
@@ -878,7 +903,11 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
             workspace=m.workspace_id, project=m.project_id))
         since, rp = tx.now, prefs
     text = ('For "%s": %s.' % (m.title, '; '.join(said))) if said else (
-        'For "%s": nothing new to apply.' % m.title if not widen else '')
+        'For "%s": nothing new to apply.' % m.title if not widen and not asked else '')
+    if any(k.startswith('forbidden_') for k, _ in applied):
+        text += ' Applied at once.'
+    if asked:
+        text = (text + ' ' if text else '') + asked + ' Confirm it on the card.'
     if applied and scope == 'task':
         text += ' Until task-level preferences exist this applies to the whole mission.'
     for ref in widen:

@@ -155,10 +155,11 @@ def test_the_brains_directive_lands_on_the_mission_it_creates(make):  # noqa: F8
     reply, it = rg.say('Ship it, but not on account A')
     assert it.resolution == 'mission_created', (reply, it.reason)
     (m,) = rg.all(entities.Mission)
-    assert m.resource_preferences['forbidden_accounts'] == [acc['A']]
-    (d,) = m.resource_preferences['directives']
-    assert (d['message_id'], d['intent_id']) == (it.message_id, it.id)           # G4
-    assert 'no longer using account "A"' in reply['text']
+    assert 'forbidden_accounts' not in (m.resource_preferences or {})   # Q6: asked, not applied
+    (card,) = [c for c in reply['cards'] if c['type'] == 'change']
+    assert card['command']['body']['forbidden_accounts'] == [acc['A']]
+    assert 'directives' not in (m.resource_preferences or {})
+    assert 'Confirm it on the card' in reply['text']
 
 
 def test_an_unresolved_name_from_the_brain_is_a_clarification_and_writes_nothing(make):  # noqa: F811

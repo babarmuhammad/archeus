@@ -218,15 +218,13 @@ def test_directive_from_a_user_device_applies_the_narrowing(tx):
     it = intent(tx, msg)
     text, resolution, cards, links = directive(
         tx, user, msg, it, m.id, prefer=(), forbid=({'kind': 'account', 'id': acc.id},))
-    assert resolution == 'mission_updated'
+    assert resolution == 'answered'                  # T-151 G3: it leaves no account, asked
     rp = tx.get(entities.Mission, m.id).entity.resource_preferences
-    assert rp['forbidden_accounts'] == [acc.id]
-    assert rp['directives'] == [{'key': 'forbidden_accounts', 'id': acc.id,
-                                 'message_id': msg.id, 'intent_id': it.id}]
-    assert [c['type'] for c in cards] == ['mission']
+    assert 'forbidden_accounts' not in (rp or {})
+    assert [c['type'] for c in cards] == ['change']
+    assert cards[0]['command']['body']['forbidden_accounts'] == [acc.id]
     assert links == [{'ref': {'kind': 'mission', 'id': m.id}}]
-    assert [(e.type, e.subject.id) for e in tx.events if e.type == 'mission.updated'] == [
-        ('mission.updated', m.id)]
+    assert [(e.type, e.subject.id) for e in tx.events if e.type == 'mission.updated'] == []
 
 
 # ── 2. directive on a mission that has ended: refused, nothing written ──
