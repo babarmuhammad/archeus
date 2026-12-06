@@ -72,7 +72,7 @@ export function explain(r: Refusal): string {
     case 'invalid_request':
       return `Invalid: ${d.field ? String(d.field) + ' ' : ''}${String(d.why ?? '')}`;
     case 'not_found':
-      return 'It no longer exists.';
+      return d.why ? String(d.why) : 'It no longer exists.';
     case 'refused':
       return `Refused: ${String(d.why ?? '')}`;
     case 'network':

@@ -152,7 +152,7 @@ def explain(r):
     if code == 'invalid_request':
         return 'Invalid: %s%s' % ('%s ' % d['field'] if d.get('field') else '', _s(d.get('why')))
     if code == 'not_found':
-        return 'It no longer exists.'
+        return _s(d.get('why')) or 'It no longer exists.'
     if code == 'refused':
         return 'Refused: %s' % _s(d.get('why'))
     if code == 'network':
