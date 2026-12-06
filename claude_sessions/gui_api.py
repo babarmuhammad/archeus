@@ -2458,7 +2458,7 @@ def api_skill_remove(q, body):
     d = body.get('dir', '')
     # this reaches shutil.rmtree, and it used to reach it with any path at all
     if (not _managed_path_ok(d) or not os.path.isfile(os.path.join(d, 'SKILL.md'))
-            or os.path.basename(os.path.dirname(os.path.abspath(d))) != 'skills'):
+            or os.path.basename(os.path.dirname(os.path.abspath(d))).lower() != 'skills'):
         raise BadRequest('not a skill directory archeus manages')
     if body.get('scope') == 'personal' and body.get('all_accounts', True):
         gone = delete_personal(d)

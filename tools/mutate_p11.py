@@ -384,8 +384,12 @@ def _recover():
     journal = os.path.join(ROOT, JOURNAL)
     if not os.path.exists(journal):
         return
-    with open(journal, encoding='utf-8') as f:
-        originals = json.load(f)
+    try:
+        with open(journal, encoding='utf-8') as f:
+            originals = json.load(f)
+    except ValueError:    # killed while _journal was writing it: keep it, name the files, do not die
+        print('journal %s is torn: a run was killed mid-write; its files may be mutated' % journal, file=sys.stderr)
+        return
     for rel, src in originals.items():
         _write(os.path.join(ROOT, rel), src)
         _drop_pyc(os.path.join(ROOT, rel))

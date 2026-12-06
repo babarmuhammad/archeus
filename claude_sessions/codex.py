@@ -625,7 +625,7 @@ def _no_userinfo(url):
         p = urlsplit(url)
     except ValueError:
         return ''
-    return p._replace(netloc=p.netloc.rpartition('@')[2]).geturl()
+    return p._replace(netloc=p.netloc.rpartition('@')[2], query='', fragment='').geturl()
 
 
 def mcp_list(home=None):

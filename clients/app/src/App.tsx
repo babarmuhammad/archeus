@@ -163,7 +163,7 @@ function Shell({ token }: { token: string }) {
   const { me } = useMe();
   const keeping = !!me && mayKeep(me);
   const ended = conn.conn === 'unauthenticated' || conn.conn === 'revoked';
-  const p = presence(canCommand(conn.conn), att.data?.count ?? 0, status.data?.live ?? []);
+  const p = presence(canCommand(conn.conn), countOf(att.data?.count), status.data?.live ?? []);
 
   // the favicon shows the presence, still (ADR-0027 §2)
   useEffect(() => {
