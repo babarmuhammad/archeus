@@ -68,7 +68,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 | Row | Product or process | V1 module touched | ADR needed | Depends on |
 |---|---|---|---|---|
 | PV-24 | Process for the coordinator board. Product only if Core claim fields are added (not needed today). | Coordinator: `.collab/` (outside git). Core, only if built: `archeus/core/application/work.py`, `archeus/core/engine.py` | No for the coordinator board. Core claim fields would need a design note first (the row says so); ADR not decided | PV-23 |
-| PV-25 | Mostly product, already in V1. The builder-report check is process | `archeus/core/verification/evidence.py`, `worker.py`, `reviewer.py` | No (row says none) | none |
+| PV-25 | Process. The verification path is already in V1; the claim check (PV-25 section 3c) is not built | `archeus/core/verification/evidence.py`, `worker.py`, `reviewer.py` | No (row says none) | none |
 | PV-26 | Process for the coordinator lane review. A Core gate would repeat `reviewer.py` | `archeus/core/verification/reviewer.py`, `worker.py`, `archeus/core/application/verification.py` | No (rubric document) | PV-25 |
 | PV-27 | Product (Core start gate; Attention item). Builder gate is process | `archeus/core/execution/manager.py`, `executions.py`, `entities.py`; new host sampler; `claude_sessions/proc.py` as the reader pattern | Yes: ADR-0054 per the draft. Row says no | ADR-0049 hook rule in the row (stale; ADR-0054 in the draft) |
 | PV-28 | Product (Core fields and client card view) | `archeus/core/domain/entities.py`, `planning/validate.py`, `application/work.py` | Design note done; ADR not stated | PV-23 |
@@ -83,7 +83,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 
 ## 4. Recommendation
 
-Option 2. PV-24, PV-25 and PV-26 are process in their sources: the research changes 8, 9 and 11 are about the coordinator's board, builder reports and lane review, and Core already runs the product part of PV-25 and PV-26 (`worker.py:593`, `:601-629`; `reviewer.py:66`) and dependency release for PV-24 (`work.py:313`). PV-27 and PV-28 change Core behaviour a user sees (a refused start with numbers; a stale base refused at dispatch) and stay in the V2 product plan. Before the V2 document is edited, fix the PV-27 row's ADR and prerequisite cells (ADR-0054, per R61-04).
+Option 2. PV-24, PV-25 and PV-26 are process in their sources: the research changes 8, 9 and 11 are about the coordinator's board, builder reports and lane review, and Core already runs the verification path that PV-25 and PV-26 read (`worker.py:593`, `:601-629`; `reviewer.py:66`), but the claim check (PV-25) and the rubric (PV-26) do not exist, and dependency release for PV-24 (`work.py:313`). PV-27 and PV-28 change Core behaviour a user sees (a refused start with numbers; a stale base refused at dispatch) and stay in the V2 product plan. Before the V2 document is edited, fix the PV-27 row's ADR and prerequisite cells (ADR-0054, per R61-04).
 
 ## 5. What I could not verify
 

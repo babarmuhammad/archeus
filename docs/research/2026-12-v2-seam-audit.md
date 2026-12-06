@@ -78,7 +78,7 @@ Counts: EXISTS 17, MISSING 3, WRONG 2, UNSURE 0.
 | S21 | ADR-0053.md:120-126; providers.md:148 | ADR-0053.md:159-166; providers.md:153 |
 | S22 | isolation.py:191-195; :1766 | isolation.py:213-216; :2066 |
 | U2 | routes.py:275; routes.py:282 | routes.py:278; routes.py:285 |
-| tray check (section 2) | routes.py:1193 (`/v1/status`) | routes.py:1196 |
+| tray check (section 2) | routes.py:1197 (`/v1/status`) | routes.py:1197 |
 
 ### 3c. Source-level correction
 
