@@ -1,6 +1,8 @@
 """fyq677: T-2485 findings #1 (containment read a dot-prefixed boundary pattern raw),
 #2 (the $DATA stream widening kept to path_glob, not paths) and the owner-held
-segment and empty-pattern rules (#3, #5), pinned as strict xfail."""
+segment and empty-pattern rules (#3, #5), pinned as strict xfail. The plain interior
+'./' collapse of #3 landed with T-3178 (a4e22dcc); its space-padded Windows spelling
+is still the owner's (Q-R60-POL617)."""
 
 import contextlib
 import os
@@ -33,10 +35,24 @@ def test_a_restrictive_paths_deny_also_reads_the_stream_spelling_on_windows():
         assert R.matches(rule, act)
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a/./b -> a/b changes the output pinned at '
-                   'tests/test_fyq426_rows.py:41 (T-2485 #3)')
 def test_pin_a_dot_segment_collapses_to_the_same_spelling():
     assert R._clean('secrets/./prod.yaml') == 'secrets/prod.yaml'
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER (Q-R60-POL617): a space-padded dot segment '
+                   'stays a/./b on Windows, pinned at tests/test_fyq426_rows.py:41')
+def test_pin_a_space_padded_dot_segment_collapses_on_windows():
+    with _nt():
+        assert R._clean('./a/ . /b') == 'a/b'
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER (Q-R60-POL617): the space-padded dot '
+                   'spelling of a denied path is not read as that path on Windows')
+def test_pin_a_deny_reads_the_space_padded_dot_spelling_on_windows():
+    rule = {'decision': 'DENY', 'match': {'paths': ['docs/notes.md']}}
+    act = Action(action_class='write_repo', target='x', paths=('docs/ . /notes.md',))
+    with _nt():
+        assert R.matches(rule, act)
 
 
 @pytest.mark.xfail(strict=True, reason='OWNER: an empty cleaned pattern matches an empty '
