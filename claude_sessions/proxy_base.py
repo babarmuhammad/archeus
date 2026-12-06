@@ -136,10 +136,14 @@ class Daemon:
     def write_lock(self, port):
         p = self.lock_path()
         try:
-            _c.write_json_atomic(p, {'pid': os.getpid(), 'port': int(port),
-                                     'started': time.time(), 'ctime': _own_ctime()})
+            rec = {'pid': os.getpid(), 'port': int(port), 'started': time.time(),
+                   'ctime': _own_ctime()}
         except Exception:
-            pass
+            return
+        # a reader holding the file for a moment fails the replace: one retry after it lets go
+        if not _c.write_json_atomic(p, rec):
+            time.sleep(0.2)
+            _c.write_json_atomic(p, rec)
 
     def clear_lock(self):
         try:

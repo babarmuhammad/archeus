@@ -191,3 +191,15 @@ test('the rows read the page\'s reduced motion and its slow frames', () => {
   const ui = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
   assert.match(ui, /reduced: reducedMotion,\r?\n\s+degraded: framesSlow,/);
 });
+
+test('the execution-to-mission memory is capped, not kept for every execution ever seen', async () => {
+  const p = new RowPulses(new Timeline(), {
+    now: () => 0,
+    reduced: () => false,
+    degraded: () => false,
+    read: async () => ({ mission_id: 'mi_x', state: 'RUNNING' }),
+  });
+  p.show('mi_x');
+  for (let i = 0; i < 600; i++) await p.frame(frame(i + 1, `ex_${i}`));
+  assert.ok((p as unknown as { mission: Map<string, string> }).mission.size <= 512);
+});

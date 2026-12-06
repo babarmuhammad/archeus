@@ -41,7 +41,9 @@ export class RowPulses {
   private shown = new Map<string, number>(); // mission → rows of it on screen
   private last = new Map<string, number>(); // mission → presentation time of its last pulse
   private seqs = new Map<string, number>(); // mission → seq of its newest pulse
-  private mission = new Map<string, string>(); // execution → its mission, fixed for its life: learnt from a read
+  // execution → its mission, fixed for its life: learnt from a read. ponytail: FIFO cap, the
+  // ceiling is one extra read of Core per evicted execution; add an LRU if that shows up
+  private mission = new Map<string, string>();
   private heard = -Infinity; // the newest execution frame seq handled: a repeat is not read again
   private listeners = new Set<() => void>();
   private queue: Promise<void> = Promise.resolve();
@@ -78,6 +80,7 @@ export class RowPulses {
     const e = await this.read(x);
     if (!e) return; // not answered in time: not heard, so a repeat of this frame is read again
     this.mission.set(x, e.mission_id);
+    if (this.mission.size > 512) this.mission.delete(this.mission.keys().next().value as string);
     this.heard = seq;
     if (!this.shown.has(e.mission_id) || present('execution', e.state).cls !== 'active') return;
     const now = this.host.now();

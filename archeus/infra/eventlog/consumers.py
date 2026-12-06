@@ -62,8 +62,10 @@ def deliver(db, name, handler, *, limit=100):
             'SELECT event_seq FROM consumer_effects WHERE consumer = ? AND event_seq > ?',
             (name, start))}
     if held < low:
-        log.warning('consumer %s: retention pruned past its cursor %d, resuming at %d',
-                    name, held, low)
+        # a consumer with no cursor yet (held 0) was never pruned past: only a retired one is
+        if held:
+            log.warning('consumer %s: retention pruned past its cursor %d, resuming at %d',
+                        name, held, low)
         db.writer.execute(_advance, {'name': name, 'seq': low})
     # the readable rows before one this reader cannot decode are delivered first; that
     # row then raises, and the cursor stays in front of it

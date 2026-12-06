@@ -759,6 +759,10 @@ def _stale_target(tx, p):
         m = row.entity
         if m.state in states.terminal('mission'):
             return ['Mission "%s" has ended (%s); should this be new work?' % (m.title, m.state)]
+    if t['kind'] == 'knowledge_item' and p['kind'] == 'feedback':
+        # feedback_scope loads the item and would raise NotFound, losing the whole turn
+        if tx.get(entities.KnowledgeItem, t['id']) is None:
+            return ['Knowledge item %s no longer exists, so this feedback has no subject.' % t['id']]
     if t['kind'] == 'idea' and p['kind'] == 'new_work':
         row = tx.get(entities.Idea, t['id'])
         if row is None:

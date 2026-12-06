@@ -484,7 +484,7 @@ def remove(path, force=False):
         return False, f'{n_dirty} uncommitted change(s) — nothing removed'
     trees = list_worktrees(path)
     linked = [t['path'] for t in trees if not t['main']]
-    if os.path.normcase(path) not in {os.path.normcase(p) for p in linked}:
+    if _key(path) not in {_key(p) for p in linked}:
         return False, 'not a linked worktree git lists — nothing removed'
     main = next((t['path'] for t in trees if t['main']), None)
     if main is None:
