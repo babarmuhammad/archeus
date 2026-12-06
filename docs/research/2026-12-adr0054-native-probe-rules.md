@@ -312,6 +312,57 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ---
 
+## 6a. N-d0: the CLI starts inside a new AppContainer (launch only, no pipe)
+
+**Purpose.** Answers the cheapest question before N-d: does the pinned Claude CLI start at all inside a zero-capability AppContainer. Section 6's INCONCLUSIVE branch ("the CLI crashes before any network call") would otherwise hide a start-up failure. N-d0 has no pipe, no broker and no network call, so it needs none of N-a to N-c. It does not replace N-d and does not count as a pass for it.
+
+**Preconditions.** Section 2, plus:
+- Owner's written word that N-d0 runs first. Section 8.1 fixes the order; this probe runs ahead of N-a only with that word.
+- The CLI under test is named with `--cli` and recorded in the run record. The build host has two native installs: npm `@anthropic-ai/claude-code` 2.1.198 (`bin\claude.exe`, the file its npm shim runs) and `%USERPROFILE%\.local\bin\claude.exe` 2.1.337. Both are single native executables. Which one the harness resolves is UNVERIFIED.
+- Owner OK: the environment variable `ARCHEUS_ND0_OWNER_OK` holds the hash of the last commit that touches this file. Unset or different: the script refuses with exit 2 before any binding is built.
+
+**Base URL.** The CLI reads `ANTHROPIC_BASE_URL`. Whether it accepts a unix-socket or named-pipe base URL is UNVERIFIED: the binary has `unix:` branches, but they sit in runtime networking code, and no base-URL handling was found to use them. This probe uses a closed TCP loopback port, as the harness env does (`archeus/harnesses/base.py:142-144`). No request reaches anything.
+
+**Setup.** `tools/pv20_appc/nd0_probe.py --run --cli <native claude.exe>`:
+1. One AppContainer profile, zero capability SIDs, `archeus.probe.nd0.<random>`. The SID is recorded.
+2. Probe root = the profile folder from `GetAppContainerFolderPath` (UNVERIFIED that the container can write there without an ACE). `tmp` and `config` are created under it. No ACE, ACL or capability is written.
+3. One kill-on-close Job, unnamed.
+4. Child 1: `claude.exe --version`, stdout to a file under the probe root. Child 2: `claude.exe -p hi`.
+5. Each child: create suspended, assign to the Job, resume, wait 60 s.
+6. Explicit environment block, no inherited variables: `SystemRoot`, `LOCALAPPDATA`, `TEMP` and `TMP` (probe root `tmp`), `CLAUDE_CONFIG_DIR` (empty probe root `config`), `ANTHROPIC_BASE_URL` (closed 127.0.0.1 port), `ANTHROPIC_AUTH_TOKEN` (a synthetic string), `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_AUTOUPDATER=1`. The synthetic token is added because it is not confirmed that `-p` exits on auth before any network call (UNVERIFIED).
+7. One JSON record (codes and verdicts only, no prompt, no output body), written to `%TEMP%` outside the probe root before cleanup.
+8. Cleanup in a `finally`: close the Job (this kills any child), delete the profile.
+
+**Verdicts (by exit code, never by message text).**
+- `--version`: PASS if the exit code is 0 and stdout holds a dotted version number. FAIL if the exit code is in the NTSTATUS failure set (0xC0000005 access violation, 0xC0000135 runtime or DLL not found, 0xC0000022 access denied), or if `CreateProcessW` refuses the child. Timeout: INCONCLUSIVE.
+- `-p hi`: PASS if the exit code is a small value (below 0xC0000000, not in the set) and the config dir gained at least one file. FAIL if the exit code is in the NTSTATUS set. Timeout, or a small code with no config-dir write: INCONCLUSIVE, because the probe root itself is not proven writable. The small network-error code is expected; its value is UNVERIFIED until a run.
+- Overall: FAIL if either is FAIL; otherwise INCONCLUSIVE if either is; otherwise PASS.
+
+**PASS (all of these):** both children start. `--version` exits 0 with the version. `-p` exits on a small code, with config-dir writes, and shows no access-denied or runtime-missing code.
+
+**FAIL (any one):** the CLI cannot start in the container (access denied on its own files, runtime unreadable, the NTSTATUS codes above), or `CreateProcessW` or profile creation is refused.
+
+**INCONCLUSIVE:**
+- A child times out at 60 s. Retry counts against a closed port were not checked (UNVERIFIED), so a retrying CLI can time out without a fault.
+- A child exits with a small code and no config-dir write. The cause may be the probe root, not the CLI.
+- The profile folder cannot be found, or the probe fails before a child starts.
+
+**What an INCONCLUSIVE result looks like and what to do.** Record the codes, the step and the Win32 error. Do not rerun. Stop. A rerun needs the owner's word.
+
+**What each outcome changes.**
+- PASS: the pinned CLI starts inside a zero-capability AppContainer on this build. The start-up cause in section 6 is ruled out. N-d still runs on its own terms (section 6).
+- FAIL: the CLI cannot start in the container. ADR-0054 needs a redesign before any slice 5 work. Tell the owner the same day.
+- INCONCLUSIVE: nothing moves. The cause and codes are recorded for the owner.
+
+**Safety.**
+- One profile and one Job, both created and closed in the `finally`. No pipe, no listener, no network request.
+- No ACE, ACL, exemption, firewall rule or capability is added or changed.
+- The CLI gets a fresh empty config dir and a synthetic token. It reads no account login and no Archeus data dir.
+- Undo: the Job close kills any child. Delete the profile by its probe name. Delete the probe root only after the record is saved outside it. Compare the snapshot.
+- Code is tested against fakes only. The native run is NOT-TAKEN until the owner writes the word to run N-d0.
+
+---
+
 ## 7. N-e: hardlink re-run under AppContainer (the gate is not relaxed)
 
 **Purpose.** Settles ADR-0054 open point 3 (`ADR-0054.md:88`) and risk R4 (build plan). F2c and F2d were measured under the host user's SID (`ADR-0053.md:12`). This run asks whether the premise of the hardlink gate still holds under an AppContainer. The gate itself is not changed. It stays a hard refusal (ADR-0053 `:81-86`, "refuses the grant, fail closed").
@@ -366,6 +417,8 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 3. **N-c** (pipe origin). Needs N-b PASS.
 4. **N-d** (CLI hop). Needs N-a, N-b and N-c PASS. The only probe that can force a redesign.
 5. **N-e** (hardlinks). Independent. Runs last so that a stop in N-a to N-d does not hide its result. It still runs unless a stop rule below applies.
+
+N-d0 may run first if the owner writes so; it does not replace N-d.
 
 Build plan Q1 recommends N-d first (`:179`). This file does not follow that, for the reason in section 6. If the owner orders it differently, the owner writes the new order before the run.
 
