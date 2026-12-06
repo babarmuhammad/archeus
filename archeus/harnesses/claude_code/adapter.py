@@ -205,6 +205,10 @@ class ClaudeCodeAdapter:
         return path
 
     def argv(self, spec, session):
+        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)) \
+                or (spec.effort and not _plain_arg(spec.effort)):
+            raise base.SpawnFailed('a session ref, model or effort is not a plain value: Claude Code '
+                                   'would read it as an option')
         a = [self._find(), '-p', '--output-format', 'stream-json', '--verbose',
              '--max-turns', str(MAX_TURNS.get(_size(spec.task_contract.get('estimate', 3)), 60)),
              '--settings', self._settings(spec)]
@@ -213,10 +217,6 @@ class ClaudeCodeAdapter:
                                workdir=spec.workdir,
                                exec_dir=base.ExecPaths(spec.execution_id).res)
         a += tools.tool_argv(spec.task_contract.get('action_classes') or (), spec.inventory)
-        if (spec.resume_ref and not _plain_arg(session)) or (spec.model and not _plain_arg(spec.model)) \
-                or (spec.effort and not _plain_arg(spec.effort)):
-            raise base.SpawnFailed('a session ref, model or effort is not a plain value: Claude Code '
-                                   'would read it as an option')
         a += ['--resume', session] if spec.resume_ref else ['--session-id', session]
         if spec.model:
             a += ['--model', spec.model]
@@ -282,7 +282,7 @@ class ClaudeCodeAdapter:
             return base.ProcStatus('running')
         ended = base.read_json(os.path.join(handle.exec_dir, 'ended')) or {}
         code = ended.get('exit_code')
-        if code is None:
+        if code is None and not ended.get('error'):     # a refused start never ran: its stream is not its own
             res = _scan(handle)[0]
             if res:
                 code = 1 if res.get('is_error') else 0
