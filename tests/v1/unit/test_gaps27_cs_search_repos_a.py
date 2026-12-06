@@ -281,7 +281,7 @@ def test_corrupt_cache_file_is_left_as_it_is(tmp_path, cfg):
 
     repos.remember({str(repo): {'dirty': 1, 'ahead': 0, 'behind': 0, 'head': 'x'}})
 
-    assert (cfg / 'archeus-repostate.json').read_bytes() == corrupt
+    assert [p.read_bytes() for p in cfg.glob('archeus-repostate.json.corrupt-*')] == [corrupt]
 
 
 def test_hand_edited_cache_entries_are_treated_as_misses(tmp_path, cfg, git):

@@ -15,7 +15,7 @@ import re
 import pytest
 
 from archeus.core.redact import redact
-from claude_sessions import brief, connections, health, lessons, memory, repos, workspace
+from claude_sessions import brief, connections, health, lessons, memory, repos, store, workspace
 
 NAN = float('nan')
 SECRET = 'sk-live9x8w7v6u5t4s3r2q1p0'
@@ -320,8 +320,10 @@ def test_scan_writes_stay_in_the_memory_dir_and_leave_marker_blocks_alone(tmp_pa
     brief.save_scan(str(proj), str(proj), [{'kind': 'bug', 'text': text}])
     brief.dismiss_scan_item(str(proj), str(proj), text)
     assert claude.read_text(encoding='utf-8') == original
-    created = [p for p in set(proj.rglob('*')) - before if p.is_file()]
+    marker = proj / store.WORKDIR / '.gitignore'
+    created = [p for p in set(proj.rglob('*')) - before if p.is_file() and p != marker]
     assert created and all(memory.MEM_SUBDIR in str(p) for p in created)
+    assert marker.is_file()
 
 
 def test_scan_save_keeps_the_rest_of_the_graph(monkeypatch):

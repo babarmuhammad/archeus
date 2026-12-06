@@ -33,7 +33,7 @@ def audit(monkeypatch, tmp_path):
 
 
 def test_command_reason_secrets_crossing_cuts_are_redacted(audit, monkeypatch):
-    monkeypatch.setattr(a, '_rotate', lambda path: None)
+    monkeypatch.setattr(a, '_rotate', lambda path: True)
     token = 'sk-ant-' + 'A' * 50
     assert a.record('project', 'Bash', 'c' * 490 + ' ' + token, 'r' * 290 + ' ' + token)
     row = json.loads(audit.read_text(encoding='utf-8'))
@@ -44,7 +44,7 @@ def test_command_reason_secrets_crossing_cuts_are_redacted(audit, monkeypatch):
 
 
 def test_append_keeps_previous_line_and_write_fault_returns_false(audit, monkeypatch):
-    monkeypatch.setattr(a, '_rotate', lambda path: None)
+    monkeypatch.setattr(a, '_rotate', lambda path: True)
     audit.write_bytes(b'{"tool":"previous"}\n')
     assert a.record('project', 'Read', 'file', 'blocked')
     raw = audit.read_bytes()

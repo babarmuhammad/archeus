@@ -175,7 +175,7 @@ class _Resp:
     def __exit__(self, *exc):
         return False
 
-    def read(self):
+    def read(self, *_):
         return self._body
 
 

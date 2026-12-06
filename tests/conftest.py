@@ -336,11 +336,14 @@ def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     """
     from claude_sessions import config
     real_write = config.write_atomic
-    allowed = os.path.normcase(os.path.realpath(tempfile.gettempdir()))
-    basetemp = os.path.normcase(os.path.realpath(str(tmp_path_factory.getbasetemp())))
+    # captured now: a test may patch os.path.normcase (memrules pins POSIX case rules),
+    # and the guard must still judge an in-temp path as inside
+    normcase = os.path.normcase
+    allowed = normcase(os.path.realpath(tempfile.gettempdir()))
+    basetemp = normcase(os.path.realpath(str(tmp_path_factory.getbasetemp())))
 
     def guarded(path, text, **kw):
-        p = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+        p = normcase(os.path.realpath(os.path.abspath(path)))
         if not (p.startswith(allowed) or p.startswith(basetemp)):
             raise AssertionError(
                 'test tried to write a real file outside the pytest temp area: %s' % path)
