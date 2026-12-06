@@ -67,7 +67,7 @@
 
 ## 2. Common preconditions (all five probes)
 
-1. **Owner word.** A-ADR54-1206 is the owner's authorisation for this session. It does not say that the probes may write ACEs on probe-owned objects (N-b, N-e), or that PID reuse may be tested (N-c). Those two items need the owner's written word before their run. Until then they are NOT AUTHORISED.
+1. **Owner word.** A-ADR54-1206 is the owner's authorisation for this session. A-ACE-1206 (`D:\Archeus\.collab\runs\owner-answers-r52.md:436`, main checkout) covers the two items it did not name, and reads: "A-ACE-1206: A-ADR54-1206 covers ACE writes on objects the probe creates in its own temp root (removed in cleanup) for N-b and N-e, and the PID-reuse check of N-c from Core's held handle plus creation time, with no attempt to force a reuse." So ACE writes are limited to probe-created objects in the probe temp root (N-b, N-e), and the N-c PID-reuse check is the held-handle plus creation-time check only. A forced PID reuse is NOT AUTHORISED.
 2. **Load check first.** Before each run, record:
    - CPU load (`Win32_Processor` LoadPercentage). Stop if above about 60 %.
    - Free RAM (`Win32_OperatingSystem`). Stop if under about 4 GB.
@@ -90,6 +90,7 @@ N-b and N-e need a program inside the container that reports a numeric Windows e
 - The helper must return `GetLastError` or the `CreateFileW` result as a number, through stdout or an exit code the probe can map.
 - The helper is UNVERIFIED. It is not chosen here. Before the run, the owner names the helper, its path and its hash. Either a System32 binary that can do this, or a probe-owned binary the owner approves by name.
 - A helper that cannot return a number makes N-b and N-e INCONCLUSIVE, not PASS.
+- N-b and N-c take `--helper` and `--helper-sha256` and refuse `--run` on a hash mismatch.
 
 ### 2.2 Build slices
 
@@ -125,7 +126,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 2. Create one kill-on-close Job, unnamed, and assign the child to it. Start the child suspended, assign, then resume (ADR-0054 `:45`, which restates ADR-0053's launch-contract principle).
 3. Host side: one TCP listener on `127.0.0.1` on an ephemeral port, owned by the probe. Count accepted connections and the peer PID where the OS gives it.
 4. Host side: one closed port, found by binding and closing a socket.
-5. Launch `C:\Windows\System32\curl.exe` in the container with `-m 5 --noproxy *` against the listener, then against the closed port. Stdio from probe-owned handles.
+5. Launch `C:\Windows\System32\curl.exe` in the container with `-m 5 --noproxy *` against the listener, then against the closed port. Stdio from probe-owned handles. No helper program: curl.exe is a System32 binary and its exit code is the result, as `tools/pv20_appc/na_probe.py` does (`--curl`), so section 2.1 does not apply to N-a.
 6. While the child is alive, read the token and record `is_appcontainer` and the AppContainer SID.
 7. Control: from the host, connect to the listener and read `HTTP/1.0 200`.
 8. Cleanup and snapshot (section 2 item 6).
@@ -148,6 +149,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 - No identity was observed (the child exited before the probe could read the token, as T-064 noted for the pipe child). Identity is required for a pass, so this is not a pass.
 - Two processes could connect to the listener and the probe cannot attribute the connection.
 - curl could not start (missing binary, access denied at launch). Record the Win32 error code.
+- curl exits 0 but the listener saw no connection from the container tree: INCONCLUSIVE, not PASS, because the probe cannot show that an exchange took place.
 
 **What an INCONCLUSIVE result looks like and what to do.** Record the numbers and the reason. Do not rerun. Stop the session (section 8, "INCONCLUSIVE stops dependents"). A rerun needs the owner's written word.
 
@@ -209,11 +211,11 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 ## 5. N-c: origin of a pipe client (client PID, Job membership)
 
-**Purpose.** Settles ADR-0054 open point 1 (`ADR-0054.md:86`) and risk R3 (build plan `:197`): can Core attribute a pipe client to the execution. This probe tests the PID and Job parts only. It does **not** test PID reuse.
+**Purpose.** Settles ADR-0054 open point 1 (`ADR-0054.md:86`) and risk R3 (build plan `:197`): can Core attribute a pipe client to the execution. This probe tests the PID and Job parts, and the PID-reuse check from Core's held handle plus creation time that A-ACE-1206 authorises. It does not force a PID reuse.
 
 **Preconditions.** Section 2, plus:
 - N-b PASS in the same session (N-c needs the pipe and the helper).
-- Owner written word for N-c as a session item. PID reuse is not in the run. The build plan says PID reuse needs its own authorisation (`BOARD.md:905`, *(main checkout)*; plan Q3 at `:181`). A-ADR54-1206 does not mention PID reuse. So PID reuse stays **UNKNOWN**, per ADR-0053 F9C (`ADR-0053.md:13`).
+- Owner word for N-c: A-ADR54-1206 and A-ACE-1206 (section 2 item 1). A-ACE-1206 authorises the PID-reuse check from Core's held handle plus creation time, with no attempt to force a reuse. Whether it also answers build plan Q3 (`:181`, `BOARD.md:905` in the main checkout) is UNVERIFIED.
 
 **Setup.**
 1. Reuse N-b's pipe and helper A. The Job is the probe's kill-on-close Job. The helper is started suspended, assigned to the Job, then resumed.
@@ -242,12 +244,12 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 **What an INCONCLUSIVE result looks like and what to do.** Record the codes and the helper's state. Do not rerun. Stop.
 
 **What each outcome changes.**
-- PASS: open point 1 is partly settled. PID and Job attribution work over a pipe on this build. The creation-time guard for PID reuse is still needed in the attestor (`ADR-0053.md:349-352`, fail closed on a creation-time mismatch). It is not tested here.
+- PASS: open point 1 is partly settled. PID and Job attribution work over a pipe on this build. The creation-time guard for PID reuse is still needed in the attestor (`ADR-0053.md:349-352`, fail closed on a creation-time mismatch). A-ACE-1206 scopes this run to the held-handle and creation-time check without a forced reuse, so the fail-closed branch is not exercised by this run.
 - FAIL: the origin attestor cannot use the pipe PID as the attribution. Slice 3 changes. No privileged effect may go to an execution-origin request whatever the transport (ADR-0054 "What stays the same", `:80`). The owner decides the new attribution method.
 
 **Safety.** No process other than the probe's helper is touched. The helper is killed by the Job at the end. Undo: delete the profile, close the Job, compare the snapshot.
 
-**Not tested here (kept UNKNOWN).** PID reuse. The creation-time comparison. A second client on the same pipe. Those need a separate owner word.
+**Not tested here.** A forced PID reuse (A-ACE-1206 excludes it). A second client on the same pipe needs a separate owner word.
 
 ---
 
@@ -420,6 +422,8 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 
 N-d0 may run first if the owner writes so; it does not replace N-d.
 
+The scripts `tools/pv20_appc/nd0_probe.py`, `na_probe.py` and `nc_probe.py` exist and are tested with fakes only (`tests/v1/unit/test_nd0_probe.py`, `test_na_probe.py`, `test_nc_probe.py`). None has run; each `--run` path refuses without its owner env value.
+
 Build plan Q1 recommends N-d first (`:179`). This file does not follow that, for the reason in section 6. If the owner orders it differently, the owner writes the new order before the run.
 
 ### 8.2 Stop rules
@@ -464,11 +468,11 @@ At the end of the session, one summary: the five outcomes, which open points mov
 8. Whether the Claude CLI accepts a non-TCP base URL, or any relay (N-d). Build plan section 7 says the same.
 9. The current pinned CLI version (ADR-0053 `:7` cites 2.1.312 for an earlier run).
 10. Whether the hardlink gate in `archeus/node/linkscan.py` is wired into the pre-spawn check (N-e). The function exists (`:8`, `:31`).
-11. Whether the owner's A-ADR54-1206 covers ACE writes (N-b, N-e) and PID reuse (N-c). The text does not say.
+11. Resolved by A-ACE-1206 (`owner-answers-r52.md:436`): ACE writes on probe-created objects in the probe temp root (N-b, N-e) and the held-handle plus creation-time check (N-c) are covered. Forced PID reuse and ACE writes outside the probe temp root are not.
 12. Whether the Codex review of ADR-0054 has happened. The build plan says it is not on record (`ADR-0054-build-plan.md:14`, main checkout).
 13. Whether the owner has added the CLI hop as ADR-0054 open point 8. ADR-0054 has open points 1 to 7 only (`ADR-0054.md:84-92`).
 14. Whether `GetNamedPipeClientProcessId` and `IsProcessInJob` behave as the rules assume on this build (N-c). The rules assume they return numbers, as the ADR and the build plan describe; not checked here.
-15. PID reuse (N-c). Not tested. Stays UNKNOWN (`ADR-0053.md:13`).
+15. PID reuse (N-c): the held-handle plus creation-time check is authorised by A-ACE-1206, its result is UNVERIFIED until the run. A forced reuse is not authorised and stays UNKNOWN (`ADR-0053.md:13`).
 
 ## 10. Preconditions not met at `ac2aa89f`
 
@@ -478,7 +482,7 @@ At the end of the session, one summary: the five outcomes, which open points mov
 - Slice 4 Win32 AppContainer definitions: not built.
 - Slice 5 suspended launch and Job ordering: not built (`archeus/node/isolation.py:983` still refuses).
 - Owner answer Q1 (CLI relay): not answered (build plan `:179`).
-- Owner written word for ACE writes on probe objects (N-b, N-e) and for PID reuse (N-c): not on record.
+- Owner word for ACE writes on probe-created objects (N-b, N-e) and for the N-c PID-reuse check: on record, A-ACE-1206 (`owner-answers-r52.md:436`).
 - Helper program for numeric error codes (section 2.1): not named.
 - Owner word for the session itself: given, A-ADR54-1206 (main checkout `owner-answers-r52.md:424`).
 
