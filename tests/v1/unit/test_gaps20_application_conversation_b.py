@@ -40,7 +40,7 @@ def test_standing_card_says_never_use_and_sets_explicit_only(monkeypatch):
     assert card['based_on'] is None
 
 
-def test_remember_confirms_the_explicit_preference_and_cites_the_message(monkeypatch):
+def test_remember_proposes_the_explicit_preference_and_cites_the_message(monkeypatch):
     seen = {}
 
     def new_item(tx, **kw):

@@ -260,7 +260,7 @@ def test_i08_feedback_is_history_and_a_preference_is_only_ever_a_candidate(make)
     assert len(r.all(entities.Mission)) == 1                   # feedback is not new work
 
 
-def test_i08b_remember_is_the_explicit_path_and_confirms_itself(make):
+def test_i08b_remember_is_the_explicit_path_and_waits_for_its_card(make):
     fake = brain()
     r = make([fake])
     reply, it = r.say('remember that releases go out on Fridays')
