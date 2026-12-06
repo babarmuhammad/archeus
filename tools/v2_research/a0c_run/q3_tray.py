@@ -1,8 +1,11 @@
 """Q3: idle counts with and without a QSystemTrayIcon. Run ONLY with the scratch venv python.
 
 Usage: q3_tray.py <tray 1|0> <seconds> <out.json>
-Gate (design note Q3): page counters in an off-screen QWebEngineView (rAF calls, setInterval and setTimeout
-calls, running animations). Recorded only: Qt QEvent.Timer and Paint counts app-wide, process CPU.
+Gate (design note Q3, card fyq853): the wrapper counts from page start every requestAnimationFrame call, every
+setInterval call, and every setTimeout call made from inside a timer callback (a re-armed chain). Once per second over
+the idle window, Python samples document.getAnimations().length and the counters (no page timer runs for the sampling).
+Gated on the idle window (the counts after the page loaded); page-start totals are recorded too.
+Recorded only: Qt timer and paint events, process CPU, one-shot setTimeout calls.
 """
 import json
 import sys
@@ -14,15 +17,24 @@ from PySide6.QtWebEngineCore import QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 WRAPPER = """
-window.__c = {raf: 0, setInterval: 0, setTimeout: 0};
+window.__c = {raf: 0, setInterval: 0, rearm: 0, oneshot: 0};
+let __inTimer = 0;
+const __cb = (f) => typeof f === 'function'
+    ? function (...a) { __inTimer++; try { return f.apply(this, a); } finally { __inTimer--; } }
+    : f;
 const _raf = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = function (f) { __c.raf++; return _raf(f); };
 const _si = window.setInterval;
-window.setInterval = function (f, t, ...a) { __c.setInterval++; return _si(f, t, ...a); };
+window.setInterval = function (f, t, ...a) { __c.setInterval++; return _si(__cb(f), t, ...a); };
 const _st = window.setTimeout;
-window.setTimeout = function (f, t, ...a) { __c.setTimeout++; return _st(f, t, ...a); };
+window.setTimeout = function (f, t, ...a) {
+    if (__inTimer) __c.rearm++; else __c.oneshot++;
+    return _st(__cb(f), t, ...a);
+};
 """
+SAMPLE = "JSON.stringify({c: window.__c || null, anim: document.getAnimations().length})"
 PAGE = "<!DOCTYPE html><html><body>idle</body></html>"
+GATED = ("raf", "setInterval", "rearm")
 
 
 class Counter(QObject):
@@ -39,6 +51,38 @@ class Counter(QObject):
             elif ev.type() == QEvent.Type.Paint:
                 self.paint += 1
         return False
+
+
+def analyse(series):
+    samples = [s for s in series if s.get("c")]
+    if not samples:
+        return {"reason": "counter not installed in the page (no sample)"}
+    base, last = samples[0]["c"], samples[-1]["c"]
+    idle = {k: last[k] - base[k] for k in base}
+    gated = {k: idle[k] for k in GATED}
+    gated["running_animations_max"] = max(s["anim"] for s in samples)
+    return {
+        "samples": len(samples),
+        "idle_window_counts": idle,
+        "page_start_totals": last,
+        "gated_idle_counts": gated,
+        "running_animations_per_sample": [s["anim"] for s in samples],
+        "series": samples,
+    }
+
+
+def verdict(res, tray_shown):
+    if "gated_idle_counts" not in res:
+        return "INCONCLUSIVE", res.get("reason", "no samples")
+    bad = {k: v for k, v in res["gated_idle_counts"].items() if v}
+    if bad:
+        return "FAIL", "nonzero idle counts: " + json.dumps(bad)
+    if not tray_shown:
+        return "INCONCLUSIVE", "tray arm without a tray (isSystemTrayAvailable false or tray off)"
+    if not res.get("tray_visible_after_reshow"):
+        return "FAIL", "icon not visible after re-show"
+    return "PASS", ("zero animation frames, zero running animations and zero repeating timers over 120 s idle "
+                    "with the tray shown; the icon is present after re-show")
 
 
 def main(tray_on, seconds, out_path):
@@ -63,14 +107,26 @@ def main(tray_on, seconds, out_path):
     script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
     script.setRunsOnSubFrames(False)
     view.page().scripts().insert(script)
-    state = {"started": False}
+    series = []
+    state = {"started": False, "done": False}
+    sampler = QTimer()
+    sampler.setInterval(1000)
 
-    def finish(page_json=None):
-        if state.get("done"):
+    def on_sample(raw):
+        if raw and not state["done"]:
+            series.append(json.loads(raw))
+
+    def tick():
+        view.page().runJavaScript(SAMPLE, 0, on_sample)
+
+    def finish(raw=None):
+        if state["done"]:
             return
+        on_sample(raw)
         state["done"] = True
+        sampler.stop()
         counter.active = False
-        result["page_counts"] = json.loads(page_json) if page_json else None
+        result.update(analyse(series))
         result["qt_timer_events"] = counter.timer
         result["qt_paint_events"] = counter.paint
         cpu0 = state.get("cpu0")
@@ -81,16 +137,12 @@ def main(tray_on, seconds, out_path):
             tray.show()
             result["tray_visible_after_reshow"] = tray.isVisible()
             tray.hide()
+        result["verdict"], result["verdict_basis"] = verdict(result, tray is not None)
         view.hide()
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(result, fh, indent=2)
-        print("RESULT " + json.dumps(result), flush=True)
+        print("RESULT " + json.dumps({k: v for k, v in result.items() if k != "series"}), flush=True)
         app.quit()
-
-    def measure():
-        counter.active = False
-        view.page().runJavaScript(
-            "JSON.stringify({c: window.__c, anim: document.getAnimations().length})", 0, finish)
 
     def on_loaded(ok):
         if state["started"]:
@@ -98,7 +150,10 @@ def main(tray_on, seconds, out_path):
         state["started"] = True
         result["page_load_ok"] = ok
         counter.active = True
-        QTimer.singleShot(seconds * 1000, measure)
+        sampler.timeout.connect(tick)
+        sampler.start()
+        tick()
+        QTimer.singleShot(seconds * 1000, lambda: view.page().runJavaScript(SAMPLE, 0, finish))
 
     state["cpu0"] = time.process_time()
     view.loadFinished.connect(on_loaded)
