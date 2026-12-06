@@ -62,7 +62,7 @@ def migrations(directory=None):
 
 
 def _read(path):
-    with open(path, encoding='utf-8') as fh:
+    with open(path, encoding='utf-8-sig') as fh:
         return fh.read()
 
 
