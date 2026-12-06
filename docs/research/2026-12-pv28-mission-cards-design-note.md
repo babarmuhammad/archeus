@@ -144,7 +144,7 @@ UNVERIFIED:
 - The response schema (`archeus/api/schemas.py`) passes every Task field through to the client. Not traced.
 - Whether `generated.ts` comes from a Python schema or an OpenAPI file, and how it is regenerated. Not traced.
 - The coordinator card format (the card file outside git, as the row says). Not read. Its field names `scope, accept, verify, review` come from the row (`ARCHEUS_V2_ASSISTANT_LAYER.md:507`), not from the file.
-- Whether any client test names `TaskRow`, `data-task`, `PlanEditor` or `MissionPlan`. A grep of `clients/app/test` for those names found none; the names occur only in `clients/app/src` (`Mission.tsx`, `generated.ts`), 16 lines at `d8f88e65`. Not a full read of the 112 test files.
+- Whether any client test names `TaskRow`, `data-task`, `PlanEditor` or `MissionPlan`. A grep of `clients/app/test` for those names found none; the names occur only in `clients/app/src` (`Mission.tsx`, `generated.ts`), 16 lines at `d8f88e65`. Not a full read of the 113 files in `clients/app/test`.
 - The sizing hours. Judgement only, no build attempted.
 
 No denials. No network access used. No personal data in this note.

@@ -39,7 +39,7 @@ engine (row 36). The register has no row for Browser Use, Browser Harness or Win
 
 ## 2. What "telemetry" means here (scope of the proof)
 
-The repo never defines telemetry. The XR-9 note already lists the channels the gate must cover
+The repo has no telemetry gate; its only telemetry text is the MXC policy switch (`archeus/node/mxc.py:171`, checked at `:264-266`). The XR-9 note already lists the channels the gate must cover
 (`docs/research/2026-12-xr9-telemetry-gate-design-note.md:41-59`): model calls, update checks,
 crash reports, usage telemetry, and the speech and browser channels. This note does not repeat
 that table. It adds one working rule so a pass or fail can be decided without judgment:
@@ -115,7 +115,7 @@ static pre-scan. A call with no switch is a fail. Under XR-9 option (a), which t
 
 **Class B. Browser-side VAD (SPA).**
 Component: ricky0123/vad with onnxruntime-web (register rows 10 and 14; `docs/research/2026-12-v2-licence-register.md:52` and `:56`).
-The register does not record where the runtime is loaded from (its rows say "not read" and "ISC License"). An earlier draft assumed a CDN load; that is UNVERIFIED (WRONG-CLAIM W-PV14-2 in r68). If a CDN load exists, it is an outbound call
+The register does not record where the runtime is loaded from (its row 10 says "not read"; "ISC License" is row 14, the VAD package, not the runtime). An earlier draft assumed a CDN load; that is UNVERIFIED (WRONG-CLAIM W-PV14-2 in r68). If a CDN load exists, it is an outbound call
 from the browser. The configuration proof here is not a switch. It is a vendored copy: the runtime
 and the model are served from the Archeus origin, so the browser makes no third-party request.
 The CSP has to allow it: the policy at `archeus/api/auth.py:41-42` is the one V2 names for XR-4
@@ -250,9 +250,9 @@ commit of captured data. Nothing from a capture goes into git.
 Each question has one recommendation. Questions already open elsewhere are cited, not repeated:
 - XR-9 option (a) or (b): `docs/research/2026-12-v2-owner-decisions-index.md:42`.
 - Whether a bench install counts as adoption under XR-9: `docs/research/2026-12-xr9-telemetry-gate-design-note.md` §4, closing "Open point".
-- Whether the XR-9 gate applies to each voice engine: `docs/research/2026-12-v2-owner-decisions-index.md:376` (PV2R-Q2).
-- The telemetry rows for the exact browser version: `docs/research/2026-12-v2-owner-decisions-index.md:312` (PV7-Q10).
-- A2 acceptance has no telemetry line: `docs/research/2026-12-v2-owner-decisions-index.md:500` (C10).
+- Whether the XR-9 gate applies to each voice engine: `docs/research/2026-12-v2-owner-decisions-index.md:372` (PV2R-Q2).
+- The telemetry rows for the exact browser version: `docs/research/2026-12-v2-owner-decisions-index.md:308` (PV7-Q10).
+- A2 acceptance has no telemetry line: `docs/research/2026-12-v2-owner-decisions-index.md:473` (C10).
 
 New questions:
 
