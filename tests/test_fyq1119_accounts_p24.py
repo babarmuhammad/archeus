@@ -93,6 +93,11 @@ def test_a_plan_window_refusal_still_latches_a_window(monkeypatch, tmp_path):
     assert calls == [(acct, True)]
 
 
+def test_a_rate_limit_with_no_details_keeps_the_window_latch(monkeypatch, tmp_path):
+    acct, calls = _latch_calls(monkeypatch, tmp_path, {'error': 'rate_limit'})
+    assert calls == [(acct, True)]
+
+
 # ── S7: one profile check for the GUI and the TUI add ──
 
 def test_add_dir_ok_refuses_a_home_outside_the_user_profile(monkeypatch, tmp_path):
@@ -102,11 +107,6 @@ def test_add_dir_ok_refuses_a_home_outside_the_user_profile(monkeypatch, tmp_pat
     assert not _c.add_dir_ok(str(tmp_path / 'elsewhere'))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: the TUI add (accounts._add_account) does not call config.add_dir_ok, so it saves '
-    'a home outside %USERPROFILE% that the GUI refuses. Fixing it breaks the pinned order in '
-    'tests/test_gaps27_accounts_a.py (mkdir failure message), so owner to decide. '
-    'See .collab/runs/triage-fyq1119.md'))
 def test_tui_add_refuses_a_home_outside_the_user_profile(monkeypatch, tmp_path):
     profile = str(tmp_path / 'profile')
     outside = str(tmp_path / 'elsewhere' / '.claude-work')

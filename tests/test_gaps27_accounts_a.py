@@ -111,7 +111,7 @@ def test_case_only_difference_matches_exactly_where_the_os_folds_case(tmp_path):
 
 
 def test_login_dir_that_is_a_regular_file_is_refused_before_any_save(monkeypatch, home, tmp_path):
-    not_a_dir = tmp_path / 'not-a-dir'
+    not_a_dir = home / 'not-a-dir'
     not_a_dir.write_text('x', encoding='utf-8')
     prompts, flashes, confirms, saved = _seams(monkeypatch, texts=['work', str(not_a_dir)])
     s = {'claude_config_dir': '', 'accounts': []}

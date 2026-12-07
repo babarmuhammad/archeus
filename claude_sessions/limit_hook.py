@@ -66,10 +66,11 @@ def handle(data):
     # outside <config>/projects/<project>/ names no account, so nothing is latched.
     # Only a refusal that names a plan window latches as one (rotate.spent stays
     # true for it in every process); a short rate limit latches for the short
-    # observation window. No error text at all keeps the window latch.
+    # observation window. The `error` field is always the matcher's `rate_limit`,
+    # so only the details tell the two apart; no details keeps the window latch.
     owner = _owner_config_dir(transcript)
     if owner:
-        text = ' '.join(str(data.get(k) or '') for k in ('error', 'error_details'))
+        text = str(data.get('error_details') or '')
         window = quota.is_window_limit(text) if text.strip() else True
         quota.note_limit(owner, window=window)
     # No `events` import here on purpose: a hook is on a per-turn path and every

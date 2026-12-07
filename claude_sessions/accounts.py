@@ -284,6 +284,9 @@ def _add_account(s, hid=None):
     if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
         flash("The home must be an absolute path", ok=False, secs=2)
         return
+    if not _c.add_dir_ok(d):
+        flash("The home must be under your user profile", ok=False, secs=2)
+        return
     rd = _resolved(d)
     try:
         os.makedirs(rd, exist_ok=True)
