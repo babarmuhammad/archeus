@@ -667,7 +667,10 @@ def _sweep_loops(cfgdir, fixed, failed):
             if first is not None:
                 failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
             return
-        keep = [ln for ln in lines if not old_entry(ln)
+        # a line tagged with a loop just rescheduled goes too, marker or not: kept, it fires the loop twice
+        done = [r['id'] for r in stale if r['id'] not in refused]
+        keep = [ln for ln in lines
+                if not (old_entry(ln) or any(ours(ln, i) for i in done))
                 or any(ours(ln, i) for i in refused)]
         if len(keep) == len(lines):
             return
