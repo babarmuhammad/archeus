@@ -26,6 +26,7 @@ CREATE_NO_WINDOW: the original complaint was not "a model died", it was "I could
 not see that a model died", so the routing log is the feature.
 """
 
+import contextlib
 import http.client
 import json
 import os
@@ -125,6 +126,30 @@ def _cut_socket(sock):
         sock.shutdown(socket.SHUT_RDWR)
     except OSError:
         pass
+
+
+@contextlib.contextmanager
+def _deadline(conn, seconds):
+    """Cut conn's socket if the block outlives seconds. cancel() cannot stop a callback
+    that already started, so the cut checks a flag under the same lock the block-exit
+    takes: a late callback sees the block closed and does nothing."""
+    lock = threading.Lock()
+    state = {'open': True, 'fired': False}
+
+    def cut():
+        with lock:
+            if state['open'] and conn.sock is not None:
+                state['fired'] = True
+                _cut_socket(conn.sock)
+
+    timer = threading.Timer(seconds, cut)
+    timer.start()
+    try:
+        yield state
+    finally:
+        with lock:
+            state['open'] = False
+        timer.cancel()
 
 
 def _emit(line):
@@ -325,15 +350,15 @@ class _Handler(BaseHTTPRequestHandler):
             sock = conn.sock
             if sock is not None:
                 sock.settimeout(timeout)
-                # a per-read timeout never fires on a slow drip of header lines: cut the
-                # socket when the time for this candidate runs out
-                cut = threading.Timer(timeout, _cut_socket, (sock,))
-                cut.start()
-            try:
-                resp = conn.getresponse()
-            finally:
-                if sock is not None:
-                    cut.cancel()
+            # a per-read timeout never fires on a slow drip of header lines: the deadline
+            # cuts the socket when the time for this candidate runs out
+            with _deadline(conn, timeout) as cut:
+                try:
+                    resp = conn.getresponse()
+                except Exception:
+                    if cut['fired']:
+                        raise TimeoutError('candidate deadline timed out') from None
+                    raise
             # getresponse() detaches the socket from a close-delimited (SSE) reply, and
             # _relay must still bound that socket after the commit point
             conn.sock = sock
@@ -485,9 +510,9 @@ class _Handler(BaseHTTPRequestHandler):
             out = json.dumps(parsed).encode('utf-8')
             a0 = time.monotonic()
             last = (i == len(cands) - 1)
+            budget = min(_FIRST_BYTE_TIMEOUT, _TOTAL_BUDGET - (time.monotonic() - t0))
             try:
-                left = _TOTAL_BUDGET - (time.monotonic() - t0)
-                conn, resp = self._open(prof, out, timeout=min(_FIRST_BYTE_TIMEOUT, left))
+                conn, resp = self._open(prof, out, timeout=budget)
             except Exception as e:
                 took = time.monotonic() - a0
                 why = 'TIMEOUT' if isinstance(e, (TimeoutError, OSError)) and 'timed out' in str(e).lower() else redact(str(e))[:60]
@@ -499,7 +524,9 @@ class _Handler(BaseHTTPRequestHandler):
             if resp.status >= 400 and not last and resp.status not in _ACCOUNT_REFUSED:
                 detail = b''
                 try:
-                    detail = resp.read(4096)     # error bodies are small JSON, never SSE
+                    # error bodies are small JSON, never SSE; bounded by the same candidate deadline
+                    with _deadline(conn, budget - (time.monotonic() - a0)):
+                        detail = resp.read(4096)
                 except Exception:
                     pass
                 try:
