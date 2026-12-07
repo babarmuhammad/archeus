@@ -70,6 +70,10 @@ NPM_URL = 'https://registry.npmjs.org/@anthropic-ai/claude-code'
 NPM_ACCEPT = 'application/vnd.npm.install-v1+json'
 CACHE_TTL = 3600
 _TIMEOUT = 20
+#: a plain read after a failed fetch answers from the cache for this long. An
+#: offline registry otherwise costs the full _TIMEOUT on every page read.
+#: ponytail: one back-off for both feeds, no retry schedule; refresh=True bypasses it.
+FAIL_BACKOFF = 300
 
 #: archeus publishes to PyPI from every v* tag (.github/workflows/release.yml),
 #: so PyPI is both the release record AND the thing an update installs from —
@@ -185,18 +189,34 @@ def local_versions():
     return sorted(vs, key=_ver_key, reverse=True)
 
 
+def _backing_off(cached):
+    t = cached.get('failed')
+    return isinstance(t, (int, float)) and 0 <= time.time() - t < FAIL_BACKOFF
+
+
+def _remember_failure(path, cached, err):
+    keep = dict(cached)
+    keep.setdefault('versions', [])
+    keep.update(failed=time.time(), error=err[:200])
+    jsonstore.save(path, keep)
+    return keep
+
+
 def released(refresh=False):
     """{'latest','stable','versions'(newest first),'fetched','error'}.
 
     Served from an hourly disk cache; `refresh=True` forces the fetch. A failed
     fetch keeps the cached list and reports the error next to it, because a
-    stale answer with a note beats an empty screen.
+    stale answer with a note beats an empty screen. Plain reads do not retry a
+    failed fetch for FAIL_BACKOFF seconds.
     """
     cached = _read_cache(_cache_path())
     fresh = (cached.get('versions')
              and 0 <= time.time() - cached['fetched'] < CACHE_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
+    if not refresh and _backing_off(cached):
+        return dict(cached, error=cached.get('error', ''))
     # imported HERE, not at module level: urllib pulls ssl and http.client, and
     # this module is on the path of `archeus --version` and of the version
     # banner — neither of which fetches anything.
@@ -210,8 +230,7 @@ def released(refresh=False):
         if not isinstance(doc, dict):
             raise ValueError('registry reply is not a JSON object')
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
-        keep = dict(cached)
-        keep.setdefault('versions', [])
+        keep = _remember_failure(_cache_path(), cached, str(e))
         return dict(keep, error=str(e)[:200])
     tags = doc.get('dist-tags')
     tags = tags if isinstance(tags, dict) else {}
@@ -413,6 +432,8 @@ def self_released(refresh=False):
              and 0 <= time.time() - cached['fetched'] < SELF_TTL)
     if fresh and not refresh:
         return dict(cached, error='')
+    if not refresh and _backing_off(cached):
+        return dict(cached, error=cached.get('error', ''))
     import http.client, urllib.error, urllib.request     # see released(), same reason
     try:
         req = urllib.request.Request(
@@ -422,7 +443,7 @@ def self_released(refresh=False):
         if not isinstance(doc, dict):
             raise ValueError('PyPI reply is not a JSON object')
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
-        keep = dict(cached)
+        keep = _remember_failure(_self_cache_path(), cached, str(e))
         keep.setdefault('latest', '')
         return dict(keep, error=str(e)[:200])
     info = doc.get('info')
