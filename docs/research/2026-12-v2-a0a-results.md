@@ -12,8 +12,8 @@ clip sources `docs/research/2026-12-v2-a0a-clip-sources.md`. Owner approval for 
 
 | Engine | Verdict | Reason | Evidence |
 |---|---|---|---|
-| faster-whisper (small, base) | NOT-TAKEN | Needs package `faster-whisper` (and its native `ctranslate2`), not installed. The stub run was on the pre-fyq909 adapter. Current `tools/v2_research/a0a_bench.py` `faster_whisper()` (aba5301f) is real and raises `NotImplementedError` only when the package or a `--model` folder is missing. Installing was not allowed by the run rules | `py -c "import faster_whisper"` → ModuleNotFoundError; stub run log `fw_stub_2clips.log` (2 of 2 clips error, peak RAM 14.7 MB) |
-| whisper.cpp (base) | NOT-TAKEN | Needs a whisper.cpp binary (`whisper-cli`/`main`), not on PATH; adapter `whisper_cpp()` (aba5301f) needs an explicit `--whisper-cpp` binary and `--model` file, else `NotImplementedError` | `where whisper-cli main` → no match. Not run |
+| faster-whisper (small, base) | NOT-TAKEN | Needs package `faster-whisper` (and its native `ctranslate2`), not installed. The stub run was on the pre-fyq909 adapter. Current `tools/v2_research/a0a_bench.py` `faster_whisper()` (aba5301f) is real and raises `NotImplementedError` only when the package or a `--model` folder is missing. Installing was not allowed by the run rules | `py -c "import faster_whisper"` → ModuleNotFoundError; stub run log `fw_stub_2clips.log` (2 of 2 clips error, peak RAM 14.7 MB) (2026-12-07, fyq1113: the current def is faster_whisper() at tools/v2_research/a0a_bench.py:122; the :33-52 cite in the fyq1052 correction at :72 is stale.) |
+| whisper.cpp (base) | NOT-TAKEN | Needs a whisper.cpp binary (`whisper-cli`/`main`), not on PATH; adapter `whisper_cpp()` (aba5301f) needs an explicit `--whisper-cpp` binary and `--model` file, else `NotImplementedError` | `where whisper-cli main` → no match. Not run (2026-12-07, fyq1113: the current def is whisper_cpp() at tools/v2_research/a0a_bench.py:189; the :91-118 cite in the fyq1052 correction at :72 is stale. The code is real; the stub word does not apply.) |
 | sherpa-onnx | NOT-TAKEN | No model was approved or downloaded for it in this run; adapter is a stub | Not run |
 
 Stub run, 2 clips, engine `faster-whisper`, through testlock, OMP_NUM_THREADS=2, `--limit 2`:
@@ -58,9 +58,9 @@ Notes:
 
 | Engine | Clip set | WER per language | RTF | Load time | Peak RAM | Log | Verdict |
 |---|---|---|---|---|---|---|---|
-| faster-whisper small | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs package faster-whisper; adapter stub |
-| faster-whisper base | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs package faster-whisper; adapter stub |
-| whisper.cpp base | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs whisper.cpp binary; adapter stub |
+| faster-whisper small | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs package faster-whisper; adapter stub (2026-12-07, fyq1113: 'adapter stub' is stale: faster_whisper() is real at a0a_bench.py:122, see :15.) |
+| faster-whisper base | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs package faster-whisper; adapter stub (2026-12-07, fyq1113: 'adapter stub' is stale: faster_whisper() is real at a0a_bench.py:122, see :15.) |
+| whisper.cpp base | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: needs whisper.cpp binary; adapter stub (2026-12-07, fyq1113: 'adapter stub' is stale: whisper_cpp() is real at a0a_bench.py:189, see :16.) |
 | sherpa-onnx | all 23 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | none (not run) | NOT-TAKEN: no model approved in this run; adapter stub |
 
 Only the stub run has a log: `fw_stub_2clips.log` and `fw_stub_2clips.jsonl` (error lines, no measurements). It is not a benchmark row.
@@ -69,6 +69,6 @@ Verdicts by the design's pass rules: none. The design has no pass rule that can 
 
 ## 6. Open items
 
-- Adapters for `faster_whisper` and `whisper_cpp` are stubs in `tools/v2_research/a0a_bench.py`. Owner (or the V2 card that owns that tool) must implement them before any run can measure anything. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
+- Adapters for `faster_whisper` and `whisper_cpp` are stubs in `tools/v2_research/a0a_bench.py`. Owner (or the V2 card that owns that tool) must implement them before any run can measure anything. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`). Correction 2026-12-07 (fyq1113): the cites in this bullet are stale too: faster_whisper() is a0a_bench.py:122, whisper_cpp() :189, sherpa_onnx() stub :224-225, sherpa stream stub :285.
 - Install of `faster-whisper`/`ctranslate2` and a whisper.cpp binary: needs owner decision (not installed in this run).
 - The 23-clip set has never been run through any engine.

@@ -50,7 +50,7 @@ Q44, Q45 and Q47 are dated today but touch no A1 row (redact, ledger reconcile, 
 
 | Item | Status now | Open, hours left |
 |---|---|---|
-| W1 | partly done: batch adapters real (correction fyq1052, section 3); streaming adapters for both engines built (fyq1083) | `sherpa_onnx` still a stub (`tools/v2_research/a0a_bench.py:125-126`). No triage estimates the remainder |
+| W1 | partly done: batch adapters real (correction fyq1052, section 3); streaming adapters for both engines built (fyq1083) | `sherpa_onnx` still a stub (`tools/v2_research/a0a_bench.py:125-126`). No triage estimates the remainder (2026-12-07, fyq1113: the sherpa stub is now a0a_bench.py:224-225 (batch) and :285 (stream); the :125-126 cite is stale.) |
 | W2 | partly done: measure built (fyq1067, active 1.5 h); streaming adapter path built (fyq1083) | hand-marked clips and the first run (owner); OWNER-Q1 and floors (Q43). No card-side hours named |
 | W3 | partly done: draft overlay (fyq1072, active 0.5 h) | N1 to N4 answers (Q46), then the ADR-0051 entry (N4 paste). Remainder not estimated (original 1 / 2 / 4 h) |
 | W4 | partly done (fyq1080) | O4 stt_version pair, downgrade, old-row value (PV-3 note section 10); option texts of O2, O3, O8 UNKNOWN; status move not made (O-7) |
@@ -135,7 +135,7 @@ Owner actions, in order:
 
 Card work (estimates: low / likely / high hours, from the current code and docs; none starts until its owner item is open):
 - **W1** Implement the `faster_whisper` and `whisper_cpp` adapters in `tools/v2_research/a0a_bench.py` (a stub today, A0a-R:72). Owned by the V2 tools card, not this one. 3 / 6 / 12 h. Needs O-2 first. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
-  Correction 2026-12-07 (fyq1087): streaming adapters `faster_whisper_stream` and `whisper_cpp_stream` were added by fyq1083 (fake engines in tests only, not run on a real engine). The sherpa stub remains.
+  Correction 2026-12-07 (fyq1087): streaming adapters `faster_whisper_stream` and `whisper_cpp_stream` were added by fyq1083 (fake engines in tests only, not run on a real engine). The sherpa stub remains. Correction 2026-12-07 (fyq1113): the sherpa cites at :53 and :137 (a0a_bench.py:125-126) are stale; sherpa_onnx() stub is a0a_bench.py:224-225 and the stream stub :285. faster_whisper() is :122 and whisper_cpp() :189.
 - **W2** Add the speech-end timestamp and the endpoint-latency measure from A0a-H §1a (A0a-H:18, :43). Needs a manifest field and a streaming or chunked adapter path. 4 / 8 / 16 h.
 - **W3** Write the microphone threat-model entry (ADR-0051 §3, pv20-threat-model.md:234 names the surface only). 1 / 2 / 4 h.
 - **W4** Fold the r59 answers into the PV-3 note and record the status move (pv3 note :112, :128). 1 / 2 / 3 h. [2026-12-07, fyq1080] Folded into the PV-3 note (sections 3, 4, 5, 6, 8, 10; r59:43 items 5-9, r59:45 item 2, r59:55). Status move not made: r59 has no acceptance of the PV-3 note (O-7 stays open). Still open: O4 stt_version pair, downgrade, old-row value (PV-3 note section 10); option texts of O2, O3, O8 (UNKNOWN).
