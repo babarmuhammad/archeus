@@ -249,9 +249,10 @@ def prompt_history(query='', limit=200, cfgdir=None):
         text = obj.get('display') or ''
         if not isinstance(text, str) or not text:
             continue
+        text = redact(text)     # match what is shown: a hit on a hidden secret is a leak
         if terms and not all(t in text.lower() for t in terms):
             continue
-        out.append({'text': redact(text)[:400],
+        out.append({'text': text[:400],
                     'project': obj.get('project') or '',
                     'sid': obj.get('sessionId') or '',
                     'ts': obj.get('timestamp') or 0})

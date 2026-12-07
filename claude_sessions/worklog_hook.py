@@ -56,8 +56,10 @@ def _capture(cwd, data):
     tp = data.get('transcript_path')
     if not isinstance(tp, str) or not os.path.isfile(tp):
         from claude_sessions import events
+        from archeus.core.homes import scrub_shape
+        # the log is shared by every account: the transcript path carries a home folder
         events.record('worklog', 'session not captured: missing or unreadable transcript',
-                      detail=str(tp)[:200])
+                      detail=scrub_shape(str(tp))[:200])
         return 0
     from claude_sessions import worklog
     worklog.capture_session(cwd, data.get('session_id', ''), tp)
