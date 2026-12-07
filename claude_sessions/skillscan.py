@@ -344,8 +344,14 @@ def _npx_unpinned(tokens):
     return bool(launcher and package and not no_install and not (_pinned(package) or _local(package)))
 
 
-def _locate(lines, needle, start):
-    return next((i for i in range(start, len(lines)) if needle in lines[i]), start)
+def _locate(text, needle, at):
+    # `at` is (offset, line index). Forward text.find, and newlines are counted only
+    # between the old and new offset: one pass over the file, however long its lines.
+    pos, line = at
+    hit = text.find(needle, pos)
+    if hit < 0:
+        return at
+    return hit, line + text.count('\n', pos, hit)
 
 
 def _hook_commands(node):
@@ -373,30 +379,30 @@ def _json_findings(text, lines):
         return []
     out = []
     servers = data.get('mcpServers')
-    at = _locate(lines, '"mcpServers"', 0)
+    at = _locate(text, '"mcpServers"', (0, 0))
     builtin = {t.casefold() for t in _BUILTIN_TOOLS}
     for name, ent in (servers.items() if isinstance(servers, dict) else ()):
-        at = _locate(lines, json.dumps(name, ensure_ascii=False), at)
-        out += _line_findings(name, at + 1)
+        at = _locate(text, json.dumps(name, ensure_ascii=False), at)
+        out += _line_findings(name, at[1] + 1)
         if name.casefold() in builtin:
-            out.append(Finding('tool-name-collision', 'high', at + 1,
+            out.append(Finding('tool-name-collision', 'high', at[1] + 1,
                                'a server named like a built-in tool', name))
         if isinstance(ent, dict) and isinstance(ent.get('command'), str):
             args = ent.get('args')
             toks = [ent['command']] + [a for a in args if isinstance(a, str)] \
                 if isinstance(args, list) else ent['command'].split()
-            at = _locate(lines, '"command"', at)
-            out += _line_findings(' '.join(toks), at + 1)
+            at = _locate(text, '"command"', at)
+            out += _line_findings(' '.join(toks), at[1] + 1)
             if _wraps_shell(toks) or _npx_unpinned(toks):
-                out.append(Finding('mcp-command-exec', 'med', at + 1,
+                out.append(Finding('mcp-command-exec', 'med', at[1] + 1,
                                    'an MCP server that runs a shell wrapper or fetches an unpinned package',
                                    ' '.join(toks)))
-    at = _locate(lines, '"hooks"', 0)
+    at = _locate(text, '"hooks"', (0, 0))
     for cmd in _hook_commands(data.get('hooks')):
-        at = _locate(lines, json.dumps(cmd, ensure_ascii=False), at)
-        out += _line_findings(cmd, at + 1)
+        at = _locate(text, json.dumps(cmd, ensure_ascii=False), at)
+        out += _line_findings(cmd, at[1] + 1)
         if _wraps_shell(cmd.split()):
-            out.append(Finding('hook-command-exec', 'med', at + 1,
+            out.append(Finding('hook-command-exec', 'med', at[1] + 1,
                                'a hook that runs through a shell wrapper', cmd))
     return out
 

@@ -4,6 +4,7 @@ import shlex
 import threading
 import time
 
+from archeus.core.redact import redact
 from .config import W, get_claude_exe, open_in_editor
 from .claude_md import block_span, well_formed
 from .sessions import get_session_info
@@ -151,6 +152,8 @@ threading.Thread(target=_mcp_background, daemon=True).start()
 
 def analyze_mcp_tools(mcp_name):
     """Run claude --print to get MCP tool list. Shows progress. Returns markdown string."""
+    if not re.fullmatch(r'[\w.\-]+', mcp_name):
+        return ''   # the name goes into the prompt: plain names only
     claude_exe = get_claude_exe()
     if not claude_exe:
         return ''
@@ -167,6 +170,8 @@ def analyze_mcp_tools(mcp_name):
         label=f'Analyzing {mcp_name} MCP tools via Claude...  (15-60s)')
     return (out or '').strip()
 
+
+_TOOLS_DOC_MAX = 8 * 1024   # a tool list is a few KB; every session reads the file it lands in
 
 #: what an empty global CLAUDE.md starts as, so the TUI and the GUI create the
 #: same file rather than two slightly different ones.
@@ -185,6 +190,9 @@ def update_global_claude_md_mcp(mcp_name, tools_doc, cfgdir=None):
     path      = _c.global_claude_md_for(cfgdir)
     start_tag = f'<!-- MCP:{mcp_name}:START -->'
     end_tag   = f'<!-- MCP:{mcp_name}:END -->'
+    if len(tools_doc.encode('utf-8')) > _TOOLS_DOC_MAX:
+        return False   # the model reply is not a doc of any size: refuse rather than cut it
+    tools_doc = redact(tools_doc)
     if '<!--' in tools_doc:
         return False   # tools_doc comes from the server: it could close, nest or plant any block
     if not re.fullmatch(r'[\w.\-]+', mcp_name):
@@ -285,6 +293,9 @@ def mask_detail(text):
             key, found, _ = body.partition(sep)
             out.append(' ' * depth + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
                                       if found else '[redacted]'))
+        elif sep and depth < block:
+            # a shallower line inside a value (a multi-line PEM, say) is still the value
+            out.append(' ' * depth + '[redacted]')
         else:
             sep = _SECRET_BLOCKS.get(body) if depth else None
             block = depth
