@@ -542,7 +542,10 @@ def test_claude_md_scaffold_and_system_prompt(monkeypatch, tmp_path):
     c = {'path': actual, 'enc': enc, 'cfgdir': str(sb.cfg)}
     try:
         code, d = _req(base + '/api/claude-md/scaffold', c)
-        assert d['ok'] and os.path.isfile(os.path.join(actual, 'CLAUDE.md'))
+        assert d['ok'] and d['job']        # the scaffold runs as a job since fyq1124
+        st = _wait_job(base, d['job'], 'done', 'error')
+        assert st['status'] == 'done', st
+        assert os.path.isfile(os.path.join(actual, 'CLAUDE.md'))
         code, d = _req(base + '/api/system-prompt',
                        {**c, 'text': 'Be terse.'})
         assert d['ok']
