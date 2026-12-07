@@ -1066,34 +1066,56 @@ def _step_up_failed(req):
 
 
 # The lockout rows the writer has not taken yet, per StepUpFailures object, oldest
-# first. Kept here and not in StepUpFailures so the step-up stand-ins in the tests
-# keep their methods. The server runs one thread per request, so one lock covers
-# the append and the whole write loop: two requests never write the same row twice
-# or drop one unwritten. ponytail: one global lock, only held while rows are owed.
+# first, and the rows a write is running for now. Kept here and not in StepUpFailures
+# so the step-up stand-ins in the tests keep their methods. A row is claimed under
+# _owed_lock and written outside it, so a slow write holds up no other request; a
+# claimed row sits in one list only, so two requests never write it twice.
+# ponytail: one global lock for the claim. A row the writer keeps refusing (its
+# device is gone) is retried and logged on each pass, not given up: A-PIN-1206e says
+# every lockout is written.
 _owed_audit = {}
+_writing_audit = {}
 _owed_lock = threading.Lock()
 
 
 def _lockout_audit_owed(req):
-    """Write every lockout row still owed, oldest first, each removed once its write
-    lands. False while any is still owed: the lock stays armed and the request is
-    refused, so a failing audit write never lets guesses through (fail closed)."""
-    step_up = req.api.step_up
+    """Write the lockout rows still owed, oldest first. A row the writer refuses stays
+    owed and does not stop the rows behind it. False while this device has a row owed
+    or being written: its lock stays armed and the request is refused, so a failing
+    audit write never lets guesses through (fail closed). Other devices are not held."""
+    step_up, device = req.api.step_up, req.principal['device_id']
     with _owed_lock:
         entry = _owed_audit.get(id(step_up))
         if entry is None or entry[0] is not step_up:
             return True
-        rows = entry[1]
-        while rows:
+        owed = entry[1]
+        claimed = owed[:]
+        taken = list(claimed)
+        del owed[:]
+        writing = _writing_audit.setdefault(id(step_up), [])
+        writing.extend(claimed)
+    kept = []
+    try:
+        while taken:
+            row = taken[0]
             try:
-                req.run(commands.record_step_up_lockout, rows[0], keyed=False)
+                req.run(commands.record_step_up_lockout, row, keyed=False)
             except Exception as exc:
                 log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
-                            rows[0]['device_id'], exc)
-                return False
-            rows.pop(0)
-        del _owed_audit[id(step_up)]
-        return True
+                            row['device_id'], exc)
+                kept.append(row)
+            taken.pop(0)
+    finally:
+        with _owed_lock:
+            for row in claimed:
+                writing.remove(row)
+            owed[:0] = kept + taken
+            armed = any(row['device_id'] == device for row in owed + writing)
+            if not writing:
+                _writing_audit.pop(id(step_up), None)
+                if not owed:
+                    _owed_audit.pop(id(step_up), None)
+    return not armed
 
 
 def list_verifications(req):

@@ -5,6 +5,7 @@ The principal is built through the real server.Api.authenticate and queries.cred
 the device row, the token row, the PIN check and the writer are doubles. A revoke run
 through the fake writer changes what authenticate sees, so a revoked device is caught.
 """
+import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -224,3 +225,84 @@ def test_two_requests_writing_the_owed_rows_at_once_write_each_row_once(monkeypa
         t.join()
     assert [kw['device_id'] for kw in writer['written']] == ['dvc_u', 'dvc_v']
     assert id(su) not in routes._owed_audit
+
+
+class _Shared:
+    """One audit writer for several devices: refuses the rows of `refuse`, and holds
+    the write of `hold` until `release` is set (`entered` says it has started)."""
+
+    def __init__(self, refuse=(), hold=None):
+        self.refuse, self.hold = set(refuse), hold
+        self.entered, self.release = threading.Event(), threading.Event()
+        self.written = []
+
+
+class _Dev(_Req):
+    def __init__(self, su, device, shared):
+        super().__init__(su, _World(), device=device,
+                         writer={'fail': 0, 'attempts': 0, 'written': shared.written})
+        self.shared = shared
+
+    def run(self, fn, kwargs, keyed=True):
+        if fn is commands.record_step_up_lockout:
+            if kwargs['device_id'] == self.shared.hold:
+                self.shared.entered.set()
+                self.shared.release.wait(5)
+            if kwargs['device_id'] in self.shared.refuse:
+                self.writer['attempts'] += 1
+                raise RuntimeError('writer refused')
+        return super().run(fn, kwargs, keyed)
+
+
+def test_a_row_the_writer_refuses_does_not_lock_out_another_device(monkeypatch):
+    shared = _Shared(refuse={'dvc_u'})
+    su = auth.StepUpFailures(clock=Clock())
+    a = _Dev(su, 'dvc_u', shared)
+    assert [_guess(a) for _ in range(LIMIT)] == ['wrong'] * LIMIT
+    assert _guess(_Dev(su, 'dvc_v', shared)) == 'wrong'
+
+
+def test_a_slow_audit_write_does_not_hold_up_another_device(monkeypatch):
+    shared = _Shared(hold='dvc_u')
+    su = auth.StepUpFailures(clock=Clock())
+    a, b = _Dev(su, 'dvc_u', shared), _Dev(su, 'dvc_v', shared)
+    t = threading.Thread(target=lambda: [_guess(a) for _ in range(LIMIT)], daemon=True)
+    t.start()
+    try:
+        assert shared.entered.wait(5)
+        other = threading.Thread(target=routes._lockout_audit_owed, args=(b,), daemon=True)
+        other.start()
+        other.join(2)
+        assert not other.is_alive(), 'another device waited for the audit write'
+    finally:
+        shared.release.set()
+        t.join(5)
+
+
+def test_a_device_whose_audit_row_is_being_written_stays_refused(monkeypatch):
+    shared = _Shared(hold='dvc_u')
+    su = auth.StepUpFailures(clock=Clock())
+    a = _Dev(su, 'dvc_u', shared)
+    t = threading.Thread(target=lambda: [_guess(a) for _ in range(LIMIT)], daemon=True)
+    t.start()
+    try:
+        assert shared.entered.wait(5)
+        got = []
+        other = threading.Thread(target=lambda: got.append(routes._lockout_audit_owed(a)), daemon=True)
+        other.start()
+        other.join(2)
+        assert got == [False], 'a second request got past the lock while its row was being written'
+    finally:
+        shared.release.set()
+        t.join(5)
+
+
+def test_a_refused_row_does_not_keep_the_rows_behind_it_unwritten(monkeypatch):
+    shared = _Shared(refuse={'dvc_u'})
+    su = auth.StepUpFailures(clock=Clock())
+    a, b = _Dev(su, 'dvc_u', shared), _Dev(su, 'dvc_v', shared)
+    for _ in range(LIMIT):
+        routes._step_up_failed(a)
+    for _ in range(LIMIT):
+        routes._step_up_failed(b)
+    assert [kw['device_id'] for kw in shared.written] == ['dvc_v']
