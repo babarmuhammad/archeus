@@ -653,7 +653,9 @@ def _sweep_loops(cfgdir, fixed, failed):
         first = read_lines()
         if first is None:
             # the stale ids are unknown without a first read: a rewrite now would drop lines
-            # unseen. Not a failure (the gate stays closed, see _mark_sweep_done), so nothing moves
+            # unseen. Not a failure (the gate stays closed, see _mark_sweep_done); logged, not reported
+            _c.log.warning('sweep could not read the crontab for %s; the loop entries under the '
+                           'old name stay put', cfgdir)
             return
         stale = [r for r in rows if any(ours(ln, r['id']) for ln in first)]
         refused = set()
@@ -664,8 +666,7 @@ def _sweep_loops(cfgdir, fixed, failed):
                 refused.add(r['id'])
         lines = read_lines()
         if lines is None:
-            if first is not None:
-                failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
+            failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
             return
         # a line tagged with a loop just rescheduled goes too, marker or not: kept, it fires the loop twice
         done = [r['id'] for r in stale if r['id'] not in refused]

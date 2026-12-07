@@ -22,3 +22,10 @@ def test_a_new_over_long_host_label_is_still_refused():
     stored = _legacy_device('short')
     with pytest.raises(ValueError):
         entities.rebuilt(stored, host_label='x' * 300)
+
+
+def test_fyq1078_a_control_character_in_host_label_is_refused_before_the_pairing_code_is_spent():
+    from archeus.api.routes import _fits
+    from archeus.api.schemas import Invalid
+    with pytest.raises(Invalid):
+        _fits('host_label', 'Office PC\r\n')

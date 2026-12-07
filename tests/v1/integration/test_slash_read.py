@@ -195,3 +195,13 @@ def test_plain_text_and_double_slash_behave_as_before(core):
     assert [m['text'] for m in _messages(core) if m['author'] == 'user'] == ['/projects']
     r = _post(core, 'projects')
     assert r.status == 200 and r.json()['message_id']
+
+
+def test_fyq1078_a_read_command_checks_its_conversation_and_reply_like_a_plain_turn(core):
+    r = core.http('POST', '/v1/conversations/conversation_nope/messages',
+                  body={'text': '/status', 'idempotency_key': ids.new_ulid()})
+    assert r.status == 404, r.status
+    r = core.http('POST', '/v1/conversations/primary/messages',
+                  body={'text': '/status', 'in_reply_to': 'message_bogus',
+                        'idempotency_key': ids.new_ulid()})
+    assert r.status == 400, r.status

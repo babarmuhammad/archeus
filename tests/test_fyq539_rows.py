@@ -180,3 +180,16 @@ def test_fyq539_indexnow_submit_protocol_error_is_reported_not_raised(monkeypatc
     monkeypatch.setattr(indexnow, 'submit', submit)
     assert indexnow.main(['--submit']) == 1
     assert 'FAILED' in capsys.readouterr().out
+
+
+def test_fyq1078_sweep_logs_when_the_crontab_cannot_be_read(tmp_path, monkeypatch, caplog):
+    import logging
+    from claude_sessions import migrate
+    loops._save([{'id': '1', 'kind': 'session', 'interval': '5m'}], str(tmp_path))
+    monkeypatch.setattr(loops.proc, 'WINDOWS', False)
+    monkeypatch.setattr(loops.proc, 'run', lambda args, **kw: None)
+    failed = []
+    with caplog.at_level(logging.WARNING):
+        migrate._sweep_loops(str(tmp_path), [], failed)
+    assert failed == []
+    assert any('crontab' in r.getMessage() for r in caplog.records)

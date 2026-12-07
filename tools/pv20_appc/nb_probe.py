@@ -150,6 +150,8 @@ def classify(r):
         unknown.append('helper B result')
     if r.get('extra_connections'):
         unknown.append('connection during B attempt')
+    if r.get('stage_ok') is False or r.get('helper_source_unchanged') is False:
+        fails.append('executed helper is not the hashed bytes')
     if fails:
         return FAIL
     return INCONCLUSIVE if unknown else PASS
@@ -405,7 +407,7 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nb-record.json'))
     out.write_text(json.dumps(record, indent=2), encoding='utf-8')
     print(json.dumps({'verdict': record.get('verdict'), 'out': str(out)}))
-    return 0
+    return 2 if record.get('verdict') == FAIL else 0
 
 
 if __name__ == '__main__':
