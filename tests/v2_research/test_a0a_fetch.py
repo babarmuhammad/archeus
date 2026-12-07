@@ -1,4 +1,5 @@
 """Tests for tools/v2_research/a0a_fetch.py (V2-A0a clip fetch). No network: every fetch goes through a fake opener."""
+import hashlib
 import importlib.util
 import io
 import json
@@ -283,3 +284,97 @@ def test_verify_without_any_expected_hash_refuses(tmp_path):
     other.parent.mkdir()
     other.write_bytes(b"x")
     assert fetch.main(["--verify", str(other)], opener=FakeOpener()) == 2
+
+
+def _model_entry(data, **over):
+    row = {"folder": "m", "repo": "Owner/model", "revision": "a" * 40, "file": "model.bin",
+           "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    row.update(over)
+    return row
+
+
+def _model_url(row):
+    return f"https://huggingface.co/{row['repo']}/resolve/{row['revision']}/{row['file']}"
+
+
+def test_pinned_models_manifest_has_nine_files_at_pinned_revisions():
+    fetch = _import_fetch()
+    models = fetch.load_models()
+    assert len(models) == 9
+    assert {m["folder"] for m in models} == {"faster-whisper-small-int8", "faster-whisper-base-int8", "whisper-cpp-base"}
+    for m in models:
+        assert re.fullmatch(r"[0-9a-f]{40}", m["revision"]), m["folder"]
+        assert re.fullmatch(r"[0-9a-f]{64}", m["sha256"]), m["file"]
+
+
+def test_pinned_model_hashes_agree_with_the_verify_map():
+    fetch = _import_fetch()
+    known = json.loads(_MANIFEST.read_text(encoding="utf-8"))["model_sha256"]
+    for m in fetch.load_models():
+        key = f"{m['folder']}/{m['file']}"
+        if key in known:
+            assert known[key] == m["sha256"], key
+
+
+def test_model_fetch_builds_urls_from_repo_and_revision_only(tmp_path):
+    fetch = _import_fetch()
+    data = {"model.bin": b"weights", "config.json": b"{}"}
+    models = [_model_entry(v, file=k) for k, v in data.items()]
+    routes = {_model_url(m): data[m["file"]] for m in models}
+    opener = FakeOpener(routes)
+    assert fetch.fetch_models(models, tmp_path, opener) == 0
+    assert sorted(r.full_url for r in opener.requests) == sorted(routes)
+    for req in opener.requests:
+        assert "?" not in req.full_url and "/main/" not in req.full_url
+        assert req.get_header("User-agent") == "archeus-research/0.1"
+    assert (tmp_path / "m" / "model.bin").read_bytes() == b"weights"
+    assert not list((tmp_path / "m").glob("*.part"))
+
+
+def test_model_fetch_skips_a_file_already_on_disk_with_the_right_hash(tmp_path):
+    fetch = _import_fetch()
+    model = _model_entry(b"weights")
+    (tmp_path / "m").mkdir()
+    (tmp_path / "m" / "model.bin").write_bytes(b"weights")
+    opener = FakeOpener()
+    fetch.fetch_models([model], tmp_path, opener)
+    assert opener.requests == []
+
+
+def test_model_mismatch_deletes_only_its_temp_file_and_names_the_file(tmp_path):
+    fetch = _import_fetch()
+    model = _model_entry(b"weights")
+    (tmp_path / "m").mkdir()
+    keep = tmp_path / "m" / "keep.txt"
+    keep.write_bytes(b"other")
+    opener = FakeOpener({_model_url(model): b"weightz"})
+    with pytest.raises(ValueError, match="model.bin: sha256 mismatch"):
+        fetch.fetch_models([model], tmp_path, opener)
+    assert not (tmp_path / "m" / "model.bin").exists()
+    assert not (tmp_path / "m" / "model.bin.part").exists()
+    assert keep.read_bytes() == b"other"
+
+
+def test_model_size_mismatch_is_refused_before_rename(tmp_path):
+    fetch = _import_fetch()
+    model = _model_entry(b"weights", bytes=99)
+    opener = FakeOpener({_model_url(model): b"weights"})
+    with pytest.raises(ValueError, match="model.bin: 7 bytes, expected 99"):
+        fetch.fetch_models([model], tmp_path, opener)
+    assert not (tmp_path / "m" / "model.bin").exists()
+
+
+def test_models_flag_refuses_without_the_model_approval(tmp_path):
+    fetch = _import_fetch()
+    opener = FakeOpener()
+    assert fetch.main(["--models", str(tmp_path / "m")], opener=opener) == 2
+    assert fetch.main(["--models", str(tmp_path / "m"), "--approved", "A0A-1206"], opener=opener) == 2
+    assert opener.requests == []
+
+
+def test_models_flag_refuses_a_folder_inside_the_repo(tmp_path):
+    fetch = _import_fetch()
+    opener = FakeOpener()
+    inside = _ROOT / "scratch-should-not-exist"
+    assert fetch.main(["--models", str(inside), "--approved", "A0A-1206b"], opener=opener) == 2
+    assert opener.requests == [] and not inside.exists()

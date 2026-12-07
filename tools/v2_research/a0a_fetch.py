@@ -23,6 +23,7 @@ REQUIRED = ("id", "corpus", "language", "condition", "kind", "url", "file", "byt
             "licence", "attribution", "target", "clips_wanted", "selection",
             "selection_status", "sha256")
 APPROVAL = "A0A-1206"
+MODEL_APPROVAL = "A0A-1206b"
 USER_AGENT = "archeus-research/0.1"
 TIMEOUT_S = 120
 CHUNK = 1 << 20
@@ -149,7 +150,7 @@ def resolve(entry, opener):
     return url, entry["bytes"], None
 
 
-def download(url, final, opener, expect_bytes=None, expect_md5=None):
+def download(url, final, opener, expect_bytes=None, expect_md5=None, expect_sha256=None):
     final.parent.mkdir(parents=True, exist_ok=True)
     part = final.with_name(final.name + ".part")
     sha, md5, n = hashlib.sha256(), hashlib.md5(), 0
@@ -164,6 +165,8 @@ def download(url, final, opener, expect_bytes=None, expect_md5=None):
         problems.append(f"{n} bytes, expected {expect_bytes}")
     if expect_md5 and md5.hexdigest() != expect_md5:
         problems.append("md5 mismatch with the source record")
+    if expect_sha256 and sha.hexdigest() != expect_sha256:
+        problems.append(f"sha256 mismatch: expected {expect_sha256}, got {sha.hexdigest()}")
     if problems:
         part.unlink()
         raise ValueError(f"{final.name}: {'; '.join(problems)}")
@@ -321,6 +324,31 @@ def extract(entry, archive, dest, by_id):
     raise ValueError(f"no extractor for {entry['id']}")
 
 
+def load_models(path=MANIFEST):
+    models = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["models"]
+    for m in models:
+        check_rel(m["folder"], "folder")
+        check_rel(m["file"], "file")
+        if not re.fullmatch(r"[0-9a-f]{40}", m["revision"]) or not re.fullmatch(r"[0-9a-f]{64}", m["sha256"]):
+            raise ValueError(f"{m['folder']}/{m['file']}: revision must be a commit hash and sha256 64 hex digits")
+    return models
+
+
+def model_url(m):
+    return f"https://huggingface.co/{m['repo']}/resolve/{m['revision']}/{m['file']}"
+
+
+def fetch_models(models, dest, opener):
+    for m in models:
+        final = dest / m["folder"] / m["file"]
+        if final.is_file() and file_sha256(final) == m["sha256"]:
+            print(f"skip {m['folder']}/{m['file']}: sha256 matches")
+            continue
+        got = download(model_url(m), final, opener, m["bytes"], None, m["sha256"])
+        print(f"{m['folder']}/{m['file']}: {got['bytes']} bytes sha256 {got['sha256']}")
+    return 0
+
+
 def _write_lock(path, lock):
     path.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -405,9 +433,21 @@ def main(argv=None, opener=None):
     ap.add_argument("--approved", default=None, metavar="ID", help=f"owner approval id, literally {APPROVAL}")
     ap.add_argument("--verify", default=None, metavar="FILE", help="check a local file's sha256 and exit")
     ap.add_argument("--sha256", default=None, metavar="HEX", help="expected sha256 for --verify (else the manifest)")
+    ap.add_argument("--models", default=None, metavar="DIR",
+                    help=f"download the three pinned model folders into DIR; needs --approved {MODEL_APPROVAL}")
     a = ap.parse_args(argv)
     if a.verify is not None:
         return _verify(a.verify, a.sha256)
+    if a.models is not None:
+        if a.approved != MODEL_APPROVAL:
+            print(f"refused: the model download needs owner approval {MODEL_APPROVAL}", file=sys.stderr)
+            return 2
+        if _inside_repo(a.models):
+            print(f"refused: {a.models} is inside the git work tree; the models stay outside the repo", file=sys.stderr)
+            return 2
+        if opener is None:
+            opener = lambda req: urllib.request.urlopen(req, timeout=TIMEOUT_S)  # noqa: E731
+        return fetch_models(load_models(), pathlib.Path(os.path.realpath(a.models)), opener)
     if a.approved == APPROVAL and a.dest is None:
         print("refused: --dest is required with --approved (a folder outside the repo)", file=sys.stderr)
         return 2
