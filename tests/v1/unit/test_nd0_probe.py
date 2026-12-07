@@ -277,3 +277,49 @@ def test_source_exe_is_untouched_after_a_normal_run_and_after_an_exception(tmp_p
     rec = json.loads(out.read_text(encoding='utf-8'))
     assert rec['stage']['source_unchanged'] is True
     assert rec['stage']['source_sha256'] == hashlib.sha256(CLI_BYTES).hexdigest()
+
+
+class RaiseOnSecondWait(FakeBindings):
+    def wait(self, proc, seconds):
+        self.log.append('wait')
+        if self.log.count('wait') == 2:
+            raise RuntimeError('boom')
+        return self.codes.pop(0)
+
+
+class AssignFailsOnSecondChild(FakeBindings):
+    def assign(self, job, proc):
+        self.log.append('assign')
+        if self.log.count('assign') == 2:
+            raise P.ProbeStepError('AssignProcessToJobObject', 5)
+
+
+@pytest.mark.parametrize('bindings_cls', [RaiseOnSecondWait, AssignFailsOnSecondChild])
+def test_a_fail_from_the_version_child_survives_a_later_error(tmp_path, monkeypatch,
+                                                              bindings_cls):
+    monkeypatch.setenv(P.OWNER_ENV, OWNER)
+    root = tmp_path / 'AC'
+    root.mkdir()
+    fb = bindings_cls(root, codes=(0xC0000135, 1))
+    out = tmp_path / 'rec.json'
+    rc = P.main(['--run', '--cli', str(real_cli(tmp_path)), '--out', str(out)],
+                bindings_factory=lambda: fb, owner=lambda: OWNER)
+    rec = json.loads(out.read_text(encoding='utf-8'))
+    assert rec['version']['verdict'] == 'FAIL'
+    assert rec['verdict'] == 'FAIL'
+    assert rc == 2
+    assert fb.log[-2:] == ['close_job', 'delete_profile']
+
+
+def test_the_child_stderr_has_its_own_handle_not_the_stdout_one():
+    src = Path(P.__file__).read_text(encoding='utf-8')
+    assert 'si.StartupInfo.hStdError = herr' in src
+    assert 'hStdError = hout' not in src
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER: plan() is the owner approval text and omits the '
+                   'PATH and USERPROFILE changes child_env() makes; recommendation: derive the '
+                   'plan lines from child_env() so the approval shows what the child gets')
+def test_the_printed_plan_names_the_path_and_profile_changes():
+    text = '\n'.join(P.plan(CLI))
+    assert 'PATH' in text and 'USERPROFILE' in text

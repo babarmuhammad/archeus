@@ -142,12 +142,6 @@ def rec():
     return _Recorder()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='local.py:1542: exit_code None when capped.is_set() is True and the child '
-           'actually exited with code 0; the return code is discarded by '
-           '`None if error else child.returncode`',
-)
 def test_output_over_the_cap_from_a_child_that_exits_zero_keeps_the_zero(tmp_path, monkeypatch,
                                                                          rec):
     """The race: the child wrote over 64 MiB and exited 0 before the watcher could
