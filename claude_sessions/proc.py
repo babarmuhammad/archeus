@@ -303,9 +303,14 @@ def remote_url_ok(url):
         return False
     if any(c.isspace() or not c.isprintable() for c in u):
         return False
-    # a host starting '-' reaches ssh as an option (-oProxyCommand=...)
-    host = u.split('://', 1)[1].split('/', 1)[0] if '://' in u else ''
-    return not host.rpartition('@')[2].startswith('-')
+    # a dash at the start of the user, the host or the path reaches ssh or
+    # git as an option (-oProxyCommand=..., --upload-pack=...)
+    if '://' in u:
+        authority, _, path = u.split('://', 1)[1].partition('/')
+    else:
+        authority, _, path = u.partition(':')
+    return not (authority.startswith('-') or authority.rpartition('@')[2].startswith('-')
+                or path.startswith('-'))
 
 
 def pid_alive(pid):
@@ -664,6 +669,22 @@ def _aside_siblings(path):
     return [p for p in glob.glob(glob.escape(path) + '.old-*') if os.path.isfile(p)]
 
 
+def _restore_orphans(paths, out=print):
+    """A worker that died between free_locked and its restore leaves the script
+    only as `<path>.old-<ts>`; put the newest copy back when nothing is in place,
+    so the next update starts from a working command."""
+    for path in paths or ():
+        if not path or os.path.exists(path):
+            continue
+        asides = sorted(_aside_siblings(path))
+        if asides:
+            try:
+                os.replace(asides[-1], path)
+                out('restored orphaned: ' + path)
+            except OSError as e:
+                out('could not restore %s: %s' % (path, e))
+
+
 def restore_locked(moved, out=print):
     """Undo `free_locked` — only for the paths pip did not replace itself."""
     for aside, path in moved or ():
@@ -720,6 +741,7 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
                 'archeus. Quit it and update again.' % pid)
             return 1
         time.sleep(poll)
+    _restore_orphans(free, out)
     moved = free_locked(free, out)
     out('Running: ' + ' '.join(argv))
     # CAPTURED, never inherited, and this is the bug that made the self-update
