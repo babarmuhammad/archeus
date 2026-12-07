@@ -8,7 +8,9 @@ none, as the queries accept).
 """
 
 from ..world import status as world_status
-from . import commands, live, queries, resources
+from . import commands, grammar, live, queries, resources, slash
+
+NEEDLE_MAX = 200      # the longest /search text and /usage account name a command accepts
 
 
 def _status(tx, arg, h):
@@ -55,17 +57,21 @@ def _why(tx, arg, h):
 
 def _search(tx, arg, h):
     needle = arg.strip()
-    if not 1 <= len(needle) <= 200:
-        raise ValueError('/search needs 1 to 200 characters. Nothing sent.')
+    if not 1 <= len(needle) <= NEEDLE_MAX:
+        raise ValueError('/search needs 1 to %d characters. Nothing sent.' % NEEDLE_MAX)
     return queries.search(tx.conn, needle, homes=h)
 
 
 def _usage(tx, arg, h):
-    want = arg.strip()
+    if len(arg.strip()) > NEEDLE_MAX:
+        raise ValueError('/usage needs an account name of at most %d characters. Nothing sent.'
+                         % NEEDLE_MAX)
+    want = grammar.key(arg)
     got = [{'id': a['id'], 'label': a['label'], 'usage': a['usage']}
-           for a in resources.accounts(tx.conn, h) if not want or want in (a['id'], a['label'])]
+           for a in resources.accounts(tx.conn, h)
+           if not want or want in (grammar.key(a['id']), grammar.key(a['label']))]
     if want and not got:
-        raise ValueError('/usage has no account %s. Nothing sent.' % want)
+        raise ValueError('/usage has no account %s. Nothing sent.' % arg.strip())
     return {'accounts': got}
 
 
@@ -78,6 +84,9 @@ HANDLERS = {'status': ('READ', _status), 'projects': ('READ', _projects),
 
 
 def run(tx, command, homes=None):
+    handler = HANDLERS.get(command.row.name)
+    if handler is None:             # an available row with no handler: refused like an unknown name
+        slash.refuse(slash.Unknown(command.row.name))
     h = None if homes is None else homes(tx.conn)
     return {'kind': 'read', 'command': command.row.name,
-            'result': HANDLERS[command.row.name][1](tx, command.args, h)}
+            'result': handler[1](tx, command.args, h)}
