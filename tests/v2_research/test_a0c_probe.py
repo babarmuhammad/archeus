@@ -130,3 +130,10 @@ def test_main_prints_valid_json_and_exits_zero(no_qt, capsys):
     assert set(data) == {"facts", "plan"}
     assert len(data["plan"]) == 5
     assert "qt_modules" in data["facts"]
+
+
+def test_free_disk_is_read_from_the_given_venv_path(no_qt, monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(probe.shutil, "disk_usage", lambda p: seen.append(p) or types.SimpleNamespace(free=2 ** 30))
+    probe.facts(tmp_path / "scratch-venv")
+    assert seen == [tmp_path]

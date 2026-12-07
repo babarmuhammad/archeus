@@ -584,9 +584,13 @@ def main(argv=None):
     p.add_argument("--whisper-cpp", help="explicit path to the whisper.cpp binary; never searched on PATH")
     p.add_argument("--no-network", action="store_true",
                    help="offline env vars, in-process guard refusing every socket; attempts in the results, any attempt fails the run")
+    p.add_argument("--overwrite", action="store_true", help="replace an existing --out or --endpoint-out file")
     a = p.parse_args(argv)
     if bool(a.out) == bool(a.endpoint_out):
         p.error("give exactly one of --out (batch) or --endpoint-out (endpoint)")
+    out_path = a.endpoint_out or a.out
+    if os.path.exists(out_path) and not a.overwrite:
+        p.error(f"{out_path} exists; pass --overwrite to replace it")
     if a.endpoint_out:
         check_endpoint_manifest(a.manifest)
     clips = load_manifest(a.manifest)
