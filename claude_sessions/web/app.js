@@ -589,10 +589,11 @@ async function jobStart(kind,params,o){
    needs: the modal is right for one parked at an approval gate and a wall in
    front of the whole app for a build queue that runs for an hour. Callers that
    pass no selector keep the modal, unchanged. */
-function jobOpen(jid,label,sel){
+function jobOpen(jid,label,sel,o){
   const J=JOBS[jid]||{jid,kind:'',label:label||'Job',status:'running',msgs:[],
     elapsed:0,sub:'',err:'',host:sel?$(sel):null,sel:sel||'',onDone:null,memPath:null};
   J.modal=!sel;
+  if(o){J.onDone=o.onDone||null;J.redraw=o.redraw||null;J.from=viewKey();}
   if(!JOBS[jid]){JOBS[jid]=J;jobPoll(J);}
   else if(J.modal)modalOpen(J);
   else inlineRender(J);
@@ -3150,7 +3151,9 @@ async function drawClaudeMd(){
     <div class="mrow"><button class="btn pri sm" onclick="spSave()">Save</button></div>`;
 }
 async function cmScaffold(){
-  await post('/api/claude-md/scaffold',C());toast('Scaffolded','ok');drawClaudeMd();}
+  const r=await post('/api/claude-md/scaffold',C());
+  if(!r.ok){toast(r.error||'Scaffold failed','err');return;}
+  jobOpen(r.job,'Scaffolding CLAUDE.md','#jban',{redraw:()=>drawClaudeMd()});}
 /* Sends the prose and nothing else. The server reassembles the file, so this
    cannot post a whole CLAUDE.md over the generated blocks even by accident —
    and the redraw is what shows the new version in the History card below. */
@@ -3175,8 +3178,9 @@ async function cmPrune(redraw){
   if(!await confirmBox('Prune CLAUDE.md?',body))return;
   const r=await post('/api/ctxaudit/prune',C());
   if(!r.ok){toast(r.error||'Prune failed','err');return;}
-  toast(`Pruned: ~${r.old_tokens} → ~${r.new_tokens} tok · undo from History`,'ok');
-  (redraw||drawClaudeMd)();}
+  jobOpen(r.job,'Pruning CLAUDE.md','#jban',{redraw:redraw||drawClaudeMd,onDone:st=>{
+    const x=st.result;if(!x)return;
+    toast(x.ok?`Pruned: ~${x.old_tokens} → ~${x.new_tokens} tok · undo from History`:(x.error||'Prune failed'),x.ok?'ok':'err');}});}
 async function spSave(){
   const t=$('#spText');if(!t)return;
   const r=await post('/api/system-prompt',{...C(),text:t.value});

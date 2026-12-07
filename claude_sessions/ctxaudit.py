@@ -15,7 +15,7 @@ from . import config as _c
 from . import render
 from .config import C_DIM, C_RESET, C_OK, C_WARN
 from .memory import tokens_estimate
-from .claude_md import _open_fence, block_span
+from .claude_md import _open_fence, _path_lock, block_span
 
 MCP_TOKENS_PER_SERVER = 800     # rough: tool schemas / listing per server
 BIG_ITEM_TOKENS = 1000
@@ -44,6 +44,11 @@ def protect_section(md_path, needle):
 
     Section, not line: a heading and the prose under it are one idea, and a
     fence around half of it protects half of it."""
+    with _path_lock(md_path):     # read and write as one step, or a rival writer's change is lost
+        return _protect_section(md_path, needle)
+
+
+def _protect_section(md_path, needle):
     try:
         text = open(md_path, encoding='utf-8', newline='').read()
     except Exception:
@@ -280,18 +285,20 @@ def append_compact_section(project_path):
     """Add the default '# Compact instructions' section to CLAUDE.md (steers
     Claude Code's auto-compaction). Returns True if written."""
     md_path = os.path.join(project_path, 'CLAUDE.md')
-    try:
-        md = open(md_path, encoding='utf-8', newline='').read()
-    except Exception:
-        return False
-    if not md or COMPACT_HEADING.lower() in md.lower():
-        return False
     section = (f"\n{COMPACT_HEADING}\n\n"
                "When compacting, preserve: the current task and its state, recent "
                "code changes with file paths, test results, and decisions made. "
                "Drop: exploration dead-ends, old tool output, and resolved errors.\n")
-    # whole-file atomic publish: a failed write must not leave CLAUDE.md half-appended
-    return _c.write_atomic(md_path, md + section)
+    # read and write under the path lock, or a writer that read first overwrites
+    # the other's change; the write itself is whole-file atomic
+    with _path_lock(md_path):
+        try:
+            md = open(md_path, encoding='utf-8', newline='').read()
+        except Exception:
+            return False
+        if not md or COMPACT_HEADING.lower() in md.lower():
+            return False
+        return _c.write_atomic(md_path, md + section)
 
 
 def audit_screen(project_path, proj_folder, project_name):

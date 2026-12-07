@@ -3073,13 +3073,16 @@ def api_ctxaudit_prune_preview(q, body):
 
 def api_ctxaudit_prune(q, body):
     path = _known_project(body['path'])
+    folder = _folder(body.get('cfgdir'), body['enc'])
     from .claude_md import prune_claude_md
-    res = prune_claude_md(path,
-                          _folder(body.get('cfgdir'), body['enc']))
-    if res is None:                # no CLAUDE.md, or the write failed
-        return {'ok': False, 'error': 'no CLAUDE.md in this project'}
-    old_tok, new_tok = res
-    return {'ok': True, 'old_tokens': old_tok, 'new_tokens': new_tok}
+
+    def _prune():
+        res = prune_claude_md(path, folder)
+        if res is None:                # no CLAUDE.md, or the write failed
+            return {'ok': False, 'error': 'no CLAUDE.md in this project'}
+        old_tok, new_tok = res
+        return {'ok': True, 'old_tokens': old_tok, 'new_tokens': new_tok}
+    return {'ok': True, 'job': start_job('Pruning CLAUDE.md', _prune)}
 
 
 #: what the History panel offers to roll back. Keys must exist in
@@ -3314,8 +3317,12 @@ def api_claude_md_save(q, body):
 def api_claude_md_scaffold(q, body):
     from .claude_md import scaffold_claude_md
     path = _known_project(body['path'])
-    scaffold_claude_md(path, _folder(body.get('cfgdir'), body['enc']))
-    return {'ok': True}
+    folder = _folder(body.get('cfgdir'), body['enc'])
+
+    def _scaffold():
+        scaffold_claude_md(path, folder)
+        return {'ok': True}
+    return {'ok': True, 'job': start_job('Scaffolding CLAUDE.md', _scaffold)}
 
 
 def api_memory_map(q, body):
