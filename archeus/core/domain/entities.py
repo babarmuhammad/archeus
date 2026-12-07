@@ -61,6 +61,7 @@ AUTONOMY_PROFILES = ('careful', 'standard', 'autonomous')
 #: the value kinds `Entity._TYPED` names (owner Q106)
 _KIND_OK = {'str': lambda v: isinstance(v, str),
             'int': lambda v: isinstance(v, int) and not isinstance(v, bool),
+            'float': lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
             'bool': lambda v: isinstance(v, bool),
             'dict': lambda v: isinstance(v, dict),
             'list': lambda v: isinstance(v, (list, tuple))}
@@ -202,7 +203,11 @@ class Entity:
         defaults = {f.name: f.default for f in fields(cls)}
         for field, value in values.items():
             kind = cls._TYPED.get(field)
-            if kind is None or (value is None and defaults.get(field) is None):
+            if kind is None:
+                continue
+            if kind not in _KIND_OK:
+                raise ValueError('%s._TYPED.%s names an unknown kind %r' % (cls.__name__, field, kind))
+            if value is None and defaults.get(field) is None:
                 continue
             if not _KIND_OK[kind](value):
                 raise ValueError('%s.%s is a %s: %r' % (cls.__name__, field, kind, value))

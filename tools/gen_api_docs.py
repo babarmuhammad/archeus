@@ -273,6 +273,13 @@ def render_v1_py_client():
            '    q = [(k, v) for k, v in pairs if v is not None]',
            "    return '?' + urlencode(q, quote_via=quote, safe='') if q else ''",
            '', '',
+           'def _flag(value):',
+           '    if value is None:',
+           '        return None',
+           '    if not isinstance(value, bool):',
+           "        raise TypeError('a flag is True or False, not %r' % (value,))",
+           "    return '1' if value else '0'",
+           '', '',
            'def _path(r_path, id_=None):',
            "    head, _, tail = r_path.partition('{id}')",
            "    if not _:",
@@ -296,7 +303,7 @@ def render_v1_py_client():
         call = '_path(%r%s)' % (r.path, ', id_' if names else '')
         if query:
             call += ' + _q((%s,))' % ', '.join(
-                '(%r, %s)' % (n, "('1' if %s else None)" % py[n] if _is_flag(r.path, n) else py[n])
+                '(%r, %s)' % (n, "_flag(%s)" % py[n] if _is_flag(r.path, n) else py[n])
                 for n in query)
         out += ['', '    @staticmethod', '    def %s(%s):' % (r.handler.__name__, ', '.join(params)),
                 '        return %s' % call]

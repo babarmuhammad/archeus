@@ -361,3 +361,17 @@ def test_a_claim_less_request_that_outlives_a_claim_does_not_drop_the_live_writi
         first.release.set()
         second.release.set()
         pause.resume.set()
+
+
+def test_a_lockout_cleared_before_it_is_read_still_owes_its_audit_row(monkeypatch):
+    """fyq1112 (item 3): a correct proof can reset the count between failed() and lock_of();
+    the lockout still happened, so its row is owed all the same."""
+    clock, world = Clock(), _World()
+    su = auth.StepUpFailures(clock=clock)
+    req = _Req(su, world)
+    for _ in range(LIMIT - 1):
+        _guess(req)
+    monkeypatch.setattr(su, 'lock_of', lambda device: None)
+    assert _guess(req) == 'wrong'
+    assert [kw['device_id'] for kw in req.calls(commands.record_step_up_lockout)] == ['dvc_u']
+    assert req.written[0]['attempts'] == LIMIT

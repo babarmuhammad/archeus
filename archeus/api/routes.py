@@ -1054,10 +1054,9 @@ def _step_up_failed(req):
     and its tokens are not revoked."""
     device = req.principal['device_id']
     if req.principal['paired'] and req.api.step_up.failed(device):
-        lock = req.api.step_up.lock_of(device)
-        if lock is None:                    # a correct proof reset the count in the meantime
-            return
-        wait, left = lock
+        # a correct proof may have reset the count since failed(): the lockout still
+        # happened, so its row is owed; with no lock left its wait is unknown and it ends now
+        wait, left = req.api.step_up.lock_of(device) or (None, 0)
         with _owed_lock:
             entry = _owed_audit.get(id(req.api.step_up))
             if entry is None or entry[0] is not req.api.step_up:

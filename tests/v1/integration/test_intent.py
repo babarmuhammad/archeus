@@ -469,3 +469,17 @@ def test_i22_a_continuation_updates_exactly_the_mission_it_names(make):
                   'account_ref': None, 'usage': None, 'context_package_id': None})
     got = {m.id: [c['text'] for c in m.requirements] for m in r.all(entities.Mission)}
     assert got == {old: ['x'], new: []}
+
+
+def test_a_slash_command_sent_as_the_answer_to_a_clarification_is_refused_as_text(make):
+    """fyq1112 (item 6): the route refuses a command as clarify text; the sibling path
+    (post_message with in_reply_to, as the message route sends it) must refuse it too."""
+    r = make([brain(('Redo the dashboard.', dict(WORK, ambiguities=[
+        {'question': 'The web dashboard or the TUI one?', 'material': True}])))])
+    reply, it = r.say('Redo the dashboard.')
+    assert it.resolution == 'clarification_requested'
+    with pytest.raises(ValueError, match='plain text'):
+        r.run(post_message, text='/mission Redo the dashboard', in_reply_to=reply['id'])
+    assert r.all(entities.Mission) == []
+    _reply, it = r.say('//Redo the dashboard, the web one.', in_reply_to=reply['id'])
+    assert it is not None

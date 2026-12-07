@@ -14,6 +14,14 @@ def _q(pairs):
     return '?' + urlencode(q, quote_via=quote, safe='') if q else ''
 
 
+def _flag(value):
+    if value is None:
+        return None
+    if not isinstance(value, bool):
+        raise TypeError('a flag is True or False, not %r' % (value,))
+    return '1' if value else '0'
+
+
 def _path(r_path, id_=None):
     head, _, tail = r_path.partition('{id}')
     if not _:
@@ -217,7 +225,7 @@ class endpoints:
 
     @staticmethod
     def list_route_decisions(*, source=None, purpose=None, latest=None):
-        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose), ('latest', ('1' if latest else None)),))
+        return _path('/v1/route-decisions') + _q((('source', source), ('purpose', purpose), ('latest', _flag(latest)),))
 
     @staticmethod
     def get_route_decision(id_):
