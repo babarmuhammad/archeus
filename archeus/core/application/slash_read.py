@@ -7,13 +7,12 @@ none, as the queries accept).
 /help (a NAVIGATE row) is not here.
 """
 
-from ..world import digest as world_digest
 from ..world import status as world_status
-from ...node.local import LocalNode
 from . import commands, live, queries, resources
 
 
 def _status(tx, arg, h):
+    from ...node.local import LocalNode     # local: top-level loads subprocess (fyq907)
     project = arg or None
     return dict(world_status.status(tx.conn, project, h),
                 live=live.live_work(tx.conn, project, h), armed=not LocalNode.disarmed(),
@@ -37,6 +36,8 @@ def _ideas(tx, arg, h):
 
 
 def _digest(tx, arg, h):
+    # local import: top-level loads claude_sessions.proc (subprocess) into the plan engine (fyq907)
+    from ..world import digest as world_digest
     return world_digest.digest(tx.conn)
 
 

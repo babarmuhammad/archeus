@@ -19,7 +19,9 @@ def test_q185_an_unreadable_schedule_row_is_skipped_and_the_others_fire(db, capl
                                name='good', trigger=trigger, next_run_at=PAST, state='ENABLED')
     bad = entities.Automation(id=ids.new_id('automation'), workspace_id='ws_global',
                               name='bad', trigger=trigger, next_run_at=PAST, state='ENABLED')
-    _store(db, (good, {}), (bad, {'state': 'NOT_A_STATE'}))
+    # state stays ENABLED so the row is read: enabled() filters state in SQL since 047169a4
+    # (merge 93a3fd0e), so a non-ENABLED bad row is never decoded or logged
+    _store(db, (good, {}), (bad, {'body': '{'}))
     with db.read() as conn, caplog.at_level(logging.WARNING, logger='archeus.core'):
         due = A.due(conn, NOW)
     assert [a.id for a in due] == [good.id]
