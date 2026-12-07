@@ -66,9 +66,8 @@ def faster_whisper(audio_path):
     return box["text"]
 
 
-def _faster_whisper(audio_path):
-    """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
-    faster_whisper.last_timing = None
+def _fw_model():
+    """Imports faster-whisper and loads the local model once per (folder, threads). Returns (model, load_s)."""
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -80,11 +79,17 @@ def _faster_whisper(audio_path):
     t0 = time.perf_counter()
     if key not in _MODELS:
         _MODELS[key] = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=key[1])
-    load_s = time.perf_counter() - t0
+    return _MODELS[key], round(time.perf_counter() - t0, 4)
+
+
+def _faster_whisper(audio_path):
+    """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
+    faster_whisper.last_timing = None
+    model, load_s = _fw_model()
     t1 = time.perf_counter()
-    segments, _info = _MODELS[key].transcribe(_audio(audio_path), language=OPTS["languages"].get(audio_path))
+    segments, _info = model.transcribe(_audio(audio_path), language=OPTS["languages"].get(audio_path))
     text = "".join(seg.text for seg in segments).strip()
-    faster_whisper.last_timing = {"load_s": round(load_s, 4), "decode_s": round(time.perf_counter() - t1, 4)}
+    faster_whisper.last_timing = {"load_s": load_s, "decode_s": round(time.perf_counter() - t1, 4)}
     return text
 
 
@@ -165,6 +170,52 @@ def sherpa_onnx(audio_path):
 ENGINES = {"faster-whisper": faster_whisper, "whisper-cpp": whisper_cpp, "sherpa-onnx": sherpa_onnx}
 
 
+STREAM_STEP_FRAMES = 10  # 1 s of audio between re-decodes
+
+
+def _window_wav(data, folder):
+    path = os.path.join(folder, "window.wav")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(data)
+    return path
+
+
+def _window_stream(frames, decode):
+    """Re-decode the growing audio every STREAM_STEP_FRAMES frames, and once on all audio at the end.
+
+    A window is decoded when the frame after it arrives, so its audio is complete on the stream clock.
+    Design 3.3 leaves the method open and the engines' streaming APIs are UNKNOWN: this is the simplest allowed.
+    """
+    buf = []
+    for frame in frames:
+        if buf and len(buf) % STREAM_STEP_FRAMES == 0:
+            yield decode(b"".join(buf))
+        buf.append(frame)
+    yield decode(b"".join(buf))
+
+
+def faster_whisper_stream(frames):
+    model, _load_s = _fw_model()
+
+    def decode(data):
+        with tempfile.TemporaryDirectory() as tmp:
+            segments, _info = model.transcribe(_window_wav(data, tmp))
+            return "".join(seg.text for seg in segments).strip()
+
+    return _window_stream(frames, decode)
+
+
+def whisper_cpp_stream(frames):
+    def decode(data):
+        with tempfile.TemporaryDirectory() as tmp:
+            return whisper_cpp(_window_wav(data, tmp))
+
+    return _window_stream(frames, decode)
+
+
 def _stream_stub(name):
     def stub(frames):
         raise NotImplementedError(f"{name} streaming adapter is a stub (V2-A1 endpoint, not implemented)")
@@ -172,7 +223,8 @@ def _stream_stub(name):
 
 
 # frames -> iterator of cumulative text; the last yield is the final text. Batch engines are not listed here.
-STREAM_ENGINES = {name: _stream_stub(name) for name in ("faster-whisper", "whisper-cpp", "sherpa-onnx")}
+STREAM_ENGINES = {"faster-whisper": faster_whisper_stream, "whisper-cpp": whisper_cpp_stream,
+                  "sherpa-onnx": _stream_stub("sherpa-onnx")}
 
 
 def _rows(path):
