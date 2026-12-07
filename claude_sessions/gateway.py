@@ -47,7 +47,7 @@ from archeus.core.redact import redact
 from . import config as _c
 from . import netsafe
 from . import proxy_base as _proxy
-from .omniroute import _without_userinfo
+from .omniroute import _banner_url
 
 netsafe.install()
 
@@ -471,7 +471,7 @@ def serve_cli(port, pid=''):
     _daemon(prof).write_lock(port)
     _emit('')
     _emit('archeus gateway  :%d  %s -> %s (openai-chat)'
-          % (port, prof.get('name') or '?', _without_userinfo(prof.get('gateway_target_base_url'))))
+          % (port, prof.get('name') or '?', _banner_url(prof.get('gateway_target_base_url'))))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

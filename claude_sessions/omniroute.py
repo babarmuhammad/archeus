@@ -101,7 +101,7 @@ def prepare_launch(model, prof, ctx_bytes=0):
         # With a gateway in front, `base_url` names an OpenAI-shaped host that
         # cannot answer /v1/models — probing it would fail every time and block
         # a working setup. The gateway's own startup check covers that hop.
-        raise RuntimeError(f'Provider not reachable at {_without_userinfo(base_url) or "(unset)"}')
+        raise RuntimeError(f'Provider not reachable at {_banner_url(base_url, "(unset)")}')
     if prof.get('gateway_kind'):
         from . import gateway
         gok, gmsg = gateway.ensure_running(prof)
@@ -134,6 +134,11 @@ def _without_userinfo(url):
         return parts._replace(netloc=parts.netloc.rpartition('@')[2]).geturl()
     except ValueError:
         return '(invalid URL)'
+
+
+def _banner_url(url, empty='?'):
+    # a query string can carry a key (?api_key=...): banners and refusals show host and path only
+    return _without_userinfo(url).partition('?')[0].partition('#')[0] or empty
 
 
 def context_warning(prof, ctx_bytes):
