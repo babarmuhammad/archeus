@@ -6,6 +6,8 @@
 **Commit rule:** every run record must cite the commit hash of this file. A run made under a later edit of these rules is not valid under them.
 **Revision 2026-12-07:** section 6 now follows A-Q1-1206 (relay inside the container); section 8.1 now runs N-d0 first per A-ND0-1206; section 4.1 lists four open points (OPEN, not decided). No verdict rule changed.
 
+> **Revision 2026-12-07 (fyq992, Codex design review adr54-1).** Changed: the N-a PASS rule (section 3), now PASS only on curl exit 7, and the N-d zero-TCP rule (section 6), now continuous connect-attempt observation with a control, not socket-table snapshots. The old text is kept and marked superseded. Section 6 waits for owner questions Q1 and Q2 (`.collab/runs/owner-questions-r55.md`, heading fyq992). The code verdict of N-a (`tools/pv20_appc/na_probe.py`, `verdict()`) still uses the old rule; the difference is a strict xfail in `tests/v1/unit/test_na_probe.py` until the owner confirms the new rule. Any run made before this revision is not valid under it.
+
 **Citation key.** `path:line` is a line the author read in this worktree (`ac2aa89f`). Files marked *(main checkout)* are under `D:\Archeus` and were read there, not in this worktree. UNVERIFIED means a claim the author did not check.
 
 **Sources.**
@@ -133,7 +135,8 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 8. Cleanup and snapshot (section 2 item 6).
 
 **PASS (all of these, recorded as numbers):**
-- The curl exit code for the listener is non-zero. T-064 gave 28. Any non-zero value passes this item, because the observed fact is that the container did not complete an exchange.
+> Superseded 2026-12-07 (fyq992), kept for the record: "- The curl exit code for the listener is non-zero. T-064 gave 28. Any non-zero value passes this item, because the observed fact is that the container did not complete an exchange." Why: a curl failure that is not a refused connect (a timeout, an argument or runtime error) does not show that the container was denied; it shows only that no exchange completed.
+- The curl exit code for the listener is **7** (CURLE_COULDNT_CONNECT): curl tried a TCP connect to `127.0.0.1` and the connect was refused. Record the number. Any other non-zero exit is not a pass (see INCONCLUSIVE below).
 - The listener accepted **zero** connections from the container's process tree.
 - The control connect from the host returned bytes starting `HTTP/1.0 200`.
 - Identity observed: `is_appcontainer = 1` and the AppContainer SID equals the profile's SID, for the curl process.
@@ -150,6 +153,7 @@ Owner question Q1 (build plan `:179`) is not answered in the owner record at `ow
 - No identity was observed (the child exited before the probe could read the token, as T-064 noted for the pipe child). Identity is required for a pass, so this is not a pass.
 - Two processes could connect to the listener and the probe cannot attribute the connection.
 - curl could not start (missing binary, access denied at launch). Record the Win32 error code.
+- curl exits non-zero but not 7 (for example 28, a timeout, or 6, a name that did not resolve). A connect was not shown to be refused. Under this revision T-064's exit 28 is INCONCLUSIVE, not PASS: a PASS for this build needs a new run under this revision and the owner's written word for it.
 - curl exits 0 but the listener saw no connection from the container tree: INCONCLUSIVE, not PASS, because the probe cannot show that an exchange took place.
 
 **What an INCONCLUSIVE result looks like and what to do.** Record the numbers and the reason. Do not rerun. Stop the session (section 8, "INCONCLUSIVE stops dependents"). A rerun needs the owner's written word.
@@ -275,6 +279,8 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 - The CLI version under test is recorded (UNVERIFIED which version is pinned now; ADR-0053 `:7` cites 2.1.312 for an earlier run).
 - The stub provider is host-side, reached only as the broker's upstream. Broker upstream rules: `archeus/node/broker.py:216-230` (exact loopback `http` for `provider_proxy`). The container never reaches the stub directly.
 
+> **WAITING FOR OWNER (fyq992, question Q1 in `.collab/runs/owner-questions-r55.md`).** The CLI-to-relay transport is not decided. The PASS and FAIL rules of this section are not final, and N-d must not run, until the owner answers Q1.
+
 **The variant is the owner's choice (A-Q1-1206).** N-d and the later build use the relay inside the AppContainer, fed by Core over an inherited pipe handle (build plan Q1 recommendation). FAIL if the relay itself needs loopback TCP. How the CLI reaches the relay without TCP is UNVERIFIED; if it needs a loopback socket, that is the loopback case and is a FAIL.
 - **Chosen:** the relay-in-container variant of A-Q1-1206.
 - **Not chosen, A-Q1-1206:** a CLI given a non-TCP base URL, if the pinned CLI accepts one (UNVERIFIED that any such option exists).
@@ -286,14 +292,19 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 4. Host stub on `127.0.0.1` on an ephemeral port. Records method, path, header **names** (not values), and count. Returns a fixed body. Reached only by the broker's upstream, not by the container.
 5. Broker side: pipe from N-b, with the container's SID admitted. Server reads one request, sends it upstream to the stub with a synthetic broker token, returns the stub's body.
 6. Launch the CLI once, one request only, with the variant's base URL or relay. Time limit 120 s (P6 plan step 4).
-7. Socket table for the probe's PIDs, before and during the request (method UNVERIFIED on this host without elevation).
+> Superseded 2026-12-07 (fyq992): 7. Socket table for the probe's PIDs, before and during the request (method UNVERIFIED on this host without elevation).
+7. Connect-attempt collector for the probe's process tree, started before the child is resumed and stopped after it exits (method UNVERIFIED on this host without elevation), with the control connect of the PASS list. Socket-table snapshots are not enough.
 8. Cleanup and snapshot.
 
 **PASS (all of these):**
 - The CLI exits 0 and its output includes the stub's fixed answer. Record the exit code and whether the answer string appears. Do not record prompts or bodies.
 - The stub received exactly one request. The stub saw **no** provider credential header. It saw only the synthetic broker token, or nothing.
-- The socket table shows zero TCP connections from the container's process tree to any address during the request (UNVERIFIED that the table can be scoped to container PIDs).
-- The pipe server recorded the one client, with the CLI's PID (as in N-c).
+> Superseded 2026-12-07 (fyq992), kept for the record: "- The socket table shows zero TCP connections from the container's process tree to any address during the request (UNVERIFIED that the table can be scoped to container PIDs)." Why: a snapshot can miss a connection opened and closed between two reads, so it cannot prove zero TCP for the whole request.
+- Connect attempts from the container's process tree to any address are observed continuously, from the child's launch until the child exits, by the collector of setup item 7. Zero TCP connect attempts are recorded. The collector method is UNVERIFIED on this host and the run must name it.
+- Control, in the same run: the collector records one deliberate short TCP connect made by a probe-owned process outside the container to a probe-owned listener. If that connect is not recorded, the collector is blind and the run is INCONCLUSIVE.
+- Why the whole-request claim is kept, not narrowed to sampled snapshots: a PASS that says only "no TCP seen at the sampled moments" leaves ADR-0054 Decision 3 (no TCP) unevidenced while slice 7 builds the CLI hop on it.
+> Superseded 2026-12-07 (fyq992), kept for the record: "- The pipe server recorded the one client, with the CLI's PID (as in N-c)." Why: under the inherited-handle relay the pipe client is the relay process inside the container, not the CLI, so an exact match on the CLI PID fails by construction.
+- WAITING FOR OWNER (fyq992, question Q2 in `.collab/runs/owner-questions-r55.md`): the pipe server recorded the one client. The pass rule for the client PID is not set until the owner answers Q2.
 
 **FAIL (any one):**
 - The CLI refuses to start or to send a request unless the base URL is a TCP loopback address. Record the exit code and that no request reached the stub. Do not key on the CLI's message text.
@@ -302,7 +313,8 @@ Rules are unchanged by these points. Each is OPEN until the owner decides it.
 
 **INCONCLUSIVE:**
 - The CLI crashes before any network call, for a reason that is not about transport (for example the Node runtime cannot be read by the container, or the CLI's own start-up fails). Record the exit code and the start-up error code. This is not a FAIL. A missing-runtime error must not be read as "the CLI cannot use a pipe".
-- The socket table cannot be read for the container's PIDs. A PASS needs the zero-TCP fact, so this is INCONCLUSIVE, not PASS.
+> Superseded 2026-12-07 (fyq992): - The socket table cannot be read for the container's PIDs. A PASS needs the zero-TCP fact, so this is INCONCLUSIVE, not PASS.
+- The connect-attempt collector cannot run for the container's process tree, or does not record the control connect. A PASS needs the zero-TCP fact over the whole request, so this is INCONCLUSIVE, not PASS.
 - The stub is not reached and the cause is the broker, not the CLI.
 
 **What an INCONCLUSIVE result looks like and what to do.** Record the cause and the codes. Do not rerun. Stop. The fixture root is kept.

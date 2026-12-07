@@ -220,3 +220,12 @@ def test_record_redacts_sid_and_writes_verdict(tmp_path):
     assert record['sid'] == 'S-1-15-2-<per-run>'
     assert SID not in repr(record)
     assert record['snapshot_same'] is True
+
+
+# OWNER: rules revision 2026-12-07 (docs/research/2026-12-adr0054-native-probe-rules.md section 3):
+# PASS only when curl exits 7 (could not connect). verdict() still passes any non-zero exit, and
+# the pinned tests above expect PASS on 28, so this stays strict xfail until the owner confirms.
+@pytest.mark.xfail(strict=True, reason='OWNER: verdict() still passes any non-zero curl exit')
+@pytest.mark.parametrize('exit_code', [28, 6, 3])
+def test_a_curl_exit_that_is_not_a_connect_failure_is_inconclusive(exit_code):
+    assert P.verdict(obs(curl_exit=exit_code)) == INCONCLUSIVE
