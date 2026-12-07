@@ -6,6 +6,7 @@ binary (a Python script run through sys.executable) and a fake clock.
 import importlib.util
 import pathlib
 import sys
+import threading
 import types
 import wave
 
@@ -212,3 +213,48 @@ def test_whisper_cpp_stream_row_times_final_on_the_stream_clock(fake_cpp_stream,
     assert row["hypothesis"] == "w15"
     assert row["final_text_s"] == pytest.approx(1.5)
     assert row["endpoint_latency_s"] == pytest.approx(1.1)
+
+
+def test_faster_whisper_stream_decode_over_the_cap_ends_the_window_with_a_timeout(fake_fw, monkeypatch):
+    release = threading.Event()
+
+    def hang(self, audio, language=None):
+        release.wait(5)
+        return iter([]), None
+
+    monkeypatch.setattr(sys.modules["faster_whisper"].WhisperModel, "transcribe", hang)
+    monkeypatch.setattr(bench, "FASTER_WHISPER_TIMEOUT_S", 0.2)
+    try:
+        with pytest.raises(TimeoutError, match="faster-whisper ran over 0.2 s"):
+            _events(bench.faster_whisper_stream, 15)
+    finally:
+        release.set()
+
+
+def _decoded_seconds(n_frames, tmp_path, monkeypatch):
+    seconds = []
+
+    class Meter:
+        def __init__(self, path, device, compute_type, cpu_threads):
+            pass
+
+        def transcribe(self, audio, language=None):
+            with wave.open(audio, "rb") as w:
+                seconds.append(w.getnframes() / 16000)
+            return iter([_Seg("x")]), None
+
+    model_dir = tmp_path / "fw-model"
+    model_dir.mkdir(exist_ok=True)
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=Meter))
+    monkeypatch.setattr(bench, "_MODELS", {})
+    monkeypatch.setattr(bench, "OPTS", {"model": str(model_dir), "threads": 2,
+                                        "whisper_cpp": None, "languages": {}, "base": None})
+    _events(bench.faster_whisper_stream, n_frames)
+    return sum(seconds), len(seconds)
+
+
+def test_stream_redecode_work_for_5_15_30_s_clips(tmp_path, monkeypatch):
+    assert bench.STREAM_STEP_FRAMES * bench.FRAME_S == pytest.approx(1.0)
+    work = {clip_s: _decoded_seconds(int(clip_s * 10), tmp_path, monkeypatch) for clip_s in (5, 15, 30)}
+
+    assert work == {5: (15.0, 5), 15: (120.0, 15), 30: (465.0, 30)}
