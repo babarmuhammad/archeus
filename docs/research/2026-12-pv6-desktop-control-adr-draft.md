@@ -1,5 +1,18 @@
 # Desktop-control capability (PV-6, XR-6): ADR draft
 
+Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every code citation was opened on that base. The fyq1126 correction (`CAPABILITIES` at `entities.py:1066`) was re-checked and holds. OK = same content at the cited line (or within 2 lines); MOVED = same content at the new line.
+- MOVED: `entities.py:1102-1104` (unknown capability word refused) and `:1096-1097` (refusal at the unmapped-tool path, as cited) to `:1160-1162` (`unknown = set(self.capabilities_required) - set(CAPABILITIES)`).
+- OK: `actions.py:15-18` (`ACTION_CLASSES`, 13 classes); `actions.py:22` (`CORE_CLASSES`, `mission.start`).
+- OK: `rules.py:23` (`STEP_UP_CLASSES`); `rules.py:25` (`IMPLIED`); `rules.py:37-39` (`_profile` defaults: ASK, with read and web ALLOW at `:39`); `engine.py:129` (`step_up` for ASK on STEP_UP classes, `archeus/core/policy/engine.py`); rule 7 at `archeus/core/policy/engine.py:15`.
+- MOVED: `rules.py:46-55` (the three profiles) to `PROFILES` `:47-56`, no `desktop` override; `rules.py:104-114` (`implied()`) to the same lines.
+- OK: `authorization.py:399-408` (`step_up = any(i.get('step_up') ...)` at `:399`); `authorization.py:376-386` (`_stale` and `live_or_supersede`, `:376-387`).
+- MOVED: `routes.py:1005-1011` (PIN proof, `_with_step_up`) to `decide_approval` `:1009-1012`, which calls `_with_step_up`; its def is at `routes.py:1020`. `routes.py:888-895` (cited as the approval decision route, "not traced") is the message route `post_message`; the approval decision route is `decide_approval` at `:1009`.
+- MOVED: `auth.py:278` (`LIMIT = 5`, lockout after five wrong proofs) to `:286`. `FAIL_LIMIT = 10` at `:247` is a different limit (redeem failures), not the step-up lockout.
+- MOVED: `canonical.py:424` (unknown tool falls through) to `canonicalise` `:422`; the fallback is `_unclassified(str(tool))` at `:430`. `canonical.py:585-586` (`_unclassified`) to its def at `:625-626`, which returns `Action(action_class='exec', ...)`. The fall-through to `exec` still holds.
+- OK: `canonical.py:131` (`pwsh` family); `canonical.py:287` (`EXECUTOR_TOOLS` lists `pwsh`).
+- OK: `mxc.py:24` (`NATIVE_RUN_ENABLED = False`); `mxc.py:25-26` (the UI posture comment); `mxc.py:170` (`'ui': {..., 'injection': False}`); `mxc.py:261-263` (policy-block check on `ui`); `isolation.py:56` (`PRODUCTION_DISPATCH_ENABLED = False`); `isolation.py:456` (`A4_ENFORCED = False`).
+- Effect on the draft: no cited code is CHANGED or REMOVED, so no owner question is raised. The approval-route point in the "not traced" list (`routes.py:888-895`) can now be traced at `decide_approval` (`routes.py:1009`).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013` -> line 1066 (`CAPABILITIES` defined there, moved from line 1013). 
 
 **Status:** DRAFT, not accepted. No ADR number. The number is assigned at acceptance, in acceptance order (owner index PV23-N5, `docs/research/2026-12-v2-owner-decisions-index.md:91`). ADR-0054 is taken (`docs/architecture/decisions/ADR-0054.md:3`).
