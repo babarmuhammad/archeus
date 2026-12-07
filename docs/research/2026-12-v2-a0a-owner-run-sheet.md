@@ -55,7 +55,7 @@ Only `sherpa_onnx` is still a stub (`Bench:117-118`). A0a-R is dated 2026-12-06 
   A0a-R:73 and A1R:64 (O-2) leave the installs as an owner decision. Do not install until the owner says yes.
 - **Clip download approval** is already given: A-A0A-1206 (r52:431) and the fetch refuses without
   `--approved A0A-1206` (`Fetch:3`, `Fetch:25`, `Fetch:394-396`). Models may already be on disk
-  (A0a-R:31-45, folder `D:/archeus-worktrees/_scratch/a0a-models`). Check before downloading again.
+  (A0a-R:31-45, folder `D:/archeus-worktrees/_scratch/a0a-models`). Check before downloading again. The model download has its own approval, A-A0A-1206b (r52:437); step 4a needs `--approved A0A-1206b`.
 
 ### 2.2 Machine state
 
@@ -102,7 +102,7 @@ Sizes from the repo, bytes:
 
 - The bench makes no network call. `faster_whisper` refuses a model name that would download (`Bench:36-37`).
   `whisper_cpp` needs an explicit binary and never searches PATH or downloads (`Bench:86-94`, docstring `Bench:87`).
-- The fetch does HTTP GET only, with User-Agent `archeus-research/0.1` (`Fetch:26`), and only with the approval flag.
+- The fetch does HTTP GET only, with User-Agent `archeus-research/0.1` (`Fetch:26`), and only with an approval flag: `--approved A0A-1206` for clips, `--approved A0A-1206b` for `--models` (step 4a). Model files come from huggingface.co at the pinned commit (no query string).
 - The installs in step 2 and 3 do reach PyPI and GitHub (inbound downloads). They send nothing about the user.
 - Results files contain hypothesis text of public corpora and timings. They hold no personal data. Do not paste
   the clips or the lock file's local paths into any outside service.
@@ -152,12 +152,18 @@ D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install -r D:\a
 - Time: low 3 min, likely 8 min, high 30 min (network and wheel size UNKNOWN).
 
 **Step 3. whisper.cpp binary (MISSING in the repo).**
-- Download the Windows x64 zip of the upstream release (A0a-S:22 names GitHub release b5907 with
-  `whisper-bin-x64.zip`). Unzip to `D:\archeus-worktrees\_scratch\whisper-cpp-bin\`. Find the CLI exe (A0a-R:16
+- Owner action: download `whisper-bin-x64.zip` from the GitHub release b5907 (A0a-S:22), save it as
+  `D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip`, read the SHA-256 that the release page gives for that asset,
+  and check the file before unzipping:
+  ```
+  py D:\archeus-worktrees\pv20-fyq1060\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip --sha256 <HEX from the release page>
+  ```
+  Exit 0 means it matches. Then unzip to `D:\archeus-worktrees\_scratch\whisper-cpp-bin\`. Find the CLI exe (A0a-R:16
   names `whisper-cli` or `main`; name UNVERIFIED).
 - Does: puts the binary where the bench can be pointed at it. The bench never searches for it (`Bench:91-92`).
-- Repo status: **MISSING**. No script in the repo fetches the release, and no checksum is recorded for it. A card
-  would need to add a fetch with a recorded SHA-256, like the clip fetch does (`Fetch:101`, `LOCK_NAME` at `Fetch:29`).
+- Repo status: **MISSING, on purpose** (fyq1060). The repo names the release and the asset (A0a-S:22) but records no
+  SHA-256 for it, and no hash is invented here. The step stays MISSING until the owner gives the hash from the release
+  page; the `--verify --sha256` check above is the only gate. The clip and model fetches do not download this binary.
 - Time: low 3 min, likely 10 min, high 30 min (zip size UNKNOWN).
 - Means it worked: the exe runs and prints its help text. Check with `<exe> -h`. This is not a bench command.
 - Outcome (fyq1052): FLAC is refused, not converted. The bench says the input must be the 16 kHz WAV the upstream CLI
@@ -182,8 +188,21 @@ py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\
   base model.bin `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` (A0a-R:42).
 - Note: these are local hashes, not checked against the hub (A0a-R:51).
 - Time: under 2 minutes.
-- Means it worked: all three match. If a file is missing, the model download is a separate step that the repo does not
-  script (MISSING; the results file records a download, A0a-R:33, done by a step not in the repo).
+- Means it worked: all three match. If a file is missing, run step 4a (closed by fyq1060; the results file's download,
+  A0a-R:33, was done by a step not in the repo).
+
+**Step 4a. Download the three pinned model folders (closed by fyq1060; needs approval A-A0A-1206b).**
+```
+py D:\archeus-worktrees\pv20-fyq1060\tools\v2_research\a0a_fetch.py --models D:\archeus-worktrees\_scratch\a0a-models --approved A0A-1206b
+```
+- Does: downloads the 9 files of the three model folders (`tools/v2_research/a0a_clips.json`, key `models`, 0.78 GB).
+  Each URL is built from the repo and the pinned commit hash (never a branch name). Each file goes to `<file>.part` in its
+  folder; its size and sha256 are checked; then it is renamed. A file already on disk with the right sha256 is skipped.
+  A mismatch deletes only that `.part` file and names the file. Refused (exit 2) without `--approved A0A-1206b` or when the
+  folder is inside the repo.
+- Time: low 2 min, likely 10 min, high 30 min (network speed UNKNOWN).
+- Means it worked: exit 0 and 9 lines, each `<folder>/<file>: <bytes> bytes sha256 <hex>` or `skip ...`. Then step 4
+  must still pass.
 
 **Step 5. Clip set (only if not already on disk).**
 ```
@@ -283,19 +302,26 @@ results can be filled into A0a-R section 5. Do not send the clips, the archives 
 
 ## 5. How to undo it
 
-| What | Where | How to remove | Repo command |
-|---|---|---|---|
-| Python venv with faster-whisper and ctranslate2 | `D:\archeus-worktrees\_scratch\a0a-venv` | `Remove-Item -Recurse -Force D:\archeus-worktrees\_scratch\a0a-venv` | MISSING (no uninstall in repo) |
-| whisper.cpp binary zip and unzipped folder | `D:\archeus-worktrees\_scratch\whisper-cpp-bin` | `Remove-Item -Recurse -Force` on that folder | MISSING |
-| Clip archives, clips, lock file, manifest | `D:\archeus-worktrees\_scratch\a0a-clips` | `Remove-Item -Recurse -Force` on that folder, about 1.2 GB. Ask the owner first | none |
-| Model files (approved to keep on this PC, r52:437) | `D:\archeus-worktrees\_scratch\a0a-models` | Keep. Remove only if the owner says so | none |
-| Results files | `D:\archeus-worktrees\_scratch\a0a-results` | Keep for the report | none |
-| Any system-wide pip install | not done here, because step 2 uses the venv | none needed | none |
+Every folder and file the A0a steps create. Each command names its paths with `-LiteralPath`, so it matches nothing else.
+Run one at a time in PowerShell. No step changes the repo, so there is no repo command to run.
 
-- No step writes to the repo: the bench writes only to `--out`, and the fetch refuses to write inside the git work tree
-  (`Fetch:389-391`). The `.jsonl` results are the only new files.
+| What | Created by | Path | Remove (PowerShell) | Ask first |
+|---|---|---|---|---|
+| Python venv with faster-whisper and ctranslate2 | step 2 | `D:\archeus-worktrees\_scratch\a0a-venv` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-venv' -Recurse -Force` | no |
+| whisper.cpp zip | step 3 (owner) | `D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\whisper-cpp-bin.zip' -Force` | no |
+| whisper.cpp unzipped folder | step 3 (owner) | `D:\archeus-worktrees\_scratch\whisper-cpp-bin` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\whisper-cpp-bin' -Recurse -Force` | no |
+| Model files, three folders, 9 files | step 4a | `D:\archeus-worktrees\_scratch\a0a-models` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-models' -Recurse -Force` | yes (kept on this PC, r52:437) |
+| Partial model downloads only | step 4a, run that stopped | `*.part` files inside `a0a-models` | `Get-ChildItem -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-models' -Recurse -Filter '*.part' \| Remove-Item -Force` | no |
+| Clip archives, clips, lock file, bench manifest, ATTRIBUTION.txt | step 5 | `D:\archeus-worktrees\_scratch\a0a-clips` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-clips' -Recurse -Force` (about 1.2 GB) | yes |
+| Bench result files | steps 7 to 10 | `D:\archeus-worktrees\_scratch\a0a-results` | `Remove-Item -LiteralPath 'D:\archeus-worktrees\_scratch\a0a-results' -Recurse -Force` | yes, once the report is saved |
+| Result copies sent to the coordination folder (section 4, optional) | owner | only the copied files, e.g. `D:\Archeus\.collab\runs\fw-small-sample10.jsonl` | `Remove-Item -LiteralPath 'D:\Archeus\.collab\runs\fw-small-sample10.jsonl' -Force` (one line per copied file) | only the files you copied |
+| pip download cache | step 2 | `%LOCALAPPDATA%\pip\Cache`, shared with other Python work, outside these folders | not removed here. `py -m pip cache purge` clears all pip cache | yes |
+
+- The steps write only into the folders above and into the bench `--out` files. Nothing writes into the repo: the clip fetch
+  refuses a folder inside the git work tree (`Fetch:454-456`), and `--models` refuses the same (`Fetch:445-447`, fyq1060).
+- The model fetch uses plain HTTP (urllib), so it creates no Hugging Face cache folder.
 - Nothing in the run changes the PC's power plan, services or registry. UNKNOWN for any owner-side changes.
-- Do not delete anything outside these folders. Ask before deleting clips or models (CLAUDE.md rule on deletion).
+- Do not delete anything outside these folders. Ask before deleting clips, models or results.
 
 ---
 
@@ -310,13 +336,14 @@ are the least certain.
 | Step 2 (venv and pinned install, pin file in repo) | 0.05 | 0.15 | 0.5 |
 | Step 3 (whisper.cpp download and unzip, MISSING) | 0.05 | 0.15 | 0.5 |
 | Step 4 (hash check) | 0.02 | 0.05 | 0.1 |
+| Step 4a (model download, 0.78 GB, fyq1060) | 0.03 | 0.15 | 0.5 |
 | Step 5 (clip fetch, skip if on disk) | 0 | 0.25 | 1.0 |
 | Steps 6 to 7 (set folder, sample 10 clips, small) | 0.05 | 0.1 | 0.25 |
 | Step 8 (23 clips, small) | 0.1 | 0.4 | 2.0 |
 | Step 9 (base, sample and all) | 0.1 | 0.35 | 1.5 |
 | Step 10 (whisper.cpp, sample and all) | 0.05 | 0.2 | 0.7 |
 | Section 4 (send back) | 0.05 | 0.1 | 0.25 |
-| **Total** | **0.5** | **1.9** | **7.1** |
+| **Total** | **0.53** | **2.05** | **7.6** |
 
 The high total is driven by the RTF being unmeasured and by the install and download sizes being UNKNOWN.
 
@@ -326,13 +353,15 @@ The high total is driven by the RTF being unmeasured and by the install and down
 
 - Licence ruling on the Whisper weights (E14, Q-A0a-8). Owner.
 - Install approval for faster-whisper, ctranslate2 and the whisper.cpp binary (O-2, A1R:64). Owner.
-- MISSING in the repo: a checked fetch for the whisper.cpp binary (step 3); an uninstall or cleanup command. A card would add these.
-- Closed by fyq1056: the pinned requirements file for the venv (step 2, `tools/v2_research/requirements-a0a.txt`), the sha256
-  check of model files (step 4, `a0a_fetch.py --verify`, hashes in `a0a_clips.json` `model_sha256`) and the 900 s per-clip
-  limit for faster-whisper (step 8). Open for the owner: the CTranslate2 4.9.1 versus 4.9.2 choice (step 2).
+- Still MISSING: the whisper.cpp binary (step 3). The repo names the release and asset (A0a-S:22) but no SHA-256, so none is added.
+  Owner takes the hash from the release page and checks the zip with `a0a_fetch.py --verify ... --sha256 <hex>` before unzipping.
+- Closed by fyq1060: the model download (step 4a, `a0a_fetch.py --models`, approval A0A-1206b, pinned commits and sha256 in
+  `a0a_clips.json` key `models`) and the undo commands (section 5, replacing the MISSING uninstall row).
+- Closed by fyq1056: the pinned requirements file (step 2), the sha256 check of model files (step 4, `--verify`), and the
+  900 s per-clip limit for faster-whisper (step 8). Open for the owner: the CTranslate2 4.9.1 versus 4.9.2 choice (step 2).
 - UNVERIFIED: the whisper.cpp flag names (`Bench:87-88`). Whether the CLI reads FLAC is moot now: the adapter refuses
   FLAC (fyq1052, step 3). Open: WAV clips or an approved converter (owner).
 - Fixed (fyq1052): the relative-path run bug (step 6). Stale adapter text corrected in A1R:73 and A0a-R:72 (see section 1).
 - Endpoint latency has no step (E16, W2).
 
-No code, tests or existing docs were changed for this note. The bench was not run and nothing was installed.
+fyq1060 added the model fetch (`tools/v2_research/a0a_fetch.py`) and tests only; the bench was not run and nothing was installed or downloaded by that card.
