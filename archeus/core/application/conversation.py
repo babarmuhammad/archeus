@@ -146,8 +146,8 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
         if (conversation_id not in (None, 'primary') and ids.kind_of(conversation_id) != 'mission'
                 and tx.get(entities.Conversation, conversation_id) is None):
             raise lifecycle.NotFound(conversation_id)
-        if in_reply_to is not None and tx.get(entities.Message, in_reply_to) is None:
-            raise ValueError('in_reply_to is a message of this conversation')
+        # in_reply_to is not checked here: slash_read.run never reads it, and a check would tell the
+        # caller whether a message id exists in another conversation (fyq1096 F1)
         return slash_read.run(tx, parsed, homes)
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'PROPOSE' and parsed.row.available:
         text = _proposal(tx, parsed, conversation_id)
