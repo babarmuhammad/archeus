@@ -619,6 +619,7 @@ def test_rearming_past_a_guard_that_refused_something_else_counts_no_strike():
     assert calls == [], 'an unrelated guard refusal was counted as a wrong PIN'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_wrong_proof_is_counted_and_the_fifth_revokes_resets_and_closes_the_streams():
     """routes.py:700-702 and 938-945: revoke, then end the revoked client's
     streams — before the answer. The counter is not reset (a reserved proof
@@ -771,16 +772,14 @@ def test_a_local_clients_refused_proof_revokes_nothing():
     assert req.runs.calls == [], 'a local device was revoked'
 
 
-def test_a_paired_clients_fifth_wrong_proof_revokes_resets_and_closes_its_streams():
+def test_a_paired_clients_fifth_wrong_proof_locks_and_writes_the_lockout_unkeyed():
+    """A-PIN-1206e: no revoke and no stream close; the lockout row is written once, unkeyed."""
     calls = []
     req = paired(api=api(step_up=step_up(calls, fails=True),
                          sse=SimpleNamespace(close_device=lambda d: calls.append(('close', d)))))
     routes._step_up_failed(req)
-    assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
-    revoke = req.runs.calls[0]
-    assert revoke.fn is routes.commands.revoke_device
-    assert revoke.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
-    assert revoke.keyed is False
+    assert calls == [('failed', 'dvc_p')], calls
+    assert [c.fn for c in req.runs.calls] == [routes.commands.record_step_up_lockout]
     record = req.runs.last
     assert record.fn is routes.commands.record_step_up_lockout
     assert record.keyed is False, 'a replayed answer would write the lockout twice'

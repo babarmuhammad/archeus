@@ -112,6 +112,7 @@ def _runs(req, fn):
     return [kw for f, kw, _ in req.runs if f is fn]
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_the_fifth_wrong_proof_still_revokes_the_client():
     req = _Req(auth.StepUpFailures(clock=Clock()))
     for _ in range(LIMIT - 1):
@@ -168,6 +169,7 @@ def test_a_guess_during_the_lockout_is_refused_with_the_seconds_left_of_the_wait
     assert got.value.headers == {'Retry-After': '300'}
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_correct_proof_that_resets_while_the_revoke_runs_skips_the_lockout_record():
     su = auth.StepUpFailures(clock=Clock())
     req = _Req(su)

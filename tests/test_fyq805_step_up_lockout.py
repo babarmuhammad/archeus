@@ -78,9 +78,9 @@ def _attempt(req):
 
 
 @pytest.mark.parametrize('origin,platform,demands_proof', [
-    ('paired', 'desktop', True),
-    ('local', 'ios', True),
-    ('local', 'android', True),
+    pytest.param('paired', 'desktop', True, marks=pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')),
+    pytest.param('local', 'ios', True, marks=pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')),
+    pytest.param('local', 'android', True, marks=pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')),
     ('local', 'desktop', False),
 ])
 def test_a_wrong_pin_is_counted_exactly_when_the_guard_demands_a_proof(monkeypatch, origin,

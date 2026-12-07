@@ -9,6 +9,8 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
+
 from archeus.harnesses import sources
 from archeus.infra import paths
 from archeus.node import local
@@ -140,4 +142,4 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
             break
     pin_off.stop()
     assert len(tried) == su.LIMIT and revoked == ['failed', 'failed', 'failed', 'landed']
-    assert su.locked('dev1')                      # no reset after the landed revoke; the device is revoked
+    assert su.locked('dev1')                      # the lockout row landed late; the lock holds (A-PIN-1206e)

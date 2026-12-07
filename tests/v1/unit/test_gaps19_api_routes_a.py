@@ -81,6 +81,7 @@ def test_an_error_that_is_not_a_guard_refusal_releases_the_reservation_and_propa
     assert log == [('begin', 'dvc_u'), ('end', 'dvc_u')]
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_revoke_locked_out_runs_the_revoke_then_closes_the_streams_and_never_resets():
     """No reset after the revoke: a proof still reserved would then pass `begin` again."""
     log = []
