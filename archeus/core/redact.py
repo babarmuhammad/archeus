@@ -266,7 +266,9 @@ def _hinted(text):
 # 10 or 12 lines is still one token (a break cap split it and leaked its tail). The
 # patterns have no finite maximum (`{8,}` runs), so _CHAIN_MAX is a ceiling: a token longer
 # than it is joined in chunks. It also keeps a long run of token-only lines (a base64 blob)
-# from becoming one joined copy.
+# from becoming one joined copy. The plain lines after a keyword are masked up to this cap
+# too: over-masking is the cheaper error (owner question Q44); a lower cap leaks the tail of
+# a long wrapped token.
 _CHAIN_MAX = 4000
 
 
@@ -319,9 +321,11 @@ def _mask_wrapped(text):
         i = bisect.bisect_right(starts, kept)
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
-    for a, b in reversed(spans):
-        text = text[:a] + '[redacted]' + text[b:]
-    return text
+    parts, pos = [], 0
+    for a, b in spans:
+        parts += text[pos:a], '[redacted]'
+        pos = b
+    return ''.join(parts) + text[pos:]
 
 
 def redact(text):
