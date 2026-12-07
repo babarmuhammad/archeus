@@ -103,3 +103,25 @@ def test_the_profile_key_never_reaches_the_log(tmp_path, monkeypatch):
     echoed = json.dumps({'error': {'message': 'invalid key ' + key}}).encode()
     failover._emit('HTTP 401 %s -> next' % failover._brief(echoed))
     assert key not in (tmp_path / 'failover.log').read_text(encoding='utf-8')
+
+
+def test_the_profile_key_is_replaced_by_a_marker_in_the_log(tmp_path, monkeypatch):
+    key = 'ak-PROFILE-KEY-0123456789'
+    monkeypatch.setattr(failover, '_SERVING', 'p1')
+    monkeypatch.setattr(failover._c, 'provider_profile',
+                        lambda pid, s=None: {'id': pid, 'api_key': key} if pid == 'p1' else None)
+    failover._emit('upstream said ' + key)
+    assert (tmp_path / 'failover.log').read_text(encoding='utf-8') == 'upstream said [redacted]\n'
+
+
+def test_a_log_exactly_at_the_cap_does_not_rotate(tmp_path):
+    p = tmp_path / 'failover.log'
+    p.write_bytes(b'x' * failover._LOG_MAX)
+    failover._emit('fresh')
+    assert not (tmp_path / 'failover.log.1').exists()
+    assert p.read_text(encoding='utf-8').endswith('fresh\n')
+
+
+def test_each_line_is_printed_to_stdout_as_it_is_logged(tmp_path, capsys):
+    failover._emit('first')
+    assert capsys.readouterr().out == 'first\n'

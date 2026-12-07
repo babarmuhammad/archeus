@@ -74,13 +74,14 @@ def test_origin_enforcement_is_on_by_default():
     assert origin.ORIGIN_ENFORCEMENT_ENABLED is True
 
 
-def _search_hits(monkeypatch, needle, *titles):
+def _search_hits(monkeypatch, needle, *titles, limit=None):
     rows = [SimpleNamespace(entity=SimpleNamespace(title=t), view={'id': 'k%d' % i, 'title': t})
             for i, t in enumerate(titles)]
     monkeypatch.setattr(queries.rows, 'listed',
                         lambda conn, cls: rows if cls is entities.KnowledgeItem else [])
     monkeypatch.setattr(queries, 'view', lambda r: r.view)
-    return [k['title'] for k in queries.search(None, needle, homes=Homes())['knowledge']]
+    kw = {} if limit is None else {'limit': limit}
+    return [k['title'] for k in queries.search(None, needle, homes=Homes(), **kw)['knowledge']]
 
 
 def test_search_finds_fullwidth_and_ligature_forms_by_their_plain_form(monkeypatch):
@@ -100,6 +101,19 @@ def test_search_matches_whole_unicode_words_only(monkeypatch):
 def test_search_with_no_word_in_the_needle_finds_nothing(monkeypatch):
     # an empty word set is a subset of every title: it must not match them all
     assert _search_hits(monkeypatch, '!!!', 'Cat food', '!!! alert') == []
+
+
+def test_search_matches_accented_words_as_whole_words(monkeypatch):
+    assert _search_hits(monkeypatch, 'éa', 'ëa') == []
+    assert _search_hits(monkeypatch, 'été', 'Été plan') == ['Été plan']
+
+
+def test_search_needs_every_word_of_the_needle(monkeypatch):
+    assert _search_hits(monkeypatch, 'alpha beta', 'alpha gamma') == []
+
+
+def test_search_with_a_negative_limit_answers_nothing(monkeypatch):
+    assert _search_hits(monkeypatch, 'cat', 'cat a', 'cat b', limit=-1) == []
 
 
 @pytest.mark.xfail(strict=True, reason='outcomes.py:64 by_model skips every charged=False row, so '
