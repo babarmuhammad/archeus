@@ -287,7 +287,8 @@ class Core:
                     v = v[1:] if v.startswith(' ') else v
                     seen = True
                     if k == 'id':
-                        if v.isdecimal() and len(v) <= 18:   # an over-long id is ignored, never int()ed
+                        # ASCII digits only (isdecimal takes other scripts), and an over-long id is ignored, never int()ed
+                        if v.isascii() and v.isdigit() and len(v) <= 18:
                             frame['id'] = int(v)
                     elif k == 'event':
                         frame['event'] = v

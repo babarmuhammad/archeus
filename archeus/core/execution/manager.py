@@ -406,7 +406,11 @@ class ExecutionManager:
         # where this process's output starts, taken BEFORE it can write any: a
         # size read after spawn() returns counts whatever the child wrote in
         # between as already read, so its first output is never seen
-        offset = self._offset(e)
+        try:
+            offset = self._offset(e)
+        except OSError:
+            self._revoke_broker(e, brk)
+            raise
         try:
             handle = self.node.spawn(adapter, spec, resume_state=resume_state,
                                      isolated=isolated)
@@ -483,7 +487,11 @@ class ExecutionManager:
         with self.db.read() as r:
             row = rows.get(r, entities.Execution, binding.execution_id)
             account = rows.get(r, entities.Account, binding.account_id)
-            permitted = resources.terms_permit(r, self.registry.get(binding.harness_id))
+            try:
+                adapter = self.registry.get(binding.harness_id)
+            except (KeyError, PolicyStubError):     # unregistered since the grant: a denial, not a raise
+                adapter = None
+            permitted = adapter is not None and resources.terms_permit(r, adapter)
         e = row.entity if row is not None else None
         return (e is not None and e.state not in _ENDED and e.isolated is True
                 and e.process_seq == binding.process_seq and e.broker_token_hash == digest
@@ -494,9 +502,11 @@ class ExecutionManager:
 
     @staticmethod
     def _offset(e):
+        # only a missing stream starts at 0; any other OSError raises, so the pass retries
+        # the spawn instead of re-reading the stream's history from 0
         try:
             return os.path.getsize(ExecPaths(e.id).stream)
-        except OSError:
+        except FileNotFoundError:
             return 0
 
     @staticmethod
