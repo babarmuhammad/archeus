@@ -102,3 +102,17 @@ def test_launch_spec_carries_no_proxy_key_and_zero_capabilities():
     fb = Recording()
     L.AppContainerLauncher(fb).run(LAUNCH, 'probe')
     assert 'internetClient' not in repr(fb.created)
+
+
+def test_a_close_job_error_is_the_one_raised_when_delete_profile_fails_too():
+    class BothFail(Recording):
+        def close_job(self, job):
+            self._hit('close_job')
+            raise OSError('close_job failed')
+
+        def delete_profile(self, name):
+            self._hit('delete_profile')
+            raise OSError('delete_profile failed')
+
+    with pytest.raises(OSError, match='close_job failed'):
+        L.AppContainerLauncher(BothFail()).run(LAUNCH, 'probe')
