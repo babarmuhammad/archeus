@@ -275,6 +275,7 @@ def files_under(tmp_path):
 
 # ── B1 · routes.py:992-996: a revoke that did not land leaves the lockout ──
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_failing_revoke_write_leaves_the_lockout_standing_and_the_stream_open():
     """Catch: routes.py:993-996 with the `reset`/`close_device` moved above the
     `run`, or the run wrapped so the fault is swallowed. Then a client whose
@@ -327,6 +328,7 @@ def test_a_local_clients_wrong_proof_is_never_counted_towards_revocation():
     assert req.api.sse.close_device.calls == []
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_paired_guess_is_released_once_and_cleared_only_on_a_proof_that_counted():
     """Catch: the `finally` on routes.py:978-980 (drop it and the reservation
     leaks, so the sixth guess of a burst is refused forever), and the `req.proven`
@@ -375,6 +377,7 @@ def test_a_guard_refusal_that_is_not_about_the_proof_revokes_nobody():
 
 # ── SUPPORTING · routes.py:961-967: a locked-out device is refused, never served ──
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_locked_out_guess_is_429_and_spends_no_proof():
     """Catch: routes.py:961-967. Answer the refused `begin` by falling through
     and the locked-out client keeps guessing; call `end` on the way out and

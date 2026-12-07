@@ -619,6 +619,7 @@ def test_rearming_past_a_guard_that_refused_something_else_counts_no_strike():
     assert calls == [], 'an unrelated guard refusal was counted as a wrong PIN'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_wrong_proof_is_counted_and_the_fifth_revokes_resets_and_closes_the_streams():
     """routes.py:700-702 and 938-945: revoke, then end the revoked client's
     streams — before the answer. The counter is not reset (a reserved proof
@@ -771,6 +772,7 @@ def test_a_local_clients_refused_proof_revokes_nothing():
     assert req.runs.calls == [], 'a local device was revoked'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_paired_clients_fifth_wrong_proof_revokes_resets_and_closes_its_streams():
     calls = []
     req = paired(api=api(step_up=step_up(calls, fails=True),

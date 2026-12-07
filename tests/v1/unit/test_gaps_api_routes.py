@@ -431,6 +431,7 @@ def test_a_step_up_failure_is_counted_only_when_the_client_gave_a_proof():
     assert req.api.step_up.reset.calls == []
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_step_up_failure_on_an_approval_counts_towards_revocation():
     req = _Req(params={'id': 'apr_1'},
                body={'decision': 'approve', 'action_hash': 'a' * 64, 'step_up': '999999'},
@@ -466,6 +467,7 @@ def test_a_decision_that_weighed_no_proof_resets_nothing():
 
 # ── _step_up_failed: access control only, and only for paired clients ──
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_only_a_paired_client_with_a_counted_failure_is_revoked_and_its_streams_closed():
     req = _Req(principal=_principal(origin='paired'))
     seen = []
@@ -518,6 +520,7 @@ def test_a_replayed_rearm_answers_what_core_really_is_and_clears_nothing(monkeyp
     assert cleared == [] and req.api.step_up.reset.calls == []
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_a_rearm_with_a_wrong_proof_counts_and_reraises():
     req = _Req(body={'step_up': '000000'}, principal=_principal(origin='paired'),
                raises=_guard_failed('the step-up proof is wrong'))

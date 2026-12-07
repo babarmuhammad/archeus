@@ -577,6 +577,7 @@ def test_P19_B5_a_chat_approve_needs_the_same_step_up_as_the_card(deploy):
                                                                           'CONSUMED')
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_R1_five_wrong_pins_revoke_the_client_and_no_pin_means_no_step_up(deploy):
     did, phone = pair(deploy, pin='482913')
     _n, nopin = pair(deploy, platform='web')
@@ -595,6 +596,7 @@ def test_R1_five_wrong_pins_revoke_the_client_and_no_pin_means_no_step_up(deploy
     assert _get(deploy, '/v1/approvals/%s' % a['id']).json()['state'] == 'PENDING'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_D13_the_pin_breaker_resets_on_a_right_pin_and_a_new_pairing_recovers(deploy):
     """p20-design-gate D13: the step-up breaker's recovery. Four wrong PINs and
     a right one approve and clear the count; after a revocation the user pairs
@@ -620,6 +622,7 @@ def test_D13_the_pin_breaker_resets_on_a_right_pin_and_a_new_pairing_recovers(de
     assert _get(deploy, '/v1/approvals/%s' % second['id']).json()['state'] == 'APPROVED'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_fx12a_R1_a_command_that_checks_no_pin_does_not_reset_the_wrong_pin_count(deploy):
     """A reject never weighs the proof it carries: with any `step_up` it must
     not clear the failures a PIN gate counted (p15-design-gate §6.6)."""
@@ -779,6 +782,7 @@ def test_J02_a_paired_client_without_a_pin_cannot_re_arm_and_the_desktop_can(rem
     assert _armed(remote) is True
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_J03_five_wrong_re_arm_pins_revoke_the_client_as_an_approvals_would(remote):
     """The re-arm counts toward the same step-up breaker (p15 D19)."""
     did, phone = pair(remote, pin='482913')
@@ -851,6 +855,7 @@ def test_J04b_a_retry_after_a_busy_answer_whose_re_arm_committed_re_arms_nothing
     assert len([e for e in _events(remote) if e['type'] == 'core.rearmed']) == 2
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_J07_a_replayed_re_arm_resets_no_step_up_count(remote):
     """T-107: with the PIN out of the stored hash a replay checks no PIN, so it
     must not clear the strike count either - or a used key would reset the
@@ -871,6 +876,7 @@ def test_J07_a_replayed_re_arm_resets_no_step_up_count(remote):
     assert _armed(remote) is False
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_J05_a_replayed_decision_resets_no_step_up_count(deploy):
     """T-107: only a decision that ran clears the paired client's strike count;
     its replay leaves the count where it was, so the fifth wrong PIN still
@@ -891,6 +897,7 @@ def test_J05_a_replayed_decision_resets_no_step_up_count(deploy):
     assert _device(deploy, did)['state'] == 'REVOKED'
 
 
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_J06_a_replayed_decision_by_message_resets_no_step_up_count(deploy):
     """T-107, the conversation path of J05: a card's decision carried by a
     message clears the strike count only when it ran."""

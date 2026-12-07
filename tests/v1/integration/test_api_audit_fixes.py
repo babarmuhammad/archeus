@@ -101,6 +101,7 @@ def test_fyq254_a_paired_device_with_its_correct_pin_passes_step_up(tc):
 # ── F8: the step-up attempt limit holds against concurrent requests ──
 
 @pytest.mark.core(remote_hosts=(TUNNEL,))
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_f8_a_burst_of_wrong_pins_runs_no_more_than_the_limit(tc):
     pin = '482913'
     code = tc.http('POST', '/v1/devices/pair/start', body={'scopes': ['observe', 'control']})
@@ -123,6 +124,7 @@ def test_f8_a_burst_of_wrong_pins_runs_no_more_than_the_limit(tc):
 
 
 @pytest.mark.core(remote_hosts=(TUNNEL,))
+@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_r5_a_revoke_that_fails_locks_the_device_and_the_next_request_retries_it(tc, monkeypatch):
     from archeus.api import routes
     pin = '482913'

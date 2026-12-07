@@ -1017,23 +1017,16 @@ def decide_approval(req):
 def _with_step_up(req, proof, call):
     """`call(verdict)`, with a paired client's PIN proof counted: it is reserved
     against the lockout before the command is queued, so a burst cannot run more
-    than `LIMIT` guesses before the revocation lands (p15-design-gate §6.6, D19).
+    than `LIMIT` guesses before the lockout lands (p15-design-gate §6.6, D19).
     A given PIN is checked here, on the HTTP thread, and the writer gets only the
     verdict (Q140); no PIN goes through as None. Whether the approval needed the
     proof, and whether this one was valid, is P9's guard; this is access control only."""
     from ..core.application import authorization
     device = req.principal['device_id']
     counted = proof is not None and req.principal['paired']
-    if counted and not req.api.step_up.begin(device):
-        if req.api.step_up.locked(device):
-            try:
-                _revoke_locked_out(req)         # the revoke that did not land is retried, never a guess
-            except Exception as exc:
-                log.warning('step-up lockout: revoke for %s failed, retried on the next request: %s',
-                            device, exc)
-            left = req.api.step_up.lock_of(device)
-            raise Refused(429, 'step_up_locked', headers={'Retry-After': str(left[1] if left else 1)})
-        raise Refused(429, 'step_up_locked', headers={'Retry-After': '1'})
+    if counted and (not _lockout_audit_owed(req, device) or not req.api.step_up.begin(device)):
+        left = req.api.step_up.lock_of(device) if req.api.step_up.locked(device) else None
+        raise Refused(429, 'step_up_locked', headers={'Retry-After': str(left[1] if left else 1)})
     try:
         try:
             verdict = None
@@ -1053,29 +1046,36 @@ def _with_step_up(req, proof, call):
 
 
 def _step_up_failed(req):
-    """A paired client's wrong PIN proof, counted; the 5th in a row revokes it and
-    writes the lockout to the audit log (A-PIN-1206e)."""
+    """A paired client's wrong PIN proof, counted; the 5th in a row locks its proofs
+    out for a wait and owes the lockout to the audit log (A-PIN-1206e). The device
+    and its tokens are not revoked."""
     device = req.principal['device_id']
     if req.principal['paired'] and req.api.step_up.failed(device):
-        _revoke_locked_out(req)
         lock = req.api.step_up.lock_of(device)
-        if lock is None:                    # a correct proof reset the count during the revoke
+        if lock is None:                    # a correct proof reset the count in the meantime
             return
         wait, left = lock
-        req.run(commands.record_step_up_lockout,
-                {'device_id': device, 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': wait,
-                 'ends_at': auth.iso_in(left)}, keyed=False)
+        req.api.step_up.set_unaudited(device, {
+            'device_id': device, 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': wait,
+            'ends_at': auth.iso_in(left)})
+        _lockout_audit_owed(req, device)
 
 
-def _revoke_locked_out(req):
-    """The count stays at LIMIT until the revoke lands, so 'begin' admits no
-    guess while it keeps failing; the next request retries it. No reset after
-    the revoke: a proof still reserved would pass 'begin' again, and a revoked
-    device fails the credential check before step-up anyway."""
-    device = req.principal['device_id']
-    req.run(commands.revoke_device, {'device_id': device, 'reason': 'step_up_failures'},
-            keyed=False)
-    req.api.sse.close_device(device)
+def _lockout_audit_owed(req, device):
+    """Write the lockout row that is still owed for this device. False while the
+    writer cannot take it: the lock stays armed and the request is refused, so a
+    failing audit write never lets guesses through (fail closed)."""
+    record = req.api.step_up.unaudited(device)
+    if record is None:
+        return True
+    try:
+        req.run(commands.record_step_up_lockout, record, keyed=False)
+    except Exception as exc:
+        log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
+                    device, exc)
+        return False
+    req.api.step_up.audited(device)
+    return True
 
 
 def list_verifications(req):

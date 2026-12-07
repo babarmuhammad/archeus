@@ -276,7 +276,7 @@ class PairingCodes(LaunchCodes):
 
 class StepUpFailures:
     """Wrong step-up PIN proofs per client, in memory (p15 D19, A-PIN-1206e): the
-    `LIMIT`th in a row revokes the client and locks its proofs out for `WAIT_S`,
+    `LIMIT`th in a row locks its proofs out for `WAIT_S`, the device itself stays live,
     doubled on each repeat lockout of the same device (no cap). When the wait has
     passed the count is cleared and proofs are admitted again. A correct proof
     resets the count and the lockout. A proof in flight is reserved by `begin`,
@@ -292,6 +292,7 @@ class StepUpFailures:
         self._live = {}
         self._until = {}
         self._repeats = {}
+        self._unaudited = {}
         self._lock = threading.Lock()
 
     def _lift(self, device_id):
@@ -316,7 +317,7 @@ class StepUpFailures:
                 del self._live[device_id]
 
     def failed(self, device_id):
-        """True when this failure is the one that must revoke."""
+        """True when this failure is the one that locks the device."""
         with self._lock:
             self._lift(device_id)
             self._n[device_id] = self._n.get(device_id, 0) + 1
@@ -327,13 +328,26 @@ class StepUpFailures:
                 self._until[device_id] = (self.clock() + wait, wait)
             return self._n[device_id] >= self.LIMIT
 
+    def unaudited(self, device_id):
+        """The lockout record still owed to the audit log for this device, or None."""
+        with self._lock:
+            return self._unaudited.get(device_id)
+
+    def set_unaudited(self, device_id, record):
+        with self._lock:
+            self._unaudited[device_id] = record
+
+    def audited(self, device_id):
+        with self._lock:
+            self._unaudited.pop(device_id, None)
+
     def reset(self, device_id):
         with self._lock:
             self._n.pop(device_id, None)
             self._until.pop(device_id, None)
 
     def locked(self, device_id):
-        """True while the count stands at LIMIT: the revoke has not landed yet, or the wait runs."""
+        """True while the count stands at LIMIT, i.e. a lockout is armed and its wait runs."""
         with self._lock:
             self._lift(device_id)
             return self._n.get(device_id, 0) >= self.LIMIT
