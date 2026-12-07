@@ -88,5 +88,5 @@ def test_cache_control_detected_only_in_list_content():
 
 
 def test_iter_sse_decodes_utf8_lines():
-    body = io.BytesIO('data: {"t": "café"}\n\n'.encode('utf-8'))
+    body = io.BytesIO('data: {"t": "café"}\n\ndata: [DONE]\n\n'.encode('utf-8'))
     assert list(gateway.iter_sse(body)) == [{'t': 'café'}]
