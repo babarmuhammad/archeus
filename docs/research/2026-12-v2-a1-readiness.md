@@ -1,5 +1,19 @@
 # V2-A1 readiness (card fyq1023)
 
+Refreshed 2026-12-07 (fyq1152). Base a7105fc4 (staging head). Checked: the commits to V2 research and tools since the status section of fyq1087 (fdda5d6c and later). No verdict (MET, OPEN-OWNER, OPEN-OWNER-ACTION, OPEN-WORK, CONFLICT) changed. Changed rows, with the commit and the cite on this base:
+
+| Row | Status now | What changed since the status section | Commit | Cite on base a7105fc4 |
+|---|---|---|---|---|
+| E6 | MET, unchanged | Cite moved: the "NO ENGINE MEASURED" verdict is now on line 5 (line 3 is the citation check) | a302b480 | `docs/research/2026-12-v2-a0a-results.md:5` |
+| E7 | OPEN-OWNER-ACTION + OPEN-WORK, unchanged | Cite moved: the adapters-are-stubs open item is now line 74. The bench gained an output-file refusal; no engine was run | a302b480, f296ae13 | `docs/research/2026-12-v2-a0a-results.md:74`; `tools/v2_research/a0a_bench.py` (no run) |
+| E11 | OPEN-WORK, unchanged | CHANGED: owner question Q56 is open. The sidecar origin gate is off, so the microphone entry's O2 ("through the origin gate") is not a live control; the owner answers Q56 before the ADR-0051 entry (W3). Q56 has no O row (the same gap as Q46) | 5d556aa2 (index 2.36), ffd7b3b0 | `archeus/api/origin.py:17`; `tests/v1/unit/test_api_origin.py:94`; `docs/research/2026-12-v2-a1-microphone-threat-entry.md:7` |
+| E12 | OPEN-OWNER + OPEN-OWNER-ACTION, unchanged | CHANGED: gap G2 is closed. The guard now also refuses and records `sendto`, `sendmsg`, `gethostbyname`, `gethostbyname_ex`, `gethostbyaddr` and `getnameinfo`, so "gethostbyname, getnameinfo and sendto are not hooked" is stale. G1 (whisper.cpp child env), G3 (one process only) and G5 (module bound before the guard) stay open, so the guard is still not a pass | 2712d507, 59e3036c, 881c3edd | `tools/v2_research/a0a_bench.py:57`, `:62`, `:65`; `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md:52` (G2), `:59` (G3), `:67` (G5) |
+| E16 | OPEN-WORK, unchanged | Cite moved: the "NOT MEASURED" row is now A0a-H line 20 (was 18) and section 1a is line 45 (was 43). The endpoint mode refuses an existing `--endpoint-out` file (f296ae13); still no engine run | d1c1f337, f296ae13 | `docs/research/2026-12-v2-a0a-harness-design.md:20`, `:45` |
+| E18 | OPEN-OWNER, unchanged | Cite moved: the "DRAFT, not accepted" line is now PV-2 note line 5 (line 3 is the citation check) | d1c1f337 | `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:5` |
+| W2, C3 | card work and conflict, unchanged | Cite moved, as E16: A0a-H line 20 and line 45 | d1c1f337 | `docs/research/2026-12-v2-a0a-harness-design.md:20`, `:45` |
+
+Not changed, checked: E1 to E5, E8 to E10, E13 to E15, E17, E19 (PV-3 note line 3 still DRAFT), E20 to E23, E24 (the 2d754bae TTS wheel check covers TTS candidates, not the STT path), W1 (`a0a_bench.py:122`, `:189`, `:224-225`, `:285` still hold). Register row 2 is still CONFLICT (`docs/research/2026-12-v2-licence-register.md:50`) and row 13 still CLEAR (`:61`). The PV-9, PV-12, PV-27, PV-24, PV-6 and A0b questions (index 2.35, 2.37 to 2.40) touch no A1 row.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `tools/v2_research/a0a_bench.py:125-126` -> line 224 (`sherpa_onnx` defined there, moved from line 125); `tools/v2_research/a0a_bench.py:33-52` -> line 122 (`faster_whisper` defined there, moved from line 33). 
 
 Date: 2026-12-07. Base: ce00e009 (staging head, last two batches merged). Phase A0, kind docs.
