@@ -519,3 +519,17 @@ def test_interrupt_during_spawn_still_kills_the_suspended_launcher(monkeypatch):
         backend.spawn(policy, exe='C:\\launcher.exe', job='core-job')
     assert 'kill' in api.events
     assert api.handles == {}
+
+
+class FailingAttributeRelease(FakeWin32):
+    def delete_attribute_list(self, handle):
+        self.close_handle(handle)
+        raise OSError('DeleteProcThreadAttributeList')
+
+
+def test_attribute_list_release_failure_never_loses_the_suspended_child():
+    api = FailingAttributeRelease()
+    with pytest.raises(OSError):
+        create(api)
+    assert api.handles == {}
+    assert 'kill' in api.events and 'resume' not in api.events

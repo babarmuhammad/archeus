@@ -126,6 +126,9 @@ class Transport:
             for handle in inherited:
                 self.api.close_handle(handle)
                 handles.remove(handle)
+            # released here, not in finally: a raise there would discard the child
+            attributes, released = None, attributes
+            self.api.delete_attribute_list(released)
             child = Process(self, process, thread, pid, created,
                             tuple(pair[0] for pair in pairs), (path, lease),
                             policy.raw['process']['timeout'] / 1000)
