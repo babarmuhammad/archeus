@@ -1,0 +1,195 @@
+"""Tests for the --no-network guard in tools/v2_research/a0a_bench.py. Fake adapters only.
+
+The guard refuses before any socket leaves the process, so no test reaches a real address. The
+originals are captured at import, before any guard exists: a test whose guard is missing fails on
+the precondition check, it does not connect.
+"""
+import importlib.util
+import json
+import os
+import pathlib
+import socket
+import sys
+
+import pytest
+
+_BENCH = pathlib.Path(__file__).resolve().parents[2] / "tools" / "v2_research" / "a0a_bench.py"
+_spec = importlib.util.spec_from_file_location("a0a_bench", _BENCH)
+bench = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(bench)
+
+ORIG_CONNECT = socket.socket.connect
+ORIG_CREATE = socket.create_connection
+ORIG_GAI = socket.getaddrinfo
+LOOPBACK = ("127.0.0.1", 9)
+
+
+def _clip(**over):
+    row = {"audio": "clip1.wav", "reference": "a b c", "language": "en",
+           "condition": "clean", "duration_s": 2.0}
+    row.update(over)
+    return row
+
+
+def _manifest(tmp_path, rows=None):
+    path = tmp_path / "m.jsonl"
+    rows = rows or [_clip()]
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _last_line(path):
+    return json.loads(pathlib.Path(path).read_text(encoding="utf-8").splitlines()[-1])["no_network"]
+
+
+def _restored():
+    return (socket.socket.connect is ORIG_CONNECT and socket.create_connection is ORIG_CREATE
+            and socket.getaddrinfo is ORIG_GAI)
+
+
+def test_guard_refuses_and_records_create_connection():
+    with bench.NoNetworkGuard() as guard:
+        assert socket.create_connection is not ORIG_CREATE
+        with pytest.raises(OSError):
+            socket.create_connection(LOOPBACK, timeout=1)
+    assert [a["call"] for a in guard.attempts] == ["socket.create_connection"]
+
+
+def test_guard_refuses_and_records_getaddrinfo():
+    with bench.NoNetworkGuard() as guard:
+        assert socket.getaddrinfo is not ORIG_GAI
+        with pytest.raises(OSError):
+            socket.getaddrinfo("example.invalid", 443)
+    assert [a["call"] for a in guard.attempts] == ["socket.getaddrinfo"]
+
+
+def test_guard_refuses_and_records_socket_connect():
+    with bench.NoNetworkGuard() as guard:
+        assert socket.socket.connect is not ORIG_CONNECT
+        with socket.socket() as sock:
+            with pytest.raises(OSError):
+                sock.connect(LOOPBACK)
+    assert [a["call"] for a in guard.attempts] == ["socket.connect"]
+
+
+def test_guard_is_gone_after_exit_even_on_error():
+    with pytest.raises(RuntimeError):
+        with bench.NoNetworkGuard():
+            raise RuntimeError("engine blew up")
+    assert _restored()
+
+
+def test_clean_fake_gives_empty_attempts_and_exit_zero(tmp_path, monkeypatch):
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", lambda audio: "a b c")
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "faster-whisper",
+                     "--out", str(out), "--no-network"])
+
+    assert rc == 0
+    net = _last_line(out)
+    assert net["attempts"] == []
+    assert net["limits"] == [bench.NATIVE_LIMIT]
+    assert _restored()
+
+
+def test_refused_connect_in_engine_fails_the_run_even_if_engine_swallows_it(tmp_path, monkeypatch):
+    def engine(audio):
+        assert socket.create_connection is not ORIG_CREATE, "guard missing: refusing to connect"
+        try:
+            socket.create_connection(LOOPBACK, timeout=1)
+        except OSError:
+            return ""
+        return "connected"
+
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", engine)
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "faster-whisper",
+                     "--out", str(out), "--no-network"])
+
+    assert rc == 1
+    net = _last_line(out)
+    assert [a["call"] for a in net["attempts"]] == ["socket.create_connection"]
+    assert _restored()
+
+
+def test_getaddrinfo_in_engine_is_recorded(tmp_path, monkeypatch):
+    def engine(audio):
+        assert socket.getaddrinfo is not ORIG_GAI, "guard missing: refusing to resolve"
+        try:
+            socket.getaddrinfo("example.invalid", 443)
+        except OSError:
+            return ""
+        return "resolved"
+
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", engine)
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "faster-whisper",
+                     "--out", str(out), "--no-network"])
+
+    assert rc == 1
+    assert [a["call"] for a in _last_line(out)["attempts"]] == ["socket.getaddrinfo"]
+
+
+def test_offline_env_is_set_before_faster_whisper_is_imported(tmp_path, monkeypatch):
+    record = tmp_path / "import_env.txt"
+    pkg = tmp_path / "pkgs" / "faster_whisper"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text(
+        "import os, pathlib\n"
+        f"pathlib.Path({str(record)!r}).write_text(os.environ.get('HF_HUB_OFFLINE', '') + ' '"
+        " + os.environ.get('TRANSFORMERS_OFFLINE', ''), encoding='utf-8')\n"
+        "class WhisperModel:\n"
+        "    def __init__(self, *a, **k):\n"
+        "        pass\n"
+        "    def transcribe(self, path, language=None):\n"
+        "        return [], None\n",
+        encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path / "pkgs"))
+    monkeypatch.delitem(sys.modules, "faster_whisper", raising=False)
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    monkeypatch.setattr(bench, "_MODELS", {})
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    monkeypatch.delenv("TRANSFORMERS_OFFLINE", raising=False)
+    out = tmp_path / "out.jsonl"
+    try:
+        rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "faster-whisper",
+                         "--out", str(out), "--model", str(model_dir), "--no-network"])
+    finally:
+        sys.modules.pop("faster_whisper", None)
+
+    assert rc == 0
+    assert record.read_text(encoding="utf-8") == "1 1"
+    assert "HF_HUB_OFFLINE" not in os.environ
+    assert "TRANSFORMERS_OFFLINE" not in os.environ
+
+
+def test_whisper_cpp_child_gets_offline_env_and_limit_is_named(tmp_path, monkeypatch):
+    record = tmp_path / "child_env.txt"
+    script = tmp_path / "fake_whisper_cli.py"
+    script.write_text(
+        "import os, pathlib, sys\n"
+        "args = sys.argv[1:]\n"
+        f"pathlib.Path({str(record)!r}).write_text(os.environ.get('HF_HUB_OFFLINE', '') + ' '"
+        " + os.environ.get('TRANSFORMERS_OFFLINE', ''), encoding='utf-8')\n"
+        "base = args[args.index('-of') + 1]\n"
+        "pathlib.Path(base + '.txt').write_text('a b c', encoding='utf-8')\n",
+        encoding="utf-8")
+    model = tmp_path / "ggml-base.bin"
+    model.write_bytes(b"0")
+    monkeypatch.setattr(bench, "_launch", lambda binary: [sys.executable, binary])
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "whisper-cpp",
+                     "--out", str(out), "--model", str(model), "--whisper-cpp", str(script),
+                     "--no-network"])
+
+    assert rc == 0
+    assert record.read_text(encoding="utf-8") == "1 1"
+    net = _last_line(out)
+    assert net["limits"] == [bench.NATIVE_LIMIT, "subprocess not covered: use an OS firewall rule"]
+    assert net["attempts"] == []
+    assert _restored()
