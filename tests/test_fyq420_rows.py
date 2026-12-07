@@ -41,10 +41,21 @@ class _Req:
         raise RuntimeError('revoke is down')
 
 
-def test_failed_lockout_revoke_is_logged_with_the_device(caplog):
+class _FifthWrongPin(_StepUp):
+    def failed(self, device):
+        return True
+
+
+def test_failed_lockout_audit_write_is_logged_with_the_device(caplog, monkeypatch):
+    # Stale since A-PIN-1206e (merge 8e4ce25b): no device revoke any more; the owed
+    # lockout row's failed write is what gets logged, with the device.
+    monkeypatch.setattr(routes, '_owed_audit', {})
+    req = _Req()
+    req.api.step_up = _FifthWrongPin()
     with caplog.at_level(logging.WARNING, logger='archeus.core'):
+        routes._step_up_failed(req)
         with pytest.raises(routes.Refused) as refused:
-            routes._with_step_up(_Req(), 'pin', lambda verdict: None)
+            routes._with_step_up(req, 'pin', lambda verdict: None)
     assert refused.value.status == 429
     assert any('dev-fyq420' in r.getMessage() and r.levelno == logging.WARNING
                for r in caplog.records)

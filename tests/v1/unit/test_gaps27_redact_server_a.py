@@ -108,8 +108,7 @@ def test_a_megabyte_of_adversarial_input_returns_within_seconds(name):
     assert time.perf_counter() - started < 5.0
 
 
-@pytest.mark.xfail(strict=True, reason='archeus/core/redact.py:37 the sk-ant rule stops at the '
-                   'newline, so the tail of a key split over two lines is left in the text')
+# Plain since 3c27415a (redact: mask tokens split by a line break): _mask_wrapped joins the break.
 def test_a_key_split_by_a_newline_loses_its_tail():
     out = redact('sk-ant-api03-' + 'A' * 16 + '\n' + 'Q' * 16)
     assert 'Q' * 16 not in out
