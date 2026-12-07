@@ -62,7 +62,8 @@ def test_plan_cfgdir_sets_env_only_when_given(seams):
     env = seams['run'][-1]['env']
     assert env['CLAUDE_CONFIG_DIR'] == '/accounts/two'
     plan_execute._plan('task', 'm', '/w')
-    assert seams['run'][-1]['env'] is None
+    env = seams['run'][-1]['env']
+    assert env is not None and 'CLAUDE_CONFIG_DIR' in env and 'ANTHROPIC_API_KEY' not in env
 
 
 def test_plan_saves_only_nonempty_output(seams, monkeypatch):

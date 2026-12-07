@@ -203,9 +203,6 @@ def test_codex_child_does_not_inherit_a_parent_claude_config_dir(seams, monkeypa
     assert 'CLAUDE_CONFIG_DIR' not in env
 
 
-@pytest.mark.xfail(strict=True, reason="config.py:960-962 pops only ANTHROPIC_API_KEY (harnesses.py:125), "
-                   "so a bearer token from another account reaches the Claude child and is expected "
-                   "to shadow the account login the same way the key does")
 def test_claude_child_drops_a_parent_auth_token(seams, monkeypatch):
     monkeypatch.setenv('ANTHROPIC_AUTH_TOKEN', 'fake-token')
     _, env, _ = build()

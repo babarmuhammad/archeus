@@ -154,15 +154,13 @@ def test_move_rejects_non_integer_target(target):
         plan_execute.edit_plan(plan, 'move', index=0, text=target)
 
 
-def test_option_shaped_plan_model_stays_in_its_argv_slot(argv_seams):
-    """plan_execute.py:209-213 appends the model as the value after --model; a
-    value that looks like a flag must stay one argv element and add no flag.
-    Process start is faked by ui.run_with_progress_stdin (plan_execute.py:225-226)."""
-    plan_execute._plan('task', '--dangerously-skip-permissions', '/proj', effort='')
-    args = argv_seams['args'][0]
-    assert args == [argv_seams['exe'], '-p', '--disallowedTools',
-                    plan_execute._llmcall.DISALLOWED_TOOLS,
-                    '--model', '--dangerously-skip-permissions']
+def test_option_shaped_plan_model_is_refused_before_argv(argv_seams):
+    """fyq1141 item 8: a model that starts with a dash is refused, so it never
+    reaches argv as a value or as a flag. Process start is faked by
+    ui.run_with_progress_stdin (plan_execute.py:225-226)."""
+    with pytest.raises(RuntimeError):
+        plan_execute._plan('task', '--dangerously-skip-permissions', '/proj', effort='')
+    assert argv_seams['args'] == []
 
 
 def test_task_with_ansi_and_flag_text_stays_out_of_argv(argv_seams):
@@ -178,14 +176,12 @@ def test_task_with_ansi_and_flag_text_stays_out_of_argv(argv_seams):
     assert task in argv_seams['stdin'][0]
 
 
-def test_headless_option_shaped_model_stays_in_its_argv_slot(argv_seams):
-    """plan_execute.py:260-262: _headless puts the model after --model as one
-    element. The process is faked by gui_api._run_cancellable (plan_execute.py:294)."""
-    plan_execute._headless('--evil --flag', 'prompt', '/proj')
-    args = argv_seams['cancellable'][0]
-    assert args == [argv_seams['exe'], '-p', '--disallowedTools',
-                    plan_execute._llmcall.DISALLOWED_TOOLS,
-                    '--model', '--evil --flag']
+def test_headless_option_shaped_model_is_refused_before_argv(argv_seams):
+    """fyq1141 item 8: _headless refuses a model that starts with a dash before
+    any process is started. The process is faked by gui_api._run_cancellable."""
+    with pytest.raises(RuntimeError):
+        plan_execute._headless('--evil --flag', 'prompt', '/proj')
+    assert argv_seams['cancellable'] == []
 
 
 def test_exec_argv_keeps_model_and_dir_values_in_their_slots(monkeypatch, tmp_path):
@@ -207,10 +203,12 @@ def test_exec_argv_keeps_model_and_dir_values_in_their_slots(monkeypatch, tmp_pa
     monkeypatch.setattr(_s, 'load_add_dirs', lambda f: [str(flag_dir), str(other)])
     monkeypatch.setattr(_s, 'read_extra_paths', lambda f: [])
     task = 'line one\nline two \x1b[0m ' + 'x' * 500
-    args, env = plan_execute.build_exec_launch(str(proj), str(folder), task, '--evil-model')
+    with pytest.raises(RuntimeError):      # fyq1141 item 8: a dash-led model is refused
+        plan_execute.build_exec_launch(str(proj), str(folder), task, '--evil-model')
+    args, env = plan_execute.build_exec_launch(str(proj), str(folder), task, 'claude-sonnet-5')
     assert args == [exe, '--system-prompt-file',
                     os.path.join(str(proj), '.archeus', 'plan-system-prompt.txt'),
-                    '--model', '--evil-model',
+                    '--model', 'claude-sonnet-5',
                     '--add-dir', str(flag_dir), str(other)]
     with open(args[2], encoding='utf-8') as f:
         pointer = f.read()

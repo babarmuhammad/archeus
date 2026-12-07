@@ -39,8 +39,11 @@ def _env_timeout():
 
 
 def _plan_timeout():
-    """Effective plan-generation timeout in seconds: settings
-    'plan_timeout_sec' wins, then the env var, then the constant (900)."""
+    """Effective plan-generation timeout in seconds: the env var when set, else
+    settings 'plan_timeout_sec', else the constant (900). The env var goes first
+    because the settings file always carries the default and would shadow it."""
+    if os.environ.get('ARCHEUS_PLAN_TIMEOUT'):
+        return _env_timeout()
     try:
         t = int(_c.load_settings().get('plan_timeout_sec') or _env_timeout())
     except Exception:
@@ -230,18 +233,19 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
         "plan as markdown.\n\n" + WEAK_MODEL_PLAN_INSTRUCTIONS +
         "\n\nTASK:\n" + task
     )
+    from .launch import _value
     args = [exe, '-p', '--disallowedTools', _llmcall.DISALLOWED_TOOLS]
     if plan_model:
-        args += ['--model', plan_model]
+        args += ['--model', _value('model', plan_model)]
     if effort:
-        args += ['--effort', effort]
+        args += ['--effort', _value('effort', effort)]
     # plan_timeout_sec bounds how LONG this may run; this bounds what it may
     # spend. Same helper as memory's calls, so there is one cap for all of
     # archeus's own headless work.
     from .memory import _budget_args
     args += _budget_args()
 
-    env = _c.account_env(cfgdir) if cfgdir else None
+    env = _c.account_env(cfgdir or None)
 
     from .ui import run_with_progress_stdin
     out, _cancelled = run_with_progress_stdin(
@@ -278,13 +282,14 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=N
     exe = get_claude_exe()
     if not exe:
         return ''
+    from .launch import _value
     args = [exe, '-p', '--disallowedTools', _llmcall.DISALLOWED_TOOLS]
     if model:
-        args += ['--model', model]
+        args += ['--model', _value('model', model)]
     # a council is N extra calls per plan — exactly where an uncapped spend adds up
     from .memory import _budget_args
     args += _budget_args()
-    env = _c.account_env(cfgdir) if cfgdir else os.environ.copy()
+    env = _c.account_env(cfgdir or None)
     if prov_env:
         env.update(prov_env)
         # Council voices bypass the failover proxy on purpose: they are short
@@ -481,7 +486,8 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
 
     args = [exe, '--system-prompt-file', merged_path]
     if exec_model:
-        args += ['--model', exec_model]
+        from .launch import _value
+        args += ['--model', _value('model', exec_model)]
     add_dirs = project_add_dirs(proj_folder)
     if add_dirs:
         args += ['--add-dir', *add_dirs]

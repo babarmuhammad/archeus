@@ -15,7 +15,7 @@ from .config import get_claude_exe, load_settings
 
 
 def _value(what, v):
-    if not isinstance(v, str) or '\x00' in v:
+    if not isinstance(v, str) or any(ord(c) < 32 or ord(c) == 127 for c in v):
         raise RuntimeError('%s %r is not a plain string; session not started' % (what, v))
     # Claude Code reads a value that starts with '-' as another option
     if v.startswith('-'):
