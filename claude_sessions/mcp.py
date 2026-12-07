@@ -152,13 +152,13 @@ threading.Thread(target=_mcp_background, daemon=True).start()
 
 def analyze_mcp_tools(mcp_name):
     """Run claude --print to get MCP tool list. Shows progress. Returns markdown string."""
-    if not re.fullmatch(r'[\w.\-]+', mcp_name):
-        return ''   # the name goes into the prompt: plain names only
+    if not re.fullmatch(r'[\w.\-: ]+', mcp_name):
+        return ''   # quoted in the prompt; spaces and colons are real ("claude.ai Notion", "plugin:x:y")
     claude_exe = get_claude_exe()
     if not claude_exe:
         return ''
     prompt = (
-        f"Using the {mcp_name} MCP server, call the tools/list endpoint and list every available tool. "
+        f"Using the MCP server named \"{mcp_name}\", call the tools/list endpoint and list every available tool. "
         f"For each tool output: tool name, one-line description, and key parameters. "
         f"Format as markdown. Be concise. No intro text. "
         f"Do not create, write, or edit any files — output the markdown directly."
