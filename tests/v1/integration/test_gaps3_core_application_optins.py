@@ -304,7 +304,7 @@ def test_01_no_falsy_ask_that_is_not_false_creates_an_opt_in(db):
     assert (row.entity.opted_in, row.version) == (True, 1)
     # ...and from here the falsy-not-False asks are refusals, not revocations
     for i, value in enumerate((0, 0.0, '', [], {}, None)):
-        with pytest.raises(ValueError, match=r'OptIn\.opted_in is a boolean'):
+        with pytest.raises(ValueError, match=r'OptIn\.opted_in is a bool: '):
             ask(db, actor, acc, 'mcp', 'falsy0', value)
     (row,) = opt_rows(db, name='falsy0')
     assert (row.entity.opted_in, row.version) == (True, 1)
