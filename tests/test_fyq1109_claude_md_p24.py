@@ -47,6 +47,15 @@ def test_refresh_keeps_one_block_per_marker_under_user_fence(user):
     assert t.startswith(user), 'user prose must stay byte-identical'
 
 
+def test_a_block_quoted_in_a_closed_example_fence_stays_prose():
+    note = cm._AUTOGEN_NOTE
+    example = "```\n%s\n%s\nexample\n%s\n```\n" % (S, note, E)
+    doc = "# P\n\nDocs example:\n" + example + "\n%s\n%s\n## Repo: x\nREAL\n%s\n" % (S, note, E)
+    new = cm.replace_machine_blocks(doc, "%s\n%s\n## Repo: y\n%s\n" % (S, note, E), '')
+    assert example in new, 'the user example must stay byte-identical'
+    assert 'REAL' not in new and '## Repo: y' in new
+
+
 @pytest.mark.xfail(strict=True, reason='OWNER: Q50 (a) approval gate for scaffold/prune; FIX-NEXT fyq1108 moves the GUI endpoints onto a job thread first')
 def test_scaffold_asks_for_approval_and_writes_nothing_when_refused(world, monkeypatch):
     proj = world / 'alpha'

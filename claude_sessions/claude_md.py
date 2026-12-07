@@ -57,10 +57,16 @@ def _markers(text, start, end):
     nothing: a forgotten closing line above a real block must not make every
     refresh append another copy of it.
 
-    A START followed by its generated note is always a block, even under an open
-    user fence, and the fence lines inside that block do not change the fence state
-    of the prose around it: the block's own closing fence would otherwise close the
-    user's fence and drop the block's markers."""
+    Only when that scan finds no START: a START followed by its generated note is a
+    block even under an open user fence, and the fence lines inside it do not change
+    the fence state around it (the block's own closing fence would otherwise close
+    the user's fence and drop the block's markers). A closed example fence keeps its
+    copy of a block, since the scan finds the real one first."""
+    plain = _markers_fenced(text, start, end, noted=False)
+    return plain if any(m[2] for m in plain) else _markers_fenced(text, start, end, noted=True)
+
+
+def _markers_fenced(text, start, end, noted):
     lines = text.split('\n')
     out, held, fence, pos, inside = [], [], None, 0, False
     for n, line in enumerate(lines):
@@ -68,7 +74,7 @@ def _markers(text, start, end):
         line = line[bom:]
         t = line.strip()
         at = (pos + bom, pos + bom + len(line))
-        if t == start and any(x.lstrip().startswith(_NOTE_HEAD) for x in lines[n + 1:n + 3]):
+        if noted and t == start and any(x.lstrip().startswith(_NOTE_HEAD) for x in lines[n + 1:n + 3]):
             out.append((*at, True))
             inside = True
         elif inside and t == end:
