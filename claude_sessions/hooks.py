@@ -147,6 +147,9 @@ def _fmt(bin_name, cmd):
     return f'command -v {bin_name} >/dev/null 2>&1 && {cmd} || true'
 
 
+# Secret file names, shared by the file-path and the shell-write guards of protect-secret-write.
+_SECRET_NAMES = '\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b|\\.p12|\\.npmrc|\\.netrc|\\.jks|\\.keystore'
+
 # Ready-made hooks the user can drop in. Blocks use a bundled Python guard
 # (shell-agnostic); formatters are guarded so a missing tool won't error.
 TEMPLATES = {
@@ -238,8 +241,9 @@ TEMPLATES = {
     'protect-env-read': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Read|Bash|PowerShell',
+        'entry': {'matcher': 'Read|Grep|Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('path', '(?i)\\.env', 'refusing to read .env')},
                             {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b|\\.e[*?\\[]|\\.en[*?\\[]|\\.[*?\\[]nv\\b', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
@@ -248,11 +252,11 @@ TEMPLATES = {
         'event': 'PreToolUse',
         'entry': {'matcher': 'Write|Edit|MultiEdit|Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('file_path', '(?i)\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b',
+                             'command': _guard('file_path', '(?i)' + _SECRET_NAMES,
                                                'refusing to write to a secret file')},
                             {'type': 'command',
                              'command': _guard('command', '(?i)(?:>|\\btee\\b|\\bset-content\\b|\\badd-content\\b|\\bout-file\\b)'
-                                                          '[^;&|\\n]*(?:\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b)',
+                                                          '[^;&|\\n]*(?:' + _SECRET_NAMES + ')',
                                                'refusing to write to a secret file')}]},
         'desc': 'Block writing to .env / credential files',
     },
