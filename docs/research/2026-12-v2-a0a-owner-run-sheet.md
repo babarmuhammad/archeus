@@ -33,7 +33,7 @@ Rows it moves or closes:
 | E7 (PV-1 acceptance) | Partly. Closes the "this PC" measurements only | A1R:29 needs a dated report covering every V2 §3.1 dimension on the full hardware matrix. Q-A0a-9 says "this PC only to start" (r59:15). One PC is not the matrix. The matrix owner question is open (A1R E21, GATE:181 PV1-Q7) |
 | E17 (Q-A1-5 and Q-A1-6 thresholds) | Feeds the input. Does not close the thresholds | r59:48 "Q-A1-5 and Q-A1-6 thresholds stay open until the A0a report". The thresholds themselves stay an owner decision (A1R:39) |
 | E16 (endpoint latency) | Does NOT close | The bench times a whole clip handed in at once (`Bench:236-244`). A0a-H:17-18 says `processing_time_s` is not end-of-speech latency and endpoint latency is NOT MEASURED. Needs W2 (A1R:74, EL) |
-| E14 (licence attribution, Whisper weights) | Does NOT close, and it gates the run | REG:47 row 2 CONFLICT (MIT vs apache-2.0 on the large-v3 card). Q-A0a-8 "close licence gate before any run" (r59:15). See section 2 |
+| E14 (licence attribution, Whisper weights) | Does NOT close, and it gates the run | REG:47 row 2 CONFLICT (MIT vs apache-2.0 on the large-v3 card). Q-A0a-8 "close licence gate before any run" (r59:15). See section 2 Correction 2026-12-07 (fyq1066): the row is register:48. REG:47 is register row 1 (faster-whisper, CLEAR). |
 | E12, E9, E13, E18, E19, E21 to E23 | No effect | Telemetry, P26, idle invariant, PV-2 and PV-3 notes, matrix and go-ahead are not A0a outputs (A1R:34, :31, :35, :40, :41, :43 to :45) |
 | E24 (Python 3.10 wheels) | Gives one data point for faster-whisper only | See section 2, Python. Does not settle onnxruntime (A1R:46, E24 CONFLICT) |
 
@@ -50,6 +50,7 @@ Only `sherpa_onnx` is still a stub (`Bench:117-118`). A0a-R is dated 2026-12-06 
 - **Licence gate (blocker).** Q-A0a-8 says "close licence gate before any run" (r59:15). The Whisper weights row is
   CONFLICT (REG:47; A1R:36, E14; PRIM C1 at A1R:176-181). The owner must rule on which licence applies, or record
   that the local measurement is accepted while the shipping question stays open. UNKNOWN which of these the owner
+  Correction 2026-12-07 (fyq1066): the cite REG:47 in this paragraph means register:48 (row 2, CONFLICT); REG:47 is row 1.
   picks. Do not start until this is answered.
 - **Install approval (open).** The owner model approval A-A0A-1206b (r52:437) covers model files only, not installs.
   A0a-R:73 and A1R:64 (O-2) leave the installs as an owner decision. Do not install until the owner says yes.
