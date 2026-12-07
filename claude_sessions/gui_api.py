@@ -5097,7 +5097,7 @@ def api_harness_setup(q, body):
         # reports there is the one this card shows, rather than a second reader.
         from . import versions
         try:
-            st = versions.status(quiet=True) or {}
+            st = versions.status() or {}
             out.update({'version': st.get('installed') or '',
                         'latest': st.get('latest') or '',
                         'auth': 'ok'})
