@@ -29,6 +29,7 @@ not see that a model died", so the routing log is the feature.
 import http.client
 import json
 import os
+import socket
 import threading
 import time
 import urllib.parse
@@ -119,6 +120,13 @@ def log_path():
     return os.path.join(os.path.dirname(_c.settings_file), 'failover.log')
 
 
+def _cut_socket(sock):
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 def _emit(line):
     with _print_lock:
         # an upstream error body can echo the profile key (_brief): never print or log it
@@ -198,6 +206,11 @@ def stop_running(prof):
     return _daemon(prof).stop()
 
 
+def _banner_url(url):
+    # a query string can carry a key (?api_key=...): the banner and failover.log show host and path only
+    return (_without_userinfo(url) or '?').partition('?')[0].partition('#')[0] or '?'
+
+
 def serve_cli(port, pid=''):
     """The detached daemon's entry point. *pid* is the profile id it serves.
 
@@ -233,7 +246,7 @@ def serve_cli(port, pid=''):
     cands = ', '.join(_c.failover_models_of(prof)) or '(none)'
     _emit('')
     _emit('archeus failover  :%d  %s -> %s'
-          % (port, prof.get('name') or '?', _without_userinfo(_c.provider_upstream(prof)) or '?'))
+          % (port, prof.get('name') or '?', _banner_url(_c.provider_upstream(prof))))
     _emit('candidates: %s' % cands)
     _emit('%-8s  %-28s %-22s %7s  %s' % ('time', 'request', 'model', 'took', 'result'))
     try:
@@ -317,7 +330,15 @@ class _Handler(BaseHTTPRequestHandler):
             sock = conn.sock
             if sock is not None:
                 sock.settimeout(timeout)
-            resp = conn.getresponse()
+                # a per-read timeout never fires on a slow drip of header lines: cut the
+                # socket when the time for this candidate runs out
+                cut = threading.Timer(timeout, _cut_socket, (sock,))
+                cut.start()
+            try:
+                resp = conn.getresponse()
+            finally:
+                if sock is not None:
+                    cut.cancel()
             # getresponse() detaches the socket from a close-delimited (SSE) reply, and
             # _relay must still bound that socket after the commit point
             conn.sock = sock
@@ -491,7 +512,7 @@ class _Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 took = time.monotonic() - a0
-                msg = _brief(detail)
+                msg = _brief(detail, (prof or {}).get('api_key') or '')
                 self._note(model, took, 'HTTP %s %s -> next' % (resp.status, msg))
                 tried.append({'model': model, 'status': resp.status, 'error': msg})
                 _c.log.warning('failover: %s -> HTTP %s (%s), next candidate',
@@ -521,12 +542,18 @@ class _Handler(BaseHTTPRequestHandler):
             'attempts': tried}})
 
 
-def _brief(raw):
+def _brief(raw, key=''):
+    # one line, and the profile key masked before the cut so no fragment of it survives
+    def short(text):
+        text = redact(text)
+        if key:
+            text = text.replace(key, '[redacted]')
+        return ' '.join(text.splitlines())[:70]
     try:
         d = json.loads(raw)
         m = (d.get('error') or {}).get('message') or d.get('message') or ''
         if m:
-            return redact(str(m))[:70]
+            return short(str(m))
     except Exception:
         pass
-    return redact(raw.decode('utf-8', 'replace').strip())[:70]
+    return short(raw.decode('utf-8', 'replace').strip())

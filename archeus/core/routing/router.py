@@ -408,8 +408,11 @@ def _budgets(budgets, a):
     `concurrency` is Core's own count, never unknown."""
     led, done = a['ledger'], a['ledger'].get('complete') or {}
     declared = a.get('usage_measures')      # None: a snapshot recorded before AP-1
-    over, unknown = [], []
+    over, unknown, bad = [], [], []
     for k in sorted(budgets):
+        if k not in _LEDGER:          # a hand-edited or older stored policy: report, never raise
+            bad.append(k)
+            continue
         v = budgets[k]
         if v != v or abs(v) == float('inf') or led[_LEDGER[k]] >= v:
             over.append(k)
@@ -420,6 +423,8 @@ def _budgets(budgets, a):
             unknown.append(k)
     if over:
         return 'budget reached: %s' % ', '.join(over)
+    if bad:
+        return 'budget key not known to this build: %s' % ', '.join(bad)
     if unknown:
         return ('budget %s cannot be evaluated: usage partly unreported'
                 % ', '.join(unknown))
