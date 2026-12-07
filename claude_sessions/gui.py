@@ -621,6 +621,24 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             left -= len(chunk)
 
+    def _refuse_unframed(self, code, body):
+        """Refuse a POST whose body has no usable length, so its end is unknown: take
+        what the peer sends (at most REFUSE_DRAIN, 1 s idle) before the reply. Closing
+        with bytes unread resets the connection on Windows and the client loses the
+        refusal, the same race _refuse drains against."""
+        self.close_connection = True
+        self.connection.settimeout(1.0)
+        try:
+            left = REFUSE_DRAIN
+            while left > 0:
+                chunk = self.rfile.read1(left)
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except OSError:
+            pass
+        self._send(code, body)
+
     def _host_ok(self):
         """A DNS-rebound request reaches us with the attacker's hostname in Host
         — this is the check that stops it. Runs even on the unguarded routes."""
@@ -892,8 +910,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._guard():
             return
         if self.headers.get_all('Transfer-Encoding'):
-            self.close_connection = True
-            self._send(400, {'error': 'chunked or transfer-encoded body is not accepted'})
+            self._refuse_unframed(400, {'error': 'chunked or transfer-encoded body is not accepted'})
             return
         lengths = self.headers.get_all('Content-Length') or ['0']
         try:
@@ -901,7 +918,7 @@ class _Handler(BaseHTTPRequestHandler):
         except ValueError:
             n = -1
         if n < 0:
-            self._send(400, {'error': 'bad content-length'})
+            self._refuse_unframed(400, {'error': 'bad content-length'})
             return
         if n > MAX_BODY:
             # Content-Length was trusted verbatim and read unbounded: one

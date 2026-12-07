@@ -19,7 +19,7 @@ Size: S = under one hour of haiku work, M = one to three hours, L = more than th
 | README.md | new user, developer | what archeus is, quickstart, docs links | Core, SPA and V1 CLI exist; the quickstart runs the old app (`python claude-sessions.py`, `pipx install archeus`) | stale | M | update | quickstart never names `archeus core` or `archeus gui` |
 | docs/index.md | new user | docs home: three interfaces, reference list | terminal UI and desktop app here are the old app; V1 TUI at `archeus/cli/tui`, V1 app at `archeus gui` | stale | S | update | interface list must name V1 surfaces |
 | docs/getting-started.md | new user | first five minutes, guided tour, three surfaces | tour comes from `claude_sessions/tour.py`; V1 has no tour [P22 row 54] | stale | M | rewrite | a V1 first run is missing; the tour text is old-app only |
-| docs/installation.md | new user | install, Windows shortcuts, claudectl migration | install works; GUI setup is the old Qt window; `claudectl` name is old | stale | L | rewrite | 242 lines mix two apps; split into install and old-app setup |
+| docs/installation.md | new user | install, Windows shortcuts, old-name migration | install works; GUI setup is the old Qt window; the old package name is stale | stale | L | rewrite | 242 lines mix two apps; split into install and old-app setup |
 | docs/quickstart.md | new user | five steps: install, launch, pick project, context, session | launch and project list exist in V1 (`POST /v1/sessions`, `GET /v1/projects`) but no operator flow [P22 rows 8, 32] | stale | M | rewrite | steps describe the old TUI screens |
 | docs/cli.md | daily user, developer | old verbs: workspace status, recall, review, sync-accounts, statusline | old verbs still shipped; V1 verbs (core, status, terms, approve, pause, route, estop, pair, sessions, resume, handoff, verify, decide, automation, devices, tui, gui, executions, doctor, wait, top, memory) in `archeus/cli/main.py` | stale | M | update | has a V1 section already; the V1 verbs need full entries |
 | docs/tui.md | daily user | old TUI screens, notifications, logs, loops, key bindings | V1 TUI in `archeus/cli/tui/` (`app.py` key help at lines 328-332); keys differ | stale | L | rewrite | 307 lines of old-app key bindings; V1 keys must be listed from `app.py` |
@@ -110,5 +110,5 @@ Recommended work: low 22.4 h / likely 44.9 h / high 89.7 h.
 ## Notes
 
 - The shipped `archeus` command is the old app. Any guide change that says "V1" must also say how a user reaches V1 (`archeus core`, `archeus gui`, `archeus tui`), until the entry point moves.
-- The docs site and the apex site use the name `claudectl` for URLs (`www/lib/site.ts`, `docs.claudectl.space` in the CLI help). The SEO check on the published site (P25 item 2) needs to cover this.
+- The docs site and the apex site build their URLs on the pre-rename name (`www/lib/site.ts`, `docs.claudectl.space` in the CLI help). The SEO check on the published site (P25 item 2) needs to cover this.
 - Owner calls that block rewrites: agent library and subagents, providers and failover, Claude Code manager screens, CLAUDE.md history (P22 rows 26, 36, 18, 33-35).
