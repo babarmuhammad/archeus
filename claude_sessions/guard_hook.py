@@ -31,11 +31,12 @@ except (AttributeError, ValueError, OSError):
 
 _QUOTES = str.maketrans('', '', '"\'`')
 
-# The field each tool carries: a payload from one of these tools is only read by
+# The fields each tool carries: a payload from one of these tools is only read by
 # the hook whose field it carries (a shared entry runs one hook per field).
-_FIELD_OF_TOOL = {'Bash': 'command', 'PowerShell': 'command', 'Read': 'file_path',
-                  'Write': 'file_path', 'Edit': 'file_path', 'MultiEdit': 'file_path',
-                  'Grep': 'path'}
+# Grep reads files by its path and by its glob, so both are guarded.
+_FIELD_OF_TOOL = {'Bash': ('command',), 'PowerShell': ('command',), 'Read': ('file_path',),
+                  'Write': ('file_path',), 'Edit': ('file_path',), 'MultiEdit': ('file_path',),
+                  'Grep': ('path', 'glob')}
 
 
 def _flat(value):
@@ -83,7 +84,7 @@ def main():
             val = _flat(given.get(field, '')) if isinstance(given, dict) else _flat(given)
         else:
             # a call from a known tool: fail closed when its own field is missing or not text
-            if _FIELD_OF_TOOL[tool] != field:
+            if field not in _FIELD_OF_TOOL[tool]:
                 return 0
             given = data.get('tool_input')
             if not (isinstance(given, dict) and isinstance(given.get(field), str)):
