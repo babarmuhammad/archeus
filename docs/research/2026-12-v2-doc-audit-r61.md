@@ -1,6 +1,6 @@
 # V2 document audit, round 61 (pv20-fyq562)
 
-Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:575-590` -> line 619 (`CONSTRAINT_SPECS` defined there, moved from line 575). 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:575-590` -> line 617 (`CONSTRAINT_SPECS` defined there, moved from line 575). 
 
 Status: research note, docs only. No product code, no tests run, no network. The V2 document
 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) and every other file were not edited.

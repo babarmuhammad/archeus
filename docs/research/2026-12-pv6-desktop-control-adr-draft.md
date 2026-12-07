@@ -1,6 +1,6 @@
 # Desktop-control capability (PV-6, XR-6): ADR draft
 
-Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013` -> line 1068 (`CAPABILITIES` defined there, moved from line 1013). 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013` -> line 1066 (`CAPABILITIES` defined there, moved from line 1013). 
 
 **Status:** DRAFT, not accepted. No ADR number. The number is assigned at acceptance, in acceptance order (owner index PV23-N5, `docs/research/2026-12-v2-owner-decisions-index.md:91`). ADR-0054 is taken (`docs/architecture/decisions/ADR-0054.md:3`).
 **Date:** 2026-12-06.

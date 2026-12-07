@@ -1,6 +1,6 @@
 # PV-17: Archeus MCP server tool design (design note, research only)
 
-Citation check 2026-12-07 (fyq1126): MOVED: `archeus/api/routes.py:1146` -> line 1216 (`ROUTES` defined there, moved from line 1146); `archeus/core/domain/entities.py:2022` -> line 2155 (`requested_by` defined there, moved from line 2022). GONE: `claude_sessions/gui_api.py:5172` (`_list_servers` not in the file; no removing commit); `archeus/api/auth.py:94-97` (`ORIGIN_ENFORCEMENT_ENABLED` not in the file; no removing commit).
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/api/routes.py:1146` -> line 1216 (`ROUTES` defined there, moved from line 1146); `archeus/core/domain/entities.py:2022` -> line 2153 (`requested_by` defined there, moved from line 2022). GONE: `claude_sessions/gui_api.py:5172` (`_list_servers` not in the file; no removing commit); `archeus/api/auth.py:94-97` (`ORIGIN_ENFORCEMENT_ENABLED` not in the file; no removing commit).
 
 **Status:** research note for the owner, no decision. **Card:** fyq757 (phase A1). **Base:** `602c8d81` when first written; every cite re-read on `a5854dfa` in the r68 consistency pass (card fyq760, see `docs/research/2026-12-v2-notes-consistency-r68.md`).
 **Scope:** what an Archeus MCP server would expose, mapped onto the Core API that exists today, and what it must never expose. No code, no tests, no change to architecture documents or ADRs.
