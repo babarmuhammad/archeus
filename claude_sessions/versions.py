@@ -571,8 +571,11 @@ def update_self(restart=False, defer=False, wait=0):
     latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
     if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
         latest = ''                 # not a version: neither pinned nor announced
-    # pip installs the version the banner names, not whatever PyPI serves later
-    pin = SELF_PKG + ('==' + latest if latest else '')
+    cur = self_installed()
+    # pip installs the version the banner names, not whatever PyPI serves later; but
+    # the update button works when current too, and a stale cache must not pin a downgrade
+    newer = latest and not (cur and _ver_key(latest) <= _ver_key(cur))
+    pin = SELF_PKG + ('==' + latest if newer else '')
     upgrade = (['pipx', 'upgrade', SELF_PKG] if mode == 'pipx' else
                [py, '-m', 'pip', 'install', '-U', pin])
     # `-m claude_sessions`, not `-c <script>`: a script argument carrying

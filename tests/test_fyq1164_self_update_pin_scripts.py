@@ -19,6 +19,7 @@ def spawned(monkeypatch, tmp_path):
     monkeypatch.setattr(proc, 'python_exe', lambda: PY)
     monkeypatch.setattr(v, 'console_scripts', lambda: [])
     monkeypatch.setattr(v, '_last_update_error', lambda: '')
+    monkeypatch.setattr(v, 'self_installed', lambda: '1.0.0')
     monkeypatch.delenv('ARCHEUS_UPDATE_TO', raising=False)
     calls = []
 
@@ -40,6 +41,14 @@ def test_the_pip_install_is_pinned_to_the_checked_latest(spawned, monkeypatch):
     argv, env = spawned[-1]
     assert argv[5:] == [PY, '-m', 'pip', 'install', '-U', 'archeus==9.9.9']
     assert env['ARCHEUS_UPDATE_TO'] == '9.9.9'
+
+
+@pytest.mark.parametrize('latest', ['1.0.0', '0.9.0'])
+def test_a_latest_not_newer_than_the_install_is_never_pinned(spawned, monkeypatch, latest):
+    _cache(monkeypatch, latest)
+    assert v.update_self()[0]
+    argv, env = spawned[-1]
+    assert argv[5:] == [PY, '-m', 'pip', 'install', '-U', 'archeus']
 
 
 @pytest.mark.parametrize('latest', ['', 'junk', '9.9.9 --index-url evil', '1.2'])
