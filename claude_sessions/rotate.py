@@ -82,7 +82,7 @@ _MODE_ALIASES = {'semi': 'ask', 'prompt': 'ask', 'offer': 'ask',
 
 
 def _norm(d):
-    return os.path.normcase(os.path.abspath(d or ''))
+    return os.path.normcase(os.path.realpath(d or ''))
 
 
 def _settings():

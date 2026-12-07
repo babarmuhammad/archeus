@@ -56,9 +56,7 @@ def _run(sub, cfgdir=None, extra=(), timeout=_TIMEOUT):
     exe = _claude()
     if not exe:
         return False, 'claude.exe not found'
-    env = os.environ.copy()
-    if cfgdir:
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
+    env = _c.account_env(cfgdir) if cfgdir else os.environ.copy()
     r = proc.run([exe, 'auto-mode', sub, *extra], env=env, timeout=timeout)
     if r is None:
         return False, 'auto-mode %s is not answering' % sub

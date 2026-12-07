@@ -241,10 +241,7 @@ def _plan(task, plan_model, cwd, effort='', cfgdir=''):
     from .memory import _budget_args
     args += _budget_args()
 
-    env = None
-    if cfgdir:
-        env = os.environ.copy()
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
+    env = _c.account_env(cfgdir) if cfgdir else None
 
     from .ui import run_with_progress_stdin
     out, _cancelled = run_with_progress_stdin(
@@ -287,9 +284,7 @@ def _headless(model, prompt, cwd, prov_env=None, cfgdir='', prof=None, timeout=N
     # a council is N extra calls per plan — exactly where an uncapped spend adds up
     from .memory import _budget_args
     args += _budget_args()
-    env = os.environ.copy()
-    if cfgdir:
-        env['CLAUDE_CONFIG_DIR'] = cfgdir
+    env = _c.account_env(cfgdir) if cfgdir else os.environ.copy()
     if prov_env:
         env.update(prov_env)
         # Council voices bypass the failover proxy on purpose: they are short
@@ -460,7 +455,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     """
     # waiver: config_dir is the baseline the chosen account is compared against —
     # 'is this the active one?' is exactly what it should answer.
-    from .config import get_claude_exe, config_dir
+    from .config import get_claude_exe
     from .sessions import prepend_path, read_extra_paths
     from .launch import project_add_dirs
     from .system_prompt import merged_system_prompt
@@ -469,8 +464,7 @@ def build_exec_launch(project_path, proj_folder, task, exec_model, prov_env=None
     if not exe:
         return None, None
 
-    env = os.environ.copy()
-    env['CLAUDE_CONFIG_DIR'] = cfgdir or config_dir
+    env = _c.account_env(cfgdir)
     env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     extra = read_extra_paths(proj_folder)
     if prov_env:

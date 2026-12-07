@@ -32,7 +32,8 @@ def same_account_dir(d, active):
 
 def _accounts(s):
     """[(name, dir, is_active)] — always includes the built-in default account."""
-    active = s.get('claude_config_dir', '')
+    # env first, as config.get_config_dir resolves it: the list shows the account in force
+    active = (os.environ.get('CLAUDE_CONFIG_DIR') or '').strip() or s.get('claude_config_dir', '')
     active = active if isinstance(active, str) else ''
     accts = s.get('accounts')
     out = [('default', '', not active or same_account_dir(_default_dir(), active))]  # '' dir = ~/.claude
@@ -279,6 +280,9 @@ def _add_account(s, hid=None):
     d = text_input(f"{harnesses.descriptor(hid)['home_env']} for this login:",
                    default=os.path.join(_c._USERPROFILE, f'{stem}-{name}'))
     if not d:
+        return
+    if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+        flash("The home must be an absolute path", ok=False, secs=2)
         return
     rd = _resolved(d)
     try:

@@ -1089,10 +1089,13 @@ def named_dirs(default_name, default_dir, entries):
         if isinstance(a, dict) and isinstance(a.get('dir'), str) and a['dir']:
             name = a.get('name', a['dir'])
             if isinstance(name, str) and name:
-                candidates.append((name, _absolute(os.path.expanduser(os.path.expandvars(a['dir'])))))
+                d = os.path.expanduser(os.path.expandvars(a['dir']))
+                # a relative home would resolve against the process cwd: refused, not guessed
+                if os.path.isabs(d):
+                    candidates.append((name, d))
     seen, out = set(), []
     for name, d in candidates:
-        rp = os.path.normcase(os.path.abspath(d))
+        rp = os.path.normcase(os.path.realpath(d))
         if rp in seen:
             continue
         seen.add(rp)

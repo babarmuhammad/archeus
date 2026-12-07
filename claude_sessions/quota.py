@@ -104,7 +104,8 @@ _LIMIT_RE = re.compile(r'(?:status|code)"?\s*[:=]\s*"?429\b')
 
 
 def _norm(d):
-    return os.path.normcase(os.path.abspath(d or ''))
+    # realpath, not abspath: a junction or symlink to a latched home is the same account
+    return os.path.normcase(os.path.realpath(d or ''))
 
 
 #: `_observed` lives in ONE process, and the process that meets a limit is
@@ -318,6 +319,18 @@ def mark_offered(sid):
         return False
 
 
+def _window_reset_ts(cfgdir=None):
+    """Epoch second the fullest window resets at, from the poller's cache; 0 when unknown."""
+    from datetime import datetime
+    reset = worst_window(cfgdir)[2]
+    if not reset:
+        return 0.0
+    try:
+        return datetime.fromisoformat(reset.replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return 0.0
+
+
 def note_limit(cfgdir=None, window=True, ttl=None):
     """Record that THIS account was refused for quota, for every process.
 
@@ -328,7 +341,12 @@ def note_limit(cfgdir=None, window=True, ttl=None):
     """
     global _latch
     key = _key(cfgdir)
-    until = time.time() + (ttl or _OBSERVED_TTL)
+    now = time.time()
+    span = ttl or _OBSERVED_TTL
+    if window and not ttl:
+        # a plan window stays spent until it resets; 900 s only when the reset is unknown
+        span = max(span, _window_reset_ts(cfgdir) - now)
+    until = now + span
     _observed[key] = until
     if window:
         _window_observed[key] = until
