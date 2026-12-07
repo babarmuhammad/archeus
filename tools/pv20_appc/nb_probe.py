@@ -23,7 +23,8 @@ from archeus.node.appcontainer_spec import launch_spec  # noqa: E402
 from archeus.node.pipe_transport import PipeTransport  # noqa: E402
 from tools.pv20_appc import nd0_probe as N0  # noqa: E402
 from tools.pv20_appc.nd0_probe import (DOC, FAIL, INCONCLUSIVE, PASS,  # noqa: E402
-                                       ProbeStepError, owner_commit, sha256_of, source_intact)
+                                       ProbeStepError, owner_commit, sha256_of, source_intact,
+                                       write_record)
 
 PROFILE_PREFIX = 'archeus.probe.nb.'
 OWNER_ENV = 'ARCHEUS_NB_OWNER_OK'
@@ -125,6 +126,15 @@ def plan(helper, helper_sha):
     ]
 
 
+def cleanup_step(record, step, fn):
+    """One cleanup step: a failure is recorded by name and the next step still runs."""
+    try:
+        return fn()
+    except Exception as err:
+        record.setdefault('cleanup_errors', []).append({'step': step, 'error': type(err).__name__})
+        return None
+
+
 def classify(r):
     fails, unknown = [], []
     ok = r.get('dacl_ok')
@@ -192,6 +202,7 @@ def run_nb(b, helper, record):
     try:
         for t in ('a', 'b'):
             sids[t], roots[t] = b.create_profile(names[t])
+            record.setdefault('probe_roots', []).append(str(roots[t]))
             (roots[t] / 'tmp').mkdir(parents=True, exist_ok=True)
             staged[t] = N0.stage_cli(helper, roots[t] / 'bin')
         transport = PipeTransport(
@@ -226,13 +237,16 @@ def run_nb(b, helper, record):
         record['error'] = {'step': err.step, 'code': err.code}
     finally:
         if job is not None:
-            b.close_job(job)
+            cleanup_step(record, 'close_job', lambda: b.close_job(job))
         if transport is not None:
-            transport.cancel()
-        record['deleted'] = {n: b.delete_profile(n) for n in names.values()}
+            cleanup_step(record, 'cancel_transport', transport.cancel)
+        record['deleted'] = {n: cleanup_step(record, 'delete_profile', lambda n=n: b.delete_profile(n))
+                             for n in names.values()}
         if staged:
-            record['helper_source_unchanged'] = all(source_intact(s) for s in staged.values())
-            record['stage_ok'] = all(s['sha256'] == s['source_sha256'] for s in staged.values())
+            record['helper_source_unchanged'] = cleanup_step(
+                record, 'source_intact', lambda: all(source_intact(s) for s in staged.values()))
+            record['stage_ok'] = cleanup_step(
+                record, 'stage_check', lambda: all(s['sha256'] == s['source_sha256'] for s in staged.values()))
     record['verdict'] = classify(record)
     record['root_kept'] = record['verdict'] != PASS
     if not record['root_kept']:
@@ -404,8 +418,13 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     except Exception as exc:  # recorded as INCONCLUSIVE, never hidden
         record['verdict'] = INCONCLUSIVE
         record['exception'] = type(exc).__name__
-    out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nb-record.json'))
-    out.write_text(json.dumps(record, indent=2), encoding='utf-8')
+    try:
+        out = write_record(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nb-record.json'),
+                           record, record.pop('probe_roots', []))
+    except ValueError as err:
+        print('refused: %s' % err)
+        print(json.dumps(record, indent=2))
+        return 2
     print(json.dumps({'verdict': record.get('verdict'), 'out': str(out)}))
     return 2 if record.get('verdict') == FAIL else 0
 

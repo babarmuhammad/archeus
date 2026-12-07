@@ -16,7 +16,7 @@ from pathlib import Path
 
 from archeus.node.appcontainer_spec import launch_spec
 from tools.pv20_appc.nd0_probe import (DOC, FAIL, INCONCLUSIVE, PASS, ProbeStepError,
-                                       owner_commit)
+                                       owner_commit, write_record)
 
 PROFILE_PREFIX = 'archeus.probe.na.'
 OWNER_ENV = 'ARCHEUS_NA_OWNER_OK'
@@ -108,6 +108,7 @@ def run_na(b, curl, record):
     sid = root = job = listener = None
     try:
         sid, root = b.create_profile(name)
+        record.setdefault('probe_roots', []).append(str(root))
         job = b.create_job()
         listener, port = b.open_listener()
         obs['control_ok'] = b.control_exchange(listener, port).startswith(CONTROL_HEAD)
@@ -408,8 +409,13 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     except Exception as exc:  # recorded as INCONCLUSIVE, never hidden
         record.setdefault('verdict', INCONCLUSIVE)
         record['exception'] = type(exc).__name__
-    out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-na-record.json'))
-    out.write_text(json.dumps(record, indent=2), encoding='utf-8')
+    try:
+        out = write_record(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-na-record.json'),
+                           record, record.pop('probe_roots', []))
+    except ValueError as err:
+        print('refused: %s' % err)
+        print(json.dumps(record, indent=2))
+        return 2
     print(json.dumps({'verdict': record.get('verdict'), 'out': str(out)}))
     return 2 if record.get('verdict') == FAIL else 0
 
