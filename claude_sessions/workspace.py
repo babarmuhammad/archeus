@@ -478,6 +478,7 @@ def _gather_live(project_path, proj_folder):
     mcp_ready = False
     try:
         from . import mcp
+        getattr(mcp, 'ensure_mcp_background', lambda: None)()
         mcp_ready = bool(getattr(mcp, '_mcp_ready', False))
         cur = list(mcp.mcp_servers) if mcp_ready else []
         texts = []

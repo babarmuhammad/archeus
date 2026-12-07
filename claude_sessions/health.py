@@ -182,6 +182,7 @@ def _check_burn():
 def _check_mcp():
     try:
         from . import mcp as mcp_mod
+        getattr(mcp_mod, 'ensure_mcp_background', lambda: None)()
         err = getattr(mcp_mod, '_mcp_error', '')
         if getattr(mcp_mod, '_mcp_ready', False) and err:
             detail = '' if isinstance(err, bool) else ': ' + clean(redact(str(err)))

@@ -252,6 +252,7 @@ def audit_items(project_path, proj_folder, settings=None):
     # ── MCP servers ──
     try:
         from . import mcp as mcp_mod
+        getattr(mcp_mod, 'ensure_mcp_background', lambda: None)()
         ready = getattr(mcp_mod, '_mcp_ready', False)
         n = len(mcp_mod.mcp_servers) if ready else 0
         if not ready or getattr(mcp_mod, '_mcp_error', False):
