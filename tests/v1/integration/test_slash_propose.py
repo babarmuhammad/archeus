@@ -5,9 +5,11 @@ is confirmed. `//stop` is plain text."""
 
 import pytest
 
-from archeus.core.application import queries
+from archeus.core import ports
+from archeus.core.application import authorization, commands, queries
 from archeus.core.application.conversation import post_message
 from archeus.core.domain import entities
+from archeus.core.domain.values import Ref
 from archeus.infra.db import rows
 from v1.integration.test_intent import brain, make  # noqa: F401  (fixture)
 from v1.integration.test_t151_cancel_resume import (_card_types, _mission, _say, _set,
@@ -59,3 +61,84 @@ def test_a_double_slash_stop_is_plain_text_and_asks_no_card(make):
     assert r.read(queries.reply_to, posted['message_id']) is None or \
         'stop' not in _card_types(r.read(queries.reply_to, posted['message_id']))
     assert _state(r, mid) == 'EXECUTING'
+
+
+def _chat(r, title):
+    return r.run(commands.create_mission, title=title, objective='o', project_id=None,
+                 origin='conversation')['id']
+
+
+def _starts(r, mid):
+    return r.read(lambda c: [x.entity.state for x in rows.where(c, entities.Approval,
+                                                               mission_id=mid)
+                             if x.entity.kind == 'start'])
+
+
+def _route_decisions(r):
+    return r.read(lambda c: len(list(rows.where(c, entities.RouteDecision))))
+
+
+def test_start_asks_the_card_the_plain_verb_asks_and_moves_nothing(make):
+    r = make([brain()])
+    alpha, beta = _chat(r, 'Alpha work'), _chat(r, 'Beta work')
+    decisions = _route_decisions(r)
+    _, slashed = _say(r, '/start Alpha work')
+    _, plained = _say(r, 'start Beta work')
+    assert _starts(r, alpha) == ['PENDING'] and _state(r, alpha) == 'CREATED'
+    assert _starts(r, beta) == ['PENDING'] and _state(r, beta) == 'CREATED'
+    assert _card_types(slashed) == _card_types(plained)
+    assert slashed['text'].replace('Alpha work', 'M') == plained['text'].replace('Beta work', 'M')
+    assert _route_decisions(r) == decisions                  # no brain call
+
+
+def test_a_second_start_adds_no_approval_while_the_first_waits(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _say(r, '/start Alpha work')
+    _say(r, '/start Alpha work')
+    assert _starts(r, alpha) == ['PENDING'] and _state(r, alpha) == 'CREATED'
+
+
+@pytest.mark.parametrize('text', ['/start', '/start Nobody', '/start Dup'])
+def test_start_without_a_mission_it_can_name_is_refused_and_nothing_is_recorded(make, text):
+    r = make([brain()])
+    _chat(r, 'Dup')
+    _chat(r, 'Dup')
+    with pytest.raises(ValueError, match='Nothing sent'):
+        r.run(post_message, text=text)
+    assert r.read(lambda c: list(rows.where(c, entities.Message))) == []
+
+
+def test_start_of_a_mission_already_under_way_gets_the_plain_answer(make):
+    r = make([brain()])
+    mid = _chat(r, 'Alpha work')
+    _set(r, mid, state='UNDERSTANDING')
+    _, slashed = _say(r, '/start Alpha work')
+    _, plained = _say(r, 'start Alpha work')
+    assert slashed['text'] == plained['text'] and 'cannot start' in slashed['text']
+    assert _starts(r, mid) == [] and _state(r, mid) == 'UNDERSTANDING'
+
+
+def test_start_of_a_mission_that_needs_no_approval_starts_it_as_the_chat_path_does(make):
+    r = make([brain()])
+    mid = r.run(commands.create_mission, title='Api work', objective='o', project_id=None,
+                origin='api')['id']
+    _say(r, '/start Api work')
+    assert _starts(r, mid) == [] and _state(r, mid) != 'CREATED'
+
+
+def test_a_declined_start_is_asked_again_by_slash_once_and_no_more(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _say(r, '/start Alpha work')
+    (a,) = r.read(lambda c: [x.entity for x in rows.where(c, entities.Approval,
+                                                         mission_id=alpha)])
+    r.user = Ref('user_device', r.db.writer.execute(commands.register_principal, {
+        'kind': 'user_device', 'scopes': ['observe', 'control', 'approve']})['id'])
+    r.run(authorization.Authorization(missions=commands.Missions(
+        policy=ports.AllowAllPolicy())).decide, approval_id=a.id, decision='reject',
+        action_hash=a.action_hash)
+    assert _starts(r, alpha) == ['REJECTED'] and _state(r, alpha) == 'CREATED'
+    _say(r, '/start Alpha work')
+    _say(r, '/start Alpha work')
+    assert _starts(r, alpha) == ['REJECTED', 'PENDING'] and _state(r, alpha) == 'CREATED'
