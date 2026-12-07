@@ -559,10 +559,7 @@ def test_the_router_gate_follows_the_switch_object(monkeypatch, opened):
                     if opened else None)
 
 
-@pytest.mark.parametrize('opened', [pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=(
-    'OWNER: the shared Spy (test_broker_execution.py) returns int port 4321; the broker answers '
-    'an address since ab5e7e9a, so the manager refuses it (fyq1061). Recommend the fake return '
-    'http://127.0.0.1:4321'))), False])
+@pytest.mark.parametrize('opened', [True, False])
 def test_the_manager_grants_by_the_switch_object_not_the_global(monkeypatch, tmp_path, opened):
     manager, e, mission, adapter, log = _spawn_rig(monkeypatch, tmp_path, True)
     manager.broker = Spy()

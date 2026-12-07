@@ -32,7 +32,7 @@ class Spy:
         self.log.append(('issue', binding))
         if self.fail:
             raise self.fail
-        return 'brk_tok', 'd' * 64, 'ep', 4321
+        return 'brk_tok', 'd' * 64, 'ep', 'http://127.0.0.1:4321'   # an address since ab5e7e9a
 
     def revoke(self, execution_id):
         self.log.append(('revoke', execution_id))
@@ -68,9 +68,6 @@ def test_broker_grant_refused_for_ineligible_kind(harness_id, kind):
                                          'a %s account' % (harness_id, kind or 'default')})]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: Spy.issue returns int port 4321; the broker answers an address since ab5e7e9a, '
-    'so the manager refuses it (fyq1061). Recommend the fake return http://127.0.0.1:4321'))
 def test_broker_grant_builds_binding_and_returns_grant():
     spy = Spy([])
     m, log = manager(spy)
@@ -139,9 +136,6 @@ def _brokered(monkeypatch, tmp_path, kind='api_key', spawn_error=None, fail=None
     return m, e, mission, log
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: Spy.issue returns int port 4321; the broker answers an address since ab5e7e9a, '
-    'so the manager refuses it (fyq1061). Recommend the fake return http://127.0.0.1:4321'))
 @pytest.mark.parametrize('spawn_error', [base.SpawnWriteFailed('disk full')])
 def test_spawn_workspace_failure_revokes_grant_first(monkeypatch, tmp_path, spawn_error):
     m, e, mission, log = _brokered(monkeypatch, tmp_path, spawn_error=spawn_error)
@@ -158,9 +152,6 @@ def test_spawn_workspace_failure_revokes_grant_first(monkeypatch, tmp_path, spaw
     (base.SpawnFailed('no'), 'spawn'),
     (base.AlreadySpawned('pid 7'), 'binding'),
 ])
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: Spy.issue returns int port 4321; the broker answers an address since ab5e7e9a, '
-    'so the manager refuses it (fyq1061). Recommend the fake return http://127.0.0.1:4321'))
 def test_spawn_failure_stop_reason_split(monkeypatch, tmp_path, spawn_error, stop_reason):
     m, e, mission, log = _brokered(monkeypatch, tmp_path, spawn_error=spawn_error)
     assert m._spawn(e, mission) is True
