@@ -83,3 +83,9 @@ def test_stream_ending_with_done_still_finishes_normally():
 def test_stream_ending_without_done_before_any_data_takes_the_existing_path():
     assert _relay(b'') == _relay(b'data: [DONE]\n\n')
     assert b'event: error' not in _relay(b'')
+
+
+def test_iter_sse_accepts_a_body_that_ends_after_a_finish_reason_without_done():
+    body = (b'data: {"choices": [{"delta": {"content": "hi"}}]}\n\n'
+            b'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\n\n')
+    assert len(list(gateway.iter_sse(io.BytesIO(body)))) == 2

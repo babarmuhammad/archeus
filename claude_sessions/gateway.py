@@ -319,10 +319,11 @@ def _loads_or_empty(s):
 
 def iter_sse(fp):
     """Yield parsed `data:` payloads from an SSE body, stopping at [DONE].
-    A body that ends after data without [DONE] is cut off and raises, so the
-    relay sends its error event rather than closing a partial reply as complete.
+    A body that ends after data, with neither [DONE] nor a finish_reason, is cut
+    off and raises, so the relay sends its error event rather than closing a
+    partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
-    seen = False
+    seen = finished = False
     for raw in fp:
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
@@ -335,8 +336,12 @@ def iter_sse(fp):
         except Exception:
             continue
         seen = True
+        # some OpenAI-compatible servers end after the finish_reason chunk without [DONE]
+        if isinstance(v, dict) and any(isinstance(c, dict) and c.get('finish_reason')
+                                       for c in v.get('choices') or ()):
+            finished = True
         yield v
-    if seen:
+    if seen and not finished:
         raise ConnectionError('upstream stream ended before [DONE]')
 
 
