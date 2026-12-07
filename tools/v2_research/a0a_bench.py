@@ -9,6 +9,7 @@ import json
 import math
 import os
 import queue
+import socket
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,46 @@ FLOOR_DISTINCT_CLIPS = 20
 # whisper.cpp binary, and the manifest language of each clip path.
 OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}, "base": None}
 _MODELS = {}
+# --no-network: env is set before any engine import; the in-process guard refuses and records socket attempts.
+OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+NET_LIMIT = "subprocess not covered: use an OS firewall rule"
+
+
+class NoNetworkGuard:
+    """Refuses every socket connect and name lookup in this process and records the attempt. Restored on exit."""
+
+    def __init__(self):
+        self.attempts = []
+        self._saved = None
+
+    def _refuse(self, call, target):
+        self.attempts.append({"call": call, "target": repr(target)})
+        raise OSError(f"no-network guard refused {call} {target!r}")
+
+    def __enter__(self):
+        self._saved = (socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo)
+
+        def connect(_sock, address):
+            self._refuse("socket.connect", address)
+
+        def connect_ex(_sock, address):
+            self._refuse("socket.connect_ex", address)
+
+        def create_connection(address, *_a, **_k):
+            self._refuse("socket.create_connection", address)
+
+        def getaddrinfo(host, port, *_a, **_k):
+            self._refuse("socket.getaddrinfo", (host, port))
+
+        socket.socket.connect = connect
+        socket.socket.connect_ex = connect_ex
+        socket.create_connection = create_connection
+        socket.getaddrinfo = getaddrinfo
+        return self
+
+    def __exit__(self, *exc):
+        socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo = self._saved
+        return False
 
 
 def _threads():
@@ -154,7 +195,8 @@ def whisper_cpp(audio_path):
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
         err_path = os.path.join(tmp, "stderr.log")
         with open(err_path, "w", encoding="utf-8") as err:
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=err, creationflags=flags)
+            env = dict(os.environ, **OFFLINE_ENV) if OPTS.get("no_network") else None
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=err, creationflags=flags, env=env)
             whisper_cpp.last_peak_mb = _watch(proc, WHISPER_CPP_TIMEOUT_S)
         if proc.returncode != 0:
             with open(err_path, encoding="utf-8", errors="replace") as fh:
@@ -528,6 +570,8 @@ def main(argv=None):
     p.add_argument("--model", help="local model: faster-whisper folder or whisper.cpp ggml file; never downloaded")
     p.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
     p.add_argument("--whisper-cpp", help="explicit path to the whisper.cpp binary; never searched on PATH")
+    p.add_argument("--no-network", action="store_true",
+                   help="offline env vars, in-process guard refusing every socket; attempts in the results, any attempt fails the run")
     a = p.parse_args(argv)
     if bool(a.out) == bool(a.endpoint_out):
         p.error("give exactly one of --out (batch) or --endpoint-out (endpoint)")
@@ -538,7 +582,33 @@ def main(argv=None):
         clips = clips[: a.limit]
     OPTS.update(model=a.model, threads=a.threads, whisper_cpp=a.whisper_cpp,
                 languages={c["audio"]: c["language"] for c in clips},
-                base=os.path.dirname(os.path.abspath(a.manifest)))
+                base=os.path.dirname(os.path.abspath(a.manifest)), no_network=a.no_network)
+    if not a.no_network:
+        return _run(a, clips)
+    guard = NoNetworkGuard()
+    saved = {k: os.environ.get(k) for k in OFFLINE_ENV}
+    os.environ.update(OFFLINE_ENV)
+    try:
+        with guard:
+            rc = _run(a, clips)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    out_path = a.endpoint_out or a.out
+    net = {"env": OFFLINE_ENV, "attempts": guard.attempts,
+           "limits": [NET_LIMIT] if a.engine == "whisper-cpp" else []}
+    with open(out_path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"no_network": net}, ensure_ascii=False) + "\n")
+    if guard.attempts:
+        print(f"no-network: {len(guard.attempts)} connection attempt(s) refused; run failed", file=sys.stderr)
+        return 1
+    return rc
+
+
+def _run(a, clips):
     if a.endpoint_out:
         return run_endpoint(a.engine, clips, a.runs, a.endpoint_out, a.device, a.cpu_load_pct)
     failed = 0
