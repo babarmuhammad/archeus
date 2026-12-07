@@ -3,11 +3,15 @@ import random
 import string
 import time
 
+import pytest
+
 from archeus.core.redact import redact
 
 _LOWER = string.ascii_lowercase
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER Q44: plain lines after a keyword are masked up to _CHAIN_MAX (4000); '
+                   'a lower cap would leak the tail of a long wrapped token')
 def test_keyword_then_long_run_of_plain_lines_leaves_the_far_lines_unmasked():
     rnd = random.Random(5)
     lines = [''.join(rnd.choice(_LOWER) for _ in range(60)) for _ in range(60)]

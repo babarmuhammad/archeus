@@ -266,9 +266,10 @@ def _hinted(text):
 # 10 or 12 lines is still one token (a break cap split it and leaked its tail). The
 # patterns have no finite maximum (`{8,}` runs), so _CHAIN_MAX is a ceiling: a token longer
 # than it is joined in chunks. It also keeps a long run of token-only lines (a base64 blob)
-# from becoming one joined copy. 1024 keeps a 12-line token of 76-character lines whole; a
-# wider cap masked the plain lines after a keyword (over-masking, fyq1096 F3).
-_CHAIN_MAX = 1024
+# from becoming one joined copy. The plain lines after a keyword are masked up to this cap
+# too: over-masking is the cheaper error (owner question Q44); a lower cap leaks the tail of
+# a long wrapped token.
+_CHAIN_MAX = 4000
 
 
 def _may_join(text, chain):
