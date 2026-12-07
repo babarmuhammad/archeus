@@ -6,6 +6,11 @@ so it works whether Claude Code invokes hooks via bash, cmd, or PowerShell).
 
 Exit 2 = block the tool (Claude sees the message on stderr). Any error → exit 0
 (never wrongly block). Used by the block-* hook templates in hooks.py.
+
+The regex runs on the text as typed and, when that does not match, on a normalised
+copy (quotes, PowerShell backticks and a .exe suffix removed), so r''m and "rm" meet
+the rule for rm. Ceiling: a command held in a variable ($c, %c%) or built at run
+time is not read; the rm-rf rule denies -EncodedCommand because its text is unreadable.
 """
 
 import sys
@@ -24,6 +29,14 @@ try:
 except (AttributeError, ValueError, OSError):
     pass
 
+_QUOTES = str.maketrans('', '', '"\'`')
+
+# The field each tool carries: a payload from one of these tools is only read by
+# the hook whose field it carries (a shared entry runs one hook per field).
+_FIELD_OF_TOOL = {'Bash': 'command', 'PowerShell': 'command', 'Read': 'file_path',
+                  'Write': 'file_path', 'Edit': 'file_path', 'MultiEdit': 'file_path',
+                  'Grep': 'path'}
+
 
 def _flat(value):
     # str(list) puts ", " between items, so a multi-token pattern never matched it
@@ -32,6 +45,20 @@ def _flat(value):
     if isinstance(value, list):
         return ' '.join(_flat(v) for v in value)
     return '' if value is None else str(value)
+
+
+def _normalise(text):
+    # no re here: tests swap the re name for a fake that only has search
+    text = text.translate(_QUOTES)
+    low = text.lower()
+    out, i = [], 0
+    j = low.find('.exe')
+    while j >= 0:
+        out.append(text[i:j])
+        i = j + 4
+        j = low.find('.exe', i)
+    out.append(text[i:])
+    return ''.join(out)
 
 
 def main():
@@ -46,11 +73,28 @@ def main():
         data = json.loads(raw.decode('utf-8-sig'))
     except Exception:
         return 0
-    # an input that is not an object has no field to read: scan it whole, never wave it through
-    given = data if not isinstance(data, dict) else data.get('tool_input', {})
-    val = _flat(given.get(field, '')) if isinstance(given, dict) else _flat(given)
+    if not isinstance(data, dict):
+        val = _flat(data)
+    else:
+        tool = data.get('tool_name')
+        owner = _FIELD_OF_TOOL.get(tool) if isinstance(tool, str) else None
+        if owner is None:
+            given = data.get('tool_input', {})
+            val = _flat(given.get(field, '')) if isinstance(given, dict) else _flat(given)
+        else:
+            # a call from a known tool: fail closed when its own field is missing or not text
+            if owner != field:
+                return 0
+            given = data.get('tool_input')
+            if not (isinstance(given, dict) and isinstance(given.get(field), str)):
+                _say('guard input has no text in %r, refused' % field)
+                return 2
+            val = given[field]
     try:
         hit = re.search(pattern, val)
+        if not hit:
+            norm = _normalise(val)
+            hit = norm != val and re.search(pattern, norm)
     except Exception:
         # a broken block rule must not silently allow what it was written to stop;
         # the explanation is best effort, its failure must not undo the block
@@ -62,12 +106,16 @@ def main():
         return 2
     if not hit:
         return 0
+    _say(msg)
+    return 2
+
+
+def _say(line):
     # The decision is already made; explaining it must never be able to undo it.
     try:
-        sys.stderr.write('archeus: ' + msg + '\n')
+        sys.stderr.write('archeus: ' + line + '\n')
     except Exception:
         pass
-    return 2
 
 
 if __name__ == '__main__':

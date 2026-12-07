@@ -1960,9 +1960,8 @@ def api_hooks_template(q, body):
         # of a guard fire the same block twice; two copies of a memory hook
         # inject the context twice. The disabled block counts too — otherwise a
         # hook the user turned OFF is silently re-added, enabled, beside it.
-        if _template_installed(hooks, d, t):
+        if not hooks.place_template(d, t['event'], t['entry']):
             continue
-        d.setdefault('hooks', {}).setdefault(t['event'], []).append(t['entry'])
         if hooks._save(d, cfgdir) is False:
             return {'ok': False, 'accounts': done,
                     'error': f'settings.json could not be written for {name}'}

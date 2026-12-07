@@ -192,37 +192,46 @@ TEMPLATES = {
     'block-rm-rf': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
-                  'hooks': [{'type': 'command', 'command': _guard('command', '\\b(?:rm(?=\\s)(?=[^;&|\\n]*(?:\\s-\\w*[rR]|\\s--recursive))(?=[^;&|\\n]*(?:\\s-\\w*[fF]|\\s--force))|(?i:remove-item(?=\\s)(?=[^;&|\\n]*\\s-recurse\\b)(?=[^;&|\\n]*\\s-force\\b)))', 'rm -rf blocked')}]},
+        'entry': {'matcher': 'Bash|PowerShell',
+                  'hooks': [{'type': 'command', 'command': _guard(
+                      'command',
+                      '\\b(?:rm(?=\\s)(?=[^;&|\\n]*(?:\\s-\\w*[rR]|\\s--recursive))(?=[^;&|\\n]*(?:\\s-\\w*[fF]|\\s--force))'
+                      '|(?i:(?:remove-item|ri)(?=\\s)(?=[^;&|\\n]*\\s-(?:r|re|rec|recu|recur|recurs|recurse)\\b)'
+                      '(?=[^;&|\\n]*\\s-(?:f|fo|for|forc|force)\\b))'
+                      '|(?i:(?:rd|rmdir)(?=\\s)(?=[^;&|\\n]*\\s/s\\b))'
+                      '|(?i:(?:powershell|pwsh)\\b[^;&|\\n]*\\s-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc'
+                      '|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\\b))',
+                      'rm -rf blocked')}]},
         'desc': 'Block rm -rf commands',
     },
     'block-git-reset-hard': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'git\\s+reset\\s+--hard', 'git reset --hard blocked')}]},
+                             'command': _guard('command', 'git(?:\\s+(?:-[Cc]\\s*\\S+|--\\S+))*\\s+reset\\s+--hard',
+                                               'git reset --hard blocked')}]},
         'desc': 'Block git reset --hard',
     },
     'block-force-push': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command',
-                             'command': _guard('command', 'push.*(--force|\\s-\\w*f)', 'force push blocked')}]},
+                             'command': _guard('command', 'push.*(--force|\\s-\\w*f|\\s\\+\\S)', 'force push blocked')}]},
         'desc': 'Block git push --force',
     },
     'block-sudo': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('command', '\\bsudo\\b', 'sudo blocked')}]},
         'desc': 'Block sudo commands',
     },
     'block-curl': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Bash',
+        'entry': {'matcher': 'Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('command', '\\bcurl\\b', 'curl blocked')}]},
         'desc': 'Block bash curl commands',
     },
@@ -231,15 +240,19 @@ TEMPLATES = {
         'event': 'PreToolUse',
         'entry': {'matcher': 'Read|Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')},
-                            {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b', 'refusing to read .env')}]},
+                            {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b|\\.e[*?\\[]|\\.en[*?\\[]|\\.[*?\\[]nv\\b', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
     'protect-secret-write': {
         'cat': 'Safety guardrails',
         'event': 'PreToolUse',
-        'entry': {'matcher': 'Write|Edit|MultiEdit',
+        'entry': {'matcher': 'Write|Edit|MultiEdit|Bash|PowerShell',
                   'hooks': [{'type': 'command',
                              'command': _guard('file_path', '(?i)\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b',
+                                               'refusing to write to a secret file')},
+                            {'type': 'command',
+                             'command': _guard('command', '(?i)(?:>|\\btee\\b|\\bset-content\\b|\\badd-content\\b|\\bout-file\\b)'
+                                                          '[^;&|\\n]*(?:\\.env|credentials|id_rsa|id_ed25519|id_ecdsa|\\.pem|\\.pfx|\\.key\\b)',
                                                'refusing to write to a secret file')}]},
         'desc': 'Block writing to .env / credential files',
     },
@@ -811,6 +824,38 @@ def _cmd_keys(entry):
     return [_PYEXE.sub('', (c or '').strip()) for c in _entry_commands(entry)]
 
 
+# A guard is named by its block message, not its pattern: the pattern changes between
+# versions, the message is what the rule is called. Group 1 is that message.
+_GUARD_RULE = re.compile(r'"[^"]*guard_hook\.py" (?:command|file_path|path) "[^"]*" "([^"]*)"')
+
+
+def _rule_of(entry):
+    return frozenset(m for c in _entry_commands(entry) for m in _GUARD_RULE.findall(c))
+
+
+def _same_rule(entry, other):
+    """Is *entry* the same block rule as *other*, whatever pattern each carries."""
+    rule = _rule_of(entry)
+    return bool(rule) and rule == _rule_of(other)
+
+
+def place_template(s, event, entry):
+    """Put template *entry* under *event* in settings dict *s*. An older copy of the
+    same rule is replaced where it stands, so an upgrade never leaves two guards.
+    False when the identical entry is already present, enabled or disabled."""
+    want = _cmd_keys(entry)
+    if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS for e in (_obj(s, k).get(event) or [])):
+        return False
+    for k in HOOK_STATE_KEYS:
+        held = _obj(s, k).get(event) or []
+        for i, e in enumerate(held):
+            if _same_rule(e, entry):
+                held[i] = entry
+                return True
+    s.setdefault('hooks', {}).setdefault(event, []).append(entry)
+    return True
+
+
 def _hook_label(entry, event=None):
     """Identify what a configured hook actually is: its template name if the
     command matches a known template/bundled script, else a short command
@@ -1052,14 +1097,10 @@ def _add_template(cfgdir=None):
             s = _load(d)
             if not _holds(s, tpl['event'], *HOOK_STATE_KEYS):
                 continue
-            block = s.setdefault('hooks', {}).setdefault(tpl['event'], [])
-            want = _cmd_keys(tpl['entry'])
             # the disabled block counts: re-adding a hook the user turned OFF, as a
             # second enabled copy beside it, is the duplicate the GUI guard exists for
-            if any(_cmd_keys(e) == want for k in HOOK_STATE_KEYS
-                   for e in (_obj(s, k).get(tpl['event']) or [])):
+            if not place_template(s, tpl['event'], tpl['entry']):
                 continue
-            block.append(tpl['entry'])
             if _save(s, d):
                 done.append(name or 'this account')
     if not targets:
@@ -1087,7 +1128,7 @@ def _archeus_wrote(h):
     way older versions wrote it, or guarded), or one of its script hooks. A broken
     hook the user wrote is not archeus's to remove."""
     cmd = str(h.get('command', '')).strip() if isinstance(h, dict) else ''
-    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or 'ConvertFrom-Json' in cmd:
+    if cmd in _WRITTEN or _OUR_CMD.fullmatch(cmd) or _GUARD_RULE.match(cmd) or 'ConvertFrom-Json' in cmd:
         return True
     return False
 

@@ -85,7 +85,8 @@ def test_non_string_command_is_searched_as_its_text(guard):
 LITERAL_CASES = [
     ('rm -rf', 'RM -RF /', 0),
     ('rm -rf', 'rm  -rf /', 0),
-    ('rm -rf', 'r""m -rf /', 0),
+    # fyq1131: the guard now reads quotes out of the command, so r""m is rm
+    ('rm -rf', 'r""m -rf /', 2),
     ('secrets/', 'secrets\\key', 0),
     ('^/etc/', '/tmp/../etc/passwd', 0),
     ('^/home/', '~/.ssh/id_rsa', 0),
