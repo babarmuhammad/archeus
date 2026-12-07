@@ -432,3 +432,70 @@ Stop rules for the whole session (the run ends here, whatever step it is on):
 Repeat steps 5 and 8 with the rule in place for every engine program path (child only), with `--no-network`. The
 component must still produce the transcript. Record `offline_run: yes`, the exit code and `transcript: yes or no`.
 It is an offline proof, not a telemetry proof (PV-14 note 4.5).
+
+## G5 reach, read 2026-12-07 (fyq1105)
+
+Question: does any engine dependency bind one of the ten hooked names (`connect`, `connect_ex`, `sendto`, `sendmsg`,
+`create_connection`, `getaddrinfo`, `gethostbyname`, `gethostbyname_ex`, `gethostbyaddr`, `getnameinfo`) at import time,
+so that a later call bypasses `NoNetworkGuard`?
+
+Method (read only, nothing installed or run): sources fetched from PyPI (`https://pypi.org/pypi/<name>/json` and the
+file URLs listed there), User-Agent `archeus-research/0.1`, extracted to the scratch folder and read with grep.
+Searches per tree: (a) `from socket import` (all forms), (b) module-level alias `X = socket.<name>` and any
+`socket.<name>` or `socket.socket.<name>` reference, (c) `import *` from socket, (d) for compiled parts, the Windows
+Winsock import string `ws2_32` in the PE files, (e) for hf-xet, the Rust crates in Cargo.toml and the network calls.
+Versions: faster-whisper 1.2.1 and ctranslate2 4.9.2 as in the wheels check; the rest are the newest release that
+installs on Python 3.10 (the wheels check names none of them): huggingface_hub 2.6.0, httpx2 2.14.0, httpcore2 2.14.0,
+anyio 4.16.0, tokenizers 0.23.3, av 17.1.0 (19.0.2 needs Python >=3.12), onnxruntime 1.23.2 (the cp310 wheel,
+required by faster-whisper's `onnxruntime<2,>=1.14`), hf-xet 1.8.0.
+
+| package | version | names bound at import | file:line | source URL |
+|---|---|---|---|---|
+| faster-whisper | 1.2.1 | none | none found (no socket reference in the package). Its `av.open(input_file)` at `faster_whisper/audio.py:46` is a native path, see av | https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl |
+| ctranslate2 | 4.9.2 | none | none found in `ctranslate2/*.py` (`__init__`, `extensions`, `logging`, `converters`, `specs`). Compiled `_ext.cp310-win_amd64.pyd` and `ctranslate2.dll`: no `ws2_32` import | https://files.pythonhosted.org/packages/78/e7/09adf62892f72c072653131f65dd6ceed177805816afe681fb5e13bf0725/ctranslate2-4.9.2-cp310-cp310-win_amd64.whl |
+| huggingface_hub | 2.6.0 | none | none found. Module-level imports of the HTTP stack: `hf_api.py:37` (`import httpcore2`), `hf_api.py:38` and `utils/_http.py:33` (`import httpx2`). Call-time socket use: `httpcore2/_backends/sync.py:204` (`socket.create_connection(`, hooked, see httpcore2) | https://files.pythonhosted.org/packages/9a/b4/9d87161553cb75dcb73febe30cea671184d19270fed18ed45508f4a0f8fe/huggingface_hub-2.6.0.tar.gz |
+| httpx2 | 2.14.0 | none | none found (`websockets/` only mentions the word, ASGI, no socket call) | https://files.pythonhosted.org/packages/e8/67/58353f1848b4ba568e1ec22ea1e0d8e039f0bca5fde7e2d1f07739fd83e7/httpx2-2.14.0.tar.gz |
+| httpcore2 | 2.14.0 | none | none found. `import socket` at `_backends/sync.py:4` (attribute lookup, call time); `socket.create_connection(` at `sync.py:204` | https://files.pythonhosted.org/packages/30/ff/b53af1b49bb2cb5fa97c92215614b173ca5c1a99ded80e2d52f15a94fa6d/httpcore2-2.14.0.tar.gz |
+| anyio | 4.16.0 | none | none of the ten. `from socket import AddressFamily, SocketKind, socket` at `_eventloop.py:18`, `_sockets.py:10`, `_backends/_asyncio.py:47`, `_backends/_trio.py:27`, `_core/_sockets.py:13`. Instance calls `raw_socket.connect` (`_asyncio.py:2958`, `:3012`) and `sendto`/`sendmsg` (`:1933`, `:1656`) | https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz |
+| tokenizers | 0.23.3 | none | none found in `py_src/tokenizers` (Python layer). Rust core not read | https://files.pythonhosted.org/packages/e0/7c/2cabb2174e772636683008f2c5621949b645da7d303c596589e84516a184/tokenizers-0.23.3.tar.gz |
+| av | 17.1.0 | none | none found in the `.pyx`/`.py` tree. Native: ffmpeg behind `av.open` (see verdict) | https://files.pythonhosted.org/packages/5e/e3/477fa20578c284abeda08d91b63ee9abaebc93445d8feeb989d3d444bae1/av-17.1.0.tar.gz |
+| onnxruntime | 1.23.2 | none | none found in `onnxruntime/__init__.py` and `capi/*.py`. Native DLLs in `capi/`: no `ws2_32` import | https://files.pythonhosted.org/packages/cd/6d/738e50c47c2fd285b1e6c8083f15dac1a5f6199213378a5f14092497296d/onnxruntime-1.23.2-cp310-cp310-win_amd64.whl |
+| hf-xet (native, Rust) | 1.8.0 | not a Python import | Rust only: `Cargo.toml:76` (hyper), `:89` (reqwest 0.13.1), `:111` (tokio); `xet_client/src/cas_client/remote_client.rs:10` (reqwest) | https://files.pythonhosted.org/packages/2f/18/d91c20f815df6cc496a5d0ad8db6d274dad5c0cfcd59babfa2440a9aba44/hf_xet-1.8.0.tar.gz |
+| stdlib ssl (interpreter, Python 3.10 Lib) | 3.10 | `create_connection` | `ssl.py:256` (`from socket import ... create_connection`); used only at `ssl.py:1523` in `get_server_certificate` | local interpreter Lib, not a download |
+| stdlib asyncio (interpreter) | 3.10 | none | `base_events.py:843`, `:858`, `:865` call `socket.getaddrinfo` / `socket.getnameinfo` at call time | local interpreter Lib |
+
+Verdicts:
+- faster-whisper 1.2.1: COVERED for import-time binding. No package-level binding found. Native exception: `av.open`
+  (below).
+- ctranslate2 4.9.2: COVERED (static evidence only; no socket code in Python, no Winsock import in the binaries read).
+- huggingface_hub 2.6.0: COVERED for the Python path (httpcore2 uses `socket.create_connection` at call time, so the hook
+  refuses it). BYPASS for the Xet branch: `file_download.py:2054-2056` (`if xet_file_data is not None and is_xet_available():`
+  then `xet_get(...)`) hands the transfer to `hf_xet` (native Rust, reqwest/hyper/tokio). `is_xet_available()` is true
+  when `hf_xet` is installed and `HF_HUB_DISABLE_XET` is not set (`utils/_runtime.py:157-162`). Call path:
+  `faster_whisper.utils.download_model` (`utils.py:116`, `snapshot_download`) -> `file_download.py:2056` -> hf_xet ->
+  reqwest. The hook sees nothing. The bench passes a local model folder (`a0a_bench.py:132`, `OPTS["model"]`), so this
+  path is not reached by the bench as written. Not traced: whether `HF_HUB_OFFLINE` (env, `constants.py:194`, the bench
+  sets it in `OFFLINE_ENV`) stops the Xet branch before `xet_get`. UNKNOWN for that gate.
+- httpx2 2.14.0: COVERED (no binding, no socket call found).
+- httpcore2 2.14.0: COVERED for sockets made by `socket.create_connection` and `socket.socket(...)`. Sockets made by
+  `socket.socket(...)` then `.connect` hit the hooked class method `socket.socket.connect` (the guard patches it at
+  `a0a_bench.py:52-66`, a class attribute, so instance lookups see it).
+- anyio 4.16.0: COVERED on the sync path (not used by the bench). Async caveat, not on the bench path: the default Windows
+  loop is Proactor (`asyncio/windows_events.py:913`), which connects with `ConnectEx` (`windows_events.py:601`), not with
+  `socket.connect`. For an IP literal the name hooks may not be reached (not traced in base_events.py). BYPASS candidate for async
+  code only. Not traced in `base_events.py` in detail.
+- tokenizers 0.23.3: COVERED at the Python layer (no download code found). Rust core UNKNOWN (not read).
+- av 17.1.0: no binding. BYPASS (native) if `input_file` is a URL: ffmpeg opens it with its own sockets, and
+  `faster_whisper/audio.py:46` passes `input_file` straight to `av.open`. The bench passes clip paths from its manifest;
+  that the manifest never holds a URL was not traced.
+- onnxruntime 1.23.2: COVERED (static evidence only).
+- hf-xet 1.8.0: BYPASS by design: native Rust network stack, cannot be seen by a Python-level hook whatever the names.
+- stdlib ssl: BYPASS for `ssl.get_server_certificate` (the name `create_connection` is bound at `ssl.py:256`). Not used by
+  any listed package (grep of the listed trees: none).
+- stdlib asyncio: COVERED (call-time lookups).
+
+Answer to G5 for the listed packages: no module-level binding of the ten names, so the import-time bypass does not occur.
+What is left open is native code (hf-xet, ffmpeg through av, any native socket use in ctranslate2 or onnxruntime, which the
+static check did not find) and the async Proactor path. These are outside what a Python hook can cover: NATIVE_LIMIT
+(`a0a_bench.py:38`) applies. The Xet branch is the one a real download would use. Verdict per package above.
+Not done: no install, no engine run, no HF access, Rust crates other than hf-xet not read, tokenizers Rust core not read.
