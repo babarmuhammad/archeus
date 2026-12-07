@@ -22,6 +22,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import sys
 import time
@@ -47,6 +48,8 @@ log = logging.getLogger('archeus.execution')
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
     __file__)))), 'harnesses', 'hook.py')
 _ENDED = states.terminal('execution')
+#: the address the broker grant of an isolated start is reached at (broker_listener)
+_LOOPBACK_ADDRESS = re.compile(r'http://127\.0\.0\.1:([1-9][0-9]{0,4})')
 
 
 def mission_branch(mission_id):
@@ -464,7 +467,7 @@ class ExecutionManager:
                 principal=profile_name(e.id), route_decision_id=e.route_decision_id,
                 account_id=e.account_id, harness_id=e.harness_id, model=e.model,
                 upstream=b.upstream_of(e.account_id), limits=b.limits)
-            token, digest, _endpoint, port = b.issue(binding)
+            token, digest, _endpoint, address = b.issue(binding)
         except (broker_mod.Refused, broker_mod.BrokerUnavailable) as err:
             b.revoke(e.id)
             # a broker closed by Core's stop is a failed start the next Core retries,
@@ -472,6 +475,16 @@ class ExecutionManager:
             self._do(X.refuse, execution_id=e.id,
                      stop_reason='spawn' if isinstance(err, broker_mod.BrokerClosed)
                      else 'binding', reason='no broker grant: %s' % err)
+            return None
+        # BrokerLaunch takes a TCP port: an address that is not a loopback port (a pipe
+        # name, until a CLI can reach one) is refused here, never handed to the spawn
+        m = _LOOPBACK_ADDRESS.fullmatch(address) if isinstance(address, str) else None
+        port = m and int(m.group(1))
+        if not (port and port < 65536):
+            b.revoke(e.id)
+            self._do(X.refuse, execution_id=e.id, stop_reason='binding',
+                     reason='no broker grant: the broker address %r is not a loopback port'
+                     % (address,))
             return None
         return token, port, digest
 
