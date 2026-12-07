@@ -1158,6 +1158,17 @@ def resolve_config_dir(cfgdir=None):
     return config_dir
 
 
+def add_dir_ok(d):
+    """An account home can be added only under %USERPROFILE% (owner decision Q317).
+
+    Settings has no custom roots, so an outside directory is refused rather than
+    registered as a trusted home. The GUI and the TUI add both call this.
+    """
+    root = os.path.normcase(os.path.realpath(_USERPROFILE))
+    p = os.path.normcase(os.path.realpath(os.path.expanduser(os.path.expandvars(d))))
+    return p.startswith(root + os.sep)
+
+
 # ── executable discovery ────────────────────────────────────
 
 def _editor_which(name):

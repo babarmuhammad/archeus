@@ -247,6 +247,16 @@ def recently_offered(sid):
     return quota.offered_recently(sid)
 
 
+def owner_config_dir(transcript):
+    """The config dir a transcript sits in (<config>/projects/<project>/<session>.jsonl), or None."""
+    if not isinstance(transcript, str) or not os.path.isabs(transcript):
+        return None
+    project = os.path.dirname(os.path.dirname(transcript))
+    if os.path.basename(project) != 'projects':
+        return None
+    return os.path.dirname(project)
+
+
 def offer(path, transcript, sid, why=''):
     """What archeus does when the session you are IN has run out. (acted, msg).
 
@@ -261,11 +271,14 @@ def offer(path, transcript, sid, why=''):
     """
     if not enabled():
         return False, ''
+    # The account that ran out is the one the transcript sits in; the active
+    # account is only the fallback when the transcript names none.
+    frm = owner_config_dir(transcript)
     # `next_account`, not `elect`: every caller of this function has already
     # established that the account in hand should be left, and `elect` is sticky.
-    to = next_account()
+    to = next_account(exclude=frm) if frm else next_account()
     if not to:
-        _log('%s is out and nothing else has headroom' % name_of(None), why)
+        _log('%s is out and nothing else has headroom' % name_of(frm), why)
         return False, 'no other account has headroom'
     # ponytail: one process only; across processes two offers can still both pass the check, needs an exclusive create of the stamp
     with _offer_lock:
@@ -282,12 +295,12 @@ def offer(path, transcript, sid, why=''):
         # a turn is not that place: Claude Code discards a StopFailure hook's
         # output entirely, and a statusline is a row you have stopped reading by
         # the time it matters.
-        _notify('%s has run out' % name_of(None),
+        _notify('%s has run out' % name_of(frm),
                 'Continue on %s — the rotation card has the button.' % name)
-        _log('%s is out — offered %s' % (name_of(None), name), why)
+        _log('%s is out — offered %s' % (name_of(frm), name), why)
         return False, 'offered %s' % name
     ok, err = continue_session(path, transcript, to)
-    note(None, to, why)
+    note(frm, to, why)
     if ok:
         _notify('Continued on %s' % name,
                 'archeus opened a successor session under %s.' % name)
