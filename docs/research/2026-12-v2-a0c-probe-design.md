@@ -144,7 +144,8 @@ Gated." The gate is those counts. CPU is a recorded measure only: no CPU number 
   warm (second start), three runs each, median reported.
 - **Measures.** Installed size in MB of the PySide6 package folder and of the Qt libraries it loads; cold and warm start-up in
   seconds; whether the wheel set installs on Python 3.10 without a build step.
-- **PASS (PROPOSED):** installed Qt footprint under 300 MB and warm start-up to a visible window under 3 s on this machine.
+- **PASS (PROPOSED):** installed Qt footprint under 300 MB and warm start-up to a visible window under 3 s on this machine. *Footprint part superseded 2026-12-06 by owner answer A-A0C-1206b (`D:\Archeus\.collab\runs\owner-answers-r52.md` line 441); see the gate below. Kept as the record of the original gate for the earlier runs.*
+- **Superseding gate (2026-12-06, owner answer A-A0C-1206b):** installed Qt footprint under 700 MB (raised from 300 MB, so PySide6 with WebEngine at 649.4 MB passes) and warm start-up under 3 s, unchanged. The 3 s limit has no owner answer of its own.
 - **FAIL:** either limit above the PROPOSED value.
 - **INCONCLUSIVE:** the install was not approved or did not finish; only one start was measured; the wheel set needs a build tool.
 - **Needs:** approved install into a scratch venv (Q-A); owner confirmation of the two PROPOSED limits (Q-F).

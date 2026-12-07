@@ -1,6 +1,6 @@
 # V2 owner decisions index
 
-Status: research index, docs only. Dated 2026-12-03. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. Section 2.21 added in pv20-fyq643 (base c8e0847b) for the PV-28 code evidence addendum questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering.
+Status: research index, docs only. Dated 2026-12-03. Updated 2026-12-07 in pv20-fyq986 (base 7e9c94b7): section 2.33 records every r59 owner answer (`.collab/runs/owner-answers-r59.md`, answered 2026-12-02) and section 2.34 the questions of `.collab/runs/owner-questions-r55.md` fyq959, fyq964 and fyq967. Older rows keep their text. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. Section 2.21 added in pv20-fyq643 (base c8e0847b) for the PV-28 code evidence addendum questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering.
 
 Scope: every open owner question about V2, and the V1 seams V2 depends on, found in the sources listed in section 3. Each question has exactly one recommendation. A recommendation is not a decision. Where a question is already answered by an existing ADR or ruling, the row says so and does not ask again. The Note column links the design note for the question, where one exists. Where the note's recommendation differs from the index text, both are kept and the row says why.
 
@@ -523,6 +523,84 @@ Each row copies the question and the one recommendation from its source, shorten
 | A0C-Q4F | May the probe take focus for about one minute, so the WM_HOTKEY-after-SendInput leg of Q4 can run? Q4 stays INCONCLUSIVE until it does. | Yes, for one foreground run: scratch window focused, owner away from the keyboard, PASS line as written plus the one-run clarification. Without focus the verdict stays INCONCLUSIVE. | A0c probe Q4 | `docs/research/2026-12-v2-a0c-q4-q5-next-steps.md` (Q4 sections 2 to 4, lines 42-75); `docs/research/2026-12-v2-a0c-probe-results.md` 77-81; `docs/research/2026-12-v2-a0c-probe-design.md` 123-124, 129-130 | Note: not A0C-QE, which was approved and used for the run without focus. Code 1409 is UNVERIFIED (next-steps, open item). Parked from fyq893 triage. Status: ANSWERED by owner answer A-A0C-1206b (`D:\Archeus\.collab\runs\owner-answers-r52.md` line 441): one supervised focus run of about 1 minute, scratch window, closed after. Not yet run; Q4 stays INCONCLUSIVE. |
 | A0C-Q5S | Which desktop shell path comes first, given the Q5 footprint FAIL (646.4 MB against the 300 MB limit)? | Keep the 300 MB gate and choose the shell path before any further Qt measure. The native sidecar (V2:372) is not on the Qt path. Measure a slimmer Qt set only if the owner picks a Qt shell. | A3a tray and shell; A0c probe Q5 | `docs/research/2026-12-v2-a0c-q4-q5-next-steps.md` (Q5 section 3, lines 113-120); `docs/research/2026-12-v2-a0c-probe-results.md` 263-266; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:372` | Note: A0C-QF (limits) and A0C-QG (binding) keep their status and wording. Parked from fyq893 triage. Status: ANSWERED by owner answer A-A0C-1206b (`D:\Archeus\.collab\runs\owner-answers-r52.md` line 441): the desktop shell installed-size limit is raised from 300 MB to 700 MB, so Q5 is PASS at 649.4 MB; the 300 MB recommendation above is superseded. |
 
+### 2.33 Owner answers r59 (`.collab/runs/owner-answers-r59.md`, answered 2026-12-02, recorded 2026-12-07 in pv20-fyq986)
+
+Each row is one answer as the owner gave it (chosen option in bold in the source; "(rec)" and "(sugg)" as the source marks them). The row does not decide anything new. Source line numbers are in `.collab/runs/owner-answers-r59.md`. Rows marked CONFLICT or OPEN need a second owner answer.
+
+| Source line | Owner answer | Index rows it settles or touches | Status |
+|---|---|---|---|
+| 6 | Q-MXC-1: defer, run probe P6 first (rec). ADR-0053 and the 2026-12-02 AppContainer ruling both parked. | Q-MXC-1; PV-13 Q1 to Q4; ADR-0053 amendment Q1 (2.6) | ANSWERED (defer). Whether "run P6 first" is a go-ahead is OPEN, see F967-Q6 in 2.34 |
+| 7 | OPEN-PV2-MISSIONGATE: card to confirm (differs from rec). Voice new_work/continue_work gives a confirm card; mission writes only after a tap. | PV-2, PV-3 | ANSWERED |
+| 8 | OPEN-PV4-BARGEIN: key or button only (rec). Spoken stop during playback dropped. | PV-4; PV-11 | ANSWERED. Layer doc line 180 and S3 to be rewritten (not done here) |
+| 9 | OPEN-PV4-CRED: split, credential-free TTS worker (rec). | PV-4 | ANSWERED |
+| 10 | OPEN-PV4-WORD: say a fixed phrase for an oversized word (rec). | PV-4 | ANSWERED |
+| 11 | OPEN-PV5-ESTOPNOTE: yes, poll core.estopped events beside Attention, with cursor and dedup (rec). | PV-5 | ANSWERED |
+| 12 | OPEN-PV5-ESTOP: delegate the confirmed stop to a separately authorised process; tray barred from reading the local token (rec). | PV-5 Q5 (PV5-Q5) | ANSWERED. Tray token rule also in 2.34 F967-Q3 |
+| 13 | OPEN-PV5-RESUME: only items pending before sleep stay silent (rec). | PV-5 | ANSWERED |
+| 14 | OPEN-PV5-SINCE: accept same-timestamp identity (rec). | PV-5 | ANSWERED |
+| 15 | Q-A0a-1 to Q-A0a-9 (all rec): owner-recorded only; accept counts and four extra categories; owner alone; punctuation and casing as a separate score; lowercase and fixed developer-term list; no server runs for now; corpus in a local untracked folder; close licence gate before any run; this PC only to start. | V2-A0a (A0a report) | ANSWERED |
+| 17 to 35 | V1 code decisions: quota lock, torn ledger, 8.3 names, G61, symlinks, system prompt bytes, plan-save, council budget, G69, G154a, G112, G130, StopFailure, G86, G87, G124, G146 to G148 (all rec unless shown) | none in this index (V1) | ANSWERED (V1). G146 to G148 parked with Q-MXC-1 |
+| 37 to 40 | Round 55 sheet: all recommended unless noted; Q-40 yes to all, system-prompt read cap 1 MB (rec was 256 KB) | none in this index (V1) | ANSWERED (V1) |
+| 43 item 1 | Q-P26: yes, tray may be built before P26 (Claude's suggestion, chosen by owner) | P26 order | ANSWERED |
+| 43 item 2 | PV-16 Q1 B; Q2 B1 yes, B2 only with owner at machine; Q9 archeus/api observe-only token | PV-16 | ANSWERED |
+| 43 item 3 | PV-16 Q4 fail closed, visible error | PV-16 | ANSWERED |
+| 43 item 4 | PV-5 Q11 new observe-only pairing; owner confirms the flow | PV-5 | ANSWERED. Owner confirmation of the flow still needed |
+| 43 item 5 | XR-9 harness counts, uniform gate (a) | XR-9 | ANSWERED |
+| 43 item 6 | XR-4 placement A, no raw-audio retention | V2-XR4; PV2R-Q4 | ANSWERED (V2-XR4 row already updated, fyq974) |
+| 43 item 7 | XR-7 (b) with V2-A1 | XR-7 | ANSWERED |
+| 43 item 8 | PV-3 O2 Device.input plus a separate voice-device rule | PV-3 | ANSWERED |
+| 43 item 9 | PV-3 O3 option B: card to confirm from A1 (differs from the note's option A; matches the MISSIONGATE answer) | PV-3 | ANSWERED |
+| 43 item 10 | Q-MXC-1 defer, P6 first | Q-MXC-1 | ANSWERED (see line 6) |
+| 45 item 1 | Q-XR9-tray: yes, tray covered by the same telemetry gate (sugg) | PV5-Q1 | ANSWERED |
+| 45 item 2 | PV-3 O8 and ADR 1.6 Q1: amend to "never by voice alone"; confirm card needs a tap (option B) | PV-3 O8; ADR 1.6 | ANSWERED |
+| 45 item 3 | Q-A1-7: (b) local owner action on the machine (sugg) | V2-A1 | ANSWERED |
+| 45 item 4 | Q-A1-8: OS-protected store (DPAPI or Credential Manager) (sugg). Read-only check of the repo's existing store first. | V2-A1 | ANSWERED. The store check is not done |
+| 45 item 5 | Q-A1-1: key-state probe in the sidecar (rec) | V2-A1 | ANSWERED |
+| 45 item 6 | Q-A0c-1: B1 alone counts for the tray (sugg) | A0c, PV-5 | ANSWERED |
+| 45 item 7 | PV-16 Q5 and Q8: yes to both (rec) | PV-16 | ANSWERED |
+| 45 item 8 | PV-16 Q3: PyQt6 for the probe; licence read before product (rec) | PV16R-Q3 | CONFLICT: A-A0C-1206 (`.collab/runs/owner-answers-r52.md:430`, rows A0C-QA) approved a PySide6 install for the probe. Owner to say which binding the probe uses |
+| 45 item 9 | OPEN-P6-ADMIN: one-time owner admin step is fine; the no-admin ruling binds the product boundary only (sugg) | P6 | ANSWERED |
+| 45 item 10 | PV-5 Q1: separate process (rec) | PV-5 Q1 | ANSWERED |
+| 49 | PV-2: Q-A1-2 review required; Q-A1-3 act cap 30 s; Q-A1-4 minimal indicator window in A1; Q-A1-14 no VAD in A1; Q-A1-10 transcript retention as typed text; Q-A1-11 sidecar log = times, durations, engine id, error codes; Q-A1-12 Italian required; Q-A1-9 own Python environment (sugg); Q-A1-13 Windows built-in speech as baseline (sugg) | PV-2; V2-A1 | ANSWERED. Q-A1-5 and Q-A1-6 (thresholds) stay OPEN until the A0a report |
+| 49 | PV-5: Q2 tray starts at sign-in AND may start Core; Q3/Q4 poll only, 30 s; Q5 hold; Q6 no toasts while locked; Q7 quiet hours, off by default; Q8 one switch plus per-kind toggles; Q9 composite identity; Q10 no expiry event in V1; Q12 section 11 budgets; Q13 approvals spoken only as "a plan waits for your decision" | PV-5 Q2 (see OPEN-PV5-STARTCORE), Q5, Q13 | ANSWERED. Q2 Core-start is OPEN, see 2.34 F967-Q3 |
+| 49 flag | Flag for next V2 pass: PV-5 Q2 must be reconciled with the observe-only tray credential | OPEN-PV5-STARTCORE | OPEN, see 2.34 F967-Q3 |
+| 53 | PV-14: Q2 keep interactive launch, record in each report; Q3 proof runs otel_enabled false; Q4, Q6, Q7 accepted (owner machine capture, one session at a time, report with machine class only) | PV-14; XR-9 | ANSWERED. Mapping to the PV-14 question ids not done, see 2.34 F967-Q5 |
+| 54 | PV-16: Q6 loopback origin only; Q7 Silero vendored once, probe-only, licence recorded | PV-16 | ANSWERED |
+| 55 | PV-3: O4 keep stt_model; O5 refusal reason voice_origin_refused 403; O6 modality in message.created payload; O7 body JSON, no migration 0019 | PV-3 | ANSWERED |
+| 56 | PV-28: Q4 always STALE and re-plan; Q5 acceptance checks only; Q7 serialisation edge; Q9 reuse Attention mission kind; Q1, Q2, Q3, Q6, Q8, Q10 parked until V1.x (sugg) | PV28-Q1, Q2, Q3, Q6, Q8, Q10 (OPEN, parked) | ANSWERED for Q4, Q5, Q7, Q9. Parked items stay OPEN |
+| 57 | ADR amendment 1.6: Q3 resume allowed in voice confirm-card form (sugg); Q4 typed confirm in thread allowed (sugg); Q2 moot (sugg); 2.7 Q6 edition Home only to start (sugg). 2.7 Q1 to Q5 wait for probe P6 | ADR-0053 amendment; P6 | ANSWERED for 1.6 and 2.7 Q6. 2.7 Q1 to Q5 OPEN until P6 |
+| 60 | PV-4: Q-A2-2 exclude Piper from A2 (sugg); Q-A2-3 drop Kokoro; Q-A2-4 Italian voice quality hard acceptance with owner listening test (sugg); Q-A2-6 cap 1,200 chars (rec until measured); Q-A2-7 best-effort filter plus fixed text for sensitive kinds (sugg); Q-A2-8 interrupt stops playback only; Q-A2-9 typed replies also spoken; Q-A2-10 TTS measurements start with SAPI; Q-A2-11 adopt ADR-0050 section 4 amendment now | PV-4 | ANSWERED |
+| 61 | PV-12: Q1 to Q7 all accepted (stays parked) | PV-12 | ANSWERED (parked) |
+| 62 | PV-13: Q4 stays with Q-MXC-1; Q5 accept built-in Claude Code file tools outside any sandbox as a known gap (sugg) | PV-13 Q4, Q5 | ANSWERED. Q1 to Q4 still OPEN under Q-MXC-1 |
+| 63 | PV-25: Q1 to Q6 all accepted | PV-25 | ANSWERED |
+| 66 | PV-25 Q7 and PV-26 Q8: add rows to layer doc section 13 and graph entries (doc only). PV-26 Q1 to Q7 and Q9 accepted (cap 40, route above 40 to a person). PV-27 Q1 to Q7 accepted (plus Q8 doc rows). PV-21 Q1 to Q4 and Q6 to Q9 accepted | PV-21; PV-25; PV-26; PV-27 | ANSWERED. PV-21 Q5 (detector licence) stays OPEN |
+| 67 | Still open in V2: PV-2 Q-A1-5 and Q-A1-6; PV-21 Q5; PV-28 Q1, 2, 3, 6, 8, 10 (parked to V1.x); ADR amendment 2.7 Q1 to Q5 (after P6); PV-13 Q1 to Q4 (Q-MXC-1); OPEN-PV5-STARTCORE (new) | as listed | OPEN (restated by the owner) |
+| 68 | Other 119 numbered V2 questions and older proposals: still parked (superseded by the lines above) | all older rows | PARKED |
+
+### 2.34 Questions from owner-questions-r55.md, fyq959, fyq964, fyq967 (V2 audit r69 parts 7 to 9), checked 2026-12-07
+
+Each row copies the question from the sheet and its one recommendation, shortened. Status comes from r59 (2.33) or a merged note only; nothing else is decided. Source is `.collab/runs/owner-questions-r55.md`, section named in the ID.
+
+| ID | Question | Status | Blocks | Recommendation (if open) |
+|---|---|---|---|---|
+| F959-Q1 | Loopback listener recommendation of `7ede114c` is withdrawn (seam audit line 105). Keep it withdrawn? | OPEN as an audit row. The 2026-12-02 ruling (`.collab/runs/owner-answers-r52.md:413`) already rejects any loopback exemption, see row ADR53-Q2 | PV-20 cards A and B; V2-A4, V2-A5 | Keep it withdrawn; the ADR-0053 amendment proposal already says so |
+| F959-Q2 | PV-28 cards (challenge, clarification, approval, estop, stop, route_explanation, change) render inline actions. Keep them inline with the live-object link beside them? | OPEN | PV-28 (parked to V1.x, r59:56) | Keep inline on the mission card; show the live-object link beside them so each card has one way to its object |
+| F964-Q1 | ADR-0053 amendment proposal says "no native AppContainer code at all" (line 60, base c4a51aee). HEAD has `win32_appcontainer.py`, `appcontainer_launch.py` and `appcontainer_spec.py`; native run still off | OPEN | PV-20 cards A and B; V2-A4, V2-A5 | Keep the base-dated sentence and add a dated "state at HEAD" line under section 2 before the owner decides |
+| F964-Q2 | Doc-to-doc cites into a note not in the tree at the citing base (pv5 note lines 119-120 into the pv4 note at base f16e48fd) | OPEN (audit method, no owner decision needed) | none directly; affects PV-5 and PV-15 cites | Check such cites at the citing base when the cited file exists there, otherwise at HEAD; name the base in the audit row |
+| F967-Q1 | Placement note Option 2 (move PV-24 to PV-27 to coordinator backlog) | PV-25, PV-26, PV-27 ANSWERED (r59:63, r59:66). PV-24 OPEN: no r59 answer | PV-24 | Record the answers as the decision for PV-25 to PV-27; for PV-24 keep it in the V2 document and get an owner answer |
+| F967-Q2 | XR-4 placement A, no raw-audio retention (r59 vs index row "Leave open" and PV-2 note) | ANSWERED: r59:43 item 6 and r59:48 (Q-A1-14). Index row V2-XR4 updated (fyq974). PV-2 note still shows PV2R-Q1 and Q4 open | V2-A1; PV-2 | Record in the PV-2 note status line too (not done in this card) |
+| F967-Q3 | Tray may start Core at sign-in (r59:49, PV-5 Q2) against the PV-5 note's observe-only reader (PV5-Q5) | OPEN (OPEN-PV5-STARTCORE, r59:50 and r59:67) | PV-5 Q2 and Q5; V2-A3a | A launcher path that starts Core without handing the tray a control token, plus an observe-only tray credential |
+| F967-Q4 | PV5-Q1 (XR-9 gate covers the tray) and PV5-Q2 (hold to talk) | ANSWERED: r59:45 item 1 (Q-XR9-tray yes) and r59:49 (Q5 hold) | PV-5 note | Mark both decided in the PV-5 note (not done in this card) |
+| F967-Q5 | PV-14 answers (Q2, Q3, Q4, Q6, Q7) not mapped to the PV-14 question list | ANSWERED in r59:53; mapping still to do | PV-14 | Map the ids and mark them decided in the PV-14 note |
+| F967-Q6 | Probe P6: r59 says "defer, run probe P6 first"; the P6 plan says it needs the owner's go-ahead. Is Q-MXC-1 that go-ahead? | OPEN (r59:6 is ambiguous) | PV-13 Q1 to Q4; ADR53-Q3 | Owner states whether Q-MXC-1 is the go-ahead. If yes, the P6 plan records it; if no, P6 stays unrun |
+| F967-Q7 | ADR-0053 amendment Q1: does the 2026-12-02 ruling replace MXC? | OPEN (r59:6 keeps both parked) | V2-A4, V2-A5; PV-20 | Keep ADR-0053 as the record; add the one-sentence statement after probe P6, as the amendment recommends |
+| F967-Q8 | Skills trust (PV8R-Q1 to Q5, XR-3): no answer in r59 | OPEN. PV8R-Q1 has a row recommendation in 2.x (CI scan allowed before XR-3) | PV-8; V1.x-O5 | Option B: CI scan, install gate on every path, review record; keep "no third-party script execution" |
+| F967-Q9 | Spoken Attention (PV-15): opt-in or opt-out (V2:195 vs V2:197), R65F-01, which text may be spoken. No answer in r59 | OPEN | PV-15; V2-A3b | Opt-in, default off (as PV15-Q1); speak only the kind and a fixed phrase per reason_code. Also fix the pv15 F16 cite from V2:112 to V2:114 |
+| F967-Q10 | MCP server (PV-17 Q1 to Q6): no answer in r59 | OPEN | PV-17 | Q1 read-only first; Q2 mcp grant, observe only, 30-day expiry; Q5 origin gate before any MCP server ships |
+| F967-Q11 | Seam audit cite `:50` (route `:1196`) moved at `9fe88d33`; pv5 and pv15 bases still show `:1196` | OPEN (cite fix, no owner decision) | none | None for the notes; they cite the file at their own bases |
+| F967-Q12 | `docs/architecture/pv20-threat-model.md:45` cites `mxc.py:23` (flag is at `:24`) | ANSWERED by merge 9d0a9930 (fyq974): the file now cites `:24` at line 45 (checked at base 7e9c94b7) | none | None |
+| F967-Q13 | Notes lag the owner answers: status lines needed in PV-21, PV-25, PV-26, PV-27 (and PV-2, PV-5) | ANSWERED by merge 9d0a9930 for those notes (its commit message lists PV-2, PV-5, PV-21, PV-25 to PV-27). PV-28 and the open PV-21 Q5 stay OPEN | PV-28 rows | Keep the open items open |
+
 ## 3. Sources read
 
 Read in full in this worktree: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (in part, by the cited lines), `docs/research/2026-12-v2-doc-audit-r60.md`, `docs/research/2026-12-v2-doc-audit-r61.md`, `docs/research/2026-12-v2-doc-audit-r62.md`, `docs/research/2026-12-v2-contradictions-r62.md`, `docs/research/2026-12-pv28-task-fields-design-note.md`, `docs/research/2026-12-pv23-state-vocabulary-design-note.md`, `docs/research/2026-12-pv27-resource-gate-adr-draft.md`, `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md`, `docs/research/2026-12-parakeet-licence-check.md`, `docs/research/2026-12-v2-seam-audit.md`, `docs/research/2026-12-xr2-browser-boundary-design-note.md`, `docs/research/2026-12-xr6-desktop-capability-design-note.md`, `docs/research/2026-12-xr7-message-modality-design-note.md`, `docs/research/2026-12-xr8-design-note.md`, `docs/research/2026-12-xr9-telemetry-gate-design-note.md`, `docs/research/2026-12-v2-missing-seams-design-note.md`, `docs/research/2026-12-pv20-probe-p6-plan.md`. `docs/research/2026-12-pv13-confinement-status-note.md`, `docs/research/2026-12-v2-licence-register.md` (section 4), `docs/research/2026-12-v2-licence-register-primary-sources.md` (section 7). `docs/research/2026-12-pv1-benchmark-gate-plan.md` (read in full; section 2.14 cites its section 6).
@@ -575,3 +653,5 @@ Rows added in pv20-fyq819 (base b22905d8): section 2.31, 7 rows (A0C-QA to A0C-Q
 Changed in pv20-fyq856 (base 2294d7b4): rows ADR53-Q1, ADR53-Q2 and SEAM-Q2 marked ANSWERED 2026-12-02 by the Windows-boundary ruling, with the remaining ADR-0054 gaps kept open; section 1 item 2 updated to match; rows A0C-QA, QB, QC and QE marked ANSWERED 2026-12-06 (A-A0C-1206) with the answer's limits, QF and QG unchanged. No recommendation was decided.
 
 Changed in pv20-fyq895 (base d5025cc3): section 2.32 added with 6 rows (R66-03, R67-K6, R68-OWNER-1, R68-OWNER-4, A0C-Q4F, A0C-Q5S), all OPEN. Sources or notes added to PV2R-Q1, PV21R-Q1, PV21R-Q2, PV20-ID, CON-C02, PV28-Q7 and PV28C-Q2. No status word changed, no recommendation decided.
+
+Changed in pv20-fyq986 (base 7e9c94b7): section 2.33 (every r59 answer, with its line in `.collab/runs/owner-answers-r59.md`) and section 2.34 (17 questions from owner-questions-r55.md fyq959, fyq964, fyq967) added. Status is ANSWERED only where r59 or a merged note says so; no recommendation was decided. One conflict is flagged in 2.33 (PV-16 Q3 PyQt6 against the PySide6 install approved in A-A0C-1206).
