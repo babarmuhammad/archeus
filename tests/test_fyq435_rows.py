@@ -23,7 +23,7 @@ from claude_sessions import connections, health, hooks, memhub, memory
 
 
 def _blocks(command, tool_input):
-    m = re.search(r'(\w+) "([^"]*)" "([^"]*)"$', command)
+    m = re.search(r'(\w+) "([^"]*)" "([^"]*)"(?: \|\| exit \d+)?$', command)
     field, pattern = m.group(1), m.group(2)
     value = tool_input.get(field)
     return value is not None and re.search(pattern, str(value)) is not None
@@ -32,6 +32,7 @@ def _blocks(command, tool_input):
 def test_env_read_guard_also_covers_shell_commands():
     entry = hooks.TEMPLATES['protect-env-read']['entry']
     assert 'Bash' in entry['matcher'].split('|')
+    assert all(h['command'].endswith('|| exit 2') for h in entry['hooks'])
     assert any(_blocks(h['command'], {'command': 'cat .env'}) for h in entry['hooks'])
 
 
