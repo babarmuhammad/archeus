@@ -383,6 +383,10 @@ def restore(project_path, proj_folder, key, ts):
         return (True, 'restored memory graph') if save_memory(
             project_path, proj_folder, data) else (False, 'write failed')
     os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
+    # ponytail: no lock on the live file (a session writes it directly), so a write
+    # between this read and the replace still wins; add a shared lock if that matters
+    if (_read_text(p) if os.path.isfile(p) else '') != cur:
+        return False, 'changed since you opened it'
     if not _c.write_atomic(p, text):
         return False, 'write failed'
     return True, f'restored {TITLES.get(key, key)}'
