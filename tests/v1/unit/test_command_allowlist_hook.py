@@ -33,6 +33,7 @@ def test_node_does_not_invent_profile():
     assert LocalNode.command_context(None, 'execution', 'workspace', 'cwd') is None
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_typed_paths_are_relative_to_request_cwd(tmp_path):
     (actions, unclassified), result = C.canonicalise_hook(
         'Bash', 'rg --no-config --fixed-strings -- needle tests',
@@ -201,6 +202,7 @@ def test_non_string_stored_repr_is_bounded_and_digest_binds_full_value():
     assert actions[0].canonical() != actions[1].canonical()
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_oversized_string_storage_shares_the_bound_and_is_still_held():
     from archeus.core.execution.command_allowlist import MAX_INPUT_LENGTH, Reason
     stored = []
@@ -233,9 +235,44 @@ def test_non_table_tool_spellings_remain_held(tool):
     ('Read', {'file_path': 'f'}, False), ('Read', {'file_path': 'f', 'command': 'x'}, True),
     ('Read', {}, True), ('WebFetch', {'url': 'https://example.com'}, False),
     ('Bash', {}, True), ('PowerShell', {}, True), ('pwsh.exe', {}, True), ('CMD', {}, True),
-    ('Monitor', {'command': 'x'}, False), ('Task', {'script': 'x'}, False),
+    pytest.param('Monitor', {'command': 'x'}, False, marks=pytest.mark.xfail(
+        strict=True, reason='OWNER: Monitor runs a command; capped now, see T-128 N1')),
+    ('Task', {'script': 'x'}, False),
     ('Mystery', {'command': 'x'}, True), ('mcp__s__t', {'commandLine': 'x'}, True),
     ('Mystery', {'query': 'x'}, False), ('Mystery', 'x', False), (None, {}, False),
 ))
 def test_command_cap_covers_executors_and_command_shaped_unknowns(tool, tool_input, capped):
     assert C.needs_command_cap(tool, tool_input, tool == 'Read' and not tool_input) is capped
+
+
+@pytest.mark.parametrize('tool,tool_input', (
+    ('Monitor', {'command': 'pwd'}), ('Workflow', {'command': 'pwd'}),
+    ('Mystery', {'code': 'pwd'}), ('Mystery', {'args': 'pwd'}),
+    ('Mystery', {'Command': 'pwd'}), ('Monitor', {'command': 'pwd', 'code': 'rm -rf x'}),
+))
+def test_command_shaped_input_of_a_non_executor_is_never_allowed(tool, tool_input):
+    (actions, unclassified), result = C.canonicalise_hook(tool, tool_input, {'workdir': '.'}, CONTEXT)
+    assert not isinstance(result, Allowed) and unclassified
+
+
+@pytest.mark.parametrize('tool', ('Bash', 'PowerShell'))
+def test_a_bare_string_tool_input_is_held_for_its_reason_not_judged(tool):
+    from archeus.core.execution.command_allowlist import Reason
+    (actions, unclassified), result = C.canonicalise_hook(tool, 'pwd', {'workdir': '.'}, CONTEXT)
+    assert isinstance(result, Held) and result.reason is Reason.INPUT and unclassified
+
+
+def test_a_huge_nested_command_value_is_bounded_and_returns_fast():
+    import time
+    value = [['x' * (10 << 20)]]
+    deep = []
+    for _ in range(50000):
+        deep = [deep]
+    for command in (value, deep):
+        start = time.monotonic()
+        (actions, unclassified), result = C.canonicalise_hook(
+            'Bash', {'command': command}, {'workdir': '.'}, CONTEXT)
+        assert time.monotonic() - start < 5
+        assert isinstance(result, Held) and unclassified
+        assert len(actions[0].argv[1]) <= C.MAX_STORED_COMMAND
+        assert sum(map(len, actions[0].argv)) <= C.MAX_STORED_COMMAND + len('Bash')
