@@ -273,7 +273,7 @@ _EXEC_FIRST_WORD = re.compile(
     r'(?:(ba|z)?sh|python[\d.]*|py|perl|ruby|node|curl|wget|ssh|sudo|doas|env|xargs|docker|npm|'
     r'powershell|pwsh|cmd|make|cmake|npx|pnpm|yarn|bun|deno|pip[\d.]*|pipx|uv|poetry|go|java|gcc|'
     r'cargo|bundle|gem|fish|ksh|mksh|csh|tcsh|dash|ash|xonsh|rc|pythonw|dotnet|osascript|cscript|wscript|mshta)'
-    r'(?:\.(?:exe|cmd|bat))?')
+    r'(?:\.(?:exe|cmd|bat))?', re.I)
 
 
 def propose_allowlist(project_path, proj_folder):

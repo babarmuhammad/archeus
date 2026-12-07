@@ -116,6 +116,16 @@ def stale(conn, e):
     """Why a state event no longer describes its subject, or None (E22)."""
     if not e.type.endswith('.state_changed'):
         return None
+    # T-3260: the row behind the subject's id can be gone by the time the claim
+    # reads it (pruning, a deletion, a cascade). `_current` answers None for that
+    # and for two harmless situations and `stale` used to call all three fresh;
+    # "no row for a known kind" is fail-closed, like :183-192 and :302-304. The
+    # unreadable-field case (:108-110) stays "not stale" — only `stale` decides,
+    # `_current` keeps its "cannot be read" contract.
+    cls = KINDS.get(e.subject.kind)
+    if cls is not None and rows.get(conn, cls, e.subject.id) is None:
+        return '%s %s has no row any more, so event %d cannot be confirmed fresh' % (
+            e.subject.kind, e.subject.id, e.seq)
     now, said = _current(conn, e), e.payload.get('to')
     if now is None or now == said:
         return None
