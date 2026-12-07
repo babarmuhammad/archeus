@@ -91,7 +91,7 @@ def test_recording_a_change_keeps_a_damaged_index_on_disk(monkeypatch, tmp_path)
     snap.mkdir(parents=True)
     damaged = '[{"ts": 1, "key": "claude_md", "added": 5, "removed": 2},'
     (snap / 'index.json').write_text(damaged, encoding='utf-8')
-    assert diffview.record(str(tmp_path), None, 'claude_md', 'a\n', 'b\n')
+    assert not diffview.record(str(tmp_path), None, 'claude_md', 'a\n', 'b\n')
     survivors = [p for p in snap.rglob('*') if p.is_file()
                  and damaged in p.read_text(encoding='utf-8', errors='ignore')]
     assert survivors, 'the damaged index was overwritten with no copy kept'

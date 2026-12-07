@@ -88,7 +88,7 @@ def test_delete_session_partial_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(session_menu.os, 'remove', remove)
     errs = _delete_session(str(tmp_path), 'abc')
 
-    assert errs == ['abc.jsonl: locked']
+    assert errs == ['abc.jsonl: locked', 'abc.jsonl: transcript still there']
     assert not (tmp_path / 'abc.name').exists()
     assert (tmp_path / 'abc.jsonl').exists()
     assert not sid_dir.exists()

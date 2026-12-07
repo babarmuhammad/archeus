@@ -10,4 +10,4 @@ def test_p74_replacement_does_not_respread_the_body():
 
 
 def test_p74_replacement_drops_the_preferences():
-    assert "{ ...pickFields({}, MISSION_FIELDS), expected_version: m.data?.version ?? null, idempotency_key: key })" in TOOL
+    assert "{ ...pickFields({}, MISSION_FIELDS), expected_version: m.data?.version, idempotency_key: key })" in TOOL
