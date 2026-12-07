@@ -187,7 +187,8 @@ def _delete_session(folder, sid):
     # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
     # survival must not be reported as a successful delete
     transcript = store.transcript_path(folder, sid)
-    if os.path.exists(transcript) and os.path.basename(transcript) != f"{sid}.jsonl":
+    own = os.path.abspath(os.path.join(folder, f"{sid}.jsonl"))
+    if os.path.exists(transcript) and os.path.abspath(transcript) != own:
         errors.append(f"{os.path.basename(transcript)}: transcript still there")
     return errors
 
