@@ -203,11 +203,9 @@ def test_fyq1078_a_read_command_checks_its_conversation_and_reply_like_a_plain_t
     assert r.status == 404, r.status
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: fyq1096 F1 - a READ command no longer checks in_reply_to, '
-                   'so a bogus reply id is answered (no existence oracle). Recommend: keep it so; '
-                   'restore the refusal only with a read-only conversation lookup')
-def test_fyq1096_f1_a_read_command_still_refuses_a_bogus_reply_id(core):
+def test_fyq1096_f1_a_read_command_answers_whatever_reply_id_it_carries(core):
+    # a refusal for an unknown id would tell the caller which ids exist in other conversations
     r = core.http('POST', '/v1/conversations/primary/messages',
                   body={'text': '/status', 'in_reply_to': 'message_bogus',
                         'idempotency_key': ids.new_ulid()})
-    assert r.status == 400, r.status
+    assert r.status == 200, r.status
