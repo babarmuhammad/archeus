@@ -88,8 +88,11 @@ def without_node(env):
     keep = [d for d in env.get('PATH', '').split(os.pathsep)
             if d and not any(os.path.isfile(os.path.join(d, n + e))
                              for n in ('node', 'npm') for e in exts)]
-    # Windows keeps the key as 'Path' in os.environ: one PATH key, whatever its case
-    return dict({k: v for k, v in env.items() if k.upper() != 'PATH'}, PATH=os.pathsep.join(keep))
+    # Windows keeps the key as 'Path' in os.environ: one PATH key, whatever its case.
+    # PYTHONOPTIMIZE is dropped too: the child's bare asserts would be stripped and it
+    # would report a broken install as installed.
+    return dict({k: v for k, v in env.items() if k.upper() not in ('PATH', 'PYTHONOPTIMIZE')},
+                PATH=os.pathsep.join(keep))
 
 
 def main(argv):
