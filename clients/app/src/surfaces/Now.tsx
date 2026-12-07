@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { paths, api, type Approval, type ApprovalList, type AccountList, type CommandList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
-import { commandBody, pickRow, readAnswerOf, readRows, sendSig, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
+import { commandBody, keepAnswers, pickRow, readAnswerOf, readRows, sendSig, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -322,6 +322,7 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
   const [sent, setSent] = useState<string | null>(null);
   // P28 S10b: a READ command's answer, kept in this session only (the server writes nothing to the thread)
   const [answers, setAnswers] = useState<{ command: string; rows: [string, string][] }[]>([]);
+  useEffect(() => setAnswers([]), [conversation]);
   // the slash menu (T-153 S10): rows for a typed "/", the active one, Escape's close, and the last pick
   const commands = useRead<CommandList>(paths.listCommands());
   const [menuClosed, setMenuClosed] = useState(false);
@@ -472,7 +473,7 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           reread={[paths.listMessages(conversation)]}
           onDone={(out) => {
             const read = readAnswerOf(out);
-            if (read) setAnswers((cur) => [...cur, { command: read.command, rows: readRows(read.result) }]);
+            if (read) setAnswers((cur) => keepAnswers(cur, { command: read.command, rows: readRows(read.result) }));
             else setSent(text);
             setPicked(null);
             setText((cur) => (cur === text ? '' : cur));

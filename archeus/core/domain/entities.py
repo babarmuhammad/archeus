@@ -64,7 +64,10 @@ _KIND_OK = {'str': lambda v: isinstance(v, str),
             'float': lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
             'bool': lambda v: isinstance(v, bool),
             'dict': lambda v: isinstance(v, dict),
-            'list': lambda v: isinstance(v, (list, tuple))}
+            'list': lambda v: isinstance(v, (list, tuple)),
+            'ref': lambda v: isinstance(v, Ref) or (
+                isinstance(v, dict) and set(v) == {'id', 'kind'}
+                and all(isinstance(v[k], str) and v[k] for k in ('id', 'kind')))}
 
 
 class Entity:
@@ -1422,11 +1425,12 @@ class Verification(Entity):
     # what it is bound to (p13-design-gate §8.2, §9): fixed when it starts
     _FROZEN = ('subject', 'verifier', 'plan_id', 'criterion', 'execution_id', 'revision',
                'base_revision', 'workspace', 'performed_by', 'verifier_version')
-    _TYPED = {'id': 'str', 'verifier': 'str', 'independent': 'bool', 'plan_id': 'str',
-              'criterion': 'int', 'execution_id': 'str', 'revision': 'str',
+    _TYPED = {'id': 'str', 'subject': 'ref', 'verifier': 'str', 'independent': 'bool',
+              'plan_id': 'str', 'criterion': 'int', 'execution_id': 'str', 'revision': 'str',
               'base_revision': 'str', 'workspace': 'str', 'performed_by': 'dict',
-              'verifier_version': 'str', 'provenance': 'dict', 'errors': 'int', 'error': 'str',
-              'holds_mission': 'bool', 'decided_by': 'str', 'note': 'str', 'state': 'str'}
+              'verifier_version': 'str', 'criteria': 'list', 'provenance': 'dict',
+              'errors': 'int', 'error': 'str', 'holds_mission': 'bool', 'decided_by': 'str',
+              'note': 'str', 'state': 'str'}
     id: str
     subject: Ref
     verifier: str
@@ -1957,9 +1961,10 @@ class RouteDecision(Entity):
                'input_snapshot', 'context_package_id', 'mission_id', 'task_id', 'harness_id',
                'account_id', 'effort', 'result', 'fallback_from', 'policy_decision_id',
                'unblock_at', 'task_family', 'capability_snapshot')
-    _TYPED = {'id': 'str', 'selected': 'str', 'explanation': 'str', 'purpose': 'str',
-              'decided_by': 'str', 'workspace_id': 'str', 'project_id': 'str',
-              'requirements': 'dict', 'account_ref': 'str', 'model': 'str',
+    _TYPED = {'id': 'str', 'subject': 'ref', 'selected': 'str', 'explanation': 'str',
+              'purpose': 'str', 'decided_by': 'str', 'workspace_id': 'str', 'project_id': 'str',
+              'source': 'ref', 'requirements': 'dict', 'candidates': 'list',
+              'account_ref': 'str', 'model': 'str',
               'input_snapshot': 'dict', 'context_package_id': 'str', 'outcome': 'dict',
               'mission_id': 'str', 'task_id': 'str', 'harness_id': 'str', 'account_id': 'str',
               'effort': 'str', 'result': 'str', 'policy_decision_id': 'str',
@@ -2029,7 +2034,8 @@ class PolicyRule(Entity):
                 'decision': DECISIONS, 'outside': ('ASK', 'DENY'), 'source': RULE_SOURCES}
     _REFS = {'supersedes_rule_id': 'policy_rule'}
     _MIN1 = ('revision',)
-    _TYPED = {'locked': 'bool', 'note': 'str', 'scope_ref': 'str', 'retired_at': 'str'}
+    _TYPED = {'locked': 'bool', 'note': 'str', 'scope_ref': 'str', 'retired_at': 'str',
+              'match': 'dict', 'boundary': 'dict'}
     _FROZEN = ('scope_level', 'action_class', 'decision', 'scope_ref', 'locked', 'match',
                'boundary', 'outside', 'expires_at', 'source', 'note', 'revision',
                'supersedes_rule_id')
