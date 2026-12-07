@@ -67,6 +67,7 @@ const TOUR = {
 
   stop(done) {
     this.on = false;
+    this._gen++; // a start() still fetching must not reopen the tour just skipped
     this._ring(null);
     const h = $('#tour'); if (h) { h.hidden = true; h.innerHTML = ''; h.style.transform = ''; }
     document.removeEventListener('keydown', this._key);

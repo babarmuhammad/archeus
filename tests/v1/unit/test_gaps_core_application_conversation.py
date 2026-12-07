@@ -620,3 +620,21 @@ def test_confirm_stop_names_an_existing_message(tx):
         convs.confirm_by_message(tx, actor=actor_of(tx), text='stop it',
                                  conversation_id=posted['conversation_id'],
                                  message_id=ids.new_id('message'))
+
+
+def test_fyq1096_f1_a_read_command_answers_a_reply_id_the_same_wherever_it_lives(tx, monkeypatch):
+    # a READ turn writes nothing and slash_read.run never reads in_reply_to, so the
+    # reply id must not tell the caller whether that message exists elsewhere
+    monkeypatch.setattr(conv_mod.slash_read, 'run', lambda tx_, parsed, homes: 'READ-ANSWER')
+    other = tx.seed(entities.Conversation(id=ids.new_id('conversation'), kind='primary'))
+    elsewhere = post_message(tx, actor=actor_of(tx), text='over there',
+                             conversation_id=other.id)['message_id']
+
+    def kind(mid):
+        try:
+            post_message(tx, actor=actor_of(tx), text='/status', in_reply_to=mid)
+            return 'answered'
+        except ValueError:
+            return 'refused'
+
+    assert kind(elsewhere) == kind('message_does_not_exist')

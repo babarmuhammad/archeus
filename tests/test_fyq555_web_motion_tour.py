@@ -119,3 +119,15 @@ await TOUR.show();
 out.calls = calls;
 """))
     assert got == {'calls': []}
+
+
+@NEEDS_NODE
+def test_fyq1096_f9_a_tour_skipped_during_its_fetch_stays_closed():
+    got = _node(_script(_TOUR_HARNESS + _TOUR_RACE_HARNESS + r"""
+const TOUR = newTourRace();
+const pending = TOUR.start('short');
+TOUR.stop();
+await pending;
+out.on = TOUR.on;
+"""))
+    assert got == {'on': False}

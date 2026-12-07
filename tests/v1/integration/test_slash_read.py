@@ -201,7 +201,11 @@ def test_fyq1078_a_read_command_checks_its_conversation_and_reply_like_a_plain_t
     r = core.http('POST', '/v1/conversations/conversation_nope/messages',
                   body={'text': '/status', 'idempotency_key': ids.new_ulid()})
     assert r.status == 404, r.status
+
+
+def test_fyq1096_f1_a_read_command_answers_whatever_reply_id_it_carries(core):
+    # a refusal for an unknown id would tell the caller which ids exist in other conversations
     r = core.http('POST', '/v1/conversations/primary/messages',
                   body={'text': '/status', 'in_reply_to': 'message_bogus',
                         'idempotency_key': ids.new_ulid()})
-    assert r.status == 400, r.status
+    assert r.status == 200, r.status
