@@ -142,6 +142,12 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
     if isinstance(parsed, slash.Escaped):
         text = parsed.text
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'READ' and parsed.row.available:
+        # the refusals a plain turn gets, without its writes (a primary or a thread may be made)
+        if (conversation_id not in (None, 'primary') and ids.kind_of(conversation_id) != 'mission'
+                and tx.get(entities.Conversation, conversation_id) is None):
+            raise lifecycle.NotFound(conversation_id)
+        if in_reply_to is not None and tx.get(entities.Message, in_reply_to) is None:
+            raise ValueError('in_reply_to is a message of this conversation')
         return slash_read.run(tx, parsed, homes)
     elif isinstance(parsed, slash.Command) and parsed.row.cls == 'PROPOSE' and parsed.row.available:
         text = _proposal(tx, parsed, conversation_id)

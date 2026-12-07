@@ -364,3 +364,21 @@ def test_native_frees_match_the_api_that_allocated():
 def test_module_top_level_imports_no_ctypes():
     src = Path(P.__file__).read_text(encoding='utf-8')
     assert not re.search(r'^(import ctypes|from ctypes)', src, re.M)
+
+
+@pytest.mark.parametrize('change', [{'stage_ok': False}, {'helper_source_unchanged': False}])
+def test_fyq1078_a_staged_copy_that_is_not_the_hashed_bytes_is_fail(change):
+    assert P.classify(dict(GOOD, **change)) == 'FAIL'
+
+
+def test_fyq1078_nb_main_exits_2_on_fail(monkeypatch, tmp_path):
+    helper = real_helper(tmp_path)
+    def fail_run(b, helper_path, record):
+        record['verdict'] = 'FAIL'
+        return record
+    monkeypatch.setattr(P, 'run_nb', fail_run)
+    monkeypatch.setenv(P.OWNER_ENV, OWNER)
+    rc = P.main(['--run', '--helper', str(helper), '--helper-sha256', HELPER_SHA,
+                 '--out', str(tmp_path / 'r.json')],
+                bindings_factory=lambda: object(), owner=lambda: OWNER)
+    assert rc == 2
