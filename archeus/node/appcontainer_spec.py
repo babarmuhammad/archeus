@@ -3,6 +3,9 @@
 Nothing here creates a profile, opens a pipe, changes an ACL or launches a process.
 The native side reads these values later (ADR-0054 slices 4 and up).
 """
+import ntpath
+import os
+
 from archeus.node import broker
 
 CAPABILITIES = ()
@@ -19,6 +22,12 @@ def pipe_acl():
 
 
 def launch_spec(argv, cwd, env):
+    if isinstance(argv, str):
+        raise TypeError('argv is a sequence of arguments, not a string')
+    if not argv:
+        raise ValueError('argv names no program')
+    if not isinstance(cwd, (str, os.PathLike)) or not ntpath.isabs(os.fspath(cwd)):
+        raise ValueError('cwd must be an absolute path: None would inherit the Core working directory')
     return {
         'argv': tuple(argv),
         'cwd': cwd,
