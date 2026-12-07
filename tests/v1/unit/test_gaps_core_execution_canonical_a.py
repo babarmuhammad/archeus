@@ -566,3 +566,64 @@ def test_a_windows_path_that_reached_argv_without_its_backslashes_is_read_back()
     assert C._prog_name('GREP.EXE', 'rm -rf /') == 'grep'          # argv wins
     assert C._prog_name('ls', 'ls -l') == 'ls'
     assert C._prog_name('', 'mytool x') == ''
+
+
+NON_EXECUTING = ('Task', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop', 'ToolSearch',
+                 'SendMessage', 'ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'ListAgents',
+                 'EnterWorktree', 'ExitWorktree', 'PushNotification', 'ReportFindings', 'ShareOnboardingGuide')
+COMMAND_SHAPED = ('command', 'cmd', 'script', 'commandLine', 'code', 'args', 'Command')
+
+
+@pytest.mark.parametrize('tool', NON_EXECUTING)
+def test_a_non_executing_tool_is_not_capped_even_with_a_command_field(tool):
+    assert not C.needs_command_cap(tool, {'command': 'rm -rf x'}, False)
+
+
+@pytest.mark.parametrize('field', COMMAND_SHAPED)
+def test_every_command_shaped_field_caps_a_tool_not_listed_as_non_executing(field):
+    assert C.needs_command_cap('SomeNewTool', {field: 'x'}, False)
+
+
+def test_a_lone_cmd_field_is_held_whole_so_its_identity_names_the_command():
+    (actions, unclassified), result = C.canonicalise_hook('Foo', {'cmd': 'rm -rf x'}, CTX)
+    assert isinstance(result, Held) and unclassified
+    assert actions[0].argv[0] == 'dict' and "'rm -rf x'" in actions[0].argv[1]
+
+
+def test_a_structured_tool_held_as_unclassified_is_held_without_a_command_field():
+    (actions, unclassified), result = C.canonicalise_hook('Read', {'file_path': 'a\x00b'}, CTX)
+    assert isinstance(result, Held) and unclassified
+
+
+def test_a_push_with_force_is_also_a_destructive_action():
+    (actions, _), _ = C.canonicalise_hook('Bash', {'command': 'git push --force origin feat'}, CTX, CONTEXT)
+    assert [a.action_class for a in actions] == ['git_push', 'destructive']
+
+
+def test_rmdir_judges_its_operand_as_a_path():
+    (actions, _), _ = C.canonicalise_hook('Bash', {'command': 'rmdir sub/x'}, CTX, CONTEXT)
+    assert actions[0].paths == ('sub/x',)
+
+
+def test_git_clean_judges_only_its_operands_as_paths():
+    (actions, _), _ = C.canonicalise_hook('Bash', {'command': 'git clean -fd sub'}, CTX, CONTEXT)
+    assert actions[0].paths == ('sub',)
+
+
+def test_a_held_nested_value_identity_counts_each_container():
+    def held(value):
+        (actions, _), _ = C.canonicalise_hook('Foo', {'command': value}, CTX)
+        return actions[0].argv
+    assert held([[0]]) != held([[], 0])
+
+
+class _ReprOne:
+    def __repr__(self):
+        return '1'
+
+
+def test_a_held_leaf_identity_names_its_type_not_only_its_repr():
+    def held(value):
+        (actions, _), _ = C.canonicalise_hook('Foo', {'command': value}, CTX)
+        return actions[0].argv
+    assert held([1]) != held([_ReprOne()])
