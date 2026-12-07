@@ -4467,7 +4467,7 @@ async function mcPick(i){
   const r=await api('/api/mcp/detail?'+qs(Object.assign({name:x.name},MCPACCT?{cfgdir:MCPACCT}:{})));
   // the pane may have been replaced by another pick while this was in flight
   const h2=$('#mcDet');
-  if(h2&&h2.querySelector('h3')&&h2.querySelector('h3').textContent.trim().startsWith(x.name))
+  if(h2&&h2.querySelector('h3')&&h2.querySelector('h3').firstChild.textContent.trim()===x.name)
     h2.querySelector('.empty').outerHTML=`<pre>${esc(r.text||'(no details)')}</pre>`;
 }
 

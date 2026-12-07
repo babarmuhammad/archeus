@@ -1607,6 +1607,7 @@ def _compute_dashboard():
     jobs.sort(key=lambda j: (j['status'] not in ('awaiting', 'running'),
                              -(j['ended'] or j['started'])))
 
+    mcp_mod.ensure_mcp_background()
     mcp_rows = [{'name': n, 'running': s == 'ok'}
                 for n, s in mcp_mod.get_mcp_status()]
 
