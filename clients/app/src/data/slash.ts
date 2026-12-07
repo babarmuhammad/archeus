@@ -70,3 +70,8 @@ export function readRows(result: unknown): [string, string][] {
   if (typeof result !== 'object' || result === null) return rowsOf(result, 'result', 0);
   return Object.entries(result).flatMap(([k, v]) => rowsOf(v, k, 0));
 }
+
+/** The read answers kept on screen: the newest 50 (a session's reads do not grow without bound). */
+export function keepAnswers<T>(list: T[], answer: T): T[] {
+  return [...list, answer].slice(-50);
+}
