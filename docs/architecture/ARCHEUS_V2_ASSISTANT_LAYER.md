@@ -147,7 +147,8 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - no approval or destructive confirmation is accepted by voice;
   - nothing is captured outside a push-to-talk act;
   - no audio leaves the device unless XR-4 permits it;
-  - latency p95 within A0a's target.
+  - endpoint latency p95 (end of speech to final text, measured as A0a harness design §1a) within the target
+    the owner sets (PV1-Q1; open, `runs\owner-questions-r55.md` fyq991-Q1).
 - **Evidence:** test runs; a capture-indicator check; a network capture showing no audio egress;
   the A0a report cited.
 - **Does not enter V1:** the modality column waits for XR-7.
@@ -172,7 +173,10 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
   - CPU while speaking;
   - an interruption never changes mission state unless XR-8 says so, and then only through a
     recorded command.
-- **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop".
+- **Evidence:** measurements against A0b's baseline; grammar tests for a spoken "stop". Interruption latency is
+  wall time from the cancel or barge-in event to the last audible sample of playback, from a playback probe in the
+  A2 build. A0b cannot supply it: its adapter contract has no cancel operation (A0b design §4). A2 is not ready
+  until that probe report exists; the cancel shape is open (`runs\owner-questions-r55.md`, fyq991-Q2).
 
 ### V2-A3a — tray and hotkey (production; a desktop client)
 - **Backlog:** PV-5.
