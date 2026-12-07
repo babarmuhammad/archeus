@@ -9,6 +9,8 @@ import struct
 import sys
 
 QT_PACKAGES = ("PySide6", "PyQt6")
+# owner answer A-A0C-1206b (D:\Archeus\.collab\runs\owner-answers-r52.md line 441) raised this from 300 MB; the 300 MB gate stays in the design note for the earlier runs
+Q5_FOOTPRINT_LIMIT_MB = 700
 WEBVIEW2_KEYS = (
     ("HKEY_LOCAL_MACHINE", r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
     ("HKEY_CURRENT_USER", r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
@@ -94,8 +96,8 @@ def plan():
          "question": "What are the packaging size and the start-up cost?",
          "probe": "scratch venv install of PySide6; installed size of Qt packages; cold and warm start to first visible window, three runs each",
          "measures": ["installed size in MB", "cold start seconds", "warm start seconds", "wheel set installs on Python 3.10 without a build"],
-         "pass": "installed Qt footprint under 300 MB and warm start under 3 s (PROPOSED, owner to confirm)",
-         "fail": "either limit above its PROPOSED value",
+         "pass": f"installed Qt footprint under {Q5_FOOTPRINT_LIMIT_MB} MB and warm start under 3 s (footprint limit set by owner answer A-A0C-1206b)",
+         "fail": f"footprint above {Q5_FOOTPRINT_LIMIT_MB} MB or warm start above 3 s",
          "inconclusive": "install not approved or unfinished; one start only; wheel needs a build tool",
          "needs": ["approved install into a scratch venv", "owner confirmation of the two limits"]},
     ]
