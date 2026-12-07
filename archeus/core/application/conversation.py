@@ -976,12 +976,6 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
         names = ', '.join(_name(tx, r) for _, r in narrow)
         says = 'Do not use %s for "%s": %s, so this narrows what it may use.' % (
             names, m.title, why)
-        body = dict(proposed)
-        if rp.get('max_cost_band'):
-            body['max_cost_band'] = rp['max_cost_band']
-        cards.append(dict(_card('change', 'mission', m.id), scope='mission', says=says,
-                          command={'name': 'setMissionResources', 'id': m.id, 'body': body},
-                          based_on=rp.get('since')))
         asked = says
     else:                                                # narrowing: at once
         lists = proposed
@@ -1010,6 +1004,15 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
             'message_id': msg.id, 'intent_id': intent.id},
             workspace=m.workspace_id, project=m.project_id))
         since, rp = tx.now, prefs
+    if asked:                    # the card carries this message's prefers and the final stamp
+        body = {k: list(v) for k, v in proposed.items()}
+        for pk, ref in applied:
+            body[pk].append(ref['id'])
+        if rp.get('max_cost_band'):
+            body['max_cost_band'] = rp['max_cost_band']
+        cards.append(dict(_card('change', 'mission', m.id), scope='mission', says=asked,
+                          command={'name': 'setMissionResources', 'id': m.id, 'body': body},
+                          based_on=since))
     text = ('For "%s": %s.' % (m.title, '; '.join(said))) if said else (
         'For "%s": nothing new to apply.' % m.title if not widen and not asked else '')
     if any(k.startswith('forbidden_') for k, _ in applied):
