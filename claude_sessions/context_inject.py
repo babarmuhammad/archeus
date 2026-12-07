@@ -20,6 +20,10 @@ _CTX_NAME = re.compile(r'injected-context-[0-9a-f]{8}\.md')
 _CTX_TMP = re.compile(r'(injected-context-[0-9a-f]{8}\.md)\.\d+\.\d+\.[0-9a-f]{8}\.tmp')
 # ponytail: a whole transcript per file, newest 20 kept; no size-based cap
 _KEEP = 20
+# ponytail: a fixed tail of characters, not a token budget. 2 MiB keeps every transcript
+# the pinned tests use whole (test_gaps27_context_inject_a asserts no truncation up to
+# 1 MiB); a context-sized cap (about 60k chars) is an OWNER call that retires that pin
+_KEEP_CHARS = 2 * 1024 * 1024
 
 
 def _ctx_file_name():
@@ -101,12 +105,21 @@ def _write_context_file(project_path, folder, sid, acct_name):
                     if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp')).replace("'", '’')
     title = redact(title)[:120]
 
-    out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
+    body = []
     for m in msgs:
-        out.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
-        out.append('')
-        out.append(redact(m['text']))
-        out.append('')
+        body.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
+        body.append('')
+        body.append(redact(m['text']))
+        body.append('')
+    transcript_text = '\n'.join(body)
+    if len(transcript_text) > _KEEP_CHARS:
+        cut = len(transcript_text) - _KEEP_CHARS
+        transcript_text = (f'[... {cut} characters of the earlier transcript left out; '
+                           f'the newest {_KEEP_CHARS} follow ...]\n'
+                           + transcript_text[-_KEEP_CHARS:])
+    out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
+    if transcript_text:
+        out.append(transcript_text)
 
     ctx_path = os.path.join(project_path, _ctx_file_name())
     text = ('\n'.join(out) + '\n').encode('utf-8', 'replace').decode('utf-8')
