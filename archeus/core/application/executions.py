@@ -982,25 +982,32 @@ def waiting_approval(conn, e):
 
 # ── the hook (§10.4) ────────────────────────────────────────────────────────
 
-_SHELLS = frozenset(('powershell', 'pwsh', 'cmd', 'conhost'))
 _DELETES = frozenset(('remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir'))
 
 
+def _slash_s(word):
+    """cmd's /s switch, alone or joined to others (`/s/q`): a word of only switches that includes /s."""
+    return bool(re.fullmatch(r'(/[a-z])+', word)) and '/s' in re.findall(r'/[a-z]', word)
+
+
 def _recursive_delete(tool, tool_input):
-    """The destructive action of a PowerShell or cmd call that deletes recursively or by force,
-    else None. A token check, not a parser: a delete word with a recurse switch (`-r*`, `/s`)
-    anywhere in the command, or `-f*` on Remove-Item. Bash is judged by canonical; this gives the
-    other shells the same destructive floor, so an approval cannot run what the locked DENY refuses."""
+    """The destructive action of a capped call that deletes recursively or by force, else None. A token
+    check, not a parser: a delete word with a recurse switch (`-r*`, `/s`, also joined as `/s/q`)
+    anywhere in the command, or `-f*` on Remove-Item. The capped tools are canonical's (a shell, or
+    any tool with a command-shaped field, so Monitor is covered); Bash is judged by canonical. A deny
+    here is only ever stricter, and an approval cannot run what the locked DENY refuses."""
     name = str(tool).lower().removesuffix('.exe')
+    if name == 'bash' or not needs_command_cap(tool, tool_input, True):
+        return None
     cmd = tool_input.get('command') if isinstance(tool_input, dict) else tool_input
-    if name not in _SHELLS or not isinstance(cmd, str):
+    if not isinstance(cmd, str):
         return None
     words = [w.strip('"\'`').removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
     progs = {w for w in words if w in _DELETES}
     if not progs:
         return None
     force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
-    if force or any(w.startswith('-r') or w == '/s' for w in words):
+    if force or any(w.startswith('-r') or _slash_s(w) for w in words):
         return Action(action_class='destructive', target=sorted(progs)[0])
     return None
 
