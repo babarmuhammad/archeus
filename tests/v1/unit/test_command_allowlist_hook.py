@@ -33,10 +33,9 @@ def test_node_does_not_invent_profile():
     assert LocalNode.command_context(None, 'execution', 'workspace', 'cwd') is None
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_typed_paths_are_relative_to_request_cwd(tmp_path):
     (actions, unclassified), result = C.canonicalise_hook(
-        'Bash', 'rg --no-config --fixed-strings -- needle tests',
+        'Bash', {'command': 'rg --no-config --fixed-strings -- needle tests'},
         {'workdir': str(tmp_path), 'cwd': str(tmp_path / 'sub')}, CONTEXT)
     assert isinstance(result, Allowed) and not unclassified
     assert actions[0].paths == ('sub/tests',)
@@ -202,13 +201,12 @@ def test_non_string_stored_repr_is_bounded_and_digest_binds_full_value():
     assert actions[0].canonical() != actions[1].canonical()
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_oversized_string_storage_shares_the_bound_and_is_still_held():
     from archeus.core.execution.command_allowlist import MAX_INPUT_LENGTH, Reason
     stored = []
     for command in ('x' * C.MAX_STORED_COMMAND + 'a', 'x' * C.MAX_STORED_COMMAND + 'b',
                     'x' * (1 << 20) + 'a', 'x' * (1 << 20) + 'b'):
-        (actions, unclassified), result = C.canonicalise_hook('Bash', command, {'workdir': '.'})
+        (actions, unclassified), result = C.canonicalise_hook('Bash', {'command': command}, {'workdir': '.'})
         assert isinstance(result, Held) and unclassified
         assert (len(command) <= MAX_INPUT_LENGTH) == (result.reason != Reason.BUDGET)
         assert sum(map(len, actions[0].argv)) <= C.MAX_STORED_COMMAND + len('Bash')
