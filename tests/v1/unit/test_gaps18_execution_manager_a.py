@@ -32,7 +32,7 @@ class Spy:
         self.log.append(('issue', binding))
         if self.fail:
             raise self.fail
-        return 'brk_tok', 'd' * 64, 'ep', 4321
+        return 'brk_tok', 'd' * 64, 'ep', 'http://127.0.0.1:4321'   # an address since ab5e7e9a
 
     def revoke(self, execution_id):
         self.log.append(('revoke', execution_id))
