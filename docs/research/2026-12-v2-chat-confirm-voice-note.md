@@ -2,6 +2,7 @@
 
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
 - `archeus/core/domain/shapes.py:79-83` (GONE row, note line 16, `POST_MESSAGE`): MOVED, no shift for the refusal. It is `archeus/core/domain/shapes.py:79-81` (`if schema.get('open'): continue`, then `raise Invalid(sub, 'is not a known field')` at `:81`). `POST_MESSAGE` is defined at `archeus/api/schemas.py:1132` (the note's `:1117-1128` is stale); the route is `post_message` at `archeus/api/routes.py:879`. Claim holds: unknown keys are refused. The body-key dispatch at `routes.py:872-899` was not re-read in this pass.
+Re-checked 2026-12-07 (fyq1162): `routes.py:872-899` body-key dispatch: MOVED. That range now holds `list_commands` (`:875`) and the top of `post_message` (`:879`). The dispatch is at `routes.py:884` (`d = b.get('decision')`), the confirm branch `:887-892`, the plain turn `:893-898` and the decision scope check `:899-900` (`if 'approve' not in req.principal['scopes']:`). The note's `:880-882` and `:888-899` are now `:887-892` and `:884-900`. Claim holds: the body keys still pick the path (decision, confirm, else plain turn).
 
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:699-715` -> line 743 (`Message` defined there, moved from line 699). GONE: `archeus/core/domain/shapes.py:79-83` (`POST_MESSAGE` not in the file; no removing commit).
 
