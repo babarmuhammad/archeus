@@ -35,6 +35,7 @@ _MODELS = {}
 # --no-network: env is set before any engine import; the in-process guard refuses and records socket attempts.
 OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 NET_LIMIT = "subprocess not covered: use an OS firewall rule"
+NATIVE_LIMIT = "native code that calls the OS socket API directly is not covered"
 
 
 class NoNetworkGuard:
@@ -599,7 +600,7 @@ def main(argv=None):
                 os.environ[k] = v
     out_path = a.endpoint_out or a.out
     net = {"env": OFFLINE_ENV, "attempts": guard.attempts,
-           "limits": [NET_LIMIT] if a.engine == "whisper-cpp" else []}
+           "limits": [NATIVE_LIMIT] + ([NET_LIMIT] if a.engine == "whisper-cpp" else [])}
     with open(out_path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"no_network": net}, ensure_ascii=False) + "\n")
     if guard.attempts:

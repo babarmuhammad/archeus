@@ -89,7 +89,7 @@ def test_clean_fake_gives_empty_attempts_and_exit_zero(tmp_path, monkeypatch):
     assert rc == 0
     net = _last_line(out)
     assert net["attempts"] == []
-    assert net["limits"] == []
+    assert net["limits"] == [bench.NATIVE_LIMIT]
     assert _restored()
 
 
@@ -190,6 +190,6 @@ def test_whisper_cpp_child_gets_offline_env_and_limit_is_named(tmp_path, monkeyp
     assert rc == 0
     assert record.read_text(encoding="utf-8") == "1 1"
     net = _last_line(out)
-    assert net["limits"] == ["subprocess not covered: use an OS firewall rule"]
+    assert net["limits"] == [bench.NATIVE_LIMIT, "subprocess not covered: use an OS firewall rule"]
     assert net["attempts"] == []
     assert _restored()
