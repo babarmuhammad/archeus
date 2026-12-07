@@ -268,6 +268,30 @@ def fence_operands(ops):
     return list(ops) if i is None else [*ops[:i], '--', *ops[i:]]
 
 
+_SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
+
+
+def mask_detail(text):
+    """`claude mcp get` text with each Environment and Headers value replaced by
+    a mask and its key kept. A value is a credential under any name (MY_SETTING),
+    so the pattern redactor cannot be trusted with it."""
+    out, sep, block = [], None, 0
+    for line in text.splitlines():
+        body = line.lstrip(' ')
+        depth = len(line) - len(body)
+        if not body:
+            out.append(line)
+        elif sep and depth > block:
+            key, found, _ = body.partition(sep)
+            out.append(' ' * depth + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
+                                      if found else '[redacted]'))
+        else:
+            sep = _SECRET_BLOCKS.get(body) if depth else None
+            block = depth
+            out.append(line)
+    return '\n'.join(out)
+
+
 def _command_words(target):
     # the platform picks the grammar, never the text: on nt backslashes stay literal
     # (posix=False keeps the quote chars, stripped below); same shape as evidence._split

@@ -2522,19 +2522,27 @@ def api_skills_library(q, body):
             'error': '' if done else 'not a skill folder'}
 
 
+def _mcp_scope(v):
+    from .mcp import MCP_SCOPES
+    if v not in MCP_SCOPES:
+        raise BadRequest('invalid scope')
+    return v
+
+
 def api_mcp_detail(q, body):
     """`claude mcp get <name>` — the detail the TUI shows and the GUI did not."""
-    from .mcp import mcp_cli, fence_operands
+    from .mcp import mcp_cli, fence_operands, mask_detail
     from archeus.core.redact import redact
     name = q['name']
     ok, out = mcp_cli(['get', *fence_operands([name])], q.get('cfgdir'), timeout=30)
-    return {'ok': ok, 'name': name, 'text': redact(out)}
+    return {'ok': ok, 'name': name, 'text': redact(mask_detail(out))}
 
 
 def api_mcp_remove(q, body):
     from .mcp import mcp_cli, fence_operands
     from archeus.core.redact import redact
-    ok, out = mcp_cli(['remove', '-s', body.get('scope', 'local'), *fence_operands([body['name']])],
+    scope = _mcp_scope(body.get('scope', 'local'))
+    ok, out = mcp_cli(['remove', '-s', scope, *fence_operands([body['name']])],
                       body.get('cfgdir'), timeout=30)
     return {'ok': ok, 'error': '' if ok else redact(out)}
 
@@ -2548,16 +2556,19 @@ def api_mcp_add(q, body):
     name = body['name']
     if any(v.startswith('-') for v in (*_lines(body.get('env')), *_lines(body.get('headers')))):
         return {'ok': False, 'error': 'an env var or header cannot start with -'}
-    args = ['add'] + (['-s', body['scope']] if body.get('scope') else [])
+    args = ['add'] + (['-s', _mcp_scope(body['scope'])] if 'scope' in body else [])
     if body.get('transport') in ('sse', 'http'):
         args += ['--transport', body['transport']]
         for h in _lines(body.get('headers')):
             args += ['-H', h]
         args += fence_operands([name, body['url']])
     else:
+        command = body.get('command')
+        if not isinstance(command, str):
+            raise BadRequest('a command is required')
         for kv in _lines(body.get('env')):
             args += ['-e', kv]
-        args += (['--', name] if name.startswith('-') else [name, '--']) + str(body.get('command', '')).split()
+        args += (['--', name] if name.startswith('-') else [name, '--']) + command.split()
     ok, out = mcp_cli(args, body.get('cfgdir'))
     return {'ok': ok, 'error': '' if ok else redact(out)}
 
