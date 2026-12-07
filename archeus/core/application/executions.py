@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 
 from ...infra.db import rows
 from ..domain import entities, ids, instants, states
+from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
@@ -981,6 +982,29 @@ def waiting_approval(conn, e):
 
 # ── the hook (§10.4) ────────────────────────────────────────────────────────
 
+_SHELLS = frozenset(('powershell', 'pwsh', 'cmd', 'conhost'))
+_DELETES = frozenset(('remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir'))
+
+
+def _recursive_delete(tool, tool_input):
+    """The destructive action of a PowerShell or cmd call that deletes recursively or by force,
+    else None. A token check, not a parser: a delete word with a recurse switch (`-r*`, `/s`)
+    anywhere in the command, or `-f*` on Remove-Item. Bash is judged by canonical; this gives the
+    other shells the same destructive floor, so an approval cannot run what the locked DENY refuses."""
+    name = str(tool).lower().removesuffix('.exe')
+    cmd = tool_input.get('command') if isinstance(tool_input, dict) else tool_input
+    if name not in _SHELLS or not isinstance(cmd, str):
+        return None
+    words = [w.strip('"\'`').removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
+    progs = {w for w in words if w in _DELETES}
+    if not progs:
+        return None
+    force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
+    if force or any(w.startswith('-r') or w == '/s' for w in words):
+        return Action(action_class='destructive', target=sorted(progs)[0])
+    return None
+
+
 def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, branch_ok,
                disarmed, command_eligibility=None):
     """Answer one hook request: (decision, reason) with decision allow | deny |
@@ -989,6 +1013,9 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     transaction). Records every P9 decision; moves the execution on an ASK."""
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     actions, unclassified = canon
+    destructive = _recursive_delete((request or {}).get('tool'), (request or {}).get('input'))
+    if destructive is not None:
+        actions, unclassified = [destructive], False     # recognised: judged as destructive, not unclassified
     first = actions[0] if actions else None
     if e.state not in ('STARTING', 'RUNNING'):
         return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
