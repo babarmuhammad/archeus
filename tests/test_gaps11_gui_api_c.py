@@ -48,6 +48,15 @@ def folder(monkeypatch, tmp_path):
 
 
 @pytest.fixture()
+def proj(monkeypatch, tmp_path):
+    p = tmp_path / 'proj'
+    p.mkdir()
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(p), 'enc', None)])
+    return str(p)
+
+
+@pytest.fixture()
 def no_install(monkeypatch):
     seen = []
 
@@ -127,21 +136,21 @@ def test_memory_hook_project_setting_overrides_global(settings, monkeypatch):
 
 
 # 2024-2025 — 'on' defaults to False, and the worklog is read only when a path is given
-def test_worklog_get_off_and_no_read_without_path(settings, monkeypatch, no_install):
+def test_worklog_get_off_and_no_read_without_path(settings, monkeypatch, no_install, proj):
     reads = []
     monkeypatch.setattr(worklog, 'load_worklog', lambda p: reads.append(p) or [])
     out = gui_api.call(gui_api.api_worklog_get, {'enc': 'proj-1'}, None)
     assert out == {'on': False, 'installed': False, 'entries': []}
     assert reads == []
     settings['settings'] = {'project_defaults': {'proj-1': {'worklog': True}}}
-    gui_api.call(gui_api.api_worklog_get, {'enc': 'proj-1', 'path': '/p'}, None)
-    assert reads == ['/p']
+    gui_api.call(gui_api.api_worklog_get, {'enc': 'proj-1', 'path': proj}, None)
+    assert reads == [proj]
 
 
 # 2031 — at most the newest ten entries, newest first
-def test_worklog_get_newest_ten_entries(settings, monkeypatch, no_install):
+def test_worklog_get_newest_ten_entries(settings, monkeypatch, no_install, proj):
     monkeypatch.setattr(worklog, 'load_worklog', lambda p: [{'n': i} for i in range(12)])
-    out = gui_api.call(gui_api.api_worklog_get, {'enc': 'proj-1', 'path': '/p'}, None)
+    out = gui_api.call(gui_api.api_worklog_get, {'enc': 'proj-1', 'path': proj}, None)
     assert [e['n'] for e in out['entries']] == [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]
 
 

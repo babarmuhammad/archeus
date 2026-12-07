@@ -32,8 +32,13 @@ from claude_sessions import diffview, gui_api
 @pytest.fixture()
 def env(monkeypatch, tmp_path):
     proj_folder = str(tmp_path / 'folder')
+    proj_dir = tmp_path / 'proj'
+    proj_dir.mkdir()
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(proj_dir), 'enc', None)])
     monkeypatch.setattr(gui_api, '_folder', lambda cfgdir, enc: proj_folder)
-    state = {'current': None, 'snapshot': '', 'reads': [], 'targets': []}
+    state = {'current': None, 'snapshot': '', 'reads': [], 'targets': [],
+             'proj': str(proj_dir)}
     current = tmp_path / 'current.txt'
 
     def read_version(pr, fo, key, ts):
@@ -59,7 +64,7 @@ def _diff(env, key, ts='1700000000'):
         with open(env['path'], 'w', encoding='utf-8') as fh:
             fh.write(env['current'])
     return gui_api.call(gui_api.api_history_diff,
-                        {'enc': 'proj-1', 'path': '/p', 'key': key, 'ts': ts}, None)
+                        {'enc': 'proj-1', 'path': env['proj'], 'key': key, 'ts': ts}, None)
 
 
 # 2729-2730 — an unknown key is refused before the snapshot or the live file is read

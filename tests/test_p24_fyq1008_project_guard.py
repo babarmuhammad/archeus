@@ -46,15 +46,7 @@ def _calls(p):
     ]
 
 
-_OWNER = ('OWNER: pinned by existing tests that call this route with an unregistered '
-          'folder (test_gaps11_*, test_gaps15_*, test_fyq774_*). Guard it and move those '
-          'pins to a registered project once the owner agrees.')
-_PINNED = {1, 3, 5, 6, 8, 9, 10}
-
-
-@pytest.mark.parametrize('index', [
-    pytest.param(i, marks=pytest.mark.xfail(strict=True, reason=_OWNER)) if i in _PINNED else i
-    for i in range(18)])
+@pytest.mark.parametrize('index', range(18))
 def test_route_refuses_a_folder_outside_known_projects(layout, index):
     _proj, outside = layout
     fn, q, body = _calls(str(outside))[index]

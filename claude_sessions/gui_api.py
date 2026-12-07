@@ -2333,12 +2333,13 @@ def api_disk_gc(q, body):
 
 
 def api_worklog_get(q, body):
+    path = _known_project(q['path']) if q.get('path') else ''
     from .config import load_settings
     from .worklog import load_worklog
     from . import hooks
     enc = q.get('enc', '')
     on = bool((( load_settings().get('project_defaults') or {}).get(enc) or {}).get('worklog'))
-    entries = load_worklog(q['path']) if q.get('path') else []
+    entries = load_worklog(path) if path else []
     # across_accounts, like the POST beside it. Reading one account made the
     # toggle look installed while the account actually running the session had
     # no hook — the same import-frozen-account class of bug, one call short.
@@ -2768,11 +2769,12 @@ def api_memory_state(q, body):
     reinforcement counters and the outcome of the last automatic cycle. None of
     it left this handler, so the Memory tab could only ever show entity counts —
     it could not say what memory costs, what it dropped, or what it is doing."""
+    path = _known_project(q['path'])
     from .memhub import _state, last_written
     from .lessons import pending_sids
     from . import hooks, memory, recall as _recall
     folder = _folder(q.get('cfgdir'), q['enc'])
-    st = _state(q['path'], folder)
+    st = _state(path, folder)
     mem = st['mem']
     try:
         n_unscanned = len(pending_sids(folder, mem))
@@ -2825,9 +2827,9 @@ def api_memory_state(q, body):
             'last_failed': int(mem.get('last_failed') or 0),
             'last_skipped': int(mem.get('last_skipped') or 0),
             'last_error': mem.get('last_error') or '',
-            'dirty': memory.dirty_count(q['path']),
+            'dirty': memory.dirty_count(path),
             'dirty_hook': dirty_hook,
-            'hits_pending': _recall.hits_pending(q['path'], folder),
+            'hits_pending': _recall.hits_pending(path, folder),
             'budget': (st['settings'] or {}).get('memory_budget', 600),
             # what a capped cycle actually means for the user: the rest waits
             # this long. Without it "still queued" has no answer to "until when".
@@ -2836,7 +2838,7 @@ def api_memory_state(q, body):
             # no formatting decision. Only the artifacts that are exactly one
             # file are in here; see memhub.last_written for why the CLAUDE.md
             # blocks deliberately are not.
-            'written': last_written(q['path'], folder),
+            'written': last_written(path, folder),
             'est': st['est']}
 
 
@@ -3003,8 +3005,9 @@ def api_project_hide(q, body):
 
 
 def api_lessons_get(q, body):
+    path = _known_project(q['path'])
     from .memory import load_memory
-    mem = load_memory(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    mem = load_memory(path, _folder(q.get('cfgdir'), q['enc']))
     lessons = [e for e in mem.get('entities', []) if e.get('type') == 'lesson']
     lessons.sort(key=lambda e: (e.get('status', 'pending') != 'pending',
                                 -e.get('confidence', 0)))
@@ -3024,20 +3027,21 @@ def api_lessons_get(q, body):
 
 
 def api_lessons_post(q, body):
+    path = _known_project(body['path'])
     from .lessons import _set_status, _evict
     folder = _folder(body.get('cfgdir'), body['enc'])
     act = body.get('action')
     if act in ('approve', 'pin'):
-        _set_status(body['path'], folder, body['id'],
+        _set_status(path, folder, body['id'],
                     'approved' if act == 'approve' else 'pinned')
     elif act == 'evict':
-        _evict(body['path'], folder, body['id'])
+        _evict(path, folder, body['id'])
     elif act == 'approve_all':
         from .memory import load_memory
-        mem = load_memory(body['path'], folder)
+        mem = load_memory(path, folder)
         for e in mem.get('entities', []):
             if e.get('type') == 'lesson' and e.get('status') == 'pending':
-                _set_status(body['path'], folder, e['id'], 'approved')
+                _set_status(path, folder, e['id'], 'approved')
     else:
         return {'ok': False, 'error': 'unknown action'}
     return {'ok': True}
@@ -3053,8 +3057,9 @@ def api_ctxaudit(q, body):
 def api_ctxaudit_prune_preview(q, body):
     """What a prune would remove. The GUI destroyed without asking while the
     TUI confirmed — same operation, two different contracts."""
+    path = _known_project(q['path'])
     from .claude_md import prune_preview
-    p = prune_preview(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    p = prune_preview(path, _folder(q.get('cfgdir'), q['enc']))
     if p is None:
         return {'ok': False, 'error': 'no CLAUDE.md in this project'}
     return {'ok': True, 'old_tokens': p['old_tokens'], 'new_tokens': p['new_tokens'],
@@ -3062,8 +3067,9 @@ def api_ctxaudit_prune_preview(q, body):
 
 
 def api_ctxaudit_prune(q, body):
+    path = _known_project(body['path'])
     from .claude_md import prune_claude_md
-    res = prune_claude_md(body['path'],
+    res = prune_claude_md(path,
                           _folder(body.get('cfgdir'), body['enc']))
     if res is None:                # no CLAUDE.md, or the write failed
         return {'ok': False, 'error': 'no CLAUDE.md in this project'}
@@ -3121,13 +3127,14 @@ def api_history(q, body):
 
 
 def api_history_diff(q, body):
+    path = _known_project(q['path'])
     from . import diffview
     folder = _folder(q.get('cfgdir'), q['enc'])
     key = q['key']
     if key not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    old = diffview.read_version(q['path'], folder, key, q['ts']) or ''
-    p = diffview.target_path(q['path'], folder, key)
+    old = diffview.read_version(path, folder, key, q['ts']) or ''
+    p = diffview.target_path(path, folder, key)
     cur = ''
     if p and os.path.isfile(p):
         try:

@@ -1,8 +1,8 @@
 """fyq774 OWNER pins: each xfail states the behaviour a finding asks for. Strict, so the
 day the owner decision lands and the code matches, these turn into failures to remove the mark.
 
-  - prune / lessons / toggles: pinned tests (test_gaps11_gui_api_a.py, _c.py) pass raw '/p'
-    paths through these handlers; a known-project check breaks those pins.
+  - memory toggles: pinned test (test_gaps11_gui_api_c.py) passes a raw '/p' path through
+    the handler; a known-project check breaks that pin.
   - ui_confirm: a job thread is approved without a human (gui_api.py ui_confirm comment
     ruling "GUI flows pre-confirm destructive actions"); the per-job opt-in is an owner call.
   - choice file perm: config.py perm passthrough is in the owned-file list.
@@ -14,7 +14,6 @@ import pytest
 from claude_sessions import checkpoints, claude_md, gui_api, lessons, main, memhub, ui
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: prune_claude_md takes raw path; pins test_gaps11_gui_api_a.py:141')
 def test_prune_refuses_a_path_that_is_not_a_known_project(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(claude_md, 'prune_claude_md', lambda *a: calls.append(a))
@@ -23,7 +22,6 @@ def test_prune_refuses_a_path_that_is_not_a_known_project(monkeypatch, tmp_path)
     assert calls == []
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: lessons_post takes raw path; pins test_gaps11_gui_api_a.py:46')
 def test_lessons_post_refuses_a_path_that_is_not_a_known_project(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(lessons, '_evict', lambda *a: calls.append(a))
