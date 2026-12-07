@@ -3368,7 +3368,7 @@ def api_automode_config(q, body):
     which = q.get('which') or body.get('which') or 'config'
     if which not in ('config', 'defaults'):
         raise BadRequest('which must be config or defaults')
-    cfgdir = q.get('cfgdir') or body.get('cfgdir') or None
+    cfgdir = _known_cfgdir(q.get('cfgdir') or body.get('cfgdir'))
     ok, data = (automode.config_json(cfgdir) if which == 'config'
                 else automode.defaults_json(cfgdir))
     return {'ok': ok, 'rules': data if ok else None,
@@ -3378,7 +3378,7 @@ def api_automode_config(q, body):
 def api_automode_set(q, body):
     """Set the starting mode and/or the environment entries for ONE account."""
     from . import automode
-    cfgdir = body.get('cfgdir') or None
+    cfgdir = _known_cfgdir(body.get('cfgdir'))
     msgs = []
     if 'mode' in body:
         ok, m = automode.set_default_mode(body['mode'], cfgdir)
@@ -4151,7 +4151,7 @@ def api_job_start(q, body):
         # plan under the same account chosen for execution -- otherwise the
         # plan call silently runs under whatever account archeus itself is
         # active as, regardless of what the user picked in the GUI.
-        cfgdir = body.get('account') or ''
+        cfgdir = _known_cfgdir(body.get('account')) or ''
         # council must route through the SAME backend the user picked for
         # execution (body['via'] is a PROFILE ID now), not the account-wide
         # default -- else a stale default silently routes every council call at
@@ -4196,7 +4196,7 @@ def api_job_start(q, body):
         task = body.get('task', '')
         plan_text = body.get('plan_text', '')
         per_step = bool(body.get('per_step'))
-        cfgdir = body.get('account') or ''
+        cfgdir = _known_cfgdir(body.get('account')) or ''
         exec_folder = folder
         if cfgdir and cfgdir != config_dir:
             from .paths import encode_component
@@ -4243,7 +4243,7 @@ def api_job_start(q, body):
         feedback = body.get('feedback', '')
         model = body.get('model') or 'claude-sonnet-5'
         effort = body.get('effort', '')
-        cfgdir = body.get('account') or ''
+        cfgdir = _known_cfgdir(body.get('account')) or ''
 
         # Pre-flight: same fast-fail guard as plan_make — replan() also spawns
         # headless `claude` under the process env.

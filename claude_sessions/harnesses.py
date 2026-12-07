@@ -121,8 +121,11 @@ HARNESSES = {
         'inference_flags': ('-p', '--print'),
         'inference_verbs': (),
         #: a key in the environment shadows the account login, so the CLI would
-        #: authenticate as the key's owner whatever home it was pointed at.
-        'env_pops': ('ANTHROPIC_API_KEY',),
+        #: authenticate as the key's owner whatever home it was pointed at. The
+        #: two bearer tokens do the same: Claude Code may prefer them to the login
+        #: in CLAUDE_CONFIG_DIR. A provider's own token is set after this pop
+        #: (config.provider_env, applied by every caller that routes one).
+        'env_pops': ('ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_AUTH_TOKEN'),
         #: where the binary installs, RELATIVE to the user profile, with `%s`
         #: for the executable name. Relative and not `~` so the sandbox that
         #: repoints `_USERPROFILE` actually contains the search — an absolute
