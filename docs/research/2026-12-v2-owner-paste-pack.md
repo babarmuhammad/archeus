@@ -214,9 +214,9 @@ Only one row has an answer that settles its wording (I1). The other index items 
 #### P5. Engine licences line (line 91)
 
 - Target (base, sentence after "Parakeet is blocked for shipping (PAR-1)."): `Until both are settled, whisper.cpp is blocked by the Whisper weights row`
-- Proposed: `Until Parakeet is settled (PAR-1) and the Whisper weights row (register UNKNOWN) is read, whisper.cpp is blocked; Silero is CLEAR (MIT, tag v6.0).`
+- Proposed: `Until Parakeet is settled (PAR-1) and the Whisper weights row (register UNKNOWN) is read, whisper.cpp is blocked; Silero is CLEAR (MIT, tag v6.0).` Correction 2026-12-07 (fyq1065): register row 2 is CONFLICT, not UNKNOWN (since 2026-12-06, commit cb1f8e42). The proposed wording should read: Whisper weights row (register CONFLICT, owner Q42 open).
 - Source: triage-fyq1037.md:40 (P5), :28.
-- Answer: licence register row 13; Whisper weights row still UNKNOWN (register line 44).
+- Answer: licence register row 13; Whisper weights row still UNKNOWN (register line 44). Correction 2026-12-07 (fyq1065): the Whisper weights row is register line 48 and its status is CONFLICT, not UNKNOWN. Register line 44 is the old cite.
 - Status: NEEDS-WORDING.
 
 ---

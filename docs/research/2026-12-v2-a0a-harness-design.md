@@ -112,8 +112,8 @@ Code and weights are separate rows; both must be clear before a shipped or gated
 
 | Candidate | Code licence | Weights licence | Use in A0a |
 |---|---|---|---|
-| faster-whisper | MIT, CLEAR (register:43) | Whisper weights: register UNKNOWN (register:44); primary row 2 RESOLVED-CONFLICT, two cards name apache-2.0 and mit for different files, whisper.cpp ggml card not read (primary:24, :77-80) | local benchmark: yes; weights not clean |
-| whisper.cpp / pywhispercpp | MIT, CLEAR (register:46, :47) | as above (register:44, primary:24) | local benchmark: yes |
+| faster-whisper | MIT, CLEAR (register:43) | Whisper weights: register UNKNOWN (register:44); primary row 2 RESOLVED-CONFLICT, two cards name apache-2.0 and mit for different files, whisper.cpp ggml card not read (primary:24, :77-80) | local benchmark: yes; weights not clean Correction 2026-12-07 (fyq1065): register row 1 is at register:47 (not :43). Whisper weights: register row 2 is CONFLICT at register:48, not UNKNOWN and not :44, since 2026-12-06 (commit cb1f8e42). RESOLVED-CONFLICT is the primary-sources label (primary:13), not a register status. |
+| whisper.cpp / pywhispercpp | MIT, CLEAR (register:46, :47) | as above (register:44, primary:24) | local benchmark: yes Correction 2026-12-07 (fyq1065): register rows 4 and 5 are at register:50 and :51 (not :46 and :47). The weights row is register:48, status CONFLICT. |
 | sherpa-onnx runtime | Apache, CLEAR (register:49) | model chosen per run | benchmark with non-Parakeet models only |
 | onnxruntime (Python) | MIT, CLEAR (register:51) | not applicable | runtime dependency only |
 | onnx-asr | register UNKNOWN (register:50); primary row 8 RESOLVED-CLEAR, MIT (primary:27) | not applicable | driver only; not stubbed |
