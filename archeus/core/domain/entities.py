@@ -1472,6 +1472,10 @@ class Verification(Entity):
                     and c.get('kind') in CHECK_KINDS and c.get('result') in CHECK_RESULTS):
                 raise ValueError('a check is {name, kind: %s, result: %s, ...}: %r'
                                  % ('|'.join(CHECK_KINDS), '|'.join(CHECK_RESULTS), c))
+            argv = c.get('argv')
+            if argv is not None and not (isinstance(argv, (list, tuple))
+                                         and all(isinstance(a, str) for a in argv)):
+                raise ValueError('a check argv is a list of strings: %r' % (argv,))
             sha = c.get('output_sha256')
             if sha is not None and not _hex64(sha):
                 raise ValueError('a check output is a sha256 artifact id: %r' % (sha,))
