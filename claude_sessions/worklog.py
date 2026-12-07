@@ -30,6 +30,9 @@ DIGEST_BUDGET = 700      # char budget for the injected block
 #: expires an episode on a project that went quiet, which is exactly when
 #: nothing else would ever trim it.
 TTL_DAYS = 60
+#: SessionEnd capture runs inside a 10 s hook: a bigger transcript is scanned at its first and
+#: last SCAN_BYTES only (a 25 MB one took 5 s to read whole)
+SCAN_BYTES = 1024 * 1024
 
 
 def worklog_path(project_path):
@@ -168,9 +171,9 @@ def _rel(path, root):
     return path.replace('\\', '/').rsplit('/', 1)[-1]
 
 
-def _iter_json(transcript_path):
+def _iter_json(transcript_path, **kw):
     from . import transcripts
-    return transcripts.iter_json(transcript_path)
+    return transcripts.iter_json(transcript_path, **kw)
 
 
 def summarize_transcript(transcript_path, root=''):
@@ -201,7 +204,12 @@ def summarize_transcript(transcript_path, root=''):
     last_error = ''
     edits = 0
     tail_error = False
-    for obj in _iter_json(transcript_path):
+    try:
+        big = os.path.getsize(transcript_path) > 2 * SCAN_BYTES
+    except OSError:
+        big = False
+    head = _iter_json(transcript_path, max_bytes=SCAN_BYTES) if big else _iter_json(transcript_path)
+    for obj in head:
         if not isinstance(obj, dict):
             continue
         if obj.get('type') == 'ai-title' and str(obj.get('title') or '').strip():
@@ -236,6 +244,17 @@ def summarize_transcript(transcript_path, root=''):
                     bad = bool(block.get('is_error'))
                     tail_error = bad
                     if bad:
+                        tool_errors += 1
+                        last_error = redact(_err_text(block.get('content'))[:4000])[:120]
+    if big:
+        # the head and tail windows do not overlap, so their failures add up; the middle is unread
+        for obj in _iter_json(transcript_path, tail_bytes=SCAN_BYTES):
+            msg = obj.get('message') if isinstance(obj.get('message'), dict) else obj
+            content = msg.get('content') if isinstance(msg, dict) else None
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get('type') == 'tool_result':
+                    tail_error = bool(block.get('is_error'))
+                    if tail_error:
                         tool_errors += 1
                         last_error = redact(_err_text(block.get('content'))[:4000])[:120]
     text = ' '.join((title or first_user or '').split())[:4000]
@@ -328,7 +347,8 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
     entries = load_worklog(project_path)
     if not entries:
         return ''
-    lines = ["## Recent work (archeus — last sessions)"]
+    from .recall import DATA_NOTE
+    lines = [f"## Recent work (archeus — last sessions): {DATA_NOTE}"]
     for e in reversed(entries[-n:] if n > 0 else []):
         when = _ago(e.get('ended_at', ''))
         raw = e.get('files')
@@ -349,7 +369,7 @@ def render_digest(project_path, n=DIGEST_N, budget=DIGEST_BUDGET):
             mark += ']'
         elif tool_errors:
             mark = f" [{tool_errors} tool error{'' if tool_errors == 1 else 's'}]"
-        line = f"- {when + ': ' if when else ''}{summ}{ftail}{mark}"
+        line = f"> - {when + ': ' if when else ''}{summ}{ftail}{mark}"
         if sum(len(x) + 1 for x in lines) + len(line) > budget:
             break
         lines.append(line)

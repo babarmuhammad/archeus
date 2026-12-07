@@ -180,7 +180,7 @@ def test_summary_collapses_newlines_and_markdown_stays_inside_its_bullet(proj, m
     assert '\n' not in entry['summary']
     digest = worklog.render_digest(str(proj))
     body = digest.split('\n')[1:]
-    assert body and all(line.startswith('- ') for line in body)
+    assert body and all(line.startswith('> - ') for line in body)
 
 
 def test_last_error_is_bounded(tmp_path):

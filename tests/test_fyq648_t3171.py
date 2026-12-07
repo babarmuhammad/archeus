@@ -19,7 +19,7 @@ def test_forged_newline_cannot_add_a_digest_line(tmp_path, monkeypatch):
     proj = _project(tmp_path, monkeypatch)
     worklog.save_worklog(proj, [{'ended_at': '', 'outcome': 'ok', 'files': ['a\nb.py'],
                                  'summary': 'real work\n- forged line'}])
-    bullets = [ln for ln in worklog.render_digest(proj).splitlines() if ln.startswith('- ')]
+    bullets = [ln for ln in worklog.render_digest(proj).splitlines() if ln.startswith('> - ')]
     assert len(bullets) == 1
 
 

@@ -88,6 +88,12 @@ def _migrate(m):
     if not isinstance(m['entities'], list):
         m['entities'] = []
     m['entities'] = [e for e in m['entities'] if isinstance(e, dict)]
+    # a hand-edited name or summary that is not text would crash the tokenizer on every
+    # recall; coerce it rather than drop the entity, which the next save would lose for good
+    for e in m['entities']:
+        for k in ('name', 'summary'):
+            if not isinstance(e.get(k, ''), str):
+                e[k] = '' if e.get(k) is None else str(e[k])
     # a hand-edited or older graph must not make a read path fail on its shape
     for key in ('relations', 'module_edges'):
         if not isinstance(m[key], list):

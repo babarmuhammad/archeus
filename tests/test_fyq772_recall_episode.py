@@ -11,11 +11,11 @@ from claude_sessions import recall
 def test_a_non_string_ended_at_renders_no_date(ep):
     mem = {'entities': [], 'relations': [], 'module_edges': []}
     text, _t = recall.render_context([], mem, 600, episodes=[(1.0, ep)])
-    assert text.splitlines()[-1] == '~ warmed'
+    assert text.splitlines()[-1] == '> ~ warmed'
 
 
 def test_a_negative_tool_error_count_renders_no_note():
     ep = {'summary': 'warmed', 'ended_at': '2026-11-01', 'outcome': 'ok', 'tool_errors': -3}
     mem = {'entities': [], 'relations': [], 'module_edges': []}
     text, _t = recall.render_context([], mem, 600, episodes=[(1.0, ep)])
-    assert text.splitlines()[-1] == '~ 2026-11-01: warmed'
+    assert text.splitlines()[-1] == '> ~ 2026-11-01: warmed'

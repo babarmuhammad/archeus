@@ -161,7 +161,7 @@ def test_lesson_with_no_summary_renders_as_its_bare_name():
     lesson = {'name': 'Rule', 'type': 'lesson', 'status': 'approved', 'valid': True,
               'source_files': []}
     text, _t = recall.render_context([(1.0, lesson)], _graph(lesson), 600)
-    assert text.splitlines()[-1] == '! Rule:'
+    assert text.splitlines()[-1] == '> ! Rule:'
 
 
 def test_newline_in_a_summary_cannot_open_a_section_in_the_prompt():
@@ -184,7 +184,7 @@ def test_an_entity_fits_at_exactly_its_cost_and_not_one_token_below():
     """recall.py:270-275: the check is `used + cost > budget`, so equality fits."""
     e = _ent('Cache', 'keeps the cache warm', module='app', source_files=[])
     mem = _graph(e)
-    line = 'app/Cache (function): keeps the cache warm'
+    line = '> app/Cache (function): keeps the cache warm'
     fit = tokens_estimate(recall._HEADER) + tokens_estimate(line) + 1
     inc = []
     text, _t = recall.render_context([(1.0, e)], mem, fit, included_out=inc)
@@ -236,7 +236,7 @@ def test_the_lessons_header_is_charged_to_the_budget():
     lesson = {'name': 'Rule', 'type': 'lesson', 'status': 'approved', 'valid': True,
               'summary': 'always keep the cache warm', 'source_files': []}
     mem = _graph(fact, lesson)
-    budget = tokens_estimate(recall._HEADER) + tokens_estimate('! Rule: always keep the cache warm') + 1
+    budget = tokens_estimate(recall._HEADER) + tokens_estimate('> ! Rule: always keep the cache warm') + 1
     _text, toks = recall.render_context([(1.0, fact), (1.0, lesson)], mem, budget)
     assert toks <= budget
 
@@ -247,19 +247,19 @@ def test_an_episode_with_every_field_null_renders_as_a_bare_placeholder():
     ep = {'summary': None, 'ended_at': None, 'files': None, 'outcome': None,
           'tool_errors': None}
     text, _t = recall.render_context([], _graph(), 600, episodes=[(1.0, ep)])
-    assert text.splitlines()[-1] == '~ (no summary)'
+    assert text.splitlines()[-1] == '> ~ (no summary)'
 
 
 @pytest.mark.parametrize('last_error, tail', [
     ('', ' — ended on an error'),
-    ('x' * 100, ' — ended on an error: ' + 'x' * 60),
+    ('x' * 100, ' — ended on an error; last tool error: ' + 'x' * 60),
 ], ids=['blank-error', 'long-error-clipped'])
 def test_an_error_episode_clips_its_last_error_to_sixty_characters(last_error, tail):
     """recall.py:305-307: the last error is cut at 60 characters and is omitted when blank."""
     ep = {'summary': 'warmed the cache', 'ended_at': '2026-11-01T10:00:00Z',
           'outcome': 'error', 'last_error': last_error}
     text, _t = recall.render_context([], _graph(), 600, episodes=[(1.0, ep)])
-    assert text.splitlines()[-1] == '~ 2026-11-01: warmed the cache' + tail
+    assert text.splitlines()[-1] == '> ~ 2026-11-01: warmed the cache' + tail
 
 
 @pytest.mark.parametrize('count, suffix', [(1, ' — 1 tool error'), (3, ' — 3 tool errors')],
@@ -269,7 +269,7 @@ def test_tool_error_count_is_pluralised(count, suffix):
     ep = {'summary': 'warmed the cache', 'ended_at': '2026-11-01T10:00:00Z',
           'outcome': 'ok', 'tool_errors': count}
     text, _t = recall.render_context([], _graph(), 600, episodes=[(1.0, ep)])
-    assert text.splitlines()[-1] == '~ 2026-11-01: warmed the cache' + suffix
+    assert text.splitlines()[-1] == '> ~ 2026-11-01: warmed the cache' + suffix
 
 
 @pytest.mark.parametrize('prefix', [b'', b'\xef\xbb\xbf'], ids=['plain', 'bom'])
