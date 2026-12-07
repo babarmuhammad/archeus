@@ -13,6 +13,68 @@ Short keys: **V2** = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`. **r59** 
 Verdicts: MET (the line proves it) · OPEN-OWNER (owner decision missing) · OPEN-OWNER-ACTION (only the owner can act on the machine) ·
 OPEN-WORK (a card can do it, hours in section 3) · CONFLICT (sources disagree, quoted in section 5).
 
+## Status on 2026-12-07 (fyq1087)
+
+Dated view of the rows as they stand today. No existing line is rewritten. Where a summary line below is now wrong, a dated correction sits directly under it (count line, W1, W7, card-work total, section 4a, C8). Sources: row labels of fyq1065, fyq1067, fyq1072, fyq1080, fyq1081 and fyq1083 (E11, E14, E16, E24, W4, W5, C7) and their triage files `.collab/runs/triage-fyq1065.md`, `-1067`, `-1072`, `-1080`, `-1081`, `-1083`. Owner questions are in `.collab/runs/owner-questions-r55.md` (Q42, Q46, Q48, plus Q43 for O-6).
+
+### 0a. E rows: status now
+
+| Row | Status now | Moved by |
+|---|---|---|
+| E1-E6, E8, E10, E20 | MET, unchanged | no label today |
+| E7 | OPEN-OWNER-ACTION + OPEN-WORK, unchanged | no label today; A0a-R still has no measured engine |
+| E9 | OPEN-OWNER-ACTION, unchanged | no label today |
+| E11 | OPEN-WORK, unchanged | fyq1072: coverage check in `docs/research/2026-12-v2-microphone-threat-entry-draft.md` (rows M9 to M12, owner points N1 to N4 in Q46). The ADR-0051 entry is not written |
+| E12, E13, E15 | OPEN-OWNER, unchanged | no label today |
+| E14 | OPEN-OWNER (+ read), unchanged | fyq1065 correction: register row 2 is CONFLICT, register row 13 (Silero) is CLEAR. fyq1063 and fyq1064 kept row 2 CONFLICT and added the small and base cards (register row 2 note). Q42 asks for the local-run reading only |
+| E16 | OPEN-WORK, verdict unchanged per labels | fyq1067: endpoint measure built, fake adapters only. fyq1083: faster-whisper and whisper.cpp streaming adapters built, fake engines only. Not run on any engine. Still needed: hand-marked PCM clips, the first run, the install (Q42 and O-2), clip language (Q48), sample floors (Q43) |
+| E17, E18, E19, E21, E22, E23 | OPEN-OWNER, unchanged | no label today. E18 and E19: the PV-2 and PV-3 notes are still DRAFT (fyq1080 folded W4 and W5, no acceptance) |
+| E24 | OPEN-OWNER (was CONFLICT) | fyq1081: facts resolved in `docs/research/2026-12-v2-py310-wheels-check.md`. onnxruntime 1.23.2 has a cp310 win_amd64 wheel; 1.30.0 and 1.32.0 need Python >=3.11. Version to adopt is Q-A1-9 (owner) |
+
+### 0b. Owner items O-1 to O-8
+
+| Item | Owner questions added today | Status now |
+|---|---|---|
+| O-1 ADR-0021 observed run | none | open; blocks the P26 chain (E9) |
+| O-2 install approval for A0a engines | Q42 (the install gate is still needed after Q42); Q48 (E16 waits for Q42 and O-2) | open |
+| O-3 PV-14 Q1 to Q7 | none | open (r59:53 accepts the owner-present capture, not the answers) |
+| O-4 Whisper weights file and licence card | Q42: accept the MIT reading for the local A0a run only, keep the OpenAI copyright and MIT notice. Shipping stays CONFLICT (register row 2, LIC section 3) | open; Q42 is a recommendation, not a ruling |
+| O-5 Silero licence | none. Register row 13 CLEAR since 2026-12-06; tag v6.0 LICENSE read 2026-12-07 (fyq1033). PV1-Q11 stays open for the PyPI 6.3 tag | open for the 6.3 tag and the ruling |
+| O-6 thresholds | Q43: sample floors (60, 100, 20 distinct clips) and the 50 ms pacer limit (fyq1067); Q48: non-English endpoint rows are not comparable until language is passed | open |
+| O-7 accept PV-2 and PV-3 notes, idle invariant, Blazing | Q46 (N1 to N4, microphone threat entry) has no O-row. Closest is O-7, but E11 is readiness rule 3 and is not in O-7's list. Gap: owner to say where it goes | open; gap for Q46 |
+| O-8 A1 go-ahead | none | open, after E1 to E23 |
+
+Q44, Q45 and Q47 are dated today but touch no A1 row (redact, ledger reconcile, Qwen review). Not mapped here.
+
+### 0c. Card work W1 to W7
+
+| Item | Status now | Open, hours left |
+|---|---|---|
+| W1 | partly done: batch adapters real (correction fyq1052, section 3); streaming adapters for both engines built (fyq1083) | `sherpa_onnx` still a stub (`tools/v2_research/a0a_bench.py:125-126`). No triage estimates the remainder |
+| W2 | partly done: measure built (fyq1067, active 1.5 h); streaming adapter path built (fyq1083) | hand-marked clips and the first run (owner); OWNER-Q1 and floors (Q43). No card-side hours named |
+| W3 | partly done: draft overlay (fyq1072, active 0.5 h) | N1 to N4 answers (Q46), then the ADR-0051 entry (N4 paste). Remainder not estimated (original 1 / 2 / 4 h) |
+| W4 | partly done (fyq1080) | O4 stt_version pair, downgrade, old-row value (PV-3 note section 10); option texts of O2, O3, O8 UNKNOWN; status move not made (O-7) |
+| W5 | partly done (fyq1080) | PV2R-Q3 (Parakeet), PV2R-Q5 (Silero licence before any VAD), Q-A1-5 and Q-A1-6 (O-6) |
+| W6 | partly done: Whisper small and base cards read, no LICENSE at the six pins (fyq1063, fyq1064; evidence cited in Q42); Silero tag v6.0 LICENSE read (register row 13, fyq1033); label fix (fyq1065) | Silero LICENSE at the PyPI 6.3 tag (PV1-Q11); Whisper shipping ruling (owner) |
+| W7 | partly done: PyPI index facts for onnxruntime and CTranslate2 cp310 wheels (fyq1081, py310 doc) | clean Python 3.10 venv install not done (py310 doc :42). Needs the heavy-process check first, and O-2 for the install |
+
+Card-side time today: 3.9 h active across the six TIME-RECORDs (fyq1065 0.5, fyq1067 1.5, fyq1072 0.5, fyq1080 0.4, fyq1081 0.5, fyq1083 0.5). No triage gives hours left per item, so none are estimated here.
+
+### 0d. What still blocks A1
+
+- E7, E16: a real engine run needs O-2 (install), Q42 (licence reading), hand-marked clips, and O-6 (thresholds).
+- E9: O-1, the ADR-0021 observed run.
+- E11: Q46 answers, then the ADR-0051 entry (W3).
+- E12, E13: O-3 (PV-14 answers) and O-7 (idle invariant).
+- E14: O-4 and O-5. Shipping is still CONFLICT and needs its own ruling. The 6.3 Silero tag is still unread.
+- E15, E17: O-6.
+- E18, E19: O-7 acceptance of the notes (W4 and W5 open items above).
+- E21, E22: PV1-Q5 and PV1-Q7 (matrix), and the Blazing source (O-7).
+- E23: O-8.
+- E24: Q-A1-9 (version to adopt).
+
+No E row is CONFLICT today as a verdict.
+
 ## 1. A1 entry conditions and verdicts
 
 Entry conditions come from V2 §2 "V2-A1" (V2:130-153), the readiness rule (V2:100-104), the shared gates (V2:109-114)
@@ -48,6 +110,8 @@ and the backlog rows PV-1, PV-2, PV-3 (V2:484-486).
 Counts: MET E1-E6, E8, E10 (label fix), E20; OPEN-OWNER E12-E14, E17-E19, E21-E23; OPEN-OWNER-ACTION E7, E9;
 OPEN-WORK E11, E16; CONFLICT E24. Section 3 lists the actions.
 
+Correction 2026-12-07 (fyq1087): this count line is wrong in two places. E15 (OPEN-OWNER) is missing from it. E24 is no longer CONFLICT: its facts are resolved (fyq1081) and it is OPEN-OWNER. Counts from the rows as they stand: MET 9 (E1-E6, E8, E10, E20); OPEN-OWNER 11 (E12-E15, E17-E19, E21-E24); OPEN-OWNER-ACTION 2 (E7, E9); OPEN-WORK 2 (E11, E16); CONFLICT 0 as a verdict. Register row 2 is still CONFLICT (see E14).
+
 ## 2. Status of the A1 backlog rows
 
 | Row | Status | Evidence |
@@ -71,14 +135,18 @@ Owner actions, in order:
 
 Card work (estimates: low / likely / high hours, from the current code and docs; none starts until its owner item is open):
 - **W1** Implement the `faster_whisper` and `whisper_cpp` adapters in `tools/v2_research/a0a_bench.py` (a stub today, A0a-R:72). Owned by the V2 tools card, not this one. 3 / 6 / 12 h. Needs O-2 first. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
+  Correction 2026-12-07 (fyq1087): streaming adapters `faster_whisper_stream` and `whisper_cpp_stream` were added by fyq1083 (fake engines in tests only, not run on a real engine). The sherpa stub remains.
 - **W2** Add the speech-end timestamp and the endpoint-latency measure from A0a-H §1a (A0a-H:18, :43). Needs a manifest field and a streaming or chunked adapter path. 4 / 8 / 16 h.
 - **W3** Write the microphone threat-model entry (ADR-0051 §3, pv20-threat-model.md:234 names the surface only). 1 / 2 / 4 h.
 - **W4** Fold the r59 answers into the PV-3 note and record the status move (pv3 note :112, :128). 1 / 2 / 3 h. [2026-12-07, fyq1080] Folded into the PV-3 note (sections 3, 4, 5, 6, 8, 10; r59:43 items 5-9, r59:45 item 2, r59:55). Status move not made: r59 has no acceptance of the PV-3 note (O-7 stays open). Still open: O4 stt_version pair, downgrade, old-row value (PV-3 note section 10); option texts of O2, O3, O8 (UNKNOWN).
 - **W5** Fold the Q-A1 answers (r59:45, r59:48) into the PV-2 note (its PV2R-Q1 to Q5). 1 / 2 / 3 h. [2026-12-07, fyq1080] Folded into the PV-2 note: PV2R-Q1, Q2, Q4 answered (r59:43 items 5 and 6); PV2R-Q5 partly (r59:48 no VAD in A1); other Q-A1 answers in a block before its section 7. Status line stays DRAFT (no acceptance in r59). Still open: PV2R-Q3 (Parakeet), PV2R-Q5 (Silero licence before any VAD choice), Q-A1-5 and Q-A1-6 thresholds.
 - **W6** Read the Silero LICENSE at the release tag and the Whisper weights cards (REG Q6, PRIM:77-80). Facts only, no ruling. 0.5 / 1 / 2 h.
 - **W7** Check the Python 3.10 wheels in a clean venv for onnxruntime and CTranslate2 (C7; GATE:79). Needs the heavy-process check before it runs. 1 / 2 / 4 h.
+  Correction 2026-12-07 (fyq1087): fyq1081 checked the cp310 wheel index for onnxruntime and CTranslate2 (`docs/research/2026-12-v2-py310-wheels-check.md`). The clean venv install is still not done (that doc, line 42).
 
 Card work total (W1 to W7): 11.5 / 23 / 44 h. The A1 build itself is not estimated here. It starts only after E1 to E23 are closed.
+
+Correction 2026-12-07 (fyq1087): the total is not reduced here, because no triage gives hours left per item. Partly done today: W1 (streaming), W2 (measure and streaming), W3 (draft), W4, W5, W6 (reads) and W7 (index check). Their open parts are in section 0c above.
 Section 4 wording fixes are for the owner to paste (0.5 / 1 / 2 h of editing, owner side).
 
 ## 4. Proposed replacement text (owner pastes; the layer document is not edited here)
@@ -106,6 +174,8 @@ per component by PV-14, which is not decided.
 | ADR-0021, one harness observed by the owner | before the PV-19 and PV-22 observed runs in P20 | yes (blocks the P20 observed-run evidence and the P26 chain) |
 ```
 
+Correction 2026-12-07 (fyq1087): the block above omits the owner questions added today. Each needs an owner answer before the item it gates: Q42 (A0a licence reading, local run only) before the A0a run and O-2; Q46 (microphone entry, N1 to N4) before the ADR-0051 entry (E11); Q48 (clip language for the streaming adapters) before endpoint rows are compared; Q43 (sample floors) with the A1 thresholds.
+
 ### 4b. Flow graph, lines 645 and 646 (the other lines unchanged)
 
 ```
@@ -127,6 +197,7 @@ Remove: "XR-7 modality timing", "XR-9 telemetry gate", "XR-4 speech placement", 
 - **C6. Stale wording.** V2:405 "Recommendation (not a decision): (b)" after r59:43 item 7 answered (b). Readiness rule V2:101 "DECIDED" vs V2:373, 401, 418 "ANSWERED".
 - **C7. Python 3.10 wheel for onnxruntime.** V2:76 "onnxruntime 1.30 has no Windows wheel for Python 3.10" vs the survey `docs/research/2026-12-v2-a0a-survey.md` line 125 "onnxruntime 1.32.0 requires Python >=3.11", and its line 151 "the 1.30 claim was not re-verified" (GATE:79, GATE:209). Not resolved. Matters for the sidecar Python environment (r59:48 Q-A1-9). 2026-12-07 (fyq1081): RESOLVED as facts, see `docs/research/2026-12-v2-py310-wheels-check.md`. The two statements concern different versions and do not conflict; V2:76 read as "onnxruntime has no Windows Python 3.10 wheel" is wrong (1.23.2 has one). Survey line 151 is stale. Adoption choice still OPEN-OWNER.
 - **C8. Silero licence.** V2:249 "(MIT) natively" (settled) vs REG row 13 CONFLICT (MIT vs "CC BY-NC 4.0"), GATE:50 and GATE:208. Not settled.
+  Correction 2026-12-07 (fyq1087): the "REG row 13 CONFLICT" part is stale. Register row 13 is CLEAR since 2026-12-06, and the tag v6.0 LICENSE read on 2026-12-07 (fyq1033) says "MIT License". What stays open is the PyPI 6.3 tag (PV1-Q11, O-5).
 - **C9. Flow graph and section 12 are stale.** V2:645-646 mark XR-4, XR-7, XR-8, XR-9 with ○ (open) and V2:681-686 list them as waiting, although r59:43 and r59:60 answer them. Section 4 replaces both.
 
 ## 6. Checks
