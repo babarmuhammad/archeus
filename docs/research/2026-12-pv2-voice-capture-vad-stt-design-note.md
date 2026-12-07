@@ -1,7 +1,7 @@
 # PV-2 design note: voice capture, VAD and the STT path
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, a push, or a change to the backlog row. Owner questions PV2R-Q1 to PV2R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
-Owner answers (owner-answers-r59.md:43, :48, 2026-12-02): XR-4 placement A, read as option A of this note, and no raw-audio retention; no VAD in A1. PV2R-Q1 and PV2R-Q4 are decided by these answers. Recorded by fyq974.
+Owner answers (owner-answers-r59.md:43, :48, 2026-12-02): XR-4 placement A, read as option A of this note, and no raw-audio retention; no VAD in A1. PV2R-Q1 and PV2R-Q4 are decided by these answers. Recorded by fyq974. [2026-12-07, fyq1080] Q-A1 answers folded in section 6 and the block before section 7; still open in section 10.
 
 This note covers PV-2 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line 481), the one row picked for card pv20-fyq664. The card named PV-2 and PV-21 as candidates, and neither had a note in `docs/research/`. PV-2 has the fewer unmet prerequisites. Its row lists PV-1 (no report written, survey in progress at V2:480), XR-4 (open, V2:369), XR-9 (open, V2:414) and A0c if XR-4 = B. PV-21 (V2:500) needs all of the same work, because its row requires V2-A1, which itself requires PV-2's inputs and P26 (V2:134). PV-21 also needs an ADR-0050 section 2 amendment that has no index row (`docs/research/2026-12-v2-row-status-audit-r64.md` line 44). So this note starts from the prerequisites, not from the status cell "blocked-decision".
 
@@ -19,7 +19,7 @@ The row is a set of decisions followed by one build. The five parts are:
 
 1. **Activation (settled).** XR-10 is decided: push-to-talk only (V2:424-425). ADR-0050 section 2 says the microphone opens only on an explicit user act (`docs/architecture/decisions/ADR-0050.md` lines 33-37). Speech in is a user `Message` with its input modality recorded (ADR-0050.md line 30).
 2. **Where capture and speech-to-text run (XR-4, ANSWERED: placement A, owner-answers-r59.md:43 item 6).** Options A, B and C are listed at V2:369 onward. The owner index says "Leave open. Decide after the A0a and A0c reports. No CSP change before then." (index:37).
-3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 41-66). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5). [STALE-LABEL fyq1037: register row 13 CLEAR, MIT (tag v6.0 read 2026-12-07, 2026-12-v2-licence-register.md:58); the PyPI 6.3 build tag is still unread.]
+3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 41-66). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5). [STALE-LABEL fyq1037: register row 13 CLEAR, MIT (tag v6.0 read 2026-12-07, 2026-12-v2-licence-register.md:58); the PyPI 6.3 build tag is still unread.] [2026-12-07, fyq1080] Correction: r59:48 "no VAD in A1" (Q-A1-14) takes VAD out of A1 scope, so the VAD choice is not an A1 input. The five parts above stay the row's full scope for later slices.
 4. **Telemetry gate (XR-9, ANSWERED: uniform gate (a), owner-answers-r59.md:43 item 5).** Every component must be telemetry-off and verified before adoption (V2:414). The index records the recommendation "option (a), a uniform gate" (index:42), which the owner has not yet taken.
 5. **The build itself (V2-A1).** Acceptance is "section 2 A1 acceptance" (V2:481). V2-A1 also needs P26 (V2:134).
 
@@ -79,11 +79,18 @@ Proposed location: new test modules beside the existing voice-free tests. Names 
 
 Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:375-379`).
 
-- **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** **Owner answer: placement A (owner-answers-r59.md:43).** This follows V2:134 and V2:481, which make A0c conditional on option B. It differs from the index row V2-XR4 (index:37), which says "Decide after the A0a and A0c reports" with no condition.
-- **PV2R-Q2:** Does the XR-9 uniform gate (index:42, option a) apply to every voice engine, including Silero, whisper.cpp and sherpa-onnx? **Recommendation: yes, every voice engine passes the same telemetry-off check before adoption.**
-- **PV2R-Q3:** Is Parakeet TDT v3 excluded from any PV-2 engine candidate on a shipping path until PAR-1 is settled? **Recommendation: yes; a local benchmark that ships nothing may still run, as V2:78 allows.**
-- **PV2R-Q4:** Is raw audio kept after transcription? **Recommendation: no; the audio stays in memory for the one utterance and is discarded after transcription.** **Owner answer: no raw-audio retention (owner-answers-r59.md:43).** The V2 row leaves this as a sub-choice (V2:377).
-- **PV2R-Q5:** Must the Silero licence question be settled before any VAD engine is chosen? **Recommendation: yes; Silero is the VAD candidate in the row (ext:323), and its licence is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).**
+- **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** **Owner answer: placement A (owner-answers-r59.md:43).** This follows V2:134 and V2:481, which make A0c conditional on option B. It differs from the index row V2-XR4 (index:37), which says "Decide after the A0a and A0c reports" with no condition. [2026-12-07, fyq1080] Answer: r59:43 item 6 "XR-4 placement A". Under V2:481 A0c is required only if option B is chosen, so A0c is not needed (reading of the condition; the owner did not write it). Settled.
+- **PV2R-Q2:** Does the XR-9 uniform gate (index:42, option a) apply to every voice engine, including Silero, whisper.cpp and sherpa-onnx? **Recommendation: yes, every voice engine passes the same telemetry-off check before adoption.** [2026-12-07, fyq1080] Answer: r59:43 item 5 "XR-9 harness counts, uniform gate (a)". "Uniform" covers every engine, so yes. Settled (reading: the owner did not name Silero, whisper.cpp or sherpa-onnx).
+- **PV2R-Q3:** Is Parakeet TDT v3 excluded from any PV-2 engine candidate on a shipping path until PAR-1 is settled? **Recommendation: yes; a local benchmark that ships nothing may still run, as V2:78 allows.** [2026-12-07, fyq1080] Still open after r59: r59 has no Parakeet answer.
+- **PV2R-Q4:** Is raw audio kept after transcription? **Recommendation: no; the audio stays in memory for the one utterance and is discarded after transcription.** **Owner answer: no raw-audio retention (owner-answers-r59.md:43).** [2026-12-07, fyq1080] Same answer, cite r59:43 item 6: "no raw-audio retention". Settled. The V2 row leaves this as a sub-choice (V2:377).
+- **PV2R-Q5:** Must the Silero licence question be settled before any VAD engine is chosen? **Recommendation: yes; Silero is the VAD candidate in the row (ext:323), and its licence is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).** [2026-12-07, fyq1080] Partly: r59:48 "no VAD in A1" keeps VAD out of A1, so no VAD licence is needed for A1. The question itself (settle the licence before any VAD choice) is not answered; still open for a later VAD slice.
+
+## Q-A1 answers from r59 with no PV2R id (2026-12-07, fyq1080)
+
+Recorded so the A1 scope is not lost. Quoted from r59 as written; "(sugg)" is the sheet's own tag.
+
+- r59:48 (PV-2 line): Q-A1-2 "review required"; Q-A1-3 "act cap 30 s"; Q-A1-4 "minimal indicator window in A1"; Q-A1-10 "transcript retention as typed text"; Q-A1-11 "sidecar log = times, durations, engine id, error codes only"; Q-A1-12 "Italian required"; Q-A1-9 "sidecar own Python environment (sugg)"; Q-A1-13 "Windows built-in speech included as baseline (sugg)".
+- r59:45 (second ten): Q-A1-7 "(b) local owner action on the machine (sugg)"; Q-A1-8 "OS-protected store (DPAPI / Credential Manager) (sugg); read-only code check of the repo's existing store needed first"; Q-A1-1 "key-state probe in the sidecar (rec)"; Q-A0c-1 "B1 alone counts for the tray (sugg)".
 
 ## 7. Risks and failure modes
 
@@ -112,3 +119,10 @@ Each has one recommendation. The owner decides. The ids are in index section 2.2
 - `docs/architecture/decisions/ADR-0053.md`: line 3.
 - `archeus/api/auth.py`: lines 41-42. `archeus/core/domain/entities.py`: line 698.
 - `claude_sessions/web/stage.js`: lines 1756, 2636. `tests/test_stage.py`: line 1188.
+
+## 10. Still open after r59 (2026-12-07, fyq1080)
+
+- PV2R-Q3 (Parakeet excluded from shipping until PAR-1): no r59 answer.
+- PV2R-Q5 (Silero licence settled before any VAD choice): VAD is out of A1 (r59:48), the question itself is not answered.
+- Q-A1-5 and Q-A1-6 thresholds: "stay open until the A0a report" (r59:48).
+- Status (line 3): DRAFT stays. r59 has no acceptance of this note (readiness O-7).

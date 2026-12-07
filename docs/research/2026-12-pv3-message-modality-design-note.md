@@ -60,7 +60,7 @@ All on `Message`, in `archeus/core/domain/entities.py`, in the style of the exis
 
 Decisions taken from the answers:
 
-- `stt_model` is the name, per `r59:55` (O4). The ADR asks for "engine and version" (ADR-0050 §9), so `stt_version` is the second field. The owner should confirm that the pair (`stt_model`, `stt_version`) meets O4 in full, because O4's text is not in a tracked file.
+- `stt_model` is the name, per `r59:55` (O4). The ADR asks for "engine and version" (ADR-0050 §9), so `stt_version` is the second field. The owner should confirm that the pair (`stt_model`, `stt_version`) meets O4 in full, because O4's text is not in a tracked file. [2026-12-07, fyq1080] Answer, r59:55: "O4 keep stt_model". The name is settled. Whether the pair meets O4 in full is not answered; still open (section 10).
 - Field names and the `voice` value follow the PV-2 test names (`test_engine_provenance_recorded_on_message`, PV-2 note section 5 item 5).
 
 Validation (`Message._check`, new lines, same style as `_check` at `:758`):
@@ -73,7 +73,7 @@ Not added, on purpose: a confidence score. No engine on the base reports one and
 
 ## 4. Migration
 
-Under answer O7 ("body JSON, no migration 0019"), no SQL migration and no `PY_STEPS` entry.
+Under answer O7 ("body JSON, no migration 0019"), no SQL migration and no `PY_STEPS` entry. [2026-12-07, fyq1080] Answer, r59:55: "O7 body JSON, no migration 0019". Settled as written.
 
 - Old rows: their `body` JSON has no `modality`, `stt_model` or `stt_version` key. `from_dict` fills the dataclass defaults, so old rows load as `modality='text'`, `stt_*=None`. No backfill job.
 - Rows written after the change carry the keys in `body` (`rows.encode`, `:105-114`). A row rewritten by an update gets the keys too; harmless.
@@ -93,8 +93,8 @@ Written (A1, messages command path):
 1. `POST_MESSAGE` (`schemas.py:1132`) gains optional `modality` (enum), `stt_model`, `stt_version`. Optional keys keep the schema closed, so `voice` (the s05 pin) stays refused.
 2. `routes.py:890-894`: forward the three keys into `kw`, as `command` is forwarded today.
 3. `conversation.py:69` `_message` gets keyword arguments and passes them to the `Message` constructor. `post_message` (`:126`) passes them through.
-4. `message.created` payload (`conversation.py:76-78`) gains `modality` (O6). The stt fields stay out of the event payload unless a client needs them; they stay in the row.
-5. Voice refusal (O5, O8, `r59:45`): if `modality == 'voice'` and the request carries `decision` or `confirm` (or text approving a card), refuse with reason `voice_origin_refused`, HTTP 403. The check reads `modality` before `decide_by_message` runs. The current `decision` branch is `routes.py:888-897`; the refusal goes before the `approve` scope check at `:896`.
+4. `message.created` payload (`conversation.py:76-78`) gains `modality` (O6). The stt fields stay out of the event payload unless a client needs them; they stay in the row. [2026-12-07, fyq1080] Answer, r59:55: "O6 modality in message.created payload". Settled.
+5. Voice refusal (O5, O8, `r59:45`): if `modality == 'voice'` and the request carries `decision` or `confirm` (or text approving a card), refuse with reason `voice_origin_refused`, HTTP 403. The check reads `modality` before `decide_by_message` runs. The current `decision` branch is `routes.py:888-897`; the refusal goes before the `approve` scope check at `:896`. [2026-12-07, fyq1080] Answers: r59:55 "O5 refusal reason voice_origin_refused 403" settles the reason and status; r59:45 item 2 "amend to 'never by voice alone'; confirm card needs a tap" settles the rule. r59:43 item 9 "option B: card to confirm from A1" is not expanded here: its option text is UNKNOWN in tracked files.
 
 Limit (already in the XR-7 note, section 2): the client declares modality and provenance; the server cannot prove a transcript came from speech. The server validates shape and refuses approvals by voice origin. A voice client must never send `decision` or `confirm` bodies; that is a client rule, enforced by the refusal only when the client says `voice`.
 
@@ -127,6 +127,8 @@ Option (c), origin in an existing field (`Message.links` or `Intent.via`): rejec
 
 Recommendation: keep (b) as answered. Record PV-3 as unblocked for V2-A1 design (status from blocked-decision to ready-to-build, owner's call), and correct the register's "one small migration" to "no migration unless a query needs a column", as the XR-7 note section 5 says.
 
+[2026-12-07, fyq1080] Correction: the owner did not accept this note. r59 has no acceptance line (readiness O-7 stays OPEN-OWNER), so line 3 stays DRAFT and the status move to ready-to-build is not made here. XR-7 (b) is answered (r59:43 item 7), so the first half of this recommendation is settled.
+
 ## 7. Tests that would accept it
 
 Red first (A1), each fails today:
@@ -153,9 +155,9 @@ Run at implementation time: `tests/v1/unit` for entities and rows, `tests/v1/con
 
 ## 8. Open points for the owner
 
-1. O4 text: confirm that `stt_model` plus `stt_version` is the full provenance pair the owner meant. One recommendation: yes, these two fields, nothing else.
-2. Downgrade: is a rollback to a build before A1 a supported path? UNKNOWN in the repo. One recommendation: no; state it in the A1 release note.
-3. Old-row value: stored `text` or read-time default. One recommendation: read-time default (no rewrite).
+1. O4 text: confirm that `stt_model` plus `stt_version` is the full provenance pair the owner meant. One recommendation: yes, these two fields, nothing else. [2026-12-07, fyq1080] Partly answered: r59:55 "O4 keep stt_model" (name only). The pair question stays open.
+2. Downgrade: is a rollback to a build before A1 a supported path? UNKNOWN in the repo. One recommendation: no; state it in the A1 release note. [2026-12-07, fyq1080] Not answered by r59. Still open.
+3. Old-row value: stored `text` or read-time default. One recommendation: read-time default (no rewrite). [2026-12-07, fyq1080] Not answered by r59. Still open.
 
 ## 9. What could not be verified
 
@@ -163,3 +165,11 @@ Run at implementation time: `tests/v1/unit` for entities and rows, `tests/v1/con
 - The O2 to O8 option texts are not in any tracked file on this base; only the answer lines were read (`r59:43`, `r59:45`, `r59:55`, index 2.33).
 - The migration test file contents and the `messages` table DDL were not read in this card (cited from the XR-7 note).
 - Client rendering of `Message` (`clients/app/src/**`) was not read.
+
+## 10. Still open after r59 (2026-12-07, fyq1080)
+
+- Section 8 item 1: the pair (`stt_model`, `stt_version`) as the full O4 provenance. r59:55 answers only the name.
+- Section 8 item 2: downgrade support. Not in r59.
+- Section 8 item 3: old-row value (stored text or read-time default). Not in r59.
+- O2, O3 and O8 option texts (r59:43 items 8 and 9, r59:45 item 2): UNKNOWN in tracked files, so the card-to-confirm scope of O3 is not written here.
+- Status (line 3): DRAFT stays. r59 has no acceptance of this note (readiness O-7).
