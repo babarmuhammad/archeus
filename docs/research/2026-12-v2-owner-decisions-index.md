@@ -18,7 +18,7 @@ Ranked by the number of V2 items each answer unblocks directly: V2 phases A1 to 
 4. **XR-2, what declaring `browser` requires** (V2 doc line 353). Count 3: A4, PV-7, PV-14. Recommendation: option (a). Its build waits for item 6.
 5. **ADR-0037 approval, as amended by XR-12** (V2 doc line 689). Count 2: A4, A5 (through P22). Recommendation: approve as amended, with `browser` withdrawn.
 6. **PV-20 identity conflict, ADR-0051 §5 against ADR-0053 A4** (row PV20-ID). Count 2: A4, A5. Recommendation: owner rules before any browser or desktop build.
-7. **XR-7, when `Message.modality` lands** (V2 doc line 401). Count 2: A1, PV-3. Recommendation: option (b).
+7. **XR-7, when `Message.modality` lands** (V2 doc line 401). Count 2: A1, PV-3. Recommendation: option (b). Answered (b) with V2-A1 (owner answers r59 line 43, item 7).
 8. **XR-6, desktop capability word** (V2 doc line 390). Count 2: A5, PV-6. Recommendation: option (b), narrow typed integrations only.
 
 Not in the eight:
@@ -37,7 +37,7 @@ Not in the eight:
 | V2-XR4 | Where speech becomes text, and the privacy rule. | Decided by owner (owner-answers-r59.md:43, :48): placement A, no raw-audio retention, no VAD in A1. Recorded by fyq974. | V2-A1; PV-2 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:373` | — |
 | V2-XR5 | Derived summaries in context assembly. | Leave open. No summaries until P21 measures truncation. | PV-9 only, after P21 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:385` | — |
 | V2-XR6 | Desktop-control capability word and action class. Options a to c. | Option (b): narrow typed integrations only. A broad word waits. The note keeps this option and adds a retention rule for screenshots and trees, one ADR-0052 row and threat entry per integration, and no build before PV-20 and the UI policy are ruled. Both kept: the index does not state these. | V2-A5; PV-6 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:390` | Note: `docs/research/2026-12-xr6-desktop-capability-design-note.md` §5 |
-| V2-XR7 | When `Message.modality` lands, with its provenance. | Option (b): with A1, in one small migration. This matches the register's own recommendation. The note keeps option (b) but finds no migration is needed while the field sits in the message body (a column only if queried). Both kept: the note corrects the register's "one small migration" (C9). | V2-A1; PV-3 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:401` | Note: `docs/research/2026-12-xr7-message-modality-design-note.md` §5 |
+| V2-XR7 | When `Message.modality` lands, with its provenance. | Option (b): with A1, in one small migration. Owner answer r59:43 item 7: "XR-7 (b) with V2-A1". This matches the register's own recommendation. The note keeps option (b) but finds no migration is needed while the field sits in the message body (a column only if queried). Both kept: the note corrects the register's "one small migration" (C9). | V2-A1; PV-3 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:401` | Note: `docs/research/2026-12-xr7-message-modality-design-note.md` §5 |
 | V2-XR8 | What "interrupt" means for spoken or streamed output. | Option (a): stop playback on the client only. A mission stop stays a separate verb. The note agrees and asks for the choice to be recorded in ADR-0050 §4. The second question is row XR8-Q2. | V2-A2; PV-11 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:409` | Note: `docs/research/2026-12-xr8-design-note.md` §5 |
 | V2-XR9 | Telemetry-off-and-verified as a precondition for adopting any component. | Option (a): a uniform gate. A component with telemetry on is not adopted. The note agrees. | V2-A1, A2, A4, A5; PV-2, PV-4, PV-14 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:418` | Note: `docs/research/2026-12-xr9-telemetry-gate-design-note.md` §5 |
 | V2-ADR37 | Approval of ADR-0037 (status PROPOSED, "Amended" by XR-12). | Approve it as amended by XR-12, with `browser` withdrawn. | P22 (V1); V2-A4, A5 | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:689` | — |
@@ -147,7 +147,7 @@ The note has seven open points (`:114-120`). PAR-1 is point 1 and PAR-2 to PAR-5
 
 ### 2.9 Other notes checked
 
-- No note exists for PV-2 or PV-3 (no `docs/research` file named `*pv2-*` or `*pv3-*`). Their questions are covered by XR-4 and XR-7 above. The PV-20 P6 plan, and the PV-23, PV-27 and PV-28 notes, now exist and are cited in 2.3 to 2.6.
+- Both notes exist: PV-2 at `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md` and PV-3 at `docs/research/2026-12-pv3-message-modality-design-note.md` (draft, not accepted). Their questions are covered by XR-4 and XR-7 above. The PV-20 P6 plan, and the PV-23, PV-27 and PV-28 notes, now exist and are cited in 2.3 to 2.6.
 - The seam audit's U2 row says V2-A1 forbids voice devices from holding `approve`. That text is not in this worktree's V2 document (the A1 section, lines 130 to 153, has no such line). It could not be checked. SEAM-Q4 is kept on the seam audit's word and should be checked against section 13 when it is restored.
 
 ### 2.10 Questions from the 2026-12 notes (added in pv20-fyq582): 9 questions
