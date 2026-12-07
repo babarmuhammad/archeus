@@ -261,7 +261,12 @@ export function ActionButton({
     try {
       // the command went through: a throw from the callbacks is theirs, not a network failure
       if (done) {
-        onDone?.(out);
+        try {
+          onDone?.(out);
+        } catch (e) {
+          // a render of the result that throws is shown here, not left to break the thread (fyq1112)
+          setErr(`The command went through, but its result could not be shown: ${e instanceof Error ? e.message : String(e)}`);
+        }
         report?.({ ok: true, out });
       }
     } finally {

@@ -82,6 +82,13 @@ def _message(tx, actor, *, conversation_id, author, text, in_reply_to=None, card
 _BLANK_FILLERS = frozenset(map(chr, (0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)))
 
 
+def _asks(tx, message_id):
+    """True when the message replied to is Archeus asking the user something."""
+    r = tx.get(entities.Message, message_id)
+    return (r is not None and r.entity.author == 'archeus'
+            and any(c['type'] in ('clarification', 'challenge') for c in r.entity.cards))
+
+
 def _proposal(tx, parsed, conversation_id):
     """The plain-text verb a PROPOSE command stands for (T-153 section 3). It is recorded
     and read as those words are, so the same card comes and nothing moves before it is
@@ -133,6 +140,9 @@ def post_message(tx, *, actor, text, conversation_id=None, in_reply_to=None, com
     if not isinstance(text, str) or _blank(text):
         raise ValueError('a message has text')
     parsed = slash.parse(text)
+    if in_reply_to is not None and isinstance(parsed, slash.Command) and _asks(tx, in_reply_to):
+        raise ValueError('a clarification is plain text; send the command as its own message, '
+                         'or start with // to send the rest as text')
     if command is not None and not (isinstance(parsed, slash.Command)
                                     and parsed.row.name == command['name']):
         raise ValueError('the command tag does not match the text')
