@@ -58,6 +58,24 @@ def _running(tc, mid):
         time.sleep(0.1)
 
 
+def _progress_settled(tc, ex_id):
+    """The harness's first output reaches Core as execution.progress frames, coalesced
+    to at most one a second, and then the task sleeps. Wait until Core's count stops
+    changing before the page opens: a progress frame that lands after the pulse
+    baseline is new progress, not a replay, and would count as a pulse."""
+    deadline = time.monotonic() + 30
+    seen, since = None, time.monotonic()
+    while True:
+        n = sum(1 for e in tc.http('GET', '/v1/events?after=0&limit=500').json()['events']
+                if e['type'] == 'execution.progress' and e['subject']['id'] == ex_id)
+        if n != seen:
+            seen, since = n, time.monotonic()
+        elif n and time.monotonic() - since >= 2:
+            return
+        assert time.monotonic() < deadline, 'the execution reports no progress'
+        time.sleep(0.1)
+
+
 def _live_row(page, key):
     return page.locator('[data-graph-mirror] li[data-key="%s"]' % key).first
 
@@ -82,6 +100,7 @@ def test_the_halo_marks_live_work_until_core_says_it_stopped(browser, slow):  # 
     check = Checks()
     mid = _mission(slow, 'Halo')
     ex = _running(slow, mid)
+    _progress_settled(slow, ex['id'])
     key = 'execution:%s' % ex['id']
     context, page, errors = _open(browser, slow)
     freeze(page)
