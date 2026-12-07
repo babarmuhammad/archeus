@@ -1609,6 +1609,7 @@ def _compute_dashboard():
 
     mcp_rows = [{'name': n, 'running': s == 'ok'}
                 for n, s in mcp_mod.get_mcp_status()]
+    mcp_mod.ensure_mcp_background()   # after the read: the thread then hits the 30 s cache
 
     # from the breakdown's own scan of every account's transcripts, not the
     # last-session.json launch history — that only records sessions archeus

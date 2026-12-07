@@ -93,7 +93,7 @@ def get_mcp_status(cfgdir=None, refresh=False):
     # caught by the conftest guard that restores files a test damaged.
     from . import proc
     try:
-        r = proc.run([claude_exe, 'mcp', 'list'], timeout=10,
+        r = proc.run([claude_exe, 'mcp', 'list'], timeout=10, cwd=os.getcwd(),
                      env=_c.account_env(cfgdir))
         if r is None:
             return miss()
@@ -135,6 +135,8 @@ def _status_icon(status):
 mcp_servers = []
 _mcp_ready = False
 _mcp_error = False
+_mcp_started = False
+_mcp_start_lock = threading.Lock()
 
 def _mcp_background():
     global mcp_servers, _mcp_ready, _mcp_error
@@ -145,7 +147,16 @@ def _mcp_background():
         _c.log.exception('mcp status failed')
     _mcp_ready = True
 
-threading.Thread(target=_mcp_background, daemon=True).start()
+
+def ensure_mcp_background():
+    """Start the one background probe on first use. Importing this module spawns nothing:
+    `claude mcp list` costs seconds and a test or a CLI that never reads status must not pay it."""
+    global _mcp_started
+    with _mcp_start_lock:
+        if _mcp_started:
+            return
+        _mcp_started = True
+    threading.Thread(target=_mcp_background, daemon=True).start()
 
 
 # ── global CLAUDE.md / MCP analysis ──────────────────────────
@@ -496,6 +507,7 @@ def _mcp_detail(name):
 
 
 def mcp_status_line():
+    ensure_mcp_background()
     if _mcp_error:
         return f'  {_c.C_WARN}MCP: unavailable{_c.C_RESET}'
     if not _mcp_ready:
