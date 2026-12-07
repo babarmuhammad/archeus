@@ -62,7 +62,7 @@ ROWS = (
         'Post text as a message', 'Invia un messaggio'),
     Row('general', (), 'CREATE', '<question>', None, False,
         'waits for T-149 G5 (P28-S9)', 'Ask the general thread', 'Chiedi al filo generale'),
-    Row('start', (), 'PROPOSE', '<mission>', None, False, 'waits for T-150 (P28-S7)',
+    Row('start', (), 'PROPOSE', '<mission>', 'start', True, '',
         'Propose starting a mission', 'Proponi l avvio di una missione'),
     Row('stop', (), 'PROPOSE', '[mission]', 'stop', True, '',
         'Propose stopping a mission', 'Proponi di fermare una missione'),

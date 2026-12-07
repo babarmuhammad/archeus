@@ -3,7 +3,8 @@
 A control verb is recognised and resolved without a model: `pause <mission>`,
 `resume <mission>`, `stop <mission>` / `cancel <mission>`, `status [<project>]`,
 `why <id>`, `remember [that] <text>`, `approve` / `reject` (bound to a card,
-P19 S3), `pause all` / `resume all`, `reprioritise <mission> [to] <n>`, and
+P19 S3), `pause all` / `resume all`, `start <mission>` (asks the Start card; it starts nothing
+by itself under `standard`), `reprioritise <mission> [to] <n>`, and
 `emergency stop` (P19 B10), which only asks: its card confirms it, and
 `use` / `don't use <account|harness> [for <mission>]` (P19 B10, a directive for
 that mission or the thread's: ADR-0042 §3 decides what it does). `stop` on an
@@ -27,7 +28,7 @@ from ..domain import entities, ids, states
 VERBS = {'pause': 'pause', 'resume': 'resume', 'stop': 'stop', 'cancel': 'cancel',
          'status': 'status', 'why': 'why', 'remember': 'remember', 'approve': 'approve',
          'reject': 'reject', 'reprioritise': 'reprioritise', 'reprioritize': 'reprioritise',
-         'emergency': 'estop', 'use': 'use'}
+         'emergency': 'estop', 'use': 'use', 'start': 'start'}
 MISSION_VERBS = ('pause', 'resume', 'cancel')
 #: `pause all` / `resume all` (P19.5, ADR-0042 §1): the all-scope verb wins over a
 #: mission titled "all", which stays reachable by its id
@@ -149,7 +150,7 @@ def resolve(conn, text, mission=None, harnesses=()):
             return None                     # an object that does not resolve: the brain's
         return Control('reprioritise', {'kind': 'mission', 'id': m.id},
                        got.group(2) if got else '')
-    if p.verb in MISSION_VERBS + ('stop',):
+    if p.verb in MISSION_VERBS + ('stop', 'start'):
         m = (_mission(conn, _raw_arg(text)) or _mission(conn, p.arg)) if p.arg else None
         if m is None and not p.arg:
             m = _thread_mission(conn, mission)

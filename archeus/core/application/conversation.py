@@ -362,6 +362,10 @@ class Conversations:
             for mid in moved:
                 cards.append(_card('mission', 'mission', mid))
                 links.append({'ref': {'kind': 'mission', 'id': mid}})
+        elif verb == 'start':
+            text, resolution = self._start_verb(tx, actor, target['id'])
+            cards += [_card('approval', 'approval', a.id) for a in _pending_approvals(
+                tx, target['id']) if a.kind == 'start']
         elif verb == 'reprioritise':
             text, resolution = self._reprioritise(tx, actor, target['id'], arg, msg)
             cards.append(_card('mission', 'mission', target['id']))
@@ -448,6 +452,23 @@ class Conversations:
             return ('Resume "%s": it dispatches work again. Confirm it on the card.'
                     % m.title, 'answered')
         return 'Resume "%s"? Confirm it on the card.' % m.title, 'answered'
+
+    def _start_verb(self, tx, actor, mission_id):
+        # the explicit start: the gate the API's start takes (by_request), so a mission the
+        # user declined is asked again; approval_card posts the Start card
+        from .authorization import Authorization
+        m = lifecycle.load(tx, entities.Mission, mission_id).entity
+        if m.state != 'CREATED':
+            return ('I cannot start "%s": it is %s (no start from here).'
+                    % (m.title, m.state), 'declined')
+        out = Authorization(missions=self.missions).request_start(tx, actor=actor,
+                                                                  mission_id=mission_id)
+        m = lifecycle.load(tx, entities.Mission, mission_id).entity
+        if out['started']:
+            return 'Started "%s": it is %s.' % (m.title, m.state), 'mission_updated'
+        if out['waiting'] == 'approval_required':
+            return 'Start "%s"? Confirm it on the card.' % m.title, 'answered'
+        return ('"%s" cannot start now (%s).' % (m.title, out['waiting']), 'declined')
 
     def _all_verb(self, tx, actor, verb, msg):
         """`pause all` / `resume all`: the same commands as the controls."""
