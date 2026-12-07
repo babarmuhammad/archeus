@@ -30,6 +30,7 @@ import time
 import weakref
 
 from claude_sessions import config, proc
+from claude_sessions import worktrees as _wt
 
 from ..core.domain import ids
 from ..harnesses import base, hook
@@ -1320,23 +1321,34 @@ class LocalNode:
         return path
 
     @staticmethod
-    def remove_worktree(root, path):
-        """Remove a worktree this node created, only when git lists it."""
-        listed = any(os.path.normcase(os.path.abspath(line[len('worktree '):])) ==
-                     os.path.normcase(os.path.abspath(path))
+    def remove_worktree(root, path, discard=False):
+        """Remove a worktree this node created: only one git lists as linked (not the
+        project's own tree), with no junction or link in the way, and with no uncommitted
+        change unless *discard* accepts losing it. True when git was asked to remove it."""
+        if _wt.link_refusal(path):
+            return False
+        real = os.path.normcase(os.path.realpath(path))
+        if real == os.path.normcase(os.path.realpath(root)):
+            return False
+        listed = any(os.path.normcase(os.path.realpath(line[len('worktree '):])) == real
                      for line in (_project_git_text(root, ['worktree', 'list', '--porcelain'])
                                   or '').splitlines() if line.startswith('worktree '))
-        if listed:
-            _project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path], timeout=60)
-        return listed
+        if not listed:
+            return False
+        if os.path.lexists(path) and not discard:
+            status = _project_git_text(path, ['status', '--porcelain', '-uall'])
+            if status is None or status.strip():
+                return False
+        _project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path], timeout=60)
+        return True
 
     @staticmethod
     def base_checkout(root, path, rev):
         """A detached worktree of *rev* at *path* for a base-revision run (T-1068),
         replacing one a crash left there, written by a Git that runs none of the
         repository's code. Returns the path or raises OSError."""
-        LocalNode.drop_checkout(root, path)
         check_worktree_path(path)
+        LocalNode.drop_checkout(root, path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # -f: a registered worktree whose directory is gone is replaced too
         r = _project_git(root, ['worktree', 'add', '-f', '--detach', '--', path, rev])

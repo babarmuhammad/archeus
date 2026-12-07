@@ -470,6 +470,35 @@ def merge_into_main(project_path, branch):
     return True, out.strip()[:400] or f'Merged {branch}'
 
 
+_REPARSE = 0x400      # FILE_ATTRIBUTE_REPARSE_POINT: a junction or a symlink
+
+
+def link_refusal(path):
+    """Why git must not remove the worktree at *path*, or None. Removal deletes what a
+    junction or symlink points to, and Python 3.10 does not call a junction a link, so
+    the test reads the reparse attribute. The path itself must not be a link and must
+    be spelled as its real path; nothing under it may be one either."""
+    if not os.path.lexists(path):
+        return None                     # no folder, so no link to follow
+    if os.path.islink(path) or getattr(os.lstat(path), 'st_file_attributes', 0) & _REPARSE:
+        return 'the worktree path is a junction or link — nothing removed'
+    if os.path.normcase(os.path.realpath(path)) != os.path.normcase(os.path.abspath(path)):
+        return 'the worktree path goes through a junction or link — nothing removed'
+    stack = [os.path.abspath(path)]
+    try:
+        while stack:
+            with os.scandir(stack.pop()) as entries:
+                for e in entries:
+                    if e.is_symlink() or getattr(e.stat(follow_symlinks=False),
+                                                 'st_file_attributes', 0) & _REPARSE:
+                        return 'the worktree holds a junction or link — nothing removed'
+                    if e.is_dir(follow_symlinks=False):
+                        stack.append(e.path)
+    except OSError:
+        return 'could not read the worktree — nothing removed'
+    return None
+
+
 def remove(path, force=False):
     """Drop a worktree. Refuses to discard uncommitted work unless forced."""
     # an absolute path cannot be read as an option (`--force`) or resolve to a sibling
@@ -477,6 +506,9 @@ def remove(path, force=False):
     if not os.path.isabs(path):
         return False, 'worktree path must be absolute — nothing removed'
     path = os.path.normpath(path)       # a trailing separator made dirname the tree itself
+    refusal = link_refusal(path)        # before any git call: git follows a junction's target
+    if refusal:
+        return False, refusal
     n_dirty, _ = dirty(path)
     if n_dirty is None:
         return False, 'could not read the worktree state — nothing removed'

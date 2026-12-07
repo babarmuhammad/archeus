@@ -106,6 +106,10 @@ def test_base_checkout_refuses_long_path_before_add(tmp_path, git, monkeypatch):
 
 
 # probe 3: local.py:1226-1227 (pin of the observed order, not a defect claim)
+# fyq1134 R7: base_checkout now validates the path before drop_checkout, so this order pin
+# is reversed; kept as strict xfail rather than changed (see test_fyq1134_worktree_links.py)
+@pytest.mark.xfail(strict=True, reason='OWNER: R7 moved check_worktree_path before drop_checkout; '
+                   'recommend keeping the new order and deleting this pin')
 def test_base_checkout_long_path_still_runs_drop_first(tmp_path, git, monkeypatch):
     monkeypatch.setattr(L, 'GIT_DIR_MAX', 10)
     path = str(tmp_path / 'wt')
