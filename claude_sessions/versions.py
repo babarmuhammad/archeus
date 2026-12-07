@@ -58,7 +58,7 @@ from . import proc
 #: seam that knows which binary and which verb this home takes. What stays is
 #: the READ half — `plugin_rows` compares, it does not write.
 __all__ = ['installed_version', 'install_mode', 'local_versions', 'released',
-           'status', 'update_claude', 'plugin_rows', 'updates_menu',
+           'status', 'cached_status', 'update_claude', 'plugin_rows', 'updates_menu',
            'self_installed', 'self_install_mode', 'self_released',
            'self_status', 'update_self', 'update_notice', 'console_scripts',
            'start_background_check', 'update_on_quit']
@@ -263,6 +263,13 @@ def status(refresh=False):
             'target': target, 'versions': vs, 'local': local_versions(),
             'error': rel.get('error', ''),
             'fetched': rel.get('fetched', 0)}
+
+
+def cached_status():
+    """The Claude card's installed and latest versions from the disk cache
+    only: never fetches, so a GUI request thread cannot wait on npm."""
+    return {'installed': installed_version(),
+            'latest': _read_cache(_cache_path()).get('latest', '')}
 
 
 def update_claude(target=''):

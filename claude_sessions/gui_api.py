@@ -5093,11 +5093,12 @@ def api_harness_setup(q, body):
         except Exception:
             pass
     elif exe and hid == _h.DEFAULT:
-        # Claude Code has its own updater and its own page; the version it
-        # reports there is the one this card shows, rather than a second reader.
+        # Claude Code has its own updater and its own page; this card shows the
+        # same installed and latest values, from the cache only (no npm fetch on
+        # the request thread).
         from . import versions
         try:
-            st = versions.status() or {}
+            st = versions.cached_status() or {}
             out.update({'version': st.get('installed') or '',
                         'latest': st.get('latest') or '',
                         'auth': 'ok'})

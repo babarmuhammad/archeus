@@ -18,8 +18,8 @@ def homes(monkeypatch, tmp_path):
 
 def test_the_claude_card_takes_its_version_from_status(monkeypatch, homes):
     monkeypatch.setattr(harnesses, 'exe', lambda hid: str(homes / 'claude.exe'))
-    monkeypatch.setattr(versions, 'status',
-                        lambda refresh=False: {'installed': '2.1.240', 'latest': '2.1.241'})
+    monkeypatch.setattr(versions, 'cached_status',
+                        lambda: {'installed': '2.1.240', 'latest': '2.1.241'})
     card = gui_api.api_harness_setup({'hid': harnesses.DEFAULT}, {})
     assert card['version'] == '2.1.240'
     assert card['latest'] == '2.1.241'
