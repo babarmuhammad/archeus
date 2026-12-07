@@ -73,23 +73,32 @@ def main():
         data = json.loads(raw.decode('utf-8-sig'))
     except Exception:
         return 0
-    if not isinstance(data, dict):
-        val = _flat(data)
-    else:
-        tool = data.get('tool_name')
-        owner = _FIELD_OF_TOOL.get(tool) if isinstance(tool, str) else None
-        if owner is None:
+    tool = data.get('tool_name') if isinstance(data, dict) else None
+    known = isinstance(tool, str) and tool in _FIELD_OF_TOOL
+    try:
+        if not isinstance(data, dict):
+            val = _flat(data)
+        elif not known:
             given = data.get('tool_input', {})
             val = _flat(given.get(field, '')) if isinstance(given, dict) else _flat(given)
         else:
             # a call from a known tool: fail closed when its own field is missing or not text
-            if owner != field:
+            if _FIELD_OF_TOOL[tool] != field:
                 return 0
             given = data.get('tool_input')
             if not (isinstance(given, dict) and isinstance(given.get(field), str)):
+                # Grep's path is optional: without it the search runs over the working folder
+                if tool == 'Grep' and isinstance(given, dict) and field not in given:
+                    return 0
                 _say('guard input has no text in %r, refused' % field)
                 return 2
             val = given[field]
+    except Exception:
+        # a known tool whose input cannot be read is refused, like a missing field
+        if not known:
+            return 0
+        _say('guard input of %s could not be read, refused' % tool)
+        return 2
     try:
         hit = re.search(pattern, val)
         if not hit:
