@@ -34,7 +34,7 @@ B6 = 'tests/v1/unit/test_fix_batch6.py'
 AC = 'tests/v1/contract/test_adapter_contract.py'
 def _timeout_from_env(name, default):
     raw = os.environ.get(name, '').strip() or str(default)
-    if not raw.isdigit() or int(raw) <= 0:
+    if not (raw.isascii() and raw.isdigit()) or int(raw) <= 0:
         raise SystemExit('%s must be a positive whole number of seconds, got %r' % (name, raw))
     return int(raw)
 
