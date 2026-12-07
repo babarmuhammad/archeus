@@ -600,6 +600,18 @@ def test_a_push_with_force_is_also_a_destructive_action():
     assert [a.action_class for a in actions] == ['git_push', 'destructive']
 
 
+@pytest.mark.parametrize('command', [
+    'git push --receive-pack=evil origin main',
+    'git push "--receive-pack=evil" origin main',
+    'git push --rec="evil" origin main',
+])
+def test_a_push_whose_receive_pack_runs_a_command_is_held_on_the_hook_path(command):
+    # canonical.py:391: the hook path must hold a push that runs a command, not judge it as git_push
+    (actions, unclassified), _ = C.canonicalise_hook('Bash', {'command': command}, CTX, CONTEXT)
+    assert unclassified is True
+    assert [a.action_class for a in actions] == ['exec']
+
+
 def test_rmdir_judges_its_operand_as_a_path():
     (actions, _), _ = C.canonicalise_hook('Bash', {'command': 'rmdir sub/x'}, CTX, CONTEXT)
     assert actions[0].paths == ('sub/x',)
