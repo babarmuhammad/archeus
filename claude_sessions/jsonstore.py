@@ -46,12 +46,10 @@ def load(path, default=None, *, expect=dict, quarantine=True):
         unreadable.add(key)
         return _copy(default)
     except Exception:
-        if quarantine and _quarantine(path):
-            unreadable.discard(key)
+        _corrupt(path, key, quarantine)
         return _copy(default)
     if expect is not None and not isinstance(data, expect):
-        if quarantine and _quarantine(path):
-            unreadable.discard(key)
+        _corrupt(path, key, quarantine)
         return _copy(default)
     unreadable.discard(key)
     last_corruption.pop(key, None)
@@ -71,6 +69,14 @@ def save(path, data):
 
 def _copy(default):
     return copy.deepcopy(default)
+
+
+def _corrupt(path, key, quarantine):
+    # without a move the bad file stays where it is, so a save must refuse it too
+    if not quarantine:
+        unreadable.add(key)
+    elif _quarantine(path):
+        unreadable.discard(key)
 
 
 def _quarantine(path):

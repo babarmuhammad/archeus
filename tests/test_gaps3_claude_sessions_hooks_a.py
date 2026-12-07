@@ -168,31 +168,24 @@ def test_a_malformed_stopfailure_block_is_refused_both_ways_and_never_rewritten(
 
 # ── 2 · a wrong-typed settings file is moved aside first ─────
 
-def test_a_settings_file_of_the_wrong_type_is_moved_aside_before_the_rewrite(
+def test_a_settings_file_of_the_wrong_type_is_refused_and_left_byte_identical(
         monkeypatch, tmp_path):
     """hooks.py:742 (`expect=dict`), reached through `install_limit_hook`.
 
     `[]` is valid JSON, so a reader that only catches parse errors hands `list`
-    to `s.setdefault` (an AttributeError mid-install) or — the destructive
-    variant, and the reason `expect` is a parameter at all — a plain `{}`
-    default that the following `_save` writes back as the user's whole
-    settings.json minus everything they had.
+    to `s.setdefault` (an AttributeError mid-install). The file is Claude's, so
+    it is read without quarantine: the install is refused, nothing is written and
+    the user's bytes stay in place.
     """
     writes = _wire(monkeypatch, tmp_path)
     original = '[{"hooks": [], "matcher": "rate_limit"}]'
     d, p = _home(tmp_path, 'acct', original)
 
-    assert hooks.install_limit_hook(cfgdir=d) is True
+    assert hooks.install_limit_hook(cfgdir=d) is False
 
-    moved = [n for n in os.listdir(d) if '.corrupt-' in n]
-    assert len(moved) == 1, 'the unreadable file was not moved aside'
-    assert _raw(os.path.join(d, moved[0])) == original.encode('utf-8'), \
-        'the user\'s settings were emptied instead of preserved'
-    assert jsonstore.last_corruption.get(os.path.abspath(str(p))) \
-        == os.path.join(d, moved[0]), 'the quarantine was never reported'
-    now = json.loads(_raw(p).decode('utf-8'))
-    assert isinstance(now, dict) and len(now['hooks']['StopFailure']) == 1
-    assert [w[0] for w in writes] == [os.path.normcase(os.path.abspath(str(p)))]
+    assert not [n for n in os.listdir(d) if '.corrupt-' in n], 'the file was moved aside'
+    assert _raw(p) == original.encode('utf-8'), 'the user\'s settings were replaced'
+    assert writes == [], 'a refused install still wrote settings.json'
 
 
 # ── 3 · a live foreign limit_hook.py is not ours ─────────────

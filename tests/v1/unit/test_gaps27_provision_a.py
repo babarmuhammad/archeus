@@ -128,12 +128,11 @@ def test_level_up_then_rerun_finds_nothing_and_copies_nothing(env, tmp_path):
 
 
 @pytest.mark.parametrize('text', ['{not json', '[1, 2]', ''])
-def test_corrupt_settings_are_moved_aside_and_the_hook_still_lands(env, tmp_path, text):
-    """hooks.py:748-754 _load quarantines a non-dict or unparseable settings.json.
-
-    provision.py:257-265 then writes the union hook into a fresh file. The
-    corrupt original must survive as a settings.json.corrupt-* copy with the
-    same bytes, so the user's permissions are not lost by a sync.
+def test_corrupt_settings_are_refused_and_left_in_place(env, tmp_path, text):
+    """hooks.py:_load reads settings.json without quarantine. A non-dict or
+    unparseable file is not moved aside and not replaced: the hook write is
+    refused and the target keeps its bytes, so a sync cannot drop the user's
+    permissions.
     """
     src = _account(env, tmp_path, 'default')
     dst = _account(env, tmp_path, 'work')
@@ -141,13 +140,10 @@ def test_corrupt_settings_are_moved_aside_and_the_hook_still_lands(env, tmp_path
     _write(os.path.join(dst, 'settings.json'), text)
     d = p.diff()
     done = p.apply(d, kinds=('hooks',))
-    assert done == [('work', 'hooks', '1 hook(s)', True)]
-    copies = _corrupt_copies(dst)
-    assert len(copies) == 1
-    with open(os.path.join(dst, copies[0]), encoding='utf-8') as f:
-        assert f.read() == text
+    assert done == [('work', 'hooks', '1 hook(s)', False)]
+    assert _corrupt_copies(dst) == []
     with open(os.path.join(dst, 'settings.json'), encoding='utf-8') as f:
-        assert json.load(f)['hooks']['Stop'] == [_hook('run-it')]
+        assert f.read() == text
 
 
 def test_diff_leaves_a_corrupt_settings_file_where_it_is(env, tmp_path):

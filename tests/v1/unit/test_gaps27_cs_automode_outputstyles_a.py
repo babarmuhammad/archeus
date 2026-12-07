@@ -102,14 +102,16 @@ def test_a_directory_where_settings_json_should_be_is_not_overwritten(account):
     assert (account / 'keep.txt').read_text(encoding='utf-8') == 'still here'
 
 
-def test_a_corrupt_settings_file_is_quarantined_before_the_rewrite(account):
+def test_a_corrupt_settings_file_is_refused_and_left_byte_identical(account):
+    """Claude's settings.json is read without quarantine (hooks._load): a file
+    that will not parse is never moved aside and rewritten, so the save is
+    refused and the bytes stay as they were."""
     raw = b'{"permissions": {"allow": ["Bash(ls:*)"]'
     account.write_bytes(raw)
-    assert automode.set_environment(['Org: acme'])[0]
-    quarantined = [p for p in account.parent.iterdir()
-                   if p.name.startswith('settings.json.corrupt-')]
-    assert [p.read_bytes() for p in quarantined] == [raw]
-    assert _settings(account)['autoMode'] == {'environment': ['$defaults', 'Org: acme']}
+    assert automode.set_environment(['Org: acme'])[0] is False
+    assert account.read_bytes() == raw
+    assert not [p for p in account.parent.iterdir()
+                if p.name.startswith('settings.json.corrupt-')]
 
 
 def test_a_failed_settings_write_reports_failure_and_keeps_the_old_file(account, monkeypatch):
