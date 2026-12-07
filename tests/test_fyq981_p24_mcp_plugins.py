@@ -36,6 +36,11 @@ def _calls(monkeypatch):
     return calls
 
 
+def test_a_block_line_without_a_separator_is_masked_whole():
+    out = mcp.mask_detail('  Environment:\n    plainkeyonly-secret\n')
+    assert 'plainkeyonly-secret' not in out and '[redacted]' in out
+
+
 def test_api_detail_hides_env_and_header_values(monkeypatch):
     _calls(monkeypatch)
     text = gui_api.api_mcp_detail({'name': 'srv-one'}, None)['text']
