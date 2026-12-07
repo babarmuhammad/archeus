@@ -172,7 +172,7 @@ Only one row has an answer that settles its wording (I1). The other index items 
 - Target (base, gate column): `No, until the LICENSE at the release tag is read (REG Q6; A0a gap 5 at A0a:132). Note V2:249 states "(MIT) natively" as settled; REG D1 records that this is not settled`
 - Proposed: `Yes, once the PV-1 number is taken on the VAD release; the PyPI 6.3 build tag must be read first (PV1-Q11).`
 - Source: triage-fyq1037.md:36 (P1), :18.
-- Answer: docs/research/2026-12-v2-licence-register.md:58 (row 13 CLEAR, MIT, tag v6.0 read 2026-12-07).
+- Answer: docs/research/2026-12-v2-licence-register.md:58 (row 13 CLEAR, MIT, tag v6.0 read 2026-12-07). Correction 2026-12-07 (coordinator, base 9ed9340a): row 13 is at line 61 now; line 58 is row 10.
 - Status: NEEDS-WORDING.
 
 #### P2. PV1-Q11 question (line 185)
