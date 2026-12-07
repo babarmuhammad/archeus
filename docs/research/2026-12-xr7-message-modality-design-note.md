@@ -9,7 +9,7 @@ is marked UNKNOWN.
 
 The register entry, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:397-403`:
 
-> **XR-7 — when `Message.modality` lands, with its provenance** — OPEN
+> **XR-7 — when `Message.modality` lands, with its provenance** — OPEN (STALE-LABEL, card fyq1033: ANSWERED, (b) with V2-A1, owner-answers-r59.md:43 item 7)
 > - (a) a V1 nullable column now: no later migration; a field without a writer;
 > - (b) with A1: one small migration then.
 > - Recommendation (not a decision): (b). Phase: V1 or A1. Blocks: A1.

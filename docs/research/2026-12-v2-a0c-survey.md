@@ -15,7 +15,7 @@ Research only. No code, no downloads, no installs, no weights. Read-only page an
 - Where A0c is a prerequisite:
   - A1, `:134`: "A0c reported if XR-4 picks option B". PV-2 row `:481` repeats the condition.
   - A3a, `:179`: "Prerequisites: A0c reported." No condition. The tray needs nothing else (`:180`); the hotkey also needs A1 (`:181`). Pipeline `:643` and correction row `:661` agree.
-- XR-4 (speech placement) is OPEN (`:369`). Option B needs "a CSP change" and "QtWebEngine permission unverified" (`:373-374`). So the A1 condition is not yet triggered.
+- XR-4 (speech placement) is OPEN (`:369`). Option B needs "a CSP change" and "QtWebEngine permission unverified" (`:373-374`). So the A1 condition is not yet triggered. STALE-LABEL (card fyq1033): XR-4 is ANSWERED, placement A (owner-answers-r59.md:43 item 6); the OPEN label above is the A0c-time view.
 - Research may run any time, adds no dependency and no product code (`:98-100`). PV-16 status: "ready-to-research" (`:495`).
 - Repo facts that bear on the probe (REPO):
   - The shell is an optional extra: `pyproject.toml:81` `gui = ["PyQt6", "PyQt6-WebEngine"]`.

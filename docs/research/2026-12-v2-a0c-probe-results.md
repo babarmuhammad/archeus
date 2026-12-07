@@ -42,7 +42,7 @@ Kept for the record. Q3 and Q5 were re-run (card fyq853) and Q2 was run to a ver
 |---|---|---|
 | Q3 tray idle | PASS | page rAF / setInterval / setTimeout / running animations all 0 over 120 s, both arms; icon visible after re-show. Rerun on the whole interval (card fyq853): PASS, see "Q3 and Q5 rerun, card fyq853" |
 | Q4 hotkey collision | INCONCLUSIVE | first registration OK; second registration fails with 1409 (same thread and other thread); WM_HOTKEY delivery leg not run |
-| Q5 footprint and start-up | FAIL (footprint) | PySide6 folder 646.4 MB (limit 300 MB); warm start 0.911 s (limit 3 s, PASS). Rerun by the rule (card fyq853, 3 cold + 3 warm, timed to load finished, first paint not observable): FAIL (footprint), warm median 1.147 s; see "Q3 and Q5 rerun, card fyq853" |
+| Q5 footprint and start-up | FAIL (footprint), SUPERSEDED: PASS at the 700 MB limit | PySide6 folder 646.4 MB (limit 300 MB); warm start 0.911 s (limit 3 s, PASS). Rerun by the rule (card fyq853, 3 cold + 3 warm, timed to load finished, first paint not observable): FAIL (footprint), warm median 1.147 s; see "Q3 and Q5 rerun, card fyq853". SUPERSEDED (card fyq1033): PASS at the 700 MB limit (owner answer A-A0C-1206b, owner-answers-r52.md line 441), see the table above. |
 
 ## Q3. Does the tray icon keep the ADR-0024 idle rule?
 
@@ -110,7 +110,7 @@ Start-up (warm = 5 runs after the first; the reported set is run 2 of the probe,
 
 Verdict by the note's rule. Quoted lines: "PASS (PROPOSED): installed Qt footprint under 300 MB and warm start-up to a
 visible window under 3 s on this machine." and "FAIL: either limit above the PROPOSED value." Applied: footprint 646.4 MB is above
-300 MB (FAIL); warm start 0.911 s is under 3 s (PASS). Verdict: FAIL, on the footprint limit. The footprint is the whole PySide6
+300 MB (FAIL); warm start 0.911 s is under 3 s (PASS). Verdict: FAIL, on the footprint limit (300 MB). SUPERSEDED (card fyq1033): PASS at the 700 MB limit (A-A0C-1206b, owner-answers-r52.md line 441). The footprint is the whole PySide6
 folder (what the venv installs), and the largest single file alone (Qt6WebEngineCore.dll, 194.8 MB) is most of the 300 MB limit.
 
 ## Licence check (note section 0, read before using any result)
@@ -182,7 +182,7 @@ Date 2026-12-06. Status: PARTIAL. Q2 is not decided; Q5 completed-by-rule measur
 
 ### Q5 footprint and start-up
 
-- Footprint: verdict unchanged, FAIL on the 300 MB PROPOSED limit (646.4 MB PySide6 folder, from card fyq826).
+- Footprint: verdict unchanged, FAIL on the 300 MB PROPOSED limit (646.4 MB PySide6 folder, from card fyq826). SUPERSEDED (card fyq1033): PASS at 700 MB (A-A0C-1206b).
 - Loaded-module set (child process plus QtWebEngineProcess): not measured in this card.
 - Cold start (clear Qt cache folder, 3 runs): not run. The child has no application name, so its Qt cache folder is the
   shared default for every Python app of this user; clearing it was not done. Needs a named scratch profile first.
@@ -263,7 +263,7 @@ Scripts changed in this card: `tools/v2_research/a0c_run/q3_tray.py`, `q5_child.
 - Verdict, rule lines quoted: "PASS (PROPOSED): installed Qt footprint under 300 MB and warm start-up to a visible window
   under 3 s on this machine." and "FAIL: either limit above the PROPOSED value." Applied: footprint 646.4 MB is above
   300 MB; warm median 1.147 s is under 3 s (reported against 3 s as asked; the measure is load finished, not a visible
-  window). Verdict: FAIL (footprint). Q5 stays FAIL.
+  window). Verdict: FAIL (footprint) under the 300 MB limit. SUPERSEDED (card fyq1033): Q5 is PASS at 700 MB (A-A0C-1206b, owner-answers-r52.md line 441).
 - Caveat on "cold": only the Qt cache folder is cleared. The Windows file cache is not cleared (no admin rights), and the
   machine was not rebooted, so the cold and warm medians are close (1.163 s and 1.147 s). These are not reboot-cold
   numbers.

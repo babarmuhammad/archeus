@@ -43,7 +43,7 @@ Base: branch `pv20-int36` at `174a73e3`, read in the card worktree `pv20-fyq650`
 ### 2c. Browser VAD and the CSP (probe Q2)
 
 - `archeus/api/auth.py:41-42`: `default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'`. No `'wasm-unsafe-eval'`.
-- V2 names the same CSP as the XR-4 option B cost (`ARCHEUS_V2_ASSISTANT_LAYER.md:373-374`). XR-4 is OPEN (`:369`).
+- V2 names the same CSP as the XR-4 option B cost (`ARCHEUS_V2_ASSISTANT_LAYER.md:373-374`). XR-4 is OPEN (`:369`), STALE-LABEL: ANSWERED, placement A (owner-answers-r59.md:43 item 6).
 - Not found: any scratch CSP test, any Silero WASM load in the repo.
 
 ### 2d. Tray and idle invariant (probe Q3)
