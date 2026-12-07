@@ -2,7 +2,9 @@
 (p11-design-gate §19; p12-design-gate D6): one pattern list, shared by every
 writer of text that leaves a process."""
 
+import bisect
 import re
+import string
 import unicodedata
 
 from archeus.core.domain.ids import TOKEN_PREFIXES
@@ -207,9 +209,101 @@ _RESIDUE = re.compile(
     r'''|(?<=-p["'])\[redacted\][^"'\n]+''')
 
 
+# A token cut by a line break (a hard wrap, CRLF, a continuation indent) is one secret:
+# the break is taken out of a copy, the copy is matched, and each match that a break
+# splits is masked in the text whole, break included. Only such a match changes text.
+# A break joins only short token runs on both sides (a token's halves are short; a
+# long line of base characters is text, and a secret does not run through it).
+_RUN = 100
+_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-')
+# The fragment after a break starts with a letter, digit or `_`: a `- ` bullet on the next
+# line is not a token's tail.
+_WRAP = re.compile(r'(?<=[A-Za-z0-9_\-])\r?\n[ \t]*(?=[A-Za-z0-9_][A-Za-z0-9_\-]{0,%d}(?![A-Za-z0-9_\-]))'
+                   % (_RUN - 1))
+
+
+def _run_before(text, i):
+    j = i
+    while j > 0 and i - j < _RUN and text[j - 1] in _TOKEN_CHARS:
+        j -= 1
+    return i - j
+
+
+def _run_after(text, i):
+    j = i
+    while j < len(text) and j - i < _RUN and text[j] in _TOKEN_CHARS:
+        j += 1
+    return j - i
+
+
+# A break is worth the joined copy only where a secret could be: a digit or `-` in its
+# token halves, or a secret name or a token head on the same line (`password: abc`,
+# `ghp_`, `AKIA`). Ordinary prose and code, whose breaks fail both, skip the copy.
+_NEAR = re.compile(r'(?i)pass|pwd|token|secret|key|auth|cred|cookie|bearer|\bsk[-_]|xai-|pplx-|'
+                   r'pypi-|gh[pousr]_|github_pat|glpat|gsk_|npm_|hf_|dckr|dop_v1|shpat|sbp_|'
+                   r'akia|asia|aiza|eyj|xox|ya29|sg\.')
+
+
+# The same hints as a text-wide gate, as plain substrings: one lower() and `in` per word
+# costs a few ms per MB, where the regex above costs a quarter second.
+_HINT_WORDS = ('pass', 'pwd', 'token', 'secret', 'key', 'auth', 'cred', 'cookie', 'bearer',
+               'sk-', 'sk_', 'xai-', 'pplx-', 'pypi-', 'gh', 'github_pat', 'glpat', 'gsk_',
+               'npm_', 'hf_', 'dckr', 'dop_v1', 'shpat', 'sbp_', 'akia', 'asia', 'aiza', 'eyj',
+               'xox', 'ya29', 'sg.')
+_DIGIT_OR_DASH = re.compile(r'[0-9\-]')
+
+
+def _hinted(text):
+    if _DIGIT_OR_DASH.search(text) is not None:
+        return True
+    low = text.lower()
+    return any(w in low for w in _HINT_WORDS)
+
+
+def _may_join(text, b):
+    head = text[b.start() - _run_before(text, b.start()):b.start()]
+    tail = text[b.end():b.end() + _run_after(text, b.end())]
+    if any(c.isdigit() or c == '-' for c in head + tail):
+        return True
+    line = text[max(text.rfind('\n', 0, b.start()) + 1, b.start() - 300):b.start()] + tail
+    return _NEAR.search(line) is not None
+
+
+def _mask_wrapped(text):
+    if ('\n' not in text and '\r' not in text) or not _hinted(text):
+        return text
+    breaks = [b for b in _WRAP.finditer(text)
+              if _run_before(text, b.start()) < _RUN and _may_join(text, b)]
+    if not breaks:
+        return text
+    starts, jpos, cum = [b.start() for b in breaks], [], [0]
+    for b in breaks:
+        jpos.append(b.start() - cum[-1])
+        cum.append(cum[-1] + b.end() - b.start())
+
+    def orig(j):
+        return j + cum[bisect.bisect_right(jpos, j)]
+
+    joined = ''.join(text[a:b] for a, b in zip([0] + [b.end() for b in breaks],
+                                                [b.start() for b in breaks] + [len(text)]))
+    spans = []
+    for m in SECRET.finditer(joined):
+        g = m.lastgroup
+        kept = orig(m.start(g) if g is not None and g[0] == 'v'
+                    else m.end(g) if g == 'keep' else m.start())
+        end = orig(m.end() - 1) + 1
+        i = bisect.bisect_right(starts, kept)
+        if i < len(starts) and starts[i] < end:
+            spans.append((kept, end))
+    for a, b in reversed(spans):
+        text = text[:a] + '[redacted]' + text[b:]
+    return text
+
+
 def redact(text):
     if not isinstance(text, str):
         raise TypeError('redact takes text, not %s' % type(text).__name__)
+    text = _mask_wrapped(text)
     text = _scoped_pass(text)
     folded = _folded(text)
     out = SECRET.sub(_mask, text) if folded is None else _splice(text, *folded)
