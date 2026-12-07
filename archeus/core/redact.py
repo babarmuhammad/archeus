@@ -214,12 +214,16 @@ _RESIDUE = re.compile(
 # splits is masked in the text whole, break included. Only such a match changes text.
 # A break joins only short token runs on both sides (a token's halves are short; a
 # long line of base characters is text, and a secret does not run through it).
-_RUN = 100
-_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-')
-# The fragment after a break starts with a letter, digit or `_`: a `- ` bullet on the next
-# line is not a token's tail.
-_WRAP = re.compile(r'(?<=[A-Za-z0-9_\-])\r?\n[ \t]*(?=[A-Za-z0-9_][A-Za-z0-9_\-]{0,%d}(?![A-Za-z0-9_\-]))'
-                   % (_RUN - 1))
+_RUN = 200
+# The base64 and JWT alphabets too: a `+`, `/`, `=` or `.` is a token character where a
+# wrap cuts it, so a run of those is one token, not a break between two runs.
+_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-+/=.')
+_JOIN = r'A-Za-z0-9_\-+/=.'
+# The fragment after a break starts with a token character, dashes allowed before it (a
+# base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
+# `- ` bullet on the next line is not a token's tail.
+_WRAP = re.compile(r'(?<=[%s])\r?\n[ \t]*(?=(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s]))'
+                   % (_JOIN, _JOIN, _RUN - 1, _JOIN))
 
 
 def _run_before(text, i):
