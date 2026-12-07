@@ -69,6 +69,6 @@ Verdicts by the design's pass rules: none. The design has no pass rule that can 
 
 ## 6. Open items
 
-- Adapters for `faster_whisper` and `whisper_cpp` are stubs in `tools/v2_research/a0a_bench.py`. Owner (or the V2 card that owns that tool) must implement them before any run can measure anything.
+- Adapters for `faster_whisper` and `whisper_cpp` are stubs in `tools/v2_research/a0a_bench.py`. Owner (or the V2 card that owns that tool) must implement them before any run can measure anything. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
 - Install of `faster-whisper`/`ctranslate2` and a whisper.cpp binary: needs owner decision (not installed in this run).
 - The 23-clip set has never been run through any engine.

@@ -158,9 +158,12 @@ D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install faster-
   would need to add a fetch with a recorded SHA-256, like the clip fetch does (`Fetch:101`, `LOCK_NAME` at `Fetch:29`).
 - Time: low 3 min, likely 10 min, high 30 min (zip size UNKNOWN).
 - Means it worked: the exe runs and prints its help text. Check with `<exe> -h`. This is not a bench command.
-- Risk, UNVERIFIED: the bench says the input must be the 16 kHz WAV the upstream CLI expects (`Bench:88`). The
-  LibriSpeech clips are FLAC (`Fetch:189`). Whether the CLI reads FLAC is UNKNOWN. A FLAC clip may fail with exit code
-  non-zero, which the bench records as an error (`Bench:106-108`).
+- Outcome (fyq1052): FLAC is refused, not converted. The bench says the input must be the 16 kHz WAV the upstream CLI
+  expects (`tools/v2_research/a0a_bench.py:91`). The LibriSpeech clips are FLAC (`Fetch:189`). `whisper_cpp` now raises
+  `NotImplementedError: whisper.cpp needs 16 kHz WAV; FLAC is not converted ...` before it starts the binary
+  (`a0a_bench.py:100-101`). The repo has no FLAC decoder (`requirements-docs.txt` has none) and the stdlib has none, so
+  no conversion was added. Step 10 therefore records that error on every clip until WAV clips or an approved converter
+  exist. Owner decision.
 
 **Step 4. Check the model files (no bench command).**
 ```
@@ -190,12 +193,14 @@ py D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_fetch.py --dest D:\ar
 - Means it worked: the output prints `bench manifest: ... (23 clips)` (`Fetch:353`) and each lock line has a sha256.
   A0a-R:55 says 23 clip lines already exist, so the owner may skip this step.
 
-**Step 6. Set the working folder to the clip folder (required).**
+**Step 6. Set the working folder to the clip folder (optional since fyq1052).**
 ```
 Set-Location D:\archeus-worktrees\_scratch\a0a-clips
 ```
-- Does: makes the relative paths in the manifest resolve. The manifest's `audio` field is relative to `--dest`
-  (`Fetch:343`), and the bench passes it to the engine as written (`Bench:239`). It does not change folder itself.
+- Before fyq1052 the bench passed the manifest's relative `audio` path to the engine unchanged (`Fetch:343` writes it
+  relative to `--dest`), so the run only worked from the clip folder. Now the faster-whisper and whisper.cpp adapters
+  resolve it against the manifest's own folder (`a0a_bench.py:28-30`, `:49`, `:105`, `:290`). An absolute path stays as it is.
+  So this step is optional: run it or not; `--manifest` may also be absolute.
 - Time: instant.
 - Means it worked: `Get-ChildItem clips | Select-Object -First 1` lists a file.
 
@@ -243,8 +248,8 @@ py D:\archeus-worktrees\pv20-fyq1051\tools\v2_research\a0a_bench.py --manifest a
   the upstream README and are UNVERIFIED offline (`Bench:87-88`). Check them with the CLI's `-h` before the run.
 - The bench gives the child BELOW_NORMAL priority and no window (`Bench:101`) and a 900 s limit (`Bench:17`).
 - Time: low 3 min, likely 10 min, high 40 min (estimate).
-- Means it worked: as in step 7. A line with `whisper.cpp exit N` means the CLI failed (`Bench:106-108`), which may be
-  the FLAC issue in step 3.
+- Means it worked: as in step 7. A line with `whisper.cpp exit N` means the CLI failed (`Bench:106-108`). A line with
+  `NotImplementedError: whisper.cpp needs 16 kHz WAV` is the FLAC refusal from step 3 (fyq1052): no clip was run.
 
 **Step 11. sherpa-onnx: not run.** The adapter is a stub (`Bench:117-118`) and no model is approved for it
 (A0a-R:17). Skip.
@@ -316,8 +321,9 @@ The high total is driven by the RTF being unmeasured and by the install and down
 - Install approval for faster-whisper, ctranslate2 and the whisper.cpp binary (O-2, A1R:64). Owner.
 - MISSING in the repo: a pinned requirements file for the venv (step 2); a checked fetch for the whisper.cpp binary (step 3);
   a time limit for the faster-whisper run (step 8); an uninstall or cleanup command. A card would add these.
-- UNVERIFIED: the whisper.cpp flag names (`Bench:87-88`), and whether the CLI reads FLAC (`Bench:88`, `Fetch:189`).
-- Stale: A1R:73 and A0a-R:72 call the faster-whisper and whisper.cpp adapters stubs (see section 1).
+- UNVERIFIED: the whisper.cpp flag names (`Bench:87-88`). Whether the CLI reads FLAC is moot now: the adapter refuses
+  FLAC (fyq1052, step 3). Open: WAV clips or an approved converter (owner).
+- Fixed (fyq1052): the relative-path run bug (step 6). Stale adapter text corrected in A1R:73 and A0a-R:72 (see section 1).
 - Endpoint latency has no step (E16, W2).
 
 No code, tests or existing docs were changed for this note. The bench was not run and nothing was installed.
