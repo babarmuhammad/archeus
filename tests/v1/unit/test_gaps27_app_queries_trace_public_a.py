@@ -77,10 +77,17 @@ def _missions(*titles):
 
 # ── search: passing edges ──────────────────────────────────────────────────────────
 
-def test_an_empty_needle_matches_every_row_and_still_cuts_each_kind_to_the_limit(monkeypatch):
+def test_an_empty_needle_matches_no_row(monkeypatch):
+    # stale pin replaced: 20d93d8c made a needle with no words find nothing (owner r51 200d)
     Rows(Mission=_missions('a', 'b', 'c'), Project=[], KnowledgeItem=[]).install(monkeypatch)
     got = queries.search(None, '', limit=2)
-    assert [m['title'] for m in got['missions']] == ['a', 'b']
+    assert got == {'missions': [], 'projects': [], 'knowledge': []}
+
+
+def test_a_word_needle_still_cuts_each_kind_to_the_limit(monkeypatch):
+    Rows(Mission=_missions('x a', 'x b', 'x c'), Project=[], KnowledgeItem=[]).install(monkeypatch)
+    got = queries.search(None, 'x', limit=2)
+    assert [m['title'] for m in got['missions']] == ['x a', 'x b']
     assert got['projects'] == [] and got['knowledge'] == []
 
 
