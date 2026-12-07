@@ -98,8 +98,10 @@ def start_helper(b, job, sid, root, helper, pipe_path):
         for step in spec['order']:
             if step == 'assign_to_job':
                 b.assign(job, proc)
-            else:
+            elif step == 'resume':
                 b.resume(proc)
+            else:
+                raise ProbeStepError('launch order', step)
     except BaseException:
         b.terminate(proc)
         raise
@@ -514,7 +516,7 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nc-record.json'))
     out.write_text(json.dumps(record, indent=2), encoding='utf-8')
     print(json.dumps({'verdict': record.get('verdict'), 'out': str(out)}))
-    return 0
+    return 2 if record.get('verdict') == FAIL else 0
 
 
 if __name__ == '__main__':

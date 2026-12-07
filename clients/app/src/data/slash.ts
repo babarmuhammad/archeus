@@ -14,7 +14,13 @@ export function slashPrefix(text: string): string | null {
 
 /** The rows whose name or an alias starts with the typed prefix, in catalogue order. */
 export function slashRows(cmds: readonly Command[], prefix: string): Command[] {
-  return cmds.filter((c) => [c.name, ...c.aliases].some((n) => n.startsWith(prefix)));
+  return cmds.filter((c) => [c.name, ...c.aliases].some((n) => n.toLowerCase().startsWith(prefix)));
+}
+
+/** The Send key's identity: the text, plus the pick's name while the tag still applies. A retry
+ *  reuses its key only for the same tagged or untagged payload, never a mix of the two. */
+export function sendSig(picked: Picked | null, text: string): string {
+  return picked && picked.text === text ? `${text}\u0000${picked.name}` : text;
 }
 
 /** The next selectable row from `at` in direction `dir`; disabled rows are skipped and the ends hold. */
