@@ -200,3 +200,27 @@ def test_rows_of_two_devices_locked_while_the_writer_is_down_are_all_written_in_
     assert [kw['device_id'] for kw in writer['written']] == ['dvc_u', 'dvc_v']
     assert _guess(b) == (429, 'step_up_locked')
     assert len(writer['written']) == 2, 'a lockout row was written more than once'
+
+
+def test_two_requests_writing_the_owed_rows_at_once_write_each_row_once(monkeypatch):
+    import threading
+    import time
+    su = auth.StepUpFailures(clock=Clock())
+    writer = {'fail': 0, 'attempts': 0, 'written': []}
+
+    class _SlowWriter(_Req):
+        def run(self, fn, kwargs, keyed=True):
+            if fn is commands.record_step_up_lockout:
+                time.sleep(0.05)
+            return super().run(fn, kwargs, keyed)
+
+    a = _SlowWriter(su, _World(), writer=writer)
+    b = _SlowWriter(su, _World(), device='dvc_v', writer=writer)
+    monkeypatch.setitem(routes._owed_audit, id(su), (su, [{'device_id': 'dvc_u'}, {'device_id': 'dvc_v'}]))
+    threads = [threading.Thread(target=routes._lockout_audit_owed, args=(r,)) for r in (a, b)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert [kw['device_id'] for kw in writer['written']] == ['dvc_u', 'dvc_v']
+    assert id(su) not in routes._owed_audit

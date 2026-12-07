@@ -55,6 +55,7 @@ because a tunnel forwards from loopback (§8.3).
 
 import logging
 import re
+import threading
 import time
 from collections import namedtuple
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -1055,18 +1056,22 @@ def _step_up_failed(req):
         if lock is None:                    # a correct proof reset the count in the meantime
             return
         wait, left = lock
-        entry = _owed_audit.get(id(req.api.step_up))
-        if entry is None or entry[0] is not req.api.step_up:
-            entry = _owed_audit[id(req.api.step_up)] = (req.api.step_up, [])
-        entry[1].append({'device_id': device, 'attempts': auth.StepUpFailures.LIMIT,
-                         'wait_s': wait, 'ends_at': auth.iso_in(left)})
+        with _owed_lock:
+            entry = _owed_audit.get(id(req.api.step_up))
+            if entry is None or entry[0] is not req.api.step_up:
+                entry = _owed_audit[id(req.api.step_up)] = (req.api.step_up, [])
+            entry[1].append({'device_id': device, 'attempts': auth.StepUpFailures.LIMIT,
+                             'wait_s': wait, 'ends_at': auth.iso_in(left)})
         _lockout_audit_owed(req)
 
 
 # The lockout rows the writer has not taken yet, per StepUpFailures object, oldest
 # first. Kept here and not in StepUpFailures so the step-up stand-ins in the tests
-# keep their methods.
+# keep their methods. The server runs one thread per request, so one lock covers
+# the append and the whole write loop: two requests never write the same row twice
+# or drop one unwritten. ponytail: one global lock, only held while rows are owed.
 _owed_audit = {}
+_owed_lock = threading.Lock()
 
 
 def _lockout_audit_owed(req):
@@ -1074,20 +1079,21 @@ def _lockout_audit_owed(req):
     lands. False while any is still owed: the lock stays armed and the request is
     refused, so a failing audit write never lets guesses through (fail closed)."""
     step_up = req.api.step_up
-    entry = _owed_audit.get(id(step_up))
-    if entry is None or entry[0] is not step_up:
+    with _owed_lock:
+        entry = _owed_audit.get(id(step_up))
+        if entry is None or entry[0] is not step_up:
+            return True
+        rows = entry[1]
+        while rows:
+            try:
+                req.run(commands.record_step_up_lockout, rows[0], keyed=False)
+            except Exception as exc:
+                log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
+                            rows[0]['device_id'], exc)
+                return False
+            rows.pop(0)
+        del _owed_audit[id(step_up)]
         return True
-    rows = entry[1]
-    while rows:
-        try:
-            req.run(commands.record_step_up_lockout, rows[0], keyed=False)
-        except Exception as exc:
-            log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
-                        rows[0]['device_id'], exc)
-            return False
-        rows.pop(0)
-    del _owed_audit[id(step_up)]
-    return True
 
 
 def list_verifications(req):
