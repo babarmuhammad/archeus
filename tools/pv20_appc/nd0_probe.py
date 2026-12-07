@@ -491,7 +491,7 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nd0-record.json'))
     out.write_text(json.dumps(record, indent=2), encoding='utf-8')
     print(json.dumps({'verdict': record.get('verdict'), 'out': str(out)}))
-    return 0
+    return 2 if record.get('verdict') == FAIL else 0
 
 
 if __name__ == '__main__':
