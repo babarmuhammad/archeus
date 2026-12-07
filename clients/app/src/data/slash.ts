@@ -66,6 +66,7 @@ function rowsOf(v: unknown, label: string, depth: number): [string, string][] {
 }
 
 /** A READ result as label and value rows: nested keys joined by " · ", list items numbered, no JSON. */
-export function readRows(result: object): [string, string][] {
+export function readRows(result: unknown): [string, string][] {
+  if (typeof result !== 'object' || result === null) return rowsOf(result, 'result', 0);
   return Object.entries(result).flatMap(([k, v]) => rowsOf(v, k, 0));
 }

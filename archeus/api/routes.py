@@ -562,7 +562,7 @@ def _read_homes(req, conn):
 def list_route_decisions(req):
     with req.api.db.read() as conn:
         source = _one(req.query, 'source')
-        if _one(req.query, 'latest') == '1':        # a "latest" lookup: strict, one at most
+        if _one(req.query, 'latest') in ('1', 'true'):  # the documented boolean; a "latest" lookup: one at most
             one = queries.latest_route_decision(conn, source, purpose=_one(req.query, 'purpose'),
                                                 homes=_read_homes(req, conn))
             return 200, {'route_decisions': [] if one is None else [one]}

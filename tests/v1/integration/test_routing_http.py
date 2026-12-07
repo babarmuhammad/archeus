@@ -265,3 +265,13 @@ def test_fyq261_latest_lookup_keeps_the_purpose_filter(core):
     assert core.http('GET', base + '&purpose=%s' % other).json()['route_decisions'] == []
     same = core.http('GET', '/v1/route-decisions?source=%s&purpose=%s' % (mid, rd['purpose'])).json()['route_decisions']
     assert core.http('GET', base + '&purpose=%s' % rd['purpose']).json()['route_decisions'] == same[-1:]
+
+
+def test_fyq1106_latest_accepts_the_documented_boolean_true(core):
+    """The published contract says `latest` is a boolean: `latest=true` is the newest-one lookup, not the whole list."""
+    mid = _post(core, '/v1/missions', {'title': 'Latest true', 'objective': 'o'}).json()['id']
+    base = '/v1/route-decisions?source=%s' % mid
+    _wait(lambda: len(core.http('GET', base).json()['route_decisions']) >= 2, 'two route decisions')
+    full = core.http('GET', base).json()['route_decisions']
+    assert core.http('GET', base + '&latest=1').json()['route_decisions'] == full[-1:]
+    assert core.http('GET', base + '&latest=true').json()['route_decisions'] == full[-1:]

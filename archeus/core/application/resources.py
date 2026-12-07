@@ -240,6 +240,8 @@ def observe(tx, *, actor, readings):
             at = _iso(rd['observed_at'])
         except (OverflowError, OSError, ValueError):
             continue                                    # a feed value that is not epoch seconds
+        if rd['observed_at'] > time.time() + USAGE_FUTURE_S:
+            continue                                    # latest_usage hides it, so the dedup would re-insert it per poll
         # the same value, observed again within the staleness window, is not news
         fresh = have.get('observed_at') is not None and (
             rd['observed_at'] - have['observed_at'] <= R.STALE_S)
