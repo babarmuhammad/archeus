@@ -73,8 +73,8 @@ Card work (estimates: low / likely / high hours, from the current code and docs;
 - **W1** Implement the `faster_whisper` and `whisper_cpp` adapters in `tools/v2_research/a0a_bench.py` (a stub today, A0a-R:72). Owned by the V2 tools card, not this one. 3 / 6 / 12 h. Needs O-2 first. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
 - **W2** Add the speech-end timestamp and the endpoint-latency measure from A0a-H §1a (A0a-H:18, :43). Needs a manifest field and a streaming or chunked adapter path. 4 / 8 / 16 h.
 - **W3** Write the microphone threat-model entry (ADR-0051 §3, pv20-threat-model.md:234 names the surface only). 1 / 2 / 4 h.
-- **W4** Fold the r59 answers into the PV-3 note and record the status move (pv3 note :112, :128). 1 / 2 / 3 h.
-- **W5** Fold the Q-A1 answers (r59:45, r59:48) into the PV-2 note (its PV2R-Q1 to Q5). 1 / 2 / 3 h.
+- **W4** Fold the r59 answers into the PV-3 note and record the status move (pv3 note :112, :128). 1 / 2 / 3 h. [2026-12-07, fyq1080] Folded into the PV-3 note (sections 3, 4, 5, 6, 8, 10; r59:43 items 5-9, r59:45 item 2, r59:55). Status move not made: r59 has no acceptance of the PV-3 note (O-7 stays open). Still open: O4 stt_version pair, downgrade, old-row value (PV-3 note section 10); option texts of O2, O3, O8 (UNKNOWN).
+- **W5** Fold the Q-A1 answers (r59:45, r59:48) into the PV-2 note (its PV2R-Q1 to Q5). 1 / 2 / 3 h. [2026-12-07, fyq1080] Folded into the PV-2 note: PV2R-Q1, Q2, Q4 answered (r59:43 items 5 and 6); PV2R-Q5 partly (r59:48 no VAD in A1); other Q-A1 answers in a block before its section 7. Status line stays DRAFT (no acceptance in r59). Still open: PV2R-Q3 (Parakeet), PV2R-Q5 (Silero licence before any VAD choice), Q-A1-5 and Q-A1-6 thresholds.
 - **W6** Read the Silero LICENSE at the release tag and the Whisper weights cards (REG Q6, PRIM:77-80). Facts only, no ruling. 0.5 / 1 / 2 h.
 - **W7** Check the Python 3.10 wheels in a clean venv for onnxruntime and CTranslate2 (C7; GATE:79). Needs the heavy-process check before it runs. 1 / 2 / 4 h.
 
