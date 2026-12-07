@@ -505,8 +505,12 @@ class _Handler(BaseHTTPRequestHandler):
         # profile's api_key as ANTHROPIC_AUTH_TOKEN, and the gateway stands
         # where its provider would. Guarding with another profile's key is a
         # 403 that reads like a bug in Claude Code.
-        return _proxy.guard(self, (self._profile() or {}).get('api_key'),
-                            _marker_path(), 'gateway')
+        prof = self._profile() or {}
+        # serve_cli refuses this at start; the key can still be cleared while
+        # the daemon runs, and then the keyless guard would forward the target key
+        if not prof.get('api_key') and prof.get('gateway_target_api_key'):
+            return _proxy.deny(self, 'gateway', 'profile has no api_key')
+        return _proxy.guard(self, prof.get('api_key'), _marker_path(), 'gateway')
 
     def do_GET(self):
         if _serving_daemon().serves_marker(self):
