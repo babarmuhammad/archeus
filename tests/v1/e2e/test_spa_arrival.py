@@ -10,6 +10,7 @@ tools/mutate_p19_5.py (N294 onward). Check floors keep a test that silently
 checks nothing from passing."""
 
 import math
+import time
 
 from .conftest import wait
 from .motion import running_animations
@@ -23,11 +24,20 @@ _PULSES = """() => { window.__pulses = 0; document.addEventListener('animationst
 
 
 def _quiet(page):
-    """Past the polite region's 5 s window (p16 §17, POLITE_EVERY_MS) that the load's
-    connection banner opens. Inside it only the latest offer is kept, and the thread
-    update riding the same Core event as the arrival could replace it unsaid."""
-    wait(page, lambda: page.locator('#live-polite').inner_text() != '', what='the load banner')
-    page.wait_for_timeout(5100)
+    """Until the polite region has held its text for its 5 s window (p16 §17,
+    POLITE_EVERY_MS). The window is anchored on the last write, and a banner queued
+    during the load (a resync, a reconnect) is flushed 5 s after the first one, which
+    reopens it. Inside it only the latest offer is kept, so the arrival would be
+    replaced by the thread update riding the same Core event."""
+    seen = {'text': None, 'at': 0.0}
+
+    def held():
+        text = page.locator('#live-polite').inner_text()
+        now = time.monotonic()
+        if text != seen['text']:
+            seen.update(text=text, at=now)
+        return text != '' and now - seen['at'] >= 5.1
+    wait(page, held, timeout=30, what='the polite region holds still')
 
 
 def _needs_you(tc, title):
