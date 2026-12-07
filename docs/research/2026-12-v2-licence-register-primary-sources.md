@@ -77,7 +77,7 @@ Other items from §6 of the register:
 **C1. Whisper weights (row 2).**
 - HF card openai/whisper-large-v3 (#16): `license: apache-2.0`
 - HF card Systran/faster-whisper-small (#17): `license: mit`
-These are two model cards for different weight files (original OpenAI weights and a CTranslate2 conversion). No source read here links one to the other by a licence statement. The whisper.cpp ggml card was not read.
+These are two model cards for different weight files (original OpenAI weights and a CTranslate2 conversion). No source read here links one to the other by a licence statement. The whisper.cpp ggml card was not read. Correction 2026-12-07 (fyq1066): the ggml card was read later: ggerganov ggml card 5359861c says `license: mit` (LIC section 2 C, fetch 7 and 31; register PRIM §9.5 #54). Register row 2 (register:48) stays CONFLICT on the large-v3 card vs the owner README (register §2 C12).
 
 **C2. TEN VAD (row 16).**
 - LICENSE at main, TEN-framework/ten-vad (#39): `The ten-vad is licensed pursuant to the Apache License v2.0(provided for your convenience below), with the following additional conditions.`
