@@ -107,6 +107,12 @@ def classify_print(exit_code, config_files_written):
     return PASS if config_files_written else INCONCLUSIVE
 
 
+def verdict_so_far(record):
+    # a child that already FAILed keeps the probe at FAIL when a later step raises
+    done = [record[k]['verdict'] for k in ('version', 'print') if k in record]
+    return FAIL if FAIL in done else INCONCLUSIVE
+
+
 def overall(version_verdict, print_verdict):
     verdicts = (version_verdict, print_verdict)
     if FAIL in verdicts:
@@ -190,7 +196,7 @@ def run_probe(b, cli, record):
     except ProbeStepError as err:
         record['error'] = {'step': err.step, 'code': err.code}
         record['verdict'] = FAIL if err.step.startswith(('profile create', 'CreateProcessW')) \
-            else INCONCLUSIVE
+            else verdict_so_far(record)
     finally:
         if job is not None:
             b.close_job(job)
@@ -375,20 +381,24 @@ def native_bindings():
             sid = C.c_void_p()
             if not ConvertStringSidToSidW(sid_str, C.byref(sid)):
                 raise last_error('ConvertStringSidToSidW')
-            # stdout goes to a file under the probe root; the handle list limits inheritance
+            # stdout and stderr go to their own files under the probe root (the version
+            # check reads stdout only); the handle list limits inheritance
             fh = open(str(stdout_path), 'wb')
+            fe = open(str(stdout_path) + '.err', 'wb')
             attrs = None
             try:
                 hout = W.HANDLE(msvcrt.get_osfhandle(fh.fileno()))
-                if not SetHandleInformation(hout, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT):
-                    raise last_error('SetHandleInformation')
+                herr = W.HANDLE(msvcrt.get_osfhandle(fe.fileno()))
+                for h in (hout, herr):
+                    if not SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT):
+                        raise last_error('SetHandleInformation')
                 caps = SECURITY_CAPABILITIES(sid, None, 0, 0)         # zero capability SIDs
                 size = C.c_size_t(0)
                 InitializeProcThreadAttributeList(None, 2, 0, C.byref(size))
                 attrs = (C.c_byte * size.value)()
                 if not InitializeProcThreadAttributeList(attrs, 2, 0, C.byref(size)):
                     raise last_error('InitializeProcThreadAttributeList')
-                handles = (W.HANDLE * 1)(hout)
+                handles = (W.HANDLE * 2)(hout, herr)
                 if not UpdateProcThreadAttribute(attrs, 0, ATTR_SECURITY_CAPABILITIES,
                                                  C.byref(caps), C.sizeof(caps), None, None):
                     raise last_error('UpdateProcThreadAttribute(capabilities)')
@@ -399,7 +409,7 @@ def native_bindings():
                 si.StartupInfo.cb = C.sizeof(STARTUPINFOEXW)
                 si.StartupInfo.dwFlags = STARTF_USESTDHANDLES
                 si.StartupInfo.hStdOutput = hout
-                si.StartupInfo.hStdError = hout
+                si.StartupInfo.hStdError = herr
                 si.lpAttributeList = C.cast(attrs, C.c_void_p)
                 block = C.create_unicode_buffer(
                     ''.join('%s=%s\0' % kv for kv in sorted(env.items())) + '\0')
@@ -416,6 +426,7 @@ def native_bindings():
                 if attrs is not None:
                     DeleteProcThreadAttributeList(attrs)
                 fh.close()
+                fe.close()
                 LocalFree(sid)
 
         def assign(self, job, proc):
@@ -486,7 +497,7 @@ def main(argv=None, *, bindings_factory=None, owner=None):
     try:
         run_probe(b, cli, record)
     except Exception as exc:  # recorded as INCONCLUSIVE, never hidden
-        record.setdefault('verdict', INCONCLUSIVE)
+        record.setdefault('verdict', verdict_so_far(record))
         record['exception'] = type(exc).__name__
     out = Path(args.out or os.path.join(os.environ.get('TEMP', '.'), 'archeus-nd0-record.json'))
     out.write_text(json.dumps(record, indent=2), encoding='utf-8')

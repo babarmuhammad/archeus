@@ -1576,7 +1576,8 @@ class LocalNode:
         except OSError:
             size, tail = 0, b''
             error = error or 'output unmeasurable: its size could not be read'
-        return {'exit_code': None if error else child.returncode,
+        # a capped check keeps the code its child returned; `error` already makes it an error result
+        return {'exit_code': None if error and not capped.is_set() else child.returncode,
                 'duration_ms': int((time.monotonic() - t0) * 1000), 'error': error,
                 'output': tail, 'output_bytes': size,
                 'truncated': capped.is_set() or size > keep}
