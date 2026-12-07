@@ -181,14 +181,15 @@ def test_skill_roots_lists_one_directory_once_when_two_homes_resolve_to_it(
     assert len(dirs) == len(set(dirs))
 
 
-def test_skill_roots_gives_an_absolute_directory_for_a_relative_extra_home(
+def test_skill_roots_gives_no_relative_directory_for_a_relative_extra_home(
         profile, settings):
     """A settings home typed without a drive or leading separator must not become a
-    cwd-relative install target. The row should be absolute."""
+    cwd-relative install target. config.named_dirs refuses it (fyq1115), so it has no row."""
     settings['homes'] = {'codex': [{'name': 'Work', 'dir': 'work-codex'}]}
     _install(profile, 'codex.exe')
     rows = dict(h.skill_roots())
-    assert os.path.isabs(rows['Work'])
+    assert 'Work' not in rows
+    assert all(os.path.isabs(d) for d in rows.values())
 
 
 def test_a_settings_home_with_a_non_string_dir_is_skipped_not_a_crash(profile, settings):

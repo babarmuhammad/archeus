@@ -102,6 +102,10 @@ def test_claude_ai_prefix_is_stripped_from_the_name(monkeypatch):
 # ── 4. status line ───────────────────────────────────────────────────────────
 
 def test_status_line_names_only_connected_servers(monkeypatch):
+    # no background probe: it would overwrite mcp_servers while the line is built
+    monkeypatch.setattr(mcp_mod, '_mcp_started', True)
+    monkeypatch.setattr(mcp_mod, '_mcp_ready', True)
+    monkeypatch.setattr(mcp_mod, '_mcp_error', False)
     monkeypatch.setattr(mcp_mod, 'mcp_servers',
                         [('a', 'ok'), ('b', 'auth'), ('c', 'fail'), ('d', 'ok')])
     tokens = _ANSI.sub('', mcp_mod.mcp_status_line()).split()
