@@ -288,6 +288,7 @@ class Work:
                                       reason='plan v%d edited by %s' % (prev.plan_version, who.id))
         out = self.propose_plan(
             tx, actor=actor, mission_id=prev.mission_id, explicit=explicit, edited_by=who.id,
+            context_package_id=prev.context_package_id,
             plan=dict({k: getattr(prev, k) for k in _PLAN_LISTS + ('summary', 'rollback')},
                       tasks=specs, coverage=planner.coverage(prev.inputs, specs)))
         return dict(out, changed=True)

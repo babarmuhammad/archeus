@@ -633,7 +633,12 @@ class ExecutionManager:
         return did
 
     def _tail(self, e, p):
-        snap = p['adapter'].inspect(p['handle'], p['offset'])
+        try:
+            snap = p['adapter'].inspect(p['handle'], p['offset'])
+        except OSError as err:
+            # an unreadable stream must not hold up the control and liveness checks (§8.1)
+            log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
+            return False
         if not snap.events and snap.offset == p['offset']:
             return False
         p['offset'] = snap.offset
