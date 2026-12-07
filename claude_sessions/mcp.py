@@ -93,7 +93,7 @@ def get_mcp_status(cfgdir=None, refresh=False):
     # caught by the conftest guard that restores files a test damaged.
     from . import proc
     try:
-        r = proc.run([claude_exe, 'mcp', 'list'], timeout=10, cwd=os.path.expanduser('~'),
+        r = proc.run([claude_exe, 'mcp', 'list'], timeout=10, cwd=os.getcwd(),
                      env=_c.account_env(cfgdir))
         if r is None:
             return miss()

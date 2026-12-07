@@ -468,7 +468,8 @@ def _gather_live(project_path, proj_folder):
     # import-time-binding bug this codebase keeps re-learning.
     #
     # Read the cache, never spawn. `mcp.mcp_servers` is filled by a background
-    # thread at import, so reading it is free; `get_mcp_status()` shells out to
+    # thread started on the first status read (ensure_mcp_background), so reading
+    # it is free; `get_mcp_status()` shells out to
     # `claude mcp list` and took ~3 s — inside a call whose own docstring calls
     # itself read-only. An empty list is also the legitimate answer for someone
     # with no servers, so the cache is trusted only once `_mcp_ready` says the

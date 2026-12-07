@@ -53,7 +53,7 @@ def test_status_probe_runs_with_an_explicit_cwd(monkeypatch):
     monkeypatch.setattr(mcp, 'get_claude_exe', lambda: 'C:/fake/claude.exe')
     monkeypatch.setattr(proc, 'run', fake_run)
     assert mcp.get_mcp_status(refresh=True) == [('alpha', 'ok')]
-    assert seen.get('cwd'), 'the claude mcp list probe inherits archeus cwd'
+    assert seen.get('cwd') == os.getcwd(), 'the probe must run where mcp_cli adds run'
 
 
 @pytest.mark.xfail(strict=True, reason=(
