@@ -1,5 +1,7 @@
 # Desktop-control capability (PV-6, XR-6): ADR draft
 
+Dated check 2026-12-07 (fyq1149, base `0fc2cfc5`; old text kept below). The fyq1139 re-anchor below holds on its base `34f2826c`. Commit `ea1402bf` (after `34f2826c`) moved `archeus/core/domain/entities.py`, so on `0fc2cfc5` the entities cites are stale: `CAPABILITIES` is at `:1069` (not `:1066`), and the unknown-capability refusal `unknown = set(self.capabilities_required) - set(CAPABILITIES)` is at `:1163` (not `:1160-1162`; those lines are the unknown-action-class and self-dependency refusals). `actions.py:15-18`, `rules.py:23`, `:37-39`, `:47-56`, `routes.py:1009-1012`, `:1020`, `auth.py:247`, `:286`, `authorization.py:399` and `policy/engine.py:129` hold on `0fc2cfc5`.
+
 Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every code citation was opened on that base. The fyq1126 correction (`CAPABILITIES` at `entities.py:1066`) was re-checked and holds. OK = same content at the cited line (or within 2 lines); MOVED = same content at the new line.
 - MOVED: `entities.py:1102-1104` (unknown capability word refused) and `:1096-1097` (refusal at the unmapped-tool path, as cited) to `:1160-1162` (`unknown = set(self.capabilities_required) - set(CAPABILITIES)`).
 - OK: `actions.py:15-18` (`ACTION_CLASSES`, 13 classes); `actions.py:22` (`CORE_CLASSES`, `mission.start`).
