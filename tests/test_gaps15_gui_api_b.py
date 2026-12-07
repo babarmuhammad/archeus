@@ -21,6 +21,9 @@ def _q(tmp_path):
 
 def _wire(monkeypatch, tmp_path, st, calls):
     Sandbox(monkeypatch, tmp_path)
+    (tmp_path / 'proj').mkdir(exist_ok=True)
+    monkeypatch.setattr(gui_api._store, 'all_projects',
+                        lambda: [('mode', str(tmp_path / 'proj'), 'Ex', None)])
 
     def state(path, folder):
         calls['state'] = (path, folder)
