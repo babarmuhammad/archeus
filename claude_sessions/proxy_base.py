@@ -23,6 +23,8 @@ import hmac
 import json
 import math
 import os
+import socket
+import sys
 import threading
 import time
 import urllib.request
@@ -50,10 +52,18 @@ class Server(ThreadingHTTPServer):
     """
 
     label = 'proxy'
+    # SO_REUSEADDR on Windows lets a local process bind the port first and take
+    # every request, bearer key included. Same policy as archeus/api/server.py.
+    allow_reuse_address = not sys.platform.startswith('win')
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
+    def server_bind(self):
+        if sys.platform.startswith('win'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, client_address):
         _c.log_request_error(self.label, client_address)
@@ -77,12 +87,32 @@ class Server(ThreadingHTTPServer):
 
 
 HANDLER_TIMEOUT = 30    # seconds an idle keep-alive connection may hold its handler thread
+HEADER_DEADLINE_S = 5   # seconds a request line and its headers may take, or the connection is cut
+
+
+class _HeaderDeadline:
+    """A connection that stays silent before its request line and headers are
+    complete gets HEADER_DEADLINE_S, then its slot back. A recv timeout, not a
+    timer that shuts the socket: on Windows shutdown() does not wake a recv
+    blocked in another thread, so the handler thread would never end. Restored
+    once the headers parse, so a slow body or a long upstream call keeps
+    HANDLER_TIMEOUT. Ceiling: a client that drips a byte inside each window
+    still holds its slot."""
+
+    def handle_one_request(self):
+        self.connection.settimeout(HEADER_DEADLINE_S)
+        super().handle_one_request()
+
+    def parse_request(self):
+        ok = super().parse_request()
+        self.connection.settimeout(self.timeout)
+        return ok
 
 
 def make_server(port, handler, label):
     """Bind 127.0.0.1:<port> (0 = ephemeral, used by tests)."""
-    if getattr(handler, 'timeout', None) is None:
-        handler = type(handler.__name__, (handler,), {'timeout': HANDLER_TIMEOUT})
+    timeout = {} if getattr(handler, 'timeout', None) is not None else {'timeout': HANDLER_TIMEOUT}
+    handler = type(handler.__name__, (_HeaderDeadline, handler), timeout)
     srv = Server(('127.0.0.1', port), handler)
     srv.label = label
     return srv

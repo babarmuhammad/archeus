@@ -1149,6 +1149,14 @@ QUIT_HOOK = None
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Same policy as proxy_base.Server: on Windows SO_REUSEADDR would let a local
+    # process take this port first, so the bind is exclusive instead.
+    allow_reuse_address = not sys.platform.startswith('win')
+
+    def server_bind(self):
+        if sys.platform.startswith('win'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, client_address):
         _c.log_request_error('gui', client_address)
