@@ -15,7 +15,6 @@ def _read(*parts):
         return f.read()
 
 
-@pytest.mark.xfail(strict=True, reason='owner: api() still hands non-2xx JSON bodies to callers as data')
 def test_web_api_helper_rejects_a_failed_status():
     src = _read('claude_sessions', 'web', 'app.js')
     head = src[src.index('const api=('): src.index('const post=')]
