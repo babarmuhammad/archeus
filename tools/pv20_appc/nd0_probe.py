@@ -168,7 +168,6 @@ def run_probe(b, cli, record):
         job = b.create_job()
         env = child_env(root, free_closed_port())
         cfg = root / 'config'
-        before = len(os.listdir(str(cfg)))
 
         out_v = root / 'version.out'
         proc = b.create_suspended([staged, '--version'], env, root / 'tmp', sid, out_v)
@@ -178,6 +177,7 @@ def run_probe(b, cli, record):
         record['version'] = {'exit': code_v, 'timeout': code_v is None,
                              'verdict': classify_version(code_v, out_text)}
 
+        before = len(os.listdir(str(cfg)))     # after the version child: only the print child's writes count
         proc = b.create_suspended([staged, '-p', 'hi'], env, root / 'tmp', sid,
                                   root / 'print.out')
         start(b, job, proc)

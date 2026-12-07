@@ -228,7 +228,7 @@ def observe(tx, *, actor, readings):
     """Record what the feed said about registered accounts, when it differs
     from the newest stored snapshot of that window (observed truth)."""
     for account_id, rd in sorted((readings or {}).items()):
-        if not rd:
+        if not rd or not _feed_reading_ok(rd):     # the gate _registered applies to the same feed
             continue
         have = latest_usage(tx.conn, account_id) or {'windows': {}}
         try:
