@@ -5,6 +5,7 @@ binary (a Python script run through sys.executable).
 """
 import importlib.util
 import json
+import os
 import pathlib
 import sys
 import types
@@ -133,7 +134,8 @@ def test_whisper_cpp_peak_is_unverified_without_psutil(fake_cpp, monkeypatch):
 
 def test_main_whisper_cpp_line_carries_child_peak(tmp_path, fake_cpp):
     manifest = tmp_path / "m.jsonl"
-    row = {"audio": "clip.wav", "reference": "clip.wav it 2", "language": "it",
+    echoed = os.path.join(str(tmp_path), "clip.wav")
+    row = {"audio": "clip.wav", "reference": f"{echoed} it 2", "language": "it",
            "condition": "clean", "duration_s": 2.0}
     manifest.write_text(json.dumps(row) + "\n", encoding="utf-8")
     out = tmp_path / "out.jsonl"
@@ -144,7 +146,7 @@ def test_main_whisper_cpp_line_carries_child_peak(tmp_path, fake_cpp):
 
     assert rc == 0
     rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
-    assert rec["hypothesis"] == "clip.wav it 2"
+    assert rec["hypothesis"] == f"{echoed} it 2"
     assert rec["wer"] == 0.0
     assert rec["peak_ram_mb"] is not None
 
@@ -175,3 +177,48 @@ def test_json_line_has_null_load_and_decode_for_other_engines(tmp_path):
 
     rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
     assert rec["load_s"] is None and rec["decode_s"] is None
+
+
+def _manifest(folder, audio):
+    folder.mkdir(parents=True, exist_ok=True)
+    row = {"audio": audio, "reference": "open the board", "language": "en",
+           "condition": "clean", "duration_s": 2.0}
+    path = folder / "m.jsonl"
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    return path
+
+
+def test_faster_whisper_resolves_relative_audio_against_manifest_folder(tmp_path, fake_fw, monkeypatch):
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    clips = tmp_path / "clips"
+    manifest = _manifest(clips, "en/a.wav")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", str(manifest), "--engine", "faster-whisper", "--out", str(out),
+                     "--model", str(model_dir), "--limit", "0"])
+
+    assert rc == 0
+    assert fake_fw["transcribe"] == [(str(clips / "en" / "a.wav"), "en")]
+    assert json.loads(out.read_text(encoding="utf-8").splitlines()[0])["audio"] == "en/a.wav"
+
+
+def test_faster_whisper_keeps_an_absolute_audio_path(tmp_path, fake_fw):
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    absolute = str(tmp_path / "abs" / "a.wav")
+    manifest = _manifest(tmp_path / "clips", absolute)
+    out = tmp_path / "out.jsonl"
+
+    bench.main(["--manifest", str(manifest), "--engine", "faster-whisper", "--out", str(out),
+                "--model", str(model_dir), "--limit", "0"])
+
+    assert fake_fw["transcribe"] == [(absolute, "en")]
+
+
+def test_whisper_cpp_refuses_flac_clip_before_running_the_binary(fake_cpp):
+    with pytest.raises(NotImplementedError, match="16 kHz WAV"):
+        bench.whisper_cpp("clip.flac")

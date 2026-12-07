@@ -17,12 +17,17 @@ REQUIRED = ("audio", "reference", "language", "condition", "duration_s")
 WHISPER_CPP_TIMEOUT_S = 900
 # Set by main(): model folder (faster-whisper) or ggml file (whisper.cpp), threads, explicit
 # whisper.cpp binary, and the manifest language of each clip path.
-OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}}
+OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}, "base": None}
 _MODELS = {}
 
 
 def _threads():
     return OPTS["threads"] or max(1, (os.cpu_count() or 2) // 2)
+
+
+def _audio(path):
+    """Fetch writes manifest audio paths relative to the manifest folder; an absolute path stays as it is."""
+    return os.path.normpath(os.path.join(OPTS.get("base") or "", path))
 
 
 def faster_whisper(audio_path):
@@ -41,7 +46,7 @@ def faster_whisper(audio_path):
         _MODELS[key] = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=key[1])
     load_s = time.perf_counter() - t0
     t1 = time.perf_counter()
-    segments, _info = _MODELS[key].transcribe(audio_path, language=OPTS["languages"].get(audio_path))
+    segments, _info = _MODELS[key].transcribe(_audio(audio_path), language=OPTS["languages"].get(audio_path))
     text = "".join(seg.text for seg in segments).strip()
     faster_whisper.last_timing = {"load_s": round(load_s, 4), "decode_s": round(time.perf_counter() - t1, 4)}
     return text
@@ -92,9 +97,12 @@ def whisper_cpp(audio_path):
         raise NotImplementedError("needs whisper.cpp binary: pass --whisper-cpp PATH")
     if not model or not os.path.isfile(model):
         raise NotImplementedError("needs a local ggml model file (--model)")
+    if audio_path.lower().endswith(".flac"):
+        raise NotImplementedError(
+            "whisper.cpp needs 16 kHz WAV; FLAC is not converted (no decoder installed): convert the clip first")
     with tempfile.TemporaryDirectory() as tmp:
         base = os.path.join(tmp, "out")
-        cmd = _launch(binary) + ["-m", model, "-f", audio_path, "-t", str(_threads()), "-np", "-otxt", "-of", base]
+        cmd = _launch(binary) + ["-m", model, "-f", _audio(audio_path), "-t", str(_threads()), "-np", "-otxt", "-of", base]
         lang = OPTS["languages"].get(audio_path)
         if lang:
             cmd += ["-l", lang]
@@ -278,7 +286,8 @@ def main(argv=None):
     if a.limit:
         clips = clips[: a.limit]
     OPTS.update(model=a.model, threads=a.threads, whisper_cpp=a.whisper_cpp,
-                languages={c["audio"]: c["language"] for c in clips})
+                languages={c["audio"]: c["language"] for c in clips},
+                base=os.path.dirname(os.path.abspath(a.manifest)))
     failed = 0
     with open(a.out, "w", encoding="utf-8") as fh:
         for clip in clips:

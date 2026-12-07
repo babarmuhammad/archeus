@@ -70,7 +70,7 @@ Owner actions, in order:
 8. **O-8 (OPEN-OWNER)** Give the go-ahead for A1 (V2:104). Only after E1 to E23 are closed.
 
 Card work (estimates: low / likely / high hours, from the current code and docs; none starts until its owner item is open):
-- **W1** Implement the `faster_whisper` and `whisper_cpp` adapters in `tools/v2_research/a0a_bench.py` (a stub today, A0a-R:72). Owned by the V2 tools card, not this one. 3 / 6 / 12 h. Needs O-2 first.
+- **W1** Implement the `faster_whisper` and `whisper_cpp` adapters in `tools/v2_research/a0a_bench.py` (a stub today, A0a-R:72). Owned by the V2 tools card, not this one. 3 / 6 / 12 h. Needs O-2 first. Correction (fyq1052): this is stale. `faster_whisper` is real at `tools/v2_research/a0a_bench.py:33-52` and `whisper_cpp` is real at `:91-118`; only `sherpa_onnx` is a stub (`:125-126`).
 - **W2** Add the speech-end timestamp and the endpoint-latency measure from A0a-H §1a (A0a-H:18, :43). Needs a manifest field and a streaming or chunked adapter path. 4 / 8 / 16 h.
 - **W3** Write the microphone threat-model entry (ADR-0051 §3, pv20-threat-model.md:234 names the surface only). 1 / 2 / 4 h.
 - **W4** Fold the r59 answers into the PV-3 note and record the status move (pv3 note :112, :128). 1 / 2 / 3 h.
