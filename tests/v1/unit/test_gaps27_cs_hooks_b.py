@@ -299,11 +299,6 @@ def test_rewriting_settings_keeps_its_owner_only_mode(acct):
         os.umask(old)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='config.py:914 named_dirs keeps a relative account dir as typed, '
-                          'so hooks.py:1247 writes its settings.json under the process working '
-                          'directory (config.py:902-921). abspath alone still resolves against the '
-                          'working directory: owner decision whether to refuse or re-base relative entries')
 def test_a_relative_account_dir_is_not_written_under_the_working_directory(acct, monkeypatch, tmp_path):
     work = tmp_path / 'work'
     work.mkdir()
