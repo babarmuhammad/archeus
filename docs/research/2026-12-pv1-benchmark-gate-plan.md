@@ -47,7 +47,7 @@ Licence status comes from REG (section 1 rows and section 5 counts) and PRIM (pr
 | onnxruntime (Python) | Dependency of rows 7 and 8 | REG row 9 CLEAR (MIT, A0a:125) | Yes | Yes (Python 3.10 wheel issue is a packaging item, section 3) |
 | Parakeet TDT 0.6B v3 (weights) | Yes, V2:256 | REG row 11 CONFLICT: HF `cc-by-4.0` (PARA:29, PARA:32) vs NVIDIA build page "governed by the NVIDIA open model licence agreement" (PARA:38) and "CC-BY-4.0" in its Use Case Restrictions row (PARA:44); its Licensing row now names the NVIDIA API Trial Terms of Service (PARA:41). Conflict recorded at PARA:81-85 | Internal run only: ships nothing, no weights in any build, no NOTICE text, result not an input to any gate or to PV-2 (PARA:91, PARA:124; V2:78) | No. Blocked by V2:78 until the owner rules (REG Q1) |
 | Parakeet EOU 120M | No. Reference only, V2:78 and A0a:61 | REG row 12 CLEAR on HF metadata only. PARA:115: which page version applies is not confirmed | No | No (reference only) |
-| Silero VAD (v6.x) | Yes, V2:249 | REG row 13 CONFLICT: MIT (A0c:65, A0a:85 GitHub LICENSE) vs "CC BY-NC 4.0" (A0a:85, PyPI 6.1.0 search snippet). Register C2 | Yes, VAD only, ships nothing | No, until the LICENSE at the release tag is read (REG Q6; A0a gap 5 at A0a:132). Note V2:249 states "(MIT) natively" as settled; REG D1 records that this is not settled |
+| Silero VAD (v6.x) | Yes, V2:249 | REG row 13 CONFLICT: MIT (A0c:65, A0a:85 GitHub LICENSE) vs "CC BY-NC 4.0" (A0a:85, PyPI 6.1.0 search snippet). Register C2 [STALE-LABEL fyq1037: REG row 13 is CLEAR now, MIT; LICENSE read at tag v6.0 on 2026-12-07 (2026-12-v2-licence-register.md:58). The CONFLICT above is superseded.] | Yes, VAD only, ships nothing | No, until the LICENSE at the release tag is read (REG Q6; A0a gap 5 at A0a:132). Note V2:249 states "(MIT) natively" as settled; REG D1 records that this is not settled |
 | ricky0123/vad (browser VAD) | Yes, V2:251 | REG row 14 CLEAR (ISC). Its runtime onnxruntime-web REG row 10 RESOLVED-CLEAR (MIT, npm 1.22.0, PRIM #19) | Yes, only for the browser path (XR-4 option B) | Only with the Silero row cleared and a CSP check (A0c) |
 | webrtcvad | Yes, V2:252 (baseline) | REG row 15 CLEAR (MIT, A0a:106) | Yes, as baseline | Yes as baseline (no Windows wheel, A0a:107) |
 | TEN VAD | No. Surveyed at A0a:92-100, not in V2:249-257 | REG row 16 RESOLVED-CONFLICT: LICENSE "Apache License v2.0 with the following additional conditions" (PRIM #39, PRIM:29, PRIM C2) vs Gitee mirror "Apache-2.0 only" (A0a:95) | No, not in the set | No (REG Q9 / PRIM Q18: owner reads the conditions) |
@@ -195,7 +195,7 @@ Owner questions. Each has one recommendation and its basis. "Basis: none in repo
 - XR-4 (speech placement), XR-7 (modality timing) and XR-9 (telemetry gate), V2:677, V2:680, V2:681.
 - The A1 latency target. V2:118 and V2:292 make it a PV-1 output.
 - The endpointing values in V2:74. They are candidates to test, not chosen settings.
-- Any licence status. The Parakeet conflict (REG row 11, PARA) and the Silero conflict (REG row 13) stay open. The owner rules.
+- Any licence status. The Parakeet conflict (REG row 11, PARA) and the Silero conflict (REG row 13) stay open. [STALE-LABEL fyq1037: REG row 13 CLEAR (MIT, tag v6.0 read 2026-12-07); the PyPI 6.3 build tag is still unread, see PV1-Q11.] The owner rules.
 - Whether a Parakeet result may ever pass the gate.
 - Whether the Windows built-in speech baseline is included.
 - Whether PV-1 is run at all, and when. The run needs an explicit owner go-ahead (V2:101-107).
@@ -205,7 +205,7 @@ Owner questions. Each has one recommendation and its basis. "Basis: none in repo
 
 These are recorded, not fixed here.
 
-- V2:249 states "Silero VAD v6 (MIT) natively" as settled. REG row 13 and A0a:85 record a conflict. REG D1 records the same point.
+- V2:249 states "Silero VAD v6 (MIT) natively" as settled. REG row 13 and A0a:85 record a conflict. [STALE-LABEL fyq1037: REG row 13 CLEAR (MIT, tag v6.0 read 2026-12-07; 2026-12-v2-licence-register.md:58).] REG D1 records the same point.
 - V2:76 states onnxruntime 1.30 has no Windows wheel for Python 3.10. A0a:125 gives 1.32.0 with Python >=3.11 and A0a:151 says the 1.30 claim was not re-verified. REG D8.
 - T1082:164 and T1082:325 call the engine benchmark "T-1084". V2 calls it PV-1. This plan uses PV-1.
 - EXT:672 lists RTFx on 5 s, 30 s and 5 min clips. V2 §3.1 does not. PV1-Q6.

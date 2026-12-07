@@ -39,7 +39,7 @@ The row is a decision followed by a build, like PV-2:
 
 - `ADR-0050:30`: speech in is a user `Message` with its input modality recorded. `ADR-0050:32`: an approval is never accepted by voice alone. `ADR-0050:33-34`: activation is push-to-talk, the microphone opens only on an explicit user act and is visibly active. `ADR-0050:35`: an automation or a model never opens the microphone. `ADR-0050:36`: nothing is captured between activations. `ADR-0050:37-38`: a wake word is not part of the decision, and needs an amendment of that clause.
 - Licence register, detector rows: `reg:63` openWakeWord code, Apache 2.0 (CLEAR, vendor claim, `a0a:113`); `reg:64` openWakeWord pre-trained models, CC BY-NC-SA 4.0 (CLEAR as a label; the terms are non-commercial, `a0a:114-115`); `reg:65` Porcupine SDK, Apache-2.0, with an AccessKey from the Picovoice Console (`a0a:120-121`). The register marks rows 21 to 23 CLEAR because the labels are not disputed. That is not the same as licence-clean for shipping: openWakeWord models are non-commercial, and Porcupine cannot run without a key.
-- `reg:55` Silero VAD model: CONFLICT, MIT against CC BY-NC 4.0. Silero is a VAD candidate, not a wake-word detector; it reaches PV-21 only because "PV-1's candidates" includes it. Its owner question is LIC-G3 and CON-C05 (index:184, index:232), and PV2R-Q5 (`docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md` line 85). This note cites those and does not ask again.
+- `reg:55` Silero VAD model: CONFLICT, MIT against CC BY-NC 4.0. [STALE-LABEL fyq1037: register row 13 is CLEAR now, MIT (2026-12-v2-licence-register.md:58; tag v6.0 read 2026-12-07).] Silero is a VAD candidate, not a wake-word detector; it reaches PV-21 only because "PV-1's candidates" includes it. Its owner question is LIC-G3 and CON-C05 (index:184, index:232), and PV2R-Q5 (`docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md` line 85). This note cites those and does not ask again.
 
 ### 2d. The scope conflict on detector candidates
 
@@ -99,7 +99,7 @@ Each has one recommendation. The owner decides. The ids PV21R-Q1 to PV21R-Q5 are
 ## 7. Risks and failure modes
 
 - **Privacy posture.** An always-listening microphone is a different posture from push-to-talk (ADR-0050 section 2 and its Why section). The amendment is the place where that is accepted or refused, and option B keeps it out of this card.
-- **Licence.** Both named candidates are not clean for shipping as the register reads them (`reg:64`, `reg:65`). A licence change or a third detector would reopen the row. Silero, a VAD candidate, is CONFLICT (`reg:55`) under LIC-G3 and CON-C05.
+- **Licence.** Both named candidates are not clean for shipping as the register reads them (`reg:64`, `reg:65`). A licence change or a third detector would reopen the row. Silero, a VAD candidate, is CONFLICT (`reg:55`) under LIC-G3 and CON-C05. [STALE-LABEL fyq1037: register row 13 CLEAR, MIT (2026-12-v2-licence-register.md:58); the CONFLICT wording above is superseded.]
 - **Dependency on V2-A1.** The row needs V2-A1, which needs P26 and A0a (V2:134). PV-21 cannot run before them, and XR-7 (modality, index:40) decides the field that every voice message carries.
 - **Scope gap.** The detectors are named in V2 as PV-1 candidates but are outside the PV-1 plan (section 2d). Until PV21R-Q2 is answered, no report owns the detector evaluation.
 
