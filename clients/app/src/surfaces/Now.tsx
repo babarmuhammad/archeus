@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { paths, api, type Approval, type ApprovalList, type AccountList, type CommandList, type Sync, type AutomationList, type Digest, type KnowledgeDetail, type KnowledgeList, type Message, type MessageList, type MissionList, type Mission, type RouteDecision, type RouteDecisionList, type Status } from '../api/generated.ts';
-import { commandBody, pickRow, readAnswerOf, readRows, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
+import { commandBody, pickRow, readAnswerOf, readRows, sendSig, slashPrefix, slashRows, stepActive, type Picked } from '../data/slash.ts';
 import { announce } from '../a11y/announce.ts';
 import { send } from '../data/core.ts';
 import { store, useRead } from '../data/cache.ts';
@@ -468,7 +468,7 @@ export function Conversation({ conversation = 'primary', scope = '.now-main', ti
           kind="primary"
           disabled={text.trim() ? null : 'Write a message first.'}
           run={(key) => api.postMessage(send(), conversation, { text, idempotency_key: key, ...commandBody(picked, text, key) })}
-          sig={text}
+          sig={sendSig(picked, text)}
           reread={[paths.listMessages(conversation)]}
           onDone={(out) => {
             const read = readAnswerOf(out);

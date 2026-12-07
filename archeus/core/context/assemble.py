@@ -343,7 +343,7 @@ def _recency(observed_at, as_of_at):
         return 0.0
     try:
         then, now = _when(observed_at), _when(as_of_at)
-    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+    except (AttributeError, TypeError, ValueError, OverflowError):
         return 0.0                                  # a stamp nobody can read scores nothing
     age = (now - then).total_seconds() / 86400
     return min(1.0, max(0.0, 1.0 - age / P.HISTORY_WINDOW_DAYS))
