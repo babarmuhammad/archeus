@@ -64,24 +64,22 @@ def test_json_setting_refuses_a_scalar_that_parses(acct, monkeypatch, text):
     assert saves == []
 
 
-def test_hand_broken_settings_is_moved_aside_and_the_new_key_is_written(acct, monkeypatch):
+def test_hand_broken_settings_is_refused_and_left_byte_identical(acct, monkeypatch):
     broken = '{"theme": "dark", "hooks": {'
     (acct / 'settings.json').write_text(broken, encoding='utf-8')
     monkeypatch.setattr(events, 'record', lambda *a, **k: True)
     ok, msg = ccsettings.write('effortLevel', 'high', str(acct))
-    assert (ok, msg) == (True, 'set effortLevel')
-    assert json.loads((acct / 'settings.json').read_text(encoding='utf-8')) == \
-        {'effortLevel': 'high'}
-    kept = [p for p in acct.iterdir() if p.name.startswith('settings.json.corrupt-')]
-    assert len(kept) == 1
-    assert kept[0].read_text(encoding='utf-8') == broken
+    assert (ok, msg) == (False, 'settings.json could not be read; nothing was written')
+    assert (acct / 'settings.json').read_text(encoding='utf-8') == broken
+    assert not [p for p in acct.iterdir() if p.name.startswith('settings.json.corrupt-')]
 
 
-def test_settings_that_parses_to_a_list_reads_as_empty_and_is_moved_aside(acct, monkeypatch):
+def test_settings_that_parses_to_a_list_reads_as_empty_and_is_left_in_place(acct, monkeypatch):
     (acct / 'settings.json').write_text('["theme", "dark"]', encoding='utf-8')
     monkeypatch.setattr(events, 'record', lambda *a, **k: True)
     assert ccsettings.read(str(acct)) == {}
-    assert any(p.name.startswith('settings.json.corrupt-') for p in acct.iterdir())
+    assert (acct / 'settings.json').read_text(encoding='utf-8') == '["theme", "dark"]'
+    assert not any(p.name.startswith('settings.json.corrupt-') for p in acct.iterdir())
 
 
 def test_a_settings_write_that_fails_midway_keeps_the_old_file_and_no_temp(acct, monkeypatch):

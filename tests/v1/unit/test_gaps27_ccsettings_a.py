@@ -72,27 +72,27 @@ def _deny_reads_of(monkeypatch, path):
     monkeypatch.setattr(builtins, 'open', deny)
 
 
-def test_non_utf8_settings_is_moved_aside_and_read_gives_empty(acct, monkeypatch):
+def test_non_utf8_settings_is_left_in_place_and_read_gives_empty(acct, monkeypatch):
     """jsonstore.py:44-46 and :50. Bytes that are not UTF-8 raise inside the
-    `except Exception` arm, which quarantines the file; read() then returns {}."""
+    `except Exception` arm; settings.json is read without quarantine, so the
+    bytes stay where they are and read() returns {}."""
     raw = b'{"theme": "caf\xe9"}'
     (acct / 'settings.json').write_bytes(raw)
     assert ccsettings.read(str(acct)) == {}
-    kept = _quarantined(acct)
-    assert len(kept) == 1
-    assert kept[0].read_bytes() == raw
+    assert _quarantined(acct) == []
+    assert (acct / 'settings.json').read_bytes() == raw
 
 
-def test_zero_byte_settings_is_quarantined_and_a_write_still_lands(acct):
-    """jsonstore.py:33-35 and :50. An empty file does not parse, so it is moved
-    aside like any corrupt file (not treated as absent). The write that follows
-    creates a fresh file holding only the new key."""
+def test_zero_byte_settings_is_left_in_place_and_a_write_is_refused(acct):
+    """jsonstore.py:33-35 and :50. An empty file does not parse. It is neither
+    treated as absent nor moved aside: the write is refused and the file stays
+    empty for the user to fix by hand."""
     (acct / 'settings.json').write_bytes(b'')
     assert ccsettings.read(str(acct)) == {}
     ok, msg = ccsettings.write('theme', 'dark', str(acct))
-    assert (ok, msg) == (True, 'set theme')
-    assert _file(acct) == {'theme': 'dark'}
-    assert len(_quarantined(acct)) == 1
+    assert (ok, msg) == (False, 'settings.json could not be read; nothing was written')
+    assert (acct / 'settings.json').read_bytes() == b''
+    assert _quarantined(acct) == []
 
 
 def test_utf8_bom_settings_reads_every_key_without_quarantine(acct):
@@ -219,15 +219,13 @@ def test_write_creates_a_missing_account_directory_and_the_key(tmp_path, monkeyp
     assert _file(fresh) == {'theme': 'dark'}
 
 
-def test_top_level_list_is_quarantined_on_write_and_only_the_new_key_lands(acct):
-    """jsonstore.py:44-57. A settings file that parses to a list fails the
-    expect=dict check, so it is moved aside. The write then creates the file
-    from {key: value}; the list stays available in the quarantine copy."""
+def test_top_level_list_is_refused_on_write_and_left_byte_identical(acct):
+    """jsonstore.py:52-55. A settings file that parses to a list fails the
+    expect=dict check. It is not Archeus's file, so it is never moved aside and
+    never replaced: the write is refused and the list stays as it was."""
     raw = '["theme", "dark"]'
     (acct / 'settings.json').write_text(raw, encoding='utf-8')
     ok, msg = ccsettings.write('effortLevel', 'low', str(acct))
-    assert (ok, msg) == (True, 'set effortLevel')
-    assert _file(acct) == {'effortLevel': 'low'}
-    kept = _quarantined(acct)
-    assert len(kept) == 1
-    assert kept[0].read_text(encoding='utf-8') == raw
+    assert (ok, msg) == (False, 'settings.json could not be read; nothing was written')
+    assert (acct / 'settings.json').read_text(encoding='utf-8') == raw
+    assert _quarantined(acct) == []

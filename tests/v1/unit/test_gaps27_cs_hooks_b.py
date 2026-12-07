@@ -99,18 +99,17 @@ def _cmds(d, event):
     '// the user comment\n{"permissions": {"allow": ["keep-me"]}}',
     '[{"permissions": {"allow": ["keep-me"]}}]',
 ], ids=['trailing-comma', 'line-comment', 'top-level-list'])
-def test_an_unparseable_settings_file_is_moved_aside_byte_for_byte(acct, text):
-    """config.py:835 and jsonstore.py:_quarantine: a file that will not load as a
-    dict is renamed, never rewritten in place, so its bytes survive intact in the
-    .corrupt- copy while the live file gets only the new hook."""
+def test_an_unparseable_settings_file_is_refused_byte_for_byte(acct, text):
+    """jsonstore.py:_corrupt and hooks.py:_load: Claude's settings.json is never
+    moved aside or rewritten. A file that will not load as a dict makes the
+    install return False, leaves the bytes identical and creates no .corrupt-
+    copy."""
     _seed(acct, text=text)
     original = _raw(acct)
-    assert hooks.install_memory_hook(cfgdir=acct) is True
-    copies = [n for n in os.listdir(acct) if '.corrupt-' in n]
-    assert len(copies) == 1
-    with open(os.path.join(acct, copies[0]), 'rb') as f:
-        assert f.read() == original
-    assert hooks.memory_hook_installed(cfgdir=acct) is True
+    assert hooks.install_memory_hook(cfgdir=acct) is False
+    assert _raw(acct) == original
+    assert not [n for n in os.listdir(acct) if '.corrupt-' in n]
+    assert hooks.memory_hook_installed(cfgdir=acct) is False
 
 
 def test_a_foreign_hook_keeps_its_extra_keys_through_install_and_uninstall(acct):

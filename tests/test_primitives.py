@@ -195,13 +195,14 @@ def test_a_default_is_copied_not_shared(tmp_path):
 def test_hooks_load_does_not_erase_a_corrupt_settings_file(tmp_path):
     """The one that matters: every writer read-modify-writes Claude Code's own
     settings.json, so treating an unparseable one as {} deletes the user's
-    hooks, permissions and outputStyle on the next save."""
+    hooks, permissions and outputStyle on the next save. The file is left in
+    place (not moved aside): its save is refused, see test_fyq1122."""
     from claude_sessions import hooks
     p = tmp_path / 'settings.json'
     p.write_text('{"hooks": {"Stop": [', encoding='utf-8')
     assert hooks._load(str(tmp_path)) == {}
-    assert not p.exists()
-    assert [f for f in os.listdir(tmp_path) if '.corrupt-' in f]
+    assert p.read_text(encoding='utf-8') == '{"hooks": {"Stop": ['
+    assert not [f for f in os.listdir(tmp_path) if '.corrupt-' in f]
 
 
 # ── proc ─────────────────────────────────────────────────────

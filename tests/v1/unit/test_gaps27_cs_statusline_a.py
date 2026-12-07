@@ -218,16 +218,16 @@ def test_a_directory_where_settings_json_should_be_is_never_written_over(tmp_pat
 
 
 @pytest.mark.parametrize('corrupt', ['{"hooks": {"Stop": [', '[]'], ids=['truncated', 'list'])
-def test_a_corrupt_settings_file_is_moved_aside_before_install(tmp_path, corrupt):
-    """jsonstore.py:28-55 treats a corrupt or wrong-shaped file as unusable and
-    quarantines it (hooks.py:748-754), so install writes fresh but the user's
-    bytes survive as a settings.json.corrupt-* sibling."""
+def test_a_corrupt_settings_file_is_refused_before_install(tmp_path, corrupt):
+    """jsonstore.py:_corrupt and hooks.py:_load: Claude's settings.json is read
+    without quarantine, so install is refused, the bytes stay in place and no
+    .corrupt-* copy is made."""
     cfg = tmp_path / 'acct'
     _settings(cfg, corrupt)
     ok, _ = sl.install(str(cfg))
-    assert ok is True
-    saved = list(cfg.glob('settings.json.corrupt-*'))
-    assert saved and saved[0].read_text(encoding='utf-8') == corrupt
+    assert ok is False
+    assert (cfg / 'settings.json').read_text(encoding='utf-8') == corrupt
+    assert not list(cfg.glob('settings.json.corrupt-*'))
 
 
 def test_install_keeps_unrelated_settings_keys(tmp_path):

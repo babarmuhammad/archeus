@@ -708,12 +708,13 @@ def across_accounts(fn, *args, **kw):
 
 
 def _load(cfgdir=None):
-    """Claude Code's own settings.json. A corrupt one is MOVED ASIDE, not
-    treated as empty: every writer here read-modify-writes, so returning {}
-    for a file that exists but will not parse erases the user's hooks,
-    permissions and outputStyle on the next save."""
+    """Claude Code's own settings.json. Read without quarantine: Claude rewrites
+    it while archeus runs, so an unparseable read is most likely a live write in
+    flight, and moving the user's file aside would drop its permissions and
+    outputStyle from the live copy. The path is marked unreadable instead, and
+    _save refuses to write over it."""
     from . import jsonstore
-    return jsonstore.load(settings_path_for(cfgdir), expect=dict)
+    return jsonstore.load(settings_path_for(cfgdir), expect=dict, quarantine=False)
 
 
 def _unreadable(cfgdir=None):
