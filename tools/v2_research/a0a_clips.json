@@ -2,6 +2,11 @@
   "card": "fyq823",
   "status": "Download approved by owner answer A-A0A-1206 (card fyq825): 10 LibriSpeech test-clean en, 10 FLEURS it_it test, 3 DEMAND noise. Bytes and sha256 of every archive and transcript file come from the one approved run A-A0A-1206 (fyq825 lock file); LibriSpeech was served from its OpenSLR mirror openslr.trmal.net. Clips are not committed.",
   "clip_folder": "clips",
+  "model_sha256": {
+    "faster-whisper-small-int8/model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+    "faster-whisper-base-int8/model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    "whisper-cpp-base/ggml-base.bin": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+  },
   "entries": [
     {
       "id": "librispeech-test-clean-en",

@@ -96,7 +96,7 @@ Sizes from the repo, bytes:
   or whisper.cpp steps. It matters for the A1 sidecar, not this run. A1R:46 (E24) is the CONFLICT row.
 - Which Python is installed is UNKNOWN. List them with `py -0`.
 - Use a venv, not the system Python, so the install can be removed cleanly (section 5). The repo has no venv command
-  (MISSING, see step 2).
+  (the venv command is in step 2; the repo has the pinned requirements file, no venv script).
 
 ### 2.5 Nothing is sent off the machine
 
@@ -135,19 +135,21 @@ py -3.10 --version
 - Time: under 1 minute.
 - Means it worked: a line "Python 3.10.x". If there is no 3.10, the install of 3.10 is an owner decision (section 2.1).
 
-**Step 2. Create a venv and install faster-whisper (MISSING in the repo).**
+**Step 2. Create a venv and install the pinned A0a requirements (closed by fyq1056, pin file in the repo).**
 ```
 py -3.10 -m venv D:\archeus-worktrees\_scratch\a0a-venv
-D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install faster-whisper
+D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install -r D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\requirements-a0a.txt
 ```
-- Does: makes a venv outside the repo and installs faster-whisper and its ctranslate2 dependency into it.
-- Repo status: **MISSING**. No command, no requirements file and no pin in the repo installs faster-whisper. The
-  version is not pinned in the repo: REG:46 names faster-whisper 1.2.1 and REG:48 names CTranslate2 4.9.1, while
-  A0a-S:11 names ctranslate2 4.9.2. A card would need to add a pinned requirements file under `tools/v2_research/`
-  and a note on which version the owner used.
+- Does: makes a venv outside the repo and installs `tools/v2_research/requirements-a0a.txt` into it: faster-whisper
+  1.2.1 (`licence register :46`, `a0a survey :10`), ctranslate2 4.9.2 (`a0a survey :11`, cp310 win_amd64 wheel at
+  `:183-185`), and psutil (UNKNOWN version, optional). Other dependencies are left to pip.
+- Repo status: pinned file added (fyq1056). OWNER decision: the licence register names CTranslate2 4.9.1 (`register :48`,
+  licence checked at the v4.9.1 tag) while the file pins 4.9.2, the one with a confirmed Python 3.10 Windows wheel.
+  The install is still the owner's step; no card installs it.
 - Time: low 3 min, likely 8 min, high 30 min (network and wheel size UNKNOWN).
 - Means it worked: `D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -c "import faster_whisper, ctranslate2; print('ok')"`
   prints `ok`. This check is not a bench command.
+- Time: low 3 min, likely 8 min, high 30 min (network and wheel size UNKNOWN).
 
 **Step 3. whisper.cpp binary (MISSING in the repo).**
 - Download the Windows x64 zip of the upstream release (A0a-S:22 names GitHub release b5907 with
@@ -165,13 +167,16 @@ D:\archeus-worktrees\_scratch\a0a-venv\Scripts\python.exe -m pip install faster-
   no conversion was added. Step 10 therefore records that error on every clip until WAV clips or an approved converter
   exist. Owner decision.
 
-**Step 4. Check the model files (no bench command).**
+**Step 4. Check the model files (fetch tool `--verify`, closed by fyq1056; read only).**
 ```
-Get-FileHash -Algorithm SHA256 D:\archeus-worktrees\_scratch\a0a-models\whisper-cpp-base\ggml-base.bin
-Get-FileHash -Algorithm SHA256 D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-small-int8\model.bin
-Get-FileHash -Algorithm SHA256 D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-base-int8\model.bin
+py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\whisper-cpp-base\ggml-base.bin
+py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-small-int8\model.bin
+py D:\archeus-worktrees\pv20-fyq1056\tools\v2_research\a0a_fetch.py --verify D:\archeus-worktrees\_scratch\a0a-models\faster-whisper-base-int8\model.bin
 ```
-- Does: recomputes the local SHA-256 values.
+- Does: hashes each file and compares it with the expected sha256 in `a0a_clips.json` key `model_sha256`, keyed by
+  folder and file name. A mismatch exits 1, names the file and deletes nothing. A file with no expected hash exits 2.
+  `--sha256 HEX` overrides the manifest value. The hashes are copied from the results file (`A0a-R:38`, `:42`, `:45`).
+- Fallback, same result: `Get-FileHash -Algorithm SHA256 <file>` (the verify command above reads the same bytes).
 - Expected hashes: ggml-base.bin `60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe` (A0a-R:45);
   small model.bin `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` (A0a-R:38);
   base model.bin `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` (A0a-R:42).
@@ -224,14 +229,16 @@ $p.ExitCode
   means the `--model` path is wrong (`Bench:37`).
 
 **Step 8. faster-whisper small, all 23 clips (after step 7 looks right).**
-Same command as step 7 with `'--limit','0'` and `--out` set to `fw-small-all23.jsonl`. Set a time limit by hand:
+Same command as step 7 with `'--limit','0'` and `--out` set to `fw-small-all23.jsonl`. Optional whole-run cap by hand:
 ```
 Wait-Process -Id $p.Id -Timeout 3600
 if (-not $p.HasExited) { Stop-Process -Id $p.Id }
 ```
-- Repo status: `--limit 0` is in the repo (`Bench:272`). The time limit is **MISSING** for faster-whisper. The bench
-  only caps whisper.cpp at 900 s (`Bench:17`, `Bench:75`). The limit above is owner-side, and it kills only the PID of
-  this run.
+- Repo status: `--limit 0` is in the repo (`Bench:272`). Closed by fyq1056: each faster-whisper clip now has the same
+  900 s cap as whisper.cpp (`FASTER_WHISPER_TIMEOUT_S` in `tools/v2_research/a0a_bench.py`, next to `WHISPER_CPP_TIMEOUT_S`).
+  An over-limit clip writes an error row `TimeoutError: faster-whisper ran over 900 s; the thread was left running` and
+  the run goes on. The thread cannot be killed in-process, so it lives until the bench process exits; the cap above
+  kills only the PID of this run and is still the way to stop the whole run.
 - Time: low 5 min, likely 25 min, high 2 h (estimate; RTF unmeasured).
 - Means it worked: same as step 7, 23 lines, exit 0.
 
@@ -300,7 +307,7 @@ are the least certain.
 | Part | Low | Likely | High |
 |---|---|---|---|
 | Step 0 and step 1 (checks, Python) | 0.05 | 0.1 | 0.3 |
-| Step 2 (venv and faster-whisper install, MISSING) | 0.05 | 0.15 | 0.5 |
+| Step 2 (venv and pinned install, pin file in repo) | 0.05 | 0.15 | 0.5 |
 | Step 3 (whisper.cpp download and unzip, MISSING) | 0.05 | 0.15 | 0.5 |
 | Step 4 (hash check) | 0.02 | 0.05 | 0.1 |
 | Step 5 (clip fetch, skip if on disk) | 0 | 0.25 | 1.0 |
@@ -319,8 +326,10 @@ The high total is driven by the RTF being unmeasured and by the install and down
 
 - Licence ruling on the Whisper weights (E14, Q-A0a-8). Owner.
 - Install approval for faster-whisper, ctranslate2 and the whisper.cpp binary (O-2, A1R:64). Owner.
-- MISSING in the repo: a pinned requirements file for the venv (step 2); a checked fetch for the whisper.cpp binary (step 3);
-  a time limit for the faster-whisper run (step 8); an uninstall or cleanup command. A card would add these.
+- MISSING in the repo: a checked fetch for the whisper.cpp binary (step 3); an uninstall or cleanup command. A card would add these.
+- Closed by fyq1056: the pinned requirements file for the venv (step 2, `tools/v2_research/requirements-a0a.txt`), the sha256
+  check of model files (step 4, `a0a_fetch.py --verify`, hashes in `a0a_clips.json` `model_sha256`) and the 900 s per-clip
+  limit for faster-whisper (step 8). Open for the owner: the CTranslate2 4.9.1 versus 4.9.2 choice (step 2).
 - UNVERIFIED: the whisper.cpp flag names (`Bench:87-88`). Whether the CLI reads FLAC is moot now: the adapter refuses
   FLAC (fyq1052, step 3). Open: WAV clips or an approved converter (owner).
 - Fixed (fyq1052): the relative-path run bug (step 6). Stale adapter text corrected in A1R:73 and A0a-R:72 (see section 1).
