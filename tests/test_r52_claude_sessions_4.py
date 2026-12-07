@@ -9,6 +9,7 @@ recording fake: no socket is opened and no route runs.
 import io
 import os
 from email.message import Message
+from types import SimpleNamespace
 
 import pytest
 
@@ -46,6 +47,7 @@ def _post(headers, body):
     h._guard = f._guard
     h._send = f._send
     h._drain = f._drain
+    h.connection = SimpleNamespace(settimeout=lambda _t: None)
     h.do_POST()
     return h.sent
 
