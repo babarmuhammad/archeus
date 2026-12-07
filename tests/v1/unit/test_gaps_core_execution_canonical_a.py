@@ -156,14 +156,13 @@ def test_a_relative_path_that_comes_back_absolute_is_not_trusted(monkeypatch):
     assert got == absolute(os.path.join(WD, 'sub/x')) != os.path.join(WD, 'outside').replace('\\', '/')
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_an_allowed_row_with_no_paths_still_carries_the_request_directory():
     """canonical.py:338 (`or (workspace_path(cwd, ctx.get('workdir')),)`). A row
     whose operands are none classifies `pwd`-like commands with an empty path
     list; an action with *no* paths gives P9's path rules nothing to check, so
     the request directory itself stands in. Change the fallback to `()` and the
     command is approved with nothing to confine."""
-    (actions, unclassified), result = C.canonicalise_hook('Bash', 'pwd', CTX, CONTEXT)
+    (actions, unclassified), result = C.canonicalise_hook('Bash', {'command': 'pwd'}, CTX, CONTEXT)
     assert isinstance(result, Allowed) and not unclassified
     action = actions[0]
     assert action.paths == ('.',) and action.argv == ('pwd',) and action.target == 'pwd'
@@ -227,28 +226,26 @@ def test_the_shell_profile_is_never_handed_to_a_tool_that_is_not_bash(tool, tool
     assert actions[0].action_class == 'exec' and actions[0].target == 'command'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_an_allowed_git_row_is_bound_to_its_subcommand_and_branch():
     """canonical.py:340-342 (`'git ' + row.prefix[1] if row.program == 'git'`).
     An allowed `git --no-pager status` is the *sub-command*, not `git`: a target
     of `git` would let one approval stand for every git row, and an action
     without the request's branch could be spent on another."""
     (actions, unclassified), result = C.canonicalise_hook(
-        'Bash', 'git --no-pager status', CTX, CONTEXT)
+        'Bash', {'command': 'git --no-pager status'}, CTX, CONTEXT)
     assert isinstance(result, Allowed) and not unclassified
     action = actions[0]
     assert action.target == 'git status' and action.argv == ('git', '--no-pager', 'status')
     assert action.branch == CTX['branch'] and action.action_class == result.action_class
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_a_command_row_without_a_cwd_falls_back_to_the_workspace():
     """canonical.py:336 (`cwd = ctx.get('cwd') or ctx.get('workdir')`). A hook
     call with no `cwd` at all still resolves its row's paths, against the
     workspace; without the fallback `os.path.join(None, path)` raises a
     TypeError that no handler catches, and the tool call dies in the hook."""
     (actions, unclassified), result = C.canonicalise_hook(
-        'Bash', 'cat file.txt', {'workdir': WD}, CONTEXT)
+        'Bash', {'command': 'cat file.txt'}, {'workdir': WD}, CONTEXT)
     assert isinstance(result, Allowed) and not unclassified
     assert actions[0].paths == ('file.txt',) and actions[0].target == 'cat'
     assert actions[0].branch is None                            # nothing named one

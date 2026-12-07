@@ -217,20 +217,19 @@ def test_a_held_risk_is_named_by_the_program_and_subcommand_the_table_holds():
         'destructive', 'rm', ('rm file.txt', 'Bash'))
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_an_allowed_command_carries_its_scanned_argv_its_workspace_paths_and_its_git_target(
         tmp_path):
     # The `Allowed` arm of `canonicalise_hook`: argv is what the shell would run, paths are the
     # row's operands resolved into the workspace (falling back to cwd, then workdir), and a git
     # row is named by program plus subcommand so a rule can match it.
     ctx = {'workdir': str(tmp_path), 'cwd': str(tmp_path / 'sub'), 'branch': 'archeus/m/t'}
-    (actions, unclassified), result = C.canonicalise_hook('Bash', 'git --no-pager status', ctx,
+    (actions, unclassified), result = C.canonicalise_hook('Bash', {'command': 'git --no-pager status'}, ctx,
                                                           CONTEXT)
     assert isinstance(result, Allowed) and unclassified is False
     action, = actions
     assert (action.action_class, action.target, action.argv, action.paths, action.branch) == (
         ('read', 'git status', ('git', '--no-pager', 'status'), ('sub',), 'archeus/m/t'))
-    (bare, _), _ = C.canonicalise_hook('Bash', 'pwd', {'workdir': str(tmp_path)}, CONTEXT)
+    (bare, _), _ = C.canonicalise_hook('Bash', {'command': 'pwd'}, {'workdir': str(tmp_path)}, CONTEXT)
     assert bare[0].paths == ('.',)
 
 
