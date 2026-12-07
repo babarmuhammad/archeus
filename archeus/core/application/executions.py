@@ -34,7 +34,7 @@ from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
-from ..execution.canonical import needs_command_cap
+from ..execution.canonical import COMMAND_FIELDS, needs_command_cap
 from . import authorization, lifecycle
 from .commands import active_plan
 from .public import system_value
@@ -990,16 +990,42 @@ def _slash_s(word):
     return bool(re.fullmatch(r'(/[a-z])+', word)) and '/s' in re.findall(r'/[a-z]', word)
 
 
+def _recurse_switch(word):
+    """A word that switches recursion on: a POSIX short cluster of rm's switches holding r (`-rf`,
+    `-dir`), a GNU long prefix of --recursive (`--r`, `--rec`), or a PowerShell prefix of -Recurse
+    (`-re`, `-Recurse`, `-Recurse:$true`) unless set to $false. `-Force`, `-Filter`, `-LiteralPath`
+    have letters or a shape that none of these match."""
+    name, _, value = word.partition(':')
+    if re.fullmatch(r'-[firdv]*r[firdv]*', name):
+        return True
+    if name.startswith('--'):
+        return len(name) > 2 and 'recursive'.startswith(name[2:])
+    return len(name) > 2 and 'recurse'.startswith(name[1:]) and value != '$false'
+
+
+def _command_text(tool_input):
+    """Every command-shaped string of the input, joined, so a delete in any of them is judged. A list
+    field (an argv) contributes its string items."""
+    if not isinstance(tool_input, dict):
+        return tool_input
+    parts = []
+    for field in COMMAND_FIELDS:
+        value = tool_input.get(field)
+        parts.extend(value if isinstance(value, list) else [value])
+    return ' '.join(p for p in parts if isinstance(p, str))
+
+
 def _recursive_delete(tool, tool_input):
     """The destructive action of a capped call that deletes recursively or by force, else None. A token
-    check, not a parser: a delete word with a recurse switch (`-r*`, `/s`, also joined as `/s/q`)
-    anywhere in the command, or `-f*` on Remove-Item. The capped tools are canonical's (a shell, or
-    any tool with a command-shaped field, so Monitor is covered); Bash is judged by canonical. A deny
-    here is only ever stricter, and an approval cannot run what the locked DENY refuses."""
+    check, not a parser: a delete word with a recurse switch (see _recurse_switch, or `/s` also joined
+    as `/s/q`) anywhere in the command text, or `-f*` on Remove-Item. The capped tools are canonical's
+    (a shell, or any tool with a command-shaped field, so Monitor is covered); Bash is judged by
+    canonical. A deny here is only ever stricter, and an approval cannot run what the locked DENY
+    refuses."""
     name = str(tool).lower().removesuffix('.exe')
     if name == 'bash' or not needs_command_cap(tool, tool_input, True):
         return None
-    cmd = tool_input.get('command') if isinstance(tool_input, dict) else tool_input
+    cmd = _command_text(tool_input)
     if not isinstance(cmd, str):
         return None
     words = [w.strip('"\'`').removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
@@ -1007,7 +1033,7 @@ def _recursive_delete(tool, tool_input):
     if not progs:
         return None
     force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
-    if force or any(w.startswith('-r') or _slash_s(w) for w in words):
+    if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
         return Action(action_class='destructive', target=sorted(progs)[0])
     return None
 

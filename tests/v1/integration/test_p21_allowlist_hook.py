@@ -330,10 +330,10 @@ def test_structured_command_or_unclassified_is_held(hook, tool_input):
 
 
 @pytest.mark.parametrize('field', (
-    pytest.param('command', marks=pytest.mark.xfail(
+    *(pytest.param(field, marks=pytest.mark.xfail(
         strict=True, reason='OWNER: a recursive delete in a capped command field is denied by the '
-        'floor now (fyq983), not held; owner to confirm and retire this halt pin')),
-    'cmd', 'script', 'commandLine'))
+        'floor now (fyq983, fyq1002), not held; owner to confirm and retire this halt pin'))
+      for field in ('command', 'cmd', 'script', 'commandLine')),))
 def test_unknown_command_fields_are_held(hook, field):
     x, e, serve, evidence = hook
     assert serve(None, tool='UnknownExecutor', input={field: 'rm -rf x'})['decision'] == 'halt'
@@ -360,7 +360,9 @@ def test_named_nonexecutors_follow_policy(hook, tool):
     pytest.param('Workflow', 'command', marks=pytest.mark.xfail(strict=True, reason=(
         'OWNER: Workflow is a capped tool; a recursive delete in its command is denied by the floor '
         '(fyq983), not held; owner to retire this halt pin'))),
-    ('Mystery', 'code'), ('Mystery', 'args'), ('Mystery', 'Command')))
+    *(pytest.param('Mystery', field, marks=pytest.mark.xfail(strict=True, reason=(
+        'OWNER: a recursive delete in any command-shaped field is denied by the floor (fyq1002), '
+        'not held; owner to retire this halt pin'))) for field in ('code', 'args', 'Command'))))
 def test_command_shaped_input_of_a_non_executor_is_held(hook, tool, field):
     x, e, serve, evidence = hook
     assert serve(None, tool=tool, input={field: 'rm -rf x'})['decision'] == 'halt'

@@ -172,25 +172,33 @@ def _delete_session(folder, sid):
     if os.path.isdir(sid_dir) and not _strictly_inside(folder, sid_dir):
         return [f"{sid}/: outside the project folder, not removed"]
     errors = []
-    for fname in [f"{sid}.name", f"{sid}.jsonl"]:
-        fp = os.path.join(folder, fname)
+    # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
+    # survival must not be reported as a successful delete
+    transcript = store.transcript_path(folder, sid)
+    removed = []
+    fps = [os.path.join(folder, f"{sid}.name")]
+    if _same_file(os.path.dirname(transcript), folder):
+        fps.append(transcript)
+    for fp in fps:
         if os.path.exists(fp):
             try:
                 os.remove(fp)
+                removed.append(fp)
             except Exception as e:
-                errors.append(f"{fname}: {e}")
+                errors.append(f"{os.path.basename(fp)}: {e}")
     if os.path.isdir(sid_dir):
         try:
             shutil.rmtree(sid_dir)
         except Exception as e:
             errors.append(f"{sid}/: {e}")
-    # a transcript that lives elsewhere (a Codex rollout) is not removed here, but its
-    # survival must not be reported as a successful delete
-    transcript = store.transcript_path(folder, sid)
-    own = os.path.abspath(os.path.join(folder, f"{sid}.jsonl"))
-    if os.path.exists(transcript) and os.path.abspath(transcript) != own:
+    if os.path.exists(transcript) and not any(_same_file(transcript, r) for r in removed):
         errors.append(f"{os.path.basename(transcript)}: transcript still there")
     return errors
+
+
+def _same_file(a, b):
+    """Two paths name one file: equal after abspath, and case-folded on Windows (normcase)."""
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
 def _move_session(src_folder, dst_folder, sid):
