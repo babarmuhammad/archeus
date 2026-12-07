@@ -45,7 +45,7 @@ def test_a_forged_newline_cannot_add_a_digest_line(tmp_path, monkeypatch):
     # the header plus exactly one entry line — the \n must not mint a second one
     assert len(lines) == 2, digest
     assert lines[0].startswith('## Recent work')
-    assert lines[1].startswith('- ')
+    assert lines[1].startswith('> - ')
     assert '- forged line from disk' not in lines[1:]
     # the printable words survive, just on the one legitimate line
     assert 'Deploy fix' in lines[1]
@@ -72,7 +72,7 @@ def test_clean_entries_render_as_before(tmp_path, monkeypatch):
                               'summary': 'Fix the parser edge case',
                               'files': ['src/parser.py', 'tests/test_parser.py']}])
     digest = worklog.render_digest(proj)
-    entry_lines = [ln for ln in digest.splitlines() if ln.startswith('- ')]
+    entry_lines = [ln for ln in digest.splitlines() if ln.startswith('> - ')]
     assert len(entry_lines) == 1, digest
     line = entry_lines[0]
     assert 'Fix the parser edge case' in line

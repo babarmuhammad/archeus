@@ -83,10 +83,11 @@ _HEADER = _QUOTE + r'[ \t]*[:=][ \t]*' + _QUOTE
 _HEADER_VALUE = r'''[A-Za-z][\w.\-]*(?:[ \t]+|=)[^\r\n"'\\]+'''
 # (first character, second character, the rest of the name, the value)
 _KEYED = (
-    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd|phrase))' + _SEP, _VALUE),
+    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd|phrase|code))' + _SEP, _VALUE),
     ('[Pp]', '[Rr]', r'(?i:ivate)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[Tt]', '[Oo]', r'(?i:ken)' + _SEP, _VALUE),
     ('[Ss]', '[Ee]', r'(?i:cret)(?:[_\-]?(?i:key))?' + _SEP, _VALUE),
+    ('[Cc]', '[Rr]', r'(?i:edentials?)' + _SEP, _VALUE),
     ('[Aa]', '[Pp]', r'(?i:i)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[Aa]', '[Cc]', r'(?i:cess)[_\-]?(?i:key)' + _SEP, _VALUE),
     ('[_.\\-]', '[Pp]', r'(?i:ass|wd)' + _SEP, _VALUE),
@@ -95,6 +96,9 @@ _KEYED = (
     ('[Cc]', '[Oo]', r'(?i:okie)' + _HEADER, _HEADER_VALUE),
     # a URL query's `key` only: a bare key is a field name in JSON and task data
     ('[Kk]', '[Ee]', r'(?i:y)(?<=[?&](?i:key))' + _SEP, _VALUE),
+    # a name ending in Key (AccountKey, SharedKey, MASTER_KEY) and not a bare word: the
+    # letter before the K is the lookbehind, exact case, so `hotkey:` and `monkey=` stay
+    ('[a-z_]K', '[Ee]', r'[Yy]' + _SEP, _VALUE),
 )
 _PARTS += ('[PpTtSsAaCcKk_.\\-](?:%s)' % '|'.join(
     '%s(?<=%s.)%s(?P<v%d>%s)' % (second, first, rest, i, value)
@@ -102,6 +106,8 @@ _PARTS += ('[PpTtSsAaCcKk_.\\-](?:%s)' % '|'.join(
 # `pwd` alone is a secret name only as a JSON key or an assignment, and a path value
 # (`PWD=/home/app`, the shell's working directory) is not one
 _PARTS += (_EDGE + r'(?i:pwd)' + _SEP + r'(?![/\\])(?P<v%d>%s)' % (len(_KEYED), _VALUE),)
+# a bare `pin` only as an assignment, and not inside a word (`spin=`, `pinned:`)
+_PARTS += (r'(?<![A-Za-z0-9])(?i:pin)' + _SEP + r'(?P<v%d>%s)' % (len(_KEYED) + 1, _VALUE),)
 SECRET = re.compile('|'.join(_PARTS))
 
 # A short flag is a password only for the command it belongs to (`-p` is a port for

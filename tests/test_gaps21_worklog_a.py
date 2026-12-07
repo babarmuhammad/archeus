@@ -99,7 +99,7 @@ def test_digest_shows_an_undated_empty_episode_bare_and_marks_an_error_end(wl, t
 
     text = worklog.render_digest(str(tmp_path))
 
-    assert '- (no summary)' in text.splitlines()
+    assert '> - (no summary)' in text.splitlines()
     assert '[ended on an error, 2 failed]' in text
 
 

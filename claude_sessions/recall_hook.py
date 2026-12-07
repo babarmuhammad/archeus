@@ -61,7 +61,18 @@ def _prompt_submit(cwd, prompt):
     if not _enabled_for(cwd, settings):
         return 0
     from claude_sessions import recall
-    r = recall.retrieve(cwd, None, prompt, settings.get('memory_budget', 600))
+    try:
+        r = recall.retrieve(cwd, None, prompt, settings.get('memory_budget', 600))
+    except Exception as e:
+        # no memory for this prompt, but say so: a silent miss would switch recall off unseen
+        try:
+            from claude_sessions import events
+            from archeus.core.homes import scrub_shape
+            events.record('recall', 'retrieve failed: no memory injected for this prompt',
+                          detail=scrub_shape(f'{type(e).__name__}: {e}'))
+        except Exception:
+            pass
+        return 0
     if r['empty']:
         return 0
     print(json.dumps({"hookSpecificOutput": {
