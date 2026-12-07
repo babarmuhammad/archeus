@@ -6,17 +6,27 @@ docs/research/2026-12-v2-a0a-harness-design.md
 """
 import argparse
 import json
+import math
 import os
+import queue
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unicodedata
+import wave
 
 REQUIRED = ("audio", "reference", "language", "condition", "duration_s")
 WHISPER_CPP_TIMEOUT_S = 900
 FASTER_WHISPER_TIMEOUT_S = 900
+# Endpoint measure (design: docs/research/2026-12-v2-a1-endpoint-latency-design.md, sections 3-4).
+FRAME_S = 0.1
+FRAME_BYTES = 3200  # 100 ms of 16 kHz mono 16-bit PCM
+PACER_LAG_LIMIT_S = 0.05
+# OWNER: sample floors from the latency design, section 4 (A0a-H asked for 20 clip-runs).
+FLOOR_CLIP_RUNS = {"p50_s": 60, "p95_s": 60, "p99_s": 100}
+FLOOR_DISTINCT_CLIPS = 20
 # Set by main(): model folder (faster-whisper) or ggml file (whisper.cpp), threads, explicit
 # whisper.cpp binary, and the manifest language of each clip path.
 OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}, "base": None}
@@ -155,18 +165,51 @@ def sherpa_onnx(audio_path):
 ENGINES = {"faster-whisper": faster_whisper, "whisper-cpp": whisper_cpp, "sherpa-onnx": sherpa_onnx}
 
 
-def load_manifest(path):
-    clips = []
+def _stream_stub(name):
+    def stub(frames):
+        raise NotImplementedError(f"{name} streaming adapter is a stub (V2-A1 endpoint, not implemented)")
+    return stub
+
+
+# frames -> iterator of cumulative text; the last yield is the final text. Batch engines are not listed here.
+STREAM_ENGINES = {name: _stream_stub(name) for name in ("faster-whisper", "whisper-cpp", "sherpa-onnx")}
+
+
+def _rows(path):
     with open(path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            missing = [k for k in REQUIRED if k not in row]
-            if missing:
-                raise ValueError(f"{path}:{n}: missing field(s) {missing}")
-            clips.append(row)
+            if line.strip():
+                yield n, json.loads(line)
+
+
+def load_manifest(path):
+    clips = []
+    for n, row in _rows(path):
+        missing = [k for k in REQUIRED if k not in row]
+        if missing:
+            raise ValueError(f"{path}:{n}: missing field(s) {missing}")
+        clips.append(row)
     return clips
+
+
+def check_endpoint_manifest(path):
+    """Every speech clip needs a hand-marked speech_end_s inside its duration. Silence and noise clips are skipped."""
+    for n, row in _rows(path):
+        if row["reference"].strip() == "":
+            continue
+        end = row.get("speech_end_s")
+        ok = isinstance(end, (int, float)) and not isinstance(end, bool) and 0 < end <= row["duration_s"]
+        if not ok:
+            raise ValueError(f"{path}:{n}: missing or bad field(s) ['speech_end_s'] (speech clip, must be 0 < speech_end_s <= duration_s)")
+
+
+def read_frames(path):
+    """16 kHz mono 16-bit PCM WAV cut into 100 ms frames; the last frame is zero-padded. Stdlib wave, not a decoder."""
+    with wave.open(path, "rb") as w:
+        if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, 16000):
+            raise ValueError("endpoint mode needs a 16 kHz mono 16-bit PCM WAV")
+        data = w.readframes(w.getnframes())
+    return [data[i:i + FRAME_BYTES].ljust(FRAME_BYTES, b"\0") for i in range(0, len(data), FRAME_BYTES)]
 
 
 def word_edit_distance(ref, hyp):
@@ -298,22 +341,150 @@ def run_clip(engine_name, engine, clip):
     return rec
 
 
+def _wait_until(deadline, clock, sleep):
+    delta = deadline - clock()
+    if delta > 0:
+        sleep(delta)
+    return clock() - deadline
+
+
+def _pace(frames, stream_t0, clock, sleep, out_q, lags):
+    """Hands frame i out at stream_t0 + i * FRAME_S; deadlines come from stream_t0, so lag does not accumulate."""
+    for i, frame in enumerate(frames):
+        lags.append(max(0.0, _wait_until(stream_t0 + i * FRAME_S, clock, sleep)))
+        out_q.put(frame)
+    lags.append(max(0.0, _wait_until(stream_t0 + len(frames) * FRAME_S, clock, sleep)))
+    out_q.put(None)
+
+
+def endpoint_row(engine_name, adapter, clip, *, device, run_index, start, cpu_load,
+                 clock=time.perf_counter, sleep=time.sleep):
+    """One endpoint run: speech end to final text, both on the stream clock. Fields per design section 3.5."""
+    rec = {"engine": engine_name, "device": device, "audio": clip["audio"], "condition": clip["condition"],
+           "language": clip["language"], "run_index": run_index, "start": start,
+           "speech_end_s": clip["speech_end_s"],
+           "trailing_silence_s": round(clip["duration_s"] - clip["speech_end_s"], 4),
+           "first_partial_s": None, "final_text_s": None, "endpoint_latency_s": None,
+           "pacer_max_lag_s": None, "threads": _threads(), "cpu_load_pct_before": cpu_load,
+           "hypothesis": None, "wer": None, "endpoint_error": None}
+    if adapter is None:
+        rec["endpoint_error"] = "no streaming adapter"
+        return rec
+    try:
+        frames = read_frames(_audio(clip["audio"]))
+    except (OSError, ValueError, wave.Error) as exc:
+        rec["endpoint_error"] = f"{type(exc).__name__}: {exc}"
+        return rec
+    out_q, lags, pieces = queue.Queue(), [], []
+
+    def frames_iter():
+        while True:
+            frame = out_q.get()
+            if frame is None:
+                return
+            yield frame
+
+    stream_t0 = clock()
+    pacer = threading.Thread(target=_pace, args=(frames, stream_t0, clock, sleep, out_q, lags), daemon=True)
+    pacer.start()
+    error = None
+    try:
+        for piece in adapter(frames_iter()):
+            pieces.append((piece, clock() - stream_t0))
+    except Exception as exc:  # recorded in the row, never hidden
+        error = f"{type(exc).__name__}: {exc}"
+    pacer.join()
+    lag = max(lags)
+    rec["pacer_max_lag_s"] = round(lag, 4)
+    if lag > PACER_LAG_LIMIT_S:
+        rec["endpoint_error"] = "pacer lag"
+    elif error:
+        rec["endpoint_error"] = error
+    elif not pieces or not pieces[-1][0].strip():
+        rec["endpoint_error"] = "no final text"
+    else:
+        text, t_final = pieces[-1]
+        rec.update(hypothesis=text, wer=round(wer(clip["reference"], text), 4),
+                   first_partial_s=round(pieces[0][1], 4), final_text_s=round(t_final, 4),
+                   endpoint_latency_s=round(t_final - clip["speech_end_s"], 4))
+    return rec
+
+
+def nearest_rank(sorted_values, p):
+    return sorted_values[math.ceil(p * len(sorted_values)) - 1]
+
+
+PERCENTILES = (("p50_s", 0.5), ("p95_s", 0.95), ("p99_s", 0.99))
+
+
+def summarise(rows):
+    """Pools rows per engine, device, condition and thread cap. Failed runs stay in the count as the worst value;
+    pacer-lag runs are left out. A percentile prints only above its sample floor, else "too few samples"."""
+    pools = {}
+    for r in rows:
+        if r["endpoint_error"] == "pacer lag":
+            continue
+        pools.setdefault((r["engine"], r["device"], r["condition"], r["threads"]), []).append(r)
+    cells = []
+    for key, rs in sorted(pools.items(), key=lambda kv: kv[0]):
+        values = sorted(r["endpoint_latency_s"] if r["endpoint_error"] is None else math.inf for r in rs)
+        distinct = len({r["audio"] for r in rs})
+        cell = dict(zip(("engine", "device", "condition", "threads"), key))
+        cell.update(clip_runs=len(rs), distinct_clips=distinct,
+                    failed_runs=sum(r["endpoint_error"] is not None for r in rs))
+        for name, p in PERCENTILES:
+            if len(rs) < FLOOR_CLIP_RUNS[name] or distinct < FLOOR_DISTINCT_CLIPS:
+                cell[name] = "too few samples"
+            else:
+                v = nearest_rank(values, p)
+                cell[name] = "failed" if v == math.inf else round(v, 3)
+        cells.append(cell)
+    return cells
+
+
+def run_endpoint(engine_name, clips, runs, out_path, device, cpu_load):
+    adapter = STREAM_ENGINES.get(engine_name)
+    rows = []
+    with open(out_path, "w", encoding="utf-8") as fh:
+        for clip in clips:
+            if clip["reference"].strip() == "":
+                continue
+            for run_index in range(1, runs + 1):
+                rec = endpoint_row(engine_name, adapter, clip, device=device, run_index=run_index,
+                                   start="warm" if rows else "cold", cpu_load=cpu_load)
+                rows.append(rec)
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    print(json.dumps(summarise(rows), ensure_ascii=False, indent=2))
+    return 1 if any(r["endpoint_error"] for r in rows) else 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="V2-A0a STT benchmark (one engine, one manifest).")
     p.add_argument("--manifest", required=True)
     p.add_argument("--engine", required=True, choices=sorted(ENGINES))
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", help="batch mode: one JSON line per clip")
+    p.add_argument("--endpoint-out", help="endpoint mode (replaces --out): one JSON line per clip-run, then the summary")
+    p.add_argument("--runs", type=int, default=3, help="endpoint mode: runs per speech clip")
+    p.add_argument("--device", choices=("cpu", "gpu"), default="cpu")
+    p.add_argument("--cpu-load-pct", type=float,
+                   help="endpoint mode: median CPU load of the operator's five samples before the run (not sampled here)")
     p.add_argument("--limit", type=int, default=10, help="clips to run; 0 = all (default 10: small sample first)")
     p.add_argument("--model", help="local model: faster-whisper folder or whisper.cpp ggml file; never downloaded")
     p.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
     p.add_argument("--whisper-cpp", help="explicit path to the whisper.cpp binary; never searched on PATH")
     a = p.parse_args(argv)
+    if bool(a.out) == bool(a.endpoint_out):
+        p.error("give exactly one of --out (batch) or --endpoint-out (endpoint)")
+    if a.endpoint_out:
+        check_endpoint_manifest(a.manifest)
     clips = load_manifest(a.manifest)
     if a.limit:
         clips = clips[: a.limit]
     OPTS.update(model=a.model, threads=a.threads, whisper_cpp=a.whisper_cpp,
                 languages={c["audio"]: c["language"] for c in clips},
                 base=os.path.dirname(os.path.abspath(a.manifest)))
+    if a.endpoint_out:
+        return run_endpoint(a.engine, clips, a.runs, a.endpoint_out, a.device, a.cpu_load_pct)
     failed = 0
     with open(a.out, "w", encoding="utf-8") as fh:
         for clip in clips:

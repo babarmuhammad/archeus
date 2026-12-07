@@ -15,7 +15,7 @@ gate plan = `docs/research/2026-12-pv1-benchmark-gate-plan.md`. Anything without
 | Measure | Source | JSON field | Status in the skeleton |
 |---|---|---|---|
 | Processing time, per clip: wall time of the adapter call, call start to final text | V2:266 does not define it; the bench records it at `tools/v2_research/a0a_bench.py:236-244` (`run_clip`) | `processing_time_s` | measured per clip. NOT end-of-speech latency: the whole clip is passed in at once, so no speech-end time is taken |
-| Endpoint latency, end of speech to final text, p50/p95/p99 | V2:266 ("end of speech to final text"; the percentile aggregation is not written yet) | none | NOT MEASURED. Needs a speech-end timestamp per clip, which the manifest does not carry (section 2), and the measure in §1a. Until then no endpoint latency number may be quoted |
+| Endpoint latency, end of speech to final text, p50/p95/p99 | V2:266 ("end of speech to final text"; the percentile aggregation is not written yet) | none | NOT MEASURED. Needs a speech-end timestamp per clip, which the manifest does not carry (section 2), and the measure in §1a. Until then no endpoint latency number may be quoted | Label 2026-12-07 (fyq1067): built, fake-adapter tests only: manifest speech_end_s check, read_frames (stdlib wave), endpoint_row with pacer lag and no-final-text rules, summarise; --endpoint-out writes separate rows (batch key set unchanged). Still needed from the owner run: a real streaming adapter in STREAM_ENGINES (all stubs), hand-marked clips, the first measured run.
 | Time to first partial | V2:266 | `first_partial_s` | measured when the callable is a generator: seconds from the call start to its first yielded string. Null for a plain-string engine (no partial was observed; it is not set to the final latency) |
 | Real-time factor | card fyq791 requirement; not in V2:264-275; the gate plan has RTFx at EXT:672 and asks for 5 s, 30 s and 5 min clips (`gate plan:180`, PV1-Q6) | `rtf` = elapsed / `duration_s` | measured per clip |
 | WER | V2:267 | `wer` | measured: word-level edit distance over whitespace-split words; CER and text normalisation are open (section 6) |
@@ -40,7 +40,7 @@ separately (V2:262). A macOS result predicts nothing on Windows (V2:285).
 `gate plan:177` 2 GB peak RAM on the low-end class, where the 2 GB figure has no source in the repo; `gate plan:175`
 the p95 latency target is also unsourced).
 
-### 1a. Endpoint latency: the measure A1 needs (designed, not built)
+### 1a. Endpoint latency: the measure A1 needs (designed, not built) Label 2026-12-07 (fyq1067): built as code (tools/v2_research/a0a_bench.py endpoint mode, tests/v2_research/test_a0a_endpoint.py), not measured. Still needed: a streaming adapter, hand-marked clips with speech_end_s, and the owner run.
 
 - **Speech end (start event):** `speech_end_s`, the second in the clip where the speaker stops. The recorder writes it
   by hand beside `duration_s`; null for silence and noise clips. It is not taken from an engine's own endpointer, which
