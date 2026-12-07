@@ -129,3 +129,15 @@ def test_a_pipe_context_is_never_approved_by_the_core_registry():
                                      reason='attested')
     assert registry.approved(pipe_ctx, evidence) is False
     assert origin.validate_evidence(pipe_ctx, evidence) is False
+
+
+# OWNER: ADR-0054 Decision 1 removes the wxc-exec launcher, so a native AppContainer child in
+# the Core Job is refused here for having no launcher ancestor. Accepting it needs the
+# AppContainer SID in ProcessInfo (no such field yet) and a changed launcher rule; the pinned
+# test above keeps the old rule. Recommendation: ProcessInfo gains appcontainer_sid, checked
+# against the SID of the profile Core created for that launch, and the launcher check goes.
+@pytest.mark.xfail(strict=True, reason='OWNER: launcher ancestry still required for a native child')
+def test_a_native_child_in_the_core_job_without_a_launcher_is_attested_as_execution():
+    native = _replace(EXECUTION, ancestors=('archeus-core',))
+    result = _attest(native)
+    assert result.ok and result.binding.core_job_at_accept is True

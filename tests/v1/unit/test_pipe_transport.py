@@ -120,3 +120,20 @@ def test_a_grant_issued_at_endpoint_a_is_refused_at_endpoint_b():
     b.serve(io.BytesIO(_request(token)), out.write, 'pr_1', endpoint_b)
     assert out.getvalue().startswith(b'HTTP/1.1 403')
     assert endpoint_a is not endpoint_b
+
+
+# OWNER: the pipe grant (principal's AppContainer SID, explicit access mask) never reaches the
+# factory. Fakes.create_pipe(name) is pinned above, and no principal-to-SID mapping exists yet.
+# Recommendation: the factory takes (name, sid, mask), and the SID comes from the AppContainer
+# profile Core creates for the execution. Strict xfail until the owner picks that design.
+@pytest.mark.xfail(strict=True, reason='OWNER: pipe factory gets no SID and no access mask')
+def test_the_pipe_factory_receives_the_grant_sid_and_an_explicit_access_mask():
+    granted = []
+    t = P.PipeTransport(create_pipe=lambda name, *grant: granted.append((name, grant)) or 'h1',
+                        close_pipe=lambda h: None, launch=lambda n, b: None,
+                        accept=lambda h: ('conn', h), client_pid=lambda c: 4321)
+    t.create('archeus.pv20.broker.core1.exe_1.abc', 'pr_1')
+    name, grant = granted[0]
+    assert len(grant) == 2
+    assert grant[0].startswith('S-1-15-2-')
+    assert grant[1] == 0x120116 | 0x120089
