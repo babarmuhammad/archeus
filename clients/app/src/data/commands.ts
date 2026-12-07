@@ -39,8 +39,15 @@ export function decideBody(
   return { decision, action_hash: a.action_hash, expected_version: a.version, idempotency_key: key, ...extra };
 }
 
-/** Core's refusal in words, from its own code and detail. */
+const SHOWN_MAX = 300;
+
+/** Core's refusal in words, from its own code and detail. Core's free text (a `why`) can be long: a toast shows at most SHOWN_MAX characters. */
 export function explain(r: Refusal): string {
+  const text = words(r);
+  return text.length > SHOWN_MAX ? `${text.slice(0, SHOWN_MAX - 1)}…` : text;
+}
+
+function words(r: Refusal): string {
   const d = r.detail ?? {};
   switch (r.code) {
     case 'scope_required':

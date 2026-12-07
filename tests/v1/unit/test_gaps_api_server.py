@@ -31,7 +31,7 @@ from v1.judge.http import SSEClient, TempCore, free_port, request
 
 MAX_BODY = server.MAX_BODY
 CSP = ("default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; "
-       "frame-ancestors 'none'")
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
 @pytest.fixture

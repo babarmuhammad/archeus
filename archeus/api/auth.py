@@ -40,7 +40,7 @@ PAIR_PLATFORMS = ('web', 'desktop', 'ios', 'android')
 PIN = re.compile(r'[0-9]{6,12}')
 
 CSP = ("default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; "
-       "frame-ancestors 'none'")
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
 def security_headers(cache='no-store'):
