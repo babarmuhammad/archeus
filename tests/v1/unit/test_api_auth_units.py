@@ -92,6 +92,13 @@ def test_of_many_concurrent_redemptions_exactly_one_wins():
 def test_the_security_headers_are_the_documented_four():
     h = auth.security_headers()
     assert h == {'Content-Security-Policy': "default-src 'self'; script-src 'self'; "
-                 "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+                 "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
+                 "base-uri 'none'; form-action 'self'",
                  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
                  'Cache-Control': 'no-store'}
+
+
+def test_the_csp_blocks_base_tag_and_form_redirects():
+    directives = {d.strip() for d in auth.CSP.split(';')}
+    assert "base-uri 'none'" in directives
+    assert "form-action 'self'" in directives

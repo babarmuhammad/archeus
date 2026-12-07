@@ -35,3 +35,17 @@ test('fyq510: ActionButton hands the outcome to onDone and report after the netw
   const ok = ui.indexOf('onDone?.(out)');
   assert.ok(ok > ui.indexOf('const ce = e instanceof CoreError'), 'success callbacks run inside the try whose catch reports a network failure');
 });
+
+// fyq1043 (P24 N2): Core's free text is shown in a toast; a long one is cut to 300 characters.
+test('a toast shows at most 300 characters of a long server reason, ending in an ellipsis', () => {
+  const text = explain({ status: 400, code: 'invalid_request', detail: { why: 'x'.repeat(1000) } });
+  assert.equal(text.length, 300);
+  assert.ok(text.endsWith('…'));
+});
+
+test('a short server reason is shown whole', () => {
+  assert.equal(
+    explain({ status: 404, code: 'not_found', detail: { why: 'no such session' } }),
+    'no such session',
+  );
+});

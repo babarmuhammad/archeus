@@ -70,6 +70,8 @@ async function retire(old: string) {
   await store('readwrite', (s) => s.delete(KEY));
 }
 
+const READ_TIMEOUT_MS = 30_000;
+
 /** `onSeq` hears the `X-Archeus-Seq` Core sent with a read (P15 §13): the event
  * head the answer was read at. */
 export function sender(token?: string, onSeq?: (path: string, seq: number) => void): Send {
@@ -80,14 +82,25 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
     let r: Response;
     // a POST may have reached Core before the connection failed: marked answered (the TUI does the same)
     const maybeApplied = method === 'POST' ? { answered: true } : {};
+    // a read with no answer (a gateway can hold the connection open for ever) aborts; the timer
+    // covers the body too and is cleared once it is read; writes keep none (their outcome is unknown)
+    const ctl = new AbortController();
+    const timer = method === 'GET' ? setTimeout(() => ctl.abort(), READ_TIMEOUT_MS) : undefined;
     try {
-      r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      r = await fetch(path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: ctl.signal,
+      });
     } catch {
+      clearTimeout(timer);
       throw new CoreError(0, 'network', maybeApplied);
     }
     const seq = r.headers.get('X-Archeus-Seq');
     if (seq !== null && onSeq && Number.isFinite(Number(seq))) onSeq(path, Number(seq));
     const data = await r.json().catch(() => undefined);
+    clearTimeout(timer);
     // a body that never arrived whole (the connection dropped mid-read) is no
     // answer: never data, which a read would show and the snapshot would keep.
     // A POST answered 5xx without JSON (a proxy's HTML 502/504) may have reached
