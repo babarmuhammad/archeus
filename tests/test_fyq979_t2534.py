@@ -49,9 +49,8 @@ class _Req:
         return {'seq': 1}
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a failed revoke escapes _step_up_failed as a 500; '
-                   'test_gaps3_api_routes_e pins the raise. Recommend 429 step_up_locked with '
-                   'Retry-After, keeping the lockout audit and the retry')
+# answered by A-PIN-1206e (fyq989): a lockout no longer revokes the device, so a
+# revoke that would fail is never called and the handler cannot raise from it
 def test_failed_revoke_does_not_escape_the_wrong_pin_handler():
     su = auth.StepUpFailures()
     for _ in range(su.LIMIT):
