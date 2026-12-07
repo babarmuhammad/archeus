@@ -37,7 +37,7 @@ from archeus.core.domain.values import PRINCIPAL_SCOPES, Ref
 from archeus.infra import discovery
 from claude_sessions import netsafe
 
-from .client import IMPLEMENTED, OPERATIONS, CoreClient, CoreClientError, _pending
+from .client import IMPLEMENTED, OPERATIONS, SATISFIED_READINGS, CoreClient, CoreClientError, _pending
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))
@@ -663,7 +663,7 @@ class TempCore:
             # and verifies and reviews on the scripted stubs unless it asks for
             # the verification worker (P13: the runtime's default)
             if kw['ports'].verifier is None:
-                kw['ports'].verifier = ports.ScriptedVerifier()
+                kw['ports'].verifier = ports.ScriptedVerifier(criteria=SATISFIED_READINGS)
         if not (real_verification or real_review) and kw['ports'].reviewer is None:
             kw['ports'].reviewer = ports.ScriptedReview()
         self.home, self.port, self.kw = str(home), port or free_port(), kw
@@ -753,7 +753,9 @@ ports = runtime.Ports(scenarios=cfg.get('scenarios') or {},
                       brain=P.FixedPlanBrain(engine.SKELETON_PLAN),
                       executors=[FakeHarness(sources=True)])
 if not cfg.get('real_verification'):  # P13: a test Core keeps the stubs unless asked
-    ports.verifier, ports.reviewer = P.ScriptedVerifier(), P.ScriptedReview()
+    ports.verifier, ports.reviewer = P.ScriptedVerifier(criteria=[
+        {'index': i, 'text': 'met by the test verifier', 'check': 'automatic', 'result': 'satisfied'}
+        for i in range(max(len(t['acceptance']) for t in engine.SKELETON_PLAN['tasks']))]), P.ScriptedReview()
 if cfg.get('brain_fails'):
     class Broken:
         def call(self, *a, **k):

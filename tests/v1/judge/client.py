@@ -55,6 +55,14 @@ from archeus.infra.db.writer import (IdempotencyConflict, InvalidTransition, Not
 from archeus.infra.eventlog.outbox import CursorExpired
 
 
+#: One satisfied reading per acceptance criterion of the largest task in the
+#: skeleton plan (the deploy variant has the same shape), so a test Core's
+#: default verifier settles its task. A plan with more criteria needs its own.
+SATISFIED_READINGS = tuple(
+    {'index': i, 'text': 'met by the test verifier', 'check': 'automatic', 'result': 'satisfied'}
+    for i in range(max(len(t['acceptance']) for t in engine.SKELETON_PLAN['tasks'])))
+
+
 class CoreClientError(Exception):
     """A typed API error (api-and-realtime §1.5): `status` + `code`, e.g.
     422 invalid_transition, 423 policy_denied, 409 version_conflict."""
@@ -247,7 +255,8 @@ class InProcessClient:
                 work=work.Work(missions=self._missions,
                                router=resources.ResourceRouter(registry, self._usage)),
                 brain=self._brain, registry=registry, scenarios=self._scenarios,
-                verifier=None if self._real_verification else ports.ScriptedVerifier(),
+                verifier=None if self._real_verification else ports.ScriptedVerifier(
+                    criteria=SATISFIED_READINGS),
                 reviewer=None if self._real_review else ports.ScriptedReview(),
                 usage=self._usage)
             # P11: adopt or reconcile what a previous Core left, as the runtime's
