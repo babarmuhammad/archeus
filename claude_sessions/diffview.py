@@ -181,6 +181,30 @@ def _read_index(d, quarantine=True):
     return [e for e in data if isinstance(e, dict)]
 
 
+def _read_index_strict(d):
+    """(rows, ok) from `<d>/index.json`, read DIRECTLY instead of through
+    jsonstore.load, because the caller is about to OVERWRITE this file.
+
+    jsonstore.load's default `quarantine=True` moves a file it cannot parse aside as
+    `index.json.corrupt-<ts>` and hands back the default, so a reader that then writes
+    the default back deletes the history the file still holds. Here nothing is moved,
+    deleted, truncated or "repaired": a parse, decode or shape failure is reported as
+    ([], False) and the file is left for the operator to look at. An ABSENT index is a
+    fresh history and not a fault, so FileNotFoundError is ([], True).
+    """
+    path = os.path.join(d, _INDEX)
+    try:
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return [], True
+    except Exception:
+        return [], False
+    if not isinstance(data, list):
+        return [], False
+    return [e for e in data if isinstance(e, dict)], True
+
+
 def record(project_path, proj_folder, key, old, new):
     """Persist the pre-update version + an index entry. Best-effort.
 
@@ -200,9 +224,19 @@ def record(project_path, proj_folder, key, old, new):
                 if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
                         and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
                     continue
-                idx = _read_index(d)
+                idx, ok = _read_index_strict(d)
+                if not ok:
+                    # the index is the operator's, and it is the ONLY copy of the list
+                    # of .prev files: refuse the record rather than rebuild it from []
+                    _note_index_unreadable(d)
+                    return False
                 idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
-                _c.write_json_atomic(os.path.join(d, _INDEX), idx[-40:])
+                # jsonstore.save, not _c.write_json_atomic: it refuses a path this
+                # process could not read (jsonstore.unreadable), which is the fault a
+                # plain atomic overwrite walks straight through
+                if not jsonstore.save(os.path.join(d, _INDEX), idx[-40:]):
+                    _note_index_unreadable(d)
+                    return False
                 _trim_versions(d, key)
                 return True
         except _IndexBusy:
@@ -223,6 +257,20 @@ def _note_busy():
         from . import events
         events.record('diffview', 'snapshot index lock busy, this change was not kept in history',
                       level='warn')
+    except Exception:
+        pass
+
+
+def _note_index_unreadable(d):
+    """Report an index this record refused to touch. The `.prev` files already written
+    are kept on purpose — that content is what a restore reads — and so is the index,
+    unreadable as it is. Saying so must name both halves, or the operator reads
+    'nothing happened' where 'nothing was destroyed' is the truth.
+    """
+    try:
+        from . import events
+        msg = 'snapshot index unreadable; the .prev files were kept and the index left alone'
+        events.record('diffview', msg, level='warn', detail=os.path.join(d, _INDEX))
     except Exception:
         pass
 

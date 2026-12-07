@@ -267,7 +267,11 @@ def stop(loop_id, cfgdir=None, anyway=False):
             ok, msg = unschedule(loop_id)
             if ok:
                 row['stopped'] = time.time()
-                _save(rows, cfgdir)
+                if _save(rows, cfgdir) is False:
+                    # the unschedule happened and is not retried; only the ack
+                    # changes: the board still reads this row as running
+                    return False, ('archeus could not write the loop registry; '
+                                    'the board still shows the old state')
             return ok, msg
         pid = int(row.get('pid') or 0)
         if not pid:
@@ -277,7 +281,9 @@ def stop(loop_id, cfgdir=None, anyway=False):
             return False, 'archeus cannot tell whether that session is still running'
         if alive is False:
             row['stopped'] = time.time()
-            _save(rows, cfgdir)
+            if _save(rows, cfgdir) is False:
+                return False, ('archeus could not write the loop registry; '
+                               'the board still shows the old state')
             return True, 'That session had already ended'
 
         if row.get('create_time') is not None and alive is not None:
@@ -316,7 +322,12 @@ def stop(loop_id, cfgdir=None, anyway=False):
         if gone is not False:
             return False, 'archeus could not confirm that the session ended; the loop is still running'
         row['stopped'] = time.time()
-        _save(rows, cfgdir)
+        if _save(rows, cfgdir) is False:
+            # the kill is confirmed and is not repeated; but `_running` reads the
+            # registry, not this row, so saying 'Session ended' would invite the
+            # opposite action against a state the operator was told is gone
+            return False, ('archeus could not write the loop registry; '
+                           'the board still shows the old state')
         return True, 'Session ended'
     return False, 'No such loop'
 

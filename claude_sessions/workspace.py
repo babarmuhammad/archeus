@@ -94,12 +94,22 @@ def _now_iso():
 
 
 def _git_head(path):
-    """(full_sha, short_sha, branch) for the repo at path, or ('','','')."""
+    """(full_sha, short_sha, branch) for the repo at path.
+
+    ('','','') means git ANSWERED and there is no HEAD there — the honest
+    not-a-repo answer. None means git could not be asked at all: _git returned
+    None (git missing from PATH, the 15 s timeout, a failed command, see
+    proc.py). The two are different facts, and only the first may be stored:
+    folding the second into it wrote an empty freshness baseline into the
+    manifest forever (T-3254)."""
     if not path or not os.path.isdir(os.path.join(path, '.git')):
         # still try rev-parse — path may be inside a worktree/subdir of a repo
         pass
     from .repos import _git
-    sha = (_git(['rev-parse', 'HEAD'], path) or '').strip()
+    raw = _git(['rev-parse', 'HEAD'], path)
+    if raw is None:
+        return None                        # could not ask git: that is not an answer
+    sha = raw.strip()
     if not sha:
         return ('', '', '')
     br = (_git(['branch', '--show-current'], path) or '').strip()
@@ -379,7 +389,12 @@ def _gather_live(project_path, proj_folder):
     """Cheaply collect the current observable workspace facts."""
     from .claude_md import resolve_memory_files
 
-    sha, short, branch = _git_head(project_path) if project_path else ('', '', '')
+    head = _git_head(project_path) if project_path else ('', '', '')
+    # None is the absence of an answer, not an answer: keep the repo fields ''
+    # but say so on the snapshot, exactly as mcp_ready says the status thread
+    # has not finished, so update_manifest refuses to store the empties.
+    repo_ready = head is not None
+    sha, short, branch = head if repo_ready else ('', '', '')
 
     file_hashes = {}
     for fn in IMPORTANT_FILES:
@@ -492,6 +507,7 @@ def _gather_live(project_path, proj_folder):
         'sessions': sess,
         'mcp_live': servers,
         'mcp_ready': mcp_ready,
+        'repo_ready': repo_ready,
         'claim_conflicts': claim_conflicts,
     }
 
@@ -522,8 +538,13 @@ def update_manifest(project_path, proj_folder, op, **data):
                     return None
         m['project_path'] = project_path or m.get('project_path', '')
         live = _gather_live(project_path, proj_folder)
-        m['repo'] = live['repo']
-        m['file_hashes'] = live['file_hashes']
+        # Only when the read actually answered: a git that could not be asked
+        # returns empty fields, and storing those would replace a correct
+        # record with an empty one forever — the same shape as the mcp guard
+        # below, and the same reason (T-3254).
+        if live.get('repo_ready', True):
+            m['repo'] = live['repo']
+            m['file_hashes'] = live['file_hashes']
         m['claude_md_files'] = live['claude_md_files']
         m['sessions'] = live['sessions']
 

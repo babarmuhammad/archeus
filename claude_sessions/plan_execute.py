@@ -182,6 +182,12 @@ def edit_plan(plan, action, index=None, text=''):
             return plan
         line = lines.pop(si[index])
         new_idx = si[dst]
+        # si is stale after the pop: for a downward move si[dst] can land between
+        # the target step's numbered line and its own note lines, which would
+        # re-attach that note to the moved step. Walk forward over the target
+        # step's body; stop at (never past) the next numbered line.
+        while new_idx < len(lines) and not re.match(r'^\d+\.\s', lines[new_idx]):
+            new_idx += 1
         lines.insert(new_idx, line)
         si = [i if i < new_idx else i + 1 for i in si]
 
