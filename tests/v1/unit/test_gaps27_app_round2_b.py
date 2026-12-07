@@ -127,7 +127,8 @@ def test_the_usage_basis_follows_whether_the_adapter_answered(state, usage, expe
 def test_a_bool_figure_is_refused_by_the_usage_row():
     rd = decision()
     tx = FakeTx(Row(rd))
-    with pytest.raises(ValueError, match='tokens_in must be an integer'):
+    # message now from the typed-field guard (owner 106, merge 23994dcc)
+    with pytest.raises(ValueError, match='tokens_in is a int'):
         end(tx, rd, {'state': 'ok'}, usage={'tokens_in': True})
 
 

@@ -453,7 +453,8 @@ def test_a_no_resource_mission_is_listed_even_with_nothing_to_say(db):
     that names no time, is still a mission waiting on a resource. Invert the
     `if said` and the item vanishes along with its reason."""
     mid, _, tid = _blocked_mission(db)
-    _route(db, mid, tid, 'blocked', explanation=None, unblock_at=None)
+    # explanation is a typed str (owner 106, merge 23994dcc): '' is the "explains nothing" value
+    _route(db, mid, tid, 'blocked', explanation='', unblock_at=None)
     i = _one(db, 'mission')
     assert (i['reason_code'], i['reason'], i['unblock_at']) == ('no_resource', None, None)
     assert (i['mission_id'], i['project_id']) == (mid, None)
