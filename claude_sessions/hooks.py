@@ -108,12 +108,17 @@ EVENT_WHEN = {
 }
 
 
-def _py_hook(script):
-    """Absolute `"<python>" "<claude_sessions/script>"` — runs regardless of the
-    hook shell (bash/cmd/pwsh) and doesn't depend on $-expansion."""
+def _py_hook(script, args='', fail=None):
+    """Absolute `"<python>" "<claude_sessions/script>" <args>` — runs regardless of
+    the hook shell (bash/cmd/pwsh) and doesn't depend on $-expansion. `fail` adds
+    `|| exit <fail>` for a missing interpreter or script (shell 127, python 2):
+    2 for a guard, so the gate fails closed; 0 for the status hook, which must
+    never block the prompt or the stop."""
     import sys
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), script)
-    return f'"{sys.executable}" "{p}"'
+    tail = f' {args}' if args else ''
+    suffix = '' if fail is None else f' || exit {fail}'
+    return f'"{sys.executable}" "{p}"{tail}{suffix}'
 
 
 def _beep(times):
@@ -131,8 +136,9 @@ def _beep(times):
 
 def _guard(field, pattern, msg):
     """A PreToolUse guard: block (exit 2) when tool_input[field] matches pattern.
-    Runs guard_hook.py via Python (shell-agnostic; no PowerShell/bash quirks)."""
-    return f'{_py_hook("guard_hook.py")} {field} "{pattern}" "{msg}"'
+    Runs guard_hook.py via Python (shell-agnostic; no PowerShell/bash quirks).
+    Fails closed: a guard that cannot run blocks the tool rather than letting it through."""
+    return _py_hook('guard_hook.py', f'{field} "{pattern}" "{msg}"', fail=2)
 
 
 def _fmt(bin_name, cmd):
@@ -327,7 +333,7 @@ TEMPLATES = {
         # success and every non-Bash denial was dropped on the floor.
         'event': 'PermissionDenied',
         'entry': {'hooks': [{'type': 'command',
-                             'command': _py_hook('logbash_hook.py') + ' --denied'}]},
+                             'command': _py_hook('logbash_hook.py', '--denied')}]},
         'desc': 'Record every denied permission (tool, target, reason) so the '
                 'allowlist and auto-mode proposals learn from real ones',
     },
@@ -431,9 +437,7 @@ def _is_ours(h, script):
 
 
 def _memory_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'recall_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('recall_hook.py')
 
 
 @_c.edits_settings
@@ -473,9 +477,7 @@ def memory_hook_installed(cfgdir=None):
 # ── recent-work (worklog) hook: SessionStart inject + SessionEnd capture ──
 
 def _worklog_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'worklog_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('worklog_hook.py')
 
 
 # one script serves both events; per-project opt-in is checked inside the script.
@@ -542,10 +544,8 @@ _STATUS_EVENTS = ('UserPromptSubmit', 'Notification', 'Stop', 'SessionEnd')
 
 
 def _status_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'status_hook.py')
     # a moved or deleted checkout makes python exit 2, which blocks the prompt or the stop
-    return f'"{sys.executable}" "{script}" || exit 0'
+    return _py_hook('status_hook.py', fail=0)
 
 
 def _ours_pairs(s, event, script):
@@ -611,9 +611,7 @@ _LIMIT_MATCHER = 'rate_limit'
 
 
 def _limit_hook_command():
-    import sys
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'limit_hook.py')
-    return f'"{sys.executable}" "{script}"'
+    return _py_hook('limit_hook.py')
 
 
 @_c.edits_settings
@@ -1102,6 +1100,8 @@ def _written_commands():
             out.add(c)
             if ' && ' in c and c.endswith(' || true'):
                 out.add(c.split(' && ', 1)[1][:-len(' || true')])
+            if c.endswith(' || exit 2'):            # guards written before the fail-closed suffix
+                out.add(c[:-len(' || exit 2')])
     return out
 
 
