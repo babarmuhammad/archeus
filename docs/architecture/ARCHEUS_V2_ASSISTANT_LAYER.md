@@ -80,7 +80,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 | 15 | Interruption must not become a second stop verb | barge-in vs mission control | ADR-0050 §4 · XR-8 (ANSWERED, r59:60 Q-A2-8) · PV-4 · PV-11 | V2-A2 | XR-8 | playback stop is client-local |
 | 16 | Windows desktop control (UI Automation, SendInput, PrintWindow, PowerShell) takes the foreground, captures the screen and runs code | new risk classes | XR-6 (OPEN) · PV-6 · ADR-0051 §5 | V2-A5 | XR-6, XR-9, PV-20, the desktop capability ADR | narrow typed integrations first |
 | 17 | Browser Use's domain filter is navigation-only; Browser Harness attaches to the real profile | the browser boundary must be request-level and profile-isolated | XR-2 (OPEN) · PV-7 | V2-A4 | XR-2, XR-9, the browser capability ADR; PV-20 considered (ADR-0051 §5) | CDP primitives only |
-| 18 | Telemetry on by default in four projects: Browser Use, Browser Harness, Windows Harness, and Blazing's release builds | adoption would send data Archeus does not | XR-9 (OPEN) · PV-14 | before any adoption | XR-9 | off and verified, or not adopted |
+| 18 | Telemetry on by default in four projects: Browser Use, Browser Harness, Windows Harness, and Blazing's release builds | adoption would send data Archeus does not | XR-9 (OPEN; answered: uniform gate (a), r59:43 item 5) · PV-14 | before any adoption | XR-9 | off and verified, or not adopted |
 | 19 | Installers write into agent homes (AgentMemory, OpenViking, Windows Harness, Diagram Design) | how item 1 becomes real | ADR-0049 | P20 | — | — |
 | 20 | Third-party skills run scripts, install packages and call providers | skills trust is unsolved | XR-3 (OPEN) · PV-8 | V1.x-O5 | XR-3 | no third-party skill execution before XR-3 |
 | 21 | Multi-size summaries (OpenViking) | only if truncation is measured | XR-5 (OPEN) · PV-9 | after P21 | P21 data | measure first |
@@ -109,7 +109,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 **Every production phase also carries the shared gates:**
 - ADR-0050 compliance: no loop, router, memory or approval path;
 - licence attribution and NOTICE files for every shipped model;
-- telemetry off and verified (XR-9's answer, once decided);
+- telemetry off and verified (XR-9's answer, once decided; answered: uniform gate (a), r59:43 item 5);
 - the idle invariant (ADR-0024, item 2);
 - **nothing of it enters V1**: every production phase starts after P26.
 
@@ -522,10 +522,10 @@ resolved by XR-10.
 | Tool removal (capability removal) | ADR-0052 · XR-14 · PV-22 | DECIDED; built in P20 (after P19.5) |
 | Browser control | ADR-0037 "Amended" · XR-2 · PV-7 · §2 A4 | withdrawn from V1; OPEN for V2 |
 | Desktop control, input injection, PowerShell | XR-6 · PV-6 · PV-20 · §2 A5 | OPEN |
-| Microphone | ADR-0050 §2 (push-to-talk) · XR-4 privacy · ADR-0051 §3 threat entry | DECIDED (activation); OPEN (placement) |
+| Microphone | ADR-0050 §2 (push-to-talk) · XR-4 privacy · ADR-0051 §3 threat entry | DECIDED (activation); OPEN (placement) (answered: placement A, no raw-audio retention, r59:43 item 6) |
 | Wake word | PV-21 | deferred |
 | Screen capture | XR-6 sub-choice · ADR-0050 §11 · ADR-0051 §3 | OPEN |
-| Third-party component trust (telemetry) | XR-9 · PV-14 | OPEN |
+| Third-party component trust (telemetry) | XR-9 · PV-14 | OPEN (answered: uniform gate (a), r59:43 item 5) |
 | Skills trust | XR-3 · PV-8 | OPEN (O5) |
 | Approvals and destructive confirmations never by voice | ADR-0042 §7 [A] | DECIDED |
 | Fetched or model text never a command | ADR-0042 §6 [A] | DECIDED |
@@ -539,7 +539,7 @@ resolved by XR-10.
 | F-1 | executions load their settings sources | decided | ADR-0049, PV-10, PV-19 | **P20** | none | XR-1 (decided) |
 | F-2, F-4, F-5 | CDP primitives; snapshot and placeholders; navigation-only filter | V2 / reference | XR-2, PV-7, §2 A4 | none (`browser` withdrawn) | A4 | XR-2 |
 | F-3, F-42, F-43 | the Browser Use `Agent` loop; tool-call healing; Fury's loop and unsandboxed bash | rejected | ADR-0050 §6; ADR-0042 §6; ADR-0006, 0022 | none | must not enter | none |
-| F-6 | telemetry on by default | requires decision | XR-9, PV-14 | none | A1, A2, A4, A5 | XR-9 |
+| F-6 | telemetry on by default | requires decision (answered: XR-9 uniform gate (a), r59:43 item 5) | XR-9, PV-14 | none | A1, A2, A4, A5 | XR-9 |
 | F-7, F-50 | cloud cookie sync; pickle and `torch.load` | rejected | §9 | none | none | none |
 | F-8, F-51 | Windows desktop control; narrow integrations | requires decision / reference | XR-6, PV-6, PV-20; ADR-0050 §6 | none | A5 | XR-6 |
 | F-9, F-11, F-56 | skills format; CI scanning and metadata; scanner evidence | V1.x | PV-8, V1.x-O5 | none | none | XR-3 |
@@ -553,10 +553,10 @@ resolved by XR-10.
 | F-25…F-27, F-29, F-36 | Silero; whisper.cpp; Parakeet v3 runtimes; Blazing endpointing; Python 3.10 wheel gap | benchmark first | PV-1, §3.1 | none | A1 | none until A0a reports |
 | F-28 | Parakeet EOU 120M | reference (no Windows path) | §1 item 13 | none | none | none |
 | F-30, F-49 | Blazing as an app; the Jarvis persona copy | rejected | §9 | none | none | none |
-| F-31, F-33, F-34, F-35 | speech placement; `getUserMedia`; WASM VAD vs CSP; `web-whisper` split | requires decision / verification | XR-4, PV-2, PV-16 | none (no CSP change) | A1 | XR-4 |
-| F-32 | no modality field | requires decision (timing) | XR-7, PV-3 | only if XR-7 (a) | A1 | XR-7 |
+| F-31, F-33, F-34, F-35 | speech placement; `getUserMedia`; WASM VAD vs CSP; `web-whisper` split | requires decision / verification (answered: XR-4 placement A, no raw-audio retention, r59:43 item 6) | XR-4, PV-2, PV-16 | none (no CSP change) | A1 | XR-4 |
+| F-32 | no modality field | requires decision (timing) (answered: XR-7 (b) with V2-A1, r59:43 item 7) | XR-7, PV-3 | only if XR-7 (a) | A1 | XR-7 |
 | F-38 | wake-word licences | decided (deferred) | ADR-0050 §2, PV-21 | none | after A1 | XR-10 (decided) |
-| F-41, F-47, F-48 | interrupt keeps the partial; TTS sentence stream; half-duplex | V2 | XR-8, PV-4, PV-11 | none | A2 | XR-8 |
+| F-41, F-47, F-48 | interrupt keeps the partial; TTS sentence stream; half-duplex | V2 | XR-8 (answered: playback stop only, client-local, r59:60 Q-A2-8), PV-4, PV-11 | none | A2 | XR-8 |
 | F-44 | compaction | rejected | ADR-0047 §6, ADR-0050 §7 | none | must not enter | none |
 | F-45 | retry before the first streamed byte | reference | PV-12 | none | none | none |
 | (gap) | Windows TTS surveyed (`docs/research/2026-12-v2-a0b-tts-survey.md`); voice licences open | research | PV-18, §3.2 | none | A2 | none |

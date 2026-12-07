@@ -691,7 +691,7 @@ Each gate is mutation-verified in the phase that builds it (testing-strategy §4
   rate limits from rollout files are specified in resource-router §4, not built).
 - When the post-V1 voice modality and remote worker nodes are scheduled. *(2026-10-03: the voice
   modality and the rest of the assistant layer are sequenced, unscheduled, as plan §31.5 V2-A0…A5;
-  their open decisions are XR-4, XR-7 and XR-8 (XR-10 and XR-11 decided 2026-10-03) in [ARCHEUS_V2_ASSISTANT_LAYER.md](ARCHEUS_V2_ASSISTANT_LAYER.md).)*
+  their open decisions are XR-4, XR-7 and XR-8 (XR-10 and XR-11 decided 2026-10-03) (answered: XR-4 placement A, r59:43 item 6; XR-7 (b), r59:43 item 7; XR-8 playback stop only, r59:60 Q-A2-8) in [ARCHEUS_V2_ASSISTANT_LAYER.md](ARCHEUS_V2_ASSISTANT_LAYER.md).)*
 
 ### G3. Recommended implementation order (report item 16)
 
