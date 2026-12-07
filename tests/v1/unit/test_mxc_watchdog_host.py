@@ -1003,3 +1003,25 @@ def test_the_channel_messages_are_plain_json(env):
     env.sender.beat()
     with open(env.core.path, encoding='ascii') as stream:
         assert json.loads(stream.readline())['kind'] == 'beat'
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    'OWNER: the host ends only the recorded root PID (TerminateProcess), so descendants of a '
+    'hung Core survive while the watchdog reports FIRED; the host holds no Job handle. '
+    'Recommendation: open the Core-held Job by a verified name and call TerminateJobObject '
+    'before FIRED, or stop only once the whole owned tree is verified absent.'))
+def test_a_hung_core_takes_the_workload_descendants_with_it(env):
+    armed(env)
+    env.world.table[PID + 1] = CREATION_TIME + 5
+    env.sender.beat()
+    env.clock.now += DEADLINE - 1
+    assert env.host.tick() == wd.ARMED
+    env.clock.now += DEADLINE
+
+    def root_only(pid, create_time):
+        env.world.events.append(('terminate', pid, create_time))
+        env.world.table.pop(pid, None)
+        return True
+    env.host.terminate = root_only
+    assert env.host.tick() == wd.FIRED
+    assert PID + 1 not in env.world.table
