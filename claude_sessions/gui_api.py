@@ -2649,6 +2649,8 @@ def _harness_homes_post(s, hid, act, name, body):
             return {'ok': False, 'error': 'name must be letters, digits, - or _'}
         d = body.get('dir') or os.path.join(
             _c._USERPROFILE, '.%s-%s' % (hid, name))
+        if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+            return {'ok': False, 'error': 'the home must be an absolute path'}
         if not _add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
         os.makedirs(os.path.expanduser(os.path.expandvars(d)), exist_ok=True)
@@ -2695,6 +2697,8 @@ def api_accounts_post(q, body):
         if not str(name or '').strip():
             return {'ok': False, 'error': 'name required'}
         d = body.get('dir') or os.path.join(_c._USERPROFILE, f'.claude-{name}')
+        if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
+            return {'ok': False, 'error': 'the home must be an absolute path'}
         if not _add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
         os.makedirs(_resolved(d), exist_ok=True)
