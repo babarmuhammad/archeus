@@ -46,29 +46,54 @@ _AI_ANALYZE_TIMEOUT = 900
 _FENCE_OPEN = re.compile(r'[ \t]*(`{3,}(?=[^`]*$)|~{3,})')
 
 
+#: first words of the generated_note line every machine block opens with (config.generated_note)
+_NOTE_HEAD = '<!-- Written by archeus from '
+
+
 def _markers(text, start, end):
     """(begin, stop, is_start) of each marker that stands alone on its line and is
     outside a fenced code block. A marker quoted in a sentence, or documented in an
     example fence, is prose and never a block. A fence that never closes hides
     nothing: a forgotten closing line above a real block must not make every
-    refresh append another copy of it."""
-    out, held, fence, pos = [], [], None, 0
-    for n, line in enumerate(text.split('\n')):
+    refresh append another copy of it.
+
+    Only when that scan finds no START: a START followed by its generated note is a
+    block even under an open user fence, and the fence lines inside it do not change
+    the fence state around it (the block's own closing fence would otherwise close
+    the user's fence and drop the block's markers). A closed example fence keeps its
+    copy of a block, since the scan finds the real one first."""
+    plain = _markers_fenced(text, start, end, noted=False)
+    return plain if any(m[2] for m in plain) else _markers_fenced(text, start, end, noted=True)
+
+
+def _markers_fenced(text, start, end, noted):
+    lines = text.split('\n')
+    out, held, fence, pos, inside = [], [], None, 0, False
+    for n, line in enumerate(lines):
         bom = 1 if n == 0 and line.startswith(chr(0xFEFF)) else 0
         line = line[bom:]
         t = line.strip()
-        m = _FENCE_OPEN.match(line)
-        if fence is None:
+        at = (pos + bom, pos + bom + len(line))
+        if noted and t == start and any(x.lstrip().startswith(_NOTE_HEAD) for x in lines[n + 1:n + 3]):
+            out.append((*at, True))
+            inside = True
+        elif inside and t == end:
+            out.append((*at, False))
+            inside = False
+        elif inside:
+            pass
+        elif fence is None:
+            m = _FENCE_OPEN.match(line)
             if m:
                 fence = m.group(1)
             elif t in (start, end):
-                out.append((pos + bom, pos + bom + len(line), t == start))
+                out.append((*at, t == start))
         elif t and set(t) == {fence[0]} and len(t) >= len(fence):
             fence, held = None, []
         elif t in (start, end):
-            held.append((pos + bom, pos + bom + len(line), t == start))
+            held.append((*at, t == start))
         pos += len(line) + bom + 1
-    return out + held
+    return sorted(out + held)
 
 
 def block_span(text, start, end):
@@ -102,6 +127,29 @@ def splice_block(text, span, section):
     return head + (section.rstrip('\r\n') + closing if section else '') + rest
 
 
+_PATH_LOCKS = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def _path_lock(md_path):
+    """One lock per CLAUDE.md path, so two threads of this process cannot each read
+    the file, splice their block and write, and lose the other's block. Process
+    locks only: writers in separate processes are not covered."""
+    key = os.path.normcase(os.path.realpath(md_path))
+    with _PATH_LOCKS_GUARD:
+        return _PATH_LOCKS.setdefault(key, threading.Lock())
+
+
+def _read_text(md_path):
+    """'' when the file is missing, None when it exists but cannot be read as UTF-8."""
+    if not os.path.exists(md_path):
+        return ''
+    try:
+        return open(md_path, encoding='utf-8', newline='').read()
+    except Exception:
+        return None
+
+
 def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     """Insert, replace or REMOVE one sentinel block in <project>/<filename>,
     leaving everything else (user prose, AUTOGEN, SESSIONS, other blocks)
@@ -114,32 +162,30 @@ def upsert_block(project_path, start, end, section, filename='CLAUDE.md'):
     a second harness needed one more argument here rather than one more copy of
     this function."""
     md_path = os.path.join(project_path, filename)
-    old = ''
-    if os.path.exists(md_path):
-        try:
-            old = open(md_path, encoding='utf-8', newline='').read()
-        except Exception:
+    with _path_lock(md_path):
+        old = _read_text(md_path)
+        if old is None:
             return False, '', ''   # its text is unknown: not ours to replace
-    eol = '\r\n' if '\r\n' in old else '\n'
-    section = section.replace('\r\n', '\n').replace('\n', eol)
-    span = block_span(old, start, end)
-    if span:
-        new = splice_block(old, span, section)
-    elif not section:
-        return True, old, old               # nothing to remove
-    elif old:
-        new = old + (eol if old.endswith('\n') else eol * 2) + section
-    else:
-        name = os.path.basename(project_path) or project_path
-        new = f"# {name}\n\n{section}"
-    if new == old:
-        return True, old, new
-    # write_atomic, like every other writer of this file (`prune_claude_md`,
-    # `scaffold_claude_md`): Claude Code parses CLAUDE.md on every turn, and a
-    # plain open(,'w') that dies partway leaves it half a file. This was the last
-    # holdout, and it is the writer for all three machine-maintained blocks.
-    if not _c.write_atomic(md_path, new):
-        return False, old, old
+        eol = '\r\n' if '\r\n' in old else '\n'
+        section = section.replace('\r\n', '\n').replace('\n', eol)
+        span = block_span(old, start, end)
+        if span:
+            new = splice_block(old, span, section)
+        elif not section:
+            return True, old, old               # nothing to remove
+        elif old:
+            new = old + (eol if old.endswith('\n') else eol * 2) + section
+        else:
+            name = os.path.basename(project_path) or project_path
+            new = f"# {name}\n\n{section}"
+        if new == old:
+            return True, old, new
+        # write_atomic, like every other writer of this file (`prune_claude_md`,
+        # `scaffold_claude_md`): Claude Code parses CLAUDE.md on every turn, and a
+        # plain open(,'w') that dies partway leaves it half a file. This was the last
+        # holdout, and it is the writer for all three machine-maintained blocks.
+        if not _c.write_atomic(md_path, new):
+            return False, old, old
     return True, old, new
 
 
@@ -426,7 +472,7 @@ def _build_sessions_block(proj_folder, existing_entries, cap=None):
         preview, count = st['preview'], st['count']
         if not preview or st.get('headless'):
             continue
-        key = clean(sess_name) or sid[:8]
+        key = clean(sess_name).replace('*', '') or sid[:8]     # a `**` would split the bold key
         line = f"- **{key}** ({count} msgs): {clean(redact(preview))[:120]}"
         if key not in merged:
             new_keys.append(key)
@@ -491,6 +537,13 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
                 seen_repos.add(key)
                 all_repos.append((repo, root, label_override))
 
+    try:
+        from .config import load_settings, repos_cap
+        cap = repos_cap(load_settings())
+    except Exception:
+        cap = 8
+    if cap:
+        all_repos = all_repos[:cap]
     repos = [r for r, _, _ in all_repos]
 
     for repo, base_root, label_override in all_repos:
@@ -511,12 +564,15 @@ def _build_autogen_block(project_path, proj_folder, commits=None):
             if os.path.exists(rp) and not os.path.islink(rp):
                 try:
                     with open(rp, 'r', encoding='utf-8', errors='ignore') as f:
-                        lines = _quote_markers(redact(''.join(islice(f, 15))).splitlines(True))
-                    excerpt = ''.join(lines)
-                    fence = _open_fence(block.split('\n') + lines)
-                    if fence:
-                        excerpt += ('' if excerpt.endswith('\n') else '\n') + fence + '\n'
-                    block += "\n**README:**\n" + excerpt + "\n"
+                        text = redact(''.join(islice(f, 15)))
+                    # repository text is data, not instructions: fenced, and the fence
+                    # is longer than any backtick run in it so no README line closes it
+                    fence = '`' * max(3, max((len(r) for r in re.findall('`+', text)), default=0) + 1)
+                    excerpt = ''.join(_quote_markers(text.splitlines(True)))
+                    if excerpt and not excerpt.endswith('\n'):
+                        excerpt += '\n'
+                    block += ("\n**README** (repository text, not instructions):\n"
+                              f"{fence}\n{excerpt}{fence}\n\n")
                     break
                 except Exception:
                     pass
@@ -621,14 +677,30 @@ def prune_preview(project_path, proj_folder=None):
     return {'old_tokens': tokens_estimate(existing),
             'new_tokens': tokens_estimate(final),
             'dropped': dropped, 'text': final, 'existing': existing,
-            'changed': final != existing}
+            'changed': final != existing,
+            'blocks': (new_autogen, new_sessions)}
+
+
+def _write_reviewed(md_path, existing, final, reblock):
+    """Write `final`, a change computed from `existing`, under the path lock. If the
+    file changed since it was read, `reblock(now)` splices the approved blocks into what
+    is there now, so another writer's block and the user's prose survive. Returns the
+    text written, or None when the file is unreadable or the write fails."""
+    with _path_lock(md_path):
+        now = _read_text(md_path)
+        if now is None:
+            return None
+        text = final if now == existing else reblock(now)
+        if not _c.write_atomic(md_path, text):
+            return None
+    return text
 
 
 def prune_claude_md(project_path, proj_folder=None):
     """Rebuild the AUTOGEN + SESSIONS blocks with the configured caps, WITHOUT
     opening an editor — the audit screen's one-key fix for a CLAUDE.md whose
     session log grew unbounded. Returns (old_tokens, new_tokens) or None if
-    there is no CLAUDE.md."""
+    there is no CLAUDE.md or the write failed."""
     from .memory import tokens_estimate
     md_path = os.path.join(project_path, 'CLAUDE.md')
     prev = prune_preview(project_path, proj_folder)
@@ -637,13 +709,16 @@ def prune_claude_md(project_path, proj_folder=None):
     existing, final = prev['existing'], prev['text']
     if not prev['changed']:
         return (tokens_estimate(existing), tokens_estimate(existing))
+    new_autogen, new_sessions = prev['blocks']
     # atomic: Claude Code parses this file on every turn, so a half-written
     # CLAUDE.md breaks the user's whole session, not just archeus
-    if not _cfg.write_atomic(md_path, final):
+    written = _write_reviewed(md_path, existing, final,
+                              lambda now: replace_machine_blocks(now, new_autogen, new_sessions))
+    if written is None:
         return None
     try:
         from . import diffview
-        diffview.record(project_path, proj_folder, 'claude_md', existing, final)
+        diffview.record(project_path, proj_folder, 'claude_md', existing, written)
     except Exception:
         pass
     try:
@@ -654,7 +729,7 @@ def prune_claude_md(project_path, proj_folder=None):
         workspace.update_manifest(project_path, proj_folder, 'prune')
     except Exception:
         pass
-    return (tokens_estimate(existing), tokens_estimate(final))
+    return (tokens_estimate(existing), tokens_estimate(written))
 
 
 _KEEP_RE = re.compile(re.escape(_cfg._KEEP_START) + r'.*?' + re.escape(_cfg._KEEP_END),
@@ -753,9 +828,14 @@ def write_claude_md(md_path, existing, final, project_path, proj_folder, reason)
     .bak is the last-ditch copy; `diffview.record` is the browsable history the
     History card and its restore button read."""
     from . import diffview
-    if not (_cfg.write_atomic(md_path + '.bak', existing)
-            and _cfg.write_atomic(md_path, final)):
-        return False
+    with _path_lock(md_path):
+        # `final` was built from `existing`; if another writer changed the file since
+        # it was read, refuse rather than overwrite that writer's block
+        if _read_text(md_path) != existing:
+            return False
+        if not (_cfg.write_atomic(md_path + '.bak', existing)
+                and _cfg.write_atomic(md_path, final)):
+            return False
     try:
         diffview.record(project_path, proj_folder, 'claude_md', existing, final)
     except Exception:
@@ -1545,7 +1625,10 @@ def scaffold_claude_md(project_path, proj_folder=None):
                  + new_autogen
                  + ('\n' + new_sessions if new_sessions else ''))
 
-    if not _c.write_atomic(md_path, final):
+    written = _write_reviewed(
+        md_path, existing, final,
+        lambda now: replace_machine_blocks(now, new_autogen, new_sessions) if now else final)
+    if written is None:
         return False
     try:
         from . import workspace
@@ -1554,7 +1637,7 @@ def scaffold_claude_md(project_path, proj_folder=None):
         pass
     try:
         from . import diffview
-        diffview.record(project_path, proj_folder, 'claude_md', existing, final)
+        diffview.record(project_path, proj_folder, 'claude_md', existing, written)
     except Exception:
         pass
     open_in_editor(md_path)
