@@ -9,7 +9,7 @@ How to read an entry:
 - **Source** is the card and the triage line that carry the proposal; **Answer** is the owner answer it rests on (file:line).
 - Line numbers of the target files are on base; the layer document uses CRLF line endings.
 
-Counts: 14 proposals with text (sections 1 and 3: 7 layer-document entries, 7 research entries), no CHOOSE pairs (section 0), 6 "already done or gone" rows (section 4), 6 owner questions (section 6). Items that the triage files mark NEEDS-WORDING but give no text for are listed in section 5, not invented here.
+Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pair L8a and L8b for layer line 150; section 2: 1 entry; section 3: 7 entries), 6 "already done or gone" rows (section 4), 6 owner questions (section 6). Items that the triage files mark NEEDS-WORDING but whose answer is still open are WAITING in section 5, with the question id, and get no text.
 
 ---
 
@@ -30,6 +30,21 @@ Counts: 14 proposals with text (sections 1 and 3: 7 layer-document entries, 7 re
 - Source: triage-fyq1029.md:14 (C6 vocabulary) and :27.
 - Answer: the ANSWERED labels at layer 373 (XR-4), 401 (XR-7), 418 (XR-9): owner-answers-r59.md:43 items 5, 6 and 7.
 - Status: NEEDS-WORDING, not applied anywhere.
+
+### L8a. Gate wording, endpoint latency (line 150), CHOOSE A (Q35 option 1)
+
+- Target (base): `- endpoint latency p95 (end of speech to final text, measured as A0a harness design §1a) within the target`
+- Proposed (replaces the text after the dash): `endpoint latency p95 (from the speech-end mark on hand-marked test clips to final text, measured as A0a harness design §1a) within the target; key release is reported as a separate usability figure`
+- Source: triage-fyq1029.md:15 and :28 (C3); docs/research/2026-12-v2-a1-endpoint-latency-design.md (fyq1028).
+- Answer: OPEN, owner question Q35 (owner-questions-r55.md:1020). Recommendation is this option. No owner answer yet.
+- Status: NEEDS-WORDING, CHOOSE. The owner keeps L8a or L8b and deletes the other.
+
+### L8b. Gate wording, endpoint latency (line 150), CHOOSE B (Q35 option 2)
+
+- Target (base): as L8a.
+- Proposed (replaces the text after the dash): `endpoint latency p95 (from the push-to-talk key release to final text, including the time the key is held after speech; measured as A0a harness design §1a) within the target`
+- Source and Answer: as L8a.
+- Status: NEEDS-WORDING, CHOOSE. Not recommended by Q35; listed so the owner can pick it.
 
 ### L2. XR-11 status (line 433, wrapped to 434 "resolved by XR-10.")
 
@@ -55,6 +70,14 @@ Counts: 14 proposals with text (sections 1 and 3: 7 layer-document entries, 7 re
 - Answer: owner-answers-r59.md:61 (PV-12 Q1 to Q7 accepted), r59:60 (Q-A2-8).
 - Status: NEEDS-WORDING.
 
+### L10. Option B CSP row (line 532)
+
+- Target (base): `| CSP as a boundary (WASM) | XR-4 option B | OPEN |`
+- Proposed: `| CSP as a boundary (WASM) | XR-4 option B | NOT USED under placement A (r59:43 item 6); a CSP change for option B stays OPEN (index AUD-D2) |`
+- Source: triage-fyq1018.md:35.
+- Answer: owner-answers-r59.md:43 item 6 (XR-4 placement A, no raw-audio retention). The answer does not accept a CSP change; AUD-D2 (index:57) stays open.
+- Status: NEEDS-WORDING. "NOT USED" is the implication fyq1018 drew from placement A; the owner confirms it before paste.
+
 ### L5. Flow graph, line 645
 
 - Target (base): `    XR-4 ○ + XR-7 ○ + XR-9 ○ + A0a (+ A0c if XR-4 = B) ─► PV-2, PV-3 ─► V2-A1 ─► [A1 gate = §2 V2-A1 acceptance] ─► evidence`
@@ -76,6 +99,14 @@ Counts: 14 proposals with text (sections 1 and 3: 7 layer-document entries, 7 re
 - Source: triage-fyq1029.md:17 (C9); readiness section 4b.
 - Answer: owner-answers-r59.md:60 (Q-A2-8), owner-answers-r59.md:43 item 5.
 - Status: NEEDS-WORDING.
+
+### L11. Message modality row (line 664)
+
+- Target (base): `| 5 | Message modality | **consistent, open.** Domain-model §6 points to XR-7, ADR-0050 §9 binds the provenance to it, and the code has no field (as expected) |`
+- Proposed: `| 5 | Message modality | **ANSWERED: XR-7 (b) with V2-A1** (owner-answers-r59.md:43 item 7). Modality is in the message.created payload (owner-answers-r59.md:55, O6) and stored in the message body with no SQL migration (O7). The code has no field until V2-A1 |`
+- Source: triage-fyq1018.md:36.
+- Answer: owner-answers-r59.md:43 item 7; owner-answers-r59.md:55 O6 and O7.
+- Status: NEEDS-WORDING (ANSWERED label, same vocabulary as L1).
 
 ### L7. Section 12 table (base lines 679 to 690: rows XR-7 modality timing ... ADR-0021)
 
@@ -110,7 +141,15 @@ Counts: 14 proposals with text (sections 1 and 3: 7 layer-document entries, 7 re
 
 ## 2. Owner decisions index: docs/research/2026-12-v2-owner-decisions-index.md
 
-No verbatim proposal text exists for this file in the five triage files. The items that need owner wording are listed in section 5 (no text pasted). Rows that were already answered are in section 6.
+Only one row has an answer that settles its wording (I1). The other index items that need wording are WAITING in section 5 (no text pasted). Rows that were already answered are in section 4.
+
+### I1. C9 XR-7 migration (index line 624)
+
+- Target (base): `Status: open. The note asks for the register's wording to change.` (end of the C9 bullet)
+- Proposed: `Status: answered (owner-answers-r59.md:43 item 7; owner-answers-r59.md:55 O7: body JSON, no migration 0019). The register wording at layer line 401 is not changed by this entry.`
+- Source: triage-fyq1018.md:46.
+- Answer: owner-answers-r59.md:43 item 7; owner-answers-r59.md:55 O7.
+- Status: NEEDS-WORDING. The layer line 401 wording ("one small migration") is a separate item, not written here (section 5).
 
 ---
 
@@ -197,14 +236,23 @@ Also gone: the four §12 rows that section 4c removes are still on base (layer 6
 
 ---
 
-## 5. Items marked NEEDS-WORDING with no text in the triage file (not pasted)
+## 5. WAITING: NEEDS-WORDING items with no answer yet (no text written)
 
-These are not invented. The triage files name the gap; the owner or the note's author writes the text.
+Each item below has no owner answer that settles its wording. It stays here until the named question is answered; then its text goes into section 1 or 2 in the same style. Nothing here is invented.
 
-- fyq1018 (triage-fyq1018.md:21, :36, :40-48): layer 532 (XR-4 option B CSP row), layer 664 (message modality), layer 681-686 gate table timing, index 57 (AUD-D2), index 159 (XR8-Q2 spoken stop), index 312 (PV7-Q10), index 356 (PV18R-Q6), index 481 (generic OPEN summary), index 624 to 626 (C9 to C11). Owner call or new wording needed.
-- fyq1029 (triage-fyq1029.md:15, :28): layer 150 gate wording for endpoint latency (owner work, per the fyq1028 design note). Layer 138 endpointing residual (see Q-list, section 6).
-- fyq1033 (triage-fyq1033.md:38-39): docs/research/2026-12-v2-a1-microphone-threat-entry.md:44 (M7, recommendation only); docs/research/2026-12-v2-owner-decisions-index.md, 81 hits, owner refresh.
-- fyq1042 (triage-fyq1042.md:87 and 93): the PV-14 cell stays open; no text.
+- layer 138, "VAD and endpointing" (A1 endpointing residual): WAITING Q37 (owner-questions-r55.md:1034-1038; recommendation: A1 endpoints on push-to-talk release only). Same question covers docs/research/2026-12-v2-a1-microphone-threat-entry.md:44 (M7).
+- layer 681-686 gate table timing: resolved by entry L7 (the whole table is replaced there); no separate text.
+- layer 150: CHOOSE pair L8a and L8b, waiting for Q35 (owner-questions-r55.md:1020) to pick the variant.
+- index 57, AUD-D2 (CSP change for XR-4 option B): WAITING AUD-D2 (the index row is the question; no answer in r59 or r52).
+- index 159, XR8-Q2 (spoken "stop" reaching cancel): WAITING XR8-Q2. r59:60 answers playback stop only; the spoken cancel path is not answered.
+- index 312, PV7-Q10 (which XR-9 rows apply to the browser component): WAITING PV7-Q10. The r59 uniform gate does not name rows.
+- index 356, PV18R-Q6 (does XR-8 wait for the cancel measurement): WAITING PV18R-Q6 (owner call; the survey recommends waiting).
+- index 481 (generic "Status of every row: OPEN" sentence): WAITING. Needs the owner index refresh (triage-fyq1033.md:39, 81 hits), not a one-line text: the sentence covers rows that are not all open.
+- index 625, C10 (telemetry line in the A2 text, or drop the link): WAITING C10. Not answered: r59:43 item 5 sets the uniform gate but says nothing about the A2 text.
+- index 626, C11 (XR-8 cites F-41, F-47, F-48 that no document defines): WAITING C11. Not an owner answer; a document defect for the XR-8 author.
+- layer 401, "one small migration" (the register side of C9): not in the fyq1018 section 5 list; the answer exists (r59:55 O7), but no text is written here. Residual for a later pass.
+- docs/research/2026-12-v2-owner-decisions-index.md, 81 hits (triage-fyq1033.md:39): WAITING owner index refresh; no question id.
+- PV-14 cell (triage-fyq1042.md:87, 93): WAITING Q26 (owner-questions-r55.md:941). r59:53 does not answer Q1 to Q7 per the mapping draft.
 
 ---
 
