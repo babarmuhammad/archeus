@@ -42,7 +42,7 @@ of this document.
 | Production dispatch | `False` | `archeus/node/isolation.py:49` |
 | A4 eligibility enforced | `False` | `archeus/node/isolation.py:393` |
 | Windows boundary available | returns `False`; profile create/delete raise `mxc_lifecycle_unverified`; launch raises `mxc_policy_required` | `archeus/node/isolation.py:1911-1912`, `:1919-1941`, `:2276-2278` |
-| Native MXC run | `False` | `archeus/node/mxc.py:23` (guards `:304-305`, `:326-327`) |
+| Native MXC run | `False` | `archeus/node/mxc.py:24` (guards `:304-305`, `:326-327`) |
 | Broker dispatch | `False`; the native broker pipe refuses | `archeus/node/broker.py:67`, `:231-244` |
 | Confined verification | `False` | `archeus/core/application/verification.py:36` |
 | Store fetch accepted | `False` | `archeus/node/local.py:1363` |

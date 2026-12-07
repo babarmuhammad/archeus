@@ -1,6 +1,7 @@
 # PV-21 design note: wake-word activation
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, an amendment of ADR-0050, a push, or a change to the backlog row. Owner questions PV21R-Q1 to PV21R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
+Owner status (fyq974): owner-answers-r59.md:66 accepts PV-21 Q1-Q4 and Q6-Q9 (2026-12-02); Q5 (detector licence) stays open. The DRAFT status above is unchanged by this line.
 
 This note covers PV-21 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line 500), the one row picked for card pv20-fyq665. The card asked for a note on PV-21 only, and no note on PV-21 existed in `docs/research/` on the base. PV-21 is parked. Its row needs four things before any build: V2-A1 (after which it may start), an amendment of ADR-0050 section 2 that has no owner-index row, an on-device detector with a licence-clean model, and the rest of the row's rules (rolling buffer, no storage before activation, visible indicator, opt-in). The note starts from the amendment and the licence facts, because those decide whether the row can move at all.
 

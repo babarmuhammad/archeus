@@ -895,3 +895,37 @@ About 230 claims in this part. WRONG and fixed: 9 cites (10 edits). WRONG not ed
 - Worktree `pv20-fyq967` at `9fe88d33`. File claims: `git status` and `git diff --name-only 9fe88d33...HEAD` for the other cards: fyq958 (`ports.py`, integration tests), fyq961 (`slash.py`, `slash_read.py`, slash tests), fyq962 (`conversation.py`, `slash.py`, slash tests), fyq963 (`failover.py`, one new test). None touches the seven edited note files.
 - Docs only: `docs/research/**` edited as the card brief names. `tools/v2_research/**` not touched.
 - No neighbour sweep. No process started by this part.
+
+## Part 10 (fyq974): owner answers recorded
+
+Base 0d40d31d, worktree `pv20-fyq974`. Docs only: 15 edits, under the 20 limit. Each row: document:line, before, after, the owner line that answers it (`owner-answers-r59.md`). Nothing decided beyond those lines; no measured number changed.
+
+| document:line | before | after | r59 line |
+|---|---|---|---|
+| 2026-12-pv24-pv26-placement-note.md:3 | "No owner decision is made here." | same sentence plus a status update: Option 2 superseded for PV-25 and PV-26; PV-24 has no r59 answer and stays open | r59:63 (PV-25 Q1-Q6 accepted), r59:66 (PV-26 Q1-Q7, Q9 accepted) |
+| 2026-12-pv2-voice-capture-vad-stt-design-note.md:4 (new) | no line | "Owner answers" line: XR-4 placement A (read as option A of the note), no raw-audio retention, no VAD in A1 | r59:43 (XR-4 placement A, no raw-audio retention), r59:48 (Q-A1-14 no VAD in A1) |
+| 2026-12-pv2-voice-capture-vad-stt-design-note.md:82 (PV2R-Q1) | question text, no owner answer | same text plus "Owner answer: placement A" | r59:43 |
+| 2026-12-pv2-voice-capture-vad-stt-design-note.md:85 (PV2R-Q4) | question text, no owner answer | same text plus "Owner answer: no raw-audio retention" | r59:43 |
+| 2026-12-v2-owner-decisions-index.md:37 (row V2-XR4) | "Leave open. Decide after the A0a and A0c reports. No CSP change before then." | "Decided by owner (owner-answers-r59.md:43, :48): placement A, no raw-audio retention, no VAD in A1. Recorded by fyq974." | r59:43, r59:48 |
+| 2026-12-pv5-tray-hotkey-design-note.md:89 (PV5-Q1) | question text, no decision | same text plus "Decided: yes, the tray is covered by the same telemetry gate" | r59:45 item 1 (Q-XR9-tray yes, marked sugg in r59) |
+| 2026-12-pv5-tray-hotkey-design-note.md:93 (PV5-Q2) | question text, no decision | same text plus "Decided: hold to talk" | r59:49 (PV-5 line, "Q5 hold"; r59 numbering, mapped by content) |
+| pv20-threat-model.md:45 | `archeus/node/mxc.py:23` (guards | `archeus/node/mxc.py:24` (guards | no r59 line; code cite, flag is at mxc.py:24 (NATIVE_RUN_ENABLED = False) |
+| 2026-12-pv21-wake-word-design-note.md:4 (new) | no line | "Owner status" line: PV-21 Q1-Q4, Q6-Q9 accepted, Q5 open; DRAFT status unchanged | r59:66 |
+| 2026-12-pv25-reports-as-data-design-note.md:4 (new) | no line | "Owner status" line: PV-25 Q1-Q6 accepted, Q7 rows added; N1-N3 open; DRAFT status unchanged | r59:63, r59:66 |
+| 2026-12-pv26-evaluator-rubric-design-note.md:4 (new) | no line | "Owner status" line: PV-26 Q1-Q7, Q9 accepted, Q8 rows added; N1-N4 open; DRAFT status unchanged | r59:66 |
+| 2026-12-pv27-resource-gate-adr-draft.md:4 (new) | no line | "Owner status" line: PV-27 Q1-Q7 accepted, Q8 doc rows; PROPOSED status unchanged | r59:66 |
+| ARCHEUS_V2_ASSISTANT_LAYER.md:504 (PV-25 row status) | parked | questions accepted | r59:63, r59:66 (plain acceptance; status word only) |
+| ARCHEUS_V2_ASSISTANT_LAYER.md:505 (PV-26 row status) | parked | questions accepted | r59:66 (plain acceptance; status word only) |
+| ARCHEUS_V2_ASSISTANT_LAYER.md:506 (PV-27 row status) | parked | questions accepted | r59:66 (plain acceptance; status word only) |
+
+### Not taken (fyq974)
+
+- Q3, Q6, Q7, Q8, Q9, Q10: open decisions, not touched (no r59 answer, or the answer is only a suggestion by Claude).
+- Q5 (PV-14 ids): r59 Q2, Q3, Q4, Q6, Q7 use a numbering that does not match the PV-14 note's Q1 to Q7 (r59 Q3 is the otel_enabled proof run, which the note does not list), so no plain mapping; left open. Owner to map the ids.
+- Q1, PV-24 part: r59 has no answer for PV-24; Option 2 stays open for PV-24.
+- Q13, PV-21: r59:66 accepts Q1-Q4 and Q6-Q9 but Q5 stays open; PV-21 layer row kept as `parked`.
+- Q2, PV-2 Q-A1-5 / Q-A1-6 thresholds: not in r59's answers as decided (open until the A0a report), not touched.
+- Known out of brief: `ARCHEUS_V2_ASSISTANT_LAYER.md` PV-5 note PV5-Q5 conflicts with r59 PV-5 Q2 (tray may start Core at sign-in). Left open (OPEN-PV5-STARTCORE).
+
+Estimate (written at the end, the brief asked for it first): low 0.5 / likely 1.0 / high 1.5 hours. Active: see TIME-RECORD in the triage file.
+

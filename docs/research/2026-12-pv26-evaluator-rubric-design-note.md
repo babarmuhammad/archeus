@@ -1,6 +1,7 @@
 # PV-26 design note: evaluator step with a fixed rubric
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push, or a change to the backlog row. Owner questions PV26-Q1 to PV26-Q9 and the new findings PV26-N1 to PV26-N4 are open; each has one recommendation, and a recommendation is not a decision.
+Owner status (fyq974): owner-answers-r59.md:66 accepts PV-26 Q1-Q7 and Q9 and adds the Q8 rows to the layer doc (2026-12-02). PV26-N1 to N4 are not in the answers and stay open. The DRAFT status above is unchanged by this line.
 
 Base: branch `pv20-int36` at `982e2bfa`, read in the card worktree `pv20-fyq626` (created from that SHA). Every file:line below was opened on this base. Short paths are under `archeus/core/` unless a full path is given. Where a cite comes from another note, the section says whether it was re-checked here.
 

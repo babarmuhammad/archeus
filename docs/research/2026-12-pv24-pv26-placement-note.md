@@ -1,6 +1,6 @@
 # PV-24 to PV-26 placement: product or coordinator process
 
-Status: research note, docs only. No code, test or existing document changed. No owner decision is made here.
+Status: research note, docs only. No code, test or existing document changed. No owner decision is made here. Status update (fyq974): owner-answers-r59.md:63 and :66 (2026-12-02) accept the PV-25 and PV-26 questions, so Option 2 is superseded for those two rows (they stay in the V2 document). owner-answers-r59.md has no answer for PV-24, so Option 2 is still open for PV-24.
 Base: commit `50425073` (branch `pv20-fyq583`, a worktree of `pv20-int36`). Every code cite below was opened at this base. Where a source note cites another checkout, its line numbers were not reused.
 
 Owner question: are PV-24 to PV-27 development process (coordinator tooling: agent coordination, task claims, resource gates for builders) rather than V2 product, and so do they belong in the coordinator backlog? PV-28 is included as context because it sits next to PV-27 and depends on PV-23.

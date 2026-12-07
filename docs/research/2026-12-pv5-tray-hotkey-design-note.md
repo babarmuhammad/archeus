@@ -86,11 +86,11 @@ Each name maps to one test. None exists on base. The fixtures would need the pro
 
 ## 6. Owner questions (one recommendation each; not decided here)
 
-- **PV5-Q1. Does the XR-9 telemetry gate apply to A3a?** The index and V2:421 list A1, A2, A4, A5;
+- **PV5-Q1. Does the XR-9 telemetry gate apply to A3a?** Decided: yes, the tray is covered by the same telemetry gate (owner-answers-r59.md:45, item 1). The index and V2:421 list A1, A2, A4, A5;
   the shared gate text (V2:114) says "every production phase". Recommendation: yes, treat A3a as
   gated by XR-9, because it costs one more confirmation and avoids an unreviewed component in the
   desktop client.
-- **PV5-Q2. Hold to talk or press to toggle?** ADR-0050 §2 says capture "closes when the act ends",
+- **PV5-Q2. Hold to talk or press to toggle?** Decided: hold to talk (owner-answers-r59.md:49, the PV-5 line, "Q5 hold"). ADR-0050 §2 says capture "closes when the act ends",
   and V2:187 says "held or pressed". Recommendation: hold to talk, matching ADR-0050 §2 literally.
   Caveat: RegisterHotKey reports a key press (WM_HOTKEY); whether it also reports release is
   UNVERIFIED (check the Microsoft RegisterHotKey page cited as S13). If it does not, no toggle

@@ -1,6 +1,7 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
 **Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
+Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 doc rows (2026-12-02). The PROPOSED status above is unchanged by this line.
 **Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `D:\archeus-worktrees\archeus-int36`), read only. All `file:line` refs are in that checkout, read directly.
 **Relates to:** PV-27 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`); research change 3 (`docs/research/2026-12-agent-coordination-research.md:61`); review finding 9 and Q3 (`D:\Archeus\.collab\runs\review-v2-pv23-28.md:27,39`); ADR-0049 section 3 (`docs/architecture/decisions/ADR-0049.md:122-128`); ADR-0050 sections 5-6.
 **Number:** ADR-0053 exists, so a new record would be ADR-0054.
