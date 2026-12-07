@@ -260,20 +260,42 @@ def _hinted(text):
     return any(w in low for w in _HINT_WORDS)
 
 
-def _may_join(text, b):
-    head = text[b.start() - _run_before(text, b.start()):b.start()]
-    tail = text[b.end():b.end() + _run_after(text, b.end())]
-    if any(c.isdigit() or c == '-' for c in head + tail):
+# A token cut into several pieces is judged as one run: a chain is the breaks whose pieces
+# are token characters only, so its pieces are one token, and the chain joins or stays
+# whole. It is bounded at _MAX_BREAKS breaks (9 lines): a hard-wrapped secret runs a few
+# lines, and a longer run of token-only lines is a blob, not one token, which keeps the
+# joined copy and the gate local.
+_MAX_BREAKS = 8
+
+
+def _may_join(text, chain):
+    first, last = chain[0].start(), chain[-1].end()
+    head = text[first - _run_before(text, first):first]
+    tail = text[last:last + _run_after(text, last)]
+    pieces = ''.join(text[a.end():b.start()] for a, b in zip(chain, chain[1:]))
+    if any(c.isdigit() or c == '-' for c in head + pieces + tail):
         return True
-    line = text[max(text.rfind('\n', 0, b.start()) + 1, b.start() - 300):b.start()] + tail
+    line = text[max(text.rfind('\n', 0, first) + 1, first - 300):first] + pieces + tail
     return _NEAR.search(line) is not None
+
+
+def _chains(text):
+    chains = []
+    for b in _WRAP.finditer(text):
+        if _run_before(text, b.start()) >= _RUN:
+            continue
+        if (chains and len(chains[-1]) < _MAX_BREAKS
+                and _run_before(text, b.start()) == b.start() - chains[-1][-1].end()):
+            chains[-1].append(b)
+        else:
+            chains.append([b])
+    return chains
 
 
 def _mask_wrapped(text):
     if ('\n' not in text and '\r' not in text) or not _hinted(text):
         return text
-    breaks = [b for b in _WRAP.finditer(text)
-              if _run_before(text, b.start()) < _RUN and _may_join(text, b)]
+    breaks = [b for chain in _chains(text) if _may_join(text, chain) for b in chain]
     if not breaks:
         return text
     starts, jpos, cum = [b.start() for b in breaks], [], [0]
