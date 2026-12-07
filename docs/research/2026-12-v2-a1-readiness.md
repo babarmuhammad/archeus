@@ -43,7 +43,7 @@ and the backlog rows PV-1, PV-2, PV-3 (V2:484-486).
 | E21 | Test machines and hardware matrix assigned | OPEN-OWNER | GATE:181 PV1-Q7; GATE:179 PV1-Q5 (is a partial matrix a pass) |
 | E22 | Blazing endpointing source and licence (only if its values are used) | OPEN-OWNER | GATE:57 (REG row 19 UNKNOWN), GATE:187 PV1-Q13 (PRIM Q17 asks the owner for the URL) |
 | E23 | Explicit owner go-ahead for A1 | OPEN-OWNER | V2:104 readiness rule 4; GATE:140 "owner gives the go-ahead" |
-| E24 | Python 3.10 wheels for the STT engine | CONFLICT | V2:76 vs the survey line 125 (section 5, C7) |
+| E24 | Python 3.10 wheels for the STT engine | CONFLICT | V2:76 vs the survey line 125 (section 5, C7). 2026-12-07 (fyq1081): RESOLVED as facts, see `docs/research/2026-12-v2-py310-wheels-check.md`: the 1.30.0 and 1.32.0 claims are right; V2:76 holds only for 1.30.0 (onnxruntime 1.23.2 has a cp310 win_amd64 wheel). Version to adopt stays OPEN-OWNER (Q-A1-9) |
 
 Counts: MET E1-E6, E8, E10 (label fix), E20; OPEN-OWNER E12-E14, E17-E19, E21-E23; OPEN-OWNER-ACTION E7, E9;
 OPEN-WORK E11, E16; CONFLICT E24. Section 3 lists the actions.
@@ -125,7 +125,7 @@ Remove: "XR-7 modality timing", "XR-9 telemetry gate", "XR-4 speech placement", 
 - **C4. A0c Q5 footprint.** A0c-R:45 "Q5 ... FAIL (footprint)" and V2:499 "Q5 FAIL (footprint)" vs A0c-R:19 "PASS under the owner footprint limit of 700 MB" citing r52:441 (A-A0C-1206b: "raised from 300 MB to 700 MB"). The answer is PASS at 700 MB; the 300 MB value is superseded. Only option B needs A0c (V2:134), so this does not block A1 under XR-4 = A.
 - **C5. Decision order.** V2:118 says A0a "feeds XR-4, XR-7, A1's latency target", and V2:685 "XR-4 speech placement | before A1, after A0a". r59:43 decided XR-4 while A0a-R has no measured row (A0a-R:61-64). The decision rests on the design facts, not on A0a numbers. The owner should record that.
 - **C6. Stale wording.** V2:405 "Recommendation (not a decision): (b)" after r59:43 item 7 answered (b). Readiness rule V2:101 "DECIDED" vs V2:373, 401, 418 "ANSWERED".
-- **C7. Python 3.10 wheel for onnxruntime.** V2:76 "onnxruntime 1.30 has no Windows wheel for Python 3.10" vs the survey `docs/research/2026-12-v2-a0a-survey.md` line 125 "onnxruntime 1.32.0 requires Python >=3.11", and its line 151 "the 1.30 claim was not re-verified" (GATE:79, GATE:209). Not resolved. Matters for the sidecar Python environment (r59:48 Q-A1-9).
+- **C7. Python 3.10 wheel for onnxruntime.** V2:76 "onnxruntime 1.30 has no Windows wheel for Python 3.10" vs the survey `docs/research/2026-12-v2-a0a-survey.md` line 125 "onnxruntime 1.32.0 requires Python >=3.11", and its line 151 "the 1.30 claim was not re-verified" (GATE:79, GATE:209). Not resolved. Matters for the sidecar Python environment (r59:48 Q-A1-9). 2026-12-07 (fyq1081): RESOLVED as facts, see `docs/research/2026-12-v2-py310-wheels-check.md`. The two statements concern different versions and do not conflict; V2:76 read as "onnxruntime has no Windows Python 3.10 wheel" is wrong (1.23.2 has one). Survey line 151 is stale. Adoption choice still OPEN-OWNER.
 - **C8. Silero licence.** V2:249 "(MIT) natively" (settled) vs REG row 13 CONFLICT (MIT vs "CC BY-NC 4.0"), GATE:50 and GATE:208. Not settled.
 - **C9. Flow graph and section 12 are stale.** V2:645-646 mark XR-4, XR-7, XR-8, XR-9 with ○ (open) and V2:681-686 list them as waiting, although r59:43 and r59:60 answer them. Section 4 replaces both.
 
