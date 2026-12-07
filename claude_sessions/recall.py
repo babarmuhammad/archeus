@@ -352,7 +352,7 @@ def render_context(scored, mem, budget_tokens, episodes=(), included_out=None):
         else:
             try:
                 n = max(0, int(e.get('tool_errors') or 0))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):    # JSON Infinity: int(inf) overflows
                 n = 0
             if n:
                 bad = ' — %d tool error%s' % (n, '' if n == 1 else 's')
