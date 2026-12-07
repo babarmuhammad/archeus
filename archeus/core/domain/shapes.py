@@ -9,9 +9,11 @@ a model's structured output (ADR-0006, ADR-0022) check shapes with.
     {'ref': '<name in types>'}          a named type
     'nullable': True                    also accepts null
     'maxLength': n                      on a string
+    'pattern': regex                    on a string, the whole value must match
     'minimum': n, 'maximum': n          on an integer, inclusive
 """
 import math
+import re
 
 
 class Invalid(ValueError):
@@ -61,6 +63,8 @@ def validate(value, schema, field=None, types=None):
             raise Invalid(field, 'is not valid text') from None
         if 'maxLength' in schema and len(value) > schema['maxLength']:
             raise Invalid(field, 'is longer than %d characters' % schema['maxLength'])
+        if 'pattern' in schema and not re.fullmatch(schema['pattern'], value):
+            raise Invalid(field, 'does not match the required form')
     if t == 'array':
         if 'items' not in schema:
             raise Invalid(field, 'an array schema names no items')
