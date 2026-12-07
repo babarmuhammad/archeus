@@ -1,5 +1,7 @@
 # V2-A1 readiness (card fyq1023)
 
+Citation check 2026-12-07 (fyq1126): MOVED: `tools/v2_research/a0a_bench.py:125-126` -> line 224 (`sherpa_onnx` defined there, moved from line 125); `tools/v2_research/a0a_bench.py:33-52` -> line 122 (`faster_whisper` defined there, moved from line 33). 
+
 Date: 2026-12-07. Base: ce00e009 (staging head, last two batches merged). Phase A0, kind docs.
 Research and docs only. No product code, no tools code, no test run, nothing installed or downloaded.
 The layer document is not edited; section 4 is a paste block for the owner.

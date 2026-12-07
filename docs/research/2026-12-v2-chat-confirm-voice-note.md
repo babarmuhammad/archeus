@@ -1,5 +1,7 @@
 # V2 chat confirmations under voice: which words would confirm, and the V1 seam first
 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:699-715` -> line 743 (`Message` defined there, moved from line 699). GONE: `archeus/core/domain/shapes.py:79-83` (`POST_MESSAGE` not in the file; no removing commit).
+
 Card: fyq806. Docs only. Code is not changed; nothing here is built.
 
 Basis: checkout at `823324c5` (branch `pv20-fyq806`). Every `file:line` below was read at that commit. The seam audit (`docs/research/2026-12-v2-seam-audit.md`) cites `7ede114c` (pv20-int36), so its line numbers drift from these; section 3 lists the rows that need re-citing.

@@ -1,5 +1,7 @@
 # PV-24 design note: claim-by-lock work board, dependency field, auto-unblock
 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/execution/manager.py:998` -> line 1036 (`boot` defined there, moved from line 998); `archeus/core/application/conversation.py:642-653` -> line 775 (`follow_mission` defined there, moved from line 642). 
+
 Status: DRAFT, not accepted. Design note only. No code, no tests, no build. Nothing here authorises V2 production phases or a push.
 Date: 2026-12-03.
 Base: branch `pv20-int36` at `a4475671`, read in a worktree of that commit. Every file:line below was re-read at this base. Short paths are under `archeus/core/` unless a full path is given.

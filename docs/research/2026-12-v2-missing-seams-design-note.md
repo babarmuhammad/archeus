@@ -1,5 +1,7 @@
 # V2 missing and wrong seams: design note
 
+Citation check 2026-12-07 (fyq1126): GONE: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:507` (`seed_revision` not in the file; no removing commit).
+
 Status: proposal only. No code, test or existing document changed. No owner decision is made here.
 Base: commit `560f1677` (branch `pv20-fyq567`). Every code cite was opened at this base.
 Covers: the 3 MISSING seams (S14, S15, S16) and the 2 WRONG seams (S20, S21) from

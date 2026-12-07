@@ -1,5 +1,7 @@
 # Browser capability and boundary (PV-7, XR-2): ADR draft
 
+Citation check 2026-12-07 (fyq1126): GONE: `archeus/node/mxc.py:168` (`Bash` not in the file; no removing commit).
+
 **Status:** DRAFT, not accepted. Not an ADR number yet. **BLOCKED** on an unresolved owner ruling: the PV-20 scope conflict between ADR-0051 section 5 and ADR-0053 A4 (owner index row PV20-ID). This draft does not pick a side on that conflict. Build is not authorised by this draft.
 **Date:** 2026-12-03.
 **Checkout read:** branch `pv20-fyq622`, base `c8345aa0`, read only. Every `file:line` below was read on that base. The XR-2 design note (`docs/research/2026-12-xr2-browser-boundary-design-note.md`) was written on base `001ae737`; where its line numbers drifted, the corrected line is cited here and the drift is named.

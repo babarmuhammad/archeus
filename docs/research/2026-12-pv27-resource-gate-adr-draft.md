@@ -1,5 +1,7 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013); `archeus/node/local.py:1476` -> line 1508 (`run_check` defined there, moved from line 1476). GONE: `archeus/core/execution/pressure.py:115-120` (`ResourcePolicy` not in the file; no removing commit).
+
 **Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
 Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 doc rows (2026-12-02). The PROPOSED status above is unchanged by this line.
 **Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `D:\archeus-worktrees\archeus-int36`), read only. All `file:line` refs are in that checkout, read directly.

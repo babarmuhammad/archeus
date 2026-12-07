@@ -1,5 +1,7 @@
 # V2-A1 microphone entry for ADR-0051 §3 (paste candidate, merged)
 
+Citation check 2026-12-07 (fyq1126): GONE: `archeus/node/staging.py:314` (`scrub_text` not in the file; no removing commit); `archeus/core/application/authorization.py:116` (`artifact` not in the file; no removing commit).
+
 Card fyq1090, phase A0, kind docs. Base `7fe5287c`. Merges the fyq1024 entry (`docs/research/2026-12-v2-a1-microphone-threat-entry.md`, rows M1 to M8, owner points O1 to O9) and the fyq1072 coverage check (`docs/research/2026-12-v2-microphone-threat-entry-draft.md`, rows M9 to M12, owner points N1 to N4). Docs only: no code, no test, no network. None was run.
 
 ## 0. Where it goes, and what the owner does

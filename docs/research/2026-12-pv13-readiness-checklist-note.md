@@ -1,5 +1,7 @@
 # PV-13 readiness checklist note
 
+Citation check 2026-12-07 (fyq1126): GONE: `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11` (`SECURITY_CAPABILITIES` not in the file; no removing commit).
+
 Status: **DRAFT, not accepted.** Docs only: one note. No code, no tests, no build, no run of any process. Nothing here authorises a V2 production phase, a push, a change to the backlog row, or a change to ADR-0051, ADR-0053 or the PV-13 study. Owner questions PV13R-Q1 to PV13R-Q6 are open; each has one recommendation, and a recommendation is not a decision.
 
 Base: branch `pv20-int36` at `6076c5d7`, read in card worktree `pv20-fyq649`. Every file:line below was opened on this base. The r64 audit cites base `dc810369`; its PV-13 entry was re-checked here, not trusted. Round 65 (pv20-fyq658) cites were re-read on base `02218089`: the tracked ADR-0053 amendment proposal `:11`, `pv20-execution-isolation-design.md:1019`, study `:23`.

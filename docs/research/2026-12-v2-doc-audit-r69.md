@@ -1,5 +1,7 @@
 # V2 doc audit r69 (card fyq917)
 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1007` -> line 1066 (`CAPABILITIES` defined there, moved from line 1007); `archeus/node/local.py:1394` -> line 1421 (`git_numstat` defined there, moved from line 1394). 
+
 Date: 2026-12-06. Base for this audit: `2facc2e5`, the commit audited by r62 (newest `2026-12-v2-doc-audit-r*.md`).
 Worktree: `pv20-fyq917` on staging head `029d9130`.
 Scope: every `docs/research` file and `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` changed since `2facc2e5`
