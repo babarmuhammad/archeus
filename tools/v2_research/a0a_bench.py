@@ -42,8 +42,8 @@ def _audio(path):
     return os.path.normpath(os.path.join(OPTS.get("base") or "", path))
 
 
-def faster_whisper(audio_path):
-    """Load and decode run in a worker thread, capped at FASTER_WHISPER_TIMEOUT_S like whisper.cpp.
+def _capped(fn, arg):
+    """Runs fn(arg) in a worker thread, capped at FASTER_WHISPER_TIMEOUT_S. Batch and stream decodes share it.
 
     ponytail: a hung decode cannot be killed in-process; the daemon thread lives until the process exits.
     Run each engine in a subprocess if a stuck clip must free its memory.
@@ -52,7 +52,7 @@ def faster_whisper(audio_path):
 
     def work():
         try:
-            box["text"] = _faster_whisper(audio_path)
+            box["text"] = fn(arg)
         except BaseException as exc:  # re-raised in the caller's thread below
             box["exc"] = exc
 
@@ -64,6 +64,10 @@ def faster_whisper(audio_path):
     if "exc" in box:
         raise box["exc"]
     return box["text"]
+
+
+def faster_whisper(audio_path):
+    return _capped(_faster_whisper, audio_path)
 
 
 def _fw_model():
@@ -200,12 +204,12 @@ def _window_stream(frames, decode):
 def faster_whisper_stream(frames):
     model, _load_s = _fw_model()
 
-    def decode(data):
+    def decode_window(data):
         with tempfile.TemporaryDirectory() as tmp:
             segments, _info = model.transcribe(_window_wav(data, tmp))
             return "".join(seg.text for seg in segments).strip()
 
-    return _window_stream(frames, decode)
+    return _window_stream(frames, lambda data: _capped(decode_window, data))
 
 
 def whisper_cpp_stream(frames):
