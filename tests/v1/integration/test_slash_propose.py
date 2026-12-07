@@ -142,3 +142,35 @@ def test_a_declined_start_is_asked_again_by_slash_once_and_no_more(make):
     _say(r, '/start Alpha work')
     _say(r, '/start Alpha work')
     assert _starts(r, alpha) == ['REJECTED', 'PENDING'] and _state(r, alpha) == 'CREATED'
+
+
+def _intent_resolutions(r):
+    return r.read(lambda c: [x.entity.resolution for x in rows.where(c, entities.Intent)])
+
+
+def test_start_says_each_outcome_in_its_own_words_and_resolves_it(make, monkeypatch):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _, reply = _say(r, '/start Alpha work')
+    assert reply['text'] == 'Start "Alpha work"? Confirm it on the card.'
+    assert _intent_resolutions(r) == ['answered']
+    api = r.run(commands.create_mission, title='Api work', objective='o', project_id=None,
+                origin='api')['id']
+    _, started = _say(r, '/start Api work')
+    assert started['text'].startswith('Started "Api work": it is ')
+    assert _state(r, api) != 'CREATED'
+    assert _intent_resolutions(r)[-1] == 'mission_updated'
+    monkeypatch.setattr(authorization.Authorization, 'request_start',
+                        lambda self, tx, actor, mission_id: {'started': False,
+                                                             'waiting': 'policy_denied'})
+    _say(r, '/start Alpha work')
+    assert _intent_resolutions(r)[-1] == 'declined'
+    assert _state(r, alpha) == 'CREATED'
+
+
+def test_start_of_a_mission_already_under_way_resolves_as_declined(make):
+    r = make([brain()])
+    mid = _chat(r, 'Alpha work')
+    _set(r, mid, state='UNDERSTANDING')
+    _say(r, '/start Alpha work')
+    assert _intent_resolutions(r) == ['declined']
