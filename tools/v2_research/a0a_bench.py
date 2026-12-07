@@ -34,44 +34,55 @@ OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}, "b
 _MODELS = {}
 # --no-network: env is set before any engine import; the in-process guard refuses and records socket attempts.
 OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-NET_LIMIT = "subprocess not covered: use an OS firewall rule"
+NET_LIMIT = "subprocess not covered: use an OS firewall rule; offline env passed to the child but not proven to switch off its network"
 NATIVE_LIMIT = "native code that calls the OS socket API directly is not covered"
 
 
 class NoNetworkGuard:
-    """Refuses every socket connect and name lookup in this process and records the attempt. Restored on exit."""
+    """Refuses every socket connect, datagram send and name lookup in this process and records the attempt. Restored on exit."""
 
     def __init__(self):
         self.attempts = []
-        self._saved = None
+        self._saved = []
 
     def _refuse(self, call, target):
         self.attempts.append({"call": call, "target": repr(target)})
         raise OSError(f"no-network guard refused {call} {target!r}")
 
+    def _hooks(self):
+        sock = socket.socket
+        return (
+            (sock, "connect", lambda a: a[1]),
+            (sock, "connect_ex", lambda a: a[1]),
+            (sock, "sendto", lambda a: a[-1]),
+            # sendmsg is absent on Windows; the hook is added there and removed on exit
+            (sock, "sendmsg", lambda a: a[4] if len(a) > 4 else None),
+            (socket, "create_connection", lambda a: a[0]),
+            (socket, "getaddrinfo", lambda a: tuple(a[:2])),
+            (socket, "gethostbyname", lambda a: a[0]),
+            (socket, "gethostbyname_ex", lambda a: a[0]),
+            (socket, "gethostbyaddr", lambda a: a[0]),
+            (socket, "getnameinfo", lambda a: a[0]),
+        )
+
+    def _hook(self, call, target):
+        def refuse(*args, **_kw):
+            self._refuse(call, target(args))
+        return refuse
+
     def __enter__(self):
-        self._saved = (socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo)
-
-        def connect(_sock, address):
-            self._refuse("socket.connect", address)
-
-        def connect_ex(_sock, address):
-            self._refuse("socket.connect_ex", address)
-
-        def create_connection(address, *_a, **_k):
-            self._refuse("socket.create_connection", address)
-
-        def getaddrinfo(host, port, *_a, **_k):
-            self._refuse("socket.getaddrinfo", (host, port))
-
-        socket.socket.connect = connect
-        socket.socket.connect_ex = connect_ex
-        socket.create_connection = create_connection
-        socket.getaddrinfo = getaddrinfo
+        for owner, name, target in self._hooks():
+            self._saved.append((owner, name, name in vars(owner), vars(owner).get(name)))
+            setattr(owner, name, self._hook(f"socket.{name}", target))
         return self
 
     def __exit__(self, *exc):
-        socket.socket.connect, socket.socket.connect_ex, socket.create_connection, socket.getaddrinfo = self._saved
+        for owner, name, had, orig in reversed(self._saved):
+            if had:
+                setattr(owner, name, orig)
+            else:
+                delattr(owner, name)
+        self._saved = []
         return False
 
 
