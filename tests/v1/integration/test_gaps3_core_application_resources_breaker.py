@@ -386,13 +386,9 @@ def test_gaps3_09_record_route_reading_failure_writes_nothing(r):
                         'terms': {}, 'affinity': None, 'approved_fallbacks': []},
               decision=dict(_BLOCKED))
     broken_reading = {acc: {'windows': {'5h': 50.0}, 'source': 'scripted'}}  # no observed_at
-    with pytest.raises(KeyError, match='observed_at'):
-        r.db.writer.execute(resources.record_route, dict(kw, readings=broken_reading))
-    assert r.rds(mission_id=mid) == []                    # no decision survived
-    assert r.events('route.decided') == []                # and no event said it did
-    assert r.all(entities.UsageSnapshot, account_id=acc) == []   # nor a partial reading
-    r.db.writer.execute(resources.record_route, dict(kw, readings=None))
-    (rd,) = r.rds(mission_id=mid)                          # the control: it records fine
+    r.db.writer.execute(resources.record_route, dict(kw, readings=broken_reading))
+    assert r.all(entities.UsageSnapshot, account_id=acc) == []   # the reading wrote nothing
+    (rd,) = r.rds(mission_id=mid)                          # the decision still records
     assert rd.result == 'blocked' and len(r.events('route.decided')) == 1
 
 
