@@ -10,6 +10,7 @@ import os
 import pathlib
 import socket
 import sys
+import types
 
 import pytest
 
@@ -19,8 +20,9 @@ bench = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bench)
 
 ORIG_CONNECT = socket.socket.connect
-ORIG_CREATE = socket.create_connection
-ORIG_GAI = socket.getaddrinfo
+# Held in a dict: a guard sweep rebinds module attributes that ARE these functions, so a bare
+# module-level name would be swapped for the hook while the test still compares against it.
+ORIG = {"create_connection": socket.create_connection, "getaddrinfo": socket.getaddrinfo}
 LOOPBACK = ("127.0.0.1", 9)
 
 
@@ -43,13 +45,13 @@ def _last_line(path):
 
 
 def _restored():
-    return (socket.socket.connect is ORIG_CONNECT and socket.create_connection is ORIG_CREATE
-            and socket.getaddrinfo is ORIG_GAI)
+    return (socket.socket.connect is ORIG_CONNECT and socket.create_connection is ORIG["create_connection"]
+            and socket.getaddrinfo is ORIG["getaddrinfo"])
 
 
 def test_guard_refuses_and_records_create_connection():
     with bench.NoNetworkGuard() as guard:
-        assert socket.create_connection is not ORIG_CREATE
+        assert socket.create_connection is not ORIG["create_connection"]
         with pytest.raises(OSError):
             socket.create_connection(LOOPBACK, timeout=1)
     assert [a["call"] for a in guard.attempts] == ["socket.create_connection"]
@@ -57,7 +59,7 @@ def test_guard_refuses_and_records_create_connection():
 
 def test_guard_refuses_and_records_getaddrinfo():
     with bench.NoNetworkGuard() as guard:
-        assert socket.getaddrinfo is not ORIG_GAI
+        assert socket.getaddrinfo is not ORIG["getaddrinfo"]
         with pytest.raises(OSError):
             socket.getaddrinfo("example.invalid", 443)
     assert [a["call"] for a in guard.attempts] == ["socket.getaddrinfo"]
@@ -95,7 +97,7 @@ def test_clean_fake_gives_empty_attempts_and_exit_zero(tmp_path, monkeypatch):
 
 def test_refused_connect_in_engine_fails_the_run_even_if_engine_swallows_it(tmp_path, monkeypatch):
     def engine(audio):
-        assert socket.create_connection is not ORIG_CREATE, "guard missing: refusing to connect"
+        assert socket.create_connection is not ORIG["create_connection"], "guard missing: refusing to connect"
         try:
             socket.create_connection(LOOPBACK, timeout=1)
         except OSError:
@@ -116,7 +118,7 @@ def test_refused_connect_in_engine_fails_the_run_even_if_engine_swallows_it(tmp_
 
 def test_getaddrinfo_in_engine_is_recorded(tmp_path, monkeypatch):
     def engine(audio):
-        assert socket.getaddrinfo is not ORIG_GAI, "guard missing: refusing to resolve"
+        assert socket.getaddrinfo is not ORIG["getaddrinfo"], "guard missing: refusing to resolve"
         try:
             socket.getaddrinfo("example.invalid", 443)
         except OSError:
@@ -235,3 +237,62 @@ def test_every_hook_is_restored_after_exception():
             raise RuntimeError("engine blew up")
     after = [getattr(owner, name, None) for owner, name, _invoke, _target in HOOKS]
     assert after == before
+
+
+PREBOUND = [
+    ("create_connection", lambda f: f(LOOPBACK, timeout=1), repr(LOOPBACK)),
+    ("getaddrinfo", lambda f: f("example.invalid", 443), repr(("example.invalid", 443))),
+    ("gethostbyname", lambda f: f("example.invalid"), repr("example.invalid")),
+    ("gethostbyname_ex", lambda f: f("example.invalid"), repr("example.invalid")),
+    ("gethostbyaddr", lambda f: f("127.0.0.1"), repr("127.0.0.1")),
+    ("getnameinfo", lambda f: f(LOOPBACK, 0), repr(LOOPBACK)),
+]
+
+
+@pytest.mark.parametrize("name,call,target", PREBOUND, ids=[p[0] for p in PREBOUND])
+def test_module_bound_before_enter_is_refused_recorded_and_restored(monkeypatch, name, call, target):
+    pre = types.ModuleType("fyq1167_prebound")
+    orig = getattr(socket, name)
+    setattr(pre, name, orig)
+    monkeypatch.setitem(sys.modules, "fyq1167_prebound", pre)
+    with bench.NoNetworkGuard() as guard:
+        assert getattr(pre, name) is not orig, "guard missing: pre-bound name still the real function"
+        with pytest.raises(OSError):
+            call(getattr(pre, name))
+    assert guard.attempts == [{"call": f"socket.{name}", "target": target}]
+    assert getattr(pre, name) is orig
+
+
+class _ReadOnlyModule(types.ModuleType):
+    def __setattr__(self, name, value):
+        if name == "gethostbyname":
+            raise AttributeError("read-only")
+        super().__setattr__(name, value)
+
+
+def test_read_only_module_attribute_does_not_break_enter(monkeypatch):
+    ro = _ReadOnlyModule("fyq1167_readonly")
+    ro.__dict__["gethostbyname"] = socket.gethostbyname
+    orig = ro.gethostbyname
+    monkeypatch.setitem(sys.modules, "fyq1167_readonly", ro)
+    with bench.NoNetworkGuard() as guard:
+        assert socket.gethostbyname is not orig, "guard missing: hooks not installed"
+        assert ro.gethostbyname is orig
+    assert guard.unhooked == ["fyq1167_readonly"]
+    assert ro.gethostbyname is orig
+    assert _restored()
+
+
+def test_read_only_module_is_named_in_the_limits(tmp_path, monkeypatch):
+    ro = _ReadOnlyModule("fyq1167_readonly")
+    ro.__dict__["gethostbyname"] = socket.gethostbyname
+    monkeypatch.setitem(sys.modules, "fyq1167_readonly", ro)
+    monkeypatch.setitem(bench.ENGINES, "faster-whisper", lambda audio: "a b c")
+    out = tmp_path / "out.jsonl"
+
+    rc = bench.main(["--manifest", _manifest(tmp_path), "--engine", "faster-whisper",
+                     "--out", str(out), "--no-network"])
+
+    assert rc == 0
+    limits = json.loads(out.read_text(encoding="utf-8").splitlines()[-1])["no_network"]["limits"]
+    assert any("fyq1167_readonly" in text for text in limits)
