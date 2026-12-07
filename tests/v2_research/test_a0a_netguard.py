@@ -190,6 +190,48 @@ def test_whisper_cpp_child_gets_offline_env_and_limit_is_named(tmp_path, monkeyp
     assert rc == 0
     assert record.read_text(encoding="utf-8") == "1 1"
     net = _last_line(out)
-    assert net["limits"] == [bench.NATIVE_LIMIT, "subprocess not covered: use an OS firewall rule"]
+    assert net["limits"] == [bench.NATIVE_LIMIT, "subprocess not covered: use an OS firewall rule; offline env passed to the child but not proven to switch off its network"]
     assert net["attempts"] == []
     assert _restored()
+
+
+def _with_udp(fn):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        return fn(sock)
+
+
+HOOKS = [
+    (socket.socket, "connect", lambda: _with_udp(lambda s: s.connect(LOOPBACK)), repr(LOOPBACK)),
+    (socket.socket, "connect_ex", lambda: _with_udp(lambda s: s.connect_ex(LOOPBACK)), repr(LOOPBACK)),
+    (socket.socket, "sendto", lambda: _with_udp(lambda s: s.sendto(b"x", LOOPBACK)), repr(LOOPBACK)),
+    (socket.socket, "sendmsg", lambda: _with_udp(lambda s: s.sendmsg([b"x"], [], 0, LOOPBACK)), repr(LOOPBACK)),
+    (socket, "create_connection", lambda: socket.create_connection(LOOPBACK, timeout=1), repr(LOOPBACK)),
+    (socket, "getaddrinfo", lambda: socket.getaddrinfo("example.invalid", 443), repr(("example.invalid", 443))),
+    (socket, "gethostbyname", lambda: socket.gethostbyname("example.invalid"), repr("example.invalid")),
+    (socket, "gethostbyname_ex", lambda: socket.gethostbyname_ex("example.invalid"), repr("example.invalid")),
+    (socket, "gethostbyaddr", lambda: socket.gethostbyaddr("127.0.0.1"), repr("127.0.0.1")),
+    (socket, "getnameinfo", lambda: socket.getnameinfo(LOOPBACK, 0), repr(LOOPBACK)),
+]
+HOOK_IDS = [f"{owner.__name__}.{name}" for owner, name, _invoke, _target in HOOKS]
+
+
+@pytest.mark.parametrize("owner,name,invoke,target", HOOKS, ids=HOOK_IDS)
+def test_guard_refuses_and_records_each_hook(owner, name, invoke, target):
+    orig = getattr(owner, name, None)
+    with bench.NoNetworkGuard() as guard:
+        assert getattr(owner, name, None) is not orig, "guard missing: refusing to reach a real address"
+        with pytest.raises(OSError):
+            invoke()
+    assert guard.attempts == [{"call": f"socket.{name}", "target": target}]
+    assert getattr(owner, name, None) is orig
+
+
+def test_every_hook_is_restored_after_exception():
+    before = [getattr(owner, name, None) for owner, name, _invoke, _target in HOOKS]
+    with pytest.raises(RuntimeError):
+        with bench.NoNetworkGuard():
+            for (owner, name, _invoke, _target), orig in zip(HOOKS, before):
+                assert getattr(owner, name, None) is not orig, "guard missing: hook not installed"
+            raise RuntimeError("engine blew up")
+    after = [getattr(owner, name, None) for owner, name, _invoke, _target in HOOKS]
+    assert after == before
