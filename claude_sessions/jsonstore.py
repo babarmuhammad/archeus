@@ -82,6 +82,11 @@ def _quarantine(path):
         n += 1
     try:
         os.replace(path, dest)
+        # the copy keeps the mode it had: a file an editor left 0644 holds secrets (the API key)
+        try:
+            os.chmod(dest, 0o600)
+        except OSError:
+            pass
     except FileNotFoundError:
         dest = ''                       # gone since the read: nothing left to protect
     except (OSError, ValueError):

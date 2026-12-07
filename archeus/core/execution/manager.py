@@ -131,7 +131,8 @@ class ExecutionManager:
         self.grace_s = _seconds('grace_s', grace_s)
         self.pause_timeout = _seconds('pause_timeout',
                                       PAUSE_TIMEOUT_S if pause_timeout is None else pause_timeout)
-        self.start_timeout, self.lost_after = start_timeout, lost_after
+        self.start_timeout = _seconds('start_timeout', start_timeout)
+        self.lost_after = _seconds('lost_after', lost_after)
         # execution id -> what this manager knows about its current process
         self._procs = {}
         self._clock = {'accounts': 0.0, 'usage': 0.0, 'isolation': 0.0}
@@ -1112,7 +1113,11 @@ class ExecutionManager:
         seq = (pid or {}).get('process_seq', 1) if pid else None
         handle = None
         if pid is not None and (seq == e.process_seq or e.state == 'INTENT'):
-            handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'], ExecPaths(e.id).dir)
+            try:
+                handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'],
+                                            ExecPaths(e.id).dir)
+            except (KeyError, TypeError):      # a corrupt registry line: as good as no line
+                pid = None
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
             return False

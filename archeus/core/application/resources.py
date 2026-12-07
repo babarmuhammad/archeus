@@ -947,6 +947,8 @@ def homes(conn, registry, callers, *, shorts=None):
             ref = a.default_account()
         except Exception:  # A broken adapter must not prevent reading stored rows.
             continue
+        if ref is None:    # a harness with no logged-in account
+            continue
         if ref.account_id not in defaults or not defaults[ref.account_id][2] and ref.home_ref:
             defaults[ref.account_id] = (a.id, ref.account_id, ref.home_ref)
     out = Homes(registered, defaults.values(), shorts=shorts, platform=sys.platform,
