@@ -1134,7 +1134,7 @@ POST_MESSAGE = {'type': 'object', 'properties': {
     # T-153 / P28 S1: the command the composer sent, as a hint; Core re-parses the text
     'command': {'type': 'object', 'nullable': True, 'properties': {
         'name': {'type': 'string'}, 'command_id': {'type': 'string'}},
-        'required': ['name', 'command_id']},
+        'required': ['name']},
     # P19 S3 (p19-design-gate B5): the approval card the user is looking at; a
     # message carrying it needs the `approve` scope and the approval's step-up
     'decision': {'type': 'object', 'nullable': True, 'properties': {

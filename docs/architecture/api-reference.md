@@ -2616,7 +2616,7 @@ interface PostMessageRequest {
   in_reply_to?: string | null;
   command?: {
     name: string;
-    command_id: string;
+    command_id?: string;
   } | null;
   decision?: {
     approval_id: string;
