@@ -178,6 +178,7 @@ Gated." The gate is those counts. CPU is a recorded measure only: no CPU number 
   desktop session for the tray or the hotkey).
 - **Q-F. Confirm the two PROPOSED Q5 limits: installed Qt footprint under 300 MB, warm start to visible window under 3 s.**
   Recommendation: keep them; they are a first gate, not a product budget.
+  2026-12-07: the 300 MB footprint above is SUPERSEDED by the 700 MB gate at lines 147-148 (owner answer A-A0C-1206b); the old text is kept above.
 - **Q-G. Decide the Qt binding for the product (owner item 97, `docs/research/T-1082-voice-shell-licences.md:313`).** The
   probe does not decide it. Recommendation: none until the probe reports; the register row 35 already says PyQt is GPL-only
   for an owner decision.

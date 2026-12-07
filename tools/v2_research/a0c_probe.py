@@ -42,7 +42,14 @@ def _webview2_version():
     return None
 
 
-def facts():
+def _free_disk_gb(path):
+    p = pathlib.Path(path).resolve()
+    while not p.exists():
+        p = p.parent
+    return round(shutil.disk_usage(p).free / 2 ** 30, 2)
+
+
+def facts(venv=None):
     specs = {name: _find(name) for name in QT_PACKAGES}
     return {
         "python": {"version": ".".join(map(str, sys.version_info[:3])),
@@ -51,7 +58,7 @@ def facts():
                        "PyQt6": specs["PyQt6"] is not None,
                        "QtWebEngine": any(_has_webengine(s) for s in specs.values())},
         "webview2_runtime": _webview2_version(),
-        "free_disk_gb": round(shutil.disk_usage(pathlib.Path(__file__).resolve().parent).free / 2 ** 30, 2),
+        "free_disk_gb": _free_disk_gb(venv or pathlib.Path(__file__).resolve().parent),
     }
 
 
@@ -104,7 +111,7 @@ def plan():
 
 
 def main():
-    print(json.dumps({"facts": facts(), "plan": plan()}, indent=2))
+    print(json.dumps({"facts": facts(sys.argv[1] if len(sys.argv) > 1 else None), "plan": plan()}, indent=2))
     return 0
 
 
