@@ -23,6 +23,7 @@ from tools.pv20_mxc import fixtures  # noqa: E402
                    reason='OWNER: test_failover.py:203 pins a 401 cooling the account; '
                           'a passthrough GET 401 then 502s the next message')
 def test_a_passthrough_401_does_not_block_the_next_message(monkeypatch):
+    monkeypatch.setattr(F.failover, '_cooling', {}, raising=False)
     F._Clock(monkeypatch)
     up = F._Upstream({None: (401, b'{"error":{"message":"refused"}}', {}),
                       'a': (200, b'{"ok":"a"}', {})})
