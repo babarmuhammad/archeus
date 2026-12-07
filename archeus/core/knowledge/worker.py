@@ -12,8 +12,11 @@ once, handler outside any transaction) that turns five facts into passes.
 "Once" is read from the RouteDecisions themselves: a source whose pass ended
 `ok` or `invalid` is not passed again, so a re-delivered event (a crash between
 the call and the consumer's effect) is a no-op and knowledge is never doubled.
-A pass that failed for a reason outside the answer (no harness, a timeout, a
-Core that died mid-call) may run again when its event comes round again.
+A pass that raised (no harness, a timeout, a bad answer) is recorded as its
+event's effect (`error: ...`) and is not run again by a re-delivery. Only a
+later event for the same source (another meeting or mission event) runs it again,
+since `_once` skips a source only when a pass for it settled `ok` or `invalid`.
+A call refused by a stop (`IsolationClosed`) holds the event for redelivery instead.
 """
 
 import logging
