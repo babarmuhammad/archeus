@@ -106,10 +106,7 @@ def _mission_record(**over):
     return record
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: Q109 read half. Owner answer 109 says coerce a '
-                   'stored falsy scalar to no criteria; test_r52_rows_decode_1 pins that a '
-                   'shape the constructor refuses never decodes silently. Rec: owner rules, '
-                   'then update that pin')
+# owner answer 109: a stored falsy non-list success_criteria reads as no criteria
 def test_a_stored_falsy_scalar_reads_as_no_criteria():
-    mission = rows.decode(entities.Mission, _mission_record(success_criteria=0))
+    mission = rows.decode(entities.Mission, _mission_record(success_criteria=0)).entity
     assert mission.success_criteria == ()

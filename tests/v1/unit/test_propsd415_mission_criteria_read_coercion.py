@@ -79,9 +79,7 @@ def _read(**body_overrides):
 
 # ── the defect: entities.py:126-133 does not coerce a falsy non-list on read ──
 
-@pytest.mark.xfail(strict=True,
-                   reason='entities.py:126-133: a falsy non-list success_criteria on read '
-                          'is not coerced to no criteria; Q109 read path missing')
+# owner answer 109: a stored falsy non-list success_criteria reads as no criteria
 @pytest.mark.parametrize('stored', FALSY_NOT_A_LIST, ids=FALSY_IDS)
 def test_a_falsy_non_list_success_criteria_loads_as_no_criteria(stored):
     """rows.py:117-137 -> entities.py:126-133 -> entities.py:145-146: the loop leaves

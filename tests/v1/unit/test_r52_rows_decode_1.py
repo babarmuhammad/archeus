@@ -130,6 +130,9 @@ def _cases(cls):
         if f.name == 'id' or not isinstance(f.type, type):
             continue
         for value in WRONG.get(f.type, []):
+            # owner answer 109: a stored None success_criteria reads as no criteria
+            if (cls.__name__, f.name, value) == ('Mission', 'success_criteria', None):
+                continue
             yield f.name, value
 
 
