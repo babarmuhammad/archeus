@@ -68,3 +68,9 @@ test('the composer wires the menu: listbox, aria-activedescendant, keys, one lis
   assert.match(css, /\.slash-row\s*\{[^}]*min-height:\s*48px/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+test('the active slash row carries the same inset focus ring as the hits list', () => {
+  const css = read('styles/app.css');
+  assert.match(css, /\.slash-row\.on\s*\{[^}]*box-shadow:\s*inset 0 0 0 2px var\(--focus\);/);
+  assert.match(css, /\.hits \[aria-selected='true'\]\s*\{[^}]*box-shadow:\s*inset 0 0 0 2px var\(--focus\);/);
+});

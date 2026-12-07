@@ -229,3 +229,22 @@ def test_record_redacts_sid_and_writes_verdict(tmp_path):
 @pytest.mark.parametrize('exit_code', [28, 6, 3])
 def test_a_curl_exit_that_is_not_a_connect_failure_is_inconclusive(exit_code):
     assert P.verdict(obs(curl_exit=exit_code)) == INCONCLUSIVE
+
+
+def run_na_main(monkeypatch, fake, out):
+    monkeypatch.setenv(P.OWNER_ENV, OWNER)
+    return P.main(['--run', '--curl', CURL, '--out', str(out)], bindings_factory=lambda: fake,
+                  owner=lambda: OWNER)
+
+
+def test_fyq1091_na_out_parent_folder_is_created(tmp_path, monkeypatch):
+    out = tmp_path / 'reports' / 'na' / 'rec.json'
+    assert run_na_main(monkeypatch, FakeBindings(tmp_path / 'AC'), out) == 0
+    assert out.exists()
+
+
+def test_fyq1091_na_out_inside_the_probe_root_is_refused(tmp_path, monkeypatch, capsys):
+    out = tmp_path / 'AC' / 'rec.json'
+    assert run_na_main(monkeypatch, FakeBindings(tmp_path / 'AC'), out) == 2
+    assert not out.exists()
+    assert 'refused' in capsys.readouterr().out

@@ -1429,6 +1429,7 @@ table.canonical {
 
 .slash-row.on {
   background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 .slash-row[aria-disabled='true'] {

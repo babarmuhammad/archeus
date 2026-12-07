@@ -122,6 +122,18 @@ def overall(version_verdict, print_verdict):
     return PASS
 
 
+def write_record(out, record, probe_roots=()):
+    """Write the JSON record, creating its folder. A path inside a probe root is refused:
+    the root is deleted on PASS, and writing there would recreate it."""
+    out = Path(out).resolve()
+    for root in probe_roots:
+        if Path(root).resolve() in out.parents:
+            raise ValueError('--out is inside a probe root')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2), encoding='utf-8')
+    return out
+
+
 def sha256_of(path):
     h = hashlib.sha256()
     with open(str(path), 'rb') as f:

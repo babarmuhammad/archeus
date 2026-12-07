@@ -382,3 +382,43 @@ def test_fyq1078_nb_main_exits_2_on_fail(monkeypatch, tmp_path):
                  '--out', str(tmp_path / 'r.json')],
                 bindings_factory=lambda: object(), owner=lambda: OWNER)
     assert rc == 2
+
+
+def run_nb_main(tmp_path, monkeypatch, fb, out):
+    monkeypatch.setenv(P.OWNER_ENV, OWNER)
+    helper = real_helper(tmp_path)
+    return P.main(['--run', '--helper', str(helper), '--helper-sha256', HELPER_SHA,
+                   '--out', str(out)], bindings_factory=lambda: fb, owner=lambda: OWNER)
+
+
+def test_fyq1091_nb_out_parent_folder_is_created(tmp_path, monkeypatch):
+    out = tmp_path / 'reports' / 'nb' / 'rec.json'
+    assert run_nb_main(tmp_path, monkeypatch, FakeNb(tmp_path / 'AC'), out) == 0
+    assert json.loads(out.read_text(encoding='utf-8'))['verdict'] == 'PASS'
+
+
+def test_fyq1091_nb_out_inside_a_probe_root_is_refused(tmp_path, monkeypatch, capsys):
+    out = tmp_path / 'AC' / 'a' / 'rec.json'
+    assert run_nb_main(tmp_path, monkeypatch, FakeNb(tmp_path / 'AC'), out) == 2
+    assert not out.exists()
+    assert 'refused' in capsys.readouterr().out
+
+
+class CleanupFails(FakeNb):
+    def close_job(self, job):
+        super().close_job(job)
+        raise RuntimeError('close_job')
+
+    def delete_profile(self, name):
+        if self._tag(name) == 'a':
+            self.log.append('delete_profile:a')
+            raise RuntimeError('delete_profile')
+        return super().delete_profile(name)
+
+
+def test_fyq1091_nb_a_failed_cleanup_step_is_recorded_and_the_rest_still_run(tmp_path, monkeypatch):
+    fb = CleanupFails(tmp_path / 'AC')
+    _rc, rec = run_pass(tmp_path, monkeypatch, fb)
+    assert 'delete_profile:b' in fb.log
+    assert set(rec['deleted']) == set(rec['profiles'])
+    assert [e['step'] for e in rec['cleanup_errors']] == ['close_job', 'delete_profile']

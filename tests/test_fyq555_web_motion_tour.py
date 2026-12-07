@@ -57,3 +57,65 @@ run();
 out.text = el.textContent;
 """))
     assert got == {'text': '20'}
+
+
+_TOUR_RACE_HARNESS = r"""
+function newTourRace() {
+  const tour = el(), doc = { documentElement: el(), addEventListener() {}, removeEventListener() {},
+    querySelector: s => (s === '#tour' ? tour : el()), querySelectorAll: () => [] };
+  let n = 0;
+  const ctx = vm.createContext({ console, setTimeout, document: doc, innerWidth: 1200,
+    innerHeight: 800, window: {}, localStorage: { getItem: () => null, setItem() {} },
+    addEventListener() {}, removeEventListener() {}, PAGE_: 'home', TAB: '', SEC_OF: {},
+    $: s => doc.querySelector(s), esc: s => String(s), ic: () => '', go() {}, openTab() {},
+    api: async () => {
+      const k = ++n;
+      if (k === 1) await new Promise(r => setTimeout(r, 30));
+      return { steps: [{ title: 'Step ' + k, body: 'Body text', page: 'home' }] };
+    },
+    toast() {} });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'tour.js'), 'utf8'), ctx);
+  return vm.runInContext('TOUR', ctx);
+}
+"""
+
+
+@NEEDS_NODE
+def test_fyq1091_two_starts_in_flight_only_the_latest_sets_the_tour():
+    got = _node(_script(_TOUR_HARNESS + _TOUR_RACE_HARNESS + r"""
+const TOUR = newTourRace();
+await Promise.all([TOUR.start('short'), TOUR.start('short')]);
+out.title = TOUR.steps[0].title;
+out.on = TOUR.on;
+"""))
+    assert got == {'title': 'Step 2', 'on': True}
+
+
+_TOUR_NAV_HARNESS = r"""
+function newTourNav() {
+  const tour = el(), doc = { documentElement: el(), addEventListener() {}, removeEventListener() {},
+    querySelector: s => (s === '#tour' ? tour : el()), querySelectorAll: () => [] };
+  const calls = [];
+  const ctx = vm.createContext({ console, setTimeout, document: doc, innerWidth: 1200,
+    innerHeight: 800, window: {}, localStorage: { getItem: () => null, setItem() {} },
+    addEventListener() {}, removeEventListener() {}, PAGE_: 'home', TAB: '', SEC_OF: {},
+    $: s => doc.querySelector(s), esc: s => String(s), ic: () => '',
+    go: p => calls.push('go:' + p), openTab: t => calls.push('tab:' + t),
+    api: async () => ({}), toast() {} });
+  vm.runInContext(fs.readFileSync(path.join(WEB, 'tour.js'), 'utf8'), ctx);
+  const TOUR = vm.runInContext('TOUR', ctx);
+  TOUR.steps = [{ title: 'Step one', body: 'Body text', page: 'settings' }];
+  TOUR.i = 0; TOUR.on = false;
+  return { TOUR, calls };
+}
+"""
+
+
+@NEEDS_NODE
+def test_fyq1091_a_stopped_tour_does_not_navigate():
+    got = _node(_script(_TOUR_HARNESS + _TOUR_NAV_HARNESS + r"""
+const { TOUR, calls } = newTourNav();
+await TOUR.show();
+out.calls = calls;
+"""))
+    assert got == {'calls': []}

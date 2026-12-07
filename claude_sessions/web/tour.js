@@ -26,7 +26,7 @@
    forces a compositor readback tears the Qt surface (see CLAUDE.md), and a
    feature whose whole job is to draw attention is the last place to risk it. */
 const TOUR = {
-  steps: [], i: 0, which: '', on: false, _cache: {},
+  steps: [], i: 0, which: '', on: false, _cache: {}, _gen: 0,
 
   /* localStorage, wrapped: it throws in a private window and comes back empty
      after cleared site data. Remembering where a tour got to is a per-viewer
@@ -41,12 +41,15 @@ const TOUR = {
 
   async start(which, from) {
     which = which || 'short';
+    const gen = ++this._gen;
     if (!this._cache[which]) {
       try {
         const d = await api('/api/tour?which=' + encodeURIComponent(which));
         if (d && Array.isArray(d.steps) && d.steps.length) this._cache[which] = d.steps;
       } catch (e) { /* not cached: the next start() asks again */ }
     }
+    // a later start() owns the tour now: a slower earlier reply must not overwrite it
+    if (gen !== this._gen) return;
     this.steps = this._cache[which] || [];
     if (!this.steps.length) { toast('The tour could not be loaded', 'err'); return; }
     this.which = which;
@@ -136,6 +139,7 @@ const TOUR = {
   },
 
   async show() {
+    if (!this.on) return;
     const s = this.steps[this.i];
     if (!s) return this.stop(true);
     /* Navigate first, THEN resolve the target: `go()` rewrites the nav and the
