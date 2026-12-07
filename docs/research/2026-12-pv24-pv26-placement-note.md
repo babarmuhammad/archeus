@@ -1,5 +1,8 @@
 # PV-24 to PV-26 placement: product or coordinator process
 
+Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
+- `archeus/node/local.py:1059` (GONE row, note line 56, the e-stop read `disarmed`): MOVED to `archeus/node/local.py:1061-1063` (`@staticmethod` `:1061`, `def disarmed` `:1062`, body `sentinel_present(stop_sentinel())` `:1063`). `record_process` is `archeus/core/application/executions.py:384`; its manager call sites are `archeus/core/execution/manager.py:444`, `:1167`, `:1173` and `:1184`. Claim holds: the e-stop read is still the sentinel check. The other cites on line 56 (`manager.py:256`, `:384`, `:391`, `:427`) were not re-checked in this pass.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1040` -> line 1099 (`Task` defined there, moved from line 1040); `archeus/node/local.py:1394` -> line 1421 (`git_numstat` defined there, moved from line 1394); `archeus/core/verification/reviewer.py:66-70` -> line 139 (`independent` defined there, moved from line 66); `archeus/core/domain/entities.py:1013` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013). GONE: `archeus/node/local.py:1059` (`record_process` not in the file; no removing commit).
 
 Status: research note, docs only. No code, test or existing document changed. No owner decision is made here. Status update (fyq974): owner-answers-r59.md:63 and :66 (2026-12-02) accept the PV-25 and PV-26 questions, so Option 2 is superseded for those two rows (they stay in the V2 document). owner-answers-r59.md has no answer for PV-24, so Option 2 is still open for PV-24.

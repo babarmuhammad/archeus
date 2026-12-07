@@ -1,5 +1,8 @@
 # PV-2 design note: voice capture, VAD and the STT path
 
+Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
+- `archeus/api/auth.py:41-42` (GONE row, note line 72): MOVED to `archeus/api/auth.py:42` (`CSP`, `script-src 'self'`, no `'wasm-unsafe-eval'`; no wasm token in `archeus/api`). Claim holds. The test `test_csp_unchanged_under_option_a` is proposed in this note and was never written (`git log -S` finds only note commits), so no test was removed.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:698` -> line 743 (`Message` defined there, moved from line 698). GONE: `archeus/api/auth.py:41-42` (`test_csp_unchanged_under_option_a` not in the file; no removing commit).
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, a push, or a change to the backlog row. Owner questions PV2R-Q1 to PV2R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
