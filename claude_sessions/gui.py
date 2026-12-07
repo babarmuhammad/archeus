@@ -34,6 +34,7 @@ import hmac
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import threading
@@ -545,6 +546,9 @@ TOKEN = secrets.token_urlsafe(24)
 #: a socket read or write that stalls this long drops the connection, so a client
 #: that stops mid-request cannot hold one of the MAX_CONNECTIONS slots forever
 REQUEST_TIMEOUT_S = 30.0
+#: total time from accept until a request is dispatched (request line, headers,
+#: body). A per-read timeout alone is reset by every byte a drip client sends.
+REQUEST_DEADLINE_S = 10.0
 #: most of a refused POST body read before any auth check; a larger one closes the
 #: connection after the refusal, so an unauthenticated peer cannot pin a thread on it
 REFUSE_DRAIN = 64 * 1024
@@ -561,6 +565,22 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):   # silence per-request stderr noise
         pass
+
+    def setup(self):
+        super().setup()
+        self._deadline = threading.Timer(REQUEST_DEADLINE_S, self._cut)
+        self._deadline.daemon = True
+        self._deadline.start()
+
+    def _cut(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def finish(self):
+        self._deadline.cancel()
+        super().finish()
 
     def _single(self, name):
         """The one value of a guarded header, '' when absent, None when it is sent
@@ -665,6 +685,7 @@ class _Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
+        self._deadline.cancel()
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if not self._host_ok():
@@ -900,6 +921,7 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception:
             self._send(400, {'error': 'bad json'})
             return
+        self._deadline.cancel()
         if not isinstance(body, dict):
             self._send(400, {'error': 'body must be a JSON object'})
             return
