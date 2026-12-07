@@ -140,3 +140,55 @@ Not added: the other candidate rows already exist (rows 24 to 34). Piper 1.9.0 i
 - Kokoro chain: the survey did not name phonemizer. It is a GPL-3.0 hard dependency and is now row 51.
 - XTTS-v2: torch runtime is now checked (cp310 win_amd64 wheel, 2.14.1). The survey said "not checked" (`:83`).
 - Windows speech: a Python 3.10 binding exists (winrt 3.2.1). The survey said "not checked" (`:24`).
+
+## Closed 2026-12-07 (fyq1120)
+
+Card fyq1120 retried each item in section 7 once from another public source. Same User-Agent `archeus-research/0.1`, public pages only, nothing installed, no resolver run. A failed source is recorded with its error and not retried.
+
+### Piper (row 25)
+
+- Archived `rhasspy/piper`, `master` `LICENSE.md` (HTTP 200): "MIT License", "Copyright (c) 2022 Michael Hansen". https://raw.githubusercontent.com/rhasspy/piper/master/LICENSE.md . The file `LICENSE` without extension: HTTP 404.
+- PyPI `piper-tts` 1.9.0 sdist `piper_tts-1.9.0.tar.gz` (uploaded 2026-12-03, downloaded and read in memory only). `COPYING`: "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007". `src/piper_tts/rules/LICENSE`: "distributed under its licence (GPL-3.0-or-later)". https://pypi.org/pypi/piper-tts/1.9.0/json
+- PyPI `license` field: "GPL-3.0-or-later" (unchanged).
+- Result: the archived MIT and the 1.9.0 GPL-3.0-or-later statements still disagree. Row 25 stays CONFLICT, no change. The MIT text is for the archived repo; the GPL text is for the 1.9.0 package. Whether MIT covers 1.9.0 code is not stated by any source.
+- Piper voice cards were not re-read (row 26 unchanged).
+
+### XTTS-v2 CPML text (row 34)
+
+- `https://coqui.ai/cpml`: TLS handshake failure (schannel), second attempt today. Not retried.
+- `https://tts-hub.github.io/cpml` (HTTP 200): page title "Coqui Public Model License 1.0.0", names its text at `https://tts-hub.github.io/cpml/LICENSE.txt`. Opening sentence: "This license allows only non-commercial use of a machine learning model and its outputs." Section "Non-commercial Purpose": "Use of the model to train other models for commercial use is not a non-commercial purpose." and "Use for revenue-generating activity ... is not a non-commercial purpose."
+- Owner statement that names CPML: HF `coqui/XTTS-v2` README (`license: other`, `license_name: coqui-public-model-license`, `license_link: https://coqui.ai/cpml`). Also `coqui-tts` 0.28.0 sdist, `docs/source/models/xtts.md`: "This model is licensed under [Coqui Public Model License](https://tts-hub.github.io/cpml)." and `TTS/utils/manage.py` prints the "non-commercial CPML" prompt. https://pypi.org/pypi/coqui-tts/0.28.0/json
+- Result: a licence statement is now recorded by the owner's card and the full CPML 1.0.0 text is read (mirror host, the canonical host unreachable). Register definition CLEAR applies. Row 34 changed UNKNOWN to CLEAR with a dated correction. CLEAR here means the licence is identified. The text is non-commercial only: whether Archeus may ship or use the weights is an owner decision (owner Q10), not settled by this status.
+
+### Windows speech (row 24)
+
+- Microsoft Learn `windows.media.speechsynthesis.speechsynthesizer` (redirects to `?view=winrt-28000`, HTTP 200): API reference, no licence or voice-use text. Only a "Terms of Use" footer link. The Microsoft terms page itself was read earlier (PRIM:33, 0 matches for speech, voice, synthes); not re-fetched here.
+- Row 24 stays UNKNOWN.
+
+### SAPI Python route (not a register row)
+
+- `pywin32` 312, `cp310-cp310-win_amd64.whl` (uploaded 2026-06-04T07:49:16). PyPI `license`: "PSF", classifier "Python Software Foundation License". https://pypi.org/pypi/pywin32/json . Licence file: `LICENSE` and `LICENSE.txt` on `mhammond/pywin32` `main` and `master`, all HTTP 404. Licence text not read.
+- `comtypes` 1.5.0, `py3-none-any`, requires_python `>=3.9` (uploaded 2026-11-09). PyPI expression "MIT". `LICENSE.txt` on `enthought/comtypes` `master` (HTTP 200): "Copyright (c) 2006-2013, Thomas Heller. Copyright (c) 2014, Comtypes Developers", MIT permission text.
+- Result: SAPI route has a cp310 win_amd64 wheel (pywin32) and a pure-Python MIT package (comtypes). Neither is a register row. Coordinator to decide whether to add rows.
+
+### kokoro-onnx 0.6.1 (row 29)
+
+- Sdist `kokoro_onnx-0.6.1.tar.gz` (2026-08-19), member `kokoro_onnx-0.6.1/LICENSE`: "MIT License", "Copyright (c) 2025 github.com/thewh1teagle". Re-read today. No `v0.6.1` git tag (per fyq1118). Row 29 CLEAR, unchanged.
+
+### espeakng-loader 0.2.4 (row 28)
+
+- Windows wheel `espeakng_loader-0.2.4-py3-none-win_amd64.whl`, `METADATA`: no `License` field, no licence file in the wheel. PyPI `license` null. No sdist.
+- Result: the release carries no licence statement. The GPL side is still only the T1082 repo note (T1082:185). Row 28 stays CONFLICT, no change.
+
+### numpy (kokoro-onnx runtime dependency, not a register row)
+
+- PyPI `numpy` newest release 2.5.5 requires `>=3.12`: not installable on 3.10.
+- Newest `cp310-cp310-win_amd64` wheel: numpy 2.2.6 (uploaded 2025-05-17). Meets kokoro-onnx `numpy>=2.0.2`.
+- `LICENSE.txt` at `numpy/numpy` tag `v2.2.6` (HTTP 200): "Copyright (c) 2005-2024, NumPy Developers. All rights reserved." with the BSD 3-clause text. PyPI SPDX for 2.5.5 lists BSD-3-Clause among others.
+- Not a register row. Coordinator to decide whether to add one.
+
+### Register changes (card fyq1120)
+
+- Row 34: status UNKNOWN to CLEAR, dated correction in the register note and in the status cell (old text kept there).
+- Section 5 counts: CLEAR 37 (was 36), UNKNOWN 6 (was 7), total 50, addendum added.
+- Rows 24, 25, 28, 29 unchanged.
