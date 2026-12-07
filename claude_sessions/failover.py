@@ -153,11 +153,14 @@ def _deadline(conn, seconds):
 
 
 def _emit(line):
-    with _print_lock:
+    try:
         # an upstream error body can echo the profile key (_brief): never print or log it
         key = _SERVING and ((_c.provider_profile(_SERVING) or {}).get('api_key') or '')
-        if key:
-            line = line.replace(key, '[redacted]')
+    except Exception:
+        key = ''
+    if key:
+        line = line.replace(key, '[redacted]')
+    with _print_lock:
         try:
             print(line, flush=True)
         except Exception:

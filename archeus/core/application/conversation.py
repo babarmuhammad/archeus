@@ -27,6 +27,7 @@ import datetime
 import re
 import unicodedata
 
+from ...infra.db import rows
 from ..domain import entities, ids, states
 from ..domain.events import new_event
 from ..domain.words import LABELS
@@ -848,21 +849,35 @@ def _new_mission(tx, actor, msg, it, p, extra_constraints, then=None):
         [_card('mission_proposal', 'mission', m.id)], links)))
 
 
-_PROJECT_REF = re.compile(r'(?:^|\s)@(?:"([^"]+)"|(\S+))\s*\Z')
+_PROJECT_REF = re.compile(r'(?:^|\s)@(?:"([^"]+)"|(\S+))')
+
+
+def _named_project(conn, name):
+    every = [r.entity for r in rows.where(conn, entities.Project)]
+    if ids.is_id(name, 'project'):
+        found = [p for p in every if p.id == name]
+    else:
+        found = [p for p in every if grammar.key(p.name) == grammar.key(name)]
+    if not found:
+        raise ValueError('No project named "%s". Nothing sent.' % name)
+    if len(found) > 1:
+        raise ValueError('More than one project is named "%s"; name its project id. Nothing sent.'
+                         % name)
+    return found[0]
 
 
 def _mission_args(tx, args):
-    """`/mission <text> [@project]`: the text and the project it names, as the `p` a brain
-    reading would give. An `@name` that names no project is refused, nothing written."""
-    ref = _PROJECT_REF.search(args)
-    if ref is None:
-        text, project = args, None
-    else:
-        name = ref.group(1) or ref.group(2)
-        found = grammar._project(tx.conn, name)
-        if found is None:
-            raise ValueError('No project named "%s". Nothing sent.' % name)
-        text, project = args[:ref.start()], {'id': found.id}
+    """`/mission <text> [@project]`: the text and the project it names, wherever the reference
+    stands, as the `p` a brain reading would give. An unknown or ambiguous name, or a second
+    reference, is refused, nothing written."""
+    refs = list(_PROJECT_REF.finditer(args))
+    if len(refs) > 1:
+        raise ValueError('/mission names one project. Nothing sent.')
+    text, project = args, None
+    if refs:
+        ref = refs[0]
+        found = _named_project(tx.conn, ref.group(1) or ref.group(2))
+        text, project = args[:ref.start()] + ' ' + args[ref.end():], {'id': found.id}
     text = ' '.join(text.split())
     if not text:
         raise ValueError('/mission needs text. Nothing sent.')
