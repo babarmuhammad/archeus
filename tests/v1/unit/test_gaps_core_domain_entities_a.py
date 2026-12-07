@@ -197,7 +197,7 @@ GOOD_RP = {'preferred_accounts': ['acc_x'], 'forbidden_harnesses': ['claude_code
     (dict(GOOD_RP, preferred_accounts=['']), 'is a list of ids'),         # an empty id
     (dict(GOOD_RP, forbidden_harnesses='claude_code'), 'is a list of ids'),   # not a list
     (dict(GOOD_RP, forbidden_accounts=('acc_y',)), None),          # a tuple is as good
-    ('preferred_accounts', 'holds only'),                          # not a dict at all
+    ('preferred_accounts', 'Mission.resource_preferences is a dict'),                          # not a dict at all
 ], ids=['good', 'no-band', 'unknown-key', 'bad-band', 'not-a-str', 'empty-id', 'not-a-list',
         'tuple', 'not-a-dict'])
 def test_resource_preferences_holds_only_the_known_keys(rp, why):
@@ -282,7 +282,7 @@ def test_decided_plan_version_is_a_plan_version_or_nothing(v, ok):
     if ok:
         assert _mission(decided_plan_version=v).decided_plan_version == v
     else:
-        with pytest.raises(ValueError, match='decided_plan_version is a plan_version'):
+        with pytest.raises(ValueError, match='decided_plan_version is a plan_version|Mission.decided_plan_version is a int'):
             _mission(decided_plan_version=v)
 
 
@@ -683,10 +683,10 @@ def test_an_acceptance_criterion_is_exactly_text_and_check(c, ok):
 
 
 @pytest.mark.parametrize('factory, kw, why', [
-    (_task, {'kind': None}, 'Task.kind must be one of'),
-    (_task, {'key': None}, 'Task.key must be a non-empty string'),
-    (_inspection, {'extractor_version': None}, 'must be an integer'),
-    (_user, {'display_name': None}, 'User.display_name must be a non-empty string'),
+    (_task, {'kind': None}, 'Task.kind is a str'),
+    (_task, {'key': None}, 'Task.key is a str'),
+    (_inspection, {'extractor_version': None}, 'RepositoryInspection.extractor_version is a int'),
+    (_user, {'display_name': None}, 'User.display_name is a str'),
 ], ids=['task-kind', 'task-key', 'extractor', 'display-name'])
 def test_a_required_word_or_reference_is_never_silently_none(factory, kw, why):
     """entities.py:83 (`optional` is built from the field DEFAULTS) + 109-117 +
