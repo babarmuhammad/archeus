@@ -134,6 +134,16 @@ Rows added from the A0a licence evidence note (key LIC, fetch log section 1). On
 | 49 | FLEURS (google/fleurs, main 70bb2e84) | A0a clips, English and Italian (clip-sources section 1.3) | not applicable | cc-by-4.0 | CLEAR (basis: dataset card YAML) | YAML `license: cc-by-4.0` (LIC section 2 H2; fetch 27, 28, 37). Prose says "All datasets are licensed under the Creative Commons license (CC-BY)" with no version (version UNKNOWN from the prose). No LICENSE file at the pin (fetch 29). | none named in V2; A0a local run only | LIC section 2 H2; A0a clip-sources section 1.3 |
 | 50 | DEMAND (Zenodo record 1227121) | A0a noise clips for the VAD proxy (clip-sources section 1.9) | not applicable | cc-by-4.0 | CLEAR (basis: registry field) | Zenodo metadata `"license": {"id": "cc-by-4.0"}` (LIC section 2 H3; fetch 30). DEMAND.pdf licence section not read (UNKNOWN, LIC section 5). | none named in V2; A0a local run only | LIC section 2 H3; A0a clip-sources section 1.9 |
 
+### 1.7 TTS runtime packages (card fyq1118, 2026-12-07)
+
+Rows added from `docs/research/2026-12-v2-a0b-py310-wheels-and-licences.md` (sources and file-level facts there). Only rows with no earlier row. Section 5 counts are not updated by this section: CLEAR 36 + 3 = 39, total 53, as at the 2026-12-07 record above.
+
+| # | Component | Role in V2 | Code licence | Weights / data licence | Status | Quote or conflict | Blocks | Source |
+|---|---|---|---|---|---|---|---|---|
+| 51 | phonemizer 3.6.0 | hard dependency of kokoro-onnx (row 29) | GPL-3.0 (LICENSE at tag v3.6.0, "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"; PyPI classifier GPLv3+) | not applicable | CLEAR (basis: LICENSE at tag and PyPI classifier) | Same basis as row 27. The GPL dependency sits in the kokoro chain under T1082 §4(c). | T1082 §4(c) (T1082:231-232) for row 29 | fyq1118 doc §3; https://raw.githubusercontent.com/bootphon/phonemizer/v3.6.0/LICENSE |
+| 52 | winrt-Windows.Media.SpeechSynthesis 3.2.1 and winrt-runtime 3.2.1 | Python route to Windows speech (row 24) | MIT (PyPI SPDX; LICENSE on main, "Copyright (c) Microsoft Corporation") | not applicable | CLEAR (basis: registry field and LICENSE on main) | Binding licence only. Voice terms stay row 24 UNKNOWN. | row 24 (voice terms) | fyq1118 doc §1; https://raw.githubusercontent.com/pywinrt/pywinrt/main/LICENSE |
+| 53 | torch 2.14.1 | runtime of coqui-tts (row 33), extra `cpu` or `cuda` | BSD-style PyTorch notice (LICENSE at tag v2.14.1); PyPI SPDX mixed expression (Apache-2.0, BSD-2/3, MIT, ISC, Zlib, others) | not applicable | CLEAR (basis: LICENSE at tag and PyPI SPDX field; third-party notices in the file not checked one by one) | Not a V2 candidate on its own. | none named in V2 | fyq1118 doc §5; https://raw.githubusercontent.com/pytorch/pytorch/v2.14.1/LICENSE |
+
 ## 2. Conflicts, quoted side by side
 
 Quotes are copied from the documents. Nothing here is resolved by this section; the current status is in §1 (superseded items are marked).
