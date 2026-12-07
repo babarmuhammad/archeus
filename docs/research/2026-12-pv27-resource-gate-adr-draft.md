@@ -1,5 +1,27 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
+Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every code citation was opened on that base. The fyq1126 corrections (`STOP_REASONS` at `entities.py:1072`, `run_check` at `local.py:1508`) were re-checked and hold. OK = same content at the cited line (or within 2 lines); MOVED = same content at the new line; CHANGED and REMOVED as defined in the PV-24 paragraph above.
+- MOVED: `work.py:324-377` (dispatch, "tx-only") to `dispatch_task` `:326`; `new_execution` is a module function at `:79`, called from `:379` (the draft says `:377`). `engine.py:277-298` (admission) to `_admit` `:289-311`; `spawn_wait` call `:297` (the draft says `:285`).
+- MOVED: `manager.py:243-254` (`_first`) to `:249-261`; `manager.py:256-432` (`_spawn`) to `:262-450`; workspace `:307-320` to `:305-321` (hook staging `:305-313`, `_workspace` call `:315`); `prepare_process` `:384` to `:397`; disarm check `:391` to `:404`; `record_process` `:427` to `:444` (`X.record_process`); second disarm check `:429` to `:446`.
+- MOVED: `manager.py:895-908` (`_resume`) to `:949` (`_spawn(..., resume_state=...)` call at `:962`); `:870-878` (`_paused`) to `:924`; `:880-893` (`_awaiting`) to `:934`; `manager.py:158` (tick check) to `:164` (`tick` def `:161`).
+- MOVED: `local.py:1059-1060` (`disarmed`) to `:1061-1062`.
+- MOVED: `executions.py:345-380` (`refuse`) to `:346`; the abandoned branch is `:364`, the discarded branch `:366`. OK: `executions.py:46-48` (`UNCHARGED` at `:47`).
+- MOVED: `entities.py:1131` (choices for `stop_reason`) to `:1195`. OK: `entities.py:176-178` (validator loop; the `_CHOICES` check is `:179`).
+- MOVED: `executions.py:120` and `:146` (the `spawn` breaker test) to `:121` and `:147`; `executions.py:211` (`spawn_wait` filter `!= 'spawn'`) to `:212`; `:205-215` OK (`spawn_wait` def `:206`).
+- MOVED: `executions.py:51` (`BLOCKING`) to `:52`; `executions.py:774-777` (`_block`) to `:775-778`. OK: `states.py:95`, `:99`, `:113`.
+- CHANGED: `manager.py:252-253` (cited as the non-EXECUTING check) are the disarmed branch. The check is `manager.py:258` (`if m.state != 'EXECUTING'`, inside `_first`).
+- MOVED: `manager.py:928-961` (timer ceiling check) to `_ceilings` `:982`, `_ceiling_of` `:994`, the `'ceiling'` stop at `:1012`, `_spend_caps` `:1017`.
+- OK: `routing/usage.py:4-9` (in-memory feed read inside the writer transaction).
+- REMOVED: `archeus/core/execution/pressure.py:115-120` ("guards fail closed", `ResourcePolicy`). The file is 120 lines and has no `ResourcePolicy`; `git log -S ResourcePolicy -- archeus/core/execution/pressure.py` is empty (as fyq1126 found). The fail-closed rule is now stated generally in `archeus/core/application/commands.py:239` ("the guards that need it refuse: fail closed") and `archeus/core/application/executions.py:869`. See the owner question below.
+- MOVED: `entities.py:1644-1669` (`ResourcePolicy`) to `:1751`; `entities.py:1898-1925` (`PolicyRule`) to `:2023`.
+- MOVED: `proc.py:23` (`WINDOWS`) to `:26`; `proc.py:391` and `:419` (the `/proc` reads) to `:394` and `:422`.
+- CHANGED: `evidence.py:127` ("a check held by the gate ... returns as held") is the result mapping inside `run_commands` (`:124-130`). No gate and no "held" state exists; the held return is the proposal.
+- MOVED: `worker.py:352`, `:369`, `:425`, `:565` (`run_commands` calls) to `:351`, `:368`, `:424`, `:564`. OK: `evidence.py:133` (`run_commands` def), `:149` (`node.run_check`).
+- MOVED: `work.py:353-356` (`unblock_at`) to `:355-358`.
+- OK: `pyproject.toml:79-81`; `isolation.py:2324` (psutil in a comment); `tests/v1/unit/test_r53_fyq308_mutate.py:14` (psutil import); `isolation.py:2083-2101` (ctypes block from `:2083`); `homes.py:83-106` (ctypes name lookups `_win_name`, `_win_api`, `:80-107`); `hook.py:20-29` (deny form, exit 2); `migrate.py:84` and `:112` (`PRAGMA user_version`); `present.ts:22-35` (`STOPPED` map from `:22`); `test_execution_units.py:316-326` (UNCHARGED pin `:315-326`); `tools/mutate_p20.py:745-749` (matching line `:746`).
+- Not a citation, but relevant to Decision 5: `archeus/core/application/resources.py:621` (`route_wait`) already gives an admission wait for a task whose route found only harnesses that cannot start (O7). `_admit` reads it at `engine.py:297`, next to `spawn_wait`. The proposed `resource_wait` is a second derived-wait function beside it. The draft does not mention `route_wait`; it should say whether `resource_wait` extends it.
+- Effect on the proposal: the gate placement (Decision 1) still holds: `dispatch_task` takes no node, and `prepare_process` (`:397`) and `record_process` (`:444`) still follow the workspace. Open question 6 loses the citation that gives its reason (see the dated question in `owner-questions-r55.md`, Q58).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013); `archeus/node/local.py:1476` -> line 1508 (`run_check` defined there, moved from line 1476). GONE: `archeus/core/execution/pressure.py:115-120` (`ResourcePolicy` not in the file; no removing commit).
 
 **Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
