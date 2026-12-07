@@ -327,13 +327,26 @@ def test_unknown_command_fields_are_held(hook, field):
     assert serve(None, tool='UnknownExecutor', input={field: 'rm -rf x'})['decision'] == 'halt'
 
 
-@pytest.mark.parametrize('tool', ('Task', 'SendMessage', 'Monitor', 'ScheduleWakeup',
-                                 'CronCreate', 'CronDelete', 'CronList', 'ToolSearch', 'Workflow'))
+@pytest.mark.parametrize('tool', (
+    'Task', 'SendMessage',
+    pytest.param('Monitor', marks=pytest.mark.xfail(
+        strict=True, reason='OWNER: Monitor runs a command; capped now, see T-128 N1')),
+    'ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'ToolSearch',
+    pytest.param('Workflow', marks=pytest.mark.xfail(
+        strict=True, reason='OWNER: Workflow runs a script; capped now, see T-128 N1'))))
 def test_named_nonexecutors_follow_policy(hook, tool):
     x, e, serve, evidence = hook
     assert serve('rm -rf x', tool=tool) == {'decision': 'allow', 'reason': ''}
     x.rule('MISSION', 'exec', 'DENY', scope_ref=e.mission_id)
     assert serve('rm -rf x', tool=tool)['decision'] == 'deny'
+
+
+@pytest.mark.parametrize('tool,field', (
+    ('Monitor', 'command'), ('Workflow', 'command'), ('Mystery', 'code'),
+    ('Mystery', 'args'), ('Mystery', 'Command')))
+def test_command_shaped_input_of_a_non_executor_is_held(hook, tool, field):
+    x, e, serve, evidence = hook
+    assert serve(None, tool=tool, input={field: 'rm -rf x'})['decision'] == 'halt'
 
 
 @pytest.mark.parametrize('tool', ('Bash', 'PowerShell', 'pwsh.exe', 'CMD'))

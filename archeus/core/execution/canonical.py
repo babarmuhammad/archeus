@@ -286,7 +286,13 @@ MAX_STORED_COMMAND = 4096
 MAX_TOOL_NAME = 64
 EXECUTOR_TOOLS = ('bash', 'bash.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe',
                   'cmd', 'cmd.exe', 'conhost', 'conhost.exe')
-COMMAND_FIELDS = ('command', 'cmd', 'script', 'commandLine')
+COMMAND_FIELDS = ('command', 'cmd', 'script', 'commandLine', 'code', 'args', 'Command')
+#: tools that run nothing now, so their input is never a command whatever its fields are
+#: (a task or sub-agent is judged by its own calls; the rest only schedule, name or notify)
+NON_EXECUTING_TOOLS = ('Task', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop',
+                       'ToolSearch', 'SendMessage', 'ScheduleWakeup', 'CronCreate', 'CronDelete',
+                       'CronList', 'ListAgents', 'EnterWorktree', 'ExitWorktree',
+                       'PushNotification', 'ReportFindings', 'ShareOnboardingGuide')
 
 
 def needs_command_cap(tool, tool_input, unclassified):
@@ -294,10 +300,39 @@ def needs_command_cap(tool, tool_input, unclassified):
         return unclassified or isinstance(tool_input, dict) and 'command' in tool_input
     if isinstance(tool, str) and tool.lower() in EXECUTOR_TOOLS:
         return True
-    # imported here: the harness package pulls in process modules the plan engine must not load
-    from ...harnesses.claude_code.tools import SNAPSHOT
-    return (tool not in SNAPSHOT['tools'] and isinstance(tool_input, dict)
-            and any(field in tool_input for field in COMMAND_FIELDS))
+    if tool in NON_EXECUTING_TOOLS:
+        return False
+    # inverted: any other tool, listed or unknown, is capped when its input has a command-shaped field
+    return isinstance(tool_input, dict) and any(field in tool_input for field in COMMAND_FIELDS)
+
+
+def _value_identity(value, limit):
+    """(text, digest) of a non-string command: the digest covers the whole value, the text is the
+    start of its repr cut to `limit`. Walked iteratively and without one repr of the whole value,
+    so a huge or deeply nested value costs no full repr and no recursion."""
+    digest, parts, size, stack = hashlib.sha256(), [], 0, [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            digest.update(('str%d:' % len(item)).encode() + item.encode('utf-8', errors='surrogatepass'))
+            piece = repr(item[:limit])
+        elif isinstance(item, (list, tuple)):
+            digest.update(('%s%d[' % (type(item).__name__, len(item))).encode())
+            stack.extend(reversed(item))
+            piece = '['
+        elif isinstance(item, dict):
+            digest.update(('dict%d{' % len(item)).encode())
+            for key, val in reversed(list(item.items())):
+                stack.extend((val, key))
+            piece = '{'
+        else:
+            text = repr(item)
+            digest.update(('%s:%s;' % (type(item).__name__, text)).encode('utf-8', errors='surrogatepass'))
+            piece = text
+        if size < limit:
+            parts.append(piece)
+            size += len(piece)
+    return ''.join(parts)[:limit], digest.hexdigest()
 
 
 def _stored_command(cmd, tool):
@@ -305,10 +340,12 @@ def _stored_command(cmd, tool):
     name = str(tool)[:MAX_TOOL_NAME]
     if isinstance(cmd, str) and len(cmd) <= MAX_STORED_COMMAND:
         return (cmd, name)
-    value = cmd if isinstance(cmd, str) else repr(cmd)
     bound = MAX_STORED_COMMAND - len(type(cmd).__name__) - 64
-    digest = hashlib.sha256(value.encode('utf-8', errors='surrogatepass')).hexdigest()
-    return (type(cmd).__name__, value[:bound], digest, name)
+    if isinstance(cmd, str):
+        text, digest = cmd[:bound], hashlib.sha256(cmd.encode('utf-8', errors='surrogatepass')).hexdigest()
+    else:
+        text, digest = _value_identity(cmd, bound)
+    return (type(cmd).__name__, text, digest, name)
 
 
 def _shell_words(cmd):
@@ -331,9 +368,12 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
             return canon, None
     elif not needs_command_cap(tool, tool_input, True):
         return canonicalise(tool, tool_input, ctx), None
-    cmd = tool_input.get('command') if isinstance(tool_input, dict) else tool_input
+    # only a lone `command` field is judged; a bare value or several command-shaped fields is held
+    # whole, so the approval identity binds every field the tool may run
+    named = isinstance(tool_input, dict) and [f for f in COMMAND_FIELDS if f in tool_input] in ([], ['command'])
+    cmd = tool_input.get('command') if named else tool_input
     result = command_allowlist.classify(
-        cmd, command_context if tool == 'Bash' else None)
+        cmd if named else None, command_context if tool == 'Bash' else None)
     if not isinstance(result, command_allowlist.Allowed):
         # Labels preserve policy floors, never eligibility or legacy parsing.
         if tool == 'Bash' and isinstance(cmd, str) and len(cmd) <= command_allowlist.MAX_INPUT_LENGTH:

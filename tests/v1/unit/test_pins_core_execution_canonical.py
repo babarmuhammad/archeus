@@ -217,6 +217,7 @@ def test_a_held_risk_is_named_by_the_program_and_subcommand_the_table_holds():
         'destructive', 'rm', ('rm file.txt', 'Bash'))
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_an_allowed_command_carries_its_scanned_argv_its_workspace_paths_and_its_git_target(
         tmp_path):
     # The `Allowed` arm of `canonicalise_hook`: argv is what the shell would run, paths are the

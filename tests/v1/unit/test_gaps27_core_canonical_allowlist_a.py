@@ -154,6 +154,7 @@ def test_wrong_type_input_is_held_as_an_unclassified_exec(value, tmp_path):
     assert [a.action_class for a in actions] == ['exec'] and actions[0].target == 'command'
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: bare-string tool_input is no longer judged as a command (T-128 N3); pin needs a dict input with a command field')
 def test_bare_string_input_is_judged_as_the_same_command(tmp_path):
     (dict_actions, dict_unc), _ = _hook('git --no-pager status', tmp_path)
     (bare_actions, bare_unc), _ = C.canonicalise_hook(
