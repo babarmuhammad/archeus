@@ -216,6 +216,7 @@ _DEFAULT_SETTINGS = {
     'hook_labels': {},
     'claude_md_sessions_cap': 10,  # SESSIONS block: keep most recent N (0 = unlimited)
     'claude_md_commits': 7,        # AUTOGEN block: git log -N per repo
+    'claude_md_repos_cap': 8,      # AUTOGEN block: first N repos (0 = unlimited)
     'default_max_thinking': '',    # MAX_THINKING_TOKENS env for launches ('' = unset)
     'default_subagent_model': '',  # CLAUDE_CODE_SUBAGENT_MODEL env ('' = unset)
     'launch_fallback_models': [],  # --fallback-model chain when the primary is
@@ -437,6 +438,14 @@ def sessions_cap(settings):
     cap = (settings or {}).get('claude_md_sessions_cap', 10)
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
         return 10
+    return cap
+
+
+def repos_cap(settings):
+    """claude_md_repos_cap as a non-negative int: anything else is the default 8."""
+    cap = (settings or {}).get('claude_md_repos_cap', 8)
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        return 8
     return cap
 
 
