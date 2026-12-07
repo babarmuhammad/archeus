@@ -42,3 +42,19 @@ def test_an_ambiguous_project_name_is_chosen_by_its_id(make):
     first, second = r.all(entities.Project)
     r.say('/mission Add x @' + second.id)
     assert [m.project_id for m in r.all(entities.Mission)] == [second.id]
+
+
+def test_an_at_word_that_names_no_project_stays_in_the_text(make):
+    r = make([brain()])
+    r.run(_project, name='Alpha')
+    r.say('/mission Bump @types/node in @Alpha now')
+    (alpha,) = r.all(entities.Project)
+    assert [(m.title, m.project_id) for m in r.all(entities.Mission)] == [
+        ('Bump @types/node in now', alpha.id)]
+
+
+def test_a_trailing_at_name_that_names_no_project_is_refused(make):
+    r = make([brain()])
+    with pytest.raises(ValueError, match='No project named "Nope"'):
+        r.run(post_message, text='/mission Add x @Nope')
+    assert r.all(entities.Message) == [] and r.all(entities.Mission) == []
