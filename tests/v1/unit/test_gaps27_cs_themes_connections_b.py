@@ -171,7 +171,6 @@ def test_open_graph_posix_url_keeps_the_whole_path(tmp_path, monkeypatch):
     assert urllib.parse.urlsplit(opened[0]).fragment == ''
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: memory._migrate now drops an entity whose name is not text (fyq1151 S2), so a nameless node no longer shows; decide whether a nameless entity should keep a node labelled by its id')
 def test_memory_entity_with_list_summary_and_no_name_keeps_its_node(proj):
     doc = {'entities': [{'id': 'entity:a', 'type': 'component', 'repo': 'r', 'module': 'm',
                          'summary': ['not', 'text'], 'name': None}],
