@@ -1,37 +1,22 @@
-"""T-3258: `Conversations.confirm_by_message` must decline a stale `stop` card,
-not raise. A click on the stop card the system itself displayed, on a mission
-that can no longer be cancelled (the ordinary case of a card left on screen
-while the mission finished), escapes `lifecycle.IllegalTrigger` out of the
-whole turn: the unguarded pause/cancel pair in `confirm_by_message`
-(archeus/core/application/conversation.py:294-321) calls `Missions.cancel`,
-which goes through `Missions._by_state`
-(archeus/core/application/commands.py:568-573) and raises when no edge from
-the current state leads to CANCELLED. Because the post and the intent are in
-the same transaction, the raise rolls back the user's message, its
-`control_verb` intent and the reply — the opposite of the docstring's promise
-("a mission that can no longer be cancelled writes nothing"), while the
-sibling path `_mission_verb` (archeus/core/application/conversation.py:323-336)
-already catches the same exception pair and answers `declined`.
+"""T-3258, corrected: `Conversations.confirm_by_message` on a stale `stop` card
+(a mission that can no longer be cancelled) raises `lifecycle.IllegalTrigger`
+and writes nothing. The route answers 422 (archeus/api/server.py `_translate`)
+and the writer's rollback drops the turn: the docstring's "a mission that can no
+longer take the action writes nothing", pinned end to end by
+tests/v1/integration/test_chat_verbs.py. The patch that declined with a reply
+was reverted; whether a stale card should answer 200 declined is owner question
+Q40.
 
-THE STATE MACHINE IS LIVE IN THIS RIG: the real `commands.Missions` under
-`AllowAllPolicy` on the real SQLite database, so `cancel` really consults
-`states.py` and really raises (`FakeMissions`, as used in
-tests/v1/unit/test_gaps_core_application_conversation.py, cannot express the
-defect: its `cancel` never consults the machine). The rig is copied, not
-imported across files, from tests/v1/unit/test_gaps27_core_lifecycle_grammar_b.py
-(Database.open/_write/ACTOR) and
-tests/v1/unit/test_gaps27_app_commands_outcomes_work_a.py (`_mission_in`);
-the stop-card shape from tests/v1/unit/test_gaps_core_application_conversation.py:567-572.
-
-Probes 1-3 are RED today (the trigger escapes the writer and rolls the turn
-back); probe 4 and probe 5 pin the paths that must keep working: EXECUTING
-still pauses then cancels, PAUSED still cancels without pausing.
+The state machine is live in this rig: the real `commands.Missions` under
+`AllowAllPolicy` on the real SQLite database (`FakeMissions` never raises).
+Probes 4 and 5 pin the paths that must keep working: EXECUTING pauses then
+cancels, PAUSED cancels without pausing.
 """
 
 import pytest
 
 from archeus.core import ports
-from archeus.core.application import commands
+from archeus.core.application import commands, lifecycle
 from archeus.core.application.conversation import Conversations, post_message
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
@@ -115,53 +100,34 @@ def _event_count(db, subject_id, etype=None):
         return c.execute(sql, tuple(params)).fetchone()[0]
 
 
-# ── probes 1-3: the stale stop card is declined, the turn is kept, the mission
-#    is untouched (RED today: IllegalTrigger escapes the writer) ───────────────
+# ── probes 1-3: the stale stop card raises and the turn is not written ─────
 
-def test_a_stop_card_on_a_finished_mission_is_declined_not_raised(db):
-    """T-3258 probe 1. A `stop` card on a COMPLETED mission (no cancel edge
-    from COMPLETED in states.py) must return the `declined` resolution with
-    the sibling's words, not raise from inside the write transaction."""
+def _all_events(db):
+    with db.read() as c:
+        return c.execute('SELECT COUNT(*) FROM events').fetchone()[0]
+
+
+def test_a_stop_card_on_a_finished_mission_raises(db):
     mid, cid, card_id = _stop_card_rig(db, 'COMPLETED')
-    out = _confirm(db, cid, card_id)
-    assert out['resolution'] == 'declined'
-    text = _row(db, entities.Message, out['reply_id']).entity.text
-    assert TITLE in text                                        # names the mission
-    assert 'COMPLETED' in text                                  # and its state
-    assert 'cannot stop' in text                                # the decline's words
+    with pytest.raises(lifecycle.IllegalTrigger):
+        _confirm(db, cid, card_id)
     assert _row(db, entities.Mission, mid).entity.state == 'COMPLETED'
 
 
-def test_the_message_that_asked_is_kept_when_the_stop_is_declined(db):
-    """T-3258 probe 2. Today the raise rolls all three rows back, so this
-    probe fails on the missing rows before it fails on the exception. The
-    honest reading of the docstring: the turn (message, intent, reply) is
-    kept, the mission is untouched."""
-    mid, cid, card_id = _stop_card_rig(db, 'COMPLETED')
-    out = _confirm(db, cid, card_id)
-    with db.read() as c:
-        posted = rows.get(c, entities.Message, out['message_id'])
-        reply = rows.get(c, entities.Message, out['reply_id'])
-        intent = rows.get(c, entities.Intent, out['intent_id'])
-    assert posted is not None and posted.entity.author == 'user'
-    assert posted.entity.text == 'stop'
-    assert reply is not None and reply.entity.author == 'archeus'
-    assert 'cannot stop' in reply.entity.text
-    assert intent is not None and intent.entity.kind == 'control_verb'
-    assert intent.entity.resolution == 'declined'
-    assert intent.entity.message_id == out['message_id']
+def test_a_refused_stop_writes_no_message_intent_or_reply(db):
+    _, cid, card_id = _stop_card_rig(db, 'COMPLETED')
+    before = _all_events(db)
+    with pytest.raises(lifecycle.IllegalTrigger):
+        _confirm(db, cid, card_id)
+    assert _all_events(db) == before
 
 
-def test_declining_a_stop_does_not_move_the_mission_or_write_a_control_event(db):
-    """T-3258 probe 3, the transaction-boundary probe: the mission row's
-    version and its event count are unchanged after the decline. Guards
-    against a fix that swallows the exception after `pause` already fired —
-    the pause/cancel pair must never be half-applied."""
+def test_a_refused_stop_does_not_move_the_mission_or_write_a_control_event(db):
     mid, cid, card_id = _stop_card_rig(db, 'COMPLETED')
     before_version = _row(db, entities.Mission, mid).version
     before_events = _event_count(db, mid)
-    out = _confirm(db, cid, card_id)
-    assert out['resolution'] == 'declined'
+    with pytest.raises(lifecycle.IllegalTrigger):
+        _confirm(db, cid, card_id)
     row = _row(db, entities.Mission, mid)
     assert (row.entity.state, row.version) == ('COMPLETED', before_version)
     assert _event_count(db, mid) == before_events
