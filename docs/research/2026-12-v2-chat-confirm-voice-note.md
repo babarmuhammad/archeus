@@ -1,5 +1,8 @@
 # V2 chat confirmations under voice: which words would confirm, and the V1 seam first
 
+Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
+- `archeus/core/domain/shapes.py:79-83` (GONE row, note line 16, `POST_MESSAGE`): MOVED, no shift for the refusal. It is `archeus/core/domain/shapes.py:79-81` (`if schema.get('open'): continue`, then `raise Invalid(sub, 'is not a known field')` at `:81`). `POST_MESSAGE` is defined at `archeus/api/schemas.py:1132` (the note's `:1117-1128` is stale); the route is `post_message` at `archeus/api/routes.py:879`. Claim holds: unknown keys are refused. The body-key dispatch at `routes.py:872-899` was not re-read in this pass.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:699-715` -> line 743 (`Message` defined there, moved from line 699). GONE: `archeus/core/domain/shapes.py:79-83` (`POST_MESSAGE` not in the file; no removing commit).
 
 Card: fyq806. Docs only. Code is not changed; nothing here is built.
