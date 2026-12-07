@@ -62,7 +62,7 @@ Base: branch `pv20-int36` at `174a73e3`, read in the card worktree `pv20-fyq650`
 
 ### 2g. Licence gate (not a probe question, but it sits on the row)
 
-- Licence register row 35: PyQt6 bindings, status CONFLICT, cites PV-16 (V2:495), A1 option B (V2:134), A3a prerequisite (V2:179) and owner item 97 (`docs/research/2026-12-v2-licence-register.md:87`).
+- Licence register row 35: PyQt6 bindings, status CONFLICT, cites PV-16 (V2:495), A1 option B (V2:134), A3a prerequisite (V2:179) and owner item 97 (`docs/research/2026-12-v2-licence-register.md:87`). [STALE-LABEL fyq1037: row 35 is CLEAR now, settled 2026-12-06 by the owner text (2026-12-v2-licence-register.md:90).]
 - Repo note calls the installed toolkit "the easy LGPL case (F23)" (`docs/research/T-1082-voice-shell-licences.md:105`); the same file calls PyQt6 "GPLv3 or commercial [?]" (`:149`). The survey shows the two claims are about different packages (PyQt6 bindings GPL-3.0-only by registry; PyQt6-Qt6 libraries LGPL v3), `2026-12-v2-a0c-survey.md:46`.
 - Owner item 97 is at `docs/research/T-1082-voice-shell-licences.md:313`: keep `gui = PyQt6` or swap to PySide6.
 - LIC-G2 in the owner index: `docs/research/2026-12-v2-owner-decisions-index.md:183`, one recommendation (adopt PySide6 with an LGPL notice and a relink path), labelled as the researcher verdict and not verified.
