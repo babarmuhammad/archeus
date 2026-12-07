@@ -77,7 +77,7 @@ prerequisites and its boundary. Nothing here exists only as prose in the researc
 | 12 | `Message` has no modality field (`entities.py:698`); ADR-0042 §7 requires one; ADR-0050 §9 binds the engine provenance to it | a later migration | XR-7 (ANSWERED (b), r59:43) · PV-3 | V2-A1 | XR-7 | the field plus provenance, nothing else |
 | 13 | Licences: Parakeet TDT v3 CC-BY-4.0 on the Hugging Face metadata (attribution), but the build.nvidia.com card names the NVIDIA Open Model License: **conflict confirmed 2026-12-03: the Hugging Face card says CC-BY-4.0 throughout, the NVIDIA build card names the NVIDIA Open Model License in its governing-terms block and CC-BY-4.0 in its Licensing row; which one governs is UNRESOLVED and needs a person with authority, see `docs/research/2026-12-parakeet-licence-check.md`** (S12 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3; S13 https://build.nvidia.com/nvidia/parakeet-tdt-0_6b/modelcard; survey `docs/research/2026-12-v2-a0a-survey.md`); EOU 120M NVIDIA Open Model License with no Windows path; openWakeWord models non-commercial; Porcupine needs a key | licences decide candidates before any gate or shipping use. The Parakeet conflict blocks Parakeet TDT v3 as a gate or shipping input only: its PV-1 acceptance gate, any PV-2 engine choice that uses it, its NOTICE/attribution text, and bundling its weights in any build. A local benchmark that ships nothing (no weights in any build, no NOTICE text, result not used to pass a gate) may run. It does not block the other PV-1 candidates (Silero, whisper.cpp, and sherpa-onnx or onnx-asr runtimes with non-Parakeet models), EOU 120M (REF), the PV-21 licences or the Porcupine key. The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`: candidate 8, Silero, and Gaps item 5 at line 132), not part of this row | PV-1 acceptance · PV-21 prerequisites | V2-A0a | — | an attribution/NOTICE check is part of every production gate (§2) |
 | 14 | Wake word vs a user-started microphone | an always-listening microphone is a different privacy posture | ADR-0050 §2 · XR-10 (DECIDED: push-to-talk) · PV-21 | after V2-A1 | PV-21's prerequisites + an ADR-0050 §2 amendment | push-to-talk only |
-| 15 | Interruption must not become a second stop verb | barge-in vs mission control | ADR-0050 §4 · XR-8 (OPEN) · PV-4 · PV-11 | V2-A2 | XR-8 | playback stop is client-local |
+| 15 | Interruption must not become a second stop verb | barge-in vs mission control | ADR-0050 §4 · XR-8 (ANSWERED, r59:60 Q-A2-8) · PV-4 · PV-11 | V2-A2 | XR-8 | playback stop is client-local |
 | 16 | Windows desktop control (UI Automation, SendInput, PrintWindow, PowerShell) takes the foreground, captures the screen and runs code | new risk classes | XR-6 (OPEN) · PV-6 · ADR-0051 §5 | V2-A5 | XR-6, XR-9, PV-20, the desktop capability ADR | narrow typed integrations first |
 | 17 | Browser Use's domain filter is navigation-only; Browser Harness attaches to the real profile | the browser boundary must be request-level and profile-isolated | XR-2 (OPEN) · PV-7 | V2-A4 | XR-2, XR-9, the browser capability ADR; PV-20 considered (ADR-0051 §5) | CDP primitives only |
 | 18 | Telemetry on by default in four projects: Browser Use, Browser Harness, Windows Harness, and Blazing's release builds | adoption would send data Archeus does not | XR-9 (OPEN) · PV-14 | before any adoption | XR-9 | off and verified, or not adopted |
@@ -370,7 +370,7 @@ decision.
   the sources).
 - **Blocks:** O5 · **Safe to stay open:** yes.
 
-**XR-4 — where speech becomes text, and its privacy rule** — OPEN (plan §33 Q17)
+**XR-4 — where speech becomes text, and its privacy rule** — ANSWERED: placement A, no raw-audio retention (r59:43 item 6)
 - **Evidence:** F-31, F-33, F-34, F-35, F-37.
 - **Options:**
   - **(A) native sidecar:** shell and tray friendly; packaging gaps; no PWA.
@@ -406,7 +406,7 @@ decision.
 - **Recommendation (not a decision):** (b).
 - **Phase:** V1 or A1 · **Blocks:** A1 · **Safe to stay open:** yes.
 
-**XR-8 — what "interrupt" means for streamed or spoken output** — OPEN
+**XR-8 — what "interrupt" means for streamed or spoken output** — ANSWERED: playback stop only, client-local (r59:60 Q-A2-8)
 - **Evidence:** F-41, F-47, F-48.
 - **Options:**
   - **(a)** client-local playback stop only;
@@ -415,7 +415,7 @@ decision.
 - **Phase:** A2 · **Depends on:** A0b's cancellation facts.
 - **Blocks:** A2, PV-11 · **Safe to stay open:** yes.
 
-**XR-9 — "telemetry off and verified" as a precondition for adopting any third-party component or harness** — OPEN (plan §33 Q19)
+**XR-9 — "telemetry off and verified" as a precondition for adopting any third-party component or harness** — ANSWERED: harness counts, uniform gate (a) (r59:43 item 5)
 - **Evidence:** F-6.
 - **Options:**
   - **(a)** a uniform gate: some components become unadoptable;
@@ -482,19 +482,19 @@ resolved by XR-10.
 | ID | Item | Source | Owner (subsystem) | Phase | Prerequisites | ADR first? | Class | Acceptance / evidence | Status |
 |---|---|---|---|---|---|---|---|---|---|
 | PV-1 | Windows STT/VAD benchmark (§3.1) | F-25…F-29, F-34, F-36 | research | V2-A0a | — | no | R | dated report covering every §3.1 dimension on the hardware matrix | note 2026-12-06 (docs/research/2026-12-v2-a0a-results.md, "Verdict: NO ENGINE MEASURED"); missing: every §3.1 dimension measured on the hardware matrix |
-| PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4, XR-9, A0c if XR-4 = B | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision |
-| PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 (or V1 per XR-7) | XR-7 | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | design note 2026-12-pv3 (draft); XR-7 answered (b); owner to accept the note |
-| PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8, XR-9 | no | V2 | §2 A2 acceptance | parked |
+| PV-2 | Voice capture + VAD + STT path | F-25, F-31, F-35 | clients + a voice device component | V2-A1 | PV-1, XR-4 (answered), XR-9 (answered), A0c if XR-4 = B | no (ADR-0050 governs) | V2 | §2 A1 acceptance | blocked-decision (PV-1 open: `docs/research/2026-12-v2-a0a-results.md`, "NO ENGINE MEASURED"; Q-A1-5 and Q-A1-6 open: owner-answers-r59.md:48) |
+| PV-3 | `Message.modality` + engine provenance | F-32 | Core domain, the messages command | V2-A1 | XR-7 (answered) | no (ADR-0042 §7, ADR-0050 §9) | V2 | migration test; provenance on every voice message | design note 2026-12-pv3 (draft); XR-7 answered (b); owner to accept the note |
+| PV-4 | Spoken output, sentence chunking, half-duplex first | F-41, F-47, F-48 | clients | V2-A2 | PV-18, XR-8 (answered), XR-9 (answered) | no | V2 | §2 A2 acceptance | parked |
 | PV-5 | Tray and push-to-talk hotkey | none (tray and hotkey probed in A0c: Q3 tray idle PASS, `docs/research/2026-12-v2-a0c-probe-results.md` 200-220; Q4 hotkey collision INCONCLUSIVE, same file 67-89; §1 item 22, PV-16 research) | desktop client | V2-A3a | PV-16; A1 for the hotkey | no | V2 | idle invariant; hotkey never opens the microphone unprompted | parked |
-| PV-6 | Desktop-control capability harness | F-8, F-51 | harnesses, policy | V2-A5 | XR-6, XR-9, PV-20, ADR-0037 | **yes** (desktop capability ADR) | V2 | §2 A5 acceptance | blocked-decision |
-| PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9, ADR-0037; PV-20 considered (ADR-0051 §5) | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision |
+| PV-6 | Desktop-control capability harness | F-8, F-51 | harnesses, policy | V2-A5 | XR-6, XR-9 (answered), PV-20, ADR-0037 | **yes** (desktop capability ADR) | V2 | §2 A5 acceptance | blocked-decision (XR-6 open: this doc line 390) |
+| PV-7 | `browser` capability harness | F-2, F-4, F-5 | harnesses, policy | V2-A4 | XR-2, XR-9 (answered), ADR-0037; PV-20 considered (ADR-0051 §5) | **yes** (browser capability ADR) | V2 | §2 A4 acceptance | blocked-decision (XR-2 open: this doc line 353) |
 | PV-8 | Skill trust + CI scanning + review metadata | F-9…F-11, F-56 | skills | V1.x-O5 | XR-3 | no (orchestration reconciliation §25) | V1.x | scanner in CI; no unreviewed script runs | owned (O5) |
 | PV-9 | Measure context truncation; summaries only if needed | F-20 | context, knowledge | after P21 | P21 data, XR-5 | no | V1.x | a truncation measurement report | parked (deferrable indefinitely) |
 | PV-10 | Build the ADR-0049 rule: spawn flags, opt-in, inventory, exit-code-2 deny | F-1 | harnesses/execution | **P20** | ADR-0049 (DECIDED) | no | **V1** | G6: exclusion, inventory, fallback and deny tests | slice E closeout committed (a7346230); PV-19 run partly failing (O4, O5 open) |
-| PV-11 | Interrupting a streamed text reply | F-41 | conversation client | V2-A2 | XR-8 | no | V2 | no mission state change without a recorded command | parked (cross-ref PV-4) |
+| PV-11 | Interrupting a streamed text reply | F-41 | conversation client | V2-A2 | XR-8 (answered) | no | V2 | no mission state change without a recorded command | parked (cross-ref PV-4) |
 | PV-12 | Own-call retry rule for streams | F-45 | own calls (ADR-0022) | V1.x | own calls streaming | no | V1.x | retry only before the first byte; mid-stream errors raised | parked (deferrable indefinitely) |
 | PV-13 | Windows OS-sandbox mechanisms study (AppContainer, Job objects, Windows Sandbox) | F-22 | research, security | before PV-20 | — | no | R | dated report: confinement achievable for a Node CLI plus its child shells | delivered 2026-10-07 (pv13 study) |
-| PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 | no | V2 | network capture + configuration proof | blocked-decision |
+| PV-14 | Telemetry-off verification per adopted component | F-6 | security | each adoption | XR-9 (answered) | no | V2 | network capture + configuration proof | blocked-decision (PV-14 Q1 to Q7 open: r59:53 does not map to them, owner-questions-r55.md Q26) |
 | PV-15 | Spoken Attention items | O-J | clients | V2-A3b | PV-4 | no | V2 | §2 A3b acceptance | parked |
 | PV-16 | Desktop shell probe (§3.3) | F-33, F-34 | research | V2-A0c | — | no | R | dated report answering §3.3 | probe run 2026-12-06: Q2 PASS (option B only), Q3 PASS, Q4 INCONCLUSIVE, Q5 FAIL (footprint); answer table in `docs/research/2026-12-v2-a0c-probe-results.md` |
 | PV-17 | Archeus MCP server tool design | F-24 | API | post-V1 (plan §33 Q13) | Q13 | **yes**, when scheduled | V2 | — | parked |
