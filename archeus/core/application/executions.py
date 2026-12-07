@@ -34,7 +34,7 @@ from ..domain.actions import Action
 from ..domain.events import caused_by, new_event
 from ..domain.values import Ref, finite_number
 from ..execution.command_allowlist import Allowed
-from ..execution.canonical import COMMAND_FIELDS, needs_command_cap
+from ..execution.canonical import COMMAND_FIELDS, _stored_command, needs_command_cap
 from . import authorization, lifecycle
 from .commands import active_plan
 from .public import system_value
@@ -1028,13 +1028,15 @@ def _recursive_delete(tool, tool_input):
     cmd = _command_text(tool_input)
     if not isinstance(cmd, str):
         return None
-    words = [w.strip('"\'`').removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
+    # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`)
+    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
     progs = {w for w in words if w in _DELETES}
     if not progs:
         return None
     force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
     if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
-        return Action(action_class='destructive', target=sorted(progs)[0])
+        return Action(action_class='destructive', target=sorted(progs)[0],
+                      argv=_stored_command(cmd, tool))
     return None
 
 
@@ -1047,8 +1049,8 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     e = lifecycle.load(tx, entities.Execution, execution_id).entity
     actions, unclassified = canon
     destructive = _recursive_delete((request or {}).get('tool'), (request or {}).get('input'))
-    if destructive is not None:
-        actions, unclassified = [destructive], False     # recognised: judged as destructive, not unclassified
+    if destructive is not None:                          # judged alongside, never instead of, canonical's
+        actions = [destructive] + list(actions)
     first = actions[0] if actions else None
     if e.state not in ('STARTING', 'RUNNING'):
         return _hook_answer(tx, actor, e, None, 'halt', 'the execution is %s' % e.state)
@@ -1078,7 +1080,7 @@ def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, 
     for a in actions:
         got = authorization.evaluate_action(tx, actor=actor, policy=policy,
                                             execution_id=e.id, action=a,
-                                            unclassified=unclassified)
+                                            unclassified=unclassified and a is not destructive)
         approved = approved and got['decision'] == 'ALLOW' and bool(got.get('approval_id'))
         if got['decision'] == 'DENY':
             worst = 'deny'
