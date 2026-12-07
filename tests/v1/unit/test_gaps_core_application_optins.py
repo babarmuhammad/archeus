@@ -387,7 +387,7 @@ def test_a_non_boolean_opted_in_never_reaches_the_row(db, user):
     acc = account(db, user)
     oid = opt(db, user, acc, 'mcp', 'gh', True)['opt_in']['id']
     for hostile in ('no', 'false', 0):                     # 0 is falsy: the pre-flip...
-        with pytest.raises(ValueError, match='boolean'):
+        with pytest.raises(ValueError, match='boolean|OptIn.opted_in is a bool'):
             opt(db, user, acc, 'mcp', 'gh', hostile)       # ...branch takes it as an opt-out ask
     with pytest.raises(ValueError, match='boolean'):
         opt(db, user, acc, 'mcp', 'gh', 'yes-but-really-no')

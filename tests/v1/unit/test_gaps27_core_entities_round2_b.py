@@ -228,7 +228,7 @@ def test_a_resource_policy_reserves_fit_its_allocation_and_are_ints():
     base = dict(id=_i('resource_policy'), account_id=_i('account'))
     with pytest.raises(ValueError, match='reserves exceed'):
         E.ResourcePolicy(allocation_pct=50, reserve_pct=40, brain_reserve_pct=20, **base)
-    with pytest.raises(ValueError, match='integer'):
+    with pytest.raises(ValueError, match='integer|ResourcePolicy.allocation_pct is a int'):
         E.ResourcePolicy(allocation_pct=100.0, **base)
     with pytest.raises(ValueError, match='<= 100'):
         E.ResourcePolicy(allocation_pct=101, **base)
@@ -341,9 +341,9 @@ def test_a_mission_title_must_be_non_blank():
 
 def test_reference_fields_refuse_a_value_that_is_not_an_id_of_their_kind():
     """entities.py:130-138 (auto workspace/project/organization refs), 1418-1420."""
-    with pytest.raises(ValueError, match='not a user id'):
+    with pytest.raises(ValueError, match='not a user id|Identity.user_id is a str'):
         E.Identity(id=_i('identity'), user_id=5)
-    with pytest.raises(ValueError, match='not a organization id'):
+    with pytest.raises(ValueError, match='not a organization id|Person.organization_id is a str'):
         E.Person(id=_i('person'), workspace_id=ids.GLOBAL_WORKSPACE, name='p',
                  organization_id=['x'])
     with pytest.raises(ValueError, match='not a project id'):

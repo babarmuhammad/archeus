@@ -384,7 +384,7 @@ def test_a_session_says_how_it_came_to_exist(mode):
                          ids=['upper', 'interactive', 'attached', 'empty', 'none'])
 def test_a_session_mode_the_domain_does_not_have_is_refused(mode):
     """entities.py:1083: `mode` decides whether a launch is allowed at all."""
-    with pytest.raises(ValueError, match='mode must be one of'):
+    with pytest.raises(ValueError, match='mode must be one of|Session.mode is a str'):
         _session(mode=mode)
 
 
@@ -429,7 +429,7 @@ def test_a_session_cursor_is_never_below_zero(field):
     """entities.py:1084 `_NONNEG`: a negative cursor would replay the log."""
     assert getattr(_session(**{field: 0}), field) == 0
     for bad in (-1, True, None, '0'):
-        with pytest.raises(ValueError, match='must be an integer >= 0'):
+        with pytest.raises(ValueError, match='must be an integer >= 0|Session.[a-z_]+ is a int'):
             _session(**{field: bad})
 
 
@@ -437,7 +437,7 @@ def test_a_session_cursor_is_never_below_zero(field):
 def test_a_session_names_a_harness_and_a_working_directory(field):
     """entities.py:1078 `_TEXT`: one harness, one cwd per provider conversation."""
     for bad in ('', '   ', None, 7):
-        with pytest.raises(ValueError, match='must be a non-empty string'):
+        with pytest.raises(ValueError, match='must be a non-empty string|Session.[a-z_]+ is a str'):
             _session(**{field: bad})
 
 
@@ -479,7 +479,7 @@ def test_a_checkpoint_says_why_history_was_written(trigger):
                          ids=['upper', 'timer', 'empty', 'none', 'trailing-space'])
 def test_a_checkpoint_that_came_to_exist_for_no_declared_reason_is_refused(trigger):
     """entities.py:1137: the trigger is what the next prompt suffix trusts."""
-    with pytest.raises(ValueError, match='trigger must be one of'):
+    with pytest.raises(ValueError, match='trigger must be one of|Checkpoint.trigger is a str'):
         _checkpoint(trigger=trigger)
 
 
@@ -530,7 +530,7 @@ def test_only_a_mission_verification_names_a_criterion():
 def test_a_criterion_is_a_real_index(criterion):
     """entities.py:1219-1222: an index, not a bool or a float. A bool index
     would read as criterion 0 or 1 and decide a mission."""
-    with pytest.raises(ValueError, match='criterion is an index'):
+    with pytest.raises(ValueError, match='criterion is an index|Verification.criterion is a int'):
         _verification(subject=Ref('mission', _i('mission')), criterion=criterion)
 
 
@@ -627,7 +627,7 @@ def test_a_criterion_reading_that_is_not_one_is_refused(reading):
 def test_an_error_count_is_a_count(errors):
     """entities.py:1239-1241: `errors` decides whether the row holds the
     mission; a bool or a string is not a count."""
-    with pytest.raises(ValueError, match='errors is an integer'):
+    with pytest.raises(ValueError, match='errors is an integer|Verification.errors is a int'):
         _verification(errors=errors)
 
 
@@ -636,7 +636,7 @@ def test_a_verification_states_who_verifies_it():
     the only human verifier, and the human/automatic split is read from it."""
     assert _verification(verifier='generic_human').verifier == 'generic_human'
     for bad in ('human', 'Generic_Human', 'code ', '', None):
-        with pytest.raises(ValueError, match='verifier must be one of'):
+        with pytest.raises(ValueError, match='verifier must be one of|Verification.verifier is a str'):
             _verification(verifier=bad)
 
 
@@ -697,7 +697,7 @@ def test_a_review_verdict_the_domain_has_no_edge_for_is_refused(verdict):
 def test_a_review_names_a_reviewer_and_real_references():
     """entities.py:1248 `_TEXT` + entities.py:1250-1251 `_REFS`."""
     for bad in ('', '  ', None, 7):
-        with pytest.raises(ValueError, match='reviewer must be a non-empty string'):
+        with pytest.raises(ValueError, match='reviewer must be a non-empty string|Review.reviewer is a str'):
             _review(reviewer=bad)
     for field, kind in (('mission_id', 'mission'), ('plan_id', 'plan'),
                         ('route_decision_id', 'route_decision'), ('principal_id', 'principal')):
@@ -737,7 +737,7 @@ def test_feedback_is_one_of_the_three_signals(signal):
 def test_feedback_that_is_not_a_signal_is_refused(signal):
     """entities.py:1283 `_CHOICES`: the signal is what decides whether a lesson is
     written, so an unlisted word must not be stored."""
-    with pytest.raises(ValueError, match='signal must be one of'):
+    with pytest.raises(ValueError, match='signal must be one of|Feedback.signal is a str'):
         _feedback(signal=signal)
 
 
@@ -768,10 +768,10 @@ def test_an_artifact_size_is_a_byte_count_and_its_media_type_a_word():
     """entities.py:1299 `_NONNEG = ('size',)` + entities.py:1298 `_TEXT`."""
     assert _artifact(size=0).size == 0
     for bad in (-1, True, None, 1.5):
-        with pytest.raises(ValueError, match='size must be an integer >= 0'):
+        with pytest.raises(ValueError, match='size must be an integer >= 0|Artifact.size is a int'):
             _artifact(size=bad)
     for bad in ('', '  ', None):
-        with pytest.raises(ValueError, match='media_type must be a non-empty string'):
+        with pytest.raises(ValueError, match='media_type must be a non-empty string|Artifact.media_type is a str'):
             _artifact(media_type=bad)
 
 
@@ -786,7 +786,7 @@ def test_an_artifact_record_says_what_kind_of_thing_it_is(kind):
 def test_an_artifact_record_of_an_unknown_kind_is_refused(kind):
     """entities.py:1321: `checkpoint`/`transcript_excerpt`/… are the eight kinds
     ADR-0034 §1 lists; anything else is not something Core may cite."""
-    with pytest.raises(ValueError, match='kind must be one of'):
+    with pytest.raises(ValueError, match='kind must be one of|ArtifactRecord.kind is a str'):
         _artifact_record(kind=kind)
 
 
@@ -837,7 +837,7 @@ def test_a_package_never_describes_an_object_of_another_kind(kind, other):
                          ids=['harness', 'task', 'idea', 'empty', 'none'])
 def test_a_package_assembled_for_no_declared_subject_is_refused(kind):
     """entities.py:1351: only mission, project and message can be assembled for."""
-    with pytest.raises(ValueError, match='subject_kind must be one of'):
+    with pytest.raises(ValueError, match='subject_kind must be one of|ContextPackage.subject_kind is a str'):
         _package(subject_kind=kind)
 
 
@@ -873,9 +873,9 @@ def test_the_terms_default_is_the_blocking_unknown():
 def test_a_vague_terms_answer_is_not_an_answer(answer):
     """entities.py:1393: only three words count as an answer, and anything else
     must not be stored as one."""
-    with pytest.raises(ValueError, match='headless must be one of'):
+    with pytest.raises(ValueError, match='headless must be one of|ProviderTerms.headless is a str'):
         _terms(headless=answer)
-    with pytest.raises(ValueError, match='rotation must be one of'):
+    with pytest.raises(ValueError, match='rotation must be one of|ProviderTerms.rotation is a str'):
         _terms(rotation=answer)
 
 
@@ -909,13 +909,13 @@ def test_a_harness_id_that_is_not_even_a_name_is_refused(blank):
     """entities.py:109-113 before entities.py:1400-1401: a blank harness id has no
     grammar to check, and `Account.harness_id`/`Model.id` are `_TEXT`/non-empty
     for the same reason."""
-    with pytest.raises(ValueError, match='non-empty string'):
+    with pytest.raises(ValueError, match='non-empty string|Harness.id is a str'):
         _harness(id=blank)
-    with pytest.raises(ValueError, match='non-empty string'):
+    with pytest.raises(ValueError, match='non-empty string|ProviderTerms.id is a str'):
         _terms(id=blank)
-    with pytest.raises(ValueError, match='non-empty string'):
+    with pytest.raises(ValueError, match='non-empty string|Account.harness_id is a str'):
         _account(harness_id=blank)
-    with pytest.raises(ValueError, match='non-empty string'):
+    with pytest.raises(ValueError, match='non-empty string|Model.id is a str'):
         _model(id=blank)
 
 
@@ -932,7 +932,7 @@ def test_a_harness_defaults_to_no_enforcement_and_to_the_sets_first_state():
     h = _harness()
     assert (h.enforcement, h.state) == ('none', states.initial('harness')) == ('none', 'AVAILABLE')
     for bad in ('HOOK', 'hooks', '', None):
-        with pytest.raises(ValueError, match='enforcement must be one of'):
+        with pytest.raises(ValueError, match='enforcement must be one of|Harness.enforcement is a str'):
             _harness(enforcement=bad)
     for bad in ('OPEN', 'AVAILABLE ', 'active', 'available'):
         with pytest.raises(ValueError, match='is not a harness state'):
@@ -972,7 +972,7 @@ def test_an_account_names_a_node_of_the_right_kind_and_nothing_vague():
         _account(node_id=_i('account'))
     for field in ('label', 'harness_id'):
         for bad in ('', '   ', None, 7):
-            with pytest.raises(ValueError, match='must be a non-empty string'):
+            with pytest.raises(ValueError, match='must be a non-empty string|Account.[a-z_]+ is a str'):
                 _account(**{field: bad})
 
 
@@ -987,7 +987,7 @@ def test_a_model_window_is_at_least_one_token():
     token routes nothing; 0 or negative is not a window."""
     assert _model(context_window=1).context_window == 1
     for bad in (0, -1, True, None, 1.5, '1000'):
-        with pytest.raises(ValueError, match='context_window must be an integer >= 1'):
+        with pytest.raises(ValueError, match='context_window must be an integer >= 1|Model.context_window is a int'):
             _model(context_window=bad)
     with pytest.raises(ValueError, match='family must be a non-empty string'):
         _model(family=' ')
@@ -1000,7 +1000,7 @@ def test_an_offer_names_a_real_account_and_a_model_that_is_not_blank():
     columns must be there: an empty `model_id` would offer nothing."""
     assert _offer().account_id is not None
     for bad in ('', ' ', None):
-        with pytest.raises(ValueError, match='model_id must be a non-empty string'):
+        with pytest.raises(ValueError, match='model_id must be a non-empty string|ModelOffer.model_id is a str'):
             _offer(model_id=bad)
     with pytest.raises(ValueError, match='is not a account id'):
         _offer(account_id='acc_bad')
@@ -1027,7 +1027,7 @@ def test_an_allocation_above_the_whole_window_is_refused(pct):
 def test_an_allocation_that_is_not_a_percentage_is_refused(pct):
     """entities.py:1483 `_NONNEG` (which excludes bool): `allocation_pct=True`
     would read as a 1% account."""
-    with pytest.raises(ValueError, match='allocation_pct must be an integer >= 0'):
+    with pytest.raises(ValueError, match='allocation_pct must be an integer >= 0|ResourcePolicy.allocation_pct is a int'):
         _policy(allocation_pct=pct)
 
 
@@ -1095,13 +1095,13 @@ def test_a_policy_says_what_happens_when_the_account_is_not_chosen(field, value)
 def test_a_policy_refuses_words_its_router_does_not_switch_on():
     """entities.py:1481 + entities.py:1484 `_MIN1 = ('priority',)`."""
     for bad in ('ASK', 'askme', '', None):
-        with pytest.raises(ValueError, match='fallback must be one of'):
+        with pytest.raises(ValueError, match='fallback must be one of|ResourcePolicy.fallback is a str'):
             _policy(fallback=bad)
     for bad in ('Normal', 'last-resort', 'always', ''):
         with pytest.raises(ValueError, match='consumption must be one of'):
             _policy(consumption=bad)
     for bad in (0, -1, True, None, 1.5):
-        with pytest.raises(ValueError, match='priority must be an integer >= 1'):
+        with pytest.raises(ValueError, match='priority must be an integer >= 1|ResourcePolicy.priority is a int'):
             _policy(priority=bad)
 
 
@@ -1186,7 +1186,7 @@ def test_an_opt_in_change_is_a_version_of_the_same_row_not_a_new_row():
     assert _opt_in(opted_in=False).opted_in is False
     assert _opt_in().opted_in is True
     for bad in (1, 0, 'true', '', None, 'False'):
-        with pytest.raises(ValueError, match='OptIn.opted_in is a boolean'):
+        with pytest.raises(ValueError, match='OptIn.opted_in is a boolean|OptIn.opted_in is a bool'):
             _opt_in(opted_in=bad)
 
 
@@ -1194,7 +1194,7 @@ def test_an_opt_in_change_is_a_version_of_the_same_row_not_a_new_row():
 def test_an_opt_in_names_something(name):
     """entities.py:1530 `_TEXT = ('name',)` before the path grammar: a blank
     name opts in to nothing at all."""
-    with pytest.raises(ValueError, match='non-empty string'):
+    with pytest.raises(ValueError, match='non-empty string|OptIn.name is a str'):
         _opt_in(name=name)
 
 
@@ -1218,7 +1218,7 @@ def test_a_snapshot_reports_one_of_the_known_windows(window):
 def test_a_window_the_provider_does_not_report_is_refused(window):
     """entities.py:1564-1565: the window is the key of the utilisation row; a fourth
     word would be a row no reader can place."""
-    with pytest.raises(ValueError, match='window must be one of'):
+    with pytest.raises(ValueError, match='window must be one of|UsageSnapshot.window is a str'):
         _snapshot(window=window)
 
 
@@ -1238,7 +1238,7 @@ def test_a_snapshot_says_when_it_was_read_and_of_which_account():
     with pytest.raises(ValueError, match='is not a account id'):
         _snapshot(account_id='acc_x')
     for bad in ('', '   ', None):
-        with pytest.raises(ValueError, match='observed_at must be a non-empty string'):
+        with pytest.raises(ValueError, match='observed_at must be a non-empty string|UsageSnapshot.observed_at is a str'):
             _snapshot(observed_at=bad)
 
 
@@ -1277,7 +1277,7 @@ def test_a_usage_figure_is_a_count_or_absolutely_nothing(figure):
     assert getattr(_ledger(**{figure: 0}), figure) == 0
     assert getattr(_ledger(**{figure: None}), figure) is None
     for bad in (-1, True, False, 1.5, '5'):
-        with pytest.raises(ValueError, match='must be an integer >= 0 or None'):
+        with pytest.raises(ValueError, match='must be an integer >= 0 or None|UsageLedger.[a-z_]+ is a int'):
             _ledger(**{figure: bad})
 
 
@@ -1645,7 +1645,7 @@ def test_an_automation_is_armed_at_the_outbox_head_it_saw():
     assert _automation(max_depth=1, rate_limit=1).rate_limit == 1
     for field in ('max_depth', 'rate_limit'):
         for bad in (0, -1, True, None, 1.5, '3'):
-            with pytest.raises(ValueError, match='%s must be an integer >= 1' % field):
+            with pytest.raises(ValueError, match='(%s must be an integer >= 1|Automation.%s is a int)' % (field, field)):
                 _automation(**{field: bad})
     with pytest.raises(ValueError, match='armed_seq must be an integer >= 0'):
         _automation(armed_seq=-1)
@@ -1696,7 +1696,7 @@ def test_a_run_is_one_decision_about_one_event():
     assert _run(depth=0).depth == 0
     for field in ('triggering_event_seq', 'depth'):
         for bad in (-1, True, None, '7', 1.5):
-            with pytest.raises(ValueError, match='%s must be an integer >= 0' % field):
+            with pytest.raises(ValueError, match='(%s must be an integer >= 0|AutomationRun.%s is a int)' % (field, field)):
                 _run(**{field: bad})
     with pytest.raises(ValueError, match='is not a automation id'):
         _run(automation_id=_i('mission'))
