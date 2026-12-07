@@ -467,10 +467,12 @@ def test_an_update_by_a_non_principal_is_refused(db, new_mission, actor):
     assert _counts(db) == before
 
 
-@pytest.mark.filterwarnings('ignore::pytest.PytestUnhandledThreadExceptionWarning')
-def test_a_command_that_raises_system_exit_closes_the_writer_and_answers_the_queue(tmp_path):
+def test_a_command_that_raises_system_exit_closes_the_writer_and_answers_the_queue(tmp_path, monkeypatch):
     """T-653#F7: the thread died, what was queued behind it never resolved and submit
-    went on accepting commands."""
+    went on accepting commands. The thread's death is the intended exit, so it is captured
+    here (the default hook would warn after this test ends) and checked."""
+    died = []
+    monkeypatch.setattr(threading, 'excepthook', lambda args: died.append((args.exc_type, args.thread.name)))
     w = _writer(str(tmp_path / 'w.db'))
 
     def leave(tx):
@@ -480,6 +482,8 @@ def test_a_command_that_raises_system_exit_closes_the_writer_and_answers_the_que
         first.result(5)
     with pytest.raises(WriterClosed):
         w.execute(lambda tx: None, timeout=2)
+    w._thread.join(5)
+    assert died == [(SystemExit, 'archeus-writer')]
 
 
 def test_close_with_a_timeout_does_not_wait_for_a_full_queue(tmp_path):

@@ -10,7 +10,7 @@ import { paths, api, type KnowledgeList, type MissionList, type ProjectList, typ
 import { store, useConn, useRead } from '../data/cache.ts';
 import { CoreError } from '../api/transport.ts';
 import { explain, newKey, once, retryable } from '../data/commands.ts';
-import { readAnswerOf } from '../data/slash.ts';
+import { readAnswerOf, readRows } from '../data/slash.ts';
 import { canCommand } from '../data/connection.ts';
 import { send } from '../data/core.ts';
 import { DESTINATIONS, href } from '../nav/destinations.ts';
@@ -24,6 +24,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ command: string; rows: [string, string][] } | null>(null); // a READ answer, this bar only
   const tellKey = useRef<{ key: string; text: string } | null>(null); // the key a network failure left for this text
   const tellBusy = useRef(false); // set before the first await: a second press while a send is pending is dropped
   const conn = useConn();
@@ -85,7 +86,8 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
     try {
       const out = await api.postMessage(send(), 'primary', { text: sent, idempotency_key: key });
       const read = readAnswerOf(out);
-      setMsg(read ? `/${read.command} was answered; read answers are not saved, so send it from the conversation on Now to see it.` : 'Sent to Archeus — its reply appears on Now.');
+      setAnswer(read ? { command: read.command, rows: readRows(read.result) } : null);
+      setMsg(read ? `/${read.command} was answered; read answers are not saved to the conversation.` : 'Sent to Archeus — its reply appears on Now.');
       setQ((cur) => (cur === sent ? '' : cur));
       store.invalidate((p) => p.startsWith(paths.listMessages('primary')));
     } catch (e) {
@@ -131,6 +133,7 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
             setQ(e.target.value);
             setActive(0);
             setMsg(null);
+            setAnswer(null);
           }}
           onKeyDown={(e) => {
             const to = moveActive(at, hits.length, e.key);
@@ -169,6 +172,16 @@ export function CommandBar({ open, onClose }: { open: boolean; onClose: () => vo
         </button>
       ) : null}
       {msg ? <p role="status">{msg}</p> : null}
+      {answer ? (
+        <dl className="read-answer">
+          {answer.rows.map(([k, v], i) => (
+            <div key={i}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </dialog>
   );
 }
