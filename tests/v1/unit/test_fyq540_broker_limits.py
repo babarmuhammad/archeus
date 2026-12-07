@@ -8,7 +8,7 @@ import math
 
 import pytest
 
-import test_provider_broker as P
+from . import test_provider_broker as P
 from archeus.node import broker as B
 
 COUNTS = ('max_requests', 'max_headers', 'max_header_bytes', 'max_body', 'concurrent',
