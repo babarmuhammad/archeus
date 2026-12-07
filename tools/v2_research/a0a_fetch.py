@@ -376,13 +376,38 @@ def _inside_repo(dest):
         return False
 
 
+def _verify(path, expected):
+    """Hash a file already on disk. Read only: never deletes, never downloads."""
+    p = pathlib.Path(path)
+    if expected is None:
+        known = json.loads(MANIFEST.read_text(encoding="utf-8")).get("model_sha256", {})
+        expected = known.get(f"{p.parent.name}/{p.name}")
+    if not expected or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        print(f"refused: no expected sha256 for {p.parent.name}/{p.name}: pass --sha256 HEX "
+              f"or add the key to model_sha256 in {MANIFEST.name}", file=sys.stderr)
+        return 2
+    if not p.is_file():
+        print(f"refused: {p} is not a file", file=sys.stderr)
+        return 2
+    got = file_sha256(p)
+    if got != expected:
+        print(f"sha256 mismatch: {p.name}: expected {expected}, got {got}; file left unchanged", file=sys.stderr)
+        return 1
+    print(f"ok {p.name} sha256 {got}")
+    return 0
+
+
 def main(argv=None, opener=None):
     ap = argparse.ArgumentParser(description="V2-A0a clip fetch (the download needs owner approval A0A-1206).")
     ap.add_argument("--dest", default=None,
                     help="folder for archives, clips, lock file, bench manifest and ATTRIBUTION.txt; "
                          "required with --approved, must be outside the git work tree")
     ap.add_argument("--approved", default=None, metavar="ID", help=f"owner approval id, literally {APPROVAL}")
+    ap.add_argument("--verify", default=None, metavar="FILE", help="check a local file's sha256 and exit")
+    ap.add_argument("--sha256", default=None, metavar="HEX", help="expected sha256 for --verify (else the manifest)")
     a = ap.parse_args(argv)
+    if a.verify is not None:
+        return _verify(a.verify, a.sha256)
     if a.approved == APPROVAL and a.dest is None:
         print("refused: --dest is required with --approved (a folder outside the repo)", file=sys.stderr)
         return 2

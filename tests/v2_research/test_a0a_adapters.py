@@ -222,3 +222,27 @@ def test_faster_whisper_keeps_an_absolute_audio_path(tmp_path, fake_fw):
 def test_whisper_cpp_refuses_flac_clip_before_running_the_binary(fake_cpp):
     with pytest.raises(NotImplementedError, match="16 kHz WAV"):
         bench.whisper_cpp("clip.flac")
+
+
+def test_faster_whisper_clip_over_the_limit_writes_a_timeout_row(fake_fw, monkeypatch, tmp_path):
+    import threading
+
+    release = threading.Event()
+
+    class Hang:
+        def transcribe(self, audio, language=None):
+            release.wait(5)
+            return iter([]), None
+
+    monkeypatch.setattr(bench, "FASTER_WHISPER_TIMEOUT_S", 0.2)
+    bench.OPTS["model"] = str(tmp_path)
+    bench.OPTS["threads"] = 2
+    bench._MODELS[(str(tmp_path), 2)] = Hang()
+    try:
+        rec = bench.run_clip("faster-whisper", bench.faster_whisper,
+                             {"audio": "a.wav", "reference": "open the board", "language": "en",
+                              "condition": "clean", "duration_s": 2.0})
+    finally:
+        release.set()
+    assert rec["error"].startswith("TimeoutError")
+    assert rec["hypothesis"] is None and rec["wer"] is None

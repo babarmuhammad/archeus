@@ -246,3 +246,40 @@ def test_dest_outside_the_repo_is_accepted(tmp_path):
     fetch = _import_fetch()
     with pytest.raises(_Reached):
         fetch.main(["--approved", "A0A-1206", "--dest", str(tmp_path / "clips")], opener=_stop_opener)
+
+
+def test_verify_refuses_a_sha256_mismatch_names_the_file_and_deletes_nothing(tmp_path, capsys):
+    fetch = _import_fetch()
+    model = tmp_path / "faster-whisper-small-int8" / "model.bin"
+    model.parent.mkdir()
+    model.write_bytes(b"wrong bytes")
+    opener = FakeOpener()
+    rc = fetch.main(["--verify", str(model), "--sha256", fetch.sha256_bytes(b"right bytes")], opener=opener)
+    assert rc == 1
+    assert "model.bin" in capsys.readouterr().err
+    assert model.read_bytes() == b"wrong bytes"
+    assert opener.requests == []
+
+
+def test_verify_match_exits_zero(tmp_path):
+    fetch = _import_fetch()
+    model = tmp_path / "whisper-cpp-base" / "ggml-base.bin"
+    model.parent.mkdir()
+    model.write_bytes(b"right bytes")
+    assert fetch.main(["--verify", str(model), "--sha256", fetch.sha256_bytes(b"right bytes")], opener=FakeOpener()) == 0
+
+
+def test_verify_reads_the_expected_hash_from_the_manifest_by_folder_and_file(tmp_path):
+    fetch = _import_fetch()
+    model = tmp_path / "whisper-cpp-base" / "ggml-base.bin"
+    model.parent.mkdir()
+    model.write_bytes(b"not the ggml model")
+    assert fetch.main(["--verify", str(model)], opener=FakeOpener()) == 1
+
+
+def test_verify_without_any_expected_hash_refuses(tmp_path):
+    fetch = _import_fetch()
+    other = tmp_path / "unknown-folder" / "model.bin"
+    other.parent.mkdir()
+    other.write_bytes(b"x")
+    assert fetch.main(["--verify", str(other)], opener=FakeOpener()) == 2

@@ -10,11 +10,13 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 
 REQUIRED = ("audio", "reference", "language", "condition", "duration_s")
 WHISPER_CPP_TIMEOUT_S = 900
+FASTER_WHISPER_TIMEOUT_S = 900
 # Set by main(): model folder (faster-whisper) or ggml file (whisper.cpp), threads, explicit
 # whisper.cpp binary, and the manifest language of each clip path.
 OPTS = {"model": None, "threads": None, "whisper_cpp": None, "languages": {}, "base": None}
@@ -31,6 +33,30 @@ def _audio(path):
 
 
 def faster_whisper(audio_path):
+    """Load and decode run in a worker thread, capped at FASTER_WHISPER_TIMEOUT_S like whisper.cpp.
+
+    ponytail: a hung decode cannot be killed in-process; the daemon thread lives until the process exits.
+    Run each engine in a subprocess if a stuck clip must free its memory.
+    """
+    box = {}
+
+    def work():
+        try:
+            box["text"] = _faster_whisper(audio_path)
+        except BaseException as exc:  # re-raised in the caller's thread below
+            box["exc"] = exc
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(FASTER_WHISPER_TIMEOUT_S)
+    if worker.is_alive():
+        raise TimeoutError(f"faster-whisper ran over {FASTER_WHISPER_TIMEOUT_S} s; the thread was left running")
+    if "exc" in box:
+        raise box["exc"]
+    return box["text"]
+
+
+def _faster_whisper(audio_path):
     """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
     faster_whisper.last_timing = None
     try:
