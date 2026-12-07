@@ -568,8 +568,13 @@ def update_self(restart=False, defer=False, wait=0):
     if not mode:
         return False, 'archeus is not an installed package — nothing to update'
     py = proc.python_exe()          # never pythonw: pip dies with no stdout
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
+        latest = ''                 # not a version: neither pinned nor announced
+    # pip installs the version the banner names, not whatever PyPI serves later
+    pin = SELF_PKG + ('==' + latest if latest else '')
     upgrade = (['pipx', 'upgrade', SELF_PKG] if mode == 'pipx' else
-               [py, '-m', 'pip', 'install', '-U', SELF_PKG])
+               [py, '-m', 'pip', 'install', '-U', pin])
     # `-m claude_sessions`, not `-c <script>`: a script argument carrying
     # newlines or quotes is a quoting hazard on every platform. __main__
     # dispatches --self-update before it imports anything else, so the waiting
@@ -577,7 +582,6 @@ def update_self(restart=False, defer=False, wait=0):
     argv = ([py, '-m', 'claude_sessions', '--self-update',
              str(os.getpid() if (defer or restart) else 0)] + upgrade)
     env = dict(os.environ)
-    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
     env['ARCHEUS_UPDATE_TO'] = latest
     env['ARCHEUS_FREE'] = json.dumps(console_scripts())
     if restart:
@@ -621,8 +625,15 @@ def console_scripts():
     POSIX nothing is locked and this is simply empty of effect.
     """
     import shutil
+    # Only the scripts folder of THIS interpreter's install, the one pip
+    # rewrites. A pipx copy first on PATH is another install: renaming its
+    # script aside is never restored.
     out = []
     d = os.path.dirname(sys.executable or '')
+    here = 'Scripts' if os.name == 'nt' else 'bin'
+    # a venv keeps its python beside its scripts; a system install keeps them in a subfolder
+    scripts = os.path.normcase(
+        d if os.path.basename(d).lower() == here.lower() else os.path.join(d, here))
     for cand in (sys.argv[0] if sys.argv else '', shutil.which(SELF_PKG) or '',
                  os.path.join(d, SELF_PKG + '.exe'),
                  os.path.join(d, 'Scripts', SELF_PKG + '.exe')):
@@ -630,6 +641,7 @@ def console_scripts():
             continue
         cand = os.path.abspath(cand)
         if (os.path.basename(cand).lower() == SELF_PKG + '.exe'
+                and os.path.normcase(os.path.dirname(cand)) == scripts
                 and os.path.isfile(cand) and cand not in out):
             out.append(cand)
     return out
