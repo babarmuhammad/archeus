@@ -1787,7 +1787,7 @@ def api_graph_lite(q, body):
     the motion layer polls it while a project page is open.
     """
     from . import connections
-    path = q.get('path', '')
+    path = _known_project(q['path']) if q.get('path') else ''
     enc = q.get('enc', '')
     cfgdir = q.get('cfgdir') or _c.config_dir
     refresh = q.get('refresh') in ('1', 'true', 'yes')
@@ -2086,7 +2086,7 @@ def api_agents_library(q, body):
     mine = []
     if q.get('path'):
         for scope, d in (('user', user_agents_dir()),
-                         ('project', project_agents_dir(q['path']))):
+                         ('project', project_agents_dir(_known_project(q['path'])))):
             for n, desc, model, path in list_agents(d):
                 mine.append({'name': n, 'desc': (desc or '')[:140], 'model': model,
                              'path': path, 'scope': scope,
@@ -2218,23 +2218,24 @@ def api_health_allowlist(q, body):
 
 def api_brief(q, body):
     """What to work on, and what changed since the last session."""
+    path = _known_project(q['path'])
     from . import brief
     folder = _folder(q.get('cfgdir'), q['enc']) if q.get('enc') else None
     # cached by default — this walks every repo in the project with two git
     # calls each, and the Tools tab used to pay that on every visit
-    diff = brief.session_diff_rows(q['path'], folder,
+    diff = brief.session_diff_rows(path, folder,
                                    refresh=q.get('refresh') in ('1', 'true'))
     from . import memory as _mem
     return {'suggestions': [{'tag': t, 'text': x}
                             for t, x in brief.work_suggestions(
-                                q['path'], folder, refresh=q.get('refresh') in ('1', 'true'))],
+                                path, folder, refresh=q.get('refresh') in ('1', 'true'))],
             # so the card can say how old the AI half of the advice is rather
             # than presenting a month-old finding as current
-            'scan_at': brief.scan_age(_mem.load_memory(q['path'], folder)),
+            'scan_at': brief.scan_age(_mem.load_memory(path, folder)),
             # structured, so the GUI can collapse per repo and show counts.
             # `since_last` stays for any client still reading the flat lines.
             'since': diff,
-            'since_last': brief.session_diff(q['path'], folder)}
+            'since_last': brief.session_diff(path, folder)}
 
 
 def api_brief_dismiss(q, body):
@@ -2402,7 +2403,7 @@ def api_skills_get(q, body):
     The old payload was `{templates, project}` — a list of starters plus one
     project's folder, which said nothing about what is actually active."""
     from .skills import inventory
-    inv = inventory(q.get('path') or '', q.get('cfgdir'))
+    inv = inventory(_known_project(q['path']) if q.get('path') else '', q.get('cfgdir'))
     for rows in ('personal', 'project', 'plugin', 'bundled', 'templates'):
         for r in inv[rows]:
             r['desc'] = (r.get('desc') or '')[:160]
@@ -2845,8 +2846,9 @@ def api_memory_entity(q, body):
     The "most reinforced" list was names and a hit count — which says a fact
     matters without ever saying what the fact IS. Everything here is already in
     graph.json; nothing was reachable from the browser."""
+    path = _known_project(q['path'])
     from .memory import load_memory
-    mem = load_memory(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    mem = load_memory(path, _folder(q.get('cfgdir'), q['enc']))
     name = q.get('name', '')
     e = next((x for x in mem.get('entities', []) if x.get('name') == name), None)
     if not e:
@@ -2881,9 +2883,10 @@ def api_memory_progress(q, body):
 
     The poller used to read the lock disappearing as success, which a crashed
     cycle does in its `finally` exactly like a successful one."""
+    path = _known_project(q['path'])
     from .memory import scan_lock_status
-    return {'progress': scan_lock_status(q['path']),
-            'last': last_refresh(q['path'])}
+    return {'progress': scan_lock_status(path),
+            'last': last_refresh(path)}
 
 
 def api_memory_autoscan(q, body):
@@ -3041,8 +3044,9 @@ def api_lessons_post(q, body):
 
 
 def api_ctxaudit(q, body):
+    path = _known_project(q['path'])
     from .ctxaudit import audit_items, audit_total
-    items = audit_items(q['path'], _folder(q.get('cfgdir'), q['enc']))
+    items = audit_items(path, _folder(q.get('cfgdir'), q['enc']))
     return {'items': items, 'total': audit_total(items)}
 
 
@@ -3092,22 +3096,23 @@ def api_history(q, body):
     "+27808 -27783" whether one fact changed or all of them. For memory_graph
     the summary is the shape delta instead — entities, relations and lessons
     before against now — which is the thing you would actually restore for."""
+    path = _known_project(q['path'])
     from . import diffview
     from .sessions import format_age
     folder = _folder(q.get('cfgdir'), q['enc'])
     keys = []
     for k in _HISTORY_KEYS:
-        vs = diffview.versions(q['path'], folder, k)
+        vs = diffview.versions(path, folder, k)
         out = []
         for v in vs:
             row = dict(v, age=format_age(v['ts']))
             if k == 'memory_graph':
                 row['shape'] = _graph_shape(
-                    diffview.read_version(q['path'], folder, k, v['ts']))
+                    diffview.read_version(path, folder, k, v['ts']))
             out.append(row)
         cur = None
         if k == 'memory_graph':
-            p = diffview.target_path(q['path'], folder, k)
+            p = diffview.target_path(path, folder, k)
             if p and os.path.isfile(p):
                 cur = _graph_shape(open(p, encoding='utf-8', errors='ignore').read())
         keys.append({'key': k, 'title': diffview.TITLES.get(k, k),
@@ -3216,13 +3221,14 @@ def api_workspace_status(q, body):
 
 
 def api_recall_preview(q, body):
+    path = _known_project(q['path'])
     from .recall import retrieve
     from .config import load_settings
     budget = load_settings().get('memory_budget', 600)
     # log=False: a preview must not reinforce. `hits` is a term in both the
     # recall ranking and the eviction score, so logging here would let looking
     # at memory reshape it.
-    r = retrieve(q['path'], _folder(q.get('cfgdir'), q['enc']),
+    r = retrieve(path, _folder(q.get('cfgdir'), q['enc']),
                  q.get('q', ''), budget_tokens=budget, log=False)
     return {'context': r.get('text', ''), 'tokens': r.get('tokens', 0),
             'items': list(r.get('items') or []),
@@ -3301,10 +3307,11 @@ def api_claude_md_scaffold(q, body):
 
 
 def api_memory_map(q, body):
+    path = _known_project(q['path'])
     from .claude_md import resolve_memory_files
     return {'files': [{'label': lbl, 'path': p, 'exists': exists,
                        'imports': [{'ref': r, 'exists': ok} for r, ok in imports]}
-                      for lbl, p, exists, imports in resolve_memory_files(q['path'])]}
+                      for lbl, p, exists, imports in resolve_memory_files(path)]}
 
 
 def api_open_editor(q, body):
@@ -4443,7 +4450,7 @@ def api_plan_last(q, body):
     if there's no saved plan for this project yet."""
     import re
     from .plan_execute import PLAN_FILE
-    path = q.get('path', '')
+    path = _known_project(q['path']) if q.get('path') else ''
     if not path:
         return {'exists': False}
     plan_path = os.path.join(path, PLAN_FILE)
