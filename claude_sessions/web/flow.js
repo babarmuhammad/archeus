@@ -240,8 +240,8 @@ function fmtDur(s) {
   if (s < 3600) return Math.floor(s / 60) + 'm ' + p2(s % 60) + 's';
   return Math.floor(s / 3600) + 'h ' + p2(Math.floor(s % 3600 / 60)) + 'm';
 }
-const esc = s => String(s == null ? '' : s).replace(/[&<>]/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* The result that closed the call at `i`, if it is in the window a tool result
    can plausibly be — bounded, so a call that never returned costs a short scan

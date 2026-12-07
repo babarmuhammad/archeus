@@ -128,9 +128,10 @@ def project_roots(conn):
     return [root for r in rows.where(conn, entities.Project) for root in r.entity.root_paths]
 
 
-def inspections(conn, repository_id, limit=50):
+def inspections(conn, repository_id, limit=50, homes=None):
     """A repository's inspections, newest first (rows, never payloads)."""
     if rows.get(conn, entities.Repository, repository_id) is None:
         raise NotFound(repository_id)
     got = rows.where(conn, entities.RepositoryInspection, repository_id=repository_id)
-    return [view(r) for r in reversed(got)][:limit]
+    return [dict(view(r), failure=_scrubbed(r.entity.failure, homes))
+            for r in reversed(got)][:limit]

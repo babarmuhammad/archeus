@@ -292,7 +292,6 @@ class StepUpFailures:
         self._live = {}
         self._until = {}
         self._repeats = {}
-        self._unaudited = {}
         self._lock = threading.Lock()
 
     def _lift(self, device_id):
@@ -327,19 +326,6 @@ class StepUpFailures:
                 wait = self.WAIT_S * 2 ** (repeats - 1)
                 self._until[device_id] = (self.clock() + wait, wait)
             return self._n[device_id] >= self.LIMIT
-
-    def unaudited(self, device_id):
-        """The lockout record still owed to the audit log for this device, or None."""
-        with self._lock:
-            return self._unaudited.get(device_id)
-
-    def set_unaudited(self, device_id, record):
-        with self._lock:
-            self._unaudited[device_id] = record
-
-    def audited(self, device_id):
-        with self._lock:
-            self._unaudited.pop(device_id, None)
 
     def reset(self, device_id):
         with self._lock:

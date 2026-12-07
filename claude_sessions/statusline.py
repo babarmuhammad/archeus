@@ -469,8 +469,7 @@ def plain(line):
 
 #: the form that only worked inside the source checkout — see statusline_cli
 _LEGACY = '-m claude_sessions'
-_OURS = re.compile(r'"[^"]+" (?:-m claude_sessions statusline'
-                   r'|"[^"]*claude_sessions[\\/]statusline_cli\.py")')
+_OURS_LEGACY = re.compile(r'"[^"]+" -m claude_sessions statusline')
 
 
 def _command():
@@ -503,8 +502,14 @@ def _interpreter():
 
 
 def _owned(entry):
-    return isinstance(entry, dict) and bool(
-        _OURS.fullmatch(str(entry.get('command', '')).strip()))
+    # by the script path we write (samefile or a former install), never by the
+    # file name alone: a foreign statusline ending in claude_sessions/statusline_cli.py
+    # must be refused by install and kept by remove
+    from . import hooks
+    if not isinstance(entry, dict):
+        return False
+    return bool(_OURS_LEGACY.fullmatch(str(entry.get('command', '')).strip())) \
+        or hooks._is_ours(entry, 'statusline_cli.py')
 
 
 def is_installed(cfgdir=None):

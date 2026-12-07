@@ -275,7 +275,7 @@ def _state_spellings(name, src):
 
 
 _STATE_READ = re.compile(r"rows\.where\([^()]*\*\*\{'state'")
-_READ_CALL = re.compile(r"(?<!\w)(?:tx|rows)\.where\([^()]*\)")
+_READ_CALL = re.compile(r"(?<!\w)(?:tx|rows)\.(?:where|listed)\([^()]*\)")
 
 
 def test_no_state_is_set_outside_the_p2_primitive():
@@ -305,6 +305,7 @@ def test_the_state_guard_sees_the_keyword_outside_a_read():
     assert _state_spellings('x.py', "x = Y(state='A')")
     assert _state_spellings('x.py', "tx.where(X, state='A'); y = Z(state='B')")
     assert _state_spellings('x.py', "tx.insert(E(state='X'), rows.where(conn, E.Task))")
+    assert _state_spellings('x.py', "rows.listed(conn, entities.Automation, state='ENABLED')") == []
 
 
 # ── P9: the mission's `approve` and `plan_denied` (p9-design-gate D10, D11) ──

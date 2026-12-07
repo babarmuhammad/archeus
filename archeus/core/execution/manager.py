@@ -66,6 +66,8 @@ USAGE_S = 30.0
 #: how often the pass re-checks that no ended execution still holds an isolation
 #: identity or a grant (PV-20 §3.2 Cleanup, §3.7)
 ISOLATION_SWEEP_S = 5.0
+#: `_adapter`'s answer while the harness is gone but its process is not confirmed gone
+UNCONFIRMED = object()
 #: defined beside the spawn that checks an isolated environment against it
 CAPABILITY_ENV = base.CAPABILITY_ENV
 #: a known-isolated execution's diff: Core runs no Git in its workdir (T-044)
@@ -633,7 +635,12 @@ class ExecutionManager:
         return did
 
     def _tail(self, e, p):
-        snap = p['adapter'].inspect(p['handle'], p['offset'])
+        try:
+            snap = p['adapter'].inspect(p['handle'], p['offset'])
+        except OSError as err:
+            # an unreadable stream must not hold up the control and liveness checks (§8.1)
+            log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
+            return False
         if not snap.events and snap.offset == p['offset']:
             return False
         p['offset'] = snap.offset
@@ -1107,6 +1114,8 @@ class ExecutionManager:
         if pid is not None and (seq == e.process_seq or e.state == 'INTENT'):
             handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'], ExecPaths(e.id).dir)
         adapter = self._adapter(e, handle)
+        if adapter is UNCONFIRMED:
+            return False
         if adapter is None:
             return True
         alive = handle is not None and self.node.alive(handle)
@@ -1170,6 +1179,10 @@ class ExecutionManager:
                 e.harness_id, type(err).__name__)
         if handle is not None and self.node.alive(handle):
             self.node.kill_identity(handle)
+            if self.node.alive(handle):
+                # not settled and not tombstoned: its registry entry stays unended, so the
+                # next pass (or boot) kills it by identity again (design gate §15.2)
+                return UNCONFIRMED
         if e.state in ('PAUSED', 'AWAITING_APPROVAL') or e.state == 'INTENT'                 and e.process_seq == 0:
             self._do(X.refuse, execution_id=e.id, reason=reason, stop_reason='spawn')
             return None

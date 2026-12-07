@@ -408,16 +408,14 @@ def test_a_locked_out_guess_is_429_and_spends_no_proof():
     assert su.locked('dvc_u'), 'the counter was cleared while the revoke still failed'
 
 
-@pytest.mark.xfail(strict=True, reason='fyq828 (A-PIN-1206e): the locked 429 now says the seconds left '
-                                       'of the lockout; this pin still asserts the old "1"')
-def test_a_locked_out_guess_retry_after_is_one_second():
-    su = auth.StepUpFailures()
+def test_a_locked_out_guess_retry_after_is_the_seconds_left():
+    su = auth.StepUpFailures(clock=lambda: 1000.0)
     for _ in range(su.LIMIT):
         su.failed('dvc_u')
     req = Req(principal=_principal(origin='paired'))
     req.api.step_up = su
     got = refused(routes._with_step_up, req, '000000', lambda proof: {})
-    assert got.headers == {'Retry-After': '1'}
+    assert got.headers == {'Retry-After': '900'}
 
 
 # ── B3 · routes.py:1054-1058 + row 1265: only `approve` decides a verification ──

@@ -11,8 +11,11 @@ def test_remove_accepts_a_symlinked_path_the_board_joins_to_a_listed_worktree(tm
     main = tmp_path / 'main'
     main.mkdir()
     alias = tmp_path / 'alias'
-    made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(alias), str(real)],
-                          capture_output=True)
+    try:
+        made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(alias), str(real)],
+                              capture_output=True)
+    except OSError:                                   # no cmd.exe: POSIX, the junction test is Windows-only
+        pytest.skip('cannot create a directory link here')
     if made.returncode != 0:
         pytest.skip('cannot create a directory link here')
     monkeypatch.setattr(worktrees, 'dirty', lambda p: (0, ''))

@@ -15,8 +15,17 @@ const $=s=>document.querySelector(s);
    be sent it. The exposure left is a URL in this machine's own browser history,
    holding a secret that dies with the process. */
 const CK='__ARCHEUS_TOKEN__';
+/* A failed call is never data. An HTTP error or a JSON error body comes back
+   tagged _failed, so an editor that loads text cannot show '' and Save it over
+   the real file (a transient 500 once erased the global CLAUDE.md this way). */
 const api=(p,opt={})=>fetch(p,{...opt,headers:{'X-Archeus':CK,
-  'Content-Type':'application/json',...(opt.headers||{})}}).then(r=>r.json());
+  'Content-Type':'application/json',...(opt.headers||{})}}).then(async r=>{
+    const j=await r.json().catch(()=>null), obj=j&&typeof j==='object'?j:{};
+    if(r.ok&&j!==null&&!('error' in obj))return j;
+    return {...obj,_failed:true,ok:false,error:obj.error||(r.ok?'empty response':'HTTP '+r.status)};});
+const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
+  <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
+  <button class="btn sm pri" disabled>Save</button></div>`;
 const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})});
 
 let ST=null, CUR=null, TAB='sessions', PAGE_='home', PENDING=null, SESS=[];
@@ -3072,6 +3081,7 @@ async function drawClaudeMd(){
   const c=C();
   const [md,mm]=await Promise.all([api('/api/claude-md?'+qs(c)),
                                    api('/api/memory-map?'+qs(c))]);
+  if(md._failed){shell(nav,readFailed('CLAUDE.md',md));return;}
   const blocks=md.blocks||[];
   const manual=(blocks.find(b=>b.key==='manual')||{}).text||'';
   if(!shell(nav,`
@@ -3133,7 +3143,10 @@ async function drawClaudeMd(){
   drawHistory(['claude_md','system_prompt']);
   const sp=await api('/api/system-prompt?'+qs(c));
   const b=$('#spBox');if(!b)return;   // navigated away during the second fetch
-  b.innerHTML=`<div class="fld"><textarea id="spText">${esc(sp.text)}</textarea></div>
+  b.innerHTML=sp._failed
+    ?`<div class="empty">Could not read the system prompt: ${esc(sp.error)}. Save stays off until it loads.</div>
+      <div class="mrow"><button class="btn pri sm" disabled>Save</button></div>`
+    :`<div class="fld"><textarea id="spText">${esc(sp.text)}</textarea></div>
     <div class="mrow"><button class="btn pri sm" onclick="spSave()">Save</button></div>`;
 }
 async function cmScaffold(){
@@ -3165,7 +3178,8 @@ async function cmPrune(redraw){
   toast(`Pruned: ~${r.old_tokens} → ~${r.new_tokens} tok · undo from History`,'ok');
   (redraw||drawClaudeMd)();}
 async function spSave(){
-  const r=await post('/api/system-prompt',{...C(),text:$('#spText').value});
+  const t=$('#spText');if(!t)return;
+  const r=await post('/api/system-prompt',{...C(),text:t.value});
   if(!r.ok){toast(r.error||'Could not save the system prompt','err');return;}
   toast('System prompt saved','ok');}
 
@@ -4507,6 +4521,7 @@ async function pgLogs(nav){
 let GMDACCT='';
 async function pgGlobalMd(nav){
   const gm=await api('/api/global-claude-md?'+qs(GMDACCT?{cfgdir:GMDACCT}:{}));
+  if(gm._failed){shell(nav,readFailed('Global CLAUDE.md',gm));return;}
   const accts=gm.accounts||[];
   const picker=accts.length>1?`<div class="chips" style="margin-bottom:10px">
       ${accts.map(a=>`<span class="chip${(GMDACCT||'')===(a.dir||'')?' on':''}"
@@ -4640,12 +4655,13 @@ async function pgLoops(nav){
 
     <div class="card"><h3>${ic('doc')} loop.md <span class="sp"></span>
       <button class="btn sm" onclick="loopAI()">${ic('ai')} Build with AI</button>
-      <button class="btn sm pri" onclick="loopSaveHere()">Save</button></h3>
+      <button class="btn sm pri"${md._failed?' disabled':''} onclick="loopSaveHere()">Save</button></h3>
       <p style="color:var(--dim);font-size:13px;margin:0 0 8px">What a bare <code>/loop</code> does, and what a background loop runs when you leave the prompt empty. The project file wins wherever both exist, edits apply from the next iteration, and saving it empty deletes the file. Keep it short — anything past 25,000 bytes is truncated.</p>
       ${path?`<div class="chips" style="margin:0 0 10px">
         <span class="chip${scope==='project'?' on':''}" onclick="loopScope('project')">${esc(P.name)}${CUR?'':' (last opened)'}</span>
         <span class="chip${scope==='user'?' on':''}" onclick="loopScope('user')">account — every project</span></div>`:''}
-      <textarea id="loopMd" style="min-height:200px;font-family:var(--mono)">${esc(md.text||'')}</textarea>
+      ${md._failed?`<div class="empty">Could not read loop.md: ${esc(md.error)}. Save stays off until it loads.</div>`
+        :`<textarea id="loopMd" style="min-height:200px;font-family:var(--mono)">${esc(md.text||'')}</textarea>`}
       <div style="color:var(--dim2);font-size:12px;margin-top:6px">${esc(md.file||'')}${md.exists?'':' — does not exist yet'}</div></div>`))return;
   const upd=()=>{const e=$('#loopPreview');if(!e)return;
     const i=($('#loopInt').value||'').trim(),p=($('#loopPrompt').value||'').trim();
@@ -4704,8 +4720,9 @@ async function loopForget(id){
 }
 async function loopSaveHere(){
   const P=projCtx();
+  const t=$('#loopMd');if(!t)return;
   const scope=(P&&LOOPSCOPE==='project')?'project':'user';
-  const body={scope,text:$('#loopMd').value};
+  const body={scope,text:t.value};
   if(scope==='project'){body.path=P.path;body.cfgdir=P.primary_cfgdir;}
   else body.cfgdir=P?P.primary_cfgdir:undefined;
   const r=await post('/api/loop-md',body);
@@ -4732,7 +4749,8 @@ async function convSync(){
 }
 function mcpAcct(dir){MCPACCT=dir;drawPage('mcp');}
 async function gmSave(){
-  const r=await post('/api/global-claude-md',{cfgdir:GMDACCT||undefined,text:$('#gmText').value});
+  const t=$('#gmText');if(!t)return;
+  const r=await post('/api/global-claude-md',{cfgdir:GMDACCT||undefined,text:t.value});
   toast(r.ok?'Saved':'Write failed',r.ok?'ok':'err');}
 /* the analyze job now RETURNS the doc, so it can be read instead of only
    written into a file the GUI had no way to open */

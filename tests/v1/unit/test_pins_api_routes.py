@@ -772,18 +772,19 @@ def test_a_local_clients_refused_proof_revokes_nothing():
     assert req.runs.calls == [], 'a local device was revoked'
 
 
-@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
-def test_a_paired_clients_fifth_wrong_proof_revokes_resets_and_closes_its_streams():
+def test_a_paired_clients_fifth_wrong_proof_locks_and_writes_the_lockout_unkeyed():
+    """A-PIN-1206e: no revoke and no stream close; the lockout row is written once, unkeyed."""
     calls = []
     req = paired(api=api(step_up=step_up(calls, fails=True),
                          sse=SimpleNamespace(close_device=lambda d: calls.append(('close', d)))))
     routes._step_up_failed(req)
-    assert calls == [('failed', 'dvc_p'), ('close', 'dvc_p')], calls
-    revoke = req.runs.calls[0]
-    assert revoke.fn is routes.commands.revoke_device
-    assert revoke.kwargs == {'device_id': 'dvc_p', 'reason': 'step_up_failures'}
-    assert revoke.keyed is False
-    assert req.runs.last.fn is routes.commands.record_step_up_lockout
+    assert calls == [('failed', 'dvc_p')], calls
+    assert [c.fn for c in req.runs.calls] == [routes.commands.record_step_up_lockout]
+    record = req.runs.last
+    assert record.fn is routes.commands.record_step_up_lockout
+    assert record.keyed is False, 'a replayed answer would write the lockout twice'
+    assert {k: record.kwargs[k] for k in ('device_id', 'attempts', 'wait_s')} == \
+        {'device_id': 'dvc_p', 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': 900.0}
 
 
 def test_a_paired_client_below_the_limit_is_counted_and_kept():

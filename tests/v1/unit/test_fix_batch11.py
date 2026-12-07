@@ -110,7 +110,6 @@ def test_f6_a_kill_that_fails_on_the_recorded_process_says_so(tmp_path, monkeypa
 
 # ── F4: a failing revoke must not turn the lockout into unlimited PIN guesses ──
 
-@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
 def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_lands_it():
     from archeus.api import auth, routes
     su = auth.StepUpFailures()
@@ -143,4 +142,4 @@ def test_f4_no_guess_is_admitted_while_the_revoke_keeps_failing_and_the_retry_la
             break
     pin_off.stop()
     assert len(tried) == su.LIMIT and revoked == ['failed', 'failed', 'failed', 'landed']
-    assert su.locked('dev1')                      # no reset after the landed revoke; the device is revoked
+    assert su.locked('dev1')                      # the lockout row landed late; the lock holds (A-PIN-1206e)

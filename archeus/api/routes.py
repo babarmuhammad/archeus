@@ -1024,7 +1024,7 @@ def _with_step_up(req, proof, call):
     from ..core.application import authorization
     device = req.principal['device_id']
     counted = proof is not None and req.principal['paired']
-    if counted and (not _lockout_audit_owed(req, device) or not req.api.step_up.begin(device)):
+    if counted and (not _lockout_audit_owed(req) or not req.api.step_up.begin(device)):
         left = req.api.step_up.lock_of(device) if req.api.step_up.locked(device) else None
         raise Refused(429, 'step_up_locked', headers={'Retry-After': str(left[1] if left else 1)})
     try:
@@ -1055,26 +1055,38 @@ def _step_up_failed(req):
         if lock is None:                    # a correct proof reset the count in the meantime
             return
         wait, left = lock
-        req.api.step_up.set_unaudited(device, {
-            'device_id': device, 'attempts': auth.StepUpFailures.LIMIT, 'wait_s': wait,
-            'ends_at': auth.iso_in(left)})
-        _lockout_audit_owed(req, device)
+        entry = _owed_audit.get(id(req.api.step_up))
+        if entry is None or entry[0] is not req.api.step_up:
+            entry = _owed_audit[id(req.api.step_up)] = (req.api.step_up, [])
+        entry[1].append({'device_id': device, 'attempts': auth.StepUpFailures.LIMIT,
+                         'wait_s': wait, 'ends_at': auth.iso_in(left)})
+        _lockout_audit_owed(req)
 
 
-def _lockout_audit_owed(req, device):
-    """Write the lockout row that is still owed for this device. False while the
-    writer cannot take it: the lock stays armed and the request is refused, so a
-    failing audit write never lets guesses through (fail closed)."""
-    record = req.api.step_up.unaudited(device)
-    if record is None:
+# The lockout rows the writer has not taken yet, per StepUpFailures object, oldest
+# first. Kept here and not in StepUpFailures so the step-up stand-ins in the tests
+# keep their methods.
+_owed_audit = {}
+
+
+def _lockout_audit_owed(req):
+    """Write every lockout row still owed, oldest first, each removed once its write
+    lands. False while any is still owed: the lock stays armed and the request is
+    refused, so a failing audit write never lets guesses through (fail closed)."""
+    step_up = req.api.step_up
+    entry = _owed_audit.get(id(step_up))
+    if entry is None or entry[0] is not step_up:
         return True
-    try:
-        req.run(commands.record_step_up_lockout, record, keyed=False)
-    except Exception as exc:
-        log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
-                    device, exc)
-        return False
-    req.api.step_up.audited(device)
+    rows = entry[1]
+    while rows:
+        try:
+            req.run(commands.record_step_up_lockout, rows[0], keyed=False)
+        except Exception as exc:
+            log.warning('step-up lockout for %s is not in the audit log yet, retried on the next request: %s',
+                        rows[0]['device_id'], exc)
+            return False
+        rows.pop(0)
+    del _owed_audit[id(step_up)]
     return True
 
 

@@ -59,23 +59,29 @@ def _authenticate(world, monkeypatch):
 class _Req:
     """A paired client's request; `run` is the writer. A revoke lands on the world."""
 
-    def __init__(self, su, world, fail_records=0):
-        self.principal = {'principal_id': 'prn_u', 'device_id': 'dvc_u', 'origin': 'paired', 'paired': True}
+    def __init__(self, su, world, fail_records=0, device='dvc_u', writer=None):
+        self.principal = {'principal_id': 'prn_u', 'device_id': device, 'origin': 'paired', 'paired': True}
         self.api = SimpleNamespace(step_up=su, db=None, sse=SimpleNamespace(close_device=lambda d: None))
         self.proven = False
         self.world = world
-        self.fail_records = fail_records
-        self.record_attempts = 0
-        self.written = []
+        self.writer = writer if writer is not None else {'fail': fail_records, 'attempts': 0, 'written': []}
         self.runs = []
+
+    @property
+    def written(self):
+        return self.writer['written']
+
+    @property
+    def record_attempts(self):
+        return self.writer['attempts']
 
     def run(self, fn, kwargs, keyed=True):
         self.runs.append((fn, kwargs))
         if fn is commands.record_step_up_lockout:
-            self.record_attempts += 1
-            if self.record_attempts <= self.fail_records:
+            self.writer['attempts'] += 1
+            if self.writer['attempts'] <= self.writer['fail']:
                 raise RuntimeError('writer busy')
-            self.written.append(kwargs)
+            self.writer['written'].append(kwargs)
             return None
         if fn is commands.revoke_device:
             self.world.device.state = 'REVOKED'
@@ -170,3 +176,27 @@ def test_a_failing_audit_write_is_retried_and_the_row_lands_once_the_writer_work
     clock.advance(900)
     assert _guess(req) == 'wrong'
     assert _authenticate(world, monkeypatch) is not None
+
+
+def test_rows_of_two_devices_locked_while_the_writer_is_down_are_all_written_in_order(monkeypatch):
+    clock, world = Clock(), _World()
+    su = auth.StepUpFailures(clock=clock)
+    writer = {'fail': 10 ** 9, 'attempts': 0, 'written': []}
+    a = _Req(su, world, writer=writer)
+    b = _Req(su, world, device='dvc_v', writer=writer)
+    for _ in range(LIMIT - 1):
+        assert _guess(b) == 'wrong'
+
+    def b_fifth(verdict):
+        assert [_guess(a) for _ in range(LIMIT)] == ['wrong'] * LIMIT   # A locks while B's proof is in flight
+        _refuse(verdict)
+
+    with pytest.raises(errors.GuardFailed):
+        routes._with_step_up(b, '000000', b_fifth)                     # B locks: its row and A's are owed
+    assert su.locked('dvc_v') and su.locked('dvc_u')
+    assert writer['written'] == []
+    writer['fail'] = 0
+    assert _guess(a) == (429, 'step_up_locked')                       # the writer is back: both rows land
+    assert [kw['device_id'] for kw in writer['written']] == ['dvc_u', 'dvc_v']
+    assert _guess(b) == (429, 'step_up_locked')
+    assert len(writer['written']) == 2, 'a lockout row was written more than once'

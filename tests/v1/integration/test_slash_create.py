@@ -151,3 +151,34 @@ def test_remember_command_without_text_is_refused_and_writes_nothing(make):
 def _knowledge_fields(k):
     return {f: v for f, v in k.to_dict().items()
             if f not in ('id', 'source_ref', 'observed_at')}
+
+
+@pytest.mark.parametrize('text', ['/tell be brief', '/feedback be brief', '/general why'])
+def test_an_unavailable_create_command_is_refused_and_writes_nothing(make, text):
+    r = make([brain()])
+    with pytest.raises(ValueError, match='Nothing sent'):
+        r.run(post_message, text=text)
+    assert r.all(entities.Message) == [] and r.all(entities.Intent) == []
+
+
+def test_idea_command_is_read_as_an_idea_intent(make):
+    r = make([brain()])
+    r.say('/idea x')
+    assert [(i.via, i.kind) for i in r.all(entities.Intent)] == [('grammar', 'idea')]
+
+
+def test_mission_command_collapses_spaces_and_marks_the_requirement_explicit(make):
+    r = make([brain()])
+    r.say('/mission   Ship    the   thing')
+    (m,) = r.all(entities.Mission)
+    assert m.title == 'Ship the thing'
+    assert [(q['text'], q['origin']) for q in m.requirements] == [('Ship the thing', 'explicit')]
+
+
+def test_a_command_tag_that_names_another_command_is_refused(make):
+    r = make([brain()])
+    def tagged(tx, actor):
+        return post_message(tx, actor=actor, text='/idea x', command={'name': 'mission'})
+    with pytest.raises(ValueError, match='command tag does not match'):
+        r.run(tagged)
+    assert r.all(entities.Message) == [] and r.all(entities.Idea) == []

@@ -236,9 +236,15 @@ def test_a_checkpoint_whose_rendering_cannot_be_read_says_so(world, broken):
     elif broken == 'no-sha':
         sha = None
     else:
-        sha = 17
-    text = checkpoint.text_of(entities.Checkpoint(**dict(cp.to_dict(), artifact_sha=sha)),
-                              Homes())
+        sha = None
+    poisoned = entities.Checkpoint(**dict(cp.to_dict(), artifact_sha=sha))
+    if broken == 'wrong-type':
+        # the constructor refuses 17 (4edc303d, owner Q106); text_of must still not raise
+        # on an object that was changed after construction
+        with pytest.raises(ValueError, match='artifact_sha is a str'):
+            entities.Checkpoint(**dict(cp.to_dict(), artifact_sha=17))
+        object.__setattr__(poisoned, 'artifact_sha', 17)
+    text = checkpoint.text_of(poisoned, Homes())
     assert 'unavailable' in text and cp.id in text and cp.execution_id in text
     assert not text.startswith('# Checkpoint')          # never a rendering of its own
 
