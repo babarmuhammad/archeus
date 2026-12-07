@@ -425,9 +425,18 @@ class Conversations:
             getattr(self.missions, p.verb)(tx, actor=actor, mission_id=mid, reason=why)
             now = lifecycle.load(tx, entities.Mission, mid).entity.state
         else:
-            if p.verb == 'stop' and m.state == 'EXECUTING':
-                self.missions.pause(tx, actor=actor, mission_id=mid, reason=why)
-            self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)
+            try:
+                if p.verb == 'stop' and m.state == 'EXECUTING':
+                    self.missions.pause(tx, actor=actor, mission_id=mid, reason=why)
+                self.missions.cancel(tx, actor=actor, mission_id=mid, reason=why)
+            except (lifecycle.IllegalTrigger, lifecycle.GuardFailed) as e:
+                # a stale card on a mission that can no longer be cancelled is declined, as _mission_verb declines it
+                it = _set(tx, actor, it, resolution='declined')
+                r = _reply(tx, actor, msg, it, 'I cannot %s "%s": it is %s (%s).'
+                           % (p.verb, m.title, m.state, e),
+                           cards=[_card('mission', 'mission', mid)],
+                           links=[{'ref': {'kind': 'mission', 'id': mid}}])
+                return dict(r, message_id=msg.id, conversation_id=posted['conversation_id'])
             now = 'CANCELLED'
         it = _set(tx, actor, it, resolution='mission_updated')
         said = {'stop': 'Stopped', 'cancel': 'Cancelled', 'pause': 'Paused',

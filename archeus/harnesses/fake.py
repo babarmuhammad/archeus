@@ -176,7 +176,11 @@ class FakeHarness:
         for e in events:
             if e.get('type') == 'limit':
                 failure = 'limit'
-            elif e.get('type') == 'error' and e.get('kind') in ('resource', 'auth', 'task'):
+            elif (e.get('type') == 'error' and failure != 'limit'
+                  and e.get('kind') in ('resource', 'auth', 'task')):
+                # g26 (the real adapter's own pin): a limit owns the end whatever a
+                # later kind says, or Core rotates and spends another account's headroom
+                # on the same refusal. Ordering between the kinds is left as it was.
                 failure = e['kind']
             elif e.get('type') == 'error' and e.get('error') == 'rate_limit':
                 failure = 'limit'         # how Claude Code words a limit (p12-design-gate D18)
