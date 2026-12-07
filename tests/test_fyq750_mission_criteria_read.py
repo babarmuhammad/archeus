@@ -49,8 +49,7 @@ def test_a_stored_list_of_criteria_loads_as_a_tuple():
                                             'origin': 'explicit'},)
 
 
+# owner answer 109: a stored falsy non-list success_criteria reads as no criteria
 @pytest.mark.parametrize('value', FALSY)
-@pytest.mark.xfail(strict=True, reason='OWNER: Q109 read coercion of a falsy non-list criteria to '
-                   '() is not implemented; entities.py:126-133 leaves it, so decode refuses it')
 def test_a_falsy_non_list_criteria_loads_as_no_criteria(value):
     assert rows.decode(E.Mission, _record(value)).entity.success_criteria == ()

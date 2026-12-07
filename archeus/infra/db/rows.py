@@ -122,6 +122,11 @@ def decode(cls, record):
         raise ValueError('a stored body is nested too deeply to read') from None
     data.update({k: record[k] for k in record.keys()
                  if k in names and not (record[k] is None and k in data)})
+    # owner answer 109: a stored falsy non-list success_criteria reads as no criteria; any other
+    # wrong shape is still refused here and skipped by `listed`
+    criteria = data.get('success_criteria', [])
+    if cls is entities.Mission and not isinstance(criteria, (list, tuple)) and not criteria:
+        data['success_criteria'] = []
     # a stored text over its cap loads cut to it: the cap is for new writes (Entity.__post_init__);
     # a write-only cap (`_WRITE_CAP`) loads the text whole
     for k, most in cls._MAX_LEN.items():
