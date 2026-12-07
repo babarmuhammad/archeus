@@ -183,10 +183,11 @@ def test_engine_without_streaming_adapter_is_recorded_not_measured(tmp_path):
 def test_stub_stream_engine_names_itself(tmp_path):
     clock = FakeClock()
     wav = _write_wav(tmp_path / "s1.wav", 1.0)
-    row = _run(bench.STREAM_ENGINES["faster-whisper"], clock, clip=_speech(audio=wav))
+    # faster-whisper and whisper-cpp stream since fyq1083; sherpa-onnx is the one stub left
+    row = _run(bench.STREAM_ENGINES["sherpa-onnx"], clock, clip=_speech(audio=wav))
 
     assert row["endpoint_error"].startswith("NotImplementedError")
-    assert "faster-whisper" in row["endpoint_error"]
+    assert "sherpa-onnx" in row["endpoint_error"]
 
 
 def test_endpoint_main_writes_run_index_and_cold_then_warm(tmp_path, monkeypatch):
