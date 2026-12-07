@@ -98,8 +98,6 @@ def test_ssh_with_a_bare_host_names_that_host():
     assert actions[0].host == 'build.example.invalid'
 
 
-@pytest.mark.xfail(strict=True, reason='origin.py:11 claude.md is root-only, unlike the nested '
-                   'forms that are pinned (.envrc, .git/hooks), so a nested CLAUDE.md is not automation')
 @pytest.mark.parametrize('path', ['packages/app/CLAUDE.md', 'docs/claude.md'])
 def test_a_nested_claude_md_is_automation(path):
     assert O.automation(path) is True
