@@ -22,7 +22,7 @@ def launch_spec(argv, cwd, env):
     return {
         'argv': tuple(argv),
         'cwd': cwd,
-        'env': {k: v for k, v in env.items() if k in ENV_ALLOWLIST},
+        'env': {k: v for k, v in env.items() if k.upper() in ENV_ALLOWLIST},
         'job': 'kill_on_close',
         'start_suspended': True,
         'order': ('assign_to_job', 'resume'),
