@@ -2626,17 +2626,6 @@ def api_accounts_get(q, body):
             'accounts': rows}
 
 
-def _add_dir_ok(d):
-    """An account home can be added only under %USERPROFILE%.
-
-    Owner decision (Q317): settings has no custom roots, so an outside
-    directory is refused rather than registered as a trusted home.
-    """
-    root = os.path.normcase(os.path.realpath(_c._USERPROFILE))
-    p = os.path.normcase(os.path.realpath(os.path.expanduser(os.path.expandvars(d))))
-    return p.startswith(root + os.sep)
-
-
 _PLAIN_NAME = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_')
 
 
@@ -2651,7 +2640,7 @@ def _harness_homes_post(s, hid, act, name, body):
             _c._USERPROFILE, '.%s-%s' % (hid, name))
         if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
             return {'ok': False, 'error': 'the home must be an absolute path'}
-        if not _add_dir_ok(d):
+        if not _c.add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
         os.makedirs(os.path.expanduser(os.path.expandvars(d)), exist_ok=True)
         rows = [r for r in rows if r.get('name') != name]
@@ -2699,7 +2688,7 @@ def api_accounts_post(q, body):
         d = body.get('dir') or os.path.join(_c._USERPROFILE, f'.claude-{name}')
         if not os.path.isabs(os.path.expanduser(os.path.expandvars(d))):
             return {'ok': False, 'error': 'the home must be an absolute path'}
-        if not _add_dir_ok(d):
+        if not _c.add_dir_ok(d):
             return {'ok': False, 'error': 'the home must be under your user profile'}
         os.makedirs(_resolved(d), exist_ok=True)
         s['accounts'] = [a for a in s.get('accounts', []) if a.get('name') != name]

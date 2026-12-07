@@ -654,8 +654,9 @@ def preflight(args, env=None):
         return env, ''
     key = _key(cfgdir)
     dec = _decided.get(key)
-    # A cached switch target that has since run full is no longer a choice: ask again.
-    if dec and dec[1] > time.time() and (not dec[0] or not reason(dec[0])):
+    # A cached switch target that has since run full, or was taken out of rotation,
+    # is no longer a choice: ask again.
+    if dec and dec[1] > time.time() and (not dec[0] or (not reason(dec[0]) and _rotation_allows(dec[0]))):
         return _apply(dec[0], env, why, cfgdir)
     choice = _ask(why, headroom(exclude=cfgdir), mode)
     _decided[key] = (choice, time.time() + _DECIDED_TTL)
