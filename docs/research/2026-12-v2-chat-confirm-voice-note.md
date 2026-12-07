@@ -1,6 +1,6 @@
 # V2 chat confirmations under voice: which words would confirm, and the V1 seam first
 
-Citation check 2026-12-07 (fyq1126): GONE: archeus/core/domain/shapes.py:79-83 (quote 'POST_MESSAGE': never in file history).
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:699-715` -> line 745 (`Message` defined there, moved from line 699). GONE: `archeus/core/domain/shapes.py:79-83` (`POST_MESSAGE` not in the file; no removing commit).
 
 Card: fyq806. Docs only. Code is not changed; nothing here is built.
 

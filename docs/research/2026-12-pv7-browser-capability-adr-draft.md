@@ -1,6 +1,6 @@
 # Browser capability and boundary (PV-7, XR-2): ADR draft
 
-Citation check 2026-12-07 (fyq1126): GONE: archeus/core/policy/rules.py:25 (quote 'class and has no browser row (': never in file history); archeus/core/policy/rules.py:37-39 (quote 'are ALLOW in every profile (': never in file history).
+Citation check 2026-12-07 (fyq1126): GONE: `archeus/node/mxc.py:168` (`Bash` not in the file; no removing commit).
 
 **Status:** DRAFT, not accepted. Not an ADR number yet. **BLOCKED** on an unresolved owner ruling: the PV-20 scope conflict between ADR-0051 section 5 and ADR-0053 A4 (owner index row PV20-ID). This draft does not pick a side on that conflict. Build is not authorised by this draft.
 **Date:** 2026-12-03.

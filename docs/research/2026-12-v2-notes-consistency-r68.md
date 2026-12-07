@@ -1,7 +1,5 @@
 # V2 notes consistency audit, round 68 (card fyq760, phase A1)
 
-Citation check 2026-12-07 (fyq1126): GONE: tools/probe_qt.py:443-446 (quote 'broker.py': never in file history); tools/check_wheel.py:1-12 (quote 'broker.py': never in file history); archeus/cli/tui/client.py:20 (quote 'XR9:': never in file history).
-
 Status: research note, docs only. No product code, no tests, no network, no heavy run. The architecture document (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) and the ADRs were read and not edited. Nothing here authorises a V2 production phase or a push. Owner items are marked OWNER.
 
 Base: branch `pv20-int36` at `a5854dfa` (the card base). Worktree `D:/archeus-worktrees/pv20-fyq760` on branch `pv20-fyq760`, HEAD equal to `a5854dfa` at start (not stale). The two notes were first written on other bases (PV-14 on `2df78c0d`, PV-17 on `602c8d81`). Every cite below was re-read on `a5854dfa`.

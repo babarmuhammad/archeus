@@ -2,8 +2,6 @@ Applied in fyq716: R65F-07, R65F-08, R65F-10 to R65F-27; open: R65F-01 to R65F-0
 
 # V2 notes consistency audit, round 65 (pv20-fyq711)
 
-Citation check 2026-12-07 (fyq1126): GONE: archeus/node/local.py:1570 (quote 'node.run_confined_check': never in file history); archeus/cli/tui/present.py:95 (quote 'hit. The no-TTS claim holds: the only prose hits a': never in file history); archeus/cli/tui/screens.py:275 (quote 'hit. The no-TTS claim holds: the only prose hits a': never in file history); archeus/core/application/grammar.py:14 (quote 'hit. The no-TTS claim holds: the only prose hits a': never in file history); archeus/core/verification/evidence.py:183 (quote 'evidence.changes_check': never in file history).
-
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network. No existing file edited.
 Nothing here authorises a V2 production phase or a push.
 

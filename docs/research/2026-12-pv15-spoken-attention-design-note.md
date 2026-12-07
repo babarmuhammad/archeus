@@ -1,7 +1,5 @@
 # PV-15 spoken Attention items: design note
 
-Citation check 2026-12-07 (fyq1126): GONE: archeus/infra/db/writer.py:237 (quote 'updated_at = self.now': never in file history); archeus/api/routes.py:683-687 (quote 'optins.py': never in file history).
-
 Status: design note, docs only. Dated 2026-12-06. Base commit dd306a96 (branch pv20-fyq701).
 No code, no tests, no install, no network, and no existing document changed. Repo facts are
 cited as repo-relative path:line and were read in this worktree on the date above. Anything the

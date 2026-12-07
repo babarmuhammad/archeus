@@ -1,7 +1,5 @@
 # V2-A0b harness design: Windows TTS benchmark
 
-Citation check 2026-12-07 (fyq1126): MOVED: tools/v2_research/a0a_bench.py:84 -> line 371 (quote: GetProcessMemoryInfo). 
-
 State: 2026-12-06. Research only. The harness is a stdlib-only skeleton: it times one engine
 adapter per sentence and writes the measurements. No engine adapter is implemented, no voice or
 model is downloaded, no audio is produced and no benchmark has been run. Card fyq803.

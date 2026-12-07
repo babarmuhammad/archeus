@@ -1,5 +1,7 @@
 # PV-21 design note: wake-word activation
 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:698-716` -> line 745 (`Message` defined there, moved from line 698). 
+
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, an amendment of ADR-0050, a push, or a change to the backlog row. Owner questions PV21R-Q1 to PV21R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
 Owner status (fyq974): owner-answers-r59.md:66 accepts PV-21 Q1-Q4 and Q6-Q9 (2026-12-02); Q5 (detector licence) stays open. The DRAFT status above is unchanged by this line.
 

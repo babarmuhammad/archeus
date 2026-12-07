@@ -1,6 +1,6 @@
 # PV-23 state vocabulary: display value or stored state, and the BLOCKED mapping (ADR draft)
 
-Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:1013-1026 -> line 1074 (quote: STOP_REASONS); docs/research/2026-12-v2-owner-decisions-index.md:246 -> line 451 (quote: STOP_REASONS). GONE: tests/v1/unit/test_v2_seams_pin.py:164-167 (quote 'with no task kind.': never in file history); archeus/infra/db/writer.py:217-247 (quote 'Writer.update()': never in file history); docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:650 (quote 'no_resource': never in file history).
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1074 (`STOP_REASONS` defined there, moved from line 1013). GONE: `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:650` (`_no_resource` not in the file; no removing commit).
 
 **Status:** DRAFT, not accepted. Not an ADR number yet. Build and V2 production phases are not authorised by this draft.
 **Blocked by:** not PV20-ID (the PV-20 scope conflict that blocks PV-7). PV-23 has no prerequisite and no open owner decision that gates the draft itself. Ten owner questions (PV23-Q1 to PV23-Q10) are open and must be answered before acceptance. One answer is conditional on PV-27 (PV23-Q7, last row). Section "Blocked by" gives the evidence.

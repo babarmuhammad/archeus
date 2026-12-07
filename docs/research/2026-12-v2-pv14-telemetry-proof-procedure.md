@@ -1,7 +1,5 @@
 # V2 PV-14 telemetry-off proof procedure, per STT engine
 
-Citation check 2026-12-07 (fyq1126): MOVED: docs/research/2026-12-v2-a0a-owner-run-sheet.md:281 -> line 42 (quote: sherpa_onnx). 
-
 Card fyq1094. Phase A0, kind docs. Base 80673b5a (staging head).
 Research and docs only. No code, no test run, no install, no download, no network access, no web reading.
 Every repo fact cites a file (with line where known). Anything the repo does not record is marked UNKNOWN.

@@ -1,6 +1,6 @@
 # V2 notes consistency audit, round 66 (pv20-fyq667)
 
-Citation check 2026-12-07 (fyq1126): GONE: claude_sessions/provision.py:355 (quote 'review_gate': never in file history); claude_sessions/diffview.py:100 (quote 'review_gate': never in file history); claude_sessions/plugins.py:471 (quote 'save_to_library': never in file history); claude_sessions/agents.py:301 (quote 'review_gate': never in file history).
+Citation check 2026-12-07 (fyq1126): GONE: `claude_sessions/diffview.py:100` (`review_gate` not in the file; no removing commit); `claude_sessions/plugins.py:471` (`save_to_library` not in the file; no removing commit); `claude_sessions/agents.py:301` (`review_gate` not in the file; no removing commit); `archeus/api/auth.py:41-42` (`_check` not in the file; no removing commit).
 
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network, no heavy run. No existing file edited. Nothing here authorises a V2 production phase or a push. The owner decides every item marked with an owner id.
 

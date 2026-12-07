@@ -1,7 +1,5 @@
 # PV-28 design note: Task fields for coordinated work
 
-Citation check 2026-12-07 (fyq1126): MOVED: archeus/node/local.py:1407 -> line 1312 (quote: LocalNode.git_is_ancestor); archeus/core/application/verification.py:212 -> line 192 (quote: HUMAN). GONE: archeus/node/local.py:1570 (quote 'node.run_confined_check': never in file history).
-
 Checkout for every file:line in this note: branch `pv20-int36` at base `21f3494c`, read in a worktree of that commit (`pv20-fyq551`). Not the main checkout of the repo (branch `archeus-v1-rearchitecture`): its line numbers differ and are not used here. Short paths are under `archeus/core/` unless a full path is given.
 
 Status: design note only. No code, no tests run. Nothing in V2 production phases is authorised by this note. Core work (V1.x) needs its own card and red tests first.

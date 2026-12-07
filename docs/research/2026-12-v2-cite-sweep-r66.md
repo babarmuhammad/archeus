@@ -1,7 +1,5 @@
 # V2 research notes: code cite sweep (r66, card fyq731)
 
-Citation check 2026-12-07 (fyq1126): MOVED: archeus/node/local.py:1476 -> line 1508 (quote: def run_check). 
-
 Base: `2926df50`. Scope: the 40 notes `docs/research/2026-12-pv*.md` and `docs/research/2026-12-v2-*.md`. Cites checked: `path:N` and `path:N-M` under `archeus/`, `claude_sessions/`, `clients/`, `tools/`, `tests/`.
 
 ## Totals

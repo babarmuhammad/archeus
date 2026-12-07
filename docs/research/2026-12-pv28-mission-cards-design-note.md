@@ -1,6 +1,6 @@
 # PV-28 design note: mission cards (client view of a plan's tasks)
 
-Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:684-686 -> line 731 (quote: CARD_TYPES); clients/app/src/surfaces/Now.tsx:454-489 -> line 534 (quote: CardRef). GONE: archeus/api/routes.py:144-146 (quote 'acceptance': never in file history); archeus/core/verification/evidence.py:29-50 (quote 'evidence.commands': never in file history); archeus/core/planning/planner.py:350 (quote 'planner.currency(conn, mission, package_id)': never in file history); archeus/core/planning/planner.py:66 (quote 'Task.objective': never in file history).
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/application/conversation.py:175-176` -> line 270 (`_card` defined there, moved from line 175); `clients/app/src/surfaces/Now.tsx:454-489` -> line 551 (`CardRef` defined there, moved from line 454). 
 
 Checkout for every file:line in this note: branch `pv20-int36` at base `d8f88e65`, read in a card worktree of that commit (`pv20-fyq742`). Every line number below was opened on that base. Where another PV-28 note cites a different line for the same code, that note used an older checkout. Re-read in r67 (card fyq752) on base `5f52bb6d`: the code, doc and client cites in sections 2 to 8 hold the cited content there (sampled, see `docs/research/2026-12-v2-notes-consistency-r67.md`).
 

@@ -1,6 +1,6 @@
 # V2 owner decisions index
 
-Citation check 2026-12-07 (fyq1126): MOVED: docs/research/2026-12-v2-licence-register-primary-sources.md:179 -> line 263 (quote: apache-2.0). GONE: docs/research/2026-12-pv5-tray-hotkey-design-note.md:78 (quote 'hotkey_press_during_playback_keeps_microphone_clos': never in file history).
+Citation check 2026-12-07 (fyq1126): GONE: `docs/research/2026-12-pv5-tray-hotkey-design-note.md:78` (`hotkey_press_during_playback_keeps_microphone_closed` not in the file; no removing commit); `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:764` (`issued_base_revision` not in the file; no removing commit).
 
 Status: research index, docs only. Dated 2026-12-03. Updated 2026-12-07 in pv20-fyq986 (base 7e9c94b7): section 2.33 records every r59 owner answer (`.collab/runs/owner-answers-r59.md`, answered 2026-12-02) and section 2.34 the questions of `.collab/runs/owner-questions-r55.md` fyq959, fyq964 and fyq967. Older rows keep their text. Updated in pv20-fyq582 (base c6523cd1) to cite the 2026-12 design notes. Section 2.15 added in pv20-fyq620 (base 55d6a2bb) for the round 62 findings and questions. Section 2.21 added in pv20-fyq643 (base c8e0847b) for the PV-28 code evidence addendum questions. No source document was changed. Every row points at the source it comes from, so the owner can open the source before answering.
 

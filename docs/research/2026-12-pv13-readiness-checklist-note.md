@@ -1,6 +1,6 @@
 # PV-13 readiness checklist note
 
-Citation check 2026-12-07 (fyq1126): MOVED: archeus/node/mxc_boundary.py:82 -> line 22 (quote: available()). GONE: docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11 (quote 'SECURITY_CAPABILITIES': never in file history).
+Citation check 2026-12-07 (fyq1126): GONE: `docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11` (`SECURITY_CAPABILITIES` not in the file; no removing commit).
 
 Status: **DRAFT, not accepted.** Docs only: one note. No code, no tests, no build, no run of any process. Nothing here authorises a V2 production phase, a push, a change to the backlog row, or a change to ADR-0051, ADR-0053 or the PV-13 study. Owner questions PV13R-Q1 to PV13R-Q6 are open; each has one recommendation, and a recommendation is not a decision.
 
