@@ -43,6 +43,12 @@ def _serve(conn_fn):
         try:
             c.recv(65536)
             conn_fn(c, i)
+            # drain before close: on Windows, closing with unread request bytes sends a
+            # reset that can reach the client before the reply it was sent
+            c.shutdown(socket.SHUT_WR)
+            c.settimeout(2)
+            while c.recv(65536):
+                pass
         except OSError:
             pass
         finally:
@@ -139,14 +145,14 @@ def test_deadline_cut_during_headers_is_a_timeout(monkeypatch):
 
 
 def test_slow_error_body_is_bounded_by_the_candidate_deadline(monkeypatch):
-    """A 500 whose body drips for 6 s must not hold the candidate past its deadline."""
+    """A 500 whose body drips for 15 s must not hold the candidate past its deadline."""
     calls = []
 
     def reply(c, i):
         calls.append(i)
         if i == 0:
             c.sendall(b'HTTP/1.1 500 Internal\r\nContent-Length: 100000\r\nConnection: close\r\n\r\n')
-            end = time.monotonic() + 6
+            end = time.monotonic() + 15
             while time.monotonic() < end:
                 c.sendall(b'x')
                 time.sleep(0.2)
@@ -155,7 +161,7 @@ def test_slow_error_body_is_bounded_by_the_candidate_deadline(monkeypatch):
 
     srv, port = _serve(reply)
     monkeypatch.setattr(_c, 'provider_upstream', lambda prof: 'http://127.0.0.1:%d' % port)
-    monkeypatch.setattr(failover, '_FIRST_BYTE_TIMEOUT', 1.0)
+    monkeypatch.setattr(failover, '_FIRST_BYTE_TIMEOUT', 2.0)
     monkeypatch.setattr(failover, '_cooling', {})
     monkeypatch.setattr(failover, 'candidates', lambda primary, prof: ['a', 'b'])
     monkeypatch.setattr(failover._Handler, '_profile', lambda self: {'id': 'p'})
@@ -175,5 +181,5 @@ def test_slow_error_body_is_bounded_by_the_candidate_deadline(monkeypatch):
     elapsed = time.monotonic() - t0
     assert calls == [0, 1]
     assert relayed == [200]
-    # the old code waits out the whole drip (about 6 s); the margin is for a loaded CI machine
-    assert elapsed < 4.5, (elapsed, notes)
+    # the old code waits out the whole 15 s drip; the 2 s budgets leave room for a loaded machine
+    assert elapsed < 9.0, (elapsed, notes)
