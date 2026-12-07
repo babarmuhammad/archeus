@@ -9,8 +9,6 @@ import threading
 import time
 import urllib.request
 
-import pytest
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from harness import Sandbox, make_jsonl
@@ -537,7 +535,6 @@ def test_the_project_list_reaches_the_sidebar_after_boot(monkeypatch, tmp_path):
     assert 'drawProjects()' in poll
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: /api/claude-md/scaffold now returns a job id and writes on the job thread (fyq1124); this check needs the job polled first')
 def test_claude_md_scaffold_and_system_prompt(monkeypatch, tmp_path):
     sb = Sandbox(monkeypatch, tmp_path)
     actual, enc, folder, sids = _seed(sb, monkeypatch)
@@ -545,7 +542,10 @@ def test_claude_md_scaffold_and_system_prompt(monkeypatch, tmp_path):
     c = {'path': actual, 'enc': enc, 'cfgdir': str(sb.cfg)}
     try:
         code, d = _req(base + '/api/claude-md/scaffold', c)
-        assert d['ok'] and os.path.isfile(os.path.join(actual, 'CLAUDE.md'))
+        assert d['ok'] and d['job']        # the scaffold runs as a job since fyq1124
+        st = _wait_job(base, d['job'], 'done', 'error')
+        assert st['status'] == 'done', st
+        assert os.path.isfile(os.path.join(actual, 'CLAUDE.md'))
         code, d = _req(base + '/api/system-prompt',
                        {**c, 'text': 'Be terse.'})
         assert d['ok']

@@ -145,11 +145,18 @@ def test_lessons_get_counter_and_ttl_defaults(monkeypatch, folder, proj):
 
 
 # 2671-2672 — no CLAUDE.md (prune returns None) is refused as not ok
-@pytest.mark.xfail(strict=True, reason='OWNER: /api/ctxaudit/prune now returns a job id; the not-ok result arrives on the job (fyq1124)')
 def test_ctxaudit_prune_none_is_reported_as_not_ok(monkeypatch, folder, proj):
+    import time
     monkeypatch.setattr(claude_md, 'prune_claude_md', lambda *a: None)
     out = gui_api.call(gui_api.api_ctxaudit_prune, {}, {'enc': 'proj-1', 'path': proj})
-    assert out == {'ok': False, 'error': 'no CLAUDE.md in this project'}
+    assert out['ok'] and out['job']        # the prune runs as a job since fyq1124
+    for _ in range(500):
+        job = gui_api._JOBS[out['job']]
+        if job['status'] not in ('running', 'awaiting'):
+            break
+        time.sleep(0.02)
+    assert job['status'] == 'done'
+    assert job['result'] == {'ok': False, 'error': 'no CLAUDE.md in this project'}
 
 
 # 2661-2664 — preview: None is refused; a result exposes exactly four keys
