@@ -18,9 +18,9 @@ Isolation note: capture and STT do not run inside the execution sandbox, so this
 The row is a set of decisions followed by one build. The five parts are:
 
 1. **Activation (settled).** XR-10 is decided: push-to-talk only (V2:424-425). ADR-0050 section 2 says the microphone opens only on an explicit user act (`docs/architecture/decisions/ADR-0050.md` lines 33-37). Speech in is a user `Message` with its input modality recorded (ADR-0050.md line 30).
-2. **Where capture and speech-to-text run (XR-4, OPEN).** Options A, B and C are listed at V2:369 onward. The owner index says "Leave open. Decide after the A0a and A0c reports. No CSP change before then." (index:37).
+2. **Where capture and speech-to-text run (XR-4, ANSWERED: placement A, owner-answers-r59.md:43 item 6).** Options A, B and C are listed at V2:369 onward. The owner index says "Leave open. Decide after the A0a and A0c reports. No CSP change before then." (index:37).
 3. **Which VAD and STT engines (PV-1, survey in progress).** The candidates are Silero VAD (ext:323), whisper.cpp, and Parakeet TDT v3 (V2:78). The Parakeet licence conflict is unresolved (PAR-1, index:129; `docs/research/2026-12-parakeet-licence-check.md` lines 41-66). The Silero licence question is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).
-4. **Telemetry gate (XR-9, OPEN).** Every component must be telemetry-off and verified before adoption (V2:414). The index records the recommendation "option (a), a uniform gate" (index:42), which the owner has not yet taken.
+4. **Telemetry gate (XR-9, ANSWERED: uniform gate (a), owner-answers-r59.md:43 item 5).** Every component must be telemetry-off and verified before adoption (V2:414). The index records the recommendation "option (a), a uniform gate" (index:42), which the owner has not yet taken.
 5. **The build itself (V2-A1).** Acceptance is "section 2 A1 acceptance" (V2:481). V2-A1 also needs P26 (V2:134).
 
 ## 2. What the repo already has (base f2c0ab08)

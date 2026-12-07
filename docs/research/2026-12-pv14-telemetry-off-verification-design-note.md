@@ -15,7 +15,7 @@ PV-14 row, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:493`:
 
 The acceptance is "network capture + configuration proof". The row is gated on XR-9
 (`ARCHEUS_V2_ASSISTANT_LAYER.md:414-420`), which asks for "telemetry off and verified" before any
-third-party component or harness is adopted. XR-9 is still OPEN. Its options are a uniform gate (a)
+third-party component or harness is adopted. XR-9 is still OPEN. STALE-LABEL (card fyq1033): ANSWERED, uniform gate (a) (owner-answers-r59.md:43 item 5). Its options are a uniform gate (a)
 and a case-by-case decision (b). The owner index recommends (a) (`docs/research/2026-12-v2-owner-decisions-index.md:42`).
 
 F-6 is "telemetry on by default" with status "requires decision" (`ARCHEUS_V2_ASSISTANT_LAYER.md:538`).

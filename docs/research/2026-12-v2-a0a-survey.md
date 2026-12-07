@@ -124,7 +124,7 @@ Research only. No code, no downloads, no installs. Tags: VENDOR-CLAIM (the proje
 | Row 13 | "Porcupine needs a key" is TRUE | VENDOR-CLAIM |
 
 ### Not in the researched set (dependency checks)
-- onnxruntime 1.32.0 (latest): MIT; requires_python >=3.11; classifiers 3.11–3.14 only. Confirms no Python 3.10 wheel for the latest version. Earlier 1.30 claim (row 11) not re-verified [S25] (INDEPENDENT on requires_python; wheel list truncated).
+- onnxruntime 1.32.0 (latest): MIT; requires_python >=3.11; classifiers 3.11–3.14 only. Confirms no Python 3.10 wheel for the latest version. Earlier 1.30 claim (row 11) re-checked 2026-12-07 (card fyq1029, PyPI JSON): 1.30.0 and 1.32.0 both require Python >=3.11, no cp310 win_amd64 wheel, cp311 to cp314 only [S25] (INDEPENDENT on requires_python; wheel list truncated).
 
 ## Gaps (must measure on consumer Windows hardware)
 1. Python 3.10 install path per candidate, end to end: pip install into a clean venv, with native deps (ctranslate2, onnxruntime, sherpa-onnx, pywhispercpp, webrtcvad sdist build). Record which wheels resolve and which build from source.
@@ -150,7 +150,7 @@ Research only. No code, no downloads, no installs. Tags: VENDOR-CLAIM (the proje
 | 8 Windows STT feasible from components with Windows binaries or CI; none measured on consumer hardware | **TRUE, partly updated.** Windows Py3.10 wheels now exist for sherpa-onnx 2.0.3 (cp310, 2026-11-22) and pywhispercpp 1.5.1 (cp310, 2026-08-22). faster-whisper is py3-none-any, and its CTranslate2 4.9.2 has a cp310 win_amd64 wheel (r2). whisper.cpp has Windows release zips (r2). Still no consumer-hardware measurement in any source | S9, S7, S1, S28, S29, S5 |
 | 9 Blazing endpointing parameters to benchmark | **TRUE, not re-checked.** Blazing not researched here | none in this survey (UNVERIFIED) |
 | 10 Silero in the browser via `ricky0123/vad` needs `'wasm-unsafe-eval'`, CSP lacks it | **UNVERIFIED in this survey.** Not researched; repo claim kept as-is | none |
-| 11 stdlib cannot capture audio on Windows; onnxruntime 1.30 has no Windows wheel for Python 3.10 | **TRUE for current release, partly stale.** onnxruntime 1.32.0 requires Python >=3.11; the 1.30 wheel claim itself not re-verified. stdlib capture claim not researched | S25 |
+| 11 stdlib cannot capture audio on Windows; onnxruntime 1.30 has no Windows wheel for Python 3.10 | **TRUE for current release, partly stale.** onnxruntime 1.32.0 requires Python >=3.11; the 1.30 wheel claim re-checked 2026-12-07 (card fyq1029, PyPI JSON): 1.30.0 and 1.32.0 both require Python >=3.11 and have no cp310 win_amd64 wheel, so an A1 STT sidecar on onnxruntime must run on Python 3.11 or later. The sidecar having its own Python environment is Q-A1-9 (owner-answers-r59.md:48, suggested, not decided). stdlib capture claim not researched | S25 |
 | 12 `Message` has no modality field | **Not in survey scope.** Keep; verify in the codebase, not here | none |
 | 13 Licences: Parakeet v3 CC-BY-4.0; EOU 120M NVIDIA Open Model License; openWakeWord non-commercial; Porcupine needs a key | **Mostly TRUE, with one open conflict.** Parakeet v3: CC-BY-4.0 on the HF card (S33) vs NVIDIA Open Model License in the build.nvidia.com overview (S34): STALE-CONFLICT, still open; resolve before gate. EOU 120M NVIDIA Open Model License: TRUE (S14). openWakeWord models CC BY-NC-SA 4.0: TRUE (S23). Porcupine AccessKey: TRUE (S24). "No Windows path" for EOU: not re-checked |S12, S13, S14, S23, S24, S33, S34 |
 
