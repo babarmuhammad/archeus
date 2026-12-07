@@ -68,14 +68,13 @@ def deliver(db, name, handler, *, limit=100):
                         name, held, low)
         db.writer.execute(_advance, {'name': name, 'seq': low})
     # the readable rows before one this reader cannot decode are delivered first; that
-    # row is then quarantined with an effect and the cursor moves past it, so the log
-    # keeps moving, and the pass that met it still raises once so the caller sees it
+    # row then raises, and the cursor stays in front of it
     batch, poison = [], None
     for r in rows:
         try:
             batch.append(outbox.decode(r))
         except ValueError as err:
-            poison = (r['seq'], err)
+            poison = err
             break
     for n, event in enumerate(batch):
         if event.seq not in done:
@@ -90,9 +89,5 @@ def deliver(db, name, handler, *, limit=100):
                                                'result': str(result or '')})
         db.writer.execute(_advance, {'name': name, 'seq': event.seq})
     if poison is not None:
-        pseq, perr = poison
-        db.writer.execute(_record_effect, {'name': name, 'seq': pseq,
-                                           'result': 'undecodable: %s' % perr})
-        db.writer.execute(_advance, {'name': name, 'seq': pseq})
-        raise perr
+        raise poison
     return len(batch)
