@@ -5,11 +5,8 @@ import pytest
 from claude_sessions import worktrees
 
 
-# fyq1134 R3: a junction is refused before git runs (worktrees.link_refusal); this pin
-# still expects the alias removed. Kept as strict xfail rather than changed.
-@pytest.mark.xfail(strict=True, reason='OWNER: R3 refuses a junction that names a linked '
-                   'worktree; recommend the refusal and deleting this pin')
-def test_remove_accepts_a_symlinked_path_the_board_joins_to_a_listed_worktree(tmp_path, monkeypatch):
+# fyq1134 R3: git removes through a junction, so an alias of a listed worktree is refused
+def test_remove_refuses_a_junction_the_board_joins_to_a_listed_worktree(tmp_path, monkeypatch):
     real = tmp_path / 'real'
     real.mkdir()
     main = tmp_path / 'main'
@@ -25,6 +22,8 @@ def test_remove_accepts_a_symlinked_path_the_board_joins_to_a_listed_worktree(tm
     monkeypatch.setattr(worktrees, 'dirty', lambda p: (0, ''))
     monkeypatch.setattr(worktrees, 'list_worktrees', lambda p: [
         {'path': str(main), 'main': True}, {'path': str(real), 'main': False}])
-    monkeypatch.setattr(worktrees, '_git', lambda args, cwd, timeout=30: 'removed')
-    ok, _ = worktrees.remove(str(alias))
-    assert ok
+    ran = []
+    monkeypatch.setattr(worktrees, '_git', lambda args, cwd, timeout=30: ran.append(args) or 'removed')
+    ok, msg = worktrees.remove(str(alias))
+    assert not ok and 'junction' in msg
+    assert ran == []
