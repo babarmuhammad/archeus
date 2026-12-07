@@ -262,10 +262,12 @@ def _hinted(text):
 
 # A token cut into several pieces is judged as one run: a chain is the breaks whose pieces
 # are token characters only, so its pieces are one token, and the chain joins or stays
-# whole. It is bounded at _MAX_BREAKS breaks (9 lines): a hard-wrapped secret runs a few
-# lines, and a longer run of token-only lines is a blob, not one token, which keeps the
-# joined copy and the gate local.
-_MAX_BREAKS = 8
+# whole. A chain is bounded by its joined length, not by its break count: a token cut into
+# 10 or 12 lines is still one token (a break cap split it and leaked its tail). The
+# patterns have no finite maximum (`{8,}` runs), so _CHAIN_MAX is a ceiling: a token longer
+# than it is joined in chunks. It also keeps a long run of token-only lines (a base64 blob)
+# from becoming one joined copy.
+_CHAIN_MAX = 4000
 
 
 def _may_join(text, chain):
@@ -284,7 +286,7 @@ def _chains(text):
     for b in _WRAP.finditer(text):
         if _run_before(text, b.start()) >= _RUN:
             continue
-        if (chains and len(chains[-1]) < _MAX_BREAKS
+        if (chains and b.start() - chains[-1][0].start() < _CHAIN_MAX
                 and _run_before(text, b.start()) == b.start() - chains[-1][-1].end()):
             chains[-1].append(b)
         else:
