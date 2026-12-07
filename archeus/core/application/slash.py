@@ -85,14 +85,15 @@ ROWS = (
         'Proponi una modifica di account'),
 )
 
-BY_NAME = {n: r for r in ROWS for n in (r.name,) + r.aliases}
-assert len(BY_NAME) == sum(1 + len(r.aliases) for r in ROWS), 'a name is ambiguous'
+BY_NAME = {n.lower(): r for r in ROWS for n in (r.name,) + r.aliases}
+if len(BY_NAME) != sum(1 + len(r.aliases) for r in ROWS):
+    raise RuntimeError('a slash name is ambiguous')
 #: `/name`, or `/?`; the name is case-insensitive
 _CMD = re.compile(r'/([A-Za-z][A-Za-z-]*|\?)(?:\s+(.*))?\Z', re.S)
 
 
 def by_name(name):
-    return BY_NAME[name]
+    return BY_NAME[name.lower()]
 
 
 def parse(text):

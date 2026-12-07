@@ -20,7 +20,7 @@ class AppContainerLauncher:
             proc = self._b.create_suspended(launch['argv'], launch['env'], launch['cwd'], sid)
             try:
                 self._b.assign(job, proc)
-                if not self._b.is_in_job(job, proc):
+                if self._b.is_in_job(job, proc) is not True:
                     raise LaunchError('child not in Job, not resumed')
                 self._b.resume(proc)
                 return self._b.wait(proc)
@@ -28,6 +28,9 @@ class AppContainerLauncher:
                 self._b.terminate(proc)
                 raise
         finally:
-            if job is not None:
-                self._b.close_job(job)
-            self._b.delete_profile(profile)
+            try:
+                if job is not None:
+                    self._b.close_job(job)
+            finally:
+                # a failed close_job must not leave the AppContainer profile behind
+                self._b.delete_profile(profile)
