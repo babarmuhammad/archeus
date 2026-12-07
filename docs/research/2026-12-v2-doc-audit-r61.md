@@ -1,5 +1,7 @@
 # V2 document audit, round 61 (pv20-fyq562)
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:575-590 -> line 619 (quote: CONSTRAINT_SPECS). GONE: docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:11 (quote 'propose native AppContainer with a named pipe. The': never in file history); docs/research/2026-12-pv23-state-vocabulary-design-note.md:233 (quote 'propose native AppContainer with a named pipe. The': never in file history); docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:499 (quote 'decided (ADR-0053)': removed by e177f847 V2 doc: fix PV range, PV-10/PV-13 status and stale cites); archeus/harnesses/claude_code/adapter.py:215 (quote 'tools.tool_argv(...)': removed by 17a4d100 P20 slice F: Claude Code executions get tool removal beneath the hook (PV-22, ADR-0052)); archeus/harnesses/claude_code/tools.py:1-8 (quote 'tools.tool_argv(...)': never in file history).
+
 Status: research note, docs only. No product code, no tests run, no network. The V2 document
 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`) and every other file were not edited.
 

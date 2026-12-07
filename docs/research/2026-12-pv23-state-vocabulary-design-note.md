@@ -1,5 +1,7 @@
 # PV-23 design note: state vocabulary for coordinated work (revision 2)
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/events.py:24 -> line 165 (quote: writer.py). GONE: archeus/infra/db/writer.py:218-246 (quote 'Writer.update()': never in file history); archeus/core/application/executions.py:345-380 (quote 'refuse()': removed by 72472fbd Deny recursive PowerShell and cmd deletes under the destructive floor); archeus/core/application/executions.py:733 (quote 'stop()': never in file history); archeus/core/domain/actions.py:120-127 (quote 'request_hash': never in file history).
+
 Checkout for every file:line in this note: `pv20-int36` at `aea88f21` (re-checked 2026-12-03). Earlier checkout `D:\archeus-worktrees\archeus-int36` at `d8f1f4ad` (the cited Core files are unchanged between the two). Not `D:\Archeus`. Every path is relative to that checkout. The cited Core files (`archeus/core/domain/states.py`, `archeus/core/domain/entities.py`, `archeus/core/domain/events.py`, `archeus/core/domain/actions.py`, `archeus/core/application/attention.py`, `archeus/core/application/executions.py`, `archeus/core/execution/manager.py`, `archeus/core/application/commands.py`, `archeus/core/application/conversation.py`, `archeus/infra/db/writer.py`) have no diff between `1b8c0945` and `d8f1f4ad`.
 
 Status: design note only. No code, no test runs, no network, no account homes opened. Nothing in V2 production phases is authorised by this note. Core work (V1.x) needs its own card and red tests first.

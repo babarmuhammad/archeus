@@ -1,5 +1,7 @@
 # PV-20 probe P6: plan for the CLI through the pipe broker
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/harnesses/base.py:127-142 -> line 143 (quote: ANTHROPIC_AUTH_TOKEN). GONE: tools/pv20_mxc/native/common.py:260 (quote 'Children.kill_own()': removed by 78aff540 Add the PV20 native fixture helpers and make them safe and testable on Windows).
+
 **Status:** PLAN for owner approval. This is not a result. No probe has run, and nothing here records an observed Windows behaviour.
 **Base:** branch `pv20-fyq570` at `99ff336b`, integration branch `pv20-int36`.
 **Owner gate:** probe P6 needs the owner's go-ahead before it runs (`docs/research/2026-12-adr-0053-native-appcontainer-amendment-proposal.md:98`).

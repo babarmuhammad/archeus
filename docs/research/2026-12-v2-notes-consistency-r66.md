@@ -1,5 +1,7 @@
 # V2 notes consistency audit, round 66 (pv20-fyq667)
 
+Citation check 2026-12-07 (fyq1126): GONE: claude_sessions/provision.py:355 (quote 'review_gate': never in file history); claude_sessions/diffview.py:100 (quote 'review_gate': never in file history); claude_sessions/plugins.py:471 (quote 'save_to_library': never in file history); claude_sessions/agents.py:301 (quote 'review_gate': never in file history).
+
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network, no heavy run. No existing file edited. Nothing here authorises a V2 production phase or a push. The owner decides every item marked with an owner id.
 
 Base: branch `pv20-int36` at `c51c9cf4` (read only; HEAD checked equal to `c51c9cf4`, the branch tip). Card worktree `pv20-fyq667` (branch of the same name), created from that SHA.

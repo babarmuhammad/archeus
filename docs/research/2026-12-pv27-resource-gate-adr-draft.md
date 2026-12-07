@@ -1,5 +1,7 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/application/work.py:324-377 -> line 379 (quote: new_execution); archeus/core/engine.py:277-298 -> line 297 (quote: spawn_wait); archeus/core/domain/entities.py:1013-1026 -> line 1074 (quote: STOP_REASONS); tests/v1/unit/test_execution_units.py:316-326 -> line 335 (quote: spawn_wait). GONE: archeus/node/local.py:1059-1060 (quote 'node.disarmed()': never in file history); archeus/core/application/executions.py:345-380 (quote 'executions.refuse': never in file history); archeus/core/execution/pressure.py:115-120 (quote 'ResourcePolicy': never in file history); tests/v1/unit/test_r53_fyq308_mutate.py:14 (quote 'is imported only in a test (': never in file history); archeus/node/isolation.py:2324 (quote 'is imported only in a test (': never in file history); claude_sessions/proc.py:391 (quote 'open()': never in file history); archeus/node/local.py:1476 (quote 'node.run_check': never in file history).
+
 **Status:** PROPOSED (draft, not a decision). **Date:** 2026-12-03 (revised after review `D:\Archeus\.collab\runs\review-v2-pv27-draft.md`).
 Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 doc rows (2026-12-02). The PROPOSED status above is unchanged by this line.
 **Checkout read:** `pv20-int36` at `aea88f21` (re-checked 2026-12-03; earlier read was `D:\archeus-worktrees\archeus-int36`), read only. All `file:line` refs are in that checkout, read directly.

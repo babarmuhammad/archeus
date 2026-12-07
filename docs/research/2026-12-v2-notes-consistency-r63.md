@@ -1,5 +1,7 @@
 # V2 design notes consistency audit, round 63 (pv20-fyq632)
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:1339-1379 -> line 1239 (quote: stop_reason). 
+
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network. No existing file edited.
 Nothing here authorises a V2 production phase or a push.
 

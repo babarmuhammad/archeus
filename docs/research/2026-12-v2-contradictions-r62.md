@@ -1,5 +1,7 @@
 # V2 design contradiction review, round 62 (pv20-fyq612)
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/node/mxc.py:318 -> line 24 (quote: NATIVE_RUN_ENABLED = False). 
+
 Status: research note, docs only. Haiku substitute for the Codex design review (Codex out of quota). No product code,
 no tests run, no network. No existing file edited. Only this file was added.
 

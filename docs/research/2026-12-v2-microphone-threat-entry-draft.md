@@ -1,5 +1,7 @@
 # V2-A1 microphone threat entry: coverage check against ADR-0051 §3 (draft, card fyq1072)
 
+Citation check 2026-12-07 (fyq1126): GONE: archeus/core/application/authorization.py:116 (quote 'mxc_pins.artifact': never in file history).
+
 Card fyq1072, phase A0, kind docs. Base `452c2015`. Docs only: no product code, no test, no network, no edit to
 ADR-0051, `docs/architecture/pv20-threat-model.md` or `ARCHEUS_V2_ASSISTANT_LAYER.md`.
 

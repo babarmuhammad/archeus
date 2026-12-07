@@ -1,5 +1,7 @@
 # PV-17: Archeus MCP server tool design (design note, research only)
 
+Citation check 2026-12-07 (fyq1126): MOVED: claude_sessions/mcp.py:289 -> line 335 (quote: mcp_cli); archeus/api/routes.py:1146 -> line 1216 (quote: ROUTES); archeus/core/domain/entities.py:2022 -> line 2141 (quote: requested_by). GONE: claude_sessions/gui_api.py:5172 (quote 'list_servers': never in file history); archeus/core/application/queries.py:159-172 (quote 'queries.credential': never in file history); archeus/core/application/queries.py:176-180 (quote 'queries.devices': never in file history); archeus/core/application/resources.py:922-934 (quote 'resources.homes': never in file history); archeus/api/auth.py:36 (quote 'auth.PAIR_SCOPES': never in file history); archeus/api/auth.py:94-97 (quote 'ORIGIN_ENFORCEMENT_ENABLED = False': never in file history); archeus/core/application/resources.py:981 (quote 'resources.accounts': never in file history).
+
 **Status:** research note for the owner, no decision. **Card:** fyq757 (phase A1). **Base:** `602c8d81` when first written; every cite re-read on `a5854dfa` in the r68 consistency pass (card fyq760, see `docs/research/2026-12-v2-notes-consistency-r68.md`).
 **Scope:** what an Archeus MCP server would expose, mapped onto the Core API that exists today, and what it must never expose. No code, no tests, no change to architecture documents or ADRs.
 **Citations:** every `file:line` below was opened in this worktree. Items marked UNVERIFIED were not opened or not run.

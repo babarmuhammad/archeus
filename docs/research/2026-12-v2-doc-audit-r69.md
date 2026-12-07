@@ -1,5 +1,7 @@
 # V2 doc audit r69 (card fyq917)
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:1007 -> line 1068 (quote: CAPABILITIES); archeus/node/local.py:1394 -> line 1421 (quote: git_numstat). GONE: archeus/node/local.py:1499 (quote 'node.run_check': never in file history); pyproject.toml:81 (quote 'register:87': never in file history); archeus/node/local.py:1394 (quote 'node.git_numstat': never in file history); archeus/node/isolation.py:1928 (quote 'CreateAppContainerProfile': removed by 2664355c PV-20 MXC builder A: the MXC isolation backend and its policy compilation); archeus/node/local.py:1394 (quote 'node.git_numstat': never in file history).
+
 Date: 2026-12-06. Base for this audit: `2facc2e5`, the commit audited by r62 (newest `2026-12-v2-doc-audit-r*.md`).
 Worktree: `pv20-fyq917` on staging head `029d9130`.
 Scope: every `docs/research` file and `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` changed since `2facc2e5`

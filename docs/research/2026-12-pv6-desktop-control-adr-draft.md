@@ -1,5 +1,7 @@
 # Desktop-control capability (PV-6, XR-6): ADR draft
 
+Citation check 2026-12-07 (fyq1126): MOVED: archeus/core/domain/entities.py:1013 -> line 1068 (quote: CAPABILITIES = ('code_edit', 'shell', 'web', 'long_context',). GONE: archeus/core/application/authorization.py:399-408 (quote 'step_up = any(item.step_up)': removed by dd04968f Supersede policy-stale approvals in gate_start, _approve and fallbacks).
+
 **Status:** DRAFT, not accepted. No ADR number. The number is assigned at acceptance, in acceptance order (owner index PV23-N5, `docs/research/2026-12-v2-owner-decisions-index.md:91`). ADR-0054 is taken (`docs/architecture/decisions/ADR-0054.md:3`).
 **Date:** 2026-12-06.
 **Base:** branch `pv20-fyq748`, base `b8d5d860` (integration `pv20-int36`). Every `file:line` below was opened on that base. Lines copied from other notes are marked as such. Re-read in r67 (card fyq752) on base `5f52bb6d`: the cites hold there, with the corrections marked "r67" below.

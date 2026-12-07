@@ -1,5 +1,7 @@
 # PV-8 design note: skill trust, CI scanning and review metadata
 
+Citation check 2026-12-07 (fyq1126): GONE: claude_sessions/diffview.py:100 (quote 'diffview.confirm': never in file history); claude_sessions/provision.py:353 (quote 'review_gate': never in file history).
+
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no CI run, no scanner run. Nothing here authorises a V1.x-O5 slice, a V2 production phase, a push, or a change to the backlog row. Owner questions PV8R-Q1 to PV8R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
 
 This note covers PV-8 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line 487), the one row picked for card pv20-fyq663. The card named PV-2, PV-8 and PV-21 as candidates, and none of the three had a note in `docs/research/`. PV-8 has the fewest unmet prerequisites: one, XR-3 (`docs/research/2026-12-v2-owner-decisions-index.md` line 36), an open owner question. PV-2 waits on PV-1 (no report written), XR-4, XR-9 and A0c if XR-4 = B. PV-21 waits on an ADR-0050 section 2 amendment that has no index row, a licence-clean detector, and V2-A1. The status cell "owned (O5)" hides that XR-3 is open (`docs/research/2026-12-v2-row-status-audit-r64.md`, section 3.2, last paragraph), so this note starts from the prerequisite, not the status.

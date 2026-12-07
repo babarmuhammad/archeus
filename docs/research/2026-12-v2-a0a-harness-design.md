@@ -1,5 +1,7 @@
 # V2-A0a harness design: Windows STT and VAD benchmark
 
+Citation check 2026-12-07 (fyq1126): MOVED: tools/v2_research/a0a_bench.py:236-244 -> line 143 (quote: run_clip). 
+
 State: 2026-12-06. Research only. The harness is a stdlib-only skeleton: it times and scores
 one engine callable per clip. No engine adapter is implemented, no model is downloaded and no
 benchmark has been run. Card fyq791.

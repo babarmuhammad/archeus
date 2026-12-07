@@ -1,5 +1,7 @@
 # V2-A0a results: STT bench run (card fyq900)
 
+Citation check 2026-12-07 (fyq1126): MOVED: tools/v2_research/a0a_bench.py:33-52 -> line 122 (quote: faster_whisper). 
+
 State: 2026-12-06. Research only. Verdict: NO ENGINE MEASURED. Every engine is NOT-TAKEN, so no WER, RTF,
 load time or peak RAM number exists for any engine or clip set. Each missing number is UNVERIFIED.
 

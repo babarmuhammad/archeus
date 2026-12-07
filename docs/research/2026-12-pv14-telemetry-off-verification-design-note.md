@@ -1,5 +1,7 @@
 # PV-14 telemetry-off verification: design note
 
+Citation check 2026-12-07 (fyq1126): MOVED: claude_sessions/config.py:1570-1600 -> line 1588 (quote: otel_env); claude_sessions/config.py:1570-1600 -> line 1588 (quote: otel_env). GONE: archeus/node/mxc.py:168-171 (quote 'telemetry.enabled = false': never in file history).
+
 Status: design note, docs only. Dated 2026-12-06. First written on base 2df78c0d (branch pv20-int36); every cite re-read on `a5854dfa` in the r68 consistency pass (card fyq760, see `docs/research/2026-12-v2-notes-consistency-r68.md`).
 No code, no tests, no edits to architecture documents. No network access was used.
 Every repo claim cites a file:line that was opened in this worktree. Anything the repo does
