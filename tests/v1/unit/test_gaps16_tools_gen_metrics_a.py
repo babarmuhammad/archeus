@@ -151,13 +151,13 @@ def test_docs_pages_counts_only_top_level_markdown(metrics, monkeypatch, tmp_pat
     assert metrics.repo_facts()['docs_pages'] == 1
 
 
-def test_failed_git_gives_zero_commits_and_dash_date(metrics, monkeypatch, tmp_path):
+def test_failed_git_gives_no_count_and_dash_date(metrics, monkeypatch, tmp_path):
     """Lines gen_metrics.py:136-138: `_git` returns '' on a non-zero exit, so both
-    counts are 0 and last_commit is '—' via _day('')."""
+    counts are None (an em-dash, not 0, since 9f804f1a) and last_commit is '—' via _day('')."""
     _tree(tmp_path)
     monkeypatch.setattr(metrics, '_collected_tests', lambda: 0)
     facts = metrics.repo_facts()
-    assert (facts['commits'], facts['commits_30d'], facts['last_commit']) == (0, 0, '—')
+    assert (facts['commits'], facts['commits_30d'], facts['last_commit']) == (None, None, '—')
 
 
 def test_git_values_are_read_into_counts_and_date(metrics, monkeypatch, tmp_path):
