@@ -306,3 +306,58 @@ def test_a_refused_row_does_not_keep_the_rows_behind_it_unwritten(monkeypatch):
     for _ in range(LIMIT):
         routes._step_up_failed(b)
     assert [kw['device_id'] for kw in shared.written] == ['dvc_v']
+
+
+class _PauseOnSecondEntry:
+    """Stands in for _owed_lock: the `target` thread stops on its second acquire, so the
+    test can run another request between its claim and its finally."""
+
+    def __init__(self, real):
+        self.real, self.target, self.count = real, None, 0
+        self.paused, self.resume = threading.Event(), threading.Event()
+
+    def __enter__(self):
+        if threading.current_thread() is self.target:
+            self.count += 1
+            if self.count == 2:
+                self.paused.set()
+                self.resume.wait(5)
+        self.real.acquire()
+
+    def __exit__(self, *exc):
+        self.real.release()
+
+
+def test_a_claim_less_request_that_outlives_a_claim_does_not_drop_the_live_writing_entry(monkeypatch):
+    su = auth.StepUpFailures(clock=Clock())
+    first, second = _Shared(hold='dvc_y'), _Shared(hold='dvc_z', refuse={'dvc_z'})
+    pause = _PauseOnSecondEntry(threading.Lock())
+    monkeypatch.setattr(routes, '_owed_lock', pause)
+    monkeypatch.setitem(routes._owed_audit, id(su), (su, [{'device_id': 'dvc_y'}]))
+    claimer = threading.Thread(target=routes._lockout_audit_owed, args=(_Dev(su, 'dvc_y', first),), daemon=True)
+    claimer.start()
+    try:
+        assert first.entered.wait(5)
+        stale = threading.Thread(target=routes._lockout_audit_owed, args=(_Dev(su, 'dvc_q', first),),
+                                 daemon=True)
+        pause.target = stale
+        stale.start()
+        assert pause.paused.wait(5)
+        first.release.set()
+        claimer.join(5)
+        monkeypatch.setitem(routes._owed_audit, id(su), (su, [{'device_id': 'dvc_z'}]))
+        writer = threading.Thread(target=routes._lockout_audit_owed, args=(_Dev(su, 'dvc_z', second),),
+                                  daemon=True)
+        writer.start()
+        assert second.entered.wait(5)
+        pause.resume.set()
+        stale.join(5)
+        assert routes._lockout_audit_owed(_Dev(su, 'dvc_z', second)) is False, \
+            'device with a row being written got past the lock after a stale request finished'
+        second.release.set()
+        writer.join(5)
+        assert [row['device_id'] for row in routes._owed_audit[id(su)][1]] == ['dvc_z']
+    finally:
+        first.release.set()
+        second.release.set()
+        pause.resume.set()

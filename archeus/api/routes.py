@@ -1094,8 +1094,9 @@ def _lockout_audit_owed(req):
         claimed = owed[:]
         taken = list(claimed)
         del owed[:]
-        writing = _writing_audit.setdefault(id(step_up), [])
-        writing.extend(claimed)
+        if claimed:
+            writing = _writing_audit.setdefault(id(step_up), [])
+            writing.extend(claimed)
     kept = []
     try:
         while taken:
@@ -1109,14 +1110,19 @@ def _lockout_audit_owed(req):
             taken.pop(0)
     finally:
         with _owed_lock:
-            for row in claimed:
-                writing.remove(row)
-            owed[:0] = kept + taken
-            armed = any(row['device_id'] == device for row in owed + writing)
-            if not writing:
-                _writing_audit.pop(id(step_up), None)
-                if not owed:
-                    _owed_audit.pop(id(step_up), None)
+            if claimed:
+                for row in claimed:
+                    writing.remove(row)
+                owed[:0] = kept + taken
+                if not writing:
+                    _writing_audit.pop(id(step_up), None)
+                    if not owed:
+                        _owed_audit.pop(id(step_up), None)
+            # read the live lists: a request that claimed nothing holds none, and the
+            # lists it saw earlier may have been emptied and replaced since
+            live = _owed_audit.get(id(step_up))
+            pending = (live[1] if live and live[0] is step_up else []) + _writing_audit.get(id(step_up), [])
+            armed = any(row['device_id'] == device for row in pending)
     return not armed
 
 
