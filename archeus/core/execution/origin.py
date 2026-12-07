@@ -11,10 +11,11 @@ log = logging.getLogger('archeus.execution')
 
 #: Paths that can run on the host later without a sandbox: git hooks and config, agent
 #: and IDE automation, MCP servers, venv. Denylist, lower-case, `/` separators.
-AUTOMATION = ('.git/hooks/*', '*/.git/hooks/*', '.git/config', '.gitattributes', '.husky/*',
+AUTOMATION = ('.git/hooks/*', '*/.git/hooks/*', '.git/config', '*/.git/config',
+              '.gitattributes', '*/.gitattributes', '.husky/*',
               '*/.husky/*', '.claude/settings*.json', '*/.claude/settings*.json',
               '.claude/hooks/*', '*/.claude/hooks/*', '.claude/rules/*', '*/.claude/rules/*',
-              'claude.md', '.mcp.json', '*/.mcp.json', '.github/workflows/*',
+              'claude.md', '*/claude.md', '.mcp.json', '*/.mcp.json', '.github/workflows/*',
               '*/.github/workflows/*', '.vscode/tasks.json', '*/.vscode/tasks.json',
               '.vscode/settings.json', '*/.vscode/settings.json', '.envrc', '*/.envrc',
               '*pyvenv.cfg')
