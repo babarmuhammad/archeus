@@ -85,6 +85,7 @@ Gaps found while reading the code for this card (not fixed here; they belong to 
   - Whether faster-whisper, ctranslate2 or huggingface_hub bind any of these at import time: UNKNOWN (packages not
     installed here, no network, no read of the pinned source). This is the check for the owner bench step (section 8, step 4).
   - Not a pass-blocker by itself: L5 (the packet log for the whole tree) does not depend on Python bindings.
+  > Correction 2026-12-07 (fyq1167): G5 CLOSED by the commit with the subject `A0a bench: rebind pre-bound socket functions in NoNetworkGuard` (branch pv20-fyq1167, not yet merged). On enter the guard also swaps every module attribute in `sys.modules` whose value IS one of the six original socket functions (`create_connection`, `getaddrinfo`, `gethostbyname`, `gethostbyname_ex`, `gethostbyaddr`, `getnameinfo`) and puts each back on exit, also on exception (`a0a_bench.py`, `_rebind_modules`). A module whose attribute cannot be set is skipped and named in the limits text (`UNHOOKED_LIMIT`). Still open: a reference held in a closure, a class attribute or a local variable is not caught. G3 and the L5 capture stay the pass. Whether faster-whisper, ctranslate2 or huggingface_hub bind any of these names at import is still UNKNOWN (checklist step 4).
 
 ## 1. Known network paths per engine
 
@@ -124,6 +125,7 @@ Each switch needs a file:line in the pinned source (PV-14 note 3.1 step 3). None
 | sherpa-onnx | Any switch | UNKNOWN; no adapter to test |
 | All Python engines | Python-level guard (section 0) | KNOWN, run-time only (G2, G3) |
 | Correction 2026-12-07 (fyq1100) | G2 closed by fyq1097 (section 0); G5 added (module bound before the guard) | Guard still fast check only (G3, G5) |
+| Correction 2026-12-07 (fyq1167) | G5 closed: module attributes that hold an original socket function are swapped on enter and restored on exit (commit subject `A0a bench: rebind pre-bound socket functions in NoNetworkGuard`) | Still open: closures, class attributes and locals are not caught; a module attribute that cannot be set is named in the limits text. G3 and L5 stay the pass |
 | All engines | OS firewall rule per program path (layer L4) | Not a switch in the engine; it is the control that does not depend on the engine |
 
 ## 3. How each is proven on the owner's machine

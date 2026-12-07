@@ -36,14 +36,21 @@ _MODELS = {}
 OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 NET_LIMIT = "subprocess not covered: use an OS firewall rule; offline env passed to the child but not proven to switch off its network"
 NATIVE_LIMIT = "native code that calls the OS socket API directly is not covered"
+UNHOOKED_LIMIT = "module attribute could not be set, so calls through it are not covered: "
 
 
 class NoNetworkGuard:
-    """Refuses every socket connect, datagram send and name lookup in this process and records the attempt. Restored on exit."""
+    """Refuses every socket connect, datagram send and name lookup in this process and records the attempt. Restored on exit.
+
+    Module attributes that already hold an original socket function (a `from socket import gethostbyname` run before
+    enter) are swapped for the hook too, and restored on exit.
+    """
 
     def __init__(self):
         self.attempts = []
+        self.unhooked = []
         self._saved = []
+        self._rebound = []
 
     def _refuse(self, call, target):
         self.attempts.append({"call": call, "target": repr(target)})
@@ -74,9 +81,31 @@ class NoNetworkGuard:
         for owner, name, target in self._hooks():
             self._saved.append((owner, name, name in vars(owner), vars(owner).get(name)))
             setattr(owner, name, self._hook(f"socket.{name}", target))
+        self._rebind_modules()
         return self
 
+    def _rebind_modules(self):
+        # ponytail: only module attributes whose value IS an original are swapped; a reference held in a closure,
+        # a class attribute or a local variable is still not caught. G3 and the L5 capture stay the pass.
+        pairs = [(orig, getattr(socket, name)) for owner, name, had, orig in self._saved if owner is socket and had]
+        for mod in list(sys.modules.values()):
+            for attr, value in list(getattr(mod, "__dict__", {}).items()):
+                hook = next((h for orig, h in pairs if value is orig), None)
+                if hook is None:
+                    continue
+                try:
+                    setattr(mod, attr, hook)
+                except (AttributeError, TypeError):
+                    mod_name = getattr(mod, "__name__", repr(mod))
+                    if mod_name not in self.unhooked:
+                        self.unhooked.append(mod_name)
+                else:
+                    self._rebound.append((mod, attr, value))
+
     def __exit__(self, *exc):
+        for mod, attr, orig in reversed(self._rebound):
+            setattr(mod, attr, orig)
+        self._rebound = []
         for owner, name, had, orig in reversed(self._saved):
             if had:
                 setattr(owner, name, orig)
@@ -615,7 +644,8 @@ def main(argv=None):
                 os.environ[k] = v
     out_path = a.endpoint_out or a.out
     net = {"env": OFFLINE_ENV, "attempts": guard.attempts,
-           "limits": [NATIVE_LIMIT] + ([NET_LIMIT] if a.engine == "whisper-cpp" else [])}
+           "limits": [NATIVE_LIMIT] + ([NET_LIMIT] if a.engine == "whisper-cpp" else [])
+           + ([UNHOOKED_LIMIT + ", ".join(guard.unhooked)] if guard.unhooked else [])}
     with open(out_path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"no_network": net}, ensure_ascii=False) + "\n")
     if guard.attempts:
