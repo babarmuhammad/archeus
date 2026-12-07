@@ -545,9 +545,12 @@ def install_from_git(repo_url, project_path, exec_model='', cfgdir=None):
                 if not os.path.isfile(skill_md(d)):
                     continue
                 skill_dirs.append((name, d))
+                # os.walk lists the folder's children, never the folder itself, and the copy follows it
+                from .agents import _linked
+                if _linked(d):
+                    return False, f'{name} is a symlink or junction, so nothing was installed'
                 for base, dirs, files in os.walk(d):
                     # os.walk does not descend a symlinked folder, but the copy does
-                    from .agents import _linked
                     for x in dirs:
                         if _linked(os.path.join(base, x)):
                             return False, f'{x} is a symlink or junction, so nothing was installed'
