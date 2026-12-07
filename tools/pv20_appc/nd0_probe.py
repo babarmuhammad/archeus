@@ -148,7 +148,7 @@ def start(b, job, proc):
     try:
         b.assign(job, proc)
         b.resume(proc)
-    except ProbeStepError:
+    except Exception:  # any failure leaves the child outside the Job: abandon it first
         b.abandon(proc)
         raise
 

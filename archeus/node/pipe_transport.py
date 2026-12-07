@@ -29,13 +29,20 @@ class PipeTransport:
         self._create_pipe, self._close_pipe = create_pipe, close_pipe
         self._launch, self._accept, self._client_pid = launch, accept, client_pid
         self._open = {}                 # id(endpoint) -> endpoint, the live ones
+        self._cancelled = False
         self._lock = threading.Lock()
 
     def create(self, name, principal):
         _refuse_tcp(name)
-        endpoint = _Endpoint(name, principal, self._create_pipe(name))
+        handle = self._create_pipe(name)
+        endpoint = _Endpoint(name, principal, handle)
         with self._lock:
-            self._open[id(endpoint)] = endpoint
+            cancelled = self._cancelled
+            if not cancelled:
+                self._open[id(endpoint)] = endpoint
+        if cancelled:
+            self._close_pipe(handle)
+            raise _broker.BrokerClosed('the pipe transport is cancelled')
         return endpoint
 
     def _live(self, endpoint):
@@ -56,6 +63,7 @@ class PipeTransport:
 
     def cancel(self):
         with self._lock:
+            self._cancelled = True
             ends, self._open = list(self._open.values()), {}
         for e in ends:
             self._close_pipe(e.handle)
