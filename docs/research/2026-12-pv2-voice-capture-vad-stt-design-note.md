@@ -1,6 +1,7 @@
 # PV-2 design note: voice capture, VAD and the STT path
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, a push, or a change to the backlog row. Owner questions PV2R-Q1 to PV2R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.
+Owner answers (owner-answers-r59.md:43, :48, 2026-12-02): XR-4 placement A, read as option A of this note, and no raw-audio retention; no VAD in A1. PV2R-Q1 and PV2R-Q4 are decided by these answers. Recorded by fyq974.
 
 This note covers PV-2 (`docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line 481), the one row picked for card pv20-fyq664. The card named PV-2 and PV-21 as candidates, and neither had a note in `docs/research/`. PV-2 has the fewer unmet prerequisites. Its row lists PV-1 (no report written, survey in progress at V2:480), XR-4 (open, V2:369), XR-9 (open, V2:414) and A0c if XR-4 = B. PV-21 (V2:500) needs all of the same work, because its row requires V2-A1, which itself requires PV-2's inputs and P26 (V2:134). PV-21 also needs an ADR-0050 section 2 amendment that has no index row (`docs/research/2026-12-v2-row-status-audit-r64.md` line 44). So this note starts from the prerequisites, not from the status cell "blocked-decision".
 
@@ -78,10 +79,10 @@ Proposed location: new test modules beside the existing voice-free tests. Names 
 
 Each has one recommendation. The owner decides. The ids are in index section 2.23 (`index:375-379`).
 
-- **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** This follows V2:134 and V2:481, which make A0c conditional on option B. It differs from the index row V2-XR4 (index:37), which says "Decide after the A0a and A0c reports" with no condition.
+- **PV2R-Q1:** Is option A the working XR-4 option, decided after the A0a report, with A0c needed only if option B stays in play? **Recommendation: yes; decide XR-4 after A0a and call A0c only if option B is kept.** **Owner answer: placement A (owner-answers-r59.md:43).** This follows V2:134 and V2:481, which make A0c conditional on option B. It differs from the index row V2-XR4 (index:37), which says "Decide after the A0a and A0c reports" with no condition.
 - **PV2R-Q2:** Does the XR-9 uniform gate (index:42, option a) apply to every voice engine, including Silero, whisper.cpp and sherpa-onnx? **Recommendation: yes, every voice engine passes the same telemetry-off check before adoption.**
 - **PV2R-Q3:** Is Parakeet TDT v3 excluded from any PV-2 engine candidate on a shipping path until PAR-1 is settled? **Recommendation: yes; a local benchmark that ships nothing may still run, as V2:78 allows.**
-- **PV2R-Q4:** Is raw audio kept after transcription? **Recommendation: no; the audio stays in memory for the one utterance and is discarded after transcription.** The V2 row leaves this as a sub-choice (V2:377).
+- **PV2R-Q4:** Is raw audio kept after transcription? **Recommendation: no; the audio stays in memory for the one utterance and is discarded after transcription.** **Owner answer: no raw-audio retention (owner-answers-r59.md:43).** The V2 row leaves this as a sub-choice (V2:377).
 - **PV2R-Q5:** Must the Silero licence question be settled before any VAD engine is chosen? **Recommendation: yes; Silero is the VAD candidate in the row (ext:323), and its licence is a separate open item (`docs/research/2026-12-v2-a0a-survey.md`, Gaps item 5).**
 
 ## 7. Risks and failure modes

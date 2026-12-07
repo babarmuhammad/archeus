@@ -1,6 +1,7 @@
 # PV-25 design note: reports as data
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build. Nothing here authorises a V2 production phase, a push or a row change. Owner questions PV25-Q1 to PV25-Q6 and PV25-N1 to PV25-N3 are open; each has one recommendation, and a recommendation is not a decision.
+Owner status (fyq974): owner-answers-r59.md:63 accepts PV-25 Q1-Q6 and owner-answers-r59.md:66 adds the Q7 rows to the layer doc (2026-12-02). PV25-N1 to N3 are not in the answers and stay open. The DRAFT status above is unchanged by this line.
 
 Base: branch `pv20-int36` at `cc16ede6`, read in the card worktree `pv20-fyq625` (created from that SHA). Every file:line below was opened on this base; no line number was copied from another note. Short paths are under `archeus/core/` unless a full path is given. Where a cite comes from another note and was re-checked, the section says so.
 
