@@ -374,7 +374,7 @@ def load_name(proj_folder, sid):
 
 
 def save_name(proj_folder, sid, name):
-    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', sid):
+    if not isinstance(sid, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', sid):
         raise ValueError(f'not a plain session id: {sid!r}')
     path = os.path.join(proj_folder, f"{sid}.name")
     if name:
@@ -393,6 +393,9 @@ def load_extra_paths(proj_folder):
 
 
 def save_extra_paths(proj_folder, paths):
+    # one path per line: a line break would add entries, a leading '#' would vanish on read
+    if any('\n' in p or '\r' in p or p.startswith('#') for p in paths):
+        return False
     target = os.path.join(proj_folder, 'extra-paths.txt')
     comments = []
     if os.path.exists(target):

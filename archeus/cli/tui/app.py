@@ -95,8 +95,13 @@ class App:
                 e = {'data': (e or {}).get('data'), 'error': err, 'gen': gen,
                      'seq': (e or {}).get('seq'), 'stale': False,
                      'retry_at': self.now_ms() + REREAD_MS}
-            if path not in self.cache and len(self.cache) >= CACHE_MAX:
-                del self.cache[next(iter(self.cache))]
+            self.cache.pop(path, None)
+            if len(self.cache) >= CACHE_MAX:
+                # a pending transient failure stays: reads_pending() and the retry schedule need it
+                victim = next((p for p, x in self.cache.items()
+                               if x['error'] is None or not _transient(x['error'])), None)
+                if victim is not None:
+                    del self.cache[victim]
             self.cache[path] = e
         return e
 
