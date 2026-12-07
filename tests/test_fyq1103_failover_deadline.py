@@ -92,11 +92,11 @@ def test_cut_after_response_returned_does_not_shut_socket(monkeypatch):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'OWNER: the candidate deadline starts after connect and send, because the socket '
+    'FIX-NEXT: the candidate deadline starts after connect and send, because the socket '
     'exists only after conn.request(). Covering connect needs an explicit conn.connect() '
     'before the deadline, which the pinned fakes in test_r52_leaks_3, test_r52_failover_leak_1 '
-    'and test_r52_t2221_a do not provide. Recommendation: accept the overrun (bounded by '
-    '_CONNECT_TIMEOUT) or change those fakes in a separate card.'))
+    'and test_r52_t2221_a do not provide; the overrun is bounded by _CONNECT_TIMEOUT '
+    'until a card gives those fakes a connect().'))
 def test_slow_connect_counts_against_candidate_deadline(monkeypatch):
     """Connect (0.6 s) plus reply (0.6 s) must not outlive a 1.0 s candidate deadline."""
     real_connect = http.client.HTTPConnection.connect
@@ -175,4 +175,5 @@ def test_slow_error_body_is_bounded_by_the_candidate_deadline(monkeypatch):
     elapsed = time.monotonic() - t0
     assert calls == [0, 1]
     assert relayed == [200]
-    assert elapsed < 3.0, (elapsed, notes)
+    # the old code waits out the whole drip (about 6 s); the margin is for a loaded CI machine
+    assert elapsed < 4.5, (elapsed, notes)

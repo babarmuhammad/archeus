@@ -138,7 +138,7 @@ def _deadline(conn, seconds):
 
     def cut():
         with lock:
-            if state['open']:
+            if state['open'] and conn.sock is not None:
                 state['fired'] = True
                 _cut_socket(conn.sock)
 
