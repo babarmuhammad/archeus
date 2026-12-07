@@ -27,6 +27,11 @@ def resolve_dir(raw):
     return cand if os.path.isdir(cand) else ''
 
 
+def _is_root(p):
+    p = os.path.abspath(p)
+    return os.path.dirname(p) == p
+
+
 def path_from_transcripts(folder, max_files=3, max_lines=40):
     """The real path, read from what Claude Code itself recorded.
 
@@ -35,12 +40,14 @@ def path_from_transcripts(folder, max_files=3, max_lines=40):
     — and for a UNC path it fails outright: `\\\\server\\share\\P` encodes to
     `--server-share-P`, whose leading '--' makes the drive-letter split below
     yield an empty drive. Reading the recorded value is both exact and cheaper
-    than the recursive directory walk it replaces."""
+    than the recursive directory walk it replaces. A filesystem root is never a
+    project: a known project at D:\\ would make the whole drive one."""
     from . import transcripts
     for n in transcripts.session_files(folder, limit=max_files):
         for obj in transcripts.iter_json(os.path.join(folder, n), limit=max_lines):
             cwd = obj.get('cwd')
-            if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd):
+            if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) \
+                    and not _is_root(cwd):
                 return cwd
     return None
 
@@ -127,14 +134,19 @@ def _walk_for(encoded, max_depth=8):
         except (PermissionError, OSError):
             return None
         rem_l = fold(remaining)
+        found = []
         for subdir in subdirs:
             enc = fold(encode_component(subdir))
             if enc == rem_l:
-                return os.path.join(current, subdir)
-            if rem_l.startswith(enc + '-') and len(remaining) > len(enc) + 1:
+                found.append(os.path.join(current, subdir))
+            elif rem_l.startswith(enc + '-') and len(remaining) > len(enc) + 1:
                 r = match(os.path.join(current, subdir), remaining[len(enc)+1:], depth+1)
                 if r:
-                    return r
-        return None
+                    found.append(r)
+        # two folders that encode alike ("my app", "my-app") are the same answer
+        # to the encoded name, and the walk cannot tell them apart: no answer
+        return found[0] if len(found) == 1 else None
 
+    if not rest:            # 'D--' and '-' name the filesystem root: never a project
+        return None
     return match(base, rest, 0)
