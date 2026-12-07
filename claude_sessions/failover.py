@@ -39,7 +39,7 @@ from archeus.core.redact import redact
 
 from . import config as _c
 from . import proxy_base as _proxy
-from .omniroute import _without_userinfo
+from .omniroute import _banner_url
 from .render import clean
 
 _CONNECT_TIMEOUT = 10      # upstream is loopback; this is a safety net only
@@ -204,11 +204,6 @@ def ensure_running(prof):
 def stop_running(prof):
     """(ok, message). Terminates the daemon named in this profile's lock file."""
     return _daemon(prof).stop()
-
-
-def _banner_url(url):
-    # a query string can carry a key (?api_key=...): the banner and failover.log show host and path only
-    return (_without_userinfo(url) or '?').partition('?')[0].partition('#')[0] or '?'
 
 
 def serve_cli(port, pid=''):
