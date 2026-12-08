@@ -11,7 +11,6 @@ test_gaps18_versions_a, test_gaps23_versions_a) do not pin:
 - plugin manifests and clone HEAD: _marketplace_entries (versions.py:626-639),
   _entry_version (versions.py:642-663), _clone_head (versions.py:666-695);
 - the archeus pyproject reader: _source_version (versions.py:237-254);
-- upgrade log tail: _last_update_error (versions.py:571-582);
 - console_scripts (versions.py:549-568), start_background_check (versions.py:430-452),
   and the screen text helpers _self_row (versions.py:725-734) and _models_row (versions.py:737-749).
 
@@ -434,51 +433,6 @@ def test_a_bom_before_a_project_table_followed_by_another_table_still_reads(tmp_
         b'\xef\xbb\xbf[project]\nname = "archeus"\nversion = "2.0"\n\n'
         b'[tool.setuptools]\npackages = []\n'))
     assert versions._source_version() == '2.0'
-
-
-# ── upgrade log tail ──────────────────────────────────────────
-
-def _log(text_or_bytes):
-    path = versions._update_log_path()
-    data = text_or_bytes if isinstance(text_or_bytes, bytes) else text_or_bytes.encode('utf-8')
-    with open(path, 'wb') as f:
-        f.write(data)
-
-
-def test_the_last_error_line_wins_over_earlier_ones():
-    """versions.py:579-581 — scans from the end for ERROR / Error / Failed."""
-    _log('Collecting x\nERROR: first\nmiddle\nERROR: second\nRequirement already satisfied\n')
-    assert versions._last_update_error() == 'ERROR: second'
-
-
-def test_a_failed_line_is_recognised_and_no_keyword_falls_back_to_the_last_line():
-    """versions.py:580-582."""
-    _log('Failed to build wheel\nplain tail\n')
-    assert versions._last_update_error() == 'Failed to build wheel'
-    _log('ok one\nok two\n')
-    assert versions._last_update_error() == 'ok two'
-
-
-def test_undecodable_bytes_in_the_log_do_not_raise():
-    """versions.py:575 — errors='replace' keeps the tail readable."""
-    _log(b'ok\n\xff\xfe\nlast line\n')
-    assert versions._last_update_error() == 'last line'
-
-
-def test_only_the_last_forty_lines_are_searched():
-    """versions.py:576 — an error older than the forty-line tail is not reported."""
-    _log('ERROR: old\n' + 'plain\n' * 45)
-    assert versions._last_update_error() == 'plain'
-
-
-def test_an_error_line_is_cut_to_two_hundred_characters():
-    """versions.py:581-582."""
-    _log('ERROR: ' + 'x' * 300 + '\n')
-    assert len(versions._last_update_error()) == 200
-
-
-def test_a_missing_log_is_empty():
-    assert versions._last_update_error() == ''
 
 
 # ── console scripts, background check, screen text ────────────

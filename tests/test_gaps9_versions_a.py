@@ -1,4 +1,4 @@
-"""T-1359 · claude_sessions/versions.py lines 450-529 (update_self): self-update worker argv, environment handoff and wait outcomes.
+"""T-1359 · claude_sessions/versions.py lines 450-529 (update_self): self-update worker argv and environment handoff.
 
 Selected branches, highest risk first:
 1. 480-483 checkout or non-installed mode refuses and never calls spawn_detached
@@ -8,13 +8,12 @@ Selected branches, highest risk first:
 5. 497-504 restart with no argv tail adds --gui, an existing --gui is not duplicated, sys.argv not mutated
 6. 508-509 ARCHEUS_RELAUNCH uses sys.executable, not python_exe()
 7. 510-512 spawn failure returns (False, err) or the fixed 'could not start the update worker' text
-8. 517-524 wait path: a raising wait gives the 'Still installing' success text; non-zero rc gives _last_update_error or the log path text
 9. 513-516 restart and defer return their own messages without waiting on the process
 10. 525-527 success names the cached latest or not; no wait gives 'Installing in the background'
 
 Card numbering is 42 lines behind this checkout: card 450-529 is claude_sessions/versions.py:492-571 here, and update_self() is the whole slice.
 
-Every seam is faked: self_install_mode, proc.python_exe, proc.spawn_detached, console_scripts, jsonstore.load, _last_update_error and the config dir. No pip, no pipx, no detached process, no real subprocess, no network, no sleep.
+Every seam is faked: self_install_mode, proc.python_exe, proc.spawn_detached, console_scripts, jsonstore.load and the config dir. No pip, no pipx, no detached process, no real subprocess, no network, no sleep.
 """
 
 import json
@@ -70,7 +69,6 @@ def worker(monkeypatch, tmp_path):
     monkeypatch.setattr(proc, 'python_exe', lambda: PY)
     monkeypatch.setattr(v, 'console_scripts', lambda: [SCRIPT])
     monkeypatch.setattr(jsonstore, 'load', lambda path, default=None: {})
-    monkeypatch.setattr(v, '_last_update_error', lambda: '')
     monkeypatch.delenv('ARCHEUS_UPDATE_TO', raising=False)
     monkeypatch.delenv('ARCHEUS_RELAUNCH', raising=False)
     spawn = _Spawn(_Process())
@@ -84,7 +82,7 @@ def worker(monkeypatch, tmp_path):
 ])
 def test_a_checkout_or_uninstalled_copy_refuses_before_any_spawn(worker, monkeypatch, mode, text):
     monkeypatch.setattr(v, 'self_install_mode', lambda: mode)
-    ok, msg = v.update_self(restart=True, defer=True, wait=5)
+    ok, msg = v.update_self(restart=True, defer=True)
     assert ok is False and text in msg
     assert worker.calls == []
 
@@ -150,32 +148,12 @@ def test_a_spawn_failure_without_a_reason_gets_the_fixed_text(worker):
     assert ok is False and msg == 'could not start the update worker'
 
 
-@pytest.mark.parametrize('raises, rc, error, expected', [
-    (TimeoutError('slow'), None, '', 'Still installing in the background'),
-    (None, 1, 'ERROR: boom', 'ERROR: boom'),
-    (None, 1, '', 'the install failed'),
-])
-def test_wait_outcomes_report_what_the_worker_did(worker, monkeypatch, tmp_path, raises, rc, error, expected):
-    process = _Process(rc=rc or 0, raises=raises)
-    worker.process = process
-    monkeypatch.setattr(v, '_last_update_error', lambda: error)
-    ok, msg = v.update_self(wait=7)
-    assert process.waits == [7]
-    assert expected in msg
-    if raises is not None:
-        assert ok is True
-    else:
-        assert ok is False
-    if expected == 'the install failed':
-        assert os.path.join(str(tmp_path), 'archeus-update.log') in msg
-
-
 def test_restart_and_defer_return_their_own_text_without_waiting(worker):
     process = _Process()
     worker.process = process
-    ok, msg = v.update_self(restart=True, wait=30)
+    ok, msg = v.update_self(restart=True)
     assert ok and msg == 'Installing — archeus will close and come back'
-    ok, msg = v.update_self(defer=True, wait=30)
+    ok, msg = v.update_self(defer=True)
     assert ok and msg == 'Update staged — it installs when you close archeus'
     assert process.waits == []
 
@@ -205,22 +183,6 @@ def test_a_pipx_install_is_upgraded_by_pipx_and_never_by_our_pip(worker, monkeyp
     assert sys.executable not in argv, 'the worker was started on pythonw'
 
 
-def test_an_install_now_keeps_pid_zero_even_when_the_caller_waits(worker):
-    """533-534 + 559-561: *wait* must not make the worker wait for us.
-
-    The condition is `(defer or restart)`, and the GUI job thread calls this
-    with wait= only. Catches the condition gaining `or wait`: the worker would
-    then block on a PID that is still alive and installing, i.e. an install
-    that never happens while archeus stays open.
-    """
-    process = _Process(rc=0)
-    worker.process = process
-    ok, msg = v.update_self(wait=5)
-    assert ok and worker.argv[4] == '0'
-    assert process.waits == [5]
-    assert msg == 'Installed — restart archeus to use it'
-
-
 def test_the_cached_target_and_the_free_list_travel_in_a_copy_of_the_env(worker, monkeypatch):
     """535-538: the hand-off is written into a COPY, with the cached latest in it.
 
@@ -244,15 +206,14 @@ def test_the_cached_target_and_the_free_list_travel_in_a_copy_of_the_env(worker,
     assert dict(os.environ) == before
 
 
-@pytest.mark.parametrize('kw', [{'restart': True}, {'defer': True},
-                               {'restart': True, 'defer': True, 'wait': 10}])
+@pytest.mark.parametrize('kw', [{'restart': True}, {'defer': True}])
 def test_a_worker_that_never_started_is_never_reported_as_scheduled(worker, kw):
     """553-554: `if not p` must be checked before any success text is returned.
 
     The existing failure test only covers the plain install-now call. Catches
     the guard being moved below the restart/defer returns, which would tell the
     user an update is staged (or that archeus is about to restart) when no
-    worker exists at all, and would let a raising wait() run on None.
+    worker exists at all.
     """
     worker.process, worker.err = None, 'pip refused'
     ok, msg = v.update_self(**kw)
@@ -296,7 +257,7 @@ def test_a_refusal_touches_no_installer_seam_at_all(worker, monkeypatch):
     monkeypatch.setattr(proc, 'python_exe', py)
     monkeypatch.setattr(jsonstore, 'load', load)
     monkeypatch.setattr(v, 'self_install_mode', lambda: 'checkout')
-    assert v.update_self(restart=True, defer=True, wait=5) == (
+    assert v.update_self(restart=True, defer=True) == (
         False, 'running from a checkout — update it with `git pull`')
     monkeypatch.setattr(v, 'self_install_mode', lambda: '')
     assert v.update_self() == (
@@ -304,15 +265,3 @@ def test_a_refusal_touches_no_installer_seam_at_all(worker, monkeypatch):
     assert worker.calls == []
     assert seen == {'py': 0, 'load': 0}
     assert 'ARCHEUS_FREE' not in os.environ
-
-
-def test_a_finished_install_names_the_cached_latest_only_when_there_is_one(worker, monkeypatch):
-    worker.process = _Process()
-    assert v.update_self(wait=5) == (True, 'Installed — restart archeus to use it')
-
-    monkeypatch.setattr(jsonstore, 'load', lambda path, default=None: {'latest': '1.7.0'})
-    assert v.update_self(wait=5) == (True, 'Installed 1.7.0 — restart archeus to use it')
-
-    worker.process = _Process()
-    assert v.update_self() == (True, 'Installing in the background — restart archeus to use it')
-    assert worker.process.waits == []
