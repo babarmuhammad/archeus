@@ -319,6 +319,11 @@ def _user(tx, message_id):
     return msg
 
 
+# the waiting tokens Authorization.request_start returns when a start does not happen now
+_WAITING_WORDS = {'policy_denied': 'the policy denies it',
+                  'declined': 'it was turned down before'}
+
+
 class Conversations:
     """The commands of the intent pipeline. `missions` is the P3 `Missions`:
     the only way a mission moves (pause, resume, cancel)."""
@@ -386,6 +391,8 @@ class Conversations:
                     if a.kind == 'start':
                         cards.append(_card('approval', 'approval', a.id))
                         links.append({'ref': {'kind': 'approval', 'id': a.id}})
+            elif resolution == 'mission_updated':
+                cards.append(_card('mission', 'mission', target['id']))
         elif verb == 'reprioritise':
             text, resolution = self._reprioritise(tx, actor, target['id'], arg, msg)
             cards.append(_card('mission', 'mission', target['id']))
@@ -491,7 +498,8 @@ class Conversations:
             return 'Started "%s": it is %s.' % (m.title, m.state), 'mission_updated'
         if out['waiting'] == 'approval_required':
             return 'Start "%s"? Confirm it on the card.' % m.title, 'answered'
-        return ('"%s" cannot start now (%s).' % (m.title, out['waiting']), 'declined')
+        why = _WAITING_WORDS.get(out['waiting'], out['waiting'] or 'no reason was given')
+        return '"%s" cannot start now: %s.' % (m.title, why), 'declined'
 
     def _all_verb(self, tx, actor, verb, msg):
         """`pause all` / `resume all`: the same commands as the controls."""
