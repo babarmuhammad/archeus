@@ -644,24 +644,35 @@ def test_off_means_no_outbound_check_at_all(monkeypatch, tmp_path):
 
 
 def test_only_auto_installs_on_quit(monkeypatch, tmp_path):
+    """Rewritten for owner Q87 (fyq1228 C5): quit installs a release that is already
+    downloaded, and only in auto mode, or after the TUI downloaded one in this run.
+    With nothing downloaded, no mode installs at quit and nothing is downloaded."""
     Sandbox(monkeypatch, tmp_path)
     _self(monkeypatch, dist=_Dist(version='1.6.0'))
     _pypi(monkeypatch, latest='1.7.0')
     v.self_released()
+    monkeypatch.setattr(v, '_staged_this_run', False, raising=False)
+    def no_download():
+        raise AssertionError('quit downloaded')
+    monkeypatch.setattr(v, 'download_update', no_download)
     calls = []
     monkeypatch.setattr(v, 'update_self',
                         lambda **k: (calls.append(k) or (True, 'ok')))
 
-    for mode, expect in (('notify', 0), ('off', 0), ('auto', 1)):
+    for staged, mode, expect in ((False, 'notify', 0), (False, 'off', 0), (False, 'auto', 0),
+                                 (True, 'notify', 0), (True, 'off', 0), (True, 'auto', 1)):
+        if staged:
+            os.makedirs(v._staged_folder('1.7.0'), exist_ok=True)
         del calls[:]
         s = config_mod.load_settings()
         s['auto_update'] = mode
         config_mod.save_settings(s)
         v.update_on_quit()
-        assert len(calls) == expect, mode
-    # and it DEFERS — an install on quit that did not wait for the quit would be
-    # pip against a live process, which is the one thing that must not happen
-    assert calls and calls[-1].get('defer') is True, calls
+        assert len(calls) == expect, (staged, mode)
+        # and it DEFERS — an install on quit that did not wait for the quit would be
+        # pip against a live process, which is the one thing that must not happen
+        if expect:
+            assert calls[-1].get('defer') is True, calls
 
 
 def _fake_run(seen, rc, stdout='', stderr=''):
@@ -802,12 +813,16 @@ def test_the_screen_states_archeuss_own_version(monkeypatch, tmp_path):
 
 
 def test_the_archeus_update_row_appears_only_when_one_exists(monkeypatch, tmp_path):
+    """Rewritten for owner Q87 (fyq1228 C4): under pip the row downloads the release,
+    and does not install it now."""
     behind = dict(_SST, latest='1.7.0', update=True, current=False)
     seen = []
+    monkeypatch.setattr(v, 'self_install_mode', lambda: 'pip')
+    monkeypatch.setattr(v, 'download_update', lambda: (seen.append('download') or '/staged/1.7.0'))
     _r, cap, _ = _screen(monkeypatch, tmp_path, [*ENTER, *ESC], sst=behind,
-                         self_upd=lambda: (seen.append(1) or (True, 'scheduled')))
+                         self_upd=lambda: (seen.append('install now') or (True, 'scheduled')))
     assert 'Update archeus to 1.7.0' in cap.text
-    assert seen == [1]          # it is the first selectable row when present
+    assert seen == ['download']   # it is the first selectable row when present
 
 
 def test_the_screen_states_both_versions_and_what_is_behind(monkeypatch, tmp_path):
