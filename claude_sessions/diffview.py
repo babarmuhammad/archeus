@@ -197,11 +197,14 @@ def _read_index_strict(d):
         with open(path, 'r', encoding='utf-8-sig') as f:
             data = json.load(f)
     except FileNotFoundError:
+        jsonstore.unreadable.discard(os.path.abspath(path))
         return [], True
     except Exception:
         return [], False
     if not isinstance(data, list):
         return [], False
+    # this read worked, so a latch an earlier transient OSError set in jsonstore.load is stale
+    jsonstore.unreadable.discard(os.path.abspath(path))
     return [e for e in data if isinstance(e, dict)], True
 
 
@@ -221,24 +224,27 @@ def record(project_path, proj_folder, key, old, new):
                 ts = now
                 while os.path.exists(os.path.join(d, f'{key}.{ts}.prev')):
                     ts += 1
-                if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
-                        and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
-                    continue
-                idx, ok = _read_index_strict(d)
-                if not ok:
-                    # the index is the operator's, and it is the ONLY copy of the list
-                    # of .prev files: refuse the record rather than rebuild it from []
-                    _note_index_unreadable(d)
-                    return False
-                idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
-                # jsonstore.save, not _c.write_json_atomic: it refuses a path this
-                # process could not read (jsonstore.unreadable), which is the fault a
-                # plain atomic overwrite walks straight through
-                if not jsonstore.save(os.path.join(d, _INDEX), idx[-40:]):
-                    _note_index_unreadable(d)
-                    return False
-                _trim_versions(d, key)
-                return True
+                try:
+                    if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
+                            and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
+                        continue
+                    idx, ok = _read_index_strict(d)
+                    if not ok:
+                        # the index is the operator's, and it is the ONLY copy of the list
+                        # of .prev files: refuse the record rather than rebuild it from []
+                        _note_index_unreadable(d)
+                        return False
+                    idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
+                    # jsonstore.save, not _c.write_json_atomic: it refuses a path this
+                    # process could not read (jsonstore.unreadable), which is the fault a
+                    # plain atomic overwrite walks straight through
+                    if not jsonstore.save(os.path.join(d, _INDEX), idx[-40:]):
+                        _note_index_unreadable(d)
+                        return False
+                    return True
+                finally:
+                    # every path above may have written a version, refused ones included
+                    _trim_versions(d, key)
         except _IndexBusy:
             # contention is not a missing directory: the second dir would split the history
             _note_busy()
