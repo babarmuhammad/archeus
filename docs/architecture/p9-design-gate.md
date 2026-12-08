@@ -444,7 +444,7 @@ In the deciding transaction, in this order (the first failure answers; nothing i
 |---|---|---|
 | 1 | principal is a `user_device` holding `approve` (application layer; the route's coarse scope is checked first by P3.5b) | `403 not_permitted` (**D22**) |
 | 2 | the approval is PENDING, or already decided with the **same** decision | different decision → `422 invalid_transition`; same → idempotent, `changed: false` (§19) |
-| 3 | `now < expires_at` | `409 approval_not_eligible {why: expired}` |
+| 3 | **approve only**: `now < expires_at` (reject and request_changes skip this check) | `409 approval_not_eligible {why: expired}` |
 | 4 | the request's `action_hash` equals the row's (the `approve` guard, P1) | `422 guard_failed` |
 | 5 | step-up satisfied (§8.7) | `422 guard_failed` |
 | 6 | binding live: plan in force, digest recomputed and equal, task still in it | `409 approval_not_eligible {why: superseded / digest_mismatch}` |
