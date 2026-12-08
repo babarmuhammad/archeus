@@ -671,7 +671,7 @@ def restore_orphans():
     raises: a failed restore must not stop start-up.
     """
     try:
-        proc._restore_orphans(_own_script_paths(), _c.log.warning)
+        proc._restore_orphans(_own_script_paths(), _c.log.warning, min_age=proc.RUN_LIMIT)
     except Exception:
         _c.log.exception('startup: restoring an orphaned archeus script failed')
 

@@ -25,6 +25,10 @@ __all__ = ['run', 'run_capped', 'git', 'pid_alive', 'kill_tree', 'spawn_terminal
 
 WINDOWS = os.name == 'nt'
 
+#: Longest an update worker's pip run may last. A `.old-<ts>` younger than this
+#: can still belong to a live worker, so a start-up restore must leave it alone.
+RUN_LIMIT = 1800
+
 #: CREATE_NEW_CONSOLE where it exists, 0 elsewhere — `getattr` because the
 #: constant is not defined on POSIX and a bare reference is an AttributeError
 #: at import, not at the call.
@@ -669,14 +673,29 @@ def _aside_siblings(path):
     return [p for p in glob.glob(glob.escape(path) + '.old-*') if os.path.isfile(p)]
 
 
-def _restore_orphans(paths, out=print):
+def _aside_age(aside):
+    """Seconds since free_locked stamped *aside*; None when the stamp is not an epoch."""
+    try:
+        return time.time() - int(aside.rsplit('.old-', 1)[1])
+    except (IndexError, ValueError):
+        return None
+
+
+def _restore_orphans(paths, out=print, min_age=0):
     """A worker that died between free_locked and its restore leaves the script
     only as `<path>.old-<ts>`; put the newest copy back when nothing is in place,
-    so the next update starts from a working command."""
+    so the next update starts from a working command.
+
+    *min_age* (start-up only) skips the path while any aside is younger than it:
+    that aside may be the running image of a live worker, and restoring it would
+    put the locked file back where pip must write."""
     for path in paths or ():
         if not path or os.path.exists(path):
             continue
         asides = sorted(_aside_siblings(path))
+        if min_age and any(age is not None and age < min_age
+                           for age in map(_aside_age, asides)):
+            continue
         if asides:
             try:
                 os.replace(asides[-1], path)
@@ -753,7 +772,7 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
     # held this function's own two lines and nothing else, which reads exactly
     # like "the install never ran". Capturing gives pip real pipes AND puts its
     # output in the log, which is the only place a windowless worker can speak.
-    r = run(argv, timeout=1800)
+    r = run(argv, timeout=RUN_LIMIT)
     if r is None:
         out('Failed: could not run ' + argv[0])
         restore_locked(moved, out)

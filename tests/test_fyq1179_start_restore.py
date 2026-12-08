@@ -9,6 +9,8 @@ import ast
 import os
 import shutil
 import sys
+import time
+import types
 from pathlib import Path
 
 import pytest
@@ -63,3 +65,35 @@ def test_main_run_calls_the_restore_outside_the_version_check_guard():
                and any(isinstance(c, ast.Call) and getattr(c.func, 'attr', '') == 'start_background_check'
                        for s in n.body for c in ast.walk(s))]
     assert not any(c in list(ast.walk(g)) for g in guarded for c in calls)
+
+
+@pytest.fixture
+def own_script(monkeypatch, tmp_path):
+    folder = tmp_path / SCRIPTS
+    folder.mkdir()
+    exe = folder / 'archeus.exe'
+    monkeypatch.setattr(versions, '_own_script_paths', lambda: [str(exe)])
+    return exe
+
+
+def test_start_does_not_restore_an_aside_stamped_now(own_script):
+    aside = Path('%s.old-%d' % (own_script, int(time.time())))
+    aside.write_bytes(b'live')
+    versions.restore_orphans()
+    assert not own_script.exists()
+    assert aside.read_bytes() == b'live'
+
+
+def test_start_restores_an_aside_older_than_the_worker_limit(own_script):
+    stamp = int(time.time()) - proc.RUN_LIMIT - 60
+    Path('%s.old-%d' % (own_script, stamp)).write_bytes(b'orphan')
+    versions.restore_orphans()
+    assert own_script.read_bytes() == b'orphan'
+
+
+def test_worker_restores_a_young_aside(own_script, monkeypatch):
+    Path('%s.old-%d' % (own_script, int(time.time()))).write_bytes(b'live')
+    monkeypatch.setattr(proc, 'run', lambda *a, **k: types.SimpleNamespace(
+        stdout='', stderr='', returncode=0))
+    assert proc.wait_and_run(0, ['pip', 'install'], free=[str(own_script)]) == 0
+    assert own_script.read_bytes() == b'live'
