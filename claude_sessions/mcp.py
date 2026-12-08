@@ -288,6 +288,7 @@ def fence_operands(ops):
 
 
 _SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
+_INDENT = ' \t '   # a tab or no-break space indent counts as indent too
 
 
 def mask_detail(text):
@@ -296,17 +297,19 @@ def mask_detail(text):
     so the pattern redactor cannot be trusted with it."""
     out, sep, block = [], None, 0
     for line in text.splitlines():
-        body = line.lstrip(' ')
+        body = line.lstrip(_INDENT)
         depth = len(line) - len(body)
+        pad = line[:depth]
         if not body:
             out.append(line)
         elif sep and depth > block:
             key, found, _ = body.partition(sep)
-            out.append(' ' * depth + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
-                                      if found else '[redacted]'))
-        elif sep and depth < block:
-            # a shallower line inside a value (a multi-line PEM, say) is still the value
-            out.append(' ' * depth + '[redacted]')
+            out.append(pad + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
+                              if found else '[redacted]'))
+        elif sep and (depth < block or (depth == block and ':' not in body)):
+            # a shallower line inside a value (a multi-line PEM, say) is still the value,
+            # and so is a same-indent line with no key: a sibling key always has a ':'
+            out.append(pad + '[redacted]')
         else:
             sep = _SECRET_BLOCKS.get(body) if depth else None
             block = depth
