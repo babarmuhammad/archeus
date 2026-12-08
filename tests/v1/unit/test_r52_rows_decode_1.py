@@ -162,7 +162,9 @@ def _failures(cls):
             except CAUGHT:
                 pass
             else:
-                out.append('%s is refused by the constructor but decoded silently' % where)
+                # d7339ee4 (fyq1106): a null stored before the field was typed loads as null
+                if not (value is None and field in cls._TYPED):
+                    out.append('%s is refused by the constructor but decoded silently' % where)
     return out
 
 
