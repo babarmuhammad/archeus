@@ -141,3 +141,44 @@ def test_proposed_name_is_not_checked(tmp_path):
     rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
                   "Proposed test `test_csp_unchanged_option` at pkg/a.py:1 is not written.\n")
     assert [r["cls"] for r in rows] == ["WEAK"]
+
+
+def test_reanchored_moved_cite_becomes_reanchored(tmp_path):
+    # Real pattern (pv17 and fyq1193 bullets): the old cite stays in the body, a dated paragraph names the new one.
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/a.py:2` (`make_thing`): now `pkg/a.py:30` (`def make_thing`).\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
+    assert "pkg/a.py:30" in rows[0]["detail"]
+
+
+def test_reanchored_cite_with_stale_new_anchor_reports_its_class(tmp_path):
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/a.py:2` (`make_thing`): now `pkg/a.py:5`.\n")
+    assert [r["cls"] for r in rows] == ["MOVED"]
+    assert "-> 30" in rows[0]["detail"]
+
+
+def test_cite_the_dated_paragraphs_do_not_mention_keeps_its_class(tmp_path):
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n",
+                             "pkg/b.py": "\n" * 11 + "def other_fn():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/b.py:2` (`other_fn`): now `pkg/b.py:12`.\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "MOVED")]
+
+
+def test_reanchored_cite_written_as_was_clause_becomes_reanchored(tmp_path):
+    # Real pattern (pv21 and pv24 notes): the new cite is followed by "(was :<old lines>)", same file implied.
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n"},
+                  "The helper `make_thing()` at pkg/a.py:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below. "
+                  "MOVED-CONFIRMED: `make_thing` at `pkg/a.py:30` (was :2).\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]

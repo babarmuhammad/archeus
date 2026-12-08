@@ -2,7 +2,9 @@
 
 Classes: OK (identifier on the cited line or within 15 lines), MOVED (identifier is a definition
 elsewhere in the file), GONE (identifier nowhere in the file), WEAK (no signal, or identifier present
-but not a definition), UNRESOLVED (cited path not in the repository or commit).
+but not a definition), UNRESOLVED (cited path not in the repository or commit), REANCHORED (a body
+cite that a dated paragraph re-anchored to a new `path:line` which is OK; a stale new anchor keeps its
+own class).
 A cite on a line of a dated paragraph (Re-anchored / Re-checked / Dated check / Citation check) is an
 echo of an old cite and is not checked. A `<sha>:path:line` or `<sha>^:path:line` cite is read with
 `git show`, not from the working tree.
@@ -27,7 +29,9 @@ DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citat
 FILE_EXTS = {"py", "ts", "tsx", "js", "mjs", "md", "json", "toml", "yml", "yaml", "html", "css", "sh",
              "ps1", "txt", "cfg", "ini", "csv"}
 BEFORE, AFTER, SLACK = 80, 40, 15
-CLASSES = ("OK", "MOVED", "GONE", "WEAK", "UNRESOLVED")
+CLASSES = ("OK", "REANCHORED", "MOVED", "GONE", "WEAK", "UNRESOLVED")
+WAS = re.compile(r"\bwas :(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
+NOW = re.compile(r"\bnow\b")
 
 
 def identifier(quote):
@@ -112,10 +116,56 @@ def dated_lines(lines):
     return found
 
 
+def reanchors(lines, dated):
+    # A dated line gives old -> new as "`path:old` ... now `path:new`" (no other cite and no ";" between,
+    # so a "-> line N" item is not paired with the next one) or as "`path:new` (was :old)" (the path of the
+    # new cite is implied). Newer paragraphs sit above older ones in a note, so the first mention wins.
+    found = {}
+    for number in sorted(dated):
+        line = lines[number - 1]
+        cites = list(CITE.finditer(line))
+        if WAS.search(line):
+            for was in WAS.finditer(line):
+                prior = [c for c in cites if c.end() <= was.start()]
+                if prior:
+                    span = was.group("first") + ("-" + was.group("last") if was.group("last") else "")
+                    found.setdefault("%s:%s" % (prior[-1].group("path"), span), prior[-1])
+        else:
+            for old, new in zip(cites, cites[1:]):
+                between = line[old.end():new.start()]
+                if NOW.search(between) and ";" not in between:
+                    found.setdefault(old.group(0), new)
+    return found
+
+
 def history_lines(root, ref):
     result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True, text=True,
                             encoding="utf-8", errors="replace")
     return result.stdout.splitlines() if result.returncode == 0 else None
+
+
+def target_lines(root, match, cache):
+    sha, path = match.group("sha"), match.group("path")
+    if sha:
+        key = (sha, path)
+        if key not in cache:
+            cache[key] = history_lines(root, "%s:%s" % (sha, path))
+    else:
+        key = str(root / path)
+        if key not in cache:
+            target_file = root / path
+            cache[key] = (target_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                          if target_file.is_file() else None)
+    return cache[key]
+
+
+def check_cite(root, quotes, match, cache):
+    first = int(match.group("first"))
+    last = int(match.group("last") or first)
+    target = target_lines(root, match, cache)
+    if target is None:
+        return "UNRESOLVED", "path not in commit" if match.group("sha") else "path not in repository"
+    return classify(quotes, first, last, target)
 
 
 def check_notes(root, notes):
@@ -126,33 +176,21 @@ def check_notes(root, notes):
         note = Path(note)
         lines = note.read_text(encoding="utf-8", errors="replace").splitlines()
         dated = dated_lines(lines)
+        found = reanchors(lines, dated)
         for number, line in enumerate(lines, 1):
             if number in dated:
                 continue
             for match in CITE.finditer(line):
-                sha, path = match.group("sha"), match.group("path")
-                first = int(match.group("first"))
-                last = int(match.group("last") or first)
                 row = {"note": note.name, "line": number, "cite": match.group(0)}
-                if sha:
-                    key = (sha, path)
-                    if key not in cache:
-                        cache[key] = history_lines(root, "%s:%s" % (sha, path))
-                    target = cache[key]
-                    if target is None:
-                        row.update(cls="UNRESOLVED", detail="path not in commit")
-                else:
-                    key = str(root / path)
-                    if key not in cache:
-                        target_file = root / path
-                        cache[key] = (target_file.read_text(encoding="utf-8", errors="replace").splitlines()
-                                      if target_file.is_file() else None)
-                    target = cache[key]
-                    if target is None:
-                        row.update(cls="UNRESOLVED", detail="path not in repository")
-                if target is not None:
-                    cls, detail = classify(spans_near(line, match.start(), match.end()), first, last, target)
-                    row.update(cls=cls, detail=detail)
+                quotes = spans_near(line, match.start(), match.end())
+                row["cls"], row["detail"] = check_cite(root, quotes, match, cache)
+                new = found.get(match.group(0))
+                if new is not None:
+                    cls, detail = check_cite(root, quotes, new, cache)
+                    if cls == "OK":
+                        row["cls"], row["detail"] = "REANCHORED", "%s (%s)" % (new.group(0), detail)
+                    elif cls in ("MOVED", "GONE"):
+                        row["cls"], row["detail"] = cls, "re-anchored to %s: %s" % (new.group(0), detail)
                 rows.append(row)
     return rows
 
