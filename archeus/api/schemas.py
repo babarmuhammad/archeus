@@ -37,6 +37,8 @@ CRITERIA_MAX = 10
 #: ids in one allow or deny list; no cap existed before, and the client sends the whole project
 #: list as project_allow, so the cap sits far above any real list
 IDS_MAX = 1000
+#: items in a review's requirement lists and in a simulation's extra rules (owner chose 50, Q83, 2026-12-08)
+REQUEST_LIST_MAX = 50
 
 #: Named types, emitted as TypeScript interfaces.
 TYPES = {
@@ -1205,7 +1207,8 @@ SIMULATE = {'type': 'object', 'properties': {
     'action': {'type': 'object'}, 'mission_id': ID_NULL,
     'task_id': ID_NULL,
     'stage': {'type': 'string', 'nullable': True, 'enum': list(entities.POLICY_STAGES)},
-    'extra_rules': {'type': 'array', 'nullable': True, 'items': {'type': 'object'}}},
+    'extra_rules': {'type': 'array', 'nullable': True, 'maxItems': REQUEST_LIST_MAX,
+                    'items': {'type': 'object'}}},
     'required': ['action']}
 DECIDE = {'type': 'object', 'properties': {
     'decision': {'type': 'string', 'enum': ['approve', 'reject', 'request_changes']},
@@ -1240,7 +1243,8 @@ DECIDE_VERIFICATION = {'type': 'object', 'properties': {
     'note': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
     'idempotency_key': KEY},
     'required': ['decision', 'idempotency_key']}
-_TEXTS = {'type': 'array', 'nullable': True, 'items': {'type': 'string', 'maxLength': TITLE_MAX}}
+_TEXTS = {'type': 'array', 'nullable': True, 'maxItems': REQUEST_LIST_MAX,
+          'items': {'type': 'string', 'maxLength': TITLE_MAX}}
 USER_REVIEW = {'type': 'object', 'properties': {
     'verdict': {'type': 'string', 'enum': ['accept', 'changes_requested', 'reject']},
     'note': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},

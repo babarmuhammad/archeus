@@ -175,9 +175,6 @@ def test_review_requirement_items_keep_their_title_length_cap():
     assert e.value.field == 'requirements_met[0]'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: USER_REVIEW requirement lists have no item '
-                   'count cap in the domain (entities.Review._check). Recommend 50 '
-                   '(planning MAX_TASKS); then this pin becomes a refusal test.')
 def test_review_requirement_lists_refuse_more_than_their_cap():
     with pytest.raises(Invalid) as e:
         schemas.validate({'verdict': 'accept', 'idempotency_key': KEY_OK,
@@ -185,11 +182,16 @@ def test_review_requirement_lists_refuse_more_than_their_cap():
     assert e.value.field == 'requirements_met'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: SIMULATE.extra_rules has no item count cap '
-                   'in the domain (authorization.context). Recommend 50 (planning MAX_TASKS); '
-                   'then this pin becomes a refusal test.')
 def test_simulate_extra_rules_refuse_more_than_their_cap():
     with pytest.raises(Invalid) as e:
-        schemas.validate({'action': {}, 'idempotency_key': KEY_OK,
-                          'extra_rules': [{}] * 51}, schemas.SIMULATE)
+        schemas.validate({'action': {}, 'extra_rules': [{}] * 51}, schemas.SIMULATE)
     assert e.value.field == 'extra_rules'
+
+
+def test_review_and_simulate_lists_accept_exactly_their_cap():
+    schemas.validate({'verdict': 'accept', 'idempotency_key': KEY_OK,
+                      'requirements_met': ['r'] * schemas.REQUEST_LIST_MAX,
+                      'requirements_missing': ['r'] * schemas.REQUEST_LIST_MAX},
+                     schemas.USER_REVIEW)
+    schemas.validate({'action': {}, 'extra_rules': [{}] * schemas.REQUEST_LIST_MAX},
+                     schemas.SIMULATE)
