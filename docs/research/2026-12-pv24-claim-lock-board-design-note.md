@@ -29,6 +29,7 @@ Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/execution/manager.py:9
 Status: DRAFT, not accepted. Design note only. No code, no tests, no build. Nothing here authorises V2 production phases or a push.
 Date: 2026-12-03.
 Base: branch `pv20-int36` at `a4475671`, read in a worktree of that commit. Every file:line below was re-read at this base. Short paths are under `archeus/core/` unless a full path is given.
+Checked 2026-12-08 against c74e7cd3 (fyq1256): every claim in sections 2 to 9 still holds in content; no claim is false. Cites moved: boot `archeus/core/execution/manager.py:1055` (was 998), follow_mission `archeus/core/application/conversation.py:793` (was 642, then 787), start_timeout and lost_after read at `archeus/core/execution/manager.py:660` (was 643 to 645), Task.depends_on `archeus/core/domain/entities.py:1127` (was 1060), ready_tasks `archeus/core/application/work.py:310` (was 306), dispatch_task `archeus/core/application/work.py:328` (was 324). Section 2d resume cite corrected in place. Section 8: none of the test names listed exists in tests/ at c74e7cd3; the only existing pin is `test_s19_attention_kinds_are_a_fixed_tuple_that_includes_mission` (`tests/v1/unit/test_v2_seams_pin.py:164`), so the list stays a plan.
 Source row: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:503` (PV-24; class V1.x; area Core missions; prerequisite PV-23; "ADR first?" `no`; status `parked`). The V2 document at this base is 686 lines and ends at section 12.
 Research: change 9 and its source F5, `docs/research/2026-12-agent-coordination-research.md` (section 3, row 9; section 2, F5).
 Build on: `docs/research/2026-12-pv24-pv26-placement-note.md` (Option 2 would move PV-24 to the coordinator backlog; not decided here), the PV-23 ADR draft and design note, the PV-25, PV-26 and PV-28 notes, and owner index rows S14 and S15 (`docs/research/2026-12-v2-owner-decisions-index.md:153-154`). No PV24 row exists in the index yet, so the PV24-Q and PV24-N numbers below are new.
@@ -76,7 +77,7 @@ Main finding: a dependency field and auto-unblock on completion already exist in
 ### 2d. How BLOCKED is produced and cleared today
 
 - Task: produced by ROUTING to BLOCKED `no_eligible_resource` (`states.py:139`), AWAITING_APPROVAL to BLOCKED `rejected` (`states.py:143`), RUNNING to BLOCKED `merge_conflict` (`states.py:149`). Cleared by `unblock` to READY (`states.py:153`), which is fired only from `ready_tasks` (`work.py:320`) and therefore only while the mission is EXECUTING. Also cleared by `cancel` (`states.py:156`).
-- Mission: produced by `block` from EXECUTING (`states.py:95`) and by other edges listed in the PV-23 ADR draft, section 7. Cleared by `unblock` to RESUMED (`states.py:99`), through the resume/unblock command at `archeus/core/application/commands.py:496-503`.
+- Mission: produced by `block` from EXECUTING (`states.py:95`) and by other edges listed in the PV-23 ADR draft, section 7. Cleared by `unblock` to RESUMED (`states.py:99`), through the resume command at `archeus/core/application/commands.py:509` (trigger `unblock` for a BLOCKED mission at `:518`).
 
 ### 2e. Concurrency control
 
