@@ -84,14 +84,18 @@ def check_archive(path):
 
 
 def without_node(env):
-    exts = [''] + (os.environ.get('PATHEXT') or '.COM;.EXE;.BAT;.CMD').lower().split(';')
+    pathext = next((v for k, v in env.items() if k.upper() == 'PATHEXT'), '')
+    exts = [''] + (pathext or '.COM;.EXE;.BAT;.CMD').lower().split(';')
     keep = [d for d in env.get('PATH', '').split(os.pathsep)
             if d and not any(os.path.isfile(os.path.join(d, n + e))
                              for n in ('node', 'npm') for e in exts)]
     # Windows keeps the key as 'Path' in os.environ: one PATH key, whatever its case.
     # PYTHONOPTIMIZE is dropped too: the child's bare asserts would be stripped and it
-    # would report a broken install as installed.
-    return dict({k: v for k, v in env.items() if k.upper() not in ('PATH', 'PYTHONOPTIMIZE')},
+    # would report a broken install as installed. The PYTHON* path variables would let a
+    # source tree or a fake package shadow the installed archeus the child must import.
+    drop = ('PATH', 'PYTHONOPTIMIZE', 'PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP',
+            'PYTHONUSERBASE')
+    return dict({k: v for k, v in env.items() if k.upper() not in drop},
                 PATH=os.pathsep.join(keep))
 
 
