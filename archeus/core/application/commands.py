@@ -209,7 +209,7 @@ def record_step_up_lockout(tx, *, actor, device_id, attempts, wait_s, ends_at):
     # the owed row is flushed by whichever device's request runs next: the lockout is
     # recorded as the locked device's own principal, never the flushing caller's
     e = tx.append(new_event('device.step_up_locked', Ref('device', device_id),
-                            Ref('user_device', device.principal_id),
+                            Ref('user_device', device.entity.principal_id),
                             payload={'attempts': attempts, 'wait_s': wait_s, 'ends_at': ends_at}))
     return {'seq': e.seq}
 

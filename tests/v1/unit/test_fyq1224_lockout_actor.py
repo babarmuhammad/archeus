@@ -7,7 +7,7 @@ from archeus.core.domain.values import Ref
 
 class _Tx:
     def __init__(self, device_id, principal_id):
-        self.device_id, self.device, self.events = device_id, SimpleNamespace(principal_id=principal_id), []
+        self.device_id, self.device, self.events = device_id, SimpleNamespace(entity=SimpleNamespace(principal_id=principal_id)), []
 
     def get(self, entity, id):
         return self.device if id == self.device_id else None
