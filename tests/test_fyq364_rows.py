@@ -227,6 +227,10 @@ def test_2298_f9_lock_timeout_is_named_on_stderr(tmp_path, monkeypatch, capsys):
     from contextlib import contextmanager
     from claude_sessions import events
     monkeypatch.setattr(events, 'path', lambda: str(tmp_path / 'events.jsonl'))
+    # module memos: an earlier test in the same process (under load, a busy lock) would
+    # otherwise silence the stderr line for 60 s, or dedupe this message before the lock
+    monkeypatch.setattr(events, '_busy_warned_at', float('-inf'))
+    monkeypatch.setattr(events, '_recent', {})
 
     @contextmanager
     def busy(p):

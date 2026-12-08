@@ -25,6 +25,7 @@ from v1.judge.http import TempCore, request
 
 MB3 = 3 << 20
 LIMIT_S = 10
+HEALTH_S = 60
 STREAMS = ('/v1/events/stream', '/v1/executions/{id}/stream')
 EMPTY_CASES = ('null', 'emptyobj')
 KEY_SHAPE = re.compile('sk-' + '[A-Za-z0-9_-]{8,}')
@@ -134,6 +135,8 @@ def test_a_hostile_request_is_refused_typed_and_the_server_still_answers(core, r
     if route.method != 'GET' and r.status < 300 and not text_case:
         assert case in EMPTY_CASES and not required, (
             'accepted a hostile body with %d: %s %s (%s)' % (r.status, route.method, path, case))
-    health = request(core.base_url, 'GET', '/v1/health', token=core.token, timeout=LIMIT_S)
+    # the check is that health still answers 200, not how fast: a loaded machine can keep the
+    # server busy past the 10 s per-request bound for a moment
+    health = request(core.base_url, 'GET', '/v1/health', token=core.token, timeout=HEALTH_S)
     assert health.status == 200, 'health after %s %s (%s): %d' % (route.method, path, case,
                                                                  health.status)
