@@ -24,7 +24,7 @@ Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every
 - OK: `states.py:95`, `:99`, `:110`, `:135`, `:136`, `:139`, `:143`, `:149`, `:150`, `:153`, `:156`, `:198`, `:269-274`, `:347-348`; `sessions.py:222-234`, `:230-232`; `guards.py:23`, `:180-186`, `:228-235`, `:263-271`; `validate.py:50`, `:79`, `:111`, `:235-237`; `hook.py:175-200`; `discovery.py:3`; `intent.py:89`; `executions.py:588` (now `:589`, see above); `conversation.py:642-653` (its `follow_mission` is at `:775`, fyq1126).
 - Effect on the proposal: none on recommendation A. Section 3b and risk 10 need the narrower `lost_after` wording when PV24-Q4 is answered.
 
-Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/execution/manager.py:998` -> line 1055 (`boot` defined there, moved from line 998); `archeus/core/application/conversation.py:642-653` -> line 775 (`follow_mission` defined there, moved from line 642). 
+Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/execution/manager.py:998` -> line 1036 (`boot` defined there, moved from line 998); `archeus/core/application/conversation.py:642-653` -> line 775 (`follow_mission` defined there, moved from line 642). 
 
 Status: DRAFT, not accepted. Design note only. No code, no tests, no build. Nothing here authorises V2 production phases or a push.
 Date: 2026-12-03.
