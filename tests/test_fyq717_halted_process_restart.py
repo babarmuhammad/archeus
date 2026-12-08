@@ -41,6 +41,7 @@ def _mgr(files, alive=True):
     m = ExecutionManager.__new__(ExecutionManager)
     m._procs = {}
     m._noted = set()
+    m._unconfirmed_since = {}
     m._isolation_fault = None
     m.node = Node(files, alive)
     m.calls = []

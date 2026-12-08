@@ -110,6 +110,9 @@ class _Node:
         self._alive, self._files, self._kills = alive, files, kills
         self.identity_kills = []
 
+    def _registry(self, line):
+        pass
+
     def files(self, execution_id):
         return self._files
 
@@ -124,6 +127,7 @@ class _Node:
 def _mgr(node, registry_get):
     m = M.ExecutionManager.__new__(M.ExecutionManager)
     m.node = node
+    m._noted, m._unconfirmed_since = set(), {}
     m.calls = []
     m.registry = SimpleNamespace(get=registry_get)
     m._do = lambda command, **kw: m.calls.append((command.__name__, kw)) or {'refused': False}

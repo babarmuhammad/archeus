@@ -125,6 +125,7 @@ def _mgr(**answers):
     m.node = FakeNode(**answers)
     m._procs = {}
     m._noted = set()
+    m._unconfirmed_since = {}
     m._isolation_fault = None
     m._clock = {'accounts': 0.0, 'usage': 0.0, 'isolation': 0.0}
     m.calls = []
