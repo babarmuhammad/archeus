@@ -13,6 +13,7 @@ Usage: py cite_check.py --root <repo root> <note.md> [<note.md> ...]
 """
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,10 +23,14 @@ CITE = re.compile(
     r"(?P<path>(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|ts|tsx|js|mjs|md|json|toml|yml|yaml"
     r"|html|css|sh|ps1|txt|cfg|ini|csv)):(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 SPAN = re.compile(r"`([^`]{2,})`")
-CLAUSE_END = re.compile(r"[.;:!?](?=\s|$)")
+CLAUSE_END = re.compile(r"[.;:!?](?=\s|$)|,(?=\s)|\s(?:so|but)(?=\s)")
 SKIP_CLAUSE = re.compile(r"\b(?:neither|nor|never|not in|does not|do not|proposed|would be named|to add|planned|new test)\b"
                          r"|\bno\s+(?:[\w-]+\s+)?`", re.IGNORECASE)
-DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citation check)\b")
+DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citation check)\b"
+                   r"(?=.{0,40}?(?:\d{4}-\d{2}-\d{2}|\bfyq\d+))")
+# A bullet that opens with a verdict label or a cite is an echo of an old cite; any other bullet is a new item.
+BULLET = re.compile(r"^\s*[-*]\s")
+ECHO = re.compile(r"^\s*[-*]\s+(?:[A-Z]{2,}\b|[A-Z][A-Za-z-]*:|`)")
 FILE_EXTS = {"py", "ts", "tsx", "js", "mjs", "md", "json", "toml", "yml", "yaml", "html", "css", "sh",
              "ps1", "txt", "cfg", "ini", "csv"}
 BEFORE, AFTER, SLACK = 80, 40, 15
@@ -109,7 +114,7 @@ def dated_lines(lines):
     for number, line in enumerate(lines, 1):
         if DATED.match(line):
             inside = True
-        elif not line.strip():
+        elif not line.strip() or (BULLET.match(line) and not ECHO.match(line)):
             inside = False
         if inside:
             found.add(number)
@@ -162,6 +167,8 @@ def target_lines(root, match, cache):
 def check_cite(root, quotes, match, cache):
     first = int(match.group("first"))
     last = int(match.group("last") or first)
+    if match.group("sha") and shutil.which("git") is None:
+        return "UNRESOLVED", "git not available"
     target = target_lines(root, match, cache)
     if target is None:
         return "UNRESOLVED", "path not in commit" if match.group("sha") else "path not in repository"

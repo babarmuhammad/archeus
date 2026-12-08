@@ -182,3 +182,42 @@ def test_reanchored_cite_written_as_was_clause_becomes_reanchored(tmp_path):
                   "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below. "
                   "MOVED-CONFIRMED: `make_thing` at `pkg/a.py:30` (was :2).\n")
     assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
+
+
+def test_negation_ends_at_a_comma(tmp_path):
+    # Real probe (fyq1197 item 1): a comma closes the negated clause, the live cite after it is checked.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The old loop does not run, `vanish_fn()` at pkg/a.py:1 is live.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_negation_ends_at_so(tmp_path):
+    # Real probe (fyq1197 item 1): "so" closes the negated clause.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The old loop is not in use, so `vanish_fn()` at pkg/a.py:1 is the live one.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_dated_paragraph_ends_at_a_later_bullet(tmp_path):
+    # Real probe (fyq1197 item 2): a prose bullet after a dated line is a new item, not an echo.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "- Re-checked 2026-12-01: fine.\n"
+                  "- The helper `vanish_fn()` moved, see pkg/a.py:1\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(2, "GONE")]
+
+
+def test_ordinary_citation_check_sentence_is_checked(tmp_path):
+    # Real probe (fyq1197 item 3): a dated header needs a date or a card name after its first words.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "Citation check found `vanish_fn()` at pkg/a.py:1 is gone.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_sha_cite_without_git_on_path_is_unresolved(tmp_path, monkeypatch):
+    # Real probe (fyq1197 item 4): no git on PATH must give UNRESOLVED, not a FileNotFoundError.
+    root = _repo(tmp_path, {"pkg/a.py": "x = 1\n"})
+    note = tmp_path / "note.md"
+    note.write_text("Was `make_thing()` at 1234567:pkg/a.py:1 before.\n", encoding="utf-8")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    rows = cite_check.check_notes(root, [note])
+    assert [(r["cls"], r["detail"]) for r in rows] == [("UNRESOLVED", "git not available")]
