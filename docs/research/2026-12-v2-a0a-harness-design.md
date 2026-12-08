@@ -1,5 +1,8 @@
 # V2-A0a harness design: Windows STT and VAD benchmark
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `tools/v2_research/a0a_bench.py:236-244` (`run_clip`, the per-clip wall time): now `tools/v2_research/a0a_bench.py:432` (`def run_clip`; the timer starts in its body at `:452`).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `tools/v2_research/a0a_bench.py:236-244` -> line 403 (`run_clip` defined there, moved from line 236). 
 
 State: 2026-12-06. Research only. The harness is a stdlib-only skeleton: it times and scores

@@ -1,5 +1,9 @@
 # V2 chat confirmations under voice: which words would confirm, and the V1 seam first
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `archeus/core/domain/entities.py:699-715` (`Message`, no modality field): now class `Message` at `archeus/core/domain/entities.py:746`; no `modality` hit in that file.
+- MOVED: `archeus/api/schemas.py:1117-1128` (`POST_MESSAGE`, closed): now `archeus/api/schemas.py:1154`; no `open` key and no voice block in it.
+
 Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
 - MOVED: `archeus/core/domain/shapes.py:79-83` (the unknown-key refusal): now `:82-85`. `if name not in props:` is `:82`, `if schema.get('open'): continue` is `:83-84`, `raise Invalid(sub, 'is not a known field')` is `:85`. `:79-81` now holds the required-field check and the `sub` name, not the refusal.
 - MOVED: `POST_MESSAGE` is `archeus/api/schemas.py:1144`. The cite `:1117-1128` now holds `FORGET`, `CONSOLIDATE` and `FEEDBACK`. `POST_MESSAGE` is not defined in `shapes.py`.

@@ -1,5 +1,14 @@
 # V2 seam audit: section 13 rows against checkout pv20-fyq807
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `archeus/core/domain/entities.py:699-715` (`Message` fields): class `Message` now at `archeus/core/domain/entities.py:746`.
+- MOVED: `archeus/api/schemas.py:1117-1129` (`POST_MESSAGE`): now `archeus/api/schemas.py:1154`.
+- MOVED: `archeus/core/application/conversation.py:236` (`apply_control`, signature `message_id, verb, target, arg`): now `archeus/core/application/conversation.py:338`.
+- MOVED: `archeus/core/application/conversation.py:1006-1015` (`_remember`): now `archeus/core/application/conversation.py:1196` (CANDIDATE state and "Confirm on the card" text at `:1196-1205`).
+- MOVED: `archeus/api/routes.py:1222-1223` (route `POST /v1/knowledge/{id}/confirm`): the route is `archeus/api/routes.py:1292`; handler `confirm_knowledge` is now `archeus/api/routes.py:502`.
+- MOVED: `archeus/core/application/conversation.py:268-273` (`apply_control`, estop writes a card only): now `archeus/core/application/conversation.py:338`; the estop branch is `:371-376`.
+- MOVED: `archeus/core/domain/entities.py:1008` (`CAPABILITIES`): now `archeus/core/domain/entities.py:1069`.
+
 Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
 - MOVED: `archeus/api/auth.py:25-27` (`LOCAL_SCOPES = SCOPES`): `LOCAL_SCOPES` is now `:28` (`SCOPES` is `:26`).
 - MOVED: `archeus/api/routes.py:766` (the estop handler, S25) is now `:769` (`def estop`). `:766` is now the `stop_mission` return.

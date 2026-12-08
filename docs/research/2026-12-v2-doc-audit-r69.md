@@ -1,5 +1,10 @@
 # V2 doc audit r69 (card fyq917)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `archeus/core/domain/entities.py:1007` (`CAPABILITIES`, the "before" line of the row at :64): now `archeus/core/domain/entities.py:1069` (`CAPABILITIES = (...)`).
+- MOVED: `archeus/node/local.py:1499` (`run_check`): now `archeus/node/local.py:1526` (`def run_check`).
+- MOVED: `archeus/node/local.py:1394` (`git_numstat`, cited at :772 twice and at :836): now `archeus/node/local.py:1439` (`def git_numstat`).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1007` -> line 1066 (`CAPABILITIES` defined there, moved from line 1007); `archeus/node/local.py:1394` -> line 1421 (`git_numstat` defined there, moved from line 1394). 
 
 Date: 2026-12-06. Base for this audit: `2facc2e5`, the commit audited by r62 (newest `2026-12-v2-doc-audit-r*.md`).

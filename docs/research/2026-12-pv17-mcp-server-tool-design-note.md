@@ -1,5 +1,8 @@
 # PV-17: Archeus MCP server tool design (design note, research only)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `claude_sessions/mcp.py:289` (`mcp_cli`): now `claude_sessions/mcp.py:335`. `get_mcp_status` is at `:31` (the `:30` cite in the same bullet is one line off; not in this row).
+
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
 - `claude_sessions/gui_api.py:5172`, `:5174`, `:5255` (GONE row, note line 26): MOVED to `:5220` (`'/api/mcp': api_mcp_get`), `:5222` (`/api/mcp/detail`) and `:5303` (`/api/mcp/add`). `_list_servers` is `claude_sessions/mcp.py:371` (the note's `mcp.py:325` is stale; `mcp_cli` is `:335`). Claim holds: Archeus still reads the `mcp list` output of other harnesses.
 - `archeus/api/auth.py:94-97` (GONE row, note line 113): MOVED to `archeus/api/auth.py:99-102`; `attest_user` still returns USER for every peer. `ORIGIN_ENFORCEMENT_ENABLED` is not in auth.py: it is `archeus/api/origin.py:17` (`= False`, unchanged). Claim holds: origin enforcement is off, so any local token holder is the user.

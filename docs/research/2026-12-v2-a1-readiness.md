@@ -1,5 +1,8 @@
 # V2-A1 readiness (card fyq1023)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `tools/v2_research/a0a_bench.py:125-126` (`sherpa_onnx` stub): now `tools/v2_research/a0a_bench.py:253` (`def sherpa_onnx`, still `raise NotImplementedError`).
+
 Refreshed 2026-12-07 (fyq1152). Base a7105fc4 (staging head). Checked: the commits to V2 research and tools since the status section of fyq1087 (fdda5d6c and later). No verdict (MET, OPEN-OWNER, OPEN-OWNER-ACTION, OPEN-WORK, CONFLICT) changed. Changed rows, with the commit and the cite on this base:
 
 | Row | Status now | What changed since the status section | Commit | Cite on base a7105fc4 |
