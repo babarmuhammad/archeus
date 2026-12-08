@@ -1,5 +1,9 @@
 # PV-20 probe P6: plan for the CLI through the pipe broker
 
+Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
+- MOVED: `docs/architecture/decisions/ADR-0053.md:407` and `:387` (the R3-A text): the R3-A bullets are now at `:409` and `:389`. `:407` now holds the R1-B bullet.
+- MOVED: `docs/research/2026-12-v2-missing-seams-design-note.md:78` (the `credential_mode` field on the grant) is now `:80`.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `tools/pv20_mxc/native/common.py:260` -> line 401 (`kill_own` defined there, moved from line 260). 
 
 **Status:** PLAN for owner approval. This is not a result. No probe has run, and nothing here records an observed Windows behaviour.

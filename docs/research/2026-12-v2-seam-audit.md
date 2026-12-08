@@ -1,5 +1,10 @@
 # V2 seam audit: section 13 rows against checkout pv20-fyq807
 
+Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
+- MOVED: `archeus/api/auth.py:25-27` (`LOCAL_SCOPES = SCOPES`): `LOCAL_SCOPES` is now `:28` (`SCOPES` is `:26`).
+- MOVED: `archeus/api/routes.py:766` (the estop handler, S25) is now `:769` (`def estop`). `:766` is now the `stop_mission` return.
+- MOVED: `conversation.py:268-273` (`apply_control`) is now `archeus/core/application/conversation.py:333` (`def apply_control`). The estop branch that appends a card is at `:366-371`.
+
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped; `git log -S` over the repo finds no removing commit for any of them, the behaviour moved or the identifier was never in the cited file:
 - MOVED: `archeus/core/domain/entities.py:297-323` (`Device`, row S4) to `class Device` at `:311`; the `origin` field at `:333` (was `:318`) and its `_CHOICES` entry at `:324`. `device_origin` was never in entities.py; the key is built at `archeus/core/application/queries.py:177`. Claim holds: `Device` still has no input field.
 - MOVED: `archeus/core/application/executions.py:286-291` to `:287-290` (`if e.process_seq >= 1 and seed_revision != e.seed_revision:`). `dispatch_task` is `archeus/core/application/work.py:326`. Claim holds: the seed compare runs only for `process_seq >= 1`, not at issue.

@@ -1,5 +1,8 @@
 # PV-2 design note: voice capture, VAD and the STT path
 
+Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
+- MOVED: `archeus/api/auth.py:41-42` (the CSP string): the CSP now starts at `:42` and runs to `:43`.
+
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
 - `archeus/api/auth.py:41-42` (GONE row, note line 72): MOVED to `archeus/api/auth.py:42` (`CSP`, `script-src 'self'`, no `'wasm-unsafe-eval'`; no wasm token in `archeus/api`). Claim holds. The test `test_csp_unchanged_under_option_a` is proposed in this note and was never written (`git log -S` finds only note commits), so no test was removed.
 

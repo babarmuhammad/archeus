@@ -1,5 +1,13 @@
 # V2 notes consistency audit, round 66 (pv20-fyq667)
 
+Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
+- MOVED: `claude_sessions/gui_api.py:2412`, `:2417` and `:2486` are not install calls at this base. The install calls are `gui_api.py:2447` (`install_personal`), `:2452` (`install_project`) and `:2521` (`install_personal`). `claude_sessions/provision.py:355` (`install_skill`) is unchanged. Neither file calls `review_gate`, so the claim holds.
+- MOVED in `claude_sessions/skillscan.py`: `lint` `:439` to `:447`, `scan_bundle` `:547` to `:555`, `report` `:603` to `:611`, `review_gate` `:661` to `:669`. Unchanged: `_MAX_BYTES` `:53`, `_RULES` `:77`, `_SEV_ORDER` `:132`, `_LINE_RULES` `:162`.
+- MOVED in `claude_sessions/skills.py`: the `review_gate` call `:588` to `:595`; `install_personal` `:623` to `:630`; `install_project` `:679` to `:686`; `save_to_library` `:694` to `:701`; the `allowed-tools` assignment `:856` to `:863`. Unchanged: `install_skill` `:408`, `install_from_git` `:493`.
+- MOVED: `archeus/api/auth.py:41-42` (CSP) to `:42-43`.
+- MOVED: `archeus/core/domain/entities.py:698` (`class Message`) to `:746`; its `_check` `:716` to `:766`.
+- Unchanged: `claude_sessions/diffview.py:100` (`confirm`), `claude_sessions/plugins.py:471` (`review_plugin`) and `:512` (`review_gate`), `claude_sessions/agents.py:301`.
+
 Citation check 2026-12-07 (fyq1126): GONE: `claude_sessions/diffview.py:100` (`review_gate` not in the file; no removing commit); `claude_sessions/plugins.py:471` (`save_to_library` not in the file; no removing commit); `claude_sessions/agents.py:301` (`review_gate` not in the file; no removing commit); `archeus/api/auth.py:41-42` (`_check` not in the file; no removing commit).
 
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network, no heavy run. No existing file edited. Nothing here authorises a V2 production phase or a push. The owner decides every item marked with an owner id.
