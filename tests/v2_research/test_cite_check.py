@@ -1,6 +1,7 @@
 """Tests for tools/v2_research/cite_check.py: one per class, on tiny notes and sources in tmp_path."""
 import importlib.util
 import pathlib
+import subprocess
 
 _TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "v2_research" / "cite_check.py"
 _spec = importlib.util.spec_from_file_location("cite_check", _TOOL)
@@ -90,3 +91,39 @@ def test_main_prints_rows_and_totals_line(tmp_path, capsys):
     assert "OK 1" in totals
     assert "GONE 1" in totals
     assert "UNRESOLVED 0" in totals
+
+
+def test_dated_paragraph_echo_is_not_checked(tmp_path):
+    # Real pattern: a "Re-anchored <date>" paragraph quotes the old GONE cite as a bullet.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "Re-anchored 2026-12-08 (fyq1174), on base `51da536e`.\n"
+                  "- MOVED: `vanish_fn()` at pkg/a.py:1 was re-anchored.\n"
+                  "\n"
+                  "Live `vanish_fn()` at pkg/a.py:1 stays.\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(4, "GONE")]
+
+
+def test_history_cite_is_read_from_the_commit(tmp_path):
+    # Real pattern (doc-audit-r69:789): `<sha>^:path:line` names a commit, not the working tree.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                               "-c", "commit.gpgsign=false", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    (repo / "pkg").mkdir()
+    (repo / "pkg" / "a.py").write_text("def make_thing():\n    pass\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "add")
+    sha_add = git("rev-parse", "HEAD")
+    (repo / "pkg" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("commit", "-q", "-am", "drop")
+    sha_drop = git("rev-parse", "HEAD")
+    note = tmp_path / "note.md"
+    note.write_text("Was `make_thing()` at %s:pkg/a.py:1 before.\n"
+                    "Was `make_thing()` at %s^:pkg/a.py:1 before.\n" % (sha_add, sha_drop), encoding="utf-8")
+    rows = cite_check.check_notes(repo, [note])
+    assert [r["cls"] for r in rows] == ["OK", "OK"]
