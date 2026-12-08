@@ -102,7 +102,7 @@ def test_request_arrays_refuse_one_item_over_their_bound():
                          schemas.CREATE_PROJECT)
     assert e.value.field == 'root_paths'
     with pytest.raises(Invalid) as e:
-        schemas.validate({'project_allow': ['prj_x'] * 101, 'idempotency_key': KEY_OK},
+        schemas.validate({'project_allow': ['prj_x'] * (schemas.IDS_MAX + 1), 'idempotency_key': KEY_OK},
                          schemas.RESOURCE_POLICY)
     assert e.value.field == 'project_allow'
     with pytest.raises(Invalid) as e:
@@ -115,7 +115,7 @@ def test_request_arrays_accept_exactly_their_bound():
                       'success_criteria': [CRIT] * 10}, schemas.CREATE_MISSION)
     schemas.validate({'name': 'n', 'root_paths': ['/r'] * 64, 'idempotency_key': KEY_OK},
                      schemas.CREATE_PROJECT)
-    schemas.validate({'project_allow': ['prj_x'] * 100, 'idempotency_key': KEY_OK},
+    schemas.validate({'project_allow': ['prj_x'] * schemas.IDS_MAX, 'idempotency_key': KEY_OK},
                      schemas.RESOURCE_POLICY)
 
 

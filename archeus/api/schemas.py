@@ -34,8 +34,9 @@ ABS_PATH = {'type': 'string', 'maxLength': 260,
 RATE_LIMIT_MAX = 10_000
 #: a mission's success criteria (the planner's own bound on the same list)
 CRITERIA_MAX = 10
-#: ids in one allow or deny list; no cap existed before
-IDS_MAX = 100
+#: ids in one allow or deny list; no cap existed before, and the client sends the whole project
+#: list as project_allow, so the cap sits far above any real list
+IDS_MAX = 1000
 
 #: Named types, emitted as TypeScript interfaces.
 TYPES = {
