@@ -227,9 +227,11 @@ _TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-+/=.')
 _JOIN = r'A-Za-z0-9_\-+/=.'
 # The fragment after a break starts with a token character, dashes allowed before it (a
 # base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
-# `- ` bullet on the next line is not a token's tail.
-_WRAP = re.compile(r'(?<=[%s])\r?\n[ \t]*(?=[=:]|(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s]))'
-                   % (_JOIN, _JOIN, _RUN - 1, _JOIN))
+# `- ` bullet on the next line is not a token's tail. A key's separator (`password=`,
+# `token:`, `"token":`) may end the line too, the value (maybe quoted) starting the next.
+_WRAP = re.compile(r'(?:(?<=[%s:])|(?<=[%s:][ \t]))\r?\n[ \t]*'
+                   r'(?=["\']?(?:[=:]|(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s])))'
+                   % (_JOIN, _JOIN, _JOIN, _RUN - 1, _JOIN))
 
 
 def _run_before(text, i):
@@ -306,6 +308,22 @@ def _chains(text):
     return chains
 
 
+# A break right after a separator splits a key from its value only when the next line
+# holds a value: a lone token (or one with a digit) and not another `name=`/`name:` key.
+# Prose after `password:` (`This is ...`) is not a value.
+_KEY_LINE = re.compile(r'["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
+_VALUE_TOKEN = re.compile(r'["\']?[A-Za-z0-9_\-+/=.]+["\']?')
+_VALUE_END = re.compile(r'[ \t,;]*(?:\r?\n|\Z)')
+
+
+def _is_wrapped_value(text, at):
+    if _KEY_LINE.match(text, at):
+        return False
+    m = _VALUE_TOKEN.match(text, at)
+    return m is not None and (any(c.isdigit() for c in m.group())
+                              or _VALUE_END.match(text, m.end()) is not None)
+
+
 def _mask_wrapped(text):
     if ('\n' not in text and '\r' not in text) or not _hinted(text):
         return text
@@ -329,8 +347,9 @@ def _mask_wrapped(text):
                     else m.end(g) if g == 'keep' else m.start())
         end = orig(m.end() - 1) + 1
         i = bisect.bisect_left(starts, orig(m.start()))
-        # a break right before the value (`KEY=\nNEXT=x`) is a line end, not a split name
-        while i < len(starts) and starts[i] < end and ends[i] == kept:
+        # a break right before the value is a line end, not a split, unless the value is a lone token
+        while (i < len(starts) and starts[i] < end and ends[i] == kept
+               and not _is_wrapped_value(text, kept)):
             i += 1
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
