@@ -178,7 +178,7 @@ Recommend (b), display/API only:
 - The edge table and terminal sets (`states.py:52-366`, `:426-428`). PV-23 adds no edge.
 - Transition refusal: a non-edge is refused (`archeus/infra/db/writer.py:302-303`); a guarded edge without a proof is refused (`:317-320`). Terminal states have no out-edge, so transitions out of them are refused.
 - State-change events: each move emits `<machine>.state_changed` in the same transaction (`writer.py` transition; `archeus/core/domain/events.py:24` for missions). No display value adds or renames an event.
-- Digests: `Plan.digest` (`entities.py:970`, validated `:989-990`); `Execution.plan_digest` (`:1160`); `Execution.end_state_digest` (`:1188`); the binding digest over a fixed body (`archeus/core/domain/actions.py:120-127`); `request_hash` over command args (`writer.py:103-107`). No display value goes into a hashed body.
+- Digests: `Plan.digest` (`entities.py:970`, validated `:989-990`); `Execution.plan_digest` (`:1160`); `Execution.end_state_digest` (`:1255`; was `:1188`, which never held it on this branch); the binding digest over a fixed body (`archeus/core/domain/actions.py:120-127`); `request_hash` over command args (`writer.py:103-107`). No display value goes into a hashed body.
 - Raw state names are validated: an unknown state is refused (`entities.py:154-162`).
 - Frozen fields: Task (`entities.py:1050-1053`), Verification (`:1346-1347`).
 

@@ -3,8 +3,6 @@ import importlib.util
 import pathlib
 import subprocess
 
-import pytest
-
 _TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "v2_research" / "cite_check.py"
 _spec = importlib.util.spec_from_file_location("cite_check", _TOOL)
 cite_check = importlib.util.module_from_spec(_spec)
@@ -239,12 +237,55 @@ def test_negation_before_semicolon_does_not_cover_the_cite_after_it(tmp_path):
     assert [r["cls"] for r in rows] == ["GONE"]
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER: a ')' closing a parenthetical ends a name's reach, but it drops 8 OK rows "
-                   "(owner-decisions-index:240, :643, :649 and pv12:25, pv16:41, pv27:110, doc-audit-r69:376, microphone-threat:66); "
-                   "owner picks: accept the 8 falls, or narrow the rule to negated parentheticals")
 def test_name_in_a_closed_parenthetical_is_not_attached_to_the_next_cite(tmp_path):
     # Real pattern (owner-decisions-index:631): the ")" closing "(... no `ResourcePolicy`)" ends the name's reach.
     rows = _check(tmp_path, {"archeus/core/application/commands.py": "x = 1\n"},
                   "The range `archeus/core/execution/pressure.py:115-120` (the file has no `ResourcePolicy`); "
                   "`archeus/core/application/commands.py:1` (checked).\n")
     assert rows[-1]["cls"] == "WEAK"
+
+
+def test_name_after_a_sentence_end_is_not_attached_to_the_earlier_cite(tmp_path):
+    # Real pattern (pv27-resource-gate-adr-draft:58): "Guards fail closed (`pressure.py:115-120`). Per-account policy is `ResourcePolicy`".
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The helper is quoted at `pkg/a.py:1`. The call `vanish_fn()` runs late.\n")
+    assert [r["cls"] for r in rows] == ["WEAK"]
+
+
+def test_name_after_a_closed_parenthetical_is_not_attached_to_the_earlier_cite(tmp_path):
+    # Real pattern (pv13-readiness-checklist:15): "(quoted in `path:11`)." closes the cite's parenthetical.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "Quoted in full (see `pkg/a.py:1`). The proof uses `vanish_fn()` here.\n")
+    assert [r["cls"] for r in rows] == ["WEAK"]
+
+
+def test_name_before_a_semicolon_and_another_cite_is_not_attached_to_the_later_cite(tmp_path):
+    # Real pattern (pv23-state-vocabulary-design-note:181): a bare `:1188` cite owns the name, the path cite is next.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The digest `vanish_fn()` (`:1188`); the body is at `pkg/a.py:1`.\n")
+    assert [r["cls"] for r in rows] == ["WEAK"]
+
+
+def test_name_before_another_cite_is_not_attached_to_the_later_cite(tmp_path):
+    # Real pattern (v2-a1-microphone-adr0051-paste:26): the name owns the parenthetical cite before the next cite.
+    rows = _check(tmp_path, {"pkg/intent.py": "x = 1\n", "pkg/staging.py": "x = 1\n"},
+                  "The pins `scrub_text` (`pkg/intent.py:1`) and launcher pins (`pkg/staging.py:1`).\n")
+    assert [r["cls"] for r in rows] == ["GONE", "WEAK"]
+
+
+def test_name_across_a_clause_still_confirms_ok(tmp_path):
+    rows = _check(tmp_path, {"pkg/a.py": "def make_thing():\n    pass\n"},
+                  "The call `make_thing()` is set. The body is at `pkg/a.py:1`.\n")
+    assert [r["cls"] for r in rows] == ["OK"]
+
+
+def test_gone_name_inside_the_cites_own_parenthetical_stays_gone(tmp_path):
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The body is at `pkg/a.py:1` (named `vanish_fn()`, a comma and more).\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_gone_name_across_a_comma_stays_gone(tmp_path):
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "The helper `vanish_fn()`, at `pkg/a.py:1`, builds it.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
