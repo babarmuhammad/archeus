@@ -17,8 +17,12 @@ from ..core.context.levels import LEVELS, STORES
 from ..core.domain import entities, shapes, states
 from ..core.domain.shapes import Invalid  # noqa: F401 (re-exported)
 from ..core.domain.values import ORIGINS
+from ..core.application.world import MAX_ROOTS
+from ..core.planning.validate import MAX_TASKS
 
-KEY = {'type': 'string', 'maxLength': 128, 'pattern': r'[^\x00-\x1f\x7f-\x9f]*'}
+ID = {'type': 'string', 'maxLength': 128, 'pattern': r'[^\x00-\x1f\x7f-\x9f]*'}
+ID_NULL = dict(ID, nullable=True)
+KEY = ID
 #: the caps the entities that store these texts already enforce
 TITLE_MAX = entities.Mission._MAX_LEN['title']
 TEXT_MAX = entities.Message._MAX_LEN['text']
@@ -27,6 +31,10 @@ ABS_PATH = {'type': 'string', 'maxLength': 260,
             'pattern': r'(?:[A-Za-z]:[\\/]|\\\\|/)[^\x00-\x1f\x7f-\x9f]*'}
 #: missions a single automation may start in an hour
 RATE_LIMIT_MAX = 10_000
+#: a mission's success criteria (the planner's own bound on the same list)
+CRITERIA_MAX = 10
+#: ids in one allow or deny list; no cap existed before
+IDS_MAX = 100
 
 #: Named types, emitted as TypeScript interfaces.
 TYPES = {
@@ -1070,8 +1078,9 @@ TYPES = {
 CREATE_MISSION = {'type': 'object', 'properties': {
     'title': {'type': 'string', 'maxLength': TITLE_MAX},
     'objective': {'type': 'string', 'maxLength': TEXT_MAX},
-    'project_id': {'type': 'string', 'nullable': True},
-    'success_criteria': {'type': 'array', 'items': {'ref': 'Criterion'}},
+    'project_id': ID_NULL,
+    'success_criteria': {'type': 'array', 'maxItems': CRITERIA_MAX,
+                          'items': {'ref': 'Criterion'}},
     'idempotency_key': KEY}, 'required': ['title', 'objective', 'idempotency_key']}
 KEYED = {'type': 'object', 'properties': {'idempotency_key': KEY},
          'required': ['idempotency_key']}
@@ -1089,7 +1098,8 @@ LAUNCH_CODE = {'type': 'object', 'properties': {
     'required': []}
 CREATE_PROJECT = {'type': 'object', 'properties': {
     'name': {'type': 'string', 'maxLength': TITLE_MAX},
-    'root_paths': {'type': 'array', 'items': {'type': 'string'}},
+    'root_paths': {'type': 'array', 'maxItems': MAX_ROOTS,
+                   'items': {'type': 'string'}},
     'idempotency_key': KEY}, 'required': ['name', 'root_paths', 'idempotency_key']}
 DECLARE_CONSTRAINT = {'type': 'object', 'properties': {
     'statement': {'type': 'string', 'maxLength': TEXT_MAX},
@@ -1101,7 +1111,7 @@ ACK = {'type': 'object', 'properties': {'up_to_seq': {'type': 'integer'}},
 CONTEXT_PREVIEW = {'type': 'object', 'properties': {
     'subject': {'type': 'object', 'properties': {
         'kind': {'type': 'string', 'enum': list(entities.CONTEXT_SUBJECTS)},
-        'id': {'type': 'string'}}, 'required': ['kind', 'id']},
+        'id': ID}, 'required': ['kind', 'id']},
     'query': {'type': 'string', 'nullable': True},
     'levels': {'type': 'array', 'nullable': True,
                'items': {'type': 'string', 'enum': list(LEVELS)}},
@@ -1121,12 +1131,12 @@ FORGET = {'type': 'object', 'properties': {
     'dry_run': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['selector', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
-    'project_id': {'type': 'string'}, 'max_items': {'type': 'integer', 'nullable': True},
+    'project_id': ID, 'max_items': {'type': 'integer', 'nullable': True},
     'idempotency_key': KEY},
     'required': ['project_id', 'idempotency_key']}
 FEEDBACK = {'type': 'object', 'properties': {
     'subject': {'type': 'object', 'properties': {'kind': {'type': 'string'},
-                                                 'id': {'type': 'string'}},
+                                                 'id': ID},
                 'required': ['kind', 'id']},
     'signal': {'type': 'string', 'enum': ['positive', 'negative', 'correction']},
     'text': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
@@ -1134,29 +1144,29 @@ FEEDBACK = {'type': 'object', 'properties': {
         'type': {'type': 'string', 'enum': ['PREFERENCE', 'LESSON']},
         'title': {'type': 'string', 'maxLength': TITLE_MAX},
         'text': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
-        'supersedes_id': {'type': 'string', 'nullable': True}}, 'required': ['type', 'title']},
+        'supersedes_id': ID_NULL}, 'required': ['type', 'title']},
     'idempotency_key': KEY}, 'required': ['subject', 'signal', 'idempotency_key']}
 IMPORT_MEETING = {'type': 'object', 'properties': {
-    'path': {'type': 'string'}, 'project_id': {'type': 'string', 'nullable': True},
+    'path': {'type': 'string'}, 'project_id': ID_NULL,
     'held_at': {'type': 'string', 'nullable': True},
     'allow_undated': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['path', 'idempotency_key']}
 POST_MESSAGE = {'type': 'object', 'properties': {
     'text': {'type': 'string', 'maxLength': TEXT_MAX},
-    'in_reply_to': {'type': 'string', 'nullable': True},
+    'in_reply_to': ID_NULL,
     # T-153 / P28 S1: the command the composer sent, as a hint; Core re-parses the text
     'command': {'type': 'object', 'nullable': True, 'properties': {
-        'name': {'type': 'string'}, 'command_id': {'type': 'string'}},
+        'name': {'type': 'string'}, 'command_id': ID},
         'required': ['name']},
     # P19 S3 (p19-design-gate B5): the approval card the user is looking at; a
     # message carrying it needs the `approve` scope and the approval's step-up
     'decision': {'type': 'object', 'nullable': True, 'properties': {
-        'approval_id': {'type': 'string'}, 'action_hash': {'type': 'string'},
+        'approval_id': ID, 'action_hash': {'type': 'string'},
         'expected_version': {'type': 'integer', 'nullable': True}},
         'required': ['approval_id', 'action_hash']},
     # P19 B10: the `stop` card the user confirms (C-33): pause, then cancel
     'confirm': {'type': 'object', 'nullable': True, 'properties': {
-        'message_id': {'type': 'string'}}, 'required': ['message_id']},
+        'message_id': ID}, 'required': ['message_id']},
     'step_up': {'type': 'string', 'nullable': True},
     'idempotency_key': KEY}, 'required': ['text', 'idempotency_key']}
 CLARIFY = {'type': 'object', 'properties': {
@@ -1180,17 +1190,17 @@ CREATE_RULE = {'type': 'object', 'properties': {
     'outside': {'type': 'string', 'nullable': True, 'enum': ['ASK', 'DENY']},
     'expires_at': {'type': 'string', 'nullable': True},
     'note': {'type': 'string', 'nullable': True, 'maxLength': TEXT_MAX},
-    'supersedes_rule_id': {'type': 'string', 'nullable': True}, 'idempotency_key': KEY},
+    'supersedes_rule_id': ID_NULL, 'idempotency_key': KEY},
     'required': ['scope_level', 'action_class', 'decision', 'idempotency_key']}
 SET_PROFILE = {'type': 'object', 'properties': {
     'scope': {'type': 'string', 'enum': ['user', 'mission']},
-    'mission_id': {'type': 'string', 'nullable': True},
+    'mission_id': ID_NULL,
     'profile': {'type': 'string', 'nullable': True,
                 'enum': list(entities.AUTONOMY_PROFILES)}, 'idempotency_key': KEY},
     'required': ['scope', 'profile', 'idempotency_key']}
 SIMULATE = {'type': 'object', 'properties': {
-    'action': {'type': 'object'}, 'mission_id': {'type': 'string', 'nullable': True},
-    'task_id': {'type': 'string', 'nullable': True},
+    'action': {'type': 'object'}, 'mission_id': ID_NULL,
+    'task_id': ID_NULL,
     'stage': {'type': 'string', 'nullable': True, 'enum': list(entities.POLICY_STAGES)},
     'extra_rules': {'type': 'array', 'nullable': True, 'items': {'type': 'object'}}},
     'required': ['action']}
@@ -1201,17 +1211,18 @@ DECIDE = {'type': 'object', 'properties': {
     'step_up': {'type': 'string', 'nullable': True},
     'expected_version': {'type': 'integer', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['decision', 'action_hash', 'idempotency_key']}
-_IDS = {'type': 'array', 'nullable': True, 'items': {'type': 'string'}}
+_IDS = {'type': 'array', 'nullable': True, 'maxItems': IDS_MAX, 'items': ID}
 #: P19 S2 (p19-design-gate B4): the whole task list; the plan's version as read
 EDIT_PLAN = {'type': 'object', 'properties': {
-    'tasks': {'type': 'array', 'items': {'ref': 'PlanTaskSpec'}},
+    'tasks': {'type': 'array', 'maxItems': MAX_TASKS,
+              'items': {'ref': 'PlanTaskSpec'}},
     'expected_version': {'type': 'integer', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['tasks', 'idempotency_key']}
 # P14 (p14-design-gate §17)
 CREATE_AUTOMATION = {'type': 'object', 'properties': {
     'name': {'type': 'string', 'maxLength': TITLE_MAX}, 'trigger': {'type': 'object'},
     'template': {'type': 'object'},
-    'project_id': {'type': 'string', 'nullable': True},
+    'project_id': ID_NULL,
     'max_depth': {'type': 'integer', 'nullable': True},
     'rate_limit': {'type': 'integer', 'nullable': True, 'maximum': RATE_LIMIT_MAX},
     'idempotency_key': KEY},
@@ -1238,7 +1249,7 @@ ABANDON_INTEGRATION = {'type': 'object', 'properties': {
     'idempotency_key': KEY},
     'required': ['idempotency_key']}
 REGISTER_ACCOUNT = {'type': 'object', 'properties': {
-    'harness_id': {'type': 'string'}, 'label': {'type': 'string', 'maxLength': TITLE_MAX},
+    'harness_id': ID, 'label': {'type': 'string', 'maxLength': TITLE_MAX},
     'auth_kind': {'type': 'string', 'enum': list(entities.AUTH_KINDS)},
     'home_ref': dict(ABS_PATH, nullable=True), 'idempotency_key': KEY},
     'required': ['harness_id', 'label', 'auth_kind', 'idempotency_key']}
@@ -1257,7 +1268,7 @@ RESOURCE_POLICY = {'type': 'object', 'properties': {
     'required': ['idempotency_key']}
 #: P20 D6: `owner_id` is an account or a project id; `opted_in` false opts out
 SET_OPT_IN = {'type': 'object', 'properties': {
-    'owner_id': {'type': 'string'},
+    'owner_id': ID,
     'kind': {'type': 'string', 'enum': list(entities.OPT_IN_KINDS)},
     'name': {'type': 'string', 'maxLength': TITLE_MAX}, 'opted_in': {'type': 'boolean'},
     'expected_version': _INT, 'digest': {'type': 'string'}, 'idempotency_key': KEY},
@@ -1270,21 +1281,22 @@ MISSION_RESOURCES = {'type': 'object', 'properties': {
     'required': ['idempotency_key']}
 _S ={'type': 'string', 'nullable': True}
 CREATE_SESSION = {'type': 'object', 'properties': {
-    'harness_id': {'type': 'string'}, 'cwd': {'type': 'string'},
+    'harness_id': ID, 'cwd': {'type': 'string'},
     'launch': {'type': 'boolean', 'nullable': True},
-    'provider_session_ref': _S, 'account_id': _S, 'project_id': _S, 'mission_id': _S,
+    'provider_session_ref': _S, 'account_id': ID_NULL, 'project_id': ID_NULL,
+    'mission_id': ID_NULL,
     'model': _S, 'effort': _S, 'idempotency_key': KEY},
     'required': ['harness_id', 'cwd', 'idempotency_key']}
 RESUME_SESSION = {'type': 'object', 'properties': {
-    'request_id': {'type': 'string'}, 'model': _S, 'effort': _S,
+    'request_id': ID, 'model': _S, 'effort': _S,
     'deliver_brief': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['request_id', 'idempotency_key']}
 HANDOFF_SESSION = {'type': 'object', 'properties': {
-    'request_id': {'type': 'string'}, 'harness_id': {'type': 'string'}, 'account_id': _S,
+    'request_id': ID, 'harness_id': ID, 'account_id': ID_NULL,
     'model': _S, 'effort': _S, 'reason': _S, 'idempotency_key': KEY},
     'required': ['request_id', 'harness_id', 'idempotency_key']}
 LINK_SESSION = {'type': 'object', 'properties': {
-    'mission_id': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
+    'mission_id': ID_NULL, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 CLOSE_SESSION = {'type': 'object', 'properties': {
     'reason': _S, 'idempotency_key': KEY}, 'required': ['idempotency_key']}
 #: P15: pairing (p15-design-gate §6). Unknown fields are refused, so neither

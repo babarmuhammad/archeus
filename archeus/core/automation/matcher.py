@@ -62,6 +62,8 @@ def validate_trigger(trigger, types):
     if extra:
         raise Invalid('a trigger has no %s' % sorted(extra))
     t = trigger.get('type')
+    if t is None:
+        raise Invalid('a trigger needs a type: None is not a registered event type')
     if not isinstance(t, str) or t not in types:
         raise Invalid('%r is not a registered event type' % (t,))
     if t.startswith(FORBIDDEN_PREFIXES):
