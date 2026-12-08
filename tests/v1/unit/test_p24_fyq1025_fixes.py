@@ -108,7 +108,9 @@ def test_a_slot_taken_by_another_principal_does_not_revoke_that_device(db):
 
 
 def test_a_registry_line_without_a_pid_does_not_stall_reconcile():
-    """A corrupt registry line is treated as no process, as a missing line is (T-2554 F11)."""
+    """A corrupt registry line is unconfirmed: nothing is tombstoned or ended, the
+    execution stays watched (Q91 reverses T-2554 F11's "as good as no line"; the LOST
+    limit is pinned in test_p24_fyq1231_unconfirmed_grace.py)."""
     from types import SimpleNamespace
     from archeus.core.domain import ids
     from archeus.core.execution.manager import ExecutionManager
@@ -120,15 +122,20 @@ def test_a_registry_line_without_a_pid_does_not_stall_reconcile():
         def alive(self, handle):
             return False
 
+        def _registry(self, line):
+            pass
+
     m = ExecutionManager.__new__(ExecutionManager)
     m._procs, m._noted, m._isolation_fault = {}, set(), None
+    m._unconfirmed_since = {}
     m.node = _Node()
     m.calls = []
     m._do = lambda command, **kw: m.calls.append((command.__name__, kw)) or {'refused': False}
-    m._adapter = lambda e, handle=None: 'the-adapter'
+    m._adapter = lambda e, handle=None: pytest.fail('the adapter must not be reached')
     m._reload = lambda e: e
     m._tombstone = lambda e: m.calls.append(('tombstone', {}))
     e = SimpleNamespace(id=ids.new_id('execution'), state='RUNNING', isolated=False,
                         process_seq=1, pid=None, usage=None, stream_offset=0, stop_reason=None,
                         context=None)
-    m._reconcile_one(e, False)
+    assert m._reconcile_one(e, False) is False
+    assert m.calls == []

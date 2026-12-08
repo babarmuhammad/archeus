@@ -71,6 +71,9 @@ USAGE_S = 30.0
 ISOLATION_SWEEP_S = 5.0
 #: `_adapter`'s answer while the harness is gone but its process is not confirmed gone
 UNCONFIRMED = object()
+#: how long an execution may stay UNCONFIRMED before it is ended LOST (Q91; a coordinator
+#: default that the owner may change, no design document names it)
+UNCONFIRMED_LOST_S = 600.0
 #: defined beside the spawn that checks an isolated environment against it
 CAPABILITY_ENV = base.CAPABILITY_ENV
 #: a known-isolated execution's diff: Core runs no Git in its workdir (T-044)
@@ -114,6 +117,11 @@ def pause_over_cap(tx, *, actor, missions, mission_id):
     return {'paused': True, 'reason': why}
 
 
+def _readable_pid(pid):
+    """A pid record that can be watched: an object with an int pid and a create_time."""
+    return isinstance(pid, dict) and type(pid.get('pid')) is int and 'create_time' in pid
+
+
 def _seconds(name, value):
     if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
         raise ValueError('%s must be a finite positive number of seconds, not %r' % (name, value))
@@ -141,6 +149,7 @@ class ExecutionManager:
         self._clock = {'accounts': 0.0, 'usage': 0.0, 'isolation': 0.0}
         self._isolation_fault = None        # the last sweep fault logged, so it logs once
         self._noted = set()                 # (execution id, op) registry notes already left
+        self._unconfirmed_since = {}        # execution id -> monotonic time first UNCONFIRMED
         # PV-20 (PV20-08 §1): the provider broker, used only while BROKER_DISPATCH_ENABLED;
         # its grants live in this process, so a restarted Core holds none
         self.broker = broker
@@ -1142,18 +1151,22 @@ class ExecutionManager:
         return True
 
     def _reconcile_one(self, e, disarmed):
-        marker, pid, ended = self.node.files(e.id)
-        seq = (pid or {}).get('process_seq', 1) if pid else None
+        try:
+            marker, pid, ended = self.node.files(e.id)
+        except ValueError:                  # a torn contract file: unreadable, not gone
+            return self._unconfirmed(e)
+        if pid is None and os.path.exists(ExecPaths(e.id).pid):
+            return self._unconfirmed(e)     # a pid file holding null
+        if pid is not None and not _readable_pid(pid):
+            return self._unconfirmed(e)
+        seq = pid.get('process_seq', 1) if pid else None
         handle = None
         if pid is not None and (seq == e.process_seq or e.state == 'INTENT'):
-            try:
-                handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'],
-                                            ExecPaths(e.id).dir)
-            except (KeyError, TypeError):      # a corrupt registry line: as good as no line
-                pid = None
+            handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'], ExecPaths(e.id).dir)
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
-            return False
+            return self._unconfirmed(e)
+        self._unconfirmed_since.pop(e.id, None)
         if adapter is None:
             return True
         alive = handle is not None and self.node.alive(handle)
@@ -1204,6 +1217,21 @@ class ExecutionManager:
             self._do(X.lost, execution_id=e.id, reason='Core restarted; no process was recorded')
             return True
         return self._collect_gone(e, adapter, handle)
+
+    def _unconfirmed(self, e):
+        """The process is neither confirmed gone nor watched: nothing is tombstoned and the
+        execution stays watched, retried each pass. Q91: once it has been unconfirmed for
+        UNCONFIRMED_LOST_S it is ended LOST, so one unreadable record cannot hold it forever."""
+        since = self._unconfirmed_since.setdefault(e.id, time.monotonic())
+        self._note(e, 'unconfirmed')
+        if time.monotonic() - since < UNCONFIRMED_LOST_S:
+            return False
+        del self._unconfirmed_since[e.id]
+        self._tombstone(e)
+        self._do(X.lost, execution_id=e.id,
+                 reason='unconfirmed for %d s; the process was never confirmed gone'
+                        % UNCONFIRMED_LOST_S)
+        return True
 
     def _adapter(self, e, handle=None):
         """The execution's harness, or None once the execution is ended for want of it

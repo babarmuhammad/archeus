@@ -1171,6 +1171,7 @@ def _manager_with_fake_node():
     m = M.ExecutionManager.__new__(M.ExecutionManager)
     m._procs = {}
     m._noted = set()
+    m._unconfirmed_since = {}
     m.node = FakeNode()
     m.calls = []
 
