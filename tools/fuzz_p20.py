@@ -282,6 +282,7 @@ def fuzz_canonical(seed, budget):
 
 def conservative(tool, inp, actions, unclassified):
     """Why the answer is less strict than the conservative one, or None."""
+    tool = canonical._tool_name(tool)       # canonical folds `bash` to Bash before it judges
     if not actions:
         return 'no action'
     if unclassified and [a.action_class for a in actions] != ['exec']:

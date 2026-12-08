@@ -380,7 +380,8 @@ def test_an_executor_name_is_held_without_a_command_field(hook, tool):
         'decision': 'halt', 'reason': 'command form needs review'}
 
 
-@pytest.mark.parametrize('tool,command', (('pwsh', 'Remove-Item -Recurse x'), ('cmd', 'del /s x')))
+@pytest.mark.parametrize('tool,command', (('pwsh', 'Remove-Item -Recurse x'), ('cmd', 'del /s x'),
+                                          ('Bash', 'Remove-Item -Recurse x'), ('bash', 'rm -rf x')))
 def test_a_recursive_delete_in_a_capped_call_is_denied_not_held(hook, tool, command):
     x, e, serve, evidence = hook
     assert serve(command, tool=tool)['decision'] == 'deny'
