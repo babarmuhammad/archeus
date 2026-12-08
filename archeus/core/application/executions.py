@@ -985,6 +985,10 @@ def waiting_approval(conn, e):
 _DELETES = frozenset(('remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir'))
 # en, em and horizontal bar typed for a hyphen: the shell parses `–r` as the switch -r
 _DASHES = {0x2013: '-', 0x2014: '-', 0x2015: '-'}
+# a splat (@p, @{...}), a variable as the program (& $x, . $x) or as a dash switch (-$x)
+_EXPR = re.compile(r'(?:^|[\s;|(])(?:@(?:\w|\{)|[&.]\s*\(?\s*\$|-\$\w)')
+# deleters that always remove recursively, with or without a switch
+_ALWAYS = frozenset(('rimraf',))
 
 
 def _slash_s(word):
@@ -1005,6 +1009,25 @@ def _recurse_switch(word):
     return len(name) > 2 and 'recurse'.startswith(name[1:]) and value != '$false'
 
 
+def _other_deleter(names, words, text):
+    """A recursive or forced deleter outside _DELETES, named by what it removes: rimraf, rmtree in
+    Python, find -delete, robocopy /MIR or /PURGE, git clean with both -f and -d (any order, joined
+    or apart). Returns the name, else None."""
+    if names & _ALWAYS:
+        return sorted(names & _ALWAYS)[0]
+    if 'rmtree' in text:
+        return 'rmtree'
+    if 'find' in names and '-delete' in words:
+        return 'find'
+    if 'robocopy' in names and {'/mir', '/purge'} & set(words):
+        return 'robocopy'
+    force = any(w == '--force' or re.fullmatch(r'-[a-z]*f[a-z]*', w) for w in words)
+    directories = any(re.fullmatch(r'-[a-z]*d[a-z]*', w) for w in words)
+    if 'git' in names and 'clean' in names and force and directories:
+        return 'git'
+    return None
+
+
 def _command_text(tool_input):
     """Every command-shaped string of the input, joined, so a delete in any of them is judged. A list
     field (an argv) contributes its string items."""
@@ -1020,7 +1043,8 @@ def _command_text(tool_input):
 def _recursive_delete(tool, tool_input):
     """The destructive action of a capped call that deletes recursively or by force, else None. A token
     check, not a parser: a delete word with a recurse switch (see _recurse_switch, or `/s` also joined
-    as `/s/q`) anywhere in the command text, or `-f*` on Remove-Item. The capped tools are canonical's
+    as `/s/q`) anywhere in the command text, or `-f*` on Remove-Item, or a delete word with a splat, a
+    variable as program or switch, or iex (_EXPR), or a deleter in _other_deleter. The capped tools are canonical's
     (a shell, or any tool with a command-shaped field, so Monitor and Bash are covered). A deny here is only ever stricter, and an approval cannot run what the locked DENY
     refuses."""
     if not needs_command_cap(tool, tool_input, True):
@@ -1031,15 +1055,20 @@ def _recursive_delete(tool, tool_input):
     # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`); a
     # program named by path or module (`C:\tools\rm.exe`, `/usr/bin/rm`) is judged by its basename
     text = cmd.translate(_DASHES).lower()
-    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', text)]
-    progs = {re.split(r'[\\/]', w)[-1] for w in words} & _DELETES
-    if not progs:
+    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},+=]+', text)]
+    names = {re.split(r'[\\/]', w)[-1] for w in words}
+    progs = names & _DELETES
+    target = None
+    if progs:
+        force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
+        if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
+            target = sorted(progs)[0]
+        elif _EXPR.search(text) or names & {'iex', 'invoke-expression'}:
+            target = sorted(progs)[0]
+    target = target or _other_deleter(names, words, text)
+    if target is None:
         return None
-    force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
-    if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
-        return Action(action_class='destructive', target=sorted(progs)[0],
-                      argv=_stored_command(cmd, tool))
-    return None
+    return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
 
 
 def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, branch_ok,
