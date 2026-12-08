@@ -102,10 +102,11 @@ ADVERSARIAL = {
 
 @pytest.mark.parametrize('name', sorted(ADVERSARIAL))
 def test_a_megabyte_of_adversarial_input_returns_within_seconds(name):
+    # CPU time, not wall clock: other load on the machine must not count against redact
     text = ADVERSARIAL[name]()
-    started = time.perf_counter()
+    started = time.process_time()
     redact(text)
-    assert time.perf_counter() - started < 5.0
+    assert time.process_time() - started < 5.0
 
 
 # Plain since 3c27415a (redact: mask tokens split by a line break): _mask_wrapped joins the break.
