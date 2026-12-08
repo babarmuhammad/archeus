@@ -791,3 +791,17 @@ def test_request_changes_is_refused_where_no_edge_carries_it(db):
         db.writer.execute(missions().request_changes,
                           dict(actor=actor, mission_id=mid, reason='not yet'))
     assert _row(db, entities.Mission, mid).state == 'EXECUTING' and _n_events(db) == before
+
+
+def test_a_step_up_lockout_row_names_the_locked_devices_principal(db):
+    """commands.record_step_up_lockout in a real transaction: tx.get gives a Row, and the
+    event names the locked device's own principal, not the request that flushed the row."""
+    out = _register(db, who('system'), platform='tui', token_hash=SHA, pin_hash=PIN,
+                    expires_at='2030-01-01T00:00:00Z')
+    db.writer.execute(commands.record_step_up_lockout,
+                      dict(actor=who(), device_id=out['device_id'], attempts=5, wait_s=900.0,
+                           ends_at='2030-01-01T00:15:00Z'))
+    with db.read() as c:
+        got = c.execute("SELECT actor_kind, actor_id FROM events "
+                        "WHERE type = 'device.step_up_locked'").fetchall()
+    assert [tuple(r) for r in got] == [('user_device', out['principal_id'])]

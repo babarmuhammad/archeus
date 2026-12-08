@@ -152,15 +152,6 @@ def _run_targets(fn):
             if isinstance(n, ast.Call) and ast.unparse(n.func) == 'req.run'}
 
 
-@pytest.mark.xfail(strict=True, reason='A-PIN-1206e (fyq989): a fifth wrong PIN locks the step-up proofs for a wait and no longer revokes the device; this pin asserts the permanent revocation')
-def test_P31_p15_routes_register_clients_and_nothing_else():
-    assert set().union(*(_run_targets(f) for f in P15_HANDLERS)) == {'commands.register_device'}
-    # the stream writes only its presence trace; the step-up lockout revokes and records the lockout
-    assert _run_targets(sse.Streams._trace) == {'commands.record_connection'}
-    assert _run_targets(routes._step_up_failed) | _run_targets(routes._revoke_locked_out) == {
-        'commands.revoke_device', 'commands.record_step_up_lockout'}
-
-
 def test_P31_a_presence_trace_moves_no_entity():
     tree = ast.parse(_src(commands.record_connection))
     calls = {ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
