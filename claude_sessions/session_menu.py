@@ -197,8 +197,8 @@ def _delete_session(folder, sid):
 
 
 def _same_file(a, b):
-    """Two paths name one file: equal after abspath, and case-folded on Windows (normcase)."""
-    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+    """Two paths name one file. realpath, not samefile: the own transcript may not exist yet."""
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def _move_session(src_folder, dst_folder, sid):
@@ -209,6 +209,9 @@ def _move_session(src_folder, dst_folder, sid):
         return [f"not a session id: {sid!r}, nothing moved"]
     if os.path.isdir(os.path.join(src_folder, sid)) and not _strictly_inside(src_folder, os.path.join(src_folder, sid)):
         return [f"{sid}/: outside the project folder, not moved"]
+    transcript = store.transcript_path(src_folder, sid)
+    if not _strictly_inside(src_folder, transcript):
+        return [f"{os.path.basename(transcript)}: outside the project folder, not moved"]
     errors = []
     try:
         os.makedirs(dst_folder, exist_ok=True)
@@ -221,8 +224,7 @@ def _move_session(src_folder, dst_folder, sid):
     sid_dir = os.path.join(src_folder, sid)
     if os.path.isdir(sid_dir):
         moves.append((sid_dir, os.path.join(dst_folder, sid)))
-    moves.append((store.transcript_path(src_folder, sid),
-                  store.transcript_path(dst_folder, sid)))     # jsonl last
+    moves.append((transcript, store.transcript_path(dst_folder, sid)))     # jsonl last
     taken = [dst for _, dst in moves if os.path.exists(dst)]
     if taken:
         # a move onto an existing name nests the source inside it (shutil.move), and the
