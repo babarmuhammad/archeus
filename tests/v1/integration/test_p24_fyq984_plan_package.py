@@ -1,7 +1,7 @@
-"""P24 fyq984 (Codex execution6 #2): a plan a person edits keeps the context package it was
-planned with. An execution takes its package from its plan, so a package left empty on the
+"""P24 fyq984 (Codex execution6 #2): a plan a person edits carries a context package, never
+an empty one. An execution takes its package from its plan, so a package left empty on the
 edited version sends the execution back to the mission's package, which a replan may
-have left stale.
+have left stale. Owner Q90 (fyq1227): the edit builds a fresh package, it no longer inherits.
 """
 
 from archeus.core.application import commands
@@ -9,7 +9,7 @@ from archeus.core.domain.values import Ref
 from v1.integration.test_planning import ONE, Rig, fake, task
 
 
-def test_an_edited_plan_keeps_the_context_package_of_the_plan_it_replaces(db, tmp_path):
+def test_an_edited_plan_carries_its_own_fresh_context_package(db, tmp_path):
     parent = tmp_path / 'repos'
     parent.mkdir()
     r = Rig(db, str(parent), [fake(ONE)])
@@ -23,4 +23,5 @@ def test_an_edited_plan_keeps_the_context_package_of_the_plan_it_replaces(db, tm
                                          'tasks': [dict(task('a'), key='a')]})
     v2 = r.plans(mid)[-1]
     assert v2.plan_version == 2
-    assert v2.context_package_id == v1.context_package_id
+    assert v2.context_package_id is not None
+    assert v2.context_package_id != v1.context_package_id
