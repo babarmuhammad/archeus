@@ -36,10 +36,6 @@ def cache(monkeypatch, tmp_path):
     return calls
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: api_harness_setup calls versions.status(), which fetches npm once the '
-    'hourly cache is stale. A cache-only entry point in versions.py (fyq1164 owns it) '
-    'would fix it; tests/test_fyq1148_versions_skills_fixes.py pins the status() call.'))
 def test_the_claude_card_reads_the_cached_latest_without_the_network(cache):
     card = gui_api.api_harness_setup({'hid': harnesses.DEFAULT}, {})
     assert cache == []
