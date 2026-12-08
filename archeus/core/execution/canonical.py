@@ -362,6 +362,7 @@ def _shell_words(cmd):
 
 
 def canonicalise_hook(tool, tool_input, ctx, command_context=None):
+    tool = _tool_name(tool)
     if tool in STRUCTURED_TOOLS:
         canon = canonicalise(tool, tool_input, ctx)
         if not needs_command_cap(tool, tool_input, canon[1]):
@@ -419,8 +420,14 @@ def canonicalise_hook(tool, tool_input, ctx, command_context=None):
     return ([action], False), result
 
 
+def _tool_name(tool):
+    """`bash` and `BASH` are the Bash tool: the name is folded once, here, not per comparison."""
+    return 'Bash' if isinstance(tool, str) and tool.lower() == 'bash' else tool
+
+
 def canonicalise(tool, tool_input, ctx):
     """(actions, unclassified) for one tool call."""
+    tool = _tool_name(tool)
     try:
         return _canonicalise(tool, tool_input, ctx)
     except (OSError, ValueError):      # a path the OS refuses to resolve (NUL, too long)

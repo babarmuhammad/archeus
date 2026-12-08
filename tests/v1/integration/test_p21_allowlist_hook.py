@@ -286,11 +286,16 @@ def test_destructive_held_command_denies_before_hold(x, allow_all):
 
 
 @pytest.mark.parametrize('tool,command', (
-    ('Bash', 'Remove-Item -Recurse x'),
+    pytest.param('Bash', 'Remove-Item -Recurse x', marks=pytest.mark.xfail(
+        strict=True, reason='OWNER Q75 (fyq1205): Bash is under the same recursive-delete floor, '
+        'so this halt pin is superseded by the deny; owner to retire it')),
     pytest.param('PowerShell', 'Remove-Item -Recurse x', marks=pytest.mark.xfail(
         strict=True, reason='OWNER: a recursive PowerShell delete now meets the locked '
         'destructive DENY floor (deny, E41b), so this halt pin is superseded; owner to retire it')),
-    ('PowerShell', 'ls'), ('bash', 'rm -rf x'), ('BASH', 'pwd'),
+    ('PowerShell', 'ls'), ('BASH', 'pwd'),
+    pytest.param('bash', 'rm -rf x', marks=pytest.mark.xfail(
+        strict=True, reason='OWNER Q75 (fyq1205): bash is the Bash tool and its recursive delete '
+        'meets the floor deny, so this halt pin is superseded; owner to retire it')),
     ('pwsh', 'pwd'), ('pwsh.exe', 'pwd'), ('powershell.exe', 'pwd'),
     ('cmd', 'pwd'), ('cmd.exe', 'pwd'), ('conhost', 'pwd'),
     pytest.param('UnknownExecutor', 'rm -rf x', marks=pytest.mark.xfail(

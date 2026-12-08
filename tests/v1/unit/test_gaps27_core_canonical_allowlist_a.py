@@ -163,11 +163,15 @@ def test_bare_string_input_is_judged_as_the_same_command(tmp_path):
     assert [a.action_class for a in bare_actions] == [a.action_class for a in dict_actions]
 
 
-def test_lowercase_bash_tool_name_never_uses_the_allowlist(tmp_path):
-    (actions, unclassified), result = C.canonicalise_hook(
+def test_lowercase_bash_tool_name_is_judged_as_bash(tmp_path):
+    # owner Q75 (fyq1205): the tool name is matched without regard to case, so `bash` is Bash
+    (lower_actions, lower_unc), lower = C.canonicalise_hook(
         'bash', {'command': 'git --no-pager status'}, _ctx(tmp_path), TRUSTED)
-    assert isinstance(result, A.Held) and result.reason is A.Reason.CONTEXT
-    assert unclassified is True
+    (upper_actions, upper_unc), upper = C.canonicalise_hook(
+        'Bash', {'command': 'git --no-pager status'}, _ctx(tmp_path), TRUSTED)
+    assert [a.canonical_dict() for a in lower_actions] == [a.canonical_dict() for a in upper_actions]
+    assert lower_unc is upper_unc
+    assert type(lower) is type(upper)
 
 
 def test_read_tool_carrying_a_command_field_is_held(tmp_path):
