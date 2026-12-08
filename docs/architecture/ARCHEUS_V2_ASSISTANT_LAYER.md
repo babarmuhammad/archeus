@@ -698,12 +698,12 @@ Not settled by any note today: PV-14 Q1 to Q7 (the owner rulings), the Parakeet 
 
 | ID | Needed by | V1-facing? |
 |---|---|---|
-| XR-7 modality timing | before A1 (or now, if V1) | only if (a) |
+| XR-7 modality timing | before A1 (or now, if V1). Updated 2026-12-08 (fyq1248): answered (b) with V2-A1, per `owner-answers-r59.md:43` item 7 (see `:77`). | only if (a) |
 | XR-2 browser boundary | the browser capability ADR, before A4 | no |
 | XR-6 desktop capability | the desktop capability ADR, before A5 | no |
-| XR-9 telemetry gate | before the first component adoption | no |
-| XR-4 speech placement | before A1, after A0a | no |
-| XR-8 interruption scope | before A2, after A0b | no |
+| XR-9 telemetry gate | before the first component adoption. Updated 2026-12-08 (fyq1248): answered, uniform gate (a), per `owner-answers-r59.md:43` item 5 (see `:83`). | no |
+| XR-4 speech placement | before A1, after A0a. Updated 2026-12-08 (fyq1248): answered, placement A and no raw-audio retention, per `owner-answers-r59.md:43` item 6 (see `:485`). | no |
+| XR-8 interruption scope | before A2, after A0b. Updated 2026-12-08 (fyq1248): answered, playback stop only (Q-A2-8), per `owner-answers-r59.md:60` (see `:80`). | no |
 | XR-3 skills trust | before V1.x-O5 | no |
 | XR-5 summaries | only if P21 measures truncation | no |
 | ADR-0037 approval itself | before P22 | yes (pre-existing; unchanged by this pass) |
