@@ -228,7 +228,7 @@ _JOIN = r'A-Za-z0-9_\-+/=.'
 # The fragment after a break starts with a token character, dashes allowed before it (a
 # base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
 # `- ` bullet on the next line is not a token's tail.
-_WRAP = re.compile(r'(?<=[%s])\r?\n[ \t]*(?=(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s]))'
+_WRAP = re.compile(r'(?<=[%s])\r?\n[ \t]*(?=[=:]|(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s]))'
                    % (_JOIN, _JOIN, _RUN - 1, _JOIN))
 
 
@@ -312,7 +312,7 @@ def _mask_wrapped(text):
     breaks = [b for chain in _chains(text) if _may_join(text, chain) for b in chain]
     if not breaks:
         return text
-    starts, jpos, cum = [b.start() for b in breaks], [], [0]
+    starts, ends, jpos, cum = [b.start() for b in breaks], [b.end() for b in breaks], [], [0]
     for b in breaks:
         jpos.append(b.start() - cum[-1])
         cum.append(cum[-1] + b.end() - b.start())
@@ -328,7 +328,10 @@ def _mask_wrapped(text):
         kept = orig(m.start(g) if g is not None and g[0] == 'v'
                     else m.end(g) if g == 'keep' else m.start())
         end = orig(m.end() - 1) + 1
-        i = bisect.bisect_right(starts, kept)
+        i = bisect.bisect_left(starts, orig(m.start()))
+        # a break right before the value (`KEY=\nNEXT=x`) is a line end, not a split name
+        while i < len(starts) and starts[i] < end and ends[i] == kept:
+            i += 1
         if i < len(starts) and starts[i] < end:
             spans.append((kept, end))
     parts, pos = [], 0
