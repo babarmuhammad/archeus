@@ -716,11 +716,12 @@ Not settled by any note today: PV-14 Q1 to Q7 (the owner rulings), the Parakeet 
 
 Dated additions (2026-12-07, fyq1110) are not a decision; the owner decides each one above.
 
-### 12b. V1 seams that gate V2 phases (two rows restored)
+### 12b. V1 seams that gate V2 phases (three rows restored)
 
-Restored 2026-12-08 (fyq1212, owner answer Q78) from `77c84b83` section 13, which is gone at this base. Only the two rows the owner-decisions index cites are restored, word for word: the `Task` base revision row (was `:764`, index C6) and the `verify_command` / `review_gate` row (was `:766`, index C7 and S16). Neither is answered here; C6 and S16 stay open. The `:766` row is the review-gate row, not the one the index quotes for S16; no version of this file has that wording. The other section 13 rows are not restored here.
+Restored 2026-12-08 (fyq1212, owner answer Q78; the third row added by fyq1216) from `77c84b83` section 13, which is gone at this base. Only the three rows the owner-decisions index cites are restored, word for word: the `Task` base revision row (was `:764`, index C6), the `Task` claim and lease row (was `:765`, index S15) and the `verify_command` / `review_gate` row (was `:766`, index C7 and S16). None is answered here; C6, S15 and S16 stay open. The `:766` row is the review-gate row, not the one the index quotes for S16; no version of this file has that wording. The other section 13 rows are not restored here.
 
 | seam | V1 file:line | gated V2 phase | decision/work needed | source note | owner decision needed |
 |---|---|---|---|---|---|
 | `Task` has no issued base revision | `archeus/core/domain/entities.py:891-938` (`Task`; no base field); `Execution.seed_revision` at `:1030`; `dispatch_task` at `archeus/core/application/work.py:318` | PV-28 (V1.x part), PV-24 | Add `Task.issued_base_revision`, written once at card issue and kept outside `_FROZEN`. Run the STALE compare in `dispatch_task` before `seed_revision` is written | `2026-12-pv28-mission-cards-design-note.md` (§3, §5.1, §8.1) | yes (Q4: silent move or always refuse) |
+| `Task` has no claim and no lease | `archeus/core/domain/entities.py:891-938` (no `claimed_by`, `claimed_at` or lease field) | PV-24 (V2 external lane) | Add `claimed_by`, `claimed_at` and a lease, written only by the writer thread, with the claim in the same transaction as the state change | `2026-12-pv28-mission-cards-design-note.md` (§6.2, §10) | yes (Q8: lease length) |
 | `Task` has no `verify_command` or `review_gate` | `archeus/core/domain/entities.py:891-938` | PV-28 (V1.x part) | Add the two fields with defaults (`None`, `none`) and a migration test that old plans keep their digest | `2026-12-pv28-mission-cards-design-note.md` (§3, §8.1) | yes (Q5: free text or allowlist; Q6: gate values) |

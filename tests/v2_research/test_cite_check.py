@@ -3,6 +3,8 @@ import importlib.util
 import pathlib
 import subprocess
 
+import pytest
+
 _TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "v2_research" / "cite_check.py"
 _spec = importlib.util.spec_from_file_location("cite_check", _TOOL)
 cite_check = importlib.util.module_from_spec(_spec)
@@ -235,3 +237,14 @@ def test_negation_before_semicolon_does_not_cover_the_cite_after_it(tmp_path):
     rows = _check(tmp_path, {"target.py": "x = 1\n"},
                   "Callers never pass `gone_fn`; it lives at target.py:2.\n")
     assert [r["cls"] for r in rows] == ["GONE"]
+
+
+@pytest.mark.xfail(strict=True, reason="OWNER: a ')' closing a parenthetical ends a name's reach, but it drops 8 OK rows "
+                   "(owner-decisions-index:240, :643, :649 and pv12:25, pv16:41, pv27:110, doc-audit-r69:376, microphone-threat:66); "
+                   "owner picks: accept the 8 falls, or narrow the rule to negated parentheticals")
+def test_name_in_a_closed_parenthetical_is_not_attached_to_the_next_cite(tmp_path):
+    # Real pattern (owner-decisions-index:631): the ")" closing "(... no `ResourcePolicy`)" ends the name's reach.
+    rows = _check(tmp_path, {"archeus/core/application/commands.py": "x = 1\n"},
+                  "The range `archeus/core/execution/pressure.py:115-120` (the file has no `ResourcePolicy`); "
+                  "`archeus/core/application/commands.py:1` (checked).\n")
+    assert rows[-1]["cls"] == "WEAK"
