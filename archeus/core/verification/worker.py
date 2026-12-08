@@ -146,7 +146,9 @@ class VerifyWorker:
         e = V.verified_execution(conn, t)
         if e is None:
             return []
-        mine = [v for v in vs if v.subject == Ref('task', t.id) and v.execution_id == e.id]
+        # the engine's rows carry no verifier_version (owner Q76): not the worker's to judge
+        mine = [v for v in vs if v.subject == Ref('task', t.id) and v.execution_id == e.id
+                and v.verifier_version is not None]
         if not mine:
             return [('verify_task', t.id, e.id)]
         for v in mine:
@@ -388,7 +390,8 @@ class VerifyWorker:
         with self.db.read() as conn:
             t = rows.get(conn, entities.Task, task_id).entity
             vs = [v for v in _rows(conn, entities.Verification, plan_id=t.plan_id)
-                  if v.subject == Ref('task', t.id) and v.execution_id == execution_id]
+                  if v.subject == Ref('task', t.id) and v.execution_id == execution_id
+                  and v.verifier_version is not None]
             e = rows.get(conn, entities.Execution, execution_id).entity
         first = vs[0]
         left = [dict(c, index=i, result='unknown') for i, c in enumerate(t.acceptance)

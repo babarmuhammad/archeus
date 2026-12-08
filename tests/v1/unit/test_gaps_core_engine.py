@@ -52,6 +52,7 @@ import pytest
 
 from archeus.core import engine, ports
 from archeus.core.application import commands
+from archeus.core.application import verification as V
 from archeus.core.application import work as W
 from archeus.core.domain import entities, ids
 from archeus.core.domain.events import new_event
@@ -702,6 +703,66 @@ def test_the_engine_judges_no_task_when_the_verification_worker_verifies():
         assert rig.commands == ['advance', 'ready_tasks']
         assert rig.all(entities.Verification) == []
         assert (out['did'], out['stop']) == (None, 'task_blocked')
+    finally:
+        rig.close()
+
+
+def test_a_worker_row_does_not_stop_the_engine_judging_the_task():
+    """Owner Q76: the engine judges a VERIFYING task unless a row of that execution
+    exists, and a row the verification worker wrote must not count for it."""
+    rig = Rig(verifier=Verifier(criteria=[{'index': 0, 'text': 'it is done',
+                                           'check': 'automatic', 'result': 'satisfied'}]))
+    try:
+        mid = rig.mission(state='EXECUTING')
+        pid, tid = rig.plan_with_tasks(mid, 'work', work={'state': 'VERIFYING'})
+        eid = rig.execution(mid, tid['work'], state='ENDED_OK', plan_id=pid, exit_reason='ok')
+        rig.insert(entities.Verification(
+            id=ids.new_id('verification'), subject=Ref('task', tid['work']), verifier='code',
+            plan_id=pid, execution_id=eid, verifier_version=V.VERIFIER_VERSION,
+            state='PASSED'), subject=Ref('task', tid['work']))
+        assert rig.engine.step(mid)['did'] == 'verify_task'
+        assert rig.commands == ['record_task_verification']
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize('holds', [False, True])
+def test_a_worker_error_row_keeps_the_engine_from_judging_again(holds):
+    """Owner Q77 (corrected): an ERROR row of the verification worker, retried or held
+    for a person or WITHHELD by the guard, still counts as judged for the engine."""
+    rig = Rig(verifier=Verifier())
+    try:
+        mid = rig.mission(state='EXECUTING')
+        pid, tid = rig.plan_with_tasks(mid, 'work', work={'state': 'VERIFYING'})
+        eid = rig.execution(mid, tid['work'], state='ENDED_OK', plan_id=pid, exit_reason='ok')
+        rig.insert(entities.Verification(
+            id=ids.new_id('verification'), subject=Ref('task', tid['work']), verifier='code',
+            plan_id=pid, execution_id=eid, verifier_version=V.VERIFIER_VERSION,
+            state='ERROR', holds_mission=holds), subject=Ref('task', tid['work']))
+        for _ in range(3):
+            rig.engine.step(mid)
+        assert 'record_task_verification' not in rig.commands
+        assert rig.verifier.subjects == []
+    finally:
+        rig.close()
+
+
+def test_an_error_row_the_engine_wrote_keeps_the_engine_from_judging_again():
+    """Owner Q77: an ERROR row counts as judged, so the engine does not verify the
+    task again while the worker or a person decides. The engine's own row has no
+    verifier_version (Q76), so it is the engine's row that is pinned here."""
+    rig = Rig(verifier=Verifier())
+    try:
+        mid = rig.mission(state='EXECUTING')
+        pid, tid = rig.plan_with_tasks(mid, 'work', work={'state': 'VERIFYING'})
+        eid = rig.execution(mid, tid['work'], state='ENDED_OK', plan_id=pid, exit_reason='ok')
+        rig.insert(entities.Verification(
+            id=ids.new_id('verification'), subject=Ref('task', tid['work']), verifier='code',
+            plan_id=pid, execution_id=eid, state='ERROR'), subject=Ref('task', tid['work']))
+        for _ in range(3):
+            rig.engine.step(mid)
+        assert 'record_task_verification' not in rig.commands
+        assert rig.verifier.subjects == []
     finally:
         rig.close()
 
