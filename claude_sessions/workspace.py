@@ -710,12 +710,17 @@ def _evaluate(m, live):
     if md_exists and gen:
         head_now = live['repo']['head_sha']
         readme_now = live['file_hashes'].get('README.md', {}).get('sha256', '')
+        head_known = live.get('repo_ready', True)
         head_ok = (not gen.get('head_at_gen')) or gen.get('head_at_gen') == head_now
         readme_ok = (not gen.get('readme_hash')) or gen.get('readme_hash') == readme_now
-        if head_ok and readme_ok:
+        if not head_known and readme_ok:
+            # git gave no answer: HEAD is unknown, not moved
+            add('claude_md_fresh', 'fresh', 'freshness not judged: git gave no answer',
+                applicable=False)
+        elif head_ok and readme_ok:
             add('claude_md_fresh', 'fresh', 'matches repo & README at generation')
         else:
-            why = 'repo moved' if not head_ok else 'README changed'
+            why = 'repo moved' if head_known and not head_ok else 'README changed'
             add('claude_md_fresh', 'stale', f'CLAUDE.md may be outdated ({why})')
     else:
         add('claude_md_fresh', 'stale', 'no generation baseline', applicable=initialized)
