@@ -568,7 +568,7 @@ def test_a_windows_path_that_reached_argv_without_its_backslashes_is_read_back()
     assert C._prog_name('', 'mytool x') == ''
 
 
-NON_EXECUTING = ('Task', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop', 'ToolSearch',
+NON_EXECUTING = ('Task', 'Agent', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop', 'ToolSearch',
                  'SendMessage', 'ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'ListAgents',
                  'EnterWorktree', 'ExitWorktree', 'PushNotification', 'ReportFindings', 'ShareOnboardingGuide')
 COMMAND_SHAPED = ('command', 'cmd', 'script', 'commandLine', 'code', 'args', 'Command')
@@ -577,6 +577,14 @@ COMMAND_SHAPED = ('command', 'cmd', 'script', 'commandLine', 'code', 'args', 'Co
 @pytest.mark.parametrize('tool', NON_EXECUTING)
 def test_a_non_executing_tool_is_not_capped_even_with_a_command_field(tool):
     assert not C.needs_command_cap(tool, {'command': 'rm -rf x'}, False)
+
+
+@pytest.mark.parametrize('tool_input', ({'command': 'rm -rf x'}, {'cmd': 'x'}, {'prompt': 'plan it'}))
+def test_agent_reaching_the_hook_is_judged_like_task(tool_input):
+    (a_actions, a_unc), a_res = C.canonicalise_hook('Agent', tool_input, CTX)
+    (t_actions, t_unc), t_res = C.canonicalise_hook('Task', tool_input, CTX)
+    assert (a_unc, type(a_res), [x.action_class for x in a_actions]) == \
+        (t_unc, type(t_res), [x.action_class for x in t_actions])
 
 
 @pytest.mark.parametrize('field', COMMAND_SHAPED)

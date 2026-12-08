@@ -289,7 +289,7 @@ EXECUTOR_TOOLS = ('bash', 'bash.exe', 'powershell', 'powershell.exe', 'pwsh', 'p
 COMMAND_FIELDS = ('command', 'cmd', 'script', 'commandLine', 'code', 'args', 'Command')
 #: tools that run nothing now, so their input is never a command whatever its fields are
 #: (a task or sub-agent is judged by its own calls; the rest only schedule, name or notify)
-NON_EXECUTING_TOOLS = ('Task', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop',
+NON_EXECUTING_TOOLS = ('Task', 'Agent', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop',
                        'ToolSearch', 'SendMessage', 'ScheduleWakeup', 'CronCreate', 'CronDelete',
                        'CronList', 'ListAgents', 'EnterWorktree', 'ExitWorktree',
                        'PushNotification', 'ReportFindings', 'ShareOnboardingGuide')
