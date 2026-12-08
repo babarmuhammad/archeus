@@ -18,8 +18,8 @@ test('Reject on a mission review reuses its key only for the same note (sig={not
   assert.match(button(read('surfaces/Mission.tsx'), 'Reject'), /sig=\{note\}/);
 });
 
-test('the composer Send is keyed by its text (sig={text})', () => {
-  assert.match(button(read('surfaces/Now.tsx'), 'Send'), /sig=\{text\}/);
+test('the composer Send is keyed by its text and picked tag (sig={sendSig(picked, text)})', () => {
+  assert.match(button(read('surfaces/Now.tsx'), 'Send'), /sig=\{sendSig\(picked, text\)\}/);
 });
 
 test('Create project is keyed by its name and root path', () => {
