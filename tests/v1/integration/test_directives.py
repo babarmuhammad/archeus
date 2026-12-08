@@ -239,3 +239,16 @@ def test_a_preference_a_conversation_added_never_routes_to_an_explicit_only_acco
     r.do(resources.set_mission_resources, who=r.user, mission_id=mid,
          preferences={'preferred_accounts': [shared]})
     assert r.dispatch(mid, 't2')['account_id'] == shared
+
+
+def test_a_brain_directive_that_forbids_and_prefers_one_account_names_it_once(make):  # noqa: F811
+    rg, acc = _rig(make, ('Ship it on B, not on A', {
+        'kind': 'new_work', 'title': 'Ship it', 'objective': 'Ship.',
+        'resource_directive': {'scope': 'mission', 'prefer': {'accounts': ['A']},
+                               'forbid': {'accounts': ['A']}}}))
+    reply, it = rg.say('Ship it on B, not on A')
+    assert it.resolution == 'mission_created', (reply, it.reason)
+    (card,) = [c for c in reply['cards'] if c['type'] == 'change']
+    body = card['command']['body']
+    assert body['forbidden_accounts'] == [acc['A']]
+    assert acc['A'] not in body['preferred_accounts']
