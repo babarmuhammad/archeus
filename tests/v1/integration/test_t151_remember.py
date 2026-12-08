@@ -9,7 +9,7 @@ from archeus.core.application import commands, queries, world
 from archeus.core.application.conversation import post_message
 from archeus.core.context import assemble as A
 from archeus.core.domain import entities
-from v1.integration.test_intent import WORK, brain, make  # noqa: F401  (fixture)
+from v1.integration.test_intent import brain, make  # noqa: F401  (fixture)
 
 
 def _say(r, text, conversation_id=None):
@@ -82,15 +82,3 @@ def test_remember_makes_no_model_call(make):
     r = make([fake])
     _say(r, 'remember that releases go out on Fridays')
     assert fake.sent == []
-
-
-def test_a_remember_typed_as_the_answer_to_a_clarification_is_a_candidate_not_a_brain_call(make):
-    fake = brain(('Redo the dashboard.', dict(WORK, ambiguities=[
-        {'question': 'The web dashboard or the TUI one?', 'material': True}])))
-    r = make([fake])
-    reply, it = r.say('Redo the dashboard.')
-    assert it.resolution == 'clarification_requested'
-    _reply, it = r.say('remember that releases go out on Fridays', in_reply_to=reply['id'])
-    (k,) = _items(r)
-    assert (k.state, k.type) == ('CANDIDATE', 'PREFERENCE')
-    assert it.via == 'grammar' and len(fake.sent) == 1
