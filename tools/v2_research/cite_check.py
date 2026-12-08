@@ -70,11 +70,40 @@ def negated_or_proposed(line, span, cite_start):
     return SKIP_CLAUSE.search(line[begin:end]) is not None
 
 
+CUT_END = re.compile(r"[.!?](?=\s|$)|\s(?:so|but)(?=\s)")
+BARE_CITE = re.compile(r"`:\d+(?:-\d+)?`")
+
+
+def cut(text):
+    # Between a name and a cite: an unmatched ")" closes the parenthetical the name sits in; a sentence end
+    # outside any parenthesis ends the clause. Commas and punctuation inside a parenthesis stay in the clause.
+    depth, flat = 0, []
+    for ch in text:
+        if ch == "(":
+            depth += 1
+            flat.append(" ")
+        elif ch == ")":
+            if depth == 0:
+                return True
+            depth -= 1
+            flat.append(" ")
+        else:
+            flat.append(" " if depth else ch)
+    return CUT_END.search("".join(flat)) is not None
+
+
 def spans_near(line, start, end):
+    # A span across a cut (another clause, or a parenthetical closed in between) still counts as a name for OK and
+    # MOVED, but it cannot make the cite GONE: the name is probably the neighbour's.
     spans = [s for s in SPAN.finditer(line) if not CITE.search(s.group(1))]
     before = [s for s in spans if s.end() <= start and start - s.end() <= BEFORE]
     after = [s for s in spans if s.start() >= end and s.start() - end <= AFTER]
-    return [(s.group(1), negated_or_proposed(line, s, start)) for s in list(reversed(before)) + after]
+    found = []
+    for s in list(reversed(before)) + after:
+        gap = line[s.end():start] if s.end() <= start else line[end:s.start()]
+        across = cut(gap) or CITE.search(gap) is not None or BARE_CITE.search(gap) is not None
+        found.append((s.group(1), negated_or_proposed(line, s, start), across))
+    return found
 
 
 def word_re(name):
@@ -89,29 +118,33 @@ def definition_re(name):
 
 
 def classify(quotes, first, last, target):
-    names = []
-    for quote, negated in quotes:
+    names = {}
+    for quote, negated, across in quotes:
         name = identifier(quote)
-        if name and all(name != known for known, _ in names):
-            names.append((name, negated))
+        if name and name not in names:
+            names[name] = (negated, across)
+        elif name:
+            names[name] = (names[name][0], names[name][1] and across)
     if not names:
         return "WEAK", "no signal"
     lo, hi = max(1, first - SLACK), min(len(target), last + SLACK)
-    for name, _ in names:
+    for name in names:
         pattern = word_re(name)
         if any(pattern.search(target[i - 1]) for i in range(lo, hi + 1)):
             return "OK", name
-    for name, _ in names:
+    for name in names:
         defs = [i for i, text in enumerate(target, 1) if definition_re(name).search(text)]
         if defs:
             best = min(defs, key=lambda i: abs(i - first))
             return "MOVED", "%s %d-%d -> %d" % (name, first, last, best)
-    if any(word_re(name).search(text) for name, _ in names for text in target):
+    if any(word_re(name).search(text) for name in names for text in target):
         return "WEAK", "identifier present, not a definition"
-    live = [name for name, negated in names if not negated]
-    if not live:
-        return "WEAK", "negated or proposed name, not checked"
-    return "GONE", ", ".join(live)
+    live = [name for name, (negated, across) in names.items() if not negated and not across]
+    if live:
+        return "GONE", ", ".join(live)
+    if any(not negated for negated, _ in names.values()):
+        return "WEAK", "name across a clause or parenthesis, not checked"
+    return "WEAK", "negated or proposed name, not checked"
 
 
 def dated_lines(lines):
