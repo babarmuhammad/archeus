@@ -174,6 +174,9 @@ def _start_approval_ids(r, mid):
                              if x.entity.kind == 'start'])
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER Q82: the first /start ask no longer adds its Start '
+                   'card to the reply (approval_card posts it in primary); this pin still expects '
+                   'the reply card. Recommendation: drop this pin, the one-card test covers it')
 def test_a_start_ask_links_the_approval_card_it_shows(make):
     r = make([brain()])
     alpha = _chat(r, 'Alpha work')
@@ -203,9 +206,6 @@ def test_start_of_a_mission_already_under_way_resolves_as_declined(make):
     assert _intent_resolutions(r) == ['declined']
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a start ask posts the Start card twice '
-                   '(approval_card in primary, and the reply card on /start); one card needs the '
-                   'owner to pick the wording and which path keeps it')
 def test_a_start_ask_shows_one_approval_card_for_the_approval_it_asks(make):
     r = make([brain()])
     alpha = _chat(r, 'Alpha work')
@@ -215,6 +215,16 @@ def test_a_start_ask_shows_one_approval_card_for_the_approval_it_asks(make):
                               for k in x.entity.cards
                               if k['type'] == 'approval' and k['ref']['id'] == aid])
     assert len(shown) == 1
+
+
+def test_a_repeat_start_shows_the_start_card_again_in_its_reply(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _say(r, '/start Alpha work')
+    (aid,) = _start_approval_ids(r, alpha)
+    _, reply = _say(r, '/start Alpha work')
+    assert _card_types(reply) == ['approval']
+    assert {'kind': 'approval', 'id': aid} in [ln['ref'] for ln in reply['links']]
 
 
 @pytest.mark.parametrize('token', ['policy_denied', 'declined'])
