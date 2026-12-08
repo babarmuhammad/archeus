@@ -20,10 +20,9 @@ _CTX_NAME = re.compile(r'injected-context-[0-9a-f]{8}\.md')
 _CTX_TMP = re.compile(r'(injected-context-[0-9a-f]{8}\.md)\.\d+\.\d+\.[0-9a-f]{8}\.tmp')
 # ponytail: a whole transcript per file, newest 20 kept; no size-based cap
 _KEEP = 20
-# ponytail: a fixed tail of characters, not a token budget. 2 MiB keeps every transcript
-# the pinned tests use whole (test_gaps27_context_inject_a asserts no truncation up to
-# 1 MiB); a context-sized cap (about 60k chars) is an OWNER call that retires that pin
-_KEEP_CHARS = 2 * 1024 * 1024
+# owner Q71, 2026-12-08: the hand-off keeps whole messages, newest first, within this many
+# characters; one newest message over it keeps its tail
+_BUDGET_CHARS = 60_000
 
 
 def _ctx_file_name():
@@ -89,6 +88,37 @@ def find_sessions_across_accounts(project_path):
     return out
 
 
+def _hand_off_body(msgs):
+    """Newest whole messages that fit _BUDGET_CHARS, oldest first, behind one marker line
+    counting what was left out. Redaction runs on each full message before the cut, so
+    a secret cannot be split by it."""
+    pieces = [f"### {'User' if m['role'] == 'user' else 'Assistant'}\n\n{redact(m['text'])}\n"
+              for m in msgs]
+    kept, used = [], 0
+    for p in reversed(pieces):
+        cost = len(p) + (1 if kept else 0)
+        if used + cost > _BUDGET_CHARS:
+            break
+        kept.append(p)
+        used += cost
+    kept.reverse()
+    cut = 0
+    if pieces and not kept:
+        newest = pieces[-1]
+        head = newest[:newest.index('\n\n') + 2]
+        cut = len(newest) - _BUDGET_CHARS
+        kept = [head + newest[-(_BUDGET_CHARS - len(head)):]]
+    dropped = len(pieces) - len(kept)
+    if not dropped and not cut:
+        return '\n'.join(kept)
+    parts = []
+    if dropped:
+        parts.append(f'{dropped} earlier messages')
+    if cut:
+        parts.append(f'the first {cut} characters of the newest message')
+    return f"[... {' and '.join(parts)} left out ...]\n" + '\n'.join(kept)
+
+
 def _write_context_file(project_path, folder, sid, acct_name):
     from .transcript import iter_transcript
     from .stats import get_session_stats_cached
@@ -105,18 +135,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
                     if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp')).replace("'", '’')
     title = redact(title)[:120]
 
-    body = []
-    for m in msgs:
-        body.append(f"### {'User' if m['role'] == 'user' else 'Assistant'}")
-        body.append('')
-        body.append(redact(m['text']))
-        body.append('')
-    transcript_text = '\n'.join(body)
-    if len(transcript_text) > _KEEP_CHARS:
-        cut = len(transcript_text) - _KEEP_CHARS
-        transcript_text = (f'[... {cut} characters of the earlier transcript left out; '
-                           f'the newest {_KEEP_CHARS} follow ...]\n'
-                           + transcript_text[-_KEEP_CHARS:])
+    transcript_text = _hand_off_body(msgs)
     out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
     if transcript_text:
         out.append(transcript_text)

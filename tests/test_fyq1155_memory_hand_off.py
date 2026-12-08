@@ -15,10 +15,11 @@ def test_hand_off_keeps_only_the_newest_characters_with_a_cut_marker(monkeypatch
     monkeypatch.setattr(transcript, 'iter_transcript', lambda p: iter(msgs))
     ctx_path, _title = ci._write_context_file(actual, folder, sids[0], 'default')
     text = open(ctx_path, encoding='utf-8').read()
-    assert len(text) < 2_200_000
+    assert len(text) < 70_000
     assert 'OLDEST' not in text
-    assert 'NEWEST ' + 'b' * 1_500_000 in text
-    assert 'characters of the earlier transcript left out' in text
+    assert 'NEWEST' not in text
+    assert text.endswith('b' * 100 + '\n\n')
+    assert '1 earlier messages and the first' in text
 
 
 def test_small_transcript_is_handed_over_whole_without_a_marker(monkeypatch, tmp_path):

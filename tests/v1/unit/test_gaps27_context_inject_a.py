@@ -117,11 +117,64 @@ def test_byte_order_mark_and_non_ascii_title_survive_utf8_round_trip(cw):
     assert '﻿hello' in text
 
 
-@pytest.mark.parametrize('size', [0, 1, 65535, 65536, 65537, 1_048_576])
-def test_message_text_is_never_truncated_at_size_boundaries(cw, size):
-    body = 'x' * size + 'END'
-    path, _ = _write(cw, [{'role': 'user', 'text': body}], name='T')
-    assert body + '\n\n' in _read(path)
+def test_a_message_that_exactly_fills_the_budget_is_kept_whole(cw):
+    text = 'x' * (ci._BUDGET_CHARS - len('### User\n\n\n'))
+    path, _ = _write(cw, [{'role': 'user', 'text': text}], name='T')
+    assert ('### User\n\n' + text + '\n') in _read(path)
+    assert 'left out' not in _read(path)
+
+
+def test_whole_messages_are_kept_newest_first_and_the_marker_counts_the_rest(cw):
+    msgs = [{'role': 'user', 'text': f'm{i:03d} ' + 'x' * 990} for i in range(100)]
+    path, _ = _write(cw, msgs, name='T')
+    text = _read(path)
+    kept = [m for m in msgs if m['text'] in text]
+    assert kept == msgs[-len(kept):]
+    assert len(kept) == 59
+    assert f"[... {100 - len(kept)} earlier messages left out ...]" in text
+    assert 'm099 ' + 'x' * 990 + '\n\n' in text
+    assert 'm040 ' not in text
+    assert len(text) <= ci._BUDGET_CHARS + 200
+
+
+def test_one_huge_newest_message_keeps_its_tail_with_the_cut_marker(cw):
+    msgs = [{'role': 'user', 'text': 'OLDEST'},
+            {'role': 'assistant', 'text': 'H' + 'a' * 200_000 + 'TAILEND'}]
+    path, _ = _write(cw, msgs, name='T')
+    text = _read(path)
+    assert 'OLDEST' not in text
+    assert text.endswith('TAILEND\n\n')
+    assert '### Assistant\n\n' in text
+    assert '1 earlier messages and ' in text
+    assert 'characters of the newest message left out' in text
+    assert len(text) <= ci._BUDGET_CHARS + 300
+
+
+def test_redaction_is_still_applied_to_kept_messages_when_the_cut_happens(cw):
+    secret = 'AKIAIOSFODNN7EXAMPLE'
+    msgs = [{'role': 'user', 'text': 'old ' + 'y' * 70_000},
+            {'role': 'assistant', 'text': f'key {secret} kept'}]
+    path, _ = _write(cw, msgs, name='T')
+    text = _read(path)
+    assert secret not in text
+    assert 'key [redacted] kept' in text
+    assert 'left out' in text
+
+
+def test_a_secret_straddling_the_tail_cut_is_redacted_before_the_cut(cw):
+    secret = 'AKIAIOSFODNN7EXAMPLE'
+    text = 'a' * 140_000 + ' ' + secret + ' ' + 'b' * 59_990
+    path, _ = _write(cw, [{'role': 'user', 'text': 'old'}, {'role': 'assistant', 'text': text}],
+                     name='T')
+    out = _read(path)
+    assert 'AKIA' not in out and 'IOSFODNN' not in out
+    assert 'b' * 59_980 + '\n\n' in out
+
+
+def test_iter_transcript_drops_tool_results_so_the_writer_has_nothing_to_shorten():
+    line = {'type': 'user', 'message': {'role': 'user', 'content': [
+        {'type': 'tool_result', 'tool_use_id': 't1', 'content': 'z' * 5000}]}}
+    assert transcript._message(line) is None
 
 
 def test_message_order_roles_and_empty_bodies_are_kept_across_many_messages(cw):
