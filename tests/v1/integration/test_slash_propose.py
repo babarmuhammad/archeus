@@ -168,6 +168,33 @@ def test_start_says_each_outcome_in_its_own_words_and_resolves_it(make, monkeypa
     assert _state(r, alpha) == 'CREATED'
 
 
+def _start_approval_ids(r, mid):
+    return r.read(lambda c: [x.entity.id for x in rows.where(c, entities.Approval,
+                                                            mission_id=mid)
+                             if x.entity.kind == 'start'])
+
+
+def test_a_start_ask_links_the_approval_card_it_shows(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _, reply = _say(r, '/start Alpha work')
+    (aid,) = _start_approval_ids(r, alpha)
+    assert _card_types(reply) == ['approval']
+    assert {'kind': 'approval', 'id': aid} in [ln['ref'] for ln in reply['links']]
+
+
+def test_a_refused_start_offers_no_approve_card_for_the_start_it_refused(make, monkeypatch):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _say(r, '/start Alpha work')
+    assert _starts(r, alpha) == ['PENDING']
+    monkeypatch.setattr(authorization.Authorization, 'request_start',
+                        lambda self, tx, actor, mission_id: {'started': False,
+                                                             'waiting': 'policy_denied'})
+    _, reply = _say(r, '/start Alpha work')
+    assert _card_types(reply) == []
+
+
 def test_start_of_a_mission_already_under_way_resolves_as_declined(make):
     r = make([brain()])
     mid = _chat(r, 'Alpha work')
