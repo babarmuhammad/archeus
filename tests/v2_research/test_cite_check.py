@@ -127,3 +127,17 @@ def test_history_cite_is_read_from_the_commit(tmp_path):
                     "Was `make_thing()` at %s^:pkg/a.py:1 before.\n" % (sha_add, sha_drop), encoding="utf-8")
     rows = cite_check.check_notes(repo, [note])
     assert [r["cls"] for r in rows] == ["OK", "OK"]
+
+
+def test_negative_claim_identifier_is_not_checked(tmp_path):
+    # Real pattern (pv8-skill-trust-design-note:37): a negative claim names an identifier that is absent.
+    rows = _check(tmp_path, {"pkg/p.py": "def install_skill():\n    pass\n"},
+                  "Neither file calls `review_gate` at pkg/p.py:1 here.\n")
+    assert [r["cls"] for r in rows] == ["WEAK"]
+
+
+def test_proposed_name_is_not_checked(tmp_path):
+    # Real pattern (owner-decisions-index:411 and pv2 test names): a name the note proposes is never written.
+    rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
+                  "Proposed test `test_csp_unchanged_option` at pkg/a.py:1 is not written.\n")
+    assert [r["cls"] for r in rows] == ["WEAK"]
