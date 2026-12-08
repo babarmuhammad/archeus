@@ -30,8 +30,8 @@ PINS = 'tests/v1/unit/test_r52_mutants_d_pins.py::'
 
 MUTATIONS = [
     ('D01', 'a passphrase value is kept as a keyed secret', [(RED,
-     "(?i:ss(?:word|wd|phrase))",
-     "(?i:ss(?:word|wd))")],
+     "(?i:ss(?:word|wd|phrase|code))",
+     "(?i:ss(?:word|wd|code))")],
      [SESS + 'test_a_passphrase_value_is_redacted_in_every_shape']),
     ('D02', 'a --passphrase long flag value is kept', [(RED,
      "pass(?:word|wd|phrase)?",
