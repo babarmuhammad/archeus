@@ -2,19 +2,25 @@
 
 Classes: OK (identifier on the cited line or within 15 lines), MOVED (identifier is a definition
 elsewhere in the file), GONE (identifier nowhere in the file), WEAK (no signal, or identifier present
-but not a definition), UNRESOLVED (cited path not in the repository).
+but not a definition), UNRESOLVED (cited path not in the repository or commit).
+A cite on a line of a dated paragraph (Re-anchored / Re-checked / Dated check / Citation check) is an
+echo of an old cite and is not checked. A `<sha>:path:line` or `<sha>^:path:line` cite is read with
+`git show`, not from the working tree.
 
 Usage: py cite_check.py --root <repo root> <note.md> [<note.md> ...]
 """
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 CITE = re.compile(
-    r"(?<![\w/.-])((?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|ts|tsx|js|mjs|md|json|toml|yml|yaml"
-    r"|html|css|sh|ps1|txt|cfg|ini|csv)):(\d+)(?:-(\d+))?(?!\d)")
+    r"(?<![\w/.-])(?:(?P<sha>[0-9a-f]{7,40}\^?):)?"
+    r"(?P<path>(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|ts|tsx|js|mjs|md|json|toml|yml|yaml"
+    r"|html|css|sh|ps1|txt|cfg|ini|csv)):(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 SPAN = re.compile(r"`([^`]{2,})`")
+DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citation check)\b")
 FILE_EXTS = {"py", "ts", "tsx", "js", "mjs", "md", "json", "toml", "yml", "yaml", "html", "css", "sh",
              "ps1", "txt", "cfg", "ini", "csv"}
 BEFORE, AFTER, SLACK = 80, 40, 15
@@ -59,9 +65,9 @@ def definition_re(name):
                       r"|^\s*%s\s*[:=]" % (n, n, n))
 
 
-def classify(line, start, end, first, last, target):
+def classify(quotes, first, last, target):
     names = []
-    for quote in spans_near(line, start, end):
+    for quote in quotes:
         name = identifier(quote)
         if name and name not in names:
             names.append(name)
@@ -82,25 +88,58 @@ def classify(line, start, end, first, last, target):
     return "GONE", ", ".join(names)
 
 
+def dated_lines(lines):
+    found, inside = set(), False
+    for number, line in enumerate(lines, 1):
+        if DATED.match(line):
+            inside = True
+        elif not line.strip():
+            inside = False
+        if inside:
+            found.add(number)
+    return found
+
+
+def history_lines(root, ref):
+    result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    return result.stdout.splitlines() if result.returncode == 0 else None
+
+
 def check_notes(root, notes):
     root = Path(root)
     rows = []
     cache = {}
     for note in notes:
         note = Path(note)
-        for number, line in enumerate(note.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        lines = note.read_text(encoding="utf-8", errors="replace").splitlines()
+        dated = dated_lines(lines)
+        for number, line in enumerate(lines, 1):
+            if number in dated:
+                continue
             for match in CITE.finditer(line):
-                path, first = match.group(1), int(match.group(2))
-                last = int(match.group(3) or first)
+                sha, path = match.group("sha"), match.group("path")
+                first = int(match.group("first"))
+                last = int(match.group("last") or first)
                 row = {"note": note.name, "line": number, "cite": match.group(0)}
-                target_path = root / path
-                if not target_path.is_file():
-                    row.update(cls="UNRESOLVED", detail="path not in repository")
-                else:
-                    key = str(target_path)
+                if sha:
+                    key = (sha, path)
                     if key not in cache:
-                        cache[key] = target_path.read_text(encoding="utf-8", errors="replace").splitlines()
-                    cls, detail = classify(line, match.start(), match.end(), first, last, cache[key])
+                        cache[key] = history_lines(root, "%s:%s" % (sha, path))
+                    target = cache[key]
+                    if target is None:
+                        row.update(cls="UNRESOLVED", detail="path not in commit")
+                else:
+                    key = str(root / path)
+                    if key not in cache:
+                        target_file = root / path
+                        cache[key] = (target_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                                      if target_file.is_file() else None)
+                    target = cache[key]
+                    if target is None:
+                        row.update(cls="UNRESOLVED", detail="path not in repository")
+                if target is not None:
+                    cls, detail = classify(spans_near(line, match.start(), match.end()), first, last, target)
                     row.update(cls=cls, detail=detail)
                 rows.append(row)
     return rows
