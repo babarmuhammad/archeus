@@ -27,6 +27,9 @@ NTSTATUS_FAIL = {0xC0000005, 0xC0000135, 0xC0000022}
 PASS, FAIL, INCONCLUSIVE = 'PASS', 'FAIL', 'INCONCLUSIVE'
 
 
+REDIRECT_DIRS = ('tmp', 'config', 'home', 'appdata', 'localappdata')
+
+
 class ProbeStepError(Exception):
     """A Win32 call failed: `code` is the GetLastError or HRESULT value."""
 
@@ -142,6 +145,13 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+def redirect_names(root):
+    try:
+        return {sub: set(os.listdir(str(root / sub))) for sub in REDIRECT_DIRS}
+    except OSError as err:
+        raise ProbeStepError('listdir', err.errno)
+
+
 def stage_cli(cli, bin_dir):
     """Copy the CLI into the probe root; the source is only read, never moved or changed."""
     try:
@@ -166,8 +176,11 @@ def start(b, job, proc):
     try:
         b.assign(job, proc)
         b.resume(proc)
-    except Exception:  # any failure leaves the child outside the Job: abandon it first
-        b.abandon(proc)
+    except BaseException:  # any failure, KeyboardInterrupt too, leaves the child outside the Job
+        try:
+            b.abandon(proc)
+        except BaseException:  # the first error is the one to report, not a failed abandon
+            pass
         raise
 
 
@@ -179,13 +192,12 @@ def run_probe(b, cli, record):
     job = None
     try:
         sid, root = b.create_profile(name)
-        for sub in ('tmp', 'config', 'home', 'appdata', 'localappdata'):
+        for sub in REDIRECT_DIRS:
             os.makedirs(str(root / sub), exist_ok=True)
         record['stage'] = stage_cli(cli, root / 'bin')
         staged = record['stage']['path']
         job = b.create_job()
         env = child_env(root, free_closed_port())
-        cfg = root / 'config'
 
         out_v = root / 'version.out'
         proc = b.create_suspended([staged, '--version'], env, root / 'tmp', sid, out_v)
@@ -195,12 +207,12 @@ def run_probe(b, cli, record):
         record['version'] = {'exit': code_v, 'timeout': code_v is None,
                              'verdict': classify_version(code_v, out_text)}
 
-        before = len(os.listdir(str(cfg)))     # after the version child: only the print child's writes count
+        before = redirect_names(root)     # after the version child: only the print child's writes count
         proc = b.create_suspended([staged, '-p', 'hi'], env, root / 'tmp', sid,
                                   root / 'print.out')
         start(b, job, proc)
         code_p = b.wait(proc, TIMEOUT_S)
-        written = len(os.listdir(str(cfg))) > before
+        written = redirect_names(root) != before
         record['print'] = {'exit': code_p, 'timeout': code_p is None,
                            'config_dir_written': written,
                            'verdict': classify_print(code_p, written)}
