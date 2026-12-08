@@ -85,3 +85,13 @@ def test_a_clean_end_charges_nobody_and_the_exit_reason_follows_the_ended_code(t
     failed = FakeHarness().collect_result(_handle(tmp_path, {'type': 'result'},
                                                   exit_code=1))
     assert (failed.failure, failed.exit_reason, failed.exit_code) == (None, 'error', 1)
+
+
+def test_a_rate_limit_and_a_kind_in_one_event_name_the_limit(tmp_path):
+    """fake.py:179-186: one stream event carrying `error`, `kind` and `error:
+    rate_limit` together. The real adapter (claude_code/adapter.py collect_result)
+    lets any limit own the end before it looks at the error at all, so the limit
+    wins over the kind; the fake must not report the kind."""
+    got = FakeHarness().collect_result(_handle(
+        tmp_path, {'type': 'error', 'kind': 'resource', 'error': 'rate_limit'}))
+    assert got.failure == 'limit'

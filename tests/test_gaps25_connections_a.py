@@ -201,3 +201,17 @@ def test_a_lesson_without_an_id_is_skipped_and_the_root_total_counts_leaves(memo
     assert nodes['lessons:']['total_files'] == 1
     assert nodes['lesson:s:1']['dim'] is True
     assert nodes['root:']['total_files'] == 2
+
+
+def test_a_lesson_with_a_non_text_id_is_skipped_not_fatal(memory_env):
+    """connections.py:966-968: the lessons loop calls `startswith` on the id, so an
+    int id (truthy) raised AttributeError and the whole hierarchy failed to build."""
+    g = mem._empty()
+    g['entities'] = [_entity('entity:R:m:A', 'A', 'R'),
+                     {'id': 5, 'name': 'int id', 'type': 'lesson', 'summary': 'x',
+                      'status': 'approved'},
+                     {'id': 'lesson:s:1', 'name': 'L', 'type': 'lesson', 'summary': 'y',
+                      'status': 'approved'}]
+    mem.save_memory(memory_env, None, g)
+    nodes = {n['id']: n for n in connections.build_memory_hierarchy(memory_env)['nodes']}
+    assert 'lesson:s:1' in nodes and 5 not in nodes

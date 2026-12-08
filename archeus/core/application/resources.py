@@ -61,9 +61,10 @@ def _user(actor, what):
         raise A.NotPermitted('only a user device %s' % what)
 
 
-def _adapter_error(err):
-    # ponytail: homes off the shape (no tx.live in these callers) are not scrubbed; pass the registry when one is in reach
-    return scrub_shape(redact('%s: %s' % (type(err).__name__, err)))
+def _adapter_error(err, homes=None):
+    # ponytail: without a conn (_account_offers) only the shape is scrubbed; pass bound_homes where one is in reach
+    text = redact('%s: %s' % (type(err).__name__, err))
+    return scrub_shape(text if homes is None else scrub_text(text, homes))
 
 
 def _probe_reason(tx, auth):
@@ -519,7 +520,8 @@ def call_snapshot(conn, *, callers, feed, preference, purpose, schema, project_i
                 ref = a.default_account()
                 why = a.why_not(ref)
             except Exception as e:          # an adapter bug is an unusable account
-                ref, why = None, _adapter_error(e)
+                ref, why = None, _adapter_error(
+                    e, None if conn is None else bound_homes(conn, (None, callers)))
             accounts.append({'id': None, 'ref': ref and ref.account_id,
                              'home_ref': ref and ref.home_ref, 'harness': a.id,
                              'label': a.id, 'auth_kind': None, 'registered': False,
@@ -653,7 +655,8 @@ def task_snapshot(conn, *, adapters, feed, mission, plan, task, decision, now):
             try:
                 ref, why = by[h['id']].default_account(), None
             except Exception as e:          # an adapter bug is an unusable account
-                ref, why = None, _adapter_error(e)
+                ref, why = None, _adapter_error(
+                    e, None if conn is None else bound_homes(conn, (None, adapters)))
             accounts.append({'id': None, 'ref': ref and ref.account_id,
                              'home_ref': ref and ref.home_ref,
                              'harness': h['id'], 'label': h['id'], 'auth_kind': None,
