@@ -31,6 +31,7 @@ you open one.
 
 import os
 import re
+import stat
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
@@ -471,31 +472,85 @@ def merge_into_main(project_path, branch):
 
 
 _REPARSE = 0x400      # FILE_ATTRIBUTE_REPARSE_POINT: a junction or a symlink
+_DIRECTORY = 0x10     # FILE_ATTRIBUTE_DIRECTORY: a junction or directory link is removed by rmdir
+
+
+def _is_link(st):
+    return bool(getattr(st, 'st_file_attributes', 0) & _REPARSE) or stat.S_ISLNK(st.st_mode)
+
+
+def _inner_links(root):
+    """Every link entry under *root*. A link is listed, never entered."""
+    links, stack = [], [root]
+    while stack:
+        with os.scandir(stack.pop()) as entries:
+            for e in entries:
+                if _is_link(e.stat(follow_symlinks=False)):
+                    links.append(e.path)
+                elif e.is_dir(follow_symlinks=False):
+                    stack.append(e.path)
+    return links
+
+
+def _unlink_inner(link, root):
+    """Remove one link entry as a link, never its target. Refuses an entry that is not a
+    link, or whose folder is not inside *root*."""
+    parent = os.path.normcase(os.path.realpath(os.path.dirname(link)))
+    base = os.path.normcase(os.path.realpath(root))
+    if parent != base and not parent.startswith(base + os.sep):
+        raise OSError('link outside the worktree')
+    st = os.lstat(link)
+    if not _is_link(st):
+        raise OSError('not a link')
+    if getattr(st, 'st_file_attributes', 0) & _DIRECTORY:
+        os.rmdir(link)                  # a junction or directory link: removes the link only
+    else:
+        os.unlink(link)
 
 
 def link_refusal(path):
-    """Why git must not remove the worktree at *path*, or None. Removal deletes what a
+    """Why the worktree at *path* cannot be removed at all, or None. Removal deletes what a
     junction or symlink points to, and Python 3.10 does not call a junction a link, so
-    the test reads the reparse attribute. The path itself must not be a link and must
-    be spelled as its real path; nothing under it may be one either."""
+    the test reads the reparse attribute. The path itself must not be a link and must be
+    spelled as its real path. Read only: the links inside are handled by clear_links,
+    which every removal path calls right before git runs."""
     if not os.path.lexists(path):
         return None                     # no folder, so no link to follow
     if os.path.islink(path) or getattr(os.lstat(path), 'st_file_attributes', 0) & _REPARSE:
         return 'the worktree path is a junction or link — nothing removed'
     if os.path.normcase(os.path.realpath(path)) != os.path.normcase(os.path.abspath(path)):
         return 'the worktree path goes through a junction or link — nothing removed'
-    stack = [os.path.abspath(path)]
+    return None
+
+
+def link_left(path):
+    """True when a junction or link is still inside the worktree at *path* (or cannot be
+    read, which counts as left). Read only."""
+    if not os.path.lexists(path):
+        return False
     try:
-        while stack:
-            with os.scandir(stack.pop()) as entries:
-                for e in entries:
-                    if e.is_symlink() or getattr(e.stat(follow_symlinks=False),
-                                                 'st_file_attributes', 0) & _REPARSE:
-                        return 'the worktree holds a junction or link — nothing removed'
-                    if e.is_dir(follow_symlinks=False):
-                        stack.append(e.path)
+        return bool(_inner_links(os.path.abspath(path)))
+    except OSError:
+        return True
+
+
+def clear_links(path):
+    """Remove every junction or link inside the worktree at *path*, each as a link, never
+    its target (owner Q73), so git then deletes only the worktree's own files. Call it
+    right before git removes the worktree, after every other refusal has passed: a
+    refused removal must leave the links in place. Returns a refusal or None."""
+    if not os.path.lexists(path):
+        return None                     # no folder, so no link inside
+    root = os.path.abspath(path)
+    try:
+        links = _inner_links(root)
     except OSError:
         return 'could not read the worktree — nothing removed'
+    for link in links:
+        try:
+            _unlink_inner(link, root)
+        except OSError:
+            return 'could not remove a junction or link in the worktree — the worktree is kept'
     return None
 
 
@@ -521,6 +576,9 @@ def remove(path, force=False):
     main = next((t['path'] for t in trees if t['main']), None)
     if main is None:
         return False, 'git does not name the main worktree — nothing removed'
+    refusal = clear_links(path)         # last: every refusal above leaves the links alone
+    if refusal:
+        return False, refusal
     args = ['worktree', 'remove']
     if force:
         args.append('--force')

@@ -1339,6 +1339,8 @@ class LocalNode:
             status = _project_git_text(path, ['status', '--porcelain', '-uall'])
             if status is None or status.strip():
                 return False
+        if _wt.clear_links(path):
+            return False
         _project_git_text(root, [*_WORKTREE, 'remove', '--force', '--', path], timeout=60)
         return True
 
@@ -1349,7 +1351,8 @@ class LocalNode:
         repository's code. Returns the path or raises OSError."""
         check_worktree_path(path)
         # drop_checkout leaves a junction alone; git add must not then write through it
-        if not LocalNode.drop_checkout(root, path) and _wt.link_refusal(path):
+        if not LocalNode.drop_checkout(root, path) and (
+                _wt.link_refusal(path) or _wt.link_left(path)):
             raise OSError('%s holds a junction or link; nothing removed' % path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # -f: a registered worktree whose directory is gone is replaced too
@@ -1364,9 +1367,9 @@ class LocalNode:
     def drop_checkout(root, path):
         """True when no worktree is left at *path*, on disk or in the repository's
         list. `-f -f` also removes one a killed add left locked (`initializing`).
-        A junction or link in the way is refused before git runs: git would delete
-        what it points to."""
-        if _wt.link_refusal(path):
+        A junction or link in the way is removed as a link before git runs (never
+        followed); a path that is itself a link is refused."""
+        if _wt.link_refusal(path) or _wt.clear_links(path):
             return False
         _project_git(root, ['worktree', 'remove', '-f', '-f', '--', path])
         if os.path.exists(path):

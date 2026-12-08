@@ -41,16 +41,6 @@ def _junction(link, target):
 
 
 @WINDOWS_ONLY
-def test_forced_remove_refuses_a_junction_inside_the_worktree(tmp_path):
-    repo, wt = _repo_with_worktree(tmp_path)
-    outside = tmp_path / 'outside'
-    _junction(wt / 'link', outside)
-    ok, msg = worktrees.remove(str(wt), force=True)
-    assert ok is False and 'junction' in msg
-    assert (outside / 'keep.txt').exists() and wt.exists()
-
-
-@WINDOWS_ONLY
 def test_remove_refuses_a_junction_that_names_a_clean_linked_worktree(tmp_path):
     repo, wt = _repo_with_worktree(tmp_path)
     alias = tmp_path / 'alias'
@@ -63,12 +53,13 @@ def test_remove_refuses_a_junction_that_names_a_clean_linked_worktree(tmp_path):
 
 
 @WINDOWS_ONLY
-def test_node_remove_refuses_a_junction_inside_the_worktree(tmp_path):
+def test_node_remove_takes_a_junction_inside_the_worktree_as_a_link(tmp_path):
     repo, wt = _repo_with_worktree(tmp_path)
     outside = tmp_path / 'outside'
     _junction(wt / 'link', outside)
-    assert LocalNode.remove_worktree(str(repo), str(wt), discard=True) is False
-    assert (outside / 'keep.txt').exists() and wt.exists()
+    assert LocalNode.remove_worktree(str(repo), str(wt), discard=True) is True
+    assert not wt.exists()
+    assert (outside / 'keep.txt').exists()
 
 
 def test_clean_worktree_is_removed(tmp_path):
