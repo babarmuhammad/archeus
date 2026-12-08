@@ -20,6 +20,9 @@ CITE = re.compile(
     r"(?P<path>(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|ts|tsx|js|mjs|md|json|toml|yml|yaml"
     r"|html|css|sh|ps1|txt|cfg|ini|csv)):(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 SPAN = re.compile(r"`([^`]{2,})`")
+CLAUSE_END = re.compile(r"[.;:!?](?=\s|$)")
+SKIP_CLAUSE = re.compile(r"\b(?:neither|nor|never|not in|does not|do not|proposed|would be named|to add|planned|new test)\b"
+                         r"|\bno\s+(?:[\w-]+\s+)?`", re.IGNORECASE)
 DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citation check)\b")
 FILE_EXTS = {"py", "ts", "tsx", "js", "mjs", "md", "json", "toml", "yml", "yaml", "html", "css", "sh",
              "ps1", "txt", "cfg", "ini", "csv"}
@@ -47,11 +50,17 @@ def identifier(quote):
     return name if has_signal else None
 
 
+def negated_or_proposed(line, start):
+    begin = max([m.end() for m in CLAUSE_END.finditer(line) if m.end() <= start], default=0)
+    end = min([m.start() for m in CLAUSE_END.finditer(line) if m.start() >= start], default=len(line))
+    return SKIP_CLAUSE.search(line[begin:end]) is not None
+
+
 def spans_near(line, start, end):
     spans = [s for s in SPAN.finditer(line) if not CITE.search(s.group(1))]
     before = [s for s in spans if s.end() <= start and start - s.end() <= BEFORE]
     after = [s for s in spans if s.start() >= end and s.start() - end <= AFTER]
-    return [s.group(1) for s in reversed(before)] + [s.group(1) for s in after]
+    return [(s.group(1), negated_or_proposed(line, s.start())) for s in list(reversed(before)) + after]
 
 
 def word_re(name):
@@ -67,25 +76,28 @@ def definition_re(name):
 
 def classify(quotes, first, last, target):
     names = []
-    for quote in quotes:
+    for quote, negated in quotes:
         name = identifier(quote)
-        if name and name not in names:
-            names.append(name)
+        if name and all(name != known for known, _ in names):
+            names.append((name, negated))
     if not names:
         return "WEAK", "no signal"
     lo, hi = max(1, first - SLACK), min(len(target), last + SLACK)
-    for name in names:
+    for name, _ in names:
         pattern = word_re(name)
         if any(pattern.search(target[i - 1]) for i in range(lo, hi + 1)):
             return "OK", name
-    for name in names:
+    for name, _ in names:
         defs = [i for i, text in enumerate(target, 1) if definition_re(name).search(text)]
         if defs:
             best = min(defs, key=lambda i: abs(i - first))
             return "MOVED", "%s %d-%d -> %d" % (name, first, last, best)
-    if any(word_re(name).search(text) for name in names for text in target):
+    if any(word_re(name).search(text) for name, _ in names for text in target):
         return "WEAK", "identifier present, not a definition"
-    return "GONE", ", ".join(names)
+    live = [name for name, negated in names if not negated]
+    if not live:
+        return "WEAK", "negated or proposed name, not checked"
+    return "GONE", ", ".join(live)
 
 
 def dated_lines(lines):
