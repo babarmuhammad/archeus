@@ -1348,7 +1348,9 @@ class LocalNode:
         replacing one a crash left there, written by a Git that runs none of the
         repository's code. Returns the path or raises OSError."""
         check_worktree_path(path)
-        LocalNode.drop_checkout(root, path)
+        # drop_checkout leaves a junction alone; git add must not then write through it
+        if not LocalNode.drop_checkout(root, path) and _wt.link_refusal(path):
+            raise OSError('%s holds a junction or link; nothing removed' % path)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # -f: a registered worktree whose directory is gone is replaced too
         r = _project_git(root, ['worktree', 'add', '-f', '--detach', '--', path, rev])
@@ -1361,7 +1363,11 @@ class LocalNode:
     @staticmethod
     def drop_checkout(root, path):
         """True when no worktree is left at *path*, on disk or in the repository's
-        list. `-f -f` also removes one a killed add left locked (`initializing`)."""
+        list. `-f -f` also removes one a killed add left locked (`initializing`).
+        A junction or link in the way is refused before git runs: git would delete
+        what it points to."""
+        if _wt.link_refusal(path):
+            return False
         _project_git(root, ['worktree', 'remove', '-f', '-f', '--', path])
         if os.path.exists(path):
             return False

@@ -244,6 +244,7 @@ TEMPLATES = {
         'entry': {'matcher': 'Read|Grep|Bash|PowerShell',
                   'hooks': [{'type': 'command', 'command': _guard('file_path', '(?i)\\.env', 'refusing to read .env')},
                             {'type': 'command', 'command': _guard('path', '(?i)\\.env', 'refusing to read .env')},
+                            {'type': 'command', 'command': _guard('glob', '(?i)\\.env', 'refusing to read .env')},
                             {'type': 'command', 'command': _guard('command', '(?i)\\.env\\b|\\.e[*?\\[]|\\.en[*?\\[]|\\.[*?\\[]nv\\b', 'refusing to read .env')}]},
         'desc': 'Block reading .env files (secrets)',
     },
@@ -831,7 +832,7 @@ def _cmd_keys(entry):
 
 # A guard is named by its block message, not its pattern: the pattern changes between
 # versions, the message is what the rule is called. Group 1 is that message.
-_GUARD_RULE = re.compile(r'"[^"]*guard_hook\.py" (?:command|file_path|path) "[^"]*" "([^"]*)"')
+_GUARD_RULE = re.compile(r'"[^"]*guard_hook\.py" (?:command|file_path|path|glob) "[^"]*" "([^"]*)"')
 
 
 def _rule_of(entry):
