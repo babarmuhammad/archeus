@@ -26,7 +26,6 @@ def _mem(entities):
     return {'entities': entities, 'relations': [], 'summaries': {}}
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER fyq836 #1: enabled branch prunes unmarked archeus-mem-* (pins)')
 def test_enabled_empty_sync_keeps_a_user_file_named_like_a_rule(tmp_path):
     rules = tmp_path / '.claude' / 'rules'
     rules.mkdir(parents=True)

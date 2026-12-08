@@ -218,9 +218,10 @@ def sync_rules(project_path, proj_folder, mem):
         # prune ONLY our own stale files, and only when every write landed
         if not failed:
             for nm in os.listdir(rules_dir):
-                if nm.startswith(RULE_PREFIX) and os.path.normcase(nm) not in keep:
+                p = os.path.join(rules_dir, nm)
+                if nm.startswith(RULE_PREFIX) and os.path.normcase(nm) not in keep and _owned(p):
                     try:
-                        os.remove(os.path.join(rules_dir, nm))
+                        os.remove(p)
                     except OSError:
                         pass
     except Exception:
