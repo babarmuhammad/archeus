@@ -47,7 +47,7 @@ P6 rejects R3-B if any of these is observed:
 
 A rejection of the loopback kind moves the decision to the owner (§6). It does not become a silent exemption.
 
-**R3-A (fallback, not approved).** A per-execution scoped credential placed inside the boundary (`docs/architecture/decisions/ADR-0053.md:407`, `:387`; the seam note adds a `credential_mode` field on the grant, `docs/research/2026-12-v2-missing-seams-design-note.md:78`). P6 does not choose R3-A and must not use a real credential. If the probe runs R3-A at all, it uses only a synthetic token and checks CLI mechanics: one request completes through the same route with the synthetic token and no loopback. That result does not show the security property. The owner must take the R3-A decision separately.
+**R3-A (fallback, not approved).** A per-execution scoped credential placed inside the boundary (`docs/architecture/decisions/ADR-0053.md:409` (was `:407` at 1e6082b8), `:389` (was `:387` at 1e6082b8); the seam note adds a `credential_mode` field on the grant, `docs/research/2026-12-v2-missing-seams-design-note.md:78`). P6 does not choose R3-A and must not use a real credential. If the probe runs R3-A at all, it uses only a synthetic token and checks CLI mechanics: one request completes through the same route with the synthetic token and no loopback. That result does not show the security property. The owner must take the R3-A decision separately.
 
 ## 4. Steps
 

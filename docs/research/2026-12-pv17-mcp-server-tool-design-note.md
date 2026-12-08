@@ -174,7 +174,7 @@ These estimates exclude the ADR (one sitting, not sized), the index rows and the
 ## 10. UNVERIFIED items
 
 - Runtime proof of the self-approval path (section 4.1). Traced in code only.
-- Whether `resources.accounts` (`archeus/core/application/resources.py:981`) returns home paths (section 4.4). `resources.py:922-934` opened; `accounts()` not opened.
+- Whether `resources.accounts` (`archeus/core/application/resources.py:1010` (was `:981` at 810c7d2b)) returns home paths (section 4.4). `resources.py:922-934` opened; `accounts()` not opened.
 - Redaction rules behind `execution_stream` (section 4.5). `archeus/core/execution/output.py` not opened.
 - Where a client stores its token on disk (section 5).
 - Resolved in the final pass: loopback Host check `server.py:530-537`, `_own_revoke` `server.py:350`, REPLAYABLE `routes.py:1416`. Not run, only read.
