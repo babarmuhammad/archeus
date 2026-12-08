@@ -1,5 +1,8 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
+Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
+- REMOVED: `archeus/core/execution/pressure.py:115-120` never held `ResourcePolicy` (`git log -S ResourcePolicy -- archeus/core/execution/pressure.py` is empty, so there is no removing commit). The class is `archeus/core/domain/entities.py:1755`. The cited span still holds the "guards fail closed" text at `:115`. Owner question Q58 covers this cite.
+
 Dated check 2026-12-07 (fyq1149, base `0fc2cfc5`; old text kept below). The fyq1139 re-anchor below holds on its base `34f2826c`. Commit `ea1402bf` (after `34f2826c`) moved `archeus/core/domain/entities.py`, so on `0fc2cfc5` the entities cites in that paragraph are stale: `STOP_REASONS` is at `:1075` (not `:1072`; `:1072` is `EFFORTS`), the `stop_reason` choices at `:1196-1198` (not `:1195`), and the `_CHOICES` check in the validator is at `:182` (`:179` is a `continue`). `local.py:1508` (`run_check`) and `manager.py:258`, `:924`, `:949`, `:164` hold. Open question 6 and its citation are handled by owner question Q58 (owner decisions index section 2.37).
 
 Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every code citation was opened on that base. The fyq1126 corrections (`STOP_REASONS` at `entities.py:1072`, `run_check` at `local.py:1508`) were re-checked and hold. OK = same content at the cited line (or within 2 lines); MOVED = same content at the new line; CHANGED and REMOVED as defined in the PV-24 paragraph above.
