@@ -1,5 +1,7 @@
 # PV-28 design note: mission cards (client view of a plan's tasks)
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `expected_output` (Task field) at `archeus/core/domain/entities.py:1133` (was :1065); `CARD_TYPES` at `archeus/core/domain/entities.py:732` (was :684-686); `_card` at `archeus/core/application/conversation.py:271` (was :175-176); `CardRef` at `clients/app/src/surfaces/Now.tsx:552` (was :454-489).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/application/conversation.py:175-176` -> line 270 (`_card` defined there, moved from line 175); `clients/app/src/surfaces/Now.tsx:454-489` -> line 551 (`CardRef` defined there, moved from line 454). 
 
 Checkout for every file:line in this note: branch `pv20-int36` at base `d8f88e65`, read in a card worktree of that commit (`pv20-fyq742`). Every line number below was opened on that base. Where another PV-28 note cites a different line for the same code, that note used an older checkout. Re-read in r67 (card fyq752) on base `5f52bb6d`: the code, doc and client cites in sections 2 to 8 hold the cited content there (sampled, see `docs/research/2026-12-v2-notes-consistency-r67.md`).

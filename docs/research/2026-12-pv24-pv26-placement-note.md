@@ -1,5 +1,7 @@
 # PV-24 to PV-26 placement: product or coordinator process
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `Task` at `archeus/core/domain/entities.py:1102` (was :1040); `git_numstat` at `archeus/node/local.py:1439` (was :1394); `spawn_wait` at `archeus/core/application/executions.py:206` (was :345); `STOP_REASONS` at `archeus/core/domain/entities.py:1075` (was :1013; the checker's :1077 is a body line).
+
 Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
 - CHANGED: `archeus/node/local.py:1059` now returns the `precompacted` check. The e-stop read `disarmed` is at `archeus/node/local.py:1062` (`def disarmed`, body `:1063`).
 - MOVED: `archeus/core/application/work.py:324` is now the end of the ready-count return. `dispatch_task` is at `archeus/core/application/work.py:326`.

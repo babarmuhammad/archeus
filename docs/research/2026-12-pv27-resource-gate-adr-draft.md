@@ -1,5 +1,7 @@
 # Pre-execution resource gate (PV-27): draft amendment
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `STOP_REASONS` at `archeus/core/domain/entities.py:1075` (was :1013-1026); `run_check` at `archeus/node/local.py:1526` (was :1476).
+
 Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
 - REMOVED: `archeus/core/execution/pressure.py:115-120` never held `ResourcePolicy` (`git log -S ResourcePolicy -- archeus/core/execution/pressure.py` is empty, so there is no removing commit). The class is `archeus/core/domain/entities.py:1755`. The cited span still holds the "guards fail closed" text at `:115`. Owner question Q58 covers this cite.
 

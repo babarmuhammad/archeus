@@ -1,5 +1,7 @@
 # PV-23 state vocabulary: display value or stored state, and the BLOCKED mapping (ADR draft)
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `STOP_REASONS` at `archeus/core/domain/entities.py:1075` (assignment; was :1013-1026; the checker's :1077 is a body line).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013). GONE: `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:650` (`_no_resource` not in the file; no removing commit).
 
 **Status:** DRAFT, not accepted. Not an ADR number yet. Build and V2 production phases are not authorised by this draft.

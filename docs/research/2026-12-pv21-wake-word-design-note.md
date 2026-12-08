@@ -1,5 +1,7 @@
 # PV-21 design note: wake-word activation
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `Message` at `archeus/core/domain/entities.py:746` (class line; was :698-716).
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:698-716` -> line 743 (`Message` defined there, moved from line 698). 
 
 Status: **DRAFT, not accepted.** Design note only. No code, no tests, no build, no model download, no audio run. Nothing here authorises a V2-A1 slice, a V2 production phase, an amendment of ADR-0050, a push, or a change to the backlog row. Owner questions PV21R-Q1 to PV21R-Q5 are open; each has one recommendation, and the owner decides. Blockers R63-01, R63-02 and R63-05 were not read for content and not touched.

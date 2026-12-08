@@ -1,5 +1,7 @@
 # PV-9 truncation sites and measurement plan
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `build_digest_micro` at `claude_sessions/memory.py:1952` (was :2020-2022).
+
 Dated correction 2026-12-07 (fyq1149, base `0fc2cfc5`; old text kept below). Two V2 document cites were wrong on that base and are corrected here: the PV-9 row quoted in Scope is at `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:492` (`:486` is row 21, the OpenViking entry), and the XR-5 entry is at `:385-388` (section 4 cites `:378-381`, which is the A1 microphone text). The 14 code cites checked at random on 0fc2cfc5 hold. The thresholds stay PROPOSED and owner question Q60 stays OPEN (owner decisions index section 2.38).
 
 Date: 2026-12-07. Card fyq1142, phase A0, kind docs. Base `6dbac609` (staging head).

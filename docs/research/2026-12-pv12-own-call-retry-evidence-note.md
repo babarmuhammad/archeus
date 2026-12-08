@@ -1,5 +1,7 @@
 # PV-12 evidence: own-call retry and stream errors
 
+Correction 2026-12-08 (fyq1195), on base `5a498a8c`: the Path 3 clean-EOF claim above is stale for a body that carries data but no finish_reason. `iter_sse` (`claude_sessions/gateway.py:320`) now raises `ConnectionError('upstream stream ended before [DONE]')` at `:345` in that case, and `_stream` (`:652`, except at `:658`) then writes the `error` event and `message_stop`; `tests/test_fyq1150_gateway_stream_eof.py` pins it. Still true: an EOF after a chunk with a finish_reason and no [DONE] ends as a normal reply (`:320-345`, by design per the docstring), and a body with no data lines at all also ends as a normal reply (`seen` stays False). The Path 3 BREAKS entry narrows to these cases; the retry verdict is unchanged.
+
 Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
 - CHANGED: `claude_sessions/gateway.py:391-428` (cited as Path 3, the clean-EOF path): that span now holds tool-call accumulation and `StreamTranslator.finish()`. The EOF path is `iter_sse` at `claude_sessions/gateway.py:320`; at this base it raises `ConnectionError('upstream stream ended before [DONE]')` (`:345`) when the body has no finish_reason. The Path 3 claim needs a check against this base before a card is written; this paragraph does not change the claim.
 

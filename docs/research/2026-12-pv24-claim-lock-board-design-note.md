@@ -1,5 +1,7 @@
 # PV-24 design note: claim-by-lock work board, dependency field, auto-unblock
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `boot` at `archeus/core/execution/manager.py:1036` (was :998); `follow_mission` at `archeus/core/application/conversation.py:787` (was :642-653).
+
 Dated check 2026-12-07 (fyq1149, base `0fc2cfc5`; old text kept below). The fyq1139 re-anchor below holds on its base `34f2826c`. Commit `ea1402bf` (after `34f2826c`) moved `archeus/core/domain/entities.py` by 3 to 6 lines, so on `0fc2cfc5` the entities cites in that paragraph are stale: `Task._FROZEN` is at `:1112` (not `:1109`), `Task.depends_on` at `:1127` (not `:1124`), the self-dependency refusal at `:1161-1162` (not `:1158-1159`), `RELATIONS` at `:557` (not `:554`), `forbid_dependency` at `:621` (not `:618`). The non-entities cites checked on `0fc2cfc5` hold (`work.py:308`, `engine.py:56`, `writer.py:124`, `runtime.py:467`, `authorization.py:986`, `execution/manager.py:1036` and `:1068`, `conversation.py:775`).
 
 Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every code citation was opened on that base. The fyq1126 corrections (`boot` at `manager.py:1036`, `follow_mission` at `conversation.py:775`) were re-checked and hold. OK = same content on the cited line (or within 2 lines); MOVED = same content at the new line; CHANGED = different behaviour now (old and new stated).
