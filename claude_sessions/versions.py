@@ -581,7 +581,7 @@ def update_on_quit():
     return update_self(defer=True)
 
 
-def update_self(restart=False, defer=False, wait=0):
+def update_self(restart=False, defer=False):
     """(ok, message). Hands the upgrade to a detached, WINDOWLESS worker.
 
     By default the install happens NOW, with archeus still open: the worker
@@ -598,11 +598,6 @@ def update_self(restart=False, defer=False, wait=0):
     terminal for it was a window that took the foreground and then showed
     "Waiting for archeus to exit..." until the user quit — read, reasonably,
     as the update having hung. It is detached with its output in a log file.
-
-    *wait* (seconds) makes this call BLOCK on the worker and report what
-    actually happened, instead of reporting that a worker was started. Only
-    useful without *defer*, and only for a caller that can afford to wait — the
-    GUI job thread can, the TUI menu cannot.
 
     Both instructions travel in the ENVIRONMENT rather than in argv, so the
     command line stays exactly what __main__'s --self-update dispatch parses.
@@ -660,16 +655,6 @@ def update_self(restart=False, defer=False, wait=0):
         return True, 'Installing — archeus will close and come back'
     if defer:
         return True, 'Update staged — it installs when you close archeus'
-    if wait:
-        try:
-            rc = p.wait(timeout=wait)
-        except Exception:
-            return True, 'Still installing in the background — see the update log'
-        if rc:
-            return False, _last_update_error() or (
-                'the install failed — see %s' % _update_log_path())
-        return True, ('Installed %s — restart archeus to use it' % latest
-                      if latest else 'Installed — restart archeus to use it')
     return True, 'Installing in the background — restart archeus to use it'
 
 
@@ -758,20 +743,6 @@ def restore_orphans():
         proc._restore_orphans(_own_script_paths(), _c.log.warning, min_age=proc.RUN_LIMIT)
     except Exception:
         _c.log.exception('startup: restoring an orphaned archeus script failed')
-
-
-def _last_update_error():
-    """The line pip failed on, for a message the user can act on. The log is the
-    worker's only voice — it has no console by design."""
-    try:
-        with open(_update_log_path(), encoding='utf-8', errors='replace') as f:
-            lines = [ln.strip() for ln in f.read().splitlines()[-40:] if ln.strip()]
-    except OSError:
-        return ''
-    for ln in reversed(lines):
-        if ln.startswith('ERROR') or 'Error' in ln or ln.startswith('Failed'):
-            return ln[:200]
-    return lines[-1][:200] if lines else ''
 
 
 # ── plugins ──────────────────────────────────────

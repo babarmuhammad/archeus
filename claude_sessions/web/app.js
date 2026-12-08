@@ -5118,7 +5118,7 @@ function selfCard(V){
 function selfUpdate(restart){
   inlineJob('#selfCard','archeus_update',{restart:!!restart},
             {label:restart?'Restarting archeus to finish the upgrade'
-                          :'Installing archeus',
+                          :'Downloading archeus',
              onDone:st=>{
                if(st.status!=='done')return;      // the inline banner says why
                toast((st.result||{}).message||'Installed','ok');
@@ -8281,45 +8281,76 @@ function updShow(html){
   const host=$('#updbar');if(!host)return null;
   host.innerHTML=html;host.style.display='flex';return host;
 }
+/* The strip shows the one state the server reports, in this order:
+   staged     a release is downloaded: "Restart now" (the restart helper installs it
+              offline after archeus closes) or "Later" (hidden for this session)
+   available  a newer release is not downloaded yet: "Update now" downloads it
+   failed     the last install failed: the update log is named; the marker is the
+              server's to keep, the TUI removes it once shown
+   none       nothing to say: the strip is left hidden
+   busy       a job is drawn in the strip (running, or its error not dismissed):
+              the strip is left alone
+   Returns the state, so updWatch knows whether to look again. */
+let updLaterFor='';
 async function drawUpdateBar(){
+  const bar=$('#updbar');
+  if(bar&&bar.style.display!=='none'&&bar.querySelector('.perun'))return 'busy';
   let c;
-  try{c=(await api('/api/versions')).archeus||{};}catch(e){return;}
-  if(!c.update)return;
+  try{c=(await api('/api/versions')).archeus||{};}catch(e){return 'none';}
+  const note=c.update_failed
+    ?`<span class="uptxt"><b>last archeus update failed</b> — see <code>${esc(c.update_log||'the update log')}</code></span>`:'';
+  if(c.staged&&c.latest!==updLaterFor){updReady(c,note);return 'staged';}
+  if(c.update&&!c.staged){updAvailable(c,note);return 'available';}
+  if(note){
+    const host=updShow(`${note}<button class="btn sm" id="updHide">Dismiss</button>`);
+    if(host)$('#updHide').onclick=()=>{host.style.display='none';};
+    return 'failed';
+  }
+  return 'none';
+}
+function updAvailable(c,note){
   const act=c.mode==='checkout'
     ? `<span style="color:var(--dim2)">run <code>git pull</code> in your checkout</span>`
     : `<button class="btn sm pri" id="updNow">Update now</button>`;
-  const host=updShow(`<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
+  const host=updShow(`${note}<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
     is available — you have ${esc(c.installed||'?')}</span>${act}
     <button class="btn sm" id="updHide">Dismiss</button>`);
   if(!host)return;
-  const hide=$('#updHide');if(hide)hide.onclick=()=>{host.style.display='none';};
+  $('#updHide').onclick=()=>{host.style.display='none';};
   const now=$('#updNow');
-  // The job now HOLDS until pip is finished, so its banner is the progress and
-  // its failure is pip's own message. It used to report "done" the moment a
-  // background worker had been started, which is a different fact.
-  if(now)now.onclick=()=>inlineJob('#updbar','archeus_update',{restart:false},
-    {label:`Installing archeus ${c.latest}`,
-     onDone:st=>{const m=(st.result||{}).message||'';
-                 if(st.status!=='done'){drawUpdateBar();return;}
-                 toast(m||'Installed','ok');updInstalled(c);}});
+  // the download runs in the strip; updWatch redraws it when the job ends
+  if(now)now.onclick=()=>{
+    inlineJob('#updbar','archeus_update',{restart:false},
+      {label:`Downloading archeus ${c.latest}`,
+       onDone:st=>{
+         if(st.status!=='done')return;      // the inline banner keeps pip's message until dismissed
+         toast((st.result||{}).message||'Downloaded','ok');
+         drawUpdateBar();}});
+    setTimeout(updWatch,3000);
+  };
 }
-/* Installed, with archeus still open — the running process keeps the code it
-   loaded, so a restart is what picks the new version up, and saying "installed"
-   without saying that would be a half-truth. Restart is the same job with
-   `restart:true`, which is what tells the worker to wait for this process to go
-   and bring archeus back on the new version. Replacing the button rather than
-   adding one is what stops a second worker being started behind the first. */
-function updInstalled(c){
-  const host=updShow(`<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
-    is installed — restart archeus to use it</span>
+/* Downloaded, archeus still open: the running process keeps the code it loaded,
+   so the install waits for the restart. "Restart now" starts the restart helper,
+   which installs the downloaded release once this process has exited, then
+   brings archeus back; the server refuses it while other jobs run and says which. */
+function updReady(c,note){
+  const host=updShow(`${note}<span class="uptxt">${ic('download')} <b>archeus ${esc(c.latest)}</b>
+    downloaded — restart archeus to install it</span>
     <button class="btn sm pri" id="updRestart">Restart now</button>
     <button class="btn sm" id="updLater">Later</button>`);
   if(!host)return;
-  $('#updLater').onclick=()=>{host.style.display='none';};
+  $('#updLater').onclick=()=>{updLaterFor=c.latest;host.style.display='none';};
   $('#updRestart').onclick=()=>inlineJob('#updbar','archeus_update',{restart:true},
     {label:'Restarting archeus to finish the upgrade',
-     onDone:()=>{toast('archeus will close and come back','ok');
-                 post('/api/quit',{});}});
+     onDone:st=>{
+       if(st.status!=='done')return;      // refused or failed: the inline banner says why, archeus stays open
+       toast('archeus will close and come back','ok');
+       post('/api/quit',{});}});
+}
+/* Re-checks the strip while a job is drawn in it (the download, or a refused
+   restart), and stops when none is: the last look is then the server's state. */
+async function updWatch(){
+  if(await drawUpdateBar()==='busy')setTimeout(updWatch,3000);
 }
 
 /* global poll: which projects' memory is updating right now (scheduler or
@@ -8415,5 +8446,5 @@ function startHeartbeat(){if(!HB_TIMER){heartbeat();HB_TIMER=setInterval(heartbe
   // deferred, and fetched ONCE per session: /api/versions also walks every
   // marketplace on disk, which has no business competing with the first paint
   // or repeating on a timer for an answer that changes once a release.
-  setTimeout(drawUpdateBar,3000);
+  setTimeout(updWatch,3000);
 })();

@@ -119,6 +119,11 @@ def _job(jid):
         return _JOBS.get(jid)
 
 
+def _running_jobs():
+    with _JOBS_LOCK:
+        return [j for j in _JOBS.values() if j['status'] in ('running', 'awaiting')]
+
+
 #: terminal jobs kept for the UI to read a result off; and the age past which a
 #: job still claiming to run is a leak, not work in progress
 _KEEP_TERMINAL = 50
@@ -4282,12 +4287,20 @@ def api_job_start(q, body):
         from . import versions
         restart = bool(body.get('restart'))
         def _su():
-            # wait=, because a job that reports "done" the moment a worker was
-            # STARTED reports the wrong thing: pip is where this fails, and its
-            # failure arrived minutes later in a log file with no reader. The
-            # restart path still defers — it has to outlive this process.
-            ok, msg = versions.update_self(restart=restart,
-                                           wait=0 if restart else 300)
+            if not restart:
+                # download only: the install waits for the restart, with archeus closed
+                if versions.self_install_mode() == 'pipx':
+                    return {'message': 'pipx upgrades archeus when it restarts'}
+                path = versions.download_update()
+                if not path:
+                    raise RuntimeError('the download failed — see %s' % versions._update_log_path())
+                return {'message': 'archeus %s downloaded — restart archeus to install it'
+                                   % os.path.basename(path)}
+            # the restart helper outlives this process: no other job may be cut off by it
+            busy = [j['label'] for j in _running_jobs() if j is not getattr(_JOBCTX, 'job', None)]
+            if busy:
+                raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
+            ok, msg = versions.update_self(restart=True)
             if not ok:
                 raise RuntimeError(msg or 'update failed')
             return {'message': msg}
@@ -4669,6 +4682,18 @@ def api_plugins(q, body):
     return out
 
 
+def _self_update_state(refresh):
+    """versions.self_status plus what the update strip needs: a release already
+    downloaded, and a failed install. The marker is only read here, never removed;
+    the TUI removes it once it has shown it."""
+    from . import versions
+    st = versions.self_status(refresh=refresh)
+    st['staged'] = bool(versions._staged_latest())
+    st['update_failed'] = os.path.isfile(versions._update_failed_path())
+    st['update_log'] = versions._update_log_path()
+    return st
+
+
 def api_versions(q, body):
     """archeus and the installed Claude Code against what has been released,
     every plugin against what its marketplace offers, and the model catalogue
@@ -4688,7 +4713,7 @@ def api_versions(q, body):
     mst = _mods.status()
     mst['notices'] = _mods.notices()
     return {'claude': versions.status(refresh=refresh),
-            'archeus': versions.self_status(refresh=refresh),
+            'archeus': _self_update_state(refresh),
             'models': mst,
             # per account: the installs and the marketplace clones BOTH belong
             # to one home, so a page showing another account was reading the

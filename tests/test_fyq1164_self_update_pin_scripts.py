@@ -18,7 +18,6 @@ def spawned(monkeypatch, tmp_path):
     monkeypatch.setattr(v, 'self_install_mode', lambda: 'pip')
     monkeypatch.setattr(proc, 'python_exe', lambda: PY)
     monkeypatch.setattr(v, 'console_scripts', lambda: [])
-    monkeypatch.setattr(v, '_last_update_error', lambda: '')
     monkeypatch.setattr(v, 'self_installed', lambda: '1.0.0')
     monkeypatch.delenv('ARCHEUS_UPDATE_TO', raising=False)
     calls = []
