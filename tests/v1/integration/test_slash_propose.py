@@ -234,3 +234,35 @@ def test_a_started_start_shows_the_mission_card_and_links_it(make):
     _, started = _say(r, '/start Api work')
     assert _card_types(started) == ['mission']
     assert {'kind': 'mission', 'id': api} in [ln['ref'] for ln in started['links']]
+
+
+def _poster(r, posted):
+    (m,) = [x for x in r.all(entities.Message) if x.id == posted['message_id']]
+    return m.principal_id
+
+
+def test_a_typed_start_that_asks_names_the_poster_as_requester_and_decider(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    posted, _ = _say(r, '/start Alpha work')
+    poster = _poster(r, posted)
+    (aid,) = _start_approval_ids(r, alpha)
+    assert r.all(entities.Approval, id=aid)[0].requested_by == poster
+    starts = [d for d in r.all(entities.PolicyDecision, mission_id=alpha) if d.stage == 'start']
+    assert [d.principal['id'] for d in starts] == [poster]
+
+
+def test_a_typed_start_under_an_allowing_profile_names_the_poster_in_its_events(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    posted, _ = _say(r, '/start Alpha work')
+    poster = _poster(r, posted)
+    r.run(authorization.set_profile, actor=Ref('user_device', poster), scope='user',
+          profile='autonomous')
+    posted, reply = _say(r, '/start Alpha work')
+    assert reply['text'].startswith('Started "Alpha work"')
+    starts = [d for d in r.all(entities.PolicyDecision, mission_id=alpha) if d.stage == 'start']
+    assert starts[-1].outcome == 'allow' and starts[-1].principal['id'] == poster
+    actors = [e['actor']['id'] for e in r.read(queries.events)
+              if e['type'] == 'mission.state_changed' and e['subject']['id'] == alpha]
+    assert actors and set(actors) == {poster}

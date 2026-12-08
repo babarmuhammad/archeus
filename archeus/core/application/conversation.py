@@ -388,7 +388,10 @@ class Conversations:
             # a new ask's card is posted by approval_card; the reply adds the card only for an
             # approval that was already waiting (a repeat /start), so the user sees it once
             waiting = {a.id for a in _pending_approvals(tx, target['id']) if a.kind == 'start'}
-            text, resolution = self._start_verb(tx, actor, target['id'])
+            # the poster owns a chat start (Q80): the approval and the decision name the person
+            poster = tx.get(entities.Principal, msg.principal_id) if msg.principal_id else None
+            who = actor if poster is None else Ref(poster.entity.kind, poster.entity.id)
+            text, resolution = self._start_verb(tx, who, target['id'])
             if resolution == 'answered':
                 for a in _pending_approvals(tx, target['id']):
                     if a.kind == 'start' and a.id in waiting:
@@ -1038,6 +1041,8 @@ def directive(tx, actor, msg, intent, mission_id, *, prefer=(), forbid=(), scope
         asked = None
     for ref in prefer:
         fk, pk = 'forbidden_' + _PLURAL[ref['kind']], 'preferred_' + _PLURAL[ref['kind']]
+        if asked and ref['id'] in proposed[fk]:          # the same message forbids it: one side
+            continue
         if ref['id'] in lists[fk] or _consumption(tx, ref) in PROTECTED:
             widen.append(ref)                            # widening: proposed only
         elif ref['id'] not in lists[pk]:
