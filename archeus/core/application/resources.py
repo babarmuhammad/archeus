@@ -95,7 +95,9 @@ def _feed_reading_ok(reading):
         _iso(reading.get('observed_at'))
     except (TypeError, ValueError):
         return False
-    return isinstance(reading.get('windows'), dict) and 'source' in reading
+    windows = reading.get('windows')
+    return (isinstance(windows, dict) and 'source' in reading
+            and all(isinstance(w, str) and w in entities.USAGE_WINDOWS for w in windows))
 
 
 # ── accounts and policies (resource-router §2) ─────────────────────────────
