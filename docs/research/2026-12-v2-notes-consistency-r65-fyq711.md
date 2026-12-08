@@ -2,6 +2,11 @@ Applied in fyq716: R65F-07, R65F-08, R65F-10 to R65F-27; open: R65F-01 to R65F-0
 
 # V2 notes consistency audit, round 65 (pv20-fyq711)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `archeus/node/local.py:1570` (`run_confined_check`): now `archeus/node/local.py:1603`.
+- MOVED: `archeus/node/local.py:1412` (`git_numstat`): now `archeus/node/local.py:1439`.
+- MOVED: `archeus/node/local.py:1407` (`git_is_ancestor`): now `archeus/node/local.py:1434`.
+
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network. No existing file edited.
 Nothing here authorises a V2 production phase or a push.
 

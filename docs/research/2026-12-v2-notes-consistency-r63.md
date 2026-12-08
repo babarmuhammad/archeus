@@ -1,5 +1,8 @@
 # V2 design notes consistency audit, round 63 (pv20-fyq632)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- CHANGED: `archeus/core/domain/entities.py:1339-1379` (cited as the Verification fields with no `stop_reason`): that span is now inside `Execution`. Verification is `class Verification` at `archeus/core/domain/entities.py:1419` (next class at `:2006`); it has no `stop_reason`. The `stop_reason` field is on Execution at `archeus/core/domain/entities.py:1240`.
+
 Status: DRAFT. Research note, docs only. No product code, no tests, no build, no network. No existing file edited.
 Nothing here authorises a V2 production phase or a push.
 

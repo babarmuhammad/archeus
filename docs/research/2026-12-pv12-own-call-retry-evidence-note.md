@@ -1,5 +1,8 @@
 # PV-12 evidence: own-call retry and stream errors
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- CHANGED: `claude_sessions/gateway.py:391-428` (cited as Path 3, the clean-EOF path): that span now holds tool-call accumulation and `StreamTranslator.finish()`. The EOF path is `iter_sse` at `claude_sessions/gateway.py:320`; at this base it raises `ConnectionError('upstream stream ended before [DONE]')` (`:345`) when the body has no finish_reason. The Path 3 claim needs a check against this base before a card is written; this paragraph does not change the claim.
+
 **Date:** 2026-12-07 · **Card:** fyq1146 · **Base:** 67b9a875 · **Phase:** A0 (docs only, no code run, no network)
 
 **Rule under test (PV-12, F-45):** retry only before the first byte; mid-stream errors raised, never truncated.

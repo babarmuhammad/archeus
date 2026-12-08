@@ -1,5 +1,9 @@
 # V2 document audit, round 61 (pv20-fyq562)
 
+Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
+- MOVED: `archeus/core/domain/entities.py:575-590` (`CONSTRAINT_SPECS`): now `archeus/core/domain/entities.py:620` (`CONSTRAINT_SPECS = {`).
+- MOVED: `archeus/core/domain/entities.py:698` (`class Message`): now `archeus/core/domain/entities.py:746`.
+
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:575-590` -> line 617 (`CONSTRAINT_SPECS` defined there, moved from line 575). 
 
 Status: research note, docs only. No product code, no tests run, no network. The V2 document
