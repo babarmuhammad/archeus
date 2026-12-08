@@ -716,7 +716,11 @@ def restore_locked(moved, out=print):
             out('could not restore %s: %s' % (path, e))
 
 
-def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()):
+RESTART_WAIT_LIMIT = 30 * 60
+
+
+def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=(),
+                 always=(), unknown_is_alive=False, failed_mark=None):
     """Wait for *pid* to exit, then run *argv* and return its exit code.
 
     This is what lets a program replace its own files: archeus's upgrade
@@ -736,6 +740,11 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
     deferral that gives up and does the unsafe thing anyway is worse than one
     that reports it could not.
 
+    The restart helper passes *timeout* RESTART_WAIT_LIMIT with *unknown_is_alive*:
+    a pid it cannot read counts as alive until the limit, and then nothing is
+    installed and no relaunch starts (the old archeus is still up).
+    *always* runs on both outcomes (the relaunch); *after* only on success.
+
     `pid_alive` returning None means "cannot tell"; that stops the wait rather
     than hanging on it, and the command's own error is then the honest report.
 
@@ -753,9 +762,11 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
     out('Waiting for archeus to exit...')
     deadline = None if timeout is None else time.monotonic() + timeout
     while pid:
-        if pid_alive(pid) is not True:
+        alive = pid_alive(pid)
+        if alive is not True and not (alive is None and unknown_is_alive):
             break
         if deadline is not None and time.monotonic() >= deadline:
+            _mark_failed(failed_mark, 'archeus did not exit within the wait limit', out)
             out('Gave up waiting for pid %d — NOT installing over a running '
                 'archeus. Quit it and update again.' % pid)
             return 1
@@ -775,20 +786,44 @@ def wait_and_run(pid, argv, timeout=None, poll=0.5, out=print, after=(), free=()
     r = run(argv, timeout=RUN_LIMIT)
     if r is None:
         out('Failed: could not run ' + argv[0])
-        restore_locked(moved, out)
-        return 1
-    for chunk in (r.stdout, r.stderr):
-        if chunk and chunk.strip():
-            out(chunk.strip())
-    rc = r.returncode
-    if rc:
-        out('Exit code %s' % rc)
-        restore_locked(moved, out)
+        rc = 1
     else:
+        for chunk in (r.stdout, r.stderr):
+            if chunk and chunk.strip():
+                out(chunk.strip())
+        rc = r.returncode
+        if rc:
+            out('Exit code %s' % rc)
+    if rc:
+        restore_locked(moved, out)
+        _mark_failed(failed_mark, 'the install failed (exit %s)' % rc, out)
+    else:
+        _clear_failed(failed_mark)
         for cmd in after or ():
             if cmd:
                 spawn_detached(cmd)
+    # `always` is the relaunch: archeus comes back whatever the install did.
+    for cmd in always or ():
+        if cmd:
+            spawn_detached(cmd)
     return rc
+
+
+def _mark_failed(path, reason, out):
+    """One line the relaunched archeus can read: the update did not land."""
+    if not path:
+        return
+    try:
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('update failed: %s\n' % reason)
+    except OSError as e:
+        out('could not write %s: %s' % (path, e))
+
+
+def _clear_failed(path):
+    if path:
+        with contextlib.suppress(OSError):
+            os.remove(path)
 
 
 def kill_tree(proc):

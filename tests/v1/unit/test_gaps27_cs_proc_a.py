@@ -919,16 +919,27 @@ def test_wait_and_run_reports_a_command_that_could_not_start(monkeypatch):
 
 
 def test_wait_and_run_starts_the_after_commands_only_on_success(monkeypatch):
-    """Lines 562-566: the notification and restart commands are detached only when the
-    install returns 0."""
+    """Lines 562-566: the notification is detached only when the install returns 0.
+    The relaunch (`always`) runs on both outcomes (Q88): see the test below."""
     monkeypatch.setattr(proc, 'pid_alive', lambda p: False)
     started = []
     monkeypatch.setattr(proc, 'spawn_detached', lambda cmd, **kw: started.append(cmd) or (None, ''))
     _runner(monkeypatch, rc=0)
-    assert proc.wait_and_run(0, ['pip'], after=[['notify'], None, ['archeus']],
-                             out=lambda m: None) == 0
-    assert started == [['notify'], ['archeus']]
+    assert proc.wait_and_run(0, ['pip'], after=[['notify'], None], out=lambda m: None) == 0
+    assert started == [['notify']]
     started.clear()
     _runner(monkeypatch, rc=3)
     assert proc.wait_and_run(0, ['pip'], after=[['notify']], out=lambda m: None) == 3
     assert started == []
+
+
+def test_wait_and_run_relaunches_after_a_failed_install_without_the_notice(monkeypatch):
+    """Q88: a failed install still brings archeus back (the `always` relaunch), and the
+    success notice stays off."""
+    monkeypatch.setattr(proc, 'pid_alive', lambda p: False)
+    started = []
+    monkeypatch.setattr(proc, 'spawn_detached', lambda cmd, **kw: started.append(cmd) or (None, ''))
+    _runner(monkeypatch, rc=3)
+    assert proc.wait_and_run(0, ['pip'], after=[['notify']], always=[['archeus']],
+                             out=lambda m: None) == 3
+    assert started == [['archeus']]

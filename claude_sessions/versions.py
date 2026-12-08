@@ -586,6 +586,10 @@ def update_self(restart=False, defer=False, wait=0):
     pin = SELF_PKG + ('==' + latest if newer else '')
     upgrade = (['pipx', 'upgrade', SELF_PKG] if mode == 'pipx' else
                [py, '-m', 'pip', 'install', '-U', pin])
+    if restart and mode == 'pip' and latest and os.path.isdir(_staged_folder(latest)):
+        # the release download_update() already fetched: no network at restart
+        upgrade = [py, '-m', 'pip', 'install', '--no-index', '--find-links',
+                   _staged_folder(latest), SELF_PKG + '==' + latest]
     # `-m claude_sessions`, not `-c <script>`: a script argument carrying
     # newlines or quotes is a quoting hazard on every platform. __main__
     # dispatches --self-update before it imports anything else, so the waiting
@@ -608,6 +612,7 @@ def update_self(restart=False, defer=False, wait=0):
         # on python.exe would bring it back with one.
         env['ARCHEUS_RELAUNCH'] = json.dumps(
             [sys.executable, '-m', 'claude_sessions'] + tail)
+        env['ARCHEUS_UPDATE_FAILED'] = _update_failed_path()
     p, err = proc.spawn_detached(argv, env=env, log=_update_log_path())
     if not p:
         return False, err or 'could not start the update worker'
@@ -628,6 +633,14 @@ def update_self(restart=False, defer=False, wait=0):
     return True, 'Installing in the background — restart archeus to use it'
 
 
+def _staged_folder(version):
+    return os.path.join(_c.config_dir, 'update-staging', version)
+
+
+def _update_failed_path():
+    return os.path.join(os.path.dirname(_update_log_path()), 'archeus-update-failed.txt')
+
+
 def download_update():
     """Path of the staged archeus release and its dependencies, or None.
 
@@ -642,13 +655,12 @@ def download_update():
     latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
     if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
         return None
-    root = os.path.join(_c.config_dir, 'update-staging')
-    final = os.path.join(root, latest)
+    final = _staged_folder(latest)
     if os.path.isdir(final):
         return final
     part = final + '.partial'
     shutil.rmtree(part, ignore_errors=True)
-    os.makedirs(root, exist_ok=True)
+    os.makedirs(os.path.dirname(final), exist_ok=True)
     p = proc.run([proc.python_exe(), '-m', 'pip', 'download', SELF_PKG + '==' + latest,
                   '-d', part, '--disable-pip-version-check'], timeout=900)
     if (p is None or p.returncode or not os.path.isdir(part)
