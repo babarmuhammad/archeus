@@ -206,7 +206,11 @@ class ExecutionManager:
         did = 0
         for xid in [i for i in self._procs if i not in live]:
             p = self._procs[xid]
-            st = p['adapter'].status(p['handle'])
+            try:
+                st = p['adapter'].status(p['handle'])
+            except OSError as err:          # one unreadable stream must not stop the others
+                log.warning('execution %s: status unreadable this pass: %s', xid, err)
+                continue
             if st.state == 'running':
                 if p['since'] is None:
                     p['since'] = time.monotonic()
@@ -222,6 +226,8 @@ class ExecutionManager:
                 did += 1
             except errors.LOST_RACE as err:
                 log.info('execution %s: lost a race: %s', xid, err)
+            except OSError as err:
+                log.warning('execution %s: exit unreadable this pass: %s', xid, err)
         return did
 
     def _step(self, e, m, disarmed):
@@ -659,11 +665,13 @@ class ExecutionManager:
         return did
 
     def _tail(self, e, p):
+        p.pop('unreadable', None)
         try:
             snap = p['adapter'].inspect(p['handle'], p['offset'])
         except OSError as err:
             # an unreadable stream must not hold up the control and liveness checks (§8.1)
             log.warning('execution %s: stream unreadable this pass: %s', e.id, err)
+            p['unreadable'] = True          # _hooks answers nothing from a failed pre-read
             return False
         if not snap.events and snap.offset == p['offset']:
             return False
@@ -737,6 +745,8 @@ class ExecutionManager:
             # a usage report just ahead of a tool call is the pressure that hands
             # the execution off at that very call (p12-design-gate §10.1)
             self._tail(e, p)
+            if p.pop('unreadable', False):
+                return False                # answered on a later pass, after a readable pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)
             known = self._isolated(e, self._isolation_record(e.id))
