@@ -527,5 +527,30 @@ def remove(path, force=False):
     # git refuses to remove a worktree from a folder beside its repo, so it runs in the main tree
     out = _git(args + [path], main, timeout=30)
     if out is None:
-        return False, 'git refused to remove that worktree'
+        return _after_refusal(path, main)
     return True, f'Removed {os.path.basename(path)}'
+
+
+def _after_refusal(path, main):
+    """Say what a refused removal left: one new listing, read from the main tree (the
+    folder's own .git file may be gone). A listed folder with its .git file is whole; a
+    listed folder without one is partly deleted; a folder git no longer lists still
+    holds files."""
+    base = 'git refused to remove that worktree'
+    has_files = os.path.lexists(path)
+    trees = list_worktrees(main)
+    if not any(t['main'] for t in trees):
+        return False, (f'{base}; git could not list the worktrees, so the state of '
+                       f'{path} is unknown') if has_files else base
+    registered = _key(path) in {_key(t['path']) for t in trees if not t['main']}
+    if registered:
+        if not has_files:
+            return False, base
+        if os.path.isfile(os.path.join(path, '.git')):
+            return False, f'{base}; it is still registered and whole: {path}'
+        return False, (f'{base}; it is registered but partly removed: {path}. Close what '
+                       'holds a file in it, then retry')
+    if not has_files:
+        return True, f'Removed {os.path.basename(path)}'
+    return False, (f'{base}; it is gone from the worktree list but files are left in {path}. '
+                   'Close what holds a file in it, then delete that folder')
