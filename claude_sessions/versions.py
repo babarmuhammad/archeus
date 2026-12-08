@@ -478,14 +478,17 @@ _staged_this_run = False   # the TUI item downloaded a release in this run: it i
 _failure = None            # the failed-install note; None until the marker is first read
 
 
-def _staged_latest():
-    """The cached latest version when its release is downloaded and newer than
-    this install, else ''. Disk only."""
+def _newer_latest():
+    """The cached latest version when it is newer than this install, else ''. Disk only."""
     latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
     cur = self_installed()
-    if latest and cur and _ver_key(latest) > _ver_key(cur) and os.path.isdir(_staged_folder(latest)):
-        return latest
-    return ''
+    return latest if latest and cur and _ver_key(latest) > _ver_key(cur) else ''
+
+
+def _staged_latest():
+    """_newer_latest() when its release is downloaded, else ''."""
+    latest = _newer_latest()
+    return latest if latest and os.path.isdir(_staged_folder(latest)) else ''
 
 
 def _failed_note():
@@ -572,7 +575,8 @@ def update_on_quit():
     """
     if (_c.load_settings().get('auto_update') or 'notify') != 'auto' and not _staged_this_run:
         return False, ''
-    if not _staged_latest():
+    # pipx stages nothing: its upgrade at quit still runs in the deferred worker
+    if not (_newer_latest() if self_install_mode() == 'pipx' else _staged_latest()):
         return False, ''
     return update_self(defer=True)
 

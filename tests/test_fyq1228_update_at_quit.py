@@ -175,3 +175,12 @@ def test_quit_never_runs_the_tui_download_even_when_it_staged_nothing(monkeypatc
     seen = _spawned(monkeypatch)
     assert v.update_on_quit() == (False, '')
     assert seen == []
+
+
+def test_quit_in_auto_under_pipx_still_upgrades_with_nothing_staged(monkeypatch, tmp_path):
+    """pipx downloads nothing ahead, so its auto upgrade at quit is kept as it was."""
+    _setup(monkeypatch, tmp_path, mode='pipx', auto='auto', staged=False)
+    _no_download(monkeypatch)
+    seen = _spawned(monkeypatch)
+    assert v.update_on_quit()[0]
+    assert seen and 'pipx' in seen[0] and 'upgrade' in seen[0]
