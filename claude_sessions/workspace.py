@@ -108,7 +108,10 @@ def _git_head(path):
     from .repos import _git
     raw = _git(['rev-parse', 'HEAD'], path)
     if raw is None:
-        return None                        # could not ask git: that is not an answer
+        # rev-parse HEAD also fails in a repo with no commit yet; this question succeeds there
+        if _git(['rev-parse', '--is-inside-work-tree'], path) is None:
+            return None                    # could not ask git: that is not an answer
+        return ('', '', '')
     sha = raw.strip()
     if not sha:
         return ('', '', '')
@@ -546,7 +549,12 @@ def update_manifest(project_path, proj_folder, op, **data):
         # below, and the same reason (T-3254).
         if live.get('repo_ready', True):
             m['repo'] = live['repo']
-            m['file_hashes'] = live['file_hashes']
+        # file hashes need no git, so a git outage must not freeze them; a file that could
+        # not be read ('' hash) keeps its prior entry while git is down, as the baseline does
+        prior_fh = m.get('file_hashes') or {}
+        git_down = not live.get('repo_ready', True)
+        m['file_hashes'] = {n: prior_fh[n] if git_down and not meta.get('sha256') and n in prior_fh
+                            else meta for n, meta in live['file_hashes'].items()}
         m['claude_md_files'] = live['claude_md_files']
         m['sessions'] = live['sessions']
 
@@ -718,8 +726,10 @@ def _evaluate(m, live):
                        gen['head_at_gen'] != live['repo']['head_sha'])
         add('repo', 'stale' if changed else 'fresh',
             'HEAD moved since generation' if changed else 'HEAD unchanged')
-    else:
+    elif live.get('repo_ready', True):
         add('repo', 'fresh', 'not a git repo', applicable=False)
+    else:
+        add('repo', 'fresh', 'repo state not read yet', applicable=False)
 
     # mcp docs: every live server documented in global CLAUDE.md?
     live_servers = live['mcp_live']
