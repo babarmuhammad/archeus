@@ -185,7 +185,7 @@ def check_notes(root, notes):
                 quotes = spans_near(line, match.start(), match.end())
                 row["cls"], row["detail"] = check_cite(root, quotes, match, cache)
                 new = found.get(match.group(0))
-                if new is not None:
+                if new is not None and row["cls"] != "OK":     # a cite that still holds stays OK
                     cls, detail = check_cite(root, quotes, new, cache)
                     if cls == "OK":
                         row["cls"], row["detail"] = "REANCHORED", "%s (%s)" % (new.group(0), detail)
