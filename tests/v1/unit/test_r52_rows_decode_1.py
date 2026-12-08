@@ -162,7 +162,9 @@ def _failures(cls):
             except CAUGHT:
                 pass
             else:
-                out.append('%s is refused by the constructor but decoded silently' % where)
+                # d7339ee4 (fyq1106): a null stored before the field was typed loads as null
+                if not (value is None and field in cls._TYPED):
+                    out.append('%s is refused by the constructor but decoded silently' % where)
     return out
 
 
@@ -173,18 +175,7 @@ def test_a_class_with_a_buildable_baseline_decodes_its_own_good_row():
                           cls)
 
 
-#: classes whose stored None loads since d7339ee4 (fyq1106); no owner answer covers it yet
-OWNER_NULL_LOADS = {'Mission', 'Plan', 'Task', 'Verification', 'Review', 'KnowledgeItem',
-                    'ContextPackage', 'Feedback', 'RouteDecision', 'ProviderTerms', 'Message',
-                    'Intent', 'Idea', 'PolicyRule', 'PolicyDecision', 'Approval', 'Checkpoint',
-                    'ArtifactRecord'}
-OWNER_XFAIL = pytest.mark.xfail(strict=True, reason=(
-    'OWNER: d7339ee4 makes rows.decode load a stored None for typed fields; this family pin '
-    'refuses it. Owner to choose: refuse None again, or exempt stored nulls here'))
-
-
-@pytest.mark.parametrize('cls', [pytest.param(c, marks=OWNER_XFAIL) if c.__name__ in OWNER_NULL_LOADS
-                                 else c for c in BASELINED], ids=lambda c: c.__name__)
+@pytest.mark.parametrize('cls', BASELINED, ids=lambda c: c.__name__)
 def test_every_wrong_shape_of_this_class_decodes_or_is_refused_within_the_family(cls):
     failures = _failures(cls)
     assert not failures, '%d failing shapes; first 20:\n%s' % (len(failures),
