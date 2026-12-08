@@ -5098,8 +5098,13 @@ function selfCard(V){
     :c.update?`<span class="tag warn">${esc(c.latest)} available</span>`
     :(c.current?'<span class="tag ok">current</span>':'');
   const act=(c.update&&c.mode!=='checkout')
-    ? `<button class="btn sm pri" onclick="selfUpdate(false)">Update archeus</button>
+    ? `<button class="btn sm pri" onclick="selfUpdate(false)">Update now</button>
        <button class="btn sm" onclick="selfUpdate(true)">Restart now</button>`:'';
+  const how=c.mode==='pipx'
+    ? 'pipx downloads nothing now: the upgrade runs when archeus restarts — <b>Restart now</b> does it at once'
+    : c.staged
+      ? 'the release is downloaded and installs when archeus restarts — <b>Restart now</b> installs it and restarts, refused while other jobs run'
+      : 'Update now downloads the release only; it installs when archeus restarts. The running app keeps its version until then. <b>Restart now</b> installs and restarts at once, refused while other jobs run';
   return `<div class="card" id="selfCard"><h3>${ic('bolt')} archeus ${state}
       <span class="sp"></span>
       <button class="btn sm" onclick="verCheck()">${ic('refresh')} Check now</button>${act}
@@ -5108,7 +5113,7 @@ function selfCard(V){
     <div class="kv"><span>latest on PyPI</span><code>${esc(c.latest||'?')}</code></div>
     <div class="kv"><span>install mode</span><code>${esc(c.mode||'?')}</code>
       ${c.mode==='checkout'?'<span class="kvnote">a git checkout — update it with <code>git pull</code>, not with pip</span>'
-        :'<span class="kvnote">the upgrade installs in the background with archeus still open; the running app keeps the version it started on, so restart to use the new one — <b>Restart now</b> does both at once</span>'}</div>
+        :`<span class="kvnote">${how}</span>`}</div>
     </div>`;
 }
 /* Same job, same truth, as the `#updbar` strip — and it must report what the
