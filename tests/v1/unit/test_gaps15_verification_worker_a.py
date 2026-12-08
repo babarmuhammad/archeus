@@ -57,3 +57,12 @@ def test_a_passed_row_that_satisfies_every_criterion_is_not_asked_of_a_person(ri
     r = rig(acceptance=(AUTO, HUMAN))
     r.vrow(state='PASSED', criteria=(OK0, dict(OK0, index=1, text='b')))
     assert r.plan() == []
+
+
+def test_an_engine_row_does_not_satisfy_the_workers_own_check(rig):
+    # Owner Q76: the engine's verdict on the same execution is not the worker's check.
+    # Engine rows carry no verifier_version (work._verify), worker rows always do, so the
+    # PASSED engine row leaves the worker's verify_task due.
+    r = rig(acceptance=(AUTO,))
+    r.vrow(state='PASSED', criteria=(OK0,), verifier_version=None)
+    assert r.plan() == [('verify_task', r.tid, r.eid)]

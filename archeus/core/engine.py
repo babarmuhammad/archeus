@@ -282,8 +282,12 @@ class Engine:
         engine judges once per round and does not add a row on every tick."""
         with self.db.read() as r:
             e = V.verified_execution(r, t)
+            # the worker's rows always carry verifier_version and the engine's never do;
+            # both name their verifier 'code', so the kind cannot tell them apart. An
+            # ERROR row of either judge still counts (owner Q77).
             return e is not None and any(
                 v.entity.subject == Ref('task', t.id) and v.entity.execution_id == e.id
+                and (v.entity.state == 'ERROR' or v.entity.verifier_version is None)
                 for v in rows.where(r, entities.Verification, plan_id=t.plan_id))
 
     def _admit(self, m, t):
