@@ -964,7 +964,7 @@ def build_memory_hierarchy(project_path, proj_folder=None):
             repo='lessons', zone='zlessons')
         for l in lessons:
             lid = l.get('id')
-            if not lid or lid == 'root:' or lid.startswith(
+            if not _nonempty_str(lid) or lid == 'root:' or lid.startswith(
                     ('mrepo:', 'mmod:', 'lessons:', 'agents:', 'agent:')):
                 continue
             add(lid, label=l.get('name', lid), parent='lessons:', type='lesson',
