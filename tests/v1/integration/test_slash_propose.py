@@ -174,18 +174,6 @@ def _start_approval_ids(r, mid):
                              if x.entity.kind == 'start'])
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER Q82: the first /start ask no longer adds its Start '
-                   'card to the reply (approval_card posts it in primary); this pin still expects '
-                   'the reply card. Recommendation: drop this pin, the one-card test covers it')
-def test_a_start_ask_links_the_approval_card_it_shows(make):
-    r = make([brain()])
-    alpha = _chat(r, 'Alpha work')
-    _, reply = _say(r, '/start Alpha work')
-    (aid,) = _start_approval_ids(r, alpha)
-    assert _card_types(reply) == ['approval']
-    assert {'kind': 'approval', 'id': aid} in [ln['ref'] for ln in reply['links']]
-
-
 def test_a_refused_start_offers_no_approve_card_for_the_start_it_refused(make, monkeypatch):
     r = make([brain()])
     alpha = _chat(r, 'Alpha work')
