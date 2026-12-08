@@ -102,7 +102,7 @@ def test_request_arrays_refuse_one_item_over_their_bound():
                          schemas.CREATE_PROJECT)
     assert e.value.field == 'root_paths'
     with pytest.raises(Invalid) as e:
-        schemas.validate({'project_allow': ['prj_x'] * 101, 'idempotency_key': KEY_OK},
+        schemas.validate({'project_allow': ['prj_x'] * (schemas.IDS_MAX + 1), 'idempotency_key': KEY_OK},
                          schemas.RESOURCE_POLICY)
     assert e.value.field == 'project_allow'
     with pytest.raises(Invalid) as e:
@@ -115,7 +115,7 @@ def test_request_arrays_accept_exactly_their_bound():
                       'success_criteria': [CRIT] * 10}, schemas.CREATE_MISSION)
     schemas.validate({'name': 'n', 'root_paths': ['/r'] * 64, 'idempotency_key': KEY_OK},
                      schemas.CREATE_PROJECT)
-    schemas.validate({'project_allow': ['prj_x'] * 100, 'idempotency_key': KEY_OK},
+    schemas.validate({'project_allow': ['prj_x'] * schemas.IDS_MAX, 'idempotency_key': KEY_OK},
                      schemas.RESOURCE_POLICY)
 
 
@@ -154,3 +154,42 @@ def test_trigger_without_a_type_names_the_missing_type():
     from archeus.core.domain import events as ev
     with pytest.raises(matcher.Invalid, match='needs a type'):
         matcher.validate_trigger({}, ev.REGISTRY)
+
+
+def test_consolidate_max_items_is_capped_at_the_domain_limit():
+    from archeus.core.application.knowledge import CONSOLIDATE_MAX
+    body = {'project_id': 'prj_x', 'idempotency_key': KEY_OK}
+    schemas.validate(dict(body, max_items=CONSOLIDATE_MAX), schemas.CONSOLIDATE)
+    with pytest.raises(Invalid) as e:
+        schemas.validate(dict(body, max_items=CONSOLIDATE_MAX + 1), schemas.CONSOLIDATE)
+    assert e.value.field == 'max_items'
+
+
+def test_review_requirement_items_keep_their_title_length_cap():
+    from archeus.core.domain import entities
+    body = {'verdict': 'accept', 'idempotency_key': KEY_OK}
+    schemas.validate(dict(body, requirements_met=['r' * entities.Mission._MAX_LEN['title']]),
+                     schemas.USER_REVIEW)
+    with pytest.raises(Invalid) as e:
+        schemas.validate(dict(body, requirements_met=['r' * 1000]), schemas.USER_REVIEW)
+    assert e.value.field == 'requirements_met[0]'
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER: USER_REVIEW requirement lists have no item '
+                   'count cap in the domain (entities.Review._check). Recommend 50 '
+                   '(planning MAX_TASKS); then this pin becomes a refusal test.')
+def test_review_requirement_lists_refuse_more_than_their_cap():
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'verdict': 'accept', 'idempotency_key': KEY_OK,
+                          'requirements_met': ['r'] * 51}, schemas.USER_REVIEW)
+    assert e.value.field == 'requirements_met'
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER: SIMULATE.extra_rules has no item count cap '
+                   'in the domain (authorization.context). Recommend 50 (planning MAX_TASKS); '
+                   'then this pin becomes a refusal test.')
+def test_simulate_extra_rules_refuse_more_than_their_cap():
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'action': {}, 'idempotency_key': KEY_OK,
+                          'extra_rules': [{}] * 51}, schemas.SIMULATE)
+    assert e.value.field == 'extra_rules'

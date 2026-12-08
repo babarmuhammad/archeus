@@ -17,6 +17,7 @@ from ..core.context.levels import LEVELS, STORES
 from ..core.domain import entities, shapes, states
 from ..core.domain.shapes import Invalid  # noqa: F401 (re-exported)
 from ..core.domain.values import ORIGINS
+from ..core.application.knowledge import CONSOLIDATE_MAX
 from ..core.application.world import MAX_ROOTS
 from ..core.planning.validate import MAX_TASKS
 
@@ -33,8 +34,9 @@ ABS_PATH = {'type': 'string', 'maxLength': 260,
 RATE_LIMIT_MAX = 10_000
 #: a mission's success criteria (the planner's own bound on the same list)
 CRITERIA_MAX = 10
-#: ids in one allow or deny list; no cap existed before
-IDS_MAX = 100
+#: ids in one allow or deny list; no cap existed before, and the client sends the whole project
+#: list as project_allow, so the cap sits far above any real list
+IDS_MAX = 1000
 
 #: Named types, emitted as TypeScript interfaces.
 TYPES = {
@@ -1131,7 +1133,8 @@ FORGET = {'type': 'object', 'properties': {
     'dry_run': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['selector', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
-    'project_id': ID, 'max_items': {'type': 'integer', 'nullable': True},
+    'project_id': ID,
+    'max_items': {'type': 'integer', 'nullable': True, 'maximum': CONSOLIDATE_MAX},
     'idempotency_key': KEY},
     'required': ['project_id', 'idempotency_key']}
 FEEDBACK = {'type': 'object', 'properties': {
