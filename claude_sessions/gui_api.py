@@ -2164,11 +2164,12 @@ def api_agents_session_get(q, body):
     from .sessions import load_session_agents
     from .agents import suggest_agents, SAFE_AGENT_LIMIT
     folder = _folder(q.get('cfgdir'), q['enc'])
+    path = _known_project(q['path']) if q.get('path') else ''
     suggested = []
-    if q.get('path'):
+    if path:
         try:
             suggested = [{'ref': r, 'reason': reason}
-                         for r, reason, _s in suggest_agents(q['path'], folder)]
+                         for r, reason, _s in suggest_agents(path, folder)]
         except Exception:
             pass
     from .agents import usage as _agent_usage, routing_table
@@ -2178,7 +2179,7 @@ def api_agents_session_get(q, body):
             # delegation table archeus writes into CLAUDE.md so it can
             'usage': _agent_usage(q.get('cfgdir')),
             'routing': [{'name': n, 'trigger': t}
-                        for n, t in (routing_table(q['path']) if q.get('path') else [])]}
+                        for n, t in (routing_table(path) if path else [])]}
 
 
 def api_agents_session(q, body):
@@ -2282,7 +2283,7 @@ def api_client_project(q, body):
     state, allowed tools. Distinct from archeus's own stats, which are
     derived from transcripts."""
     from . import clientstate
-    st = clientstate.project_state(q['path'], q.get('cfgdir') or None)
+    st = clientstate.project_state(_known_project(q['path']), q.get('cfgdir') or None)
     return {'state': st, 'known': bool(st)}
 
 
