@@ -69,6 +69,5 @@ def test_an_unreadable_stream_after_the_broker_grant_revokes_the_grant(monkeypat
         raise PermissionError(13, 'sharing violation')
     m._offset = denied
     monkeypatch.setattr(M.staging, "stage", lambda source, hook: "C:/staged")
-    with pytest.raises(PermissionError):
-        m._spawn(_e(), _mission())
-    assert revoked == [('brk_tok', 4000, 'd' * 64)]
+    assert m._spawn(_e(), _mission()) is True
+    assert revoked ==[('brk_tok', 4000, 'd' * 64)]

@@ -27,6 +27,7 @@ import secrets
 import sys
 import time
 from dataclasses import replace
+from types import SimpleNamespace
 
 from ...harnesses import base
 from ...harnesses.registry import PolicyStubError
@@ -426,9 +427,16 @@ class ExecutionManager:
         # between as already read, so its first output is never seen
         try:
             offset = self._offset(e)
-        except OSError:
+        except OSError as err:
+            # charged like a workspace that cannot be made (P11 note 11): the row is INTENT
+            # with its process_seq committed, so no later pass calls _spawn again; an
+            # uncharged end here would re-dispatch the task on every tick
+            log.error('the stream could not be read at spawn: %s', type(err).__name__)
             self._revoke_broker(e, brk)
-            raise
+            self._do(X.refuse, execution_id=e.id, stop_reason='workspace',
+                     reason='the stream could not be read at spawn: %s' % type(err).__name__)
+            self._release_isolation(e)
+            return True
         try:
             handle = self.node.spawn(adapter, spec, resume_state=resume_state,
                                      isolated=isolated)
@@ -518,6 +526,8 @@ class ExecutionManager:
             try:
                 adapter = self.registry.get(binding.harness_id)
             except (KeyError, PolicyStubError):     # unregistered since the grant: a denial, not a raise
+                self._note(SimpleNamespace(id=binding.execution_id),
+                           'harness_unregistered:%s' % binding.harness_id)
                 adapter = None
             permitted = adapter is not None and resources.terms_permit(r, adapter)
         e = row.entity if row is not None else None
@@ -530,8 +540,8 @@ class ExecutionManager:
 
     @staticmethod
     def _offset(e):
-        # only a missing stream starts at 0; any other OSError raises, so the pass retries
-        # the spawn instead of re-reading the stream's history from 0
+        # only a missing stream starts at 0; any other OSError raises, so the spawn is never
+        # started from 0 and re-reads the stream's history (the caller ends it, _spawn)
         try:
             return os.path.getsize(ExecPaths(e.id).stream)
         except FileNotFoundError:
