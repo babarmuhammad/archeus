@@ -120,8 +120,11 @@ class Intents:
                 return ''
             ask = _asked(conn, msg.in_reply_to)
             conv = rows.get(conn, entities.Conversation, msg.conversation_id).entity
-            control = None if ask else grammar.resolve(conn, msg.text, mission=conv.mission_id,
-                                                       harnesses=self.conv.harnesses())
+            # an answer to a question is the brain's, but `remember` stays the user's command (fyq1182)
+            parsed = grammar.parse(msg.text)
+            answer = ask and not (parsed is not None and parsed.verb == 'remember')
+            control = None if answer else grammar.resolve(conn, msg.text, mission=conv.mission_id,
+                                                          harnesses=self.conv.harnesses())
         if ask and ask['kind'] == 'meeting':
             return 'dated:%s' % self._do(self.conv.date_meeting, message_id=message_id,
                                          meeting_id=ask['id'])['resolution']

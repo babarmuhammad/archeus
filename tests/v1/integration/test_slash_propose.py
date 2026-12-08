@@ -201,3 +201,17 @@ def test_start_of_a_mission_already_under_way_resolves_as_declined(make):
     _set(r, mid, state='UNDERSTANDING')
     _say(r, '/start Alpha work')
     assert _intent_resolutions(r) == ['declined']
+
+
+@pytest.mark.xfail(strict=True, reason='OWNER: a start ask posts the Start card twice '
+                   '(approval_card in primary, and the reply card on /start); one card needs the '
+                   'owner to pick the wording and which path keeps it')
+def test_a_start_ask_shows_one_approval_card_for_the_approval_it_asks(make):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    _say(r, '/start Alpha work')
+    (aid,) = _start_approval_ids(r, alpha)
+    shown = r.read(lambda c: [x.entity.id for x in rows.where(c, entities.Message)
+                              for k in x.entity.cards
+                              if k['type'] == 'approval' and k['ref']['id'] == aid])
+    assert len(shown) == 1
