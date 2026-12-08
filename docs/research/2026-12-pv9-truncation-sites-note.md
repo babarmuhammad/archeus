@@ -36,7 +36,7 @@ That is the largest fire rate of any site here: it runs on every prompt.
 
 | # | file:line | limit (unit) | what is cut | marked | ends up in |
 |---|---|---|---|---|---|
-| R1 | `claude_sessions/recall.py:309`, also `:331` (relations) and `:368` (episodes) | 600 tokens default (`recall.py:538`, `:547`); the user setting `memory_budget` (`main.py:45`, `gui_api.py:2384` clamps 0 to 20000) | whole lower-ranked items are skipped when `used + cost > budget`; smaller items after them still fit | silent (the header is `PROJECT MEMORY (archeus) — task-relevant subset:`, not a count) | recall_hook additionalContext; also `main.py:46` and the ask path `memory.py:2089` (1800 tokens) |
+| R1 | `claude_sessions/recall.py:309`, also `:331` (relations) and `:368` (episodes) | 600 tokens default (`recall.py:553` (was :538 at d3c3aaac), `:547`); the user setting `memory_budget` (`main.py:45`, `gui_api.py:2384` clamps 0 to 20000) | whole lower-ranked items are skipped when `used + cost > budget`; smaller items after them still fit | silent (the header is `PROJECT MEMORY (archeus) — task-relevant subset:`, not a count) | recall_hook additionalContext; also `main.py:46` and the ask path `memory.py:2089` (1800 tokens) |
 | R2 | `claude_sessions/recall.py:553`, `:557`, `:561` | 24 seeds; 8 seeds for hop 1; 4 seeds for hop 2 (items) | candidates dropped before the budget loop | silent | the same ranked list as R1 |
 | R3 | `claude_sessions/recall.py:347` and `:351` | episode files `[:3]` (items); `last_error` `[:60]` (chars, head) | the tail of an error message in a past-session line | silent | "past sessions" section of R1 |
 | R4 | `claude_sessions/recall.py:300` | `source_files[:2]` (items) | extra file names on an entity line | silent | R1 entity lines |

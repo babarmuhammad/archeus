@@ -24,7 +24,7 @@ Stale re-anchor cites are base drift, not a wrong re-anchor: each was true on 34
 | question | on V2? | cites on 0fc2cfc5 | finding |
 |---|---|---|---|
 | Q58 (PV-27 open question 6) | yes (PV-27 row, `ARCHEUS_V2_ASSISTANT_LAYER.md:510`) | `pressure.py:115-120` lands on the tail of `progressed()`'s docstring ("Unmeasurable is no progress (guards fail closed)"), not on a resource-gate rule. `commands.py:239` and `executions.py:869` hold. `ResourcePolicy` is in `archeus/api/schemas.py:641`, not in `pressure.py`. | The question's premise "the rule is gone" holds for the resource gate, but the cited range still holds a fail-closed sentence about a different rule. Recommendation's pointer to `commands.py:239` is valid. |
-| Q60 (PV-9 thresholds) | yes (PV-9 row `:492`; XR-5 `:385`) | `recall.py:309` (`if used + cost > budget_tokens:`), `recall.py:538`, `config.py:181` hold. The file is `claude_sessions/recall.py`. | none beyond the V2 cites in the note (section 5) |
+| Q60 (PV-9 thresholds) | yes (PV-9 row `:492`; XR-5 `:385`) | `recall.py:309` (`if used + cost > budget_tokens:`), `recall.py:553` (was :538 at d3c3aaac), `config.py:181` hold. The file is `claude_sessions/recall.py`. | none beyond the V2 cites in the note (section 5) |
 | Q64 (failover silent close) | yes (PV-12 row `:495`) | `failover.py:414-416` (the `TimeoutError` branch), `:412-413`, `gateway.py:646-652` hold. | `failover.py` is changed on fyq1144 and `gateway.py` on fyq1150: the cites may move after those merge. |
 | Q65 (failover retry after header timeout) | yes (PV-12 row `:495`) | `failover.py:47` (`_FIRST_BYTE_TIMEOUT = 45`), `:336-366` (`_open`), `:480` (`_failover`) hold. | as Q64 |
 
