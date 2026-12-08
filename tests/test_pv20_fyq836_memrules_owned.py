@@ -35,7 +35,6 @@ def test_enabled_empty_sync_keeps_a_user_file_named_like_a_rule(tmp_path):
     assert user.read_text(encoding='utf-8') == '# my notes\n'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER fyq836 #1: enabled branch overwrites unmarked generated names (pins)')
 def test_enabled_sync_does_not_overwrite_an_unmarked_file_at_a_generated_name(tmp_path):
     rules = tmp_path / '.claude' / 'rules'
     rules.mkdir(parents=True)

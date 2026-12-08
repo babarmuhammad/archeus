@@ -145,7 +145,7 @@ def render_rule(repo, module, summary, entities, relations):
 
 def _owned(path):
     try:
-        with open(path, encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8-sig', errors='ignore') as f:
             return f.readline() == '---\n' and f.readline().startswith(
                 'description: ' + json.dumps(RULE_MARK)[:-1])
     except OSError:
@@ -203,6 +203,8 @@ def sync_rules(project_path, proj_folder, mem):
                 summary = (mem.get('summaries') or {}).get(f"{repo}/{module}", '')
                 body = render_rule(repo, module, summary, ents, mem.get('relations') or [])
                 p = os.path.join(rules_dir, name)
+                if os.path.isfile(p) and not _owned(p):   # a file the user wrote under our name stays (Q95)
+                    continue
                 old = ''
                 if os.path.isfile(p):
                     try:
