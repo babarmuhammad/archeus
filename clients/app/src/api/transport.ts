@@ -3,6 +3,7 @@
 // (p3.5b D7) on this machine, a pairing code (P15 §6) anywhere. The token only
 // ever travels in the Authorization header — never in a URL.
 import { api, type Send } from './generated.ts';
+import { seqOf } from './stream.ts';
 import { clearSnapshot } from '../data/snapshot.ts';
 import { newKey } from '../data/commands.ts';
 
@@ -97,8 +98,6 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
       clearTimeout(timer);
       throw new CoreError(0, 'network', maybeApplied);
     }
-    const seq = r.headers.get('X-Archeus-Seq');
-    if (seq !== null && onSeq && Number.isFinite(Number(seq))) onSeq(path, Number(seq));
     const data = await r.json().catch(() => undefined);
     clearTimeout(timer);
     // a body that never arrived whole (the connection dropped mid-read) is no
@@ -109,6 +108,9 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
       if (r.ok || (method === 'POST' && r.status >= 500)) throw new CoreError(0, 'network', maybeApplied);
       throw new CoreError(r.status, 'invalid_response', {});
     }
+    // after the body: a seq whose answer never arrived must not move the caller's sequence
+    const seq = seqOf(r.headers.get('X-Archeus-Seq') ?? undefined);
+    if (seq !== null && onSeq) onSeq(path, seq);
     if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
     return data as T;
   };

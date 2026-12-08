@@ -120,3 +120,25 @@ test('an error body without an error key yields an undefined code (typed contrac
   assert.equal(err.code, undefined);
   assert.deepEqual(err.detail, {});
 });
+
+test('a seq header whose body read fails is not reported to onSeq', async () => {
+  const seen: [string, number][] = [];
+  const body = new ReadableStream({
+    start(c) {
+      c.error(new Error('aborted'));
+    },
+  });
+  fakeFetch(() => new Response(body, { status: 200, headers: { 'X-Archeus-Seq': '42' } }));
+  const err = await failure(sender(undefined, (p, s) => seen.push([p, s]))('GET', '/v1/a'));
+  assert.equal(err.code, 'network');
+  assert.deepEqual(seen, []);
+});
+
+test('a seq header that is not a canonical safe integer is not reported to onSeq', async () => {
+  for (const value of ['', '1e3', '0x10', '9007199254740993']) {
+    const seen: [string, number][] = [];
+    fakeFetch(() => new Response('{}', { status: 200, headers: { 'X-Archeus-Seq': value } }));
+    await sender(undefined, (p, s) => seen.push([p, s]))('GET', '/v1/a');
+    assert.deepEqual(seen, [], `X-Archeus-Seq ${JSON.stringify(value)}`);
+  }
+});
