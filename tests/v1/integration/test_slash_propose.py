@@ -215,3 +215,24 @@ def test_a_start_ask_shows_one_approval_card_for_the_approval_it_asks(make):
                               for k in x.entity.cards
                               if k['type'] == 'approval' and k['ref']['id'] == aid])
     assert len(shown) == 1
+
+
+@pytest.mark.parametrize('token', ['policy_denied', 'declined'])
+def test_a_refused_start_names_the_reason_in_words_not_the_raw_token(make, monkeypatch, token):
+    r = make([brain()])
+    alpha = _chat(r, 'Alpha work')
+    monkeypatch.setattr(authorization.Authorization, 'request_start',
+                        lambda self, tx, actor, mission_id: {'started': False,
+                                                             'waiting': token})
+    _, reply = _say(r, '/start Alpha work')
+    assert token not in reply['text']
+    assert reply['text'].startswith('"Alpha work" cannot start now: ')
+
+
+def test_a_started_start_shows_the_mission_card_and_links_it(make):
+    r = make([brain()])
+    api = r.run(commands.create_mission, title='Api work', objective='o', project_id=None,
+                origin='api')['id']
+    _, started = _say(r, '/start Api work')
+    assert _card_types(started) == ['mission']
+    assert {'kind': 'mission', 'id': api} in [ln['ref'] for ln in started['links']]
