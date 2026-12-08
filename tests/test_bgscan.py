@@ -181,6 +181,8 @@ def test_bg_scan_cli_runs_the_whole_memory_cycle(monkeypatch, tmp_path):
                         lambda *a, **k: order.append('lessons') or (0, 1))
     monkeypatch.setattr(memory, 'refresh_memory',
                         lambda *a, **k: order.append('refresh') or seed)
+    # _bg_scan_cli sets memory._tls.silent for the worker process; undo it here
+    monkeypatch.setattr(memory._tls, 'silent', False, raising=False)
     main_mod._bg_scan_cli(actual, folder)
     assert order == ['refresh', 'lessons'], order            # serialized, in order
     assert memory.scan_lock_status(actual) is None           # lock released
@@ -196,6 +198,7 @@ def test_bg_scan_cli_lock_released_on_failure(monkeypatch, tmp_path):
     def boom(*a, **k):
         raise RuntimeError('worker crash')
     monkeypatch.setattr(lessons, 'scan_sessions', boom)
+    monkeypatch.setattr(memory._tls, 'silent', False, raising=False)
     main_mod._bg_scan_cli(actual, folder)                    # must not raise
     assert memory.scan_lock_status(actual) is None
 
