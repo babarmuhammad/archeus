@@ -28,6 +28,13 @@ from claude_sessions import loops, main as main_mod, proc
 from claude_sessions.sessions import HEADLESS_MARK
 
 
+@pytest.fixture(autouse=True)
+def _no_real_pid_table(monkeypatch):
+    # Windows OpenProcess ignores the low two PID bits, so a live process at
+    # 4240-4243 gives PID 4242 a create time; stop() would then take the real
+    # kill_pid_tree path (taskkill on whatever owns that PID) instead of the faked kill_tree.
+    monkeypatch.setattr(proc, 'process_create_time', lambda pid: None)
+
 
 class _Ok:
     """A CompletedProcess stand-in — proc.run returns one of these or None."""
