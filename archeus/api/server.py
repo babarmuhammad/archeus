@@ -148,8 +148,9 @@ def translate(e):
     return status, code, detail, headers
 
 
-#: most characters of a caller's value an error answer echoes (a key, an id, a path)
-ECHO_CAP = 120
+#: most characters of one string an error answer carries: room for every message Core
+#: writes, not for a 900 000-character key or id sent back whole
+ECHO_CAP = 300
 
 
 def _home_leaves(v):

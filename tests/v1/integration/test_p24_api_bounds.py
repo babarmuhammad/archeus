@@ -21,7 +21,7 @@ def test_unknown_key_echo_is_bounded(tc):
                                               'idempotency_key': KEY_OK, 'k' * 5000: 1})
     assert r.status == 400
     assert len(r.body) < 1000
-    assert len(r.json()['detail']['field']) <= 200
+    assert len(r.json()['detail']['field']) <= 400
 
 
 def test_missing_resource_id_echo_is_bounded(tc):

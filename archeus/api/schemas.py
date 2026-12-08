@@ -1092,7 +1092,7 @@ CREATE_PROJECT = {'type': 'object', 'properties': {
     'root_paths': {'type': 'array', 'items': {'type': 'string'}},
     'idempotency_key': KEY}, 'required': ['name', 'root_paths', 'idempotency_key']}
 DECLARE_CONSTRAINT = {'type': 'object', 'properties': {
-    'statement': {'type': 'string', 'maxLength': TITLE_MAX},
+    'statement': {'type': 'string', 'maxLength': TEXT_MAX},
     'kind': {'type': 'string', 'nullable': True, 'enum': sorted(entities.CONSTRAINT_SPECS)},
     'spec': {'type': 'object', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['statement', 'idempotency_key']}
