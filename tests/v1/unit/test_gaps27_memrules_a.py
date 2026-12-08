@@ -108,7 +108,7 @@ def test_unit_that_drops_below_two_entities_loses_its_rule(tmp_path):
     """memrules.py:135-136 skips a one-entity unit and :156-161 prunes the rule file it left behind."""
     _rules(tmp_path).mkdir(parents=True)
     stale = _rules(tmp_path) / memrules.rule_filename('r', 'solo')
-    stale.write_text('old', encoding='utf-8')
+    stale.write_text('---\ndescription: "archeus memory: r/solo"\npaths:\n  - "solo/**"\n---\n# old\n', encoding='utf-8')
     assert memrules.sync_rules(str(tmp_path), None, _mem([_ent('A', module='solo')])) == []
     assert not stale.exists()
 

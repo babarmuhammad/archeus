@@ -54,7 +54,7 @@ def test_user_rule_file_survives_sync_and_stale_own_file_is_pruned(tmp_path, rul
     with open(os.path.join(rules_dir, 'my-rule.md'), 'w', encoding='utf-8') as f:
         f.write('mine')
     with open(os.path.join(rules_dir, 'archeus-mem-stale.md'), 'w', encoding='utf-8') as f:
-        f.write('old')
+        f.write('---\ndescription: "archeus memory: proj/old"\npaths:\n  - "old/**"\n---\n# old\n')
     mem = {'entities': [_ent('a1', 'pkg', ['pkg/a.py']), _ent('a2', 'pkg', ['pkg/b.py'])]}
     memrules.sync_rules(str(tmp_path), None, mem)
     assert os.path.exists(os.path.join(rules_dir, 'my-rule.md'))

@@ -100,7 +100,7 @@ def test_a_hand_written_rules_file_is_never_touched(tmp_path):
     mine.write_text('# ours\nnever delete me\n', encoding='utf-8')
     # a stale generated one, which SHOULD be pruned
     stale = rules / 'archeus-mem-gone.md'
-    stale.write_text('# old unit\n', encoding='utf-8')
+    stale.write_text('---\ndescription: "archeus memory: svc/gone"\npaths:\n  - "gone/**"\n---\n# old unit\n', encoding='utf-8')
     before = mine.read_bytes()
 
     memrules.sync_rules(str(p), str(tmp_path / 'folder'), _mem())

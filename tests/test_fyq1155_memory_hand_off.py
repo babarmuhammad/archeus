@@ -33,7 +33,6 @@ def test_small_transcript_is_handed_over_whole_without_a_marker(monkeypatch, tmp
     assert 'left out' not in text
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER fyq1155 N2: enabled prune deletes unmarked archeus-mem-* (pins in test_gaps12, test_memrules, test_memauto, test_gaps21)')
 def test_enabled_prune_keeps_a_user_rule_named_with_the_archeus_prefix(monkeypatch, tmp_path):
     from claude_sessions import config
     monkeypatch.setattr(config, 'load_settings', lambda: {'memory_rules': True})

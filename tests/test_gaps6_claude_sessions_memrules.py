@@ -129,7 +129,8 @@ def test_failed_write_does_not_prune(monkeypatch, tmp_path):
     directory = rules(tmp_path)
     name = memrules.rule_filename('r', 'm')
     good = directory / name
-    good.write_text('previous good rule', encoding='utf-8')
+    previous = '---\ndescription: "archeus memory: r/m"\n---\nprevious good rule\n'
+    good.write_text(previous, encoding='utf-8')
     stale = directory / 'archeus-mem-stale.md'
     stale.write_text('previous stale rule', encoding='utf-8')
     monkeypatch.setattr(config, 'write_atomic', lambda path, text, **kw: False)
@@ -138,8 +139,8 @@ def test_failed_write_does_not_prune(monkeypatch, tmp_path):
     log = Mock()
     monkeypatch.setattr(config, 'log', log)
     assert memrules.sync_rules(str(tmp_path), None, {'entities': entities()}) == []
-    assert good.read_text(encoding='utf-8') == 'previous good rule'
+    assert good.read_text(encoding='utf-8') == previous
     remove.assert_not_called()
     log.exception.assert_called_once_with('memrules: sync failed')
-    assert good.read_text(encoding='utf-8') == 'previous good rule'
+    assert good.read_text(encoding='utf-8') == previous
     assert stale.exists()
