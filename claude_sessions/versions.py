@@ -474,23 +474,62 @@ def self_status(refresh=False):
             'error': rel.get('error', ''), 'fetched': rel.get('fetched', 0)}
 
 
+_staged_this_run = False   # the TUI item downloaded a release in this run: it installs at quit
+_failure = None            # the failed-install note; None until the marker is first read
+
+
+def _newer_latest():
+    """The cached latest version when it is newer than this install, else ''. Disk only."""
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    cur = self_installed()
+    return latest if latest and cur and _ver_key(latest) > _ver_key(cur) else ''
+
+
+def _staged_latest():
+    """_newer_latest() when its release is downloaded, else ''."""
+    latest = _newer_latest()
+    return latest if latest and os.path.isdir(_staged_folder(latest)) else ''
+
+
+def _failed_note():
+    """The banner line for a failed install. The marker is read and removed once per
+    run, so the banner does not stat the file twice a second."""
+    global _failure
+    if _failure is None:
+        _failure = ''
+        path = _update_failed_path()
+        if os.path.isfile(path):
+            _failure = (f"  {_c.C_WARN}last archeus update failed{_c.C_RESET}  "
+                        f"{_c.C_DIM}(see {_update_log_path()}){_c.C_RESET}")
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    return _failure
+
+
 def update_notice():
-    """The one-line "archeus N is out" banner, or ''.
+    """The "archeus N is out" banner and the failed-install note, or ''.
 
     CACHE ONLY — never a fetch. `ui.menu()` re-polls `banner_fn()` every 0.5
     seconds, so a network call on this path would be a stall twice a second,
     which is the same rule `repos.state(refresh=False)` follows.
     """
+    failed = _failed_note()
     cached = jsonstore.load(_self_cache_path(), {})
     latest = str((cached or {}).get('latest') or '')
     cur = self_installed()
-    if not (latest and cur) or _ver_key(latest) <= _ver_key(cur):
-        return ''
-    mode = (_c.load_settings().get('auto_update') or 'notify')
-    tail = ('installing when you quit' if mode == 'auto'
-            else 'Updates ▸ Update archeus')
-    return (f"  {_c.C_WARN}archeus {latest} available{_c.C_RESET}  "
-            f"{_c.C_DIM}(you have {cur} — {tail}){_c.C_RESET}")
+    notice = ''
+    if latest and cur and _ver_key(latest) > _ver_key(cur):
+        mode = (_c.load_settings().get('auto_update') or 'notify')
+        if os.path.isdir(_staged_folder(latest)):
+            tail = ('downloaded, installs when you quit' if mode == 'auto' or _staged_this_run
+                    else 'downloaded — Updates ▸ Update archeus to install at quit')
+        else:
+            tail = 'Updates ▸ Update archeus'
+        notice = (f"  {_c.C_WARN}archeus {latest} available{_c.C_RESET}  "
+                  f"{_c.C_DIM}(you have {cur} — {tail}){_c.C_RESET}")
+    return '  '.join(x for x in (failed, notice) if x)
 
 
 _bg_started = False
@@ -528,15 +567,16 @@ def start_background_check():
 
 
 def update_on_quit():
-    """Called at exit: install a pending update when the user asked for that.
+    """Called at exit: install a release that is already downloaded, never download one.
 
-    Reads the cache only — the same discipline as update_notice(), and for a
-    stronger reason here: this runs during shutdown, where a hanging socket
-    would be an archeus that will not close.
+    Runs in auto mode, or when the TUI item downloaded a release in this run (owner
+    Q87). With nothing downloaded it does nothing: this runs during shutdown, where a
+    hanging socket would be an archeus that will not close.
     """
-    if (_c.load_settings().get('auto_update') or 'notify') != 'auto':
+    if (_c.load_settings().get('auto_update') or 'notify') != 'auto' and not _staged_this_run:
         return False, ''
-    if not update_notice():
+    # pipx stages nothing: its upgrade at quit still runs in the deferred worker
+    if not (_newer_latest() if self_install_mode() == 'pipx' else _staged_latest()):
         return False, ''
     return update_self(defer=True)
 
@@ -586,8 +626,8 @@ def update_self(restart=False, defer=False, wait=0):
     pin = SELF_PKG + ('==' + latest if newer else '')
     upgrade = (['pipx', 'upgrade', SELF_PKG] if mode == 'pipx' else
                [py, '-m', 'pip', 'install', '-U', pin])
-    if restart and mode == 'pip' and latest and os.path.isdir(_staged_folder(latest)):
-        # the release download_update() already fetched: no network at restart
+    if (restart or defer) and mode == 'pip' and latest and os.path.isdir(_staged_folder(latest)):
+        # the release download_update() already fetched: no network in the worker
         upgrade = [py, '-m', 'pip', 'install', '--no-index', '--find-links',
                    _staged_folder(latest), SELF_PKG + '==' + latest]
     # `-m claude_sessions`, not `-c <script>`: a script argument carrying
@@ -912,6 +952,17 @@ def _models_row(mst):
     return row
 
 
+def _download_for_quit():
+    """The TUI item under pip: fetch the release now, install it when archeus quits."""
+    global _staged_this_run
+    folder = download_update()
+    if not folder:
+        return False, 'download failed — try again later'
+    _staged_this_run = True
+    return True, (f'archeus {os.path.basename(folder)} downloaded — '
+                  'installs when archeus quits')
+
+
 def updates_menu():
     """Versions of archeus, of Claude Code and of every installed plugin, and
     updating any of them. A plugin can only be moved to whatever its marketplace
@@ -971,7 +1022,11 @@ def updates_menu():
         if not sel:
             return
         if sel == '__self__':
-            ok, msg = update_self()
+            if self_install_mode() == 'pip':
+                flash('Downloading archeus…', secs=0.4)
+                ok, msg = _download_for_quit()
+            else:
+                ok, msg = update_self()
             flash(msg, ok=ok, secs=4)
         elif sel == '__check__':
             refresh = True
