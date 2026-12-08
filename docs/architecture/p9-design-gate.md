@@ -596,7 +596,7 @@ an error code.
 | ASK at the plan gate | ASK | APPROVAL_REQUIRED (unchanged) + Approval(plan) | — |
 | ASK nothing covers at dispatch | ASK → **BLOCKED** | mission `block` (existing edge), `blocked_reason: authorization`, Approval(task) (§12.2) | — |
 | missing authorisation (no decision for an in-force version) | → **BLOCKED** | as uncovered ASK: never proceeds, never denied (nothing forbids it — it was never asked) | — |
-| expired authorisation | not an authorisation | re-evaluated as if absent → ASK → a new approval | decide: `409 {why: expired}` |
+| expired authorisation | not an authorisation | re-evaluated as if absent → ASK → a new approval | approve: `409 {why: expired}` (a reject is still taken) |
 | stale plan | not eligible | approve refused | `409 {why: stale}` |
 | superseded plan | not eligible | approve refused; its approvals already SUPERSEDED | `422 invalid_transition` / `409 {why: superseded}` |
 | invalid action hash (decide) | not this action | nothing | `422 guard_failed` |
@@ -939,7 +939,7 @@ Units (pure engine, `U-`), integration (`I-`), HTTP (`H-`). Every scenario the r
 | plan digest mismatch | I-A06 a plan row whose recomputed digest differs (test writes around the writer) → every check refuses `digest_mismatch` |
 | action hash mismatch | I-A05 decide with another approval's hash → `422 guard_failed`, nothing written |
 | approval replay | I-A14 an action approval covers once, then CONSUMED; the same action again asks again |
-| approval expiration | I-A11 with the transaction clock moved: decide `409 expired`; the sweep → EXPIRED; an expired approval covers nothing |
+| approval expiration | I-A11 with the transaction clock moved: approve `409 expired` (a reject is still taken); the sweep → EXPIRED; an expired approval covers nothing |
 | duplicate approval | I-A12 the same identity requested twice → one row |
 | concurrent approval | I-A13 two devices approve (different keys) → one APPROVED, second `changed: false`; same key different body → 409 |
 | provider-terms interaction | I-T1 ADR-0021 `unknown` + policy ALLOW → the planner call is still `gated`; I-T2 `permitted` + policy DENY → the plan is still denied; policy code never reads provider terms (E8) |
