@@ -385,10 +385,13 @@ class Conversations:
                 cards.append(_card('mission', 'mission', mid))
                 links.append({'ref': {'kind': 'mission', 'id': mid}})
         elif verb == 'start':
+            # a new ask's card is posted by approval_card; the reply adds the card only for an
+            # approval that was already waiting (a repeat /start), so the user sees it once
+            waiting = {a.id for a in _pending_approvals(tx, target['id']) if a.kind == 'start'}
             text, resolution = self._start_verb(tx, actor, target['id'])
-            if resolution == 'answered':        # only the ask offers its Start card
+            if resolution == 'answered':
                 for a in _pending_approvals(tx, target['id']):
-                    if a.kind == 'start':
+                    if a.kind == 'start' and a.id in waiting:
                         cards.append(_card('approval', 'approval', a.id))
                         links.append({'ref': {'kind': 'approval', 'id': a.id}})
             elif resolution == 'mission_updated':

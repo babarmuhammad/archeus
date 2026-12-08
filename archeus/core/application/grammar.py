@@ -3,8 +3,10 @@
 A control verb is recognised and resolved without a model: `pause <mission>`,
 `resume <mission>`, `stop <mission>` / `cancel <mission>`, `status [<project>]`,
 `why <id>`, `remember [that] <text>`, `approve` / `reject` (bound to a card,
-P19 S3), `pause all` / `resume all`, `start <mission>` (asks the Start card; it starts nothing
-by itself under `standard`), `reprioritise <mission> [to] <n>`, and
+P19 S3), `pause all` / `resume all`, `start <mission>` (starts at once under `autonomous`, and
+under `standard` for a mission not made from a chat or an idea; under `careful`, and under
+`standard` for a chat or idea mission, it asks the Start card; a DENY rule refuses it),
+`reprioritise <mission> [to] <n>`, and
 `emergency stop` (P19 B10), which only asks: its card confirms it, and
 `use` / `don't use <account|harness> [for <mission>]` (P19 B10, a directive for
 that mission or the thread's: ADR-0042 §3 decides what it does). `stop` on an
