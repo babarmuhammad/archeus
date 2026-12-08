@@ -444,7 +444,7 @@ In the deciding transaction, in this order (the first failure answers; nothing i
 |---|---|---|
 | 1 | principal is a `user_device` holding `approve` (application layer; the route's coarse scope is checked first by P3.5b) | `403 not_permitted` (**D22**) |
 | 2 | the approval is PENDING, or already decided with the **same** decision | different decision → `422 invalid_transition`; same → idempotent, `changed: false` (§19) |
-| 3 | `now < expires_at` | `409 approval_not_eligible {why: expired}` |
+| 3 | **approve only**: `now < expires_at` (reject and request_changes skip this check) | `409 approval_not_eligible {why: expired}` |
 | 4 | the request's `action_hash` equals the row's (the `approve` guard, P1) | `422 guard_failed` |
 | 5 | step-up satisfied (§8.7) | `422 guard_failed` |
 | 6 | binding live: plan in force, digest recomputed and equal, task still in it | `409 approval_not_eligible {why: superseded / digest_mismatch}` |
@@ -596,7 +596,7 @@ an error code.
 | ASK at the plan gate | ASK | APPROVAL_REQUIRED (unchanged) + Approval(plan) | — |
 | ASK nothing covers at dispatch | ASK → **BLOCKED** | mission `block` (existing edge), `blocked_reason: authorization`, Approval(task) (§12.2) | — |
 | missing authorisation (no decision for an in-force version) | → **BLOCKED** | as uncovered ASK: never proceeds, never denied (nothing forbids it — it was never asked) | — |
-| expired authorisation | not an authorisation | re-evaluated as if absent → ASK → a new approval | decide: `409 {why: expired}` |
+| expired authorisation | not an authorisation | re-evaluated as if absent → ASK → a new approval | approve: `409 {why: expired}` (a reject is still taken) |
 | stale plan | not eligible | approve refused | `409 {why: stale}` |
 | superseded plan | not eligible | approve refused; its approvals already SUPERSEDED | `422 invalid_transition` / `409 {why: superseded}` |
 | invalid action hash (decide) | not this action | nothing | `422 guard_failed` |
@@ -939,7 +939,7 @@ Units (pure engine, `U-`), integration (`I-`), HTTP (`H-`). Every scenario the r
 | plan digest mismatch | I-A06 a plan row whose recomputed digest differs (test writes around the writer) → every check refuses `digest_mismatch` |
 | action hash mismatch | I-A05 decide with another approval's hash → `422 guard_failed`, nothing written |
 | approval replay | I-A14 an action approval covers once, then CONSUMED; the same action again asks again |
-| approval expiration | I-A11 with the transaction clock moved: decide `409 expired`; the sweep → EXPIRED; an expired approval covers nothing |
+| approval expiration | I-A11 with the transaction clock moved: approve `409 expired` (a reject is still taken); the sweep → EXPIRED; an expired approval covers nothing |
 | duplicate approval | I-A12 the same identity requested twice → one row |
 | concurrent approval | I-A13 two devices approve (different keys) → one APPROVED, second `changed: false`; same key different body → 409 |
 | provider-terms interaction | I-T1 ADR-0021 `unknown` + policy ALLOW → the planner call is still `gated`; I-T2 `permitted` + policy DENY → the plan is still denied; policy code never reads provider terms (E8) |
