@@ -221,3 +221,17 @@ def test_sha_cite_without_git_on_path_is_unresolved(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     rows = cite_check.check_notes(root, [note])
     assert [(r["cls"], r["detail"]) for r in rows] == [("UNRESOLVED", "git not available")]
+
+
+def test_to_add_does_not_hide_a_gone_name(tmp_path):
+    # Residual fyq1198 item 1: "to add" marks no proposed name in the real notes, so the live cite is checked.
+    rows = _check(tmp_path, {"target.py": "x = 1\n"},
+                  "The way to add `gone_fn` is shown at target.py:2.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_negation_before_semicolon_does_not_cover_the_cite_after_it(tmp_path):
+    # Residual fyq1198 item 2: ";" ends the negated clause, the cite in the next clause is a live claim.
+    rows = _check(tmp_path, {"target.py": "x = 1\n"},
+                  "Callers never pass `gone_fn`; it lives at target.py:2.\n")
+    assert [r["cls"] for r in rows] == ["GONE"]

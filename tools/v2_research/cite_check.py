@@ -24,7 +24,7 @@ CITE = re.compile(
     r"|html|css|sh|ps1|txt|cfg|ini|csv)):(?P<first>\d+)(?:-(?P<last>\d+))?(?!\d)")
 SPAN = re.compile(r"`([^`]{2,})`")
 CLAUSE_END = re.compile(r"[.;:!?](?=\s|$)|,(?=\s)|\s(?:so|but)(?=\s)")
-SKIP_CLAUSE = re.compile(r"\b(?:neither|nor|never|not in|does not|do not|proposed|would be named|to add|planned|new test)\b"
+SKIP_CLAUSE = re.compile(r"\b(?:neither|nor|never|not in|does not|do not|proposed|would be named|planned|new test)\b"
                          r"|\bno\s+(?:[\w-]+\s+)?`", re.IGNORECASE)
 DATED = re.compile(r"^\s*(?:[-*]\s+)?(?:Re-anchored|Re-checked|Dated check|Citation check)\b"
                    r"(?=.{0,40}?(?:\d{4}-\d{2}-\d{2}|\bfyq\d+))")
@@ -59,7 +59,12 @@ def identifier(quote):
     return name if has_signal else None
 
 
-def negated_or_proposed(line, start):
+def negated_or_proposed(line, span, cite_start):
+    # A name before the cite is negated only up to the next clause end: "never pass `x`; it lives at a.py:2"
+    # leaves the cite live. A name after the cite ("Neither file calls `x`.") still covers the cite before it.
+    if span.end() <= cite_start and CLAUSE_END.search(line[span.end():cite_start]):
+        return False
+    start = span.start()
     begin = max([m.end() for m in CLAUSE_END.finditer(line) if m.end() <= start], default=0)
     end = min([m.start() for m in CLAUSE_END.finditer(line) if m.start() >= start], default=len(line))
     return SKIP_CLAUSE.search(line[begin:end]) is not None
@@ -69,7 +74,7 @@ def spans_near(line, start, end):
     spans = [s for s in SPAN.finditer(line) if not CITE.search(s.group(1))]
     before = [s for s in spans if s.end() <= start and start - s.end() <= BEFORE]
     after = [s for s in spans if s.start() >= end and s.start() - end <= AFTER]
-    return [(s.group(1), negated_or_proposed(line, s.start())) for s in list(reversed(before)) + after]
+    return [(s.group(1), negated_or_proposed(line, s, start)) for s in list(reversed(before)) + after]
 
 
 def word_re(name):
