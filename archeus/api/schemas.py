@@ -17,6 +17,7 @@ from ..core.context.levels import LEVELS, STORES
 from ..core.domain import entities, shapes, states
 from ..core.domain.shapes import Invalid  # noqa: F401 (re-exported)
 from ..core.domain.values import ORIGINS
+from ..core.application.knowledge import CONSOLIDATE_MAX
 from ..core.application.world import MAX_ROOTS
 from ..core.planning.validate import MAX_TASKS
 
@@ -1131,7 +1132,8 @@ FORGET = {'type': 'object', 'properties': {
     'dry_run': {'type': 'boolean', 'nullable': True}, 'idempotency_key': KEY},
     'required': ['selector', 'idempotency_key']}
 CONSOLIDATE = {'type': 'object', 'properties': {
-    'project_id': ID, 'max_items': {'type': 'integer', 'nullable': True},
+    'project_id': ID,
+    'max_items': {'type': 'integer', 'nullable': True, 'maximum': CONSOLIDATE_MAX},
     'idempotency_key': KEY},
     'required': ['project_id', 'idempotency_key']}
 FEEDBACK = {'type': 'object', 'properties': {
