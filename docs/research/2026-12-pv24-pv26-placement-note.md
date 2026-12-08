@@ -64,7 +64,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **Evidence.**
   - No host CPU or RAM reader exists in `archeus/`. `psutil` appears only in a comment (`archeus/node/isolation.py:2324`); `pyproject.toml` has no `psutil`. The only host reader is Linux `/proc/stat` in `claude_sessions/proc.py:419`; `WINDOWS` is set at `claude_sessions/proc.py:23`; `ctypes` is used for Windows calls at `archeus/core/homes.py:85-86`.
   - `archeus/core/execution/pressure.py` is a name clash. It measures context-token pressure (ADR-0047), not host resources. `progressed` is at `:112`.
-  - The start path: `archeus/core/execution/manager.py:256` (`_spawn`), `:384` (`prepare_process`), `:391` (disarm check), `:427` (`record_process`). The e-stop read is `archeus/node/local.py:1059` (`disarmed`).
+  - The start path: `archeus/core/execution/manager.py:256` (`_spawn`), `:384` (`prepare_process`), `:391` (disarm check), `:427` (`record_process`). The e-stop read is `archeus/node/local.py:1062` (was `:1059` at d1d5ece2) (`disarmed`).
   - Refusal machinery: `archeus/core/application/executions.py:345` (`refuse`), `:201-215` (`spawn_wait`). `STOP_REASONS` is at `archeus/core/domain/entities.py:1013`; it has no `resource` value yet.
 - **Gap.** Nothing is built. The draft proposes a new record (ADR-0054) and the owner index (R61-04) asks the row to name it; the row still says "ADR: no" and names the ADR-0049 hook rule as prerequisite. Those two cells are stale.
 
@@ -73,7 +73,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **What it is.** The card fields a mission Task needs (base revision, verification command, review gate) and the client card view.
 - **User-visible effect.** Yes: the card view, and a stale base refused at dispatch.
 - **Consumers.** Core (`Task`, dispatch, verification) and clients. The card format comes from the coordinator, which is outside git.
-- **Evidence.** `Task` has no base field (`archeus/core/domain/entities.py:1040-1088`). The only base fields are `Verification.base_revision` (`:1360`) and `Execution.seed_revision` (`:1197`). Dispatch is `archeus/core/application/work.py:324`.
+- **Evidence.** `Task` has no base field (`archeus/core/domain/entities.py:1040-1088`). The only base fields are `Verification.base_revision` (`:1360`) and `Execution.seed_revision` (`:1197`). Dispatch is `archeus/core/application/work.py:328` (was `:324` at a77d8402).
 - **Read.** Product. Its Core part is V1.x work and the note already gives the field design.
 
 ## 2. Table

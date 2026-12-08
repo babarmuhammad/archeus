@@ -38,7 +38,7 @@ scope (section 3, row 1), and the proposed V2 reader, which this note designs.
 
 | Fact | Source |
 |---|---|
-| The V1 tray (the desktop shell, `archeus/cli/gui.py`) requests scopes `observe` and `control`, posts Pause all and reads event payloads | `archeus/cli/gui.py:28` (`SHELL_SCOPES`), `:188` (POST pause-all), `:215` (events read); `archeus/api/routes.py:1174` (pause-all needs `control`) |
+| The V1 tray (the desktop shell, `archeus/cli/gui.py`) requests scopes `observe` and `control`, posts Pause all and reads event payloads | `archeus/cli/gui.py:28` (`SHELL_SCOPES`), `:188` (POST pause-all), `:215` (events read); `archeus/api/routes.py:1244` (was `:1174` at d57fb02a) (pause-all needs `control`) |
 | The V2 spec says the tray reads only the status mark, `GET /v1/status` (`observe`); the V1 tray code does not do that | `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:180`, `:187`; `archeus/api/routes.py:1197` (route exists, `observe`); `docs/research/2026-12-v2-seam-audit.md:50` (checked, no seam) |
 | The hotkey opens capture only on an explicit act (hotkey or button), visible while open, closed when the act ends; nothing captured between activations | `docs/architecture/decisions/ADR-0050.md` §2 |
 | An automation or model never opens the microphone | ADR-0050 §2 |
