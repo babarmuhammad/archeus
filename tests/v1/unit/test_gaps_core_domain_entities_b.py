@@ -1447,8 +1447,10 @@ def test_a_rule_applies_on_the_keys_the_matcher_reads(match):
 ], ids=['boundary-key', 'extra-boundary-key', 'upper-key', 'empty-key', 'string', 'list'])
 def test_a_rule_that_applies_on_an_unknown_key_is_refused(match):
     """entities.py:1748-1750: a key the matcher does not know is a condition
-    silently never (or always) satisfied — a rule broader than it reads."""
-    with pytest.raises(ValueError, match='match keys are'):
+    silently never (or always) satisfied — a rule broader than it reads.
+    A non-dict match is refused by the type check first (ea1402bf)."""
+    expected = 'PolicyRule.match is a dict' if isinstance(match, (str, list)) else 'match keys are'
+    with pytest.raises(ValueError, match=expected):
         _rule(match=match)
 
 

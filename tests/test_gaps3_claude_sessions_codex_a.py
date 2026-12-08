@@ -214,8 +214,9 @@ def test_a_resume_or_fork_id_stays_exactly_one_argument():
     the session clicked. The existing argv test only used ids of bare letters."""
     ex = 'codex.exe'
     assert codex.launch_argv(ex, 'continue', {}, '') == [ex, 'resume', '--last']
-    assert codex.launch_argv(ex, 'resume:abc def\t--last', {}, '') == \
-        [ex, 'resume', 'abc def\t--last']
+    # a control character (tab) is refused, never passed on: launch._value
+    with pytest.raises(RuntimeError, match='not a plain string'):
+        codex.launch_argv(ex, 'resume:abc def\t--last', {}, '')
     assert codex.launch_argv(ex, 'fork:a b::c', {}, '') == [ex, 'fork', 'a b::c']
     # codex would read a dash-led id as its own option (--yolo drops the sandbox)
     with pytest.raises(RuntimeError):
