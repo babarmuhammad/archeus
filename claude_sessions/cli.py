@@ -149,7 +149,7 @@ def self_update(argv):
     import of one: `proc` and the after-steps are resolved here, before the wait."""
     import json
     import os
-    from .proc import wait_and_run
+    from .proc import RESTART_WAIT_LIMIT, wait_and_run
     # `notify.command` needs the settings and the platform, both readable now.
     _to = os.environ.get('ARCHEUS_UPDATE_TO') or ''
     try:
@@ -173,9 +173,16 @@ def self_update(argv):
                 else 'Start archeus to use the new version.'))
     except Exception:
         pass
-    if _relaunch:
-        _after.append(_relaunch)
-    raise SystemExit(wait_and_run(argv[2], argv[3:], after=_after, free=_free))
+    # A restart helper is the one with a relaunch: it gives up on a live archeus
+    # after a limit (a GUI that never exits must not hold the helper forever), and
+    # it counts a pid it cannot read as still alive until then.
+    _restart = bool(_relaunch)
+    raise SystemExit(wait_and_run(
+        argv[2], argv[3:], after=_after, free=_free,
+        always=[_relaunch] if _restart else (),
+        timeout=RESTART_WAIT_LIMIT if _restart else None,
+        unknown_is_alive=_restart,
+        failed_mark=os.environ.get('ARCHEUS_UPDATE_FAILED') or None))
 
 
 def run():
