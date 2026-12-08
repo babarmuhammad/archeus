@@ -84,6 +84,9 @@ def test_a_list_of_duplicate_criteria_passes_because_uniqueness_is_not_declared(
     schemas.validate(dict(MISSION, success_criteria=[one, dict(one)]), schemas.CREATE_MISSION)
 
 
+@pytest.mark.xfail(strict=True, reason='OWNER: root_paths now has maxItems MAX_ROOTS (64) '
+                   '(fyq1178). Owner: keep the 64 cap and this pin becomes a refusal test, '
+                   'or raise MAX_ROOTS and keep it.')
 def test_a_string_array_with_no_declared_cap_takes_many_thousands_of_items():
     schemas.validate({'name': 'p', 'root_paths': ['/x'] * 20000, 'idempotency_key': 'k'},
                      schemas.CREATE_PROJECT)

@@ -87,3 +87,70 @@ def test_idempotency_key_control_refusal_at_the_schema():
     with pytest.raises(Invalid):
         schemas.validate({'title': 't', 'objective': 'o', 'idempotency_key': 'a\x7fb'},
                          schemas.CREATE_MISSION)
+
+
+CRIT = {'text': 'c', 'check': 'human'}
+
+
+def test_request_arrays_refuse_one_item_over_their_bound():
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'title': 't', 'objective': 'o', 'idempotency_key': KEY_OK,
+                          'success_criteria': [CRIT] * 11}, schemas.CREATE_MISSION)
+    assert e.value.field == 'success_criteria'
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'name': 'n', 'root_paths': ['/r'] * 65, 'idempotency_key': KEY_OK},
+                         schemas.CREATE_PROJECT)
+    assert e.value.field == 'root_paths'
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'project_allow': ['prj_x'] * 101, 'idempotency_key': KEY_OK},
+                         schemas.RESOURCE_POLICY)
+    assert e.value.field == 'project_allow'
+    with pytest.raises(Invalid) as e:
+        schemas.validate({'tasks': [{}] * 51, 'idempotency_key': KEY_OK}, schemas.EDIT_PLAN)
+    assert e.value.field == 'tasks'
+
+
+def test_request_arrays_accept_exactly_their_bound():
+    schemas.validate({'title': 't', 'objective': 'o', 'idempotency_key': KEY_OK,
+                      'success_criteria': [CRIT] * 10}, schemas.CREATE_MISSION)
+    schemas.validate({'name': 'n', 'root_paths': ['/r'] * 64, 'idempotency_key': KEY_OK},
+                     schemas.CREATE_PROJECT)
+    schemas.validate({'project_allow': ['prj_x'] * 100, 'idempotency_key': KEY_OK},
+                     schemas.RESOURCE_POLICY)
+
+
+@pytest.mark.parametrize('schema,body,field', [
+    (schemas.CONSOLIDATE, {'project_id': 'prj\x00', 'idempotency_key': KEY_OK}, 'project_id'),
+    (schemas.CONSOLIDATE, {'project_id': 'p' * 129, 'idempotency_key': KEY_OK}, 'project_id'),
+    (schemas.CREATE_SESSION, {'account_id': 'a\x7f', 'harness_id': 'claude', 'cwd': '/x',
+                              'idempotency_key': KEY_OK}, 'account_id'),
+    (schemas.CREATE_RULE, {'supersedes_rule_id': 'r' * 129, 'scope_level': 'project',
+                           'action_class': 'x', 'decision': 'ALLOW', 'idempotency_key': KEY_OK},
+     'supersedes_rule_id'),
+    (schemas.FEEDBACK, {'subject': {'kind': 'knowledge_item', 'id': 'kn\x00'},
+                        'signal': 'positive', 'idempotency_key': KEY_OK}, 'subject.id'),
+    (schemas.POST_MESSAGE, {'in_reply_to': 'm\x00', 'text': 't', 'idempotency_key': KEY_OK},
+     'in_reply_to'),
+    (schemas.POST_MESSAGE, {'decision': {'approval_id': 'a\x00', 'action_hash': 'h'},
+                            'text': 't', 'idempotency_key': KEY_OK}, 'decision.approval_id'),
+    (schemas.RESOURCE_POLICY, {'project_allow': ['p\x00'], 'idempotency_key': KEY_OK},
+     'project_allow[0]'),
+    (schemas.REGISTER_ACCOUNT, {'harness_id': 'h' * 129, 'label': 'l', 'auth_kind': 'api_key',
+                                'idempotency_key': KEY_OK}, 'harness_id'),
+    (schemas.RESUME_SESSION, {'request_id': 'r\x00', 'idempotency_key': KEY_OK}, 'request_id'),
+    (schemas.SET_OPT_IN, {'owner_id': 'o' * 129, 'kind': schemas.SET_OPT_IN['properties']['kind']
+                          ['enum'][0], 'name': 'n', 'opted_in': True, 'idempotency_key': KEY_OK},
+     'owner_id'),
+    (schemas.SIMULATE, {'task_id': 't\x00', 'action': {}}, 'task_id'),
+])
+def test_id_fields_refuse_control_characters_and_long_ids(schema, body, field):
+    with pytest.raises(Invalid) as e:
+        schemas.validate(body, schema)
+    assert e.value.field == field
+
+
+def test_trigger_without_a_type_names_the_missing_type():
+    from archeus.core.automation import matcher
+    from archeus.core.domain import events as ev
+    with pytest.raises(matcher.Invalid, match='needs a type'):
+        matcher.validate_trigger({}, ev.REGISTRY)
