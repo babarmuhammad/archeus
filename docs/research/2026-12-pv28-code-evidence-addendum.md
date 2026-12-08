@@ -5,6 +5,7 @@ Nothing here authorises a V2 production phase or a push.
 
 Base: branch `pv20-int36` at `d463035b`. Card worktree `pv20-fyq638` (branch of the same name), created from that SHA.
 Every `file:line` below was re-read on `d463035b`. Where a cite is not in the file it says so.
+Checked 2026-12-08 against c74e7cd3 (fyq1256): no claim in sections 3 to 5 is false; the code still does what they say. Line moves only: `archeus/core/domain/entities.py:1102` (class Task, was 1040), `archeus/core/domain/entities.py:1419` (class Verification, was 1339), `archeus/core/application/work.py:328` (dispatch_task, was 324), `archeus/core/application/authorization.py:597` (approval request in check_dispatch, was 596), `archeus/core/execution/manager.py:412` (prepare_process call, was 384), `archeus/core/execution/manager.py:614` (_seeded, was 566), `archeus/node/local.py:1437` (git_is_ancestor, was 1388), `archeus/core/verification/worker.py:214` (_verify_task, was 212). C1 to C4 still hold: no code reads a Task base at spawn, and check_dispatch writes (`archeus/core/application/authorization.py:589` and `:597`) before its caller refuses.
 
 ## 1. Which row, and why this kind of note
 
