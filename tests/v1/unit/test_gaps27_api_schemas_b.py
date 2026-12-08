@@ -84,12 +84,14 @@ def test_a_list_of_duplicate_criteria_passes_because_uniqueness_is_not_declared(
     schemas.validate(dict(MISSION, success_criteria=[one, dict(one)]), schemas.CREATE_MISSION)
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: root_paths now has maxItems MAX_ROOTS (64) '
-                   '(fyq1178). Owner: keep the 64 cap and this pin becomes a refusal test, '
-                   'or raise MAX_ROOTS and keep it.')
-def test_a_string_array_with_no_declared_cap_takes_many_thousands_of_items():
-    schemas.validate({'name': 'p', 'root_paths': ['/x'] * 20000, 'idempotency_key': 'k'},
+def test_root_paths_past_the_domain_cap_are_refused_by_the_schema():
+    # the schema now carries world.MAX_ROOTS, the cap create_project already enforces
+    from archeus.core.application.world import MAX_ROOTS
+    schemas.validate({'name': 'p', 'root_paths': ['/x'] * MAX_ROOTS, 'idempotency_key': 'k'},
                      schemas.CREATE_PROJECT)
+    _refuses(schemas.CREATE_PROJECT,
+             {'name': 'p', 'root_paths': ['/x'] * (MAX_ROOTS + 1), 'idempotency_key': 'k'},
+             'root_paths', 'has more than %d items' % MAX_ROOTS)
 
 
 def test_a_nested_list_inside_a_string_array_is_refused_by_its_item_type():
