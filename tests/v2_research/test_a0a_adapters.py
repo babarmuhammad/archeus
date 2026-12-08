@@ -224,6 +224,26 @@ def test_whisper_cpp_refuses_flac_clip_before_running_the_binary(fake_cpp):
         bench.whisper_cpp("clip.flac")
 
 
+@pytest.mark.parametrize("name", ["clip.mp3", "clip.m4a", "clip.ogg"])
+def test_whisper_cpp_refuses_non_wav_clip_before_running_the_binary(fake_cpp, monkeypatch, name):
+    def no_process(*args, **kwargs):
+        pytest.fail("whisper.cpp started for a non-WAV clip")
+    monkeypatch.setattr(bench.subprocess, "Popen", no_process)
+    with pytest.raises(NotImplementedError, match="16 kHz WAV"):
+        bench.whisper_cpp(name)
+
+
+def test_whisper_cpp_upper_case_wav_passes_the_guard(fake_cpp, monkeypatch):
+    class Reached(Exception):
+        pass
+
+    def stop_at_popen(*args, **kwargs):
+        raise Reached
+    monkeypatch.setattr(bench.subprocess, "Popen", stop_at_popen)
+    with pytest.raises(Reached):
+        bench.whisper_cpp("CLIP.WAV")
+
+
 def test_faster_whisper_clip_over_the_limit_writes_a_timeout_row(fake_fw, monkeypatch, tmp_path):
     import threading
 

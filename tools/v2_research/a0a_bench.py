@@ -224,9 +224,9 @@ def whisper_cpp(audio_path):
         raise NotImplementedError("needs whisper.cpp binary: pass --whisper-cpp PATH")
     if not model or not os.path.isfile(model):
         raise NotImplementedError("needs a local ggml model file (--model)")
-    if audio_path.lower().endswith(".flac"):
+    if not _audio(audio_path).lower().endswith(".wav"):
         raise NotImplementedError(
-            "whisper.cpp needs 16 kHz WAV; FLAC is not converted (no decoder installed): convert the clip first")
+            "whisper.cpp needs 16 kHz WAV; other formats are not converted (no decoder installed): convert the clip to 16 kHz WAV first")
     with tempfile.TemporaryDirectory() as tmp:
         base = os.path.join(tmp, "out")
         cmd = _launch(binary) + ["-m", model, "-f", _audio(audio_path), "-t", str(_threads()), "-np", "-otxt", "-of", base]
