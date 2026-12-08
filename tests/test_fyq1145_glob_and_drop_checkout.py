@@ -125,19 +125,11 @@ def _junction_inside(wt, tmp_path):
 
 
 @WINDOWS_ONLY
-def test_drop_checkout_refuses_a_worktree_holding_a_junction(tmp_path):
+def test_base_checkout_replaces_a_worktree_holding_a_junction_without_following_it(tmp_path):
     repo, wt = _repo_with_worktree(tmp_path)
     outside = _junction_inside(wt, tmp_path)
-    assert LocalNode.drop_checkout(str(repo), str(wt)) is False
-    assert (outside / 'keep.txt').exists() and wt.exists()
-
-
-@WINDOWS_ONLY
-def test_base_checkout_raises_instead_of_deleting_through_a_junction(tmp_path):
-    repo, wt = _repo_with_worktree(tmp_path)
-    outside = _junction_inside(wt, tmp_path)
-    with pytest.raises(OSError):
-        LocalNode.base_checkout(str(repo), str(wt), 'HEAD')
+    assert LocalNode.base_checkout(str(repo), str(wt), 'HEAD') == str(wt)
+    assert not os.path.lexists(wt / 'link')
     assert (outside / 'keep.txt').exists()
 
 
