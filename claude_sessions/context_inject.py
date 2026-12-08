@@ -23,6 +23,12 @@ _KEEP = 20
 # owner Q71, 2026-12-08: the hand-off keeps whole messages, newest first, within this many
 # characters; one newest message over it keeps its tail
 _BUDGET_CHARS = 60_000
+# owner Q71 B, 2026-12-08: a rule-built digest (no model call) before the tail; coordinator
+# defaults, the owner may change them. The section caps sum to under 4000 characters.
+_DIGEST_SECTION_CHARS = {'goal': 600, 'files': 1200, 'errors': 1000, 'todos': 700}
+_DIGEST_FILE_TOOLS = ('Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit')
+_DIGEST_ERRORS = 3
+_DIGEST_ERROR_CHARS = 300
 
 
 def _ctx_file_name():
@@ -88,8 +94,89 @@ def find_sessions_across_accounts(project_path):
     return out
 
 
-def _hand_off_body(msgs):
-    """Newest whole messages that fit _BUDGET_CHARS, oldest first, behind one marker line
+def _short(text, n):
+    text = ' '.join(text.split())
+    return text if len(text) <= n else text[:n - 3] + '...'
+
+
+def _text_of(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return '\n'.join(b['text'] for b in content
+                         if isinstance(b, dict) and isinstance(b.get('text'), str))
+    return ''
+
+
+def _fit(lines, cap):
+    """The leading lines that fit in cap characters together."""
+    out, used = [], 0
+    for line in lines:
+        if used + len(line) + 1 > cap:
+            break
+        out.append(line)
+        used += len(line) + 1
+    return out
+
+
+def _digest(jsonl):
+    """Goal, files touched, last errors and open todos, by rule from the raw transcript
+    lines (iter_transcript drops tool traffic, so it cannot supply them). Every item is
+    redacted before it is shortened. A section with nothing in it is left out; '' when
+    no section has anything."""
+    from . import transcripts
+    from .transcript import _message
+    cap = _DIGEST_SECTION_CHARS
+
+    def clip(text, n):
+        return _short(redact(text), n)
+
+    goal, files, errors, todos = None, [], [], None
+    for o in transcripts.iter_json(jsonl):
+        if goal is None:
+            m = _message(o)
+            if m and m['role'] == 'user':
+                goal = m['text']
+        msg = o.get('message')
+        content = msg.get('content') if isinstance(msg, dict) else None
+        if not isinstance(content, list):
+            continue
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b.get('type') == 'tool_result' and b.get('is_error'):
+                text = _text_of(b.get('content')).strip()
+                if text:
+                    errors.append(text)
+            elif b.get('type') == 'tool_use':
+                inp = b.get('input') if isinstance(b.get('input'), dict) else {}
+                if b.get('name') in _DIGEST_FILE_TOOLS:
+                    fp = inp.get('file_path') or inp.get('path') or inp.get('notebook_path')
+                    if isinstance(fp, str) and fp:
+                        files.append(fp)
+                elif b.get('name') == 'TodoWrite' and isinstance(inp.get('todos'), list):
+                    todos = inp['todos']
+
+    sections = []
+    if goal:
+        sections.append(('Goal', [clip(goal, cap['goal'])]))
+    # newest first, one line per path
+    paths = list(dict.fromkeys(clip(fp, 200) for fp in reversed(files)))
+    if paths:
+        sections.append(('Files touched', _fit([f'- {p}' for p in paths], cap['files'])))
+    last = [f'- {clip(e, _DIGEST_ERROR_CHARS)}' for e in errors[-_DIGEST_ERRORS:][::-1]]
+    if last:
+        sections.append(('Last errors', _fit(last, cap['errors'])))
+    open_todos = [f"- [ ] {clip(t['content'], 200)}" for t in (todos or [])
+                  if isinstance(t, dict) and isinstance(t.get('content'), str)
+                  and t.get('status') != 'completed']
+    if open_todos:
+        sections.append(('Open todos', _fit(open_todos, cap['todos'])))
+    return '\n'.join(f'### {title}\n' + '\n'.join(lines) for title, lines in sections)
+
+
+def _hand_off_body(msgs, budget=_BUDGET_CHARS):
+    """Newest whole messages that fit budget, oldest first, behind one marker line
     counting what was left out. Redaction runs on each full message before the cut, so
     a secret cannot be split by it."""
     pieces = [f"### {'User' if m['role'] == 'user' else 'Assistant'}\n\n{redact(m['text'])}\n"
@@ -97,7 +184,7 @@ def _hand_off_body(msgs):
     kept, used = [], 0
     for p in reversed(pieces):
         cost = len(p) + (1 if kept else 0)
-        if used + cost > _BUDGET_CHARS:
+        if used + cost > budget:
             break
         kept.append(p)
         used += cost
@@ -106,8 +193,8 @@ def _hand_off_body(msgs):
     if pieces and not kept:
         newest = pieces[-1]
         head = newest[:newest.index('\n\n') + 2]
-        cut = len(newest) - _BUDGET_CHARS
-        kept = [head + newest[-(_BUDGET_CHARS - len(head)):]]
+        cut = len(newest) - budget
+        kept = [head + newest[-(budget - len(head)):]]
     dropped = len(pieces) - len(kept)
     if not dropped and not cut:
         return '\n'.join(kept)
@@ -135,8 +222,11 @@ def _write_context_file(project_path, folder, sid, acct_name):
                     if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp')).replace("'", '’')
     title = redact(title)[:120]
 
-    transcript_text = _hand_off_body(msgs)
+    digest = _digest(jsonl)
+    transcript_text = _hand_off_body(msgs, _BUDGET_CHARS - (len(digest) + 2 if digest else 0))
     out = [f"# Prior session context — {title}", f"(account: {acct_name})", '']
+    if digest:
+        out += [digest, '']
     if transcript_text:
         out.append(transcript_text)
 
