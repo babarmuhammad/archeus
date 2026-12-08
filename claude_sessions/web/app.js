@@ -21,7 +21,7 @@ const CK='__ARCHEUS_TOKEN__';
 const api=(p,opt={})=>fetch(p,{...opt,headers:{'X-Archeus':CK,
   'Content-Type':'application/json',...(opt.headers||{})}}).then(async r=>{
     const j=await r.json().catch(()=>null), obj=j&&typeof j==='object'?j:{};
-    if(r.ok&&j!==null&&!('error' in obj))return j;
+    if(r.ok&&j!==null&&!obj.error)return j;
     return {...obj,_failed:true,ok:false,error:obj.error||(r.ok?'empty response':'HTTP '+r.status)};});
 const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
   <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
