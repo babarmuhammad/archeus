@@ -45,6 +45,7 @@ def test_startup_continues_when_the_version_thread_cannot_start(monkeypatch, tmp
         raise RuntimeError("can't start new thread")
 
     monkeypatch.setattr(versions, 'start_background_check', cannot_start)
+    monkeypatch.setattr(versions, 'restore_orphans', lambda: None)
 
     def tui():
         seen.append(('tui',))

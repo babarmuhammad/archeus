@@ -61,6 +61,7 @@ def startup(monkeypatch, home):
     monkeypatch.setattr(config, 'migrate_settings', lambda s: (s, False))
     monkeypatch.setattr(skills, 'migrate_library', lambda *a, **k: None)
     monkeypatch.setattr(versions, 'start_background_check', lambda: None)
+    monkeypatch.setattr(versions, 'restore_orphans', lambda: None)
     monkeypatch.setattr(versions, 'update_on_quit', lambda: None)
     monkeypatch.setattr(models, 'refresh_in_background', lambda: None)
     monkeypatch.setattr(gui, 'run_gui', lambda *a, **k: seen.append(('gui',)))

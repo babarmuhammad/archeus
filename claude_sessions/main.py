@@ -453,6 +453,8 @@ def run():
         atexit.register(_versions.update_on_quit)   # no check, no install at quit on an unchecked answer
     except RuntimeError:
         pass   # no thread to start: the version answer from the last check stands
+    # a worker killed mid-update leaves no script: put it back before any launch that needs it
+    _versions.restore_orphans()
 
     # ── and is the MODEL list out of date? ────────────────────────
     # Same thread discipline, same TTL gate, same silence on failure. This is

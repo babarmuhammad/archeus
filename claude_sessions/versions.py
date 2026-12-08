@@ -61,7 +61,7 @@ __all__ = ['installed_version', 'install_mode', 'local_versions', 'released',
            'status', 'cached_status', 'update_claude', 'plugin_rows', 'updates_menu',
            'self_installed', 'self_install_mode', 'self_released',
            'self_status', 'update_self', 'update_notice', 'console_scripts',
-           'start_background_check', 'update_on_quit']
+           'start_background_check', 'update_on_quit', 'restore_orphans']
 
 #: npm metadata for the published package. The `abbreviated` accept header keeps
 #: this ~100KB instead of ~15MB: the full document carries every version's
@@ -634,6 +634,11 @@ def console_scripts():
     names out of the way, so it must not be able to name an interpreter. On
     POSIX nothing is locked and this is simply empty of effect.
     """
+    return [p for p in _own_script_paths() if os.path.isfile(p)]
+
+
+def _own_script_paths():
+    """Where this install's `<name>.exe` is, whether or not it is there now."""
     import shutil
     # Only the scripts folder of THIS interpreter's install, the one pip
     # rewrites. A pipx copy first on PATH is another install: renaming its
@@ -652,9 +657,23 @@ def console_scripts():
         cand = os.path.abspath(cand)
         if (os.path.basename(cand).lower() == SELF_PKG + '.exe'
                 and os.path.normcase(os.path.dirname(cand)) == scripts
-                and os.path.isfile(cand) and cand not in out):
+                and cand not in out):
             out.append(cand)
     return out
+
+
+def restore_orphans():
+    """Start-up: put back our script when a dead update worker left only its `.old-<ts>`.
+
+    The worker moves the script aside before pip writes a new one. A worker
+    killed in between leaves archeus with no command, and only an update used
+    to put it back. Restores nothing when the script is in place, and never
+    raises: a failed restore must not stop start-up.
+    """
+    try:
+        proc._restore_orphans(_own_script_paths(), _c.log.warning)
+    except Exception:
+        _c.log.exception('startup: restoring an orphaned archeus script failed')
 
 
 def _last_update_error():
