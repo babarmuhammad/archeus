@@ -1,5 +1,10 @@
 # PV-24 to PV-26 placement: product or coordinator process
 
+Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
+- CHANGED: `archeus/node/local.py:1059` now returns the `precompacted` check. The e-stop read `disarmed` is at `archeus/node/local.py:1062` (`def disarmed`, body `:1063`).
+- MOVED: `archeus/core/application/work.py:324` is now the end of the ready-count return. `dispatch_task` is at `archeus/core/application/work.py:326`.
+- Same line, not a GONE row: `WINDOWS` is set at `claude_sessions/proc.py:26` (was `:23`); the `/proc/stat` read is at `claude_sessions/proc.py:427` (was `:419`).
+
 Re-anchored 2026-12-07 (fyq1157), on base `508373ea`. Old text kept below.
 - `archeus/node/local.py:1059` (GONE row, note line 56, the e-stop read `disarmed`): MOVED to `archeus/node/local.py:1061-1063` (`@staticmethod` `:1061`, `def disarmed` `:1062`, body `sentinel_present(stop_sentinel())` `:1063`). `record_process` is `archeus/core/application/executions.py:384`; its manager call sites are `archeus/core/execution/manager.py:444`, `:1167`, `:1173` and `:1184`. Claim holds: the e-stop read is still the sentinel check. The other cites on line 56 (`manager.py:256`, `:384`, `:391`, `:427`) were not re-checked in this pass.
 Re-checked 2026-12-07 (fyq1162), `archeus/core/execution/manager.py` line 56 cites: `:256` CHANGED, `:384` CHANGED, `:391` CHANGED, `:427` MOVED. `:256` is now the mission-state refusal in `_first` (`stop_reason='cancel'`); `def _spawn` is `:262`. `:384` is a `try:` before the inventory step; the `prepare_process` call is `:397` (`out = self._do(X.prepare_process, ...)`), defined at `archeus/core/application/executions.py:255`. `:391` is now `except Exception as err:`; the pre-spawn disarm check is `:404` (`if self.node.disarmed():`), and a second check after the spawn is `:446`. `:427` is now `self._release_isolation(e)`; the `record_process` call is `:444` (`self._do(X.record_process, ...)`), defined at `executions.py:384`. Claim holds: the start path still checks the e-stop before spawn and records the process after it; the old line numbers are stale.

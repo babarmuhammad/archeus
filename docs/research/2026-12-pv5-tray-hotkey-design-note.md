@@ -1,5 +1,8 @@
 # PV-5 design note: tray and push-to-talk hotkey (V2-A3a)
 
+Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
+- MOVED: `archeus/api/routes.py:1174` is now a blank line. The pause-all route with the `control` scope is at `archeus/api/routes.py:1244`; its handler `pause_all` is at `archeus/api/routes.py:185`. `SHELL_SCOPES` is `archeus/cli/gui.py:28`, as cited on the same line.
+
 Status: research note. Nothing here is decided or authorised to start. Owner questions
 are written as questions with one recommendation each (section 6).
 

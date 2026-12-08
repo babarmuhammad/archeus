@@ -1,5 +1,8 @@
 # PV-3 design note: Message.modality and engine provenance
 
+Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
+- MOVED: `archeus/core/domain/shapes.py:69-72` is the array `maxItems` check. The unlisted-key refusal that this note relies on is at `archeus/core/domain/shapes.py:82-85` (`if name not in props:` at `:82`, `raise Invalid(sub, 'is not a known field')` at `:85`). `POST_MESSAGE` is at `archeus/api/schemas.py:1144`; its `idempotency_key` is at `:1161`.
+
 Status: **DRAFT, not accepted.** Design note and docs only. No code, no tests, no migration, no change to the layer document, the owner index or any ADR. Nothing here authorises V2-A1 or changes the PV-3 row. Base: `54a41197` (staging head), worktree `pv20-fyq1009`. Every repo fact is cited as path:line on that base. Line numbers in older notes (for example the XR-7 note) may differ by a few lines; the base is what counts here.
 
 Abbreviations: `V2:n` = `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` line n. `index:n` = `docs/research/2026-12-v2-owner-decisions-index.md` line n. `r59:n` = `.collab/runs/owner-answers-r59.md` line n (coordination folder, not in this worktree; the index cites it the same way).
