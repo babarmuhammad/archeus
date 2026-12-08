@@ -285,8 +285,8 @@ def repair_commands(cfgdirs=None, moved=None, failed=None):
             # path with `_interpreter()`'s pythonw preference, which is why it
             # exists.
             cur = str(sl.get('command', ''))
-            if _repoint(cur, pkg_dir) != cur:
-                from . import statusline
+            from . import statusline
+            if statusline._owned(sl) and _repoint(cur, pkg_dir) != cur:
                 sl['command'] = statusline._command()
                 changed = True
                 moved.append((cfgdir, 'statusLine -> ' + sl['command']))
@@ -658,21 +658,20 @@ def _sweep_loops(cfgdir, fixed, failed):
                            'old name stay put', cfgdir)
             return
         stale = [r for r in rows if any(ours(ln, r['id']) for ln in first)]
-        refused = set()
+        done, refused = set(), set()
         for r in stale:
             ok, msg = loops.schedule(r['id'], r.get('interval') or '', cfgdir)
             (fixed if ok else failed).append((cfgdir, 'loop %s: %s' % (r['id'], msg)))
-            if not ok:
-                refused.add(r['id'])
+            (done if ok else refused).add(r['id'])
         lines = read_lines()
         if lines is None:
             failed.append((cfgdir, 'crontab could not be re-read after the reschedule'))
             return
-        # a line tagged with a loop just rescheduled goes too, marker or not: kept, it fires the loop twice
-        done = [r['id'] for r in stale if r['id'] not in refused]
+        # a line tagged with a loop just rescheduled goes too, marker or not: kept, it fires the loop twice.
+        # A refused id keeps its line only when no twin row with that id got rescheduled.
         keep = [ln for ln in lines
                 if not (old_entry(ln) or any(ours(ln, i) for i in done))
-                or any(ours(ln, i) for i in refused)]
+                or any(ours(ln, i) for i in refused - done)]
         if len(keep) == len(lines):
             return
         w = proc.run(['crontab', '-'], stdin='\n'.join(keep).strip() + '\n', timeout=15)
