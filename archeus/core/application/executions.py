@@ -983,6 +983,8 @@ def waiting_approval(conn, e):
 # ── the hook (§10.4) ────────────────────────────────────────────────────────
 
 _DELETES = frozenset(('remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir'))
+# en, em and horizontal bar typed for a hyphen: the shell parses `–r` as the switch -r
+_DASHES = {0x2013: '-', 0x2014: '-', 0x2015: '-'}
 
 
 def _slash_s(word):
@@ -1019,18 +1021,18 @@ def _recursive_delete(tool, tool_input):
     """The destructive action of a capped call that deletes recursively or by force, else None. A token
     check, not a parser: a delete word with a recurse switch (see _recurse_switch, or `/s` also joined
     as `/s/q`) anywhere in the command text, or `-f*` on Remove-Item. The capped tools are canonical's
-    (a shell, or any tool with a command-shaped field, so Monitor is covered); Bash is judged by
-    canonical. A deny here is only ever stricter, and an approval cannot run what the locked DENY
+    (a shell, or any tool with a command-shaped field, so Monitor and Bash are covered). A deny here is only ever stricter, and an approval cannot run what the locked DENY
     refuses."""
-    name = str(tool).lower().removesuffix('.exe')
-    if name == 'bash' or not needs_command_cap(tool, tool_input, True):
+    if not needs_command_cap(tool, tool_input, True):
         return None
     cmd = _command_text(tool_input)
     if not isinstance(cmd, str):
         return None
-    # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`)
-    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', cmd.lower())]
-    progs = {w for w in words if w in _DELETES}
+    # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`); a
+    # program named by path or module (`C:\tools\rm.exe`, `/usr/bin/rm`) is judged by its basename
+    text = cmd.translate(_DASHES).lower()
+    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},]+', text)]
+    progs = {re.split(r'[\\/]', w)[-1] for w in words} & _DELETES
     if not progs:
         return None
     force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)

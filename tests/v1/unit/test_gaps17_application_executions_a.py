@@ -224,14 +224,14 @@ def test_hook_ask_and_command_cap(ladder):
     ('cmd', {'command': 'del /s f'}), ('cmd', {'command': 'rd /s /q dir'}),
     ('cmd', {'command': 'rd /q/s dir'}), ('cmd', {'command': 'erase /s f'}),
     ('pwsh', 'Remove-Item -Recurse x'), ('pwsh', {'command': 'ri -Force f'}),
-    ('pwsh', 'echo ok&rm -r x'),
+    ('pwsh', 'echo ok&rm -r x'), ('bash', 'rm -rf x'),
 ))
 def test_a_recursive_or_forced_delete_in_a_capped_call_is_destructive(tool, tool_input):
     assert X._recursive_delete(tool, tool_input).action_class == 'destructive'
 
 
 @pytest.mark.parametrize('tool,tool_input', (
-    ('cmd', {'command': 'rm -f file'}), ('pwsh', 'Remove-Item file'), ('bash', 'rm -rf x'),
+    ('cmd', {'command': 'rm -f file'}), ('pwsh', 'Remove-Item file'), ('bash', 'rm file'),
 ))
 def test_a_delete_without_a_recurse_or_force_switch_is_not_destructive(tool, tool_input):
     assert X._recursive_delete(tool, tool_input) is None

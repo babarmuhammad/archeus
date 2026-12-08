@@ -161,7 +161,9 @@ def test_executor_rows_reach_classifier_and_have_held_cap(tmp_path):
     assert classify(str(Path(__file__).resolve().parents[3]), str(source), str(target), True) == 0
     results = json.loads(target.read_text(encoding='utf-8'))
     validate_results(rows, results)
-    for row in results:
+    for (tool, _), row in zip(rows, results):
+        if tool == 'bash':  # owner Q75 (fyq1205): `bash` is the Bash tool, judged by canonical
+            continue
         assert row['unclassified'] and row['held_cap'] and row['row'] is None
         assert 'allow' not in row['policies'].values()
 
