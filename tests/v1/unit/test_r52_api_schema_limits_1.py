@@ -50,9 +50,12 @@ def test_every_integer_property_refuses_a_bool_and_a_float(path, prop):
 @pytest.mark.parametrize('path,prop', STRINGS_CAPPED, ids=['.'.join(p) for p, _ in STRINGS_CAPPED])
 def test_a_capped_string_takes_its_cap_and_refuses_one_character_over(path, prop):
     cap = prop['maxLength']
-    shapes.validate('a' * cap, prop, 'field', types=schemas.TYPES)
+    # a patterned string (an absolute path, P24) takes a value of its form at the cap
+    def of_length(n):
+        return ('C:\\' + 'a' * (n - 3)) if 'pattern' in prop else 'a' * n
+    shapes.validate(of_length(cap), prop, 'field', types=schemas.TYPES)
     with pytest.raises(shapes.Invalid):
-        shapes.validate('a' * (cap + 1), prop, 'field', types=schemas.TYPES)
+        shapes.validate(of_length(cap + 1), prop, 'field', types=schemas.TYPES)
 
 
 @pytest.mark.parametrize('path,prop', ENUMS, ids=['.'.join(p) for p, _ in ENUMS])

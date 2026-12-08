@@ -148,14 +148,23 @@ def translate(e):
     return status, code, detail, headers
 
 
+#: most characters of one string an error answer carries: room for every message Core
+#: writes, not for a 900 000-character key or id sent back whole
+ECHO_CAP = 300
+
+
 def _home_leaves(v):
     """scrub_shape on every string leaf: a reason the application builds from a path
-    sits under a key this module does not name, so the key is not the test."""
+    sits under a key this module does not name, so the key is not the test. Then cut
+    to ECHO_CAP, so a 900 000-character key or id is not sent back whole."""
     if isinstance(v, dict):
         return {k: _home_leaves(x) for k, x in v.items()}
     if isinstance(v, list):
         return [_home_leaves(x) for x in v]
-    return scrub_shape(v)
+    s = scrub_shape(v)
+    if isinstance(s, str) and len(s) > ECHO_CAP:
+        return s[:ECHO_CAP] + '...(%d characters)' % len(s)
+    return s
 
 
 def _translate(e):
