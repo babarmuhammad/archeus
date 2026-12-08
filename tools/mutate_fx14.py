@@ -174,7 +174,7 @@ def read_stream""")],
      [S + 'test_a_window_of_tiny_lines_reads_only_the_newest_lines']),
     # T-1089: one per keyed rule
     ('F34', 'a password name is let through', [(RED,
-     r"""    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd|phrase))' + _SEP, _VALUE),
+     r"""    ('[Pp]', '[Aa]', r'(?i:ss(?:word|wd|phrase|code))' + _SEP, _VALUE),
 """, '')],
      [K + 'test_a_password_name']),
     ('F35', 'a private key name is let through', [(RED,
