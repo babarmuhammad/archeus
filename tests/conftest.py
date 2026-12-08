@@ -321,6 +321,19 @@ def _snapshot(paths):
 
 
 @pytest.fixture(autouse=True)
+def _auto_memory_thread_stops_with_its_test():
+    # main.run() starts the auto-memory daemon, and a test that reaches it
+    # (test_fyq913_startup_log) never stops it. Its first pass fires
+    # STARTUP_DELAY seconds later and stamps the clock through whatever
+    # config.write_atomic a LATER test has patched: test_gaps14_health_b saw one
+    # extra write. stop() wakes the thread, which then exits without a pass.
+    yield
+    gui_api = sys.modules.get('claude_sessions.gui_api')
+    if gui_api is not None:
+        gui_api.stop_auto_memory_scheduler()
+
+
+@pytest.fixture(autouse=True)
 def _no_writes_outside_the_sandbox(monkeypatch, tmp_path_factory):
     """Layer 1 — every settings writer routes through `config.write_atomic`
     (`test_no_settings_writer_bypasses_the_atomic_helper` enforces that), so one
