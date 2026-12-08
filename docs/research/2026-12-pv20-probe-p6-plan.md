@@ -1,5 +1,7 @@
 # PV-20 probe P6: plan for the CLI through the pipe broker
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `kill_own` at `tools/pv20_mxc/native/common.py:401` (was :260).
+
 Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
 - MOVED: `docs/architecture/decisions/ADR-0053.md:407` and `:387` (the R3-A text): the R3-A bullets are now at `:409` and `:389`. `:407` now holds the R1-B bullet.
 - MOVED: `docs/research/2026-12-v2-missing-seams-design-note.md:78` (the `credential_mode` field on the grant) is now `:80`.

@@ -1,5 +1,7 @@
 # PV-3 design note: Message.modality and engine provenance
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `POST_MESSAGE` at `archeus/api/schemas.py:1154` (was :1132).
+
 Re-anchored 2026-12-08 (fyq1181), on base `a4fa52bb`. Old text kept below.
 - MOVED: `archeus/core/domain/shapes.py:69-72` is the array `maxItems` check. The unlisted-key refusal that this note relies on is at `archeus/core/domain/shapes.py:82-85` (`if name not in props:` at `:82`, `raise Invalid(sub, 'is not a known field')` at `:85`). `POST_MESSAGE` is at `archeus/api/schemas.py:1144`; its `idempotency_key` is at `:1161`.
 

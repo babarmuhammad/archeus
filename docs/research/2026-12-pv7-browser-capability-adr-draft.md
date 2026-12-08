@@ -1,5 +1,7 @@
 # Browser capability and boundary (PV-7, XR-2): ADR draft
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `CAPABILITIES` at `archeus/core/domain/entities.py:1069` (was :1013; the checker's :1071 is a body line).
+
 Citation check 2026-12-07 (fyq1126): GONE: `archeus/node/mxc.py:168` (`Bash` not in the file; no removing commit).
 
 **Status:** DRAFT, not accepted. Not an ADR number yet. **BLOCKED** on an unresolved owner ruling: the PV-20 scope conflict between ADR-0051 section 5 and ADR-0053 A4 (owner index row PV20-ID). This draft does not pick a side on that conflict. Build is not authorised by this draft.

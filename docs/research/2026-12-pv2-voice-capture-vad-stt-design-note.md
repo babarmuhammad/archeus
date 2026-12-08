@@ -1,5 +1,7 @@
 # PV-2 design note: voice capture, VAD and the STT path
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `Message` at `archeus/core/domain/entities.py:746` (class line; was :698; the checker's :748 is inside the class body).
+
 Re-anchored 2026-12-08 (fyq1174), on base `51da536e`. Old text kept below. Each GONE cite was opened on that base and its identifier grepped (`git log -S` / `-G` for removals). Lines marked MOVED, CHANGED or REMOVED give the new anchor; a cite whose identifier was not in the file is a tool match error and is not listed here:
 - MOVED: `archeus/api/auth.py:41-42` (the CSP string): the CSP now starts at `:42` and runs to `:43`.
 

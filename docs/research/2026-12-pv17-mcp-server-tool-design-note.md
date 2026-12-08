@@ -1,5 +1,7 @@
 # PV-17: Archeus MCP server tool design (design note, research only)
 
+Re-anchored 2026-12-08 (fyq1195), on base `5a498a8c`. Old text kept below. MOVED-CONFIRMED: `ROUTES` at `archeus/api/routes.py:1216` (was :1146); `requested_by` on the approval entity at `archeus/core/domain/entities.py:2159` (was :2022; the checker's :2161 is the `step_up` line).
+
 Re-anchored 2026-12-08 (fyq1193), on base `5e88cd74`. Old text kept below. Lines marked MOVED or CHANGED give the new anchor on that base; each was opened at the cited line and at the new line, and its identifier grepped:
 - MOVED: `claude_sessions/mcp.py:289` (`mcp_cli`): now `claude_sessions/mcp.py:335`. `get_mcp_status` is at `:31` (the `:30` cite in the same bullet is one line off; not in this row).
 
