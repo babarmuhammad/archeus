@@ -84,8 +84,10 @@ def test_an_edit_is_the_persons_next_version_and_asks_again(core):
     p2 = core.http('GET', '/v1/plans/' + out['plan_id']).json()
     me = core.http('GET', '/v1/sync').json()['client']['principal_id']
     assert p2['edited_by'] == me and p2['supersedes_plan_id'] == p1['id']
-    # the person's version: no planner provenance, the replaced version's lists
-    assert (p2['round_seq'], p2['route_decision_id'], p2['context_package_id']) == (None,) * 3
+    # the person's version: no planner provenance; a fresh package, not the replaced one's (Q90)
+    assert (p2['round_seq'], p2['route_decision_id']) == (None, None)
+    assert p2['context_package_id'] is not None
+    assert p2['context_package_id'] != p1['context_package_id']
     assert p2['summary'] == p1['summary'] and p2['inputs'] == p1['inputs']
     assert p2['coverage'] == [{'requirement': 'r1', 'origin': 'explicit', 'tasks': ['t2']}]
     # keyed by Core in the order sent, dependencies following the keys

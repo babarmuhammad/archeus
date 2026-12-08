@@ -42,7 +42,7 @@ from ..domain.events import new_event
 from ..domain.values import Ref
 from ..planning import planner, validate
 from . import authorization, lifecycle, resources
-from .commands import active_plan
+from .commands import active_plan, record_context_package
 from .verification import settle_task, verified_execution
 
 #: the task fields a plan spec may carry (its dispatch contract, P8 §7.1)
@@ -286,9 +286,11 @@ class Work:
                               for x in t.get('inputs') or ()]) for t in specs]
         self.missions.request_changes(tx, actor=actor, mission_id=prev.mission_id,
                                       reason='plan v%d edited by %s' % (prev.plan_version, who.id))
+        fresh = record_context_package(tx, actor=actor, subject_kind='mission',
+                                       subject_id=prev.mission_id)
         out = self.propose_plan(
             tx, actor=actor, mission_id=prev.mission_id, explicit=explicit, edited_by=who.id,
-            context_package_id=prev.context_package_id,
+            context_package_id=fresh.id,
             plan=dict({k: getattr(prev, k) for k in _PLAN_LISTS + ('summary', 'rollback')},
                       tasks=specs, coverage=planner.coverage(prev.inputs, specs)))
         return dict(out, changed=True)
