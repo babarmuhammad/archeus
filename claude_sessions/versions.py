@@ -44,6 +44,7 @@ Five things worth knowing before changing this:
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -60,7 +61,7 @@ from . import proc
 __all__ = ['installed_version', 'install_mode', 'local_versions', 'released',
            'status', 'cached_status', 'update_claude', 'plugin_rows', 'updates_menu',
            'self_installed', 'self_install_mode', 'self_released',
-           'self_status', 'update_self', 'update_notice', 'console_scripts',
+           'self_status', 'update_self', 'download_update', 'update_notice', 'console_scripts',
            'start_background_check', 'update_on_quit', 'restore_orphans']
 
 #: npm metadata for the published package. The `abbreviated` accept header keeps
@@ -625,6 +626,37 @@ def update_self(restart=False, defer=False, wait=0):
         return True, ('Installed %s — restart archeus to use it' % latest
                       if latest else 'Installed — restart archeus to use it')
     return True, 'Installing in the background — restart archeus to use it'
+
+
+def download_update():
+    """Path of the staged archeus release and its dependencies, or None.
+
+    Changes nothing installed: pip only fetches the files into a `.partial`
+    folder under `update-staging`, renamed to the version's name when pip exits
+    0 with files in it, so a half download never looks ready. A folder already
+    staged for the cached version is reused.
+    """
+    # ponytail: pipx waits for the owner (design C6); `pipx runpip` download is unverified.
+    if self_install_mode() != 'pip':
+        return None
+    latest = str((jsonstore.load(_self_cache_path(), {}) or {}).get('latest') or '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+[\w.+-]*', latest):
+        return None
+    root = os.path.join(_c.config_dir, 'update-staging')
+    final = os.path.join(root, latest)
+    if os.path.isdir(final):
+        return final
+    part = final + '.partial'
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(root, exist_ok=True)
+    p = proc.run([proc.python_exe(), '-m', 'pip', 'download', SELF_PKG + '==' + latest,
+                  '-d', part, '--disable-pip-version-check'], timeout=900)
+    if (p is None or p.returncode or not os.path.isdir(part)
+            or not any(n.endswith(('.whl', '.tar.gz')) for n in os.listdir(part))):
+        shutil.rmtree(part, ignore_errors=True)
+        return None
+    os.replace(part, final)
+    return final
 
 
 def console_scripts():
