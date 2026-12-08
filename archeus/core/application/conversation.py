@@ -381,8 +381,11 @@ class Conversations:
                 links.append({'ref': {'kind': 'mission', 'id': mid}})
         elif verb == 'start':
             text, resolution = self._start_verb(tx, actor, target['id'])
-            cards += [_card('approval', 'approval', a.id) for a in _pending_approvals(
-                tx, target['id']) if a.kind == 'start']
+            if resolution == 'answered':        # only the ask offers its Start card
+                for a in _pending_approvals(tx, target['id']):
+                    if a.kind == 'start':
+                        cards.append(_card('approval', 'approval', a.id))
+                        links.append({'ref': {'kind': 'approval', 'id': a.id}})
         elif verb == 'reprioritise':
             text, resolution = self._reprioritise(tx, actor, target['id'], arg, msg)
             cards.append(_card('mission', 'mission', target['id']))
