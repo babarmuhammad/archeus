@@ -315,13 +315,33 @@ def mark_offered(sid):
     # The claim is an exclusive create, one per session per cool-down window: two
     # statusline processes cannot both pass recently_offered and both hand off.
     stamp = _offer_stamp(sid)
-    claim = '%s.%d' % (stamp, int(time.time() // OFFER_COOLDOWN))
+    bucket = int(time.time() // OFFER_COOLDOWN)
+    claim = '%s.%d' % (stamp, bucket)
     try:
         _c._ensure_dir(os.path.dirname(claim))
         os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        return bool(_c.write_atomic(stamp, ''))
+        ok = bool(_c.write_atomic(stamp, ''))
     except Exception:
         return False
+    _drop_older_claims(stamp, bucket)
+    return ok
+
+
+def _drop_older_claims(stamp, bucket):
+    """Best effort: this session's claim files from earlier cool-down windows."""
+    # ponytail: lists the whole temp root once per offer; a per-session folder if that grows
+    folder, name = os.path.split(stamp)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for f in names:
+        tail = f[len(name) + 1:]
+        if f.startswith(name + '.') and tail.isdecimal() and int(tail) < bucket:
+            try:
+                os.remove(os.path.join(folder, f))
+            except OSError:
+                pass
 
 
 def _window_reset_ts(cfgdir=None):
