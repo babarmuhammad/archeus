@@ -29,14 +29,21 @@ function store<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBReques
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const tx = open.result.transaction(STORE, mode);
-      const req = op(tx.objectStore(STORE));
-      let out: T;
-      req.onsuccess = () => (out = req.result);
-      req.onerror = () => reject(req.error);
-      // a write is saved when its transaction commits, not when the request succeeds
-      tx.oncomplete = () => (open.result.close(), resolve(out));
-      tx.onabort = () => (open.result.close(), reject(tx.error));
+      const db = open.result;
+      try {
+        const tx = db.transaction(STORE, mode);
+        const req = op(tx.objectStore(STORE));
+        let out: T;
+        req.onsuccess = () => (out = req.result);
+        req.onerror = () => reject(req.error);
+        // a write is saved when its transaction commits, not when the request succeeds
+        tx.oncomplete = () => (db.close(), resolve(out));
+        tx.onabort = () => (db.close(), reject(tx.error));
+      } catch (e) {
+        // a throw here fires inside onsuccess: nothing else would close db or settle the promise
+        db.close();
+        reject(e);
+      }
     };
   });
 }
