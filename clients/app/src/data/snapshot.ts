@@ -55,6 +55,7 @@ function db<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T
         tx.onabort = () => (open.result.close(), reject(tx.error));
       } catch (e) {
         // thrown here, not in the executor: an unhandled throw would leave the promise pending forever
+        open.result.close();
         reject(e);
       }
     };
