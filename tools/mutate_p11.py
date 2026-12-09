@@ -189,7 +189,16 @@ MUTATIONS = [
      [S + '::test_S07_a_resume_is_judged_by_p9_again']),
     # ── found by Windows CI after P12 (p12-design-gate §31) ──
     ('X31', 'a process\'s stream offset read after its spawn', [(MGR,
-     "        try:\n            offset = self._offset(e)\n        except OSError:\n            self._revoke_broker(e, brk)\n            raise\n",
+     "        try:\n            offset = self._offset(e)\n        except OSError as err:\n"
+     "            # charged like a workspace that cannot be made (P11 note 11): the row is INTENT\n"
+     "            # with its process_seq committed, so no later pass calls _spawn again; an\n"
+     "            # uncharged end here would re-dispatch the task on every tick\n"
+     "            log.error('the stream could not be read at spawn: %s', type(err).__name__)\n"
+     "            self._revoke_broker(e, brk)\n"
+     "            self._do(X.refuse, execution_id=e.id, stop_reason='workspace',\n"
+     "                     reason='the stream could not be read at spawn: %s' % type(err).__name__)\n"
+     "            self._release_isolation(e)\n"
+     "            return True\n",
      ""), (MGR,
      "self._procs[e.id] = self._fresh(adapter, handle, seq, offset, None)",
      "self._procs[e.id] = self._fresh(adapter, handle, seq, self._offset(e), None)")],
