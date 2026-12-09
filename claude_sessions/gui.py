@@ -1284,7 +1284,11 @@ def run_gui(open_browser=True):
         except Exception:
             _c.log.exception('gui: qt shell failed')
 
-    srv = make_server()
+    try:
+        srv = make_server()
+    except OSError as e:
+        _c.log.error('gui: cannot bind a local port: %s', e)
+        return 1
     port = srv.server_address[1]
 
     def _quit():

@@ -187,7 +187,7 @@ def _remember(jsonl_path, key, s):
     _info_cache.pop(jsonl_path, None)
     _info_cache[jsonl_path] = (key, s)
     while len(_info_cache) > _INFO_CACHE_MAX:
-        del _info_cache[next(iter(_info_cache))]
+        _info_cache.pop(next(iter(_info_cache), None), None)   # another GUI thread may evict the same key
 
 
 def _parse_session(jsonl_path):
