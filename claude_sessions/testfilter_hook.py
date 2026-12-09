@@ -52,8 +52,8 @@ def main():
     fp = filt.replace('\\', '/')
     # runs inside Claude Code's Bash tool (Git Bash on Windows too)
     body, hash_, comment = command.partition(' #')
-    if hash_ and (body.count('"') % 2 or body.count("'") % 2):
-        return 0                                      # ' #' sits inside a quote, not a comment
+    if hash_ and (body.count('"') % 2 or body.count("'") % 2 or re.search(r'\\["\']', body)):
+        return 0                                      # ' #' sits inside a quote (or after an escaped one), not a comment
     new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{hash_}{comment}  # {MARKER}'
     # Only the rewrite, no permissionDecision: a rewrite is not consent, and
     # `go test -exec <prog>` runs <prog>. The normal rules decide (T-9021.F1).
