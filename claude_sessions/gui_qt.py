@@ -7,6 +7,7 @@ succeeds, falling back to an Edge app-mode window, then the default browser.
 import os
 import sys
 import threading
+from urllib.parse import urlsplit
 
 
 def _icon_path():
@@ -41,6 +42,23 @@ def _page_bg():
         return PALETTES.get(name, PALETTES['default'])['bg']
     except Exception:
         return _FALLBACK_BG
+
+
+def _origin(url_text):
+    p = urlsplit(url_text)
+    return p.scheme.lower(), p.netloc.lower()
+
+
+def _open_external(url, opener):
+    """A page can name any scheme in window.open or a navigation; only web links
+    leave for the system browser, never file:, smb: or an app protocol."""
+    if urlsplit(url.toString()).scheme.lower() in ('http', 'https'):
+        opener(url)
+
+
+def _navigation_allowed(url_text, is_main_frame, origin):
+    """Main-frame navigation stays on the window's own origin; sub-frames are free."""
+    return not is_main_frame or _origin(url_text) == origin
 
 
 def run_desktop(on_ready=None):
@@ -84,6 +102,7 @@ def run_desktop(on_ready=None):
     srv = make_server()
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    origin = _origin(f'http://127.0.0.1:{port}/')
     try:
         # QtWebEngine's Chromium layer needs argv[0] (the program name) — an
         # empty list crashes it with STATUS_STACK_BUFFER_OVERRUN on load.
@@ -94,7 +113,17 @@ def run_desktop(on_ready=None):
         ico = _icon_path()
         if ico:
             win.setWindowIcon(QIcon(ico))
+        from PyQt6.QtWebEngineCore import QWebEnginePage
+
+        class Page(QWebEnginePage):
+            def acceptNavigationRequest(self, url, kind, main):
+                if _navigation_allowed(url.toString(), main, origin):
+                    return super().acceptNavigationRequest(url, kind, main)
+                _open_external(url, QDesktopServices.openUrl)
+                return False
+
         view = QWebEngineView()
+        view.setPage(Page(view))
         # QWebEngineView's page defaults to a white backing surface; every repaint
         # briefly shows that white through before Chromium composites the page over
         # it, reading as a flicker. Matching the page background removes the flash.
@@ -110,7 +139,7 @@ def run_desktop(on_ready=None):
         # window.open (graph tab) is silently dropped by QWebEngineView unless
         # new-window requests are handled — route them to the system browser
         view.page().newWindowRequested.connect(
-            lambda req: QDesktopServices.openUrl(req.requestedUrl()))
+            lambda req: _open_external(req.requestedUrl(), QDesktopServices.openUrl))
         # ?k= — `/` is token-gated, because it is the response the token is written
         # into and an unauthenticated one hands it to any local socket peer.
         view.load(QUrl(f'http://127.0.0.1:{port}/?k={gui.TOKEN}'))
@@ -226,6 +255,9 @@ def run_v1(shell, on_ready=None):
         reloads = 0
 
         def acceptNavigationRequest(self, url, kind, main):
+            if not _navigation_allowed(url.toString(), main, origin):
+                _open_external(url, QDesktopServices.openUrl)
+                return False
             if not (main and kind == QWebEnginePage.NavigationType.NavigationTypeReload):
                 return super().acceptNavigationRequest(url, kind, main)
             fresh = shell.page_url()
@@ -241,11 +273,13 @@ def run_v1(shell, on_ready=None):
     view = QWebEngineView()
     page = Page(profile, view)
     page.setBackgroundColor(QColor(shell.preload_bg(dark)))
-    page.newWindowRequested.connect(lambda req: QDesktopServices.openUrl(req.requestedUrl()))
+    page.newWindowRequested.connect(
+        lambda req: _open_external(req.requestedUrl(), QDesktopServices.openUrl))
     view.setPage(page)
     url = shell.page_url()
     if url is None:
         return 2
+    origin = _origin(url)
     view.load(QUrl(url))
     win.setCentralWidget(view)
     win.resize(1280, 840)
