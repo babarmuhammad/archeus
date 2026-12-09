@@ -1170,6 +1170,9 @@ class ExecutionManager:
             if not self._isolated(e, iso):
                 return self._unconfirmed(e)
             adapter = self._adapter(e, None)
+            if adapter is UNCONFIRMED:
+                return self._unconfirmed(e)
+            self._unconfirmed_since.pop(e.id, None)
             if adapter is None:
                 return True
             return self._reconcile_isolated(e, adapter, iso, None, disarmed)
