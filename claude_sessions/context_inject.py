@@ -95,8 +95,12 @@ def find_sessions_across_accounts(project_path):
     return out
 
 
+def _no_controls(text):
+    return ''.join(c for c in text if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp'))
+
+
 def _short(text, n):
-    text = ' '.join(text.split())
+    text = _no_controls(' '.join(text.split()))
     return text if len(text) <= n else text[:n - 3] + '...'
 
 
@@ -219,8 +223,7 @@ def _write_context_file(project_path, folder, sid, acct_name):
     title = name or stats.get('title') or sid[:8]
     # the title lands inside quotes in the pointer and the system prompt: no
     # quote, no control character, and a length cap
-    title = ''.join(c for c in ' '.join(str(title).split())
-                    if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp')).replace("'", '’')
+    title = _no_controls(' '.join(str(title).split())).replace("'", '’')
     title = redact(title)[:120]
 
     digest = _digest(jsonl)
