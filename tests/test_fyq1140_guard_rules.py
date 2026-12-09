@@ -86,7 +86,7 @@ def test_protect_secret_write_shell_hook_names_more_secret_files(streams, name):
 
 # ── N3: a failure while reading the input decides inside the guard ──────────
 
-def test_unknown_tool_with_unreadable_input_is_allowed_without_traceback(streams, monkeypatch):
+def test_unknown_tool_with_unreadable_input_is_refused_without_traceback(streams, monkeypatch):
     def _boom(value):
         raise RecursionError('too deep')
     monkeypatch.setattr(guard_hook, '_flat', _boom)
@@ -94,7 +94,7 @@ def test_unknown_tool_with_unreadable_input_is_allowed_without_traceback(streams
     streams.argv = ['guard_hook.py', 'command', 'x', 'blocked']
     streams.stdin = io.TextIOWrapper(io.BytesIO(json.dumps(payload).encode('utf-8')),
                                      encoding='utf-8')
-    assert guard_hook.main() == 0
+    assert guard_hook.main() == 2
 
 
 # ── ordinary calls that must stay allowed ────────────────────────────────────

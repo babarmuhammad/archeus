@@ -60,10 +60,6 @@ def test_a_non_matching_bash_command_is_still_allowed(run_guard):
     assert err == ''
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: test_fyq1140_guard_rules.py '
-                   'test_unknown_tool_with_unreadable_input_is_allowed_without_traceback pins '
-                   'allow (exit 0) when _flat raises RecursionError for an unknown tool; '
-                   'recommendation: refuse (exit 2) like the json.loads path')
 def test_unknown_tool_whose_flatten_raises_recursion_error_is_refused(run_guard, monkeypatch):
     def _boom(value):
         raise RecursionError('too deep')
