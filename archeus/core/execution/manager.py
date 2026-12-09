@@ -1165,8 +1165,17 @@ class ExecutionManager:
     def _reconcile_one(self, e, disarmed):
         try:
             marker, pid, ended = self.node.files(e.id)
-        except ValueError:                  # a torn contract file: unreadable, not gone
-            return self._unconfirmed(e)
+        except (ValueError, OSError):       # torn or unreadable: unreadable, not gone
+            iso = self._isolation_record(e.id)
+            if not self._isolated(e, iso):
+                return self._unconfirmed(e)
+            adapter = self._adapter(e, None)
+            if adapter is UNCONFIRMED:
+                return self._unconfirmed(e)
+            self._unconfirmed_since.pop(e.id, None)
+            if adapter is None:
+                return True
+            return self._reconcile_isolated(e, adapter, iso, None, disarmed)
         if pid is None and os.path.exists(ExecPaths(e.id).pid):
             return self._unconfirmed(e)     # a pid file holding null
         if pid is not None and not _readable_pid(pid):
