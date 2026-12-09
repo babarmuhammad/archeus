@@ -119,6 +119,17 @@ def _git_head(path):
     return (sha, sha[:7], br)
 
 
+def _has_git_entry(path):
+    """True when path or a folder above it holds a .git (folder or worktree file)."""
+    p = os.path.abspath(path)
+    while not os.path.lexists(os.path.join(p, '.git')):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return False
+        p = parent
+    return True
+
+
 #: a file above this is not read in full; its change token is size and mtime instead
 _HASH_CAP_BYTES = 64 * 1024 * 1024
 
@@ -392,7 +403,12 @@ def _gather_live(project_path, proj_folder):
     """Cheaply collect the current observable workspace facts."""
     from .claude_md import resolve_memory_files
 
-    head = _git_head(project_path) if project_path else ('', '', '')
+    head = _git_head(project_path) if project_path else None
+    # no answer from git and no .git above the folder: not a repo, judged by its
+    # files. With a .git above, a git that cannot be asked is an outage, not a non-repo.
+    in_repo = bool(project_path) and (head is not None or _has_git_entry(project_path))
+    if head is None and not in_repo:
+        head = ('', '', '')
     # None is the absence of an answer, not an answer: keep the repo fields ''
     # but say so on the snapshot, exactly as mcp_ready says the status thread
     # has not finished, so update_manifest refuses to store the empties.
@@ -513,6 +529,7 @@ def _gather_live(project_path, proj_folder):
         'mcp_live': servers,
         'mcp_ready': mcp_ready,
         'repo_ready': repo_ready,
+        'git_repo': in_repo,
         'claim_conflicts': claim_conflicts,
     }
 
@@ -734,9 +751,12 @@ def _evaluate(m, live):
         add('repo', 'stale' if changed else 'fresh',
             'HEAD moved since generation' if changed else 'HEAD unchanged')
     elif live.get('repo_ready', True):
-        add('repo', 'fresh', 'not a git repo', applicable=False)
+        if live.get('git_repo'):
+            add('repo', 'fresh', 'no commits yet', applicable=False)
+        else:
+            add('repo', 'fresh', 'not a git repo', applicable=False)
     else:
-        add('repo', 'fresh', 'git gave no answer (not a repo, or git is down)', applicable=False)
+        add('repo', 'fresh', 'git gave no answer (git is down)', applicable=False)
 
     # mcp docs: every live server documented in global CLAUDE.md?
     live_servers = live['mcp_live']
