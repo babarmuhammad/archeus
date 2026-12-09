@@ -320,15 +320,30 @@ def acquire_scan_lock(project_path):
     return True
 
 
+#: the argument is a PATH, not a token: the file is a claim someone won with O_EXCL, so
+#: reaching the path does not make it ours. A `finally` in a process that never acquired
+#: (the spawner of the detached worker, a second GUI thread, the same project under two
+#: spellings) must leave a live stranger's claim alone, or it reopens the exact window
+#: acquire_scan_lock's O_EXCL claim closed: two read-modify-writers on one graph.json.
+#: Liveness is asked of _pid_alive, the seam _read_scan_lock already uses.
 def clear_scan_lock(project_path):
     global _scan_lock_root
     p = _scan_lock_path(project_path)
+    root = _lock_root(project_path or '')
     if p and os.path.isfile(p):
         try:
-            os.remove(p)
+            with open(p, encoding='utf-8') as f:
+                data = json.load(f)
         except Exception:
-            pass
-    root = _lock_root(project_path or '')
+            data = None                       # unparsable / truncated: undescribable, removable
+        pid = data.get('pid') if isinstance(data, dict) else None
+        # our own pid counts only if this process acquired the lock: a second thread here
+        # must not delete a claim it never won
+        if pid is None or _pid_alive(pid) is False or (pid == os.getpid() and root in _scan_lock_roots):
+            try:
+                os.remove(p)
+            except Exception:
+                pass                          # the real owner may have removed it first
     _scan_lock_roots.discard(root)
     _scan_lock_owner.pop(root, None)
     if _scan_lock_root == root:

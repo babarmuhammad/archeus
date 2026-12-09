@@ -44,12 +44,15 @@ def save_disk_cache():
     global _cache_dirty
     if not _cache_dirty or _disk_cache is None:
         return
-    # snapshot first: a GUI job thread writing to the cache while this iterated
+    # clear before the snapshot: an insert made during the write re-raises the flag and
+    # is published by the next save; a failed write re-arms it so the save is retried
+    _cache_dirty = False
+    # snapshot: a GUI job thread writing to the cache while this iterated
     # raised "dictionary changed size during iteration" and lost the whole save
     snapshot = dict(_disk_cache)
     pruned = {p: v for p, v in snapshot.items() if os.path.exists(p)}
-    if _c.write_json_atomic(cache_file, pruned):
-        _cache_dirty = False
+    if not _c.write_json_atomic(cache_file, pruned):
+        _cache_dirty = True
 
 
 def get_session_stats_cached(jsonl_path):

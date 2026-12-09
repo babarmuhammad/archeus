@@ -9,6 +9,7 @@ as pre-launch warnings.
 
 import os
 import re
+import stat
 import json
 from collections import Counter
 
@@ -21,6 +22,10 @@ from .render import clean
 
 CLAUDEMD_TOKEN_WARN = 1500
 BURN_WARN_PCT = 70
+# T-3304: these four files are a settings document and a rule file; a megabyte
+# is generous, and the directory is somebody else's (a cloned project can
+# commit anything under .claude/). Bounds every read in settings_hygiene().
+MAX_SETTINGS_BYTES = 1024 * 1024
 
 
 # ── checks ───────────────────────────────────────────────────
@@ -56,8 +61,19 @@ def settings_hygiene(project_path):
     out, present = [], []
     for rel in files:
         try:
-            with open(os.path.join(project_path, rel), encoding='utf-8-sig', errors='replace') as f:
-                text = f.read()
+            p = os.path.join(project_path, rel)
+            try:
+                st = os.stat(p)
+            except OSError:
+                st = None                    # un-stat-able name: open() below still answers it
+            if st is not None and (os.path.islink(p) or not stat.S_ISREG(st.st_mode)
+                                   or st.st_size > MAX_SETTINGS_BYTES):
+                # T-3304: the directory is somebody else's — a symlink reports through
+                # a name the project chose, a FIFO would block this read-only check
+                # forever, and an oversized "settings file" is not one.
+                continue
+            with open(p, encoding='utf-8-sig', errors='replace') as f:
+                text = f.read(MAX_SETTINGS_BYTES + 1)   # bounded even if it grew after the stat
         except OSError:
             continue
         present.append(rel)
