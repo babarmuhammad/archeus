@@ -550,10 +550,12 @@ def update_manifest(project_path, proj_folder, op, **data):
         if live.get('repo_ready', True):
             m['repo'] = live['repo']
         # file hashes need no git, so a git outage must not freeze them; a file that could
-        # not be read ('' hash) keeps its prior entry while git is down, as the baseline does
+        # not be read ('' hash) keeps its prior entry while git is down, as the baseline does;
+        # a file deleted from disk is not kept (a non-repo folder is always git-down)
         prior_fh = m.get('file_hashes') or {}
         git_down = not live.get('repo_ready', True)
         m['file_hashes'] = {n: prior_fh[n] if git_down and not meta.get('sha256') and n in prior_fh
+                            and os.path.lexists(os.path.join(project_path, n))
                             else meta for n, meta in live['file_hashes'].items()}
         m['claude_md_files'] = live['claude_md_files']
         m['sessions'] = live['sessions']

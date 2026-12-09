@@ -3538,7 +3538,7 @@ async function peJobStart(kind,params,label){
 }
 async function pePoll(){
   const jid=PE.jid;if(!jid)return;
-  if(document.hidden||!_VIS)return;        // finally-block re-arms the chain
+  if(document.hidden||!_VIS){if(PE.jid===jid)setTimeout(pePoll,800);return;}  // keep the chain alive while hidden, as jobPoll does
   let terminal=false;
   try{
     let st=null;
