@@ -32,6 +32,7 @@ class _Resp:
     def __init__(self, data):
         self.data = data
         self.lines = data.splitlines(True)
+        self._buf = io.BytesIO(data)
         self.closed = False
 
     def __enter__(self):
@@ -43,6 +44,9 @@ class _Resp:
 
     def __iter__(self):
         return iter(self.lines)
+
+    def readline(self, n=-1):
+        return self._buf.readline(n)
 
     def read(self):
         return self.data
@@ -393,7 +397,7 @@ def test_a_relay_failure_is_logged_and_the_response_is_still_closed(monkeypatch)
     """gateway.py:592-598: a read error mid-stream is logged with its message and
     the upstream response is closed in the finally block."""
     class _Broken(_Resp):
-        def __iter__(self):
+        def readline(self, n=-1):
             raise OSError('upstream reset')
 
     lines = []

@@ -87,10 +87,6 @@ class _RecordingFP:
         return iter(self._buf)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: iter_sse must read with a size limit (readline(n)); tests/test_fyq1150_gateway_stream_eof.py '
-    '_Upstream exposes only __iter__ and is pinned, so the cap waits for the owner. '
-    'Recommendation: give that fake a readline(n) and drop this xfail'))
 def test_t3305_iter_sse_reads_with_a_size_limit(monkeypatch):
     monkeypatch.setattr(gateway, 'SSE_MAX_LINE', 64, raising=False)
     fp = _RecordingFP(b'data: {"a": 1}\n' + b'data: ' + b'x' * 4000 + b'\n'

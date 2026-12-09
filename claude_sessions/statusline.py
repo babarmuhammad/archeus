@@ -170,6 +170,11 @@ def _account_bit():
     return ''
 
 
+#: OWNER Q114 (a): the roots-cache-miss walk on the render path is small; a walk
+#: cut short shows nothing and caches nothing. The GUI keeps repos.MAX_DIRS.
+WALK_DIRS = 300
+
+
 def _git_bits(cwd):
     """(`repo ⑂branch ●3 ↓2`, `7 subs (2 dirty)`) — both '' without git.
 
@@ -183,8 +188,8 @@ def _git_bits(cwd):
         from . import repos
         root = repos.owner_of(cwd)
         if not root:
-            summary = repos.summary(cwd)
-            if summary['repos']:
+            summary = repos.summary(cwd, max_dirs=WALK_DIRS)
+            if summary and summary['repos']:
                 d = summary['dirty']
                 tail = f' ({d} dirty)' if d else ''
                 return '', f'{_c.C_DIM}{summary["repos"]} repos{tail}{_c.C_RESET}'
@@ -201,7 +206,7 @@ def _git_bits(cwd):
             parts.append(f'↑{st["ahead"]}')
         if st['behind']:
             parts.append(f'{_c.C_WARN}↓{st["behind"]}{_c.C_RESET}')
-        sub = repos.summary(root)
+        sub = repos.summary(root, max_dirs=WALK_DIRS) or {'repos': 0, 'dirty': 0}
         subs = ''
         if sub['repos'] > 1:
             n = sub['repos'] - 1

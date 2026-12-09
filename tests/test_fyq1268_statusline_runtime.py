@@ -1,5 +1,5 @@
-"""fyq1268 (triage fyq1261 N-1, N-2, N-6): the statusline should not walk the
-tree (OWNER Q114), never waits on the cache file lock, and the rotation offer is one claim."""
+"""fyq1268 (triage fyq1261 N-1, N-2, N-6): the statusline walks the tree only on a small
+budget (owner Q114), never waits on the cache file lock, and the rotation offer is one claim."""
 import os
 import time
 
@@ -24,20 +24,17 @@ def _repo(path):
     return path
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER Q114: the statusline walks the tree on a roots miss (up to 1.2 s from a drive '
-    'root), but the walk is the only writer of the roots list, so turning it off ends the '
-    '"N repos" roll-up. Recommend: cap the statusline walk at a small dir budget'))
-def test_statusline_on_a_roots_miss_never_walks(tmp_path, monkeypatch):
+def test_statusline_on_a_roots_miss_walks_only_on_the_small_budget(tmp_path, monkeypatch):
     _isolate(monkeypatch, tmp_path)
     parent = tmp_path / 'parent'
     for i in range(50):
         os.makedirs(str(parent / ('d%02d' % i)))
     calls = []
-    monkeypatch.setattr(repos, 'find_git_repos', lambda root, max_depth=4: calls.append(root) or [])
+    monkeypatch.setattr(repos, 'find_git_repos',
+                        lambda root, max_dirs=None, **kw: calls.append(max_dirs) or [])
 
     assert statusline._git_bits(str(parent)) == ('', '')
-    assert calls == []
+    assert calls and set(calls) == {statusline.WALK_DIRS}
 
 
 def test_save_cache_does_not_wait_on_a_busy_file_lock(tmp_path, monkeypatch):
