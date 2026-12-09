@@ -1036,6 +1036,29 @@ def _other_deleter(names, words, text):
     return None
 
 
+# the call operator & before a computed program: ( , $( or a $variable, not a literal name
+_CALL_OP = re.compile(r'(?:^|[\s;|(){}])&(?!&)\s*(?:\(|\$)')
+_RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
+_PLAIN_LITERAL = re.compile(r'''\s*(?:'[^'$`]*'|"[^"$`]*")\s*''')
+
+
+def _computed_program(text):
+    """A run of a computed program: `&` before ( , $( or $var, or iex / Invoke-Expression at a program
+    position whose argument is not a plain literal with no delete word (piped input counts as computed).
+    Returns the name, else None."""
+    if _CALL_OP.search(text):
+        return '&'
+    for m in _RUN_EXPR.finditer(text):
+        start = max(text.rfind(c, 0, m.start()) for c in ';&|(){}\r\n')
+        if m.group(1) not in _programs(text[start + 1:m.start()] + m.group(1)):
+            continue
+        arg = m.group(2)
+        if _PLAIN_LITERAL.fullmatch(arg) and not any(w in _DELETES for w in re.split(r'[\s\'",+]+', arg)):
+            continue
+        return m.group(1)
+    return None
+
+
 def _command_text(tool_input, sep=' '):
     """Every command-shaped string of the input, joined, so a delete in any of them is judged. A list
     field (an argv) contributes its string items."""
@@ -1107,7 +1130,7 @@ def _recursive_delete(tool, tool_input):
             target = sorted(progs)[0]
         elif _EXPR.search(text) or names & {'iex', 'invoke-expression'}:
             target = sorted(progs)[0]
-    target = target or _other_deleter(names, words, text)
+    target = target or _other_deleter(names, words, text) or _computed_program(text)
     if target is None:
         return None
     return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
