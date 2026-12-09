@@ -35,6 +35,37 @@ _RUNNERS = re.compile(
     r')\b')
 
 
+def _comment_start(command):
+    """Index of the first `#` that starts a word outside every quote (bash rules:
+    no escapes inside single quotes). -1 when there is none; None when the quoting
+    cannot be proven (open quote at the end, `$'`, trailing backslash)."""
+    quote = None
+    word_start = True
+    i, n = 0, len(command)
+    while i < n:
+        c = command[i]
+        ws = c in ' \t' and quote is None
+        if quote == "'":
+            if c == "'":
+                quote = None
+        elif c == '\\':
+            if i + 1 == n:
+                return None
+            i += 1                                    # the escaped char is literal
+        elif quote == '"':
+            if c == '"':
+                quote = None
+        elif c == '$' and command[i + 1:i + 2] == "'":
+            return None
+        elif c in '"\'':
+            quote = c
+        elif c == '#' and word_start:
+            return i
+        word_start = ws
+        i += 1
+    return None if quote else -1
+
+
 def main():
     try:
         data = read_stdin_json(sys.stdin)
@@ -50,11 +81,14 @@ def main():
                         'testfilter_filter.py')
     py = sys.executable.replace('\\', '/')
     fp = filt.replace('\\', '/')
+    if not py or not os.path.isfile(filt):
+        return 0                                      # no pipe target: run as-is
     # runs inside Claude Code's Bash tool (Git Bash on Windows too)
-    body, hash_, comment = command.partition(' #')
-    if hash_ and (body.count('"') % 2 or body.count("'") % 2 or re.search(r'\\["\']', body)):
-        return 0                                      # ' #' sits inside a quote (or after an escaped one), not a comment
-    new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{hash_}{comment}  # {MARKER}'
+    idx = _comment_start(command)
+    if idx is None or (idx < 0 and '#' in command):   # quoting unprovable, or a '#' inside quotes
+        return 0
+    body, tail = (command, '') if idx < 0 else (command[:idx].rstrip(' \t'), ' ' + command[idx:])
+    new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{tail}  # {MARKER}'
     # Only the rewrite, no permissionDecision: a rewrite is not consent, and
     # `go test -exec <prog>` runs <prog>. The normal rules decide (T-9021.F1).
     print(json.dumps({"hookSpecificOutput": {

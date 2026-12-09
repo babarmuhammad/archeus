@@ -319,8 +319,7 @@ def mark_offered(sid):
     try:
         _c._ensure_dir(os.path.dirname(claim))
         os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        _c.write_atomic(stamp, '')
-        return True
+        return bool(_c.write_atomic(stamp, ''))
     except Exception:
         return False
 
