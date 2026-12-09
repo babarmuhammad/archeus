@@ -46,7 +46,13 @@ class Store {
    * listener may only react to the frame's type and subject — never read its
    * payload as state (P14): the graph pulses a live execution's edge (P18 A8). */
   frame(f: Frame) {
-    this.frameListeners.forEach((l) => l(f));
+    this.frameListeners.forEach((l) => {
+      try {
+        l(f);
+      } catch (e) {
+        reportError(e); // one throwing listener must not hide the frame from the rest
+      }
+    });
   }
 
   onFrame(l: (f: Frame) => void) {
