@@ -8308,15 +8308,24 @@ function updShow(html){
    failed     the last install failed: the update log is named; the marker is the
               server's to keep, the TUI removes it once shown
    none       nothing to say: the strip is left hidden
-   busy       a job is drawn in the strip (running, or its error not dismissed):
-              the strip is left alone
+   busy       a job is running in the strip: the strip is left alone, look again
+   held       a job's error is drawn and not dismissed: left alone, no look again
    Returns the state, so updWatch knows whether to look again. */
 let updLaterFor='';
-async function drawUpdateBar(){
+function updJobState(){
   const bar=$('#updbar');
-  if(bar&&bar.style.display!=='none'&&bar.querySelector('.perun'))return 'busy';
+  if(!bar||bar.style.display==='none')return '';
+  if(bar.querySelector('.perun.beam'))return 'busy';
+  return bar.querySelector('.perun')?'held':'';
+}
+async function drawUpdateBar(){
+  const drawn=updJobState();
+  if(drawn)return drawn;
   let c;
   try{c=(await api('/api/versions')).archeus||{};}catch(e){return 'none';}
+  // a job may have started while the versions were in flight: its banner stays
+  const started=updJobState();
+  if(started)return started;
   const note=c.update_failed
     ?`<span class="uptxt"><b>last archeus update failed</b> — see <code>${esc(c.update_log||'the update log')}</code></span>`:'';
   if(c.staged&&c.latest!==updLaterFor){updReady(c,note);return 'staged';}

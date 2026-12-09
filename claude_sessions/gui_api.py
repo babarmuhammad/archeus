@@ -36,6 +36,8 @@ from . import store as _store
 
 _JOBS = {}
 _JOBS_LOCK = threading.Lock()
+#: set under _JOBS_LOCK when the archeus restart is handed off: no job may start after it
+_RESTART_PENDING = False
 _JOBCTX = threading.local()          # .job set on job threads
 
 
@@ -196,6 +198,8 @@ def start_job(label, fn, inputs=None):
     jid = job['id']
     with _JOBS_LOCK:
         _reap_locked()     # first: a stuck job it marks 'error' must not count against the cap
+        if _RESTART_PENDING:
+            raise Conflict({'ok': False, 'busy': True, 'error': 'archeus is restarting'})
         running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
         if running >= _MAX_RUNNING_JOBS:
             raise Conflict({'ok': False, 'busy': True, 'error': 'too many jobs running'})
@@ -4296,11 +4300,20 @@ def api_job_start(q, body):
                     raise RuntimeError('the download failed — see %s' % versions._update_log_path())
                 return {'message': 'archeus %s downloaded — restart archeus to install it'
                                    % os.path.basename(path)}
-            # the restart helper outlives this process: no other job may be cut off by it
-            busy = [j['label'] for j in _running_jobs() if j is not getattr(_JOBCTX, 'job', None)]
-            if busy:
-                raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
-            ok, msg = versions.update_self(restart=True)
+            # the restart helper outlives this process: no other job may be cut off by it,
+            # so the busy check and the flag that refuses new jobs share one lock hold
+            global _RESTART_PENDING
+            with _JOBS_LOCK:
+                busy = [j['label'] for j in _JOBS.values()
+                        if j['status'] in ('running', 'awaiting') and j is not getattr(_JOBCTX, 'job', None)]
+                if busy:
+                    raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
+                _RESTART_PENDING = True
+            ok = False
+            try:
+                ok, msg = versions.update_self(restart=True)
+            finally:
+                _RESTART_PENDING = ok
             if not ok:
                 raise RuntimeError(msg or 'update failed')
             return {'message': msg}
