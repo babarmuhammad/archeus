@@ -320,12 +320,8 @@ def acquire_scan_lock(project_path):
     return True
 
 
-#: the argument is a PATH, not a token: the file is a claim someone won with O_EXCL, so
-#: reaching the path does not make it ours. A `finally` in a process that never acquired
-#: (the spawner of the detached worker, a second GUI thread, the same project under two
-#: spellings) must leave a live stranger's claim alone, or it reopens the exact window
-#: acquire_scan_lock's O_EXCL claim closed: two read-modify-writers on one graph.json.
-#: Liveness is asked of _pid_alive, the seam _read_scan_lock already uses.
+# a finally in a process that never acquired the lock (the worker's spawner, a second GUI
+# thread) must leave a live owner's claim alone, or two writers share one graph.json
 def clear_scan_lock(project_path):
     global _scan_lock_root
     p = _scan_lock_path(project_path)
