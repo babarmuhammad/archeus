@@ -53,11 +53,7 @@ def test_a_delete_with_its_switch_in_another_field_or_argv_is_destructive(tool_i
     assert _destructive(tool_input)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: per-field judging lets a command split across two scalar fields through '
-    '(command rm, script -rf build) where the joined text was denied. Owner: judge the joined '
-    'text for switches, or accept per-field judging. Recommendation: accept, real tool inputs carry one command field.'))
-def test_owner_a_command_split_across_scalar_fields_is_destructive():
+def test_a_command_split_across_scalar_fields_is_destructive():
     assert _destructive({'command': 'rm', 'script': '-rf build'})
 
 

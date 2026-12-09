@@ -1161,10 +1161,19 @@ def _recursive_delete(tool, tool_input):
         return None
     if len(cmd) > _MAX_COMMAND_LENGTH:
         return Action(action_class='destructive', target='oversize', argv=_stored_command(cmd, tool))
-    for unit in _command_units(tool_input):
+    units = _command_units(tool_input)
+    for unit in units:
         target = _judge_command(unit)
         if target is not None:
             return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
+    # one command split across fields (`command: rm`, `script: -rf x`): a delete program at a program
+    # position in any field with a recurse or force switch anywhere is still one recursive delete
+    lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in units)) & _DELETES
+    if lead and len(units) > 1:
+        words = [re.sub(r'["\'`]', '', w) for w in re.split(r'[\s;|&(){},+=]+', cmd.translate(_DASHES).lower())]
+        force = bool(lead & {'remove-item', 'ri'}) and any(_force_switch(w) for w in words)
+        if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
+            return Action(action_class='destructive', target=sorted(lead)[0], argv=_stored_command(cmd, tool))
     return None
 
 
