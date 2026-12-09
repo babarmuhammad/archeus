@@ -54,6 +54,9 @@ netsafe.install()
 _READ_TIMEOUT = 600        # a local model can be slow; the ping keeps the client alive
 _PING_EVERY = 20           # well inside Claude Code's ~90s idle abort
 _CHUNK = 65536
+# one upstream SSE line past this is dropped whole (same policy as transcripts.MAX_LINE);
+# a literal, not imported, because transcripts.capped_lines is text-only
+SSE_MAX_LINE = 8 * 1024 * 1024
 
 #: ONE DAEMON PER PROFILE, named after it — same reasoning as failover.py: the
 #: lock file and the readiness marker are derived from the name, and a singleton
@@ -324,7 +327,14 @@ def iter_sse(fp):
     partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
     seen = finished = False
-    for raw in fp:
+    while True:
+        raw = fp.readline(SSE_MAX_LINE + 1)
+        if not raw:
+            break
+        if len(raw) > SSE_MAX_LINE:
+            while raw and not raw.endswith(b'\n'):
+                raw = fp.readline(SSE_MAX_LINE + 1)
+            continue
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
             continue

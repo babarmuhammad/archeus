@@ -178,17 +178,20 @@ def classify(path):
     return 'repo'
 
 
-def find_git_repos(root, max_depth=4):
+def find_git_repos(root, max_depth=4, max_dirs=None, cut_short=None):
     """Every repo at or under `root`, submodules included, worktrees excluded.
 
     Unlike the function this replaces it keeps descending after a hit — that is
-    what makes a repo's submodules reachable.
+    what makes a repo's submodules reachable. When `max_dirs` runs out before the
+    walk finishes, True is appended to `cut_short` (if given): the list is partial.
     """
     from .connections import SKIP_DIRS      # 22ms to import; the walk-up path never needs it
-    found, budget = [], [MAX_DIRS]
+    found, budget = [], [MAX_DIRS if max_dirs is None else max_dirs]
 
     def walk(d, depth):
         if budget[0] <= 0:
+            if cut_short is not None:
+                cut_short.append(True)
             return
         budget[0] -= 1
         kind = classify(d)
@@ -491,16 +494,20 @@ def remember(measured):
     _save_cache(cache)
 
 
-def summary(root, max_age=LIST_TTL, refresh=False):
+def summary(root, max_age=LIST_TTL, refresh=False, max_dirs=None):
     """{repos, dirty, stale} for everything under `root`. The statusline's
-    parent-directory roll-up. Defaults to never spawning git."""
+    parent-directory roll-up. Defaults to never spawning git. None when a walk
+    cut short by `max_dirs` could not finish: a partial count is never shown or cached."""
     key = os.path.normcase(os.path.abspath(root))
     cache = _load_cache()
     hit = (cache.get('roots') or {}).get(key)
+    cut = []
     if isinstance(hit, dict) and _recent(hit.get('at'), max_age):
         paths = hit.get('list') or []
     else:
-        paths = find_git_repos(root)
+        paths = find_git_repos(root, max_dirs=max_dirs, cut_short=cut)
+        if cut:
+            return None
         cache.setdefault('roots', {})[key] = {'at': time.time(), 'list': paths}
         _save_cache(cache)
     dirty = stale = 0

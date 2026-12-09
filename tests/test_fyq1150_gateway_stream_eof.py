@@ -14,6 +14,9 @@ class _Upstream:
         self._fp = io.BytesIO(body)
         self.closes = 0
 
+    def readline(self, n=-1):
+        return self._fp.readline(n)
+
     def __iter__(self):
         return iter(self._fp)
 
