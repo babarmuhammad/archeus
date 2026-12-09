@@ -183,7 +183,7 @@ def _git_bits(cwd):
         from . import repos
         root = repos.owner_of(cwd)
         if not root:
-            summary = repos.summary(cwd, walk=False)
+            summary = repos.summary(cwd)
             if summary['repos']:
                 d = summary['dirty']
                 tail = f' ({d} dirty)' if d else ''
@@ -201,7 +201,7 @@ def _git_bits(cwd):
             parts.append(f'↑{st["ahead"]}')
         if st['behind']:
             parts.append(f'{_c.C_WARN}↓{st["behind"]}{_c.C_RESET}')
-        sub = repos.summary(root, walk=False)
+        sub = repos.summary(root)
         subs = ''
         if sub['repos'] > 1:
             n = sub['repos'] - 1

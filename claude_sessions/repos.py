@@ -491,15 +491,14 @@ def remember(measured):
     _save_cache(cache)
 
 
-def summary(root, max_age=LIST_TTL, refresh=False, walk=True):
+def summary(root, max_age=LIST_TTL, refresh=False):
     """{repos, dirty, stale} for everything under `root`. The statusline's
-    parent-directory roll-up. Defaults to never spawning git. With walk=False a
-    roots miss answers from what is cached and never walks the tree."""
+    parent-directory roll-up. Defaults to never spawning git."""
     key = os.path.normcase(os.path.abspath(root))
     cache = _load_cache()
     hit = (cache.get('roots') or {}).get(key)
-    if not walk or (isinstance(hit, dict) and _recent(hit.get('at'), max_age)):
-        paths = (hit.get('list') or []) if isinstance(hit, dict) else []
+    if isinstance(hit, dict) and _recent(hit.get('at'), max_age):
+        paths = hit.get('list') or []
     else:
         paths = find_git_repos(root)
         cache.setdefault('roots', {})[key] = {'at': time.time(), 'list': paths}
