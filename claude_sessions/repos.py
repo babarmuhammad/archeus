@@ -357,18 +357,26 @@ def _fresh_stamp(at, now, window):
 #: save is read-merge-write of one file, so the three steps run under one lock
 _CACHE_LOCK = threading.Lock()
 
+#: a held cache lock means another writer is mid-save, which takes milliseconds
+_CACHE_LOCK_WAIT = 0.2
+
 
 @contextlib.contextmanager
 def _cross_process_lock():
     # The statusline and the board are separate processes: without this, two
     # read-merge-writes of the cache file interleave and one keeps only its own keys.
-    lk = proc.file_lock(_cache_file() + '.lock', wait=5.0)
+    # A busy lock is not waited for, the save is skipped: the statusline shares this
+    # path and must not sit on another process's write.
+    lk = proc.file_lock(_cache_file() + '.lock', wait=_CACHE_LOCK_WAIT)
     try:
         lk.__enter__()
-    except OSError:          # no directory, or no lock after 5 s: merge unlocked as before
+    except TimeoutError:
+        yield False
+        return
+    except OSError:          # no directory: merge unlocked as before
         lk = None
     try:
-        yield
+        yield True
     finally:
         if lk is not None:
             lk.__exit__(None, None, None)
@@ -384,7 +392,9 @@ def _save_cache(c):
     if os.path.abspath(_cache_file()) in jsonstore.unreadable:
         return
     now = time.time()
-    with _CACHE_LOCK, _cross_process_lock():
+    with _CACHE_LOCK, _cross_process_lock() as got:
+        if not got:
+            return
         current = _load_cache()
         for part in ('repos', 'roots'):
             merged = dict(current.get(part) or {})

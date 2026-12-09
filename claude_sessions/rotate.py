@@ -280,7 +280,6 @@ def offer(path, transcript, sid, why=''):
     if not to:
         _log('%s is out and nothing else has headroom' % name_of(frm), why)
         return False, 'no other account has headroom'
-    # ponytail: one process only; across processes two offers can still both pass the check, needs an exclusive create of the stamp
     with _offer_lock:
         if recently_offered(sid):
             return False, 'already offered'

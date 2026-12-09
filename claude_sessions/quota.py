@@ -312,8 +312,13 @@ def offered_recently(sid):
 
 
 def mark_offered(sid):
+    # The claim is an exclusive create, one per session per cool-down window: two
+    # statusline processes cannot both pass recently_offered and both hand off.
+    stamp = _offer_stamp(sid)
+    claim = '%s.%d' % (stamp, int(time.time() // OFFER_COOLDOWN))
     try:
-        _c.write_atomic(_offer_stamp(sid), '')
+        os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        _c.write_atomic(stamp, '')
         return True
     except Exception:
         return False
