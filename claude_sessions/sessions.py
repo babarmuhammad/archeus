@@ -378,6 +378,10 @@ def save_name(proj_folder, sid, name):
         raise ValueError(f'not a plain session id: {sid!r}')
     path = os.path.join(proj_folder, f"{sid}.name")
     if name:
+        try:
+            name.encode('utf-8')
+        except UnicodeEncodeError:
+            raise ValueError('session name is not valid text') from None
         if not _c.write_atomic(path, name):
             raise OSError('could not write the session name: %s' % path)
     elif os.path.exists(path):

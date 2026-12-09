@@ -90,6 +90,7 @@ _FORBIDDEN_HOSTS = ('anthropic.com', 'claude.ai')
 _FULL_STOPS = {ord(c): '.' for c in '。．｡'}
 
 _warned = set()
+_WARNED_MAX = 1024
 _print_lock = threading.Lock()
 
 
@@ -160,9 +161,13 @@ def _emit(line):
 
 
 def _warn_once(key, line):
-    if key not in _warned:
+    with _print_lock:
+        if key in _warned:
+            return
+        if len(_warned) >= _WARNED_MAX:     # keys come from requests: clear, do not grow forever
+            _warned.clear()
         _warned.add(key)
-        _emit(line)
+    _emit(line)        # outside the lock: _emit takes _print_lock too and it is not reentrant
 
 
 # ── translation: Anthropic request -> OpenAI request ─────────

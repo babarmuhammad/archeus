@@ -323,8 +323,12 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         return None, False
 
     def _feed():
+        # close even when the write failed: a child waiting on stdin needs the EOF
         try:
             proc.stdin.write(stdin_text)
+        except Exception:
+            pass
+        try:
             proc.stdin.close()
         except Exception:
             pass
