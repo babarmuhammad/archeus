@@ -146,6 +146,18 @@ def test_pacer_lag_over_50_ms_keeps_the_run_out_of_the_pool(tmp_path):
     assert row["endpoint_latency_s"] is None
 
 
+def test_adapter_error_wins_over_pacer_lag(tmp_path):
+    def boom(frames):
+        raise RuntimeError("boom")
+
+    clock = FakeClock(overshoot=0.06)
+    wav = _write_wav(tmp_path / "s1.wav", 1.0)
+    row = _run(boom, clock, clip=_speech(audio=wav))
+
+    assert row["endpoint_error"] == "RuntimeError: boom"
+    assert row["pacer_max_lag_s"] >= 0.05
+
+
 def test_no_final_text_is_a_failed_run(tmp_path):
     def silent(frames):
         for _ in frames:
@@ -273,6 +285,19 @@ def test_summary_leaves_pacer_lag_runs_out_of_the_pool():
     cell = _cell(rows)
     assert cell["clip_runs"] == 55
     assert cell["p95_s"] == "too few samples"
+
+
+def test_summary_counts_the_pacer_lag_rows_it_drops():
+    rows = [_row(i, i % 20) for i in range(55)]
+    rows += [_row(i, i % 20, endpoint_error="pacer lag", endpoint_latency_s=None) for i in range(5)]
+    assert _cell(rows)["pacer_lag_dropped"] == 5
+
+
+def test_summary_keeps_a_cell_for_an_engine_whose_runs_all_lagged():
+    rows = [_row(i, i % 20, endpoint_error="pacer lag", endpoint_latency_s=None) for i in range(3)]
+    cell = _cell(rows)
+    assert cell["clip_runs"] == 0
+    assert cell["pacer_lag_dropped"] == 3
 
 
 def test_summary_pools_by_engine_device_condition_and_threads():
