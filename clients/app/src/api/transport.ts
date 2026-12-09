@@ -115,10 +115,10 @@ export function sender(token?: string, onSeq?: (path: string, seq: number) => vo
       if (r.ok || (method === 'POST' && r.status >= 500)) throw new CoreError(0, 'network', maybeApplied);
       throw new CoreError(r.status, 'invalid_response', {});
     }
-    // after the body: a seq whose answer never arrived must not move the caller's sequence
+    if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
+    // after the body and a good status: an error answer must not move the caller's sequence
     const seq = seqOf(r.headers.get('X-Archeus-Seq') ?? undefined);
     if (seq !== null && onSeq) onSeq(path, seq);
-    if (!r.ok) throw new CoreError(r.status, data.error, data.detail ?? {});
     return data as T;
   };
 }
