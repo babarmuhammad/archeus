@@ -312,16 +312,19 @@ def _chains(text):
 # holds a value: a lone token (or one with a digit) and not another `name=`/`name:` key.
 # Prose after `password:` (`This is ...`) is not a value.
 _KEY_LINE = re.compile(r'["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
-_VALUE_TOKEN = re.compile(r'["\']?[A-Za-z0-9_\-+/=.]+["\']?')
+# A value may hold `:` or `=` (`abc:def123`); a key line without a digit (`user=bob`) stays a key.
+_VALUE_TOKEN = re.compile(r'["\']?[A-Za-z0-9_\-+/=.:]+["\']?')
 _VALUE_END = re.compile(r'[ \t,;]*(?:\r?\n|\Z)')
 
 
 def _is_wrapped_value(text, at):
-    if _KEY_LINE.match(text, at):
-        return False
     m = _VALUE_TOKEN.match(text, at)
-    return m is not None and (any(c.isdigit() for c in m.group())
-                              or _VALUE_END.match(text, m.end()) is not None)
+    if m is None:
+        return False
+    digit = any(c.isdigit() for c in m.group())
+    if not digit and _KEY_LINE.match(text, at):
+        return False
+    return digit or _VALUE_END.match(text, m.end()) is not None
 
 
 def _mask_wrapped(text):
