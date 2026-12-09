@@ -9,6 +9,7 @@ as pre-launch warnings.
 
 import os
 import re
+import stat
 import json
 from collections import Counter
 
@@ -21,6 +22,8 @@ from .render import clean
 
 CLAUDEMD_TOKEN_WARN = 1500
 BURN_WARN_PCT = 70
+# a cloned project can commit anything under .claude/: settings_hygiene reads at most this
+MAX_SETTINGS_BYTES = 1024 * 1024
 
 
 # ── checks ───────────────────────────────────────────────────
@@ -56,8 +59,16 @@ def settings_hygiene(project_path):
     out, present = [], []
     for rel in files:
         try:
-            with open(os.path.join(project_path, rel), encoding='utf-8-sig', errors='replace') as f:
-                text = f.read()
+            p = os.path.join(project_path, rel)
+            try:
+                st = os.stat(p)
+            except OSError:
+                st = None                    # un-stat-able name: open() below still answers it
+            if st is not None and (os.path.islink(p) or not stat.S_ISREG(st.st_mode)
+                                   or st.st_size > MAX_SETTINGS_BYTES):
+                continue                     # a symlink, a FIFO (blocks the read) or an oversized file
+            with open(p, encoding='utf-8-sig', errors='replace') as f:
+                text = f.read(MAX_SETTINGS_BYTES + 1)   # bounded even if it grew after the stat
         except OSError:
             continue
         present.append(rel)

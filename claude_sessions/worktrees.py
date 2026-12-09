@@ -339,7 +339,9 @@ def project_board(root, proj_folder=None):
     futures = [pool.submit(one, path) for path in found]
     done, _ = wait(futures, timeout=BOARD_DEADLINE_S)
     pool.shutdown(wait=False, cancel_futures=True)
-    boards = [f.result() if f in done else None for f in futures]
+    # a completed-with-exception future is as unmeasured as a timed-out one: dropped, counted
+    ok = [f for f in futures if f in done and f.exception() is None]
+    boards = [f.result() if f in ok else None for f in futures]
 
     by_path = {}
     for path, b in zip(found, boards):
@@ -382,7 +384,7 @@ def project_board(root, proj_folder=None):
     # an unavailable repo was never measured: its dirty=0 / head='' must not reach the cache
     _repos.remember({e['path']: e for e in by_path.values() if not e['unavailable']})
     return {'repo': True, 'root': root, 'repos': tops,
-            'multi': len(by_path) > 1, 'partial': len(done) < len(futures)}
+            'multi': len(by_path) > 1, 'partial': len(ok) < len(futures)}
 
 
 def diff(path, staged=False):
