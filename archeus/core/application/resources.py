@@ -67,6 +67,14 @@ def _adapter_error(err, homes=None):
     return scrub_shape(text if homes is None else scrub_text(text, homes))
 
 
+def _snapshot_error(err, conn, live):
+    # the homes read is a DB read: if it fails, the account still reports its error, shape-scrubbed
+    try:
+        return _adapter_error(err, None if conn is None else bound_homes(conn, live))
+    except Exception:
+        return _adapter_error(err)
+
+
 def _probe_reason(tx, auth):
     return scrub_text(redact(auth.get('detail') or 'the adapter probed the login'),
                       bound_homes(tx.conn, tx.live))
@@ -520,8 +528,7 @@ def call_snapshot(conn, *, callers, feed, preference, purpose, schema, project_i
                 ref = a.default_account()
                 why = a.why_not(ref)
             except Exception as e:          # an adapter bug is an unusable account
-                ref, why = None, _adapter_error(
-                    e, None if conn is None else bound_homes(conn, (None, callers)))
+                ref, why = None, _snapshot_error(e, conn, (None, callers))
             accounts.append({'id': None, 'ref': ref and ref.account_id,
                              'home_ref': ref and ref.home_ref, 'harness': a.id,
                              'label': a.id, 'auth_kind': None, 'registered': False,
@@ -655,8 +662,7 @@ def task_snapshot(conn, *, adapters, feed, mission, plan, task, decision, now):
             try:
                 ref, why = by[h['id']].default_account(), None
             except Exception as e:          # an adapter bug is an unusable account
-                ref, why = None, _adapter_error(
-                    e, None if conn is None else bound_homes(conn, (None, adapters)))
+                ref, why = None, _snapshot_error(e, conn, (None, adapters))
             accounts.append({'id': None, 'ref': ref and ref.account_id,
                              'home_ref': ref and ref.home_ref,
                              'harness': h['id'], 'label': h['id'], 'auth_kind': None,
