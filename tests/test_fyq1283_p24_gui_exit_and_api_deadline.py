@@ -142,7 +142,7 @@ def test_api_aborts_a_hung_request_after_a_deadline_and_honours_opt_out():
                           text=True, timeout=60, encoding='utf-8')
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
-    assert out['shortArmed'] == [30000]
+    assert out['shortArmed'] == [300000]
     assert out['shortSettles'] == 'rejected'
     assert out['shortSignalAborted'] is True
     assert out['callerAbortSettles'] == 'rejected'

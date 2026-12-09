@@ -21,7 +21,7 @@ const CK='__ARCHEUS_TOKEN__';
 /* A hung local server must not leave the GUI waiting forever: past
    API_DEADLINE_MS the request aborts and rejects like a network error. Calls
    that legitimately wait (network checks, transcript scans) pass noDeadline. */
-const API_DEADLINE_MS=30000;
+const API_DEADLINE_MS=300000;   // 5 min: some routes run an LLM call inline; past that it is a hang
 const api=(p,opt={})=>{
   const {noDeadline,...init}=opt;
   let ac=null,timer=null;
