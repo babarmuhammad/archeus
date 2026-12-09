@@ -1317,6 +1317,15 @@ def _take_claim(path):
     return {}
 
 
+def _answers(url):
+    # a pid can be reused after a crash: a recorded page whose port is closed is stale
+    try:
+        socket.create_connection(('127.0.0.1', urlparse(url).port), 0.5).close()
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def _record_url(url):
     """Put the page url in our claim so a second --gui can open it. The url carries
     the session token, so the claim stays owner-only and is never logged."""
@@ -1333,6 +1342,10 @@ def run_gui(open_browser=True):
     shell = load_settings().get('gui_shell', 'auto')
     path = _claim_path()
     holder = _take_claim(path)
+    if holder and holder.get('url') and not _answers(holder['url']):
+        with contextlib.suppress(OSError):
+            os.unlink(path)
+        holder = _take_claim(path)
     if holder is not None:
         deadline = time.monotonic() + _CLAIM_WAIT_S
         while not holder.get('url') and time.monotonic() < deadline:

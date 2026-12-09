@@ -72,6 +72,7 @@ def test_second_gui_with_live_claim_opens_first_url_and_starts_nothing(
         home, served, opened, monkeypatch, capsys):
     _write_claim(json.dumps({'pid': 4242, 'url': LIVE_URL}))
     monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
+    monkeypatch.setattr(gui, '_answers', lambda url: True)
 
     assert gui.run_gui(open_browser=False) == 0
 
@@ -145,3 +146,13 @@ def test_claim_covers_the_qt_shell_and_is_removed_on_return(home, monkeypatch):
     assert seen['during']['pid'] == os.getpid()
     assert home == [1]
     assert not os.path.exists(gui._claim_path())
+
+
+def test_live_pid_whose_page_does_not_answer_is_stale(home, served, opened, monkeypatch):
+    _write_claim(json.dumps({'pid': 4242, 'url': LIVE_URL}))
+    monkeypatch.setattr('claude_sessions.proc.pid_alive', lambda pid: True)
+    monkeypatch.setattr(gui, '_answers', lambda url: False)
+
+    gui.run_gui(open_browser=False)
+
+    assert served['made'] == 1 and opened == []
