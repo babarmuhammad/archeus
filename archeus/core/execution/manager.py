@@ -674,6 +674,7 @@ class ExecutionManager:
                 except Exception as err:           # a refused report must not block the LOST below
                     log.warning('execution %s: last progress not recorded: %s', e.id, err)
                 self._procs.pop(e.id, None)
+                self._unconfirmed_since.pop(e.id, None)
                 self._tombstone(e)
                 self._do(X.lost, execution_id=e.id,
                          reason='the process is gone and left no readable exit')
@@ -853,6 +854,7 @@ class ExecutionManager:
             self._progress(e, p)                            # core refuses progress after the end
         e = self._reload(e)
         self._procs.pop(e.id, None)
+        self._unconfirmed_since.pop(e.id, None)
         if e.state in _ENDED:
             self._release_isolation(e)                      # §3.2 Cleanup
             return
@@ -1236,11 +1238,16 @@ class ExecutionManager:
         self._note(e, 'unconfirmed')
         if time.monotonic() - since < UNCONFIRMED_LOST_S:
             return False
-        del self._unconfirmed_since[e.id]
         self._tombstone(e)
-        self._do(X.lost, execution_id=e.id,
-                 reason='unconfirmed for %d s; the process was never confirmed gone'
-                        % UNCONFIRMED_LOST_S)
+        if e.state in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
+            # the lifecycle refuses lost from these states: they end as a gone process does
+            self._do(X.record_end, execution_id=e.id, exit_code=None, killed=True,
+                     usage=e.usage, final_offset=e.stream_offset, facts=_unmeasured({}))
+        else:
+            self._do(X.lost, execution_id=e.id,
+                     reason='unconfirmed for %d s; the process was never confirmed gone'
+                            % UNCONFIRMED_LOST_S)
+        self._unconfirmed_since.pop(e.id, None)     # only once the end is recorded
         return True
 
     def _adapter(self, e, handle=None):
@@ -1325,6 +1332,7 @@ class ExecutionManager:
         when the record is gone and the row's decision alone says isolated (T-037): the
         same outcomes, and no record is synthesized for it."""
         self._procs.pop(e.id, None)
+        self._unconfirmed_since.pop(e.id, None)
         if handle is not None and self.node.alive(handle):
             # R6-A: a live isolated process after a Core restart is a contradiction —
             # its sole Job holder died, so kill-on-close should have ended it. It is

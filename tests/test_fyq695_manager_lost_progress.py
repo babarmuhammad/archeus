@@ -27,6 +27,7 @@ def test_lost_still_tombstones_when_the_row_ended_before_the_progress_report(mon
     p = {'adapter': _Adapter(), 'handle': base.ProcessHandle('exe_1', 4242, 7.0, '.'),
          'context': None, 'offset': 0, 'pressure': None, 'seq': 1}
     m._procs = {'exe_1': p}
+    m._unconfirmed_since = {}
     m._tail = lambda e, p: False
     m._hooks = lambda e, p, disarmed: False
     m._control = lambda e, m_, p, disarmed: False

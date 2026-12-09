@@ -51,6 +51,7 @@ def _mgr():
     events = []
     m = ExecutionManager.__new__(ExecutionManager)
     m._procs = {}
+    m._unconfirmed_since = {}
     m._noted = set()
     m._isolation_fault = None
     m.events = events

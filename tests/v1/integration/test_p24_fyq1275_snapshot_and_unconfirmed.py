@@ -68,12 +68,6 @@ class _Node:
         self.lines.append(line)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: popping _unconfirmed_since where _procs is popped (manager.py _collect, '
-    '_collect_gone, _reconcile_isolated) makes the hand-built ExecutionManager fakes in '
-    'tests fyq559/fyq656/fyq690/fyq695 raise AttributeError; their fakes may not be changed '
-    'here. Recommend: a separate card that sets _unconfirmed_since in those fakes, then pops '
-    'it at those three sites.'))
 def test_an_unconfirmed_execution_ended_by_isolation_drops_its_clock():
     m = M.ExecutionManager.__new__(M.ExecutionManager)
     m.node, m._procs, m._noted, m._unconfirmed_since = _Node(), {}, set(), {}
