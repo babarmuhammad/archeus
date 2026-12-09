@@ -207,6 +207,8 @@ def set_mission_resources(tx, *, actor, mission_id, preferences, expected_versio
 # ── usage (resource-router §4) ─────────────────────────────────────────────
 
 USAGE_FUTURE_S = 300        # clock skew allowed on an observed_at before the row counts as bad
+#: how long a stored reading of a window says anything about now (Q111): older is unknown
+USAGE_WINDOW_S = {'5h': 5 * 3600, '7d': 7 * 86400}
 
 
 def latest_usage(conn, account_id):
@@ -237,7 +239,27 @@ def latest_usage(conn, account_id):
     return {'windows': {w: s.utilisation_pct for w, s in newest.items()},
             'resets_at': {w: s.resets_at for w, s in newest.items() if s.resets_at},
             'observed_at': max(_epoch(s.observed_at) for s in newest.values()),
+            'window_at': {w: _epoch(s.observed_at) for w, s in newest.items()},
             'source': sorted({s.source for s in newest.values()})[0]}
+
+
+def _unexpired(rd, now):
+    """A stored reading with a window older than that window's length (Q111) drops the
+    window: it is unknown now, not its last value. Stored readings have 'window_at'."""
+    at = rd.get('window_at') or {}
+    keep = [w for w in rd['windows']
+            if now - at.get(w, now) <= USAGE_WINDOW_S.get(w, float('inf'))]
+    if len(keep) == len(rd['windows']):
+        return rd
+    if not keep:
+        return None
+    return dict(rd, windows={w: rd['windows'][w] for w in keep},
+                resets_at={w: v for w, v in rd.get('resets_at', {}).items() if w in keep},
+                observed_at=max(at.get(w, rd['observed_at']) for w in keep))
+
+
+def _shown(rd):
+    return rd and {k: v for k, v in rd.items() if k != 'window_at'}
 
 
 def observe(tx, *, actor, readings):
@@ -472,6 +494,8 @@ def _registered(conn, harness_ids, feed, now):
         if fed:
             readings[a.id] = fed
         rd = fed or latest_usage(conn, a.id)
+        if rd and not fed:
+            rd = _unexpired(rd, now)
         resets = (rd or {}).get('resets_at')
         usage = None if not rd else {
             'windows': dict(rd['windows']),
@@ -1007,7 +1031,8 @@ def account_view(conn, row, work=None, now=None, counts=None):
     # an account's home is a path on this machine, so the accounts view never shows it
     # (owner, 2026-10-21); the adapters and Core's own reads take it from the row
     out = dict({k: v for k, v in view(row).items() if k not in HOME_FIELDS},
-               resource_policy=view(p) if p else None, usage=latest_usage(conn, a.id),
+               resource_policy=view(p) if p else None,
+               usage=_shown(latest_usage(conn, a.id)),
                policy=effective_policy(p.entity) if p else None, ledger=led,
                consumers=[{k: w.get(k) for k in CONSUMER_FIELDS}
                           for w in work if w['account_id'] == a.id])
