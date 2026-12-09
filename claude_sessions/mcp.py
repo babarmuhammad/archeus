@@ -288,6 +288,8 @@ def fence_operands(ops):
 
 
 _SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
+# the labels `claude mcp get` prints: only these end an armed block, so `TOKEN: a:b` stays masked
+_FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environment', 'Headers'}
 _INDENT = ' \t '   # a tab or no-break space indent counts as indent too
 
 
@@ -306,15 +308,20 @@ def mask_detail(text):
             key, found, _ = body.partition(sep)
             out.append(pad + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
                               if found else '[redacted]'))
-        elif sep and (depth < block or (depth == block and ':' not in body)):
-            # a shallower line inside a value (a multi-line PEM, say) is still the value,
-            # and so is a same-indent line with no key: a sibling key always has a ':'
+        elif sep and not _is_field_label(body):
+            # a shallower line inside a value (a multi-line PEM, say), or a same-depth line
+            # that is not a field label, is still the value
             out.append(pad + '[redacted]')
         else:
-            sep = _SECRET_BLOCKS.get(body) if depth else None
+            sep = _SECRET_BLOCKS.get(body)
             block = depth
             out.append(line)
     return '\n'.join(out)
+
+
+def _is_field_label(body):
+    label, found, _ = body.partition(':')
+    return bool(found) and label in _FIELD_LABELS
 
 
 def _command_words(target):
