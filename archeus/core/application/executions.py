@@ -1014,6 +1014,36 @@ def _recurse_switch(word):
     return len(name) > 2 and 'recurse'.startswith(name[1:]) and value != '$false'
 
 
+def _git_clean(text):
+    """Whether a git clean in *text* removes directories by force. Each command is judged on its own
+    flags: words after `clean`, up to `--`; -n and --dry-run remove nothing; the word after -e is a pattern."""
+    for segment in re.split(r'[;&|(){}\r\n]+', text):
+        words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in segment.split()]
+        names = [re.split(r'[\\/]', w)[-1] for w in words]
+        if 'clean' not in names or 'git' not in names[:names.index('clean')]:
+            continue
+        flags, args = [], iter(words[names.index('clean') + 1:])
+        for w in args:
+            if w == '--':
+                break
+            if w in ('-e', '--exclude'):
+                next(args, None)
+            else:
+                flags.append(w)
+        if any(w == '--dry-run' or re.fullmatch(r'-[a-z]*n[a-z]*', w) for w in flags):
+            continue
+        force = any(w == '--force' or re.fullmatch(r'-[a-z]*f[a-z]*', w) for w in flags)
+        if force and any(re.fullmatch(r'-[a-z]*d[a-z]*', w) for w in flags):
+            return True
+    return False
+
+
+def _force_switch(word):
+    """PowerShell -Force by any prefix from -f, unless set to $false (so -Filter is not force)."""
+    name, _, value = word.partition(':')
+    return re.fullmatch(r'-f(?:o(?:r(?:c(?:e)?)?)?)?', name) is not None and value != '$false'
+
+
 def _other_deleter(names, words, text):
     """A recursive or forced deleter outside _DELETES, named by what it removes: rimraf, rmtree in
     Python, find -delete, robocopy /MIR or /PURGE, git clean with both -f and -d (any order, joined
@@ -1029,9 +1059,7 @@ def _other_deleter(names, words, text):
         return 'find'
     if 'robocopy' in names and {'/mir', '/purge'} & set(words):
         return 'robocopy'
-    force = any(w == '--force' or re.fullmatch(r'-[a-z]*f[a-z]*', w) for w in words)
-    directories = any(re.fullmatch(r'-[a-z]*d[a-z]*', w) for w in words)
-    if 'git' in names and 'clean' in names and force and directories:
+    if _git_clean(text):
         return 'git'
     return None
 
@@ -1059,16 +1087,35 @@ def _computed_program(text):
     return None
 
 
-def _command_text(tool_input, sep=' '):
-    """Every command-shaped string of the input, joined, so a delete in any of them is judged. A list
-    field (an argv) contributes its string items."""
+def _text_of(value):
+    """A command field as text: a string, or an argv list joined by spaces; anything else is empty."""
+    if isinstance(value, list):
+        return ' '.join(p for p in value if isinstance(p, str))
+    return value if isinstance(value, str) else ''
+
+
+def _command_text(tool_input):
+    """Every command-shaped string of the input, joined: the stored command identity. A list field
+    (an argv) contributes its string items."""
     if not isinstance(tool_input, dict):
         return tool_input
     parts = []
     for field in COMMAND_FIELDS:
         value = tool_input.get(field)
         parts.extend(value if isinstance(value, list) else [value])
-    return sep.join(p for p in parts if isinstance(p, str))
+    return ' '.join(p for p in parts if isinstance(p, str))
+
+
+def _command_units(tool_input):
+    """Each command field judged on its own, with the argv in `args` appended to every one, so
+    `command: rm` with `args: [-rf, x]` is still one command while `echo del` and `cp -r` in two fields
+    stay two."""
+    if not isinstance(tool_input, dict):
+        return [tool_input]
+    argv = _text_of(tool_input.get('args'))
+    units = [' '.join(filter(None, (_text_of(tool_input.get(f)), argv)))
+             for f in COMMAND_FIELDS if f != 'args' and _text_of(tool_input.get(f))]
+    return units or [argv]
 
 
 # a word after which a program can stand: shells and their switches, privilege and env wrappers, find -exec
@@ -1094,18 +1141,44 @@ def _programs(text):
     return names
 
 
+# an input longer than this is destructive without a look: the floor cannot judge what it does not parse
+_MAX_COMMAND_LENGTH = 64 * 1024
+
+
 def _recursive_delete(tool, tool_input):
-    """The destructive action of a capped call that deletes recursively or by force, else None. A token
-    check, not a parser: a delete word with a recurse switch (see _recurse_switch, or `/s` also joined
-    as `/s/q`) anywhere in the command text, or `-f*` on Remove-Item, or a delete word with a splat, a
-    variable as program or switch, or iex (_EXPR), or a deleter in _other_deleter. The capped tools are canonical's
-    (a shell, or any tool with a command-shaped field, so Monitor and Bash are covered). A deny here is only ever stricter, and an approval cannot run what the locked DENY
-    refuses."""
+    """The destructive action of a capped call that deletes recursively or by force, else None. Each
+    command field is judged on its own (see _command_units) and the first hit wins. An input over
+    _MAX_COMMAND_LENGTH is destructive. A token check, not a parser: a delete word with a recurse
+    switch (see _recurse_switch, or `/s` also joined as `/s/q`), or -Force on Remove-Item (_force_switch),
+    or a delete word with a splat, a variable as program or switch, or iex (_EXPR), or a deleter in
+    _other_deleter. The capped tools are canonical's (a shell, or any tool with a command-shaped field,
+    so Monitor and Bash are covered). A deny here is only ever stricter, and an approval cannot run
+    what the locked DENY refuses."""
     if not needs_command_cap(tool, tool_input, True):
         return None
     cmd = _command_text(tool_input)
     if not isinstance(cmd, str):
         return None
+    if len(cmd) > _MAX_COMMAND_LENGTH:
+        return Action(action_class='destructive', target='oversize', argv=_stored_command(cmd, tool))
+    units = _command_units(tool_input)
+    for unit in units:
+        target = _judge_command(unit)
+        if target is not None:
+            return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
+    # one command split across fields (`command: rm`, `script: -rf x`): a delete program at a program
+    # position in any field with a recurse or force switch anywhere is still one recursive delete
+    lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in units)) & _DELETES
+    if lead and len(units) > 1:
+        words = [re.sub(r'["\'`]', '', w) for w in re.split(r'[\s;|&(){},+=]+', cmd.translate(_DASHES).lower())]
+        force = bool(lead & {'remove-item', 'ri'}) and any(_force_switch(w) for w in words)
+        if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
+            return Action(action_class='destructive', target=sorted(lead)[0], argv=_stored_command(cmd, tool))
+    return None
+
+
+def _judge_command(cmd):
+    """The name of the destructive program in one command string, else None."""
     # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`); a
     # program named by path or module (`C:\tools\rm.exe`, `/usr/bin/rm`) is judged by its basename
     text = cmd.translate(_DASHES).lower()
@@ -1114,7 +1187,7 @@ def _recursive_delete(tool, tool_input):
     # A bare delete word counts wherever it stands (an env prefix, su -c or wsl must not hide it); only
     # two argument shapes are dropped: git's own `rm` subcommand, and a path whose last part is a
     # delete name (`src/del`) unless that path stands as a program (`/bin/rm`).
-    at_program = _programs(_command_text(tool_input, '\n').translate(_DASHES).lower())
+    at_program = _programs(text)
     progs = set()
     for i, w in enumerate(words):
         name = re.split(r'[\\/]', w)[-1]
@@ -1125,15 +1198,12 @@ def _recursive_delete(tool, tool_input):
         progs.add(name)
     target = None
     if progs:
-        force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
+        force = bool(progs & {'remove-item', 'ri'}) and any(_force_switch(w) for w in words)
         if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
             target = sorted(progs)[0]
         elif _EXPR.search(text) or names & {'iex', 'invoke-expression'}:
             target = sorted(progs)[0]
-    target = target or _other_deleter(names, words, text) or _computed_program(text)
-    if target is None:
-        return None
-    return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
+    return target or _other_deleter(names, words, text) or _computed_program(text)
 
 
 def serve_hook(tx, *, actor, policy, execution_id, seq, request, canon, cwd_ok, branch_ok,
