@@ -23,6 +23,12 @@ STILL_DESTRUCTIVE = [
     'env FOO=1 rm -r x',
     'find . -exec rm -rf {} \\;',
     'powershell -c "Remove-Item -Recurse x"',
+    'FOO=1 rm -r x',
+    'wsl rm -r x',
+    "su -c 'rm -r x'",
+    'ionice -c3 rm -r x',
+    '/bin/rm -r x',
+    'git status && rm -r x',
 ]
 
 

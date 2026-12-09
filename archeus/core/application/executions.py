@@ -1088,16 +1088,25 @@ def _recursive_delete(tool, tool_input):
     text = cmd.translate(_DASHES).lower()
     words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},+=]+', text)]
     names = {re.split(r'[\\/]', w)[-1] for w in words}
-    progs = names & _DELETES
-    # fields are judged apart: `ls` in one field must not hide an rm in the next
-    programs = _programs(_command_text(tool_input, '\n').translate(_DASHES).lower()) & _DELETES
+    # A bare delete word counts wherever it stands (an env prefix, su -c or wsl must not hide it); only
+    # two argument shapes are dropped: git's own `rm` subcommand, and a path whose last part is a
+    # delete name (`src/del`) unless that path stands as a program (`/bin/rm`).
+    at_program = _programs(_command_text(tool_input, '\n').translate(_DASHES).lower())
+    progs = set()
+    for i, w in enumerate(words):
+        name = re.split(r'[\\/]', w)[-1]
+        if name not in _DELETES or (i and words[i - 1] == 'git'):
+            continue
+        if name != w and name not in at_program:
+            continue
+        progs.add(name)
     target = None
-    if programs:
-        force = bool(programs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
+    if progs:
+        force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
         if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
-            target = sorted(programs)[0]
-    if target is None and progs and (_EXPR.search(text) or names & {'iex', 'invoke-expression'}):
-        target = sorted(progs)[0]
+            target = sorted(progs)[0]
+        elif _EXPR.search(text) or names & {'iex', 'invoke-expression'}:
+            target = sorted(progs)[0]
     target = target or _other_deleter(names, words, text)
     if target is None:
         return None
