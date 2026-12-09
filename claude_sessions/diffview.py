@@ -201,11 +201,12 @@ def _read_index_strict(d):
         return [], True
     except Exception:
         return [], False
-    if not isinstance(data, list):
+    # a non-dict entry is not dropped: the caller would save the list back without it
+    if not isinstance(data, list) or not all(isinstance(e, dict) for e in data):
         return [], False
     # this read worked, so a latch an earlier transient OSError set in jsonstore.load is stale
     jsonstore.unreadable.discard(os.path.abspath(path))
-    return [e for e in data if isinstance(e, dict)], True
+    return data, True
 
 
 def record(project_path, proj_folder, key, old, new):
