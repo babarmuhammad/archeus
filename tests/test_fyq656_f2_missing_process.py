@@ -48,6 +48,7 @@ def _mgr(monkeypatch, status, state='RUNNING', lost_after=90.0, start_timeout=60
     p = {'adapter': Adapter(status), 'handle': base.ProcessHandle('exe_1', 4242, 7.0, '.'),
          'context': None, 'offset': 0, 'pressure': None, 'seq': 1}
     m._procs = {'exe_1': p}
+    m._unconfirmed_since = {}
     m._tail = lambda e, p: False
     m._hooks = lambda e, p, disarmed: False
     m._control = lambda e, m_, p, disarmed: False

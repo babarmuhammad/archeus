@@ -59,6 +59,7 @@ def _bare(**attrs):
     """A manager with no engine: `_do` records each command and answers refused=False."""
     m = ExecutionManager.__new__(ExecutionManager)
     m._procs, m._noted, m._clock = {}, set(), {}
+    m._unconfirmed_since = {}
     m._isolation_fault = None
     m.writes = []
 

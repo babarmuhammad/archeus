@@ -41,6 +41,7 @@ class _Node:
 def _manager(calls):
     m = M.ExecutionManager.__new__(M.ExecutionManager)
     m._procs = {}
+    m._unconfirmed_since = {}
     m._noted = set()
     m._isolation_fault = None
     m.node = _Node()
