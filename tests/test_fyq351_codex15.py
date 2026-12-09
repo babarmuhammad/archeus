@@ -9,7 +9,7 @@ def test_a_transcript_over_the_memo_size_is_streamed_and_not_kept(monkeypatch, t
     path.write_text('{}\n', encoding='utf-8')
     monkeypatch.setattr(flowgraph, '_TAIL_MEMO_MAX_BYTES', 0)
     monkeypatch.setattr(flowgraph, '_TAIL_MEMO', {})
-    monkeypatch.setattr(flowgraph, 'build_events', lambda p, harness='claude': iter(()))
+    monkeypatch.setattr(flowgraph, 'build_events', lambda p, harness='claude', offset=0: iter(()))
     got = flowgraph._events_memo(str(path), 'claude')
     assert not isinstance(got, list)
     assert flowgraph._TAIL_MEMO == {}
@@ -19,7 +19,7 @@ def test_a_small_transcript_is_kept(monkeypatch, tmp_path):
     path = tmp_path / 't.jsonl'
     path.write_text('{}\n', encoding='utf-8')
     monkeypatch.setattr(flowgraph, '_TAIL_MEMO', {})
-    monkeypatch.setattr(flowgraph, 'build_events', lambda p, harness='claude': iter(()))
+    monkeypatch.setattr(flowgraph, 'build_events', lambda p, harness='claude', offset=0: iter(()))
     flowgraph._events_memo(str(path), 'claude')
     assert len(flowgraph._TAIL_MEMO) == 1
 

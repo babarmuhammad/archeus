@@ -105,10 +105,6 @@ def test_loop_md_is_read_under_a_bound(monkeypatch, tmp_path):
     assert f.sizes and all(0 < n <= 26000 for n in f.sizes), f.sizes
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "OWNER: passing offset= into build_events breaks tests/test_fyq351_codex15.py, whose "
-    "build_events fake takes no offset kwarg. Recommendation: owner lets that fake accept "
-    "offset (then drop this xfail and apply the T-3316 flowgraph hunk)."))
 def test_tail_events_passes_resume_offset_on_uncached_arm(monkeypatch, tmp_path):
     big = tmp_path / 'big.jsonl'
     big.write_bytes(b'x' * (flowgraph._TAIL_MEMO_MAX_BYTES + 1))
