@@ -23,7 +23,7 @@ from ..world import inspection
 MAX_NOTES_BYTES = 1 << 20
 #: the longest meeting name kept (the knowledge schemas' name cap)
 MAX_NAME = 200
-_DATE = re.compile(r'(?<![0-9A-Za-z.])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])')
+_DATE = re.compile(r'(?<![0-9.])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])')
 
 
 def _real(m):
