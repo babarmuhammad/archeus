@@ -65,7 +65,7 @@ def _user(actor, what):
 
 
 def _adapter_error(err, homes=None):
-    # ponytail: without a conn (_account_offers) only the shape is scrubbed; pass bound_homes where one is in reach
+    # ponytail: without a conn only the shape is scrubbed; pass bound_homes where one is in reach
     text = redact('%s: %s' % (type(err).__name__, err))
     return scrub_shape(text if homes is None else scrub_text(text, homes))
 
@@ -454,7 +454,7 @@ def _terms(conn):
             for h, t in sorted(terms(conn).items())}
 
 
-def _account_offers(accounts, adapters, hs):
+def _account_offers(accounts, adapters, hs, conn=None):
     """Each account's own offers (domain-model §8.3: an offer is an account's,
     ADR-0022): the adapter asked for THAT account, so one home never lends its
     models to another (C-22). The harness-level list stays for the harness view
@@ -470,7 +470,7 @@ def _account_offers(accounts, adapters, hs):
             caps = ad.capabilities(AccountRef(e['id'] or e['ref'] or e['harness'],
                                               e['home_ref']))
         except Exception as err:            # an adapter bug offers nothing
-            e['models'], e['models_note'] = [], _adapter_error(err)
+            e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters))
             e['usage_measures'] = []
             continue
         e['models'], e['models_note'] = _models(caps), caps.models_note
@@ -565,7 +565,7 @@ def call_snapshot(conn, *, callers, feed, preference, purpose, schema, project_i
                              'label': a.id, 'auth_kind': None, 'registered': False,
                              'health': None, 'why_not': why or None, 'policy': None,
                              'usage': None, 'ledger': None})
-    _account_offers(accounts, callers, hs)
+    _account_offers(accounts, callers, hs, conn)
     models = {h['id']: preference.model_for(h['id']) for h in hs
               if preference.model_for(h['id'])}
     req = {'subject': 'archeus_call', 'purpose': purpose, 'project_id': project_id,
@@ -699,7 +699,7 @@ def task_snapshot(conn, *, adapters, feed, mission, plan, task, decision, now):
                              'harness': h['id'], 'label': h['id'], 'auth_kind': None,
                              'registered': False, 'health': None, 'why_not': why,
                              'policy': None, 'usage': None, 'ledger': None})
-    _account_offers(accounts, adapters, hs)
+    _account_offers(accounts, adapters, hs, conn)
     req = {'subject': 'task', 'purpose': None, 'mission_id': mission.id, 'task_id': task.id,
            'project_id': mission.project_id,
            'capabilities': sorted(task.capabilities_required), 'structured_output': False,

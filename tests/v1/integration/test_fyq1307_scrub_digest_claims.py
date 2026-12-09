@@ -56,11 +56,6 @@ def test_scrub_fallback_cannot_raise_when_the_error_will_not_print(monkeypatch):
     assert isinstance(out, str) and len(out) <= 80
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: _account_offers (resources.py:450) has no conn, so models_note is shape-only; '
-    'wiring conn through the two call sites changes the 3-arg fake in test_gaps18 '
-    '(isolated fixture). Recommendation: pass conn and reuse _snapshot_error once the owner '
-    'allows that fixture to take a fourth argument.'))
 def test_a_snapshot_models_note_error_is_scrubbed_with_the_bound_homes(db):
     r = Rig(db)
     caller = CapsBoom()

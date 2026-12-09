@@ -19,8 +19,6 @@ def test_wrapped_value_is_masked_whole(text, out):
     assert redact(text) == out
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a non-ASCII first letter never starts a wrap, _WRAP '
-                   'in redact.py (outside the claimed lines) admits ASCII token starts only')
 def test_wrapped_cyrillic_value_is_masked():
     text = 'password=\n\u043a\u043b\u044e\u0447\u0435\u0432\u0430\u044f\n'
     assert redact(text) == 'password=\n[redacted]\n'
