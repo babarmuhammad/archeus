@@ -7,7 +7,7 @@ succeeds, falling back to an Edge app-mode window, then the default browser.
 import os
 import sys
 import threading
-from urllib.parse import urlsplit
+from .netsafe import _origin as _netsafe_origin  # private there; netsafe's rule is the one origin rule
 
 
 def _icon_path():
@@ -45,20 +45,31 @@ def _page_bg():
 
 
 def _origin(url_text):
-    p = urlsplit(url_text)
-    return p.scheme.lower(), p.netloc.lower()
+    """netsafe's origin rule; None for a URL that does not parse. Qt calls the
+    navigation guard with page-supplied text, where an exception would abort."""
+    try:
+        return _netsafe_origin(url_text)
+    except ValueError:
+        return None
 
 
 def _open_external(url, opener):
     """A page can name any scheme in window.open or a navigation; only web links
     leave for the system browser, never file:, smb: or an app protocol."""
-    if urlsplit(url.toString()).scheme.lower() in ('http', 'https'):
+    origin = _origin(url.toString())
+    if origin and origin[0] in ('http', 'https'):
         opener(url)
 
 
 def _navigation_allowed(url_text, is_main_frame, origin):
-    """Main-frame navigation stays on the window's own origin; sub-frames are free."""
-    return not is_main_frame or _origin(url_text) == origin
+    """Main-frame navigation stays on the window's own origin. A sub-frame may load
+    only web, data: and about:blank: the app's own pages embed no other frame."""
+    url_origin = _origin(url_text)
+    if url_origin is None:
+        return False
+    if is_main_frame:
+        return url_origin == origin
+    return url_origin[0] in ('http', 'https', 'data') or url_text == 'about:blank'
 
 
 def run_desktop(on_ready=None):
