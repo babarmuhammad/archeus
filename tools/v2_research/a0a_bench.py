@@ -134,7 +134,7 @@ def _capped(fn, arg):
 
     def work():
         try:
-            box["text"] = fn(arg)
+            box["value"] = fn(arg)
         except BaseException as exc:  # re-raised in the caller's thread below
             box["exc"] = exc
 
@@ -145,11 +145,14 @@ def _capped(fn, arg):
         raise TimeoutError(f"faster-whisper ran over {FASTER_WHISPER_TIMEOUT_S} s; the thread was left running")
     if "exc" in box:
         raise box["exc"]
-    return box["text"]
+    return box["value"]
 
 
 def faster_whisper(audio_path):
-    return _capped(_faster_whisper, audio_path)
+    faster_whisper.last_timing = None
+    text, timing = _capped(_faster_whisper, audio_path)
+    faster_whisper.last_timing = timing
+    return text
 
 
 def _fw_model():
@@ -169,14 +172,13 @@ def _fw_model():
 
 
 def _faster_whisper(audio_path):
-    """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
-    faster_whisper.last_timing = None
+    """Returns (text, {load_s, decode_s}). The timing goes back in the return value, so a decode that outlives
+    its cap cannot write the timing of a later clip."""
     model, load_s = _fw_model()
     t1 = time.perf_counter()
     segments, _info = model.transcribe(_audio(audio_path), language=OPTS["languages"].get(audio_path))
     text = "".join(seg.text for seg in segments).strip()
-    faster_whisper.last_timing = {"load_s": load_s, "decode_s": round(time.perf_counter() - t1, 4)}
-    return text
+    return text, {"load_s": load_s, "decode_s": round(time.perf_counter() - t1, 4)}
 
 
 faster_whisper.last_timing = None
@@ -535,10 +537,10 @@ def endpoint_row(engine_name, adapter, clip, *, device, run_index, start, cpu_lo
     pacer.join()
     lag = max(lags)
     rec["pacer_max_lag_s"] = round(lag, 4)
-    if lag > PACER_LAG_LIMIT_S:
-        rec["endpoint_error"] = "pacer lag"
-    elif error:
+    if error:
         rec["endpoint_error"] = error
+    elif lag > PACER_LAG_LIMIT_S:
+        rec["endpoint_error"] = "pacer lag"
     elif not pieces or not pieces[-1][0].strip():
         rec["endpoint_error"] = "no final text"
     else:
@@ -558,19 +560,20 @@ PERCENTILES = (("p50_s", 0.5), ("p95_s", 0.95), ("p99_s", 0.99))
 
 def summarise(rows):
     """Pools rows per engine, device, condition and thread cap. Failed runs stay in the count as the worst value;
-    pacer-lag runs are left out. A percentile prints only above its sample floor, else "too few samples"."""
+    pacer-lag runs are left out and counted in pacer_lag_dropped. A percentile prints only above its sample floor,
+    else "too few samples"."""
     pools = {}
     for r in rows:
-        if r["endpoint_error"] == "pacer lag":
-            continue
         pools.setdefault((r["engine"], r["device"], r["condition"], r["threads"]), []).append(r)
     cells = []
-    for key, rs in sorted(pools.items(), key=lambda kv: kv[0]):
+    for key, all_rs in sorted(pools.items(), key=lambda kv: kv[0]):
+        rs = [r for r in all_rs if r["endpoint_error"] != "pacer lag"]
         values = sorted(r["endpoint_latency_s"] if r["endpoint_error"] is None else math.inf for r in rs)
         distinct = len({r["audio"] for r in rs})
         cell = dict(zip(("engine", "device", "condition", "threads"), key))
         cell.update(clip_runs=len(rs), distinct_clips=distinct,
-                    failed_runs=sum(r["endpoint_error"] is not None for r in rs))
+                    failed_runs=sum(r["endpoint_error"] is not None for r in rs),
+                    pacer_lag_dropped=len(all_rs) - len(rs))
         for name, p in PERCENTILES:
             if len(rs) < FLOOR_CLIP_RUNS[name] or distinct < FLOOR_DISTINCT_CLIPS:
                 cell[name] = "too few samples"
