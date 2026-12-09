@@ -991,8 +991,8 @@ _EXPR = re.compile(r'(?:^|[\s;|(])(?:@(?:\w|\{)|[&.]\s*\(?\s*\$|-\$\w)')
 _ALWAYS = frozenset(('rimraf',))
 # recursive removal by a .NET or node call, matched on the lowered command text
 _RECURSIVE_CALLS = {
-    'Directory.Delete': re.compile(r'directory\]?(?:::|\.)delete\([^)]*,\s*\$true\s*\)'),
-    'fs.rm': re.compile(r'\b(?:rm|rmsync|rmdirsync)\s*\([^)]*recursive\s*:\s*true'),
+    'Directory.Delete': re.compile(r'directory\]?(?:::|\.)delete\([^;\r\n]*,\s*\$true\s*\)'),
+    'fs.rm': re.compile(r'\b(?:rm|rmsync|rmdirsync)\s*\([^;\r\n]*recursive\s*:\s*true'),
 }
 
 

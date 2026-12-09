@@ -223,8 +223,8 @@ _RESIDUE = re.compile(
 _RUN = 200
 # The base64 and JWT alphabets too: a `+`, `/`, `=` or `.` is a token character where a
 # wrap cuts it, so a run of those is one token, not a break between two runs.
-_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-+/=.')
-_JOIN = r'A-Za-z0-9_\-+/=.'
+_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-+/=.:')
+_JOIN = r'A-Za-z0-9_\-+/=.:'
 # The fragment after a break starts with a token character, dashes allowed before it (a
 # base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
 # `- ` bullet on the next line is not a token's tail. A key's separator (`password=`,
@@ -313,8 +313,8 @@ def _chains(text):
 # (`name=`, `name:`, `export NAME=`) without a digit. A digit always marks a value (`ab=cd9`).
 # Blank lines and `#` headings never reach here: _WRAP needs a token character to start.
 _KEY_LINE = re.compile(r'(?:export[ \t]+)?["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
-# A value may hold `:` or `=` (`abc:def123`).
-_VALUE_TOKEN = re.compile(r'["\']?[A-Za-z0-9_\-+/=.:]+["\']?')
+# The value is the whole run up to whitespace: `abc:x#1` has a digit past its `#`.
+_VALUE_TOKEN = re.compile(r'\S+')
 
 
 def _is_wrapped_value(text, at):
