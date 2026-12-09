@@ -32,6 +32,7 @@ class _Resp:
     def __init__(self, data):
         self.data = data
         self.lines = data.splitlines(True)
+        self._buf = io.BytesIO(data)
         self.closed = False
 
     def __enter__(self):
@@ -43,6 +44,9 @@ class _Resp:
 
     def __iter__(self):
         return iter(self.lines)
+
+    def readline(self, n=-1):
+        return self._buf.readline(n)
 
     def read(self):
         return self.data
@@ -372,9 +376,6 @@ def test_an_upstream_error_before_any_byte_is_a_502_with_no_200(monkeypatch):
     assert _body(h)['error'] == {'type': 'api_error', 'message': 'gateway upstream: no route'}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER T-3305: iter_sse reads with readline(n); _Resp exposes only __iter__. '
-    'Recommendation: give _Resp a readline(n) and drop this xfail'))
 def test_a_stream_is_relayed_with_connection_close_and_the_response_closed(monkeypatch):
     """gateway.py:547-599: the 200 stream carries Connection: close, the translated
     events end with message_stop, and the upstream response is closed."""
@@ -392,14 +393,11 @@ def test_a_stream_is_relayed_with_connection_close_and_the_response_closed(monke
     assert resp.closed
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER T-3305: iter_sse reads with readline(n); _Broken raises from __iter__ and has no readline. '
-    'Recommendation: give _Resp a readline(n) and raise from readline in _Broken, then drop this xfail'))
 def test_a_relay_failure_is_logged_and_the_response_is_still_closed(monkeypatch):
     """gateway.py:592-598: a read error mid-stream is logged with its message and
     the upstream response is closed in the finally block."""
     class _Broken(_Resp):
-        def __iter__(self):
+        def readline(self, n=-1):
             raise OSError('upstream reset')
 
     lines = []
