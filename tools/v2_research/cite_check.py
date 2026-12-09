@@ -124,7 +124,7 @@ def classify(quotes, first, last, target):
         if name and name not in names:
             names[name] = (negated, across)
         elif name:
-            names[name] = (names[name][0], names[name][1] and across)
+            names[name] = (names[name][0] and negated, names[name][1] and across)
     if not names:
         return "WEAK", "no signal"
     lo, hi = max(1, first - SLACK), min(len(target), last + SLACK)
