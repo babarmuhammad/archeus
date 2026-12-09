@@ -30,6 +30,7 @@ user's own browser history carrying a secret that dies with the process, which
 is the cheaper half of the trade against giving it to anyone who asks.
 """
 
+import contextlib
 import hmac
 import json
 import os
@@ -38,11 +39,13 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 from . import config as _c
+from . import proc as _proc
 from . import themes as _themes
 from . import session_menu as _session_menu
 from .config import (load_settings, save_settings,
@@ -1264,15 +1267,95 @@ else:
         _shutil.which('chromium'), _shutil.which('chromium-browser')) if p)
 
 
+#: a second --gui waits this long for a first instance that has no url recorded yet
+_CLAIM_WAIT_S = 5.0
+#: an unreadable claim this young is a holder still writing it, not a stale one
+_CLAIM_WRITING_S = 5.0
+#: the claim this process holds while run_gui runs
+_CLAIM_PATH = None
+
+
+def _claim_path():
+    """`<ARCHEUS_HOME>/gui.claim`: one archeus GUI per home (Q113)."""
+    from archeus.infra import paths
+    return os.path.join(paths.archeus_home(), 'gui.claim')
+
+
+def _read_claim(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+def _take_claim(path):
+    """None when this process now holds the claim, else the live holder's record
+    ({} while a holder is still writing its first one)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                         | getattr(os, 'O_BINARY', 0), 0o600)
+        except FileExistsError:
+            rec = _read_claim(path)
+            if rec is None:
+                try:
+                    if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S:
+                        return {}
+                except OSError:
+                    continue
+            elif _proc.pid_alive(rec.get('pid')) is not False:
+                return rec
+            with contextlib.suppress(OSError):
+                os.unlink(path)
+            continue
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'pid': os.getpid()}))
+        return None
+    return {}
+
+
+def _record_url(url):
+    """Put the page url in our claim so a second --gui can open it. The url carries
+    the session token, so the claim stays owner-only and is never logged."""
+    if _CLAIM_PATH:
+        _c.write_json_atomic(_CLAIM_PATH, {'pid': os.getpid(), 'url': url}, mode=0o600)
+
+
 def run_gui(open_browser=True):
     """Show the GUI as a desktop app. Shell preference (settings gui_shell):
     'auto' tries PyQt6 native window → Edge app-mode window → browser tab.
-    Blocks until the window closes / Ctrl+C. Entry for `archeus --gui`."""
+    Blocks until the window closes / Ctrl+C. Entry for `archeus --gui`.
+    One per ARCHEUS_HOME: a second call brings the first page up and returns 0."""
+    global _CLAIM_PATH
     shell = load_settings().get('gui_shell', 'auto')
+    path = _claim_path()
+    holder = _take_claim(path)
+    if holder is not None:
+        deadline = time.monotonic() + _CLAIM_WAIT_S
+        while not holder.get('url') and time.monotonic() < deadline:
+            time.sleep(0.1)
+            holder = _read_claim(path) or {}
+        if holder.get('url'):
+            webbrowser.open(holder['url'])
+        if sys.stdout:
+            print('archeus GUI already running', flush=True)
+        return 0
+    _CLAIM_PATH = path
+    try:
+        from .gui_api import start_auto_memory_scheduler
+        start_auto_memory_scheduler()   # opt-in per-project background memory refresh
+        return _serve_gui(shell, open_browser)
+    finally:
+        _CLAIM_PATH = None
+        if (_read_claim(path) or {}).get('pid') == os.getpid():
+            with contextlib.suppress(OSError):
+                os.unlink(path)
 
-    from .gui_api import start_auto_memory_scheduler
-    start_auto_memory_scheduler()   # opt-in per-project background memory refresh
 
+def _serve_gui(shell, open_browser):
     if shell in ('auto', 'qt'):
         try:
             from .gui_qt import run_desktop
@@ -1303,6 +1386,7 @@ def run_gui(open_browser=True):
     # itself be served unauthenticated (see the module doc). app.js drops it from
     # the address bar as soon as it has booted.
     url = f'http://127.0.0.1:{port}/?k={TOKEN}'
+    _record_url(url)
     if sys.stdout:   # None under pythonw (desktop shortcut launch)
         try:
             # the --gui branch runs before the TUI's UTF-8 console setup,

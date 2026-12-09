@@ -142,7 +142,9 @@ def run_desktop(on_ready=None):
             lambda req: _open_external(req.requestedUrl(), QDesktopServices.openUrl))
         # ?k= — `/` is token-gated, because it is the response the token is written
         # into and an unauthenticated one hands it to any local socket peer.
-        view.load(QUrl(f'http://127.0.0.1:{port}/?k={gui.TOKEN}'))
+        url = f'http://127.0.0.1:{port}/?k={gui.TOKEN}'
+        gui._record_url(url)
+        view.load(QUrl(url))
         win.setCentralWidget(view)
         win.resize(1280, 840)
         win.show()
