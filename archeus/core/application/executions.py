@@ -989,6 +989,11 @@ _DASHES = {0x2013: '-', 0x2014: '-', 0x2015: '-'}
 _EXPR = re.compile(r'(?:^|[\s;|(])(?:@(?:\w|\{)|[&.]\s*\(?\s*\$|-\$\w)')
 # deleters that always remove recursively, with or without a switch
 _ALWAYS = frozenset(('rimraf',))
+# recursive removal by a .NET or node call, matched on the lowered command text
+_RECURSIVE_CALLS = {
+    'Directory.Delete': re.compile(r'directory\]?(?:::|\.)delete\([^)]*,\s*\$true\s*\)'),
+    'fs.rm': re.compile(r'\b(?:rm|rmsync|rmdirsync)\s*\([^)]*recursive\s*:\s*true'),
+}
 
 
 def _slash_s(word):
@@ -1017,6 +1022,9 @@ def _other_deleter(names, words, text):
         return sorted(names & _ALWAYS)[0]
     if 'rmtree' in text:
         return 'rmtree'
+    for name, pattern in _RECURSIVE_CALLS.items():
+        if pattern.search(text):
+            return name
     if 'find' in names and '-delete' in words:
         return 'find'
     if 'robocopy' in names and {'/mir', '/purge'} & set(words):
