@@ -382,11 +382,13 @@ def _allocation(c, req, snap):
                 else 'stale usage (+%d)' % STALE_PENALTY, w,
                 ' (+%d projected)' % bump if bump else '', cap,
                 'own calls' if req['subject'] == 'archeus_call' else 'tasks')
-    elif not budgets:
-        c['fallbackable'] = True
-        return 'no readable usage window and no budget: used only as a fallback'
     # budgets are enforced whenever set, a window or not (ADR-0041 §3)
     why = _budgets(budgets, a)
+    # a failed read is never 0%: a window-less account is fallback-only whatever its budget (Q112)
+    if w is None:
+        c['fallbackable'] = True
+        return why or ('no readable usage window and no budget: used only as a fallback'
+                       if not budgets else 'no readable usage window: used only as a fallback')
     if why is not None:
         c['fallbackable'] = True
     return why

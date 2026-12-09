@@ -270,7 +270,7 @@ def test_unknown_usage_is_never_zero():
     assert steps(R.route(task(), s)) == {'acc_a': 'allocation'}
     budgeted = snap([harness('h')], [acct('acc_a', 'h', usage=None,
                                           budgets={'tokens_per_day': 100})])
-    assert R.route(task(), budgeted)['selected'] == 'acc_a'
+    assert steps(R.route(task(), budgeted)) == {'acc_a': 'allocation'}   # Q112: fallback-only
     spent = copy.deepcopy(budgeted)
     spent['accounts'][0]['ledger']['tokens_today'] = 100
     assert steps(R.route(task(), spent)) == {'acc_a': 'allocation'}

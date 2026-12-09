@@ -51,7 +51,8 @@ def test_no_window_with_a_budget_is_evaluated_on_the_budget_alone():
     assert why == 'budget reached: concurrency'
     assert c['fallbackable'] is True and 'usage' not in c
     why, c = _alloc(window=None, budgets={'concurrency': 1}, ledger=_ledger(running=0))
-    assert why is None and 'fallbackable' not in c
+    assert why == 'no readable usage window: used only as a fallback'
+    assert c['fallbackable'] is True
 
 
 def test_a_reached_budget_is_fallbackable_even_under_the_window_ceiling():
