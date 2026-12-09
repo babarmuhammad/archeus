@@ -72,6 +72,10 @@ def main():
         # from the caller breaks json.
         raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
         data = json.loads(raw.decode('utf-8-sig'))
+    except RecursionError:
+        # too deep to read is not "no input": a nested command must not slip past the rules
+        _say('guard input is nested too deeply to read, refused')
+        return 2
     except Exception:
         return 0
     tool = data.get('tool_name') if isinstance(data, dict) else None
