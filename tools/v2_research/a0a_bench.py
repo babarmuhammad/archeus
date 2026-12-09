@@ -134,7 +134,7 @@ def _capped(fn, arg):
 
     def work():
         try:
-            box["text"] = fn(arg)
+            box["value"] = fn(arg)
         except BaseException as exc:  # re-raised in the caller's thread below
             box["exc"] = exc
 
@@ -145,11 +145,14 @@ def _capped(fn, arg):
         raise TimeoutError(f"faster-whisper ran over {FASTER_WHISPER_TIMEOUT_S} s; the thread was left running")
     if "exc" in box:
         raise box["exc"]
-    return box["text"]
+    return box["value"]
 
 
 def faster_whisper(audio_path):
-    return _capped(_faster_whisper, audio_path)
+    faster_whisper.last_timing = None
+    text, timing = _capped(_faster_whisper, audio_path)
+    faster_whisper.last_timing = timing
+    return text
 
 
 def _fw_model():
@@ -169,14 +172,13 @@ def _fw_model():
 
 
 def _faster_whisper(audio_path):
-    """Sets faster_whisper.last_timing = {load_s, decode_s}; run_clip copies it to the JSON line."""
-    faster_whisper.last_timing = None
+    """Returns (text, {load_s, decode_s}). The timing goes back in the return value, so a decode that outlives
+    its cap cannot write the timing of a later clip."""
     model, load_s = _fw_model()
     t1 = time.perf_counter()
     segments, _info = model.transcribe(_audio(audio_path), language=OPTS["languages"].get(audio_path))
     text = "".join(seg.text for seg in segments).strip()
-    faster_whisper.last_timing = {"load_s": load_s, "decode_s": round(time.perf_counter() - t1, 4)}
-    return text
+    return text, {"load_s": load_s, "decode_s": round(time.perf_counter() - t1, 4)}
 
 
 faster_whisper.last_timing = None

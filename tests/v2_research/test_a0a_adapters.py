@@ -244,6 +244,41 @@ def test_whisper_cpp_upper_case_wav_passes_the_guard(fake_cpp, monkeypatch):
         bench.whisper_cpp("CLIP.WAV")
 
 
+def test_timed_out_decode_thread_does_not_write_the_next_clips_timing(fake_fw, monkeypatch, tmp_path):
+    import threading
+
+    release = threading.Event()
+    workers = []
+
+    class Gate:
+        def transcribe(self, audio, language=None):
+            if audio == "slow.wav":
+                workers.append(threading.current_thread())
+                release.wait(5)
+            return iter([types.SimpleNamespace(text="open the board")]), None
+
+    monkeypatch.setattr(bench, "FASTER_WHISPER_TIMEOUT_S", 0.2)
+    bench.OPTS["model"] = str(tmp_path)
+    bench.OPTS["threads"] = 2
+    bench._MODELS[(str(tmp_path), 2)] = Gate()
+
+    def clip(audio):
+        return {"audio": audio, "reference": "open the board", "language": "en",
+                "condition": "clean", "duration_s": 2.0}
+
+    try:
+        slow = bench.run_clip("faster-whisper", bench.faster_whisper, clip("slow.wav"))
+        assert slow["error"].startswith("TimeoutError")
+        release.set()
+        workers[0].join(5)
+        assert bench.faster_whisper.last_timing is None
+        fast = bench.run_clip("faster-whisper", bench.faster_whisper, clip("fast.wav"))
+    finally:
+        release.set()
+    assert fast["error"] is None
+    assert fast["load_s"] >= 0 and fast["decode_s"] >= 0
+
+
 def test_faster_whisper_clip_over_the_limit_writes_a_timeout_row(fake_fw, monkeypatch, tmp_path):
     import threading
 
