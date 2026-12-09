@@ -136,7 +136,9 @@ def _digest(jsonl):
     def clip(text, n):
         return _short(redact(text), n)
 
-    goal, files, errors, todos = None, [], deque(maxlen=_DIGEST_ERRORS), None
+    # a shown line is at least 3 characters with its newline: this many paths cover the cap
+    files_kept = cap['files'] // 3
+    goal, files, errors, todos = None, {}, deque(maxlen=_DIGEST_ERRORS), None
     for o in transcripts.iter_json(jsonl):
         if goal is None:
             m = _message(o)
@@ -158,7 +160,11 @@ def _digest(jsonl):
                 if b.get('name') in _DIGEST_FILE_TOOLS:
                     fp = inp.get('file_path') or inp.get('path') or inp.get('notebook_path')
                     if isinstance(fp, str) and fp:
-                        files.append(fp)
+                        key = clip(fp, 200)
+                        files.pop(key, None)
+                        files[key] = None
+                        if len(files) > files_kept:
+                            del files[next(iter(files))]
                 elif b.get('name') == 'TodoWrite' and isinstance(inp.get('todos'), list):
                     todos = inp['todos']
 
@@ -166,7 +172,7 @@ def _digest(jsonl):
     if goal:
         sections.append(('Goal', [clip(goal, cap['goal'])]))
     # newest first, one line per path
-    paths = list(dict.fromkeys(clip(fp, 200) for fp in reversed(files)))
+    paths = list(reversed(files))
     if paths:
         sections.append(('Files touched', _fit([f'- {p}' for p in paths], cap['files'])))
     last = [f'- {clip(e, _DIGEST_ERROR_CHARS)}' for e in reversed(errors)]

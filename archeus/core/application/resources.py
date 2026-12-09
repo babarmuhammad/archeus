@@ -12,6 +12,7 @@ a policy rule, or run anything. `ask` is recorded; asking the user is P9's
 """
 
 import json
+import logging
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,8 @@ from . import authorization as A
 from . import executions as X
 from . import lifecycle
 from .queries import view
+
+log = logging.getLogger('archeus.core')
 
 #: PV-20 (PV20-08 §1): None while isolated dispatch is off. The composition root sets it,
 #: with the broker switch, when PV20-17 switches complete admission on:
@@ -71,8 +74,12 @@ def _snapshot_error(err, conn, live):
     # the homes read is a DB read: if it fails, the account still reports its error, shape-scrubbed
     try:
         return _adapter_error(err, None if conn is None else bound_homes(conn, live))
-    except Exception:
-        return _adapter_error(err)
+    except Exception as ex:
+        log.warning('adapter error scrubbed by shape only: %s', type(ex).__name__)
+        try:
+            return _adapter_error(err)
+        except Exception:
+            return 'adapter error (text not printable)'
 
 
 def _probe_reason(tx, auth):
