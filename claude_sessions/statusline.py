@@ -355,10 +355,11 @@ def _rotate_bit(data):
         # stamp before it spawns, so the worst a cancelled statusline can do is
         # lose one hand-off and retry ten minutes later.
         if rotate.hands_off() and not rotate.recently_offered(data.get('session_id')):
-            rotate.offer(data.get('cwd') or '', data.get('transcript_path') or '',
-                         str(data.get('session_id') or ''),
-                         why='%d%% of the window' % int(pct))
-            return f'{_c.C_ERR}{int(pct)}% — moving to {name}{_c.C_RESET}'
+            res = rotate.offer(data.get('cwd') or '', data.get('transcript_path') or '',
+                               str(data.get('session_id') or ''),
+                               why='%d%% of the window' % int(pct))
+            if res and res[0]:
+                return f'{_c.C_ERR}{int(pct)}% — moving to {name}{_c.C_RESET}'
         return f'{_c.C_ERR}{int(pct)}% — continue on {name}{_c.C_RESET}'
     except Exception:
         return ''

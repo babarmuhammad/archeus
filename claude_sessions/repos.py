@@ -372,17 +372,15 @@ def _cross_process_lock():
     # path and must not sit on another process's write.
     lk = proc.file_lock(_cache_file() + '.lock', wait=_CACHE_LOCK_WAIT)
     try:
+        _c._ensure_dir(os.path.dirname(_cache_file()))   # a fresh config dir has no lock folder yet
         lk.__enter__()
-    except TimeoutError:
+    except (TimeoutError, OSError):   # an unlocked merge can lose another writer's keys
         yield False
         return
-    except OSError:          # no directory: merge unlocked as before
-        lk = None
     try:
         yield True
     finally:
-        if lk is not None:
-            lk.__exit__(None, None, None)
+        lk.__exit__(None, None, None)
 
 
 def _save_cache(c):
@@ -392,13 +390,13 @@ def _save_cache(c):
     Merges into the file as it is now, not into the caller's snapshot: a key
     another writer added since the caller loaded survives, and per key the
     newer `at` wins."""
-    if os.path.abspath(_cache_file()) in jsonstore.unreadable:
-        return
     now = time.time()
     with _CACHE_LOCK, _cross_process_lock() as got:
         if not got:
             return
         current = _load_cache()
+        if os.path.abspath(_cache_file()) in jsonstore.unreadable:
+            return
         for part in ('repos', 'roots'):
             merged = dict(current.get(part) or {})
             for k, v in (c.get(part) or {}).items():
