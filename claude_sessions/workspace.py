@@ -756,7 +756,7 @@ def _evaluate(m, live):
         else:
             add('repo', 'fresh', 'not a git repo', applicable=False)
     else:
-        add('repo', 'fresh', 'git gave no answer (not a repo, or git is down)', applicable=False)
+        add('repo', 'fresh', 'git gave no answer (git is down)', applicable=False)
 
     # mcp docs: every live server documented in global CLAUDE.md?
     live_servers = live['mcp_live']

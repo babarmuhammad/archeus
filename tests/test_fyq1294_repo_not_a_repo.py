@@ -50,7 +50,7 @@ def test_a_folder_above_which_a_repo_exists_and_git_gives_no_answer_stays_not_ju
 
     assert live['repo_ready'] is False
     row = _repo_row(live)
-    assert row['detail'] == 'git gave no answer (not a repo, or git is down)'
+    assert row['detail'] == 'git gave no answer (git is down)'
     assert row['applicable'] is False
 
 
