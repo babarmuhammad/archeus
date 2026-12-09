@@ -184,10 +184,7 @@ def test_the_approval_gate_does_not_park_for_an_hour():
 
 
 def test_the_gate_reports_its_countdown():
-    job = {'id': 'g', 'status': 'running', 'label': 'g', 'messages': [],
-           'error': '', 'started': time.time(), 'gate': None, 'decision': None,
-           'decision_evt': threading.Event(), 'lock': threading.RLock(),
-           'result': None, 'cancelled': False}
+    job = gui_api.new_job('g', jid='g')
     with gui_api._JOBS_LOCK:
         gui_api._JOBS['g'] = job
 
@@ -197,17 +194,23 @@ def test_the_gate_reports_its_countdown():
         gui_api._gate(job, 'T', 'a', 'b', ['-a', '+b'])
         done.set()
 
-    threading.Thread(target=_park, daemon=True).start()
-    for _ in range(200):
+    try:
+        threading.Thread(target=_park, daemon=True).start()
+        for _ in range(200):
+            st = gui_api.job_status('g')
+            if st and st['status'] == 'awaiting':
+                break
+            time.sleep(0.01)
         st = gui_api.job_status('g')
-        if st and st['status'] == 'awaiting':
-            break
-        time.sleep(0.01)
-    st = gui_api.job_status('g')
-    assert st['status'] == 'awaiting'
-    assert 0 < st['gate_seconds_left'] <= gui_api.GATE_TIMEOUT
-    gui_api.job_decide('g', True)
-    assert done.wait(2)
+        assert st['status'] == 'awaiting'
+        assert 0 < st['gate_seconds_left'] <= gui_api.GATE_TIMEOUT
+        gui_api.job_decide('g', True)
+        assert done.wait(2)
+    finally:
+        # left in the registry, it made the next server_close() cancel it and
+        # raise KeyError on its hand-built dict (no cancel_event)
+        with gui_api._JOBS_LOCK:
+            gui_api._JOBS.pop('g', None)
 
 
 def test_both_background_loops_can_be_stopped():
