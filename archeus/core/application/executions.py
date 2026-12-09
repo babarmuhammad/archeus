@@ -1036,7 +1036,7 @@ def _other_deleter(names, words, text):
     return None
 
 
-def _command_text(tool_input):
+def _command_text(tool_input, sep=' '):
     """Every command-shaped string of the input, joined, so a delete in any of them is judged. A list
     field (an argv) contributes its string items."""
     if not isinstance(tool_input, dict):
@@ -1045,7 +1045,30 @@ def _command_text(tool_input):
     for field in COMMAND_FIELDS:
         value = tool_input.get(field)
         parts.extend(value if isinstance(value, list) else [value])
-    return ' '.join(p for p in parts if isinstance(p, str))
+    return sep.join(p for p in parts if isinstance(p, str))
+
+
+# a word after which a program can stand: shells and their switches, privilege and env wrappers, find -exec
+_WRAPPERS = frozenset((
+    'sudo', 'doas', 'env', 'nohup', 'nice', 'time', 'timeout', 'stdbuf', 'busybox', 'xargs', 'exec',
+    'command', 'builtin', 'eval', 'cmd', 'powershell', 'pwsh', 'bash', 'sh', 'zsh', 'dash', 'start',
+    'call', 'runas', 'do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '-exec', '-execdir',
+    '-ok', '-okdir'))
+
+
+def _programs(text):
+    """Names that can stand as a program: the first word of each command (commands split on ; & | ( ) { }
+    and newlines) and every word after a wrapper, so `sudo rm` and `cmd /c rd` count. An argument such
+    as the rm in `git rm` or the del in `cp -r src/del` does not."""
+    names = set()
+    for segment in re.split(r'[;&|(){}\r\n]+', text):
+        wrapped = False
+        for i, word in enumerate(w for w in re.split(r'[\s,+]+', segment) if w):
+            name = re.split(r'[\\/]', re.sub(r'["\'`]', '', word).removesuffix('.exe'))[-1]
+            if i == 0 or wrapped:
+                names.add(name)
+            wrapped = wrapped or name in _WRAPPERS
+    return names
 
 
 def _recursive_delete(tool, tool_input):
@@ -1066,13 +1089,15 @@ def _recursive_delete(tool, tool_input):
     words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},+=]+', text)]
     names = {re.split(r'[\\/]', w)[-1] for w in words}
     progs = names & _DELETES
+    # fields are judged apart: `ls` in one field must not hide an rm in the next
+    programs = _programs(_command_text(tool_input, '\n').translate(_DASHES).lower()) & _DELETES
     target = None
-    if progs:
-        force = bool(progs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
+    if programs:
+        force = bool(programs & {'remove-item', 'ri'}) and any(w.startswith('-f') for w in words)
         if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
-            target = sorted(progs)[0]
-        elif _EXPR.search(text) or names & {'iex', 'invoke-expression'}:
-            target = sorted(progs)[0]
+            target = sorted(programs)[0]
+    if target is None and progs and (_EXPR.search(text) or names & {'iex', 'invoke-expression'}):
+        target = sorted(progs)[0]
     target = target or _other_deleter(names, words, text)
     if target is None:
         return None
