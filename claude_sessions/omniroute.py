@@ -672,6 +672,13 @@ def test_live(base_url, model=None, api_key='', timeout=30):
             provider = r.headers.get('x-omniroute-provider', '')
             return True, used, f'routed to {used}' + (f' via {provider}' if provider else '')
     except urllib.error.HTTPError as e:
-        return False, '', f'HTTP {e.code}: {redact(e.read().decode("utf-8", "replace"))[:200]}'
+        try:
+            body = e.read(4096).decode('utf-8', 'replace')
+            return False, '', f'HTTP {e.code}: {redact(body)[:200]}'
+        finally:
+            try:
+                e.close()
+            except Exception:
+                pass
     except Exception as e:
         return False, '', str(e)

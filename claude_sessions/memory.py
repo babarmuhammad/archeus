@@ -1919,7 +1919,16 @@ def start_background_refresh(project_path, proj_folder, project_name, auto_cap=6
                 _bg_active.discard(root)
 
     t = threading.Thread(target=_work, daemon=True)
-    t.start()
+    try:
+        t.start()
+    except Exception:
+        # the release lives in _work, so a thread that never started has to be
+        # unbooked here or this project is 'already refreshing' for the rest of
+        # the process's life.
+        with _bg_lock:
+            _bg_active.discard(root)
+        _c.log.exception('memory: background refresh could not start for %s', root)
+        return None
     return t
 
 

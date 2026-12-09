@@ -643,11 +643,12 @@ def _default_prompt(row):
     for p in (os.path.join(row.get('path') or '', '.claude', 'loop.md'),
               os.path.join(row.get('cfgdir') or _c.config_dir, 'loop.md')):
         try:
-            text = open(p, encoding='utf-8-sig', errors='ignore').read().strip()
+            with open(p, encoding='utf-8-sig', errors='ignore') as f:
+                text = f.read(25000).strip()     # Claude Code truncates loop.md at 25KB
         except OSError:
             continue
         if text:
-            return text[:25000]      # Claude Code truncates loop.md at 25KB
+            return text
     return ('Continue the unfinished work in this project. If there is nothing '
             'to do, say so in one line and stop.')
 
