@@ -471,7 +471,9 @@ def run():
             '--tui' not in sys.argv[1:]
             and load_settings().get('ui_mode') == 'gui'):
         from .gui import run_gui
-        run_gui()
+        rc = run_gui()
+        if rc:
+            raise SystemExit(rc)    # a bind failure returns 1; the console entry must exit with it
         return
 
     # ── UTF-8 console ─────────────────────────────────────────────

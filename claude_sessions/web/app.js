@@ -18,11 +18,26 @@ const CK='__ARCHEUS_TOKEN__';
 /* A failed call is never data. An HTTP error or a JSON error body comes back
    tagged _failed, so an editor that loads text cannot show '' and Save it over
    the real file (a transient 500 once erased the global CLAUDE.md this way). */
-const api=(p,opt={})=>fetch(p,{...opt,headers:{'X-Archeus':CK,
-  'Content-Type':'application/json',...(opt.headers||{})}}).then(async r=>{
-    const j=await r.json().catch(()=>null), obj=j&&typeof j==='object'?j:{};
+/* A hung local server must not leave the GUI waiting forever: past
+   API_DEADLINE_MS the request aborts and rejects like a network error. Calls
+   that legitimately wait (network checks, transcript scans) pass noDeadline. */
+const API_DEADLINE_MS=300000;   // 5 min: some routes run an LLM call inline; past that it is a hang
+const api=(p,opt={})=>{
+  const {noDeadline,...init}=opt;
+  let ac=null,timer=null;
+  if(!noDeadline&&typeof AbortController==='function'){
+    ac=new AbortController();
+    timer=setTimeout(()=>ac.abort(),API_DEADLINE_MS);
+    if(init.signal)init.signal.addEventListener('abort',()=>ac.abort());
+    init.signal=ac.signal;
+  }
+  return fetch(p,{...init,headers:{'X-Archeus':CK,
+    'Content-Type':'application/json',...(init.headers||{})}}).then(async r=>{
+    const j=await r.json().catch(e=>{if(ac&&ac.signal.aborted)throw e;return null;}), obj=j&&typeof j==='object'?j:{};
     if(r.ok&&j!==null&&!obj.error)return j;
-    return {...obj,_failed:true,ok:false,error:obj.error||(r.ok?'empty response':'HTTP '+r.status)};});
+    return {...obj,_failed:true,ok:false,error:obj.error||(r.ok?'empty response':'HTTP '+r.status)};})
+    .finally(()=>clearTimeout(timer));
+};
 const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
   <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
   <button class="btn sm pri" disabled>Save</button></div>`;
@@ -2183,7 +2198,7 @@ async function drawHomeSearchResults(){
   const res=$('#hqRes'),list=$('#dashRecent');if(!res)return;
   if(list)list.style.display=q?'none':'';       // search replaces the recent list
   if(!q){res.innerHTML='';return;}
-  if(!SIDX){const d=await api('/api/search-index');SIDX=d.rows||[];}
+  if(!SIDX){const d=await api('/api/search-index',{noDeadline:true});SIDX=d.rows||[];}
   const m=SIDX.filter(r=>q.split(/\s+/).every(w=>r.haystack.includes(w)));
   window._hmatch=m;
   res.innerHTML=m.slice(0,5).map((r,i)=>`
@@ -3228,7 +3243,7 @@ async function drawAudit(){
     <div class="card"><h3>${ic('ai')} Claude Code's own record</h3>
       <p style="color:var(--dim);font-size:13px;margin-bottom:10px">What Claude Code itself has stored about this project in <code>.claude.json</code> — not archeus's numbers.</p>
       <div id="ccProj"><span class="spin"></span></div></div>`))return;
-  api('/api/health?'+qs(c)).then(d=>{const h=$('#hOut');if(!h)return;
+  api('/api/health?'+qs(c),{noDeadline:true}).then(d=>{const h=$('#hOut');if(!h)return;
     const iss=(d.issues||[]);
     h.innerHTML=iss.length
       ?iss.map(i=>`<div class="lrow"><span class="tag ${i.severity==='warn'?'warn':''}">${esc(i.severity)}</span>
@@ -3379,7 +3394,7 @@ function drawTools(){
   api('/api/add-dirs?'+qs(C())).then(d=>Array.isArray(d.dirs)&&dirRows('xdirs',d.dirs));
   // one chip per command with its count, instead of a dot-separated run of
   // monospace text that reads as a single unbreakable line
-  api('/api/health?'+qs(C())).then(d=>{const h=$('#cmdOut');if(!h)return;
+  api('/api/health?'+qs(C()),{noDeadline:true}).then(d=>{const h=$('#cmdOut');if(!h)return;
     const bash=(d.bash||[]);
     h.innerHTML=bash.length
       ?`<div class="cmdchips">${bash.map(b=>
@@ -4363,7 +4378,7 @@ async function pgSearch(nav){
   if(!shell(nav,`<div class="card"><h3>${ic('search')} Search every session</h3>
     <div class="fld"><input id="gq" placeholder="Type to search names, titles, previews…"></div>
     <div id="gres" style="margin-top:10px"></div></div>`))return;
-  if(!SIDX){const d=await api('/api/search-index');SIDX=d.rows||[];}
+  if(!SIDX){const d=await api('/api/search-index',{noDeadline:true});SIDX=d.rows||[];}
   if(nav!==NAV_ID)return;
   const draw=()=>{
     const q=($('#gq').value||'').toLowerCase().trim();
@@ -4963,7 +4978,7 @@ async function pgPlugins(nav){
      account's the moment a different chip was selected. */
   const acq=qs(PLACCT?{cfgdir:PLACCT}:{});
   const [d,V]=await Promise.all([api('/api/plugins?'+acq),
-                                api('/api/versions?'+acq).catch(()=>({}))]);
+                                api('/api/versions?'+acq,{noDeadline:true}).catch(()=>({}))]);
   VER=V||{};PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
@@ -5224,7 +5239,7 @@ function harnessVerCard(h,d){
       version back from the CLI rather than from a registry.</p></div>`;
 }
 async function verCheck(){
-  const V=await api('/api/versions?refresh=1');VER=V;
+  const V=await api('/api/versions?refresh=1',{noDeadline:true});VER=V;
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');
 }
