@@ -317,6 +317,7 @@ def mark_offered(sid):
     stamp = _offer_stamp(sid)
     claim = '%s.%d' % (stamp, int(time.time() // OFFER_COOLDOWN))
     try:
+        _c._ensure_dir(os.path.dirname(claim))
         os.close(os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         _c.write_atomic(stamp, '')
         return True

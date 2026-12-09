@@ -9,6 +9,7 @@ import re
 import secrets
 import subprocess
 import unicodedata
+from collections import deque
 
 from archeus.core.redact import redact
 from .config import write_atomic, _prune_stale_temps
@@ -131,7 +132,7 @@ def _digest(jsonl):
     def clip(text, n):
         return _short(redact(text), n)
 
-    goal, files, errors, todos = None, [], [], None
+    goal, files, errors, todos = None, [], deque(maxlen=_DIGEST_ERRORS), None
     for o in transcripts.iter_json(jsonl):
         if goal is None:
             m = _message(o)
@@ -164,7 +165,7 @@ def _digest(jsonl):
     paths = list(dict.fromkeys(clip(fp, 200) for fp in reversed(files)))
     if paths:
         sections.append(('Files touched', _fit([f'- {p}' for p in paths], cap['files'])))
-    last = [f'- {clip(e, _DIGEST_ERROR_CHARS)}' for e in errors[-_DIGEST_ERRORS:][::-1]]
+    last = [f'- {clip(e, _DIGEST_ERROR_CHARS)}' for e in reversed(errors)]
     if last:
         sections.append(('Last errors', _fit(last, cap['errors'])))
     open_todos = [f"- [ ] {clip(t['content'], 200)}" for t in (todos or [])
