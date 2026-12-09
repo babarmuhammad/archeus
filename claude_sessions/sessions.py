@@ -380,7 +380,7 @@ def save_name(proj_folder, sid, name):
     if name:
         try:
             name.encode('utf-8')
-        except UnicodeEncodeError:
+        except (UnicodeEncodeError, AttributeError):
             raise ValueError('session name is not valid text') from None
         if not _c.write_atomic(path, name):
             raise OSError('could not write the session name: %s' % path)

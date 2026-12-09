@@ -10,6 +10,8 @@ import io
 import json
 import os
 import threading
+
+import pytest
 import time
 
 from claude_sessions import config as _c
@@ -172,3 +174,9 @@ def test_a_repeated_key_is_still_said_once(monkeypatch):
     gateway._warn_once('blk:image', 'line')
     gateway._warn_once('blk:image', 'line')
     assert lines == ['line']
+
+
+def test_a_non_text_session_name_is_refused_as_bad_input(tmp_path):
+    from claude_sessions import sessions
+    with pytest.raises(ValueError):
+        sessions.save_name(str(tmp_path), 'abc', 123)
