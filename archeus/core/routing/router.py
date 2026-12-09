@@ -384,10 +384,8 @@ def _allocation(c, req, snap):
                 'own calls' if req['subject'] == 'archeus_call' else 'tasks')
     # budgets are enforced whenever set, a window or not (ADR-0041 §3)
     why = _budgets(budgets, a)
-    # a failed read is never 0%: a window-less account is fallback-only (Q112). Only the
-    # no-budget and concurrency-budget cases are changed; a tokens or cost budget keeps
-    # its pinned behaviour (test_routing_units.test_unknown_usage_is_never_zero)
-    if w is None and set(budgets) <= {'concurrency'}:
+    # a failed read is never 0%: a window-less account is fallback-only whatever its budget (Q112)
+    if w is None:
         c['fallbackable'] = True
         return why or ('no readable usage window and no budget: used only as a fallback'
                        if not budgets else 'no readable usage window: used only as a fallback')

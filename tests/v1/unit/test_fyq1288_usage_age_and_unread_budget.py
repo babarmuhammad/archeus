@@ -84,11 +84,6 @@ def test_no_window_with_a_reached_budget_is_fallback_only_with_the_budget_reason
     assert c['fallbackable'] is True
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: Q112 (a) says fallback-only whatever the budget; '
-    'tests/v1/unit/test_routing_units.py:271-273 pins a no-window tokens budget as selected '
-    'and is not authorised on this card. Recommendation: authorise that pin and drop the '
-    'concurrency-only condition in router._allocation.'))
 def test_no_window_with_an_unreached_tokens_budget_is_fallback_only():
     _, c = _alloc(budgets={'tokens_per_day': 100}, running=0, measures=['tokens'])
     assert c.get('fallbackable') is True
