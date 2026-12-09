@@ -70,11 +70,24 @@ def handle(data):
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
             f.write(body)
+            f.flush()
+            os.fsync(f.fileno())    # the rename must not name bytes that are not on the disk
         try:
             os.replace(tmp, path)
         except PermissionError:     # Windows: a reader holds the state file open; write it in place
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(body)
+            previous = None
+            with contextlib.suppress(OSError):
+                with open(path, 'rb') as old:
+                    previous = old.read()
+            try:
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(body)
+            except OSError:
+                if previous is not None:        # the truncation above must not leave the session empty
+                    with contextlib.suppress(OSError):
+                        with open(path, 'wb') as f:
+                            f.write(previous)
+                raise
     finally:
         with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
             os.remove(tmp)
