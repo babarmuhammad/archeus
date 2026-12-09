@@ -308,23 +308,22 @@ def _chains(text):
     return chains
 
 
-# A break right after a separator splits a key from its value only when the next line
-# holds a value: a lone token (or one with a digit) and not another `name=`/`name:` key.
-# Prose after `password:` (`This is ...`) is not a value.
-_KEY_LINE = re.compile(r'["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
-# A value may hold `:` or `=` (`abc:def123`); a key line without a digit (`user=bob`) stays a key.
+# A break right after a separator splits a key from its value: the first token of the next
+# line is the value (owner Q116, fyq1287), whatever it is, unless that line is another key
+# (`name=`, `name:`, `export NAME=`) without a digit. A digit always marks a value (`ab=cd9`).
+# Blank lines and `#` headings never reach here: _WRAP needs a token character to start.
+_KEY_LINE = re.compile(r'(?:export[ \t]+)?["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
+# A value may hold `:` or `=` (`abc:def123`).
 _VALUE_TOKEN = re.compile(r'["\']?[A-Za-z0-9_\-+/=.:]+["\']?')
-_VALUE_END = re.compile(r'[ \t,;]*(?:\r?\n|\Z)')
 
 
 def _is_wrapped_value(text, at):
     m = _VALUE_TOKEN.match(text, at)
     if m is None:
         return False
-    digit = any(c.isdigit() for c in m.group())
-    if not digit and _KEY_LINE.match(text, at):
-        return False
-    return digit or _VALUE_END.match(text, m.end()) is not None
+    if any(c.isdigit() for c in m.group()):
+        return True
+    return _KEY_LINE.match(text, at) is None
 
 
 def _mask_wrapped(text):
@@ -350,7 +349,7 @@ def _mask_wrapped(text):
                     else m.end(g) if g == 'keep' else m.start())
         end = orig(m.end() - 1) + 1
         i = bisect.bisect_left(starts, orig(m.start()))
-        # a break right before the value is a line end, not a split, unless the value is a lone token
+        # a break right before the value is a line end, not a split, unless the value starts the next line
         while (i < len(starts) and starts[i] < end and ends[i] == kept
                and not _is_wrapped_value(text, kept)):
             i += 1

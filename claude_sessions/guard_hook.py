@@ -98,6 +98,10 @@ def main():
                 _say('guard input has no text in %r, refused' % field)
                 return 2
             val = given[field]
+    except RecursionError:
+        # too deep to flatten: refused for every tool, as in the json.loads path above
+        _say('guard input is nested too deeply to read, refused')
+        return 2
     except Exception:
         # a known tool whose input cannot be read is refused, like a missing field
         if not known:

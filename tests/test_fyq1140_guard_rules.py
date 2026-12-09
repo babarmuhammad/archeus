@@ -94,7 +94,7 @@ def test_unknown_tool_with_unreadable_input_is_allowed_without_traceback(streams
     streams.argv = ['guard_hook.py', 'command', 'x', 'blocked']
     streams.stdin = io.TextIOWrapper(io.BytesIO(json.dumps(payload).encode('utf-8')),
                                      encoding='utf-8')
-    assert guard_hook.main() == 0
+    assert guard_hook.main() == 2
 
 
 # ── ordinary calls that must stay allowed ────────────────────────────────────
