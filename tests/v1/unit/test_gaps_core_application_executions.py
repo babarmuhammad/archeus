@@ -148,7 +148,7 @@ def test_a_dead_approval_ends_its_execution_charged_and_fails_the_task_as_human(
         assert (e.state, e.exit_reason, e.charged) == ('ENDED_REJECTED', 'rejected', True)
         assert e.session_id is not None                     # it ran, so it has its record
         t = _row(db, entities.Task, k['tid']).entity
-        assert (t.state, t.failure_class) == ('FAILED', 'human')
+        assert (t.state, t.failure_class) == ('FAILED', 'rejected')
         assert len(_events(db, 'execution.ended', k['eid'])) == 1
     finally:
         db.close()

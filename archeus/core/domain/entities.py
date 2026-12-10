@@ -1091,7 +1091,7 @@ FAILURES = ('resource', 'task', 'auth', 'limit')
 # Task.failure_class: guards.NOT_RETRYABLE reads policy, credential and human; the rest are
 # the classes the code writes. A typo here would otherwise be retried by default (Q101).
 TASK_FAILURE_CLASSES = ('execution', 'resource', 'task', 'auth', 'limit', 'policy', 'credential',
-                        'human', 'import', 'verification', 'context_insufficient')
+                        'human', 'import', 'verification', 'context_insufficient', 'rejected')
 #: How an execution's served model is known (ADR-0031 §6, p21-design-gate D4), lowest
 #: first: the route asked for it < a proxy says it chose it < the transcript reports it <
 #: the usage attributes it. A level is never claimed without its source.

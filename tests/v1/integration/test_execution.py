@@ -517,7 +517,7 @@ def test_E28_a_rejected_action_ends_the_execution_and_fails_the_task_as_human(x)
     x.drive(mid, ended(x, e.id))
     assert x.state(e.id).state == 'ENDED_REJECTED'
     t = x.task_of(mid)
-    assert (t.state, t.failure_class) == ('FAILED', 'human')
+    assert (t.state, t.failure_class) == ('FAILED', 'rejected')
 
 
 def test_E29_an_approved_action_resumes_the_same_execution_and_is_used_once(x):

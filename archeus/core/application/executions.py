@@ -706,7 +706,7 @@ def _respond(tx, actor, e, why, failure_class='execution', no_import=False):
     elif e.state == 'ENDED_REJECTED':
         t = lifecycle.fire(tx, entities.Task, t.id, 'execution_failed_final', actor=actor,
                            reason='%s: the action it needed was rejected' % why,
-                           fields={'failure_class': 'human'})[0].entity
+                           fields={'failure_class': 'rejected'})[0].entity
     elif e.charged is False:
         t = lifecycle.fire(tx, entities.Task, t.id, 'execution_failed_retry', actor=actor,
                            reason='%s; not charged (%s)' % (why, e.stop_reason or 'resource')
