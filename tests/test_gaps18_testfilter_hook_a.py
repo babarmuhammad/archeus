@@ -64,8 +64,6 @@ def test_runner_regex_pytest_prefix_probe():
     assert tf._RUNNERS.search('pytest-cov -q')
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: the rewrite declines a fake sys.executable that is not a file (fyq1329 item 5). '
-                   'Recommendation: point this pin at the real interpreter so it checks the slashes again.')
 def test_rewrite_shape_and_slashes(monkeypatch, capsys):
     monkeypatch.setattr(sys, 'executable', 'C:\\Tools\\py.exe')
     out = _run(monkeypatch, capsys, 'pytest -q')

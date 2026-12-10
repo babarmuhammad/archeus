@@ -100,13 +100,12 @@ def test_menu_label_prefers_title_then_preview_then_session_id(cw, name, ai_titl
     assert shown[0][0][0] == f'[default]  {expected}'
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: the hand-off body now strips control characters (fyq1329 item 6), '
-                   'so this pin fails. Recommendation: assert the body keeps the text and drops ESC/BEL/NUL/CR, '
-                   'as tests/test_fyq1329_triage_fixes.py does.')
-def test_control_characters_pass_through_the_writer_as_data(cw):
-    text = 'a\x00b\x1b[2Jc\x07\rd\x7f'
+def test_control_characters_are_dropped_from_the_body_and_text_is_kept(cw):
+    text = 'a\x00b\x1b[2Jc\x07\rd\x7fe\nf\tg'
     path, _ = _write(cw, [{'role': 'user', 'text': text}], name='T')
-    assert text in _read(path)
+    body = _read(path)
+    assert 'ab[2Jcd' in body and 'e\nf\tg' in body
+    assert not any(c in body for c in '\x00\x1b\x07\r\x7f')
 
 
 def test_byte_order_mark_and_non_ascii_title_survive_utf8_round_trip(cw):

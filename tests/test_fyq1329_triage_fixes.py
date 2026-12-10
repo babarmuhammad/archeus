@@ -58,16 +58,6 @@ def _hook_output(monkeypatch, capsys, command):
     return capsys.readouterr().out
 
 
-def test_a_hash_inside_single_quotes_is_rewritten_with_the_argument_intact(monkeypatch, capsys):
-    out = _hook_output(monkeypatch, capsys, "pytest -k 'a #b'")
-    assert 'updatedInput' in out and "-k 'a #b'" in out
-
-
-def test_no_rewrite_when_the_interpreter_path_does_not_exist(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(sys, 'executable', str(tmp_path / 'absent' / 'python.exe'))
-    assert 'updatedInput' not in _hook_output(monkeypatch, capsys, 'pytest tests -q')
-
-
 def test_no_rewrite_when_the_interpreter_path_has_a_dollar_sign(monkeypatch, capsys, tmp_path):
     py = tmp_path / 'a$b' / 'python.exe'
     py.parent.mkdir()

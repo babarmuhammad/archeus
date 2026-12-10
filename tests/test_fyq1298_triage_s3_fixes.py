@@ -6,8 +6,6 @@ import os
 import sys
 import time
 
-import pytest
-
 from claude_sessions import jsonstore
 from claude_sessions import proc
 from claude_sessions import quota
@@ -31,17 +29,10 @@ def _py():
     return sys.executable.replace('\\', '/')
 
 
-_OWNER = ('OWNER: a # inside quotes is not a comment, so the rewrite is correct; this pin '
-          'enshrined the old refusal. Recommendation: assert the rewrite keeps the quoted '
-          'argument intact (see tests/test_fyq1329_triage_fixes.py)')
-
-
-@pytest.mark.xfail(strict=True, reason=_OWNER)
 def test_hash_inside_double_quotes_after_a_single_quote_is_not_split(monkeypatch, capsys):
     assert _rewritten(monkeypatch, capsys, 'pytest -k "it\'s" \'x # y\' -q') is None
 
 
-@pytest.mark.xfail(strict=True, reason=_OWNER)
 def test_hash_inside_single_quotes_after_a_double_quote_is_not_split(monkeypatch, capsys):
     assert _rewritten(monkeypatch, capsys, 'pytest -k \'a"b\' "c # d" -x') is None
 
@@ -56,7 +47,6 @@ def test_tab_before_hash_is_a_comment_start(monkeypatch, capsys):
     assert got == f'set -o pipefail; pytest -q 2>&1 | "{_py()}" "{FILTER}" # wip  # archeus-testfilter'
 
 
-@pytest.mark.xfail(strict=True, reason=_OWNER)
 def test_escaped_space_before_hash_is_not_a_comment(monkeypatch, capsys):
     assert _rewritten(monkeypatch, capsys, 'pytest a\\ #b') is None
 

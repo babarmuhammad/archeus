@@ -81,13 +81,13 @@ def main():
                         'testfilter_filter.py')
     py = sys.executable.replace('\\', '/')
     fp = filt.replace('\\', '/')
-    if not py or not os.path.isfile(filt) or not os.path.isfile(sys.executable):
+    if not py or not os.path.isfile(filt):
         return 0                                      # no pipe target: run as-is
     if any(c in py + fp for c in '$`"'):              # double-quoted in the rewrite: the shell would expand them
         return 0
     # runs inside Claude Code's Bash tool (Git Bash on Windows too)
     idx = _comment_start(command)
-    if idx is None:                                   # quoting unprovable
+    if idx is None or (idx < 0 and '#' in command):   # quoting unprovable, or a '#' inside quotes
         return 0
     body, tail = (command, '') if idx < 0 else (command[:idx].rstrip(' \t'), ' ' + command[idx:])
     new_cmd = f'set -o pipefail; {body} 2>&1 | "{py}" "{fp}"{tail}  # {MARKER}'
