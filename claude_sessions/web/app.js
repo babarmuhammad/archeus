@@ -41,6 +41,8 @@ const api=(p,opt={})=>{
 const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
   <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
   <button class="btn sm pri" disabled>Save</button></div>`;
+const pluginsFailed=r=>`<div class="card"><h3>${ic('doc')} Plugins</h3>
+  <div class="empty">Could not read it: ${esc(r.error)}. Try again in a moment.</div></div>`;
 const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{}),noDeadline:true});   // a launch or delete keeps running on the server past 5 min: a timeout must not read as failure and invite a retry
 
 let ST=null, CUR=null, TAB='sessions', PAGE_='home', PENDING=null, SESS=[];
@@ -4978,10 +4980,11 @@ async function pgPlugins(nav){
      account's the moment a different chip was selected. */
   const acq=qs(PLACCT?{cfgdir:PLACCT}:{});
   const [d,V]=await Promise.all([
-    api('/api/plugins?'+acq).catch(()=>({_failed:true,ok:false,error:'no answer from the local server'})),
-    api('/api/versions?'+acq,{noDeadline:true}).catch(()=>({}))]);
-  if(d._failed){shell(nav,readFailed('Plugins',d));return;}
-  VER=V||{};PLDATA=d;
+    api('/api/plugins?'+acq).catch(e=>({_failed:true,ok:false,error:e&&e.name==='AbortError'
+      ?'no answer from the local server':'could not reach the local server ('+((e&&e.message)||'network error')+')'})),
+    api('/api/versions?'+acq).catch(()=>({}))]);
+  if(d._failed){shell(nav,pluginsFailed(d));return;}
+  VER=V&&!V._failed?V:{};PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
   const acctName=(accts.find(a=>(a.dir||'')===(PLACCT||''))||{}).name
@@ -5214,8 +5217,8 @@ async function drawVersionCards(refresh){
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
     api('/api/versions'+(refresh?'?refresh=1':''),{noDeadline:true}).catch(()=>({})),
-    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id}),{noDeadline:true}).catch(()=>({})))]);
-  if(V&&Object.keys(V).length)VER=V;   // a failed read must not blank the versions already shown
+    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
+  if(V&&!V._failed&&Object.keys(V).length)VER=V;   // a failed read must not blank the versions already shown
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
   host.innerHTML=selfCard(V)+verCard(V)
     +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(V);
@@ -5241,7 +5244,11 @@ function harnessVerCard(h,d){
       version back from the CLI rather than from a registry.</p></div>`;
 }
 async function verCheck(){
-  const V=await api('/api/versions?refresh=1',{noDeadline:true});VER=V;
+  let V;
+  try{V=await api('/api/versions?refresh=1',{noDeadline:true});}
+  catch(e){toast((e&&e.message)||'Check failed','err');return;}
+  if(V._failed){toast(V.error||'Check failed','err');return;}
+  VER=V;
   toast(((V.claude||{}).error)||'Checked',(V.claude||{}).error?'err':'ok');
   if($('#verMount'))drawVersionCards();else drawPage('plugins');
 }
