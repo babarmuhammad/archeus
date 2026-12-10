@@ -317,3 +317,16 @@ def test_batch_key_set_is_unchanged_by_the_endpoint_code(tmp_path, monkeypatch):
     rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
     assert "endpoint_latency_s" not in rec and "speech_end_s" not in rec
     assert math.isfinite(rec["wer"])
+
+
+def test_whisper_cpp_endpoint_runs_are_all_cold(tmp_path, monkeypatch):
+    # Codex r75-3: one process per clip, so no run of whisper.cpp is warm
+    _write_wav(tmp_path / "s1.wav", 0.3)
+    man = _manifest(tmp_path / "m.jsonl", [_speech(duration_s=0.3, speech_end_s=0.1)])
+    monkeypatch.setitem(bench.STREAM_ENGINES, "whisper-cpp", _drain_then_yield("a b c"))
+    out = tmp_path / "e.jsonl"
+
+    bench.main(["--manifest", man, "--engine", "whisper-cpp", "--whisper-cpp", "x.exe", "--endpoint-out", str(out), "--runs", "3"])
+
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["start"] for r in rows] == ["cold", "cold", "cold"]

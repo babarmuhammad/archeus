@@ -586,6 +586,7 @@ def summarise(rows):
 
 def run_endpoint(engine_name, clips, runs, out_path, device, cpu_load):
     adapter = STREAM_ENGINES.get(engine_name)
+    # whisper.cpp starts a new process per clip, so every run of it is cold (endpoint design section 4)
     rows = []
     with open(out_path, "w", encoding="utf-8") as fh:
         for clip in clips:
@@ -593,7 +594,7 @@ def run_endpoint(engine_name, clips, runs, out_path, device, cpu_load):
                 continue
             for run_index in range(1, runs + 1):
                 rec = endpoint_row(engine_name, adapter, clip, device=device, run_index=run_index,
-                                   start="warm" if rows else "cold", cpu_load=cpu_load)
+                                   start="warm" if rows and engine_name != "whisper-cpp" else "cold", cpu_load=cpu_load)
                 rows.append(rec)
                 fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     print(json.dumps(summarise(rows), ensure_ascii=False, indent=2))
