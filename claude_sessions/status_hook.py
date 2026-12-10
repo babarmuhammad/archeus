@@ -82,11 +82,16 @@ def handle(data):
             try:
                 with open(path, 'w', encoding='utf-8') as f:
                     f.write(body)
+                    f.flush()
+                    os.fsync(f.fileno())
             except OSError:
                 if previous is not None:        # the truncation above must not leave the session empty
-                    with contextlib.suppress(OSError):
+                    try:
                         with open(path, 'wb') as f:
                             f.write(previous)
+                    except OSError as restore_err:      # name the error class only: the bytes are session state
+                        print('status_hook: state file restore failed: %s' % type(restore_err).__name__,
+                              file=sys.stderr)
                 raise
     finally:
         with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
