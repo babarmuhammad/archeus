@@ -211,3 +211,49 @@ Not changed, left for the owner or a later card:
 - Design note:132 still lists `:1240` in the disarmed row. Per the ADR 139 marker it is code, not a comment. It was not one of the brief's three cites.
 - The disarmed rows in ADR:90 and design:132 keep `:394, :431, :874, :884, :1099` unchecked.
 - ADR draft:231 carries a `[STALE at b07c4011]` marker (test_s18 pin). It is outside the fe64de55 set and was left as is.
+
+## r78 V2 plan cites (fyq1338)
+
+Base: `a2dd9970` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1338`, branch `pv20-fyq1338`. HEAD checked as `a2dd9970` before editing (not stale).
+
+Scope: the code cites into `archeus/`, `claude_sessions/` and `clients/` with a line number in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md`, read at a2dd9970 together with their sentence. Each moved identifier was grepped. Only line numbers and markers were edited.
+
+Counts (cite occurrences):
+
+| Section of the plan | Checked | Held | Re-anchored | Stale |
+|---|---|---|---|---|
+| Gap table, rows 70, 75, 77 | 3 | 1 | 0 | 2 |
+| Section on SPA capture and CSP (line 377) | 1 | 1 | 0 | 0 |
+| Harness and tool bullets (lines 455, 456) | 2 | 1 | 0 | 1 |
+| Corrected row 723 | 1 | 1 | 0 | 0 |
+| Task gap table, rows 727-729 | 7 | 2 | 5 | 0 |
+| Total | 14 | 6 | 5 | 3 |
+
+Check: 6 + 5 + 3 = 14. Stale count includes line 455, which was also re-anchored (`now line 215` to `now line 219`, marked `(was :215 at a2dd9970)`).
+
+Rows 727-729 carry `(was :891-938 at ec218cb5)` from an earlier base. The Task cite `entities.py:1102-1149` was checked anyway, because the brief names it as the drift example: `Task` now spans 1102-1186 (its state field is at `:1155`, the next `@entity` is `Execution` at `:1187`). The sentence "no base field" still holds: `base_revision` exists only on another entity (`entities.py:1446`).
+
+Re-anchored (`(was :N at a2dd9970)`):
+- `entities.py:1102-1149` to `1102-1186`, rows 727, 728, 729.
+- `Execution.seed_revision` `:1030` to `:1264` (row 727).
+- `dispatch_task` `work.py:318` to `work.py:328` (row 727).
+- Line 455, `adapter.py` `now line 215` to `now line 219` (also stale, below).
+
+## Stale list (what the code says now)
+
+- Row 70, `adapter.py:117-126`: the tool allowlist is built by `tool_argv` (`archeus/harnesses/claude_code/tools.py:110`), called at `archeus/harnesses/claude_code/adapter.py:219`. Lines 117-126 parse stream results. The sentence "were never built" no longer matches the code. Claim not reworded.
+- Row 77, `entities.py:698`: line 698 is the `Relation.source_kind` check. `class Message` is at `archeus/core/domain/entities.py:746`. No `modality` field exists in `archeus/`. The claim (no modality field) holds; only the cite is wrong.
+- Line 455, `adapter.py` bullet: `tools.tool_argv` (`tools.py:110`) passes the `--tools` allowlist, so "passes no tool allowlist" no longer matches. `--add-dir` is not found in `archeus/` (held).
+
+Owner note: rows 70 and 455 now describe a state the code has already changed from. Reword is the owner's call; this card only marks them.
+
+## Not checked
+
+- `ARCHEUS_V2_ASSISTANT_LAYER.md:330` `gui_qt.py`, `:511` `entities.py`, `:670` `adapter.py`, `:675` `harnesses/hook.py`, `:455` (`adapter.py` bullet head): file name with no line number, nothing to check.
+- `:99` `pyproject.toml`, `:3` `mkdocs.yml`: no line number, outside the archeus/claude_sessions/clients scope.
+- `:484` and `:689` `tools/v2_research/a0a_bench.py:224-225`, `:125-126`: under `tools/`, outside the scope.
+- `.md` cites (for example `2026-12-pv28-mission-cards-design-note.md` section numbers, `docs/research/...` paths): not in scope.
+- Frontend cites (`clients/app`, `web/app.js`): the plan has none with a line number.
+- The dated, owner-answer and decision text was not edited.
+
+Denials: none. Network: none. Tests: none run.
