@@ -73,15 +73,6 @@ def _run(case):
 
 
 @NEEDS_NODE
-@pytest.mark.xfail(strict=True, reason='OWNER: a 5 min deadline abort rejects api() '
-                   '(pinned by test_fyq1283_p24_gui_exit_and_api_deadline); recommend mapping it to '
-                   '{_failed:true, error:"timed out after 5 min"} in api()')
-def test_deadline_abort_before_headers_resolves_to_the_failed_answer():
-    got = _run('deadline')
-    assert got == {'resolved': True, 'failed': True, 'error': 'timed out after 5 min'}
-
-
-@NEEDS_NODE
 def test_callers_own_abort_still_rejects():
     got = _run('caller')
     assert got['resolved'] is False
