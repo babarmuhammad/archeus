@@ -324,3 +324,14 @@ Changed:
 - No other text edited. Both notes stay DRAFT.
 
 Note bases: both notes cite older bases (`cc16ede6`, `982e2bfa`). Their `worker.py` line numbers differ from 71f9a62b; this card did not re-anchor them.
+
+## r83 r67 gaps (fyq1347)
+
+Date: 2026-12-10. Base `5d0bbdc1` (staging head, worktree `pv20-fyq1347`). Source: Codex design-v2-r67 (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r67-claim-board.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r67.md`.
+
+Cites checked at `5d0bbdc1`: `verification/worker.py:235-246` and `:407` (held; the command list is at `:244`, not `:242`), `engine.py:275` and `:319` (held; the return is at `:276`), `application/work.py:336` (held), `planning/validate.py:270` (held), `application/authorization.py:585` (held).
+
+Changed:
+- `docs/research/2026-12-pv24-claim-lock-board-design-note.md`: "(see Open design gaps r67-2)" added after the §3b "No state change" sentence; new section "Open design gaps (Codex r67, 2026-12-10)" with r67-2 at the end.
+- `docs/research/2026-12-pv28-task-fields-design-note.md`: "(see Open design gaps r67-1)" added after the §3 command-list sentence and "(see Open design gaps r67-4)" added after the §5 rollback sentence; new section "Open design gaps (Codex r67, 2026-12-10)" with r67-1, r67-3 and r67-4 at the end.
+- No other text edited. Both notes stay DRAFT. Nothing here is decided: each gap is a PROPOSED item for the owner.
