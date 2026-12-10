@@ -89,8 +89,12 @@ def handle(data):
                     try:
                         with open(path, 'wb') as f:
                             f.write(previous)
+                            f.flush()
+                            os.fsync(f.fileno())
                     except OSError as restore_err:      # name the error class only: the bytes are session state
-                        sys.stderr.write('status_hook: state file restore failed: %s\n' % type(restore_err).__name__)
+                        if sys.stderr is not None:      # pythonw has no stderr; a closed one must not hide the original error
+                            with contextlib.suppress(OSError, ValueError):
+                                sys.stderr.write('status_hook: state file restore failed: %s\n' % type(restore_err).__name__)
                 raise
     finally:
         with contextlib.suppress(OSError):      # gone after a good replace; a failed write leaves it
