@@ -73,14 +73,17 @@ def test_a_readme_that_cannot_be_stat_ed_keeps_its_prior_hash(home, monkeypatch)
     proj = home / 'plain'
     proj.mkdir()
     before = _readme_hash_after_first_run(proj)
-    real_lstat = os.lstat
+    real_lstat, real_stat = os.lstat, os.stat
 
-    def denied(path, *a, **k):
-        if str(path).endswith('README.md'):
-            raise PermissionError(13, 'denied')
-        return real_lstat(path, *a, **k)
+    def denied_after(real):
+        def wrapper(path, *a, **k):
+            if str(path).endswith('README.md'):
+                raise PermissionError(13, 'denied')
+            return real(path, *a, **k)
+        return wrapper
 
-    monkeypatch.setattr(w.os, 'lstat', denied)
+    monkeypatch.setattr(w.os, 'lstat', denied_after(real_lstat))
+    monkeypatch.setattr(w.os, 'stat', denied_after(real_stat))
     got = w.update_manifest(str(proj), None, 'memory')
     assert got['file_hashes']['README.md']['sha256'] == before
 
