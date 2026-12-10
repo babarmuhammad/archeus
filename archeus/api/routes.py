@@ -777,7 +777,7 @@ def estop(req):
 
 def rearm(req):
     """From a paired client, its PIN (D10): a wrong one counts toward the same
-    revocation as an approval's (`_step_up_failed`). The sentinel file alone gates the
+    proof lockout as an approval's (`_step_up_failed`). The sentinel file alone gates the
     e-stop; core.estopped and core.rearmed in the event log corroborate it, they do not read it."""
     from ..node.local import DANGLING_SENTINEL, LocalNode
     before = LocalNode.estop_token()
