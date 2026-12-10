@@ -257,3 +257,12 @@ Owner note: rows 70 and 455 now describe a state the code has already changed fr
 - The dated, owner-answer and decision text was not edited.
 
 Denials: none. Network: none. Tests: none run.
+
+## r79 r65 gaps and V2 plan rewrites (fyq1339)
+
+- ADR draft `docs/research/2026-12-pv27-resource-gate-adr-draft.md`: new section "Open design gaps (Codex r65, 2026-12-10)" with three PROPOSED entries (r65-1 cap survives unblock; r65-2 verification hold uses the ERROR path; r65-3 gate misses the confined path). "(see Open design gaps r65-N)" added after the cap sentence of Decision 5 (r65-1) and after the held-check sentence of Decision 2 (r65-2, r65-3). No other existing decision text changed.
+- Codex r65 cites, read on 08349058: commands.py:526, entities.py:1413, worker.py:165, worker.py:320, application/verification.py:284, p13-design-gate.md:174, pv20-execution-isolation-design.md:581 all hold. evidence.py:135 corrected to :136-137 (the CONFINED_VERIFIER guard; :135 is the docstring).
+- V2 plan row 70: statement reworded. The tool allowlist is built by `tool_argv` (tools.py:110, called at adapter.py:219). Marker replaced (was: tool allowlists were never built). "(built: tools.py:110)" added to the implementation-boundary cell; row kept.
+- V2 plan row 77: cite re-anchored to `archeus/core/domain/entities.py:746` (class Message), was :698 at a2dd9970. STALE marker removed. Claim (no modality field) unchanged.
+- V2 plan line 455 (adapter.py bullet): "passes no tool allowlist" reworded to the `--tools` allowlist built by `tool_argv` (tools.py:110). Marker replaced (was: passes no tool allowlist). The `--add-dir` statement unchanged.
+- Owner: rows 70 and 455 now describe a state the code has moved on from. Their phase and status stay the owner's call.
