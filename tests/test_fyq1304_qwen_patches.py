@@ -71,7 +71,7 @@ def test_stdin_is_closed_after_a_failed_write(monkeypatch, tmp_path):
         ['x'], 'prompt', [], 'label', timeout=5, cwd=str(tmp_path))
 
     assert stdin.calls == ['write', 'close'], stdin.calls
-    assert (out, cancelled) == ('', False)
+    assert (out, cancelled) == (None, False)
 
 
 # ── T-3311 ─────────────────────────────────────────────────────────────

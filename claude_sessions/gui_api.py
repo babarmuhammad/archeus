@@ -36,8 +36,10 @@ from . import store as _store
 
 _JOBS = {}
 _JOBS_LOCK = threading.Lock()
-#: set under _JOBS_LOCK when the archeus restart is handed off: no job may start after it
-_RESTART_PENDING = False
+#: no job may start before this monotonic time, set under _JOBS_LOCK at the restart hand-off.
+#: inf while the hand-off runs; after a successful one, 60 s: the SPA quits only when a quit
+#: hook exists and the tab is still open, so this process may well keep running.
+_RESTART_PENDING = 0.0
 _JOBCTX = threading.local()          # .job set on job threads
 
 
@@ -198,7 +200,7 @@ def start_job(label, fn, inputs=None):
     jid = job['id']
     with _JOBS_LOCK:
         _reap_locked()     # first: a stuck job it marks 'error' must not count against the cap
-        if _RESTART_PENDING:
+        if _RESTART_PENDING > time.monotonic():
             raise Conflict({'ok': False, 'busy': True, 'error': 'archeus is restarting'})
         running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
         if running >= _MAX_RUNNING_JOBS:
@@ -4308,12 +4310,12 @@ def api_job_start(q, body):
                         if j['status'] in ('running', 'awaiting') and j is not getattr(_JOBCTX, 'job', None)]
                 if busy:
                     raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
-                _RESTART_PENDING = True
+                _RESTART_PENDING = float('inf')
             ok = False
             try:
                 ok, msg = versions.update_self(restart=True)
             finally:
-                _RESTART_PENDING = ok
+                _RESTART_PENDING = time.monotonic() + 60 if ok else 0.0
             if not ok:
                 raise RuntimeError(msg or 'update failed')
             return {'message': msg}

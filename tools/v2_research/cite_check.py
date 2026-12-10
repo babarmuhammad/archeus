@@ -121,10 +121,8 @@ def classify(quotes, first, last, target):
     names = {}
     for quote, negated, across in quotes:
         name = identifier(quote)
-        if name and name not in names:
-            names[name] = (negated, across)
-        elif name:
-            names[name] = (names[name][0] and negated, names[name][1] and across)
+        if name:
+            names.setdefault(name, []).append((negated, across))
     if not names:
         return "WEAK", "no signal"
     lo, hi = max(1, first - SLACK), min(len(target), last + SLACK)
@@ -139,10 +137,11 @@ def classify(quotes, first, last, target):
             return "MOVED", "%s %d-%d -> %d" % (name, first, last, best)
     if any(word_re(name).search(text) for name in names for text in target):
         return "WEAK", "identifier present, not a definition"
-    live = [name for name, (negated, across) in names.items() if not negated and not across]
+    live = [name for name, flags in names.items()
+            if any(not negated and not across for negated, across in flags)]
     if live:
         return "GONE", ", ".join(live)
-    if any(not negated for negated, _ in names.values()):
+    if any(not negated for flags in names.values() for negated, _ in flags):
         return "WEAK", "name across a clause or parenthesis, not checked"
     return "WEAK", "negated or proposed name, not checked"
 
