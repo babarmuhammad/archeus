@@ -293,6 +293,10 @@ _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environme
 _INDENT = ' \t '   # a tab or no-break space indent counts as indent too
 
 
+# a label with its value on the same line; a tab, no space or a no-break space may follow the colon
+_LABEL_LINE = re.compile(r'(Environment|Headers):\s*(.*)')
+
+
 def _mask_pair(text, sep):
     key, found, _ = text.partition(sep)
     return key + sep + (' ' if sep == ':' else '') + '[redacted]' if found else '[redacted]'
@@ -317,11 +321,11 @@ def mask_detail(text):
             # is one too, only column 0 or the block's own depth ends it
             out.append(pad + '[redacted]')
         else:
-            sep = _SECRET_BLOCKS.get(body)
+            m = _LABEL_LINE.match(body)
+            sep = _SECRET_BLOCKS[m.group(1) + ':'] if m else None
             block = depth
-            label = next((k for k in _SECRET_BLOCKS if body.startswith(k + ' ')), None)
-            if label:   # `Environment: KEY=val` on one line: the value is masked, no block opens
-                out.append(pad + label + ' ' + _mask_pair(body[len(label) + 1:], _SECRET_BLOCKS[label]))
+            if m and m.group(2):   # `Environment: KEY=val`: the value is masked, the block still opens
+                out.append(pad + m.group(1) + ': ' + _mask_pair(m.group(2), sep))
             else:
                 out.append(line)
     return '\n'.join(out)
@@ -498,7 +502,7 @@ def _mcp_detail(name):
         flash("A server name cannot start with -", ok=False, secs=1.4)
         return
     out, _ = _mcp_run(['get', name], f"Loading {name}...")
-    lines = (mask_detail(out or '') or 'no details').splitlines() or ['(empty)']
+    lines = (redact(mask_detail(out or '')) or 'no details').splitlines() or ['(empty)']
     while True:
         key = pager(('ARCHEUS', 'MCP', name), lines,
                     hint="d remove   t tool docs", extra_keys=('d', 't'))

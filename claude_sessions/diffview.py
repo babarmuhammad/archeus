@@ -10,6 +10,7 @@ a diff/snapshot failure never blocks the operation that triggered it.
 import contextlib
 import os
 import json
+import re
 import time
 import difflib
 
@@ -176,6 +177,28 @@ def _read_text(p):
         return ''
 
 
+def _read_exact(p):
+    """The file's bytes as text that write_atomic(errors='surrogateescape') writes back
+    unchanged except CRLF, which the universal-newline read folds to LF (residual, row #9).
+    Restore needs the undecodable bytes kept; a display read may use _read_text."""
+    try:
+        with open(p, encoding='utf-8', errors='surrogateescape') as f:
+            return f.read()
+    except Exception:
+        return ''
+
+
+_SURROGATE = re.compile('[\udc80-\udcff]')
+
+
+def _write_exact(path, text):
+    """write_atomic for text that may carry undecodable bytes from _read_exact as surrogates;
+    other text keeps the plain call."""
+    if _SURROGATE.search(text) is None:
+        return _c.write_atomic(path, text)
+    return _c.write_atomic(path, text, errors='surrogateescape')
+
+
 def _read_index(d, quarantine=True):
     data = jsonstore.load(os.path.join(d, _INDEX), default=[], expect=list, quarantine=quarantine)
     return [e for e in data if isinstance(e, dict)]
@@ -225,8 +248,8 @@ def record(project_path, proj_folder, key, old, new):
                 while os.path.exists(os.path.join(d, f'{key}.{ts}.prev')):
                     ts += 1
                 try:
-                    if not (_c.write_atomic(os.path.join(d, f'{key}.{ts}.prev'), old or '')
-                            and _c.write_atomic(os.path.join(d, f'{key}.prev'), old or '')):
+                    if not (_write_exact(os.path.join(d, f'{key}.{ts}.prev'), old or '')
+                            and _write_exact(os.path.join(d, f'{key}.prev'), old or '')):
                         continue
                     idx, ok = _read_index_strict(d)
                     if not ok:
@@ -349,7 +372,7 @@ def read_version(project_path, proj_folder, key, ts):
     for d in _candidate_dirs(project_path, proj_folder):
         for vts, p in _version_files(d, key):
             if vts == t:
-                return _read_text(p)
+                return _read_exact(p)
     return None
 
 
@@ -377,13 +400,13 @@ def restore(project_path, proj_folder, key, ts):
     text = read_version(project_path, proj_folder, key, ts)
     if text is None or _as_ts(ts) is None:
         return False, 'that version is no longer on disk'
-    cur = _read_text(p) if os.path.isfile(p) else ''
+    cur = _read_exact(p) if os.path.isfile(p) else ''
     if cur == text:
         return True, 'already at that version'
     record(project_path, proj_folder, key, cur, text)
     # ponytail: no lock on the live file (a session writes it directly), so a write
     # between this read and the replace still wins; add a shared lock if that matters
-    if (_read_text(p) if os.path.isfile(p) else '') != cur:
+    if (_read_exact(p) if os.path.isfile(p) else '') != cur:
         return False, 'changed since you opened it'
     if key == 'memory_graph':
         # the graph lives in TWO mirrored locations and load_memory takes
@@ -397,7 +420,7 @@ def restore(project_path, proj_folder, key, ts):
         return (True, 'restored memory graph') if save_memory(
             project_path, proj_folder, data) else (False, 'write failed')
     os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
-    if not _c.write_atomic(p, text):
+    if not _write_exact(p, text):
         return False, 'write failed'
     return True, f'restored {TITLES.get(key, key)}'
 

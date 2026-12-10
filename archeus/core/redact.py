@@ -4,7 +4,6 @@ writer of text that leaves a process."""
 
 import bisect
 import re
-import string
 import unicodedata
 
 from archeus.core.domain.ids import TOKEN_PREFIXES
@@ -223,8 +222,11 @@ _RESIDUE = re.compile(
 _RUN = 200
 # The base64 and JWT alphabets too: a `+`, `/`, `=` or `.` is a token character where a
 # wrap cuts it, so a run of those is one token, not a break between two runs.
-_TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + '_-+/=.:')
-_JOIN = r'A-Za-z0-9_\-+/=.:'
+def _is_token_char(c):
+    return c.isalnum() or c in '_-+/=.:'
+
+
+_JOIN = r'\w\-+/=.:'
 # The fragment after a break starts with a token character, dashes allowed before it (a
 # base64url line may start with `-` or `--`; four dashes are a PEM marker, not a tail); a
 # `- ` bullet on the next line is not a token's tail. A key's separator (`password=`,
@@ -236,14 +238,14 @@ _WRAP = re.compile(r'(?:(?<=[%s:])|(?<=[%s:][ \t])|(?<=[=:])[ \t]+)\r?\n[ \t]*'
 
 def _run_before(text, i):
     j = i
-    while j > 0 and i - j < _RUN and text[j - 1] in _TOKEN_CHARS:
+    while j > 0 and i - j < _RUN and _is_token_char(text[j - 1]):
         j -= 1
     return i - j
 
 
 def _run_after(text, i):
     j = i
-    while j < len(text) and j - i < _RUN and text[j] in _TOKEN_CHARS:
+    while j < len(text) and j - i < _RUN and _is_token_char(text[j]):
         j += 1
     return j - i
 
@@ -312,7 +314,7 @@ def _chains(text):
 # line is the value (owner Q116, fyq1287), whatever it is, unless that line is another key
 # (`name=`, `name:`, `export NAME=`) without a digit. A digit always marks a value (`ab=cd9`).
 # Blank lines and `#` headings never reach here: _WRAP needs a token character to start.
-_KEY_LINE = re.compile(r'(?:export[ \t]+)?["\']?[A-Za-z_][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
+_KEY_LINE = re.compile(r'(?:export[ \t]+)?["\']?[^\W\d][\w.\-]*["\']?[ \t]*[=:][ \t]*[^\s=]')
 # The value is the whole run up to whitespace: `abc:x#1` has a digit past its `#`.
 _VALUE_TOKEN = re.compile(r'\S+')
 
