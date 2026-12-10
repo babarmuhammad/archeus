@@ -77,7 +77,7 @@ Take option A as the working option, and confirm it or drop it when the A0a repo
 Proposed location: new test modules beside the existing voice-free tests. Names only; none is written here. These are for V2-A1, not for this note.
 
 1. `test_capture_opens_only_on_push_to_talk`: the capture start is reachable only from an explicit user activation event; no start on launch, timer or incoming message (ADR-0050.md lines 33-37).
-2. `test_csp_unchanged_under_option_a`: the CSP string at `archeus/api/auth.py:41-42` equals its current value, with no `'wasm-unsafe-eval'`.
+2. `test_csp_unchanged_under_option_a`: the CSP string at `archeus/api/auth.py:42-43` equals its current value, with no `'wasm-unsafe-eval'`.
 3. `test_audio_not_retained_after_transcription`: after one utterance is transcribed, no audio buffer or file remains in the store or on disk (the default for PV2R-Q4).
 4. `test_transcript_persisted_only_as_user_message`: the transcript becomes one user `Message` carrying the activation id, and nothing is written before activation.
 5. `test_engine_provenance_recorded_on_message`: each voice message records the engine name and version, so a later engine change is visible (ADR-0050 section 9 per V2:77).
