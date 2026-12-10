@@ -96,8 +96,8 @@ def find_sessions_across_accounts(project_path):
     return out
 
 
-def _no_controls(text):
-    return ''.join(c for c in text if unicodedata.category(c) not in ('Cc', 'Zl', 'Zp'))
+def _no_controls(text, keep=''):
+    return ''.join(c for c in text if c in keep or unicodedata.category(c) not in ('Cc', 'Zl', 'Zp'))
 
 
 def _short(text, n):
@@ -191,8 +191,9 @@ def _hand_off_body(msgs, budget=_BUDGET_CHARS):
     """Newest whole messages that fit budget, oldest first, behind one marker line
     counting what was left out. Redaction runs on each full message before the cut, so
     a secret cannot be split by it."""
-    pieces = [f"### {'User' if m['role'] == 'user' else 'Assistant'}\n\n{redact(m['text'])}\n"
-              for m in msgs]
+    bodies = [redact(_no_controls(m['text'], '\n\t')) for m in msgs]
+    pieces = [f"### {'User' if m['role'] == 'user' else 'Assistant'}\n\n{b}\n"
+              for m, b in zip(msgs, bodies)]
     kept, used = [], 0
     for p in reversed(pieces):
         cost = len(p) + (1 if kept else 0)

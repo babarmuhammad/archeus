@@ -83,6 +83,8 @@ def main():
     fp = filt.replace('\\', '/')
     if not py or not os.path.isfile(filt):
         return 0                                      # no pipe target: run as-is
+    if any(c in py + fp for c in '$`"'):              # double-quoted in the rewrite: the shell would expand them
+        return 0
     # runs inside Claude Code's Bash tool (Git Bash on Windows too)
     idx = _comment_start(command)
     if idx is None or (idx < 0 and '#' in command):   # quoting unprovable, or a '#' inside quotes

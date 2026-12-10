@@ -24,7 +24,12 @@ MAX_NOTES_BYTES = 1 << 20
 #: the longest meeting name kept (the knowledge schemas' name cap)
 MAX_NAME = 200
 #: Q121: a lone `v` before the date is a version tag (release-v2024-01-31), not a letter (Q108)
-_DATE = re.compile(r'(?<![0-9.])(?<!(?<![A-Za-z])v)([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])')
+# a letter right after the date refuses it, except the `T` of an ISO time (2026-05-04T10:00)
+_DATE = re.compile(r'(?<![0-9.])(?<!(?<![A-Za-z])v)([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9]|(?![Tt][0-9])[A-Za-z])')
+
+
+def _glued(m):
+    return m.string[m.start() - 1:m.start()].isalpha()
 
 
 def _real(m):
@@ -69,8 +74,9 @@ def read_notes(path, held_at=None, *, allow_undated=False):
         if m is None or not _real(m):
             raise ValueError('held_at is not a real date: %r' % (held_at,))
     if held_at is None:
-        m = next((x for x in [*_DATE.finditer(stem), *_DATE.finditer('\n'.join(text.splitlines()[:5]))]
-                  if _real(x)), None)
+        found = [x for x in [*_DATE.finditer(stem), *_DATE.finditer('\n'.join(text.splitlines()[:5]))]
+                 if _real(x)]
+        m = min(found, key=_glued, default=None)
         if m is None and not allow_undated:
             raise ValueError('no date in the file name or its first lines; give held_at')
         held_at = None if m is None else '%s-%s-%s' % m.groups()
