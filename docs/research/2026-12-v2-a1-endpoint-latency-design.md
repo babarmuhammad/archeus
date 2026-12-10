@@ -120,7 +120,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
   (`2026-12-v2-a0a-survey.md:229`, UNKNOWN); whisper.cpp has a `whisper-stream` example that samples the mic every
   0.5 s (`survey:26`, VENDOR-CLAIM, microphone-driven; piped frames UNKNOWN); sherpa-onnx Parakeet streaming is
   UNKNOWN (`survey:131`). A candidate with no streaming path is recorded as "no streaming adapter", not measured
-  by chunked batch calls, because that would not be end-of-speech latency.
+  by chunked batch calls, because that would not be end-of-speech latency. (see Open design gaps r75-1)
 
 **3.4 Timestamps recorded per run** (stream-relative seconds, from `stream_t0`):
 - `first_frame_s` (0.0 by construction; kept to check the feeder start);
@@ -229,3 +229,13 @@ recording the clip set, and the first measurement run. The first run is a separa
 - The sample-count floor (20 clip-runs, A0a-H:54-55) is too low for p95 with three repeats of one clip;
   section 4 proposes 60 clip-runs and 20 distinct clips.
 - No test was run. This card is a design note; no code changed, so no test log exists for it.
+
+## Open design gaps (Codex r75, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r75-phases.md` (VERDICT: CHANGES, rows 1 and 2) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r75.md` (r75-1 and r75-2 REAL). Cite check at base `130971f9` (card fyq1371): each cite is marked below as opened at base. Nothing here is decided. Each item is a proposal for the owner, carried by owner question Q138 in `D:\Archeus\.collab\runs\owner-questions-r55.md` (part (a) for item 1, part (b) for item 2). No threshold, gate or acceptance text in this note is changed. Codex r75-3 (whisper.cpp runs labelled warm) is fixed in code at `9e7c1e49`, so it has no entry here.
+
+1. **r75-1. The bench's windowed path gives endpoint numbers for engines with no streaming API (P2 in Codex r75; this note `:122-123`; `tools/v2_research/a0a_bench.py:275-305`, `_window_stream` and its callers `faster_whisper_stream` and `whisper_cpp_stream`; `run_endpoint` at `:587`).** Section 3.3 (`:122-123`) says a candidate with no streaming path is recorded as "no streaming adapter", not measured by chunked batch calls. `_window_stream` does exactly that: it re-decodes the growing audio every `STREAM_STEP_FRAMES` frames and once on all audio at the end, and `run_endpoint` writes those rows as endpoint results. Its docstring says "Design 3.3 leaves the method open", which the design text at `:122-123` does not support. Effect: endpoint rows exist for engines that the design says must be recorded as unmeasured.
+   PROPOSED: Q138 (a), recommendation (2): keep the windowed numbers but label them "windowed batch, not streaming" and never use them for the A1 gate. Option (1), dropping the windowed path and recording those engines as unmeasured for endpoint latency, is the design's rule as written. Not decided; owner question Q138 (a).
+
+2. **r75-2. The A2 readiness gate is circular (P2 in Codex r75; layer `:101-105` and `:176-178`; A0b design `:39`).** Layer `:101-105` says a production phase is "ready" only when four things hold, the last being an explicit go-ahead, and production work starts only after readiness. Layer `:176-178` says "A2 is not ready until that probe report exists", and the report must come "from a playback probe in the A2 build". A0b design `:39` says the A0b adapter has no cancel operation, so the harness cannot supply the report. The report needs the A2 build, the A2 build needs readiness, and readiness needs the report. This note records the gap only; the layer doc and the A0b design are not edited here.
+   PROPOSED: Q138 (b), recommendation: make the playback report an A2 exit criterion, and require at A2 entry only an approved probe design and the cancel contract (the open fyq991-Q2). Not decided; owner question Q138 (b).

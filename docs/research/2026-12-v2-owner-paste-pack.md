@@ -13,6 +13,8 @@ Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pa
 
 Counts addendum (fyq1367, 2026-12-10): section 8 entry 10 (Q136, R73-1) added from index section 2.48. The R73-3 row is a correction in the PV-6 draft, not an owner question, so it has no paste entry.
 
+Counts addendum (fyq1371, 2026-12-10): section 8 entry 11 (Q138, R75-1 and R75-2) added from index section 2.49. The R75-3 row is fixed in code (9e7c1e49), so it has no paste entry.
+
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
 Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
@@ -350,6 +352,11 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R73-1. Question: Can a transcript of another speaker saying "approve", sent without a `modality` field, pass the voice refusal? Recommendation: Voice origin comes from the channel's authority (a restricted voice-capable paired device or the capture sidecar's own channel), not from a body field; an approval always needs a separate tap bound to the exact approval and hash.
    - Source: index section 2.48, row R73-1 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.48); `docs/research/2026-12-pv3-message-modality-design-note.md`, "Open design gaps (Codex r73)" item 1. PROPOSED in the note; Q136 in `D:\Archeus\.collab\runs\owner-questions-r55.md`. Option (b) keeps the client field and the documented limit.
 
+11. **Q138 (R75-1, R75-2): index section 2.49, V2 endpoint and A2 readiness gaps from Codex r75 (A1 endpoint design note).**
+   - R75-1. Question: Does the endpoint bench produce Whisper endpoint numbers by re-decoding growing audio, when the design says an engine with no streaming API is recorded as "no streaming adapter" and not measured by chunked batch calls? Recommendation: Option (2) as recommended in Q138 (a): keep the windowed numbers, label them "windowed batch, not streaming" and never use them for the A1 gate; option (1) drops the windowed path and records those engines as unmeasured for endpoint latency.
+   - R75-2. Question: Can A2 become ready when its readiness needs a playback-probe report that only the A2 build can produce, while A2 work starts only after readiness? Recommendation: Make the playback report an A2 exit criterion; require at A2 entry only an approved probe design and the cancel contract (fyq991-Q2).
+   - Source: index section 2.49, rows R75-1 and R75-2 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.49); `docs/research/2026-12-v2-a1-endpoint-latency-design.md`, "Open design gaps (Codex r75)" items 1 and 2. PROPOSED in the note; Q138 (a) and (b) in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -361,3 +368,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - fyq1359 pass (2026-12-10): entry 8 (Q133, R70-1 to R70-3) added to section 8 from index section 2.46, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
 - fyq1361 pass (2026-12-10): entry 9 (Q134, R71-2 and R71-3) added to section 8 from index section 2.47, text copied from the new rows; Counts addendum added; no answered marker added; R71-1 has no paste entry (fixed in code); no test run; no network.
 - fyq1367 pass (2026-12-10): entry 10 (Q136, R73-1) added to section 8 from index section 2.48, text copied from the new row; Counts addendum added; R73-3 has no paste entry (correction in the PV-6 draft); no answered marker added; no test run; no network.
+- fyq1371 pass (2026-12-10): entry 11 (Q138, R75-1 and R75-2) added to section 8 from index section 2.49, text copied from the new rows; Counts addendum added; R75-3 has no paste entry (fixed in code 9e7c1e49); no answered marker added; no test run; no network.
