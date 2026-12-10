@@ -1166,24 +1166,11 @@ class ExecutionManager:
         try:
             marker, pid, ended = self.node.files(e.id)
         except (ValueError, OSError):       # torn or unreadable: unreadable, not gone
-            iso = self._isolation_record(e.id)
-            if not self._isolated(e, iso):
-                return self._unconfirmed(e)
-            handle = None
-            pid, create_time = getattr(iso, 'pid', None), getattr(iso, 'create_time', None)
-            if pid is not None and create_time is not None:
-                handle = base.ProcessHandle(e.id, pid, create_time, ExecPaths(e.id).dir)
-            adapter = self._adapter(e, handle)
-            if adapter is UNCONFIRMED:
-                return self._unconfirmed(e)
-            self._unconfirmed_since.pop(e.id, None)
-            if adapter is None:
-                return True
-            return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
+            return self._unreadable(e, disarmed)
         if pid is None and os.path.exists(ExecPaths(e.id).pid):
-            return self._unconfirmed(e)     # a pid file holding null
+            return self._unreadable(e, disarmed)     # a pid file holding null
         if pid is not None and not _readable_pid(pid):
-            return self._unconfirmed(e)
+            return self._unreadable(e, disarmed)
         seq = pid.get('process_seq', 1) if pid else None
         handle = None
         if pid is not None and (seq == e.process_seq or e.state == 'INTENT'):
@@ -1242,6 +1229,24 @@ class ExecutionManager:
             self._do(X.lost, execution_id=e.id, reason='Core restarted; no process was recorded')
             return True
         return self._collect_gone(e, adapter, handle)
+
+    def _unreadable(self, e, disarmed):
+        """A torn, null or malformed record: an isolated execution resolves through its
+        isolation record (fyq1285, fyq1317); any other stays UNCONFIRMED (Q91)."""
+        iso = self._isolation_record(e.id)
+        if not self._isolated(e, iso):
+            return self._unconfirmed(e)
+        handle = None
+        pid, create_time = getattr(iso, 'pid', None), getattr(iso, 'create_time', None)
+        if pid is not None and create_time is not None:
+            handle = base.ProcessHandle(e.id, pid, create_time, ExecPaths(e.id).dir)
+        adapter = self._adapter(e, handle)
+        if adapter is UNCONFIRMED:
+            return self._unconfirmed(e)
+        self._unconfirmed_since.pop(e.id, None)
+        if adapter is None:
+            return True
+        return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
 
     def _unconfirmed(self, e):
         """The process is neither confirmed gone nor watched: nothing is tombstoned and the
