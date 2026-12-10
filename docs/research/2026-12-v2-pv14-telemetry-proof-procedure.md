@@ -374,9 +374,9 @@ $t0 = Get-Date
 
 Use the same command for whisper.cpp with `--engine whisper-cpp ... --whisper-cpp "<ENGINE_EXE>"`. This is the run
 without `--no-network`, with the configuration as shipped (the env the launcher sets), so the capture measures the normal
-config. Note: `--limit 3` is the L6 use step (3 utterances, PV-14 note 4.4).
+config. (see Open design gaps r70-3) Note: `--limit 3` is the L6 use step (3 utterances, PV-14 note 4.4).
 Then idle for 10 minutes (`Start-Sleep -Seconds 600` is fine here; it is a wait, not a job), and stop the engine with
-its 30 s wait by letting the bench process exit.
+its 30 s wait by letting the bench process exit. (see Open design gaps r70-1)
 Look at: the transcript written to `capture-run-fw.jsonl` has text (the component still works); `exit 0`; the timer in
 seconds for load, use, idle and stop (L6, each part timed in the evidence file).
 For whisper.cpp: the run must finish with the rule in place. A finished transcript with the rule in place proves the
@@ -402,7 +402,7 @@ Get-NetFirewallProfile -Profile Domain, Public, Private | Select-Object Name, Lo
 ```
 
 The `Select-String` count is the blocked lines for the program path (L4). The log path must be the one read in step 6;
-if the log is off or unreadable, L4 is not measured and L5 is the only proof for the child.
+if the log is off or unreadable, L4 is not measured and L5 is the only proof for the child. (see Open design gaps r70-2)
 The last command shows the restored values: they must equal the `$prev` values from step 6.
 Look at: `pktmon` text in `<RAW_DIR>`: count DNS queries and count traffic to non-loopback destinations (loopback is
 127.0.0.0/8 and ::1). Record only counts per class: DNS names count, destinations by class (loopback, LAN, other).
@@ -501,3 +501,16 @@ What is left open is native code (hf-xet, ffmpeg through av, any native socket u
 static check did not find) and the async Proactor path. These are outside what a Python hook can cover: NATIVE_LIMIT
 (`a0a_bench.py:38`) applies. The Xet branch is the one a real download would use. Verdict per package above.
 Not done: no install, no engine run, no HF access, Rust crates other than hf-xet not read, tokenizers Rust core not read.
+
+## Open design gaps (Codex r70, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r70-telemetry.md` (VERDICT: CHANGES, three rows) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r70.md` (r70-1 and r70-2 REAL; r70-3 PARTIAL, so the triage wording is used, not Codex's). Cite check at base `b5a893a3` (card fyq1359): `tools/v2_research/a0a_bench.py:35-38` and `:630-669`, this note `:141`, `:376`, `:378-379`, `:405`, the verification design note `:201` and the layer file `:418` held. Codex's ranges `a0a_bench.py:660-673`, `:634-638` and `:643-647` are corrected to `:660-669`, `:634-635` and `:642-646` (see the r86 section of `docs/research/2026-12-v2-notes-weak-cites-r73.md`). Each entry is a proposal for the owner (owner question Q133 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). Nothing here is decided, and no step, pass rule or command in this procedure is changed. The verification design note carries the pointer tag r70-1 at `:201`.
+
+1. **r70-1. The 10 minute idle watches no engine (HIGH; this note `:378-379`, `tools/v2_research/a0a_bench.py:660-669`).** Step 8 idles for 10 minutes after the bench command has exited. `_run` returns once the clips are written, so the engine is already gone when the idle starts. The verification design note section 4.4 (`:201`, `:202`) asks for a 10 minute idle with the component open and nothing sent, then a stop with a 30 s wait. Delayed idle telemetry is not checked.
+   PROPOSED: a bench option that keeps the engine loaded for a timed idle after the clips, then unloads it and waits 30 s; capture spans the whole run.
+
+2. **r70-2. Packet capture alone can pass while blocked attempts go unseen (HIGH; this note `:405`, `tools/v2_research/a0a_bench.py:37`, layer file `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:418`).** With whisper.cpp outbound blocked and no firewall log, step 9 accepts L5 as the only proof for the child. The in-process guard does not cover a subprocess (`NET_LIMIT`, `a0a_bench.py:37`), and a native connection that the OS blocks before it sends leaves no packet for the capture. XR-9 (layer `:418`) is the gate this result feeds, so the case needs a stated answer.
+   PROPOSED: without firewall-log evidence of blocked attempts, the XR-9 result is "not measured", never "pass"; the unblocked capture run (telemetry) is kept apart from the offline functionality run.
+
+3. **r70-3. The capture run records no effective environment (MEDIUM; this note `:376`, `:141`, `tools/v2_research/a0a_bench.py:634-635`).** Step 8 runs the capture without `--no-network` on purpose, with the configuration as shipped (`:376`). That is a valid choice. The gap is that the plain path returns before any environment is set and writes no `no_network` line (`a0a_bench.py:634-635`), so the capture does not record the configuration it tests. L2 (`:141`) asks for a record of the environment the process had.
+   PROPOSED: the capture run writes the effective environment of the engine process (the launcher's switches) to its jsonl, so the shipped config is recorded, not assumed.

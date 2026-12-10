@@ -198,7 +198,7 @@ Per component, one run in four parts. Each part is timed and listed in the evide
    STT, VAD and TTS classes. Models are already on disk.
 2. Use: a fixed script. Three utterances for STT, three sentences for TTS, a short SPA session
    for the browser class. Each item is named by its hash, not its content.
-3. Idle: 10 minutes with the component open and nothing sent.
+3. Idle: 10 minutes with the component open and nothing sent. (see PV-14 proof procedure, Open design gaps r70-1)
 4. Stop: close the component and wait 30 s for any exit-time call.
 
 Total: about 20 minutes for one speech component, including setup. The idle window for the wake

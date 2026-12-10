@@ -400,3 +400,21 @@ Base `a61cc1f9`, worktree `D:/archeus-worktrees/pv20-fyq1357`, branch `pv20-fyq1
 - `D:\Archeus\.collab\runs\owner-questions-r55.md` Q131 (line 1472): OK. Q131 exists and asks for the three proposals.
 
 Denials: none.
+
+## r86 r70 gaps (fyq1359)
+
+Base `b5a893a3`, worktree `D:/archeus-worktrees/pv20-fyq1359`, branch `pv20-fyq1359`. HEAD checked as `b5a893a3` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and the new text uses the corrected line.
+
+- `tools/v2_research/a0a_bench.py:35-38`: OK. :35 comment on `--no-network`, :36 `OFFLINE_ENV`, :37 `NET_LIMIT` (subprocess not covered), :38 `NATIVE_LIMIT`.
+- `tools/v2_research/a0a_bench.py:630-669`: OK as a range. Sub-cites: :630-633 limit and `OPTS.update`, :634-635 plain path (returns `_run` with no env set), :637-656 guarded path, :660-669 `_run` (returns after the clip loop).
+- `tools/v2_research/a0a_bench.py:660-673` (Codex r70-1): CORRECTION. `_run` ends at :669; nothing at :670-673. The new text cites :660-669.
+- `tools/v2_research/a0a_bench.py:634-638` (Codex r70-3): CORRECTION. The bypass is the plain path at :634-635; `OFFLINE_ENV` is set at :637-638 only on the guarded path. The new text cites :634-635.
+- `tools/v2_research/a0a_bench.py:643-647` (Codex r70-3, "restores environment"): CORRECTION. The restore loop is :642-646. The new text does not cite it.
+- `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md:141`: OK. L2 "Configuration proof" (the launcher writes the effective environment).
+- `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md:374-380`: OK. :376 "without `--no-network`, with the configuration as shipped", :377 "config. Note: `--limit 3`", :378-379 "Then idle for 10 minutes ... by letting the bench process exit", :380 "Look at:". Tags added: r70-3 at :377 (the sentence runs from :376), r70-1 at :379.
+- `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md:405`: OK. "if the log is off or unreadable, L4 is not measured and L5 is the only proof for the child." Tag r70-2 added.
+- `docs/research/2026-12-pv14-telemetry-off-verification-design-note.md:201`: OK. Step 3 "Idle: 10 minutes". Section 4.4 starts at :193; step 4 "Stop" (wait 30 s) is at :202. Tag r70-1 added.
+- `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:418`: OK. XR-9 heading "telemetry off and verified".
+- `D:\Archeus\.collab\runs\owner-questions-r55.md` Q133 (line 1484): OK. Q133 exists with the three proposals (a), (b), (c).
+
+Denials: none.
