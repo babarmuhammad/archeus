@@ -438,3 +438,72 @@ Every cite below was opened on that base. OK = the claim is on the cited line (o
 The earlier sections are unchanged: r84 (`## r84 r68 gaps (fyq1348)`) and r85 (`## r85 r69 gaps and r74 corrections (fyq1357)`). This r87 section sits after the r86 section.
 
 Denials: none.
+
+## r88 PV-9 truncation inventory (fyq1364)
+
+Base `2eba6fbf` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1364`, branch `pv20-fyq1364`. HEAD checked as `2eba6fbf` before editing (not stale). Edited: the PV-9 note (dated lines, re-anchors, the new H5 row, the PROPOSED line) and this section only. Every row of the PV-9 note was opened at base. Verdicts: OK = the cite holds; RE-ANCHORED (old -> new); STALE; CORRECTED (a dated line was added in the PV-9 note). Old numbers are the ones the note gives.
+
+Rows (PV-9 note section 2; 45 kept sites, the same count as owner question Q60):
+- R1 `recall.py:309` -> :314 (budget test, `continue` at :318); `:331` -> :336; `:368` -> :374; `:553` OK; `:547` -> :544 (`retrieve` signature); `gui_api.py:2384` -> :2396 (clamp); `memory.py:2089` -> :2119 (`ask_memory`, 1800); `main.py:45` OK; `main.py:46` OK; `recall_hook.py:64-69` -> :65 (retrieve) and :80 (additionalContext).
+- R2 `recall.py:553` OK; `:557` -> :559; `:561` -> :563; hop-2 cite `:567` added.
+- R3 `recall.py:347` -> :352; `:351` -> :356.
+- R4 `recall.py:300` -> :305.
+- R5 `recall.py:643` -> :649; `:678` -> :684.
+- D1 `memory.py:2020-2022` -> :2050-2051; `build_digest_micro` `:1946` -> :1976; `max_tokens=250` `:1946` -> :1976; `write_memory_block` call `:2070` -> :2100; `claude_md.py:192` OK.
+- D2 `memory.py:1974` -> :2004; `:1995` -> :2025; `_clip` `:1920` -> :1950.
+- D3 `memory.py:1976-1978` -> :2006-2009.
+- D4 `memory.py:1760` -> :1781 (def :1763); `repo_summaries` `:1488` -> :1509.
+- C1 `claude_md.py:1044-1045` OK; `sessions.py:335` OK.
+- C2 `claude_md.py:1027` OK.
+- C3 `claude_md.py:476` OK.
+- C4 `claude_md.py:583` OK; `:1014` OK.
+- C5 `loops.py:698` -> :699; `:71` OK; `write_journal_block` `:678` OK.
+- C6 `loops.py:579`, `:580`, `:584`, `:585` OK; `:70` OK.
+- P1 `loops.py:650` -> :647; CORRECTED: the code is `f.read(25000)`, not a slice of a string (same head cut, in characters).
+- P2 `review.py:82` OK; `gather_guidance` caller `:202` OK.
+- P3 `review.py:93` OK.
+- P4 `review.py:25`, `:44`, `:195` OK.
+- P5 `brief.py:276-278` OK; `scan_prompt` `:266` OK.
+- P6 `brief.py:279-281` OK.
+- P7 `brief.py:282` OK.
+- P8 `lessons.py:85-90` OK; `:23`, `:24` OK; `:88` OK.
+- P9 `passes.py:81`, `:187`, `:190`, `:191`, `:212`, `:222` OK.
+- P10 `passes.py:226` OK; `:83` OK.
+- P11 `passes.py:348-349` OK; `:85` OK.
+- P12 `reviewer.py:58-60` OK; `:41` OK.
+- P13 `reviewer.py:61-62` OK; `:41` OK.
+- P14 `reviewer.py:102` OK.
+- P15 `reviewer.py:105` OK.
+- P16 `reviewer.py:117` OK.
+- P17 `evidence.py:352`, `:225`, `:359-362` OK.
+- P18 `evidence.py:368`, `:221`, `:224` OK.
+- P19 `evidence.py:264` -> :265; `:222` OK.
+- P20 `assemble.py:247`, `:40` OK; `:251-256` OK (the L0 candidates are at :251-254).
+- P21 `assemble.py:407` OK.
+- H1 `context_inject.py:102` -> :236. CORRECTED: "the transcript body is not cut (:107-111)" is contradicted by `context_inject.py:239` (`_hand_off_body`, cut since fyq1211); dated line added under H1, the H1 claim kept as written.
+- H2 `memrules.py:121`, `:23` OK.
+- H3 `outputstyles.py:117`, `:123-131`, `:130`, `:146`, `:332-334` OK.
+- H4 `agents.py:1104`, `:1115` OK; `gui_api.py:3817` -> :3829 (the `parse_sharpened` write; :3817 is an unrelated RuntimeError).
+- H5 NEW (row added, next free H number): `context_inject.py:239`, `:190-220`, `:26`, marker `:217-220`, hand-off write `:244`, `:246-249`.
+- S1 `worklog.py:241-245` -> :260-263.
+- S2 `worklog.py:240` -> :248 and :259.
+- S3 `worklog.py:228` -> :236; `:231` -> :237-239; `:245` -> :264.
+- S4 `worklog.py:51` -> :54; `:81` -> :84; `CAP` `:26` OK.
+- S5 `lessons.py:152-156` OK.
+
+Section 2.7 (dropped list and not-traced):
+- `conversation.py:344`, `:822` STALE: `:344` is `if target:`, `:822` is `if project_id is None:`; not reply-text cuts. `:1116-1125` now `setResourcePolicy` directive and `_with` (reply tuple, :1122); the reply-text cut was not located.
+- `trace.py:47` OK (`_TEXT` at :28); `graph.py:421`, `:441`, `:599` OK (`EDGE_MAX` at :29); `output.py:15`, `:55` OK (`MAX_BYTES` at :18); `canonical.py:285`, `:343` OK.
+- `gui_api.py:3234` -> :3247 (preview: `api_recall_preview`, budget and `log=False`); `:3360` -> :3372 (`automode.summarise`).
+- `automode.py:204`, `:220` OK; `calls.py:160-162` OK; `llmcall.py:145` OK; `claude_md.py:1518` OK; `transcript.py:218`, `:233` OK.
+- `context_inject.py:160` -> :295 (picker label).
+- Not traced: `agentnudge_hook.py:96-100` OK (`_NAME_MAX` :56, `_MAX_SUGGEST` :61); `memory.py:883-896` OK as a range (cap use :917); `memory.py:1627` -> :1648 (`_INVALID_CAP` at :53).
+
+Section 1 `memory.py:1916` -> :1947 (`tokens_estimate`).
+Section 3: `recall.py:579` -> :384-385; `memory.py:2020` -> :2050; `worklog.py:241-245` -> :260-263; `assemble.py:247` OK; `lessons.py:89-90` OK; `lessons.py:152` OK.
+Section 4 and Scope (doc cites): `ARCHEUS_V2_ASSISTANT_LAYER.md:486` (Scope) CORRECTED, PV-9 row is :492 (:486 is PV-3); `:378-381` CORRECTED, XR-5 is :385-388; owner decisions index `:40` -> :45 (RE-ANCHORED), and "names PV-9 only in the XR-5 row" CORRECTED (also Q60 row :638).
+Dated header records (note lines 3 and 5) not edited and not checked, as in r73. Their current anchors: `build_digest_micro` :1976 (record said :1952), `_clip` :1950.
+
+Marker text: the code writes `[... N earlier messages left out ...]`. The brief quoted it with one extra `...`; the note uses the code text.
+
+Denials: none. Network: none. Tests: none run.
