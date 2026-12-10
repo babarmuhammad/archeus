@@ -99,8 +99,10 @@ report: {                       # optional; absent = no claim (PV25-Q5)
   "commands": [                 # at most 50; each a command Core ran or would run
      {"command": str <= 500,    # must equal a full check name (`kind: command`), e.g. "test: <command>"
       "exit_code": int | null}],
-  "diff_stat": [                # at most 50; the change as the agent describes it
+  "diff_stat": [                # at most 50; the shown part of the change as the agent describes it
      {"path": str <= 384, "added": int | "-", "deleted": int | "-"}],
+  "diff_stat_count": int,       # the full number of changed paths (the agent's count)
+  "diff_stat_digest": str,      # sha256 of the canonical JSON of the full stat (all paths, sorted by path)
   "summary": str <= 2000        # CLAIM only; never read by a verdict
 }
 ```
@@ -109,7 +111,11 @@ Unknown keys are refused. Fields are typed; a non-matching object is refused as 
 
 ### 3c. How a claim is checked
 
-1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1442` (was :1394 at cc16ede6); the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:191`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
+1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1442` (was :1394 at cc16ede6); the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:197`, which caps only the `files` shown in the check result) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
+
+Oversized change (more than 50 paths). The report still lists at most 50 entries in `diff_stat`, but it also carries `diff_stat_count` (the full number of paths) and `diff_stat_digest` (sha256 of the canonical JSON of the full stat, sorted by path). Core computes the same two values from the full numstat. The comparison runs on the full stat: `diff_stat_count` must equal Core's count, `diff_stat_digest` must equal Core's digest, and each shown entry must match Core's entry for that path. Only the shown list is capped; an omitted entry is never read as a false claim, because the digest covers it. A report with more than 50 shown entries is refused as a whole (§3b, typed-field rule), so the claim is dropped, never the verification.
+
+Correction (corrected 2026-12-10, Codex design-v2-r64 #3): §3b capped `diff_stat` at 50 while §3c required equality with the full diff, so a legitimate 51-path change could never submit a valid report. The oversized case above resolves it. Cite for the cap is `evidence.py:197` (was :191 at cc16ede6).
 2. **Commands.** Each claimed command must match the full check name of one of Core's checks (`evidence.py:112`, the `name` key of `check_of`: `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
 3. **Output.** The test output text is not compared (PV25-Q6). Core keeps the artifact id only.
 
