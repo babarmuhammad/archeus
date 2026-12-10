@@ -69,7 +69,7 @@ Proposed "Residual risks" entry for `docs/architecture/pv20-threat-model.md` or 
 > the user interrupts (a client bug); (3) the open microphone hears the speaker output and feeds
 > it back as user input (echo), until half-duplex is in force. Mitigations: speak only the
 > payload the client renders; playback stop is client-local and tested; microphone muted while
-> speaking when A1 is present; no spoken output path bypasses the client render function.
+> speaking when A1 is present; no spoken output path bypasses the client render function. (see Open design gaps r71-2)
 
 Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry today (grep: no hits).
 
@@ -143,3 +143,10 @@ Neither `pv20-threat-model.md` nor ADR-0051 §3 has a TTS or speech-output entry
 - `docs/architecture/decisions/ADR-0050.md` lines 38-43
 - `docs/research/2026-12-xr8-design-note.md` (sections 1-2)
 - `docs/research/2026-12-v2-row-status-audit-r64.md` (rows PV-4, PV-18; section 3.2)
+
+## Open design gaps (Codex r71, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r71-desktop.md` (VERDICT: CHANGES, row 2) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r71.md` (r71-2 REAL, design gap). Cite check at base `6262eb1b` (card fyq1361): layer file `:169` and `:184`, this note `:67`, `archeus/core/application/attention.py:64` (see the r87 section of `docs/research/2026-12-v2-notes-weak-cites-r73.md`). Nothing here is decided. This entry is a proposal for the owner (owner question Q134 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). No step, threat text or acceptance name in this note is changed.
+
+1. **r71-2. Queued speech can say text that is no longer true (P2 in Codex r71; this note `:67` to `:72`, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:169`, `archeus/core/application/attention.py:64`).** The layer requires spoken text that the screen would show (`:169`). Section 4 checks only the rendered payload (`:71`), and neither this note nor the layer says what happens to queued synthesis or audio while it waits. Core Attention is mutable snapshot data: `attention.py:64` reads the pending approvals when called. INFERRED trigger: an approval is resolved, the conversation is switched or a credential is revoked while audio is still queued, so obsolete text is still spoken.
+   PROPOSED: Each queued utterance carries its source revision and the client generation, and is dropped when either moves (source removal, navigation, revocation or interruption); add acceptance cases.

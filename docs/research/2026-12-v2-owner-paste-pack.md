@@ -15,6 +15,7 @@ Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 
 
 Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
 Addendum 2026-12-10 (fyq1359, base b5a893a3): section 8 adds 3 open items as entry 8, Q133 (R70-1 to R70-3, index section 2.46). The Counts line above is kept as written.
+Addendum 2026-12-10 (fyq1361, base 6262eb1b): section 8 adds 2 open items as entry 9, Q134 (R71-2 and R71-3, index section 2.47). The Counts line above is kept as written.
 
 ---
 
@@ -338,6 +339,11 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R70-3. Question: Does the capture run record the configuration it tests? Recommendation: the capture run writes the effective environment of the engine process (the launcher's switches) to its jsonl, so the shipped config is recorded, not assumed.
    - Source: index section 2.46, rows R70-1 to R70-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.46); `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md`, "Open design gaps (Codex r70)" items 1 to 3; the pointer tag at `docs/research/2026-12-pv14-telemetry-off-verification-design-note.md:201`. PROPOSED in the notes.
 
+9. **Q134 (R71-2, R71-3): index section 2.47, V2 desktop surface gaps from Codex r71 (PV-4 spoken output and PV-5 tray notes).**
+   - R71-2. Question: Can queued spoken output say text that is no longer true (approval resolved, conversation changed or credential revoked while audio waits)? Recommendation: Each queued utterance carries its source revision and the client generation, and is dropped when either moves (source removal, navigation, revocation or interruption); add acceptance cases.
+   - R71-3. Question: Does the tray show a Core-lost state, and what does it show after a Core restart? Recommendation: An explicit disconnected mark (ADR-0027's hollow mark), a freshness expiry, and reattach when Core restarts; add Core-exit and restart acceptance cases.
+   - Source: index section 2.47, rows R71-2 and R71-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.47); `docs/research/2026-12-pv4-spoken-output-design-note.md` and `docs/research/2026-12-pv5-tray-hotkey-design-note.md`, "Open design gaps (Codex r71)" item 1 each. PROPOSED in the notes; Q134 (a) and (b) in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -347,3 +353,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - fyq1355 pass (2026-12-10): section 8 added from index sections 2.41 to 2.44; owner-answers-r60.md checked for every section 6 and 7 question, none answered, no answered marker added; Q68 not repeated; no target file changed except this one; no test run; no network.
 - fyq1358 pass (2026-12-10): entry 7 (Q131, R69-1 to R69-3) added to section 8 from index section 2.45, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
 - fyq1359 pass (2026-12-10): entry 8 (Q133, R70-1 to R70-3) added to section 8 from index section 2.46, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
+- fyq1361 pass (2026-12-10): entry 9 (Q134, R71-2 and R71-3) added to section 8 from index section 2.47, text copied from the new rows; Counts addendum added; no answered marker added; R71-1 has no paste entry (fixed in code); no test run; no network.
