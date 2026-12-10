@@ -498,7 +498,7 @@ def _mcp_detail(name):
         flash("A server name cannot start with -", ok=False, secs=1.4)
         return
     out, _ = _mcp_run(['get', name], f"Loading {name}...")
-    lines = (out or 'no details').splitlines() or ['(empty)']
+    lines = (mask_detail(out or '') or 'no details').splitlines() or ['(empty)']
     while True:
         key = pager(('ARCHEUS', 'MCP', name), lines,
                     hint="d remove   t tool docs", extra_keys=('d', 't'))

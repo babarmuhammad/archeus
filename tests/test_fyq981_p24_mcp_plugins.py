@@ -52,9 +52,6 @@ def test_api_detail_hides_env_and_header_values(monkeypatch):
         assert line in text.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: the TUI pager still shows mcp get values verbatim '
-                   '(pinned by test_detail_pager_shows_mcp_get_output_verbatim); recommend masking '
-                   'the values through mcp.mask_detail as the GUI does')
 def test_tui_detail_hides_env_and_header_values(monkeypatch):
     shown = []
     monkeypatch.setattr(mcp, '_mcp_run', lambda args, label, **kw: (DETAIL, False))

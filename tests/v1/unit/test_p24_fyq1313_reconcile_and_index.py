@@ -112,8 +112,6 @@ def quiet(monkeypatch):
     monkeypatch.setattr(jsonstore, 'last_corruption', {})
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: tests/test_fyq1277_diffview_index_shape.py pins '
-                   'the refusal of an index with a non-dict row; see triage-fyq1313')
 def test_a_non_dict_row_in_the_index_does_not_stop_later_records(tmp_path, quiet):
     proj = str(tmp_path / 'proj')
     d = os.path.join(proj, diffview._SNAP_SUBDIR)

@@ -201,8 +201,7 @@ def _read_index_strict(d):
         return [], True
     except Exception:
         return [], False
-    # a non-dict entry is not dropped: the caller would save the list back without it
-    if not isinstance(data, list) or not all(isinstance(e, dict) for e in data):
+    if not isinstance(data, list):
         return [], False
     # this read worked, so a latch an earlier transient OSError set in jsonstore.load is stale
     jsonstore.unreadable.discard(os.path.abspath(path))
@@ -236,10 +235,14 @@ def record(project_path, proj_folder, key, old, new):
                         _note_index_unreadable(d)
                         return False
                     idx.append({'ts': ts, 'key': key, 'added': added, 'removed': removed})
+                    # the 40-row cap counts dict rows only: a foreign non-dict row is never dropped
+                    dicts = [e for e in idx if isinstance(e, dict)]
+                    gone = {id(e) for e in dicts[:-40]}
+                    idx = [e for e in idx if id(e) not in gone]
                     # jsonstore.save, not _c.write_json_atomic: it refuses a path this
                     # process could not read (jsonstore.unreadable), which is the fault a
                     # plain atomic overwrite walks straight through
-                    if not jsonstore.save(os.path.join(d, _INDEX), idx[-40:]):
+                    if not jsonstore.save(os.path.join(d, _INDEX), idx):
                         _note_index_unreadable(d)
                         return False
                     return True
