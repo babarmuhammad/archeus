@@ -60,7 +60,7 @@ Gaps found while reading the code for this card (not fixed here; they belong to 
   processes, native code using the OS socket API directly, or traffic that opens and closes without going through
   these Python functions.
   > Correction 2026-12-07 (fyq1100): still true as stated, and it is the reason L5 stays mandatory.
-- G4. `sherpa_onnx` is a stub (`a0a_bench.py:117-118`, owner run sheet `docs/research/2026-12-v2-a0a-owner-run-sheet.md:281`).
+- G4. `sherpa_onnx` is a stub (`a0a_bench.py:255-256`, owner run sheet `docs/research/2026-12-v2-a0a-owner-run-sheet.md:281`).
   No run path exists, so no sherpa network behaviour can be observed with the current bench.
   > Correction 2026-12-07 (fyq1100): stub still present at `a0a_bench.py:277-285` (`_stream_stub` and the
   > `sherpa_onnx` adapter at `:224`). Line refs in the run sheet are not re-checked here.

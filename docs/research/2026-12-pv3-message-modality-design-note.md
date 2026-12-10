@@ -95,7 +95,7 @@ Migration test, to be written with A1 (the acceptance row asks for "migration te
 
 Written (A1, messages command path):
 
-1. `POST_MESSAGE` (`schemas.py:1132`) gains optional `modality` (enum), `stt_model`, `stt_version`. Optional keys keep the schema closed, so `voice` (the s05 pin) stays refused.
+1. `POST_MESSAGE` (`schemas.py:1159`) gains optional `modality` (enum), `stt_model`, `stt_version`. Optional keys keep the schema closed, so `voice` (the s05 pin) stays refused.
 2. `routes.py:890-894`: forward the three keys into `kw`, as `command` is forwarded today.
 3. `conversation.py:69` `_message` gets keyword arguments and passes them to the `Message` constructor. `post_message` (`:126`) passes them through.
 4. `message.created` payload (`conversation.py:76-78`) gains `modality` (O6). The stt fields stay out of the event payload unless a client needs them; they stay in the row. [2026-12-07, fyq1080] Answer, r59:55: "O6 modality in message.created payload". Settled.

@@ -41,7 +41,7 @@ Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:101
 11. **Activation gates stay closed.** `NATIVE_RUN_ENABLED = False` (`archeus/node/mxc.py:24`), `PRODUCTION_DISPATCH_ENABLED = False` (`archeus/node/isolation.py:56`), `A4_ENFORCED = False` (`archeus/node/isolation.py:456`). ADR-0054 decision item 5 keeps them closed (`ADR-0054.md:33`).
 12. **The PV-20 identity conflict is still open.** ADR-0051 section 5 says PV-20 is "considered for V2-A4" (`ADR-0051.md:75-76`). ADR-0053 A4 says every production-dispatched execution runs under the PV-20 identity (`ADR-0053.md:234-236`, r67: was 221-222, which is the section 6 header). Owner index item 6 and row PV20-ID own the ruling (`2026-12-v2-owner-decisions-index.md:20`, `:156`). This draft does not resolve it. A desktop build depends on it.
 13. **V1 code the capability would sit on (all read, none changed).**
-    - Capability words: `CAPABILITIES = ('code_edit', 'shell', 'web', 'long_context', 'vision')` (`archeus/core/domain/entities.py:1013`). An unknown word is refused (`entities.py:1102-1104`). `vision` is a model input, not desktop control, so a desktop word must not reuse it (XR-6 design note section 2).
+    - Capability words: `CAPABILITIES = ('code_edit', 'shell', 'web', 'long_context', 'vision')` (`archeus/core/domain/entities.py:1013`). An unknown word is refused (`entities.py:1163-1164`). `vision` is a model input, not desktop control, so a desktop word must not reuse it (XR-6 design note section 2).
     - Action classes: a closed tuple of 13 classes (`archeus/core/domain/actions.py:15-18`), plus `mission.start` (`actions.py:22`).
     - Defaults: every class is ASK in every profile except `read` and `web`, which are ALLOW (`archeus/core/policy/rules.py:37-39`). The three profiles override some other classes (`rules.py:46-55`, r67 added), not `desktop`. A new class would be ASK everywhere unless a profile says otherwise.
     - Implied classes: `IMPLIED = {'code_edit': 'write_repo', 'shell': 'exec', 'web': 'web'}` (`rules.py:25`). A word with no row gives no class (`rules.py:104-114`).
@@ -116,7 +116,7 @@ Where this draft differs from the XR-6 design note: the note says "each integrat
 ## Action classes and approval rules a later build would need
 
 - **Class:** `desktop` (name for the ADR to fix). Added to `ACTION_CLASSES` (`actions.py:15-18`), default ASK in every profile (`rules.py:37-39`), added to `STEP_UP_CLASSES` (`rules.py:23`).
-- **Words:** one per integration, each with an `IMPLIED` row only if it implies the class (`rules.py:25`), and each in the `CAPABILITIES` tuple (`entities.py:1013`). No word named `vision` or `screen`.
+- **Words:** one per integration, each with an `IMPLIED` row only if it implies the class (`rules.py:25`), and each in the `CAPABILITIES` tuple (`entities.py:1069`). No word named `vision` or `screen`.
 - **Approval:** every ASK on the class needs a step-up PIN proof (`routes.py:1005-1011`). The approval binds to `action_hash` (the integration name, its typed input and the task). Changing the input makes a new hash.
 - **Read-only integrations:** ASK, step-up, no retention.
 - **Capture integrations:** ASK, step-up, retention rule per section above.
