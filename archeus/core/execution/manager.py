@@ -1169,13 +1169,17 @@ class ExecutionManager:
             iso = self._isolation_record(e.id)
             if not self._isolated(e, iso):
                 return self._unconfirmed(e)
-            adapter = self._adapter(e, None)
+            handle = None
+            pid, create_time = getattr(iso, 'pid', None), getattr(iso, 'create_time', None)
+            if pid is not None and create_time is not None:
+                handle = base.ProcessHandle(e.id, pid, create_time, ExecPaths(e.id).dir)
+            adapter = self._adapter(e, handle)
             if adapter is UNCONFIRMED:
                 return self._unconfirmed(e)
             self._unconfirmed_since.pop(e.id, None)
             if adapter is None:
                 return True
-            return self._reconcile_isolated(e, adapter, iso, None, disarmed)
+            return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
         if pid is None and os.path.exists(ExecPaths(e.id).pid):
             return self._unconfirmed(e)     # a pid file holding null
         if pid is not None and not _readable_pid(pid):
@@ -1249,8 +1253,10 @@ class ExecutionManager:
             return False
         self._tombstone(e)
         if e.state in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
-            # the lifecycle refuses lost from these states: they end as a gone process does
+            # the lifecycle refuses lost from these states: they end as _reconcile_isolated ends them
             self._do(X.record_end, execution_id=e.id, exit_code=None, killed=True,
+                     core_halt=e.state == 'PAUSING',
+                     isolated=self._isolated(e, self._isolation_record(e.id)),
                      usage=e.usage, final_offset=e.stream_offset, facts=_unmeasured({}))
         else:
             self._do(X.lost, execution_id=e.id,
