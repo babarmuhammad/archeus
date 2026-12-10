@@ -76,7 +76,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | ENDED_OK | in `:182, :191, :196`; out none (terminal `:202`) | yes | completed | 1:1 |
 | ENDED_ERROR | in `:183, :192, :197`; out none (terminal `:203`) | yes | failed | 1:1 |
 | ENDED_KILLED | in `:193, :194, :195, :200`; out none (terminal `:204`) | yes | canceled or failed, by stop reason (section 3) | derived |
-| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `archeus/core/application/executions.py:891-899` (`record_handoff`, the continuation Execution; reworded at 1c57ebfc, was: successor at entities.py:1181-1182)) | ext |
+| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `archeus/core/application/executions.py:891-899` (`record_handoff`, the continuation Execution; reworded at 1c57ebfc, was: successor at entities.py:1181-1182 [STALE at edfc3c2d: entities.py:1181-1182 is a failure_class check; no record_handoff in archeus/core/domain/entities.py])) | ext |
 | ENDED_REJECTED | in `:172`; out none (terminal `:206`) | yes | rejected (see Open design gaps r68-3) | n:1 |
 
 ### 2d. Verification (6 states; initial PENDING `:232`; state field `entities.py:1421` (was :1379 at aea88f21))
