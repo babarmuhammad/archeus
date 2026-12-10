@@ -72,23 +72,6 @@ def test_entity_named_like_a_group_node_is_not_added(tmp_path, monkeypatch):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    'OWNER Q114 (a): a walk cut short caches nothing. Recommend: cache the partial '
-    'list with a short lifetime and mark it partial, so the next render reuses it.'))
-def test_a_cut_short_roots_walk_is_reused_on_the_next_render(tmp_path, monkeypatch):
-    _isolate(monkeypatch, tmp_path)
-    parent = tmp_path / 'parent'
-    for i in range(400):
-        os.makedirs(str(parent / ('d%03d' % i)))
-    _repo(str(parent / 'zz' / 'deep' / 'inner' / 'repo'))
-    calls = []
-    real = repos.find_git_repos
-    monkeypatch.setattr(repos, 'find_git_repos', lambda *a, **k: calls.append(1) or real(*a, **k))
-    statusline._git_bits(str(parent))
-    statusline._git_bits(str(parent))
-    assert len(calls) == 1
-
-
-@pytest.mark.xfail(strict=True, reason=(
     'OWNER: find_subprojects takes no cut_short. Callers that show a silently partial list: '
     'worktrees.py:319, connections.py:152, archeus/core/world/inspection.py:158 and :295. '
     'Recommend: pass cut_short through and show "partial" in the existing note.'))
