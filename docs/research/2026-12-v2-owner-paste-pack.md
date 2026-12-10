@@ -11,6 +11,8 @@ How to read an entry:
 
 Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pair L8a and L8b for layer line 150; section 2: 1 entry; section 3: 7 entries), 6 "already done or gone" rows (section 4), 6 owner questions (section 6). Items that the triage files mark NEEDS-WORDING but whose answer is still open are WAITING in section 5, with the question id, and get no text.
 
+Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
+
 ---
 
 ## 0. Duplicates and conflicts
@@ -283,9 +285,48 @@ Not in sections 1 to 6 before this pass. Each question is copied from its index 
 
 Note: `claude_sessions/failover.py` and `gateway.py` are changed on other branches (pv20-fyq1144, pv20-fyq1150); the cites above are on a7105fc4 and may move after those merge.
 
+## 8. Added 2026-12-10 (fyq1355): V2 owner questions from index sections 2.41 to 2.44
+
+Not in sections 1 to 7 before this pass. Each question and recommendation is copied verbatim from its index row; no decision is made here. Q68 is not repeated (it is item 8 of section 7). The 14 rows of index section 2.44 are grouped under their owner question (Q123 amended, Q126, Q127, Q128); each row keeps its own question and recommendation. The index section is the source.
+
+1. **Q72 (index section 2.42): M11 has no code precedent: the SHA-256 "over rules" is a policy stamp, not a file pin. Options: (a) M11 is a new control: a hash pin of the STT model in its manifest, refused on mismatch, designed on its own (O5 stays open); (b) drop the two precedent lines from the M11 rows and keep M11 MISSING with no design until O5 is answered.**
+   - Recommendation: (a). A model file swapped on disk is caught by no existing code, and the MXC pins go away with ADR-0054, so neither precedent carries over.
+   - Source: index section 2.42 (`docs/research/2026-12-v2-owner-decisions-index.md:657-661`). Status in the index: OPEN.
+
+2. **Q74 (index section 2.43): Where the STT model file pin lives, and who writes it. Options: (a) a repo manifest beside the code, with a digest constant in code, the way mxc_pins.json and PINS_DIGEST work (archeus/node/mxc_pins.py:18-19, :71-72); a model update is a reviewed commit; (b) a release asset or a file in the user home, shipped with the model download.**
+   - Recommendation: (a). A file in the user home can be rewritten by a process running as the user, so it proves nothing; a repo commit leaves a review record. The cost is one commit per model update.
+   - Source: index section 2.43 (`docs/research/2026-12-v2-owner-decisions-index.md:663-667`). Status in the index: OPEN.
+
+3. **Q123 (parked, amended by its 2026-12-10 addendum): rows R68-1 to R68-3 of index section 2.44.**
+   - R68-1. Question: Can Mission FAILED publish a terminal A2A failure? Recommendation: No: only Mission COMPLETED or CANCELLED ends the A2A task; FAILED publishes no terminal state unless a separately authorised Core finalisation exists. Amends PV23-NEW-2 of Q123 (addendum 2026-12-10).
+   - R68-2. Question: Should an open planner question map PLANNING and REPLANNING to input-required? Recommendation: Yes: an open mission-linked question maps to input-required and takes precedence over working for both states.
+   - R68-3. Question: Is ENDED_REJECTED exactly "rejected"? Recommendation: No: mark the mapping lossy; tell REJECTED, EXPIRED and SUPERSEDED apart through the linked Approval, with a display reason for each.
+   - Source: index section 2.44, rows R68-1 to R68-3 (`docs/research/2026-12-v2-owner-decisions-index.md:686-688`); design note `docs/research/2026-12-v2-pv23-task-state-vocabulary.md`, "Open design gaps (Codex r68)" items 1 to 3. PROPOSED in the note.
+
+4. **Q126 (new, index section 2.44): rows R65-1 to R65-3 (PV-27 resource gate).**
+   - R65-1. Question: Does an owner unblock reset the 30-minute resource-wait cap? Recommendation: Stamp a resource-wait generation on unblock; `resource` rows written before the stamp do not count toward the streak or the cap.
+   - R65-2. Question: Should a resource hold on verification use the ERROR retry path? Recommendation: No: a separate held state with its own timer, uncharged, not counted in `errors`, persisted across a Core restart, with worker transitions defined.
+   - R65-3. Question: Should the resource gate cover the confined verification path? Recommendation: Yes: one Core gate called before both `run_commands` and `run_confined_check`, with the same policy and the same held return.
+   - Source: index section 2.44, rows R65-1 to R65-3 (`docs/research/2026-12-v2-owner-decisions-index.md:675-677`); `docs/research/2026-12-pv27-resource-gate-adr-draft.md`, "Open design gaps (Codex r65)" items 1 to 3. PROPOSED in the note.
+
+5. **Q127 (new, index section 2.44): rows R66-1 to R66-4 (PV-25 and PV-26).**
+   - R66-1. Question: Should confined verification run the report check? Recommendation: Yes, on both routes; for confined diffs compare against Core-held revision facts, never the workspace, and record the verdict after that comparison.
+   - R66-2. Question: Does an unobserved clean tree count as satisfied for guarded missions? Recommendation: No: separate satisfied criteria from observed Core facts; a missing cleanliness observation stays unknown, with an explicit human-override rule (owner sets the rule).
+   - R66-3. Question: Should a mission-level `changes_present` check gate human-only missions? Recommendation: Yes: define mission-wide Core-check storage and gating, independent of criterion command scheduling.
+   - R66-4. Question: How complete must a rubric answer set be? Recommendation: Unique rubric IDs and exactly one unambiguous answer per configured ID; reject missing, duplicate, unknown or conflicting answers.
+   - Source: index section 2.44, rows R66-1 to R66-4 (`docs/research/2026-12-v2-owner-decisions-index.md:678-681`); `docs/research/2026-12-pv25-reports-as-data-design-note.md` (R66-1) and `docs/research/2026-12-pv26-evaluator-rubric-design-note.md` (R66-2 to R66-4), "Open design gaps (Codex r66)". PROPOSED in the notes.
+
+6. **Q128 (new, index section 2.44): rows R67-1 to R67-4 (PV-28 and PV-24).**
+   - R67-1. Question: Should the verify-command pin check run before the confined/unconfined split? Recommendation: Yes: enforce `base_revision` and `verify_commands` before the split in `_verify_task`, and again in the confined retry path.
+   - R67-2. Question: Should dispatch of a claimed task check the claim? Recommendation: Yes: validate and consume the claim atomically inside `dispatch_task` (holder authorised, expired claim ignored until a sweep clears it), in the same writer command.
+   - R67-3. Question: Should a stale-base refusal stop the tick at the first READY task? Recommendation: No: the dispatch returns an explicit stale outcome, the tick keeps scanning other READY tasks, and the refusal shows in the task/Attention read model.
+   - R67-4. Question: Should rollback by dropping the new task fields be allowed? Recommendation: No: keep the new fields and canonical hashing in the compatibility release (no rollback ban, per Q128).
+   - Source: index section 2.44, rows R67-1 to R67-4 (`docs/research/2026-12-v2-owner-decisions-index.md:682-685`); `docs/research/2026-12-pv28-task-fields-design-note.md` (R67-1, R67-3, R67-4) and `docs/research/2026-12-pv24-claim-lock-board-design-note.md` (R67-2), "Open design gaps (Codex r67)". PROPOSED in the notes.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
 - Every target line in sections 1 to 3 was found on base 306511fa by text, and quoted from base.
 - The proposed text in sections 1 to 3 is copied from the triage files or readiness section 4; no new wording invented.
 - Network: none.
+- fyq1355 pass (2026-12-10): section 8 added from index sections 2.41 to 2.44; owner-answers-r60.md checked for every section 6 and 7 question, none answered, no answered marker added; Q68 not repeated; no target file changed except this one; no test run; no network.
