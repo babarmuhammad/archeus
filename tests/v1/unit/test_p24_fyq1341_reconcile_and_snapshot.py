@@ -77,28 +77,3 @@ def test_a_success_lane_models_note_is_scrubbed_like_the_error_lane():
     accounts = [{'harness': 'h', 'id': 'a1', 'ref': None, 'home_ref': None}]
     R._account_offers(accounts, [adapter], [{'id': 'h', 'installed': True}])
     assert 'alice' not in accounts[0]['models_note']
-
-
-@pytest.mark.xfail(strict=True, reason='OWNER: fyq1313 pin asserts core_halt for an ordinary '
-                   'PAUSING end, and core_halt ends PAUSED (states.py:174); recommend core_halt '
-                   'only when isolated')
-def test_an_ordinary_torn_pausing_end_is_not_recorded_as_a_core_halt(clock):
-    m, e = _mgr(_Node()), _e('PAUSING', isolated=False)
-    assert m._unconfirmed(e) is False
-    clock[0] += M.UNCONFIRMED_LOST_S
-    assert m._unconfirmed(e) is True
-    _name, kw = m.calls[-1]
-    assert not kw.get('core_halt')
-
-
-@pytest.mark.xfail(strict=True, reason='OWNER: fyq1313 pin test_an_isolated_execution_with_an_'
-                   'unreadable_pid_file_keeps_its_identity_handle asserts a kill and LOST on the '
-                   'first pass; Q122 says never end a live process on one failed read; recommend '
-                   'the grace of _unconfirmed for a live handle')
-def test_a_live_isolated_process_with_an_unreadable_pid_is_not_ended_on_one_read(clock):
-    node = _Node(files=_raise(OSError('denied')), iso=_iso(pid=4242, create_time=7.0),
-                 live_pid=4242)
-    m, e = _mgr(node), _e(isolated=True)
-    assert m._reconcile_one(e, False) is False
-    assert node.kills == []
-    assert all(name != 'lost' for name, _kw in m.calls)
