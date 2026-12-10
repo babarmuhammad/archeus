@@ -69,7 +69,7 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 ### 2c. Where the verification path reads facts, not prose
 
 - Task, code kinds: `worker.py:214-258` (was :212-256 at cc16ede6) (`_verify_task`). The commands are read from the inspection (`evidence.commands`); the change is checked when the kind is `code_change` and a base exists (`_run_and_record`, `worker.py:364-386` (was :362-384 at cc16ede6), lines 364-365); the commands run (line 369); the workspace is re-checked after the run (lines 372-383).
-- Isolated execution: `worker.py:219-222` sets revision and base to None and runs no commands; the path goes to a human (`243-249`).
+- Isolated execution: `worker.py:219-222` sets revision and base to None and runs no commands; the path goes to a human (`243-249`). (see Open design gaps r66-1)
 - Guarded mission: `worker.py:244` (was :241-242 at cc16ede6) runs no commands (`cmds = []`), and the path goes to a human.
 - Mission criteria: `worker.py:522-584` (was :519-581 at cc16ede6) (`_verify_mission`) runs the commands (line 565) and the tree check (564 and 572). It does **not** call `changes_check`; the mission-level path has no diff-stat check of its own.
 - Review: `worker.py:588-635` (was :585-632 at cc16ede6) (`_review`). The mission diff is read (line 593) and goes into the prompt only; the call takes `schema` and `check` (612-615); the answer is scrubbed (624-628) and recorded (`_record_review`, 635-657).
@@ -125,7 +125,7 @@ The claim is dropped; Core's own facts stand. A check is added to the verificati
 
 ### 3e. Where the check runs
 
-In `_run_and_record` (`worker.py:364-386` (was :362-384 at cc16ede6)), after the change check and the commands, and before `V.record` (line 384). The claim is read from the execution row, never from the workspace: the workspace is written by the agent. The reviewer receives the checks (names and results, as now) and does not check the claim itself.
+In `_run_and_record` (`worker.py:364-386` (was :362-384 at cc16ede6)), after the change check and the commands, and before `V.record` (line 384). (see Open design gaps r66-1) The claim is read from the execution row, never from the workspace: the workspace is written by the agent. The reviewer receives the checks (names and results, as now) and does not check the claim itself.
 
 ### 3f. Recommendation
 
@@ -193,3 +193,8 @@ Code (base `cc16ede6`): `archeus/core/verification/evidence.py`, `archeus/core/v
 Docs: `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` (lines 472 to 476, 503 to 507); `docs/research/2026-12-agent-coordination-research.md` (F9, F11, change 8); `docs/research/2026-12-pv24-pv26-placement-note.md`; `docs/research/2026-12-pv28-task-fields-design-note.md` (section 2, PV28-Q2); `docs/research/2026-12-pv23-state-vocabulary-adr-draft.md` (PV23-Q1, PV23-Q2); `docs/research/2026-12-v2-owner-decisions-index.md` (no PV25 row found).
 
 Not done: no test run, no network access, no runtime trace of the fail path after a `fail` check, no trace of `verified` before REVIEWING, no check of the hand-off checkpoint content, no rename test of `git diff --numstat`.
+
+## Open design gaps (Codex r66, 2026-12-10)
+
+1. **r66-1 (P1). Confined verification skips report validation.** Section 3e puts the claim check only in `_run_and_record`. A task of a guarded mission with one command takes `_confined_route` and `_run_confined` instead: `_run_confined` records `evidence.check_of` results straight into `V.record` and runs no changes check (`archeus/core/verification/worker.py:236-242`, `:306-309`). A confined execution's contradictory report would therefore escape validation. P13 §8.1 (agent-claimed content never read by a verifier) and PV-20 §3.9 (no facts recovered from agent-written workspaces) both forbid that recovery (`docs/architecture/p13-design-gate.md` §8.1; `docs/architecture/pv20-execution-isolation-design.md` §3.9).
+   PROPOSED: run the claim check on both routes, confined included. For confined diffs, compare against revision facts Core holds itself (the import revision `e.import_revision` and Core-computed numstat), never the workspace, and record the verdict only after that comparison. Owner to decide.
