@@ -507,3 +507,25 @@ Dated header records (note lines 3 and 5) not edited and not checked, as in r73.
 Marker text: the code writes `[... N earlier messages left out ...]`. The brief quoted it with one extra `...`; the note uses the code text.
 
 Denials: none. Network: none. Tests: none run.
+
+## r89 r73 gaps (fyq1367)
+
+Base `d372e080` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1367`, branch `pv20-fyq1367`. HEAD checked as `d372e080` before editing (not stale). Edited: the PV-3 note (a new "Open design gaps (Codex r73)" section and one pointer at :104), the chat-confirm voice note (one pointer at :48), the PV-6 ADR draft (one dated correction line under :91), the owner decisions index (section 2.48 and the Status line), the owner paste pack (entry 10, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
+
+Rows:
+- PV-3 note `:102` (item 5, voice refusal reads body `modality`) OK.
+- PV-3 note `:104` (limit: the client declares modality, the server cannot prove speech) OK; pointer added.
+- chat-confirm note `:32` (stop card accepts a spoken word) OK.
+- chat-confirm note `:48` (Prerequisite P-1, value from channel or principal) OK; pointer added.
+- `archeus/api/routes.py:884` (`d = b.get('decision')`, route dispatches on body key) OK.
+- `archeus/api/routes.py:1051` (`def _step_up_failed`) OK; docstring `:1054` (device and tokens not revoked) OK.
+- `archeus/api/auth.py:277` (`class StepUpFailures`) OK; `LIMIT = 5` at `:286`, `WAIT_S = 900.0` at `:287`, doubling at `:326` OK.
+- `.collab/runs/owner-answers-r52.md:429` (A-PIN-1206e, 15 min, doubling, audit) OK.
+- `.collab/runs/owner-questions-r55.md:1497` (Q136) OK.
+- PV-6 draft `:91` ("Five wrong proofs revoke the client (`auth.py:278`)"): CORRECTED (dated line added after it; sentence not rewritten). Its cite `auth.py:278` is STALE (LIMIT is at `:286`); the correction cites `:286`.
+- PV-6 draft `:91` cite `routes.py:1005-1011` (`_with_step_up`): STALE (`_with_step_up` is at `:1020`, `decide_approval` at `:1006`; the draft's own MOVED note at its `:13` says so). Not edited.
+- PV-6 draft `:50` ("Lockout after LIMIT = 5 wrong proofs", cite `auth.py:278`): no revoke claim, so no correction; cite STALE (`:286`). Not edited.
+- PV-6 draft `:119` (every ASK needs a step-up PIN proof, cite `routes.py:1005-1011`): no revoke claim, so no correction; cite STALE as above. Not edited.
+- `archeus/api/routes.py:779-780` (docstring of `rearm`: a wrong PIN "counts toward the same revocation as an approval's"): code docstring with the same stale claim. STALE; outside docs-only scope, not edited.
+
+Denials: none.
