@@ -140,7 +140,7 @@ def test_clean_run_with_no_network_exits_zero(tmp_path, monkeypatch):
     assert net["attempts"] == []
 
 
-def test_run_over_time_limit_is_recorded_and_sweep_goes_on(tmp_path, monkeypatch):
+def test_run_over_time_limit_is_recorded_and_ends_the_sweep(tmp_path, monkeypatch):
     release = threading.Event()
 
     def fake(text, voice):
@@ -158,7 +158,7 @@ def test_run_over_time_limit_is_recorded_and_sweep_goes_on(tmp_path, monkeypatch
     lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert lines[0]["error"].startswith("TimeoutError")
     assert lines[0]["peak_ram_mb"] is None
-    assert lines[1]["error"] is None
+    assert len(lines) == 1, "the next sentence started while the timed-out thread still ran"
 
 
 def test_existing_out_file_is_refused_without_overwrite(tmp_path, monkeypatch):

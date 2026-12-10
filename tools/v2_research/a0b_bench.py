@@ -185,6 +185,8 @@ def _run(a, sentences):
             rec = run_sentence(a.engine, ENGINES[a.engine], sent)
             failed += rec["error"] is not None
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            if (rec["error"] or "").startswith("TimeoutError"):
+                break           # its thread still runs: one job at a time (A0b design section 6)
     return 1 if failed else 0
 
 
