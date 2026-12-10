@@ -230,7 +230,7 @@ _JOIN = r'A-Za-z0-9_\-+/=.:'
 # `- ` bullet on the next line is not a token's tail. A key's separator (`password=`,
 # `token:`, `"token":`) may end the line too, the value (maybe quoted) starting the next.
 _WRAP = re.compile(r'(?:(?<=[%s:])|(?<=[%s:][ \t])|(?<=[=:])[ \t]+)\r?\n[ \t]*'
-                   r'(?=["\']?(?:[=:]|(?!-{4})-*[A-Za-z0-9_+/.][%s]{0,%d}(?![%s])))'
+                   r'(?=["\']?(?:[=:]|(?!-{4})-*[\w+/.][%s]{0,%d}(?![%s])))'
                    % (_JOIN, _JOIN, _JOIN, _RUN - 1, _JOIN))
 
 

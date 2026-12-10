@@ -51,7 +51,7 @@ ACCOUNT_REF = SimpleNamespace(account_id='acc_default', home_ref='home-fake')
 def isolated(monkeypatch):
     monkeypatch.setattr(resources, '_terms', lambda conn: {})
     monkeypatch.setattr(resources, '_registered', lambda conn, ids, feed, now: ([], {}))
-    monkeypatch.setattr(resources, '_account_offers', lambda accounts, callers, hs: None)
+    monkeypatch.setattr(resources, '_account_offers', lambda accounts, callers, hs, conn=None: None)
 
 
 def snap(callers, preference=None, schema=None, **kw):
