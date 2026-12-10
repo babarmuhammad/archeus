@@ -505,7 +505,7 @@ def test_E27_a_second_report_of_one_end_changes_nothing(x):
     assert len([ev for ev in x.events('execution.ended') if ev['subject']['id'] == e.id]) == 1
 
 
-def test_E28_a_rejected_action_ends_the_execution_and_fails_the_task_as_human(x):
+def test_E28_a_rejected_action_ends_the_execution_and_fails_the_task_as_rejected(x):
     x.scenarios['t1'] = [TOOL('Bash', 'git push origin main'), DONE]
     mid = x.ready_approved(task('t1', 'write_repo', 'git_push'))
     e = x.drive(mid, lambda: (x.exe(mission_id=mid) is not None
@@ -517,7 +517,7 @@ def test_E28_a_rejected_action_ends_the_execution_and_fails_the_task_as_human(x)
     x.drive(mid, ended(x, e.id))
     assert x.state(e.id).state == 'ENDED_REJECTED'
     t = x.task_of(mid)
-    assert (t.state, t.failure_class) == ('FAILED', 'human')
+    assert (t.state, t.failure_class) == ('FAILED', 'rejected')
 
 
 def test_E29_an_approved_action_resumes_the_same_execution_and_is_used_once(x):
