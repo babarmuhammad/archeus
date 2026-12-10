@@ -109,3 +109,33 @@ Check: 35 + 87 + 14 = 136. The 4 undecided cites are in the task-fields and code
 - claim-lock:129 `lost_after` and `start_timeout` are read in `_watch` at manager.py:668-670, as the existing stale mark says; the new stale mark is about the cite at :122 only.
 
 Denials: none. Network: none. Tests: none run.
+
+## r75 stale rewrites (fyq1334)
+
+Base: `9ca1cd74` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1334`, branch `pv20-fyq1334`. HEAD checked as `9ca1cd74` before editing. The 14 cites marked `[STALE at 27f85cbf]` were each read at 9ca1cd74 together with their sentence. All 14 are REWORD: the design point holds and only the cite and its claim changed. Each marker is replaced by `(reworded at 9ca1cd74, was: ...)`. Markers at other bases (4292ed1f, b07c4011) were not in this card and are unchanged.
+
+Placement:65 (the `proc.py:431` evidence bullet): grep at 9ca1cd74 over `archeus`, `claude_sessions`, `node` and `tools` for loadavg, LoadPercentage, psutil, cpu_percent, virtual_memory, GlobalMemoryStatus, /proc/meminfo, Win32_ and typeperf finds no host CPU or RAM reader. `proc.py:431` reads `/proc/stat` only for boot time in `process_started_at`. The claim was reworded, not marked DESIGN-IMPACT, because the note already lists the reader as a gap (not built); the start-gate design still needs that reader.
+
+| note:line | decision | new cite |
+|---|---|---|
+| claim-lock:88 (`automations.py:269-275`) | REWORD | `archeus/core/application/automations.py:283` (`_settle`), called from `react` at `:216` |
+| claim-lock:98 (`commands.py:542`) | REWORD | `archeus/core/application/commands.py:557` (`accept` fire; def at `:551`) |
+| claim-lock:129 (`manager.py:227-230`) | REWORD | `archeus/core/execution/manager.py:252` (`_step` to `_watch`) |
+| claim-lock:129 (`manager.py:1087-1088`) | REWORD | `archeus/core/execution/manager.py:1182-1183` (`_reconcile_one`, `adapter is None`) |
+| placement:65 (`proc.py:431`, host load) | REWORD | no host load reader; `claude_sessions/proc.py:431` (`process_started_at`, boot time only) |
+| placement:99 (`worker.py:593`) | REWORD | `archeus/core/verification/worker.py:588-634` (`_review`), unconfined check at `:593` |
+| mission-cards:40 (`conversation.py:116-131`) | REWORD | `archeus/core/application/conversation.py:212-223` (`approval_card`) |
+| mission-cards:41 (`conversation.py:250`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:41 (`conversation.py:527`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:41 (`conversation.py:540`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:76 (`conversation.py:250`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:141 (`conversation.py:116-131`) | REWORD | `archeus/core/application/conversation.py:212-223` (`approval_card`) |
+| mission-cards:141 (`conversation.py:250`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:141 (`conversation.py:527`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+| mission-cards:141 (`conversation.py:540`) | REWORD | `conversation.py:363`, `:385`, `:404`, `:472`, `:691`, `:704` (`_card('mission', ...)` calls) |
+
+Count: 14 STALE cites (claim-lock 4, placement 1, mission-cards 9) plus the placement:65 check = 15 rows. Decisions: 15 REWORD, 0 DESIGN-IMPACT.
+
+Also checked for the design points (not only the cite): the mission machine in `archeus/core/domain/states.py` (lines 77-122) has one COMPLETED edge, `REVIEWING -> COMPLETED` `accepted` (line 110), so "completes only through" still holds. The automation worker reaches `_settle` through `react` (`automations.py:209`), so the consumer claim still holds.
+
+Not checked: the claim-lock:58, :130, :161, :162 and mission-cards:128 markers (other bases); the `.md` cites; the dated record blocks.
