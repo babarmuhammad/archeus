@@ -184,3 +184,30 @@ Check: 339 + 117 + 11 + 4 = 471.
 - ADR draft line 90 and design note line 132, `archeus/core/execution/manager.py:246` (disarmed row): the first cite in a table row of several lines. The disarmed stop lines are `manager.py:959`, `:969` and `:1194`; the owner-check line the row names (Q7) was not located.
 - ADR draft line 139, `archeus/core/execution/manager.py:1244`: the sentence says it is the call that sets binding and disarmed. Line 1244 is `if adapter is UNCONFIRMED:`; the set-at call was not located.
 - Not checked, outside this pass: bare `:N` shorthand (a line number with no file name in the same cite, for example `:302-303` or `:1346-1347`). About 680 matches across the six notes by a rough count. Also the dated record blocks above each note's first `##` (not edited, as in r73).
+
+## r77 stale rewrites (fyq1337)
+
+Base: `1c57ebfc` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1337`, branch `pv20-fyq1337`. HEAD checked as `1c57ebfc` before editing. `git diff fe64de55 1c57ebfc` is empty for the code files cited here, so the STALE lines still hold at this base.
+
+Scope: the 11 `[STALE at fe64de55]` markers in the PV-23 and PV-27 notes, and the three cites fyq1335 could not locate (ADR 90 and design 132 `manager.py:246`, the disarmed row; ADR 139 `manager.py:1244`, the set-at call). Decisions: REWORD (the design point holds, the sentence now says what the code does, marker replaced by "(reworded at 1c57ebfc, was: ...)"); RE-ANCHOR (same element, new line, "(re-anchored at 1c57ebfc, was: ...)"); DESIGN-IMPACT (none).
+
+| note:line | decision | new cite |
+|---|---|---|
+| ADR draft:66 | REWORD | `archeus/core/application/conversation.py:1013` (`directive`, terminal test that replies and writes nothing) |
+| ADR draft:139 | REWORD, set-at re-anchored | `archeus/core/execution/manager.py:1192-1194` (`_reconcile_one`, `stop_reason='disarmed' if disarmed else 'binding'`) |
+| ADR draft:90 (disarmed row) | RE-ANCHOR (was not located) | `manager.py:266` (`_first` disarm refusal); `:1194` replaces `:1244` |
+| design note:15 | REWORD | `archeus/core/application/conversation.py:1013` (`directive`) |
+| design note:79 | REWORD | `archeus/core/application/executions.py:891-899` (`record_handoff`, continuation Execution) |
+| design note:132 (disarmed row) | RE-ANCHOR (was not located) | `manager.py:266` (`_first`) |
+| task-state:156 (left cell) | RE-ANCHOR | `entities.py:922` (Mission state field) |
+| task-state:157 (left cell) | RE-ANCHOR | `entities.py:1155` (Task state field) |
+| task-state:158 (left cell) | RE-ANCHOR | `entities.py:1277` (Execution state field) |
+| task-state:159 (left cell) | RE-ANCHOR | `entities.py:1075-1086` (STOP_REASONS) |
+| task-state:160 (left cell) | RE-ANCHOR | `manager.py:1030` (policy_missing stop) |
+| task-state:161 (left cell) | RE-ANCHOR | `manager.py:61` (`_NOW`, breaker list) |
+| PV-27 ADR draft:72 | REWORD (proposal, no held path in code) | `archeus/core/verification/evidence.py:126-129`; existing `held: True` return at `archeus/core/application/verification.py:394` (a mission hold, not a gate hold) |
+
+Not changed, left for the owner or a later card:
+- Design note:132 still lists `:1240` in the disarmed row. Per the ADR 139 marker it is code, not a comment. It was not one of the brief's three cites.
+- The disarmed rows in ADR:90 and design:132 keep `:394, :431, :874, :884, :1099` unchecked.
+- ADR draft:231 carries a `[STALE at b07c4011]` marker (test_s18 pin). It is outside the fe64de55 set and was left as is.
