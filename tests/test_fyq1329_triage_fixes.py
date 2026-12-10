@@ -79,3 +79,18 @@ def test_save_writes_once_an_unreadable_path_is_gone(monkeypatch, tmp_path):
 def test_hand_off_body_drops_control_characters():
     body = context_inject._hand_off_body([{'role': 'user', 'text': 'run\x07 the\x1b[2J job'}])
     assert '\x07' not in body and '\x1b' not in body
+
+
+def test_save_refuses_when_an_unreadable_path_is_readable_again(monkeypatch, tmp_path):
+    # Codex delta19: data built on the default must not replace state the caller never read
+    monkeypatch.setattr(jsonstore, 'unreadable', set())
+    monkeypatch.setattr(jsonstore, '_os_error', set())
+    p = tmp_path / 'state.json'
+    p.mkdir()
+    jsonstore.load(str(p))
+    p.rmdir()
+    p.write_text('{"attempts": [1, 2, 3]}', encoding='utf-8')
+    assert jsonstore.save(str(p), {'attempts': [4]}) is False
+    assert json.loads(p.read_text(encoding='utf-8')) == {'attempts': [1, 2, 3]}
+    assert jsonstore.load(str(p)) == {'attempts': [1, 2, 3]}
+    assert jsonstore.save(str(p), {'attempts': [1, 2, 3, 4]}) is True

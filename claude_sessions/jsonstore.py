@@ -65,8 +65,11 @@ def save(path, data):
     # the file holds state this process could not read or move aside: writing
     # would replace the last copy of it
     key = os.path.abspath(path)
-    if key in _os_error:
-        load(path, expect=None, quarantine=False)     # a locked file that is free or gone now clears the flag
+    if key in _os_error and not os.path.lexists(path):
+        # only a file that is gone now clears the flag: one readable again holds state
+        # the caller never saw, and the data in hand was built on the default
+        unreadable.discard(key)
+        _os_error.discard(key)
     if key in unreadable:
         return False
     # lazy: config.load_settings calls load() at import time, so a module-level
