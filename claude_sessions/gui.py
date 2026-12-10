@@ -1393,8 +1393,10 @@ def run_gui(open_browser=True):
 
 def _bind_failed(e):
     _c.log.error('gui: cannot bind a local port: %s', e)
-    if sys.stderr:   # None under pythonw, where nobody reads it
-        print(f'  archeus GUI: cannot bind a local port: {e}', file=sys.stderr, flush=True)
+    line = f'  archeus GUI: cannot bind a local port: {e}'
+    for stream in (sys.stdout, sys.stderr):   # stdout carries the start notice; None under pythonw
+        if stream:
+            print(line, file=stream, flush=True)
 
 
 def _serve_gui(shell, open_browser):
@@ -1405,7 +1407,10 @@ def _serve_gui(shell, open_browser):
         except ImportError:
             if shell == 'qt' and sys.stdout:
                 print('  PyQt6 not installed — falling back', flush=True)
-        except Exception:
+        except Exception as e:
+            if shell == 'qt' and isinstance(e, OSError):   # make_server's bind; explicit Qt does not retry the port
+                _bind_failed(e)
+                return 1
             _c.log.exception('gui: qt shell failed')
 
     try:
