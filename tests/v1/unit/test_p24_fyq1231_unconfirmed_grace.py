@@ -98,15 +98,15 @@ def test_an_unconfirmed_pid_record_is_lost_only_after_the_limit(clock):
     assert str(int(M.UNCONFIRMED_LOST_S)) in m.calls[1][1]['reason']
 
 
-def test_an_adapter_unconfirmed_kill_follows_the_same_limit(clock):
+def test_a_confirmed_alive_process_is_never_ended_by_the_limit(clock):
     handle_pid = {'pid': 4242, 'create_time': 7.0, 'process_seq': 1}
     m = _mgr(_Node(lambda eid: (None, handle_pid, False)))
     e = _e()
     assert m._reconcile_one(e, False) is False
-    assert 'lost' not in _names(m)
     clock[0] += M.UNCONFIRMED_LOST_S
-    assert m._reconcile_one(e, False) is True
-    assert _names(m) == ['tombstone', 'lost']
+    assert m._reconcile_one(e, False) is False
+    assert not {'tombstone', 'lost'} & set(_names(m))
+    assert len(m.adapter_calls) == 2
 
 
 def test_an_unconfirmed_execution_logs_one_warning_per_op(caplog):

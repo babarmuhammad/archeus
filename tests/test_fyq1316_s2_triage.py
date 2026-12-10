@@ -129,9 +129,6 @@ def test_a_failed_stdin_write_still_ends_a_descendant_holding_the_pipes(monkeypa
 
 
 # ── T-2663 F1: a version token glued to letters is not a meeting date ─
-# OWNER: Q108(a) (test_fyq1295) lets letters sit before a date, so this stays
-# a strict xfail until the owner picks the rule.
-
 class _Artifacts:
     def put(self, data):
         return hashlib.sha256(data).hexdigest()
@@ -142,10 +139,6 @@ def store(monkeypatch):
     monkeypatch.setattr(ingest, 'artifacts', _Artifacts())
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: Q108(a) lets letters sit before a date, so release-v2024-01-31.md is dated '
-    '2024-01-31 (T-2663 F1). Recommendation: refuse a version token (v + digits) before '
-    'the date and keep Q108(a) for other letters.'))
 def test_a_version_token_is_not_a_meeting_date(store, tmp_path):
     p = tmp_path / 'release-v2024-01-31.md'
     p.write_text('body\n', encoding='utf-8')
