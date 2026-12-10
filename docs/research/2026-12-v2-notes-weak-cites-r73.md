@@ -418,3 +418,23 @@ Base `b5a893a3`, worktree `D:/archeus-worktrees/pv20-fyq1359`, branch `pv20-fyq1
 - `D:\Archeus\.collab\runs\owner-questions-r55.md` Q133 (line 1484): OK. Q133 exists with the three proposals (a), (b), (c).
 
 Denials: none.
+
+## r87 r71 gaps (fyq1361)
+
+Base `6262eb1b` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1361`, branch `pv20-fyq1361`. HEAD checked as `6262eb1b` before editing (not stale).
+
+Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block). CORRECTION = the cite was wrong and the new text uses the corrected line.
+
+- `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:169`: OK. "Security boundary: nothing spoken that the screen would not show."
+- `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:184`: OK. A3a "The **tray** (the mark's state from `/v1/status`, ADR-0027)".
+- `docs/research/2026-12-pv4-spoken-output-design-note.md:67`: OK. Section 4 threat-model blockquote starts here. The mitigation "speak only the payload the client renders" is at :71; the pointer is added at :72.
+- `archeus/core/application/attention.py:64`: OK. `for r in rows.where(conn, entities.Approval, state PENDING)`: the approval list is read when the function is called.
+- `docs/research/2026-12-pv5-tray-hotkey-design-note.md:74`: OK. "Tray (process level):" starts the tray acceptance list (:74 to :78); it has no Core-loss or restart case.
+- `docs/architecture/decisions/ADR-0027.md:15`: CORRECTION. The word "hollow" (the disconnected mark) is at :14; "when disconnected" is at :15. The new text cites :14 to :15.
+- `archeus/cli/gui.py:200-205`: OK as a range. `attention()` is defined at :198; `except (client.CoreError, TimeoutError)` at :204 and `return None` at :205.
+- `claude_sessions/gui_qt.py:244-250`: OK as a range. `refresh()` at :246, `n = shell.attention()` at :247, `tray.setIcon(alert if n else plain)` at :248. The new text cites :247 to :248.
+- Extra, for the r71-1 row (no note entry): `tools/v2_research/a0b_bench.py:188-189`: OK. The loop breaks on a TimeoutError record; the test is `tests/v2_research/test_a0b_harness.py:143`.
+
+The earlier sections are unchanged: r84 (`## r84 r68 gaps (fyq1348)`) and r85 (`## r85 r69 gaps and r74 corrections (fyq1357)`). This r87 section sits after the r86 section.
+
+Denials: none.

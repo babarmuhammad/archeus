@@ -71,7 +71,7 @@ has not said which file owns future-surface entries).
 
 ## 5. Acceptance tests (red names, no code)
 
-Tray (process level):
+Tray (process level): (see Open design gaps r71-3)
 - `tray_idle_zero_wakeups_over_window` (pass line: proposed in PV16R-Q3, not yet owner-confirmed)
 - `tray_idle_cpu_time_flat_over_window`
 - `tray_reads_only_status_mark` (the tray module imports no capture, audio or transcript module)
@@ -147,3 +147,10 @@ Open questions from the r65 audit (`docs/research/2026-12-v2-notes-consistency-r
 ## 9. Sources read
 
 Every file cited above, read on base at commit f16e48fd.
+
+## Open design gaps (Codex r71, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r71-desktop.md` (VERDICT: CHANGES, row 3) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r71.md` (r71-3 REAL, design gap). Cite check at base `6262eb1b` (card fyq1361): this note `:74`, layer file `:184`, `docs/architecture/decisions/ADR-0027.md:14` to `:15`, `archeus/cli/gui.py:200` to `:205`, `claude_sessions/gui_qt.py:244` to `:250` (see the r87 section of `docs/research/2026-12-v2-notes-weak-cites-r73.md`). Nothing here is decided. This entry is a proposal for the owner (owner question Q134 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). No step, threat text or acceptance name in this note is changed.
+
+1. **r71-3. The tray has no Core-lost or restart behaviour (P2 in Codex r71; this note `:74` to `:78`, `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:184`, `docs/architecture/decisions/ADR-0027.md:14` to `:15`, `archeus/cli/gui.py:204` to `:205`, `claude_sessions/gui_qt.py:247` to `:248`).** The tray acceptance list (`:74` to `:78`) has no Core-loss or restart case, although the layer requires the tray mark from `/v1/status` (`:184`) and ADR-0027 defines a hollow mark for the disconnected state (`:14` to `:15`). The shell maps an unreadable Core to None (`gui.py:204` to `:205`), and the tray then shows the plain icon (`gui_qt.py:247` to `:248`). INFERRED trigger: Core exits while the tray keeps running, so the tray reads as idle, or the previous mark persists.
+   PROPOSED: An explicit disconnected mark (ADR-0027's hollow mark), a freshness expiry, and reattach when Core restarts; add Core-exit and restart acceptance cases.
