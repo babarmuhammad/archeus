@@ -322,17 +322,20 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     except Exception:
         return None, False
 
+    feed_err = []
+
     def _feed():
         # close even when the write failed: a child waiting on stdin needs the EOF
         try:
             proc.stdin.write(stdin_text)
-        except Exception:
-            pass
+        except Exception as err:
+            feed_err.append('stdin write failed: %s' % err)
         try:
             proc.stdin.close()
-        except Exception:
-            pass
-    threading.Thread(target=_feed, daemon=True).start()
+        except Exception as err:
+            feed_err.append('stdin close failed: %s' % err)
+    feeder = threading.Thread(target=_feed, daemon=True)
+    feeder.start()
 
     chunks = []
     reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()),
@@ -369,8 +372,9 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
 
     reader.join(timeout=5)
     errdr.join(timeout=5)
-    if proc.returncode:
-        _note_failure(args, env, proc.returncode, errs, chunks)
+    feeder.join(timeout=5)
+    if proc.returncode or feed_err:
+        _note_failure(args, env, proc.returncode, errs + feed_err, chunks)
         return None, False
     if reader.is_alive() or errdr.is_alive():
         from .proc import terminate_tree

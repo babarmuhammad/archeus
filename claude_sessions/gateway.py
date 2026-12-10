@@ -91,6 +91,7 @@ _FULL_STOPS = {ord(c): '.' for c in '。．｡'}
 
 _warned = set()
 _WARNED_MAX = 1024
+_warned_lock = threading.Lock()
 _print_lock = threading.Lock()
 
 
@@ -161,7 +162,9 @@ def _emit(line):
 
 
 def _warn_once(key, line):
-    with _print_lock:
+    if key in _warned:      # lock-free: a seen key never waits behind a stuck console print
+        return
+    with _warned_lock:
         if key in _warned:
             return
         if len(_warned) >= _WARNED_MAX:     # keys come from requests: clear, do not grow forever
@@ -331,7 +334,7 @@ def iter_sse(fp):
     off and raises, so the relay sends its error event rather than closing a
     partial reply as complete.
     Kept separate from the HTTP call so a test can drive it off a byte buffer."""
-    seen = finished = False
+    seen = finished = lost = False
     while True:
         raw = fp.readline(SSE_MAX_LINE + 1)
         if not raw:
@@ -339,6 +342,7 @@ def iter_sse(fp):
         if len(raw) > SSE_MAX_LINE:
             while raw and not raw.endswith(b'\n'):
                 raw = fp.readline(SSE_MAX_LINE + 1)
+            lost = True      # a frame went missing: a body that then ends without [DONE] is cut
             continue
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
@@ -356,7 +360,7 @@ def iter_sse(fp):
                                        for c in v.get('choices') or ()):
             finished = True
         yield v
-    if seen and not finished:
+    if lost or (seen and not finished):
         raise ConnectionError('upstream stream ended before [DONE]')
 
 

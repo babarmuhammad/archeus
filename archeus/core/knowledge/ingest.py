@@ -59,7 +59,8 @@ def read_notes(path, held_at=None, *, allow_undated=False):
     stem = os.path.splitext(os.path.basename(path))[0]
     heading = next((_CONTROL.sub('', ln[2:]).strip() for ln in text.splitlines()
                     if ln.startswith('# ')), '')
-    name = redact(heading or _DATE.sub('', stem).strip(' -_') or stem)[:MAX_NAME]
+    name = redact(heading or _DATE.sub(lambda m: '' if _real(m) else m.group(0), stem).strip(' -_')
+                  or stem)[:MAX_NAME]
     if held_at == '':
         raise ValueError('held_at is empty; give a date or none')
     if held_at is not None:
