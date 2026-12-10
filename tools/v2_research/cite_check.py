@@ -2,7 +2,8 @@
 
 Classes: OK (identifier on the cited line or within 15 lines), MOVED (identifier is a definition
 elsewhere in the file), GONE (identifier nowhere in the file), WEAK (no signal, or identifier present
-but not a definition), UNRESOLVED (cited path not in the repository or commit), REANCHORED (a body
+but not a definition), UNRESOLVED (cited path not in the repository or commit, or a partial path that matches no tracked file or
+several), REANCHORED (a body
 cite that a dated paragraph re-anchored to a new `path:line` which is OK; a stale new anchor keeps its
 own class).
 A cite on a line of a dated paragraph (Re-anchored / Re-checked / Dated check / Citation check) is an
@@ -180,10 +181,30 @@ def reanchors(lines, dated):
     return found
 
 
+def split_lines(data):
+    # Lines end at "\n" only, as grep and editors count them; str.splitlines() also breaks on form feed, U+2028, U+0085.
+    lines = data.decode("utf-8", errors="replace").split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
 def history_lines(root, ref):
-    result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True, text=True,
-                            encoding="utf-8", errors="replace")
-    return result.stdout.splitlines() if result.returncode == 0 else None
+    result = subprocess.run(["git", "-C", str(root), "show", ref], capture_output=True)
+    return split_lines(result.stdout) if result.returncode == 0 else None
+
+
+def tracked_files(root, cache):
+    if "git ls-files" not in cache:
+        listing = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True) if shutil.which("git") else None
+        cache["git ls-files"] = split_lines(listing.stdout) if listing and listing.returncode == 0 else []
+    return cache["git ls-files"]
+
+
+def resolve_partial(root, path, cache):
+    hits = [f for f in tracked_files(root, cache)
+            if (f == path or f.endswith("/" + path)) and (root / f).is_file()]
+    return root / hits[0] if len(hits) == 1 else None
 
 
 def target_lines(root, match, cache):
@@ -192,12 +213,15 @@ def target_lines(root, match, cache):
         key = (sha, path)
         if key not in cache:
             cache[key] = history_lines(root, "%s:%s" % (sha, path))
-    else:
-        key = str(root / path)
-        if key not in cache:
-            target_file = root / path
-            cache[key] = (target_file.read_text(encoding="utf-8", errors="replace").splitlines()
-                          if target_file.is_file() else None)
+        return cache[key]
+    target_file = root / path
+    if not target_file.is_file():
+        target_file = resolve_partial(root, path, cache)
+        if target_file is None:
+            return None
+    key = str(target_file)
+    if key not in cache:
+        cache[key] = split_lines(target_file.read_bytes())
     return cache[key]
 
 
@@ -218,7 +242,7 @@ def check_notes(root, notes):
     cache = {}
     for note in notes:
         note = Path(note)
-        lines = note.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = split_lines(note.read_bytes())
         dated = dated_lines(lines)
         found = reanchors(lines, dated)
         for number, line in enumerate(lines, 1):
