@@ -40,7 +40,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** A mission result whose claims the diff does not back would be refused. Today the user sees only the verdict.
 - **Consumers.** The V2 row names verification (evidence, reviewer), which is Core product. Research change 8 is about builder reports the coordinator reads, which is process.
 - **Evidence.**
-  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:127` (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1442` (was :1394 at 5a498a8c)); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
+  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:133` (was :127 at 5a498a8c) (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1442` (was :1394 at 5a498a8c)); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
   - The reviewer output is parsed against a schema and a Core rule: `archeus/core/verification/worker.py:601-629` calls `reviewer.prompt`, `reviewer.check` and `reviewer.independent`; `archeus/core/verification/reviewer.py:66-70` (`check`) refuses an accept that lists missing requirements.
   - Not shown: that the reviewer compares its verdict with the diff stat. Only `check` was read.
 - **Gap.** The product part mostly exists in V1. The new part is the builder-report check on the coordinator side.
@@ -73,7 +73,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **What it is.** The card fields a mission Task needs (base revision, verification command, review gate) and the client card view.
 - **User-visible effect.** Yes: the card view, and a stale base refused at dispatch.
 - **Consumers.** Core (`Task`, dispatch, verification) and clients. The card format comes from the coordinator, which is outside git.
-- **Evidence.** `Task` has no base field (`archeus/core/domain/entities.py:1040-1088`). The only base fields are `Verification.base_revision` (`:1360`) and `Execution.seed_revision` (`:1197`). Dispatch is `archeus/core/application/work.py:328` (was `:324` at a77d8402).
+- **Evidence.** `Task` has no base field (`archeus/core/domain/entities.py:1102-1150` (was :1040-1088 at 5a498a8c)). The only base fields are `Verification.base_revision` (`:1360`) and `Execution.seed_revision` (`:1197`). Dispatch is `archeus/core/application/work.py:328` (was `:324` at a77d8402).
 - **Read.** Product. Its Core part is V1.x work and the note already gives the field design.
 
 ## 2. Table

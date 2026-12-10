@@ -111,7 +111,7 @@ removal was seen in what was read).
 
 **Who passes the base, and whether a planner's new key is kept.** A plan spec reaches a `Task` at `work.py:176-178`,
 which keeps only the keys in `_TASK_CONTRACT` (`work.py:48`, from `Task.frozen_fields()`). `key` is in `_FROZEN`
-(`entities.py:1050`), so it is in the contract. So a key added to `_FROZEN` is accepted automatically, as the PV-28 note
+(`entities.py:1112` (was :1050 at d463035b)), so it is in the contract. So a key added to `_FROZEN` is accepted automatically, as the PV-28 note
 says. The part the note leaves out is the other side: a key outside the contract is dropped without an error. The
 validators do not catch it. `validate.problems` (`validate.py:178-252`) has no unknown-key rule; `order` (`:79-93`)
 reads only `depends_on` and `key`. So a planner that writes `base_revision` before the field exists gets no error and
@@ -134,12 +134,12 @@ section 7, "Seed moved between dispatch and spawn") says a spawn-time check comp
 
 **The dispatch refusal is not always write-free (new, C4).** The PV-28 note says a dispatch refusal "returns without a
 write, like the authorization refusal at `work.py:343-345`". That is true only for the refusal branch at `work.py:343-345`.
-`check_dispatch` (`authorization.py:540`), called at `work.py:341-342`, can write: in the case where an approval is
+`check_dispatch` (`authorization.py:540`), called at `work.py:345-346` (was :341-342 at d463035b), can write: in the case where an approval is
 needed, it calls `request(...)` and `missions._fire(... 'block' ...)` (`authorization.py:596-600`) before returning. So
 any new dispatch check (the stale-base check) placed after `check_dispatch` inherits that write. Placed before it, a
 stale base writes nothing.
 
-**Ancestry at dispatch.** `dispatch_task` (`work.py:324`) runs inside a transaction and `Work` holds no node
+**Ancestry at dispatch.** `dispatch_task` (`work.py:328` (was :324 at d463035b)) runs inside a transaction and `Work` holds no node
 (`work.py:110-111`). `LocalNode.git_is_ancestor` (`local.py:1437-1438` (was :1388-1389 at d463035b)) is a staticmethod on the node, so the caller has
 to read ancestry before the transaction and pass a flag in, as the PV-28 note proposes. This is confirmed.
 
@@ -162,7 +162,7 @@ is consistent with that. Nothing else is checked here.
 These should be fixed in the PV-28 note before it is accepted. This addendum does not edit that note.
 
 - **C1, spawn check (section 3 table, row (b); section 7 row "Seed moved between dispatch and spawn"; test 6).** The
-  seed comparison at `executions.py:286-289` runs only on a resume (`process_seq >= 1`). The existing check the proposal
+  seed comparison at `executions.py:287-290` (was :286-289 at d463035b) runs only on a resume (`process_seq >= 1`). The existing check the proposal
   reuses is therefore resume-only. A first isolated spawn takes its base from the mission branch (`manager.py:566-584`),
   and a first non-isolated worktree spawn from the mission branch or `HEAD` (`:554-563`). Neither reads
   `base_revision`. Correct the table: the spawn side needs a new read, or the design is dispatch-only (PV28-Q10). Test 6
@@ -176,7 +176,7 @@ These should be fixed in the PV-28 note before it is accepted. This addendum doe
 - **C4, dispatch refusal writes (section 4, "Single writer"; section 7, "Dispatch refused in `dispatch_task`").** The
   note says a dispatch refusal writes nothing. The approval branch of `check_dispatch` writes an approval request and
   blocks the mission (`authorization.py:596-600`). Correct the claim, and place the stale-base check before
-  `check_dispatch` (`work.py:341-342`) if a stale base must write nothing. See PV28-Q10.
+  `check_dispatch` (`work.py:345-346` (was :341-342 at d463035b)) if a stale base must write nothing. See PV28-Q10.
 
 ## 6. Options and one recommendation each
 
@@ -233,7 +233,7 @@ New, from this addendum:
    spec with a clear error while the names are not in `_TASK_CONTRACT`; keep the silent drop for every other key
    (option B, section 6). Basis: `work.py:176-178`; `validate.py:178-252` has no unknown-key rule.
 2. **PV28-Q10. Where does the stale-base check run, and is there a spawn-side check?** Recommendation: a dispatch-time
-   ancestry check placed before `check_dispatch` (`work.py:341-342`), and no spawn check, unless the owner says the
+   ancestry check placed before `check_dispatch` (`work.py:345-346` (was :341-342 at d463035b)), and no spawn check, unless the owner says the
    mission branch can be reset; a spawn check is needed only in that case. Basis: `manager.py:566-584` and `:554-563`
    (no read of `base_revision`); `authorization.py:596-600` (the approval write).
 3. **PV28-Q11. Which inspection does the pin compare with?** Recommendation: call the same

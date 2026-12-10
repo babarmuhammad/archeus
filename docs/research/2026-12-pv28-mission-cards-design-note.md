@@ -26,7 +26,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 - The dispatch contract on Task is frozen per plan version (`_FROZEN` at `:1050-1052`). A card therefore shows a stable text for a given plan version. The card can show `plan_version` next to it.
 - The plan read path sends each task as a full entity dict. `get_plan` builds `tasks` from `view(t)` (`archeus/core/application/queries.py:464`), and `view()` returns `row.entity.to_dict()` plus row metadata (`queries.py:53-56`). So `objective`, `expected_output`, `boundaries`, `touches` and `acceptance` reach the client today. (Route to client: `archeus/api/routes.py:144-146` returns `queries.mission_plan`; the schema filter in `archeus/api/schemas.py` was not traced: UNVERIFIED that nothing is dropped.)
 - The client type `Task` (`clients/app/src/api/generated.ts:1266-1276`) declares `acceptance` and an index signature `[field: string]: unknown`. The fields `objective`, `expected_output`, `boundaries` and `touches` are not typed there. The client would type them by hand or regenerate the file (UNVERIFIED: whether the generator reads the Python schema or an OpenAPI file).
-- The plan in force comes from `mission_plan` (`queries.py:486-495`): the latest version, with every version listed. `MissionPlan` is typed at `generated.ts:738-742`.
+- The plan in force comes from `mission_plan` (`queries.py:500-509` (was :486-495 at 5a498a8c)): the latest version, with every version listed. `MissionPlan` is typed at `generated.ts:738-742`.
 
 ### 2b. The plan tab already shows tasks, but thinly
 
@@ -46,7 +46,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 
 - Task events exist: `task.created` and `task.state_changed` (`archeus/core/domain/events.py:37-38`), and `integration.state_changed` for the merge-back (`events.py:86-87`). A card that shows the state reads the current row. It does not need a new event.
 - The task state field is `Task.state`, initial value in the state table (`entities.py:1042` is the `_STATE` declaration). PV-23 defines the display vocabulary for it (`docs/research/2026-12-pv23-state-vocabulary-design-note.md`).
-- Mission-level git fields exist: `Mission.integration_base` (`entities.py:859`) and `integration_head` (`:860`). These are the mission branch, not a per-task base.
+- Mission-level git fields exist: `Mission.integration_base` (`entities.py:920` (was :859 at 5a498a8c)) and `integration_head` (`:860`). These are the mission branch, not a per-task base.
 
 ### 2e. Verification and review data exist, per check, not per card
 
@@ -54,7 +54,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 - The verification command today is project-level: `evidence.commands` returns the test and build commands of the latest completed inspection (`archeus/core/verification/evidence.py:29-50`; the fields are `RepositoryInspection.test_commands` at `entities.py:455` (was :428 at 5a498a8c)). A card cannot show "the command for this task" until the task-fields note settles it (PV28-Q2, PV28-Q3 in the index).
 - `Review` (`entities.py:1505` (was :1412 at 5a498a8c)) is per mission, not per task. A review gate per task is a Core change. Out of scope here.
 - Stale checks already exist for context, not for the git base: `planner.currency(conn, mission, package_id)` (`archeus/core/planning/planner.py:350`) is read in `get_plan` (`queries.py:466-472`). A card can show "context current or not" today from `get_plan`'s `current` and `why`. That is not a git-base check.
-- Mission-head notes exist: `note_integration_head` (`archeus/core/application/verification.py:560-566`) records the mission branch head; a verification of another head is stale from then on.
+- Mission-head notes exist: `note_integration_head` (`archeus/core/application/verification.py:556-562` (was :560-566 at 5a498a8c)) records the mission branch head; a verification of another head is stale from then on.
 
 ## 3. Seams the card touches
 
@@ -76,7 +76,7 @@ Each has one recommendation. Nothing here is accepted.
 2. **Q2. Name: "mission card" or "task card"?** The word "mission card" already means the chat reply card (`conversation.py:250`). Recommend: "task card" for the new view, in the UI and in new docs. Keep "mission card" for the chat reply. The V2 row is titled "Mission cards" (`ARCHEUS_V2_ASSISTANT_LAYER.md:507`), so renaming the row is also the owner's call.
 3. **Q3. Which fields show now?** Recommend: `objective`, `expected_output`, `boundaries`, `touches`, `acceptance`, `kind`, `depends_on`. These exist today (section 2a). The base revision, verification command and review gate show only after the task-fields Core card lands (PV28-Q1 to PV28-Q4).
 4. **Q4. Read only, or editable on the card?** Recommend: read only. Edits stay in `PlanEditor` (`Mission.tsx:355`), which already writes the plan. No second write path.
-5. **Q5. Which plan does the card show?** Recommend: the plan in force from `mission_plan` (`queries.py:486-495`), with its `plan_version`. Older versions are not shown as cards.
+5. **Q5. Which plan does the card show?** Recommend: the plan in force from `mission_plan` (`queries.py:500-509` (was :486-495 at 5a498a8c)), with its `plan_version`. Older versions are not shown as cards.
 6. **Q6. Raw state or display state on the card?** Recommend: the raw `state` until PV-23's display value is accepted. Then the display value, with the raw state in a tooltip or a detail line.
 7. **Q7. Where does the card appear?** Recommend: the mission's Plan tab only. Not in the Now thread, which is the chat (`Now.tsx`).
 8. **Q8. Stale-base line on the card now?** Recommend: no git-base line until PV28-Q1 and PV28-Q10 are decided. Show the existing context `current`/`why` from `get_plan` (`queries.py:466-472`) and label it as context, not as the git base.
@@ -139,7 +139,7 @@ Read on base `d8f88e65`:
 - `archeus/core/domain/events.py:37-38, 82, 86-87`.
 - `archeus/core/application/queries.py:53-56, 456-481, 486-495`.
 - `archeus/core/application/conversation.py:116-131, 175-176, 250, 527, 540`.
-- `archeus/core/application/verification.py:560-566`; `archeus/core/verification/evidence.py:29-50`; `archeus/core/planning/planner.py:49, 66, 350`; `archeus/api/routes.py:144-146`.
+- `archeus/core/application/verification.py:556-562` (was :560-566 at 5a498a8c); `archeus/core/verification/evidence.py:29-50`; `archeus/core/planning/planner.py:49, 66, 350`; `archeus/api/routes.py:144-146`.
 - `clients/app/src/surfaces/Mission.tsx:348, 355, 400-413, 472-481`; `clients/app/src/surfaces/Now.tsx:317, 454-487, 638`; `clients/app/src/api/generated.ts:738-742, 1266-1276`.
 - `docs/architecture/ARCHEUS_V1_CONVERSATIONAL_ORCHESTRATION.md:374, 608` (the "mission card" term).
 
