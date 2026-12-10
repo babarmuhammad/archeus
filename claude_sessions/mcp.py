@@ -290,26 +290,33 @@ def fence_operands(ops):
 _SECRET_BLOCKS = {'Environment:': '=', 'Headers:': ':'}
 # the labels `claude mcp get` prints: only these end an armed block, so `TOKEN: a:b` stays masked
 _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environment', 'Headers'}
-_INDENT = ' \t '   # a tab or no-break space indent counts as indent too
+# a tab or any Unicode Zs space (no-break, em, ideographic ...) is indent
+_INDENT = re.compile(r'[\t\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*')
 
 
 # a label with its value on the same line; a tab, no space or a no-break space may follow the colon
 _LABEL_LINE = re.compile(r'(Environment|Headers):\s*(.*)')
 
 
+_KEY_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.-]*')
+
+
 def _mask_pair(text, sep):
     key, found, _ = text.partition(sep)
-    return key + sep + (' ' if sep == ':' else '') + '[redacted]' if found else '[redacted]'
+    if not (found and _KEY_NAME.fullmatch(key)):   # keep the text before the separator only if it is a key
+        return '[redacted]'
+    return key + sep + (' ' if sep == ':' else '') + '[redacted]'
 
 
 def mask_detail(text):
     """`claude mcp get` text with each Environment and Headers value replaced by
     a mask and its key kept. A value is a credential under any name (MY_SETTING),
     so the pattern redactor cannot be trusted with it."""
+    text = text[1:] if text.startswith('\ufeff') else text
     out, sep, block = [], None, 0
     for line in text.splitlines():
-        body = line.lstrip(_INDENT)
-        depth = len(line) - len(body)
+        depth = _INDENT.match(line).end()
+        body = line[depth:]
         pad = line[:depth]
         if not body:
             out.append(line)
@@ -325,7 +332,10 @@ def mask_detail(text):
             sep = _SECRET_BLOCKS[m.group(1) + ':'] if m else None
             block = depth
             if m and m.group(2):   # `Environment: KEY=val`: the value is masked, the block still opens
-                out.append(pad + m.group(1) + ': ' + _mask_pair(m.group(2), sep))
+                value = m.group(2)
+                masked = re.sub(r'\S+', lambda t: _mask_pair(t.group(0), sep), value) if sep == '=' \
+                    else _mask_pair(value, sep)
+                out.append(pad + m.group(1) + ': ' + masked)
             else:
                 out.append(line)
     return '\n'.join(out)
