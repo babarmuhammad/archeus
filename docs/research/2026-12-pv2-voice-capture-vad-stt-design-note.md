@@ -136,3 +136,16 @@ Recorded so the A1 scope is not lost. Quoted from r59 as written; "(sugg)" is th
 - PV2R-Q5 (Silero licence settled before any VAD choice): VAD is out of A1 (r59:48), the question itself is not answered.
 - Q-A1-5 and Q-A1-6 thresholds: "stay open until the A0a report" (r59:48).
 - Status (line 3): DRAFT stays. r59 has no acceptance of this note (readiness O-7).
+
+## Open design gaps (Codex r69, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r69-voice.md` (VERDICT: CHANGES, three rows) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r69.md` (all three rows confirmed). Cite check at base `a61cc1f9` (card fyq1357): ADR-0050:34, `archeus/core/application/conversation.py:186-195` and the layer file section 3.1 at `:276` held. The review's cite `:105` is the "## 7. Risks" heading; the 30 s act cap is at `:102` (cited below). Each entry is a proposal for the owner (owner question Q131 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). Nothing here is decided, and no requirement or test in this note is changed. The threat entry draft (`:64`) and the wake word note (`:86`) carry "(see PV-2 note, Open design gaps r69-N)" tags.
+
+1. **r69-1. No defined end of capture when the client, the key or the indicator is lost (P1; ADR-0050:34, this note `:102`).** ADR-0050 says the microphone "closes when the act ends". The only end rule in this note is the act cap of 30 s (Q-A1-3, `:102`), and the threat entry (`docs/research/2026-12-v2-microphone-threat-entry-draft.md:64`) covers activation, indicator and cap only. A client crash, a lost key-up, an indicator exit or a device removal leaves the capture open until the cap.
+   PROPOSED: a sidecar-owned deadline plus an activation lease that the client renews. Losing the lease, the indicator, the key or the device closes the microphone at once and releases the device. Fault-injection checks are listed as an A1 entry criterion.
+
+2. **r69-2. A late or truncated transcript can land in the next turn (P2; layer `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:276`, this note `:82`).** The layer file requires a generation guard and device-change recovery (section 3.1, row "Interruption"). This note records the activation id (`:82`) but has no acceptance or invalidation rule. The existing command stores supplied text directly as a user `Message` (`archeus/core/application/conversation.py:186-187`).
+   PROPOSED: every capture, decode and review step carries the activation generation. A cancel or a device loss invalidates it, a late result of an old generation is dropped, and incomplete audio needs an explicit review before it becomes a `Message`.
+
+3. **r69-3. A false wake accept can store background speech as user input (P2; wake word note `docs/research/2026-12-pv21-wake-word-design-note.md:86`, this note `:102`).** The contract "activation creates one user message" has no handling for a single false accept, and the review-required rule (Q-A1-2, `:102`) is not applied to it. The existing message command can create a mission at once (`archeus/core/application/conversation.py:192-195`).
+   PROPOSED: a detector activation creates only volatile capture and review state. A separate Send creates the `Message`. Test: a false activation followed by a cancel stores nothing.
