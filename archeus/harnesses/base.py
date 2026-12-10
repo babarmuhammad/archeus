@@ -699,24 +699,34 @@ _BLANKS = re.compile(r'\s+')
 _CUT = re.compile(r'''[^\s"'`,;:(){}\[\]<>]*\Z''')
 
 
-def _long(f, raw):
-    """(size, last key marker) of a line over MAX_LINE whose first bytes are *raw*,
-    read to its end; None while it has no end yet. The marker is looked for as the JSON string would read, so an
-    escaped one counts, and with every run of blanks one blank, so the 80 characters
-    kept across a read hold however many blanks the marker has; an escape the end of
-    a read cut stays raw in them and is read whole with the next read."""
-    n, seam, mark, rest = len(raw), '', None, raw
+def _scan(chunk, seam, mark):
+    """(the seam for the next chunk, the last key marker) of an over-MAX_LINE line. The marker
+    is looked for as the JSON string would read, so an escaped one counts, and with every run
+    of blanks one blank, so the 80 characters kept across a read hold however many blanks the
+    marker has; an escape the end of a read cut stays raw in them and is read whole with the
+    next read."""
+    flat = _BLANKS.sub(' ', _ASCII.sub(lambda m: chr(int(m[1], 16)) if m[1] else ' ',
+                                       seam + chunk.decode('utf-8', errors='replace')))
+    return flat[-80:], redact.last_mark(flat) or mark
+
+
+def _long(f, skip, limit):
+    """Read on through an over-MAX_LINE line, MAX_LINE bytes a read, until its end, the file's
+    end, or a position at or past *limit* (None: no limit). *skip* is the line's state so far,
+    (key state before it, channel, its first 200 bytes, seam, last marker). -> (bytes read,
+    skip, whether the line ended)."""
+    before, channel, head, seam, mark = skip
+    n = 0
     while True:
-        flat = _BLANKS.sub(' ', _ASCII.sub(lambda m: chr(int(m[1], 16)) if m[1] else ' ',
-                                           seam + rest.decode('utf-8', errors='replace')))
-        mark = redact.last_mark(flat) or mark
-        if not rest:
-            return None
-        if rest.endswith(b'\n'):
-            return n, mark
-        seam = flat[-80:]
+        if limit is not None and f.tell() >= limit:
+            return n, (before, channel, head, seam, mark), False
         rest = f.readline(MAX_LINE)
+        if not rest:
+            return n, (before, channel, head, seam, mark), False
         n += len(rest)
+        seam, mark = _scan(rest, seam, mark)
+        if rest.endswith(b'\n'):
+            return n, (before, channel, head, seam, mark), True
 
 
 def _unique(pairs):
@@ -746,31 +756,41 @@ def _event(raw, state):
     return {'type': 'stderr', 'text': text}, state
 
 
-def _step(f, state, emit=True):
-    """(the event of the line at *f*'s position or None, its size, the key state
-    after it); None for a line not yet complete."""
-    raw = f.readline(MAX_LINE + 1)
-    if len(raw) > MAX_LINE:
-        got = _long(f, raw)
-        if got is None:
-            return None
-        n, mark = got
+def _step(f, state, emit=True, limit=None):
+    """(the event of the line at *f*'s position or None, bytes read, the key state after it);
+    None for a line not yet complete. *state* may be the open skip of an over-MAX_LINE line
+    a budgeted read stopped in, a tuple; then the read goes on through it. With *limit* (a
+    budgeted read's stop) such a line that has no end yet returns (None, bytes read, the
+    open skip) instead of None."""
+    if isinstance(state, tuple):
+        skip, n, done = state, 0, False
+    else:
+        raw = f.readline(MAX_LINE + 1)
+        if len(raw) <= MAX_LINE:
+            if not raw.endswith(b'\n'):
+                return None
+            if not emit and state != 'json' and _quiet(raw):
+                return None, len(raw), state
+            ev, state = _event(raw, state)
+            return ev, len(raw), state
+        seam, mark = _scan(raw, '', None)
         # a marker in a JSON line is in one of its strings: a key of the json channel
         channel = 'json' if raw.lstrip(b' \t\xef\xbb\xbf')[:1] in (b'{', b'[') else 'stderr'
-        ev = None
-        if emit:
-            # the head is not read as JSON: inside a key, or with a marker of its own
-            # (escaped, perhaps), it may hold the key's lines
-            head = '[redacted]' if state is not None or mark is not None else redact.redact(
-                _CUT.sub('', raw[:200].decode('utf-8', errors='replace')).strip())
-            ev = {'type': 'stderr', 'text': '%s [line over %d bytes dropped]' % (head, MAX_LINE)}
-        return ev, n, redact.after(state, channel, mark)
-    if not raw.endswith(b'\n'):
-        return None
-    if not emit and state != 'json' and _quiet(raw):
-        return None, len(raw), state
-    ev, state = _event(raw, state)
-    return ev, len(raw), state
+        skip, n, done = (state, channel, raw[:200], seam, mark), len(raw), raw.endswith(b'\n')
+    if not done:
+        got, skip, done = _long(f, skip, limit)
+        n += got
+    if not done:
+        return (None, n, skip) if limit is not None or isinstance(state, tuple) else None
+    before, channel, head, _seam, mark = skip
+    ev = None
+    if emit:
+        # the head is not read as JSON: inside a key, or with a marker of its own
+        # (escaped, perhaps), it may hold the key's lines
+        text = '[redacted]' if before is not None or mark is not None else redact.redact(
+            _CUT.sub('', head.decode('utf-8', errors='replace')).strip())
+        ev = {'type': 'stderr', 'text': '%s [line over %d bytes dropped]' % (text, MAX_LINE)}
+    return ev, n, redact.after(before, channel, mark)
 
 
 def _add(points, pos, state):
@@ -812,14 +832,15 @@ def _keep(path, f, head, points):
             _SEEN.popitem(last=False)
 
 
-def _state_at(f, points, offset):
+def _state_at(f, points, offset, budget=False):
     """(the first line start at or after *offset*, the key state there), folded
     from the nearest checkpoint before it; *offset* itself when that line is not
-    yet complete. Every point passed is added to *points*."""
+    yet complete. With *budget* the fold stops at *offset* inside an over-MAX_LINE line,
+    so a budgeted read resumes there. Every point passed is added to *points*."""
     pos, state = points[bisect.bisect_right(points, offset, key=lambda p: p[0]) - 1]
     f.seek(pos)
     while pos < offset:
-        if state != 'json':
+        if state != 'json' and not isinstance(state, tuple):
             block = f.read(CHECKPOINT)
             nl = block.find(b'\n', offset - pos - 1)
             cut = nl + 1 if nl >= 0 else block.rfind(b'\n') + 1
@@ -829,8 +850,8 @@ def _state_at(f, points, offset):
                 f.seek(pos)
                 continue
             f.seek(pos)
-        got = _step(f, state, emit=False)
-        if got is None:
+        got = _step(f, state, emit=False, limit=offset if budget else None)
+        if got is None or not got[1]:
             return offset, state
         pos, state = pos + got[1], got[2]
         _add(points, pos, state)
@@ -848,7 +869,8 @@ def read_stream(path, offset=0, max_events=None, max_bytes=None):
     starts inside of is skipped. stderr shares the file, so a line that is not a JSON
     object is kept as `{"type": "stderr", "text"}` rather than dropped — a traceback
     is exactly what a crash leaves behind. A line over MAX_LINE is skipped to its end
-    and reported the same way. Every string is redacted, a private key cut over lines
+    and reported the same way; with *max_bytes* that skip spans reads and resumes at the
+    returned offset. Every string is redacted, a private key cut over lines
     or JSON values included, whatever the offset (the fold above).
     """
     events = []
@@ -861,12 +883,13 @@ def read_stream(path, offset=0, max_events=None, max_bytes=None):
         if offset >= os.fstat(f.fileno()).st_size:
             return events, offset
         points, head = _known(path, f)
-        offset, state = _state_at(f, points, offset)
+        offset, state = _state_at(f, points, offset, max_bytes is not None)
         f.seek(offset)
+        limit = None if max_bytes is None else start + max_bytes
         while (max_events is None or len(events) < max_events) and (
                 max_bytes is None or offset - start < max_bytes):
-            got = _step(f, state)
-            if got is None:
+            got = _step(f, state, limit=limit)
+            if got is None or not got[1]:
                 break
             ev, n, state = got
             offset += n
