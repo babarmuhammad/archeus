@@ -132,9 +132,9 @@ MUTATIONS = [
      r"""            if cut:""")],
      [S + 'test_key_across_a_read_window_that_starts_at_each_line_held']),
     ('F26', 'the fold skips blocks while a json key is open', [(BASE,
-     r"""        if state != 'json':
+     r"""        if state != 'json' and not isinstance(state, tuple):
             block""",
-     r"""        if True:
+     r"""        if not isinstance(state, tuple):
             block""")],
      [S + 'test_prose_ends_a_key_of_the_json_channel_from_any_offset']),
     ('F27', 'the fold skips the lines of an open json key', [(BASE,
