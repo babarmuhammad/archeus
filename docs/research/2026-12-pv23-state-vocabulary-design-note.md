@@ -205,6 +205,8 @@ Out of scope: no second mission system, board, router or approval path (`ADR-005
 | Terminal refusal assumed for `update()` | A non-state field of a COMPLETED row can change if the caller does not check (`writer.py:220-247` (was :218-246 at aea88f21)) | Documented gap, Q8 |
 | Case mismatch (A2A CANCELED, Core CANCELLED) | Lookup misses | Map by table, not by string |
 
+Corrected 2026-12-10 (r74): the `stop_reason` field is `archeus/core/domain/entities.py:1240` (`stop_reason: str = None`, class Execution). Lines 1075-1088 are the `STOP_REASONS` value list (`entities.py:1075`); they contain no rule that reads `stop_reason`.
+
 ## 9. Test plan outline (red test names, no code)
 
 Written first, all red until the display function exists:

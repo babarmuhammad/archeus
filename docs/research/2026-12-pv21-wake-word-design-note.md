@@ -83,7 +83,7 @@ Proposed location: new test modules beside the voice-free tests, written only wh
 1. `test_wake_word_off_by_default`: no detector starts unless the owner opt-in setting is on (row: opt-in only).
 2. `test_nothing_stored_before_activation`: with the detector armed and no activation, no `Message`, store write or file is created (row: nothing before activation becomes a `Message` or is stored; no-retention proof).
 3. `test_rolling_buffer_discarded_without_activation`: after the buffer window passes with no activation, the buffer is empty and no disk path was written (row: discarded unless activated). The window length is set by the owner (PV21R-Q4).
-4. `test_activation_creates_one_user_message`: an activation yields exactly one user `Message` with the input modality recorded (`ADR-0050:30`; XR-7).
+4. `test_activation_creates_one_user_message`: an activation yields exactly one user `Message` with the input modality recorded (`ADR-0050:30`; XR-7). (see PV-2 note, Open design gaps r69-3)
 5. `test_indicator_visible_while_armed`: the indicator state is on while the detector is armed and off when it is disarmed (row: indicator check).
 6. `test_detector_refused_unless_licence_clean`: the engine registry refuses a detector whose code or model is not clean under PV21R-Q3, or that needs an account key (`reg:63-65`).
 7. `test_detector_makes_no_outbound_connection`: with the detector armed, no socket is opened (on-device rule; socket guard in the test, as PV2 test 8).

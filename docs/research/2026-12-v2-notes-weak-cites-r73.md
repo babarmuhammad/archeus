@@ -380,3 +380,23 @@ Card fyq1348 (base `0161ce69`). Codex r68 rows on the PV-23 state vocabulary, wr
 - `docs/research/2026-12-pv23-state-vocabulary-design-note.md`: "(see Open design gaps r68-N)" tags only, after the PLANNING and REPLANNING rows and their summary cell (r68-2), the ENDED_REJECTED row and the rejected summary cell (r68-3). No text changed.
 - ADR draft: no tag. It maps no PLANNING, REPLANNING or ENDED_REJECTED sentence that a gap contradicts. The r68-1 contradiction sits in the task-state note section 10 and in parked Q123, outside this card.
 - Cites re-checked at `0161ce69`: states.py:103, :115; planning.py:100-110; attention.py:84-90; executions.py:706-709 and :943-954; state-machines.md:226-230; p11-design-gate.md:253; owner-questions-r55.md:1443. All held, no correction.
+
+## r85 r69 gaps and r74 corrections (fyq1357)
+
+Base `a61cc1f9`, worktree `D:/archeus-worktrees/pv20-fyq1357`, branch `pv20-fyq1357`. HEAD checked as `a61cc1f9` before editing (not stale). Every cite below was opened on that base. OK = the claim is on the cited line (or within the cited block); CORRECTION = the cite was wrong and a dated line was added under the sentence in the note.
+
+- `docs/architecture/decisions/ADR-0050.md:34`: OK. "closes when the act ends".
+- `archeus/core/application/conversation.py:186-195`: OK. Lines 186-187 store the supplied text as a user `Message`; lines 192-195 are the `create == 'mission'` branch.
+- `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:276`: OK. Section 3.1 row "Interruption" (generation guard; recovery after a device change).
+- `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:105` (cited by r69-1): CORRECTION. Line 105 is the "## 7. Risks and failure modes" heading. The act cap of 30 s (Q-A1-3) is at `:102`. The r69 gap entries cite `:102`.
+- `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md:82` (cited by r69-2): OK. Test row 4: the transcript carries the activation id.
+- `docs/research/2026-12-v2-microphone-threat-entry-draft.md:64`: OK. Row "Capture without consent" (push-to-talk, indicator, 30 s cap). Tag added.
+- `docs/research/2026-12-pv21-wake-word-design-note.md:86`: OK. Test row 4 "activation creates one user Message". Tag added.
+- `archeus/core/engine.py:275-276` (cited by pv24-claim-lock:238 and pv28-task-fields:168): CORRECTION at pv24:238. The loop is 274-276: one start per tick. pv28:168 was not opened and not changed.
+- `archeus/core/domain/entities.py:1075-1088` (pv23-design:202): CORRECTION. Lines 1075-1088 are the `STOP_REASONS` list. The `stop_reason` field is at `entities.py:1240`.
+- `archeus/core/execution/manager.py` `boot` (pv24-claim-lock:3 and :7, cited as `:1036`): CORRECTION. `def boot` is at line 1067.
+- `archeus/core/verification/worker.py:208-209` (pv28-task-fields:42): CORRECTION. Lines 208-209 are the mission-branch selection. The merge-base call is at `:210-211`. `_workspace_of` starts at `:194`.
+- `archeus/core/verification/worker.py:210-211` (pv28-task-fields:109): OK.
+- `D:\Archeus\.collab\runs\owner-questions-r55.md` Q131 (line 1472): OK. Q131 exists and asks for the three proposals.
+
+Denials: none.

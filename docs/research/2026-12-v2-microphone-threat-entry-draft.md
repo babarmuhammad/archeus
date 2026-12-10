@@ -61,7 +61,7 @@ Each row: the surface, the existing draft row (M#) or NEW, the control, its labe
 
 | Failure | Draft row | Control | Label | Cite | Gap |
 |---|---|---|---|---|---|
-| Capture without consent | M1, M7 | Push-to-talk, indicator, 30 s cap; no VAD, no wake word | PLANNED | ADR-0050 `:33-38`; `r59:48` Q-A1-3, Q-A1-4, Q-A1-14 | indicator not built; bystander consent OPEN (O7) |
+| Capture without consent | M1, M7 | Push-to-talk, indicator, 30 s cap; no VAD, no wake word (see PV-2 note, Open design gaps r69-1) | PLANNED | ADR-0050 `:33-38`; `r59:48` Q-A1-3, Q-A1-4, Q-A1-14 | indicator not built; bystander consent OPEN (O7) |
 | Audio or transcript left on disk | M2, M9, M10 | No raw-audio retention; no temp file rule | PLANNED for M2, MISSING for temp files | PV2R-Q4 (`r59:43` item 6); test `:71` | temp files and crash dumps (N1) |
 | Transcript reaches a prompt unscrubbed | NEW M12 | None for voice. Typed user text is kept byte for byte on purpose | MISSING | `archeus/core/brain/intent.py:167` (user `m.text` passed without `scrub_text` or `redact`; other authors scrubbed); `archeus/core/application/public.py:43-45` ("typed, kept byte for byte") | voice text is a user `Message`, so it takes the typed path. STT output is not typed by the user (N2) |
 | Planted or swapped model | NEW M11 | None for STT models | MISSING | see §1c Model file | no pin, no refusal (O5) |

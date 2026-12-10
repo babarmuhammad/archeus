@@ -40,6 +40,7 @@ Where the verification command comes from today:
 
 Where the base comes from today:
 - `worker.py:192-210` `_workspace_of`: for a task-branch execution the base is the merge-base of the result head and the mission branch (or HEAD) (`:208-209`); otherwise it is None. Nothing compares it with a planned base.
+  Corrected 2026-12-10 (r74): the merge-base call is at `archeus/core/verification/worker.py:210-211`. Lines 208-209 are the mission-branch selection (`mb = mission_branch(m.id)`, `against = ...`), not the merge-base. Line 109 of this note already gives `:210-211`.
 - The execution's seed is `Execution.seed_revision` (`entities.py:1264` (was :1197 at 5a498a8c), checked at `:1221-1223`). It is set when the process is prepared: `execution/manager.py:415-418` (was :384-387 at 5a498a8c) calls `executions.prepare_process` with `seed_revision=seed`. `executions.py:270-272` validates the commit id, and `:286-289` refuses a changed seed on a later process.
 
 Plan validation: `validate.problems(tasks, *, criteria, explicit, asked)` at `planning/validate.py:178`. It takes no inspection and does no I/O. Callers: `work.py:170` (was :169 at 5a498a8c) (propose a plan), `work.py:271` (was :270 at 5a498a8c) (a second plan path), and `planner.py:259`. (`planner.py:286` calls `validate.order`, not `problems`.)
