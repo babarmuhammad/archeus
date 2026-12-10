@@ -934,7 +934,7 @@ def build_memory_hierarchy(project_path, proj_folder=None):
         eid, name = e.get('id'), e.get('name')
         if not (_nonempty_str(repo) and _nonempty_str(module) and _nonempty_str(eid)):
             continue
-        if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:')):
+        if eid == 'root:' or eid.startswith(('mrepo:', 'mmod:', 'lessons:', 'agents:', 'agent:')):
             continue
         rid, mid = 'mrepo:' + repo, 'mmod:' + repo + '/' + module
         if rid not in nodes:

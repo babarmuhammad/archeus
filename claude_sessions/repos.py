@@ -393,10 +393,10 @@ def _save_cache(c):
     now = time.time()
     with _CACHE_LOCK, _cross_process_lock() as got:
         if not got:
-            return
+            return False
         current = _load_cache()
         if os.path.abspath(_cache_file()) in jsonstore.unreadable:
-            return
+            return False
         for part in ('repos', 'roots'):
             merged = dict(current.get(part) or {})
             for k, v in (c.get(part) or {}).items():
@@ -405,6 +405,7 @@ def _save_cache(c):
             c[part] = {k: v for k, v in merged.items()
                        if _fresh_stamp(v.get('at'), now, 604800)}
         _c.write_json_atomic(_cache_file(), c, indent=None)
+        return True
 
 
 def _index_stamp(repo):
@@ -463,8 +464,7 @@ def state(repo, max_age=STATE_TTL, refresh=True):
             # re-read: another process may have saved other repos while git ran
             cache = _load_cache()
             cache.setdefault('repos', {})[key] = hit
-            _save_cache(cache)
-            fresh = True
+            fresh = bool(_save_cache(cache))
     if not isinstance(hit, dict):
         hit = {'dirty': 0, 'ahead': 0, 'behind': 0, 'head': ''}
         fresh = False

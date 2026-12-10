@@ -347,7 +347,10 @@ def _rotate_bit(data):
         # usage poller's cache — which a statusline process has never filled, so
         # it answered with the very account being left and this row said "no
         # account with headroom" beside five idle logins.
-        to = rotate.next_account()
+        # The same choice `rotate.offer` makes (it leaves the transcript's own account),
+        # so the name in the row is the account the hand-off goes to.
+        frm = rotate.owner_config_dir(data.get('transcript_path') or '')
+        to = rotate.next_account(exclude=frm) if frm else rotate.next_account()
         if not to:
             return f'{_c.C_ERR}{int(pct)}% — no account with headroom{_c.C_RESET}'
         name = _r.clean(rotate.name_of(to))
