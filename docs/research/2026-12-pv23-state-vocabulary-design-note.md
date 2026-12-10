@@ -12,7 +12,7 @@ Three facts shape the answer:
 
 - No Core state carries an A2A name. A search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds no such state name; the one `a2a` hit in `tests/` is a docstring at `tests/v1/unit/test_v2_seams_pin.py:158`.
 - Core states are per machine, from one edge table (`archeus/core/domain/states.py:52-366`). "Waiting on the user" is not a stored state. It is derived from pending rows (`archeus/core/application/attention.py:61-115`).
-- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:218-246`); callers check it (`archeus/core/application/commands.py:481`, `archeus/core/application/conversation.py:716`).
+- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:220-247` (was :218-246 at aea88f21)); callers check it (`archeus/core/application/commands.py:497` (was :481 at aea88f21), `archeus/core/application/conversation.py:716` [STALE at fe64de55: archeus/core/application/conversation.py:716 is the feedback title check `if promote_type and (fb.get('title')...`, not a terminal-state caller]).
 
 Scope: Mission, Task and Execution, plus Approval, Verification and Plan, because the input-required rule reads them. Session, Idea, Automation and the rest are outside PV-23.
 
@@ -20,7 +20,7 @@ Scope: Mission, Task and Execution, plus Approval, Verification and Plan, becaus
 
 Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into the state, "out" edges out of it. Terminal means `terminal()` (`states.py:426-428`). Kind: `1:1` one A2A name for this state; `n:1` several Core states share the name; `derived` needs a row read; `ext` Archeus display label with no A2A name; `none` unmapped, reason given.
 
-### 2a. Mission (17 states; initial CREATED `:78`; state field `archeus/core/domain/entities.py:861`)
+### 2a. Mission (17 states; initial CREATED `:78`; state field `archeus/core/domain/entities.py:855` (was :861 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | COMPLETED | in `:110`; out `:116` (terminal) | yes | completed | 1:1 |
 | CANCELLED | in `:89, :92, :112, :113, :114, :115`; out `:117` (terminal) | yes | canceled; reason rejected when entered from an approval reject (`:92`) | n:1 |
 
-### 2b. Task (12 states; initial PENDING `:134`; state field `entities.py:1088`)
+### 2b. Task (12 states; initial PENDING `:134`; state field `entities.py:1104` (was :1088 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
@@ -59,7 +59,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | SKIPPED | in `:136`; out none (terminal `:160`) | yes | ext: skipped | ext |
 | CANCELLED | in `:154, :155, :156, :157`; out none (terminal `:161`) | yes | canceled | 1:1 |
 
-### 2c. Execution (15 states; initial INTENT `:164`; state field `entities.py:1210`)
+### 2c. Execution (15 states; initial INTENT `:164`; state field `entities.py:1190` (was :1210 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
@@ -76,21 +76,21 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | ENDED_OK | in `:182, :191, :196`; out none (terminal `:202`) | yes | completed | 1:1 |
 | ENDED_ERROR | in `:183, :192, :197`; out none (terminal `:203`) | yes | failed | 1:1 |
 | ENDED_KILLED | in `:193, :194, :195, :200`; out none (terminal `:204`) | yes | canceled or failed, by stop reason (section 3) | derived |
-| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `entities.py:1181-1182`) | ext |
+| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `entities.py:1181-1182` [STALE at fe64de55: entities.py:1181-1182 checks failure_class in the Execution data; no successor field exists in entities.py]) | ext |
 | ENDED_REJECTED | in `:172`; out none (terminal `:206`) | yes | rejected | n:1 |
 
-### 2d. Verification (6 states; initial PENDING `:232`; state field `entities.py:1379`)
+### 2d. Verification (6 states; initial PENDING `:232`; state field `entities.py:1421` (was :1379 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
 | PENDING | in `:232, :240`; out `:233, :237` | no | working (check not started) | n:1 |
 | RUNNING | in `:233`; out `:234, :235, :236` | no | working | n:1 |
 | AWAITING_HUMAN | in `:237`; out `:238, :239` | no | input-required, derived: attention verification item (`attention.py:71-80`) | derived |
-| ERROR | in `:236`; out `:240` | no | working while Core retries (`:240`); input-required when it holds the mission (`attention.py:74-75`, `entities.py:1375`) | derived |
+| ERROR | in `:236`; out `:240` | no | working while Core retries (`:240`); input-required when it holds the mission (`attention.py:74-75`, `entities.py:1461` (was :1375 at aea88f21)) | derived |
 | PASSED | in `:234, :238`; out none (terminal `:241`) | yes | completed | 1:1 |
 | FAILED | in `:235, :239`; out none (terminal `:242`) | yes | failed | 1:1 |
 
-### 2e. Approval (6 states; initial PENDING `:218`; state field `entities.py:2041`)
+### 2e. Approval (6 states; initial PENDING `:218`; state field `entities.py:2144` (was :2041 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | SUPERSEDED | in `:222, :225`; out none (terminal `:228`) | yes | canceled, reason superseded | n:1 |
 | CONSUMED | in `:223`; out none (terminal `:229`) | yes | completed (action executed) | n:1 |
 
-### 2f. Plan (5 states; initial DRAFT `:124`; state field `entities.py:986`)
+### 2f. Plan (5 states; initial DRAFT `:124`; state field `entities.py:1007` (was :986 at aea88f21))
 
 | Core state | In / out edges | Terminal | Display value | Kind |
 |---|---|---|---|---|
@@ -119,21 +119,21 @@ The list is `archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at aea88
 
 | stop_reason | Set at (file:line) | Display value | Why |
 |---|---|---|---|
-| user | default of `stop()`, `archeus/core/application/executions.py:733` | canceled | a principal asked for the stop |
-| estop | `archeus/core/execution/manager.py:723`; `archeus/core/application/executions.py:793` | canceled | emergency stop asked by a person |
-| cancel | `archeus/core/execution/manager.py:728` (mission ended); also `:250`, `:874`, `:884` | canceled | the mission was cancelled |
-| pressure | `archeus/core/execution/manager.py:664`; read at `archeus/core/application/executions.py:870` | ext: handed_off | context handoff, not a kill; should not reach ENDED_KILLED |
+| user | default of `stop()`, `archeus/core/application/executions.py:734` (was :733 at aea88f21) | canceled | a principal asked for the stop |
+| estop | `archeus/core/execution/manager.py:807` (was :723 at aea88f21); `archeus/core/application/executions.py:794` (was :793 at aea88f21) | canceled | emergency stop asked by a person |
+| cancel | `archeus/core/execution/manager.py:812` (was :728 at aea88f21) (mission ended); also `:250`, `:874`, `:884` | canceled | the mission was cancelled |
+| pressure | `archeus/core/execution/manager.py:739` (was :664 at aea88f21); read at `archeus/core/application/executions.py:870` | ext: handed_off | context handoff, not a kill; should not reach ENDED_KILLED |
 | handoff_user | `archeus/core/application/executions.py:857` | ext: handed_off | the user asked for a fresh session |
-| ceiling | `archeus/core/execution/manager.py:958` | failed | account allocation reached |
-| limit | `archeus/core/execution/manager.py:637, :787` | failed | provider refused for a limit |
-| breaker | no literal setter found; listed at `manager.py:57` | failed | breaker-driven end; setter to confirm (Q7) |
+| ceiling | `archeus/core/execution/manager.py:1043` (was :958 at aea88f21) | failed | account allocation reached |
+| limit | `archeus/core/execution/manager.py:719 (was :637 at aea88f21), :787` | failed | provider refused for a limit |
+| breaker | no literal setter found; listed at `manager.py:61` (was :57 at aea88f21) | failed | breaker-driven end; setter to confirm (Q7) |
 | pause_timeout | `archeus/core/application/executions.py:830` | failed | a pause did not reach a boundary in time |
-| binding | `manager.py:268, :274, :422, :442, :460, :902, :1099, :1240`; `executions.py:285, :1008` | failed | the bound plan or harness changed |
+| binding | `manager.py:290 (was :268 at aea88f21), :274, :422, :442, :460, :902, :1099, :1240`; `executions.py:285, :1008` | failed | the bound plan or harness changed |
 | disarmed | `manager.py:246, :394, :431, :874, :884, :1099, :1240` | failed (owner check, Q7) | system disarm, not a stop asked by a person |
 | workspace | `manager.py:315, :319, :380, :409` | failed | the task workspace could not be made |
-| path_too_long | `manager.py:311`; blocking at `executions.py:51` | failed | Git refuses the path; the mission waits for the user |
-| spawn | `manager.py:287, :292, :303, :422, :459, :1147, :1220` | failed | the harness did not start |
-| policy_missing | `manager.py:945` | failed | no resource policy to check the usage by |
+| path_too_long | `manager.py:333` (was :311 at aea88f21); blocking at `executions.py:52` (was :51 at aea88f21) | failed | Git refuses the path; the mission waits for the user |
+| spawn | `manager.py:309 (was :287 at aea88f21), :292, :303, :422, :459, :1147, :1220` | failed | the harness did not start |
+| policy_missing | `manager.py:1030` (was :945 at aea88f21) | failed | no resource policy to check the usage by |
 | none (no stop reason) | `reconciled_kill`, `executions.py:680-689` | failed | nobody asked; the execution was lost and killed |
 
 Counts: canceled 3 (user, estop, cancel); handed_off label 2 (pressure, handoff_user); failed 10 (ceiling, limit, breaker, pause_timeout, binding, disarmed, workspace, path_too_long, spawn, policy_missing); plus the none case. Total: 15 values and none.
@@ -180,7 +180,7 @@ Recommend (b), display/API only:
 - State-change events: each move emits `<machine>.state_changed` in the same transaction (`writer.py` transition; `archeus/core/domain/events.py:24` for missions). No display value adds or renames an event.
 - Digests: `Plan.digest` (`entities.py:1032` (was :970 at aea88f21), validated `:989-990`); `Execution.plan_digest` (`:1160`); `Execution.end_state_digest` (`:1255`; was `:1188`, which never held it on this branch); the binding digest over a fixed body (`archeus/core/domain/actions.py:120-127`); `request_hash` over command args (`writer.py:103-107`). No display value goes into a hashed body.
 - Raw state names are validated: an unknown state is refused (`entities.py:154-162`).
-- Frozen fields: Task (`entities.py:1050-1053`), Verification (`:1346-1347`).
+- Frozen fields: Task (`entities.py:1112` (was :1050-1053 at aea88f21)), Verification (`:1346-1347`).
 
 ## 7. Compatibility with stored data and old clients
 
@@ -202,7 +202,7 @@ Out of scope: no second mission system, board, router or approval path (`ADR-005
 | Killed execution shown as failed after a user stop | Wrong outcome | Rule reads `stop_reason` (`entities.py:1075-1088` (was :1013-1026 at aea88f21)) |
 | Display value written into a digested body | Digests change, approvals break | Digest pin tests |
 | Display value replaces raw `state` | Old clients break | Additive-field test |
-| Terminal refusal assumed for `update()` | A non-state field of a COMPLETED row can change if the caller does not check (`writer.py:218-246`) | Documented gap, Q8 |
+| Terminal refusal assumed for `update()` | A non-state field of a COMPLETED row can change if the caller does not check (`writer.py:220-247` (was :218-246 at aea88f21)) | Documented gap, Q8 |
 | Case mismatch (A2A CANCELED, Core CANCELLED) | Lookup misses | Map by table, not by string |
 
 ## 9. Test plan outline (red test names, no code)
