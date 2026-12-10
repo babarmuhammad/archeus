@@ -372,7 +372,7 @@ Not checked:
 
 DENIALS: none. TESTS: none run. NETWORK: none.
 
-## r83 r68 gaps (fyq1348)
+## r84 r68 gaps (fyq1348)
 
 Card fyq1348 (base `0161ce69`). Codex r68 rows on the PV-23 state vocabulary, written as proposals only; nothing decided.
 
