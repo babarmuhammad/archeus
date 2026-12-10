@@ -18,7 +18,7 @@ The coordination research (`docs/research/2026-12-agent-coordination-research.md
 | Card carries the base commit SHA; builder stops STALE if it differs (change 5). | No base on the task. `Verification.base_revision` (`entities.py:1446` (was :1360 at 5a498a8c)) is a result written after the run. Nothing is checked before dispatch. |
 | Card names its own verify command (card format: `scope`, `accept`, `verify`, `review`; see the coordination card T-2249, lines 4-7, in the coordination folder, which is not in git). | No per-task command. Every task runs the latest inspected test and build commands of the project (section 2). |
 | Separate review gate before merge (change 11). | `acceptance` has `check: automatic|human` (field at `entities.py:832` (was :1079 at 5a498a8c); the choices are `CRITERION_CHECKS` at `entities.py:832` (was :778 at 5a498a8c)). No way for a task to name its gate or reviewer. |
-| File ownership per card; overlapping cards rejected (change 4). | Covered in part: `touches` (`entities.py:1139` (was :1072 at 5a498a8c)) and the overlap check in `engine.py:80-88`. No new field needed. |
+| File ownership per card; overlapping cards rejected (change 4). | Covered in part: `touches` (`entities.py:1139` (was :1072 at 5a498a8c)) and the overlap check in `engine.py:83-89` (was :80-88 at 5a498a8c). No new field needed. |
 | Reports are data: check claims against diff and test output (change 8). | Covered for verification: `_run_and_record` records diff stat and test output (`worker.py:362`). |
 
 Three gaps: no base to check before dispatch, no per-task verification command, no review gate. Research change 9 (claim locks, dependency unblock) is PV-24, not this note.
@@ -32,21 +32,21 @@ Relevant fields: `effort` 1070 (a P19 field, already filtered as None in the dig
 Where the verification command comes from today:
 - `evidence.py:29-46` `commands()`: the test and build commands of the latest COMPLETED `RepositoryInspection` of the project's repository. Project-level, not task-level.
 - `worker.py:194` (was :210 at 5a498a8c): `_workspace_of` returns those commands for a task check.
-- `worker.py:233`: the confined route is tried only for a guarded mission (`if guarded else None`).
-- `worker.py:242`: `cmds = [] if guarded else [...]`. Guarded missions get no commands.
+- `worker.py:235` (was :233 at 5a498a8c): the confined route is tried only for a guarded mission (`if guarded else None`).
+- `worker.py:244` (was :242 at 5a498a8c): `cmds = [] if guarded else [...]`. Guarded missions get no commands.
 - `worker.py:243-247`: no automatic check, no revision, a non-code task, or no command gives a human verdict (`generic_human`) (`:243-244`).
-- `worker.py:413` and `:421`: `_retry` reads the commands again at retry time.
+- `worker.py:416` and `:424` (was :413 and :421 at 5a498a8c): `_retry` reads the commands again at retry time.
 - `worker.py:274-289`: `_confined_route` declines when there is not exactly one command (`:289`).
 
 Where the base comes from today:
 - `worker.py:192-210` `_workspace_of`: for a task-branch execution the base is the merge-base of the result head and the mission branch (or HEAD) (`:208-209`); otherwise it is None. Nothing compares it with a planned base.
 - The execution's seed is `Execution.seed_revision` (`entities.py:1264` (was :1197 at 5a498a8c), checked at `:1221-1223`). It is set when the process is prepared: `execution/manager.py:415-418` (was :384-387 at 5a498a8c) calls `executions.prepare_process` with `seed_revision=seed`. `executions.py:270-272` validates the commit id, and `:286-289` refuses a changed seed on a later process.
 
-Plan validation: `validate.problems(tasks, *, criteria, explicit, asked)` at `planning/validate.py:178`. It takes no inspection and does no I/O. Callers: `work.py:169` (propose a plan), `work.py:270` (a second plan path), and `planner.py:259`. (`planner.py:286` calls `validate.order`, not `problems`.)
+Plan validation: `validate.problems(tasks, *, criteria, explicit, asked)` at `planning/validate.py:178`. It takes no inspection and does no I/O. Callers: `work.py:170` (was :169 at 5a498a8c) (propose a plan), `work.py:271` (was :270 at 5a498a8c) (a second plan path), and `planner.py:259`. (`planner.py:286` calls `validate.order`, not `problems`.)
 
 Commit id regex: `entities.py:46`, `SEED_REVISION = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')`. Its use: `Execution._check` at `entities.py:1279-1281` (was :1221-1223 at 5a498a8c), and `executions.py:270-272` in `prepare_process`.
 
-Verification entity: `entities.py:1339`. `verifier` choices 1343, including `'generic_human'`. `_FROZEN` 1346-1347 includes `base_revision`. `independent` 1351. `base_revision` 1360. `verifier_version` 1364.
+Verification entity: `entities.py:1419` (was :1339 at 5a498a8c; the other numbers on this line moved with it). `verifier` choices 1423, including `'generic_human'`. `_FROZEN` 1426-1427 includes `base_revision`. `independent` 1437. `base_revision` 1446. `verifier_version` 1450.
 
 ## 3. Proposed fields
 
@@ -55,14 +55,14 @@ All three default to `None` or `()`, so every existing plan and task keeps today
 | Field | Type | Default | Set by | Read by | Checked where |
 |---|---|---|---|---|---|
 | `base_revision` | `str`, commit id matching `SEED_REVISION` (`entities.py:46`) | `None` (no check) | Planner, in the plan spec, from the card's base SHA. Core never invents one. | (a) `dispatch_task`, `work.py:328` (was :324 at 5a498a8c), before `route` at `:348` and before `new_execution` at `:377`; (b) spawn: `archeus/core/execution/manager.py` `prepare_process` at `:384-387` (seed compared through `executions.py:287-290` (was :286-289 at 5a498a8c)), then the process start `node.spawn` at `:401` | Format: `Task._check` (`:1090`). Ancestry: at dispatch, `LocalNode.git_is_ancestor` (`archeus/node/local.py:1437` (was :1407 at 5a498a8c)). `dispatch_task` is tx-only (no node), so the caller reads the ancestry before the transaction and passes a flag in. At spawn, a moved seed is refused through `refuse` (`executions.py:345`). |
-| `verify_commands` | `tuple` of command strings | `()` = no pin: every project default runs, as today | Planner, in the plan spec | `worker._verify_task` (`:212`, command list at `:242`); `_retry` (`:413`, `:421`) | Plan time: a new keyword `commands` on `validate.problems` (`:178`), passed by `work.py:169` and `work.py:270` from `evidence.commands` and `evidence.project_root` (`evidence.py:51`). Run time: see below. |
+| `verify_commands` | `tuple` of command strings | `()` = no pin: every project default runs, as today | Planner, in the plan spec | `worker._verify_task` (`:214`, command list at `:244`); `_retry` (`:416`, `:424`) (was :212, :242, :413, :421 at 5a498a8c) | Plan time: a new keyword `commands` on `validate.problems` (`:178`), passed by `work.py:169` and `work.py:270` from `evidence.commands` and `evidence.project_root` (`evidence.py:51`). Run time: see below. |
 | `review_gate` | `str` in `('none', 'human')` for V1.x; `None` = today's choice. `'human'` maps to verifier `'generic_human'`; `'none'` keeps today's choice | `None` | Planner | `_verify_task` picks the verifier (`worker.py:246`, `_HUMAN` at `:47`); `archeus/core/application/verification.py:212` and `:227` handle `generic_human` | `Task._check` choice set (`:1090`) |
 
 Decisions on the three fields:
 
 - **`base_revision` is the planner's stated base.** The task is frozen per plan version (`:1050`), so a base stamped at plan time can be older than the head at dispatch. The dispatch check asks whether the stated base is still an ancestor of the mission head. A stale base is refused, never silently rebased.
 - **`verify_commands` cannot narrow.** Proposed (PV28-Q2): a non-empty list must equal the latest COMPLETED inspection's test and build commands, every default and nothing else. A task cannot drop a default, and a command outside the inspection is refused at plan time. The field is a pin: it records the commands the card was verified with. Run-time rule: in `_verify_task`, the current inspected commands are read at `worker.py:225` (through `_workspace_of`, which calls `evidence.commands` at `:210`). Before the command list is built at `:242`, a non-empty stored list is compared with them. A mismatch (a new inspection, or a command gone) gives the human verdict at `:246`. Fail closed. `_retry` makes the same comparison before it runs commands (`:413`, `:421`). An empty list is no pin and no comparison.
-- **`review_gate: 'human'` maps to the verifier `'generic_human'`** (`entities.py:1343`, `worker.py:47` `_HUMAN`); the planner writes `'human'` and Core maps it. `'independent_code'` is deferred until `reviewer.py` is read in full; this note read only `reviewer.py:93` (int36), the acceptance loop. PV-26 read the whole file: `independent` is stored and gated by nothing (PV-26 section 2b and PV26-N1, `docs/research/2026-12-pv26-evaluator-rubric-design-note.md:167`); enforcement is the owner's call.
+- **`review_gate: 'human'` maps to the verifier `'generic_human'`** (`entities.py:1423` (was :1343 at 5a498a8c), `worker.py:47` `_HUMAN`); the planner writes `'human'` and Core maps it. `'independent_code'` is deferred until `reviewer.py` is read in full; this note read only `reviewer.py:93` (int36), the acceptance loop. PV-26 read the whole file: `independent` is stored and gated by nothing (PV-26 section 2b and PV26-N1, `docs/research/2026-12-pv26-evaluator-rubric-design-note.md:167`); enforcement is the owner's call.
 
 ## 4. Invariants and events touched
 
@@ -71,8 +71,8 @@ Decisions on the three fields:
 | Plan content frozen per version (`_FROZEN`, `:1050-1053`) | Add the three names to the tuple. |
 | Plan digest (`planning/validate.py:263-274`) | The task comprehension (`:270-271`) needs a new filter for the three keys, in the same shape as the `effort` filter at `:271` (`not (k == 'effort' and v is None)`). The `edited_by` filter at `:268` is on the plan dict only, so the pattern does not carry over as it is. `_TASK_RUNTIME` (`:260`) resets P13 keys and is not the right place for these. Without the filter, every stored digest changes. |
 | Accepted spec keys (`work.py:48`, `frozen_fields()`) | New fields enter automatically. `validate.problems` must still reject bad values. |
-| Entity loading (`entities.py:218-221`) | Unknown keys raise. See section 5. |
-| Single writer | No new writer. A dispatch refusal returns without a write, like the authorization refusal at `work.py:343-345`. |
+| Entity loading (`entities.py:228-231` (was :218-221 at 5a498a8c)) | Unknown keys raise. See section 5. |
+| Single writer | No new writer. A dispatch refusal returns without a write, like the authorization refusal at `work.py:345-349` (was :343-345 at 5a498a8c). |
 | `task.created` (emitted `work.py:198-199`; `events.py:37`) | Payload is `plan_id` and `key`. Unchanged. |
 | `task.state_changed` (`events.py:38`) | Unchanged. A dispatch refusal moves no task. |
 | `execution.intent` (`work.py:96`; `events.py:39`) | Unchanged. Written only if dispatch passes the check. |
@@ -104,11 +104,11 @@ Effect and Guard describe current code, except rows whose guard is a parameter, 
 | Failure | Effect | Guard |
 |---|---|---|
 | Planner gives a base that is not a commit id | Plan refused | `Task._check` format rule |
-| Base is not an ancestor of the mission head at dispatch | Not refused today. `dispatch_task` (`work.py:328` (was :324 at 5a498a8c)) checks only the policy (`work.py:345-349` (was :341-345 at 5a498a8c)), then calls `router.route` (`work.py:352` (was :348 at 5a498a8c)) and `new_execution` (`work.py:381` (was :377 at 5a498a8c), which inserts the Execution at `:95` and writes `execution.intent` at `:96`). No code reads ancestry at dispatch. `git_is_ancestor` is called in core only at `worker.py:484` (merge before a restart, not a base check); `archeus/node/local.py:1303` calls it too. Proposed (§3): ancestry read before the transaction, refusal before `route`, no route or execution row | Proposed, not in code: red tests 3 and 5 (§8) |
+| Base is not an ancestor of the mission head at dispatch | Not refused today. `dispatch_task` (`work.py:328` (was :324 at 5a498a8c)) checks only the policy (`work.py:345-349` (was :341-345 at 5a498a8c)), then calls `router.route` (`work.py:352` (was :348 at 5a498a8c)) and `new_execution` (`work.py:381` (was :377 at 5a498a8c), which inserts the Execution at `:95` and writes `execution.intent` at `:96`). No code reads ancestry at dispatch. `git_is_ancestor` is called in core only at `worker.py:487` (was :484 at 5a498a8c) (merge before a restart, not a base check); `archeus/node/local.py:1313` (was :1303 at 5a498a8c) calls it too. Proposed (§3): ancestry read before the transaction, refusal before `route`, no route or execution row | Proposed, not in code: red tests 3 and 5 (§8) |
 | Seed moved between dispatch and first spawn | Not caught. `prepare_process` compares the seed only when `process_seq >= 1` (`executions.py:287-290` (was :286-289 at 5a498a8c)), and the first isolated spawn resolves the current mission branch as its base (`manager.py:624` (was :582 at 5a498a8c), from `_seeded` at `manager.py:624` (was :566 at 5a498a8c)), so the seed is the branch head at spawn. A seed moved before a second or later process is refused through `refuse` (`executions.py:345`), uncharged, stop reason `binding` | Second and later process only (`executions.py:286-289`); first spawn has no check. Owner question 9 in section 9 |
 | Base is an ancestor but the mission moved on | Accepted. `Verification.base_revision` (`:1360`) is written from the base of `_workspace_of` (`worker.py:194-212`, merge-base at `:210-211`) [corrected 2026-12-10: the source is `_workspace_of`, not `worker.py:243-247`; that block only passes the base into the human verdict at `:249`]. No code compares it with the mission head | Proposed only; owner question 10 |
-| `verify_commands` names a command outside the inspection | Plan refused | `problems(commands=...)` at `work.py:169` and `:270` |
-| `verify_commands` no longer matches the latest inspection at run time | Human verdict, fail closed | `worker.py:404` (was :225 at 5a498a8c) (read), `:246` (verdict); `_retry` at `:413` and `:421` |
+| `verify_commands` names a command outside the inspection | Plan refused | `problems(commands=...)` at `work.py:170` and `:271` (was :169 and :270 at 5a498a8c) |
+| `verify_commands` no longer matches the latest inspection at run time | Human verdict, fail closed | `worker.py:404` (was :225 at 5a498a8c) (read), `:246` (verdict); `_retry` at `:416` and `:424` (was :413 and :421 at 5a498a8c) |
 | `verify_commands` on a guarded mission | Commands withheld; human verdict | `worker.py:242-247` [STALE at b07c4011: archeus/core/verification/worker.py:243-247 is the A6 guarded-command block (cmds = [] if guarded, :244); no verify_commands in the file] |
 | `review_gate: human` on an automatic task | Mission waits for a person; not a failure | Test pins the wait |
 | Digest drift for old plans | Plans look tampered | Filter in section 4 |
@@ -148,7 +148,7 @@ Each test sets a temp `ARCHEUS_HOME` and `CLAUDE_CONFIG_DIR` first. Heavy runs o
 6. **Rollout rule in section 5?** Recommendation: accept it: tolerant reader in release N, plans write the names from release N+1.
 7. **Client card view?** Recommendation: a separate V2 card after the Core fields land. Nothing here authorises it.
 8. **PV-23 before PV-28 field work?** Recommendation: yes, so the STALE and refusal wording matches the chosen state names. This note adds no task states.
-9. **Seed check at first spawn.** The §7 row "Seed moved between dispatch and first spawn" is not guarded: the first spawn has no earlier seed to compare (`executions.py:287-290` (was :286-289 at 5a498a8c) runs only when `process_seq >= 1`), and the base is the mission branch at spawn (`manager.py:582`). Recommendation: state dispatch-only semantics. The guarantee covers a resumed process only, and a base moved between dispatch and first spawn is accepted as the seed. Adding first-spawn validation needs a dispatch-time base stored on the Execution row; `seed_base` (`executions.py:323-342`) reads only earlier attempts, so that field does not exist today.
+9. **Seed check at first spawn.** The §7 row "Seed moved between dispatch and first spawn" is not guarded: the first spawn has no earlier seed to compare (`executions.py:287-290` (was :286-289 at 5a498a8c) runs only when `process_seq >= 1`), and the base is the mission branch at spawn (`manager.py:624` (was :582 at 5a498a8c)). Recommendation: state dispatch-only semantics. The guarantee covers a resumed process only, and a base moved between dispatch and first spawn is accepted as the seed. Adding first-spawn validation needs a dispatch-time base stored on the Execution row; `seed_base` (`executions.py:323-342`) reads only earlier attempts, so that field does not exist today.
 10. **Does a base that is an ancestor of the mission head but differs from it fail verification?** Recommendation: no. Record the base in `Verification.base_revision` and accept the mission's move (§7, row "Base is an ancestor but the mission moved on"); a mismatch is shown, not a failure.
 
 ## 10. Sources

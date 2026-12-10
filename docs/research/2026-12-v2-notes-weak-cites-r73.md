@@ -57,3 +57,55 @@ Four of these (task-fields L110 `work.py:169`, L112 `worker.py:242-247`, L112 `v
 - Held-by-identifier cites (97) are not re-read one by one. The check is that the named identifier sits within +/-2 lines of the cite.
 - Bare `:N` continuation cites (for example `:183`, `:860`) are not matched by the scanner and are not in any count above.
 - Cites to `.md` files are not in scope for this card.
+
+## r74 follow-up (fyq1333)
+
+Base: `27f85cbf` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1333`, branch `pv20-fyq1333`. HEAD checked as `27f85cbf` before editing (not stale). Card fyq1333 took the cites fyq1326 left under "Not checked" and the four undecided ones. Edits are line-number and marker edits only; no prose claim was reworded. Re-anchored cites use `(was :N at <base>)`: 5a498a8c for claim-lock, placement, mission-cards and task-fields; d463035b for code-evidence (the bases each note states). Stale marks use `[STALE at 27f85cbf: ...]`.
+
+Method: each cite was read at 27f85cbf together with the sentence that cites it. A moved line was found by its identifier (grep or the class or def name). Frontend cites (`clients/app/src/...`) were checked the same way. The count is per cite occurrence in the note (a cite that appears in the body and again in a sources list counts twice). The report's count of 25 for mission-cards did not reconcile with the note: the note holds more cites to the same files, so this pass checked all of them, in body lines 27-90 and in the sources list at lines 138-143 (64 occurrences). Section 8 (`Mission.tsx:348`, already stale-marked by fyq1322) and the `(was` cites re-anchored by fyq1322 were not re-counted.
+
+### Counts (cite occurrences)
+
+| Note | Checked | Held | Re-anchored | Stale |
+|---|---|---|---|---|
+| claim-lock (A) | 9 | 4 | 1 | 4 |
+| placement (B) | 7 | 4 | 2 | 1 |
+| mission-cards (C) | 64 | 15 | 40 | 9 |
+| task-fields (D) | 35 | 8 | 27 | 0 |
+| code-evidence (E) | 21 | 4 | 17 | 0 |
+| Total | 136 | 35 | 87 | 14 |
+
+Check: 35 + 87 + 14 = 136. The 4 undecided cites are in the task-fields and code-evidence rows (counted above).
+
+### Stale list (what the code says now)
+
+- claim-lock:88 `automations.py:269-275`: hold-reason check; `_settle` is at automations.py:283.
+- claim-lock:98 `commands.py:542`: `accept` is at commands.py:551, its `accepted` fire at :557.
+- claim-lock:129 `manager.py:227-230`: `_step` routes to `_watch` at manager.py:252 and :257.
+- claim-lock:129 `manager.py:1087-1088`: `_reconcile_one` returns on `adapter is None` at manager.py:1182-1183.
+- placement:99 `worker.py:593`: the unconfined check in `_review`; the review call is at verification/worker.py:588-634.
+- mission-cards:40, :141 `conversation.py:116-131`: approval card is `approval_card` at conversation.py:212-223; :116-131 is `_idea`.
+- mission-cards:41, :76, :141 `conversation.py:250`, and :41, :141 `:527`, `:540`: not `_card('mission', ...)` calls. Those calls are at conversation.py:363, :385, :404, :472, :691, :704.
+
+### The four undecided cites
+
+1. task-fields:110 `work.py:169` (`problems(commands=...)` call site): RE-ANCHORED to `work.py:170`, the `validate.problems` call. The claim stays a PV-28 proposal: `validate.problems` (validate.py:178) takes no `commands` argument yet.
+2. task-fields:112 `worker.py:242-247`: HELD. The A6 block is still at verification/worker.py:243-247 and `cmds = [] if guarded` is at :244. The existing b07c4011 mark stays.
+3. task-fields:112 `verification/worker.py:243-247`: HELD, same block.
+4. code-evidence:156 `reviewer.py:93`: HELD. The acceptance loop is at :93 and `check` is printed at :94.
+
+### Not checked
+
+- Dated record blocks above each note's first `##` heading: out of scope, as in fyq1326.
+- task-fields:85 "the base check at `:218-221`": `entities.py:218-221` is the empty `Entity._check` hook. The sentence does not say which base check it means, so the cite was left as it is.
+- mission-cards:42 shorthand `:456-482` and `:484-485` (inside the Now.tsx paragraph, relative to the old CardRef range): not re-read.
+- mission-cards section 9 UNVERIFIED items (`archeus/api/schemas.py`, the `generated.ts` generator, `clients/app/test`): not read, by design.
+- `.md` cites (for example `ARCHEUS_V2_ASSISTANT_LAYER.md:502-507`): not in scope, as in fyq1326.
+- Held cites were read at 27f85cbf against their sentence; the held count is what the code still says at this base.
+
+### Notes for the owner
+
+- placement:65 `claude_sessions/proc.py:419` was re-anchored to :431. Line 431 reads `/proc/stat` in `process_started_at` (boot time for process start), not a CPU or RAM load reader. The claim text was kept as written.
+- claim-lock:129 `lost_after` and `start_timeout` are read in `_watch` at manager.py:668-670, as the existing stale mark says; the new stale mark is about the cite at :122 only.
+
+Denials: none. Network: none. Tests: none run.
