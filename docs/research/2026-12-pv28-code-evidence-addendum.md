@@ -109,7 +109,7 @@ removal was seen in what was read).
 
 ## 4. New code evidence for the open questions
 
-**Who passes the base, and whether a planner's new key is kept.** A plan spec reaches a `Task` at `work.py:176-178`,
+**Who passes the base, and whether a planner's new key is kept.** A plan spec reaches a `Task` at `work.py:177-179` (was :176-178 at d463035b),
 which keeps only the keys in `_TASK_CONTRACT` (`work.py:48`, from `Task.frozen_fields()`). `key` is in `_FROZEN`
 (`entities.py:1112` (was :1050 at d463035b)), so it is in the contract. So a key added to `_FROZEN` is accepted automatically, as the PV-28 note
 says. The part the note leaves out is the other side: a key outside the contract is dropped without an error. The
@@ -119,28 +119,28 @@ no base. The same is true of every unknown key today, including `id`, which is a
 
 **The spawn side does not read the task's base.** The PV-28 note (section 3, "Read by" column for `base_revision`, and
 section 7, "Seed moved between dispatch and spawn") says a spawn-time check compares the seed through
-`executions.py:286-289`. The code does that only for a resume:
+`executions.py:287-290` (was :286-289 at d463035b). The code does that only for a resume:
 
-- `executions.py:286-289` compares the seed only when `e.process_seq >= 1`, on a resume, against the seed the first
+- `executions.py:287-290` (was :286-289 at d463035b) compares the seed only when `e.process_seq >= 1`, on a resume, against the seed the first
   process recorded. It ends the execution through `refuse` with `stop_reason='binding'`, which is in `UNCHARGED`
   (`executions.py:46-48`).
 - On a first isolated spawn, `manager.py:624-625` (was :551-552 at d463035b) sends the work to `_seeded` (`:566-584`). It takes the base from
   `X.seed_base` (`:580`), or else from `self.node.resolve_base(root, mission_branch(m.id), ...)` (`:582`): the mission
   branch at spawn.
-- On a first non-isolated spawn in worktree mode, `manager.py:554-563` uses the mission branch if it exists, else `HEAD`.
+- On a first non-isolated spawn in worktree mode, `manager.py:618-621` (was :554-563 at d463035b) uses the mission branch if it exists, else `HEAD`.
   Otherwise the root's branch is used (`:564`).
 - In none of these does `Task.base_revision` get read. So a dispatch-time ancestry check (the PV-28 design) is the only
   place the stated base would be used. Nothing at spawn would notice a base that has diverged from the mission branch.
 
 **The dispatch refusal is not always write-free (new, C4).** The PV-28 note says a dispatch refusal "returns without a
-write, like the authorization refusal at `work.py:343-345`". That is true only for the refusal branch at `work.py:343-345`.
+write, like the authorization refusal at `work.py:345-349` (was :343-345 at d463035b)". That is true only for the refusal branch at `work.py:345-349` (was :343-345 at d463035b).
 `check_dispatch` (`authorization.py:540`), called at `work.py:345-346` (was :341-342 at d463035b), can write: in the case where an approval is
-needed, it calls `request(...)` and `missions._fire(... 'block' ...)` (`authorization.py:596-600`) before returning. So
+needed, it calls `request(...)` and `missions._fire(... 'block' ...)` (`authorization.py:597-601` (was :596-600 at d463035b)) before returning. So
 any new dispatch check (the stale-base check) placed after `check_dispatch` inherits that write. Placed before it, a
 stale base writes nothing.
 
 **Ancestry at dispatch.** `dispatch_task` (`work.py:328` (was :324 at d463035b)) runs inside a transaction and `Work` holds no node
-(`work.py:110-111`). `LocalNode.git_is_ancestor` (`local.py:1437-1438` (was :1388-1389 at d463035b)) is a staticmethod on the node, so the caller has
+(`work.py:108-111` (was :110-111 at d463035b)). `LocalNode.git_is_ancestor` (`local.py:1437-1438` (was :1388-1389 at d463035b)) is a staticmethod on the node, so the caller has
 to read ancestry before the transaction and pass a flag in, as the PV-28 note proposes. This is confirmed.
 
 **The pin's inspection.** `evidence.commands` (`evidence.py:29-50`) picks the project repository whose path matches
@@ -150,7 +150,7 @@ rule.
 
 **Tolerant reader precedent.** `Task.from_dict` (`entities.py:1177-1184` (was :1110-1117 at d463035b)) rewrites one stored value before calling
 `super().from_dict`: a legacy `failure_class` text maps to `'human'`. So the repo already has an explicit read-side
-mapping for an old value. The generic unknown-key guard in `Entity.from_dict` (`entities.py:218-221`) still applies to
+mapping for an old value. The generic unknown-key guard in `Entity.from_dict` (`entities.py:228-231` (was :218-221 at d463035b)) still applies to
 every other key. The PV-28 rollout rule (section 5) can use the same explicit mapping for the three new names.
 
 **Review gate.** `reviewer.py:93` is the acceptance loop the PV-28 note cites. `_HUMAN = 'generic_human'` (`worker.py:47`)
@@ -163,19 +163,19 @@ These should be fixed in the PV-28 note before it is accepted. This addendum doe
 
 - **C1, spawn check (section 3 table, row (b); section 7 row "Seed moved between dispatch and spawn"; test 6).** The
   seed comparison at `executions.py:287-290` (was :286-289 at d463035b) runs only on a resume (`process_seq >= 1`). The existing check the proposal
-  reuses is therefore resume-only. A first isolated spawn takes its base from the mission branch (`manager.py:566-584`),
+  reuses is therefore resume-only. A first isolated spawn takes its base from the mission branch (`manager.py:624-648` (was :566-584 at d463035b)),
   and a first non-isolated worktree spawn from the mission branch or `HEAD` (`:554-563`). Neither reads
   `base_revision`. Correct the table: the spawn side needs a new read, or the design is dispatch-only (PV28-Q10). Test 6
   tests a resume. This also changes the premise of PV28-Q5, which assumes the seed check fires on a first spawn.
 - **C2, `evidence.commands` (section 2).** Add the single-repository fallback (`evidence.py:36-39`), which applies when
   `root` matches no repository row.
-- **C3, unknown keys (section 4 and section 7).** Add that `work.py:176-178` drops a spec key outside `_TASK_CONTRACT`
+- **C3, unknown keys (section 4 and section 7).** Add that `work.py:177-179` (was :176-178 at d463035b) drops a spec key outside `_TASK_CONTRACT`
   silently, and that `validate.problems` (`validate.py:178-252`) does not catch it. The PV-28 note says "validate.problems
   must still reject bad values" and does not mention the drop. A new failure mode: a misspelt or pre-release field name
   gives no error. See PV28-Q9.
 - **C4, dispatch refusal writes (section 4, "Single writer"; section 7, "Dispatch refused in `dispatch_task`").** The
   note says a dispatch refusal writes nothing. The approval branch of `check_dispatch` writes an approval request and
-  blocks the mission (`authorization.py:596-600`). Correct the claim, and place the stale-base check before
+  blocks the mission (`authorization.py:597-601` (was :596-600 at d463035b)). Correct the claim, and place the stale-base check before
   `check_dispatch` (`work.py:345-346` (was :341-342 at d463035b)) if a stale base must write nothing. See PV28-Q10.
 
 ## 6. Options and one recommendation each
@@ -215,7 +215,7 @@ These should be fixed in the PV-28 note before it is accepted. This addendum doe
   (PV28-Q12) limits this but does not close it.
 - The pin (`verify_commands`) and the run can disagree on which inspection applies if they use different lookups
   (PV28-Q11).
-- Entity loading refuses unknown keys (`entities.py:218-221`). A reader that ignores the three names for a release must
+- Entity loading refuses unknown keys (`entities.py:228-231` (was :218-221 at d463035b)). A reader that ignores the three names for a release must
   do so explicitly in `Task.from_dict`; a generic filter would change every other unknown key too.
 - No measurement was made. No heavy run, no test run. Line numbers are for `d463035b` only.
 
@@ -234,10 +234,10 @@ New, from this addendum:
    (option B, section 6). Basis: `work.py:176-178`; `validate.py:178-252` has no unknown-key rule.
 2. **PV28-Q10. Where does the stale-base check run, and is there a spawn-side check?** Recommendation: a dispatch-time
    ancestry check placed before `check_dispatch` (`work.py:345-346` (was :341-342 at d463035b)), and no spawn check, unless the owner says the
-   mission branch can be reset; a spawn check is needed only in that case. Basis: `manager.py:566-584` and `:554-563`
-   (no read of `base_revision`); `authorization.py:596-600` (the approval write).
+   mission branch can be reset; a spawn check is needed only in that case. Basis: `manager.py:624-648` and `:618-621` (was :566-584 and :554-563 at d463035b)
+   (no read of `base_revision`); `authorization.py:597-601` (was :596-600 at d463035b) (the approval write).
 3. **PV28-Q11. Which inspection does the pin compare with?** Recommendation: call the same
-   `evidence.commands(conn, project_id, root)` at the pin check that the run already uses (`worker.py:225`), so the pin
+   `evidence.commands(conn, project_id, root)` at the pin check that the run already uses (`worker.py:227` (was :225 at d463035b)), so the pin
    and the run share one lookup, including the single-repository fallback. Basis: `evidence.py:29-50`.
 4. **PV28-Q12. How does the tolerant reader drop the new names?** Recommendation: an explicit mapping in `Task.from_dict`
    for the three names in the release before plans write them, in the style of the `failure_class` mapping, and not a

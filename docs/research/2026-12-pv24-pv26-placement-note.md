@@ -40,7 +40,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** A mission result whose claims the diff does not back would be refused. Today the user sees only the verdict.
 - **Consumers.** The V2 row names verification (evidence, reviewer), which is Core product. Research change 8 is about builder reports the coordinator reads, which is process.
 - **Evidence.**
-  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:133` (was :127 at 5a498a8c) (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1442` (was :1394 at 5a498a8c)); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
+  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:133` (was :127 at 5a498a8c) (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1442` (was :1394 at 5a498a8c)); `archeus/core/verification/worker.py:596` (was :593 at 5a498a8c) (integration diff via `git_numstat`).
   - The reviewer output is parsed against a schema and a Core rule: `archeus/core/verification/worker.py:601-629` calls `reviewer.prompt`, `reviewer.check` and `reviewer.independent`; `archeus/core/verification/reviewer.py:66-70` (`check`) refuses an accept that lists missing requirements.
   - Not shown: that the reviewer compares its verdict with the diff stat. Only `check` was read.
 - **Gap.** The product part mostly exists in V1. The new part is the builder-report check on the coordinator side.
@@ -62,7 +62,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** Yes. The user sees a waiting or refused start with the measured numbers and, per the draft, an Attention item.
 - **Consumers.** Core execution (the start path), per the draft: a start gate in `manager._spawn`. The coordinator's builder gate (research change 3, a `PreToolUse` hook on builder test runs) is process and is separate.
 - **Evidence.**
-  - No host CPU or RAM reader exists in `archeus/`. `psutil` appears only in a comment (`archeus/node/isolation.py:2324`); `pyproject.toml` has no `psutil`. The only host reader is Linux `/proc/stat` in `claude_sessions/proc.py:419`; `WINDOWS` is set at `claude_sessions/proc.py:26` (was `:23` at 7366d845); `ctypes` is used for Windows calls at `archeus/core/homes.py:85-86`.
+  - No host CPU or RAM reader exists in `archeus/`. `psutil` appears only in a comment (`archeus/node/isolation.py:2324`); `pyproject.toml` has no `psutil`. The only host reader is Linux `/proc/stat` in `claude_sessions/proc.py:431` (was :419 at 5a498a8c); `WINDOWS` is set at `claude_sessions/proc.py:26` (was `:23` at 7366d845); `ctypes` is used for Windows calls at `archeus/core/homes.py:85-86`.
   - `archeus/core/execution/pressure.py` is a name clash. It measures context-token pressure (ADR-0047), not host resources. `progressed` is at `:112`.
   - The start path: `archeus/core/execution/manager.py:278` (was :256 at 5a498a8c) (`_spawn`), `:384` (`prepare_process`), `:391` (disarm check), `:427` (`record_process`). The e-stop read is `archeus/node/local.py:1062` (was `:1059` at d1d5ece2) (`disarmed`).
   - Refusal machinery: `archeus/core/application/executions.py:206` (was :345 at 5a498a8c) (`refuse`), `:201-215` (`spawn_wait`). `STOP_REASONS` is at `archeus/core/domain/entities.py:1075` (was :1013 at 5a498a8c); it has no `resource` value yet.
@@ -96,7 +96,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 
 ## 4. Recommendation
 
-Option 2. PV-24, PV-25 and PV-26 are process in their sources: the research changes 8, 9 and 11 are about the coordinator's board, builder reports and lane review, and Core already runs the verification path that PV-25 and PV-26 read (`worker.py:593`, `:601-629`; `reviewer.py:66`), but the claim check (PV-25) and the rubric (PV-26) do not exist, and dependency release for PV-24 (`work.py:313`). PV-27 and PV-28 change Core behaviour a user sees (a refused start with numbers; a stale base refused at dispatch) and stay in the V2 product plan. Before the V2 document is edited, fix the PV-27 row's ADR and prerequisite cells (ADR-0054, per R61-04).
+Option 2. PV-24, PV-25 and PV-26 are process in their sources: the research changes 8, 9 and 11 are about the coordinator's board, builder reports and lane review, and Core already runs the verification path that PV-25 and PV-26 read (`worker.py:593` [STALE at 27f85cbf: :593 is the unconfined check in `_review`; the review call is in archeus/core/verification/worker.py:588-634], `:601-629`; `reviewer.py:66`), but the claim check (PV-25) and the rubric (PV-26) do not exist, and dependency release for PV-24 (`work.py:313`). PV-27 and PV-28 change Core behaviour a user sees (a refused start with numbers; a stale base refused at dispatch) and stay in the V2 product plan. Before the V2 document is edited, fix the PV-27 row's ADR and prerequisite cells (ADR-0054, per R61-04).
 
 ## 5. What I could not verify
 
