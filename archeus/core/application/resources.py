@@ -81,9 +81,12 @@ def _homes_or_none(conn, live):
         return None
 
 
-def _snapshot_error(err, conn, live):
+_UNREAD = object()     # the homes of one snapshot, read on first use
+
+
+def _snapshot_error(err, conn, live, homes=_UNREAD):
     try:
-        return _adapter_error(err, _homes_or_none(conn, live))
+        return _adapter_error(err, _homes_or_none(conn, live) if homes is _UNREAD else homes)
     except Exception:
         try:
             return _adapter_error(err)
@@ -91,19 +94,20 @@ def _snapshot_error(err, conn, live):
             return 'adapter error (text not printable)'
 
 
-def _note_text(text, conn, live):
+def _note_text(text, conn, live, homes=_UNREAD):
     # the same scrub as _snapshot_error's text, for a free-text note an adapter returns
     if not text:
         return text
     text = redact(text)
-    homes = _homes_or_none(conn, live)
-    return scrub_shape(text) if homes is None else scrub_text(text, homes)
+    if homes is _UNREAD:
+        homes = _homes_or_none(conn, live)
+    return scrub_shape(text) if homes is None else scrub_shape(scrub_text(text, homes))
 
 
 def _probe_reason(tx, auth):
     homes = _homes_or_none(tx.conn, tx.live)
     text = redact(auth.get('detail') or 'the adapter probed the login')
-    return scrub_shape(text) if homes is None else scrub_text(text, homes)
+    return scrub_shape(text) if homes is None else scrub_shape(scrub_text(text, homes))
 
 
 def _epoch(iso):
@@ -481,6 +485,7 @@ def _account_offers(accounts, adapters, hs, conn=None):
     from ...harnesses.base import AccountRef
     by = {a.id: a for a in adapters}
     installed = {h['id'] for h in hs if h['installed']}
+    homes = _UNREAD                         # one homes read for this snapshot, only if needed
     for e in accounts:
         ad = by.get(e['harness'])
         if ad is None or e['harness'] not in installed:
@@ -489,11 +494,15 @@ def _account_offers(accounts, adapters, hs, conn=None):
             caps = ad.capabilities(AccountRef(e['id'] or e['ref'] or e['harness'],
                                               e['home_ref']))
         except Exception as err:            # an adapter bug offers nothing
-            e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters))
+            if homes is _UNREAD:
+                homes = _homes_or_none(conn, (None, adapters))
+            e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters), homes)
             e['usage_measures'] = []
             continue
         e['models'] = _models(caps)
-        e['models_note'] = _note_text(caps.models_note, conn, (None, adapters))
+        if caps.models_note and homes is _UNREAD:
+            homes = _homes_or_none(conn, (None, adapters))
+        e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
         e['usage_measures'] = sorted(caps.usage_measures)
 
 
