@@ -191,6 +191,7 @@ def _hand_off_body(msgs, budget=_BUDGET_CHARS):
     """Newest whole messages that fit budget, oldest first, behind one marker line
     counting what was left out. Redaction runs on each full message before the cut, so
     a secret cannot be split by it."""
+    msgs = list(msgs)                   # iter_transcript yields: read once, used twice
     bodies = [redact(_no_controls(m['text'], '\n\t')) for m in msgs]
     pieces = [f"### {'User' if m['role'] == 'user' else 'Assistant'}\n\n{b}\n"
               for m, b in zip(msgs, bodies)]
