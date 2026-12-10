@@ -665,6 +665,10 @@ def sweep_mcp_configs(keep):
 #: unterminated or huge line must not be held whole in Core's memory (T-647#2)
 MAX_LINE = 8 << 20
 
+#: bytes one tailing tick reads past the stored offset (P11 §19 Tailing), so a big backlog
+#: or fast-growing output cannot hold the manager tick and delay stop handling
+READ_BUDGET = 256 << 10
+
 
 #: deeper JSON is a stderr line: whatever reads an event may recurse into it
 MAX_DEPTH = 100
@@ -833,9 +837,12 @@ def _state_at(f, points, offset):
     return pos, state
 
 
-def read_stream(path, offset=0, max_events=None):
+def read_stream(path, offset=0, max_events=None, max_bytes=None):
     """Complete JSONL events from byte *offset* onward -> (events, new_offset), at
     most *max_events* of them when given (a caller folding a long stream in batches).
+    With *max_bytes*, reading stops after the first complete line that takes the read
+    past that many bytes from *offset*; the next call from the returned offset resumes
+    there, redaction state included.
 
     A trailing partial line is left for the next read, and the rest of a line a read
     starts inside of is skipped. stderr shares the file, so a line that is not a JSON
@@ -845,6 +852,7 @@ def read_stream(path, offset=0, max_events=None):
     or JSON values included, whatever the offset (the fold above).
     """
     events = []
+    start = offset
     try:
         f = open(path, 'rb')
     except FileNotFoundError:
@@ -855,7 +863,8 @@ def read_stream(path, offset=0, max_events=None):
         points, head = _known(path, f)
         offset, state = _state_at(f, points, offset)
         f.seek(offset)
-        while max_events is None or len(events) < max_events:
+        while (max_events is None or len(events) < max_events) and (
+                max_bytes is None or offset - start < max_bytes):
             got = _step(f, state)
             if got is None:
                 break
