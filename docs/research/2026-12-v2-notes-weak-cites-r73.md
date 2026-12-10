@@ -311,3 +311,16 @@ None at 1de4cb65.
 - Dated header records, lines 1-38 (about 40 code cites in the "MOVED", "OK", "REMOVED" and "Citation check" records): these are records of earlier re-anchors, not live cites. Left as written, as in r73. Live-looking claims in them not checked: `commands.py:239` and `executions.py:869` (fail-closed rule, line 22); `resources.py:673` (`route_wait`, line 29); `engine.py:297` (line 29).
 - Doc cites, not code (out of scope for a code cite check): `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531` and `:650`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`; `docs/research/2026-12-pv28-task-fields-design-note.md:60`; `docs/architecture/decisions/ADR-0049.md:122-128`; `docs/research/2026-12-agent-coordination-research.md:61`; `docs/architecture/p13-design-gate.md:174`; `docs/architecture/pv20-execution-isolation-design.md:581`; `owner-questions-r55.md` and the review and triage files under `D:\Archeus\.collab`.
 - `archeus/node/isolation.py:2324` is a docstring, not a comment as the ADR (Decision 5 Signals) says. Held on the line; the wording was not changed (owner text).
+
+## r81 r66 gaps (fyq1345)
+
+Date: 2026-12-10. Base 71f9a62b (staging head). Source: Codex design-v2-r66 (`D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r66-reports-as-data.md`), triage `D:\Archeus\.collab\runs\triage-codex-design-v2-r66.md`.
+
+Cites checked at 71f9a62b, all held (no line moved): `verification/worker.py:236-242` (confined route), `:306-309` (confined record), `:540-565` (guarded mission verification), `domain/guards.py:196-207` (`verified`), `application/verification.py:202-203` (criterion index), `verification/reviewer.py:20-25` (schema), `:66-70` (`check`). P13 §8.1 and isolation §3.9 read; both support the r66-1 gap.
+
+Changed:
+- `docs/research/2026-12-pv25-reports-as-data-design-note.md`: "(see Open design gaps r66-1)" added after §2c isolated-execution bullet and after the §3e sentence; new section "Open design gaps (Codex r66, 2026-12-10)" with r66-1 at the end.
+- `docs/research/2026-12-pv26-evaluator-rubric-design-note.md`: "(see Open design gaps r66-N)" added after §3b items 3 and 4, after the §3b model-judgement refusal sentence, after the §3b `changes_present` sentence, after §5 risk 2 and after PV26-Q8; new section "Open design gaps (Codex r66, 2026-12-10)" with r66-2, r66-3, r66-4 at the end.
+- No other text edited. Both notes stay DRAFT.
+
+Note bases: both notes cite older bases (`cc16ede6`, `982e2bfa`). Their `worker.py` line numbers differ from 71f9a62b; this card did not re-anchor them.
