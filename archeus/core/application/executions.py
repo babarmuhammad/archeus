@@ -1207,13 +1207,12 @@ def _recursive_delete(tool, tool_input):
     if other is not None:
         return Action(action_class='destructive', target=other, argv=_stored_command(cmd, tool))
     # one command split across fields (`command: rm`, `script: -rf x`): a delete program at a program
-    # position in any field, with a recurse or force switch from a field that opens with a switch (or
-    # the delete's own field). Another command's switch (`script: grep -r x`) is not this command's.
-    lead_units = [u for u in units if _programs(u.translate(_DASHES).lower()) & _DELETES]
-    lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in lead_units)) & _DELETES
+    # position in any field with a recurse or force switch anywhere is still one recursive delete. A
+    # field cannot be told to be another command (`args: build -rf` is rm's, GNU rm takes switches after
+    # paths), so `script: grep -r x` next to `command: rm notes.txt` is denied too: the safe side.
+    lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in units)) & _DELETES
     if lead and len(units) > 1:
-        switch_text = ' '.join(u for u in units if u.lstrip()[:1] in ('-', '/') or u in lead_units)
-        words = [re.sub(r'["\'`]', '', w) for w in _WORD.findall(switch_text.translate(_DASHES).lower())]
+        words = [re.sub(r'["\'`]', '', w) for w in _WORD.findall(cmd.translate(_DASHES).lower())]
         force = bool(lead & {'remove-item', 'ri'}) and any(_force_switch(w) for w in words)
         if force or any(_recurse_switch(w) or _slash_s(w) for w in words):
             return Action(action_class='destructive', target=sorted(lead)[0], argv=_stored_command(cmd, tool))

@@ -58,8 +58,10 @@ def test_an_attached_exclude_value_does_not_count_as_dry_run(command):
     assert _destructive({'command': command})
 
 
-def test_a_switch_in_another_command_field_does_not_over_deny():
-    assert not _destructive({'command': 'rm notes.txt', 'script': 'grep -r TODO .'})
+def test_a_switch_after_the_path_in_another_field_is_destructive():
+    # coordinator review: a field that does not open with a switch can still hold rm's switches
+    assert _destructive({'command': 'rm', 'args': 'build -rf'})
+    assert _destructive({'command': 'rm notes.txt', 'script': 'grep -r TODO .'})
 
 
 def test_a_command_split_across_fields_with_its_switch_is_destructive():
