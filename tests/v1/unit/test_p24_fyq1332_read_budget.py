@@ -92,8 +92,6 @@ def test_claude_and_fake_inspect_tail_with_the_read_budget(monkeypatch, tmp_path
     assert seen == [base.READ_BUDGET, base.READ_BUDGET]
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a line over MAX_LINE is skipped whole in one '
-                                       'call, see .collab/runs/triage-fyq1332.md item 3')
 def test_skip_of_an_over_long_line_respects_the_budget(tmp_path, monkeypatch):
     monkeypatch.setattr(base, 'MAX_LINE', 4096)
     path = tmp_path / 'stream.jsonl'
@@ -108,3 +106,48 @@ def test_claude_inspect_returns_at_most_one_budget_per_call(tmp_path):
     snap = ClaudeCodeAdapter().inspect(SimpleNamespace(exec_dir=str(tmp_path)), 0)
     assert snap.offset <= base.READ_BUDGET + 4096
     assert snap.offset < (1 << 20)
+
+
+def _unbounded(path):
+    base._SEEN.clear()
+    return base.read_stream(str(path))
+
+
+def test_a_20_mib_line_is_skipped_in_budgeted_reads_equal_to_one_unbounded_read(tmp_path):
+    path = tmp_path / 'stream.jsonl'
+    path.write_bytes(b'x' * (20 << 20) + b'\n' + ''.join(_small_lines(1 << 20)).encode('utf-8'))
+    full_events, full_offset = _unbounded(path)
+    base._SEEN.clear()
+    events, offset, chunks = _drain(path, base.READ_BUDGET)
+    assert len(chunks) >= 4
+    assert max(chunks) <= base.READ_BUDGET + base.MAX_LINE
+    assert events == full_events
+    assert offset == full_offset == path.stat().st_size
+
+
+def test_a_key_marker_inside_a_20_mib_line_redacts_the_body_after_it(tmp_path):
+    path = tmp_path / 'stream.jsonl'
+    head = b'x' * (10 << 20) + HEAD.encode('utf-8') + b'x' * (10 << 20)
+    rows = [head, *(r.encode('utf-8') for r in [*BODY, END])]
+    path.write_bytes(b'\n'.join(rows) + b'\n')
+    full_events, full_offset = _unbounded(path)
+    base._SEEN.clear()
+    events, offset, chunks = _drain(path, base.READ_BUDGET)
+    assert len(chunks) >= 4
+    seen = ' '.join(str(e) for e in events)
+    assert BODY[0] not in seen and BODY[1] not in seen
+    assert events == full_events and offset == full_offset
+
+
+def test_a_long_line_with_no_end_yet_resumes_inside_and_finishes_when_it_ends(tmp_path, monkeypatch):
+    monkeypatch.setattr(base, 'MAX_LINE', 4096)
+    path = tmp_path / 'stream.jsonl'
+    path.write_bytes(b'x' * 20000)
+    first, offset = base.read_stream(str(path), 0, max_bytes=1024)
+    assert first == [] and 0 < offset < 20000
+    with open(path, 'ab') as f:
+        f.write(b'\n{"type":"a"}\n')
+    later, end = base.read_stream(str(path), offset, max_bytes=1 << 20)
+    assert end == path.stat().st_size
+    assert first + later == _unbounded(path)[0]
+    assert [e.get('type') for e in later] == ['stderr', 'a']
