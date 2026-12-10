@@ -989,11 +989,15 @@ _DASHES = {0x2013: '-', 0x2014: '-', 0x2015: '-'}
 _EXPR = re.compile(r'(?:^|[\s;|(])(?:@(?:\w|\{)|[&.]\s*\(?\s*\$|-\$\w)')
 # deleters that always remove recursively, with or without a switch
 _ALWAYS = frozenset(('rimraf',))
+# a call's arguments: a quoted span may hold a ; (a path), anything else stops at ; or a line end
+_CALL_ARGS = r'(?:\'[^\']*\'|"[^"]*"|[^;\'"\r\n])*'
 # recursive removal by a .NET or node call, matched on the lowered command text
 _RECURSIVE_CALLS = {
-    'Directory.Delete': re.compile(r'directory\]?(?:::|\.)delete\([^;\r\n]*,\s*\$true\s*\)'),
-    'fs.rm': re.compile(r'\b(?:rm|rmsync|rmdirsync)\s*\([^;\r\n]*recursive\s*:\s*true'),
+    'Directory.Delete': re.compile(r'directory\]?(?:::|\.)delete\(' + _CALL_ARGS + r',\s*\$true\s*\)'),
+    'fs.rm': re.compile(r'\b(?:rm|rmsync|rmdirsync)\s*\(' + _CALL_ARGS + r'recursive\s*:\s*true'),
 }
+# a path that is absolute (`/bin/rm`, `C:\tools\rm.exe`): its program counts anywhere in the words
+_ABSOLUTE = re.compile(r'(?:[a-z]:)?[\\/]')
 
 
 def _slash_s(word):
@@ -1033,7 +1037,7 @@ def _git_clean(text):
         if any(w == '--dry-run' or re.fullmatch(r'-[a-z]*n[a-z]*', w) for w in flags):
             continue
         force = any(w == '--force' or re.fullmatch(r'-[a-z]*f[a-z]*', w) for w in flags)
-        if force and any(re.fullmatch(r'-[a-z]*d[a-z]*', w) for w in flags):
+        if force and any(w == '--directory' or re.fullmatch(r'-[a-z]*d[a-z]*', w) for w in flags):
             return True
     return False
 
@@ -1064,8 +1068,9 @@ def _other_deleter(names, words, text):
     return None
 
 
-# the call operator & before a computed program: ( , $( or a $variable, not a literal name
-_CALL_OP = re.compile(r'(?:^|[\s;|(){}])&(?!&)\s*(?:\(|\$)')
+# the call operator & before a computed program: ( , $( or a $variable, at the start of a command (a
+# separator or an opening bracket before it), not an & inside an argument (`m & (1 << 3)`)
+_CALL_OP = re.compile(r'(?:^|[;|&(){}\r\n])\s*&(?!&)\s*(?:\(|\$)')
 _RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
 _PLAIN_LITERAL = re.compile(r'''\s*(?:'[^'$`]*'|"[^"$`]*")\s*''')
 
@@ -1081,8 +1086,11 @@ def _computed_program(text):
         if m.group(1) not in _programs(text[start + 1:m.start()] + m.group(1)):
             continue
         arg = m.group(2)
-        if _PLAIN_LITERAL.fullmatch(arg) and not any(w in _DELETES for w in re.split(r'[\s\'",+]+', arg)):
-            continue
+        if _PLAIN_LITERAL.fullmatch(arg):
+            # a literal is a command too: judged as one, and a bare delete word in it still counts
+            named = {re.split(r'[\\/]', w)[-1].removesuffix('.exe') for w in re.split(r'[\s\'",+]+', arg)}
+            if not named & _DELETES and _judge_command(arg.strip(' \t\'"')) is None:
+                continue
         return m.group(1)
     return None
 
@@ -1141,6 +1149,13 @@ def _programs(text):
     return names
 
 
+def _leads_command(text, pos):
+    """Whether the word at pos opens its command: nothing before it on the command, or one wrapper right
+    before it (`sudo git`). `sudo -u git` is not: there git is the argument of -u."""
+    head = re.split(r'[;&|(){}\r\n]', text[:pos])[-1].split()
+    return not head or re.split(r'[\\/]', re.sub(r'["\'`]', '', head[-1]).removesuffix('.exe'))[-1] in _WRAPPERS
+
+
 # an input longer than this is destructive without a look: the floor cannot judge what it does not parse
 _MAX_COMMAND_LENGTH = 64 * 1024
 
@@ -1166,6 +1181,12 @@ def _recursive_delete(tool, tool_input):
         target = _judge_command(unit)
         if target is not None:
             return Action(action_class='destructive', target=target, argv=_stored_command(cmd, tool))
+    # a deleter split across fields (`find .` and `-delete`) is one command: judged on the joined fields
+    joined = ' '.join(units).translate(_DASHES).lower()
+    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},+=]+', joined)]
+    other = _other_deleter({re.split(r'[\\/]', w)[-1] for w in words}, words, joined)
+    if other is not None:
+        return Action(action_class='destructive', target=other, argv=_stored_command(cmd, tool))
     # one command split across fields (`command: rm`, `script: -rf x`): a delete program at a program
     # position in any field with a recurse or force switch anywhere is still one recursive delete
     lead = set().union(*(_programs(u.translate(_DASHES).lower()) for u in units)) & _DELETES
@@ -1182,18 +1203,19 @@ def _judge_command(cmd):
     # PowerShell joins adjacent quoted and backticked fragments into one word (`de"l"`, `d`el`); a
     # program named by path or module (`C:\tools\rm.exe`, `/usr/bin/rm`) is judged by its basename
     text = cmd.translate(_DASHES).lower()
-    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for w in re.split(r'[\s;|&(){},+=]+', text)]
+    spans = [(m.start(), m.group()) for m in re.finditer(r'[^\s;|&(){},+=]+', text)]
+    words = [re.sub(r'["\'`]', '', w).removesuffix('.exe') for _, w in spans]
     names = {re.split(r'[\\/]', w)[-1] for w in words}
     # A bare delete word counts wherever it stands (an env prefix, su -c or wsl must not hide it); only
-    # two argument shapes are dropped: git's own `rm` subcommand, and a path whose last part is a
-    # delete name (`src/del`) unless that path stands as a program (`/bin/rm`).
+    # two argument shapes are dropped: git's own `rm` subcommand (git leading its command), and a
+    # relative path whose last part is a delete name (`src/del`). An absolute path (`/bin/rm`) counts.
     at_program = _programs(text)
     progs = set()
     for i, w in enumerate(words):
         name = re.split(r'[\\/]', w)[-1]
-        if name not in _DELETES or (i and words[i - 1] == 'git'):
+        if name not in _DELETES or (i and words[i - 1] == 'git' and _leads_command(text, spans[i - 1][0])):
             continue
-        if name != w and name not in at_program:
+        if name != w and name not in at_program and not _ABSOLUTE.match(w):
             continue
         progs.add(name)
     target = None
