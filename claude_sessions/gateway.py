@@ -168,7 +168,7 @@ def _warn_once(key, line):
         if key in _warned:
             return
         if len(_warned) >= _WARNED_MAX:     # keys come from requests: clear, do not grow forever
-            _warned.clear()
+            _warned.intersection_update({'cache'})     # the permanent billing warning stays once
         _warned.add(key)
     _emit(line)        # outside the lock: _emit takes _print_lock too and it is not reentrant
 
@@ -219,7 +219,7 @@ def to_openai_request(body):
                 # seeing the picture. cache_control below already had the right
                 # treatment; this is the same, keyed per type so each one is
                 # reported once rather than every turn.
-                _warn_once('blk:' + t,
+                _warn_once('blk:' + str(t),
                            'gateway: %s block dropped — no OpenAI-shape '
                            'translation, the model never sees it' % t)
         if role == 'assistant':
@@ -605,7 +605,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _once(self, body, prof):
         try:
             with self._upstream_call(body, prof) as r:
-                data = json.loads(r.read().decode('utf-8', 'replace') or '{}')
+                raw = r.read(SSE_MAX_LINE + 1)
+            if len(raw) > SSE_MAX_LINE:
+                raise ValueError('upstream reply over %d bytes' % SSE_MAX_LINE)
+            data = json.loads(raw.decode('utf-8', 'replace') or '{}')
             reply = to_anthropic_response(data, body.get('model') or '')
         except Exception as e:
             return _proxy.write_json(self, 502, {'type': 'error', 'error': {

@@ -673,7 +673,10 @@ def test_live(base_url, model=None, api_key='', timeout=30):
             return True, used, f'routed to {used}' + (f' via {provider}' if provider else '')
     except urllib.error.HTTPError as e:
         try:
-            body = e.read(4096).decode('utf-8', 'replace')
+            try:
+                body = e.read(4096).decode('utf-8', 'replace')
+            except Exception:
+                body = ''
             return False, '', f'HTTP {e.code}: {redact(body)[:200]}'
         finally:
             try:

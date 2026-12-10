@@ -532,6 +532,7 @@ def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     ends on an object boundary, so the next offset never splits one object's
     events between polls.
     """
+    offset = max(0, offset)
     out = []
     for e in _events_memo(path, harness):
         if e['o'] <= offset:
