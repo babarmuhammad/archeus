@@ -335,3 +335,39 @@ Changed:
 - `docs/research/2026-12-pv24-claim-lock-board-design-note.md`: "(see Open design gaps r67-2)" added after the §3b "No state change" sentence; new section "Open design gaps (Codex r67, 2026-12-10)" with r67-2 at the end.
 - `docs/research/2026-12-pv28-task-fields-design-note.md`: "(see Open design gaps r67-1)" added after the §3 command-list sentence and "(see Open design gaps r67-4)" added after the §5 rollback sentence; new section "Open design gaps (Codex r67, 2026-12-10)" with r67-1, r67-3 and r67-4 at the end.
 - No other text edited. Both notes stay DRAFT. Nothing here is decided: each gap is a PROPOSED item for the owner.
+## r82 PV-25 and PV-26 cites (fyq1346)
+
+Base: `397f6b92` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1346`, branch `pv20-fyq1346`. HEAD checked as `397f6b92` before editing (not stale).
+
+Scope: every code cite in the body of `docs/research/2026-12-pv25-reports-as-data-design-note.md` (base `cc16ede6`) and `docs/research/2026-12-pv26-evaluator-rubric-design-note.md` (base `982e2bfa`), including the cites already re-anchored by fyq1322 and fyq1335, the bare line numbers in the same sentences, and the r66 gap cites written by fyq1345 (`verification/worker.py:236-242`, `:306-309`, `:540-565`, `domain/guards.py:196-207`, `application/verification.py:202-203`, `verification/reviewer.py:20-25`, `:66-70`). Each cite was read at `397f6b92` with its sentence. A moved line was found by its identifier.
+
+Method and marks: moved cites use `(was :N at <base>)` after the cite, where `<base>` is the base the note states for that cite (`cc16ede6` for PV-25, `982e2bfa` for PV-26). A wrong anchor (the cited line is not the element the sentence names) was re-anchored to the right element. Stale marks use `[STALE at 397f6b92: <what the code says now, file:line>]`. No claim was reworded. Decisions, proposals, gap entries and owner text were not changed.
+
+Counts (cite occurrences; bare line numbers tied to a named cite counted separately):
+
+| Note | Checked | Held | Re-anchored | Stale |
+|---|---|---|---|---|
+| PV-25 (base cc16ede6) | 106 (85 file:line, 21 bare) | 75 | 31 (10 file, 21 bare) | 0 |
+| PV-26 (base 982e2bfa) | 136 (117 file:line, 19 bare) | 94 | 41 (26 file, 15 bare) | 1 |
+| Total | 242 | 169 | 72 | 1 |
+
+Check: 75 + 31 = 106; 94 + 41 + 1 = 136; 169 + 72 + 1 = 242.
+
+Stale list:
+- PV-26 section 3b, the sentence "The only exit in code is a user review": `application/verification.py:583` is the "a review needs REVIEWING" refusal in `record_review`; the user-device branch is at `application/verification.py:586-587`. Marked `[STALE at 397f6b92 ...]` in place; claim not reworded.
+
+Wrong anchors corrected (re-anchored to the named element): PV-25 check name `evidence.py:112` (def line) to `:117` (the name key; format at `:109`); PV-26 advisory-finding quote `reviewer.py:27-30` (PREFIX lines) to `:100-102`; PV-26 `commands.py:89` (mission creation) and `:267` (review fact) to `:277` (the REPLANNING decision list); PV-26 `entities.py:1685-1686` (Harness.enforcement) to `:1800` (`CONTEXT_OPT_INS`, which holds `review_rules`).
+
+Re-anchored, both notes (main moves): `worker.py` review path (`_review` body and call) +3 to +4 lines, `_run_and_record` +2, `_verify_mission` +3, `_tree_check` +3 (to `:512-520`), `record_review` -2 (accept/changes branches to `:608-611`); `evidence.py` `changes_check` to `:183-197`, `weakening_check` to `:340-376`, `reported_model` docstring to `:380-381`, `run_commands` to `:133`, `_clip` uses to `:318`, `:326`; `node/local.py` `CHECK_OUTPUT_KEEP` to `:88`; `work.py` `record_exit` to `:396-409`; `executions.py` `spawn_breaker` to `:195-199`; `context/assemble.py` review exclusion to `:102-103`; `knowledge.py` review sourcing to `:409`; `automations.py` `independent` read to `:493`; `Review` entity sub-lines (`_CHOICES` `:1510`, `_MAX_LEN` `:1509`, fields `:1522-1527`, `_check` `:1536-1539`).
+
+Held without change (checked at 397f6b92): PV-25 and PV-26 `states.py:107-111`, `guards.py:196-207`, `guards.py:220-225`, `guards.py:256-259`, `commands.py:544-560`, `calls.py:44`, `calls.py:141-162`, `calls.py:185-196`, `reviewer.py` schema, `check`, `rules`, `prompt`, `independent`, `worker.py:138`, `181-188`, `verification.py:41`, `56-68`, `411-416`, `574-613`, `knowledge.py:27`, `397-429`, `passes.py:336`, `340-349`, `352`, `366`, `entities.py:890`, `1022`, `1191`, `1220`, `1453-1455`, `1467`, `1505`, `1577`, `local.py:1442`, `1455`, `executions.py:521`, `561`, `891`, `verification/worker.py:236-242`, `306-309` (r66-1), `540-565` (r66-2, r66-3), `application/verification.py:202-203` (r66-3).
+
+Not checked:
+- Doc cites, not code (out of scope, as in r73): `owner-answers-r59.md:63`, `:66` (PV-25, PV-26), `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md` rows and legend lines, `docs/research/2026-12-agent-coordination-research.md` lines, `docs/research/2026-12-v2-notes-consistency-r63.md:39` (R63-05), `docs/research/2026-12-pv24-pv26-placement-note.md` sections, `docs/architecture/p13-design-gate.md` section 8.1, `docs/architecture/pv20-execution-isolation-design.md` section 3.9, `docs/research/2026-12-v2-owner-decisions-index.md`.
+- Historical numbers in `(was :N at <base>)` marks: only the current anchor was read at `397f6b92`; the old-base numbers were not re-read at their bases.
+- Negative and search claims in the notes ("no guard reads `independent`", "no code compares the verdict with the checks", "no rubric file found", "no PV-26 row"): the cited lines were read; the searches were not re-run at `397f6b92`. Known: `independent` is read at `automations.py:493`, `application/verification.py:600` and `:612`, `engine.py:267` and `:353`, `verification/worker.py:632`; none of these is a guard.
+- Bare `:N` shorthand not tied to a named cite in the same sentence (as in r73): not checked.
+- Sentences that describe behaviour past the cited lines (for example the fail path after a `fail` check, the replan-budget end state, the lesson prompt wording): not traced; the cited lines only were checked.
+- Frontend cites (`clients/app`, `web/app.js`): none in either note.
+
+DENIALS: none. TESTS: none run. NETWORK: none.
