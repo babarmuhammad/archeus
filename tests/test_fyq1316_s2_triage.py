@@ -104,6 +104,30 @@ def test_a_failed_stdin_write_is_reported_as_a_failed_run(monkeypatch, tmp_path)
     assert failures, 'a failed stdin write looked like an empty success'
 
 
+class _HungThread(_InlineThread):
+    def is_alive(self):
+        return True
+
+
+def test_a_failed_stdin_write_still_ends_a_descendant_holding_the_pipes(monkeypatch, tmp_path):
+    # Codex delta18 #2: the failure return must not skip terminate_tree
+    from claude_sessions import proc as proc_mod
+    ended = []
+    monkeypatch.setattr(ui, '_note_failure', lambda *a, **k: None)
+    monkeypatch.setattr(memory._tls, 'silent', False, raising=False)
+    monkeypatch.setattr(quota, 'preflight', lambda args, env: (env, False))
+    monkeypatch.setattr(ui, 'flush_input', lambda: None)
+    monkeypatch.setattr('subprocess.Popen', lambda *a, **k: _DoneProc(_BrokenStdin()))
+    monkeypatch.setattr('threading.Thread', _HungThread)
+    monkeypatch.setattr(proc_mod, 'terminate_tree', lambda p, pid: ended.append(pid))
+
+    out, cancelled = ui.run_with_progress_stdin(
+        ['x'], 'prompt', [], 'label', timeout=5, cwd=str(tmp_path))
+
+    assert (out, cancelled) == (None, False)
+    assert ended == [1]
+
+
 # ── T-2663 F1: a version token glued to letters is not a meeting date ─
 # OWNER: Q108(a) (test_fyq1295) lets letters sit before a date, so this stays
 # a strict xfail until the owner picks the rule.

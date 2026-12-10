@@ -373,14 +373,17 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     reader.join(timeout=5)
     errdr.join(timeout=5)
     feeder.join(timeout=5)
-    if proc.returncode or feed_err:
-        _note_failure(args, env, proc.returncode, errs + feed_err, chunks)
-        return None, False
-    if reader.is_alive() or errdr.is_alive():
+    # a descendant still holding stdout or stderr is ended before any return, failed runs included
+    hung = reader.is_alive() or errdr.is_alive()
+    if hung:
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         errdr.join(timeout=5)
+    if proc.returncode or feed_err:
+        _note_failure(args, env, proc.returncode, errs + feed_err, chunks)
+        return None, False
+    if hung:
         return None, False
     return (chunks[0] if chunks else ''), False
 

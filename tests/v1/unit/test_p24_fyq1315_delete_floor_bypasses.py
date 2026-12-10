@@ -87,3 +87,8 @@ def test_a_dotnet_recursive_delete_with_a_semicolon_in_a_quoted_path_is_destruct
 
 def test_a_recursive_flag_after_a_real_semicolon_is_not_in_the_call():
     assert not _destructive({'command': "node -e \"fs.rmSync('a'); x('recursive: true')\""})
+
+
+def test_a_computed_call_after_an_assignment_is_destructive():
+    # Codex delta18 #1: `=` before `&` is a command position too
+    assert _destructive({'command': "$result = & ('r'+'m') -Recurse target"})

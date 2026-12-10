@@ -1070,7 +1070,7 @@ def _other_deleter(names, words, text):
 
 # the call operator & before a computed program: ( , $( or a $variable, at the start of a command (a
 # separator or an opening bracket before it), not an & inside an argument (`m & (1 << 3)`)
-_CALL_OP = re.compile(r'(?:^|[;|&(){}\r\n])\s*&(?!&)\s*(?:\(|\$)')
+_CALL_OP = re.compile(r'(?:^|[;|&(){}=\r\n])\s*&(?!&)\s*(?:\(|\$)')
 _RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
 _PLAIN_LITERAL = re.compile(r'''\s*(?:'[^'$`]*'|"[^"$`]*")\s*''')
 
