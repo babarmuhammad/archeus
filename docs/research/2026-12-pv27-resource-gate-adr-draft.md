@@ -26,7 +26,7 @@ Re-anchored 2026-12-07 (fyq1139), on base `34f2826c`. Old text kept below. Every
 - MOVED: `worker.py:352`, `:369`, `:425`, `:565` (`run_commands` calls) to `:351`, `:368`, `:424`, `:564`. OK: `evidence.py:133` (`run_commands` def), `:149` (`node.run_check`).
 - MOVED: `work.py:353-356` (`unblock_at`) to `:355-358`.
 - OK: `pyproject.toml:79-81`; `isolation.py:2324` (psutil in a comment); `tests/v1/unit/test_r53_fyq308_mutate.py:14` (psutil import); `isolation.py:2083-2101` (ctypes block from `:2083`); `homes.py:83-106` (ctypes name lookups `_win_name`, `_win_api`, `:80-107`); `hook.py:20-29` (deny form, exit 2); `migrate.py:84` and `:112` (`PRAGMA user_version`); `present.ts:22-35` (`STOPPED` map from `:22`); `test_execution_units.py:316-326` (UNCHARGED pin `:315-326`); `tools/mutate_p20.py:745-749` (matching line `:746`).
-- Not a citation, but relevant to Decision 5: `archeus/core/application/resources.py:621` (`route_wait`) already gives an admission wait for a task whose route found only harnesses that cannot start (O7). `_admit` reads it at `engine.py:297`, next to `spawn_wait`. The proposed `resource_wait` is a second derived-wait function beside it. The draft does not mention `route_wait`; it should say whether `resource_wait` extends it.
+- Not a citation, but relevant to Decision 5: `archeus/core/application/resources.py:673` (was :621 at 5a498a8c) (`route_wait`) already gives an admission wait for a task whose route found only harnesses that cannot start (O7). `_admit` reads it at `engine.py:297`, next to `spawn_wait`. The proposed `resource_wait` is a second derived-wait function beside it. The draft does not mention `route_wait`; it should say whether `resource_wait` extends it.
 - Effect on the proposal: the gate placement (Decision 1) still holds: `dispatch_task` takes no node, and `prepare_process` (`:397`) and `record_process` (`:444`) still follow the workspace. Open question 6 loses the citation that gives its reason (see the dated question in `owner-questions-r55.md`, Q58).
 
 Citation check 2026-12-07 (fyq1126): MOVED: `archeus/core/domain/entities.py:1013-1026` -> line 1072 (`STOP_REASONS` defined there, moved from line 1013); `archeus/node/local.py:1476` -> line 1508 (`run_check` defined there, moved from line 1476). GONE: `archeus/core/execution/pressure.py:115-120` (`ResourcePolicy` not in the file; no removing commit).
@@ -45,25 +45,25 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
    - Dispatch creates the INTENT row: `archeus/core/application/work.py:324-377` (tx-only, no node; `new_execution` at :377).
    - Engine admission skips tasks in a wait: `archeus/core/engine.py:277-298` (`spawn_wait` at :285).
    - The manager starts the process: `archeus/core/execution/manager.py:243-254` (`_first`), `:256-432` (`_spawn`). Workspace at :307-320; `prepare_process` at :384; disarm check at :391; `record_process` at :427; second disarm check at :429.
-   - Resumes reach `_spawn` from `_resume` (`manager.py:895-908`), called from `_paused` (:870-878, state PAUSED) and `_awaiting` (:880-893, state AWAITING_APPROVAL).
-   - The estop is a sentinel read by `node.disarmed()` (`archeus/node/local.py:1059-1060`); the manager checks it each tick (`manager.py:158`).
+   - Resumes reach `_spawn` from `_resume` (`manager.py:980-993` (was :895-908 at 5a498a8c)), called from `_paused` (:870-878, state PAUSED) and `_awaiting` (:880-893, state AWAITING_APPROVAL).
+   - The estop is a sentinel read by `node.disarmed()` (`archeus/node/local.py:1059-1060`); the manager checks it each tick (`manager.py:174` (was :158 at 5a498a8c)).
 
 3. **Refusal machinery.**
    - `executions.refuse` (`archeus/core/application/executions.py:345-380`): from INTENT it ends as abandoned (:361-363); from any other state it fires `discarded`, ENDED_KILLED (:364-365).
-   - `UNCHARGED` (`executions.py:46-48`); `STOP_REASONS` (`archeus/core/domain/entities.py:1013-1026`); the field validator (`entities.py:176-178`).
-   - Only `'spawn'` feeds the O7 breaker (`executions.py:120`, :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:205-215`, :211).
+   - `UNCHARGED` (`executions.py:46-48`); `STOP_REASONS` (`archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at 5a498a8c)); the field validator (`entities.py:174-176` (was :176-178 at 5a498a8c)).
+   - Only `'spawn'` feeds the O7 breaker (`executions.py:206` (was :120 at 5a498a8c), :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:205-215`, :211).
    - `BLOCKING` holds only `path_too_long` (`executions.py:51`). `_block` (`executions.py:774-777`) blocks a mission; `unblock` (`archeus/core/domain/states.py:99`) or cancel (`:113`) is the way out of BLOCKED; `:95` is the entry edge from EXECUTING.
    - A non-EXECUTING mission does not start anything (`manager.py:252-253`).
 
-4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:115-120`). Per-account policy is `ResourcePolicy` (`entities.py:1755-1812`, was `:1644-1669` at 15136d82); versioned rules are `PolicyRule` (`entities.py:1898-1925`).
+4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:115-120`). Per-account policy is `ResourcePolicy` (`entities.py:1755-1812`, was `:1644-1669` at 15136d82); versioned rules are `PolicyRule` (`entities.py:2028-2055` (was :1898-1925 at 5a498a8c)).
 
 5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` is imported only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`); `archeus/node/isolation.py:2324` names it in a comment only. The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
 
-6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1476`). A gate only on `_spawn` misses them.
+6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1529` (was :1476 at 5a498a8c)). A gate only on `_spawn` misses them.
 
 ## Decision proposed
 
-1. **Where: a Core-side start gate in `manager._spawn`, before the workspace (`manager.py:307`).**
+1. **Where: a Core-side start gate in `manager._spawn`, before the workspace (`manager.py:278` (was :307 at 5a498a8c)).**
    - The gate first re-reads `node.disarmed()`. If the sentinel is armed, the refusal is `disarmed`, not `resource`; the second check at `:391` stays as it is.
    - Placed before `prepare_process` (:384) and `record_process` (:427), so a refusal writes no workspace or inventory and never follows a recorded process. A test pins this.
    - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a passed-in reading is stale at start (the PV-28 note makes a similar point about a value stamped before dispatch, `docs/research/2026-12-pv28-task-fields-design-note.md:60`).
@@ -107,7 +107,7 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
 
 ## Consequences
 
-- Code touchpoints for `resource`: `entities.py:1013-1026` (`STOP_REASONS`, validated at :176-178, choices at :1131); `executions.py:46-48` (`UNCHARGED`); `executions.py:211` (`spawn_wait` skip); `tests/v1/unit/test_execution_units.py:316-326` (pins the UNCHARGED set, which fails until updated); `tools/mutate_p20.py:745-749` (mutant Q137 matches the literal line `'handoff_user', 'path_too_long', 'spawn',` at :746, which changes); `clients/app/src/state/present.ts:22-35` (`STOPPED` map, otherwise the user sees generic "stopped").
+- Code touchpoints for `resource`: `entities.py:1075-1088` (was :1013-1026 at 5a498a8c) (`STOP_REASONS`, validated at :176-178, choices at :1131); `executions.py:46-48` (`UNCHARGED`); `executions.py:211` (`spawn_wait` skip); `tests/v1/unit/test_execution_units.py:316-326` (pins the UNCHARGED set, which fails until updated); `tools/mutate_p20.py:745-749` (mutant Q137 matches the literal line `'handoff_user', 'path_too_long', 'spawn',` at :746, which changes); `clients/app/src/state/present.ts:22-35` (`STOPPED` map, otherwise the user sees generic "stopped").
 - `stop_reason` is a JSON body field, so no SQL change for the reason. The host policy record needs a migration (`archeus/infra/db/migrate.py:84,112`, `PRAGMA user_version`).
 - The wait and cap need no migration: they are derived from rows.
 - ADR-0049 section 3 needs no change under A. One sentence only if C is chosen.
