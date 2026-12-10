@@ -282,7 +282,7 @@ def _claude(path, offset, tail_bytes=None):
             yield _ev(o, t, 'spawn' if name == 'Task' else 'tool', lane=lane,
                       name=name, target=_target(b.get('input')))
             if len(open_calls) > _MAP_CAP:
-                open_calls.clear()
+                open_calls.pop(next(iter(open_calls)))
             if isinstance(b.get('id'), str) and b['id'] and t:
                 open_calls[b['id']] = (i, t)
 
@@ -384,7 +384,7 @@ def _codex(path, offset, tail_bytes=None):
             cid = pl.get('call_id') or pl.get('id')
             if isinstance(cid, str) and cid and t:
                 if len(open_calls) > _MAP_CAP:
-                    open_calls.clear()
+                    open_calls.pop(next(iter(open_calls)))
                 open_calls[cid] = (i, t)
         elif pt in ('function_call_output', 'local_shell_call_output',
                     'custom_tool_call_output'):
@@ -456,7 +456,7 @@ def _pi(path, offset, tail_bytes=None):
                 cid = b.get('id') or b.get('toolUseId') or b.get('callId')
                 if isinstance(cid, str) and cid and t:
                     if len(open_calls) > _MAP_CAP:
-                        open_calls.clear()
+                        open_calls.pop(next(iter(open_calls)))
                     open_calls[cid] = (i, t)
             elif bt in ('toolResult', 'tool_result'):
                 cid = b.get('toolUseId') or b.get('tool_use_id') or b.get('callId')
@@ -493,6 +493,8 @@ def build_events(path, *, harness='claude', limit=None, offset=0, tail_bytes=Non
     the same unit — objects consumed — so a live poll resumes without re-emitting
     what it already has. `tail_bytes` parses only the last that many bytes of the
     file: a result whose call lies before that point gets no duration.
+    `offset` gives events after n, without pairings across n: a result whose
+    call lies before n gets no `dur` or `ref`.
     """
     fn = _PARSERS.get(harness) or _claude
     if tail_bytes is None:
@@ -502,7 +504,7 @@ def build_events(path, *, harness='claude', limit=None, offset=0, tail_bytes=Non
 
 
 def _events_memo(path, harness):
-    # ponytail: whole event list kept for the last few files; per-offset parse if memory bites
+    # ponytail: whole event list kept for the last few files; a file over the memo size is parsed from 0 on every poll
     try:
         st = os.stat(path)
     except OSError:
