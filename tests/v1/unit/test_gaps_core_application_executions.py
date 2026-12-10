@@ -135,11 +135,11 @@ def test_an_execution_awaits_until_its_own_approval_is_actually_dead(case):
 
 
 @pytest.mark.parametrize('dead', ['EXPIRED', 'SUPERSEDED'], ids=['expired', 'superseded'])
-def test_a_dead_approval_ends_its_execution_charged_and_fails_the_task_as_human(dead):
+def test_a_dead_approval_ends_its_execution_charged_and_fails_the_task_as_rejected(dead):
     """executions.py:914-921 — the `rejected` fire with `charged: True` and
-    `_respond`'s `ENDED_REJECTED` arm (executions.py:672-676, failure_class
-    'human'). Without the charge the task would retry forever on a rejected
-    action; without the human class the retry would be judged as ours."""
+    `_respond`'s `ENDED_REJECTED` arm (failure_class 'rejected', owner Q124:
+    the mission replans or fails, P11 §8.3). Without the charge the task would
+    retry forever on a rejected action."""
     db, user, system, k = _world('AWAITING_APPROVAL', process_seq=1, max_attempts=1,
                                  approval_state=dead)
     try:
