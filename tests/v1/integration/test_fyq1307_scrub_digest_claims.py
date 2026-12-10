@@ -69,14 +69,11 @@ def test_a_snapshot_models_note_error_is_scrubbed_with_the_bound_homes(db):
     assert HOME not in mine[0]['models_note']
 
 
-def _read_line(i, name='Read'):
+def _read_line(i, name='Edit'):
     return {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
         {'type': 'tool_use', 'id': str(i), 'name': name, 'input': {'file_path': '/p/%s' % i}}]}}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER Q118: this test feeds Read lines, which the digest no longer lists. '
-    'Recommendation: switch _read_line to name=Edit in a follow-up card (the file-bound test below does).'))
 def test_digest_output_for_few_paths_is_newest_first_and_deduped(tmp_path):
     jsonl = tmp_path / 's.jsonl'
     lines = [{'type': 'user', 'message': {'role': 'user', 'content': 'fix it'}},
@@ -88,9 +85,6 @@ def test_digest_output_for_few_paths_is_newest_first_and_deduped(tmp_path):
     assert '### Files touched\n- /p/a\n- /p/b' in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER Q118: this test feeds Read lines, which the digest no longer lists; the same bound is pinned '
-    'with Edit lines in test_p24_fyq1312_owner_answers.py. Recommendation: switch _read_line to name=Edit.'))
 def test_digest_holds_a_bounded_set_of_file_paths(tmp_path):
     jsonl = tmp_path / 's.jsonl'
     pad = 'x' * 300
