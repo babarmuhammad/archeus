@@ -23,9 +23,9 @@ from ..world import inspection
 MAX_NOTES_BYTES = 1 << 20
 #: the longest meeting name kept (the knowledge schemas' name cap)
 MAX_NAME = 200
-#: Q121: a lone `v` before the date is a version tag (release-v2024-01-31), not a letter (Q108)
+#: Q121: a lone `v`/`V` before the date is a version tag (release-V2024-01-31), not a letter (Q108)
 # a letter right after the date refuses it, except the `T` of an ISO time (2026-05-04T10:00)
-_DATE = re.compile(r'(?<![0-9.])(?<!(?<![A-Za-z])v)([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9]|(?![Tt][0-9])[A-Za-z])')
+_DATE = re.compile(r'(?<![0-9.])(?<!(?<![A-Za-z])[vV])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9]|(?![Tt][0-9])[A-Za-z])')
 
 
 def _glued(m):

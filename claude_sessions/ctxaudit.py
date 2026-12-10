@@ -56,7 +56,7 @@ def _protect_section(md_path, needle):
     if not needle or needle not in text or _c._KEEP_START in text[
             max(0, text.index(needle) - 400):text.index(needle)]:
         return False
-    lines = text.splitlines(True)
+    lines = re.findall(r'[^\n]*\n|[^\n]+', text)    # \n only: splitlines also breaks on \x0c, \x85
     idx = next((i for i, l in enumerate(lines) if needle in l), -1)
     if idx < 0:
         return False
@@ -111,7 +111,7 @@ def split_blocks(text):
 
 def _read(path):
     try:
-        with open(path, encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8-sig', errors='ignore') as f:
             return f.read()
     except Exception:
         return ''
