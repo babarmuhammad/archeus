@@ -24,6 +24,8 @@ last_corruption = {}
 
 #: paths whose most recent read failed with an OS error (locked, no access)
 unreadable = set()
+#: the subset of `unreadable` that is an OS error, which a save may retry (a parse fault is not retried)
+_os_error = set()
 
 
 def load(path, default=None, *, expect=dict, quarantine=True):
@@ -41,9 +43,11 @@ def load(path, default=None, *, expect=dict, quarantine=True):
             data = json.load(f)
     except FileNotFoundError:
         unreadable.discard(key)
+        _os_error.discard(key)
         return _copy(default)
     except OSError:
         unreadable.add(key)
+        _os_error.add(key)
         return _copy(default)
     except Exception:
         _corrupt(path, key, quarantine)
@@ -52,6 +56,7 @@ def load(path, default=None, *, expect=dict, quarantine=True):
         _corrupt(path, key, quarantine)
         return _copy(default)
     unreadable.discard(key)
+    _os_error.discard(key)
     last_corruption.pop(key, None)
     return data
 
@@ -59,7 +64,10 @@ def load(path, default=None, *, expect=dict, quarantine=True):
 def save(path, data):
     # the file holds state this process could not read or move aside: writing
     # would replace the last copy of it
-    if os.path.abspath(path) in unreadable:
+    key = os.path.abspath(path)
+    if key in _os_error:
+        load(path, expect=None, quarantine=False)     # a locked file that is free or gone now clears the flag
+    if key in unreadable:
         return False
     # lazy: config.load_settings calls load() at import time, so a module-level
     # import here is a cycle
@@ -73,6 +81,7 @@ def _copy(default):
 
 def _corrupt(path, key, quarantine):
     # without a move the bad file stays where it is, so a save must refuse it too
+    _os_error.discard(key)
     if not quarantine:
         unreadable.add(key)
     elif _quarantine(path):
