@@ -28,7 +28,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | UNDERSTANDING | in `:79, :102`; out `:80, :81` | no | working | n:1 |
 | CONTEXT_GATHERING | in `:80`; out `:82` | no | working | n:1 |
 | REASONING | in `:82`; out `:83, :84, :86` | no | working | n:1 |
-| PLANNING | in `:83, :91`; out `:87, :88, :89` | no | working | n:1 |
+| PLANNING | in `:83, :91`; out `:87, :88, :89` | no | working (see Open design gaps r68-2) | n:1 |
 | APPROVAL_REQUIRED | in `:87, :104`; out `:90, :91, :92` | no | input-required, derived: a pending Approval row with this `mission_id` (`entities.py:2162` (was :2016 at aea88f21); `attention.py:64`) | derived |
 | APPROVED | in `:88, :90, :105`; out `:93` | no | working | n:1 |
 | EXECUTING | in `:93, :101`; out `:94, :95, :96, :97, :98` | no | working | n:1 |
@@ -38,7 +38,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | PAUSED | in `:96`; out `:100, :114` | no | ext: paused | ext |
 | RESUMED | in `:99, :100`; out `:101, :102` | no | working | n:1 |
 | FAILED | in `:97`; out `:103, :115` | no | working, reason "replan pending" (gap, section 4) | n:1 |
-| REPLANNING | in `:98, :103, :108, :111`; out `:104, :105, :106` | no | working | n:1 |
+| REPLANNING | in `:98, :103, :108, :111`; out `:104, :105, :106` | no | working (see Open design gaps r68-2) | n:1 |
 | COMPLETED | in `:110`; out `:116` (terminal) | yes | completed | 1:1 |
 | CANCELLED | in `:89, :92, :112, :113, :114, :115`; out `:117` (terminal) | yes | canceled; reason rejected when entered from an approval reject (`:92`) | n:1 |
 
@@ -77,7 +77,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | ENDED_ERROR | in `:183, :192, :197`; out none (terminal `:203`) | yes | failed | 1:1 |
 | ENDED_KILLED | in `:193, :194, :195, :200`; out none (terminal `:204`) | yes | canceled or failed, by stop reason (section 3) | derived |
 | ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `archeus/core/application/executions.py:891-899` (`record_handoff`, the continuation Execution; reworded at 1c57ebfc, was: successor at entities.py:1181-1182)) | ext |
-| ENDED_REJECTED | in `:172`; out none (terminal `:206`) | yes | rejected | n:1 |
+| ENDED_REJECTED | in `:172`; out none (terminal `:206`) | yes | rejected (see Open design gaps r68-3) | n:1 |
 
 ### 2d. Verification (6 states; initial PENDING `:232`; state field `entities.py:1421` (was :1379 at aea88f21))
 
@@ -145,12 +145,12 @@ Counts: canceled 3 (user, estop, cancel); handed_off label 2 (pressure, handoff_
 | A2A name | Core states that map (kind) |
 |---|---|
 | submitted | Mission CREATED; Task PENDING, READY; Execution INTENT (n:1) |
-| working | Mission UNDERSTANDING, CONTEXT_GATHERING, REASONING, PLANNING, APPROVED, EXECUTING, VERIFYING, REVIEWING, RESUMED, REPLANNING, FAILED (reason replan pending); Task ROUTING, RUNNING, VERIFYING; Execution STARTING, RUNNING, HANDING_OFF, STOPPING; Verification PENDING, RUNNING; Approval APPROVED; Plan PROPOSED, APPROVED (n:1). Mission BLOCKED and Task BLOCKED when no attention item lists them (derived) |
+| working | Mission UNDERSTANDING, CONTEXT_GATHERING, REASONING, PLANNING, APPROVED, EXECUTING, VERIFYING, REVIEWING, RESUMED, REPLANNING, FAILED (reason replan pending); Task ROUTING, RUNNING, VERIFYING; Execution STARTING, RUNNING, HANDING_OFF, STOPPING; Verification PENDING, RUNNING; Approval APPROVED; Plan PROPOSED, APPROVED (n:1). Mission BLOCKED and Task BLOCKED when no attention item lists them (derived) (see Open design gaps r68-2) |
 | input-required | derived only: Mission APPROVAL_REQUIRED; Mission and Task BLOCKED when attention lists them; Task AWAITING_APPROVAL; Execution AWAITING_APPROVAL; Verification AWAITING_HUMAN, and ERROR holding the mission; Approval PENDING (1:1) |
 | completed | Mission COMPLETED; Task SUCCEEDED; Execution ENDED_OK; Verification PASSED (1:1); Approval CONSUMED (n:1) |
 | failed | Task FAILED (1:1); Execution ENDED_ERROR (1:1), ABANDONED, ENDED_KILLED by section 3 (n:1); Verification FAILED (1:1) |
 | canceled | Mission CANCELLED (1:1); Task CANCELLED (1:1); Execution ENDED_KILLED by section 3 (n:1); Approval EXPIRED, SUPERSEDED; Plan SUPERSEDED (n:1) |
-| rejected | Execution ENDED_REJECTED; Plan REJECTED; Approval REJECTED. **Kind: n:1, on purpose.** Three machines share one meaning: a decision said no |
+| rejected | Execution ENDED_REJECTED; Plan REJECTED; Approval REJECTED. **Kind: n:1, on purpose.** Three machines share one meaning: a decision said no (see Open design gaps r68-3) |
 | auth-required | none at Mission, Task, Execution, Verification, Approval or Plan level. Nearest is account health UNAUTHENTICATED (`states.py:288, :300`) with attention reason `reauth` (`attention.py:22`), outside PV-23 scope |
 
 Archeus display labels with no A2A name: paused (Mission PAUSED; Task PAUSED; Execution PAUSING, PAUSED), lost (Execution LOST), skipped (Task SKIPPED), handed_off (Execution ENDED_HANDOFF; ENDED_KILLED with pressure or handoff_user). Unmapped: Plan DRAFT (transient, `states.py:119-122`).

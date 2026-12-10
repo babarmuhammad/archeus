@@ -371,3 +371,12 @@ Not checked:
 - Frontend cites (`clients/app`, `web/app.js`): none in either note.
 
 DENIALS: none. TESTS: none run. NETWORK: none.
+
+## r83 r68 gaps (fyq1348)
+
+Card fyq1348 (base `0161ce69`). Codex r68 rows on the PV-23 state vocabulary, written as proposals only; nothing decided.
+
+- `docs/research/2026-12-v2-pv23-task-state-vocabulary.md`: new section "Open design gaps (Codex r68, 2026-12-10)" at the end, with entries r68-1 (Mission FAILED not terminal), r68-2 (PLANNING and REPLANNING hold a planner question in place, shown as working) and r68-3 (ENDED_REJECTED also covers expired and superseded approvals). Existing text not edited.
+- `docs/research/2026-12-pv23-state-vocabulary-design-note.md`: "(see Open design gaps r68-N)" tags only, after the PLANNING and REPLANNING rows and their summary cell (r68-2), the ENDED_REJECTED row and the rejected summary cell (r68-3). No text changed.
+- ADR draft: no tag. It maps no PLANNING, REPLANNING or ENDED_REJECTED sentence that a gap contradicts. The r68-1 contradiction sits in the task-state note section 10 and in parked Q123, outside this card.
+- Cites re-checked at `0161ce69`: states.py:103, :115; planning.py:100-110; attention.py:84-90; executions.py:706-709 and :943-954; state-machines.md:226-230; p11-design-gate.md:253; owner-questions-r55.md:1443. All held, no correction.
