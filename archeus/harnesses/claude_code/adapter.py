@@ -289,7 +289,8 @@ class ClaudeCodeAdapter:
         return base.ProcStatus('exited', code)
 
     def inspect(self, handle, offset=0):
-        raw, offset = base.read_stream(os.path.join(handle.exec_dir, 'stream.jsonl'), offset)
+        raw, offset = base.read_stream(os.path.join(handle.exec_dir, 'stream.jsonl'), offset,
+                                       max_bytes=base.READ_BUDGET)
         return base.Snapshot(tuple(ev for r in raw for ev in normalise(r)), offset)
 
     def stop(self, handle, *, grace_s=0.0):

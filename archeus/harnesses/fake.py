@@ -147,7 +147,7 @@ class FakeHarness:
 
     def inspect(self, handle, offset=0):
         events, offset = base.read_stream(os.path.join(handle.exec_dir, 'stream.jsonl'),
-                                          offset)
+                                          offset, max_bytes=base.READ_BUDGET)
         return base.Snapshot(tuple(events), offset)
 
     def stop(self, handle, *, grace_s=0.0):
