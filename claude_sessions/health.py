@@ -60,6 +60,10 @@ def settings_hygiene(project_path):
     for rel in files:
         try:
             p = os.path.join(project_path, rel)
+            # resolve the whole path: a symlinked or junctioned .claude points outside the project
+            root = os.path.normcase(os.path.realpath(project_path or ''))
+            if not os.path.normcase(os.path.realpath(p)).startswith(os.path.join(root, '')):
+                continue
             try:
                 st = os.stat(p)
             except OSError:
