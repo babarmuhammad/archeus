@@ -10,6 +10,7 @@ settings content.
 
 import json
 import os
+import sys
 
 from . import config as _c
 
@@ -18,6 +19,11 @@ HEAVY_DIRS =['node_modules', 'dist', 'build', 'out', '.venv', 'venv',
               '.tox', '.mypy_cache', '.pytest_cache', '.gradle', 'Pods']
 LOCK_FILES = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'Cargo.lock',
               'poetry.lock', 'uv.lock', 'composer.lock', 'Gemfile.lock', 'go.sum']
+
+
+def _case_insensitive_fs():
+    # Windows and macOS (default) fold case in names; Linux does not
+    return os.name == 'nt' or sys.platform == 'darwin'
 
 
 def _entry_count(path):
@@ -35,9 +41,13 @@ def scan_heavy(project_path, max_depth=2):
     if not root or not os.path.isdir(root):
         return []
     out = {}
+
+    def _fold(name):
+        return name.lower() if _case_insensitive_fs() else name
+
     # Windows folders are case-insensitive: Node_Modules is node_modules
-    heavy = {d.lower() for d in HEAVY_DIRS}
-    locks = {f.lower() for f in LOCK_FILES}
+    heavy = {_fold(d) for d in HEAVY_DIRS}
+    locks = {_fold(f) for f in LOCK_FILES}
 
     def _rel(p):
         return os.path.relpath(p, root).replace('\\', '/')
@@ -51,14 +61,14 @@ def scan_heavy(project_path, max_depth=2):
             if e.name == '.git':
                 continue
             if e.is_dir(follow_symlinks=False):
-                if e.name.lower() in heavy:
+                if _fold(e.name) in heavy:
                     rel = _rel(e.path)
                     pat = f'Read({rel}/**)'
                     if pat not in out:
                         out[pat] = f'{rel}/ present, {_entry_count(e.path)} entries'
                 elif depth < max_depth:
                     _walk(e.path, depth + 1)
-            elif e.is_file(follow_symlinks=False) and e.name.lower() in locks:
+            elif e.is_file(follow_symlinks=False) and _fold(e.name) in locks:
                 pat = f'Read(**/{e.name})'
                 if pat not in out:
                     try:

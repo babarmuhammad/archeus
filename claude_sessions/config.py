@@ -7,13 +7,14 @@ import threading
 import time
 import shutil
 import logging
+import tempfile
 from time import time as _wall_time
 
 from . import themes as _themes
 from . import proc as _proc
 
 _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
-_TEMP        = os.environ.get('TEMP') or os.environ.get('TMP') or _USERPROFILE
+_TEMP        = tempfile.gettempdir()
 
 choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, f'choice_claude_{secrets.token_hex(6)}.txt'))
 
@@ -967,18 +968,21 @@ def write_atomic(path, text, mode=None, errors='strict'):
             f.write(text)
             f.flush()
             os.fsync(f.fileno())    # the rename must not outlive the data it names
-        with _REPLACE_LOCK:
-            deadline = time.monotonic() + _REPLACE_BUDGET
-            wait = 0.01
-            while True:
+        # the budget starts when the lock is first held; the backoff sleeps without it
+        deadline = None
+        wait = 0.01
+        while True:
+            with _REPLACE_LOCK:
+                if deadline is None:
+                    deadline = time.monotonic() + _REPLACE_BUDGET
                 try:
                     os.replace(tmp, path)
                     break
                 except PermissionError:       # Windows: a reader holds the target open
                     if time.monotonic() >= deadline:
                         raise
-                    time.sleep(wait)
-                    wait = min(wait * 2, 0.1)
+            time.sleep(wait)
+            wait = min(wait * 2, 0.1)
         _prune_stale_temps(path)
         return True
     except BaseException as e:

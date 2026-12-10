@@ -193,6 +193,32 @@ def _language_breakdown(files):
 
 # ── dependency resolvers (multi-language) ────────────────────
 
+_PY_IMPORT_RE = re.compile(
+    r'^[ \t]*(?:import[ \t]+([^\n#;]+)|from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+([^\n#;]+))', re.M)
+
+
+def _py_names(s):
+    return [re.split(r'\s+as\s+', p.strip(' ()\t'))[0] for p in s.split(',') if p.strip(' ()\t')]
+
+
+def _regex_import_targets(src, cur_dir, modmap):
+    """Import edges of a file ast cannot parse, read off its import lines."""
+    targets = set()
+    for m in _PY_IMPORT_RE.finditer(src):
+        if m.group(1):
+            cands = _py_names(m.group(1))
+        else:
+            level = len(m.group(2))
+            base = [] if not level else (cur_dir[:len(cur_dir) - (level - 1)] if (level - 1) <= len(cur_dir) else [])
+            mod = base + (m.group(3).split('.') if m.group(3) else [])
+            cands = (['.'.join(mod)] if mod else []) + ['.'.join(mod + [n]) for n in _py_names(m.group(4))]
+        for c in cands:
+            t = _match_modmap(modmap, c)
+            if t:
+                targets.add(t)
+    return targets
+
+
 def _py_import_targets(root, files):
     root = os.path.abspath(root)
     pyfiles = [f for f in files if f.lower().endswith('.py')]
@@ -203,15 +229,19 @@ def _py_import_targets(root, files):
     for f in pyfiles:
         rel = _rel(root, f)
         fid = f"file:{rel}"
+        src = _read(f)
         try:
-            tree = ast.parse(_read(f), filename=f)
+            tree = ast.parse(src, filename=f)
+        except SyntaxError:
+            # newer grammar than this interpreter, or cut mid-statement past MAX_READ_CHARS
+            _c.log.warning('connections: %s does not parse, its import lines are read by regex', rel)
+            tree = None
         except Exception:
-            # a file past MAX_READ_CHARS is cut mid-statement and lands here too
             _c.log.warning('connections: %s does not parse, its import edges are missing', rel)
             continue
         cur_dir = rel[:-3].split('/')[:-1]
-        targets = set()
-        for node in ast.walk(tree):
+        targets = _regex_import_targets(src, cur_dir, modmap) if tree is None else set()
+        for node in (ast.walk(tree) if tree is not None else ()):
             if isinstance(node, ast.Import):
                 for a in node.names:
                     t = _match_modmap(modmap, a.name)
