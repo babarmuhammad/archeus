@@ -45,7 +45,7 @@ Summary: four paths break the rule by accepting a spoken word for a destructive 
 
 ## 2. Minimal V1 seam, stated as a prerequisite (not built)
 
-Prerequisite P-1: the modality field from the XR-7 note and PV-3 (`docs/research/2026-12-xr7-message-modality-design-note.md` section 3; `ARCHEUS_V2_ASSISTANT_LAYER.md` PV-3 row, `:482`). Add `modality` (and `engine`, `engine_version`) to `Message` (`entities.py:699-715`), set by the server, not sent by the client. The XR-7 note already rejects a body-only field for provenance (its section 3 options). A client-declared `text` modality would let a voice client lie, so the value must come from the channel or the principal (owner Q4).
+Prerequisite P-1: the modality field from the XR-7 note and PV-3 (`docs/research/2026-12-xr7-message-modality-design-note.md` section 3; `ARCHEUS_V2_ASSISTANT_LAYER.md` PV-3 row, `:482`). Add `modality` (and `engine`, `engine_version`) to `Message` (`entities.py:699-715`), set by the server, not sent by the client. The XR-7 note already rejects a body-only field for provenance (its section 3 options). A client-declared `text` modality would let a voice client lie, so the value must come from the channel or the principal (owner Q4). (see PV-3 note, Open design gaps r73-1)
 
 Prerequisite P-2, guard in one place per entry point (not per caller):
 - **Guard A**: `decide_by_message` (`conversation.py:133`, verb check `:140`) refuses approve or reject when the posted message's modality is voice. It is the core, and `authorization.py:1184` calls it too, so the guard goes here, not only in the route.

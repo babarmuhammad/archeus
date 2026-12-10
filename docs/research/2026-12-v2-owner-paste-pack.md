@@ -11,6 +11,8 @@ How to read an entry:
 
 Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pair L8a and L8b for layer line 150; section 2: 1 entry; section 3: 7 entries), 6 "already done or gone" rows (section 4), 6 owner questions (section 6). Items that the triage files mark NEEDS-WORDING but whose answer is still open are WAITING in section 5, with the question id, and get no text.
 
+Counts addendum (fyq1367, 2026-12-10): section 8 entry 10 (Q136, R73-1) added from index section 2.48. The R73-3 row is a correction in the PV-6 draft, not an owner question, so it has no paste entry.
+
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
 Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
@@ -344,6 +346,10 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R71-3. Question: Does the tray show a Core-lost state, and what does it show after a Core restart? Recommendation: An explicit disconnected mark (ADR-0027's hollow mark), a freshness expiry, and reattach when Core restarts; add Core-exit and restart acceptance cases.
    - Source: index section 2.47, rows R71-2 and R71-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.47); `docs/research/2026-12-pv4-spoken-output-design-note.md` and `docs/research/2026-12-pv5-tray-hotkey-design-note.md`, "Open design gaps (Codex r71)" item 1 each. PROPOSED in the notes; Q134 (a) and (b) in `D:\Archeus\.collab\runs\owner-questions-r55.md`.
 
+10. **Q136 (R73-1): index section 2.48, V2 voice approvals trust a client field from Codex r73 (PV-3 note).**
+   - R73-1. Question: Can a transcript of another speaker saying "approve", sent without a `modality` field, pass the voice refusal? Recommendation: Voice origin comes from the channel's authority (a restricted voice-capable paired device or the capture sidecar's own channel), not from a body field; an approval always needs a separate tap bound to the exact approval and hash.
+   - Source: index section 2.48, row R73-1 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.48); `docs/research/2026-12-pv3-message-modality-design-note.md`, "Open design gaps (Codex r73)" item 1. PROPOSED in the note; Q136 in `D:\Archeus\.collab\runs\owner-questions-r55.md`. Option (b) keeps the client field and the documented limit.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -354,3 +360,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - fyq1358 pass (2026-12-10): entry 7 (Q131, R69-1 to R69-3) added to section 8 from index section 2.45, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
 - fyq1359 pass (2026-12-10): entry 8 (Q133, R70-1 to R70-3) added to section 8 from index section 2.46, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
 - fyq1361 pass (2026-12-10): entry 9 (Q134, R71-2 and R71-3) added to section 8 from index section 2.47, text copied from the new rows; Counts addendum added; no answered marker added; R71-1 has no paste entry (fixed in code); no test run; no network.
+- fyq1367 pass (2026-12-10): entry 10 (Q136, R73-1) added to section 8 from index section 2.48, text copied from the new row; Counts addendum added; R73-3 has no paste entry (correction in the PV-6 draft); no answered marker added; no test run; no network.

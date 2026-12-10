@@ -101,7 +101,7 @@ Written (A1, messages command path):
 4. `message.created` payload (`conversation.py:76-78`) gains `modality` (O6). The stt fields stay out of the event payload unless a client needs them; they stay in the row. [2026-12-07, fyq1080] Answer, r59:55: "O6 modality in message.created payload". Settled.
 5. Voice refusal (O5, O8, `r59:45`): if `modality == 'voice'` and the request carries `decision` or `confirm` (or text approving a card), refuse with reason `voice_origin_refused`, HTTP 403. The check reads `modality` before `decide_by_message` runs. The current `decision` branch is `routes.py:888-897`; the refusal goes before the `approve` scope check at `:896`. [2026-12-07, fyq1080] Answers: r59:55 "O5 refusal reason voice_origin_refused 403" settles the reason and status; r59:45 item 2 "amend to 'never by voice alone'; confirm card needs a tap" settles the rule. r59:43 item 9 "option B: card to confirm from A1" is not expanded here: its option text is UNKNOWN in tracked files.
 
-Limit (already in the XR-7 note, section 2): the client declares modality and provenance; the server cannot prove a transcript came from speech. The server validates shape and refuses approvals by voice origin. A voice client must never send `decision` or `confirm` bodies; that is a client rule, enforced by the refusal only when the client says `voice`.
+Limit (already in the XR-7 note, section 2): the client declares modality and provenance; the server cannot prove a transcript came from speech. The server validates shape and refuses approvals by voice origin. A voice client must never send `decision` or `confirm` bodies; that is a client rule, enforced by the refusal only when the client says `voice`. (see PV-3 note, Open design gaps r73-1)
 
 Shown (clients): the field appears on `Message` in `generated.ts:691` after regeneration. A "voice" label in the UI is not in any owner answer; leave the UI choice to the client card. No transcript-confidence display.
 
@@ -178,3 +178,10 @@ Run at implementation time: `tests/v1/unit` for entities and rows, `tests/v1/con
 - Section 8 item 3: old-row value (stored text or read-time default). Not in r59.
 - O2, O3 and O8 option texts (r59:43 items 8 and 9, r59:45 item 2): UNKNOWN in tracked files, so the card-to-confirm scope of O3 is not written here.
 - Status (line 3): DRAFT stays. r59 has no acceptance of this note (readiness O-7).
+
+## Open design gaps (Codex r73, 2026-12-10)
+
+Source: `D:\Archeus\.collab\reviews\CODEX-REVIEW-design-v2-r73-actions.md` (VERDICT: CHANGES, row 1) and `D:\Archeus\.collab\runs\triage-codex-design-v2-r73.md` (r73-1 REAL, design gap). Cite check at base `d372e080` (card fyq1367): this note `:102` and `:104`, `docs/research/2026-12-v2-chat-confirm-voice-note.md:48`, `archeus/api/routes.py:884`. Nothing here is decided. This entry is a proposal for the owner (owner question Q136 in `D:\Archeus\.collab\runs\owner-questions-r55.md`). No step, threat text or acceptance name in this note is changed.
+
+1. **r73-1. The voice refusal trusts a client-declared field (P1 in Codex r73; this note `:102` and `:104`, `docs/research/2026-12-v2-chat-confirm-voice-note.md:48`, `archeus/api/routes.py:884`).** Item 5 (`:102`) refuses voice approvals only when the body says `modality: voice`, and `:104` admits the server cannot prove a transcript came from speech. The chat-confirm note (`:48`) requires the value to come from the channel or the principal, not from the client. `routes.py:884` dispatches on the body key `decision`. INFERRED trigger: a transcript of another speaker saying "approve", sent without `modality` and with the pending card and hash, bypasses the proposed refusal.
+   PROPOSED: voice origin comes from the channel's authority (a restricted voice-capable paired device, or the capture sidecar's own channel), not from a body field; an approval always needs a separate tap bound to the exact approval and hash.
