@@ -293,6 +293,11 @@ _FIELD_LABELS = {'Scope', 'Status', 'Type', 'URL', 'Command', 'Args', 'Environme
 _INDENT = ' \t '   # a tab or no-break space indent counts as indent too
 
 
+def _mask_pair(text, sep):
+    key, found, _ = text.partition(sep)
+    return key + sep + (' ' if sep == ':' else '') + '[redacted]' if found else '[redacted]'
+
+
 def mask_detail(text):
     """`claude mcp get` text with each Environment and Headers value replaced by
     a mask and its key kept. A value is a credential under any name (MY_SETTING),
@@ -305,17 +310,20 @@ def mask_detail(text):
         if not body:
             out.append(line)
         elif sep and depth > block:
-            key, found, _ = body.partition(sep)
-            out.append(pad + (key + sep + (' ' if sep == ':' else '') + '[redacted]'
-                              if found else '[redacted]'))
-        elif sep and not _is_field_label(body):
+            out.append(pad + _mask_pair(body, sep))
+        elif sep and not (_is_field_label(body) and (depth == 0 or depth >= block)):
             # a shallower line inside a value (a multi-line PEM, say), or a same-depth line
-            # that is not a field label, is still the value
+            # that is not a field label, is still the value; an indented shallower label
+            # is one too, only column 0 or the block's own depth ends it
             out.append(pad + '[redacted]')
         else:
             sep = _SECRET_BLOCKS.get(body)
             block = depth
-            out.append(line)
+            label = next((k for k in _SECRET_BLOCKS if body.startswith(k + ' ')), None)
+            if label:   # `Environment: KEY=val` on one line: the value is masked, no block opens
+                out.append(pad + label + ' ' + _mask_pair(body[len(label) + 1:], _SECRET_BLOCKS[label]))
+            else:
+                out.append(line)
     return '\n'.join(out)
 
 
