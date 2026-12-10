@@ -261,18 +261,17 @@ def latest_usage(conn, account_id):
 
 
 def _unexpired(rd, now):
-    """A stored reading with a window older than that window's length (Q111) drops the
-    window: it is unknown now, not its last value. Stored readings have 'window_at'."""
-    at = rd.get('window_at') or {}
-    keep = [w for w in rd['windows']
-            if now - at.get(w, now) <= USAGE_WINDOW_S.get(w, float('inf'))]
-    if len(keep) == len(rd['windows']):
-        return rd
-    if not keep:
+    """A reading (stored or fed) is unknown, None, when any window is older than that
+    window's length (Q111): the windows left would look like a complete reading. A stored
+    reading has 'window_at'; a fed one has none, so its windows are as old as its
+    observed_at."""
+    if not rd:
         return None
-    return dict(rd, windows={w: rd['windows'][w] for w in keep},
-                resets_at={w: v for w, v in rd.get('resets_at', {}).items() if w in keep},
-                observed_at=max(at.get(w, rd['observed_at']) for w in keep))
+    at = rd.get('window_at') or {}
+    if all(now - at.get(w, rd['observed_at']) <= USAGE_WINDOW_S.get(w, float('inf'))
+           for w in rd['windows']):
+        return rd
+    return None
 
 
 def _shown(rd):
@@ -292,11 +291,12 @@ def observe(tx, *, actor, readings):
             continue                                    # a feed value that is not epoch seconds
         if rd['observed_at'] > time.time() + USAGE_FUTURE_S:
             continue                                    # latest_usage hides it, so the dedup would re-insert it per poll
-        # the same value, observed again within the staleness window, is not news
-        fresh = have.get('observed_at') is not None and (
-            rd['observed_at'] - have['observed_at'] <= R.STALE_S)
         resets = rd.get('resets_at') or {}
         for w, pct in sorted(rd['windows'].items()):
+            # the same value, stored for this window within the staleness window, is not news;
+            # per window, so a steady window is re-stamped while another one moves
+            stored_at = have.get('window_at', {}).get(w, have.get('observed_at'))
+            fresh = stored_at is not None and rd['observed_at'] - stored_at <= R.STALE_S
             if (have['windows'].get(w) == pct and fresh
                     and have.get('resets_at', {}).get(w) == resets.get(w)):
                 continue
@@ -510,9 +510,7 @@ def _registered(conn, harness_ids, feed, now):
             fed = None
         if fed:
             readings[a.id] = fed
-        rd = fed or latest_usage(conn, a.id)
-        if rd and not fed:
-            rd = _unexpired(rd, now)
+        rd = _unexpired(fed or latest_usage(conn, a.id), now)
         resets = (rd or {}).get('resets_at')
         usage = None if not rd else {
             'windows': dict(rd['windows']),
@@ -1049,7 +1047,7 @@ def account_view(conn, row, work=None, now=None, counts=None):
     # (owner, 2026-10-21); the adapters and Core's own reads take it from the row
     out = dict({k: v for k, v in view(row).items() if k not in HOME_FIELDS},
                resource_policy=view(p) if p else None,
-               usage=_shown(latest_usage(conn, a.id)),
+               usage=_shown(_unexpired(latest_usage(conn, a.id), now)),
                policy=effective_policy(p.entity) if p else None, ledger=led,
                consumers=[{k: w.get(k) for k in CONSUMER_FIELDS}
                           for w in work if w['account_id'] == a.id])
