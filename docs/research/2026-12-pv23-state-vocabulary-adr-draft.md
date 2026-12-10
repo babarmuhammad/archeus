@@ -63,7 +63,7 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 
 - `Writer.update()` (`archeus/infra/db/writer.py:220-247` (was :217-247 at 5a498a8c)) does not read `row.state`. It refuses only the id, state fields (`:229-231`) and frozen fields (`:232`). A non-state field of a COMPLETED row can change if the caller does not check.
 - `Writer.transition()` starts at `writer.py:269` (was :266 at 5a498a8c). A non-edge is refused at `:302-303`; a terminal state has no out-edge, so every move out of it is refused there. A guarded edge without a proof is refused at `:317-320`. The `<machine>.state_changed` event type is built at `:292`.
-- Callers that test terminal state before acting: `archeus/core/application/commands.py:497` (was :481 at 5a498a8c) refuses reprioritise on an ended mission; `archeus/core/application/conversation.py:716` [STALE at fe64de55: archeus/core/application/conversation.py:716 is the feedback title check `if promote_type and (fb.get('title')...`; the reply to the user is built in _message at conversation.py:70] is a reply to the user, not a write guard.
+- Callers that test terminal state before acting: `archeus/core/application/commands.py:497` (was :481 at 5a498a8c) refuses reprioritise on an ended mission; `archeus/core/application/conversation.py:1013` (`directive`: the terminal test returns a "has ended ... nothing was changed" reply and writes nothing) is a caller guard that answers the user (reworded at 1c57ebfc, was: is a reply to the user, not a write guard).
 - Mission state events carry from, to and reason (`archeus/core/domain/events.py:24`).
 ### 6. STOP_REASONS: the count is 15
 
@@ -87,7 +87,7 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 | breaker | no literal setter in `archeus/` (grep of `'breaker'` finds only tuples, reads and `eliminated_at_step` values); listed at `manager.py:61` (was :57 at 5a498a8c); read at `resources.py:693` (was :548 at 5a498a8c) | failed (setter to confirm, Q7) |
 | pause_timeout | `executions.py:830` | failed |
 | binding | `manager.py:290 (was :268 at 5a498a8c), :274, :422, :442, :460, :902, :1099, :1244`; `executions.py:285`, `:1008` | failed |
-| disarmed | `manager.py:246, :394, :431, :874, :884, :1099, :1244` | failed (owner check, Q7) |
+| disarmed | `manager.py:266` (`_first` disarm refusal; re-anchored at 1c57ebfc, was :246), `:394, :431, :874, :884, :1099`, `:1194` (`_reconcile_one`; re-anchored at 1c57ebfc, was :1244) | failed (owner check, Q7) |
 | workspace | `manager.py:315, :319, :380, :409` | failed |
 | path_too_long | `manager.py:333` (was :311 at 5a498a8c); BLOCKING at `executions.py:52` (was :51 at 5a498a8c) | failed |
 | spawn | `manager.py:309 (was :287 at 5a498a8c), :292, :303, :423, :459, :1147, :1220` | failed |
@@ -136,7 +136,7 @@ Edges into Task BLOCKED: `states.py:139, :143, :149`. Out: `:153` (unblock to RE
 
 ### 11. Corrections to the design note (checked on base 85252c83)
 
-1. Binding and disarmed set-at: the note cites `manager.py:1240` [STALE at fe64de55: archeus/core/execution/manager.py:1240 is `pid, create_time = getattr(iso, 'pid', None), ...`, not a comment]. Line 1240 is a comment. The call is at `manager.py:1244`. Fixed in the table above.
+1. Binding and disarmed set-at: the note cites `manager.py:1240` (line 1240 is code, `pid, create_time = getattr(iso, 'pid', None), ...`). The set-at call is `archeus/core/execution/manager.py:1192-1194` (`_reconcile_one`, `X.refuse` with `stop_reason='disarmed' if disarmed else 'binding'`) (re-anchored at 1c57ebfc, was: The call is at manager.py:1244). Fixed in the table above.
 2. The binding digest body is built at `archeus/core/domain/actions.py:125-127` (hashed at `:127`). The note cites `:120-127`, which includes the validation above it.
 3. "No A2A name in tests": the code search holds, but `tests/v1/unit/test_v2_seams_pin.py:158` mentions A2A names in a docstring, and `:157-161` pins PAUSED and SKIPPED present and REJECTED absent. The note does not cite that test.
 4. Section 2a's Mission BLOCKED rule omits the ERROR verification that holds the mission, which section 2d counts as input-required (`attention.py:74-75`).

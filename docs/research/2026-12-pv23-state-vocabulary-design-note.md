@@ -12,7 +12,7 @@ Three facts shape the answer:
 
 - No Core state carries an A2A name. A search of `archeus/` and `tests/` for input-required, INPUT_REQUIRED, AUTH_REQUIRED and a2a finds no such state name; the one `a2a` hit in `tests/` is a docstring at `tests/v1/unit/test_v2_seams_pin.py:158`.
 - Core states are per machine, from one edge table (`archeus/core/domain/states.py:52-366`). "Waiting on the user" is not a stored state. It is derived from pending rows (`archeus/core/application/attention.py:61-115`).
-- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:220-247` (was :218-246 at aea88f21)); callers check it (`archeus/core/application/commands.py:497` (was :481 at aea88f21), `archeus/core/application/conversation.py:716` [STALE at fe64de55: archeus/core/application/conversation.py:716 is the feedback title check `if promote_type and (fb.get('title')...`, not a terminal-state caller]).
+- Terminal refusal holds for state moves only. `Writer.update()` does not read the state (`archeus/infra/db/writer.py:220-247` (was :218-246 at aea88f21)); callers check it (`archeus/core/application/commands.py:497` (was :481 at aea88f21), `archeus/core/application/conversation.py:1013` (`directive`: returns a "has ended ... nothing was changed" reply and writes nothing; reworded at 1c57ebfc, was: conversation.py:716 as a caller)).
 
 Scope: Mission, Task and Execution, plus Approval, Verification and Plan, because the input-required rule reads them. Session, Idea, Automation and the rest are outside PV-23.
 
@@ -76,7 +76,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | ENDED_OK | in `:182, :191, :196`; out none (terminal `:202`) | yes | completed | 1:1 |
 | ENDED_ERROR | in `:183, :192, :197`; out none (terminal `:203`) | yes | failed | 1:1 |
 | ENDED_KILLED | in `:193, :194, :195, :200`; out none (terminal `:204`) | yes | canceled or failed, by stop reason (section 3) | derived |
-| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `entities.py:1181-1182` [STALE at fe64de55: entities.py:1181-1182 checks failure_class in the Execution data; no successor field exists in entities.py]) | ext |
+| ENDED_HANDOFF | in `:178`; out none (terminal `:205`) | yes | ext: handed_off (the work continues in the successor, `archeus/core/application/executions.py:891-899` (`record_handoff`, the continuation Execution; reworded at 1c57ebfc, was: successor at entities.py:1181-1182)) | ext |
 | ENDED_REJECTED | in `:172`; out none (terminal `:206`) | yes | rejected | n:1 |
 
 ### 2d. Verification (6 states; initial PENDING `:232`; state field `entities.py:1421` (was :1379 at aea88f21))
@@ -129,7 +129,7 @@ The list is `archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at aea88
 | breaker | no literal setter found; listed at `manager.py:61` (was :57 at aea88f21) | failed | breaker-driven end; setter to confirm (Q7) |
 | pause_timeout | `archeus/core/application/executions.py:830` | failed | a pause did not reach a boundary in time |
 | binding | `manager.py:290 (was :268 at aea88f21), :274, :422, :442, :460, :902, :1099, :1240`; `executions.py:285, :1008` | failed | the bound plan or harness changed |
-| disarmed | `manager.py:246, :394, :431, :874, :884, :1099, :1240` | failed (owner check, Q7) | system disarm, not a stop asked by a person |
+| disarmed | `manager.py:266` (`_first` disarm refusal; re-anchored at 1c57ebfc, was :246), `:394, :431, :874, :884, :1099, :1240` | failed (owner check, Q7) | system disarm, not a stop asked by a person |
 | workspace | `manager.py:315, :319, :380, :409` | failed | the task workspace could not be made |
 | path_too_long | `manager.py:333` (was :311 at aea88f21); blocking at `executions.py:52` (was :51 at aea88f21) | failed | Git refuses the path; the mission waits for the user |
 | spawn | `manager.py:309 (was :287 at aea88f21), :292, :303, :422, :459, :1147, :1220` | failed | the harness did not start |
