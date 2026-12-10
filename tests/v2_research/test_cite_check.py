@@ -289,3 +289,24 @@ def test_gone_name_across_a_comma_stays_gone(tmp_path):
     rows = _check(tmp_path, {"pkg/a.py": "x = 1\n"},
                   "The helper `vanish_fn()`, at `pkg/a.py:1`, builds it.\n")
     assert [r["cls"] for r in rows] == ["GONE"]
+
+
+def test_form_feed_is_not_a_line_break(tmp_path):
+    # Real pattern (r74 section 6): grep and editors count only "\n"; str.splitlines() also breaks on form feed.
+    source = "\x0c\n" * 20 + "def make_thing():\n    pass\n"
+    rows = _check(tmp_path, {"pkg/a.py": source},
+                  "The helper `make_thing()` at pkg/a.py:21 builds it.\n")
+    assert [r["cls"] for r in rows] == ["OK"]
+
+
+def test_partial_path_resolves_only_when_the_suffix_is_unique(tmp_path):
+    # Real pattern (r72 section 1): a cite relative to archeus/core/ or a bare basename, resolved over git ls-files.
+    root = _repo(tmp_path, {"archeus/core/application/resources.py": "\n" * 689 + "def make_thing():\n    pass\n",
+                            "x/util.py": "y = 1\n", "z/util.py": "y = 2\n"})
+    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+    note = tmp_path / "note.md"
+    note.write_text("The helper `make_thing()` at application/resources.py:690 builds it.\n"
+                    "The helper `thing()` at util.py:1 is shared.\n", encoding="utf-8")
+    rows = cite_check.check_notes(root, [note])
+    assert [r["cls"] for r in rows] == ["OK", "UNRESOLVED"]
