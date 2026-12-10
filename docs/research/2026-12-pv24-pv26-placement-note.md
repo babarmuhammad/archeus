@@ -28,7 +28,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** None directly. A user sees a mission start or wait.
 - **Consumers.** The research (change 9) asks for claim locks on the coordinator's own file board and says to keep that board, not the experimental agent-teams feature. The V2 row scopes PV-24 to Core missions. The missing-seams note (S15) reads that as three claim fields on `Task`.
 - **Evidence.**
-  - No claim or lease exists in Core. `grep` for `claimed_by`, `claimed_at` and `lease` in `archeus/` finds nothing on tasks. `Task` is at `archeus/core/domain/entities.py:1040`; `depends_on` at `:1060`.
+  - No claim or lease exists in Core. `grep` for `claimed_by`, `claimed_at` and `lease` in `archeus/` finds nothing on tasks. `Task` is at `archeus/core/domain/entities.py:1102` (was :1040 at 5a498a8c); `depends_on` at `:1060`.
   - Auto-unblock on dependency completion already exists: `archeus/core/application/work.py:306-313` (`ready_tasks`) moves a PENDING task to READY when every key in its `depends_on` is done.
   - Exclusion of overlapping tasks already exists: `archeus/core/engine.py:82-88` (`_conflict`, which uses `touches`).
   - The coordinator side is outside git. `.collab/` is listed in `.gitignore:94`; it is absent from this worktree. The main checkout holds the coordinator files (board, agent rules, `testlock.N.lock` files), none tracked. Only their names were checked, not their contents.
@@ -40,7 +40,7 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **User-visible effect.** A mission result whose claims the diff does not back would be refused. Today the user sees only the verdict.
 - **Consumers.** The V2 row names verification (evidence, reviewer), which is Core product. Research change 8 is about builder reports the coordinator reads, which is process.
 - **Evidence.**
-  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:127` (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1394`); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
+  - Core already records the diff and the test output: `archeus/core/verification/evidence.py:127` (`run_commands`), `:183` (calls `node.git_numstat`, defined at `archeus/node/local.py:1442` (was :1394 at 5a498a8c)); `archeus/core/verification/worker.py:593` (integration diff via `git_numstat`).
   - The reviewer output is parsed against a schema and a Core rule: `archeus/core/verification/worker.py:601-629` calls `reviewer.prompt`, `reviewer.check` and `reviewer.independent`; `archeus/core/verification/reviewer.py:66-70` (`check`) refuses an accept that lists missing requirements.
   - Not shown: that the reviewer compares its verdict with the diff stat. Only `check` was read.
 - **Gap.** The product part mostly exists in V1. The new part is the builder-report check on the coordinator side.
@@ -64,8 +64,8 @@ Sources read: the five PV rows in `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.
 - **Evidence.**
   - No host CPU or RAM reader exists in `archeus/`. `psutil` appears only in a comment (`archeus/node/isolation.py:2324`); `pyproject.toml` has no `psutil`. The only host reader is Linux `/proc/stat` in `claude_sessions/proc.py:419`; `WINDOWS` is set at `claude_sessions/proc.py:26` (was `:23` at 7366d845); `ctypes` is used for Windows calls at `archeus/core/homes.py:85-86`.
   - `archeus/core/execution/pressure.py` is a name clash. It measures context-token pressure (ADR-0047), not host resources. `progressed` is at `:112`.
-  - The start path: `archeus/core/execution/manager.py:256` (`_spawn`), `:384` (`prepare_process`), `:391` (disarm check), `:427` (`record_process`). The e-stop read is `archeus/node/local.py:1062` (was `:1059` at d1d5ece2) (`disarmed`).
-  - Refusal machinery: `archeus/core/application/executions.py:345` (`refuse`), `:201-215` (`spawn_wait`). `STOP_REASONS` is at `archeus/core/domain/entities.py:1013`; it has no `resource` value yet.
+  - The start path: `archeus/core/execution/manager.py:278` (was :256 at 5a498a8c) (`_spawn`), `:384` (`prepare_process`), `:391` (disarm check), `:427` (`record_process`). The e-stop read is `archeus/node/local.py:1062` (was `:1059` at d1d5ece2) (`disarmed`).
+  - Refusal machinery: `archeus/core/application/executions.py:206` (was :345 at 5a498a8c) (`refuse`), `:201-215` (`spawn_wait`). `STOP_REASONS` is at `archeus/core/domain/entities.py:1075` (was :1013 at 5a498a8c); it has no `resource` value yet.
 - **Gap.** Nothing is built. The draft proposes a new record (ADR-0054) and the owner index (R61-04) asks the row to name it; the row still says "ADR: no" and names the ADR-0049 hook rule as prerequisite. Those two cells are stale.
 
 ### PV-28 (context): task card fields

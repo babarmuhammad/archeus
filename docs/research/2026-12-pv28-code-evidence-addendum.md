@@ -124,7 +124,7 @@ section 7, "Seed moved between dispatch and spawn") says a spawn-time check comp
 - `executions.py:286-289` compares the seed only when `e.process_seq >= 1`, on a resume, against the seed the first
   process recorded. It ends the execution through `refuse` with `stop_reason='binding'`, which is in `UNCHARGED`
   (`executions.py:46-48`).
-- On a first isolated spawn, `manager.py:551-552` sends the work to `_seeded` (`:566-584`). It takes the base from
+- On a first isolated spawn, `manager.py:624-625` (was :551-552 at d463035b) sends the work to `_seeded` (`:566-584`). It takes the base from
   `X.seed_base` (`:580`), or else from `self.node.resolve_base(root, mission_branch(m.id), ...)` (`:582`): the mission
   branch at spawn.
 - On a first non-isolated spawn in worktree mode, `manager.py:554-563` uses the mission branch if it exists, else `HEAD`.
@@ -140,7 +140,7 @@ any new dispatch check (the stale-base check) placed after `check_dispatch` inhe
 stale base writes nothing.
 
 **Ancestry at dispatch.** `dispatch_task` (`work.py:324`) runs inside a transaction and `Work` holds no node
-(`work.py:110-111`). `LocalNode.git_is_ancestor` (`local.py:1388-1389`) is a staticmethod on the node, so the caller has
+(`work.py:110-111`). `LocalNode.git_is_ancestor` (`local.py:1437-1438` (was :1388-1389 at d463035b)) is a staticmethod on the node, so the caller has
 to read ancestry before the transaction and pass a flag in, as the PV-28 note proposes. This is confirmed.
 
 **The pin's inspection.** `evidence.commands` (`evidence.py:29-50`) picks the project repository whose path matches
@@ -148,13 +148,13 @@ to read ancestry before the transaction and pass a flag in, as the PV-28 note pr
 the latest COMPLETED inspection of that repository, or empty tuples. The PV-28 note (section 2) describes only the first
 rule.
 
-**Tolerant reader precedent.** `Task.from_dict` (`entities.py:1110-1117`) rewrites one stored value before calling
+**Tolerant reader precedent.** `Task.from_dict` (`entities.py:1177-1184` (was :1110-1117 at d463035b)) rewrites one stored value before calling
 `super().from_dict`: a legacy `failure_class` text maps to `'human'`. So the repo already has an explicit read-side
 mapping for an old value. The generic unknown-key guard in `Entity.from_dict` (`entities.py:218-221`) still applies to
 every other key. The PV-28 rollout rule (section 5) can use the same explicit mapping for the three new names.
 
 **Review gate.** `reviewer.py:93` is the acceptance loop the PV-28 note cites. `_HUMAN = 'generic_human'` (`worker.py:47`)
-and `Verification` accepts `'generic_human'` (`entities.py:1343`). The note's mapping of `'human'` to `'generic_human'`
+and `Verification` accepts `'generic_human'` (`entities.py:1419` (was :1343 at d463035b)). The note's mapping of `'human'` to `'generic_human'`
 is consistent with that. Nothing else is checked here.
 
 ## 5. Corrections to the PV-28 note

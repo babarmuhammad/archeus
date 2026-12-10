@@ -54,8 +54,8 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 - `KINDS` is a fixed tuple at `:19` with no task kind. `test_s19` (`tests/v1/unit/test_v2_seams_pin.py:164-167`) pins that it is a tuple containing `mission`; it does not pin the absence of a task kind.
 - `ACCOUNT` at `:22` maps UNAUTHENTICATED to reason `reauth`.
 - `attention()` is at `:61-115`.
-- A PENDING Approval becomes an item at `:64`. Approval's frozen fields name `mission_id`, `task_id` and `execution_id` (`entities.py:2016-2017`).
-- A Verification in AWAITING_HUMAN is an item (`attention.py:71-80`). An ERROR verification is an item only when `holds_mission` is set (`:74-75`; field at `entities.py:1375`).
+- A PENDING Approval becomes an item at `:64`. Approval's frozen fields name `mission_id`, `task_id` and `execution_id` (`entities.py:2167` (was :2016-2017 at 5a498a8c)).
+- A Verification in AWAITING_HUMAN is an item (`attention.py:71-80`). An ERROR verification is an item only when `holds_mission` is set (`:74-75`; field at `entities.py:1461` (was :1375 at 5a498a8c)).
 - A planning question on a mission that is not COMPLETED, CANCELLED or FAILED is an item (`:85-88`).
 - A BLOCKED mission held from EXECUTING is an item only when `_no_resource` (`:26-40`) finds a route with result `blocked` for every BLOCKED task of that mission (`:89-96`). If there is no BLOCKED task, `_no_resource` returns None and no item is written.
 
@@ -67,7 +67,7 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 - Mission state events carry from, to and reason (`archeus/core/domain/events.py:24`).
 ### 6. STOP_REASONS: the count is 15
 
-- `archeus/core/domain/entities.py:1013-1026` defines `STOP_REASONS`. Verified count is 15: user, estop, ceiling, limit, breaker, pause_timeout, cancel, binding, disarmed, workspace, pressure, handoff_user, path_too_long, spawn, policy_missing. The design note (section 3) and the R61 audit (`docs/research/2026-12-v2-doc-audit-r61.md`, C3) both say 15. Confirmed; `none` is not a member of the tuple.
+- `archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at 5a498a8c) defines `STOP_REASONS`. Verified count is 15: user, estop, ceiling, limit, breaker, pause_timeout, cancel, binding, disarmed, workspace, pressure, handoff_user, path_too_long, spawn, policy_missing. The design note (section 3) and the R61 audit (`docs/research/2026-12-v2-doc-audit-r61.md`, C3) both say 15. Confirmed; `none` is not a member of the tuple.
 - The field validator refuses a value outside the tuple (`entities.py:176-178`; choices at `:1131`).
 - The design note (section 3) gives 15 values. The tuple on this base has 15. The R61 audit (`docs/research/2026-12-v2-doc-audit-r61.md`) states no count: a grep of R61 and R62 for stop-reason terms finds no count, and R62 cites only `executions.py:733`. The index's C3 entry (`docs/research/2026-12-v2-owner-decisions-index.md:246`) discusses `STOP_REASONS` without a count.
 - `UNCHARGED` is at `archeus/core/application/executions.py:46-48`. `BLOCKING` (only `path_too_long`) is at `:51`. The spawn breaker counts only `spawn` rows (`:120`).
@@ -82,7 +82,7 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 | cancel | `manager.py:728`, `:250`, `:874`, `:884` | canceled |
 | pressure | `manager.py:664`; read at `executions.py:870` | ext: handed_off |
 | handoff_user | `executions.py:857` | ext: handed_off |
-| ceiling | `manager.py:958` (via `_stop_account`) | failed |
+| ceiling | `manager.py:997` (was :958 at 5a498a8c) (via `_stop_account`) | failed |
 | limit | `manager.py:637`, `:787` | failed |
 | breaker | no literal setter in `archeus/` (grep of `'breaker'` finds only tuples, reads and `eliminated_at_step` values); listed at `manager.py:57`; read at `resources.py:548` | failed (setter to confirm, Q7) |
 | pause_timeout | `executions.py:830` | failed |
@@ -92,11 +92,11 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 | path_too_long | `manager.py:311`; BLOCKING at `executions.py:51` | failed |
 | spawn | `manager.py:287, :292, :303, :423, :459, :1147, :1220` | failed |
 | policy_missing | `manager.py:945` | failed |
-| none | `executions.py:689-691` (reconciled_kill; the dict sets no `stop_reason` key) | failed |
+| none | `executions.py:690-691` (was :689-691 at 5a498a8c) (reconciled_kill; the dict sets no `stop_reason` key) | failed |
 
 Totals: canceled 3, handed_off 2 (labels), failed 10, plus the none case. The `resources.py:548` read (affinity drop on `ceiling`, `limit`, `breaker`) is a consumer the display mapping must not change.
 
-Callers of the `limit` and `ceiling` reasons are not all stops. `_stop_account` (`manager.py:912-924`) calls `request_handoff` instead of `stop` when the execution is RUNNING and the reason is in `HANDOFF_CAUSES` (`executions.py:837`: pressure, limit, ceiling). The row then moves RUNNING to HANDING_OFF (`states.py:177`) and may end ENDED_HANDOFF (display handed_off), not ENDED_KILLED. A display keyed on `stop_reason` alone would show failed for a row that ended handed off. The table needs the end state as its first key (PV23-N6).
+Callers of the `limit` and `ceiling` reasons are not all stops. `_stop_account` (`manager.py:997-1009` (was :912-924 at 5a498a8c)) calls `request_handoff` instead of `stop` when the execution is RUNNING and the reason is in `HANDOFF_CAUSES` (`executions.py:837`: pressure, limit, ceiling). The row then moves RUNNING to HANDING_OFF (`states.py:177`) and may end ENDED_HANDOFF (display handed_off), not ENDED_KILLED. A display keyed on `stop_reason` alone would show failed for a row that ended handed off. The table needs the end state as its first key (PV23-N6).
 
 ### 7. Mission BLOCKED has several entry paths, and the attention read covers only some
 
@@ -110,9 +110,9 @@ Edges into BLOCKED from the mission machine: `states.py:81, :84, :86, :95, :106,
 
 Attention writes no mission-kind item in two of these cases:
 
-- Pending approval, dispatch path (authorization.py:596-600). `check_dispatch` (`authorization.py:540`) is called from `work.py:341`, before the dispatch edge READY to ROUTING (`states.py:137`) fires at `work.py:357`. The task is therefore still READY and not BLOCKED. The Approval row is an attention item and carries the mission id (`attention.py:64`, `:67`), but no mission-kind item is written at `:89-96`, because `_no_resource` needs BLOCKED tasks (`:26-40`).
+- Pending approval, dispatch path (authorization.py:541-545 (was :596-600 at 5a498a8c)). `check_dispatch` (`authorization.py:540`) is called from `work.py:341`, before the dispatch edge READY to ROUTING (`states.py:137`) fires at `work.py:357`. The task is therefore still READY and not BLOCKED. The Approval row is an attention item and carries the mission id (`attention.py:64`, `:67`), but no mission-kind item is written at `:89-96`, because `_no_resource` needs BLOCKED tasks (`:26-40`).
 - Pending approval, route path (work.py:361-366). The task moves to AWAITING_APPROVAL (`states.py:140`, `work.py:359`), not BLOCKED. Same result: no mission-kind item.
-- path_too_long (executions.py:777). The docstring of `refuse()` says the task goes back to READY (`executions.py:348-349`). With no BLOCKED task, `_no_resource` returns None, so no mission-kind item is written.
+- path_too_long (executions.py:346 (was :777 at 5a498a8c)). The docstring of `refuse()` says the task goes back to READY (`executions.py:348-349`). With no BLOCKED task, `_no_resource` returns None, so no mission-kind item is written.
 
 Whether the first two cases count as "attention lists the mission" depends on the reading of that phrase. If it means any item carrying the mission id, the approval items already satisfy it and PV23-N1 is a wording point only. If it means a mission-kind item, the mission shows working with reason blocked while the user must act. The owner chooses (PV23-N1).
 
@@ -228,7 +228,7 @@ Added by this draft, conditional on the matching NEW answer:
 - `test_mission_blocked_by_error_verification_holding_mission_shows_input_required` (PV23-N3)
 - `test_task_blocked_in_mission_with_unrelated_question_is_documented` (PV23-N4; documents the mission-level read)
 - `test_execution_handed_off_by_ceiling_shows_handed_off_not_failed` (PV23-N6)
-- `test_s18_task_machine_pins_stay_green` (existing `test_v2_seams_pin.py:157-161`)
+- `test_s18_task_machine_pins_stay_green` (existing `test_v2_seams_pin.py:157-161` [STALE at b07c4011: tests/v1/unit/test_v2_seams_pin.py:157 is test_s18_task_machine_has_paused_and_skipped_but_no_rejected; it asserts PAUSED and SKIPPED present and REJECTED absent])
 
 ## Open questions for the owner
 

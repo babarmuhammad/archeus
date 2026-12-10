@@ -29,7 +29,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | CONTEXT_GATHERING | in `:80`; out `:82` | no | working | n:1 |
 | REASONING | in `:82`; out `:83, :84, :86` | no | working | n:1 |
 | PLANNING | in `:83, :91`; out `:87, :88, :89` | no | working | n:1 |
-| APPROVAL_REQUIRED | in `:87, :104`; out `:90, :91, :92` | no | input-required, derived: a pending Approval row with this `mission_id` (`entities.py:2016`; `attention.py:64`) | derived |
+| APPROVAL_REQUIRED | in `:87, :104`; out `:90, :91, :92` | no | input-required, derived: a pending Approval row with this `mission_id` (`entities.py:2162` (was :2016 at aea88f21); `attention.py:64`) | derived |
 | APPROVED | in `:88, :90, :105`; out `:93` | no | working | n:1 |
 | EXECUTING | in `:93, :101`; out `:94, :95, :96, :97, :98` | no | working | n:1 |
 | VERIFYING | in `:94`; out `:107, :108, :109` | no | working | n:1 |
@@ -50,7 +50,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | READY | in `:135, :142, :145, :147, :151, :153`; out `:137, :155` | no | submitted | n:1 |
 | ROUTING | in `:137`; out `:138, :139, :140` | no | working | n:1 |
 | RUNNING | in `:138`; out `:141, :144, :146, :147, :148, :149` | no | working | n:1 |
-| AWAITING_APPROVAL | in `:140, :141`; out `:142, :143` | no | input-required, derived: a pending Approval row with this `task_id` (`entities.py:2017`) | derived |
+| AWAITING_APPROVAL | in `:140, :141`; out `:142, :143` | no | input-required, derived: a pending Approval row with this `task_id` (`entities.py:2166` (was :2017 at aea88f21)) | derived |
 | PAUSED | in `:144`; out `:145, :157` | no | ext: paused | ext |
 | VERIFYING | in `:146`; out `:150, :151, :152` | no | working | n:1 |
 | BLOCKED | in `:139, :143, :149`; out `:153, :156` | no | input-required when attention lists the task's mission (`attention.py:89-96`); otherwise working, reason blocked | derived |
@@ -66,7 +66,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 | INTENT | in `:164`; out `:165, :166, :167` | no | submitted | n:1 |
 | STARTING | in `:165, :171, :176`; out `:168, :169, :189` | no | working | n:1 |
 | RUNNING | in `:168, :199`; out `:170, :173, :177, :181, :185, :196, :197, :198` | no | working | n:1 |
-| AWAITING_APPROVAL | in `:170`; out `:171, :172, :194` | no | input-required, derived: a pending Approval row with this `execution_id` (`entities.py:2017`) | derived |
+| AWAITING_APPROVAL | in `:170`; out `:171, :172, :194` | no | input-required, derived: a pending Approval row with this `execution_id` (`entities.py:2167` (was :2017 at aea88f21)) | derived |
 | PAUSING | in `:173`; out `:174, :175, :190, :191, :192` | no | ext: paused | ext |
 | PAUSED | in `:174`; out `:176, :193` | no | ext: paused | ext |
 | HANDING_OFF | in `:177, :181`; out `:178, :182, :183, :184` | no | working, reason handing off | n:1 |
@@ -115,7 +115,7 @@ Edge numbers are lines in `archeus/core/domain/states.py`. "In" lists edges into
 
 ENDED_KILLED is reached four ways: `discarded` from PAUSED (`states.py:193`) or AWAITING_APPROVAL (`:194`), both through `refuse()` with the stop reason its caller passes (`archeus/core/application/executions.py:345-380`); `process_gone` from STOPPING (`states.py:195`, a stop always came first); and `reconciled_kill` from LOST (`states.py:200`, `archeus/core/application/executions.py:680-689`), which may carry no stop reason.
 
-The list is `archeus/core/domain/entities.py:1013-1026` (STOP_REASONS: 15 values, not 17). Uncharged reasons: `archeus/core/application/executions.py:46-48`. Blocking reason: `:51`. Handoff causes: `:837`.
+The list is `archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at aea88f21) (STOP_REASONS: 15 values, not 17). Uncharged reasons: `archeus/core/application/executions.py:46-48`. Blocking reason: `:51`. Handoff causes: `:837`.
 
 | stop_reason | Set at (file:line) | Display value | Why |
 |---|---|---|---|
@@ -178,7 +178,7 @@ Recommend (b), display/API only:
 - The edge table and terminal sets (`states.py:52-366`, `:426-428`). PV-23 adds no edge.
 - Transition refusal: a non-edge is refused (`archeus/infra/db/writer.py:302-303`); a guarded edge without a proof is refused (`:317-320`). Terminal states have no out-edge, so transitions out of them are refused.
 - State-change events: each move emits `<machine>.state_changed` in the same transaction (`writer.py` transition; `archeus/core/domain/events.py:24` for missions). No display value adds or renames an event.
-- Digests: `Plan.digest` (`entities.py:970`, validated `:989-990`); `Execution.plan_digest` (`:1160`); `Execution.end_state_digest` (`:1255`; was `:1188`, which never held it on this branch); the binding digest over a fixed body (`archeus/core/domain/actions.py:120-127`); `request_hash` over command args (`writer.py:103-107`). No display value goes into a hashed body.
+- Digests: `Plan.digest` (`entities.py:1032` (was :970 at aea88f21), validated `:989-990`); `Execution.plan_digest` (`:1160`); `Execution.end_state_digest` (`:1255`; was `:1188`, which never held it on this branch); the binding digest over a fixed body (`archeus/core/domain/actions.py:120-127`); `request_hash` over command args (`writer.py:103-107`). No display value goes into a hashed body.
 - Raw state names are validated: an unknown state is refused (`entities.py:154-162`).
 - Frozen fields: Task (`entities.py:1050-1053`), Verification (`:1346-1347`).
 
@@ -199,7 +199,7 @@ Out of scope: no second mission system, board, router or approval path (`ADR-005
 | A new Core state with no display value | Silently shown as working | Test that every `states.states(machine)` member has a row |
 | Mission FAILED shown as terminal | Client stops watching a mission that replans (`states.py:103`) | Mapping test |
 | BLOCKED always input-required | False "waiting on you" for challenges and denials | Rule reads the attention item |
-| Killed execution shown as failed after a user stop | Wrong outcome | Rule reads `stop_reason` (`entities.py:1013-1026`) |
+| Killed execution shown as failed after a user stop | Wrong outcome | Rule reads `stop_reason` (`entities.py:1075-1088` (was :1013-1026 at aea88f21)) |
 | Display value written into a digested body | Digests change, approvals break | Digest pin tests |
 | Display value replaces raw `state` | Old clients break | Additive-field test |
 | Terminal refusal assumed for `update()` | A non-state field of a COMPLETED row can change if the caller does not check (`writer.py:218-246`) | Documented gap, Q8 |

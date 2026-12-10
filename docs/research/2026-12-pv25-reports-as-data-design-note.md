@@ -32,14 +32,14 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 
 | Item | Where | Fields and rule |
 |---|---|---|
-| Check record | `domain/entities.py:1365-1367` (comment on `Verification.checks`) | `{name, kind: command\|git\|state, argv?, result: pass\|fail\|error\|skip, exit_code?, duration_ms?, output_sha256?, output_bytes?, truncated?, detail, findings?, baseline?}` |
-| Check kinds and results | `domain/entities.py:1332-1334` | `CHECK_KINDS = ('command','git','state')`; `CHECK_RESULTS = ('pass','fail','error','skip')` |
-| Check validation | `domain/entities.py:1393-1400` (`Verification._check`) | a check needs a name, a known kind and result; an output is a sha256 artifact id |
+| Check record | `domain/entities.py:1453-1455` (was :1365-1367 at cc16ede6) (comment on `Verification.checks`) | `{name, kind: command\|git\|state, argv?, result: pass\|fail\|error\|skip, exit_code?, duration_ms?, output_sha256?, output_bytes?, truncated?, detail, findings?, baseline?}` |
+| Check kinds and results | `domain/entities.py:1412-1414` (was :1332-1334 at cc16ede6) | `CHECK_KINDS = ('command','git','state')`; `CHECK_RESULTS = ('pass','fail','error','skip')` |
+| Check validation | `domain/entities.py:1467` (was :1393-1400 at cc16ede6) (`Verification._check`) | a check needs a name, a known kind and result; an output is a sha256 artifact id |
 | Check name | `evidence.py:112` (`name` key of `check_of`) | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
 | Command result | `evidence.py:107-124` (`check_of`) | exit 0 is pass, other exit is fail, no run is error; output kept as an artifact (`store.put`, line 111), and only its sha256 goes in the row |
 | Command list | `evidence.py:29-48` (`commands`) | test and build commands of the latest COMPLETED repository inspection; the agent does not choose them |
 | Command run | `evidence.py:127-150` (`run_commands`) | one run per command, in the workspace; output tail kept up to `CHECK_OUTPUT_KEEP = 256 * 1024` (`node/local.py:87`) |
-| Diff facts | `node/local.py:1393-1404` (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
+| Diff facts | `node/local.py:1442-1453` (was :1393-1404 at cc16ede6) (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
 | Change check | `evidence.py:183-197` (`changes_check`) | pass when the numstat is non-empty, fail when empty ("the task changed nothing"), error when there is no base; the file list (first 50) goes in the check's `files` |
 | Advisory test check | `evidence.py:333-369` (`weakening_check`) | findings about the test files of the diff; always `pass` (lines 339 and 359): it informs the review and never moves a verdict |
 | Reported model | `evidence.py:372-397` (`reported_model`) | the model named in the agent's stream, "corroborating evidence ... never trusted" (docstring 373-374) |
@@ -62,7 +62,7 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 | Review prose into lessons | `knowledge/passes.py:340-349` (review findings from `requirements_missing`, `regressions`, `risks`, up to 20 lines of 300 characters) and `passes.py:366` (`reviewed=bool(found)`) | model prose becomes input of the lesson pass |
 | Review-sourced lessons back to reviewer | `application/knowledge.py:393-425` (`record_lessons`; `CORROBORATION = 2` at line 27), `reviewer.py:47-63` (`rules`, lessons with `source_kind == 'review'` and state CONFIRMED, lines 52-54) | lessons from review prose, after two missions and only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`), are added to the next review prompt; `context/assemble.py:98-101` keeps them out of worker context |
 | Plan summary | `domain/entities.py:960` and `knowledge/passes.py:352` | plan summary text read into the knowledge pass; not traced further |
-| Artifact kinds | `domain/entities.py:1478` (`ARTIFACT_KINDS` includes `report` and `test_result`) | no reader of these kinds found in `archeus/` outside tests |
+| Artifact kinds | `domain/entities.py:1577` (was :1478 at cc16ede6) (`ARTIFACT_KINDS` includes `report` and `test_result`) | no reader of these kinds found in `archeus/` outside tests |
 | Hand-off | `application/executions.py:890` (`record_handoff`, checkpoint) | the checkpoint content was not traced; not found whether a hand-off carries a structured report |
 | Coordinator builder report | not in git | `git grep` for `report.json` and `builder report` found nothing; the card format and report files are outside the repository (`.collab/`) |
 
@@ -109,7 +109,7 @@ Unknown keys are refused. Fields are typed; a non-matching object is refused as 
 
 ### 3c. How a claim is checked
 
-1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1394`; the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:191`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
+1. **Diff.** Compare `diff_stat` with the numstat Core reads for the same range (`git_numstat(root, base, revision)`, `node/local.py:1442` (was :1394 at cc16ede6); the range is the one `changes_check` uses, `evidence.py:189`). The check is on the full list, before the caps at 50 (`evidence.py:191`) and 80 (`reviewer.py:117`), so a cap cannot make a true claim look false. Paths must match as sets; counts must match, except that a `-` (binary, from `git_numstat`) is compared as `-` on both sides.
 2. **Commands.** Each claimed command must match the full check name of one of Core's checks (`evidence.py:112`, the `name` key of `check_of`: `kind: command`). The claimed exit code must equal the check's `exit_code`. A claimed command that Core did not run is refused. A command Core ran that the claim omits is not an error; a missing claim adds no check.
 3. **Output.** The test output text is not compared (PV25-Q6). Core keeps the artifact id only.
 

@@ -22,7 +22,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 
 ### 2a. Task and plan data already reach the client
 
-- The Task entity holds the card fields: `objective` (`archeus/core/domain/entities.py:1065`), `expected_output` (`:1066`), `boundaries` (`:1067`), `touches` (`:1072`), `acceptance` as `{text, check}` (`:1079`; the check values are `CRITERION_CHECKS` at `:778`). `estimate` is at `:1080`.
+- The Task entity holds the card fields: `objective` (`archeus/core/domain/entities.py:1133` (was :1065 at 5a498a8c)), `expected_output` (`:1066`), `boundaries` (`:1067`), `touches` (`:1072`), `acceptance` as `{text, check}` (`:1079`; the check values are `CRITERION_CHECKS` at `:778`). `estimate` is at `:1080`.
 - The dispatch contract on Task is frozen per plan version (`_FROZEN` at `:1050-1052`). A card therefore shows a stable text for a given plan version. The card can show `plan_version` next to it.
 - The plan read path sends each task as a full entity dict. `get_plan` builds `tasks` from `view(t)` (`archeus/core/application/queries.py:464`), and `view()` returns `row.entity.to_dict()` plus row metadata (`queries.py:53-56`). So `objective`, `expected_output`, `boundaries`, `touches` and `acceptance` reach the client today. (Route to client: `archeus/api/routes.py:144-146` returns `queries.mission_plan`; the schema filter in `archeus/api/schemas.py` was not traced: UNVERIFIED that nothing is dropped.)
 - The client type `Task` (`clients/app/src/api/generated.ts:1266-1276`) declares `acceptance` and an index signature `[field: string]: unknown`. The fields `objective`, `expected_output`, `boundaries` and `touches` are not typed there. The client would type them by hand or regenerate the file (UNVERIFIED: whether the generator reads the Python schema or an OpenAPI file).
@@ -36,10 +36,10 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 
 ### 2c. Chat reply cards exist and are a different thing
 
-- The chat reply card is `{type, ref, ...}` on a Message (`archeus/core/domain/entities.py:684-686` lists `CARD_TYPES`; `Message.cards` is at `:711`, validated at `:717-723`).
-- The helper is `_card(type_, kind, id_, **extra)` (`archeus/core/application/conversation.py:175-176`). An approval card is built at `conversation.py:116-131` and holds the ref only.
+- The chat reply card is `{type, ref, ...}` on a Message (`archeus/core/domain/entities.py:732` (was :684-686 at 5a498a8c) lists `CARD_TYPES`; `Message.cards` is at `:711`, validated at `:717-723`).
+- The helper is `_card(type_, kind, id_, **extra)` (`archeus/core/application/conversation.py:271` (was :175-176 at 5a498a8c)). An approval card is built at `conversation.py:116-131` and holds the ref only.
 - A mission reply card is `_card('mission', 'mission', ...)`, used at `conversation.py:250`, `:527` and `:540`. The V1 docs call it "mission card" (`docs/architecture/ARCHEUS_V1_CONVERSATIONAL_ORCHESTRATION.md:374` and `:608`).
-- Client rendering: `CardRef` (`clients/app/src/surfaces/Now.tsx:454-489`) turns a generic card into a link to the live object, labelled by type (`:484-485`). Challenge, clarification, approval, estop, stop, route_explanation and change cards render inline action panels instead (`:456-482`). Kind `mission` renders `LiveMission` (`Now.tsx:638`). Cards hold refs, never copies (`Now.tsx:317`).
+- Client rendering: `CardRef` (`clients/app/src/surfaces/Now.tsx:552` (was :454-489 at 5a498a8c)) turns a generic card into a link to the live object, labelled by type (`:484-485`). Challenge, clarification, approval, estop, stop, route_explanation and change cards render inline action panels instead (`:456-482`). Kind `mission` renders `LiveMission` (`Now.tsx:779` (was :638 at 5a498a8c)). Cards hold refs, never copies (`Now.tsx:779` (was :317 at 5a498a8c)).
 - Decision: the task card is not a chat card. It lives in the mission's Plan view. Adding a `task` card type to `CARD_TYPES` would add a Message shape the chat and the TUI would have to render. The row does not ask for that.
 
 ### 2d. Events and state
@@ -50,9 +50,9 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 
 ### 2e. Verification and review data exist, per check, not per card
 
-- `Verification` holds `base_revision` and `revision` (`entities.py:1339` class; `base_revision` at `:1360`) and is written after a run. A card can show the last verification of a task. It cannot show a planned base. That is the gap in the task-fields note.
-- The verification command today is project-level: `evidence.commands` returns the test and build commands of the latest completed inspection (`archeus/core/verification/evidence.py:29-50`; the fields are `RepositoryInspection.test_commands` at `entities.py:428`). A card cannot show "the command for this task" until the task-fields note settles it (PV28-Q2, PV28-Q3 in the index).
-- `Review` (`entities.py:1412`) is per mission, not per task. A review gate per task is a Core change. Out of scope here.
+- `Verification` holds `base_revision` and `revision` (`entities.py:1446` (was :1339 at 5a498a8c) class; `base_revision` at `:1360`) and is written after a run. A card can show the last verification of a task. It cannot show a planned base. That is the gap in the task-fields note.
+- The verification command today is project-level: `evidence.commands` returns the test and build commands of the latest completed inspection (`archeus/core/verification/evidence.py:29-50`; the fields are `RepositoryInspection.test_commands` at `entities.py:455` (was :428 at 5a498a8c)). A card cannot show "the command for this task" until the task-fields note settles it (PV28-Q2, PV28-Q3 in the index).
+- `Review` (`entities.py:1505` (was :1412 at 5a498a8c)) is per mission, not per task. A review gate per task is a Core change. Out of scope here.
 - Stale checks already exist for context, not for the git base: `planner.currency(conn, mission, package_id)` (`archeus/core/planning/planner.py:350`) is read in `get_plan` (`queries.py:466-472`). A card can show "context current or not" today from `get_plan`'s `current` and `why`. That is not a git-base check.
 - Mission-head notes exist: `note_integration_head` (`archeus/core/application/verification.py:560-566`) records the mission branch head; a verification of another head is stale from then on.
 
@@ -72,7 +72,7 @@ Owner idea as the row words it: a card per Task. The word "mission card" is alre
 
 Each has one recommendation. Nothing here is accepted.
 
-1. **Q1. Plan tab view, or a new chat card type?** Recommend: the plan tab view only (section 2c). No `task` entry in `CARD_TYPES` (`entities.py:684`).
+1. **Q1. Plan tab view, or a new chat card type?** Recommend: the plan tab view only (section 2c). No `task` entry in `CARD_TYPES` (`entities.py:732` (was :684 at 5a498a8c)).
 2. **Q2. Name: "mission card" or "task card"?** The word "mission card" already means the chat reply card (`conversation.py:250`). Recommend: "task card" for the new view, in the UI and in new docs. Keep "mission card" for the chat reply. The V2 row is titled "Mission cards" (`ARCHEUS_V2_ASSISTANT_LAYER.md:507`), so renaming the row is also the owner's call.
 3. **Q3. Which fields show now?** Recommend: `objective`, `expected_output`, `boundaries`, `touches`, `acceptance`, `kind`, `depends_on`. These exist today (section 2a). The base revision, verification command and review gate show only after the task-fields Core card lands (PV28-Q1 to PV28-Q4).
 4. **Q4. Read only, or editable on the card?** Recommend: read only. Edits stay in `PlanEditor` (`Mission.tsx:355`), which already writes the plan. No second write path.
@@ -86,7 +86,7 @@ Each has one recommendation. Nothing here is accepted.
 
 | Risk | Cause | Guard |
 |---|---|---|
-| Empty objective shown as a blank card | `Task.objective` defaults to `''` (`entities.py:1065`); the planner schema requires it (`archeus/core/planning/planner.py:66`) | show "no objective set" text, do not hide the card |
+| Empty objective shown as a blank card | `Task.objective` defaults to `''` (`entities.py:1132` (was :1065 at 5a498a8c)); the planner schema requires it (`archeus/core/planning/planner.py:66`) | show "no objective set" text, do not hide the card |
 | Model text rendered as markup | task text comes from planner output (`planner.py:49`) | React escapes text by default; a test that a `<script>` string renders as text |
 | Long text clipped | the card is a text view; the documentation rule forbids clipping labels or values without the full text shown elsewhere | wrap text (`overflow-wrap: anywhere`); no ellipsis on acceptance text |
 | Card read as a live approval | acceptance text sounds like a command | the card is data; it has no action buttons |
@@ -125,7 +125,7 @@ Core work for the three missing fields is not in this total. Use the task-fields
 4. `test_task_card_has_no_write_control`
 5. `test_empty_objective_shows_placeholder`
 6. `test_plan_tab_row_still_shows_state_badge_and_merge_tag`
-7. `test_card_fields_match_plan_editor_spec` (names must match `Mission.tsx:348`)
+7. `test_card_fields_match_plan_editor_spec` (names must match `Mission.tsx:348` [STALE at b07c4011: clients/app/src/surfaces/Mission.tsx:348 is the SPEC const (task fields a plan edit carries); no test_card_fields_match_plan_editor_spec in the repo])
 
 ## 9. Sources and UNVERIFIED items
 
