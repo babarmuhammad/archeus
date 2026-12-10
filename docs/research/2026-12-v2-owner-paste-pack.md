@@ -14,6 +14,7 @@ Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pa
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
 Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
+Addendum 2026-12-10 (fyq1359, base b5a893a3): section 8 adds 3 open items as entry 8, Q133 (R70-1 to R70-3, index section 2.46). The Counts line above is kept as written.
 
 ---
 
@@ -331,6 +332,12 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R69-3. Question: Can one false wake accept store background speech as a user message? Recommendation: a detector activation creates only volatile capture and review state; a separate Send creates the `Message`. Test: a false activation followed by a cancel stores nothing.
    - Source: index section 2.45, rows R69-1 to R69-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.45); `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md`, "Open design gaps (Codex r69)" items 1 to 3; the R69-3 pointer tag at `docs/research/2026-12-pv21-wake-word-design-note.md:86`. PROPOSED in the notes.
 
+8. **Q133 (R70-1 to R70-3): index section 2.46, PV-14 telemetry proof gaps from Codex r70 (procedure note and verification design note).**
+   - R70-1. Question: Does the 10 minute idle in the PV-14 proof watch a live engine, or does the bench exit before it? Recommendation: a bench option that keeps the engine loaded for a timed idle after the clips, then unloads it and waits 30 s; capture spans the whole run.
+   - R70-2. Question: With whisper.cpp outbound blocked and no firewall log, can packet capture alone pass the telemetry-off proof? Recommendation: without firewall-log evidence of blocked attempts, the XR-9 result is "not measured", never "pass"; the unblocked capture run (telemetry) is kept apart from the offline functionality run.
+   - R70-3. Question: Does the capture run record the configuration it tests? Recommendation: the capture run writes the effective environment of the engine process (the launcher's switches) to its jsonl, so the shipped config is recorded, not assumed.
+   - Source: index section 2.46, rows R70-1 to R70-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.46); `docs/research/2026-12-v2-pv14-telemetry-proof-procedure.md`, "Open design gaps (Codex r70)" items 1 to 3; the pointer tag at `docs/research/2026-12-pv14-telemetry-off-verification-design-note.md:201`. PROPOSED in the notes.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -339,3 +346,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - Network: none.
 - fyq1355 pass (2026-12-10): section 8 added from index sections 2.41 to 2.44; owner-answers-r60.md checked for every section 6 and 7 question, none answered, no answered marker added; Q68 not repeated; no target file changed except this one; no test run; no network.
 - fyq1358 pass (2026-12-10): entry 7 (Q131, R69-1 to R69-3) added to section 8 from index section 2.45, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
+- fyq1359 pass (2026-12-10): entry 8 (Q133, R70-1 to R70-3) added to section 8 from index section 2.46, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
