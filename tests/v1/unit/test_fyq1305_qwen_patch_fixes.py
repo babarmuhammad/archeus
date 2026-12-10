@@ -105,7 +105,7 @@ def test_loop_md_is_read_under_a_bound(monkeypatch, tmp_path):
     assert f.sizes and all(0 < n <= 26000 for n in f.sizes), f.sizes
 
 
-def test_tail_events_passes_resume_offset_on_uncached_arm(monkeypatch, tmp_path):
+def test_tail_events_parses_an_uncached_file_from_the_start(monkeypatch, tmp_path):
     big = tmp_path / 'big.jsonl'
     big.write_bytes(b'x' * (flowgraph._TAIL_MEMO_MAX_BYTES + 1))
     seen = []
@@ -117,5 +117,6 @@ def test_tail_events_passes_resume_offset_on_uncached_arm(monkeypatch, tmp_path)
     monkeypatch.setattr(flowgraph, 'build_events', fake_build)
     out, nxt = flowgraph.tail_events(str(big), 12345)
 
-    assert seen == [12345]
+    # a tool result past the offset is paired with its call before it (Codex delta17 #3)
+    assert seen == [0]
     assert out == [] and nxt == 12345

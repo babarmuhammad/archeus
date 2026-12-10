@@ -501,14 +501,15 @@ def build_events(path, *, harness='claude', limit=None, offset=0, tail_bytes=Non
         yield from islice(fn(path, offset, tail_bytes), limit)
 
 
-def _events_memo(path, harness, offset=0):
+def _events_memo(path, harness):
     # ponytail: whole event list kept for the last few files; per-offset parse if memory bites
     try:
         st = os.stat(path)
     except OSError:
-        return list(build_events(path, harness=harness, offset=offset))
+        return list(build_events(path, harness=harness))
     if st.st_size > _TAIL_MEMO_MAX_BYTES:
-        return build_events(path, harness=harness, offset=offset)
+        # from the start, not the poll offset: a result after the offset needs the call before it
+        return build_events(path, harness=harness)
     key = (os.path.abspath(path), harness)
     sig = (st.st_size, st.st_mtime_ns)
     hit = _TAIL_MEMO.get(key)
@@ -532,7 +533,7 @@ def tail_events(path, offset, *, harness='claude', limit=MAX_EVENTS):
     events between polls.
     """
     out = []
-    for e in _events_memo(path, harness, offset):
+    for e in _events_memo(path, harness):
         if e['o'] <= offset:
             continue
         if out and len(out) >= limit and e['o'] != out[-1]['o']:
