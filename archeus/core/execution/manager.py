@@ -123,6 +123,22 @@ def _readable_pid(pid):
     return isinstance(pid, dict) and type(pid.get('pid')) is int and 'create_time' in pid
 
 
+def _shaped_pid(pid, create_time):
+    """An isolation record's identity, checked before a handle is built from it: a positive
+    int pid and a numeric create_time. Anything else is unreadable, never a handle."""
+    return type(pid) is int and pid > 0 and type(create_time) in (int, float)
+
+
+def _fresh_reading(reading):
+    """fyq1320's feed rule: a malformed reading, or one with an expired window, is unknown and
+    never stops work. A reading with no observed_at has no age to check, so it keeps the old
+    rule (OWNER: strict xfail in tests/v1/unit/test_p24_fyq1353_reconcile_and_ceiling.py)."""
+    if 'observed_at' not in reading:
+        return True
+    return resources._feed_reading_ok(reading) \
+        and resources._unexpired(reading, time.time()) is not None
+
+
 def _seconds(name, value):
     if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
         raise ValueError('%s must be a finite positive number of seconds, not %r' % (name, value))
@@ -1039,7 +1055,7 @@ class ExecutionManager:
             return 0
         self._do(resources.observe, readings={aid: got})
         worst, allocation = max(windows), pols[0].entity.allocation_pct
-        if worst >= allocation:
+        if worst >= allocation and _fresh_reading(got):
             self._stop_account(aid, 'ceiling', 'usage %g%% reached the %g%% allocation'
                                % (worst, allocation))
             return 1
@@ -1178,14 +1194,18 @@ class ExecutionManager:
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
             return self._unconfirmed(e, alive=True)
-        self._unconfirmed_since.pop(e.id, None)
         if adapter is None:
+            self._unconfirmed_since.pop(e.id, None)
             return True
         alive = handle is not None and self.node.alive(handle)
         if alive and disarmed:
             self.node.kill(adapter, handle, reason='disarmed')
             alive = False
         iso = self._isolation_record(e.id)
+        if iso is not None and iso.state == 'invalid' and handle is None:
+            # an untrusted record with no process to watch is unreadable: the Q91 limit applies
+            return self._unconfirmed(e, iso=iso)
+        self._unconfirmed_since.pop(e.id, None)
         if self._isolated(e, iso):
             return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
         if e.state == 'INTENT':
@@ -1234,11 +1254,11 @@ class ExecutionManager:
         """A torn, null or malformed record: an isolated execution resolves through its
         isolation record (fyq1285, fyq1317); any other stays UNCONFIRMED (Q91)."""
         iso = self._isolation_record(e.id)
-        if not self._isolated(e, iso):
-            return self._unconfirmed(e)
+        if not self._isolated(e, iso) or getattr(iso, 'state', None) == 'invalid':
+            return self._unconfirmed(e, iso=iso)
         handle = None
         pid, create_time = getattr(iso, 'pid', None), getattr(iso, 'create_time', None)
-        if pid is not None and create_time is not None:
+        if _shaped_pid(pid, create_time):
             handle = base.ProcessHandle(e.id, pid, create_time, ExecPaths(e.id).dir)
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
@@ -1248,21 +1268,26 @@ class ExecutionManager:
             return True
         return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
 
-    def _unconfirmed(self, e, alive=False):
+    def _unconfirmed(self, e, alive=False, iso=None):
         """The process is neither confirmed gone nor watched: nothing is tombstoned and the
         execution stays watched, retried each pass. Q91: once it has been unconfirmed for
         UNCONFIRMED_LOST_S it is ended LOST, so one unreadable record cannot hold it forever.
-        Q122: a process confirmed alive by identity (`alive`) is never ended by that limit."""
-        since = self._unconfirmed_since.setdefault(e.id, time.monotonic())
+        Q122: a process confirmed alive by identity (`alive`) is never ended by that limit and
+        starts no clock, so a later unreadable pass starts its own grace. *iso* is the
+        isolation record the caller read this pass."""
         self._note(e, 'unconfirmed')
-        if alive or time.monotonic() - since < UNCONFIRMED_LOST_S:
+        if alive:
+            self._unconfirmed_since.pop(e.id, None)
+            return False
+        since = self._unconfirmed_since.setdefault(e.id, time.monotonic())
+        if time.monotonic() - since < UNCONFIRMED_LOST_S:
             return False
         self._tombstone(e)
         if e.state in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
             # the lifecycle refuses lost from these states: they end as _reconcile_isolated ends them
             self._do(X.record_end, execution_id=e.id, exit_code=None, killed=True,
                      core_halt=e.state == 'PAUSING',
-                     isolated=self._isolated(e, self._isolation_record(e.id)),
+                     isolated=self._isolated(e, iso),
                      usage=e.usage, final_offset=e.stream_offset, facts=_unmeasured({}))
         else:
             self._do(X.lost, execution_id=e.id,
