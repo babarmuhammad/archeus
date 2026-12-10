@@ -1079,6 +1079,7 @@ def _other_deleter(names, words, text):
 # separator or an opening bracket before it), not an & inside an argument (`m & (1 << 3)`)
 _CALL_OP = re.compile(r'(?:^|[;|&(){}=\r\n])\s*(?:&(?!&)|\.(?!\.))\s*["\']?(?:\(|\$)')
 _RUN_EXPR = re.compile(r'(?<![\w-])(iex|invoke-expression)(?![\w-])([^;&|\r\n]*)')
+_ASSIGN = re.compile(r'^\s*\$[\w:.]+\s*=\s*')
 _PLAIN_LITERAL = re.compile(r'''\s*(?:'[^'$`]*'|"[^"$`]*")\s*''')
 
 
@@ -1090,7 +1091,9 @@ def _computed_program(text):
         return '&'
     for m in _RUN_EXPR.finditer(text):
         start = max(text.rfind(c, 0, m.start()) for c in ';&|(){}\r\n')
-        if m.group(1) not in _programs(text[start + 1:m.start()] + m.group(1)):
+        # an assignment runs it too (`$x = iex ...`); `--format=iex` is an argument
+        lead = _ASSIGN.sub('', text[start + 1:m.start()])
+        if m.group(1) not in _programs(lead + m.group(1)):
             continue
         arg = m.group(2)
         if _PLAIN_LITERAL.fullmatch(arg):
