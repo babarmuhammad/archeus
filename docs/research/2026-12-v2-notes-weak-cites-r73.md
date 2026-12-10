@@ -139,3 +139,48 @@ Count: 14 STALE cites (claim-lock 4, placement 1, mission-cards 9) plus the plac
 Also checked for the design points (not only the cite): the mission machine in `archeus/core/domain/states.py` (lines 77-122) has one COMPLETED edge, `REVIEWING -> COMPLETED` `accepted` (line 110), so "completes only through" still holds. The automation worker reaches `_settle` through `react` (`automations.py:209`), so the consumer claim still holds.
 
 Not checked: the claim-lock:58, :130, :161, :162 and mission-cards:128 markers (other bases); the `.md` cites; the dated record blocks.
+
+## r76 PV-23, PV-25..27 weak cites (fyq1335)
+
+Base: `fe64de55` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1335`, branch `pv20-fyq1335`. HEAD checked as `fe64de55` before editing (not stale).
+
+Scope: the six notes in card fyq1335: `2026-12-pv23-state-vocabulary-adr-draft.md`, `2026-12-pv23-state-vocabulary-design-note.md`, `2026-12-v2-pv23-task-state-vocabulary.md`, `2026-12-pv25-reports-as-data-design-note.md`, `2026-12-pv26-evaluator-rubric-design-note.md`, `2026-12-pv27-resource-gate-adr-draft.md`. Only file:line cites into code in the body (after each note's first `##`) were examined. Cites with `(was :N` or `[STALE` next to them were not counted.
+
+## Method
+
+- Each unmarked `file:line` cite was examined: the cited lines and the note sentence were read at `fe64de55`. A moved statement was located by grepping its identifier.
+- Held (339): the cited lines still say the claim, or the cited range contains the element the sentence names.
+- Re-anchored (117): `(was :N at <base>)` placed after the cite. Base is the one each note states for its unmarked cites: ADR `5a498a8c`, design note `aea88f21`, task-state note `b6022071`, PV-25 `cc16ede6`, PV-26 `982e2bfa`, PV-27 `a4fa52bb` (its latest anchor).
+- Stale (11): `[STALE at fe64de55: <what the code says now>]`. The claim text was not reworded.
+- A multi-number cite (`worker.py:352,369,425,565` in PV-27) was re-anchored as one cite, each number grepped.
+- The ADR draft line 251 names `executions.py:49-51` twice; both were examined and counted.
+
+## Counts
+
+| Note | Checked | Held | Re-anchored | Stale | Not checked |
+|---|---|---|---|---|---|
+| ADR draft | 86 | 51 | 30 | 2 | 3 |
+| Design note | 69 | 42 | 24 | 2 | 1 |
+| Task-state note | 96 | 89 | 1 | 6 | 0 |
+| PV-25 note | 77 | 46 | 31 | 0 | 0 |
+| PV-26 note | 102 | 86 | 16 | 0 | 0 |
+| PV-27 ADR draft | 41 | 25 | 15 | 1 | 0 |
+| Total | 471 | 339 | 117 | 11 | 4 |
+
+Check: 339 + 117 + 11 + 4 = 471.
+
+## Stale list
+
+- ADR draft line 66, `archeus/core/application/conversation.py:716`: the line is a feedback title check, not a reply to the user.
+- ADR draft line 139, `archeus/core/execution/manager.py:1240`: the line is code (`pid, create_time = getattr(...)`), not a comment.
+- Design note line 15, `archeus/core/application/conversation.py:716`: same as the ADR draft line 66.
+- Design note line 79, `archeus/core/domain/entities.py:1181-1182`: validates `failure_class`; there is no successor field in `entities.py`.
+- Task-state note lines 156-161, the old (left) cells of the comparison tables: `entities.py:861` (autonomy_profile), `entities.py:1088` (policy_missing), `entities.py:1210` (comment), `entities.py:1013-1026` (`_TYPED`/`_MIN1`/`_FROZEN` of another entity), `manager.py:945` (`_facts`), `manager.py:57` (docstring). The right (current) cells held.
+- PV-27 ADR draft line 72, `archeus/core/verification/evidence.py:127`: `check.update(result='pass', ...)`; `evidence.py` has no held-by-gate path.
+
+## Not checked
+
+- ADR draft line 72, `archeus/core/application/executions.py:733`: quotes a cite of R62 (`docs/research/2026-12-v2-doc-audit-r61.md`); the sentence reports another document's cite, so it is left as quoted.
+- ADR draft line 90 and design note line 132, `archeus/core/execution/manager.py:246` (disarmed row): the first cite in a table row of several lines. The disarmed stop lines are `manager.py:959`, `:969` and `:1194`; the owner-check line the row names (Q7) was not located.
+- ADR draft line 139, `archeus/core/execution/manager.py:1244`: the sentence says it is the call that sets binding and disarmed. Line 1244 is `if adapter is UNCONFIRMED:`; the set-at call was not located.
+- Not checked, outside this pass: bare `:N` shorthand (a line number with no file name in the same cite, for example `:302-303` or `:1346-1347`). About 680 matches across the six notes by a rough count. Also the dated record blocks above each note's first `##` (not edited, as in r73).

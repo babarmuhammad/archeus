@@ -38,13 +38,13 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 | Check name | `evidence.py:112` (`name` key of `check_of`) | `'%s: %s' % (kind, command)`, kind `test` or `build`; this string is the only key that ties a command to its result |
 | Command result | `evidence.py:107-124` (`check_of`) | exit 0 is pass, other exit is fail, no run is error; output kept as an artifact (`store.put`, line 111), and only its sha256 goes in the row |
 | Command list | `evidence.py:29-48` (`commands`) | test and build commands of the latest COMPLETED repository inspection; the agent does not choose them |
-| Command run | `evidence.py:127-150` (`run_commands`) | one run per command, in the workspace; output tail kept up to `CHECK_OUTPUT_KEEP = 256 * 1024` (`node/local.py:87`) |
+| Command run | `evidence.py:133-150` (was :127-150 at cc16ede6) (`run_commands`) | one run per command, in the workspace; output tail kept up to `CHECK_OUTPUT_KEEP = 256 * 1024` (`node/local.py:87`) |
 | Diff facts | `node/local.py:1442-1453` (was :1393-1404 at cc16ede6) (`git_numstat`) | `[(added, deleted, path)]` of `base..rev`; binary files give `-` in the count columns; None when git cannot tell |
 | Change check | `evidence.py:183-197` (`changes_check`) | pass when the numstat is non-empty, fail when empty ("the task changed nothing"), error when there is no base; the file list (first 50) goes in the check's `files` |
-| Advisory test check | `evidence.py:333-369` (`weakening_check`) | findings about the test files of the diff; always `pass` (lines 339 and 359): it informs the review and never moves a verdict |
-| Reported model | `evidence.py:372-397` (`reported_model`) | the model named in the agent's stream, "corroborating evidence ... never trusted" (docstring 373-374) |
+| Advisory test check | `evidence.py:340-376` (was :333-369 at cc16ede6) (`weakening_check`) | findings about the test files of the diff; always `pass` (lines 339 and 359): it informs the review and never moves a verdict |
+| Reported model | `evidence.py:379-404` (was :372-397 at cc16ede6) (`reported_model`) | the model named in the agent's stream, "corroborating evidence ... never trusted" (docstring 373-374) |
 | Review schema | `reviewer.py:20-25` (`SCHEMA`) | `verdict` enum `accept\|changes_requested\|reject`; `summary` max 2000 characters; five lists of at most 20 strings of 500 characters (`_LIST`, line 19) |
-| Review entity | `domain/entities.py:1412-1443` | verdict choices 1417; lists and summary 1427-1432; `_MAX_LEN` summary 10 000 (1416); lists must be strings (1441-1443) |
+| Review entity | `domain/entities.py:1505` (was :1412-1443 at cc16ede6) | verdict choices 1417; lists and summary 1427-1432; `_MAX_LEN` summary 10 000 (1416); lists must be strings (1441-1443) |
 | Review check beyond schema | `reviewer.py:66-70` (`check`) | one rule only: an accept may not list missing requirements |
 | Caller check order | `calls.py:185-196` (`_problems`) | schema validation first, then the caller's `check`; an exception in `check` makes the call invalid |
 
@@ -52,27 +52,27 @@ Source rows and notes: the PV-25 row of `docs/architecture/ARCHEUS_V2_ASSISTANT_
 
 | Place | Where | What is trusted |
 |---|---|---|
-| Execution end summary | `application/executions.py:520` (`record_end`, `summary=''` parameter), stored at `executions.py:559-560` as `summary or e.summary` | free text from the harness; capped at 10 000 characters (`entities.py:1124`); the entity comment says "reported by the harness; never the completion signal" (`entities.py:1153`) |
+| Execution end summary | `application/executions.py:521` (was :520 at cc16ede6) (`record_end`, `summary=''` parameter), stored at `executions.py:561` (was :559-560 at cc16ede6) as `summary or e.summary` | free text from the harness; capped at 10 000 characters (`entities.py:1191` (was :1124 at cc16ede6)); the entity comment says "reported by the harness; never the completion signal" (`entities.py:1220` (was :1153 at cc16ede6)) |
 | Record exit | `application/work.py:398-416` (`record_exit`) | passes the summary to `record_end`; ENDED_OK moves the task to VERIFYING, not to success (docstring 401) |
 | Breaker reason | `application/executions.py:194-198` (`spawn_breaker`) | the failing summary text becomes the breaker's `error` field |
 | Prompt quote of the claim | `reviewer.py:103-107` | the execution summary, cut to 500 characters, goes into the review prompt as `CLAIM by the agent` (labelled, scrubbed, JSON-quoted) |
 | Prompt quote of findings | `reviewer.py:100-102` | advisory findings from the weakening check, quoted and labelled |
-| Review verdict | `application/verification.py:576-611` (`record_review`) | the verdict is taken from the model's answer (`worker.py:627`); nothing compares it with the checks or the numstat |
-| Mission accept | `domain/guards.py:256-260` (`accepted`) and `application/commands.py:536-545` | reads `f.review == 'ACCEPTED'` only, that is the latest review's verdict |
+| Review verdict | `application/verification.py:574-609` (was :576-611 at cc16ede6) (`record_review`) | the verdict is taken from the model's answer (`worker.py:630` (was :627 at cc16ede6)); nothing compares it with the checks or the numstat |
+| Mission accept | `domain/guards.py:256-260` (`accepted`) and `application/commands.py:551-560` (was :536-545 at cc16ede6) | reads `f.review == 'ACCEPTED'` only, that is the latest review's verdict |
 | Review prose into lessons | `knowledge/passes.py:340-349` (review findings from `requirements_missing`, `regressions`, `risks`, up to 20 lines of 300 characters) and `passes.py:366` (`reviewed=bool(found)`) | model prose becomes input of the lesson pass |
-| Review-sourced lessons back to reviewer | `application/knowledge.py:393-425` (`record_lessons`; `CORROBORATION = 2` at line 27), `reviewer.py:47-63` (`rules`, lessons with `source_kind == 'review'` and state CONFIRMED, lines 52-54) | lessons from review prose, after two missions and only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`), are added to the next review prompt; `context/assemble.py:98-101` keeps them out of worker context |
-| Plan summary | `domain/entities.py:960` and `knowledge/passes.py:352` | plan summary text read into the knowledge pass; not traced further |
+| Review-sourced lessons back to reviewer | `application/knowledge.py:397-429` (was :393-425 at cc16ede6) (`record_lessons`; `CORROBORATION = 2` at line 27), `reviewer.py:47-63` (`rules`, lessons with `source_kind == 'review'` and state CONFIRMED, lines 52-54) | lessons from review prose, after two missions and only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`), are added to the next review prompt; `context/assemble.py:98-101` keeps them out of worker context |
+| Plan summary | `domain/entities.py:1022` (was :960 at cc16ede6) and `knowledge/passes.py:352` | plan summary text read into the knowledge pass; not traced further |
 | Artifact kinds | `domain/entities.py:1577` (was :1478 at cc16ede6) (`ARTIFACT_KINDS` includes `report` and `test_result`) | no reader of these kinds found in `archeus/` outside tests |
-| Hand-off | `application/executions.py:890` (`record_handoff`, checkpoint) | the checkpoint content was not traced; not found whether a hand-off carries a structured report |
+| Hand-off | `application/executions.py:891` (was :890 at cc16ede6) (`record_handoff`, checkpoint) | the checkpoint content was not traced; not found whether a hand-off carries a structured report |
 | Coordinator builder report | not in git | `git grep` for `report.json` and `builder report` found nothing; the card format and report files are outside the repository (`.collab/`) |
 
 ### 2c. Where the verification path reads facts, not prose
 
-- Task, code kinds: `worker.py:212-256` (`_verify_task`). The commands are read from the inspection (`evidence.commands`); the change is checked when the kind is `code_change` and a base exists (`_run_and_record`, `worker.py:362-384`, lines 364-365); the commands run (line 369); the workspace is re-checked after the run (lines 372-383).
+- Task, code kinds: `worker.py:214-258` (was :212-256 at cc16ede6) (`_verify_task`). The commands are read from the inspection (`evidence.commands`); the change is checked when the kind is `code_change` and a base exists (`_run_and_record`, `worker.py:364-386` (was :362-384 at cc16ede6), lines 364-365); the commands run (line 369); the workspace is re-checked after the run (lines 372-383).
 - Isolated execution: `worker.py:219-222` sets revision and base to None and runs no commands; the path goes to a human (`243-249`).
-- Guarded mission: `worker.py:241-242` runs no commands (`cmds = []`), and the path goes to a human.
-- Mission criteria: `worker.py:519-581` (`_verify_mission`) runs the commands (line 565) and the tree check (564 and 572). It does **not** call `changes_check`; the mission-level path has no diff-stat check of its own.
-- Review: `worker.py:585-632` (`_review`). The mission diff is read (line 593) and goes into the prompt only; the call takes `schema` and `check` (612-615); the answer is scrubbed (624-628) and recorded (`_record_review`, 635-657).
+- Guarded mission: `worker.py:244` (was :241-242 at cc16ede6) runs no commands (`cmds = []`), and the path goes to a human.
+- Mission criteria: `worker.py:522-584` (was :519-581 at cc16ede6) (`_verify_mission`) runs the commands (line 565) and the tree check (564 and 572). It does **not** call `changes_check`; the mission-level path has no diff-stat check of its own.
+- Review: `worker.py:588-635` (was :585-632 at cc16ede6) (`_review`). The mission diff is read (line 593) and goes into the prompt only; the call takes `schema` and `check` (612-615); the answer is scrubbed (624-628) and recorded (`_record_review`, 635-657).
 
 ### 2d. What the reviewer sees (checked against `reviewer.py:73-118`)
 
@@ -86,7 +86,7 @@ The review prompt has the objective, requirements, constraints and criteria; eac
 
 **A. Keep prose and do nothing.** The hand-back summary stays free text; the reviewer sees it as CLAIM. Cost: none. Risk: a claim can stand in for a fact the reviewer does not check (section 5).
 
-**B. Fixed-field claim object on the existing end channel, checked in Core at verification time.** The harness may send one optional `report` object with `record_end` (`executions.py:520`). It holds only fields that Core can check, and one free-text `summary` that is labelled CLAIM and never read by a verdict. Core checks it in `_run_and_record` (`worker.py:362`) against facts it has just observed. A mismatch is a failed check.
+**B. Fixed-field claim object on the existing end channel, checked in Core at verification time.** The harness may send one optional `report` object with `record_end` (`executions.py:521` (was :520 at cc16ede6)). It holds only fields that Core can check, and one free-text `summary` that is labelled CLAIM and never read by a verdict. Core checks it in `_run_and_record` (`worker.py:364` (was :362 at cc16ede6)) against facts it has just observed. A mismatch is a failed check.
 
 **C. Coordinator-side parse of builder report files (research change 8).** The coordinator reads `runs/<card>/report.json` and compares it with `git diff --stat` and the test output file. This is process, runs outside Core and outside git, and waits for the PV-24 to PV-26 placement decision.
 
@@ -125,7 +125,7 @@ The claim is dropped; Core's own facts stand. A check is added to the verificati
 
 ### 3e. Where the check runs
 
-In `_run_and_record` (`worker.py:362-384`), after the change check and the commands, and before `V.record` (line 384). The claim is read from the execution row, never from the workspace: the workspace is written by the agent. The reviewer receives the checks (names and results, as now) and does not check the claim itself.
+In `_run_and_record` (`worker.py:364-386` (was :362-384 at cc16ede6)), after the change check and the commands, and before `V.record` (line 384). The claim is read from the execution row, never from the workspace: the workspace is written by the agent. The reviewer receives the checks (names and results, as now) and does not check the claim itself.
 
 ### 3f. Recommendation
 
@@ -145,7 +145,7 @@ Option B for the Core part, with the schema in 3b, the checks in 3c, the mismatc
 3. **Claim hides a fact.** Option A lets a summary say "tests pass" with no command behind it; option B only refuses what Core can see, so an unrun command the claim omits is not caught. The reviewer sees the check results, not the claim, as the test of truth.
 4. **Prose persists into prompts.** Review prose feeds lessons (`knowledge/passes.py:340-349`), which after two missions (`knowledge.py:27`) feed the reviewer's rules (`reviewer.py:52-54`) only under the `review_rules` opt-in (`reviewer.py:40`, `worker.py:591-602`). A bad lesson from one review can shape later reviews. This is the largest risk in the current code and it is not in the row.
 5. **Quoted claims still steer the reviewer.** The CLAIM label (`reviewer.py:104-107`) is a label, not a barrier. Scrubbing (`scrub_text`, `redact`) cuts secrets, not instructions.
-6. **Verdict not checked against checks.** The review verdict is taken from the model (`worker.py:627`). A review can accept with a failed check in its prompt. `verified` blocks a failed automatic criterion before REVIEWING: REVIEWING is reachable only through `verified` (`domain/states.py:107`, `domain/guards.py:196-207`; `application/commands.py:540-541`). The verdict itself is not compared with the checks.
+6. **Verdict not checked against checks.** The review verdict is taken from the model (`worker.py:630` (was :627 at cc16ede6)). A review can accept with a failed check in its prompt. `verified` blocks a failed automatic criterion before REVIEWING: REVIEWING is reachable only through `verified` (`domain/states.py:107`, `domain/guards.py:196-207`; `application/commands.py:555-557` (was :540-541 at cc16ede6)). The verdict itself is not compared with the checks.
 7. **Coordinator reports are outside git.** A parse rule for `report.json` cannot be tested in this repository and cannot be enforced by Core.
 8. **Output size.** The output kept for a check is the last 256 KiB (`node/local.py:87`); a failing test whose reason is earlier in the output is not visible in the stored text. The artifact id is enough for the check, not for the reviewer.
 
@@ -156,7 +156,7 @@ Each question has one recommendation. The owner decides; nothing here is accepte
 1. **PV25-Q1. Where does the claim check run: in Core at verification time, or in the coordinator on report files?** Recommendation: Core at verification time (section 3e) for the product row; the coordinator's report parse follows the PV-24 to PV-26 placement decision and is not built under PV-25.
 2. **PV25-Q2. Does a mismatch fail the verification or only annotate it?** Recommendation: fail, as a `report: ...` check with result `fail` and the field names in `detail`, with the claim dropped and Core's facts kept.
 3. **PV25-Q3. Which report fields exist in V1.x?** Recommendation: `commands` and `diff_stat` as in section 3b, plus `summary` as CLAIM text; no agent verdict field and no other free-text field a verdict reads.
-4. **PV25-Q4. Which channel carries the report?** Recommendation: one optional object on the existing `record_end` call (`executions.py:520`); never a file the agent writes in the workspace.
+4. **PV25-Q4. Which channel carries the report?** Recommendation: one optional object on the existing `record_end` call (`executions.py:521` (was :520 at cc16ede6)); never a file the agent writes in the workspace.
 5. **PV25-Q5. What does a missing or malformed report mean?** Recommendation: missing means no claim and no check; malformed means the claim is refused with an error `detail`, and the verification is not failed for the absence of a claim.
 6. **PV25-Q6. How far does the test-output comparison go?** Recommendation: exact command string and exit code only; the output text is never compared, and Core keeps only the artifact id as it does now.
 
@@ -164,13 +164,13 @@ Each question has one recommendation. The owner decides; nothing here is accepte
 
 - **PV25-N1 (NEW). Row acceptance wording.** "free text never reaches a prompt unscrubbed" is already met in the code: the summary is scrubbed (`reviewer.py:105`, `worker.py:624-628`) and labelled CLAIM. The sentence, as written, suggests free text never reaches a prompt at all, which the code does not do (section 2b). Recommendation: reword the cell to "free text reaches a prompt only scrubbed and labelled as a claim" when the row is next edited; the row is not edited by this note.
 - **PV25-N2 (NEW). Review prose into lessons and back to the reviewer (section 5, risk 4).** Not in the row, not in the placement note. Recommendation: exclude review findings from the lesson pass input (`knowledge/passes.py:340-349`) until PV-26 is accepted and built, as a separate card with a red test.
-- **PV25-N3 (NEW). Mission-level path has no diff check.** `_verify_mission` (`worker.py:519-581`) runs commands but no `changes_check`. Recommendation: no change under PV-25; the mission-level diff check is owned by PV26-Q8 (PV-26 note, section 6). If the mission-level claim is ever added, check it against `git_numstat` of the mission range (`worker.py:593` already reads it), as in section 3c.
+- **PV25-N3 (NEW). Mission-level path has no diff check.** `_verify_mission` (`worker.py:522-584` (was :519-581 at cc16ede6)) runs commands but no `changes_check`. Recommendation: no change under PV-25; the mission-level diff check is owned by PV26-Q8 (PV-26 note, section 6). If the mission-level claim is ever added, check it against `git_numstat` of the mission range (`worker.py:596` (was :593 at cc16ede6) already reads it), as in section 3c.
 
 ## 7. Corrections to other V2 docs
 
 1. **PV-25 class cell.** The V2 document row (line 504) has class V1.x; the card brief said R. The legend (lines 472 to 476) makes R research only. Recommendation: keep V1.x in the row; do not change it on the brief's word.
-2. **Placement note, open item.** `docs/research/2026-12-pv24-pv26-placement-note.md` section 5 lists as not verified "the reviewer's verdict against the diff stat". At this base the answer is no: no such comparison exists (`reviewer.py:66-70` is the only rule; the diff goes into the prompt only, `worker.py:593` and `reviewer.py:115-117`). Recommendation: the placement note can drop that item or state the answer.
-3. **Placement note base.** That note cites base `50425073`. Its cites re-checked on `cc16ede6`: `evidence.py:127` (`run_commands`), `evidence.py:183` (`git_numstat` call), `worker.py:593`, `worker.py:601-629`, `reviewer.py:66-70`, `reviewer.py:139` all hold at this base. Recommendation: no correction needed, only the base line.
+2. **Placement note, open item.** `docs/research/2026-12-pv24-pv26-placement-note.md` section 5 lists as not verified "the reviewer's verdict against the diff stat". At this base the answer is no: no such comparison exists (`reviewer.py:66-70` is the only rule; the diff goes into the prompt only, `worker.py:596` (was :593 at cc16ede6) and `reviewer.py:115-117`). Recommendation: the placement note can drop that item or state the answer.
+3. **Placement note base.** That note cites base `50425073`. Its cites re-checked on `cc16ede6`: `evidence.py:133` (was :127 at cc16ede6) (`run_commands`), `evidence.py:189` (was :183 at cc16ede6) (`git_numstat` call), `worker.py:596` (was :593 at cc16ede6), `worker.py:601-629`, `reviewer.py:66-70`, `reviewer.py:139` all hold at this base. Recommendation: no correction needed, only the base line.
 4. **PV-25 acceptance cell.** See PV25-N1: the sentence overstates the rule the code already follows.
 
 No other V2 document was found with a PV-25 statement that disagrees with the code at this base.

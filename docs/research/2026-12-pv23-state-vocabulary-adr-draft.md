@@ -45,7 +45,7 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 - `archeus/core/domain/states.py:52-366` (`_EDGES`). The flat `TABLE` is built at `:388-390`. `states(machine)` is at `:406-415`, `initial(machine)` at `:418-423`, and `terminal(machine)` at `:426-428` (a state is terminal when it has an edge to END with no trigger).
 - Counts, each read from the edge list: Mission 17 (edges `:78-117`), Task 12 (`:134-161`), Execution 15 (`:164-206`), Verification 6 (`:232-242`), Approval 6 (`:218-229`), Plan 5 (`:124-131`).
 - A stored state is checked against the table. `archeus/core/domain/entities.py:154-162` refuses a state that is not in `states.states(machine)`.
-- State fields: Mission `entities.py:861`, Plan `:986`, Task `:1088`, Execution `:1210`, Verification `:1379`, Approval `:2041`. Each class names its machine in `_STATE` (`:801`, `:945`, `:1042`, `:1123`, `:1341`, `:2007`).
+- State fields: Mission `entities.py:855` (was :861 at 5a498a8c), Plan `:986`, Task `:1088`, Execution `:1210`, Verification `:1379`, Approval `:2041`. Each class names its machine in `_STATE` (`:801`, `:945`, `:1042`, `:1123`, `:1341`, `:2007`).
 
 ### 4. "Waiting on the user" is derived from rows, not stored
 
@@ -61,14 +61,14 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 
 ### 5. Terminal refusal holds for transitions, not for field updates
 
-- `Writer.update()` (`archeus/infra/db/writer.py:217-247`) does not read `row.state`. It refuses only the id, state fields (`:229-231`) and frozen fields (`:232`). A non-state field of a COMPLETED row can change if the caller does not check.
-- `Writer.transition()` starts at `writer.py:266`. A non-edge is refused at `:302-303`; a terminal state has no out-edge, so every move out of it is refused there. A guarded edge without a proof is refused at `:317-320`. The `<machine>.state_changed` event type is built at `:292`.
-- Callers that test terminal state before acting: `archeus/core/application/commands.py:481` refuses reprioritise on an ended mission; `archeus/core/application/conversation.py:716` is a reply to the user, not a write guard.
+- `Writer.update()` (`archeus/infra/db/writer.py:220-247` (was :217-247 at 5a498a8c)) does not read `row.state`. It refuses only the id, state fields (`:229-231`) and frozen fields (`:232`). A non-state field of a COMPLETED row can change if the caller does not check.
+- `Writer.transition()` starts at `writer.py:269` (was :266 at 5a498a8c). A non-edge is refused at `:302-303`; a terminal state has no out-edge, so every move out of it is refused there. A guarded edge without a proof is refused at `:317-320`. The `<machine>.state_changed` event type is built at `:292`.
+- Callers that test terminal state before acting: `archeus/core/application/commands.py:497` (was :481 at 5a498a8c) refuses reprioritise on an ended mission; `archeus/core/application/conversation.py:716` [STALE at fe64de55: archeus/core/application/conversation.py:716 is the feedback title check `if promote_type and (fb.get('title')...`; the reply to the user is built in _message at conversation.py:70] is a reply to the user, not a write guard.
 - Mission state events carry from, to and reason (`archeus/core/domain/events.py:24`).
 ### 6. STOP_REASONS: the count is 15
 
 - `archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at 5a498a8c) defines `STOP_REASONS`. Verified count is 15: user, estop, ceiling, limit, breaker, pause_timeout, cancel, binding, disarmed, workspace, pressure, handoff_user, path_too_long, spawn, policy_missing. The design note (section 3) and the R61 audit (`docs/research/2026-12-v2-doc-audit-r61.md`, C3) both say 15. Confirmed; `none` is not a member of the tuple.
-- The field validator refuses a value outside the tuple (`entities.py:176-178`; choices at `:1131`).
+- The field validator refuses a value outside the tuple (`entities.py:182-185` (was :176-178 at 5a498a8c); choices at `:1131`).
 - The design note (section 3) gives 15 values. The tuple on this base has 15. The R61 audit (`docs/research/2026-12-v2-doc-audit-r61.md`) states no count: a grep of R61 and R62 for stop-reason terms finds no count, and R62 cites only `executions.py:733`. The index's C3 entry (`docs/research/2026-12-v2-owner-decisions-index.md:246`) discusses `STOP_REASONS` without a count.
 - `UNCHARGED` is at `archeus/core/application/executions.py:46-48`. `BLOCKING` (only `path_too_long`) is at `:51`. The spawn breaker counts only `spawn` rows (`:120`).
 - `refuse()` is at `executions.py:345-380`. From INTENT it fires `spawn_failed` to ABANDONED (`:361-363`). From any other state it fires `discarded` to ENDED_KILLED (`:364-365`).
@@ -77,26 +77,26 @@ Downstream: PV-28 wording waits for the chosen names (PV28-Q8, `docs/research/20
 
 | stop_reason | Set at (file:line) | Display value |
 |---|---|---|
-| user | default of `stop()`, `executions.py:733` | canceled |
-| estop | `manager.py:723`; `executions.py:793` | canceled |
-| cancel | `manager.py:728`, `:250`, `:874`, `:884` | canceled |
-| pressure | `manager.py:664`; read at `executions.py:870` | ext: handed_off |
+| user | default of `stop()`, `executions.py:734` (was :733 at 5a498a8c) | canceled |
+| estop | `manager.py:807` (was :723 at 5a498a8c); `executions.py:794` (was :793 at 5a498a8c) | canceled |
+| cancel | `manager.py:812` (was :728 at 5a498a8c), `:250`, `:874`, `:884` | canceled |
+| pressure | `manager.py:739` (was :664 at 5a498a8c); read at `executions.py:870` | ext: handed_off |
 | handoff_user | `executions.py:857` | ext: handed_off |
 | ceiling | `manager.py:997` (was :958 at 5a498a8c) (via `_stop_account`) | failed |
-| limit | `manager.py:637`, `:787` | failed |
-| breaker | no literal setter in `archeus/` (grep of `'breaker'` finds only tuples, reads and `eliminated_at_step` values); listed at `manager.py:57`; read at `resources.py:548` | failed (setter to confirm, Q7) |
+| limit | `manager.py:719` (was :637 at 5a498a8c), `:787` | failed |
+| breaker | no literal setter in `archeus/` (grep of `'breaker'` finds only tuples, reads and `eliminated_at_step` values); listed at `manager.py:61` (was :57 at 5a498a8c); read at `resources.py:693` (was :548 at 5a498a8c) | failed (setter to confirm, Q7) |
 | pause_timeout | `executions.py:830` | failed |
-| binding | `manager.py:268, :274, :422, :442, :460, :902, :1099, :1244`; `executions.py:285`, `:1008` | failed |
+| binding | `manager.py:290 (was :268 at 5a498a8c), :274, :422, :442, :460, :902, :1099, :1244`; `executions.py:285`, `:1008` | failed |
 | disarmed | `manager.py:246, :394, :431, :874, :884, :1099, :1244` | failed (owner check, Q7) |
 | workspace | `manager.py:315, :319, :380, :409` | failed |
-| path_too_long | `manager.py:311`; BLOCKING at `executions.py:51` | failed |
-| spawn | `manager.py:287, :292, :303, :423, :459, :1147, :1220` | failed |
-| policy_missing | `manager.py:945` | failed |
+| path_too_long | `manager.py:333` (was :311 at 5a498a8c); BLOCKING at `executions.py:52` (was :51 at 5a498a8c) | failed |
+| spawn | `manager.py:309 (was :287 at 5a498a8c), :292, :303, :423, :459, :1147, :1220` | failed |
+| policy_missing | `manager.py:1030` (was :945 at 5a498a8c) | failed |
 | none | `executions.py:690-691` (was :689-691 at 5a498a8c) (reconciled_kill; the dict sets no `stop_reason` key) | failed |
 
-Totals: canceled 3, handed_off 2 (labels), failed 10, plus the none case. The `resources.py:548` read (affinity drop on `ceiling`, `limit`, `breaker`) is a consumer the display mapping must not change.
+Totals: canceled 3, handed_off 2 (labels), failed 10, plus the none case. The `resources.py:627` (was :548 at 5a498a8c) read (affinity drop on `ceiling`, `limit`, `breaker`) is a consumer the display mapping must not change.
 
-Callers of the `limit` and `ceiling` reasons are not all stops. `_stop_account` (`manager.py:997-1009` (was :912-924 at 5a498a8c)) calls `request_handoff` instead of `stop` when the execution is RUNNING and the reason is in `HANDOFF_CAUSES` (`executions.py:837`: pressure, limit, ceiling). The row then moves RUNNING to HANDING_OFF (`states.py:177`) and may end ENDED_HANDOFF (display handed_off), not ENDED_KILLED. A display keyed on `stop_reason` alone would show failed for a row that ended handed off. The table needs the end state as its first key (PV23-N6).
+Callers of the `limit` and `ceiling` reasons are not all stops. `_stop_account` (`manager.py:997-1009` (was :912-924 at 5a498a8c)) calls `request_handoff` instead of `stop` when the execution is RUNNING and the reason is in `HANDOFF_CAUSES` (`executions.py:837-838` (was :837 at 5a498a8c): pressure, limit, ceiling). The row then moves RUNNING to HANDING_OFF (`states.py:177`) and may end ENDED_HANDOFF (display handed_off), not ENDED_KILLED. A display keyed on `stop_reason` alone would show failed for a row that ended handed off. The table needs the end state as its first key (PV23-N6).
 
 ### 7. Mission BLOCKED has several entry paths, and the attention read covers only some
 
@@ -106,13 +106,13 @@ Edges into BLOCKED from the mission machine: `states.py:81, :84, :86, :95, :106,
 - `archeus/core/application/authorization.py:596-600`: a pending Approval is created (`request`, `:596-597`), then the mission is blocked with the reason "waiting for your approval".
 - `archeus/core/application/work.py:361-366`: a route needs approval; the approval request is made, then the mission is blocked.
 - `archeus/core/application/executions.py:777` (via `_block`, `:774-777`): a BLOCKING refusal, `path_too_long`.
-- `archeus/core/application/verification.py:393`: an ERROR verification holds the mission while it is EXECUTING. A further `block` call at `verification.py:534` was not traced.
+- `archeus/core/application/verification.py:393`: an ERROR verification holds the mission while it is EXECUTING. A further `block` call at `verification.py:532` (was :534 at 5a498a8c) was not traced.
 
 Attention writes no mission-kind item in two of these cases:
 
-- Pending approval, dispatch path (authorization.py:541-545 (was :596-600 at 5a498a8c)). `check_dispatch` (`authorization.py:540`) is called from `work.py:341`, before the dispatch edge READY to ROUTING (`states.py:137`) fires at `work.py:357`. The task is therefore still READY and not BLOCKED. The Approval row is an attention item and carries the mission id (`attention.py:64`, `:67`), but no mission-kind item is written at `:89-96`, because `_no_resource` needs BLOCKED tasks (`:26-40`).
-- Pending approval, route path (work.py:361-366). The task moves to AWAITING_APPROVAL (`states.py:140`, `work.py:359`), not BLOCKED. Same result: no mission-kind item.
-- path_too_long (executions.py:346 (was :777 at 5a498a8c)). The docstring of `refuse()` says the task goes back to READY (`executions.py:348-349`). With no BLOCKED task, `_no_resource` returns None, so no mission-kind item is written.
+- Pending approval, dispatch path (authorization.py:541-545 (was :596-600 at 5a498a8c)). `check_dispatch` (`authorization.py:541` (was :540 at 5a498a8c)) is called from `work.py:345` (was :341 at 5a498a8c), before the dispatch edge READY to ROUTING (`states.py:137`) fires at `work.py:361` (was :357 at 5a498a8c). The task is therefore still READY and not BLOCKED. The Approval row is an attention item and carries the mission id (`attention.py:64`, `:67`), but no mission-kind item is written at `:89-96`, because `_no_resource` needs BLOCKED tasks (`:26-40`).
+- Pending approval, route path (work.py:361-366). The task moves to AWAITING_APPROVAL (`states.py:140`, `work.py:363` (was :359 at 5a498a8c)), not BLOCKED. Same result: no mission-kind item.
+- path_too_long (executions.py:346 (was :777 at 5a498a8c)). The docstring of `refuse()` says the task goes back to READY (`executions.py:348-351` (was :348-349 at 5a498a8c)). With no BLOCKED task, `_no_resource` returns None, so no mission-kind item is written.
 
 Whether the first two cases count as "attention lists the mission" depends on the reading of that phrase. If it means any item carrying the mission id, the approval items already satisfy it and PV23-N1 is a wording point only. If it means a mission-kind item, the mission shows working with reason blocked while the user must act. The owner chooses (PV23-N1).
 
@@ -124,7 +124,7 @@ Edges into Task BLOCKED: `states.py:139, :143, :149`. Out: `:153` (unblock to RE
 
 ### 9. Derived rows read pending rows, not state
 
-- Task AWAITING_APPROVAL (in `states.py:140-141`, out `:142-143`) and Execution AWAITING_APPROVAL (in `:170`, out `:171, :172, :194`) are input-required when a PENDING Approval row carries the task or execution id (`entities.py:2017`).
+- Task AWAITING_APPROVAL (in `states.py:140-141`, out `:142-143`) and Execution AWAITING_APPROVAL (in `:170`, out `:171, :172, :194`) are input-required when a PENDING Approval row carries the task or execution id (`entities.py:2166-2167` (was :2017 at 5a498a8c)).
 - Approval PENDING is input-required (1:1, `attention.py:64`).
 
 ### 10. Scope rules from ADR-0050
@@ -136,7 +136,7 @@ Edges into Task BLOCKED: `states.py:139, :143, :149`. Out: `:153` (unblock to RE
 
 ### 11. Corrections to the design note (checked on base 85252c83)
 
-1. Binding and disarmed set-at: the note cites `manager.py:1240`. Line 1240 is a comment. The call is at `manager.py:1244`. Fixed in the table above.
+1. Binding and disarmed set-at: the note cites `manager.py:1240` [STALE at fe64de55: archeus/core/execution/manager.py:1240 is `pid, create_time = getattr(iso, 'pid', None), ...`, not a comment]. Line 1240 is a comment. The call is at `manager.py:1244`. Fixed in the table above.
 2. The binding digest body is built at `archeus/core/domain/actions.py:125-127` (hashed at `:127`). The note cites `:120-127`, which includes the validation above it.
 3. "No A2A name in tests": the code search holds, but `tests/v1/unit/test_v2_seams_pin.py:158` mentions A2A names in a docstring, and `:157-161` pins PAUSED and SKIPPED present and REJECTED absent. The note does not cite that test.
 4. Section 2a's Mission BLOCKED rule omits the ERROR verification that holds the mission, which section 2d counts as input-required (`attention.py:74-75`).
@@ -248,8 +248,8 @@ Copied from the design note, section 10, and the index section 2.4 (`docs/resear
 NEW questions, from this draft (not in the design note or the index):
 
 - **PV23-N1 (NEW). Does a pending Approval make a BLOCKED mission input-required?** The dispatch and route paths block the mission while an Approval is PENDING (`authorization.py:596-600`, `work.py:361-366`). The Approval is an attention item carrying the mission id (`attention.py:64`, `:67`), but no mission-kind item is written (section 7). Recommendation: read "attention lists the mission" as any item carrying the mission id, so these cases are input-required, and write that reading into the Q3 text. The alternative (mission-kind items only) leaves the mission showing working while the user must act. Blocks: PV-23 display rule text.
-- **PV23-N2 (NEW, checked against D-11). Mission BLOCKED after path_too_long.** The mission waits for the user (`executions.py:49-51`), but no attention item exists because the task returns to READY (`executions.py:348-349`) and `_no_resource` finds no blocked route (`attention.py:26-40`). D-11 (`docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`, gap at `:531`) covers "resource-blocked missions". A path_too_long refusal is a workspace or path fault, not a resource block, so D-11 as written does not name it. Recommendation: input-required, as the code comment at `executions.py:49-51` says, and name it in D-11's scope if the owner agrees. Blocks: PV-23 display rule.
+- **PV23-N2 (NEW, checked against D-11). Mission BLOCKED after path_too_long.** The mission waits for the user (`executions.py:49-51`), but no attention item exists because the task returns to READY (`executions.py:348-351` (was :348-349 at 5a498a8c)) and `_no_resource` finds no blocked route (`attention.py:26-40`). D-11 (`docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:650`, gap at `:531`) covers "resource-blocked missions". A path_too_long refusal is a workspace or path fault, not a resource block, so D-11 as written does not name it. Recommendation: input-required, as the code comment at `executions.py:49-51` says, and name it in D-11's scope if the owner agrees. Blocks: PV-23 display rule.
 - **PV23-N3 (NEW). Q3 text omits an ERROR verification that holds the mission.** Section 2d of the note counts it as input-required; section 2a and Q3 do not (section 11, item 4 above). Recommendation: Mission BLOCKED is input-required when attention lists the mission, or lists its verification as AWAITING_HUMAN or as ERROR holding the mission (`attention.py:71-75`). Blocks: PV-23 display rule text.
 - **PV23-N4 (NEW). Task BLOCKED reads mission-level attention.** `KINDS` has no task kind (`attention.py:19`, pinned by `test_v2_seams_pin.py:164-167`). Recommendation: accept the mission-level read for V2 and record the imprecision (section 8). A task kind is a Core change for a later card. Blocks: PV-23 display rule.
-- **PV23-N6 (NEW). Key the display on the end state before the stop reason.** `limit` and `ceiling` on a RUNNING execution become a handoff (`manager.py:919-922`, `HANDOFF_CAUSES` at `executions.py:837`), so the row may end ENDED_HANDOFF, not ENDED_KILLED. Recommendation: the display reads the end state first (ENDED_HANDOFF gives handed_off), and uses the stop-reason table only for ENDED_KILLED. Blocks: PV-23 ENDED_KILLED table (tests 7 to 10).
+- **PV23-N6 (NEW). Key the display on the end state before the stop reason.** `limit` and `ceiling` on a RUNNING execution become a handoff (`manager.py:1004-1007` (was :919-922 at 5a498a8c), `HANDOFF_CAUSES` at `executions.py:837-838` (was :837 at 5a498a8c)), so the row may end ENDED_HANDOFF, not ENDED_KILLED. Recommendation: the display reads the end state first (ENDED_HANDOFF gives handed_off), and uses the stop-reason table only for ENDED_KILLED. Blocks: PV-23 ENDED_KILLED table (tests 7 to 10).
 - **PV23-N5 (NEW). ADR number.** The PV-7, PV-27 and PV-23 drafts each name ADR-0054. Recommendation: the owner assigns numbers at acceptance, in acceptance order. No draft claims a number. Blocks: none (record hygiene).

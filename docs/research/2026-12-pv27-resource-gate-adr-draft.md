@@ -42,24 +42,24 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
 1. **What ADR-0049 section 3 covers.** The deny *form* of the per-tool PreToolUse hook: exit 2, reason on stderr (`archeus/harnesses/hook.py:20-29`). Nothing on what a deny is based on, and nothing on starting a process. Research change 3 is a per-tool hook; PV-27 says "pre-execution", which is Core's start path. Two decisions, not one.
 
 2. **The start path.**
-   - Dispatch creates the INTENT row: `archeus/core/application/work.py:324-377` (tx-only, no node; `new_execution` at :377).
-   - Engine admission skips tasks in a wait: `archeus/core/engine.py:277-298` (`spawn_wait` at :285).
-   - The manager starts the process: `archeus/core/execution/manager.py:243-254` (`_first`), `:256-432` (`_spawn`). Workspace at :307-320; `prepare_process` at :384; disarm check at :391; `record_process` at :427; second disarm check at :429.
+   - Dispatch creates the INTENT row: `archeus/core/application/work.py:328-381` (was :324-377 at a4fa52bb) (tx-only, no node; `new_execution` at :377).
+   - Engine admission skips tasks in a wait: `archeus/core/engine.py:293-302` (was :277-298 at a4fa52bb) (`spawn_wait` at :285).
+   - The manager starts the process: `archeus/core/execution/manager.py:265-277` (was :243-254 at a4fa52bb) (`_first`), `:256-432` (`_spawn`). Workspace at :307-320; `prepare_process` at :384; disarm check at :391; `record_process` at :427; second disarm check at :429.
    - Resumes reach `_spawn` from `_resume` (`manager.py:980-993` (was :895-908 at 5a498a8c)), called from `_paused` (:870-878, state PAUSED) and `_awaiting` (:880-893, state AWAITING_APPROVAL).
-   - The estop is a sentinel read by `node.disarmed()` (`archeus/node/local.py:1059-1060`); the manager checks it each tick (`manager.py:174` (was :158 at 5a498a8c)).
+   - The estop is a sentinel read by `node.disarmed()` (`archeus/node/local.py:1062-1063` (was :1059-1060 at a4fa52bb)); the manager checks it each tick (`manager.py:174` (was :158 at 5a498a8c)).
 
 3. **Refusal machinery.**
    - `executions.refuse` (`archeus/core/application/executions.py:345-380`): from INTENT it ends as abandoned (:361-363); from any other state it fires `discarded`, ENDED_KILLED (:364-365).
    - `UNCHARGED` (`executions.py:46-48`); `STOP_REASONS` (`archeus/core/domain/entities.py:1075-1088` (was :1013-1026 at 5a498a8c)); the field validator (`entities.py:174-176` (was :176-178 at 5a498a8c)).
-   - Only `'spawn'` feeds the O7 breaker (`executions.py:206` (was :120 at 5a498a8c), :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:205-215`, :211).
-   - `BLOCKING` holds only `path_too_long` (`executions.py:51`). `_block` (`executions.py:774-777`) blocks a mission; `unblock` (`archeus/core/domain/states.py:99`) or cancel (`:113`) is the way out of BLOCKED; `:95` is the entry edge from EXECUTING.
-   - A non-EXECUTING mission does not start anything (`manager.py:252-253`).
+   - Only `'spawn'` feeds the O7 breaker (`executions.py:206` (was :120 at 5a498a8c), :146). `spawn_wait` counts failed starts back to the last non-`spawn` row (`executions.py:206-215` (was :205-215 at a4fa52bb), :211).
+   - `BLOCKING` holds only `path_too_long` (`executions.py:52` (was :51 at a4fa52bb)). `_block` (`executions.py:775-777` (was :774-777 at a4fa52bb)) blocks a mission; `unblock` (`archeus/core/domain/states.py:99`) or cancel (`:113`) is the way out of BLOCKED; `:95` is the entry edge from EXECUTING.
+   - A non-EXECUTING mission does not start anything (`manager.py:274` (was :252-253 at a4fa52bb)).
 
-4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:928-961`). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:115-120`). Per-account policy is `ResourcePolicy` (`entities.py:1755-1812`, was `:1644-1669` at 15136d82); versioned rules are `PolicyRule` (`entities.py:2028-2055` (was :1898-1925 at 5a498a8c)).
+4. **Precedents.** The ceiling check runs on a timer in the manager and stops with the uncharged `ceiling` reason (`manager.py:1013-1024` (was :928-961 at a4fa52bb)). Feed reads must not wait on I/O because the router runs inside the writer transaction (`archeus/core/routing/usage.py:4-9`). Guards fail closed (`archeus/core/execution/pressure.py:115-120`). Per-account policy is `ResourcePolicy` (`entities.py:1755-1812`, was `:1644-1669` at 15136d82); versioned rules are `PolicyRule` (`entities.py:2028-2055` (was :1898-1925 at 5a498a8c)).
 
-5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` is imported only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`); `archeus/node/isolation.py:2324` names it in a comment only. The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:23`. Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:391`, :419). `os.getloadavg` is unused.
+5. **Signals.** No CPU or RAM reader exists. `pyproject.toml:79-81` has only optional `dev` and `gui` extras, no runtime dependency key. `psutil` is imported only in a test (`tests/v1/unit/test_r53_fyq308_mutate.py:14`); `archeus/node/isolation.py:2324` names it in a comment only. The Windows path is `ctypes`, as in `archeus/core/homes.py:83-106` and `archeus/node/isolation.py:2083-2101`; `WINDOWS` is defined at `claude_sessions/proc.py:26` (was :23 at a4fa52bb). Linux already reads `/proc` files with plain `open()` (`claude_sessions/proc.py:403` (was :391 at a4fa52bb), :419). `os.getloadavg` is unused.
 
-6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:352,369,425,565` into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1529` (was :1476 at 5a498a8c)). A gate only on `_spawn` misses them.
+6. **Verification runs take another path.** Check commands (tests) run through `archeus/core/verification/worker.py:354,371,428,568` (was :352,369,425,565 at a4fa52bb) into `archeus/core/verification/evidence.py:133` (`run_commands`) and `evidence.py:149` (`node.run_check`, defined at `archeus/node/local.py:1529` (was :1476 at 5a498a8c)). A gate only on `_spawn` misses them.
 
 ## Decision proposed
 
@@ -69,7 +69,7 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
    - Dispatch cannot do it: `dispatch_task` is transactional and takes no node, so a passed-in reading is stale at start (the PV-28 note makes a similar point about a value stamped before dispatch, `docs/research/2026-12-pv28-task-fields-design-note.md:60`).
    - **Resumes are held, not refused.** When `resume_state` is set (`_resume`, :908), the gate returns without calling `refuse`: the row keeps its PAUSED or AWAITING_APPROVAL state, no end is recorded, the approval is not consumed, and the resume is retried on the next tick. Attention shows "resume waiting for resources". No cap applies, because the user paused or approved the work and it is the user's to resume.
 
-2. **Verification checks: the same policy, one reader.** A check held by the gate at `evidence.py:127` returns to the verification as "held", uncharged, and is retried on a later pass under the same derived wait (Decision 5) keyed by verification id. Own test.
+2. **Verification checks: the same policy, one reader.** A check held by the gate at `evidence.py:127` [STALE at fe64de55: evidence.py:127 is check.update(result='pass', detail='exit 0'); evidence.py has no held-by-gate path] returns to the verification as "held", uncharged, and is retried on a later pass under the same derived wait (Decision 5) keyed by verification id. Own test.
 
 3. **Signals.** The node samples host CPU busy share and free RAM on a background thread every few seconds and keeps the last sample with its time. Core reads only that cache (in memory, as `routing/usage.py` does).
    - Windows: `GetSystemTimes` (two samples give busy %) and `GlobalMemoryStatusEx` (available physical memory), via `ctypes`.
@@ -83,7 +83,7 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
    - New stop reason `resource`, in `STOP_REASONS` and `UNCHARGED`. Not `spawn` (it would open the harness breaker and stall every task on that harness for 5 min); not `binding`.
    - The summary carries the numbers, e.g. "CPU 83 % (limit 60 %), free RAM 2.1 GB (floor 4.0 GB), sampled 12:04:31".
    - The refusal is an ordinary Execution row (INTENT abandoned). The task returns to READY uncharged.
-   - **Wait and cap, derived from rows (no migration, no timer).** `resource_wait(conn, task_id, now)` counts the trailing run of `resource` rows, as `spawn_wait` does for `spawn`. Until = last refusal's end + 30 s doubling to 5 min. Engine admission (`engine.py:277-298`) skips the task while the wait runs, so no row is written per tick. The cap is checked by admission on every pass, which needs no row: when the streak's first refusal is 30 min old, admission issues `block` through the command path, `_block` (`executions.py:774`), and the mission waits for the user's `unblock` (`states.py:99`). A sensor that stays unreadable keeps producing refusal rows every wait, so the cap still fires.
+   - **Wait and cap, derived from rows (no migration, no timer).** `resource_wait(conn, task_id, now)` counts the trailing run of `resource` rows, as `spawn_wait` does for `spawn`. Until = last refusal's end + 30 s doubling to 5 min. Engine admission (`engine.py:293-302` (was :277-298 at a4fa52bb)) skips the task while the wait runs, so no row is written per tick. The cap is checked by admission on every pass, which needs no row: when the streak's first refusal is 30 min old, admission issues `block` through the command path, `_block` (`executions.py:775` (was :774 at a4fa52bb)), and the mission waits for the user's `unblock` (`states.py:99`). A sensor that stays unreadable keeps producing refusal rows every wait, so the cap still fires.
    - `spawn_wait` must skip `resource` rows (change at `executions.py:211`), so a resource refusal does not reset the spawn wait. The breaker already ignores them (`executions.py:120-126`).
    - The user sees an Attention item with the numbers. Today a mission blocked by a resource has no Attention item (`docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531`); D-11 is planned in P21 (:650).
    - A passing sample clears the pre-cap wait only. Once BLOCKED, the mission waits for the user (`states.py:99`).
@@ -137,7 +137,7 @@ Owner status (fyq974): owner-answers-r59.md:66 accepts PV-27 Q1-Q7 and the Q8 do
 
 ## Open questions for the owner
 
-1. **Scope: agent starts only, or verification checks too?** Recommendation: both, one policy and one reader. Tests the user runs go through `evidence.py:127` (`run_commands`), so an execution-only gate misses the user's own example.
+1. **Scope: agent starts only, or verification checks too?** Recommendation: both, one policy and one reader. Tests the user runs go through `evidence.py:133` (was :127 at a4fa52bb) (`run_commands`), so an execution-only gate misses the user's own example.
 2. **Gate point.** Recommendation: A (start gate in `_spawn`). C is a separate decision and is the only one that touches the ADR-0049 section 3 deny form.
 3. **Stop reason name.** Recommendation: new `resource`. Reusing `spawn` opens the breaker; `binding` means something else.
 4. **User-requested starts** (a handoff the user asked for, a verification the user asked for). Recommendation: not refused; numbers recorded and shown, as the brief requires. Owner to confirm, because it lets a user start a heavy job on a short machine. Resumes are held in any case (Decision 1).

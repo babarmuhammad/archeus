@@ -118,7 +118,7 @@ The stop reason list is `archeus/core/domain/entities.py:1075-1086` (15 values).
 | limit | `manager.py:719` (via `_stop_account`); `manager.py:872` (request handoff) | RUNNING: ENDED_HANDOFF; other states: ENDED_KILLED | failed (killed case) | same as ceiling |
 | pressure | `manager.py:746` (request handoff) | ENDED_HANDOFF | handed_off label | context handoff, not a kill |
 | handoff_user | `executions.py:858` | ENDED_HANDOFF | handed_off label | the user asked for a fresh session |
-| breaker | no setter in `archeus/core`. Listed in `manager.py:61` (`_NOW`) and read in `resources.py:629` only | unknown | failed (by the existing note) | no code sets it. Owner-visible gap; code check Q7 |
+| breaker | no setter in `archeus/core`. Listed in `manager.py:61` (`_NOW`) and read in `resources.py:627` (was :629 at b6022071) only | unknown | failed (by the existing note) | no code sets it. Owner-visible gap; code check Q7 |
 | reconciled_kill | `archeus/core/application/executions.py:690` | LOST to ENDED_KILLED (states.py:200) | failed | no stop reason is set. Nobody asked; the execution was lost |
 
 Counts at b6022071: canceled 3 (user, estop, cancel); handed_off 2 (pressure, handoff_user); failed 9 (disarmed, binding, workspace, path_too_long, spawn, pause_timeout, policy_missing, ceiling, limit) plus breaker (no setter); plus none (reconciled_kill). That is 15 values and the none case.
@@ -153,12 +153,12 @@ The `states.py` line numbers in that note match this base. The `entities.py` and
 
 | Item | Revision-2 note | This base (b6022071) |
 |---|---|---|
-| Mission state field | `entities.py:861` | `entities.py:922` (class at `:853`) |
-| Task state field | `entities.py:1088` | `entities.py:1155` (class at `:1102`) |
-| Execution state field | `entities.py:1210` | `entities.py:1277` (class at `:1188`) |
-| STOP_REASONS | `entities.py:1013-1026` | `entities.py:1075-1086` |
-| policy_missing setter | `manager.py:945` | `manager.py:1030` |
-| breaker list | `manager.py:57` | `manager.py:61` (`_NOW`) |
+| Mission state field | `entities.py:861` [STALE at fe64de55: entities.py:861 is `'autonomy_profile': AUTONOMY_PROFILES}` in Mission _TYPED; the Mission state field is at entities.py:922] | `entities.py:922` (class at `:853`) |
+| Task state field | `entities.py:1088` [STALE at fe64de55: entities.py:1088 is `'policy_missing')`; the Task state field is at entities.py:1155] | `entities.py:1155` (class at `:1102`) |
+| Execution state field | `entities.py:1210` [STALE at fe64de55: entities.py:1210 is a comment on query account_id; the Execution state field is at entities.py:1277] | `entities.py:1277` (class at `:1188`) |
+| STOP_REASONS | `entities.py:1013-1026` [STALE at fe64de55: entities.py:1013-1026 is the _TYPED/_MIN1/_FROZEN block of another entity; STOP_REASONS is at entities.py:1075-1086] | `entities.py:1075-1086` |
+| policy_missing setter | `manager.py:945` [STALE at fe64de55: manager.py:945 is `def _facts(self, e, p):`; the policy_missing stop is at manager.py:1030] | `manager.py:1030` |
+| breaker list | `manager.py:57` [STALE at fe64de55: manager.py:57 is the docstring of the mission-branch helper; the breaker list is at manager.py:61] | `manager.py:61` (`_NOW`) |
 | reconciled_kill | `executions.py:680-689` | `executions.py:690` |
 
 Substance: the revision-2 note's section 3 lists `spawn` under ENDED_KILLED. At this base, `refuse()` sends an INTENT execution with `spawn` to ABANDONED (`executions.py:363`). Revision 2 is not wrong about the display (failed either way), but its end-state column is incomplete.
