@@ -57,6 +57,18 @@ _stats.cache_file = os.path.join(_TMP_STATE, 'stats-cache.json')
 
 
 @pytest.fixture(autouse=True)
+def _restart_handoff_latch_per_test():
+    # the one-hand-off latch is process state: a test that hands off must not refuse the next one
+    def _clear():
+        gui = sys.modules.get('claude_sessions.gui_api')
+        if gui is not None:
+            gui._RESTART_HANDED_OFF = False
+    _clear()
+    yield
+    _clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_ambient_claude_env(monkeypatch):
     for var in _AMBIENT:
         monkeypatch.delenv(var, raising=False)

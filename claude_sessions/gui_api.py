@@ -36,10 +36,12 @@ from . import store as _store
 
 _JOBS = {}
 _JOBS_LOCK = threading.Lock()
-#: no job may start before this monotonic time, set under _JOBS_LOCK at the restart hand-off.
-#: inf while the hand-off runs; after a successful one, 60 s: the SPA quits only when a quit
-#: hook exists and the tab is still open, so this process may well keep running.
+#: no job may start before this monotonic time, set under _JOBS_LOCK at the restart hand-off:
+#: 60 s from its start, and 60 s from its end once it succeeds (the SPA quits only when a quit
+#: hook exists and the tab is still open, so this process may well keep running).
 _RESTART_PENDING = 0.0
+#: one hand-off per process: set under _JOBS_LOCK, cleared again only when the hand-off fails
+_RESTART_HANDED_OFF = False
 _JOBCTX = threading.local()          # .job set on job threads
 
 
@@ -201,7 +203,8 @@ def start_job(label, fn, inputs=None):
     with _JOBS_LOCK:
         _reap_locked()     # first: a stuck job it marks 'error' must not count against the cap
         if _RESTART_PENDING > time.monotonic():
-            raise Conflict({'ok': False, 'busy': True, 'error': 'archeus is restarting'})
+            raise Conflict({'ok': False, 'busy': True,
+                            'error': 'a restart is staged — new jobs wait until archeus restarts'})
         running = sum(1 for j in _JOBS.values() if j['status'] in ('running', 'awaiting'))
         if running >= _MAX_RUNNING_JOBS:
             raise Conflict({'ok': False, 'busy': True, 'error': 'too many jobs running'})
@@ -4304,18 +4307,23 @@ def api_job_start(q, body):
                                    % os.path.basename(path)}
             # the restart helper outlives this process: no other job may be cut off by it,
             # so the busy check and the flag that refuses new jobs share one lock hold
-            global _RESTART_PENDING
+            global _RESTART_PENDING, _RESTART_HANDED_OFF
             with _JOBS_LOCK:
+                if _RESTART_HANDED_OFF:
+                    raise RuntimeError('a restart is already staged — archeus restarts once per run')
                 busy = [j['label'] for j in _JOBS.values()
                         if j['status'] in ('running', 'awaiting') and j is not getattr(_JOBCTX, 'job', None)]
                 if busy:
                     raise RuntimeError('restart refused — other jobs are running: ' + ', '.join(busy))
-                _RESTART_PENDING = float('inf')
+                _RESTART_HANDED_OFF = True
+                _RESTART_PENDING = time.monotonic() + 60
             ok = False
             try:
                 ok, msg = versions.update_self(restart=True)
             finally:
-                _RESTART_PENDING = time.monotonic() + 60 if ok else 0.0
+                with _JOBS_LOCK:
+                    _RESTART_PENDING = time.monotonic() + 60 if ok else 0.0
+                    _RESTART_HANDED_OFF = ok
             if not ok:
                 raise RuntimeError(msg or 'update failed')
             return {'message': msg}
