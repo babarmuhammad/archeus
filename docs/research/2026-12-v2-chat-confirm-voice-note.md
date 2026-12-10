@@ -61,6 +61,7 @@ Not needed for the seam: the estop, remember and change paths (section 1), since
 ## 3. Do the cancel and resume cards change the seam audit
 
 Yes. The new cards are in `CARD_TYPES` (`entities.py:732-734`) and `confirm_by_message` now handles three verbs (`conversation.py:427-474`). The audit's rows, re-cited against `823324c5`, must be touched by a later audit. Nothing is updated here.
+Corrected 2026-12-10 (r75): `confirm_by_message` handles four verbs: stop, cancel, pause and resume (`archeus/core/application/conversation.py:427`, the version check at `:449` covers all but stop).
 
 - **S5** (`POST_MESSAGE` closed; no voice block): body keys unchanged (`schemas.py:1159-1176`), so the row still holds; re-cite and add the modality/guard prerequisite.
 - **S7** (mission verbs act at once, no modality check): now false for `cancel` and resume-with-plan (`conversation.py:356-366`). They ask first. Re-state the row.
