@@ -266,3 +266,48 @@ Denials: none. Network: none. Tests: none run.
 - V2 plan row 77: cite re-anchored to `archeus/core/domain/entities.py:746` (class Message), was :698 at a2dd9970. STALE marker removed. Claim (no modality field) unchanged.
 - V2 plan line 455 (adapter.py bullet): "passes no tool allowlist" reworded to the `--tools` allowlist built by `tool_argv` (tools.py:110). Marker replaced (was: passes no tool allowlist). The `--add-dir` statement unchanged.
 - Owner: rows 70 and 455 now describe a state the code has moved on from. Their phase and status stay the owner's call.
+
+## r80 PV-27 ADR cites (fyq1344)
+
+Base: `1de4cb65` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1344`, branch `pv20-fyq1344`. HEAD checked as `1de4cb65` before editing (not stale).
+
+Scope: the code cites in the body of `docs/research/2026-12-pv27-resource-gate-adr-draft.md` (line 40 to the end: Context, Decision, Alternatives, Consequences, Test names, Open questions, Open design gaps). The dated header records (lines 1-38) were not checked; see Not checked.
+
+## Method
+
+- Each cite was read at `1de4cb65` together with the sentence that cites it. A moved line was found by grepping its identifier. The frontend cite (`clients/app/src/state/present.ts`) was checked the same way.
+- A multi-number cite (`worker.py:354,371,428,568`) counts as one cite.
+- Held: the cited lines still say the claim.
+- Re-anchored: `(was :N ...)` placed after the new cite. Where the ADR text gave no base for the old line, the marker says `base not recorded`. The bases the ADR does state are kept (`a4fa52bb`, `5a498a8c`, `15136d82`, `34f2826c`).
+- Stale: none. No claim was reworded and no decision or owner text was changed.
+- Wrong anchor found: `executions.py:206` (the breaker cite in Context 3) is `spawn_wait`. The breaker's `'spawn'` test is at `:121` (`spawn_streak`, read by `breaker_state` at `:197-198`) and `:147`. Both re-anchored.
+
+## Counts
+
+| Bucket | Cites |
+|---|---|
+| Checked (body code cites) | 84 |
+| Held | 55 |
+| Re-anchored `(was :N ...)` | 29 |
+| Stale | 0 |
+
+Check: 55 + 29 + 0 = 84.
+
+## Stale list
+
+None at 1de4cb65.
+
+## Re-anchored (main moves)
+
+- `work.py`: `dispatch_task` `:328-381` held; `new_execution` `:381` (was :377); `unblock_at` `:357-360` (was :353-356).
+- `engine.py`: `_admit` `:293-302` held; `spawn_wait` call `:301` (was :285).
+- `manager.py`: `_spawn` `:278-472` (was :256-432); `_workspace` call `:330` (was :307-320); `prepare_process` `:413`; disarm check `:420`; `record_process` `:467`; second disarm `:469`; `_paused` `:955-963`; `_awaiting` `:965-978`; `_resume` `:980` (was :908 in Decision 1); `_ceilings`/`_ceiling_of` `:1013-1046` (stop at `:1043`).
+- `executions.py`: `refuse` `:346-381`; abandoned branch `:362-364`; discarded `:365-366`; breaker `:121`, `:147`; `spawn_wait` filter `:212`.
+- `entities.py`: field validator `_CHOICES` loop `:182-185`; `stop_reason` choices `:1198` (was :1131).
+- `proc.py`: second `/proc` read `:431` (was :419; `/proc/stat`).
+
+## Not checked
+
+- Dated header records, lines 1-38 (about 40 code cites in the "MOVED", "OK", "REMOVED" and "Citation check" records): these are records of earlier re-anchors, not live cites. Left as written, as in r73. Live-looking claims in them not checked: `commands.py:239` and `executions.py:869` (fail-closed rule, line 22); `resources.py:673` (`route_wait`, line 29); `engine.py:297` (line 29).
+- Doc cites, not code (out of scope for a code cite check): `docs/architecture/ARCHEUS_V1_ORCHESTRATION_PLAN.md:531` and `:650`; `docs/architecture/ARCHEUS_V2_ASSISTANT_LAYER.md:506`; `docs/research/2026-12-pv28-task-fields-design-note.md:60`; `docs/architecture/decisions/ADR-0049.md:122-128`; `docs/research/2026-12-agent-coordination-research.md:61`; `docs/architecture/p13-design-gate.md:174`; `docs/architecture/pv20-execution-isolation-design.md:581`; `owner-questions-r55.md` and the review and triage files under `D:\Archeus\.collab`.
+- `archeus/node/isolation.py:2324` is a docstring, not a comment as the ADR (Decision 5 Signals) says. Held on the line; the wording was not changed (owner text).
