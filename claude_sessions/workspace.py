@@ -155,6 +155,17 @@ def _mtime_of(path):
         return None
 
 
+def _kept_on_disk(path):
+    # only a path known to be gone is absent; an unreadable one is unknown, so its prior hash stays
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+    return os.path.isfile(path)
+
+
 def _file_meta(path):
     if not path or not os.path.isfile(path):
         return {'exists': False, 'sha256': '', 'size': 0, 'mtime': 0}
@@ -566,14 +577,18 @@ def update_manifest(project_path, proj_folder, op, **data):
         # below, and the same reason (T-3254).
         if live.get('repo_ready', True):
             m['repo'] = live['repo']
-        # file hashes need no git, so a git outage must not freeze them; a file that could
-        # not be read ('' hash) keeps its prior entry while git is down, as the baseline does;
-        # a file deleted from disk is not kept (a non-repo folder is always git-down)
+        # file hashes need no git, so a git outage must not freeze them. While git is down, a
+        # file that could not be hashed this run keeps its prior entry only if it is still a
+        # regular file on disk (_kept_on_disk): a deleted, replaced or dangling name is not kept.
+        # A falsy project_path reads no files, so it keeps the prior hashes whole.
         prior_fh = m.get('file_hashes') or {}
         git_down = not live.get('repo_ready', True)
-        m['file_hashes'] = {n: prior_fh[n] if git_down and not meta.get('sha256') and n in prior_fh
-                            and os.path.lexists(os.path.join(project_path, n))
-                            else meta for n, meta in live['file_hashes'].items()}
+        if not project_path:
+            m['file_hashes'] = prior_fh
+        else:
+            m['file_hashes'] = {n: prior_fh[n] if git_down and not meta.get('sha256') and n in prior_fh
+                                and _kept_on_disk(os.path.join(project_path, n))
+                                else meta for n, meta in live['file_hashes'].items()}
         m['claude_md_files'] = live['claude_md_files']
         m['sessions'] = live['sessions']
 

@@ -121,7 +121,7 @@ def home(monkeypatch, tmp_path):
     monkeypatch.setattr(notify, 'job_finished', lambda *a, **k: None)
     monkeypatch.setattr(v, 'self_install_mode', lambda: 'pip')
     monkeypatch.setattr(v, 'self_installed', lambda: '1.6.0')
-    monkeypatch.setattr(gui_api, '_RESTART_PENDING', False, raising=False)
+    monkeypatch.setattr(gui_api, '_RESTART_PENDING', 0.0, raising=False)
     return tmp_path / 'home'
 
 
