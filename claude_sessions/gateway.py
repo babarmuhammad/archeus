@@ -339,10 +339,11 @@ def iter_sse(fp):
         raw = fp.readline(SSE_MAX_LINE + 1)
         if not raw:
             break
-        if len(raw) > SSE_MAX_LINE:
+        if len(raw.rstrip(b'\r\n')) > SSE_MAX_LINE:
+            is_data = raw.lstrip().startswith(b'data:')
             while raw and not raw.endswith(b'\n'):
                 raw = fp.readline(SSE_MAX_LINE + 1)
-            lost = True      # a frame went missing: a body that then ends without [DONE] is cut
+            lost = lost or is_data      # only a dropped data frame: a body that then ends without [DONE] is cut
             continue
         line = raw.decode('utf-8', 'replace').strip()
         if not line.startswith('data:'):
@@ -360,7 +361,9 @@ def iter_sse(fp):
                                        for c in v.get('choices') or ()):
             finished = True
         yield v
-    if lost or (seen and not finished):
+    if lost:
+        raise ConnectionError('upstream stream lost a frame before [DONE]')
+    if seen and not finished:
         raise ConnectionError('upstream stream ended before [DONE]')
 
 
