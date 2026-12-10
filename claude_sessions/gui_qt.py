@@ -110,7 +110,11 @@ def run_desktop(on_ready=None):
     from . import gui
     from .gui import make_server
 
-    srv = make_server()
+    try:
+        srv = make_server()
+    except OSError as e:
+        gui._bind_failed(e)
+        return 1
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     origin = _origin(f'http://127.0.0.1:{port}/')

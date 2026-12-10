@@ -41,7 +41,7 @@ const api=(p,opt={})=>{
 const readFailed=(what,r)=>`<div class="card"><h3>${ic('doc')} ${esc(what)}</h3>
   <div class="empty">Could not read it: ${esc(r.error)}. Nothing is shown to edit, so Save stays off until a read succeeds.</div>
   <button class="btn sm pri" disabled>Save</button></div>`;
-const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})});
+const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{}),noDeadline:true});   // a launch or delete keeps running on the server past 5 min: a timeout must not read as failure and invite a retry
 
 let ST=null, CUR=null, TAB='sessions', PAGE_='home', PENDING=null, SESS=[];
 let NAV_ID=0;               // bumped on every navigation; stale draws check it
@@ -4977,8 +4977,10 @@ async function pgPlugins(nav){
      to be asked without one, so every badge on the page was the DEFAULT
      account's the moment a different chip was selected. */
   const acq=qs(PLACCT?{cfgdir:PLACCT}:{});
-  const [d,V]=await Promise.all([api('/api/plugins?'+acq),
-                                api('/api/versions?'+acq,{noDeadline:true}).catch(()=>({}))]);
+  const [d,V]=await Promise.all([
+    api('/api/plugins?'+acq).catch(()=>({_failed:true,ok:false,error:'no answer from the local server'})),
+    api('/api/versions?'+acq,{noDeadline:true}).catch(()=>({}))]);
+  if(d._failed){shell(nav,readFailed('Plugins',d));return;}
   VER=V||{};PLDATA=d;
   const accts=(d.accounts||[]);
   const can=d.can||[];
@@ -5211,9 +5213,9 @@ async function drawVersionCards(refresh){
      you have, and "not installed" is the Harnesses page's sentence to say. */
   const others=(ST.harnesses||[]).filter(h=>h.id!=='claude'&&h.available);
   const [V,...docs]=await Promise.all([
-    api('/api/versions'+(refresh?'?refresh=1':'')).catch(()=>({})),
-    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id})).catch(()=>({})))]);
-  VER=V||{};
+    api('/api/versions'+(refresh?'?refresh=1':''),{noDeadline:true}).catch(()=>({})),
+    ...others.map(h=>api('/api/harness/doctor?'+qs({hid:h.id}),{noDeadline:true}).catch(()=>({})))]);
+  if(V&&Object.keys(V).length)VER=V;   // a failed read must not blank the versions already shown
   const host=$('#verMount');if(!host)return;      // navigated away mid-fetch
   host.innerHTML=selfCard(V)+verCard(V)
     +others.map((h,i)=>harnessVerCard(h,docs[i]||{})).join('')+modelCard(V);
