@@ -529,3 +529,20 @@ Rows:
 - `archeus/api/routes.py:779-780` (docstring of `rearm`: a wrong PIN "counts toward the same revocation as an approval's"): code docstring with the same stale claim. STALE; outside docs-only scope, not edited.
 
 Denials: none.
+
+## r90 r75 gaps (fyq1371)
+
+Base `130971f9` (staging head), worktree `D:/archeus-worktrees/pv20-fyq1371`, branch `pv20-fyq1371`. HEAD checked as `130971f9` before editing (not stale). Edited: the A1 endpoint latency design (one dated "Open design gaps (Codex r75)" section at the end, and one pointer at :123), the A0b harness design (one pointer at :39), the owner decisions index (section 2.49), the owner paste pack (entry 11, Counts addendum, Checks line) and this section. Every cite below was opened at base. Verdicts: OK = the cite holds; CORRECTED = a dated line was added in the note named; STALE = out of date, not edited here.
+
+Rows (the Codex r75 review's cites, as the new section 2.49 and the A1 note use them):
+- `tools/v2_research/a0a_bench.py:275` `_window_stream`: OK (def at :275; docstring "Design 3.3 leaves the method open" at :279). Its callers `faster_whisper_stream` (:297) and `whisper_cpp_stream` (:305): OK.
+- `a0a_bench.py` `run_endpoint` at :587: OK.
+- `a0a_bench.py:596` (r75-3, whisper.cpp labelled warm): OK as a location. The call starts at :596 and the `start=` expression that holds the whisper-cpp check is :597. The fix is in base: `9e7c1e49` is an ancestor of `130971f9`. No correction needed.
+- A1 endpoint design `:122-123` ("no streaming adapter", not measured by chunked batch calls): OK. Pointer "(see Open design gaps r75-1)" added at the end of :123.
+- A1 endpoint design `:155-158` (cold and warm; whisper.cpp cold on every clip, warm not measurable): OK. Codex cite `:157` holds.
+- Layer doc `:101` (production phase "ready" only with four conditions, go-ahead at :105): OK.
+- Layer doc `:176-178` (Evidence: "A2 is not ready until that probe report exists"): OK. The quoted interruption text runs :176-177 and the A2 readiness sentence ends at :178.
+- A0b harness design `:39` (interruption baseline, adapter has no cancel operation, section 4 "Engine adapter shape" at :98): OK. Pointer "(see the A1 endpoint design, Open design gaps r75-2)" added after "so the engine cannot supply either event."
+- Not opened: `tests/v2_research/test_a0a_stream_adapters.py:260` (cited by Codex r75-1, not in this card's list). The file exists; the line was not checked.
+
+Denials: none.
