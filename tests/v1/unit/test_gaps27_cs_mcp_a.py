@@ -153,13 +153,11 @@ def test_secrets_in_url_userinfo_and_failure_text_never_reach_the_rows(monkeypat
     assert 'tok-9f2' not in shown
 
 
-# ── 7. detail pager shows the raw `mcp get` output ───────────────────────────
+# ── 7. detail pager masks the Environment values of `mcp get` ────────────────
 
-def test_detail_pager_shows_mcp_get_output_verbatim(monkeypatch):
-    """mcp.py:386-392: _mcp_detail hands the `claude mcp get` text to the pager
-    line by line with no masking, so an env value printed by the CLI is on
-    screen. Pinned as the current behaviour; whether env values should be masked
-    is an owner decision (see the report)."""
+def test_detail_pager_masks_mcp_get_env_values_and_keeps_keys(monkeypatch):
+    """_mcp_detail masks each Environment value with mcp.mask_detail, as the GUI does
+    (owner answer 2026-12-10, Q20 addendum): the key stays, the value does not."""
     get_out = ('svc:\n  Scope: User config\n  Command: npx svc\n'
                '  Environment:\n    API_KEY=sekret-123\n')
     shown = []
@@ -168,7 +166,8 @@ def test_detail_pager_shows_mcp_get_output_verbatim(monkeypatch):
     monkeypatch.setattr(mcp_mod, 'pager',
                         lambda crumbs, lines, **k: shown.append(list(lines)) or None)
     mcp_mod._mcp_detail('svc')
-    assert shown and any('API_KEY=sekret-123' in line for line in shown[0])
+    assert shown and any('API_KEY=[redacted]' in line for line in shown[0])
+    assert not any('sekret-123' in line for line in shown[0])
 
 
 # ── 8. control characters in a server name ───────────────────────────────────

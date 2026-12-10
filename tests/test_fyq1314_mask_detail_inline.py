@@ -31,9 +31,6 @@ def test_shallower_indented_known_label_does_not_release_the_block():
     assert 'zzafter7' not in out
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: the TUI pager shows mcp get values verbatim '
-                   '(pinned by test_fyq981 and test_gaps27_cs_mcp_a); recommend routing '
-                   '_mcp_detail through mcp.mask_detail as the GUI does')
 def test_tui_detail_pane_masks_mcp_get_output(monkeypatch):
     shown = []
     monkeypatch.setattr(mcp, '_mcp_run',

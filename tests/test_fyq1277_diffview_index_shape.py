@@ -1,6 +1,6 @@
 """P24 fyq1277 (T-2637 #3): diffview.record must not overwrite an index holding non-dict
-entries. The index is the only copy of the .prev list, so a list with any non-dict entry
-is unreadable: record() refuses and the file stays byte-for-byte unchanged.
+entries. The index is the only copy of the .prev list, so record() keeps every non-dict
+entry verbatim in the list it writes back (owner decision, triage-fyq1313 / fyq1318).
 """
 import json
 import os
@@ -30,14 +30,15 @@ def _write_index(proj, entries):
     return path, raw
 
 
-def test_index_with_non_dict_entries_is_refused_and_left_unchanged(tmp_path):
+def test_index_with_non_dict_entries_records_and_keeps_them_verbatim(tmp_path):
     proj = str(tmp_path / 'proj')
-    path, raw = _write_index(proj, [ROW, 'junk', 7])
+    path, _ = _write_index(proj, [ROW, 'junk', 7])
 
-    assert diffview.record(proj, None, 'k', 'old', 'new') is False
+    assert diffview.record(proj, None, 'k', 'old', 'new') is True
 
-    with open(path, 'rb') as f:
-        assert f.read() == raw
+    with open(path, encoding='utf-8') as f:
+        rows = json.load(f)
+    assert rows[0] == ROW and rows[1:3] == ['junk', 7] and rows[-1]['key'] == 'k'
 
 
 def test_index_of_dicts_only_still_records(tmp_path):
@@ -49,3 +50,14 @@ def test_index_of_dicts_only_still_records(tmp_path):
     with open(path, encoding='utf-8') as f:
         rows = json.load(f)
     assert len(rows) == 2 and rows[-1]['key'] == 'k'
+
+
+def test_non_dict_row_survives_the_forty_dict_row_cap(tmp_path):
+    proj = str(tmp_path / 'proj')
+    path, _ = _write_index(proj, ['junk'] + [dict(ROW, ts=i) for i in range(40)])
+
+    assert diffview.record(proj, None, 'k', 'old', 'new') is True
+
+    with open(path, encoding='utf-8') as f:
+        rows = json.load(f)
+    assert rows[0] == 'junk' and len(rows) == 41 and rows[-1]['key'] == 'k'
