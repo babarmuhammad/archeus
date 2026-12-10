@@ -1271,6 +1271,8 @@ else:
 _CLAIM_WAIT_S = 5.0
 #: an unreadable claim this young is a holder still writing it, not a stale one
 _CLAIM_WRITING_S = 5.0
+#: a busy holder can miss one probe of its page: a second probe this much later decides
+_PROBE_GAP_S = 2.0
 #: the claim this process holds while run_gui runs
 _CLAIM_PATH = None
 
@@ -1290,6 +1292,17 @@ def _read_claim(path):
     return rec if isinstance(rec, dict) else None
 
 
+def _holder_may_be_live(rec, path):
+    """A live pid, or an undeterminable one while the claim has a url or is still young."""
+    alive = _proc.pid_alive(rec.get('pid'))
+    if alive is None and not rec.get('url'):
+        try:
+            return time.time() - os.path.getmtime(path) < _CLAIM_WAIT_S
+        except OSError:
+            return False
+    return alive is not False
+
+
 def _take_claim(path):
     """None when this process now holds the claim, else the live holder's record
     ({} while a holder is still writing its first one)."""
@@ -1306,7 +1319,7 @@ def _take_claim(path):
                         return {}
                 except OSError:
                     continue
-            elif _proc.pid_alive(rec.get('pid')) is not False:
+            elif _holder_may_be_live(rec, path):
                 return rec
             with contextlib.suppress(OSError):
                 os.unlink(path)
@@ -1326,6 +1339,16 @@ def _answers(url):
         return False
 
 
+def _holder_gone(holder):
+    """A dead pid, or a recorded page that refuses two probes _PROBE_GAP_S apart."""
+    if _proc.pid_alive(holder.get('pid')) is False:
+        return True
+    if _answers(holder['url']):
+        return False
+    time.sleep(_PROBE_GAP_S)
+    return not _answers(holder['url'])
+
+
 def _record_url(url):
     """Put the page url in our claim so a second --gui can open it. The url carries
     the session token, so the claim stays owner-only and is never logged."""
@@ -1342,7 +1365,7 @@ def run_gui(open_browser=True):
     shell = load_settings().get('gui_shell', 'auto')
     path = _claim_path()
     holder = _take_claim(path)
-    if holder and holder.get('url') and not _answers(holder['url']):
+    if holder and holder.get('url') and _holder_gone(holder):
         with contextlib.suppress(OSError):
             os.unlink(path)
         holder = _take_claim(path)
@@ -1351,7 +1374,7 @@ def run_gui(open_browser=True):
         while not holder.get('url') and time.monotonic() < deadline:
             time.sleep(0.1)
             holder = _read_claim(path) or {}
-        if holder.get('url'):
+        if holder.get('url') and _answers(holder['url']):
             webbrowser.open(holder['url'])
         if sys.stdout:
             print('archeus GUI already running', flush=True)

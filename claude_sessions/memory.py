@@ -333,9 +333,13 @@ def clear_scan_lock(project_path):
         except Exception:
             data = None                       # unparsable / truncated: undescribable, removable
         pid = data.get('pid') if isinstance(data, dict) else None
-        # our own pid counts only if this process acquired the lock: a second thread here
-        # must not delete a claim it never won
-        if pid is None or _pid_alive(pid) is False or (pid == os.getpid() and root in _scan_lock_roots):
+        if pid is None:
+            removable = not _claim_in_progress(p)     # an O_EXCL claim whose JSON is not written yet stays
+        else:
+            # our own pid counts only if this process acquired the lock: a second thread here
+            # must not delete a claim it never won
+            removable = _pid_alive(pid) is False or (pid == os.getpid() and root in _scan_lock_roots)
+        if removable:
             try:
                 os.remove(p)
             except Exception:
