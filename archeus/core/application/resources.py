@@ -70,12 +70,21 @@ def _adapter_error(err, homes=None):
     return scrub_shape(text if homes is None else scrub_text(text, homes))
 
 
-def _snapshot_error(err, conn, live):
-    # the homes read is a DB read: if it fails, the account still reports its error, shape-scrubbed
+def _homes_or_none(conn, live):
+    # the homes read is a DB read: if it fails, the text is scrubbed by shape only, never raised
+    if conn is None:
+        return None
     try:
-        return _adapter_error(err, None if conn is None else bound_homes(conn, live))
+        return bound_homes(conn, live)
     except Exception as ex:
-        log.warning('adapter error scrubbed by shape only: %s', type(ex).__name__)
+        log.warning('text scrubbed by shape only: %s', type(ex).__name__)
+        return None
+
+
+def _snapshot_error(err, conn, live):
+    try:
+        return _adapter_error(err, _homes_or_none(conn, live))
+    except Exception:
         try:
             return _adapter_error(err)
         except Exception:
@@ -83,8 +92,9 @@ def _snapshot_error(err, conn, live):
 
 
 def _probe_reason(tx, auth):
-    return scrub_text(redact(auth.get('detail') or 'the adapter probed the login'),
-                      bound_homes(tx.conn, tx.live))
+    homes = _homes_or_none(tx.conn, tx.live)
+    text = redact(auth.get('detail') or 'the adapter probed the login')
+    return scrub_shape(text) if homes is None else scrub_text(text, homes)
 
 
 def _epoch(iso):

@@ -69,7 +69,7 @@ def test_a_snapshot_models_note_error_is_scrubbed_with_the_bound_homes(db):
     assert HOME not in mine[0]['models_note']
 
 
-def _read_line(i, name='Read'):
+def _read_line(i, name='Edit'):
     return {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
         {'type': 'tool_use', 'id': str(i), 'name': name, 'input': {'file_path': '/p/%s' % i}}]}}
 

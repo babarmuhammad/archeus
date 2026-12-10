@@ -27,7 +27,8 @@ _BUDGET_CHARS = 60_000
 # owner Q71 B, 2026-12-08: a rule-built digest (no model call) before the tail; coordinator
 # defaults, the owner may change them. The section caps sum to under 4000 characters.
 _DIGEST_SECTION_CHARS = {'goal': 600, 'files': 1200, 'errors': 1000, 'todos': 700}
-_DIGEST_FILE_TOOLS = ('Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit')
+# owner Q118, 2026-12-09: only tools that change a file; a file only read is not "touched"
+_DIGEST_FILE_TOOLS = ('Write', 'Edit', 'MultiEdit', 'NotebookEdit')
 _DIGEST_ERRORS = 3
 _DIGEST_ERROR_CHARS = 300
 

@@ -4,7 +4,7 @@ A delete word (rm, del, Remove-Item ...) counts as a program only where a progra
 word of a command, after a shell separator, or after a wrapper (sudo, cmd /c, powershell -c, find -exec).
 A delete word that is an argument (git rm, cp -r src/del) is not a recursive delete.
 
-Files only read (Read) are not "Files touched" in the context digest: OWNER item, see the xfail below.
+Files only read (Read) are not "Files touched" in the context digest (owner Q118).
 """
 
 import json
@@ -48,10 +48,6 @@ def _jsonl(tmp_path, lines):
     return str(path)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a Read-only file is listed under Files touched; dropping Read from _DIGEST_FILE_TOOLS '
-    'breaks tests/v1/unit/test_p24_fyq1234_context_digest.py (pins /p/readpath.py from a Read). '
-    'Recommendation: owner decides; if Read goes, update that pin in the same change.'))
 def test_a_file_only_read_is_not_listed_as_touched(tmp_path):
     path = _jsonl(tmp_path, [
         {'type': 'assistant', 'message': {'role': 'assistant', 'content': [
