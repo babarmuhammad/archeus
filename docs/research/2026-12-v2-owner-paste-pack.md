@@ -13,6 +13,8 @@ Counts: 18 proposals with text (section 1: 10 entries, one of them the CHOOSE pa
 
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
+Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
+
 ---
 
 ## 0. Duplicates and conflicts
@@ -323,6 +325,12 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
    - R67-4. Question: Should rollback by dropping the new task fields be allowed? Recommendation: No: keep the new fields and canonical hashing in the compatibility release (no rollback ban, per Q128).
    - Source: index section 2.44, rows R67-1 to R67-4 (`docs/research/2026-12-v2-owner-decisions-index.md:682-685`); `docs/research/2026-12-pv28-task-fields-design-note.md` (R67-1, R67-3, R67-4) and `docs/research/2026-12-pv24-claim-lock-board-design-note.md` (R67-2), "Open design gaps (Codex r67)". PROPOSED in the notes.
 
+7. **Q131 (R69-1 to R69-3): index section 2.45, V2 voice path gaps from Codex r69 (PV-2 and PV-21 notes).**
+   - R69-1. Question: Does the microphone close when the client, the key, the indicator or the device is lost, or only at the 30 s cap? Recommendation: a sidecar-owned deadline plus an activation lease that the client renews. Losing the lease, the indicator, the key or the device closes the microphone at once and releases the device. Fault-injection checks are listed as an A1 entry criteria.
+   - R69-2. Question: Can a late or truncated transcript from an old activation land in the next turn? Recommendation: every capture, decode and review step carries the activation generation. A cancel or a device loss invalidates it, a late result of an old generation is dropped, and incomplete audio needs an explicit review before it becomes a `Message`.
+   - R69-3. Question: Can one false wake accept store background speech as a user message? Recommendation: a detector activation creates only volatile capture and review state; a separate Send creates the `Message`. Test: a false activation followed by a cancel stores nothing.
+   - Source: index section 2.45, rows R69-1 to R69-3 (`docs/research/2026-12-v2-owner-decisions-index.md`, section 2.45); `docs/research/2026-12-pv2-voice-capture-vad-stt-design-note.md`, "Open design gaps (Codex r69)" items 1 to 3; the R69-3 pointer tag at `docs/research/2026-12-pv21-wake-word-design-note.md:86`. PROPOSED in the notes.
+
 ## Checks
 
 - Docs only. No target file edited, no test run, no CPU check needed (no heavy process).
@@ -330,3 +338,4 @@ Not in sections 1 to 7 before this pass. Each question and recommendation is cop
 - The proposed text in sections 1 to 3 is copied from the triage files or readiness section 4; no new wording invented.
 - Network: none.
 - fyq1355 pass (2026-12-10): section 8 added from index sections 2.41 to 2.44; owner-answers-r60.md checked for every section 6 and 7 question, none answered, no answered marker added; Q68 not repeated; no target file changed except this one; no test run; no network.
+- fyq1358 pass (2026-12-10): entry 7 (Q131, R69-1 to R69-3) added to section 8 from index section 2.45, text copied from the new rows; Counts addendum added; no answered marker added; no test run; no network.
