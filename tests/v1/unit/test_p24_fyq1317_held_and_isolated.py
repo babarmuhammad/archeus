@@ -1,7 +1,6 @@
 """fyq1317 (P24): a null or unreadable pid record of an isolated execution resolves through its
 isolation record, as a torn file does (fyq1285), instead of waiting out the Q91 limit. The
-identity-confirmed live process case is an OWNER pin (strict xfail): it conflicts with the
-fyq1231 pin test_an_adapter_unconfirmed_kill_follows_the_same_limit, which is kept green.
+identity-confirmed live process is never ended by the Q91 limit (Q122).
 Fake node and fake clock only: no process, no native call."""
 
 import os
@@ -104,10 +103,6 @@ def test_an_isolated_null_pid_file_without_a_record_stays_unconfirmed(tmp_path, 
     assert m.calls == []
 
 
-@pytest.mark.xfail(strict=True, reason='OWNER: a process confirmed alive by identity must not '
-                   'be ended by the Q91 limit; it conflicts with the fyq1231 pin '
-                   'test_an_adapter_unconfirmed_kill_follows_the_same_limit. Recommendation: '
-                   'keep it watched and killed by identity each pass, drop the limit for this case.')
 def test_a_process_confirmed_alive_is_never_ended_by_the_unconfirmed_limit(clock):
     handle_pid = {'pid': 4242, 'create_time': 7.0, 'process_seq': 1}
     m = _mgr(lambda eid: (None, handle_pid, False))

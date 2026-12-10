@@ -1177,7 +1177,7 @@ class ExecutionManager:
             handle = base.ProcessHandle(e.id, pid['pid'], pid['create_time'], ExecPaths(e.id).dir)
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
-            return self._unconfirmed(e)
+            return self._unconfirmed(e, alive=True)
         self._unconfirmed_since.pop(e.id, None)
         if adapter is None:
             return True
@@ -1242,19 +1242,20 @@ class ExecutionManager:
             handle = base.ProcessHandle(e.id, pid, create_time, ExecPaths(e.id).dir)
         adapter = self._adapter(e, handle)
         if adapter is UNCONFIRMED:
-            return self._unconfirmed(e)
+            return self._unconfirmed(e, alive=True)
         self._unconfirmed_since.pop(e.id, None)
         if adapter is None:
             return True
         return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
 
-    def _unconfirmed(self, e):
+    def _unconfirmed(self, e, alive=False):
         """The process is neither confirmed gone nor watched: nothing is tombstoned and the
         execution stays watched, retried each pass. Q91: once it has been unconfirmed for
-        UNCONFIRMED_LOST_S it is ended LOST, so one unreadable record cannot hold it forever."""
+        UNCONFIRMED_LOST_S it is ended LOST, so one unreadable record cannot hold it forever.
+        Q122: a process confirmed alive by identity (`alive`) is never ended by that limit."""
         since = self._unconfirmed_since.setdefault(e.id, time.monotonic())
         self._note(e, 'unconfirmed')
-        if time.monotonic() - since < UNCONFIRMED_LOST_S:
+        if alive or time.monotonic() - since < UNCONFIRMED_LOST_S:
             return False
         self._tombstone(e)
         if e.state in ('PAUSING', 'STOPPING', 'HANDING_OFF'):
