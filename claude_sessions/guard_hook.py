@@ -4,8 +4,10 @@ so it works whether Claude Code invokes hooks via bash, cmd, or PowerShell).
 
     <python> guard_hook.py <field> <regex> [message]
 
-Exit 2 = block the tool (Claude sees the message on stderr). Any error → exit 0
-(never wrongly block). Used by the block-* hook templates in hooks.py.
+Exit 2 = block the tool (Claude sees the message on stderr). Stdin that carries bytes
+which cannot be decoded or parsed is refused (exit 2, owner Q119). Empty stdin (or only
+whitespace) and any other error → exit 0, so a misconfigured hook does not block every
+tool. Used by the block-* hook templates in hooks.py.
 
 The regex runs on the text as typed and, when that does not match, on a normalised
 copy (quotes, PowerShell backticks and a .exe suffix removed), so r''m and "rm" meet
@@ -71,13 +73,20 @@ def main():
         # Raw bytes: the text stream decodes in the locale codepage, and a BOM
         # from the caller breaks json.
         raw = sys.stdin.buffer.read() if hasattr(sys.stdin, 'buffer') else sys.stdin.read().encode('utf-8')
+    except Exception:
+        return 0
+    if not raw.strip():
+        return 0
+    try:
         data = json.loads(raw.decode('utf-8-sig'))
     except RecursionError:
         # too deep to read is not "no input": a nested command must not slip past the rules
         _say('guard input is nested too deeply to read, refused')
         return 2
     except Exception:
-        return 0
+        # a payload that arrived but cannot be read is refused, not allowed
+        _say('guard input could not be decoded or parsed, refused')
+        return 2
     tool = data.get('tool_name') if isinstance(data, dict) else None
     known = isinstance(tool, str) and tool in _FIELD_OF_TOOL
     try:

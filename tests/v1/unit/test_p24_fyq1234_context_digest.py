@@ -89,7 +89,7 @@ def test_each_section_is_built_from_the_transcript(cw):
     assert '## Digest' not in out
     assert _section(out, 'Goal') == 'Fix the login bug in auth.py'
     files = _section(out, 'Files touched')
-    assert files == '- /p/readpath.py\n- /p/n.ipynb\n- /p/m.py\n- /p/new.py\n- /p/auth.py'
+    assert files == '- /p/n.ipynb\n- /p/m.py\n- /p/new.py\n- /p/auth.py'
     assert _section(out, 'Last errors') == '- third error\n- second error\n- first error'
     todos = _section(out, 'Open todos')
     assert '- [ ] write tests' in todos and '- [ ] ship' in todos

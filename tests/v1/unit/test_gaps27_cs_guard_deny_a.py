@@ -55,13 +55,16 @@ def command_payload(command):
     return io.StringIO(json.dumps({'tool_input': {'command': command}}))
 
 
-def test_empty_or_non_json_stdin_allows_without_searching(guard, monkeypatch):
+def test_empty_stdin_allows_and_unparseable_stdin_refuses_without_searching(guard, monkeypatch):
     search = Mock(side_effect=AssertionError('must not search'))
     monkeypatch.setattr(guard.re, 'search', search)
-    for text in ('', '   ', 'not json', '{"tool_input":'):
+    for text in ('', '   '):
         assert block(guard, io.StringIO(text)) == 0
-    search.assert_not_called()
     assert guard.sys.stderr.getvalue() == ''
+    # owner Q119, 2026-12-09: non-empty stdin that cannot be parsed is refused
+    for text in ('not json', '{"tool_input":'):
+        assert block(guard, io.StringIO(text)) == 2
+    search.assert_not_called()
 
 
 @pytest.mark.parametrize('text', ['[]', 'null', '42', 'true'])

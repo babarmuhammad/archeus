@@ -77,14 +77,23 @@ def _run_as_script(monkeypatch, argv, raw):
 @pytest.mark.parametrize('raw', [
     b'',
     b'   ',
-    b'not json',
-    b'{"tool_input":',
-    b'\xef\xbb\xbf',
     b'[]',
 ])
 def test_bad_stdin_exits_zero_with_no_output(monkeypatch, raw):
     code, out, err = _run_as_script(monkeypatch, ['command', 'rm\\s+-rf'], raw)
     assert (code, out, err) == (0, '', '')
+
+
+# owner Q119, 2026-12-09: non-empty stdin that cannot be decoded or parsed is refused
+@pytest.mark.parametrize('raw', [
+    b'not json',
+    b'{"tool_input":',
+    b'\xef\xbb\xbf',
+])
+def test_unparseable_stdin_exits_two_with_a_refusal(monkeypatch, raw):
+    code, out, err = _run_as_script(monkeypatch, ['command', 'rm\\s+-rf'], raw)
+    assert (code, out) == (2, '')
+    assert 'refused' in err
 
 
 def test_a_tool_input_that_is_not_an_object_is_scanned_whole_and_blocked(monkeypatch):
