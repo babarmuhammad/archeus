@@ -91,6 +91,15 @@ def _snapshot_error(err, conn, live):
             return 'adapter error (text not printable)'
 
 
+def _note_text(text, conn, live):
+    # the same scrub as _snapshot_error's text, for a free-text note an adapter returns
+    if not text:
+        return text
+    text = redact(text)
+    homes = _homes_or_none(conn, live)
+    return scrub_shape(text) if homes is None else scrub_text(text, homes)
+
+
 def _probe_reason(tx, auth):
     homes = _homes_or_none(tx.conn, tx.live)
     text = redact(auth.get('detail') or 'the adapter probed the login')
@@ -483,7 +492,8 @@ def _account_offers(accounts, adapters, hs, conn=None):
             e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters))
             e['usage_measures'] = []
             continue
-        e['models'], e['models_note'] = _models(caps), caps.models_note
+        e['models'] = _models(caps)
+        e['models_note'] = _note_text(caps.models_note, conn, (None, adapters))
         e['usage_measures'] = sorted(caps.usage_measures)
 
 
