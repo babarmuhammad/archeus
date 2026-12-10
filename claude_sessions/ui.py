@@ -233,16 +233,20 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
 
     reader.join(timeout=5)
     errdr.join(timeout=5)
-    if proc.returncode:
-        _note_failure(args, env, proc.returncode, errs, chunks)
-        return None, False
-    if reader.is_alive() or errdr.is_alive():
-        # stdout or stderr still open (a grandchild holds it): no result, not an empty one,
-        # and the grandchild must not outlive the run
+    # stdout or stderr still open (a grandchild holds it): no result, not an empty one,
+    # and the grandchild must not outlive the run. Ended before any return, failed runs included.
+    hung = reader.is_alive() or errdr.is_alive()
+    errs_at_exit, chunks_at_exit = list(errs), list(chunks)
+    if hung:
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         errdr.join(timeout=5)     # the kill closes this pipe too; its reader must not outlive the call
+    flush_input()
+    if proc.returncode:
+        _note_failure(args, env, proc.returncode, errs_at_exit, chunks_at_exit)
+        return None, False
+    if hung:
         return None, False
     return (chunks[0] if chunks else ''), False
 
@@ -275,13 +279,16 @@ def _note_failure(args, env, code, errs, chunks=()):
     """
     from . import memory as _m, quota
     from .gui_api import _claude_failure_reason
+    from archeus.core.redact import redact
     err = ''.join(c for c in errs if c).strip()
-    out = _claude_failure_reason(''.join(c for c in chunks if c))
+    out_raw = ''.join(c for c in chunks if c)
+    out = _claude_failure_reason(out_raw)
+    # redact before the cut: a secret split by the 300-char cut would survive
     _m.last_call_error = 'claude exited %s: %s' % (
-        code, (err or out or '(no output)')[:300])
+        code, redact(err or out or '(no output)')[:300])
     # the raw text of BOTH streams, for the same reason _run_cancellable passes
     # the envelope: a marker may sit in a field the sentence does not carry
-    quota.note_failure(args, env, err + '\n' + ''.join(c for c in chunks if c))
+    quota.note_failure(args, env, redact(err + '\n' + out_raw))
     from . import events
     events.record('subprocess', _m.last_call_error,
                   detail=' '.join(str(a) for a in list(args)[:2]))
@@ -329,11 +336,11 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
         try:
             proc.stdin.write(stdin_text)
         except Exception as err:
-            feed_err.append('stdin write failed: %s' % err)
+            feed_err.append('stdin write failed: %s' % type(err).__name__)
         try:
             proc.stdin.close()
         except Exception as err:
-            feed_err.append('stdin close failed: %s' % err)
+            feed_err.append('stdin close failed: %s' % type(err).__name__)
     feeder = threading.Thread(target=_feed, daemon=True)
     feeder.start()
 
@@ -373,15 +380,19 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     reader.join(timeout=5)
     errdr.join(timeout=5)
     feeder.join(timeout=5)
-    # a descendant still holding stdout or stderr is ended before any return, failed runs included
-    hung = reader.is_alive() or errdr.is_alive()
+    # a descendant still holding stdout, stderr or stdin is ended before any return, failed runs included
+    hung = reader.is_alive() or errdr.is_alive() or feeder.is_alive()
+    # what the child wrote before the kill: text the killed descendant writes after it is not the answer
+    errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
     if hung:
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         errdr.join(timeout=5)
-    if proc.returncode or feed_err:
-        _note_failure(args, env, proc.returncode, errs + feed_err, chunks)
+        feeder.join(timeout=5)
+    flush_input()
+    if proc.returncode or feed_at_exit:
+        _note_failure(args, env, proc.returncode, errs_at_exit + feed_at_exit, chunks_at_exit)
         return None, False
     if hung:
         return None, False
