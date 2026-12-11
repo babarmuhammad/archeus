@@ -71,6 +71,8 @@ PAUSE_TIMEOUT_S = 120.0
 #: a RUNNING execution whose stream does not grow for this long, with no tool call open, is
 #: stopped as `output_idle` (p11-design-gate §15.4)
 IDLE_OUTPUT_S = 1200.0
+#: an open tool call stops holding that clock this long after it was seen (Q155, p11 §15.4)
+OPEN_CALL_HOLD_S = 3600.0
 ACCOUNTS_S = 5.0
 USAGE_S = 30.0
 #: how often the pass re-checks that no ended execution still holds an isolation
@@ -92,6 +94,10 @@ INJECTION = ('project', 'context', 'injection')
 #: what a stream line or fact keeps; the writer cuts it to its own cap (cut_bound,
 #: checkpoint._clip) without splitting an account home
 FACT_CAP = 2000
+
+
+def _call_key(name, tool_input):
+    return name, json.dumps(tool_input, sort_keys=True, default=str)
 
 
 def line_of(ev):
@@ -740,22 +746,56 @@ class ExecutionManager:
         except OSError as err:
             log.warning('execution: restart replay of the tool calls waits: %s', err)
             return
+        now = time.monotonic()
         for ev in snap.events:
             if ev.get('type') == 'tool' and ev.get('id') is not None \
                     and ev['id'] not in p['closed']:
-                p['tools_open'].add(ev['id'])
+                self._open_call(p, ev, now)
             elif ev.get('type') == 'tool_result':
-                p['tools_open'].discard(ev.get('tool_use_id'))
+                self._close_call(p, ev.get('tool_use_id'))
         done = snap.offset >= p['replay_to'] or snap.offset <= p['replay']
         p['replay'] = snap.offset
         if done:
             p.update(tools_ready=True, closed=set())
 
+    @staticmethod
+    def _open_call(p, ev, now):
+        """A tool call is open from its `tool` line. It keeps when it was seen and what it asked
+        for: a Core denial names the call by tool and input, not by id."""
+        p.setdefault('tools_open', set()).add(ev['id'])
+        p.setdefault('open_calls', {})[ev['id']] = (now, _call_key(ev.get('name'), ev.get('input')))
+
+    @staticmethod
+    def _close_call(p, call_id):
+        p.setdefault('tools_open', set()).discard(call_id)
+        p.setdefault('open_calls', {}).pop(call_id, None)
+
+    def _close_denied(self, p, req):
+        """Core denied or halted this request, so its call gets no result line from the agent:
+        the open call it asked for is closed and the idle clock restarts (Q155)."""
+        asked = _call_key(req.get('tool'), req.get('input'))
+        for call_id, (_, call) in reversed(list(p.get('open_calls', {}).items())):
+            if call == asked and call_id in p.get('tools_open', ()):
+                self._close_call(p, call_id)
+                p['advanced'] = time.monotonic()
+                return
+
+    @staticmethod
+    def _expire_calls(p, now):
+        """Q155: a call with no result for OPEN_CALL_HOLD_S stops holding the idle clock, and the
+        quiet time is counted from the moment it stopped holding it."""
+        for call_id, (seen, _) in list(p.get('open_calls', {}).items()):
+            if now - seen >= OPEN_CALL_HOLD_S:
+                ExecutionManager._close_call(p, call_id)
+                p['advanced'] = max(p.get('advanced', now), seen + OPEN_CALL_HOLD_S)
+
     def _idle(self, e, p):
         """p11 §15.4: True once the stream has not grown for IDLE_OUTPUT_S with no tool call
-        open. The clock holds while a tool call is open, while a restart's replay runs and
-        while the stream cannot be read: a read error is not silence."""
+        open. The clock holds while a tool call is open (Q155: for at most OPEN_CALL_HOLD_S),
+        while a restart's replay runs and while the stream cannot be read: a read error is not
+        silence."""
         now = time.monotonic()
+        self._expire_calls(p, now)
         if p.get('tools_open') or not p.get('tools_ready'):
             p['advanced'] = now
             return False
@@ -802,9 +842,9 @@ class ExecutionManager:
             # p11 §15.4: a tool call is open from its `tool` line to the `tool_result` that
             # names its id; the idle clock holds meanwhile
             if ev.get('type') == 'tool' and ev.get('id') is not None:
-                p.setdefault('tools_open', set()).add(ev['id'])
+                self._open_call(p, ev, time.monotonic())
             elif ev.get('type') == 'tool_result':
-                p.setdefault('tools_open', set()).discard(ev.get('tool_use_id'))
+                self._close_call(p, ev.get('tool_use_id'))
                 if not p.get('tools_ready', True):      # the replay must not reopen it
                     p.setdefault('closed', set()).add(ev.get('tool_use_id'))
             if ev.get('billed'):
@@ -909,6 +949,8 @@ class ExecutionManager:
                 log.warning('hook request %d of %s: %s', seq, e.id, err)
                 out = {'decision': 'halt', 'reason': 'Archeus could not judge the request'}
             self.node.respond(e.id, seq, req, out['decision'], out['reason'])
+            if out['decision'] in ('deny', 'halt') and req is not None:
+                self._close_denied(p, req)
         return did
 
     def _control(self, e, m, p, disarmed):
