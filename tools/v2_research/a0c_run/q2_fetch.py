@@ -19,6 +19,7 @@ UA ="archeus-research/0.1"
 REGISTRY = "https://registry.npmjs.org/"
 VAD = "@ricky0123/vad-web"
 ORT = "onnxruntime-web"
+VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z]{1,16}(\.[0-9A-Za-z]{1,16})*)?")
 
 
 def get(url):
@@ -53,8 +54,12 @@ def check_member(name):
 
 
 def fetch_pkg(name, version, dest_root, lock):
+    if not VERSION.fullmatch(version):
+        raise SystemExit("unsafe version for %s: %r" % (name, version))
     meta = json.loads(get(REGISTRY + name + "/" + version))
     dist = meta["dist"]
+    if not dist["tarball"].startswith(REGISTRY):
+        raise SystemExit("tarball URL outside the registry for %s@%s: %r" % (name, version, dist["tarball"]))
     data = get(dist["tarball"])
     algo, b64 = dist["integrity"].split("-", 1)
     if algo != "sha512" or base64.b64encode(hashlib.sha512(data).digest()).decode() != b64:
