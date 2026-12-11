@@ -19,23 +19,25 @@ Verdicts are the audits' own. The totals were recounted from each audit's verdic
 |---|---:|---:|---:|---:|---:|
 | conversation (fyq1427) | 62 | 52 | 9 | 1 | 0 |
 | execution (fyq1429) | 117 | 108 | 6 | 3 | 0 |
-| mission-attention (fyq1430) | 105 | 100 | 4 | 0 | 1 |
+| mission-attention (fyq1430) | 105 | 101 | 3 | 0 | 1 | (corrected 2026-12-11, fyq1457, Codex r91) |
 | api-auth (fyq1433) | 62 | 57 | 2 | 3 | 0 |
 | gui-client (fyq1435) | 61 | 51 | 5 | 5 | 0 |
 | verification (fyq1436) | 144 | 137 | 2 | 5 | 0 |
-| **Total** | **551** | **505** | **28** | **17** | **1** |
+| **Total** | **551** | **506** | **27** | **17** | **1** |  (corrected 2026-12-11, fyq1457, Codex r91)
 
 HOLDS includes rows marked "HOLDS (qualified)" and "HOLDS (cite drift)" or "HOLDS (cite wrong)". The claim holds in each of those; only the line number is off. The one NOT CHECKED row is pv15:129, a test-coverage claim (mission-attention audit).
 
-Check: 505 + 28 + 17 + 1 = 551.
+Check: 506 + 27 + 17 + 1 = 551. (corrected 2026-12-11, fyq1457, Codex r91)
 
 ## 2. CONTRADICTED rows by kind
 
 Kinds: wrong behaviour (the code does something else); wrong caller list; wrong line where the claim depended on that line; wrong repo fact (a grep or file-content claim that is false); claim true only at an older base. The last kind has no rows. pv16:47 is judged against today's repo, not against its note base `174a73e3` (gui-client audit, deviations).
 
-Total 28 = 19 + 4 + 2 + 3 + 0.
+Total 27 = 18 + 4 + 2 + 3 + 0. (corrected 2026-12-11, fyq1457, Codex r91)
 
-### 2a. Wrong behaviour (19)
+Corrected 2026-12-11, fyq1457 (Codex r91): pv23-design:164 (mission-attention audit) is no longer CONTRADICTED. Questions reach BLOCKED in the first planning round through `challenge_raised` (`planning.py:106-108`); in PLANNING or REPLANNING they wait in place (`planning.py:110`). Its row is removed from 2a below. Verdict HOLDS (qualified). (corrected 2026-12-11, fyq1457, Codex r91)
+
+### 2a. Wrong behaviour (18) (corrected 2026-12-11, fyq1457, Codex r91)
 
 | Row | Claim (short) | Code at base |
 |---|---|---|
@@ -52,7 +54,6 @@ Total 28 = 19 + 4 + 2 + 3 + 0.
 | hung:19 | the pause timeout exists only in PAUSING | also read for HANDING_OFF (`manager.py:855-856`) |
 | pv24:106 | no caller fires `heartbeat_missing` for a RUNNING execution | `manager.py:682-695` call `X.lost` for a RUNNING process gone after the grace; `executions.py:685` maps RUNNING to `heartbeat_missing` |
 | pv24:163 | `_respond` fails the task with `failure_class` `human` on ENDED_REJECTED | sets `rejected` (`executions.py:706-709`) |
-| pv23-design:164 | Mission BLOCKED covers challenges, denials, replan budget, questions, resource waits | questions do not enter BLOCKED (`states.py:81` has no caller; planning questions wait in PLANNING/REPLANNING, `attention.py:97-98`); the other four do enter BLOCKED |
 | pv24:83 | Task BLOCKED via `merge_conflict` (`states.py:149`) | no firing site; the merge conflict fires `conflict` on the integration machine (`verification.py:529`) |
 | pv24:259 | section 2c describes `_admit` as the path-conflict check only | `engine.py:297-306` also refuse on disarm, an open spawn or route wait, and `MISSION_PARALLEL` |
 | pv27-adr:88 | a mission blocked by a resource has no Attention item | `work.py:373-376` block it; `attention.py:103-110` write the `no_resource` item |
@@ -130,7 +131,7 @@ Extra, outside the task and mission scope: the execution_node machine (`states.p
 - Grep: `git grep -n -E "['\"]needs_clarification['\"]" -- archeus claude_sessions`: 1 hit, `_tables.py:434` (UI table). Zero fire sites.
 - `archeus/core/application/commands.py:416-420` documents it: "`needs_clarification` is therefore never taken here (p7-design-gate §6)".
 - Test pins (the tests fire it directly, so it is exercised but never by production code): `tests/v1/integration/test_lifecycle.py:112, 485, 661`; `tests/v1/integration/test_skeleton.py:687, 694`.
-- Relied on by: `2026-12-pv23-state-vocabulary-design-note.md:164` (CONTRADICTED above).
+- Relied on by: `2026-12-pv23-state-vocabulary-design-note.md:164` (questions part corrected 2026-12-11, fyq1457, Codex r91: HOLDS (qualified), no longer CONTRADICTED above).
 
 ### 3.7 Mission FAILED to REPLANNING on `replan` (`states.py:103`)
 
