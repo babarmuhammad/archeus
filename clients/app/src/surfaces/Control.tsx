@@ -325,7 +325,7 @@ function ResourcesSection() {
       {/* P20 D6 (ADR-0049): read-only; `archeus executions opt-in|opt-out` sets them */}
       <Section title="What executions may load from their settings sources" actions={<Fresh snap={o} />}>
         <p className="hint">
-          Every execution excludes its account's, project's and local settings (hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in. Set with “archeus executions opt-in|opt-out”; read-only here.
+          Every execution excludes its account's, project's and local settings (hooks, plugins, skills, MCP servers) unless an opt-in below lets it back in. An opt-in is a recorded owner decision; what an execution loads is decided when it runs. An isolated execution never admits an MCP server, and loads an account or plugin source only once it is materialised, whatever the opt-in says. Set with “archeus executions opt-in|opt-out”; read-only here.
         </p>
         <Loadable snap={o} what="the opt-ins">
           {(l) =>
