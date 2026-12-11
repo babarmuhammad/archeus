@@ -65,12 +65,18 @@ def save(path, data):
     # the file holds state this process could not read or move aside: writing
     # would replace the last copy of it
     key = os.path.abspath(path)
-    if key in _os_error and not os.path.lexists(path):
+    if key in _os_error and _absent(path):
         # only a file that is gone now clears the flag: one readable again holds state
         # the caller never saw, and the data in hand was built on the default
         unreadable.discard(key)
         _os_error.discard(key)
     if key in unreadable:
+        try:
+            from . import events
+            events.record('jsonstore', 'refused to overwrite a state file it could not read',
+                          detail=path)
+        except Exception:
+            pass
         return False
     # lazy: config.load_settings calls load() at import time, so a module-level
     # import here is a cycle
@@ -80,6 +86,17 @@ def save(path, data):
 
 def _copy(default):
     return copy.deepcopy(default)
+
+
+def _absent(path):
+    # only "no such entry" is absence: any other stat failure means the file may still be there
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def _corrupt(path, key, quarantine):
