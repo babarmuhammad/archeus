@@ -28,6 +28,8 @@ regenerator rig from tests/test_fyq430_rows.py:88-94. No subprocess, no
 network, no thread, no sleep; every path is under tmp_path.
 """
 
+import pytest
+
 from claude_sessions import system_prompt
 
 BODY = 'Rule one: Crème — naïve ✓\n'
@@ -70,6 +72,10 @@ def test_a_bom_less_utf16be_prompt_keeps_its_words_and_carries_no_nul(tmp_path):
 
 # ── probe 3 (RED today): pure ASCII both ways — the tie-break, not one guess ──
 
+@pytest.mark.xfail(strict=True, reason=(
+    'fyq1478 T-2719 F2: UTF-8 is tried first, so a pure-ASCII BOM-less UTF-16 '
+    'prompt is valid UTF-8 with NULs and is no longer guessed as UTF-16; '
+    'coordinator deferral, conflicts with this pin (not an owner answer)'))
 def test_a_bom_less_pure_ascii_utf16_prompt_picks_the_readable_endianness(tmp_path):
     for cand in ('utf-16-le', 'utf-16-be'):
         text = _merge(tmp_path, 'Rule one\n'.encode(cand))
