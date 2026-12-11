@@ -496,7 +496,7 @@ def test_the_precompact_backstop_signals_once_and_raises_the_pressure():
     m._control = lambda e, mm, p, d: False
     m._maybe_handoff = lambda e, p: handed.append(p['pressure'])
     p['adapter'].status = lambda handle: base.ProcStatus('running')
-    m._collect = lambda e, p, st: None
+    m._collect = lambda e, p, st, budget_left=True: None
     assert m._watch(e, _mission(), disarmed=False) is False
     assert p['context']['signal'] == 'precompact' and handed == [PR.PRESSURE_PRECOMPACT]
     assert m._watch(e, _mission(), disarmed=False) is False
@@ -513,7 +513,7 @@ def test_an_exit_the_adapter_reports_ends_the_pass_at_once():
     m._hooks = lambda e, p, d: False
     m._control = lambda e, mm, p, d: False
     got = []
-    m._collect = lambda e, p, st: got.append(st)
+    m._collect = lambda e, p, st, budget_left=True: got.append(st)
     assert m._watch(e, _mission(), disarmed=False) is True
     assert got == [gone]
 
@@ -961,7 +961,7 @@ def test_an_exit_nobody_read_is_never_a_success(state, want):
     e = _e(state=state)
     adapter = SimpleNamespace(status=lambda handle: base.ProcStatus('unknown', None))
     got = []
-    m._collect = lambda e, p, st: got.append(st)
+    m._collect = lambda e, p, st, budget_left=True: got.append(st)
     assert m._collect_gone(e, adapter, object()) is True
     if want == 'collect':
         assert got == [base.ProcStatus('exited', None)] and _names(m) == []
