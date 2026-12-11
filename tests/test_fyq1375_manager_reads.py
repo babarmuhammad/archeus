@@ -120,9 +120,11 @@ def test_hooks_read_the_whole_backlog_before_answering_a_request(tmp_path):
     p = _pstate(_Adapter(), exec_dir)
     e = _exe_state()
     ticks = 1
+    m._tail_budget(e, p)                    # the tick's own read, as _watch does first
     while not m._hooks(e, p, False):       # one budget per tick: no answer while a backlog remains
         assert node.responses == []
         ticks += 1
+        m._tail_budget(e, p)
     assert ticks > 1 and p['events'] == lines and node.responses == [(1, 'halt')]
 
 
@@ -149,16 +151,16 @@ def test_one_small_batch_is_one_inspect_call(tmp_path):
 
     m = _manager()
     p = _pstate(_Spy(), exec_dir)
-    assert m._tail_full(_exe_state(), p) is False
-    assert len(calls) == 1 and p['events'] == 5
+    m._tail_budget(_exe_state(), p)
+    assert len(calls) == 1 and p['events'] == 5 and p['backlog'] is False
 
 
 def test_a_read_that_never_ends_takes_one_budget_per_call(tmp_path):
     adapter = _Endless()
     m = _manager()
     p = _pstate(adapter, str(tmp_path / 'exec'))
-    assert m._tail_full(_exe_state(), p) is True
-    assert adapter.calls == 1
+    m._tail_budget(_exe_state(), p)
+    assert adapter.calls == 1 and p['backlog'] is True
 
 
 def _output_exe():
@@ -236,5 +238,7 @@ def test_tail_full_reports_whether_more_is_waiting():
             return True
 
     e = SimpleNamespace(id='x')
-    assert M.ExecutionManager._tail_full(Fake(base.READ_BUDGET), e, {}) is True
-    assert M.ExecutionManager._tail_full(Fake(1), e, {}) is False
+    full, short = {}, {}
+    M.ExecutionManager._tail_budget(Fake(base.READ_BUDGET), e, full)
+    M.ExecutionManager._tail_budget(Fake(1), e, short)
+    assert full['backlog'] is True and short['backlog'] is False

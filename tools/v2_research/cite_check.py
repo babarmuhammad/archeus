@@ -248,6 +248,8 @@ def target_lines(root, match, cache):
         if via is None:
             return None, None, reason
         target = root / via
+        if not _inside(root, target):
+            return None, via, "outside the repository"
     key = str(target.resolve())
     if key not in cache:
         try:

@@ -218,3 +218,13 @@ def test_crlf_line_endings_match_the_cited_line(tmp_path):
     note = _note(tmp_path, "The helper `make_thing()` at pkg/a.py:2 builds it.\n")
     rows = cite_check.check_notes(root, [note])
     assert rows[0]["cls"] == "OK"
+
+
+def test_a_partial_path_that_resolves_outside_the_repository_is_not_read(tmp_path, monkeypatch):
+    # Codex delta34: a tracked symlink can bind a partial cite to a file outside the root
+    (tmp_path / "outside.py").write_text("def make_thing():\n    pass\n", encoding="utf-8")
+    root = _repo(tmp_path, {"pkg/a.py": "x = 1\n"})
+    monkeypatch.setattr(cite_check, "resolve_partial", lambda root, path, cache: ("../outside.py", None))
+    note = _note(tmp_path, "The helper `make_thing()` at link.py:1 builds it.\n")
+    rows = cite_check.check_notes(root, [note])
+    assert rows[0]["cls"] == "UNRESOLVED"

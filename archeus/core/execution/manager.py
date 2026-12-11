@@ -668,7 +668,7 @@ class ExecutionManager:
     def _watch(self, e, m, disarmed):
         p = self._procs[e.id]
         adapter, handle = p['adapter'], p['handle']
-        did = self._tail(e, p)
+        did = self._tail_budget(e, p)
         if self.node.precompacted(e.id) and (p['context'] or {}).get('signal') != 'precompact':
             # the PreCompact backstop: the harness's own signal, recorded as
             # one (quality signalled), with the policy stand-in as its pressure
@@ -695,15 +695,18 @@ class ExecutionManager:
                 self._do(X.lost, execution_id=e.id,
                          reason='the process is gone and left no readable exit')
                 return True
-            self._collect(e, p, st)
+            self._collect(e, p, st, budget_left=not p.get('backlog'))
             return True
         p.pop('gone_since', None)              # the next gap earns its own grace
         return did
 
-    def _tail_full(self, e, p):
-        # one budgeted read (p11 §19 caps a tick's tailing); a full batch means more is waiting
+    def _tail_budget(self, e, p):
+        # one budgeted read; p11 §19 caps a tick at 256 KiB, so after a full batch the tick reads
+        # no more: the hook answer and the collection wait for a tick that drains the stream
         before = p.get('offset', 0)
-        return self._tail(e, p) and p.get('offset', 0) - before >= base.READ_BUDGET
+        did = self._tail(e, p)
+        p['backlog'] = bool(did) and p.get('offset', 0) - before >= base.READ_BUDGET
+        return did
 
     def _tail(self, e, p):
         p.pop('unreadable', None)
@@ -785,8 +788,9 @@ class ExecutionManager:
             # what the agent wrote before it asked is read before it is answered:
             # a usage report just ahead of a tool call is the pressure that hands
             # the execution off at that very call (p12-design-gate §10.1)
-            backlog = self._tail_full(e, p)
-            if p.pop('unreadable', False) or backlog:
+            if not p.get('backlog'):
+                self._tail_budget(e, p)
+            if p.pop('unreadable', False) or p.get('backlog'):
                 return False                # answered on a later pass, after a readable and complete pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)
@@ -865,13 +869,17 @@ class ExecutionManager:
         with self.db.read() as r:
             return rows.get(r, entities.Execution, e.id).entity
 
-    def _collect(self, e, p, st):
+    def _collect(self, e, p, st, budget_left=True):
         adapter, handle = p['adapter'], p['handle']
-        if self._tail_full(e, p):
-            if self._procs.get(e.id) is p:
+        if self._procs.get(e.id) is p:
+            if budget_left:
+                self._tail_budget(e, p)
+            if p.get('backlog'):
                 return                      # the rest is read on the next ticks, then collected
-            while self._tail_full(e, p):    # collected after a restart: no next tick reads it
-                pass
+        else:
+            self._tail_budget(e, p)
+            while p['backlog']:             # collected after a restart: no next tick reads it
+                self._tail_budget(e, p)
         result = adapter.collect_result(handle)
         cancelled = getattr(self.node, 'cancelled', lambda handle, seq: False)(handle, p['seq'])
         self.node.ended(handle, st.exit_code, p['seq'])
