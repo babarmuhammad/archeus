@@ -32,6 +32,7 @@ is the cheaper half of the trade against giving it to anyone who asks.
 
 import contextlib
 import hmac
+import http.client
 import json
 import os
 import secrets
@@ -1292,15 +1293,24 @@ def _read_claim(path):
     return rec if isinstance(rec, dict) else None
 
 
-def _holder_may_be_live(rec, path):
-    """A live pid, or an undeterminable one while the claim has a url or is still young."""
+def _holder_verdict(rec, path):
+    """The one verdict both holder checks read: 'live', 'gone', or 'silent' (a recorded
+    page that refuses; only a second probe _PROBE_GAP_S later can call it gone)."""
     alive = _proc.pid_alive(rec.get('pid'))
-    if alive is None and not rec.get('url'):
-        try:
-            return time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S
-        except OSError:
-            return True
-    return alive is not False
+    if alive is False:
+        return 'gone'
+    if rec.get('url'):
+        return 'live' if _answers(rec['url']) else 'silent'
+    if alive is not None:
+        return 'live'
+    try:
+        return 'live' if time.time() - os.path.getmtime(path) < _CLAIM_WRITING_S else 'gone'
+    except OSError:
+        return 'live'
+
+
+def _holder_may_be_live(rec, path):
+    return _holder_verdict(rec, path) != 'gone'
 
 
 def _take_claim(path):
@@ -1331,23 +1341,32 @@ def _take_claim(path):
 
 
 def _answers(url):
-    # a pid can be reused after a crash: a recorded page whose port is closed is stale
-    try:
-        socket.create_connection(('127.0.0.1', urlparse(url).port), 0.5).close()
-        return True
+    # A pid can be reused, and a port can pass to another program: the token url goes
+    # only to a loopback page that refuses an unauthenticated GET with archeus's own 403.
     # AttributeError: a non-string url from a hand-edited claim
-    except (OSError, ValueError, TypeError, AttributeError):
+    try:
+        u = urlparse(url)
+        if u.hostname not in ('127.0.0.1', 'localhost'):
+            return False
+        conn = http.client.HTTPConnection(u.hostname, u.port, timeout=0.5)
+        try:
+            conn.request('GET', '/')
+            resp = conn.getresponse()
+            body = resp.read(4096)
+        finally:
+            conn.close()
+        return resp.status == 403 and json.loads(body).get('error') == 'missing or bad token'
+    except (OSError, ValueError, TypeError, AttributeError, http.client.HTTPException):
         return False
 
 
 def _holder_gone(holder):
-    """A dead pid, or a recorded page that refuses two probes _PROBE_GAP_S apart."""
-    if _proc.pid_alive(holder.get('pid')) is False:
-        return True
-    if _answers(holder['url']):
-        return False
-    time.sleep(_PROBE_GAP_S)
-    return not _answers(holder['url'])
+    """A dead pid, or a recorded page that refuses a second probe _PROBE_GAP_S later."""
+    verdict = _holder_verdict(holder, None)
+    if verdict == 'silent':
+        time.sleep(_PROBE_GAP_S)
+        verdict = _holder_verdict(holder, None)
+    return verdict != 'live'
 
 
 def _record_url(url):
