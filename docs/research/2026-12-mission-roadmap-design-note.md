@@ -12,6 +12,10 @@ The owner (2026-12-12): every mission must carry the same living roadmap we use 
 - **Q158, unit:** Core-measured active hours are canonical; days are shown through a stated, configurable conversion; the weekly-quota view is an optional extra.
 - **Q159, who follows the contract:** every task Archeus dispatches is hard-gated (no dispatch without a persisted estimate; the hand-back is parsed). Sessions the user opens get the contract injected and are never blocked.
 
+## Screen design (owner Q160, 2026-12-12)
+
+The owner reviewed three prototypes (Ledger, Forecast, Crew) and chose a combination of all three. The design reference for MR-9 is `docs/design/mission-roadmap-reference.html` (self-contained, the app's tokens): a status line (percentage, spent and remaining range, likely finish, and the one approval that blocks work), a phase strip, a burn-up chart with the finish range, phase rows showing who works on each that open into the task ledger (first estimate, spent, remaining), and a side column with "why this date" and the hand-back and estimate-change feed. A task with no estimate is shown as not dispatchable (Q159). Checked at 1600 and 390 px, light and dark: no overflow, no console errors.
+
 ## Evidence on estimates (2026-12-12 scan, docs/research/2026-12-agent-practice-scan-r1.md)
 
 Agents estimate their own runtime poorly (arXiv 2610.09944 "AgentTime": typical deviation 1.2x to 2.9x; a second study finds weak correlation). So the baseline estimate comes from the coordinator and from calibrated history (MR-11), and the worker only acknowledges or challenges it (MR-8); an agent's own guess is never the basis of the percentage. Any speedup or accuracy figure published from our records states its selection bias (which tasks were recorded, by whom), as METR does for its uplift studies (24 Feb 2026 update).
