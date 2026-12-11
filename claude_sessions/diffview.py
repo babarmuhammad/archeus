@@ -406,7 +406,8 @@ def restore(project_path, proj_folder, key, ts):
         return False, 'could not read the live file'
     if cur == text:
         return True, 'already at that version'
-    record(project_path, proj_folder, key, cur, text)
+    if not record(project_path, proj_folder, key, cur, text):
+        return False, 'could not record an undo snapshot of the current file, so nothing was restored'
     # ponytail: no lock on the live file (a session writes it directly), so a write
     # between this read and the replace still wins; add a shared lock if that matters
     if (_read_exact(p) if os.path.isfile(p) else '') != cur:
