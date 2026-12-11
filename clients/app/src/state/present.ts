@@ -24,7 +24,6 @@ const STOPPED: Record<string, string> = {
   estop: 'stopped by the emergency stop',
   ceiling: 'stopped: the account reached its ceiling',
   limit: 'stopped: the account reached its usage limit',
-  breaker: 'stopped: the account kept failing and was taken out of use',
   pause_timeout: 'stopped: it did not pause in time',
   cancel: 'stopped: its mission was cancelled',
   binding: 'stopped: what it was bound to changed',
