@@ -26,11 +26,11 @@ stored in the JSON `body` of the row, so no SQL migration is needed for it.
 ## 2. What modality would change
 
 **Who writes it.** User messages are created in one function, `_message`
-(`archeus/core/application/conversation.py:66-79`). The user path is `post_message` (`:82`, row
+(`archeus/core/application/conversation.py:70-80`). The user path is `post_message` (`:82`, row
 insert at `:100`). Archeus-authored messages also call `_message` (`:108`, `:126`, `:197`;
 `archeus/core/application/planning.py:104`). The HTTP route `post_message`
 (`archeus/api/routes.py:871-887`) forwards only `text`, `conversation_id` and `in_reply_to`, so
-any other key is dropped there. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): the plain-turn branch also forwards `command` (and the read `homes`): `routes.py:895-897`.] The clarify path also calls `post_message` (`routes.py:919`).
+any other key is dropped there. [STALE at c6ceb1bf, 2026-12-11 (fyq1427): the plain-turn branch also forwards `command` (and the read `homes`): `routes.py:895-897`.] The clarify path also calls `post_message` (`routes.py:935`).
 
 **Who reads it.** Nothing today. No `modality`, `voice` or `stt` name exists in `archeus/**/*.py`
 (`docs/research/2026-12-v2-seam-audit.md:24`, row S3). Future readers are the approval path
@@ -52,13 +52,13 @@ client never sends a `decision` or `confirm` body. That rule is a client rule an
 
 **Places touched if added in V1 now (counted in the repo):**
 
-1. `archeus/core/domain/entities.py:698-714`, class `Message`: one field, with a default. An
+1. `archeus/core/domain/entities.py:748-764`, class `Message`: one field, with a default. An
    optional `_CHOICES` entry at `:703`.
 2. `archeus/core/application/conversation.py:66-79` (`_message`) and `:82` (`post_message`): new
    keyword and the constructor call.
 3. `archeus/api/routes.py:885-887`: forward the key. `:888-895` (the refusal) is needed only once
    voice exists.
-4. `archeus/api/schemas.py:1117-1128`, `POST_MESSAGE`: the schema is closed (`shapes.py:69-72`),
+4. `archeus/api/schemas.py:1159-1170`, `POST_MESSAGE`: the schema is closed (`shapes.py:69-72`),
    so the key is refused until added. Adding an optional key is additive. The response schema
    `Message` at `schemas.py:806-816` is open, so it needs no change.
 5. `clients/app/src/api/generated.ts:691` (`Message`, which has an index signature) and `:1670`
@@ -101,7 +101,7 @@ them, in one change: the refusal at `routes.py:888`, tests for it, and the regen
   without a writer.
 
 **(c) Carry origin outside `Message`, in an existing field.** Candidates: `Message.links`
-(`{ref, ...}` world objects the turn touched, `entities.py:712`), and `Intent.via`
+(`{ref, ...}` world objects the turn touched, `entities.py:764`), and `Intent.via`
 (`entities.py:745-746`, values `grammar` or `brain`). `via` says how a message was read, not where
 it came from, and an `Intent` is made by the reading step, not at post time.
 - Cost: S in code, but the meaning of an existing field changes.
