@@ -81,7 +81,10 @@ def save(path, data):
     # lazy: config.load_settings calls load() at import time, so a module-level
     # import here is a cycle
     from . import config as _c
-    return _c.write_json_atomic(path, data)
+    ok = _c.write_json_atomic(path, data)
+    if ok:
+        last_corruption.pop(key, None)    # the path holds the caller's good copy now, not the corrupt one
+    return ok
 
 
 def _copy(default):

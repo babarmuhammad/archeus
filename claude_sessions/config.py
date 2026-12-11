@@ -2,6 +2,7 @@ import os
 import re
 import json
 import functools
+import itertools
 import secrets
 import threading
 import time
@@ -14,7 +15,16 @@ from . import themes as _themes
 from . import proc as _proc
 
 _USERPROFILE = os.environ.get('USERPROFILE') or os.path.expanduser('~')
-_TEMP        = tempfile.gettempdir()
+
+
+def _temp_dir(os_name=os.name):
+    # POSIX /tmp is shared and the names in it are predictable: archeus's own folder instead
+    if os_name == 'nt':
+        return tempfile.gettempdir()
+    return os.path.join(_USERPROFILE, '.claude')
+
+
+_TEMP        = _temp_dir()
 
 choice_file = os.environ.get('CHOICE_FILE', os.path.join(_TEMP, f'choice_claude_{secrets.token_hex(6)}.txt'))
 
@@ -866,6 +876,8 @@ _MARKER = '# archeus keeps machine-local state here. Never commit it.\n*\n'
 
 # ponytail: one lock for every path; a per-path lock if replaces ever queue
 _REPLACE_LOCK = threading.Lock()
+_WRITE_SEQ = itertools.count(1)
+_LANDED = {}      # abspath -> generation of the newest write that replaced it
 
 # ponytail: one lock for every account's settings.json, per file if writes ever queue
 SETTINGS_EDIT = threading.RLock()
@@ -935,6 +947,7 @@ def write_atomic(path, text, mode=None, errors='strict'):
     The temp name is unique per call: two threads of one process writing the
     same path (GUI request threads) used to share `<path>.<pid>.tmp`, and all but
     one write failed."""
+    gen = next(_WRITE_SEQ)                    # taken at start: a later call with a higher number is the newer write
     created = False
     try:
         d = os.path.dirname(path)
@@ -969,20 +982,34 @@ def write_atomic(path, text, mode=None, errors='strict'):
             f.flush()
             os.fsync(f.fileno())    # the rename must not outlive the data it names
         # the budget starts when the lock is first held; the backoff sleeps without it
+        # a late retry must not replace a newer write to the same path: a write that landed
+        # after this one started (higher generation) makes this temp stale, so it is dropped
+        key = os.path.abspath(path)
         deadline = None
         wait = 0.01
+        superseded = False
         while True:
             with _REPLACE_LOCK:
                 if deadline is None:
                     deadline = time.monotonic() + _REPLACE_BUDGET
+                if _LANDED.get(key, 0) > gen:
+                    superseded = True
+                    break
                 try:
                     os.replace(tmp, path)
+                    _LANDED[key] = gen
                     break
                 except PermissionError:       # Windows: a reader holds the target open
                     if time.monotonic() >= deadline:
                         raise
             time.sleep(wait)
             wait = min(wait * 2, 0.1)
+        if superseded:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return True                       # the path already holds a newer write, which is the intended end state
         _prune_stale_temps(path)
         return True
     except BaseException as e:

@@ -973,6 +973,8 @@ def build_memory_hierarchy(project_path, proj_folder=None):
             add(mid, label=module, parent=rid, type='module_group', repo=repo, zone=mid)
         if _nonempty_str(name):
             name2id[name] = eid
+        if eid in nodes:                      # first writer wins; the skipped name still resolves above
+            continue
         add(eid, label=name if _nonempty_str(name) else eid, parent=mid, type=e.get('type', 'concept'),
             repo=repo, zone=mid, total_files=_num(e.get('hits')) + 1,
             rank=_num(e.get('rank')), summary=e.get('summary', ''),
