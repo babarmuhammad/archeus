@@ -641,3 +641,15 @@ Source: `.collab/reviews/CODEX-REVIEW-design-v2-r79-pv24.md` (VERDICT CHANGES, 2
 - `docs/research/2026-12-pv24-claim-lock-board-design-note.md:243-249` (the r67-2 proposal): OK. Its `engine.py:275-276` and `work.py:336` cites agree with the lines above; the r79-1 entry notes that it does not cover the late-request fence.
 
 r79-1 and r79-2 are design gaps, not runtime checks: no test run, no behaviour probed. Denials: none. Network: none.
+
+## r95 r77 corrections (fyq1406)
+
+Base `fcaca772`, worktree `D:/archeus-worktrees/pv20-fyq1406`. Cites opened at the base for r77 items 1 to 6 (section 4 of `2026-12-v2-notes-consistency-r77.md`). Verdict per cite: OK, or the correction.
+
+- `owner-decisions-index:153` `archeus/api/auth.py:38` (`PAIR_SCOPES`): OK as the span; the voice-device claim is the correction (no voice concept in `auth.py` or `routes.py`).
+- `owner-decisions-index:153` `archeus/api/routes.py:278`: OK as a location, inside the `pair_start` docstring (def `:275`). Correction: refusal of `admin` and acceptance of `approve` are at `routes.py:281` (default scopes) and `:288-289`.
+- `pv24:136` `archeus/core/application/sessions.py:222-234` (`claim_launch`): OK for the span and the one-writer-command pattern. Correction: the conditions are `launch_seq` checks (`:230`), not task READY, `claimed_by` or `lease_until`.
+- `pv24:171` `archeus/core/engine.py:293` (`Engine._admit`, called `:275`): correction of the marker text "no _admit in the repo".
+- `a1-endpoint-latency-design:50` and `:131` `tools/v2_research/a0a_bench.py:501` (`endpoint_row`, def): correction; the stream timestamps are in `endpoint_row`, not `run_endpoint`. Rows checked: `:528` (`stream_t0`) OK, `:534` (per-piece stamp) OK, `:547-549` (`pieces[-1]`, `final_text_s`) OK, `:551` (`return rec`) OK, `:587` (`run_endpoint` def) OK, `:596` (`endpoint_row` call inside `run_endpoint`) OK.
+- `pv24:137` `archeus/core/execution/manager.py:668` (`_watch` def) OK; `:686` (read of `lost_after` and `start_timeout`) OK; `:162-163` (stores) OK. Correction: the marker's `:668-670` is not the read site.
+- `pv24:251` `archeus/core/engine.py:274-276`: OK, already corrected at `2026-12-pv24-claim-lock-board-design-note.md:252` (r74). Not re-marked here.

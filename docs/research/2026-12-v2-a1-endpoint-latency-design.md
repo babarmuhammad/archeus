@@ -48,6 +48,7 @@ design §1a) within the target the owner sets (PV1-Q1; open, `runs\owner-questio
 
 **Current bench gap:** `_consume` keeps only the first yield time (`a0a_bench.py:422-425`). The last yield time is
 Corrected 2026-12-11 (r76): true for the batch path only. `_consume` (`tools/v2_research/a0a_bench.py:416-426`) keeps the first yield time and the last text, not the last yield time. The streaming path `run_endpoint` (`a0a_bench.py:587`) records `final_text_s` from the last piece (`pieces[-1]`, `:547-549`, with `stream_t0` at `:528`).
+Corrected 2026-12-11 (r77): the stream timestamps and `final_text_s` named above are in `endpoint_row` (`tools/v2_research/a0a_bench.py:501`, def; `stream_t0` at `:528`, `pieces[-1]` at `:547`, `final_text_s` set at `:549`, `return rec` at `:551`), not in `run_endpoint` (def `:587`). `run_endpoint` calls `endpoint_row` at `:596`.
 not recorded. It must be recorded (section 3).
 
 ## 2. Speech-end mark per clip, without VAD
@@ -129,6 +130,7 @@ Built on the existing A0a structure. Nothing below changes the batch line.
 - `first_partial_s` (existing field meaning, now on the stream clock);
 - `final_text_s`: the time of the last yield (the change to `_consume`, `a0a_bench.py:416-426`);
 Corrected 2026-12-11 (r76): the stream-relative timestamps are not in `_consume`. They are in `run_endpoint` (`tools/v2_research/a0a_bench.py:587`): `stream_t0` at `:528`, each piece stamped at `:534`, `final_text_s` set at `:549`. A change for `final_text_s` belongs in `run_endpoint`; `_consume` (`:416-426`) is the batch path.
+Corrected 2026-12-11 (r77): the sentence above names the wrong function. The stamps are in `endpoint_row` (`tools/v2_research/a0a_bench.py:501`, def; `final_text_s` at `:549`), so a change for `final_text_s` belongs in `endpoint_row`; `run_endpoint` (`:587`) only calls it (`:596`).
 - `stream_end_s`: the time the feeder hands out the last frame (= `duration_s`, checked);
 - `pacer_max_lag_s`.
 
