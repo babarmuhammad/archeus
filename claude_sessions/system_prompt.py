@@ -14,13 +14,16 @@ def _read_prompt(path):
     if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
         return raw.decode('utf-16', errors='ignore').strip()
     try:
-        return raw.decode('utf-8-sig').strip()
+        utf8 = raw.decode('utf-8-sig')
     except UnicodeDecodeError:
-        pass
+        utf8 = None
+    # UTF-16 of ASCII text is valid UTF-8 with a NUL in every second byte; a stray NUL is not
+    if utf8 is not None and raw.count(b'\x00') * 3 < len(raw):
+        return utf8.strip()
     text = bomless_utf16(raw)
     if text is not None:
         return text.strip()
-    return raw.decode('utf-8-sig', errors='ignore').strip()
+    return (utf8 if utf8 is not None else raw.decode('utf-8-sig', errors='ignore')).strip()
 
 
 def merged_system_prompt(sp_file, pointer, out_path):
