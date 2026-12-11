@@ -138,6 +138,10 @@ class Env:
         self.state = state
         say(state + (': ' + detail if detail else ''))
 
+    def _warn_lock(self):
+        if discovery.lock_is_held():
+            say('warning: this home is still locked by another process')
+
     def start(self):
         self._to('STARTING', 'archeus core, from %s' % ROOT)
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
@@ -148,9 +152,13 @@ class Env:
         with open(self.log_path, 'wb') as out:
             # UTF-8 because the output is read back as UTF-8: a file stdout is
             # otherwise the locale codepage, and Core prints an em dash
-            self.child = subprocess.Popen(self.argv, cwd=ROOT, stdin=subprocess.DEVNULL,
-                                          stdout=out, stderr=subprocess.STDOUT,
-                                          env=dict(os.environ, PYTHONIOENCODING='utf-8'), **kw)
+            try:
+                self.child = subprocess.Popen(self.argv, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                              stdout=out, stderr=subprocess.STDOUT,
+                                              env=dict(os.environ, PYTHONIOENCODING='utf-8'), **kw)
+            except BaseException as exc:  # Ctrl+C during the spawn too: report, then re-raise
+                self._to('FAILED', 'the Core spawn raised %s: %s' % (type(exc).__name__, exc))
+                raise
         if self.echo:
             self._tailer = threading.Thread(target=self._tail, daemon=True)
             self._tailer.start()
@@ -231,6 +239,7 @@ class Env:
     def stop(self, wait_s=STOP_WAIT_S):
         """Stop the child, gracefully first; Core's own process only."""
         if self.child is None:
+            self._warn_lock()          # no child to signal, but another process may hold the home
             return None
         if self.child.poll() is None:
             self._to('STOPPING')
@@ -247,8 +256,7 @@ class Env:
                 self.child.wait(10)
             self._exited()
         self._tail_stop.set()
-        if discovery.lock_is_held():
-            say('warning: this home is still locked by another process')
+        self._warn_lock()
         return self.child.returncode
 
 

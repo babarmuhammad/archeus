@@ -129,8 +129,9 @@ def check(home, exe=None):
         return {'version': '', 'error': 'no Claude Code executable found'}
     try:
         printed = subprocess.run([exe, '--version'], capture_output=True, text=True,
-                                 timeout=60).stdout.split()
-    except (OSError, subprocess.TimeoutExpired) as exc:
+                                 encoding='utf-8', errors='replace', timeout=60,
+                                 env=_env(home, 0)).stdout.split()
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
         return {'version': '', 'error': '%s did not run: %s' % (exe, exc)}
     if not printed:
         return {'version': '', 'error': '%s printed no version' % exe}

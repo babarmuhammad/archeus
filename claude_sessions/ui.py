@@ -327,6 +327,9 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
             stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='ignore',
             cwd=cwd, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
             start_new_session=os.name != 'nt')
+        # text mode translates \n to os.linesep on Windows; the getattr default is for
+        # stand-in stdins that are no TextIOWrapper, and a refused mode still lands below.
+        getattr(proc.stdin, 'reconfigure', lambda **kw: None)(newline='')
     except Exception:
         return None, False
 
