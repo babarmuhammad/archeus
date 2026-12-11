@@ -229,6 +229,49 @@ def test_the_left_edge_of_a_row_belongs_to_the_thread():
             assert not re.search(r'border-left|inset\s+-?\d+px\s+0', body), (sel, body)
 
 
+def _rule(css, selectors):
+    """The body of the one rule whose selector list is `selectors`."""
+    flat = re.sub(r'@[^{]+\{', '', css)
+    for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', flat):
+        if {s.strip() for s in sel.split(',')} == selectors:
+            return body
+    raise AssertionError('no rule for %s' % sorted(selectors))
+
+
+@pytest.mark.parametrize('theme', sorted(TOKENS['themes']))
+def test_an_input_border_clears_3_to_1_against_its_surface(theme):
+    """WCAG 1.4.11 (owner answer Q172): an input keeps a visible border, at least
+    3:1 against the surface it sits on, in both themes."""
+    body = _rule(_css()[STYLES[0]], {'input', 'select', 'textarea'})
+    border = re.search(r'border:\s*1px solid var\(--([\w-]+)\)', body).group(1)
+    surface = re.search(r'background:\s*var\(--([\w-]+)\)', body).group(1)
+    t = TOKENS['themes'][theme]
+    assert ratio(t[border], t[surface]) >= 3.0, (theme, border, surface, ratio(t[border], t[surface]))
+
+
+def test_a_row_divider_starts_past_the_leading_state_glyph():
+    """Q172 rule 2: a list row that leads with its state glyph draws its divider
+    from the text, not under the glyph. The divider is an ::after, so the row
+    itself draws no border."""
+    css = _css()[STYLES[0]]
+    assert 'border-bottom' not in _rule(css, {'.row-item'})
+    assert re.search(r'left:\s*var\(--row-text-inset\)', _rule(css, {'.row-item:has(> .state:first-child)::after'}))
+
+
+def test_a_kept_divider_is_a_low_contrast_mix_of_the_text_colour():
+    """Q172 rule 2: a divider that stays is 7 % of the text colour, not a
+    surface-coloured line."""
+    assert re.search(r'--divider:\s*color-mix\(in srgb, var\(--text\) 7%, transparent\)', _css()[STYLES[0]])
+
+
+def test_a_tag_draws_a_border_only_when_it_says_a_state():
+    """Q172 rule 4: the plain tag box is decorative and goes; the inferred tag
+    keeps its dashed edge, because the dash is the marker."""
+    css = _css()[STYLES[0]]
+    assert 'border-color: transparent' in _rule(css, {'.tag'})
+    assert re.search(r'border-color:\s*var\(--text-3\)', _rule(css, {'.tag.inferred'}))
+
+
 def test_every_loop_animation_is_a_registered_built_motion():
     """ADR-0024 §3 in the Node-free job (the TS suite checks it too): every
     `.animate(` names a built loop motion; no WAAPI, no bare duration."""

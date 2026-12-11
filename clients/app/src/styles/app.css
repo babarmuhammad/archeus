@@ -5,6 +5,14 @@
    - component layout reads its container (@container); only the chrome
      (navigation placement) uses @media. */
 
+:root {
+  /* A kept divider: 7 % of the text colour over the surface (Q172, rule 2). */
+  --divider: color-mix(in srgb, var(--text) 7%, transparent);
+  /* Where a row's text starts past its state glyph. Clears the widest glyph
+     measured (label at 1.15em); a wider glyph needs a larger value. */
+  --row-text-inset: 1.25em;
+}
+
 *,
 *::before,
 *::after {
@@ -592,7 +600,21 @@ h1:focus {
 }
 
 .row-item {
-  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+
+.row-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+/* a row that leads with its state glyph: the divider starts at the text */
+.row-item:has(> .state:first-child)::after {
+  left: var(--row-text-inset);
 }
 
 .row-link {
@@ -649,7 +671,8 @@ h1:focus {
 .tag {
   display: inline-block;
   padding: 0 var(--space-2);
-  border: 1px solid var(--line-strong);
+  border: 1px solid;
+  border-color: transparent;
   border-radius: var(--radius-control);
   font: var(--type-caption);
   color: var(--text-2);
@@ -657,6 +680,7 @@ h1:focus {
 
 .tag.inferred {
   border-style: dashed;
+  border-color: var(--text-3);
 }
 
 .tag.attention {
@@ -1059,7 +1083,7 @@ table.canonical {
 .timeline li {
   overflow-wrap: anywhere;
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .seq {
@@ -1095,7 +1119,7 @@ table.canonical {
   flex-wrap: wrap;
   align-items: baseline;
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .rel {
@@ -1340,7 +1364,7 @@ table.canonical {
 
 .msg {
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .msg .who {
@@ -1517,7 +1541,7 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface-1);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--text-3);
   border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3);
   min-height: var(--target-desktop);
@@ -1802,6 +1826,7 @@ html[data-motion='reduced'] *::after {
 @media (prefers-contrast: more) {
   :where(html:not([data-contrast='standard'])) .rows,
   :where(html:not([data-contrast='standard'])) .row-item,
+  :where(html:not([data-contrast='standard'])) .row-item::after,
   :where(html:not([data-contrast='standard'])) .att,
   :where(html:not([data-contrast='standard'])) .card,
   :where(html:not([data-contrast='standard'])) .btn,
@@ -1824,6 +1849,7 @@ html[data-motion='reduced'] *::after {
 
 :where(html[data-contrast='high']) .rows,
 :where(html[data-contrast='high']) .row-item,
+:where(html[data-contrast='high']) .row-item::after,
 :where(html[data-contrast='high']) .att,
 :where(html[data-contrast='high']) .card,
 :where(html[data-contrast='high']) .btn,
