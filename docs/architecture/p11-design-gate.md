@@ -676,8 +676,8 @@ user's credentials.
   through the adapter's `inspect(handle, offset)` (normalisation is the adapter's). A tick stops
   reading after a full read; the rest waits for the next tick. The line that crosses 256 KiB is
   finished, so one read can pass the cap by that line.
-  - **Not yet built (a code card follows):** a pending tool request is answered after 2 s even when
-    the stream still has a backlog unread.
+  - A pending tool request is answered after 2 s (`TOOL_HOLD_S`) even when the stream still has a
+    backlog unread (Q140 b, fyq1483); the read stays one budget per tick.
 - **Events**: `record_progress` (coalesced, ≤ 1/s per execution) stores the new offset and the
   cumulative usage and appends **`execution.progress`** `{offset, events, last: [≤ 20 lines, ≤ 2
   KiB]}`. The offset is monotonic: a progress report behind the stored offset is refused.
