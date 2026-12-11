@@ -141,7 +141,7 @@ class FakeHarness:
         ended = base.read_json(os.path.join(handle.exec_dir, 'ended')) or {}
         code = ended.get('exit_code')
         if code is None:            # the agent's own last word (a Core that did not start it)
-            code = next((e.get('code') for e in reversed(_this_process(self.inspect(handle).events))
+            code = next((e.get('code') for e in reversed(_this_process(self._whole(handle)))
                          if e.get('type') == 'exit'), None)
         return base.ProcStatus('exited', code)
 
@@ -149,6 +149,16 @@ class FakeHarness:
         events, offset = base.read_stream(os.path.join(handle.exec_dir, 'stream.jsonl'),
                                           offset, max_bytes=base.READ_BUDGET)
         return base.Snapshot(tuple(events), offset)
+
+    def _whole(self, handle):
+        # the terminal facts (exit, result) can sit past one tick's budget: fold to the end
+        events, offset = [], 0
+        while True:
+            snap = self.inspect(handle, offset)
+            if snap.offset == offset:
+                return events
+            events += snap.events
+            offset = snap.offset
 
     def stop(self, handle, *, grace_s=0.0):
         # no hook to halt at a tool boundary, so stop is the registry kill
@@ -169,7 +179,7 @@ class FakeHarness:
         st = self.status(handle)
         if st.state == 'running':
             raise RuntimeError('execution %s is still running' % handle.execution_id)
-        events = _this_process(self.inspect(handle).events)
+        events = _this_process(self._whole(handle))
         results = [e for e in events if e.get('type') == 'result']
         usage = [e['usage'] for e in events if isinstance(e.get('usage'), dict)]
         failure = None
