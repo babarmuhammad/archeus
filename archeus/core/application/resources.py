@@ -493,17 +493,16 @@ def _account_offers(accounts, adapters, hs, conn=None):
         try:
             caps = ad.capabilities(AccountRef(e['id'] or e['ref'] or e['harness'],
                                               e['home_ref']))
+            e['models'] = _models(caps)
+            if caps.models_note and homes is _UNREAD:
+                homes = _homes_or_none(conn, (None, adapters))
+            e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
+            e['usage_measures'] = sorted(caps.usage_measures)
         except Exception as err:            # an adapter bug offers nothing
             if homes is _UNREAD:
                 homes = _homes_or_none(conn, (None, adapters))
             e['models'], e['models_note'] = [], _snapshot_error(err, conn, (None, adapters), homes)
             e['usage_measures'] = []
-            continue
-        e['models'] = _models(caps)
-        if caps.models_note and homes is _UNREAD:
-            homes = _homes_or_none(conn, (None, adapters))
-        e['models_note'] = _note_text(caps.models_note, conn, (None, adapters), homes)
-        e['usage_measures'] = sorted(caps.usage_measures)
 
 
 def _registered(conn, harness_ids, feed, now):
