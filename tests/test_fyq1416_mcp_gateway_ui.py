@@ -67,14 +67,12 @@ def test_same_depth_label_does_not_unmask_an_indented_value_after_it():
     assert '  Status: ok' in out.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'OWNER: a field label at the block depth still prints its own text verbatim, so a '
-    'crafted "  Status: <secret>" line is shown in clear. Pinned by tests/test_fyq1250_mask_detail_indent.py '
-    'and tests/test_fyq1314_mask_detail_inline.py (Status: ok must print). Recommendation: '
-    'mask a same-depth label line whose value is not one of a short known set.'))
-def test_owner_label_line_value_at_block_depth_is_masked():
+def test_label_line_at_block_depth_prints_as_a_field_label_owner_q151():
+    # owner Q151 option 3: entries nest deeper than labels, so a line at the block depth is a
+    # field label and prints; the secret-named entry case is pinned in test_fyq1495_mask_depth.py
     out = mcp.mask_detail('  Environment:\n    TOKEN=zzlab6\n  Status: zzcred6\n')
-    assert 'zzcred6' not in out
+    assert '  Status: zzcred6' in out.splitlines()
+    assert 'zzlab6' not in out
 
 
 # ── T-2711 F1: an oversized frame after the finish chunk does not fail a [DONE] reply ──
