@@ -777,9 +777,9 @@ function PairStart() {
   const [left, setLeft] = useState(0);
   useEffect(() => {
     if (!code) return;
-    const until = Date.now() + code.expires_in * 1000;
+    const until = performance.now() + code.expires_in * 1000;
     const t = setInterval(() => {
-      const s = Math.max(0, Math.round((until - Date.now()) / 1000));
+      const s = Math.max(0, Math.ceil((until - performance.now()) / 1000));
       setLeft(s);
       if (!s) setCode(null);
     }, 1000);
