@@ -350,6 +350,8 @@ def iter_sse(fp):
             continue
         payload = line[5:].strip()
         if payload == '[DONE]':
+            if lost:
+                raise ConnectionError('upstream stream lost a frame before [DONE]')
             return
         try:
             v = json.loads(payload)

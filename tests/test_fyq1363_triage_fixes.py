@@ -86,7 +86,9 @@ def test_non_key_text_before_the_separator_is_masked_whole():
     assert 'Environment: [redacted]' in out.splitlines()
 
 
-def test_every_inline_pair_keeps_its_key():
+def test_only_the_first_inline_pair_keeps_its_key():
+    # fyq1376 (T-2705 F3): later pairs on the line echo no identifier, so only the first key stays
     out = mcp.mask_detail('Environment: API_BASE=1 TOKEN=zzmulti\nStatus: ok\n')
     assert 'zzmulti' not in out
-    assert 'Environment: API_BASE=[redacted] TOKEN=[redacted]' in out.splitlines()
+    assert 'TOKEN' not in out
+    assert 'Environment: API_BASE=[redacted]' in out.splitlines()

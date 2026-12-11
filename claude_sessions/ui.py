@@ -236,12 +236,13 @@ def run_with_progress(args, crumbs, label, timeout=120, cwd=None, env=None):
     # stdout or stderr still open (a grandchild holds it): no result, not an empty one,
     # and the grandchild must not outlive the run. Ended before any return, failed runs included.
     hung = reader.is_alive() or errdr.is_alive()
-    errs_at_exit, chunks_at_exit = list(errs), list(chunks)
     if hung:
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         errdr.join(timeout=5)     # the kill closes this pipe too; its reader must not outlive the call
+    # read after the joins: the readers append only at EOF, so a hung run's output arrives here
+    errs_at_exit, chunks_at_exit = list(errs), list(chunks)
     flush_input()
     if proc.returncode:
         _note_failure(args, env, proc.returncode, errs_at_exit, chunks_at_exit)
@@ -382,14 +383,14 @@ def run_with_progress_stdin(args, stdin_text, crumbs, label, timeout=240, cwd=No
     feeder.join(timeout=5)
     # a descendant still holding stdout, stderr or stdin is ended before any return, failed runs included
     hung = reader.is_alive() or errdr.is_alive() or feeder.is_alive()
-    # what the child wrote before the kill: text the killed descendant writes after it is not the answer
-    errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
     if hung:
         from .proc import terminate_tree
         terminate_tree(proc, proc.pid)
         reader.join(timeout=5)
         errdr.join(timeout=5)
         feeder.join(timeout=5)
+    # read after the joins: the readers and the feeder report only once the kill has released them
+    errs_at_exit, chunks_at_exit, feed_at_exit = list(errs), list(chunks), list(feed_err)
     flush_input()
     if proc.returncode or feed_at_exit:
         _note_failure(args, env, proc.returncode, errs_at_exit + feed_at_exit, chunks_at_exit)

@@ -76,8 +76,9 @@ def _stdin_run():
     return ui.run_with_progress_stdin(['x'], 'prompt', [], 'label', timeout=5)
 
 
-# (1) r66 F1: text the killed descendant writes after the kill must not reach the latch
-def test_fyq1366_1_text_written_after_the_kill_is_not_latched(monkeypatch, rig):
+# (1) r66 F1 as amended by fyq1376 (T-2706 F1): output the pipe delivers once the kill releases
+# it is latched, because a hung run's output only arrives then (the readers append at EOF)
+def test_fyq1366_1_output_released_by_the_kill_is_latched(monkeypatch, rig):
     seen = []
     monkeypatch.setattr(quota, 'note_failure', lambda args, env, text: seen.append(text))
     child = _Child(1, out_read=lambda: (rig.gate.wait(10), 'AFTER-KILL-MARK')[1],
@@ -85,7 +86,7 @@ def test_fyq1366_1_text_written_after_the_kill_is_not_latched(monkeypatch, rig):
     killed = rig(child)
     assert _stdin_run() == (None, False)
     assert killed == [7]
-    assert seen and not any('AFTER-KILL-MARK' in t for t in seen)
+    assert seen and any('AFTER-KILL-MARK' in t for t in seen)
 
 
 # (2) r66 F2: the sync runner ends a hung tree before it reports a failed run
@@ -108,7 +109,10 @@ def test_fyq1366_3_a_feeder_blocked_by_a_descendant_counts_as_hung(rig, latch):
     killed = rig(child)
     assert _stdin_run() == (None, False)
     assert killed == [7]
-    assert latch == []
+    # fyq1376 (T-2706 F2): the feeder error is latched by type name, never by its text
+    joined = ''.join(''.join(c['errs']) for c in latch)
+    assert 'BrokenPipeError' in joined
+    assert 'written after the kill' not in joined
 
 
 # (4) r65 F9: a stdin write error reaches the latch as its type name, never its text

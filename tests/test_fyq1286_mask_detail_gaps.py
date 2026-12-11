@@ -45,7 +45,8 @@ def test_column_zero_headers_header_arms_and_masks_its_values():
     assert 'Status: ok' in out.splitlines()
 
 
-def test_shallower_known_label_ends_an_armed_block():
+def test_shallower_known_label_does_not_end_an_armed_block():
+    # fyq1376: a label shallower than the block may continue a masked value, so it stays masked
     text = ('srv:\n'
             '  Environment:\n'
             '    API_BASE=zzplain5\n'
@@ -53,8 +54,8 @@ def test_shallower_known_label_ends_an_armed_block():
             'Type: stdio\n')
     out = mcp.mask_detail(text)
     assert 'zzplain5' not in out
-    assert 'Command: node' in out.splitlines()
-    assert 'Type: stdio' in out.splitlines()
+    assert 'Command: node' not in out
+    assert 'Type: stdio' not in out
 
 
 def test_shallower_unknown_key_line_keeps_the_block_masked():
