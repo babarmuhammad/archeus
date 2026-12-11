@@ -142,3 +142,100 @@ Limits seen: GitHub REST API returned HTTP 403 "rate limit exceeded" for unauthe
 - P12: https://github.com/cmusphinx/pocketsphinx/tree/master/model/en-us/en-us (200; directory listing: README, feat.params, mdef, means, noisedict, sendump, transition_matrices, variances, lm files)
 - P13: https://tfhub.dev/google/speech_embedding/1 (200 after redirect to Kaggle); https://www.kaggle.com/models/google/speech-embedding (200; JavaScript page)
 - P14: https://github.com/dscripka/openWakeWord/releases (200; no embedding licence in the page)
+
+## Pocketsphinx keyphrase spotting (fyq1415, 2026-12-11)
+
+Scope: Q144 (owner question, `D:\Archeus\.collab\runs\owner-questions-r55.md`). What the Pocketsphinx project's own documentation says about keyphrase spotting as a wake-word detector. Phase A1 research. READ ONLY: GET requests only, User-Agent `pocketsphinx-scan/0.1`, no personal data in headers, URLs or queries. No login, no form, no POST, no package, wheel, model or archive downloaded or installed. Fetched text was read as data only. Not legal advice.
+
+Read date for every source below: 2026-12-11. The default branch is `main` (GitHub API); the raw files were read at `master`, which served the same content.
+
+### 1. How keyphrase spotting is configured
+
+Keyphrase search is one of several search modes, and a decoder runs one search at a time (tutorial, S-P4: "keyword: efficiently looks for a keyphrase and ignores other speech. It allows to configure the detection threshold").
+
+Configuration options (Config reference, `config_params`):
+- `keyphrase` (str): a single keyphrase to spot.
+- `kws` (str): a file with keyphrases to spot, one per line.
+- `kws_threshold` (float): threshold for the ratio p(hyp)/p(alternatives); default 1e-30.
+- `kws_plp` (float): phone loop probability for keyphrase spotting; default 0.1.
+- `kws_delay` (int): delay to wait for the best detection score; default 10.
+- `hmm` (acoustic model directory), `dict` (dictionary) and `lm` (language model) are also set in the config. Decoder initialisation fails if more than one of `lm`, `jsgf`, `fsg`, `keyphrase`, `kws`, `allphone` or `lmctl` is set.
+
+Python API (`pocketsphinx` module reference): `Decoder.add_keyphrase(name, keyphrase)` creates, without activating, a search from one phrase; `Decoder.add_kws(name, keyfile)` creates a search from a file of phrases, one per line; `set_keyphrase` and `set_kws` replace them; `get_kws` reads them back; activation is by `activate_search` (`set_search`).
+
+Not found in the sources read: the keyword-list file format per line (for example, a per-phrase threshold syntax), and any per-phrase threshold setting. The repository's `examples/` folder has no keyphrase example (`simple.py`, `live.py`, `segment.py` and the C examples only). The wiki keyphrase page `cmusphinx.github.io/wiki/keyphrase/` returned HTTP 404.
+
+Sources: S-P1 https://github.com/cmusphinx/pocketsphinx/tree/master/examples (read 2026-12-11, HTTP 200); S-P2 https://pocketsphinx.readthedocs.io/en/latest/config_params.html (read 2026-12-11, HTTP 200); S-P3 https://pocketsphinx.readthedocs.io/en/latest/pocketsphinx.html (read 2026-12-11, HTTP 200); S-P4 https://cmusphinx.github.io/wiki/tutorialpocketsphinx/ (read 2026-12-11, HTTP 200).
+
+### 2. Windows support and install
+
+- The project README (`https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/README.md`, HTTP 200, read 2026-12-11) says the C library is built with CMake, "which should give reasonable results across Linux and Windows". The Python module is installed from the source tree with `pip install .` in a virtual environment. The README does not name a Windows wheel.
+- The Python API page (S-P3) says: "To install PocketSphinx on most recent versions of Python, you should be able to simply use pip: `pip install pocketsphinx`", and that the package is "batteries-included" with a default model. It adds: "On Unix-like platforms you may need to install PortAudio for live audio input". No Windows-specific statement there.
+- The project's `pyproject.toml` (HTTP 200, read 2026-12-11) lists Python 3.9, 3.10, 3.11, 3.12 and 3.13 as classifiers. These are declared classifiers, not the list of wheels on PyPI.
+- PyPI page `https://pypi.org/project/pocketsphinx/` (read 2026-12-11) returned an automated browser challenge page (HTTP 200, no package content). The wheel list and the Windows wheel tags were NOT read. Per the brief this is a denial: not retried, no other PyPI route used.
+- Release v5.1.1 (GitHub API, 2026-06-06): no binary asset is named in the release record. No Windows binary is shown on GitHub.
+
+Verdict on this item: Windows is stated as a CMake target in the README. A pip wheel for Windows is not confirmed by any source read. Which Python versions have wheels is unknown until the PyPI page can be read.
+
+### 3. Offline operation and accounts
+
+- No source read names an account, login, API key or network service for the library, the models or keyphrase spotting (S-P2, S-P3, S-P4, README).
+- The library is a local decoder: the docs describe audio read from files or the microphone and decoding on the host. No outbound call is documented.
+- This is absence of a claim in the sources, not a written guarantee. A runtime check (for example, a socket guard in a test) would be needed to confirm no network call. No such check was run.
+
+### 4. Accuracy, false-alarm and latency figures
+
+None. The project publishes no accuracy, false-accept, false-reject, miss-rate, latency or CPU figures for keyphrase spotting in any source read: README, `config_params`, Python API, tutorial, NEWS, release v5.1.1 notes. The README says only that the algorithms "are still useful in many applications due to their compactness and efficiency", without numbers. The README's test section names only `ctest` and `pytest`, which check correctness, not detection quality.
+
+### 5. Latest release, date and maintenance
+
+- Latest release: v5.1.1, published 2026-06-06, titled "5.1.1: Security and robustness fixes" (GitHub API `releases/latest`, read 2026-12-11).
+- Repository: not archived, not a fork, default branch `main`, last push 2026-10-13 (GitHub API repo record, read 2026-12-11).
+- Last commit on the default branch: 2026-08-30, merge of PR #504 "Document and test the forced-alignment variant-token contract" (GitHub API `commits`, read 2026-12-11). The gap between the last commit (2026-08-30) and the last push (2026-10-13) is not explained by the sources read.
+- Maintainer: the README says the project "is maintained" by David Huggins-Daines.
+- The project says the Read The Docs pages "must be updated manually" (README), so the online API reference can lag the code.
+- Verdict on this item: maintained (commits in August 2026, release in June 2026). Activity is low to moderate; no release after June 2026 is shown.
+
+### 6. Languages and official models
+
+- The default bundled model is US English. The Python docs (S-P3, `config_params`) say the default models are "some kind of US English models of unknown origin + CMUDict". This is the project's own wording, and it conflicts with the en-us model README read in the scan (row 65, BSD-style, "Copyright (c) 2015 Alpha Cephei Inc."). The origin of the bundled model is therefore stated two ways by the project: the model file names Alpha Cephei Inc.; the Python reference says "unknown origin". Owner should weigh this with the caveats already in row 65.
+- The Python docs also say the default model "certainly won't work for your native language", and point to training or supplying a model.
+- No official Italian model is named in any source read. The model repository `github.com/cmusphinx/cmusphinx-models` returned HTTP 404 on the GitHub API (read 2026-12-11), so no other official language models could be listed from it.
+
+### What this means for Q144
+
+Facts in this section do not change the PV21R-Q3 verdict on their own. Pocketsphinx is documented as a recogniser with a keyphrase-spotting mode that has tunable `kws_threshold`, `kws_plp` and `kws_delay` parameters. It has no published detection figures, and its only bundled model is English, with a conflicting origin statement.
+
+PROPOSED for the owner (not decided, no numbers set here): a later measurement of Pocketsphinx keyphrase spotting as a wake-word detector would have to show, on a fixed test set recorded on the target device:
+1. False accepts per hour of ordinary speech, TV and room noise, with the phrase list and `kws_threshold` fixed before the run (the owner sets the target; the rate is measured as a count over a stated number of hours).
+2. Misses: the share of recorded positives of the phrase that are not spotted, across the speakers and distances the owner names.
+3. Latency: time from the end of the phrase to the activation event.
+4. CPU share on the target machine during an armed-idle hour and during a detection, measured with the same process list and load checks as any other heavy run.
+5. The `kws_threshold` sweep used to set the operating point, recorded with the measured false accepts and misses.
+6. A no-network check (socket guard) while the detector is armed, to turn the absence of an account or network claim in section 3 into a tested fact.
+
+Open for the owner: whether the bundled model's origin ("unknown origin" in the Python reference) is acceptable under PV21R-Q3, and whether a non-English phrase needs a model the project does not name.
+
+### Sources (read 2026-12-11, User-Agent `pocketsphinx-scan/0.1`)
+
+- README: https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/README.md (HTTP 200)
+- Python API reference (keyphrase and kws methods): https://pocketsphinx.readthedocs.io/en/latest/pocketsphinx.html (HTTP 200)
+- Configuration parameters (kws_* options, default model note): https://pocketsphinx.readthedocs.io/en/latest/config_params.html (HTTP 200)
+- Python quick start: https://pocketsphinx.readthedocs.io/en/latest/ (HTTP 200)
+- Tutorial (search modes): https://cmusphinx.github.io/wiki/tutorialpocketsphinx/ (HTTP 200)
+- NEWS: https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/NEWS (HTTP 200)
+- pyproject.toml (Python classifiers, version 5.1.1): https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/pyproject.toml (HTTP 200)
+- Examples folder listing: https://github.com/cmusphinx/pocketsphinx/tree/master/examples (HTTP 200)
+- Release v5.1.1 (GitHub API): https://api.github.com/repos/cmusphinx/pocketsphinx/releases/latest (HTTP 200)
+- Repository record (GitHub API): https://api.github.com/repos/cmusphinx/pocketsphinx (HTTP 200)
+- Last commit (GitHub API): https://api.github.com/repos/cmusphinx/pocketsphinx/commits/main (HTTP 200)
+- Acoustic model README (en-us; cited from the scan, row 65): https://raw.githubusercontent.com/cmusphinx/pocketsphinx/master/model/en-us/en-us/README (HTTP 200)
+
+### Denials and limits
+
+- PyPI project page `https://pypi.org/project/pocketsphinx/`: automated browser challenge, no package content. Not retried. Wheel list and Python versions with wheels not read.
+- `https://cmusphinx.github.io/wiki/keyphrase/`: HTTP 404.
+- `https://github.com/cmusphinx/pocketsphinx/tree/master/doc`: HTTP 404 (no doc folder at that path).
+- `https://github.com/cmusphinx/cmusphinx-models` (via API): HTTP 404.
+- The GitHub API `git/trees` endpoint returned HTTP 404 for the repository root tree; file contents were read from the raw URLs instead.
+- No package, wheel, model or archive was downloaded or installed. No login, form or POST.
