@@ -962,7 +962,7 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 | PV23-Q1 to PV23-Q10 (2.4) | open | none | STILL-OPEN | |
 | PV23-N1 to PV23-N6 (2.4) | open | none | STILL-OPEN | |
 | PV27-Q1 to PV27-Q7 (2.5) | open | r59:66 "PV-27 Q1 to Q7 accepted" | ANSWERED-but-OPEN | owner accepted the recommendations; rows not updated |
-| PV27-Q8 (2.5) | open | r59:66 "plus Q8 doc rows" | UNCLEAR | rec is move item out of P21; owner said doc rows |
+| PV27-Q8 (2.5) | open | r59:66 "plus Q8 doc rows" | UNCLEAR | rec is move item out of P21; owner said doc rows. Added 2026-12-11 (fyq1449) per owner answer r59:66: the PV-27 seam row (layer doc section 12b) and graph entry (section 10) are in the doc; the owner answer is applied, status word unchanged here |
 | PV27-Q9, PV27-Q10 (2.5) | open | none | STILL-OPEN | |
 | ADR53-Q1 (2.6) | answered | r52:413 | MATCH, CONFLICT | r52:413 says ruling replaces MXC; r59:6 says the 2026-12-02 AppContainer ruling stays parked. See list item 1 |
 | ADR53-Q2 (2.6) | answered | r52:413 | MATCH, CONFLICT | same conflict as ADR53-Q1 |
@@ -1055,12 +1055,12 @@ Counts (193 table rows, some are id ranges): 117 STILL-OPEN, 14 ANSWERED-but-OPE
 | PV7-Q3 to PV7-Q11 (2.19) | open | none | STILL-OPEN | |
 | PV24-Q1 to PV24-Q9 (2.16) | open | none | STILL-OPEN | |
 | PV24-N1 to PV24-N3 (2.16) | open | none | STILL-OPEN | |
-| PV25-Q1 to PV25-Q6 (2.17) | open | r59:63 "PV-25 Q1 to Q6 all accepted" | ANSWERED-but-OPEN | rows not updated; PV25-Q7 has no row |
+| PV25-Q1 to PV25-Q6 (2.17) | open | r59:63 "PV-25 Q1 to Q6 all accepted" | ANSWERED-but-OPEN | rows not updated; PV25-Q7 has no row. Added 2026-12-11 (fyq1449) per owner answer r59:66 ("PV-25 Q7 ... add the rows to layer doc"): the PV-25 seam row (layer doc section 12b) and graph entry (section 10) are in the doc; the owner answer is applied, PV25-Q7 still has no index row, status words unchanged here |
 | PV25-N1 to PV25-N3 (2.17) | open | none | STILL-OPEN | |
 | PV26-Q1, Q2, Q4, Q5, Q6, Q7 (2.18) | open | r59:66 "PV-26 Q1 to Q7 accepted (cap 40)" | ANSWERED-but-OPEN | "cap 40" matches no recommendation text |
 | PV26-Q3 (2.18) | open | r59:66 | ANSWERED-but-OPEN, CONFLICT | note is internally contested (R63-05) |
 | PV26-Q9 (2.18) | open | r59:66 | ANSWERED-but-OPEN, CONFLICT | same as PV26-Q3 |
-| PV26-Q8 (2.18) | open | r59:66 "add rows to layer doc section 13" | UNCLEAR | rec is a Core rule |
+| PV26-Q8 (2.18) | open | r59:66 "add rows to layer doc section 13" | UNCLEAR | rec is a Core rule. Added 2026-12-11 (fyq1449) per owner answer r59:66: the PV-26 seam row (layer doc section 12b, with the Core `changes_present` rule) and graph entry (section 10) are in the doc; the owner answer is applied, status word unchanged here |
 | PV26-N1 to PV26-N4 (2.18) | open | none | STILL-OPEN | |
 | R63-01 to R63-04, R63-06, R63-07, R63-09, R63-10 (2.28) | open | none | STILL-OPEN | |
 | R63-05 (2.28) | open | r59:66 (PV26-Q3, Q9) | UNCLEAR | owner accepted a PV-26 rec; R63-05 asks which of two outcomes |
