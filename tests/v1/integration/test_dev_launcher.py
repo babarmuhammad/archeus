@@ -246,6 +246,8 @@ def test_the_shortcut_asks_windows_for_the_desktop_and_points_at_this_checkout()
     assert "[Environment]::GetFolderPath('Desktop')" in script and "'Archeus V1.lnk'" in script
     assert "$s.TargetPath = '%s'" % v1_env.WRAPPER in script
     assert "$s.WorkingDirectory = '%s'" % ROOT in script
+    ico = os.path.join(ROOT, 'claude_sessions', 'archeus.ico')
+    assert os.path.isfile(ico) and "$s.IconLocation = '%s,0'" % ico in script
     odd = v1_env.shortcut_script('install', wrapper=os.path.join("o'brien", 'tools', 'x.bat'))
     assert "'%s'" % os.path.join("o''brien", 'tools', 'x.bat') in odd       # quoted, not broken
     assert 'Remove-Item -LiteralPath $p' in v1_env.shortcut_script('remove')

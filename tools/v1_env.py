@@ -347,12 +347,13 @@ def shortcut_script(action, wrapper=WRAPPER):
             % _ps_quote(SHORTCUT))
     if action == 'remove':
         return find + "if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p }; $p"
+    root = os.path.dirname(os.path.dirname(wrapper))
     return find + (
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($p); "
-        "$s.TargetPath = %s; $s.WorkingDirectory = %s; "
+        "$s.TargetPath = %s; $s.WorkingDirectory = %s; $s.IconLocation = %s; "
         "$s.Description = 'Archeus V1 local developer environment (tools/v1_env.py)'; "
-        "$s.Save(); $p" % (_ps_quote(wrapper), _ps_quote(os.path.dirname(os.path.dirname(
-            wrapper)))))
+        "$s.Save(); $p" % (_ps_quote(wrapper), _ps_quote(root), _ps_quote(
+            os.path.join(root, 'claude_sessions', 'archeus.ico') + ',0')))
 
 
 def shortcut(action, run=subprocess.run):
