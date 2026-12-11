@@ -121,6 +121,8 @@ Corrected 2026-12-11 (r76): a RUNNING execution can fire `heartbeat_missing`. `m
 
 ### 3b. Recommendation: A now; B only when its trigger fires; not C or D in Core
 
+Premise corrected 2026-12-11 (r76): `archeus/core/application/executions.py:685` maps RUNNING to `heartbeat_missing` in `lost()`, and the poll path calls `lost()` at `archeus/core/execution/manager.py:695` for a RUNNING process gone with no readable exit after the grace (`manager.py:682-695`), so a RUNNING execution can fire `heartbeat_missing` with no heartbeat producer; recommendation A still stands, since this is a loss through the poll, not a heartbeat, and an executor still needs no heartbeat for process death, but the 'no caller fires heartbeat_missing for RUNNING' premise in section 2h is false.
+
 Reasons, on the ladder in the ponytail rule:
 
 1. Does it need to exist? A claim needs a second holder. Today every task is held by its Execution, and one writer creates Executions. B adds three fields, a migration, a frozen-field test and a lease mechanism for no present holder.
@@ -176,6 +178,7 @@ Corrected 2026-12-11 (r76): `manager.py:652` is in `_seeded` (def `:640`), not `
 2. **PV24-Q2. A FAILED dependency: skip its dependents transitively, or leave them PENDING?** Recommendation: skip transitively, reason "dependency failed", with a red test first. This does not release the mission (PV24-Q8).
 3. **PV24-Q3. Claim Attention items?** Recommendation: no. Claim the underlying row only if PV24-Q1 is yes; Approval and Verification decisions are already one-shot edges.
 4. **PV24-Q4. Lease length and heartbeat cadence.** Recommendation: no number chosen here. Executors need no heartbeat for process death (the per-tick poll, section 3b). A heartbeat is needed only for human or client holders and untracked processes, if any exist. A human claim gets a lease length the owner sets.
+   Premise corrected 2026-12-11 (r76): `lost_after` (`archeus/core/execution/manager.py:686`) and `start_timeout` are read only inside the not-running, no-exit-code branch (`manager.py:681-682`); a RUNNING process whose status still answers (`manager.py:680`) is never checked against them; the question still stands, and its premise that only human, client and untracked holders need a heartbeat misses a hung tracked executor, which has no stall timeout.
 5. **PV24-Q5. Cross-mission dependencies.** Recommendation: no, until a mission needs another mission's output.
 6. **PV24-Q6. Auto-unblock: keep the engine poll, or add a consumer?** Recommendation: keep the poll in `ready_tasks` (`work.py:310` (was :306 at 5a498a8c)).
 7. **PV24-Q7. Placement.** Recommendation: follow the placement note's Option 2 for the coordinator file board, and narrow the Core PV-24 scope to PV24-Q2, PV24-Q8 and their tests.
