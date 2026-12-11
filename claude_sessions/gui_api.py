@@ -30,6 +30,7 @@ from . import config as _c
 from . import harnesses as _harnesses
 from . import proc as _proc     # `proc` is a local name for a Popen throughout
 from . import store as _store
+from . import jsonstore
 
 
 # ── job model ────────────────────────────────────────────────
@@ -3098,10 +3099,16 @@ def api_ctxaudit_prune(q, body):
 _HISTORY_KEYS = ('claude_md', 'memory_graph', 'system_prompt')
 
 
+def _graph_obj(text):
+    """A serialised graph read the way the memory store reads it: a BOM or UTF-16 is
+    decoded, which plain json.loads rejects."""
+    return json.loads(jsonstore._decode(text.encode('utf-8', 'surrogateescape')))
+
+
 def _graph_shape(text):
     """{entities, relations, lessons} of a serialised graph, or None."""
     try:
-        g = json.loads(text)
+        g = _graph_obj(text)
         ents = g.get('entities') or []
         return {'entities': sum(1 for e in ents if e.get('type') != 'lesson'),
                 'lessons': sum(1 for e in ents if e.get('type') == 'lesson'),
@@ -3149,18 +3156,23 @@ def api_history_diff(q, body):
     key = q['key']
     if key not in _HISTORY_KEYS:
         raise BadRequest('unknown history key')
-    old = diffview.read_version(path, folder, key, q['ts']) or ''
+    old = diffview.read_version(path, folder, key, q['ts'])
     p = diffview.target_path(path, folder, key)
     cur = ''
-    if p and os.path.isfile(p):
-        cur = diffview._read_exact(p) or ''      # the reader read_version uses: both sides compare equal
+    if p and os.path.exists(p):
+        cur = diffview._read_exact(p)            # the reader read_version uses: both sides compare equal
+    if old is None or cur is None:
+        # an unreadable side is not an empty file: diffing it as '' shows every line deleted or added
+        msg = ('the saved version cannot be read' if old is None
+               else 'the file on disk cannot be read')
+        return {'title': diffview.TITLES.get(key, key), 'error': msg, 'diff': [f'@@ {msg} @@']}
     if key == 'memory_graph':
         # a line diff of two serialised graphs is thousands of lines of JSON
         # punctuation. What changed is which FACTS came and went.
         a, b = _graph_shape(cur), _graph_shape(old)
         if a is not None and b is not None:
             names = lambda t: {e.get('name', '') for e in    # noqa: E731
-                               (json.loads(t).get('entities') or [])}
+                               (_graph_obj(t).get('entities') or [])}
             try:
                 back, gone = names(old) - names(cur), names(cur) - names(old)
             except Exception:  # unhashable names in a hand-edited graph: the line diff below still works

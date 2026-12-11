@@ -100,6 +100,7 @@ def test_history_restore_failure_reports_error_key(monkeypatch):
 
 
 # 2734-2738 — a live file that cannot be read counts as empty, nothing is raised
+@pytest.mark.xfail(strict=True, reason='fyq1492: an unreadable live file is reported as unreadable, not diffed as empty')
 def test_history_diff_unreadable_current_is_empty(env, monkeypatch):
     env['current'] = 'live text'
     env['snapshot'] = 'old text'
