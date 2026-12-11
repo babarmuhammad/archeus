@@ -170,7 +170,19 @@ class App:
         if self.status and now >= self.status[1]:
             self.status = None
             self.dirty = True
+        code = self.ui.get('pairing')
+        if code is not None:
+            left = SC.pairing_left(code)
+            if left == 0:
+                del self.ui['pairing']
+                self.dirty = True
+            elif self.on_clients() and left != code.get('shown'):
+                code['shown'] = left
+                self.dirty = True
         return self.dirty
+
+    def on_clients(self):
+        return self.route.get('view') == 'control' and self.route.get('section') == 'devices'
 
     def _drain(self):
         # frames go (the resync re-reads what they named); connection signals are kept in order:
@@ -359,6 +371,8 @@ class App:
         elif k == 'enter':
             if rows:
                 self.follow(self._doc.lines[rows[self.cursor]]['target'])
+        elif k == 'esc' and self.on_clients() and 'pairing' in self.ui:
+            del self.ui['pairing']          # Esc clears a shown code first; the next Esc goes back
         elif k == 'esc':
             self.back()
         elif k == 'tab':

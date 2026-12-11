@@ -20,6 +20,7 @@ the same bytes answer on Linux and on Windows.
 """
 
 import copy
+import time
 import datetime
 
 import pytest
@@ -752,7 +753,7 @@ def test_pairing_code_expiry_drops_the_stored_code():
     # popped from view state and the screen asks for a new one.
     app, core = make_app({endpoints.list_devices(): {'devices': []},
                           endpoints.sync(): sync_view()})
-    app.ui['pairing'] = {'expires_in': 120, 'since': NOW_MS - 121000,
+    app.ui['pairing'] = {'expires_in': 120, 'deadline': time.monotonic() - 1,
                          'scopes': ['observe', 'control', 'approve'], 'url': 'https://x/pair'}
     doc = render(app, SC.devices)
     assert 'pairing' not in app.ui
@@ -764,14 +765,14 @@ def test_pairing_code_its_seconds_and_its_two_kinds_of_reach():
     # with a url it says how to open it, without one it names the missing host.
     app, core = make_app({endpoints.list_devices(): {'devices': []},
                           endpoints.sync(): sync_view()})
-    app.ui['pairing'] = {'expires_in': 120, 'since': NOW_MS - 30000,
+    app.ui['pairing'] = {'expires_in': 120, 'deadline': time.monotonic() + 90,
                          'scopes': ['observe', 'control', 'approve'],
                          'url': 'https://core.example/pair'}
     doc = render(app, SC.devices)
     assert 'Valid for 90 s, once. Scopes: observe, control, approve' in said(doc)
     assert 'https://core.example/pair' in said(doc)
     assert 'The terminal shows no QR code' in said(doc)
-    app.ui['pairing'] = {'expires_in': 120, 'since': NOW_MS - 30000,
+    app.ui['pairing'] = {'expires_in': 120, 'deadline': time.monotonic() + 90,
                          'scopes': ['observe', 'control', 'approve']}
     doc2 = render(app, SC.devices)
     assert 'No remote host is configured' in said(doc2)
