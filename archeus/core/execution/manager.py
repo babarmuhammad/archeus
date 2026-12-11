@@ -118,6 +118,16 @@ def pause_over_cap(tx, *, actor, missions, mission_id):
     return {'paused': True, 'reason': why}
 
 
+def _reconciled_tombstone(execution_id):
+    """Whether the `ended` tombstone was written by reconciliation (a process may have run),
+    not by a refused spawn (nothing ran): only the first is charged LOST on a restart."""
+    try:
+        ended = base.read_json(ExecPaths(execution_id).ended)
+    except (OSError, ValueError):
+        return False
+    return isinstance(ended, dict) and ended.get('reconciled') is True
+
+
 def _readable_pid(pid):
     """A pid record that can be watched: an object with an int pid and a create_time."""
     return isinstance(pid, dict) and type(pid.get('pid')) is int and 'create_time' in pid
@@ -1226,7 +1236,7 @@ class ExecutionManager:
         if self._isolated(e, iso):
             return self._reconcile_isolated(e, adapter, iso, handle, disarmed)
         if e.state == 'INTENT':
-            if marker is None or (ended and pid is None):
+            if marker is None or (ended and pid is None and not _reconciled_tombstone(e.id)):
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
@@ -1431,7 +1441,8 @@ class ExecutionManager:
             # a spawning marker without a pid record: a spawn began and may have started
             # a process, so it is charged LOST as in _reconcile_one (p11 §15.3)
             paths = ExecPaths(e.id)
-            if not os.path.exists(paths.spawning) or os.path.exists(paths.ended):
+            if not os.path.exists(paths.spawning) or (
+                    os.path.exists(paths.ended) and not _reconciled_tombstone(e.id)):
                 self._do(X.refuse, execution_id=e.id, reason='no process was started',
                          stop_reason='disarmed' if disarmed else 'binding')
                 return True
