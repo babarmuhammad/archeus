@@ -697,13 +697,11 @@ def _well_formed(e):
 def _read_store(path):
     # a corrupt store is moved aside by jsonstore; None means it could be neither
     # read nor moved, so a writer must not replace it
-    d = _jsonstore.load(path, default=[], expect=None)
+    d = _jsonstore.load(path, default=[], expect=(list, dict))
     if os.path.abspath(path) in _jsonstore.unreadable:
         return None
     if isinstance(d, dict):   # old single-entry format
         d = [d]
-    if not isinstance(d, list):
-        return []
     return [e for e in d if _well_formed(e)]
 
 

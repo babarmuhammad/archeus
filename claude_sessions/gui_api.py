@@ -2397,7 +2397,9 @@ def api_memory_toggles(q, body):
     if budget is not None:
         s = load_settings()
         s['memory_budget'] = max(0, min(20000, budget))
-        save_settings(s)
+        # `is False`: save_settings returns a bool; a stub returning None is not a refusal
+        if save_settings(s) is False:
+            return {'ok': False, 'error': 'settings.json could not be saved'}
     s = load_settings()
     proj = (s.get('project_defaults') or {}).get(enc) or {}
     hook_on = proj.get('memory_hook', s.get('memory_prompt_hook', False)) is True
@@ -2694,7 +2696,8 @@ def api_accounts_post(q, body):
         r = _harness_homes_post(s, hid, act, name, body)
         if not r.get('ok'):
             return r
-        save_settings(s)
+        if save_settings(s) is False:
+            return {'ok': False, 'error': 'settings.json could not be saved'}
         return r
     if act == 'add':
         if not str(name or '').strip():
@@ -2728,7 +2731,8 @@ def api_accounts_post(q, body):
             s['claude_config_dir'] = ''
     else:
         return {'ok': False, 'error': 'unknown action'}
-    save_settings(s)
+    if save_settings(s) is False:
+        return {'ok': False, 'error': 'settings.json could not be saved'}
     return {'ok': True}
 
 
