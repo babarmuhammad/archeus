@@ -1,13 +1,19 @@
-"""Pins the V1 seams the V2 assistant layer needs (section 13 rows marked EXISTS).
+"""Pins the V1 seams the V2 assistant layer needs (section 13 rows marked EXISTS,
+and the three restored §12b rows C6, S15 and C7/S16: those `Task` fields are
+absent and §12b still says so).
 
 Each test pins one row as the 2026-12 seam audit describes it. A V1 change that
-removes the seam turns its test red. Pure unit tests: no network, no display,
+removes a seam turns its test red; for the §12b rows, which pin UNBUILT seams, a
+V1 change that lands the field turns its test red and the §12b row must be
+answered in that same change. Pure unit tests: no network, no display,
 no mocks of the pinned thing (stand-ins only for inputs the pinned function
 reads).
 """
 
+import ast
 import dataclasses
 import inspect
+import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -171,3 +177,205 @@ def test_s22_broad_principals_include_all_application_packages():
     """V2-A5, V2-A4: the broad-principal list the ACL checks use names ALL APPLICATION PACKAGES."""
     assert isolation.BROAD_PRINCIPALS['S-1-15-2-1'] == 'ALL APPLICATION PACKAGES'
     assert 'S-1-1-0' in isolation.BROAD_PRINCIPALS
+
+
+# ── s23, s24: the two seams the audit above does not cover (T-3352) ──
+
+def _strings(node):
+    """The string literals in *node*: one `Constant`, or the members of a tuple/list/set."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return {node.value}
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        out = set()
+        for element in node.elts:
+            out |= _strings(element)
+        return out
+    return set()
+
+
+def _is_verb(node):
+    return isinstance(node, ast.Name) and node.id == 'verb'
+
+
+def _tested(node):
+    """The verbs one comparison tests: `verb == 'x'`, `'x' == verb` and `verb in ('a', 'b')`.
+    Anything not compared to the `verb` name itself (a `resolution == 'answered'` test) is
+    not a dispatch and is not collected."""
+    if not isinstance(node, ast.Compare):
+        return set()
+    named = set()
+    for op, comparator in zip(node.ops, node.comparators):
+        if isinstance(op, (ast.Eq, ast.In)) and _is_verb(node.left):
+            named |= _strings(comparator)
+        if isinstance(op, ast.Eq) and _is_verb(comparator):
+            named |= _strings(node.left)
+    return named
+
+
+def _body(source, name):
+    """The ast of the function *name* whose own source is *source*."""
+    for node in ast.walk(ast.parse(textwrap.dedent(source))):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    raise AssertionError('%s is not in the source it was read from' % name)
+
+
+def _dispatch(fn):
+    """(the verbs an if/elif chain dispatches on, the statements of its trailing bare else),
+    read as ast. An `elif` is the nested `If` in `orelse`, so only the chain's last branch,
+    the one with no test, is returned as the tail."""
+    handled, tail = set(), []
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Compare):
+            handled |= _tested(node)
+        elif isinstance(node, ast.If) and any(_tested(n) for n in ast.walk(node.test)):
+            if node.orelse and not any(isinstance(n, ast.If) for n in node.orelse):
+                tail = node.orelse
+    return handled, tail
+
+
+def _calls(statements, name):
+    """Do any of *statements* call the plain function *name*."""
+    return any(isinstance(node, ast.Call) and getattr(node.func, 'id', None) == name
+               for stmt in statements for node in ast.walk(stmt))
+
+
+def _renames(fn):
+    """(the verbs `resolve` takes a verb away from, what it hands back instead): the
+    `if verb == 'stop': verb = 'stop_running' if ... else 'cancel'` rewrite read off the ast,
+    so a renamed verb is excused only while the grammar itself still renames it."""
+    renamed, instead = set(), set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.If) and _tested(node.test):
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and any(_is_verb(t) for t in stmt.targets):
+                    renamed |= _tested(node.test)
+                    instead |= _strings(stmt.value)
+    return renamed, instead
+
+
+def test_s23_every_verb_the_grammar_can_emit_is_a_verb_apply_control_can_act_on():
+    """V2-A2: every verb the grammar can hand back is a verb `apply_control` obeys — ADR-0050
+    §4 (S11) is the text a spoken stop amends, and V2 adds its speakable verbs to this table.
+
+    The emitted set is read from `grammar.VERBS`/`grammar.ALL_VERBS` (never written out here),
+    plus `stop_running`, which no word maps to directly: a bare `stop` on an EXECUTING mission
+    is resolved to `stop_running`/`cancel` (`grammar.py:162-165`) and so is what the handler
+    must name. The handled set is the string literals the `apply_control` if/elif chain
+    compares `verb` to, walked as ast — not a substring of the source, which a comment would
+    satisfy — and the chain's trailing else counts as the branch that swallows `remember`.
+    `stop` is the one table verb the chain does not name, and it is excused only while
+    `resolve` itself rewrites it (`grammar.py:162-165`, read off the ast, not a skip list):
+    the words never hand the handler a bare `stop`.
+    """
+    emitted = set(grammar.VERBS.values()) | set(grammar.ALL_VERBS.values()) | {'stop_running'}
+    handled, tail = _dispatch(_body(
+        inspect.getsource(conversation.Conversations.apply_control), 'apply_control'))
+    renamed, instead = _renames(_body(inspect.getsource(grammar.resolve), 'resolve'))
+    assert handled and {'pause', 'estop'} <= handled      # an empty or blind walk fails loudly
+    assert 'remember' not in handled                      # the else branch takes it, never a test
+    assert instead <= handled                             # a rename lands on an obeyed verb
+    assert tail and _calls(tail, '_remember'), \
+        "apply_control's trailing else is not the branch that writes the `remember` note"
+    silence = emitted - handled - renamed - {'remember'}   # the catch-all swallows `remember`
+    assert silence == set(), ('verbs Core would silently ignore: %s' % sorted(silence))
+
+
+# the capture / ASR / wake-word names that belong to a client and never to Core
+_AUDIO_MODULES = {'wave', 'audioop', 'pyaudio', 'sounddevice', 'soundfile',
+                  'speech_recognition', 'vosk', 'pvrecorder', 'sherpa_onnx'}
+_AUDIO_WORDS = ('wake_word', 'wakeword', 'microphone', 'keyword_spotting')
+
+
+def _identifier_words(node):
+    """The plain words a node spells: a string literal, a name, an attribute, an argument,
+    a `def`/`class`, or an import alias."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return {node.value.lower()}
+    words = [getattr(node, key, None) for key in ('id', 'attr', 'arg', 'name')]
+    return {w.lower() for w in words if isinstance(w, str)}
+
+
+def test_s24_no_audio_capture_or_wake_word_lives_inside_core():
+    """V2 §9 ("speech, STT, TTS, VAD, wake words … microphone capture" never enter V1) and
+    ADR-0050 §10 ("Nothing speech-related runs in Core"): capture, the wake word and ASR are
+    the client's, or a local device component's (ADR-0050 §1), never Core's — the backlog's
+    one-line prohibition is "not allowed: audio inside Core" (`.collab/BACKLOG.md:32`; the
+    seam audit above has no audio row, so this pin quotes the backlog rather than a row id).
+    """
+    package, seen_files = ROOT / 'archeus', 0
+    for path in sorted(package.rglob('*.py')):
+        if {'tests', 'tools'} & set(path.relative_to(package).parts):
+            continue                                    # the research harnesses may use audio
+        seen_files += 1
+        tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules = {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                modules = {node.module}
+            else:
+                modules = set()
+            for module in modules:
+                bad = _AUDIO_MODULES & set(module.split('.'))
+                assert not bad, '%s imports the audio module %s' % (path, sorted(bad))
+            words = _identifier_words(node)
+            hit = [w for w in _AUDIO_WORDS if any(w in text for text in words)]
+            assert not hit, '%s names %s (%s)' % (path, sorted(hit), type(node).__name__)
+    assert seen_files > 100, 'the scan walked %d files, not the product package' % seen_files
+
+
+
+# --- §12b "V1 seams that gate V2 phases (three rows restored)": C6, S15, ----
+# C7/S16. The rows state these Task fields are unbuilt; the pins below bind on
+# field NAMES, never line numbers, and go red the day a V1 change lands one.
+# That is when the §12b row must be answered - the owner decisions (Q4, Q8,
+# Q5/Q6) are not answered here.
+
+
+def test_c6_task_has_no_issued_base_revision_while_execution_carries_seed_revision():
+    """PV-28 (V1.x part), PV-24: §12b C6 (open Q4), both halves. Task carries no base revision of either spelling; Execution already carries the seed_revision the compare must precede, guarded by the SEED_REVISION grammar the V1.x builder must reuse."""
+    task_fields = {f.name for f in dataclasses.fields(entities.Task)}
+    assert 'issued_base_revision' not in task_fields
+    assert not [n for n in task_fields if n.startswith('issued')]
+    # the row was corrected 2026-12-10 (design-v2-r64 #2): the field it names
+    # today is `Task.base_revision`, added INSIDE _FROZEN with the dispatch
+    # contract - so pin the absence of that spelling too, or the pin stays
+    # green while the seam is actually built. Its _FROZEN membership is the
+    # row's own choice and is not pinned absent.
+    assert 'base_revision' not in task_fields
+    assert 'issued_base_revision' not in entities.Task._FROZEN
+    assert entities.Execution.__dataclass_fields__['seed_revision'].default is None
+    assert entities.SEED_REVISION.fullmatch('a' * 40)
+
+
+def test_s15_task_carries_no_claim_lease_or_writer_thread_field():
+    """PV-24 (V2 external lane): §12b S15 (open Q8). No claimed_by, claimed_at or lease spelling on Task, so the claim-in-the-same-transaction rule the row asks for has no code side to drift from yet."""
+    task_fields = {f.name for f in dataclasses.fields(entities.Task)}
+    assert not [n for n in task_fields if n.startswith('claimed') or 'lease' in n]
+
+
+def test_c7_s16_task_has_no_verify_command_or_review_gate():
+    """PV-28 (V1.x part): §12b C7 and S16 (open Q5, Q6). Task has no verify_command and no review_gate."""
+    task_fields = {f.name for f in dataclasses.fields(entities.Task)}
+    assert 'verify_command' not in task_fields and 'review_gate' not in task_fields
+
+
+def test_a_stored_plan_task_without_the_three_seam_fields_still_validates():
+    """PV-28 (V1.x part): §12b C7/S16 (open Q5, Q6), the "old plans keep their digest" half. A plan task without any of the three seam field families is VALID today, so the fields must arrive as defaults (`None`, `none`, the row's own wording) and this test must stay green when they do."""
+    problems = validate.problems([{'key': 'a', 'title': 't', 'kind': 'code_change'}])
+    assert not [p for p in problems
+                if any(w in p for w in ('base', 'claim', 'lease', 'verify', 'review'))]
+
+
+def test_the_v2_doc_still_writes_the_three_rows_as_open_and_names_the_note():
+    """PV-28 (V1.x part), PV-24: §12b C6, S15, C7/S16 (open Q4, Q8, Q5, Q6), the doc side. §12b still states the three rows as open and names the source note; a row quietly answered or deleted goes red here while the code is unchanged. Wording asserted is the CORRECTED row (2026-12-10): the C6 row now adds `Task.base_revision`, not the card-era `issued_base_revision`."""
+    text = _text(ROOT / 'docs' / 'architecture' / 'ARCHEUS_V2_ASSISTANT_LAYER.md')
+    assert 'None is answered here; C6, S15 and S16 stay open' in text
+    assert '`Task` has no base revision' in text
+    assert 'Add `Task.base_revision`' in text
+    assert '`Task` has no claim and no lease' in text
+    assert 'Add `claimed_by`, `claimed_at` and a lease' in text
+    assert '`Task` has no `verify_command` or `review_gate`' in text
+    assert 'Add the two fields with defaults (`None`, `none`)' in text
+    assert (ROOT / 'docs' / 'research' / '2026-12-pv28-mission-cards-design-note.md').exists()
