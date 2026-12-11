@@ -322,3 +322,14 @@ def test_backtick_before_colon_cite_is_checked(tmp_path):
     rows = _check(tmp_path, {"pkg/a.py": source},
                   "The helper `make_thing()` at pkg/a.py:2 builds it.\n")
     assert [r["cls"] for r in rows] == ["MOVED"]
+
+
+def test_backtick_before_colon_cite_is_reanchored(tmp_path):
+    # Real pattern (fyq1467 hand-back): the body cite `path`:N must match a dated "path:N" re-anchor line.
+    rows = _check(tmp_path, {"pkg/a.py": "\n" * 29 + "def make_thing():\n    pass\n"},
+                  "The helper `make_thing()` at `pkg/a.py`:2 builds it.\n"
+                  "\n"
+                  "Re-anchored 2026-12-08 (fyq1197), on base `abc1234`. Old text kept below.\n"
+                  "- MOVED: `pkg/a.py:2` (`make_thing`): now `pkg/a.py:30` (`def make_thing`).\n")
+    assert [(r["line"], r["cls"]) for r in rows] == [(1, "REANCHORED")]
+    assert "pkg/a.py:30" in rows[0]["detail"]
