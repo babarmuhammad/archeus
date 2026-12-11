@@ -13,6 +13,10 @@ def _read_prompt(path):
         raw = f.read()
     if raw[:2] in (b'\xff\xfe', b'\xfe\xff'):
         return raw.decode('utf-16', errors='ignore').strip()
+    try:
+        return raw.decode('utf-8-sig').strip()
+    except UnicodeDecodeError:
+        pass
     text = bomless_utf16(raw)
     if text is not None:
         return text.strip()
