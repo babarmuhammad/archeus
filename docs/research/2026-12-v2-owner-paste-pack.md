@@ -18,6 +18,8 @@ Counts addendum (fyq1371, 2026-12-10): section 8 entry 11 (Q138, R75-1 and R75-2
 Counts addendum (fyq1386, 2026-12-11): section 8 entry 12 (Q139, R78-2) added from index section 2.50. R78-1 is carried by Q136 (entry 10), so it has no new entry; R78-3 is a dated docs line with no owner decision, so it has no paste entry.
 Counts addendum (fyq1391, 2026-12-11): section 8 entry 13 (Q141, R79-1 and R79-2) added from index section 2.51. Neither row changes the ranking (count 1 each, PV-24 trigger B only), so the Counts line above is kept as written.
 
+Counts addendum (fyq1399, 2026-12-11): 24 index rows moved from OPEN to DECIDED on owner answers r59 and r52 (index section 2.33 cross-check set): PV2R-Q2, PV4-Q1, PV4-Q2, PV5-Q1, PV15-Q4, PV25-Q1 to Q6, PV26-Q1, Q2, Q4 to Q7, PV27-Q1 to Q7. Left OPEN with a dated reason: PV1-Q15, Q68; ADR53-Q6 and F959-Q1 wait on Q142. The Counts line above is kept as written; no paste entry changed.
+
 Addendum 2026-12-10 (fyq1355, base 7b88aefd): section 8 adds 16 open items as 6 numbered entries: Q72 and Q74 (one each), and the 14 rows R65-1 to R68-3 of index section 2.44 under Q123 (amended, 3 rows), Q126 (3), Q127 (4) and Q128 (4). Q68 is not repeated (section 7, item 8). No answered marker is added: owner-answers-r60.md shows none of the section 6 or 7 questions as answered. The Counts line above is kept as written.
 
 Addendum 2026-12-10 (fyq1358, base 3c172345): section 8 adds 3 open items as entry 7, Q131 (R69-1 to R69-3, index section 2.45). The Counts line above is kept as written.
