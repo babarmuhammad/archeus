@@ -709,9 +709,10 @@ class ExecutionManager:
         for _ in range(TAIL_BATCHES):
             before = p.get('offset', 0)
             if not self._tail(e, p) or p.get('offset', 0) - before < base.READ_BUDGET:
-                return
+                return True
         log.warning('execution %s: stream backlog left for the next pass after %d reads',
                     e.id, TAIL_BATCHES)
+        return False
 
     def _tail(self, e, p):
         p.pop('unreadable', None)
@@ -793,9 +794,9 @@ class ExecutionManager:
             # what the agent wrote before it asked is read before it is answered:
             # a usage report just ahead of a tool call is the pressure that hands
             # the execution off at that very call (p12-design-gate §10.1)
-            self._tail_all(e, p)
-            if p.pop('unreadable', False):
-                return False                # answered on a later pass, after a readable pre-read
+            drained = self._tail_all(e, p)
+            if p.pop('unreadable', False) or not drained:
+                return False                # answered on a later pass, after a readable and complete pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)
             known = self._isolated(e, self._isolation_record(e.id))

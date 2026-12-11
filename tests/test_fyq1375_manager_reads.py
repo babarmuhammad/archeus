@@ -209,3 +209,18 @@ def test_an_invalid_record_on_an_intent_with_no_process_ends_lost_after_the_limi
     now[0] += M.UNCONFIRMED_LOST_S + 1
     assert m._reconcile_one(e, False) is True
     assert [name for name, _ in m.calls] == ['tombstone', 'lost']
+
+
+def test_tail_all_reports_whether_the_backlog_was_drained():
+    # Codex delta32: a hook is not answered while a backlog is still unread
+    class Fake:
+        def __init__(self, step):
+            self.step = step
+
+        def _tail(self, e, p):
+            p['offset'] = p.get('offset', 0) + self.step
+            return True
+
+    e = SimpleNamespace(id='x')
+    assert M.ExecutionManager._tail_all(Fake(base.READ_BUDGET), e, {}) is False
+    assert M.ExecutionManager._tail_all(Fake(1), e, {}) is True
