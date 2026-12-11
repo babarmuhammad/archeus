@@ -176,8 +176,8 @@ def test_gaps3_03_affinity_excludes_stopped_and_non_task_routes(r):
     `subject.kind == 'task'` and `result in ('selected', 'fallback')` plus
     `rd.account_id or rd.account_ref`: test_I_R3 only exercises the `since`
     clearing, and E30 pins only the `ceiling` value through the whole handoff
-    rig. An 'ask' decision, an archeus_call decision, and a route stopped by the
-    breaker are all followed by the wrong account — or by none — when their
+    rig. An 'ask' decision, an archeus_call decision, and a route stopped by a
+    limit are all followed by the wrong account — or by none — when their
     filter falls out; a 'pressure' stop is not in the dropped set and must keep
     its affinity."""
     acc = r.account('A')
@@ -209,7 +209,7 @@ def test_gaps3_03_affinity_excludes_stopped_and_non_task_routes(r):
                                 payload={'stop_reason': stop_reason}))
         r.do(run, who=r.system)
 
-    stop(rd1.id, 'breaker', 1)                     # §7 D10: it must not route straight back
+    stop(rd1.id, 'limit', 1)                       # §7 D10: it must not route straight back
     with r.db.read() as c:
         assert resources._affinity(c, mission) is None
     rd4 = put_decision(r, subject=task_ref, result='selected', mission_id=mid,

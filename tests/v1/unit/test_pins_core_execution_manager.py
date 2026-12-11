@@ -539,8 +539,7 @@ def test_every_kill_carries_the_reason_the_stop_was_for():
     for state, reason, disarmed, want in (
             ('RUNNING', 'cancel', True, 'disarmed'), ('STOPPING', 'cancel', True, 'disarmed'),
             ('STOPPING', 'limit', False, 'limit'), ('STOPPING', 'estop', False, 'estop'),
-            ('STOPPING', None, True, 'disarmed'), ('HANDING_OFF', 'limit', False, 'limit'),
-            ('HANDING_OFF', 'breaker', False, 'breaker')):
+            ('STOPPING', None, True, 'disarmed'), ('HANDING_OFF', 'limit', False, 'limit')):
         m = _mgr()
         e = _e(state=state, stop_reason=reason)
         assert m._control(e, _mission(), _proc(m, e), disarmed=disarmed) is True
@@ -582,8 +581,8 @@ def test_a_paused_mission_pauses_running_work_with_the_pause_flag():
 
 @pytest.mark.parametrize('reason,killed',
                          [('pressure', False), ('user', False), ('limit', True),
-                          ('estop', True), ('disarmed', True), ('breaker', True)],
-                         ids=['pressure', 'user', 'limit', 'estop', 'disarmed', 'breaker'])
+                          ('estop', True), ('disarmed', True)],
+                         ids=['pressure', 'user', 'limit', 'estop', 'disarmed'])
 def test_a_handoff_meets_the_boundary_or_waits_the_timeout(reason, killed):
     # manager.py:656-662 (`e.stop_reason in _NOW` and `waited >= pause_timeout`): a
     # hand-off for an account change or an e-stop is killed at once, one for

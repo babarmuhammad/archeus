@@ -2,6 +2,12 @@
 
 Status: **DECIDED**. Entities are defined in [domain-model.md](domain-model.md).
 
+2026-12-11 (Q146, option 1): removed the edges no code fires, Task RUNNING → BLOCKED
+`merge_conflict`, Task RUNNING → AWAITING_APPROVAL `action_needs_approval` and Mission
+UNDERSTANDING → BLOCKED `needs_clarification`, and the stop reason `breaker` (the spawn
+breaker and account breaker are unchanged). The merge conflict is the integration machine's
+`conflict`; execution approvals go through the hook (`hook_asked`) and the Task stays RUNNING.
+
 ## 0. How state machines are implemented
 
 - **One table.** `archeus/core/domain/states.py` declares every machine as a flat tuple of
@@ -100,7 +106,6 @@ stateDiagram-v2
     [*] --> CREATED
     CREATED --> UNDERSTANDING: start
     UNDERSTANDING --> CONTEXT_GATHERING: understood
-    UNDERSTANDING --> BLOCKED: needs_clarification
     CONTEXT_GATHERING --> REASONING: context_ready
     REASONING --> PLANNING: reasoned
     REASONING --> BLOCKED: challenge_raised
@@ -207,8 +212,8 @@ changes in `states.py` and `guards.py`.
 **P7, as built.** The UNDERSTANDING stub is gone: `Missions.understand` takes `understood`
 with the reason naming where the understanding came from (the message and its intent, the idea,
 or the explicit title and objective). A mission exists only once its intent is understood and
-unchallenged, so `needs_clarification` and `challenge_raised` are not taken in P7 — a
-clarification or challenge happens before any mission (p7-design-gate §6).
+unchallenged, so `challenge_raised` is not taken in P7 — a challenge happens before any
+mission (p7-design-gate §6).
 
 **P9, as built** (p9-design-gate D10–D13). `approve` (APPROVAL_REQUIRED → APPROVED) is guarded:
 the plan in force has an APPROVED approval whose `action_hash` equals the one recomputed from its
@@ -279,7 +284,6 @@ stateDiagram-v2
     ROUTING --> RUNNING: routed
     ROUTING --> BLOCKED: no_eligible_resource
     ROUTING --> AWAITING_APPROVAL: route_needs_approval
-    RUNNING --> AWAITING_APPROVAL: action_needs_approval
     AWAITING_APPROVAL --> READY: approved
     AWAITING_APPROVAL --> BLOCKED: rejected
     RUNNING --> PAUSED: pause
@@ -287,7 +291,6 @@ stateDiagram-v2
     RUNNING --> VERIFYING: execution_succeeded
     RUNNING --> READY: execution_failed_retry
     RUNNING --> FAILED: execution_failed_final
-    RUNNING --> BLOCKED: merge_conflict
     VERIFYING --> SUCCEEDED: checks_passed
     VERIFYING --> READY: checks_failed_retry
     VERIFYING --> FAILED: checks_failed_final
@@ -313,7 +316,7 @@ stateDiagram-v2
   class + task kind) is seen three times across a mission, the task goes FAILED with
   `reason = rule_bug` and Attention gets a "this looks like a process problem" item instead of a
   fourth retry.
-- `human` tasks skip ROUTING: READY → AWAITING_APPROVAL (the Attention item *is* the task) (not built: a `human` task takes READY → ROUTING like any other, and `action_needs_approval` is never fired).
+- `human` tasks skip ROUTING: READY → AWAITING_APPROVAL (the Attention item *is* the task) (not built: a `human` task takes READY → ROUTING like any other).
 - *As built (P10, p10-design-gate §9):* `no_eligible_resource` also blocks the mission with the
   decision's explanation; resuming the mission unblocks the task and it routes again.
   `route_needs_approval` requests a PENDING `route` approval (consent to run on a fallback

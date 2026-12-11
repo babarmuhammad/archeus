@@ -721,7 +721,6 @@ export const TRIGGERS: Record<string, Record<string, string[]>> = {
       "changes_requested"
     ],
     "UNDERSTANDING": [
-      "needs_clarification",
       "understood"
     ],
     "VERIFYING": [
@@ -806,11 +805,9 @@ export const TRIGGERS: Record<string, Record<string, string[]>> = {
       "routed"
     ],
     "RUNNING": [
-      "action_needs_approval",
       "execution_failed_final",
       "execution_failed_retry",
       "execution_succeeded",
-      "merge_conflict",
       "pause"
     ],
     "VERIFYING": [

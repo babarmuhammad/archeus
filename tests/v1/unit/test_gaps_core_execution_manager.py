@@ -30,7 +30,7 @@ from v1.unit.test_execution_units import _spawn_rig, _steps
 #: the stop reasons that do not wait for a boundary; the manager keeps its own
 #: copy (manager.py:54) of four names the domain owns (entities.STOP_REASONS,
 #: entities.py:870), and this file is what pins the copies to the same set
-_NOW = ('estop', 'limit', 'disarmed', 'breaker')
+_NOW = ('estop', 'limit', 'disarmed')
 
 
 # ── the fakes ────────────────────────────────────────────────────────────────
@@ -430,7 +430,7 @@ def test_a_mission_that_ended_stops_the_process_and_a_paused_one_halts_it_at_a_b
 @pytest.mark.parametrize('stop_reason,waited,killed', [
     ('user', 0.0, False), ('user', 9.0, False), ('cancel', 9.0, False),
     ('user', 10.0, True), ('estop', 0.0, True), ('limit', 0.0, True),
-    ('disarmed', 0.0, True), ('breaker', 0.0, True),
+    ('disarmed', 0.0, True),
 ])
 def test_the_stop_grace_holds_and_the_reasons_that_do_not_wait_kill(
         stop_reason, waited, killed):
