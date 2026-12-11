@@ -60,6 +60,9 @@ def mission_branch(mission_id):
 #: stops that do not wait for a boundary
 _NOW = ('estop', 'limit', 'disarmed')
 PROGRESS_S = 1.0
+#: how long a tool request may wait behind an unread stream backlog before it is answered
+#: anyway (Q140 b, owner 2026-12-11; p11 §19)
+TOOL_HOLD_S = 2.0
 #: context pressure that hands an execution off (execution-architecture §6), and
 #: what the PreCompact backstop counts as (p12-design-gate §13.1; ADR-0047 §3)
 PRESSURE_HANDOFF, PRESSURE_PRECOMPACT = P.PRESSURE_HANDOFF, P.PRESSURE_PRECOMPACT
@@ -800,7 +803,12 @@ class ExecutionManager:
             # the execution off at that very call (p12-design-gate §10.1)
             if not p.get('backlog'):
                 self._tail_budget(e, p)
-            if p.pop('unreadable', False) or p.get('backlog'):
+            # a request held for TOOL_HOLD_S is answered behind the backlog (Q140 b): the read
+            # stays at one budget per tick, so the answer does not wait for the stream to drain
+            now, held = time.monotonic(), p.get('held', {})
+            p['held'] = {seq: held.get(seq, now) for seq, _ in pending}
+            due = now - min(p['held'].values()) >= TOOL_HOLD_S
+            if p.pop('unreadable', False) or (p.get('backlog') and not due):
                 return False                # answered on a later pass, after a readable and complete pre-read
             # the end's and the restart's rule, not the field alone: a resumed legacy
             # row keeps None beside the record that makes it isolated (T-036)
